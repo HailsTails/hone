@@ -76,7 +76,17 @@ export const readOxlintDiagnostics = (text: string): z.output<typeof outputSchem
       cause: error,
     });
   }
-  return outputSchema.parse(document);
+  const output = outputSchema.parse(document);
+  return {
+    ...output,
+    diagnostics: output.diagnostics.filter(
+      ({ filename, code, labels, message }) =>
+        filename !== "" ||
+        code !== undefined ||
+        labels.length !== 0 ||
+        message !== "There are new violations not covered by the suppressions file.",
+    ),
+  };
 };
 
 export const runOxlintProcess = (
