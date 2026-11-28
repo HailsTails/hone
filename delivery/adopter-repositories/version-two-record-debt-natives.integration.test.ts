@@ -7,6 +7,7 @@ import {
   projectCommandOf,
   pruneCommandOf,
 } from "../../src/infrastructure/command-line/arguments/tool-invocations.ts";
+import { shownPathOf } from "../../src/infrastructure/command-line/installation/shown-path.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
 import { createDefaultFileTextPort } from "../../src/infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultPathPort } from "../../src/infrastructure/node/path-port.ts";
@@ -92,11 +93,8 @@ const WRITTEN = { outcome: "ok", value: undefined } satisfies Result<void, never
 
 const SUCCEEDED = { outcome: "exited", exitCode: 0 } satisfies Partial<StepRun>;
 
-const makeScratchRepository = (): AbsolutePath => {
-  const repo = absolutePathSchema.parse(
-    `${INSTALL_ROOT}/artefacts/native-debt-${globalThis.crypto.randomUUID()}`,
-  );
-  assert.include(scratch.makeDirectory({ path: `${repo}/src` }), DONE, `create ${repo}/src`);
+const useScratchRepository = (request: { readonly directory: string }): AbsolutePath => {
+  const repo = absolutePathSchema.parse(request.directory);
   onTestFinished(() => {
     scratch.removeTree({ path: repo });
   });
@@ -160,6 +158,14 @@ const PATH = createDefaultPathPort({});
 
 const ENTRY_URL = new URL("../../src/hone.ts", import.meta.url).href;
 
+const classPageIn = (request: { readonly repo: AbsolutePath }): string =>
+  shownPathOf({
+    path: PATH,
+    repoRoot: request.repo,
+    link: { kind: "unlinked" },
+    target: `${INSTALL_ROOT}/rules/typescript/symptoms.md`,
+  });
+
 const pruneCommandIn = (request: { readonly repo: AbsolutePath }) =>
   pruneCommandOf({
     path: PATH,
@@ -179,12 +185,12 @@ const projectCommandIn = (request: { readonly repo: AbsolutePath }) =>
 const NOT_ADOPTED =
   "not-adopted (3)\nauthored-class-or-this#static-members-only\nclaimed-type#cast-to-any\nclaimed-type#non-null-assertions\n";
 
-const CLASS_SYMPTOM =
-  "authored-class-or-this: Authored class or this. May indicate: keeps state or settings across calls → No hidden effects; reuses behaviour from another unit or type → One reason per module; gives a value its type (declares it, or needs it narrower) → Declared, not asserted. The breach usually sits in the unit. Recipe: Closure factory. Read ../../rules/typescript/symptoms.md#authored-class-or-this\n";
+const classSymptomText = (request: { readonly page: string }): string =>
+  `authored-class-or-this: Authored class or this. May indicate: keeps state or settings across calls → No hidden effects; reuses behaviour from another unit or type → One reason per module; gives a value its type (declares it, or needs it narrower) → Declared, not asserted. The breach usually sits in the unit. Recipe: Closure factory. Read ${request.page}#authored-class-or-this\n`;
 
-const INHERITED_TEXT = `${NOT_ADOPTED}findings (2)
-authored-class-or-this#class-keyword eslint src/kept.ts:1:7 export class Kept {} symptom: authored-class-or-this (../../rules/typescript/symptoms.md#authored-class-or-this) may indicate: no-hidden-effects, one-reason-per-module, declared-not-asserted
-authored-class-or-this#class-keyword eslint src/legacy-class.ts:1:7 export class Legacy {} symptom: authored-class-or-this (../../rules/typescript/symptoms.md#authored-class-or-this) may indicate: no-hidden-effects, one-reason-per-module, declared-not-asserted
+const inheritedText = (request: { readonly page: string }): string => `${NOT_ADOPTED}findings (2)
+authored-class-or-this#class-keyword eslint src/kept.ts:1:7 export class Kept {} symptom: authored-class-or-this (${request.page}#authored-class-or-this) may indicate: no-hidden-effects, one-reason-per-module, declared-not-asserted
+authored-class-or-this#class-keyword eslint src/legacy-class.ts:1:7 export class Legacy {} symptom: authored-class-or-this (${request.page}#authored-class-or-this) may indicate: no-hidden-effects, one-reason-per-module, declared-not-asserted
 unrecorded (4)
 authored-class-or-this#class-keyword eslint config-override src/legacy-class.ts
 authored-class-or-this#class-keyword eslint config-override src/legacy-clean.ts
@@ -193,7 +199,7 @@ claimed-type#unlisted-cast-site walker inline-disable src/directive.ts:1 // @ts-
 assessment (1)
 forfeiture elsewhere: 0 debt records not checked for forfeiture in this run
 symptoms (1)
-${CLASS_SYMPTOM}verdict: fail (partial assessment)
+${classSymptomText(request)}verdict: fail (partial assessment)
 `;
 
 const OVERRIDE_DETAIL =
@@ -260,7 +266,10 @@ describe("hone record-debt over a repository that inherits a finding, an inline 
   it(
     "goes red, records the debt each needs, and goes green with a base revision once projected; paying it makes the debt prunable",
     () => {
-      const repo = makeScratchRepository();
+      const created = scratch.createTemporaryDirectory({ prefix: "hone-native-debt-" });
+      assert(created.outcome === "ok", "create the scratch repository");
+      const repo = useScratchRepository({ directory: created.value });
+      assert.include(scratch.makeDirectory({ path: `${repo}/src` }), DONE, `create ${repo}/src`);
       const written = writeFiles({ repo, files: INHERITED_FILES });
       assert.include(written, { outcome: "ok" }, `write fixture files under ${repo}`);
       assert.include(runGit({ repo, arguments: GIT_INIT }), SUCCEEDED, `git init ${repo}`);
@@ -299,7 +308,7 @@ describe("hone record-debt over a repository that inherits a finding, an inline 
       assert(project.outcome === "ok", "the project command is made");
       assert(prune.outcome === "ok", "the prune command is made");
       expect({ inherited, recorded, projected, adopted, paid, pruned }).toEqual({
-        inherited: exited(1, INHERITED_TEXT),
+        inherited: exited(1, inheritedText({ page: classPageIn({ repo }) })),
         recorded: exited(0, recordedText({ projectCommand: project.value })),
         projected: exited(0, "hone.eslint.mjs written\nhone.eslint.d.mts unchanged\n"),
         adopted: exited(0, ADOPTED_TEXT),
@@ -326,8 +335,10 @@ const HIDDEN_FILES = [
   { file: "src/suppressed.ts", text: CLASS_SOURCE },
 ];
 
-const HIDDEN_FINDINGS = `authored-class-or-this#class-keyword eslint src/ignored.ts:1:7 export class Kept {} symptom: authored-class-or-this (../../rules/typescript/symptoms.md#authored-class-or-this) may indicate: no-hidden-effects, one-reason-per-module, declared-not-asserted
-authored-class-or-this#class-keyword eslint src/suppressed.ts:1:7 export class Kept {} symptom: authored-class-or-this (../../rules/typescript/symptoms.md#authored-class-or-this) may indicate: no-hidden-effects, one-reason-per-module, declared-not-asserted
+const hiddenFindings = (request: {
+  readonly page: string;
+}): string => `authored-class-or-this#class-keyword eslint src/ignored.ts:1:7 export class Kept {} symptom: authored-class-or-this (${request.page}#authored-class-or-this) may indicate: no-hidden-effects, one-reason-per-module, declared-not-asserted
+authored-class-or-this#class-keyword eslint src/suppressed.ts:1:7 export class Kept {} symptom: authored-class-or-this (${request.page}#authored-class-or-this) may indicate: no-hidden-effects, one-reason-per-module, declared-not-asserted
 `;
 
 const HIDDEN_UNRECORDED = `authored-class-or-this#class-keyword eslint ignore src/ignored.ts
@@ -338,12 +349,14 @@ const HIDDEN_ANSWERED = `authored-class-or-this#class-keyword eslint src/ignored
 authored-class-or-this#class-keyword eslint src/suppressed.ts:1:7 export class Kept {} answered by debt
 `;
 
-const HIDDEN_INHERITED_TEXT = `${NOT_ADOPTED}findings (2)
-${HIDDEN_FINDINGS}unrecorded (2)
+const hiddenInheritedText = (request: {
+  readonly page: string;
+}): string => `${NOT_ADOPTED}findings (2)
+${hiddenFindings(request)}unrecorded (2)
 ${HIDDEN_UNRECORDED}assessment (1)
 forfeiture elsewhere: 0 debt records not checked for forfeiture in this run
 symptoms (1)
-${CLASS_SYMPTOM}verdict: fail (partial assessment)
+${classSymptomText(request)}verdict: fail (partial assessment)
 `;
 
 const IGNORE_DETAIL =
@@ -391,7 +404,7 @@ const ESLINT_CONFIG_IGNORING_VENDORED = `import hone from "./hone.eslint.mjs";
 export default [...hone, { ignores: ["src/ignored.ts", "src/vendor-*.ts"] }];
 `;
 
-const EXCLUDED_CHECK_TEXT = `excluded (2)
+const excludedCheckText = (request: { readonly page: string }): string => `excluded (2)
 src/ignored.ts
 src/vendor-a.ts
 not-adopted (3)
@@ -399,11 +412,11 @@ authored-class-or-this#static-members-only
 claimed-type#cast-to-any
 claimed-type#non-null-assertions
 findings (1)
-authored-class-or-this#class-keyword eslint src/vendor-b.ts:1:7 export class Kept {} symptom: authored-class-or-this (../../rules/typescript/symptoms.md#authored-class-or-this) may indicate: no-hidden-effects, one-reason-per-module, declared-not-asserted
+authored-class-or-this#class-keyword eslint src/vendor-b.ts:1:7 export class Kept {} symptom: authored-class-or-this (${request.page}#authored-class-or-this) may indicate: no-hidden-effects, one-reason-per-module, declared-not-asserted
 unrecorded (1)
 authored-class-or-this#class-keyword eslint ignore src/vendor-b.ts
 symptoms (1)
-${CLASS_SYMPTOM}verdict: fail
+${classSymptomText(request)}verdict: fail
 `;
 
 const EXCLUDED_FILES = [
@@ -425,7 +438,10 @@ describe("hone over a repository whose ESLint configuration ignores files that H
   it(
     "prints no ignore line for an excluded file, and the line naming both routes for an ignored file that is not excluded",
     () => {
-      const repo = makeScratchRepository();
+      const created = scratch.createTemporaryDirectory({ prefix: "hone-native-debt-" });
+      assert(created.outcome === "ok", "create the scratch repository");
+      const repo = useScratchRepository({ directory: created.value });
+      assert.include(scratch.makeDirectory({ path: `${repo}/src` }), DONE, `create ${repo}/src`);
       const written = writeFiles({ repo, files: EXCLUDED_FILES });
       assert.include(written, { outcome: "ok" }, `write fixture files under ${repo}`);
       assert.include(runGit({ repo, arguments: GIT_INIT }), SUCCEEDED, `git init ${repo}`);
@@ -445,7 +461,7 @@ describe("hone over a repository whose ESLint configuration ignores files that H
 
       assert(project.outcome === "ok", "the project command is made");
       expect({ checked, recorded }).toEqual({
-        checked: exited(1, EXCLUDED_CHECK_TEXT),
+        checked: exited(1, excludedCheckText({ page: classPageIn({ repo }) })),
         recorded: exited(0, excludedRecordedText({ projectCommand: project.value })),
       });
     },
@@ -457,7 +473,10 @@ describe("hone record-debt over a repository whose ESLint configuration ignores 
   it(
     "records the findings Hone's own run finds there, and goes green once the ignore and the entry are removed",
     () => {
-      const repo = makeScratchRepository();
+      const created = scratch.createTemporaryDirectory({ prefix: "hone-native-debt-" });
+      assert(created.outcome === "ok", "create the scratch repository");
+      const repo = useScratchRepository({ directory: created.value });
+      assert.include(scratch.makeDirectory({ path: `${repo}/src` }), DONE, `create ${repo}/src`);
       const written = writeFiles({ repo, files: HIDDEN_FILES });
       assert.include(written, { outcome: "ok" }, `write fixture files under ${repo}`);
       assert.include(runGit({ repo, arguments: GIT_INIT }), SUCCEEDED, `git init ${repo}`);
@@ -495,7 +514,7 @@ describe("hone record-debt over a repository whose ESLint configuration ignores 
 
       assert(project.outcome === "ok", "the project command is made");
       expect({ inherited, recorded, projected, stillHidden, reprojected, adopted }).toEqual({
-        inherited: exited(1, HIDDEN_INHERITED_TEXT),
+        inherited: exited(1, hiddenInheritedText({ page: classPageIn({ repo }) })),
         recorded: exited(0, hiddenRecordedText({ projectCommand: project.value })),
         projected: exited(0, "hone.eslint.mjs written\nhone.eslint.d.mts unchanged\n"),
         stillHidden: exited(1, STILL_HIDDEN_TEXT),
