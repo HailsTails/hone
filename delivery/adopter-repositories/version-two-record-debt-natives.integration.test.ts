@@ -1,4 +1,4 @@
-import { afterAll, assert, describe, expect, it } from "vitest";
+import { assert, describe, expect, it, onTestFinished } from "vitest";
 
 import type { AbsolutePath } from "../../src/domain/repository/absolute-path-types.ts";
 import type { Result } from "../../src/domain/result.ts";
@@ -27,18 +27,6 @@ const EACH_STEP_IS_A_PROCESS_MILLISECONDS = 120_000;
 const fileText = createDefaultFileTextPort({});
 
 const scratch = createDefaultScratchFilesPort({});
-
-const INHERITED_REPO = absolutePathSchema.parse(`${INSTALL_ROOT}/artefacts/native-debt-inherited`);
-
-const EXCLUDED_REPO = absolutePathSchema.parse(`${INSTALL_ROOT}/artefacts/native-debt-excluded`);
-
-const HIDDEN_REPO = absolutePathSchema.parse(`${INSTALL_ROOT}/artefacts/native-debt-hidden`);
-
-afterAll(() => {
-  scratch.removeTree({ path: INHERITED_REPO });
-  scratch.removeTree({ path: EXCLUDED_REPO });
-  scratch.removeTree({ path: HIDDEN_REPO });
-});
 
 const commands = createDefaultCommandRunPort({});
 
@@ -103,6 +91,17 @@ const DONE = { outcome: "ok", value: null } satisfies Result<null, never>;
 const WRITTEN = { outcome: "ok", value: undefined } satisfies Result<void, never>;
 
 const SUCCEEDED = { outcome: "exited", exitCode: 0 } satisfies Partial<StepRun>;
+
+const makeScratchRepository = (): AbsolutePath => {
+  const repo = absolutePathSchema.parse(
+    `${INSTALL_ROOT}/artefacts/native-debt-${globalThis.crypto.randomUUID()}`,
+  );
+  assert.include(scratch.makeDirectory({ path: `${repo}/src` }), DONE, `create ${repo}/src`);
+  onTestFinished(() => {
+    scratch.removeTree({ path: repo });
+  });
+  return repo;
+};
 
 const runGit = (request: {
   readonly repo: AbsolutePath;
@@ -261,9 +260,7 @@ describe("hone record-debt over a repository that inherits a finding, an inline 
   it(
     "goes red, records the debt each needs, and goes green with a base revision once projected; paying it makes the debt prunable",
     () => {
-      const repo = INHERITED_REPO;
-      assert.include(scratch.removeTree({ path: repo }), DONE, `remove scratch repo ${repo}`);
-      assert.include(scratch.makeDirectory({ path: `${repo}/src` }), DONE, `create ${repo}/src`);
+      const repo = makeScratchRepository();
       const written = writeFiles({ repo, files: INHERITED_FILES });
       assert.include(written, { outcome: "ok" }, `write fixture files under ${repo}`);
       assert.include(runGit({ repo, arguments: GIT_INIT }), SUCCEEDED, `git init ${repo}`);
@@ -428,9 +425,7 @@ describe("hone over a repository whose ESLint configuration ignores files that H
   it(
     "prints no ignore line for an excluded file, and the line naming both routes for an ignored file that is not excluded",
     () => {
-      const repo = EXCLUDED_REPO;
-      assert.include(scratch.removeTree({ path: repo }), DONE, `remove scratch repo ${repo}`);
-      assert.include(scratch.makeDirectory({ path: `${repo}/src` }), DONE, `create ${repo}/src`);
+      const repo = makeScratchRepository();
       const written = writeFiles({ repo, files: EXCLUDED_FILES });
       assert.include(written, { outcome: "ok" }, `write fixture files under ${repo}`);
       assert.include(runGit({ repo, arguments: GIT_INIT }), SUCCEEDED, `git init ${repo}`);
@@ -462,9 +457,7 @@ describe("hone record-debt over a repository whose ESLint configuration ignores 
   it(
     "records the findings Hone's own run finds there, and goes green once the ignore and the entry are removed",
     () => {
-      const repo = HIDDEN_REPO;
-      assert.include(scratch.removeTree({ path: repo }), DONE, `remove scratch repo ${repo}`);
-      assert.include(scratch.makeDirectory({ path: `${repo}/src` }), DONE, `create ${repo}/src`);
+      const repo = makeScratchRepository();
       const written = writeFiles({ repo, files: HIDDEN_FILES });
       assert.include(written, { outcome: "ok" }, `write fixture files under ${repo}`);
       assert.include(runGit({ repo, arguments: GIT_INIT }), SUCCEEDED, `git init ${repo}`);
