@@ -1,12 +1,8 @@
-import { z } from "zod";
-
 import type { NamedEngineRunRequest } from "../../../../../application/ports/engine/engine-run.ts";
 import type { FileTextPort } from "../../../../../application/ports/file-system/file-text-port.ts";
-import { failureDetailOf } from "../../../../../domain/failure-detail.ts";
 import { gatheredOutcomes, listedOutcome } from "../../../../../domain/gathered-outcomes.ts";
 import { isAbsolutePath } from "../../../../../domain/repository/absolute-path.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
-import { isRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import type {
   CheckHit,
@@ -15,22 +11,22 @@ import type {
 } from "../../../../../domain/runner/check-observations.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
+import { mapToShortRuleId } from "../selected-rule.ts";
 import type {
   ConfiguredOxlintResult,
   runConfiguredOxlint,
 } from "../toolchain/configured-oxlint.ts";
+import {
+  OXLINT_SUPPRESSIONS,
+  readSuppressions,
+  type SuppressionCounts,
+} from "./bulk-suppressions.ts";
 import { mapDisabledChecks } from "./inline.ts";
 import type { ProjectionRule } from "./oxlint-projection.ts";
 import type { PlannedProjection } from "./project.ts";
+import { createScopeFilePath } from "./scopes.ts";
 
 const path = createDefaultPathPort({});
-const SUPPRESSIONS_FILE = "oxlint-suppressions.json";
-const suppressionCounts = z.record(
-  z.string(),
-  z.record(z.string(), z.object({ count: z.number().int().nonnegative().default(0) })),
-);
-
-type SuppressionCounts = z.output<typeof suppressionCounts>;
 
 type ScopeState = "current" | "missing" | "out-of-date" | "not-included" | "unconfigured";
 
@@ -89,29 +85,6 @@ const readSource = (
       };
 };
 
-const readSuppressions = (
-  request: ScopeRequest & { readonly location: RepoPath; readonly linted: readonly string[] },
-): Result<SuppressionCounts, RunnerFailure> => {
-  if (request.linted.length === 0) return { outcome: "ok", value: {} };
-  const file = path.join({ segments: [request.repoRoot, request.location] });
-  if (request.fileText.exists({ path: file }) === "absent") return { outcome: "ok", value: {} };
-  const read = request.fileText.read({ path: file });
-  if (read.outcome === "failed") {
-    return {
-      outcome: "failed",
-      error: { kind: "file-unreadable", file: request.location, detail: read.error.detail },
-    };
-  }
-  try {
-    return { outcome: "ok", value: suppressionCounts.parse(JSON.parse(read.value)) };
-  } catch (thrown) {
-    return {
-      outcome: "failed",
-      error: { kind: "tool-failed", detail: `${request.location}: ${failureDetailOf({ thrown })}` },
-    };
-  }
-};
-
 const mapScopeObservations = (
   request: ScopeRequest & {
     readonly sources: readonly ScopeSource[];
@@ -124,7 +97,7 @@ const mapScopeObservations = (
   const linted = new Set(observed.linted);
   const checks = rules.map(({ binding, rule }) => ({
     check: binding.address,
-    suppressionKey: rule.id.replace(/^eslint\//u, ""),
+    suppressionKey: mapToShortRuleId(rule.id),
   }));
   const byRule = Map.groupBy(rules, ({ rule }) => rule.id);
   const byFileName = new Map(sources.map((source) => [source.fileName, source.file]));
@@ -197,13 +170,7 @@ const observeIncluded = (
   });
   if (observed.outcome === "failed") return observed;
   if (observed.value.state === "not-included") return emptyObservation(request, "not-included");
-  const location = scope.folder === "" ? SUPPRESSIONS_FILE : `${scope.folder}/${SUPPRESSIONS_FILE}`;
-  if (!isRepoPath(location)) {
-    return {
-      outcome: "failed",
-      error: { kind: "tool-failed", detail: `Invalid path: ${location}` },
-    };
-  }
+  const location = createScopeFilePath(scope.folder, OXLINT_SUPPRESSIONS);
   const suppressions = readSuppressions({ ...request, location, linted: observed.value.linted });
   if (suppressions.outcome === "failed") return suppressions;
   return {

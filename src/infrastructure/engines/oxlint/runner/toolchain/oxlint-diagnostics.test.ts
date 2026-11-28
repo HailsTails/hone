@@ -20,6 +20,7 @@ describe("runOxlintProcess", () => {
       files: ["oxlint-diagnostics.ts"],
       rules: 0,
       options: [],
+      purpose: "lint",
     });
 
     expect(diagnostics).toEqual([]);
@@ -27,7 +28,7 @@ describe("runOxlintProcess", () => {
 });
 
 describe("readOxlintDiagnostics", () => {
-  it("keeps findings and other failures beside Oxlint's new-violations summary", () => {
+  it("keeps unused suppressions only for ordinary lint diagnostics", () => {
     const input = `{
       "diagnostics": [
         {
@@ -48,24 +49,32 @@ describe("readOxlintDiagnostics", () => {
       "number_of_rules": 1
     }`;
 
-    const output = readOxlintDiagnostics(input);
+    const finding = {
+      filename: "src/new.ts",
+      code: "typescript(no-explicit-any)",
+      message: "Unexpected any",
+      labels: [{ span: { offset: 13, line: 1, length: 3 } }],
+    };
+    const unused = {
+      filename: "",
+      message: "There are suppressions that do not occur anymore.",
+      labels: [],
+    };
+    const unknown = { filename: "", message: "Could not read the project", labels: [] };
 
-    expect(output.diagnostics).toEqual([
-      {
-        filename: "src/new.ts",
-        code: "typescript(no-explicit-any)",
-        message: "Unexpected any",
-        labels: [{ span: { offset: 13, line: 1, length: 3 } }],
-      },
-      { filename: "", message: "There are suppressions that do not occur anymore.", labels: [] },
-      { filename: "", message: "Could not read the project", labels: [] },
-    ]);
+    const lint = readOxlintDiagnostics({ text: input, purpose: "lint" });
+    const raw = readOxlintDiagnostics({ text: input, purpose: "raw-measurement" });
+    const directives = readOxlintDiagnostics({ text: input, purpose: "directive-discovery" });
+
+    expect(lint.diagnostics).toEqual([finding, unused, unknown]);
+    expect(raw.diagnostics).toEqual([finding, unknown]);
+    expect(directives.diagnostics).toEqual([finding, unknown]);
   });
 
   it("keeps the tool's explanation when plugin setup fails before JSON output", () => {
     const output = "Failed to setup JS plugin options:\nRule does not accept options";
 
-    const read = () => readOxlintDiagnostics(output);
+    const read = () => readOxlintDiagnostics({ text: output, purpose: "lint" });
 
     expect(read).toThrow(output);
   });

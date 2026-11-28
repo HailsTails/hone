@@ -50,6 +50,8 @@ const OXLINT_RULES = [
 
 type OxlintRule = (typeof OXLINT_RULES)[number];
 
+export const mapToShortRuleId = (id: string): string => id.replace(/^eslint\//u, "");
+
 const optionFields = {
   options: ruleOptionsSchema.optional(),
   optionsByEdition: optionsByEditionSchema.optional(),

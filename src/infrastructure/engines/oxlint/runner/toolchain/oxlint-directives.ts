@@ -52,6 +52,7 @@ export const createDisableInspection = (run: typeof runOxlintProcess) => {
   const inspect = (request: DisableInspection) => {
     const diagnostics = run({
       ...request,
+      purpose: "directive-discovery",
       options: ["--report-unused-disable-directives"],
       rules: 0,
     });

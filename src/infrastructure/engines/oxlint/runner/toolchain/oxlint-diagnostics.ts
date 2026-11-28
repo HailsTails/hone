@@ -67,7 +67,13 @@ export const runOxlintCommand = (request: {
   return stdout;
 };
 
-export const readOxlintDiagnostics = (text: string): z.output<typeof outputSchema> => {
+type DiagnosticPurpose = "lint" | "raw-measurement" | "directive-discovery";
+
+export const readOxlintDiagnostics = (request: {
+  readonly text: string;
+  readonly purpose: DiagnosticPurpose;
+}): z.output<typeof outputSchema> => {
+  const { text, purpose } = request;
   let document: unknown;
   try {
     document = JSON.parse(text);
@@ -84,7 +90,8 @@ export const readOxlintDiagnostics = (text: string): z.output<typeof outputSchem
         filename !== "" ||
         code !== undefined ||
         labels.length !== 0 ||
-        message !== "There are new violations not covered by the suppressions file.",
+        (message !== "There are new violations not covered by the suppressions file." &&
+          (purpose === "lint" || message !== "There are suppressions that do not occur anymore.")),
     ),
   };
 };
@@ -93,10 +100,12 @@ export const runOxlintProcess = (
   request: OxlintInvocation & {
     readonly options: readonly string[];
     readonly rules: number;
+    readonly purpose: "lint" | "directive-discovery";
   },
 ): readonly Diagnostic[] => {
-  const output = readOxlintDiagnostics(
-    runOxlintCommand({
+  const output = readOxlintDiagnostics({
+    purpose: request.purpose,
+    text: runOxlintCommand({
       ...request,
       arguments: [
         "--format=json",
@@ -110,7 +119,7 @@ export const runOxlintProcess = (
         ...request.targets,
       ],
     }),
-  );
+  });
   if (output.number_of_files !== request.files.length || output.number_of_rules !== request.rules) {
     throw new Error("Oxlint did not measure the requested files and rules");
   }

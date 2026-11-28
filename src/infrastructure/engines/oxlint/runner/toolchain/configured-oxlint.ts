@@ -8,7 +8,7 @@ import type { ReadonlyJsonValue } from "../../../../../domain/settings/json-valu
 import { createDefaultFileTextPort } from "../../../../node/file-system/file-system-port.ts";
 import { withTemporaryDirectory } from "../../../../node/file-system/temporary-directory-port.ts";
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
-import type { SelectedOxlintRule } from "../selected-rule.ts";
+import { mapToShortRuleId, type SelectedOxlintRule } from "../selected-rule.ts";
 import { createMeasurementConfiguration } from "./measurement-configuration.ts";
 import {
   mapDiagnosticsToSites,
@@ -94,11 +94,7 @@ const readProjectionState = (request: {
 }): "not-included" | "with-off-switches" | "included" => {
   const projected = printConfiguration({ ...request, config: request.projection });
   const active = printConfiguration(request);
-  const ids = new Set(
-    request.rules.flatMap((rule) =>
-      rule.startsWith("eslint/") ? [rule, rule.slice("eslint/".length)] : [rule],
-    ),
-  );
+  const ids = new Set(request.rules.flatMap((rule) => [rule, mapToShortRuleId(rule)]));
   const required = readEffectiveChecks({ config: projected, ids, namespaces: request.namespaces });
   const configured = readEffectiveChecks({ config: active, ids, namespaces: request.namespaces });
   const preservesOverrides =
@@ -169,8 +165,9 @@ const runBatch = (request: BatchRequest): BatchObservation => {
     .map((file) => file.replaceAll("\\", "/"));
   if (linted.some((file) => !files.includes(file))) throw new Error(listing.trim());
   if (linted.length === 0) return { linted, sites: [], disables };
-  const output = readOxlintDiagnostics(
-    runOxlintCommand({
+  const output = readOxlintDiagnostics({
+    purpose: measurement.kind === "raw" ? "raw-measurement" : "lint",
+    text: runOxlintCommand({
       ...request,
       arguments: [
         "--config",
@@ -183,7 +180,7 @@ const runBatch = (request: BatchRequest): BatchObservation => {
         ...linted,
       ],
     }),
-  );
+  });
   if (output.number_of_files !== linted.length)
     throw new Error("Oxlint did not lint the files listed by its configuration");
   if (measurement.kind === "raw" && output.number_of_rules !== request.rules.length)
