@@ -1,6 +1,7 @@
 import { runOxlintProcess, type Diagnostic, type OxlintInvocation } from "./oxlint-diagnostics.ts";
 
 const disableMarker = /(?:oxlint|eslint)-disable/u;
+export const OXLINT_DIRECTIVE_OPTIONS = ["--report-unused-disable-directives"];
 
 export type DisableDirective = {
   readonly fileName: string;
@@ -53,7 +54,7 @@ export const createDisableInspection = (run: typeof runOxlintProcess) => {
     const diagnostics = run({
       ...request,
       purpose: "directive-discovery",
-      options: ["--report-unused-disable-directives"],
+      options: OXLINT_DIRECTIVE_OPTIONS,
       rules: 0,
     });
     const directives = new Map(

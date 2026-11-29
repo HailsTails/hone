@@ -3,9 +3,10 @@ import { z } from "zod";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import { createDefaultExecutionPort } from "../../../../node/process/execution-port.ts";
 
+const executable = process.execPath;
 const execution = createDefaultExecutionPort({
   policy: {
-    executable: process.execPath,
+    executable,
     environment: ({ ambient }) => ambient,
     timeoutMilliseconds: undefined,
     maximumOutputBytes: 64 * 1024 * 1024,
@@ -49,6 +50,36 @@ export type OxlintInvocation = {
   readonly targets: readonly string[];
   readonly files: readonly string[];
 };
+
+export const createOxlintProcessPrefix = (request: {
+  readonly config: string;
+  readonly options: readonly string[];
+}): readonly string[] => [
+  "--format=json",
+  "--config",
+  request.config,
+  "--no-ignore",
+  "--disable-nested-config",
+  "--threads=1",
+  ...request.options,
+  "--",
+];
+
+export const windowsOxlintArgumentUnits = (argument: string): number => {
+  if (argument.length === 0) return 2;
+  if (!/[ \t"]/u.test(argument)) return argument.length;
+  const escapes = [...argument.matchAll(/\\*(?:"|$)/gu)].reduce(
+    (units, [escaped]) => units + escaped.length,
+    0,
+  );
+  return argument.length + escapes + 2;
+};
+
+export const windowsOxlintPrefixUnits = (cli: string, prefix: readonly string[]): number =>
+  [executable, cli, ...prefix].reduce(
+    (units, argument) => units + windowsOxlintArgumentUnits(argument) + 1,
+    0,
+  );
 
 export const runOxlintCommand = (request: {
   readonly cli: string;
@@ -107,17 +138,7 @@ export const runOxlintProcess = (
     purpose: request.purpose,
     text: runOxlintCommand({
       ...request,
-      arguments: [
-        "--format=json",
-        "--config",
-        request.config,
-        "--no-ignore",
-        "--disable-nested-config",
-        "--threads=1",
-        ...request.options,
-        "--",
-        ...request.targets,
-      ],
+      arguments: [...createOxlintProcessPrefix(request), ...request.targets],
     }),
   });
   if (output.number_of_files !== request.files.length || output.number_of_rules !== request.rules) {

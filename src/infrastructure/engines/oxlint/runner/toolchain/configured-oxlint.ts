@@ -11,14 +11,18 @@ import { createDefaultPathPort } from "../../../../node/path-port.ts";
 import { mapToShortRuleId, type SelectedOxlintRule } from "../selected-rule.ts";
 import { createMeasurementConfiguration } from "./measurement-configuration.ts";
 import {
+  createOxlintProcessPrefix,
   mapDiagnosticsToSites,
   readOxlintDiagnostics,
   runOxlintCommand,
+  windowsOxlintArgumentUnits,
+  windowsOxlintPrefixUnits,
   type OxlintSite,
 } from "./oxlint-diagnostics.ts";
 import {
   disableInspection,
   findDisableMarker,
+  OXLINT_DIRECTIVE_OPTIONS,
   type DisableDirective,
 } from "./oxlint-directives.ts";
 
@@ -150,14 +154,34 @@ const readBatchDisables = (request: BatchRequest): readonly DisableDirective[] =
       });
 };
 
-const runBatch = (request: BatchRequest): BatchObservation => {
+type BatchPrefixes = { readonly listing: readonly string[]; readonly lint: readonly string[] };
+
+const createBatchPrefixes = (
+  request: Pick<BatchRequest, "config" | "measurement">,
+): BatchPrefixes => {
+  const { config, measurement } = request;
+  const scopeArguments = ["--disable-nested-config", "--no-error-on-unmatched-pattern"];
+  return {
+    listing: ["--config", config, ...scopeArguments, "--debug=files", "--"],
+    lint: [
+      "--config",
+      measurement.kind === "raw" ? measurement.config : config,
+      ...scopeArguments,
+      ...(measurement.kind === "raw" ? ["--no-ignore"] : []),
+      "--format=json",
+      "--threads=1",
+      "--",
+    ],
+  };
+};
+
+const runBatch = (request: BatchRequest, prefixes: BatchPrefixes): BatchObservation => {
   const files = request.sources.map(({ fileName }) => fileName);
   const { measurement } = request;
   const disables = readBatchDisables(request);
-  const scopeArguments = ["--disable-nested-config", "--no-error-on-unmatched-pattern"];
   const listing = runOxlintCommand({
     ...request,
-    arguments: ["--config", request.config, ...scopeArguments, "--debug=files", "--", ...files],
+    arguments: [...prefixes.listing, ...files],
   });
   const linted = listing
     .split(/\r?\n/u)
@@ -169,16 +193,7 @@ const runBatch = (request: BatchRequest): BatchObservation => {
     purpose: measurement.kind === "raw" ? "raw-measurement" : "lint",
     text: runOxlintCommand({
       ...request,
-      arguments: [
-        "--config",
-        measurement.kind === "raw" ? measurement.config : request.config,
-        ...scopeArguments,
-        ...(measurement.kind === "raw" ? ["--no-ignore"] : []),
-        "--format=json",
-        "--threads=1",
-        "--",
-        ...linted,
-      ],
+      arguments: [...prefixes.lint, ...linted],
     }),
   });
   if (output.number_of_files !== linted.length)
@@ -192,21 +207,59 @@ const runBatch = (request: BatchRequest): BatchObservation => {
   return { linted, disables, sites: mapDiagnosticsToSites({ ...request, files, diagnostics }) };
 };
 
-const runBatches = (request: BatchRequest): BatchObservation => {
+type BatchBudget =
+  | { readonly kind: "windows"; readonly prefixUnits: number }
+  | { readonly kind: "posix" };
+
+export const createOxlintBatches = (request: {
+  readonly sources: readonly ConfiguredSource[];
+  readonly budget: BatchBudget;
+}) => {
   const batches: { readonly offset: number; readonly sources: ConfiguredSource[] }[] = [];
-  const availableLength = 12_000;
-  let length = availableLength;
+  const { budget } = request;
+  const windows = budget.kind === "windows";
+  const prefixLength = windows ? budget.prefixUnits : 0;
+  const maximumLength = windows ? 30_000 : 11_999;
+  let length = maximumLength + 1;
   request.sources.forEach((source, offset) => {
-    const size = source.fileName.length + 4;
-    if (length + size >= availableLength) {
+    const size = windows
+      ? windowsOxlintArgumentUnits(source.fileName) + 1
+      : source.fileName.length + 4;
+    if (windows && prefixLength + size > maximumLength) {
+      throw new Error("An Oxlint file operand exceeds the Windows command line budget");
+    }
+    if (length + size > maximumLength) {
       batches.push({ offset, sources: [] });
-      length = 0;
+      length = prefixLength;
     }
     batches.at(-1)?.sources.push(source);
     length += size;
   });
+  return batches;
+};
+
+const runBatches = (request: BatchRequest): BatchObservation => {
+  const prefixes = createBatchPrefixes(request);
+  const budget: BatchBudget =
+    process.platform === "win32"
+      ? {
+          kind: "windows",
+          prefixUnits: Math.max(
+            windowsOxlintPrefixUnits(request.cli, prefixes.listing),
+            windowsOxlintPrefixUnits(request.cli, prefixes.lint),
+            windowsOxlintPrefixUnits(
+              request.cli,
+              createOxlintProcessPrefix({
+                config: request.disableConfiguration,
+                options: OXLINT_DIRECTIVE_OPTIONS,
+              }),
+            ),
+          ),
+        }
+      : { kind: "posix" };
+  const batches = createOxlintBatches({ sources: request.sources, budget });
   const observed = batches.map(({ offset, sources }) => {
-    const observedBatch = runBatch({ ...request, sources });
+    const observedBatch = runBatch({ ...request, sources }, prefixes);
     return {
       ...observedBatch,
       sites: observedBatch.sites.map((site) => ({ ...site, index: site.index + offset })),
