@@ -12,11 +12,14 @@ import { mapToShortRuleId, type SelectedOxlintRule } from "../selected-rule.ts";
 import { createMeasurementConfiguration } from "./measurement-configuration.ts";
 import {
   createOxlintProcessPrefix,
+  measureWindowsOxlintArgument,
+  measureWindowsOxlintPrefix,
+  readOxlintLaunchPlatform,
+  runOxlintCommand,
+} from "./oxlint-command.ts";
+import {
   mapDiagnosticsToSites,
   readOxlintDiagnostics,
-  runOxlintCommand,
-  windowsOxlintArgumentUnits,
-  windowsOxlintPrefixUnits,
   type OxlintSite,
 } from "./oxlint-diagnostics.ts";
 import {
@@ -207,53 +210,64 @@ const runBatch = (request: BatchRequest, prefixes: BatchPrefixes): BatchObservat
   return { linted, disables, sites: mapDiagnosticsToSites({ ...request, files, diagnostics }) };
 };
 
-type BatchBudget =
-  | { readonly kind: "windows"; readonly prefixUnits: number }
-  | { readonly kind: "posix" };
+type BatchBudget = {
+  readonly initialCost: number;
+  readonly limit: number;
+  readonly measureOperand: (fileName: string) => number;
+};
+
+const createBatchBudget = (
+  request: Pick<BatchRequest, "cli" | "disableConfiguration">,
+  prefixes: BatchPrefixes,
+): BatchBudget =>
+  readOxlintLaunchPlatform() === "win32"
+    ? {
+        initialCost: Math.max(
+          measureWindowsOxlintPrefix(request.cli, prefixes.listing),
+          measureWindowsOxlintPrefix(request.cli, prefixes.lint),
+          measureWindowsOxlintPrefix(
+            request.cli,
+            createOxlintProcessPrefix({
+              config: request.disableConfiguration,
+              options: OXLINT_DIRECTIVE_OPTIONS,
+            }),
+          ),
+        ),
+        limit: 30_000,
+        measureOperand: (fileName) => measureWindowsOxlintArgument(fileName) + 1,
+      }
+    : {
+        initialCost: 0,
+        limit: 12_000 - 1,
+        measureOperand: (fileName) => fileName.length + 4,
+      };
+
+type OxlintBatch = { readonly offset: number; readonly sources: ConfiguredSource[] };
 
 const createOxlintBatches = (request: {
   readonly sources: readonly ConfiguredSource[];
   readonly budget: BatchBudget;
 }) => {
-  const batches: { readonly offset: number; readonly sources: ConfiguredSource[] }[] = [];
   const { budget } = request;
-  const windows = budget.kind === "windows";
-  const prefixLength = windows ? budget.prefixUnits : 0;
-  const maximumLength = windows ? 30_000 : 11_999;
-  let length = maximumLength + 1;
+  const batches: OxlintBatch[] = [];
+  let batch: OxlintBatch | undefined;
+  let cost = budget.initialCost;
   request.sources.forEach((source, offset) => {
-    const size = windows
-      ? windowsOxlintArgumentUnits(source.fileName) + 1
-      : source.fileName.length + 4;
-    if (length + size > maximumLength) {
-      batches.push({ offset, sources: [] });
-      length = prefixLength;
+    const operandCost = budget.measureOperand(source.fileName);
+    if (batch === undefined || cost + operandCost > budget.limit) {
+      batch = { offset, sources: [] };
+      batches.push(batch);
+      cost = budget.initialCost;
     }
-    batches.at(-1)?.sources.push(source);
-    length += size;
+    batch.sources.push(source);
+    cost += operandCost;
   });
   return batches;
 };
 
 const runBatches = (request: BatchRequest): BatchObservation => {
   const prefixes = createBatchPrefixes(request);
-  const budget: BatchBudget =
-    process.platform === "win32"
-      ? {
-          kind: "windows",
-          prefixUnits: Math.max(
-            windowsOxlintPrefixUnits(request.cli, prefixes.listing),
-            windowsOxlintPrefixUnits(request.cli, prefixes.lint),
-            windowsOxlintPrefixUnits(
-              request.cli,
-              createOxlintProcessPrefix({
-                config: request.disableConfiguration,
-                options: OXLINT_DIRECTIVE_OPTIONS,
-              }),
-            ),
-          ),
-        }
-      : { kind: "posix" };
+  const budget = createBatchBudget(request, prefixes);
   const batches = createOxlintBatches({ sources: request.sources, budget });
   const observed = batches.map(({ offset, sources }) => {
     const observedBatch = runBatch({ ...request, sources }, prefixes);

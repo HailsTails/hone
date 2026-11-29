@@ -1,6 +1,52 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { readEffectiveChecks } from "./configured-oxlint.ts";
+import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
+import { readEffectiveChecks, runConfiguredOxlint } from "./configured-oxlint.ts";
+import * as command from "./oxlint-command.ts";
+
+afterEach(() => vi.restoreAllMocks());
+
+describe("runConfiguredOxlint", () => {
+  it("splits a Windows batch when quoting takes it over the target", () => {
+    const folder = absolutePathSchema.parse(import.meta.dirname);
+    const effective =
+      '{"overrides":[{"files":["**/*.ts"],"rules":{"typescript/no-explicit-any":"error"}}]}';
+    const clean = '{"diagnostics":[],"number_of_files":1,"number_of_rules":1}';
+    vi.spyOn(command, "readOxlintLaunchPlatform").mockReturnValue("win32");
+    vi.spyOn(command, "measureWindowsOxlintPrefix")
+      .mockReturnValueOnce(29_984)
+      .mockReturnValueOnce(29_985)
+      .mockReturnValueOnce(29_986);
+    const run = vi
+      .spyOn(command, "runOxlintCommand")
+      .mockReturnValueOnce(effective)
+      .mockReturnValueOnce(effective)
+      .mockReturnValueOnce("a b.ts")
+      .mockReturnValueOnce(clean)
+      .mockReturnValueOnce("ab.ts")
+      .mockReturnValueOnce(clean);
+
+    const observed = runConfiguredOxlint({
+      folder,
+      repoRoot: folder,
+      cli: "oxlint",
+      config: "adopted.json",
+      projection: "projected.json",
+      disableConfiguration: "disable-inspection.json",
+      rules: [{ kind: "native", id: "typescript/no-explicit-any", options: [] }],
+      sources: [
+        { fileName: "a b.ts", source: "" },
+        { fileName: "ab.ts", source: "" },
+      ],
+    });
+
+    expect(observed).toEqual({
+      outcome: "ok",
+      value: { state: "included", linted: ["a b.ts", "ab.ts"], sites: [], disables: [] },
+    });
+    expect(run).toHaveBeenCalledTimes(6);
+  });
+});
 
 describe("readEffectiveChecks", () => {
   it("preserves selected override order and ignores unrelated rules and plugins", () => {
