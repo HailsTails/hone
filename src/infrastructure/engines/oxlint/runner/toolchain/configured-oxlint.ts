@@ -211,7 +211,7 @@ type BatchBudget =
   | { readonly kind: "windows"; readonly prefixUnits: number }
   | { readonly kind: "posix" };
 
-export const createOxlintBatches = (request: {
+const createOxlintBatches = (request: {
   readonly sources: readonly ConfiguredSource[];
   readonly budget: BatchBudget;
 }) => {
@@ -225,9 +225,6 @@ export const createOxlintBatches = (request: {
     const size = windows
       ? windowsOxlintArgumentUnits(source.fileName) + 1
       : source.fileName.length + 4;
-    if (windows && prefixLength + size > maximumLength) {
-      throw new Error("An Oxlint file operand exceeds the Windows command line budget");
-    }
     if (length + size > maximumLength) {
       batches.push({ offset, sources: [] });
       length = prefixLength;
