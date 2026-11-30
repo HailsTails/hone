@@ -1,18 +1,7 @@
 import { z } from "zod";
 
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
-import { createDefaultExecutionPort } from "../../../../node/process/execution-port.ts";
-
-const execution = createDefaultExecutionPort({
-  policy: {
-    executable: process.execPath,
-    environment: ({ ambient }) => ambient,
-    timeoutMilliseconds: undefined,
-    maximumOutputBytes: 64 * 1024 * 1024,
-    stdout: "captured",
-    replyPipe: "none",
-  },
-});
+import { createOxlintProcessPrefix, runOxlintCommand } from "./oxlint-command.ts";
 
 const spanSchema = z.object({
   offset: z.number().int().nonnegative(),
@@ -48,23 +37,6 @@ export type OxlintInvocation = {
   readonly config: string;
   readonly targets: readonly string[];
   readonly files: readonly string[];
-};
-
-export const runOxlintCommand = (request: {
-  readonly cli: string;
-  readonly folder: AbsolutePath;
-  readonly arguments: readonly string[];
-}): string => {
-  const executed = execution.run({
-    arguments: [request.cli, ...request.arguments],
-    cwd: request.folder,
-  });
-  if (executed.outcome === "failed") throw new Error(executed.error.detail);
-  const { status, stdout, stderr } = executed.value;
-  if (status !== 0 && (status !== 1 || stdout.trim() === "")) {
-    throw new Error(stderr.trim() || stdout.trim() || `Oxlint exited with status ${status}`);
-  }
-  return stdout;
 };
 
 type DiagnosticPurpose = "lint" | "raw-measurement" | "directive-discovery";
@@ -107,17 +79,7 @@ export const runOxlintProcess = (
     purpose: request.purpose,
     text: runOxlintCommand({
       ...request,
-      arguments: [
-        "--format=json",
-        "--config",
-        request.config,
-        "--no-ignore",
-        "--disable-nested-config",
-        "--threads=1",
-        ...request.options,
-        "--",
-        ...request.targets,
-      ],
+      arguments: [...createOxlintProcessPrefix(request), ...request.targets],
     }),
   });
   if (output.number_of_files !== request.files.length || output.number_of_rules !== request.rules) {

@@ -11,14 +11,21 @@ import { createDefaultPathPort } from "../../../../node/path-port.ts";
 import { mapToShortRuleId, type SelectedOxlintRule } from "../selected-rule.ts";
 import { createMeasurementConfiguration } from "./measurement-configuration.ts";
 import {
+  createOxlintProcessPrefix,
+  measureWindowsOxlintArgument,
+  measureWindowsOxlintPrefix,
+  readOxlintLaunchPlatform,
+  runOxlintCommand,
+} from "./oxlint-command.ts";
+import {
   mapDiagnosticsToSites,
   readOxlintDiagnostics,
-  runOxlintCommand,
   type OxlintSite,
 } from "./oxlint-diagnostics.ts";
 import {
   disableInspection,
   findDisableMarker,
+  OXLINT_DIRECTIVE_OPTIONS,
   type DisableDirective,
 } from "./oxlint-directives.ts";
 
@@ -150,14 +157,34 @@ const readBatchDisables = (request: BatchRequest): readonly DisableDirective[] =
       });
 };
 
-const runBatch = (request: BatchRequest): BatchObservation => {
+type BatchPrefixes = { readonly listing: readonly string[]; readonly lint: readonly string[] };
+
+const createBatchPrefixes = (
+  request: Pick<BatchRequest, "config" | "measurement">,
+): BatchPrefixes => {
+  const { config, measurement } = request;
+  const scopeArguments = ["--disable-nested-config", "--no-error-on-unmatched-pattern"];
+  return {
+    listing: ["--config", config, ...scopeArguments, "--debug=files", "--"],
+    lint: [
+      "--config",
+      measurement.kind === "raw" ? measurement.config : config,
+      ...scopeArguments,
+      ...(measurement.kind === "raw" ? ["--no-ignore"] : []),
+      "--format=json",
+      "--threads=1",
+      "--",
+    ],
+  };
+};
+
+const runBatch = (request: BatchRequest, prefixes: BatchPrefixes): BatchObservation => {
   const files = request.sources.map(({ fileName }) => fileName);
   const { measurement } = request;
   const disables = readBatchDisables(request);
-  const scopeArguments = ["--disable-nested-config", "--no-error-on-unmatched-pattern"];
   const listing = runOxlintCommand({
     ...request,
-    arguments: ["--config", request.config, ...scopeArguments, "--debug=files", "--", ...files],
+    arguments: [...prefixes.listing, ...files],
   });
   const linted = listing
     .split(/\r?\n/u)
@@ -169,16 +196,7 @@ const runBatch = (request: BatchRequest): BatchObservation => {
     purpose: measurement.kind === "raw" ? "raw-measurement" : "lint",
     text: runOxlintCommand({
       ...request,
-      arguments: [
-        "--config",
-        measurement.kind === "raw" ? measurement.config : request.config,
-        ...scopeArguments,
-        ...(measurement.kind === "raw" ? ["--no-ignore"] : []),
-        "--format=json",
-        "--threads=1",
-        "--",
-        ...linted,
-      ],
+      arguments: [...prefixes.lint, ...linted],
     }),
   });
   if (output.number_of_files !== linted.length)
@@ -192,21 +210,67 @@ const runBatch = (request: BatchRequest): BatchObservation => {
   return { linted, disables, sites: mapDiagnosticsToSites({ ...request, files, diagnostics }) };
 };
 
-const runBatches = (request: BatchRequest): BatchObservation => {
-  const batches: { readonly offset: number; readonly sources: ConfiguredSource[] }[] = [];
-  const availableLength = 12_000;
-  let length = availableLength;
+type BatchBudget = {
+  readonly initialCost: number;
+  readonly limit: number;
+  readonly measureOperand: (fileName: string) => number;
+};
+
+const createBatchBudget = (
+  request: Pick<BatchRequest, "cli" | "disableConfiguration">,
+  prefixes: BatchPrefixes,
+): BatchBudget =>
+  readOxlintLaunchPlatform() === "win32"
+    ? {
+        initialCost: Math.max(
+          measureWindowsOxlintPrefix(request.cli, prefixes.listing),
+          measureWindowsOxlintPrefix(request.cli, prefixes.lint),
+          measureWindowsOxlintPrefix(
+            request.cli,
+            createOxlintProcessPrefix({
+              config: request.disableConfiguration,
+              options: OXLINT_DIRECTIVE_OPTIONS,
+            }),
+          ),
+        ),
+        limit: 30_000,
+        measureOperand: (fileName) => measureWindowsOxlintArgument(fileName) + 1,
+      }
+    : {
+        initialCost: 0,
+        limit: 12_000 - 1,
+        measureOperand: (fileName) => fileName.length + 4,
+      };
+
+type OxlintBatch = { readonly offset: number; readonly sources: ConfiguredSource[] };
+
+const createOxlintBatches = (request: {
+  readonly sources: readonly ConfiguredSource[];
+  readonly budget: BatchBudget;
+}) => {
+  const { budget } = request;
+  const batches: OxlintBatch[] = [];
+  let batch: OxlintBatch | undefined;
+  let cost = budget.initialCost;
   request.sources.forEach((source, offset) => {
-    const size = source.fileName.length + 4;
-    if (length + size >= availableLength) {
-      batches.push({ offset, sources: [] });
-      length = 0;
+    const operandCost = budget.measureOperand(source.fileName);
+    if (batch === undefined || cost + operandCost > budget.limit) {
+      batch = { offset, sources: [] };
+      batches.push(batch);
+      cost = budget.initialCost;
     }
-    batches.at(-1)?.sources.push(source);
-    length += size;
+    batch.sources.push(source);
+    cost += operandCost;
   });
+  return batches;
+};
+
+const runBatches = (request: BatchRequest): BatchObservation => {
+  const prefixes = createBatchPrefixes(request);
+  const budget = createBatchBudget(request, prefixes);
+  const batches = createOxlintBatches({ sources: request.sources, budget });
   const observed = batches.map(({ offset, sources }) => {
-    const observedBatch = runBatch({ ...request, sources });
+    const observedBatch = runBatch({ ...request, sources }, prefixes);
     return {
       ...observedBatch,
       sites: observedBatch.sites.map((site) => ({ ...site, index: site.index + offset })),
