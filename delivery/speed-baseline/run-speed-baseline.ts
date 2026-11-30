@@ -37,7 +37,7 @@ export const runSpeedBaseline = (request: {
 }): SpeedBaselineOutcome => {
   const read = request.ports.arguments.read();
   if (read.outcome === "failed") return { kind: "usage-refused", refusal: read.error };
-  const { repo, mode } = read.value;
+  const { repo, mode, targetBaseRevision } = read.value;
   const { phases, configuration } = request;
   const preparation = phases.prepare({ repo, mode, revision: configuration.baselineRevision });
   if (preparation.prepared.outcome === "failed") {
@@ -52,7 +52,7 @@ export const runSpeedBaseline = (request: {
     repo,
     installs,
     tree,
-    baseRevision: configuration.targetBaseRevision,
+    baseRevision: targetBaseRevision,
     pairCount: configuration.pairCount,
   });
   const removed = phases.cleanUp({ repo, ...made });

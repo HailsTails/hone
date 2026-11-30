@@ -6,6 +6,7 @@ export type SpeedBaselineMode = "compare" | "calibrate";
 export type SpeedBaselineArguments = {
   readonly repo: AbsolutePath;
   readonly mode: SpeedBaselineMode;
+  readonly targetBaseRevision: string;
 };
 
 export type SpeedBaselineUsageRefusal = {
