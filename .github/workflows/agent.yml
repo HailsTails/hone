@@ -13,7 +13,10 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  ANTHROPIC_API: https://api.anthropic.com/v1
+  ANTHROPIC_FEDERATION_RULE_ID: fdrl_011Acyb9NaZQ1aXZMKSszWY2
+  ANTHROPIC_ORGANIZATION_ID: 6273dd14-3343-4014-bdb2-e4c1435f2215
+  ANTHROPIC_SERVICE_ACCOUNT_ID: svac_01Qwv8Z44uiXuAEuUDVY6dBY
+  ANTHROPIC_WORKSPACE_ID: wrkspc_01RrXstUv9L81ncYgjURbDnB
   ANTHROPIC_VERSION: 2026-10-21
   ANTHROPIC_BETA: managed-agents-2026-04-01
   BUDGET_CENTS: '1500'
@@ -28,7 +31,8 @@ jobs:
   agent:
     name: Managed agent
     if: >-
-      (github.event_name == 'issues' &&
+      github.repository == 'HailsTails/hone' && github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'issues' &&
         contains(fromJSON('["claude", "claude-triage"]'), github.event.label.name) &&
         (github.event.sender.login == github.repository_owner || github.event.sender.login == 'rin-author[bot]')) ||
       (github.event_name == 'pull_request_target' &&
@@ -37,10 +41,11 @@ jobs:
           (github.event.action == 'opened' ||
             github.event.action == 'ready_for_review' ||
             (github.event.action == 'synchronize' && startsWith(github.event.pull_request.head.ref, 'agent/issue-')))) ||
-          (github.event.action == 'labeled' && github.event.label.name == 'claude-review' && github.event.sender.login == github.repository_owner)))
+          (github.event.action == 'labeled' && github.event.label.name == 'claude-review' && github.event.sender.login == github.repository_owner))))
     runs-on: ubuntu-24.04
     timeout-minutes: 60
-    permissions: {}
+    permissions:
+      id-token: write
     defaults:
       run:
         shell: bash
@@ -56,10 +61,17 @@ jobs:
           permission-pull-requests: read
           permission-issues: read
 
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          repository: HailsTails/hone
+          ref: ${{ github.workflow_sha }}
+          token: ${{ steps.push-token.outputs.token }}
+          persist-credentials: false
+          sparse-checkout: delivery/managed-agent
+
       - name: Start the session
         id: session
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           PUSH_TOKEN: ${{ steps.push-token.outputs.token }}
           GH_TOKEN: ${{ steps.push-token.outputs.token }}
           REPOSITORY_URL: ${{ github.event.repository.html_url }}
@@ -68,27 +80,10 @@ jobs:
           BODY: ${{ github.event.issue.body || github.event.pull_request.body }}
         run: |
           set -euo pipefail
-          anthropic() {
-            local response
-            response=$(curl -sS --fail-with-body "$ANTHROPIC_API/$1" \
-              -H "x-api-key: $ANTHROPIC_API_KEY" \
-              -H "anthropic-version: $ANTHROPIC_VERSION" \
-              -H "anthropic-beta: $ANTHROPIC_BETA" \
-              -H "content-type: application/json" \
-              --data-binary @-) || { echo "POST $1 failed: $response" >&2; return 1; }
-            echo "$response"
-          }
-          anthropic_get() {
-            local response
-            response=$(curl -sS --fail-with-body "$ANTHROPIC_API/$1" \
-              -H "x-api-key: $ANTHROPIC_API_KEY" \
-              -H "anthropic-version: $ANTHROPIC_VERSION" \
-              -H "anthropic-beta: $ANTHROPIC_BETA") || { echo "GET $1 failed: $response" >&2; return 1; }
-            echo "$response"
-          }
+          source delivery/managed-agent/anthropic-request.sh
           resource_id() {
             local id
-            id=$(anthropic_get "$1" | jq -r --arg name "$2" '[.data[] | select(.name == $name and .archived_at == null)] | first | .id // empty')
+            id=$(jq -r --arg name "$2" '[.data[] | select(.name == $name and .archived_at == null)] | first | .id // empty' <<< "$anthropic_response")
             [ -n "$id" ] || { echo "No active $1 named $2: run the Agent definitions workflow" >&2; return 1; }
             echo "$id"
           }
@@ -113,9 +108,11 @@ jobs:
             claude-triage) agent_name="Hone triager"; kind=Issue; run_note="" ;;
             claude-review) agent_name="Hone reviewer"; kind="Pull request"; run_note="Its branch $CHECKOUT_BRANCH is checked out." ;;
           esac
+          anthropic_get agents
           agent_id=$(resource_id agents "$agent_name")
+          anthropic_get environments
           environment_id=$(resource_id environments hone)
-          session_id=$(jq -n \
+          payload=$(jq -n \
             --arg agent "$agent_id" --arg environment "$environment_id" \
             --arg url "$REPOSITORY_URL" --arg mount "$workspace" --arg token "$PUSH_TOKEN" \
             --arg branch "$checkout" --arg budget "$BUDGET_CENTS" \
@@ -126,28 +123,22 @@ jobs:
               resources: [{type: "github_repository", url: $url, mount_path: $mount, authorization_token: $token, checkout: {type: "branch", name: $branch}}],
               budget: {type: "limit", max_list_cost: {amount: $budget, currency: "USD"}},
               initial_events: [{type: "user.message", content: [{type: "text", text: ($kind + " #" + $number + ": " + $title + "\n\n" + $body + (if $note == "" then "" else "\n\n" + $note end))}]}]
-            }' \
-            | anthropic sessions | jq -r .id)
+            }')
+          anthropic_start <<< "$payload"
+          session_id=$(jq -er '.id | strings | select(test("^[A-Za-z0-9_-]+$"))' <<< "$anthropic_response")
           echo "session_id=$session_id" >> "$GITHUB_OUTPUT"
 
       - name: Wait for the session to finish
         id: outcome
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           SESSION_ID: ${{ steps.session.outputs.session_id }}
         run: |
           set -euo pipefail
-          anthropic_get() {
-            local response
-            response=$(curl -sS --fail-with-body "$ANTHROPIC_API/$1" \
-              -H "x-api-key: $ANTHROPIC_API_KEY" \
-              -H "anthropic-version: $ANTHROPIC_VERSION" \
-              -H "anthropic-beta: $ANTHROPIC_BETA") || { echo "GET $1 failed: $response" >&2; return 1; }
-            echo "$response"
-          }
+          source delivery/managed-agent/anthropic-request.sh
           deadline=$((SECONDS + 50 * 60))
           while :; do
-            session=$(anthropic_get "sessions/$SESSION_ID")
+            anthropic_get "sessions/$SESSION_ID"
+            session=$anthropic_response
             status=$(jq -r .status <<<"$session")
             case "$status" in
               running|rescheduling) ;;
@@ -160,9 +151,9 @@ jobs:
           : > "$events"
           page=""
           while :; do
-            anthropic_get "sessions/$SESSION_ID/events${page:+?page=$page}" > "$RUNNER_TEMP/page.json"
-            jq -c '.data[]' "$RUNNER_TEMP/page.json" >> "$events"
-            page=$(jq -r '.next_page // empty' "$RUNNER_TEMP/page.json")
+            anthropic_get "sessions/$SESSION_ID/events" "$page"
+            jq -c '.data[]' <<< "$anthropic_response" >> "$events"
+            page=$(jq -r '.next_page // empty' <<< "$anthropic_response")
             [ -n "$page" ] || break
           done
           jq -rs '[.[] | select(.type == "agent.message")] | last // {} | [.content[]? | select(.type == "text") | .text] | join("\n")' "$events" > "$RUNNER_TEMP/summary.md"
@@ -251,4 +242,3 @@ jobs:
               gh pr comment "$NUMBER" --body "Handed back to the builder on #$issue to address this review (follow-up $((handbacks + 1)) of $HANDBACK_LIMIT)."
             fi
           fi
-
