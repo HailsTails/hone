@@ -19,6 +19,7 @@
     "typecheck": "pnpm run typecheck:eslint-9 && pnpm run typecheck:eslint-10",
     "format": "oxfmt && oxfmt",
     "test": "vitest run --config vitest.config.ts",
+    "test:managed-agent-auth": "bash delivery/managed-agent/anthropic-request.test.sh",
     "check": "pnpm run typecheck && oxfmt --check && vitest run --config vitest.config.ts",
     "self-check": "node delivery/self-check/self-check.ts check --repo .",
     "install-proof": "node delivery/install-proof/install-proof.ts",
