@@ -104,7 +104,10 @@ const unreadableScriptExceptions = <Subject extends RuleSubject>(request: {
   request.scan.unreadableScripts.flatMap((unreadable) =>
     unreadable.exceptions.map((exception): TrackedException<Subject> => ({
       ...exception,
-      cause: { kind: "unreadable", command: unreadable.command },
+      cause:
+        unreadable.form === "shell-syntax"
+          ? { kind: "unreadable", command: unreadable.command }
+          : { kind: "unreadable-form", command: unreadable.command, form: unreadable.form },
     })),
   );
 

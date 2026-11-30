@@ -11,10 +11,6 @@
     },
     {
       "answers": "text-past-its-reader#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/native-exceptions/package-script-scanner.test.ts"
-    },
-    {
-      "answers": "text-past-its-reader#test-body",
       "file": "src/infrastructure/engines/eslint/runner/native-exceptions/suppressions-scanner.test.ts"
     },
     {

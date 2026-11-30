@@ -1,9 +1,17 @@
-import type { ScriptOptionCause } from "../../../domain/runner/runner-result-types.ts";
+import type {
+  ScriptOptionCause,
+  UnreadableScriptForm,
+} from "../../../domain/runner/runner-result-types.ts";
 import { quoted } from "../printed-text.ts";
 
 export type ScriptOptionAdvice = { readonly problem: string; readonly fix: string };
 
 const UNJUDGED_OPTION = "so Hone cannot tell what the option does to the files under check";
+
+const UNREADABLE_FORM: Readonly<Record<UnreadableScriptForm, string>> = {
+  "here-document": "a heredoc",
+  "command-substitution": "command substitution",
+};
 
 export const scriptOptionAdviceOf = (request: {
   readonly cause: ScriptOptionCause;
@@ -26,9 +34,13 @@ export const scriptOptionAdviceOf = (request: {
         fix: `put only package runners and NAME=value settings before ${cause.command}`,
       };
     case "unreadable":
+    case "unreadable-form": {
+      const form =
+        cause.kind === "unreadable" ? "unreadable shell syntax" : UNREADABLE_FORM[cause.form];
       return {
-        problem: `a quote in the script has no partner, so Hone cannot read what the script passes to ${cause.command} or tell what that does to the files under check`,
-        fix: "pair every quote in the script",
+        problem: `the script uses ${form}, so Hone cannot read what the script passes to ${cause.command} or tell what that does to the files under check`,
+        fix: "rewrite the script without that form",
       };
+    }
   }
 };

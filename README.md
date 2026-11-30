@@ -214,7 +214,7 @@ Hone's tests cover each supported platform's ordinary paths and drives, and a co
 - `.d.mts` and `.d.cts` declaration files are not handled separately from other sources.
 - Columns reported on lines holding non-ASCII text.
 - Lint scripts are read with a simple shell tokenizer, so unusual quoting or a `cd` before `eslint` is not interpreted.
-- A script whose quotes do not pair as `sh` reads them, such as `echo don't stop`, is passed over when nothing in it names `eslint`. One that names `eslint` is listed as an unreadable `command-line-option` on every selected ESLint clause, since Hone cannot tell what it passes to ESLint.
+- Hone reads POSIX quotes, escapes, comments and the script passed to `sh -c`. It recognises `eslint`, `eslint.js`, `eslint.cmd` and `eslint_d`, including launcher paths with either separator. It reports a script naming ESLint as unreadable when that script uses a heredoc, `$(...)`, or shell syntax it cannot read. Rewrite the script without the form named in the report.
 - Detection reads an ESLint 9 run started from inside a package, or given the lookup flag through the environment or a task runner, as a root-only run; set `eslintConfigLookup` in `hone.config.json` for those repositories.
 - Team ESLint configs that imitate projection block names, register a second copy of the plugin, or use processors are not exercised.
 - A byte-order mark at the start of `hone.config.json` or a file under `hone-records`; save them without one.

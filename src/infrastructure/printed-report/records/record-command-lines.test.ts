@@ -200,9 +200,12 @@ const OUTCOME_LINES: readonly (readonly [DebtOutcome, string])[] = [
     {
       ...SITE,
       effect: "unrecordable",
-      because: { kind: "command-line-option", cause: { kind: "unreadable", command: "eslint" } },
+      because: {
+        kind: "command-line-option",
+        cause: { kind: "unreadable", command: "eslint" },
+      },
     },
-    "date-used-directly#clock-sources unrecordable src/orders/charge-order.ts: a quote in the script has no partner, so Hone cannot read what the script passes to eslint or tell what that does to the files under check; pair every quote in the script",
+    "date-used-directly#clock-sources unrecordable src/orders/charge-order.ts: the script uses unreadable shell syntax, so Hone cannot read what the script passes to eslint or tell what that does to the files under check; rewrite the script without that form",
   ],
   [
     { ...SITE, effect: "unrecordable", because: { kind: "config-override" } },
