@@ -192,16 +192,12 @@ Whether code of ours may use a built-in or a library directly, as the principles
 | `console` | Only through a port passed in | Effects |
 | `Date.now()` in `chargeOrder` | No: it depends on more than its arguments, and dating is another unit's decision | Boundary, One place, Tests |
 | An HTTP client, or our own wrapper of one, imported | No: a port passed in | Boundary |
-| `Intl.NumberFormat` | No: depends on the runtime's locale data | Boundary |
-| `structuredClone`, `Math`, `Map`, `URL` | Direct in business logic; never to compute a test's expectation | Boundary, Tests |
-| `JSON.parse`, `isValidIBAN` | Direct, no wrapper, in the adapter | Leak |
+| `JSON.parse` | Direct, no wrapper, in the adapter | Leak |
 | `z.infer` as a business-logic type | No: not our own type, and an outside dependency's type in a signature | Leak, Boundary, Language |
-| `addBusinessDays` from a library | No: the decision is not made by a unit of ours | One place |
-| `decimal.js` for integer cents | No: the record cannot say why native was not enough | Outside risk |
 | `neverthrow`, `ts-pattern`, `fp-ts`, `type-fest` | No | Language, Outside risk |
 | lodash | No | named ban |
 
-Quoted reasons: "json and Zod indicate a boundary about external behaviour. Same with clock. Math and map are deterministic logic." "Math and map are deterministic logic. Banned in tests." "Zod is the wire. We can use infer to create a native type we then use on an adapter to create our domain object." "For of mutates by its nature. It doesn't return. It's state holding required or side effect based." "no for of, use functional paradigms and avoid mutation, this solution is rejected" "Lodash is banned. Personal rule."
+Quoted reasons: "json and Zod indicate a boundary about external behaviour. Same with clock." "Zod is the wire. We can use infer to create a native type we then use on an adapter to create our domain object." "For of mutates by its nature. It doesn't return. It's state holding required or side effect based." "no for of, use functional paradigms and avoid mutation, this solution is rejected" "Lodash is banned. Personal rule."
 
 ## Symptoms
 
