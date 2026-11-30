@@ -161,6 +161,7 @@ const ESLINT_CHECK: ProofAction = {
 authored-class-or-this#class-keyword eslint src/kept.ts:1:7 export class Kept {} symptom: authored-class-or-this (node_modules/@hailstails/hone/rules/typescript/symptoms.md#authored-class-or-this) may indicate: no-hidden-effects, one-reason-per-module, declared-not-asserted
 symptoms (1)
 ${CLASS_SYMPTOM}
+findings for authored-class-or-this#class-keyword: 1
 verdict: fail
 `,
   },
@@ -234,6 +235,7 @@ assessment (1)
 forfeiture elsewhere: 1 debt record not checked for forfeiture in this run
 symptoms (1)
 unit-without-a-running-test: Unit without a running test. May indicate: gives each unit its test → Tested where it's owned. The breach usually sits in the missing test. Recipe: Companion test file. Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#unit-without-a-running-test
+findings for unit-without-a-running-test#companion-test-file: 1
 verdict: fail (partial assessment)
 `,
     },
@@ -266,6 +268,7 @@ assessment (1)
 forfeiture elsewhere: 1 debt record not checked for forfeiture in this run
 symptoms (1)
 ${CLASS_SYMPTOM}
+findings for authored-class-or-this#class-keyword: 1
 verdict: fail (partial assessment)
 `;
 

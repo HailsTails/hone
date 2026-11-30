@@ -1,4 +1,6 @@
 import type { ShownPathOf } from "../../application/ports/installation/shown-path-of.ts";
+import type { CheckAddressText } from "../../domain/language-layer/check-address-text.ts";
+import { qualifiedAddressOf } from "../../domain/language-layer/check-address.ts";
 import type { SymptomCatalogue } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { DebtComparisonIssue } from "../../domain/records/answering/debt-comparison.ts";
 import {
@@ -206,5 +208,14 @@ const renderDebtComparison = ({ report, output }: RunReportRequest): string => {
     : `${heading}${issues.map((issue) => `${mapDebtIssueToLine(issue)}\n`).join("")}`;
 };
 
+const renderFindingCounts = ({ report }: Pick<RunReportRequest, "report">): string => {
+  const counts = new Map<CheckAddressText, number>();
+  report.findings.forEach(({ check, ruleSet }) => {
+    const address = qualifiedAddressOf({ ruleSet, address: check });
+    counts.set(address, (counts.get(address) ?? 0) + 1);
+  });
+  return [...counts].map(([address, count]) => `findings for ${address}: ${count}\n`).join("");
+};
+
 export const renderRunReportText = (request: RunReportRequest): string =>
-  `${renderRunSectionsText(request)}${verdictLine(request)}\n`;
+  `${renderRunSectionsText(request)}${renderFindingCounts(request)}${verdictLine(request)}\n`;

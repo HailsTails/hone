@@ -199,7 +199,8 @@ claimed-type#unlisted-cast-site walker inline-disable src/directive.ts:1 // @ts-
 assessment (1)
 forfeiture elsewhere: 0 debt records not checked for forfeiture in this run
 symptoms (1)
-${classSymptomText(request)}verdict: fail (partial assessment)
+${classSymptomText(request)}findings for authored-class-or-this#class-keyword: 2
+verdict: fail (partial assessment)
 `;
 
 const OVERRIDE_DETAIL =
@@ -356,7 +357,8 @@ ${hiddenFindings(request)}unrecorded (2)
 ${HIDDEN_UNRECORDED}assessment (1)
 forfeiture elsewhere: 0 debt records not checked for forfeiture in this run
 symptoms (1)
-${classSymptomText(request)}verdict: fail (partial assessment)
+${classSymptomText(request)}findings for authored-class-or-this#class-keyword: 2
+verdict: fail (partial assessment)
 `;
 
 const IGNORE_DETAIL =
@@ -416,7 +418,8 @@ authored-class-or-this#class-keyword eslint src/vendor-b.ts:1:7 export class Kep
 unrecorded (1)
 authored-class-or-this#class-keyword eslint ignore src/vendor-b.ts
 symptoms (1)
-${classSymptomText(request)}verdict: fail
+${classSymptomText(request)}findings for authored-class-or-this#class-keyword: 1
+verdict: fail
 `;
 
 const EXCLUDED_FILES = [
