@@ -3,6 +3,7 @@ import { editionReaches } from "../../../../../domain/rule-set/edition-reach.ts"
 import { builtInImportOf } from "../../runner/pieces/node-built-in-import.ts";
 import { sourceValueLookupOf } from "../../runner/pieces/source-bindings.ts";
 import { typeScriptSourceEligibility } from "../../runner/pieces/source-scope.ts";
+import { joinSnippetLines } from "../../runner/pieces/source-snippet.ts";
 import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 import type { SyntaxApi, SyntaxNode } from "../../runner/toolchain/typescript-parse.ts";
 
@@ -130,7 +131,7 @@ export const check: WalkerPiece = {
                     const use = existingUse ?? unboundDialogOf({ syntaxApi, node, declarationsOf });
                     if (use === undefined) return;
                     const anchor = anchorAt({ position: use.getStart(sourceFile) });
-                    const snippet = use.getText(sourceFile).replace(/\r?\n/g, " ");
+                    const snippet = joinSnippetLines(use.getText(sourceFile));
                     hits.push(
                       ...active.map(({ address }) => ({ check: address, anchor, snippet })),
                     );

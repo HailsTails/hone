@@ -195,13 +195,13 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     {
       name: "a module-level computing call",
       source: "r.map(f);\r\n",
-      snippet: "r.map(f);\r ",
+      snippet: "r.map(f); ",
       form: "a-method-that-computes-a-value",
     },
     {
       name: "a module-level mutating call",
       source: "r.push(1);\r\n",
-      snippet: "r.push(1);\r ",
+      snippet: "r.push(1); ",
       form: "a-method-that-mutates",
     },
   ])("emits $form for $name", async ({ source, snippet, form }) => {
@@ -421,7 +421,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
       {
         check: ADDRESS,
         anchor: { line: 1, column: 10 },
-        snippet: "s.filter(f));\r ",
+        snippet: "s.filter(f)); ",
         remedy: expect.objectContaining({ form: "a-method-that-picks-or-tests-an-element" }),
       },
     ]);
