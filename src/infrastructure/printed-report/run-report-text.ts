@@ -207,10 +207,9 @@ const renderDebtComparison = ({ report, output }: RunReportRequest): string => {
     : `${heading}${issues.map((issue) => `${mapDebtIssueToLine(issue)}\n`).join("")}`;
 };
 
-const renderFindingCounts = (request: { readonly report: RunReport }): string =>
-  countFindingsByCheck(request.report)
-    .map(({ check, count }) => `findings for ${check}: ${count}\n`)
-    .join("");
-
-export const renderRunReportText = (request: RunReportRequest): string =>
-  `${renderRunSectionsText(request)}${renderFindingCounts(request)}${verdictLine(request)}\n`;
+export const renderRunReportText = (request: RunReportRequest): string => {
+  const sections = renderRunSectionsText(request);
+  const counts = countFindingsByCheck({ findings: request.report.findings });
+  const countLines = counts.map(({ check, count }) => `findings for ${check}: ${count}\n`).join("");
+  return `${sections}${countLines}${verdictLine(request)}\n`;
+};
