@@ -1,9 +1,8 @@
 import type { ShownPathOf } from "../../application/ports/installation/shown-path-of.ts";
-import type { CheckAddressText } from "../../domain/language-layer/check-address-text.ts";
-import { qualifiedAddressOf } from "../../domain/language-layer/check-address.ts";
 import type { SymptomCatalogue } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { DebtComparisonIssue } from "../../domain/records/answering/debt-comparison.ts";
 import {
+  countFindingsByCheck,
   RUN_SECTION_NAMES,
   type RunSectionName,
   runSectionRoleOf,
@@ -208,14 +207,10 @@ const renderDebtComparison = ({ report, output }: RunReportRequest): string => {
     : `${heading}${issues.map((issue) => `${mapDebtIssueToLine(issue)}\n`).join("")}`;
 };
 
-const renderFindingCounts = ({ report }: Pick<RunReportRequest, "report">): string => {
-  const counts = new Map<CheckAddressText, number>();
-  report.findings.forEach(({ check, ruleSet }) => {
-    const address = qualifiedAddressOf({ ruleSet, address: check });
-    counts.set(address, (counts.get(address) ?? 0) + 1);
-  });
-  return [...counts].map(([address, count]) => `findings for ${address}: ${count}\n`).join("");
-};
+const renderFindingCounts = (request: { readonly report: RunReport }): string =>
+  countFindingsByCheck(request.report)
+    .map(({ check, count }) => `findings for ${check}: ${count}\n`)
+    .join("");
 
 export const renderRunReportText = (request: RunReportRequest): string =>
   `${renderRunSectionsText(request)}${renderFindingCounts(request)}${verdictLine(request)}\n`;

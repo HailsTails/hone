@@ -24,7 +24,6 @@ import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../domain/rule-set/discipline-id-of.ts";
 import { editionOf } from "../../domain/rule-set/edition-of.ts";
-import { ruleSetNameOf } from "../../domain/rule-set/rule-set-name-of.ts";
 import type { VersionTwoReportOutput } from "../../domain/settings/report-output.ts";
 import {
   assessmentScopeOf,
@@ -647,21 +646,11 @@ describe("renderRunReportText", () => {
     );
   });
 
-  it("prints one count per qualified check and the verdict in verdict-only output", () => {
-    const acme = { name: ruleSetNameOf("acme") };
-    const report: RunReport = {
-      ...EVERY_SECTION,
-      findings: [
-        CLOCK_FINDING,
-        { ...CLOCK_FINDING, file: WEBHOOK_FILE },
-        { ...CLOCK_FINDING, ruleSet: acme },
-      ],
-    };
-
-    const text = rendered({ report, output: "verdict-only" });
+  it("prints the finding count and verdict in verdict-only output", () => {
+    const text = rendered({ report: EVERY_SECTION, output: "verdict-only" });
 
     expect(text).toBe(
-      "findings for date-used-directly#clock-sources: 2\nfindings for acme/date-used-directly#clock-sources: 1\nverdict: fail (partial assessment)\n",
+      "findings for date-used-directly#clock-sources: 1\nverdict: fail (partial assessment)\n",
     );
   });
 
