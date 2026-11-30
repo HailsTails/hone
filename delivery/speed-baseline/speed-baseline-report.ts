@@ -52,7 +52,12 @@ const mapCheckoutFailureToText = (request: {
   const { failure } = request;
   switch (failure.kind) {
     case "baseline-unchecked-out":
-      return `the baseline revision could not be checked out: ${mapCommandFailureToText(failure)}`;
+    case "baseline-checkout-left-registered": {
+      const primary = `the baseline revision could not be checked out: ${mapCommandFailureToText(failure)}`;
+      return failure.kind === "baseline-checkout-left-registered"
+        ? `${primary}\nspeed-baseline: Git still registers the baseline checkout at ${failure.directory}`
+        : primary;
+    }
     case "baseline-unresolved":
       return `the baseline checkout's folder ${failure.path} cannot be resolved`;
     case "baseline-unremoved":
@@ -156,6 +161,7 @@ const mapPreparationFailureToText = (request: {
   const { failure } = request;
   switch (failure.kind) {
     case "baseline-unchecked-out":
+    case "baseline-checkout-left-registered":
     case "baseline-unresolved":
     case "baseline-unremoved":
       return mapCheckoutFailureToText({ failure });

@@ -124,14 +124,28 @@ export const createBaselineCheckoutPort = (options: {
       : { outcome: "failed", error: { kind: "baseline-unresolved", path: directory.error.path } };
   },
   write: (request) => {
+    const checkout = { ...options, directory: request.directory };
+    const before = readRegistration(checkout);
     const added = runGit({
       git: options.git,
       arguments: ["worktree", "add", "--detach", request.directory, request.revision],
       cwd: options.repository,
     });
-    return added.outcome === "failed"
-      ? { outcome: "failed", error: { kind: "baseline-unchecked-out", command: added.error } }
-      : { outcome: "ok", value: null };
+    if (added.outcome === "ok") return { outcome: "ok", value: null };
+    if (before.outcome === "ok" && before.value === "unregistered") {
+      const after = readRegistration(checkout);
+      if (after.outcome === "ok" && after.value === "registered") {
+        return {
+          outcome: "failed",
+          error: {
+            kind: "baseline-checkout-left-registered",
+            directory: request.directory,
+            command: added.error,
+          },
+        };
+      }
+    }
+    return { outcome: "failed", error: { kind: "baseline-unchecked-out", command: added.error } };
   },
   remove: (request) => {
     const removed = removeWorktree({ ...options, directory: request.directory });

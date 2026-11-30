@@ -75,7 +75,11 @@ describe("createBaselineCheckoutPort write", () => {
   it("adds a detached worktree of the revision", () => {
     const run = vi
       .fn<ExecutionPort<"captured", "none">["run"]>()
-      .mockReturnValue({ outcome: "ok", value: { status: 0, stdout: "", stderr: "" } });
+      .mockReturnValueOnce({
+        outcome: "ok",
+        value: { status: 0, stdout: "worktree /work/hone\n", stderr: "" },
+      })
+      .mockReturnValueOnce({ outcome: "ok", value: { status: 0, stdout: "", stderr: "" } });
     const checkouts = createBaselineCheckoutPort({
       git: { run },
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
@@ -90,6 +94,12 @@ describe("createBaselineCheckoutPort write", () => {
     expect({ written, git: run.mock.calls }).toEqual({
       written: { outcome: "ok", value: null },
       git: [
+        [
+          {
+            arguments: ["worktree", "list", "--porcelain"],
+            cwd: "/work/hone",
+          },
+        ],
         [
           {
             arguments: [
