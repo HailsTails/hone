@@ -33,6 +33,7 @@ describe("createSourcesWithoutDisables", () => {
         config: "/config/disable-inspection.json",
         targets: ["sources/0/value.ts"],
         rules: 0,
+        purpose: "directive-discovery",
       }),
     );
     expect(source.toString()).toBe("// oxlint-disable\nconst value = 1;");

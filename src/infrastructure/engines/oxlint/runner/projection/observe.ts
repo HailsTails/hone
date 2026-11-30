@@ -11,13 +11,20 @@ import type {
 } from "../../../../../domain/runner/check-observations.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
+import { mapToShortRuleId } from "../selected-rule.ts";
 import type {
   ConfiguredOxlintResult,
   runConfiguredOxlint,
 } from "../toolchain/configured-oxlint.ts";
+import {
+  OXLINT_SUPPRESSIONS,
+  readSuppressions,
+  type SuppressionCounts,
+} from "./bulk-suppressions.ts";
 import { mapDisabledChecks } from "./inline.ts";
 import type { ProjectionRule } from "./oxlint-projection.ts";
 import type { PlannedProjection } from "./project.ts";
+import { createScopeFilePath } from "./scopes.ts";
 
 const path = createDefaultPathPort({});
 
@@ -34,7 +41,7 @@ export type ScopeObservation = {
 type ScopeRequest = Pick<NamedEngineRunRequest, "repoRoot"> & {
   readonly scope: PlannedProjection;
   readonly rules: readonly ProjectionRule[];
-  readonly fileText: Pick<FileTextPort, "read">;
+  readonly fileText: Pick<FileTextPort, "read" | "exists">;
   readonly resolveCli: () => Result<string, RunnerFailure>;
   readonly disableConfiguration: string;
   readonly configured: typeof runConfiguredOxlint;
@@ -82,13 +89,30 @@ const mapScopeObservations = (
   request: ScopeRequest & {
     readonly sources: readonly ScopeSource[];
     readonly observed: Extract<ConfiguredOxlintResult, { readonly state: "included" }>;
+    readonly location: RepoPath;
+    readonly suppressions: SuppressionCounts;
   },
 ): ScopeObservation => {
   const { scope, rules, sources, observed } = request;
   const linted = new Set(observed.linted);
-  const checks = rules.map(({ binding }) => binding.address);
+  const checks = rules.map(({ binding, rule }) => ({
+    check: binding.address,
+    suppressionKey: mapToShortRuleId(rule.id),
+  }));
   const byRule = Map.groupBy(rules, ({ rule }) => rule.id);
   const byFileName = new Map(sources.map((source) => [source.fileName, source.file]));
+  const measured: CheckMeasurement[] = [];
+  const exceptions: CheckNativeException[] = [];
+  sources.forEach(({ file, fileName }) => {
+    const included = linted.has(fileName);
+    const counts = request.suppressions[fileName];
+    checks.forEach(({ check, suppressionKey }) => {
+      if (!included) exceptions.push({ kind: "ignore", file, check });
+      else if ((counts?.[suppressionKey]?.count ?? 0) > 0) {
+        exceptions.push({ kind: "suppression-entry", file, check, location: request.location });
+      } else measured.push({ file, check });
+    });
+  });
   return {
     state: "current",
     file: scope.file,
@@ -102,9 +126,7 @@ const mapScopeObservations = (
         snippet,
       }));
     }),
-    measured: sources
-      .filter(({ fileName }) => linted.has(fileName))
-      .flatMap(({ file }) => checks.map((check) => ({ file, check }))),
+    measured,
     nativeExceptions: [
       ...observed.disables.flatMap(({ fileName, line, text }) => {
         const file = byFileName.get(fileName);
@@ -112,11 +134,7 @@ const mapScopeObservations = (
           throw new Error(`Oxlint reported a disable in an unrequested file: ${fileName}`);
         return mapDisabledChecks({ file, line, text, rules });
       }),
-      ...sources
-        .filter(({ fileName }) => !linted.has(fileName))
-        .flatMap(({ file }) =>
-          checks.map((check): CheckNativeException => ({ kind: "ignore", check, file })),
-        ),
+      ...exceptions,
     ],
   };
 };
@@ -152,12 +170,17 @@ const observeIncluded = (
   });
   if (observed.outcome === "failed") return observed;
   if (observed.value.state === "not-included") return emptyObservation(request, "not-included");
+  const location = createScopeFilePath(scope.folder, OXLINT_SUPPRESSIONS);
+  const suppressions = readSuppressions({ ...request, location, linted: observed.value.linted });
+  if (suppressions.outcome === "failed") return suppressions;
   return {
     outcome: "ok",
     value: mapScopeObservations({
       ...request,
       sources: read.value,
       observed: observed.value,
+      location,
+      suppressions: suppressions.value,
     }),
   };
 };

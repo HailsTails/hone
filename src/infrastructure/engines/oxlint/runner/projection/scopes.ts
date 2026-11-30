@@ -10,9 +10,9 @@ const CONFIG_FILENAMES = [
   "oxlint.config.mts",
 ];
 
-export const createProjectionPath = (folder: string): RepoPath => {
-  const file = folder === "" ? OXLINT_PROJECTION : `${folder}/${OXLINT_PROJECTION}`;
-  if (!isRepoPath(file)) throw new Error(`Invalid Oxlint projection path ${file}`);
+export const createScopeFilePath = (folder: string, name: string): RepoPath => {
+  const file = folder === "" ? name : `${folder}/${name}`;
+  if (!isRepoPath(file)) throw new Error(`Invalid Oxlint scope file path ${file}`);
   return file;
 };
 
@@ -51,7 +51,7 @@ export const createProjectionScopes = (request: {
     return {
       folder,
       config,
-      file: createProjectionPath(folder),
+      file: createScopeFilePath(folder, OXLINT_PROJECTION),
       files: filesByFolder.get(folder) ?? [],
     };
   });

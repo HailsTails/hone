@@ -12,7 +12,11 @@ import type {
 } from "../../protocol/checks/checks-runner-types.ts";
 import { observeProjection, type ScopeObservation } from "./projection/observe.ts";
 import { createProjectionPlan } from "./projection/project.ts";
-import { createProjectionPath, findUntrackedConfig } from "./projection/scopes.ts";
+import {
+  createScopeFilePath,
+  findUntrackedConfig,
+  OXLINT_PROJECTION,
+} from "./projection/scopes.ts";
 import { listPeerFolders, readRule } from "./selected-rule.ts";
 import { runConfiguredOxlint } from "./toolchain/configured-oxlint.ts";
 import { runOxlint, type RunOxlint } from "./toolchain/oxlint-port.ts";
@@ -52,7 +56,7 @@ const createRootProjection = (root: ScopeObservation | undefined): ChecksRunProj
 const createReport = (request: {
   readonly observations: readonly ScopeObservation[];
 }): NamedChecksRunReport => {
-  const rootFile = createProjectionPath("");
+  const rootFile = createScopeFilePath("", OXLINT_PROJECTION);
   const root = request.observations.find(({ file }) => file === rootFile);
   return {
     ...createRootProjection(root),

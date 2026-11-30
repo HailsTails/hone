@@ -102,7 +102,12 @@ const runInWorkspace = (
     contents: JSON.stringify(measurement),
   });
   const selected = Object.keys(measurement.rules);
-  const diagnostics = runOxlintProcess({ ...invocation, options: [], rules: selected.length });
+  const diagnostics = runOxlintProcess({
+    ...invocation,
+    purpose: "lint",
+    options: [],
+    rules: selected.length,
+  });
   return mapDiagnosticsToSites({ ...request, diagnostics, files, rules: selected });
 };
 

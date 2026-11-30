@@ -1,8 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { FileTextPort } from "../../../../../application/ports/file-system/file-text-port.ts";
+import type {
+  FileReadResult,
+  FileTextPort,
+} from "../../../../../application/ports/file-system/file-text-port.ts";
 import { absoluteRootOf } from "../../../../../domain/repository/absolute-root-of.ts";
 import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
+import { editionOf } from "../../../../../domain/rule-set/edition-of.ts";
+import { TOOL_IDENTITY } from "../../../../../domain/rule-set/tool-identity.ts";
+import { bindCheck } from "../../../../../domain/runner/check-binding.ts";
+import { createDefaultPathPort } from "../../../../node/path-port.ts";
 import type { runConfiguredOxlint } from "../toolchain/configured-oxlint.ts";
 import { observeProjection } from "./observe.ts";
 
@@ -22,6 +29,7 @@ describe("observeProjection", () => {
       repoRoot: absoluteRootOf("/repo"),
       rules: [],
       fileText: {
+        exists: vi.fn<FileTextPort["exists"]>(),
         read: vi.fn<FileTextPort["read"]>().mockReturnValue({ outcome: "ok", value: "{}" }),
       },
       resolveCli: vi.fn(),
@@ -31,5 +39,67 @@ describe("observeProjection", () => {
 
     expect(observation).toMatchObject({ outcome: "ok", value: { state: "out-of-date", file } });
     expect(configured).not.toHaveBeenCalled();
+  });
+
+  it("withholds measurement for the selected file and check in a package's native suppressions", () => {
+    const projection = repoPathOf("packages/app/hone.oxlint.json");
+    const file = repoPathOf("packages/app/src/value.ts");
+    const location = repoPathOf("packages/app/oxlint-suppressions.json");
+    const repoRoot = absoluteRootOf("C:/repo");
+    const path = createDefaultPathPort({});
+    const check = "positional-parameters#parameter-count";
+    const binding = bindCheck({
+      ruleSet: TOOL_IDENTITY.ownRuleSet,
+      engine: "oxlint",
+      address: check,
+      anchor: { kind: "keyword", keyword: "function" },
+      edition: editionOf("1"),
+      pieceRoot: "/installed/parameter-count",
+      settings: { rule: "eslint/max-params" },
+      checkSettings: {},
+    });
+    const configured = vi.fn<typeof runConfiguredOxlint>().mockReturnValue({
+      outcome: "ok",
+      value: { state: "included", linted: ["src/value.ts"], sites: [], disables: [] },
+    });
+    const contents: Record<string, FileReadResult> = {
+      [path.join({ segments: [repoRoot, projection] })]: { outcome: "ok", value: "{}\n" },
+      [path.join({ segments: [repoRoot, file] })]: {
+        outcome: "ok",
+        value: "export const value = 1;",
+      },
+      [path.join({ segments: [repoRoot, location] })]: {
+        outcome: "ok",
+        value: '{"src/value.ts":{"max-params":{"count":1}}}',
+      },
+    };
+
+    const observation = observeProjection({
+      scope: {
+        folder: "packages/app",
+        file: projection,
+        config: repoPathOf("packages/app/.oxlintrc.json"),
+        files: [file],
+        generated: { kind: "write", file: projection, text: "{}\n" },
+      },
+      repoRoot,
+      rules: [{ binding, rule: { kind: "native", id: "eslint/max-params", options: [] } }],
+      fileText: {
+        read: ({ path }) => contents[path],
+        exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+      },
+      resolveCli: vi.fn().mockReturnValue({ outcome: "ok", value: "/oxlint" }),
+      disableConfiguration: "/install/disable-inspection.json",
+      configured,
+    });
+
+    expect(observation).toMatchObject({
+      outcome: "ok",
+      value: {
+        state: "current",
+        measured: [],
+        nativeExceptions: [{ kind: "suppression-entry", file, check, location }],
+      },
+    });
   });
 });
