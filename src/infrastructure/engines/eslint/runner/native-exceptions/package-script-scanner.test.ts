@@ -84,6 +84,7 @@ describe("the ordinary script forms", () => {
       ],
     },
     { script: '"esl"int .', commands: [["eslint", "."]] },
+    { script: "esl\\\nint . \\\n# don't add --fix", commands: [["eslint", "."]] },
   ])("reads $script", ({ script, commands }) => {
     const read = scriptCommandsOf({ script });
 
@@ -124,6 +125,24 @@ describe("the ordinary script forms", () => {
     expect(scanned).toMatchObject({
       outcome: "ok",
       value: { scriptOptions: [], unreadableScripts: [{ command: "eslint", form }] },
+    });
+  });
+
+  it("keeps a readable ESLint command beside an unsupported nested script", () => {
+    const scanned = scannedPackageScripts({
+      path: rootPackageJson,
+      scripts: { lint: "sh -c 'echo $(printf eslint)'; eslint --ignore-pattern harmless.ts ." },
+      selectedRules: [classRule],
+    });
+
+    expect(scanned).toMatchObject({
+      outcome: "ok",
+      value: {
+        scriptOptions: [
+          { command: "eslint", exceptions: [{ option: "--ignore-pattern harmless.ts" }] },
+        ],
+        unreadableScripts: [{ command: "eslint", form: "command-substitution" }],
+      },
     });
   });
 });

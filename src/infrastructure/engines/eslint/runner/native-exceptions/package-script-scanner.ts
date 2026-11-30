@@ -112,6 +112,8 @@ type ScriptReadFailure = {
   readonly words: readonly ShellToken[];
 };
 
+type ReadCommand = Result<ShellCommand, ScriptReadFailure>;
+
 type OptionArity = "takes-value" | "flag";
 
 type OptionReach = "named-rules" | "every-clause";
@@ -138,7 +140,7 @@ const WORD_PARTS =
   /(?<single>'[^']*')|(?<double>"(?:\\[\s\S]|[^"\\])*")|(?<escaped>\\(?:\r?\n|[\s\S]))|(?<bare>[^\s\\'"&;|<>$]+|\$(?!\()|<(?!<)|>)/g;
 
 const SCRIPT_PIECES = new RegExp(
-  String.raw`(?<comment>#[^\r\n]*)|(?<separator>&&|\|\||[;|]|\r?\n)|(?<space>[^\S\r\n]+)|(?<hereDocument><<)|(?<substitution>\$\()|(?<word>(?:${WORD_PARTS.source})+)|(?<invalid>[\s\S])`,
+  String.raw`(?<continuation>\\\r?\n)|(?<comment>#[^\r\n]*)|(?<separator>&&|\|\||[;|]|\r?\n)|(?<space>[^\S\r\n]+)|(?<hereDocument><<)|(?<substitution>\$\()|(?<word>(?:${WORD_PARTS.source})+)|(?<invalid>[\s\S])`,
   "g",
 );
 
@@ -254,7 +256,7 @@ const readWord = (written: string): ShellToken => {
 const readPiece = (match: RegExpMatchArray): ScriptPiece => {
   const groups = match.groups ?? {};
   if (groups.comment !== undefined) return { kind: "comment", text: groups.comment.slice(1) };
-  if (groups.space !== undefined) return { kind: "ignored" };
+  if (groups.space !== undefined || groups.continuation !== undefined) return { kind: "ignored" };
   if (groups.separator !== undefined) return { kind: "separator" };
   if (groups.hereDocument !== undefined) return { kind: "unreadable", form: "here-document" };
   if (groups.substitution !== undefined)
@@ -298,16 +300,14 @@ const shellArgument = (command: ShellCommand): ShellToken | undefined => {
     : undefined;
 };
 
-const readNested = (command: ShellCommand): Result<readonly ShellCommand[], ScriptReadFailure> => {
+const readNested = (command: ShellCommand): readonly ReadCommand[] => {
   const argument = shellArgument(command);
   return argument === undefined
-    ? { outcome: "ok", value: [command] }
+    ? [{ outcome: "ok", value: command }]
     : shellCommandsOf({ script: argument.text });
 };
 
-const shellCommandsOf = (request: {
-  readonly script: string;
-}): Result<readonly ShellCommand[], ScriptReadFailure> => {
+const shellCommandsOf = (request: { readonly script: string }): readonly ReadCommand[] => {
   const pieces = readPieces(request.script);
   const words = wordsIn(pieces);
   const substitutions = words.flatMap((word) => word.substitutions);
@@ -319,42 +319,38 @@ const shellCommandsOf = (request: {
             .slice(pieces.indexOf(refused) + 1)
             .flatMap((piece) => (piece.kind === "comment" ? [piece.text] : []))
         : [];
-    return {
-      outcome: "failed",
-      error: {
-        kind: refused?.form ?? "command-substitution",
-        words: [
-          ...words,
-          ...substitutions.flatMap((part) => wordsIn(readPieces(part))),
-          ...opaqueComments.flatMap((part) => wordsIn(readPieces(part))),
-        ],
+    return [
+      {
+        outcome: "failed",
+        error: {
+          kind: refused?.form ?? "command-substitution",
+          words: [
+            ...words,
+            ...substitutions.flatMap((part) => wordsIn(readPieces(part))),
+            ...opaqueComments.flatMap((part) => wordsIn(readPieces(part))),
+          ],
+        },
       },
-    };
+    ];
   }
   const read = pieces.reduce<ScriptCommands>(appendPiece, { finished: [], current: [] });
-  const nested = [...read.finished, read.current]
+  return [...read.finished, read.current]
     .filter((command) => command.length > 0)
-    .map(readNested);
-  const failure = nested.find((entry) => entry.outcome === "failed");
-  if (failure !== undefined) {
-    return {
-      outcome: "failed",
-      error: { ...failure.error, words: [...words, ...failure.error.words] },
-    };
-  }
-  return {
-    outcome: "ok",
-    value: nested.flatMap((entry) => (entry.outcome === "ok" ? entry.value : [])),
-  };
+    .flatMap(readNested);
 };
 
 export const scriptCommandsOf = (request: {
   readonly script: string;
 }): Result<readonly ScriptCommand[], { readonly kind: ScriptForm }> => {
   const commands = shellCommandsOf(request);
-  return commands.outcome === "failed"
-    ? { outcome: "failed", error: { kind: commands.error.kind } }
-    : { outcome: "ok", value: commands.value.map((command) => command.map((token) => token.text)) };
+  const failure = commands.find((command) => command.outcome === "failed");
+  if (failure !== undefined) return { outcome: "failed", error: { kind: failure.error.kind } };
+  return {
+    outcome: "ok",
+    value: commands.flatMap((command) =>
+      command.outcome === "ok" ? [command.value.map((token) => token.text)] : [],
+    ),
+  };
 };
 
 const matchLauncher = (request: {
@@ -472,18 +468,16 @@ const settledInvocationOf = (request: {
 };
 
 const settledInvocationsOf = (request: {
-  readonly commands: readonly ShellCommand[];
+  readonly commands: readonly ReadCommand[];
 }): readonly SettledInvocation[] =>
-  request.commands.flatMap((command, index) => settledInvocationOf({ index, command }));
+  request.commands.flatMap((command, index) =>
+    command.outcome === "ok" ? settledInvocationOf({ index, command: command.value }) : [],
+  );
 
 export const eslintInvocationsInScript = (request: {
   readonly script: string;
-}): readonly EslintInvocation[] => {
-  const commands = shellCommandsOf(request);
-  return commands.outcome === "ok"
-    ? settledInvocationsOf({ commands: commands.value }).map(({ options }) => ({ options }))
-    : [];
-};
+}): readonly EslintInvocation[] =>
+  settledInvocationsOf({ commands: shellCommandsOf(request) }).map(({ options }) => ({ options }));
 
 const occurrenceFormOf = (request: {
   readonly token: string;
@@ -730,9 +724,9 @@ type ScriptRequest<Subject extends RuleSubject> = {
   readonly selectedRules: readonly ScannedRule<Subject>[];
 };
 
-const unreadableScan = <Subject extends RuleSubject>(
+const unreadableScriptsOf = <Subject extends RuleSubject>(
   request: ScriptRequest<Subject> & { readonly failure: ScriptReadFailure },
-): PackageJsonScan<Subject> => {
+): readonly UnreadableScript<Subject>[] => {
   const command = request.failure.words
     .map(({ text, written }) =>
       eslintLauncher({
@@ -742,34 +736,31 @@ const unreadableScan = <Subject extends RuleSubject>(
     )
     .find((launcher) => launcher !== undefined);
   if (command === undefined) {
-    return EMPTY_SCAN;
+    return [];
   }
-  return {
-    ...EMPTY_SCAN,
-    unreadableScripts: [
-      {
-        command,
-        form: request.failure.kind,
-        exceptions: request.selectedRules.map((rule): ScriptOptionException<Subject> => ({
-          ...rule.subject,
-          kind: "command-line-option",
-          location: request.path,
-          script: request.script,
-          option: request.scriptText,
-        })),
-      },
-    ],
-  };
+  return [
+    {
+      command,
+      form: request.failure.kind,
+      exceptions: request.selectedRules.map((rule): ScriptOptionException<Subject> => ({
+        ...rule.subject,
+        kind: "command-line-option",
+        location: request.path,
+        script: request.script,
+        option: request.scriptText,
+      })),
+    },
+  ];
 };
 
 const scriptScan = <Subject extends RuleSubject>(
   request: ScriptRequest<Subject>,
 ): Result<PackageJsonScan<Subject>, RunnerFailure> => {
   const commands = shellCommandsOf({ script: request.scriptText });
-  if (commands.outcome === "failed") {
-    return { outcome: "ok", value: unreadableScan({ ...request, failure: commands.error }) };
-  }
-  const invocations = settledInvocationsOf({ commands: commands.value });
+  const invocations = settledInvocationsOf({ commands });
+  const unreadableScripts = commands.flatMap((command) =>
+    command.outcome === "failed" ? unreadableScriptsOf({ ...request, failure: command.error }) : [],
+  );
   const baseSegments = request.path.split("/").slice(0, -1);
   return invocations
     .flatMap((invocation) => suppressionsLocationValuesOf({ invocation }))
@@ -784,7 +775,11 @@ const scriptScan = <Subject extends RuleSubject>(
         }),
       {
         outcome: "ok",
-        value: { ...EMPTY_SCAN, scriptOptions: scriptOptionsOf({ ...request, invocations }) },
+        value: {
+          ...EMPTY_SCAN,
+          scriptOptions: scriptOptionsOf({ ...request, invocations }),
+          unreadableScripts,
+        },
       },
     );
 };
