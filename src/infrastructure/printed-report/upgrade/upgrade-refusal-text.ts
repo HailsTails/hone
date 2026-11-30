@@ -141,7 +141,7 @@ const pairingLineOf = (request: { readonly refusal: PairingRefusal }): string =>
     case "version-one-projection-unpaired":
       return `the version 1 projection ${refusal.projection} has no version 2 projection to take its place, since version 2 runs no lint config in ${folderTextOf({ folder: refusal.folder })}. Remove it and its import in ${refusal.config}, then run the upgrade again.`;
     case "version-two-projection-unpaired":
-      return `version 2 would project ${refusal.file}, but version 1 projects nothing in ${folderTextOf({ folder: refusal.folder })}: it leaves out a folder that holds its own disciplines.json. Remove that disciplines.json and spread ./disciplines.eslint.mjs last in the ESLint config of ${folderTextOf({ folder: refusal.folder })}, then run the upgrade again.`;
+      return `version 2 would project ${refusal.file}, but version 1 has no matching projection in ${folderTextOf({ folder: refusal.folder })}.`;
   }
 };
 
