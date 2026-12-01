@@ -43,8 +43,26 @@ describe("scriptOptionAdviceOf", () => {
       name: "a script holding a quote with no partner",
       cause: { kind: "unreadable", command: "eslint" },
       advice: {
-        problem: `a quote in the script has no partner, so Hone cannot read what the script passes to eslint or tell what that does to the files under check`,
-        fix: "pair every quote in the script",
+        problem: `the script uses unreadable shell syntax, so Hone cannot read what the script passes to eslint or tell what that does to the files under check`,
+        fix: "rewrite the script without that form",
+      },
+    },
+    {
+      name: "a heredoc",
+      cause: { kind: "unreadable-form", command: "eslint", form: "here-document" },
+      advice: {
+        problem:
+          "the script uses a heredoc, so Hone cannot read what the script passes to eslint or tell what that does to the files under check",
+        fix: "rewrite the script without that form",
+      },
+    },
+    {
+      name: "command substitution",
+      cause: { kind: "unreadable-form", command: "eslint", form: "command-substitution" },
+      advice: {
+        problem:
+          "the script uses command substitution, so Hone cannot read what the script passes to eslint or tell what that does to the files under check",
+        fix: "rewrite the script without that form",
       },
     },
   ])("gives, for $name, the problem and the fix", ({ cause, advice }) => {

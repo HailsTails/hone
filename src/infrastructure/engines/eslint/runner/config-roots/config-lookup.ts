@@ -10,10 +10,7 @@ import {
   eslintVersionFileSchema,
   packageJsonSchema,
 } from "../native-exceptions/eslint-file-schemas.ts";
-import {
-  eslintInvocationsOf,
-  scriptCommandsOf,
-} from "../native-exceptions/package-script-scanner.ts";
+import { eslintInvocationsInScript } from "../native-exceptions/package-script-scanner.ts";
 
 export type ConfigLookup =
   | { readonly kind: "nearest-to-file" }
@@ -93,10 +90,7 @@ const lintScriptsSelectNearest = (request: LookupRequest): "selects-nearest" | "
   request.trackedPaths
     .filter((path) => path.split("/").at(-1) === PACKAGE_JSON_NAME)
     .flatMap((packagePath) => scriptsOf({ ...request, packagePath }))
-    .flatMap((script) => {
-      const commands = scriptCommandsOf({ script });
-      return commands.outcome === "ok" ? eslintInvocationsOf({ commands: commands.value }) : [];
-    })
+    .flatMap((script) => eslintInvocationsInScript({ script }))
     .flatMap((invocation) => flagsNamedBy({ options: invocation.options }))
     .some((flag) => NEAREST_LOOKUP_FLAGS.has(flag))
     ? "selects-nearest"

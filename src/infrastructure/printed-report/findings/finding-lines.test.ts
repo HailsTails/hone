@@ -1049,7 +1049,7 @@ describe("unrecordedLines", () => {
         cause: { kind: "unreadable", command: "eslint" },
         mechanism: ESLINT,
       },
-      line: "claimed-type#cast-expressions eslint command-line-option package.json lint eslint 'x: a quote in the script has no partner, so Hone cannot read what the script passes to eslint or tell what that does to the files under check; pair every quote in the script",
+      line: "claimed-type#cast-expressions eslint command-line-option package.json lint eslint 'x: the script uses unreadable shell syntax, so Hone cannot read what the script passes to eslint or tell what that does to the files under check; rewrite the script without that form",
     },
   ])("prints $name led by the check it suppresses", ({ exception, line }) => {
     expect(unrecordedLines({ catalogue: REPORT_CATALOGUE, exception })).toEqual([line]);

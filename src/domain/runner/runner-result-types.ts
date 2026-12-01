@@ -24,6 +24,8 @@ export type Hit = {
 
 export type InlineReach = "one-clause" | "every-selected-clause";
 
+export type UnreadableScriptForm = "here-document" | "command-substitution";
+
 export type ScriptOptionCause =
   | { readonly kind: "weakens-run" }
   | {
@@ -32,7 +34,12 @@ export type ScriptOptionCause =
       readonly invocation: string;
     }
   | { readonly kind: "wrapped"; readonly command: string; readonly wrapper: string }
-  | { readonly kind: "unreadable"; readonly command: string };
+  | { readonly kind: "unreadable"; readonly command: string }
+  | {
+      readonly kind: "unreadable-form";
+      readonly command: string;
+      readonly form: UnreadableScriptForm;
+    };
 
 export type NativeException =
   | {

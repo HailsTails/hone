@@ -46,6 +46,13 @@ const scriptOptionCauseSchema = z.discriminatedUnion("kind", [
     .readonly(),
   z.object({ kind: z.literal("wrapped"), command: z.string(), wrapper: z.string() }).readonly(),
   z.object({ kind: z.literal("unreadable"), command: z.string() }).readonly(),
+  z
+    .object({
+      kind: z.literal("unreadable-form"),
+      command: z.string(),
+      form: z.enum(["here-document", "command-substitution"]),
+    })
+    .readonly(),
 ]);
 
 export const nativeExceptionSchema = z.discriminatedUnion("kind", [

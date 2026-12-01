@@ -58,6 +58,11 @@ const scriptOptionCauseSchema = z.discriminatedUnion("kind", [
   }),
   z.strictObject({ kind: z.literal("wrapped"), command: z.string(), wrapper: z.string() }),
   z.strictObject({ kind: z.literal("unreadable"), command: z.string() }),
+  z.strictObject({
+    kind: z.literal("unreadable-form"),
+    command: z.string(),
+    form: z.enum(["here-document", "command-substitution"]),
+  }),
 ]);
 
 const inline = { line: z.number().int().min(1), text: z.string() };

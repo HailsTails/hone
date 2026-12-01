@@ -7,10 +7,11 @@ import { disciplineIdOf } from "../../../../../domain/rule-set/discipline-id-of.
 import { ruleSetNameOf } from "../../../../../domain/rule-set/rule-set-name-of.ts";
 import {
   commandLineOptionsOf,
-  eslintInvocationsOf,
+  eslintInvocationsInScript,
   type OptionEffect,
   type SelectedRule,
   scanPackageJson,
+  scannedPackageScripts,
   scannedScriptsFor,
   type Settlement,
   scriptCommandsOf,
@@ -32,12 +33,6 @@ const rootPackageJson = repoPathOf("package.json");
 const nestedPackageJson = repoPathOf("packages/a/package.json");
 
 const WEAKENS: OptionEffect = { kind: "weakens" };
-
-type OptionRow = {
-  readonly options: readonly string[];
-  readonly option: string;
-  readonly effect: OptionEffect;
-};
 
 const classRule: SelectedRule = { ruleId: noClassAuthoring, clause: classSyntax };
 const tmpRule: SelectedRule = { ruleId: "probe-lint/no-tmp-files", clause: noTmpFiles };
@@ -78,46 +73,129 @@ describe("scriptCommandsOf", () => {
   });
 });
 
-describe("eslintInvocationsOf", () => {
+describe("the ordinary script forms", () => {
   it.each([
-    { command: ["eslint", "src", "--quiet"], options: ["src", "--quiet"] },
-    { command: ["npx", "eslint", "src"], options: ["src"] },
-    { command: ["pnpm", "exec", "eslint", "src"], options: ["src"] },
-    { command: ["./node_modules/.bin/eslint", "src"], options: ["src"] },
-  ])(
-    "recognises $command as an invocation whose options follow the eslint token",
-    ({ command, options }) => {
-      expect(eslintInvocationsOf({ commands: [command] })).toEqual([{ options }]);
+    { script: "eslint . # don't add --fix", commands: [["eslint", "."]] },
+    {
+      script: "eslint . && echo it\\'s",
+      commands: [
+        ["eslint", "."],
+        ["echo", "it's"],
+      ],
+    },
+    { script: '"esl"int .', commands: [["eslint", "."]] },
+    { script: "esl\\\nint . \\\n# don't add --fix", commands: [["eslint", "."]] },
+  ])("reads $script", ({ script, commands }) => {
+    const read = scriptCommandsOf({ script });
+
+    expect(read).toEqual({ outcome: "ok", value: commands });
+  });
+
+  it.each([
+    { script: "eslint_d --no-config-lookup .", command: "eslint_d" },
+    { script: "eslint.cmd --no-config-lookup .", command: "eslint.cmd" },
+    {
+      script: "node_modules\\.bin\\eslint --no-config-lookup .",
+      command: "node_modules\\.bin\\eslint",
+    },
+    { script: 'sh -c "eslint --rule hone/no-class-authoring:off"', command: "eslint" },
+  ])("reports the option in $script", ({ script, command }) => {
+    const scanned = scannedPackageScripts({
+      path: rootPackageJson,
+      scripts: { lint: script },
+      selectedRules: [classRule],
+    });
+
+    expect(scanned).toMatchObject({
+      outcome: "ok",
+      value: { scriptOptions: [{ command }], unreadableScripts: [] },
+    });
+  });
+
+  it.each([
+    { script: "cat <<EOF\n# don't reset eslint\nEOF", form: "here-document" },
+    { script: 'echo $("esl"int --no-config-lookup .)', form: "command-substitution" },
+  ])("refuses $script when its text names ESLint", ({ script, form }) => {
+    const scanned = scannedPackageScripts({
+      path: rootPackageJson,
+      scripts: { lint: script },
+      selectedRules: [classRule],
+    });
+
+    expect(scanned).toMatchObject({
+      outcome: "ok",
+      value: { scriptOptions: [], unreadableScripts: [{ command: "eslint", form }] },
+    });
+  });
+
+  it("reports a nested ESLint command when an outer sibling makes the script unreadable", () => {
+    const scanned = scannedPackageScripts({
+      path: rootPackageJson,
+      scripts: { lint: `sh -c 'eslint --ignore-pattern harmless.ts .'; echo "$(printf ok)"` },
+      selectedRules: [classRule],
+    });
+
+    expect(scanned).toMatchObject({
+      outcome: "ok",
+      value: {
+        scriptOptions: [],
+        unreadableScripts: [{ command: "eslint", form: "command-substitution" }],
+      },
+    });
+  });
+
+  it("keeps a readable ESLint command beside an unsupported nested script", () => {
+    const scanned = scannedPackageScripts({
+      path: rootPackageJson,
+      scripts: { lint: "sh -c 'echo $(printf eslint)'; eslint --ignore-pattern harmless.ts ." },
+      selectedRules: [classRule],
+    });
+
+    expect(scanned).toMatchObject({
+      outcome: "ok",
+      value: {
+        scriptOptions: [
+          { command: "eslint", exceptions: [{ option: "--ignore-pattern harmless.ts" }] },
+        ],
+        unreadableScripts: [{ command: "eslint", form: "command-substitution" }],
+      },
+    });
+  });
+});
+
+describe("eslintInvocationsInScript", () => {
+  it.each([
+    { script: "eslint src --quiet", options: ["src", "--quiet"] },
+    { script: "npx eslint src", options: ["src"] },
+    { script: "pnpm exec eslint src", options: ["src"] },
+    { script: "./node_modules/.bin/eslint src", options: ["src"] },
+  ])("recognises $script and gives its ESLint options", ({ script, options }) => {
+    const invocations = eslintInvocationsInScript({ script });
+
+    expect(invocations).toEqual([{ options }]);
+  });
+
+  it.each(["eslint-plugin-check src", "prettier --check eslint.config.mjs"])(
+    "does not recognise %s as an invocation",
+    (script) => {
+      const invocations = eslintInvocationsInScript({ script });
+
+      expect(invocations).toEqual([]);
     },
   );
 
-  it.each([
-    ["eslint-plugin-check", "src"],
-    ["prettier", "--check", "eslint.config.mjs"],
-  ])("does not recognise %s as an invocation", (...command) => {
-    expect(eslintInvocationsOf({ commands: [command] })).toEqual([]);
-  });
-
   it("reads options a package manager forwards after -- the same way", () => {
-    expect(
-      eslintInvocationsOf({
-        commands: [
-          ["pnpm", "exec", "eslint", "src", "--", "--rule", "hone/no-class-authoring: off"],
-        ],
-      }),
-    ).toEqual([{ options: ["src", "--rule", "hone/no-class-authoring: off"] }]);
+    const invocations = eslintInvocationsInScript({
+      script: "pnpm exec eslint src -- --rule 'hone/no-class-authoring: off'",
+    });
+
+    expect(invocations).toEqual([{ options: ["src", "--rule", "hone/no-class-authoring: off"] }]);
   });
 
   it("finds each invocation among a script's other commands, counting any command with an eslint token", () => {
-    expect(
-      eslintInvocationsOf({
-        commands: [
-          ["cd", "sub"],
-          ["eslint", "src"],
-          ["echo", "eslint"],
-        ],
-      }),
-    ).toEqual([{ options: ["src"] }, { options: [] }]);
+    const invocations = eslintInvocationsInScript({ script: "cd sub; eslint src; echo eslint" });
+
+    expect(invocations).toEqual([{ options: ["src"] }, { options: [] }]);
   });
 });
 
@@ -216,7 +294,7 @@ describe("commandLineOptionsOf", () => {
     ).toEqual([]);
   });
 
-  it.each<OptionRow>([
+  it.each([
     { options: ["--suppress-all"], option: "--suppress-all", effect: WEAKENS },
     {
       options: ["--ignore-pattern", "dist/**"],
@@ -263,7 +341,7 @@ describe("commandLineOptionsOf", () => {
     },
   );
 
-  it.each<OptionRow>([
+  it.each([
     {
       options: ["-c=alt.config.mjs"],
       option: "-c=alt.config.mjs",
@@ -402,9 +480,9 @@ describe("scanPackageJson, whether the script's own folder settles an option's e
     { script: "eslint --ignore-pattern 'legacy/**' ~/src", settlement: UNRESOLVED },
   ])("marks the option in $script as $settlement.kind", ({ script, settlement }) => {
     expect(
-      scanPackageJson({
+      scannedPackageScripts({
         path: rootPackageJson,
-        text: JSON.stringify({ scripts: { lint: script } }),
+        scripts: { lint: script },
         selectedRules: [classRule],
       }),
     ).toMatchObject({ outcome: "ok", value: { scriptOptions: [{ settlement }] } });
@@ -422,7 +500,7 @@ describe("scanPackageJson", () => {
     expect(
       scanPackageJson({
         path: rootPackageJson,
-        text: JSON.stringify({ name: "app" }),
+        text: '{"name":"app"}',
         selectedRules: [classRule],
       }),
     ).toEqual({
@@ -437,9 +515,9 @@ describe("scanPackageJson", () => {
     { script: `prettier --write "src` },
   ])("passes over $script, whose quotes do not pair and which names no ESLint", ({ script }) => {
     expect(
-      scanPackageJson({
+      scannedPackageScripts({
         path: rootPackageJson,
-        text: JSON.stringify({ scripts: { say: script } }),
+        scripts: { say: script },
         selectedRules: [classRule],
       }),
     ).toEqual({
@@ -456,9 +534,9 @@ describe("scanPackageJson", () => {
     "reports $script, whose quotes do not pair, as unreadable to $command once per selected clause",
     ({ script, command }) => {
       expect(
-        scanPackageJson({
+        scannedPackageScripts({
           path: rootPackageJson,
-          text: JSON.stringify({ scripts: { "lint:strict": script } }),
+          scripts: { "lint:strict": script },
           selectedRules: [classRule, tmpRule],
         }),
       ).toEqual({
@@ -469,6 +547,7 @@ describe("scanPackageJson", () => {
           unreadableScripts: [
             {
               command,
+              form: "shell-syntax",
               exceptions: [
                 {
                   kind: "command-line-option",
@@ -494,11 +573,9 @@ describe("scanPackageJson", () => {
 
   it("still reads the other scripts of a package.json holding an unreadable one", () => {
     expect(
-      scanPackageJson({
+      scannedPackageScripts({
         path: rootPackageJson,
-        text: JSON.stringify({
-          scripts: { say: "echo don't stop", lint: "eslint --suppress-all src" },
-        }),
+        scripts: { say: "echo don't stop", lint: "eslint --suppress-all src" },
         selectedRules: [classRule],
       }),
     ).toMatchObject({
@@ -513,11 +590,9 @@ describe("scanPackageJson", () => {
 
   it("reports a dormant --rule turning a selected rule off as a command-line-option at the declaring package.json", () => {
     expect(
-      scanPackageJson({
+      scannedPackageScripts({
         path: rootPackageJson,
-        text: JSON.stringify({
-          scripts: { lint: "eslint --rule 'hone/no-class-authoring: off' src" },
-        }),
+        scripts: { lint: "eslint --rule 'hone/no-class-authoring: off' src" },
         selectedRules: [classRule],
       }),
     ).toEqual({
@@ -548,11 +623,9 @@ describe("scanPackageJson", () => {
 
   it("does not report a --rule for a rule id that merely extends a selected one", () => {
     expect(
-      scanPackageJson({
+      scannedPackageScripts({
         path: rootPackageJson,
-        text: JSON.stringify({
-          scripts: { lint: "eslint --rule 'hone/no-class-authoring-x: off' src" },
-        }),
+        scripts: { lint: "eslint --rule 'hone/no-class-authoring-x: off' src" },
         selectedRules: [classRule],
       }),
     ).toEqual({
@@ -563,9 +636,9 @@ describe("scanPackageJson", () => {
 
   it("reports an every-clause option once per selected clause", () => {
     expect(
-      scanPackageJson({
+      scannedPackageScripts({
         path: rootPackageJson,
-        text: JSON.stringify({ scripts: { lint: "eslint -c alt.config.mjs src" } }),
+        scripts: { lint: "eslint -c alt.config.mjs src" },
         selectedRules: [classRule, tmpRule],
       }),
     ).toEqual({
@@ -603,11 +676,9 @@ describe("scanPackageJson", () => {
 
   it("ignores an option outside a recognised ESLint invocation", () => {
     expect(
-      scanPackageJson({
+      scannedPackageScripts({
         path: rootPackageJson,
-        text: JSON.stringify({
-          scripts: { format: "prettier --config .prettierrc --ignore-pattern dist ." },
-        }),
+        scripts: { format: "prettier --config .prettierrc --ignore-pattern dist ." },
         selectedRules: [classRule],
       }),
     ).toEqual({
@@ -618,14 +689,12 @@ describe("scanPackageJson", () => {
 
   it("reads --suppressions-location in space and = forms from a root package.json", () => {
     expect(
-      scanPackageJson({
+      scannedPackageScripts({
         path: rootPackageJson,
-        text: JSON.stringify({
-          scripts: {
-            lint: "eslint --suppressions-location lint-suppressions.json src",
-            "lint:ci": "eslint --suppressions-location=ci/suppressions.json src",
-          },
-        }),
+        scripts: {
+          lint: "eslint --suppressions-location lint-suppressions.json src",
+          "lint:ci": "eslint --suppressions-location=ci/suppressions.json src",
+        },
         selectedRules: [classRule],
       }),
     ).toEqual({
@@ -643,11 +712,9 @@ describe("scanPackageJson", () => {
 
   it("resolves a nested script's --suppressions-location ../x against the declaring package.json's directory", () => {
     expect(
-      scanPackageJson({
+      scannedPackageScripts({
         path: nestedPackageJson,
-        text: JSON.stringify({
-          scripts: { lint: "eslint --suppressions-location ../x/suppressions.json src" },
-        }),
+        scripts: { lint: "eslint --suppressions-location ../x/suppressions.json src" },
         selectedRules: [classRule],
       }),
     ).toEqual({

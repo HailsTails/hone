@@ -8,7 +8,10 @@ import type { RepoPath } from "../../../../../domain/repository/repo-path-types.
 import type { Result } from "../../../../../domain/result.ts";
 import type { ClauseAddress } from "../../../../../domain/rule-set/clause-address-types.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
-import type { NativeException } from "../../../../../domain/runner/runner-result-types.ts";
+import type {
+  NativeException,
+  UnreadableScriptForm,
+} from "../../../../../domain/runner/runner-result-types.ts";
 import { parsedJson } from "../../../../content-files/rule-sets/rule-set-reader.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import { packageJsonSchema } from "./eslint-file-schemas.ts";
@@ -53,6 +56,8 @@ type Expansion = "literal" | "shell-expanded";
 type ShellToken = {
   readonly text: string;
   readonly expansion: Expansion;
+  readonly written: string;
+  readonly substitutions: readonly string[];
 };
 
 type ShellCommand = readonly ShellToken[];
@@ -83,6 +88,7 @@ export type ScriptSuppressionsLocation = {
 
 export type UnreadableScript<Subject extends RuleSubject = ClauseSubject> = {
   readonly command: string;
+  readonly form: ScriptForm;
   readonly exceptions: readonly ScriptOptionException<Subject>[];
 };
 
@@ -92,25 +98,21 @@ export type PackageJsonScan<Subject extends RuleSubject = ClauseSubject> = {
   readonly unreadableScripts: readonly UnreadableScript<Subject>[];
 };
 
+type ScriptForm = UnreadableScriptForm | "shell-syntax";
+
 type ScriptPiece =
-  | { readonly kind: "quoted"; readonly token: ShellToken }
-  | { readonly kind: "text"; readonly token: ShellToken }
-  | { readonly kind: "operator" }
-  | { readonly kind: "space" }
-  | { readonly kind: "stray-quote" };
+  | { readonly kind: "word"; readonly token: ShellToken }
+  | { readonly kind: "separator" }
+  | { readonly kind: "ignored" }
+  | { readonly kind: "comment"; readonly text: string }
+  | { readonly kind: "unreadable"; readonly form: ScriptForm };
 
-type TokenInProgress =
-  | { readonly presence: "none" }
-  | { readonly presence: "started"; readonly token: ShellToken };
+type ScriptReadFailure = {
+  readonly kind: ScriptForm;
+  readonly words: readonly ShellToken[];
+};
 
-type TokenizerState =
-  | {
-      readonly status: "reading";
-      readonly commands: readonly ShellCommand[];
-      readonly tokens: readonly ShellToken[];
-      readonly token: TokenInProgress;
-    }
-  | { readonly status: "unterminated" };
+type ReadCommand = Result<ShellCommand, ScriptReadFailure>;
 
 type OptionArity = "takes-value" | "flag";
 
@@ -130,22 +132,29 @@ type OptionOccurrence = {
   readonly optionValue: string;
 };
 
-type EslintNaming = "names-eslint" | "names-other";
-
 type SegmentWalk =
   | { readonly position: "inside"; readonly segments: readonly string[] }
   | { readonly position: "outside" };
 
-const SCRIPT_PIECES =
-  /(?<single>'[^']*')|(?<double>"[^"]*")|(?<operator>&&|\|\||[;|])|(?<space>\s+)|(?<text>[^'"\s;|&]+|&)|(?<stray>['"])/g;
+const WORD_PARTS =
+  /(?<single>'[^']*')|(?<double>"(?:\\[\s\S]|[^"\\])*")|(?<escaped>\\(?:\r?\n|[\s\S]))|(?<bare>[^\s\\'"&;|<>$]+|\$(?!\()|<(?!<)|>)/g;
 
-const ESLINT_TOKEN = "eslint";
+const SCRIPT_PIECES = new RegExp(
+  String.raw`(?<continuation>\\\r?\n)|(?<comment>#[^\r\n]*)|(?<separator>&&|\|\||[;|]|\r?\n)|(?<space>[^\S\r\n]+)|(?<hereDocument><<)|(?<substitution>\$\()|(?<word>(?:${WORD_PARTS.source})+)|(?<invalid>[\s\S])`,
+  "g",
+);
 
-const UNREADABLE_SCRIPT_BREAKS = /[\s'";|&()]+/;
+type LauncherNames = { readonly names: readonly string[]; readonly packageName: string };
 
-const ESLINT_VERSIONED_PREFIX = "eslint@";
+const ESLINT_LAUNCHERS: LauncherNames = {
+  names: ["eslint", "eslint.js", "eslint.cmd", "eslint_d"],
+  packageName: "eslint",
+};
 
-const ESLINT_PATH_SUFFIXES: readonly string[] = ["/eslint", "/eslint.js"];
+const SHELL_NAMES: readonly string[] = ["sh", "bash", "dash", "ksh", "zsh"];
+const WINDOWS_LAUNCHER_PATH = /^[\w./:@-]+(?:\\[\w./@-]+)+$/;
+const DOUBLE_QUOTED_ESCAPE = /\\([$"\x60\\])|\\\r?\n/g;
+const COMMAND_SUBSTITUTION = /\$\(/;
 
 const FORWARDED_OPTIONS_SEPARATOR = "--";
 
@@ -202,162 +211,184 @@ const effectOf = (request: {
 const expansionOf = (request: { readonly text: string; readonly expanding: RegExp }): Expansion =>
   request.expanding.test(request.text) ? "shell-expanded" : "literal";
 
-const scriptPieceOf = (request: { readonly match: RegExpMatchArray }): ScriptPiece => {
-  const groups = request.match.groups ?? {};
-  if (groups.single !== undefined) {
-    return { kind: "quoted", token: { text: groups.single.slice(1, -1), expansion: "literal" } };
-  }
-  if (groups.double !== undefined) {
-    const text = groups.double.slice(1, -1);
-    return {
-      kind: "quoted",
-      token: { text, expansion: expansionOf({ text, expanding: SHELL_EXPANDED_DOUBLE_QUOTED }) },
-    };
-  }
-  if (groups.operator !== undefined) {
-    return { kind: "operator" };
-  }
-  if (groups.space !== undefined) {
-    return { kind: "space" };
-  }
-  if (groups.text !== undefined) {
-    return {
-      kind: "text",
-      token: {
-        text: groups.text,
-        expansion: expansionOf({ text: groups.text, expanding: SHELL_EXPANDED_UNQUOTED }),
-      },
-    };
-  }
-  return { kind: "stray-quote" };
-};
+type WordPart = Pick<ShellToken, "text" | "expansion" | "substitutions">;
 
-const tokensWithCurrent = (request: {
-  readonly tokens: readonly ShellToken[];
-  readonly token: TokenInProgress;
-}): readonly ShellToken[] =>
-  request.token.presence === "started" ? [...request.tokens, request.token.token] : request.tokens;
-
-const joinedExpansion = (request: {
-  readonly left: Expansion;
-  readonly right: Expansion;
-}): Expansion =>
-  request.left === "literal" && request.right === "literal" ? "literal" : "shell-expanded";
-
-const extendedToken = (request: {
-  readonly token: TokenInProgress;
-  readonly piece: ShellToken;
-}): TokenInProgress => ({
-  presence: "started",
-  token:
-    request.token.presence === "started"
-      ? {
-          text: `${request.token.token.text}${request.piece.text}`,
-          expansion: joinedExpansion({
-            left: request.token.token.expansion,
-            right: request.piece.expansion,
-          }),
-        }
-      : request.piece,
-});
-
-const nextTokenizerState = (request: {
-  readonly state: TokenizerState;
-  readonly piece: ScriptPiece;
-}): TokenizerState => {
-  const state = request.state;
-  if (state.status === "unterminated") {
-    return state;
-  }
-  switch (request.piece.kind) {
-    case "stray-quote":
-      return { status: "unterminated" };
-    case "quoted":
-    case "text":
-      return { ...state, token: extendedToken({ token: state.token, piece: request.piece.token }) };
-    case "space":
-      return {
-        ...state,
-        tokens: tokensWithCurrent({ tokens: state.tokens, token: state.token }),
-        token: { presence: "none" },
-      };
-    case "operator":
-      return {
-        status: "reading",
-        commands: [
-          ...state.commands,
-          tokensWithCurrent({ tokens: state.tokens, token: state.token }),
-        ],
-        tokens: [],
-        token: { presence: "none" },
-      };
-  }
-};
-
-const shellCommandsOf = (request: {
-  readonly script: string;
-}): Result<readonly ShellCommand[], { readonly kind: "unterminated-quote" }> => {
-  const finalState = [...request.script.matchAll(SCRIPT_PIECES)]
-    .map((match) => scriptPieceOf({ match }))
-    .reduce<TokenizerState>((state, piece) => nextTokenizerState({ state, piece }), {
-      status: "reading",
-      commands: [],
-      tokens: [],
-      token: { presence: "none" },
-    });
-  if (finalState.status === "unterminated") {
-    return { outcome: "failed", error: { kind: "unterminated-quote" } };
-  }
+const doubleQuotedPart = (written: string): WordPart => {
+  const contents = written.slice(1, -1);
+  const unescaped = contents.replace(DOUBLE_QUOTED_ESCAPE, "");
   return {
-    outcome: "ok",
-    value: [
-      ...finalState.commands,
-      tokensWithCurrent({ tokens: finalState.tokens, token: finalState.token }),
-    ].filter((command) => command.length > 0),
+    text: contents.replace(DOUBLE_QUOTED_ESCAPE, "$1"),
+    expansion: expansionOf({ text: unescaped, expanding: SHELL_EXPANDED_DOUBLE_QUOTED }),
+    substitutions: COMMAND_SUBSTITUTION.test(unescaped) ? [contents] : [],
   };
 };
 
-const textsOf = (request: { readonly command: ShellCommand }): ScriptCommand =>
-  request.command.map((token) => token.text);
+const readWordPart = (match: RegExpMatchArray): WordPart => {
+  const groups = match.groups ?? {};
+  if (groups.double !== undefined) return doubleQuotedPart(groups.double);
+  if (groups.single !== undefined) {
+    return { text: groups.single.slice(1, -1), expansion: "literal", substitutions: [] };
+  }
+  if (groups.escaped !== undefined) {
+    const text = groups.escaped.slice(1);
+    return { text: /\r?\n/.test(text) ? "" : text, expansion: "literal", substitutions: [] };
+  }
+  const text = groups.bare ?? "";
+  return {
+    text,
+    expansion: expansionOf({ text, expanding: SHELL_EXPANDED_UNQUOTED }),
+    substitutions: [],
+  };
+};
+
+const readWord = (written: string): ShellToken => {
+  const parts = Array.from(written.matchAll(WORD_PARTS), readWordPart);
+  return {
+    text: parts.map((part) => part.text).join(""),
+    written,
+    expansion: parts.some((part) => part.expansion === "shell-expanded")
+      ? "shell-expanded"
+      : "literal",
+    substitutions: parts.flatMap((part) => part.substitutions),
+  };
+};
+
+const readPiece = (match: RegExpMatchArray): ScriptPiece => {
+  const groups = match.groups ?? {};
+  if (groups.comment !== undefined) return { kind: "comment", text: groups.comment.slice(1) };
+  if (groups.space !== undefined || groups.continuation !== undefined) return { kind: "ignored" };
+  if (groups.separator !== undefined) return { kind: "separator" };
+  if (groups.hereDocument !== undefined) return { kind: "unreadable", form: "here-document" };
+  if (groups.substitution !== undefined)
+    return { kind: "unreadable", form: "command-substitution" };
+  if (groups.word !== undefined) return { kind: "word", token: readWord(groups.word) };
+  return { kind: "unreadable", form: "shell-syntax" };
+};
+
+const readPieces = (script: string): readonly ScriptPiece[] =>
+  Array.from(script.matchAll(SCRIPT_PIECES), readPiece);
+
+type ScriptCommands = {
+  readonly finished: readonly ShellCommand[];
+  readonly current: ShellCommand;
+};
+
+const appendPiece = (commands: ScriptCommands, piece: ScriptPiece): ScriptCommands => {
+  switch (piece.kind) {
+    case "ignored":
+    case "comment":
+      return commands;
+    case "word":
+      return { ...commands, current: [...commands.current, piece.token] };
+    case "separator":
+    case "unreadable":
+      return { finished: [...commands.finished, commands.current], current: [] };
+  }
+};
+
+const wordsIn = (pieces: readonly ScriptPiece[]): readonly ShellToken[] =>
+  pieces.flatMap((piece) => (piece.kind === "word" ? [piece.token] : []));
+
+const basename = (word: string): string => word.split(/[\\/]/).at(-1) ?? "";
+
+const shellArgument = (command: ShellCommand): ShellToken | undefined => {
+  const [program, option, argument] = command;
+  return program !== undefined &&
+    SHELL_NAMES.includes(basename(program.text)) &&
+    option?.text === "-c"
+    ? argument
+    : undefined;
+};
+
+const readNested = (command: ShellCommand): readonly ReadCommand[] => {
+  const argument = shellArgument(command);
+  return argument === undefined
+    ? [{ outcome: "ok", value: command }]
+    : shellCommandsOf({ script: argument.text });
+};
+
+const readCommands = (pieces: readonly ScriptPiece[]): readonly ReadCommand[] => {
+  const read = pieces.reduce<ScriptCommands>(appendPiece, { finished: [], current: [] });
+  return [...read.finished, read.current]
+    .filter((command) => command.length > 0)
+    .flatMap(readNested);
+};
+
+const shellCommandsOf = (request: { readonly script: string }): readonly ReadCommand[] => {
+  const pieces = readPieces(request.script);
+  const commands = readCommands(pieces);
+  const words = wordsIn(pieces);
+  const substitutions = words.flatMap((word) => word.substitutions);
+  const refused = pieces.find((piece) => piece.kind === "unreadable");
+  if (refused !== undefined || substitutions.length > 0) {
+    const opaqueComments =
+      refused?.form === "here-document"
+        ? pieces
+            .slice(pieces.indexOf(refused) + 1)
+            .flatMap((piece) => (piece.kind === "comment" ? [piece.text] : []))
+        : [];
+    return [
+      {
+        outcome: "failed",
+        error: {
+          kind: refused?.form ?? "command-substitution",
+          words: [
+            ...words,
+            ...commands.flatMap((command) =>
+              command.outcome === "ok" ? command.value : command.error.words,
+            ),
+            ...substitutions.flatMap((part) => wordsIn(readPieces(part))),
+            ...opaqueComments.flatMap((part) => wordsIn(readPieces(part))),
+          ],
+        },
+      },
+    ];
+  }
+  return commands;
+};
 
 export const scriptCommandsOf = (request: {
   readonly script: string;
-}): Result<readonly ScriptCommand[], { readonly kind: "unterminated-quote" }> => {
+}): Result<readonly ScriptCommand[], { readonly kind: ScriptForm }> => {
   const commands = shellCommandsOf(request);
-  if (commands.outcome === "failed") {
-    return commands;
-  }
-  return { outcome: "ok", value: commands.value.map((command) => textsOf({ command })) };
+  const failure = commands.find((command) => command.outcome === "failed");
+  if (failure !== undefined) return { outcome: "failed", error: { kind: failure.error.kind } };
+  return {
+    outcome: "ok",
+    value: commands.flatMap((command) =>
+      command.outcome === "ok" ? [command.value.map((token) => token.text)] : [],
+    ),
+  };
 };
 
-const eslintNamingOf = (request: { readonly token: string }): EslintNaming =>
-  request.token === ESLINT_TOKEN ||
-  request.token.startsWith(ESLINT_VERSIONED_PREFIX) ||
-  ESLINT_PATH_SUFFIXES.some((suffix) => request.token.endsWith(suffix))
-    ? "names-eslint"
-    : "names-other";
-
-const invocationOf = (request: {
-  readonly command: ScriptCommand;
-}): readonly EslintInvocation[] => {
-  const eslintIndex = request.command.findIndex(
-    (token) => eslintNamingOf({ token }) === "names-eslint",
-  );
-  if (eslintIndex === -1) {
-    return [];
-  }
-  return [
-    {
-      options: request.command
-        .slice(eslintIndex + 1)
-        .filter((token) => token !== FORWARDED_OPTIONS_SEPARATOR),
-    },
-  ];
+const matchLauncher = (request: {
+  readonly word: string;
+  readonly launchers: LauncherNames;
+}): string | undefined => {
+  const name = basename(request.word);
+  return request.launchers.names.includes(name) ||
+    name.startsWith(request.launchers.packageName + "@")
+    ? request.word
+    : undefined;
 };
 
-export const eslintInvocationsOf = (request: {
-  readonly commands: readonly ScriptCommand[];
-}): readonly EslintInvocation[] => request.commands.flatMap((command) => invocationOf({ command }));
+const eslintLauncher = ({
+  text,
+  written,
+}: Pick<ShellToken, "text" | "written">): string | undefined =>
+  matchLauncher({ word: text, launchers: ESLINT_LAUNCHERS }) ??
+  (WINDOWS_LAUNCHER_PATH.test(written)
+    ? matchLauncher({ word: written, launchers: ESLINT_LAUNCHERS })
+    : undefined);
+
+const optionsAfterLauncher = (request: {
+  readonly words: ScriptCommand;
+  readonly index: number;
+}): EslintInvocation => ({
+  options: request.words
+    .slice(request.index + 1)
+    .filter((token) => token !== FORWARDED_OPTIONS_SEPARATOR),
+});
 
 const SETTLED: Settlement = { kind: "settled" };
 
@@ -429,20 +460,32 @@ const settledInvocationOf = (request: {
   readonly index: number;
   readonly command: ShellCommand;
 }): readonly SettledInvocation[] => {
-  const eslintIndex = request.command.findIndex(
-    (token) => eslintNamingOf({ token: token.text }) === "names-eslint",
-  );
-  return invocationOf({ command: textsOf({ command: request.command }) }).map((invocation) => ({
-    ...invocation,
-    settlement: settlementOf({ index: request.index, command: request.command, eslintIndex }),
-    command: request.command[eslintIndex]?.text ?? "",
-  }));
+  const eslintIndex = request.command.findIndex((token) => eslintLauncher(token) !== undefined);
+  const launcher = request.command[eslintIndex];
+  if (launcher === undefined) return [];
+  return [
+    {
+      ...optionsAfterLauncher({
+        words: request.command.map((token) => token.text),
+        index: eslintIndex,
+      }),
+      settlement: settlementOf({ ...request, eslintIndex }),
+      command: eslintLauncher(launcher) ?? launcher.text,
+    },
+  ];
 };
 
 const settledInvocationsOf = (request: {
-  readonly commands: readonly ShellCommand[];
+  readonly commands: readonly ReadCommand[];
 }): readonly SettledInvocation[] =>
-  request.commands.flatMap((command, index) => settledInvocationOf({ index, command }));
+  request.commands.flatMap((command, index) =>
+    command.outcome === "ok" ? settledInvocationOf({ index, command: command.value }) : [],
+  );
+
+export const eslintInvocationsInScript = (request: {
+  readonly script: string;
+}): readonly EslintInvocation[] =>
+  settledInvocationsOf({ commands: shellCommandsOf(request) }).map(({ options }) => ({ options }));
 
 const occurrenceFormOf = (request: {
   readonly token: string;
@@ -689,40 +732,43 @@ type ScriptRequest<Subject extends RuleSubject> = {
   readonly selectedRules: readonly ScannedRule<Subject>[];
 };
 
-const unreadableScan = <Subject extends RuleSubject>(
-  request: ScriptRequest<Subject>,
-): PackageJsonScan<Subject> => {
-  const command = request.scriptText
-    .split(UNREADABLE_SCRIPT_BREAKS)
-    .find((piece) => eslintNamingOf({ token: piece }) === "names-eslint");
+const unreadableScriptsOf = <Subject extends RuleSubject>(
+  request: ScriptRequest<Subject> & { readonly failure: ScriptReadFailure },
+): readonly UnreadableScript<Subject>[] => {
+  const command = request.failure.words
+    .map(({ text, written }) =>
+      eslintLauncher({
+        text: text.replace(/^[()]+|[()]+$/g, ""),
+        written: written.replace(/^[()]+|[()]+$/g, ""),
+      }),
+    )
+    .find((launcher) => launcher !== undefined);
   if (command === undefined) {
-    return EMPTY_SCAN;
+    return [];
   }
-  return {
-    ...EMPTY_SCAN,
-    unreadableScripts: [
-      {
-        command,
-        exceptions: request.selectedRules.map((rule): ScriptOptionException<Subject> => ({
-          ...rule.subject,
-          kind: "command-line-option",
-          location: request.path,
-          script: request.script,
-          option: request.scriptText,
-        })),
-      },
-    ],
-  };
+  return [
+    {
+      command,
+      form: request.failure.kind,
+      exceptions: request.selectedRules.map((rule): ScriptOptionException<Subject> => ({
+        ...rule.subject,
+        kind: "command-line-option",
+        location: request.path,
+        script: request.script,
+        option: request.scriptText,
+      })),
+    },
+  ];
 };
 
 const scriptScan = <Subject extends RuleSubject>(
   request: ScriptRequest<Subject>,
 ): Result<PackageJsonScan<Subject>, RunnerFailure> => {
   const commands = shellCommandsOf({ script: request.scriptText });
-  if (commands.outcome === "failed") {
-    return { outcome: "ok", value: unreadableScan(request) };
-  }
-  const invocations = settledInvocationsOf({ commands: commands.value });
+  const invocations = settledInvocationsOf({ commands });
+  const unreadableScripts = commands.flatMap((command) =>
+    command.outcome === "failed" ? unreadableScriptsOf({ ...request, failure: command.error }) : [],
+  );
   const baseSegments = request.path.split("/").slice(0, -1);
   return invocations
     .flatMap((invocation) => suppressionsLocationValuesOf({ invocation }))
@@ -737,7 +783,11 @@ const scriptScan = <Subject extends RuleSubject>(
         }),
       {
         outcome: "ok",
-        value: { ...EMPTY_SCAN, scriptOptions: scriptOptionsOf({ ...request, invocations }) },
+        value: {
+          ...EMPTY_SCAN,
+          scriptOptions: scriptOptionsOf({ ...request, invocations }),
+          unreadableScripts,
+        },
       },
     );
 };
