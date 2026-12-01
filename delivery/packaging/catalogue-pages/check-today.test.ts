@@ -50,7 +50,6 @@ const FILE: CatalogueFile = {
   cases: [],
   recipes: [],
   recordKinds: [],
-  engines: [],
   symptoms: [CHECKED, PERSON_FIRST, REVIEWED, SEEN_ONLY_BY_A_CHECKED_CLAUSE, UNSEEN],
   clauses: [
     {

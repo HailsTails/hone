@@ -280,7 +280,6 @@ const REPORT_CATALOGUE: SymptomCatalogue = {
   cases: [NEEDS_THE_CURRENT_TIME, DOES_ONE_JOB, CHECKS_A_VALUE, GIVES_A_VALUE_ITS_TYPE],
   recipes: [WORLD_VALUES_THROUGH_A_PORT, ASSERT_TO_NARROW, IT_EACH_OVER_TYPED_ROWS],
   recordKinds: [AUTHORISED_LOCATION, DEBT],
-  engines: [WALKER, ESLINT_ENGINE],
   symptoms: [DATE_USED_DIRECTLY, BRANCH_IN_A_TEST, CLAIMED_TYPE],
   clauses: [
     {
@@ -564,7 +563,6 @@ describe("versionTwoRunOver", () => {
       ],
     });
     expect(stages.engines).toHaveBeenCalledExactlyOnceWith({
-      catalogue: REPORT_CATALOGUE,
       settings: SETTINGS,
       records: onDisk,
       tree: { tracked: [FILE_A], declaredConfigRoots: [] },
@@ -588,7 +586,6 @@ describe("versionTwoRunOver", () => {
       engines: [
         [
           {
-            catalogue: REPORT_CATALOGUE,
             settings: SETTINGS,
             records: RECORDS,
             tree: { tracked: [FILE_A], declaredConfigRoots: [] },
@@ -609,7 +606,6 @@ describe("versionTwoRunOver", () => {
           cases: [],
           recipes: [],
           recordKinds: [],
-          engines: [WALKER],
           symptoms: [],
           clauses: [],
           checks: [

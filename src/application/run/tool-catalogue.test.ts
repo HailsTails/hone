@@ -46,7 +46,6 @@ const CATALOGUE: SymptomCatalogue = {
   cases: [],
   recipes: [],
   recordKinds: [DEBT, AUTHORISED_LOCATION],
-  engines: [],
   symptoms: [],
   clauses: [],
   checks: [],

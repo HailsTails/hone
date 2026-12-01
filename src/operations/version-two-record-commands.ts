@@ -49,7 +49,7 @@ const recordFailureOf = <Value>(request: {
   request.recorded.outcome === "failed"
     ? {
         outcome: "failed",
-        error: runLoadFailureOf({ engines: [], source: request.recorded.error }),
+        error: runLoadFailureOf({ source: request.recorded.error }),
       }
     : request.recorded;
 

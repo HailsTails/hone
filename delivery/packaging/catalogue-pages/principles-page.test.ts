@@ -31,7 +31,6 @@ const FILE: CatalogueFile = {
   cases: [],
   recipes: [],
   recordKinds: [],
-  engines: [],
   symptoms: [],
   clauses: [],
   checks: [],

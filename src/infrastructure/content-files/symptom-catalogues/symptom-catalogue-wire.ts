@@ -39,7 +39,6 @@ import {
   type ClauseSight,
   mapSpecificsToBinding,
   type CorrectUse,
-  type Engine,
   type FormSight,
   type Indication,
   type NamedBan,
@@ -59,7 +58,6 @@ import type {
 } from "../../../domain/rule-set/clause-address-types.ts";
 import { clauseAddressText, sameClauseAddress } from "../../../domain/rule-set/clause-address.ts";
 import { clauseAddressSchema } from "../../discipline-exceptions-folder/clause-address.ts";
-import { engineIdSchema } from "../../hone-config-file/identifiers.ts";
 
 export const SUPPORTED_VERSION = 1;
 
@@ -215,7 +213,6 @@ export const catalogueFileSchema = z.strictObject({
     }),
   ),
   recordKinds: z.array(recordKindWireSchema),
-  engines: z.array(z.strictObject({ name: engineIdSchema })),
   symptoms: z.array(symptomWireSchema),
   clauses: z.array(z.strictObject({ clause: clauseAddressSchema, sight: sightWireSchema })),
   checks: z.array(checkWireSchema),
@@ -235,8 +232,6 @@ type RecipeWire = CatalogueFile["recipes"][number];
 type RecipeExampleWire = z.infer<typeof recipeExampleWireSchema>;
 
 type RecordKindWire = z.infer<typeof recordKindWireSchema>;
-
-type EngineWire = CatalogueFile["engines"][number];
 
 export type SymptomWire = z.infer<typeof symptomWireSchema>;
 
@@ -302,7 +297,6 @@ type Definitions = Pointable & {
   readonly cases: readonly Case[];
   readonly recipes: readonly Recipe[];
   readonly recordKinds: readonly RecordKind[];
-  readonly engines: readonly Engine[];
 };
 
 const principleOf = (wire: PrincipleWire): Principle => ({ name: wire.name, title: wire.title });
@@ -342,8 +336,6 @@ const recordKindOf = (wire: RecordKindWire): RecordKind => ({
   phrase: wire.phrase,
   todaysFormat: wire.todaysFormat,
 });
-
-const engineOf = (wire: EngineWire): Engine => ({ name: wire.name });
 
 const namedBanOf = (wire: NamedBanWire): NamedBan => ({
   outsideDependency: wire.outsideDependency,
@@ -475,7 +467,6 @@ const definitionsOf = (request: {
         cases: cases.value,
         recipes: request.file.recipes.map((wire) => recipeOf({ wire, ruleSet: request.ruleSet })),
         recordKinds,
-        engines: request.file.engines.map(engineOf),
       });
 };
 
@@ -1001,7 +992,6 @@ const repeatedNamesOf = (request: { readonly file: CatalogueFile }): readonly st
     listing: "recordKinds",
     names: request.file.recordKinds.map((kind) => kind.name),
   }),
-  ...repeatsIn({ listing: "engines", names: request.file.engines.map((engine) => engine.name) }),
   ...repeatsIn({
     listing: "symptoms",
     names: request.file.symptoms.map((symptom) => symptom.name),

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import type { Engine } from "../language-layer/symptom-catalogue.ts";
 import type { RecordsDocumentRefusal } from "../records/hone-records/hone-record.ts";
 import { repoPathOf } from "../repository/repo-path-of.ts";
 import {
@@ -15,12 +14,6 @@ type MappedRow = {
   readonly failure: RunLoadFailure;
 };
 
-const WALKER: Engine = { name: "walker" };
-
-const ESLINT_ENGINE: Engine = { name: "eslint" };
-
-const ENGINES: readonly Engine[] = [WALKER, ESLINT_ENGINE];
-
 const RECORDS_FILE = repoPathOf("hone-records/debt/claimed-type.json");
 
 const DOCUMENT_REFUSED: RecordsDocumentRefusal = {
@@ -34,7 +27,6 @@ describe("runLoadFailureOf, a failure the version 1 settings path names in versi
     expect(
       runLoadFailureOf({
         source: { kind: "selection-absent", repo: "/work/shop" },
-        engines: ENGINES,
       }),
     ).toEqual({ kind: "config-absent", repo: "/work/shop" });
   });
@@ -153,7 +145,7 @@ describe("runLoadFailureOf, a failure the version 1 settings path names in versi
       failure: { kind: "unexpected-error", detail: "boom" },
     },
   ])("keeps $name as it is", ({ source, failure }) => {
-    expect(runLoadFailureOf({ source, engines: ENGINES })).toEqual(failure);
+    expect(runLoadFailureOf({ source })).toEqual(failure);
   });
 });
 
@@ -239,7 +231,7 @@ describe("runLoadFailureOf, a check choice the settings refuse", () => {
       },
     },
   ])("names $name", ({ source, failure }) => {
-    expect(runLoadFailureOf({ source, engines: ENGINES })).toEqual(failure);
+    expect(runLoadFailureOf({ source })).toEqual(failure);
   });
 });
 
@@ -315,7 +307,7 @@ describe("runLoadFailureOf, records that could not be read", () => {
       failure: { kind: "records-refused", refusals: [DOCUMENT_REFUSED] },
     },
   ])("names $name", ({ source, failure }) => {
-    expect(runLoadFailureOf({ source, engines: ENGINES })).toEqual(failure);
+    expect(runLoadFailureOf({ source })).toEqual(failure);
   });
 });
 
@@ -358,6 +350,6 @@ describe("runLoadFailureOf, failures version 2 names first", () => {
       failure: { kind: "symptom-unheld", symptom: { ruleSet: "hone", name: "loop-keyword" } },
     },
   ])("keeps $name", ({ source, failure }) => {
-    expect(runLoadFailureOf({ source, engines: ENGINES })).toEqual(failure);
+    expect(runLoadFailureOf({ source })).toEqual(failure);
   });
 });

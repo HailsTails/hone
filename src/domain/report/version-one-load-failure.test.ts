@@ -21,8 +21,6 @@ const WALKER: Engine = { name: "walker" };
 
 const ESLINT_ENGINE: Engine = { name: "eslint" };
 
-const ENGINES: readonly Engine[] = [WALKER, ESLINT_ENGINE];
-
 describe("mapVersionOneSourceToFailure, a failure the version 1 settings path names in version 2's words", () => {
   it.each<VersionOneRow>([
     {
@@ -111,18 +109,17 @@ describe("mapVersionOneSourceToFailure, a failure the version 1 settings path na
       },
     },
   ])("names $name", ({ source, failure }) => {
-    expect(mapVersionOneSourceToFailure({ source, engines: ENGINES })).toEqual(failure);
+    expect(mapVersionOneSourceToFailure({ source })).toEqual(failure);
   });
 
-  it("names a missing runner the catalogue names no engine for", () => {
+  it("names the legacy Walker runner when it is missing", () => {
     expect(
       mapVersionOneSourceToFailure({
-        source: { kind: "runner-missing", mechanism: ESLINT },
-        engines: [WALKER],
+        source: { kind: "runner-missing", mechanism: AUDIT },
       }),
     ).toEqual({
       kind: "engine-missing",
-      engine: { named: "mechanism", mechanism: ESLINT },
+      engine: { named: "engine", engine: WALKER },
     });
   });
 });

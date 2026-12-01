@@ -46,7 +46,6 @@ export type VersionTwoRun = {
 };
 
 export type EngineStageRequest = {
-  readonly catalogue: SymptomCatalogue;
   readonly settings: NamedEnginesRequest["settings"];
   readonly records: Pick<RecordsReading, "records">;
   readonly tree: CheckedTree;
@@ -102,6 +101,7 @@ const selectForfeiture = (
 };
 
 type ReadStageInputs = {
+  readonly catalogue: SymptomCatalogue;
   readonly settings: NamedSettingsReading;
   readonly records: RecordsReading;
 };
@@ -161,7 +161,7 @@ export const measureEngines = async (request: {
   readonly stages: Pick<VersionTwoStages, "tree" | "engines">;
   readonly inputs: Inputs;
 }): Promise<Result<MeasuredEngines, RunLoadFailure>> => {
-  const { content, ...stageInputs } = request.inputs;
+  const { catalogue, content, ...stageInputs } = request.inputs;
   const tree = request.stages.tree({ settings: stageInputs.settings });
   if (tree.outcome === "failed") {
     return tree;
@@ -175,7 +175,7 @@ export const measureEngines = async (request: {
     ? runs
     : {
         outcome: "ok",
-        value: { ...stageInputs, tree: tree.value, content, runs: runs.value },
+        value: { ...stageInputs, tree: tree.value, catalogue, content, runs: runs.value },
       };
 };
 
@@ -241,7 +241,7 @@ export const versionTwoRunOver = async (request: {
   if (report.outcome === "failed") {
     return {
       outcome: "failed",
-      error: runFailureOf({ engines: catalogue.engines, source: report.error }),
+      error: runFailureOf({ source: report.error }),
     };
   }
   return {

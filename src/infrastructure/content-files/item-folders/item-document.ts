@@ -17,7 +17,6 @@ export type PlacedItem = {
 };
 
 export type HeldBesideItems = {
-  readonly engines: CatalogueFile["engines"];
   readonly clauses: CatalogueFile["clauses"];
   readonly clauseOfCheck: ReadonlyMap<string, ClauseAddress>;
   readonly formatsOfToday: FormatsOfToday;
@@ -129,7 +128,6 @@ export const catalogueFileOf = (request: {
         .filter(ofKind("recipe"))
         .map((placed) => ({ name: placed.name, title: placed.title, ...placed.item.facts })),
       recordKinds: recordKinds.value,
-      engines: beside.engines,
       symptoms: items
         .filter(ofKind("symptom"))
         .map((placed) => ({ name: placed.name, title: placed.title, ...placed.item.facts })),

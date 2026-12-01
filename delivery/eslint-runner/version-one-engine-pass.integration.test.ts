@@ -115,7 +115,6 @@ const CATALOGUES: readonly RuleSetCatalogue[] = [
       cases: [],
       recipes: [],
       recordKinds: [],
-      engines: [{ name: "walker" }, { name: "eslint" }],
       symptoms: [AUTHORED_CLASS],
       clauses: [
         { clause: CLASS_SYNTAX, sight: { kind: "one-symptom", symptom: AUTHORED_CLASS } },

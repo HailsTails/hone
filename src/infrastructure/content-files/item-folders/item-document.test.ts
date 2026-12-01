@@ -50,7 +50,6 @@ const CHECK: PlacedItem = {
 };
 
 const BESIDE: HeldBesideItems = {
-  engines: [{ name: "walker" }],
   clauses: [
     { clause: CLOCK_SOURCES, sight: { kind: "one-symptom", symptom: "date-used-directly" } },
   ],
@@ -59,7 +58,6 @@ const BESIDE: HeldBesideItems = {
 };
 
 const NOTHING_BESIDE: HeldBesideItems = {
-  engines: [],
   clauses: [],
   clauseOfCheck: new Map(),
   formatsOfToday: {},
@@ -85,7 +83,6 @@ describe("catalogueFileOf", () => {
         recordKinds: [
           { name: "debt", title: "Debt", phrase: "debt", todaysFormat: "file-carve-out" },
         ],
-        engines: [{ name: "walker" }],
         symptoms: [],
         clauses: [
           { clause: CLOCK_SOURCES, sight: { kind: "one-symptom", symptom: "date-used-directly" } },

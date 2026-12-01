@@ -79,7 +79,6 @@ const CONTENT: CatalogueContent = {
   cases: [],
   recipes: [],
   recordKinds: [DEBT, AUTHORISED_LOCATION],
-  engines: [WALKER, ESLINT],
   symptoms: [DATE_USED_DIRECTLY],
   clauses: [],
   checks: [CLOCK_SOURCES_CHECK, LOOPS_CHECK],

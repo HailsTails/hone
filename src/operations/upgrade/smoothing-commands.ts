@@ -137,7 +137,6 @@ const runRemoveCarried = async (
   if (documents.outcome === "failed") {
     return runFailed({
       failure: runLoadFailureOf({
-        engines: [],
         source: { kind: "records-folder", failure: documents.error },
       }),
     });
@@ -147,7 +146,7 @@ const runRemoveCarried = async (
     places: carried.map(({ place }) => place),
   });
   return edit.outcome === "failed"
-    ? runFailed({ failure: runLoadFailureOf({ engines: [], source: edit.error }) })
+    ? runFailed({ failure: runLoadFailureOf({ source: edit.error }) })
     : {
         outcome: "ok",
         value: { changes: mapEditsToChanges({ edits: [edit.value] }), done: carried },

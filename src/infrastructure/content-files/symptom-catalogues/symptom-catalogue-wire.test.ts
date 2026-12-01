@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import type {
   Case,
-  Engine,
   Principle,
   Recipe,
   Rule,
@@ -91,7 +90,6 @@ const DOCUMENT = {
     },
   ],
   recordKinds: RECORD_KINDS_DOCUMENT,
-  engines: [{ name: "walker" }, { name: "eslint" }],
   symptoms: [
     {
       name: "loop-keyword",
@@ -190,10 +188,6 @@ const DEBT: UnboundRecordKind = {
   todaysFormat: "file-carve-out",
 };
 
-const WALKER: Engine = { name: "walker" };
-
-const ESLINT: Engine = { name: "eslint" };
-
 const LOOP_KEYWORD: Symptom = {
   ruleSet: TOOL_RULE_SET,
   name: "loop-keyword",
@@ -223,7 +217,6 @@ const EMPTY_DOCUMENT = {
   cases: [],
   recipes: [],
   recordKinds: RECORD_KINDS_DOCUMENT,
-  engines: [],
   symptoms: [],
   clauses: [],
   checks: [],
@@ -260,7 +253,6 @@ const SYMPTOM_HOLDING_DOCUMENT = {
   ...EMPTY_DOCUMENT,
   principles: PRINCIPLES_DOCUMENT,
   cases: [CASE_DOCUMENT],
-  engines: [{ name: "eslint" }],
   symptoms: [SYMPTOM_DOCUMENT],
   clauses: [
     {
@@ -274,6 +266,100 @@ type RefusalRow = {
   readonly name: string;
   readonly document: ReadonlyJsonValue;
   readonly refusal: string;
+};
+
+const RECIPE_EXAMPLES_DOCUMENT = {
+  ...SYMPTOM_HOLDING_DOCUMENT,
+  clauses: [],
+  recipes: [
+    {
+      name: "guard-clauses",
+      title: "Guard clauses",
+      serves: [{ principle: "no-hidden-effects" }, { principle: "one-place-decides" }],
+      standing: "accepted",
+      reason: { text: '"it reads flat"', standing: "accepted" },
+      examples: [
+        {
+          anchor: "an-else",
+          answers: [{ check: "work-inside-a-condition#useless-else", form: "an-else" }],
+        },
+      ],
+    },
+  ],
+  checks: [{ symptom: "work-inside-a-condition", name: "useless-else" }],
+};
+
+const FINDING_SPECIFICS_DOCUMENT = {
+  ...EMPTY_DOCUMENT,
+  principles: [{ name: "one-place-decides", title: "One place decides" }],
+  cases: [CASE_DOCUMENT],
+  symptoms: [SYMPTOM_DOCUMENT],
+  clauses: [
+    {
+      clause: "CD-42#useless-else",
+      sight: { kind: "one-symptom", symptom: "work-inside-a-condition" },
+    },
+  ],
+  checks: [
+    {
+      symptom: "work-inside-a-condition",
+      name: "useless-else",
+      clause: "CD-42#useless-else",
+      findingSpecifics: ["outside-party"],
+    },
+  ],
+};
+
+const ACME_EXAMPLES_OWNER = { name: ruleSetNameOf("acme") };
+const ONE_PLACE_DECIDES: Principle = { name: "one-place-decides", title: "One place decides" };
+const CHECKS_CONDITIONS_BEFORE_ITS_WORK: Case = {
+  name: "checks-conditions-before-its-work",
+  title: "Checks conditions before its work",
+  standing: "accepted",
+  owes: [{ kind: "principle", principle: ONE_PLACE_DECIDES }],
+};
+
+const ACME_EXAMPLE_RECIPE: Recipe = {
+  ruleSet: ACME_EXAMPLES_OWNER,
+  name: "guard-clauses",
+  title: "Guard clauses",
+  standing: "accepted",
+  reason: { text: '"it reads flat"', standing: "accepted" },
+  examples: [
+    {
+      anchor: "an-else",
+      answers: [
+        {
+          check: {
+            name: "useless-else",
+            symptom: { ruleSet: ACME_EXAMPLES_OWNER, name: "work-inside-a-condition" },
+          },
+          form: "an-else",
+        },
+      ],
+    },
+  ],
+};
+
+const USELESS_ELSE_CLAUSE: ClauseAddress = {
+  ruleSet: TOOL_RULE_SET,
+  discipline: disciplineIdOf("CD-42"),
+  clause: clauseIdOf("useless-else"),
+};
+const WORK_INSIDE_A_CONDITION: Symptom = {
+  ruleSet: TOOL_RULE_SET,
+  name: "work-inside-a-condition",
+  title: "Work inside a condition",
+  seen: "An `if` inside another `if`.",
+  mayIndicate: [
+    {
+      case: CHECKS_CONDITIONS_BEFORE_ITS_WORK,
+      points: [{ kind: "principle", principle: ONE_PLACE_DECIDES }],
+    },
+  ],
+  breachUsuallySits: "in the unit's questions",
+  recipes: [],
+  correctUses: [],
 };
 
 describe("catalogueContentOf", () => {
@@ -292,55 +378,28 @@ describe("catalogueContentOf", () => {
   });
 
   it("keeps a recipe's examples, each naming the checks it answers by address", () => {
-    const acme = { name: ruleSetNameOf("acme") };
-    const onePlaceDecides: Principle = { name: "one-place-decides", title: "One place decides" };
-    const checksConditionsBeforeItsWork: Case = {
-      name: "checks-conditions-before-its-work",
-      title: "Checks conditions before its work",
-      standing: "accepted",
-      owes: [{ kind: "principle", principle: onePlaceDecides }],
-    };
-    const document = {
-      ...SYMPTOM_HOLDING_DOCUMENT,
-      clauses: [],
-      recipes: [
-        {
-          name: "guard-clauses",
-          title: "Guard clauses",
-          serves: [{ principle: "no-hidden-effects" }, { principle: "one-place-decides" }],
-          standing: "accepted",
-          reason: { text: '"it reads flat"', standing: "accepted" },
-          examples: [
-            {
-              anchor: "an-else",
-              answers: [{ check: "work-inside-a-condition#useless-else", form: "an-else" }],
-            },
-          ],
-        },
-      ],
-      checks: [{ symptom: "work-inside-a-condition", name: "useless-else" }],
-    };
-
-    const content = catalogueContentOf({ ruleSet: acme, document });
+    const content = catalogueContentOf({
+      ruleSet: ACME_EXAMPLES_OWNER,
+      document: RECIPE_EXAMPLES_DOCUMENT,
+    });
 
     expect(content).toEqual({
       outcome: "ok",
       value: {
-        principles: [NO_HIDDEN_EFFECTS, onePlaceDecides],
+        principles: [NO_HIDDEN_EFFECTS, ONE_PLACE_DECIDES],
         rules: [],
-        cases: [checksConditionsBeforeItsWork],
+        cases: [CHECKS_CONDITIONS_BEFORE_ITS_WORK],
         recordKinds: [AUTHORISED_LOCATION, DEBT],
-        engines: [ESLINT],
         symptoms: [
           {
-            ruleSet: acme,
+            ruleSet: ACME_EXAMPLES_OWNER,
             name: "work-inside-a-condition",
             title: "Work inside a condition",
             seen: "An `if` inside another `if`.",
             mayIndicate: [
               {
-                case: checksConditionsBeforeItsWork,
-                points: [{ kind: "principle", principle: onePlaceDecides }],
+                case: CHECKS_CONDITIONS_BEFORE_ITS_WORK,
+                points: [{ kind: "principle", principle: ONE_PLACE_DECIDES }],
               },
             ],
             breachUsuallySits: "in the unit's questions",
@@ -352,36 +411,14 @@ describe("catalogueContentOf", () => {
         checks: [
           {
             name: "useless-else",
-            symptom: { ruleSet: acme, name: "work-inside-a-condition" },
+            symptom: { ruleSet: ACME_EXAMPLES_OWNER, name: "work-inside-a-condition" },
             page: "work-inside-a-condition/useless-else.md",
             forms: [],
             findingSpecifics: [],
           },
         ],
         namedBans: [],
-        recipes: [
-          {
-            ruleSet: acme,
-            name: "guard-clauses",
-            title: "Guard clauses",
-            standing: "accepted",
-            reason: { text: '"it reads flat"', standing: "accepted" },
-            examples: [
-              {
-                anchor: "an-else",
-                answers: [
-                  {
-                    check: {
-                      name: "useless-else",
-                      symptom: { ruleSet: acme, name: "work-inside-a-condition" },
-                    },
-                    form: "an-else",
-                  },
-                ],
-              },
-            ],
-          },
-        ],
+        recipes: [ACME_EXAMPLE_RECIPE],
       },
     });
   });
@@ -418,7 +455,6 @@ describe("catalogueContentOf", () => {
         cases: [checksConditionsBeforeItsWork],
         recipes: [],
         recordKinds: [AUTHORISED_LOCATION, DEBT],
-        engines: [],
         symptoms: [
           {
             ruleSet: TOOL_RULE_SET,
@@ -450,69 +486,23 @@ describe("catalogueContentOf", () => {
   });
 
   it("keeps the specifics a check's findings report", () => {
-    const uselessElseClause: ClauseAddress = {
+    const content = catalogueContentOf({
       ruleSet: TOOL_RULE_SET,
-      discipline: disciplineIdOf("CD-42"),
-      clause: clauseIdOf("useless-else"),
-    };
-    const onePlaceDecides: Principle = { name: "one-place-decides", title: "One place decides" };
-    const checksConditionsBeforeItsWork: Case = {
-      name: "checks-conditions-before-its-work",
-      title: "Checks conditions before its work",
-      standing: "accepted",
-      owes: [{ kind: "principle", principle: onePlaceDecides }],
-    };
-    const workInsideACondition: Symptom = {
-      ruleSet: TOOL_RULE_SET,
-      name: "work-inside-a-condition",
-      title: "Work inside a condition",
-      seen: "An `if` inside another `if`.",
-      mayIndicate: [
-        {
-          case: checksConditionsBeforeItsWork,
-          points: [{ kind: "principle", principle: onePlaceDecides }],
-        },
-      ],
-      breachUsuallySits: "in the unit's questions",
-      recipes: [],
-      correctUses: [],
-    };
-    const document = {
-      ...EMPTY_DOCUMENT,
-      principles: [{ name: "one-place-decides", title: "One place decides" }],
-      cases: [CASE_DOCUMENT],
-      symptoms: [SYMPTOM_DOCUMENT],
-      clauses: [
-        {
-          clause: "CD-42#useless-else",
-          sight: { kind: "one-symptom", symptom: "work-inside-a-condition" },
-        },
-      ],
-      checks: [
-        {
-          symptom: "work-inside-a-condition",
-          name: "useless-else",
-          clause: "CD-42#useless-else",
-          findingSpecifics: ["outside-party"],
-        },
-      ],
-    };
-
-    const content = catalogueContentOf({ ruleSet: TOOL_RULE_SET, document });
+      document: FINDING_SPECIFICS_DOCUMENT,
+    });
 
     expect(content).toEqual({
       outcome: "ok",
       value: {
-        principles: [onePlaceDecides],
+        principles: [ONE_PLACE_DECIDES],
         rules: [],
-        cases: [checksConditionsBeforeItsWork],
+        cases: [CHECKS_CONDITIONS_BEFORE_ITS_WORK],
         recipes: [],
         recordKinds: [AUTHORISED_LOCATION, DEBT],
-        engines: [],
-        symptoms: [workInsideACondition],
+        symptoms: [WORK_INSIDE_A_CONDITION],
         clauses: [
           {
-            clause: uselessElseClause,
+            clause: USELESS_ELSE_CLAUSE,
             sight: {
               kind: "one-symptom",
               symptom: { ruleSet: TOOL_RULE_SET, name: "work-inside-a-condition" },
@@ -524,7 +514,7 @@ describe("catalogueContentOf", () => {
             name: "useless-else",
             symptom: { ruleSet: TOOL_RULE_SET, name: "work-inside-a-condition" },
             page: "work-inside-a-condition/useless-else.md",
-            clause: uselessElseClause,
+            clause: USELESS_ELSE_CLAUSE,
             forms: [],
             findingSpecifics: ["outside-party"],
           },
@@ -547,7 +537,6 @@ describe("catalogueContentOf", () => {
         cases: [MAKES_A_NEW_VALUE, COORDINATES_OTHER_UNITS],
         recipes: [FUNCTIONAL_ITERATION],
         recordKinds: [AUTHORISED_LOCATION, DEBT],
-        engines: [WALKER, ESLINT],
         symptoms: [],
         clauses: [],
         checks: [],
@@ -569,7 +558,6 @@ describe("catalogueContentOf", () => {
         cases: [MAKES_A_NEW_VALUE, COORDINATES_OTHER_UNITS],
         recipes: [FUNCTIONAL_ITERATION],
         recordKinds: [AUTHORISED_LOCATION, DEBT],
-        engines: [WALKER, ESLINT],
         symptoms: [LOOP_KEYWORD],
         clauses: [],
         checks: [],
@@ -591,7 +579,6 @@ describe("catalogueContentOf", () => {
         cases: [MAKES_A_NEW_VALUE, COORDINATES_OTHER_UNITS],
         recipes: [FUNCTIONAL_ITERATION],
         recordKinds: [AUTHORISED_LOCATION, DEBT],
-        engines: [WALKER, ESLINT],
         symptoms: [LOOP_KEYWORD],
         clauses: [
           {
@@ -638,7 +625,6 @@ describe("catalogueContentOf", () => {
         cases: [MAKES_A_NEW_VALUE, COORDINATES_OTHER_UNITS],
         recipes: [FUNCTIONAL_ITERATION],
         recordKinds: [AUTHORISED_LOCATION, DEBT],
-        engines: [WALKER, ESLINT],
         symptoms: [LOOP_KEYWORD],
         clauses: [
           {
@@ -692,7 +678,6 @@ describe("catalogueContentOf", () => {
         cases: [],
         recipes: [],
         recordKinds: [AUTHORISED_LOCATION, DEBT],
-        engines: [],
         symptoms: [],
         clauses: [],
         checks: [],
@@ -860,7 +845,6 @@ describe("catalogueContentOf", () => {
         cases: [],
         recipes: [],
         recordKinds: [AUTHORISED_LOCATION, DEBT],
-        engines: [],
         symptoms: [],
         clauses: [],
         checks: [],
@@ -895,12 +879,12 @@ describe("catalogueContentOf", () => {
       refusal: "✖ cases holds checks-conditions-before-its-work more than once",
     },
     {
-      name: "an engine listed twice",
+      name: "an engine list on the catalogue",
       document: {
         ...SYMPTOM_HOLDING_DOCUMENT,
         engines: [{ name: "eslint" }, { name: "eslint" }],
       },
-      refusal: "✖ engines holds eslint more than once",
+      refusal: expect.stringContaining('"engines"'),
     },
     {
       name: "a clause listed twice",

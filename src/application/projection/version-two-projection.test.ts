@@ -38,7 +38,6 @@ const REPORT_CATALOGUE: SymptomCatalogue = {
   cases: [],
   recipes: [],
   recordKinds: [AUTHORISED_LOCATION, DEBT],
-  engines: [],
   symptoms: [],
   clauses: [],
   checks: [],
@@ -105,13 +104,12 @@ const stagesGiving = (request: Partial<VersionTwoStages>): VersionTwoStages => (
 });
 
 describe("versionTwoProjectionOver", () => {
-  it("gives the files the projection stage wrote, over the catalogue, settings, records and tree that were read", async () => {
+  it("gives the files the projection stage wrote, over the checks, settings, records and tree that were read", async () => {
     const stages = stagesGiving({});
     expect(await versionTwoProjectionOver({ stages })).toEqual({ outcome: "ok", value: [WRITTEN] });
     expect(vi.mocked(stages.projections).mock.calls).toEqual([
       [
         {
-          catalogue: REPORT_CATALOGUE,
           settings: SETTINGS,
           records: RECORDS,
           tree: TREE,

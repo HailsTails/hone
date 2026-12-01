@@ -99,7 +99,6 @@ const EMPTY_CATALOGUE: SymptomCatalogue = {
   cases: [],
   recipes: [],
   recordKinds: [AUTHORISED_LOCATION_KIND, DEBT_KIND],
-  engines: [],
   symptoms: [],
   clauses: [],
   checks: [],

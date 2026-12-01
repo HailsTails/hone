@@ -10,7 +10,6 @@ describe("runFailureOf", () => {
   it("passes a not-ready-yet failure through", () => {
     expect(
       runFailureOf({
-        engines: [],
         source: {
           kind: "not-ready-yet",
           what: { thing: "command", command: "prune-debt" },
@@ -22,10 +21,9 @@ describe("runFailureOf", () => {
     });
   });
 
-  it("names the engine the catalogue gives a mechanism for a runner that failed", () => {
+  it("names the engine whose runner failed", () => {
     expect(
       runFailureOf({
-        engines: [ESLINT_ENGINE],
         source: {
           kind: "runner-failed",
           mechanism: ESLINT,
@@ -39,15 +37,14 @@ describe("runFailureOf", () => {
     });
   });
 
-  it("names the mechanism when the catalogue gives it no engine", () => {
+  it("names the engine whose runner is invalid", () => {
     expect(
       runFailureOf({
-        engines: [],
         source: { kind: "runner-invalid", mechanism: ESLINT, detail: "no run" },
       }),
     ).toEqual({
       kind: "engine-invalid",
-      engine: { named: "mechanism", mechanism: ESLINT },
+      engine: { named: "engine", engine: ESLINT_ENGINE },
       detail: "no run",
     });
   });

@@ -149,7 +149,6 @@ describe("plannedProjectionOf", () => {
             cases: [],
             recipes: [],
             recordKinds: [],
-            engines: [{ name: "walker" }],
             symptoms: [],
             clauses: [],
             checks: [

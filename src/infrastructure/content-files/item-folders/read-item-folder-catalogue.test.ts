@@ -22,7 +22,6 @@ const CLOCK_SOURCES = {
 };
 
 const BESIDE: HeldBesideItems = {
-  engines: [{ name: "walker" }],
   clauses: [
     { clause: CLOCK_SOURCES, sight: { kind: "one-symptom", symptom: "date-used-directly" } },
   ],
@@ -31,7 +30,6 @@ const BESIDE: HeldBesideItems = {
 };
 
 const NOTHING_BESIDE: HeldBesideItems = {
-  engines: [],
   clauses: [],
   clauseOfCheck: new Map(),
   formatsOfToday: {},
@@ -131,7 +129,6 @@ const ASSEMBLED_CONTENT = {
     { name: "authorised-location", todaysFormat: "authorised-location" },
     { name: "debt", todaysFormat: "none-yet" },
   ],
-  engines: [{ name: "walker" }],
   symptoms: [
     {
       ruleSet: { name: "acme" },

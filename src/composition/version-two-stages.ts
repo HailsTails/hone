@@ -80,7 +80,7 @@ const settingsStage = (
   return read.outcome === "failed"
     ? {
         outcome: "failed",
-        error: runFailureOf({ engines: request.catalogue.engines, source: read.error }),
+        error: runFailureOf({ source: read.error }),
       }
     : read;
 };
@@ -105,7 +105,7 @@ const recordsStage = (
   return read.outcome === "failed"
     ? {
         outcome: "failed",
-        error: runFailureOf({ engines: request.catalogue.engines, source: read.error }),
+        error: runFailureOf({ source: read.error }),
       }
     : read;
 };
@@ -123,7 +123,7 @@ const treeStage = (
     eslintConfigRoots: request.settings.selection.eslintConfigRoots,
   });
   return tree.outcome === "failed"
-    ? { outcome: "failed", error: runFailureOf({ engines: [], source: tree.error }) }
+    ? { outcome: "failed", error: runFailureOf({ source: tree.error }) }
     : tree;
 };
 
@@ -145,13 +145,12 @@ export const mapEngineStageToEnginesRequest = (request: {
 
 const runtimeOutcome = <Value>(request: {
   readonly outcome: Result<Value, RunFailureSource>;
-  readonly catalogue: SymptomCatalogue;
 }): Result<Value, RunLoadFailure> =>
   request.outcome.outcome === "ok"
     ? request.outcome
     : {
         outcome: "failed",
-        error: runFailureOf({ engines: request.catalogue.engines, source: request.outcome.error }),
+        error: runFailureOf({ source: request.outcome.error }),
       };
 
 export const versionTwoStagesOver = (request: StagesRequest): VersionTwoStages => ({
@@ -167,12 +166,10 @@ export const versionTwoStagesOver = (request: StagesRequest): VersionTwoStages =
   tree: (stage) => treeStage({ ...request, ...stage }),
   engines: async (stage) =>
     runtimeOutcome({
-      catalogue: stage.catalogue,
       outcome: await runNamedEngines(mapEngineStageToEnginesRequest({ ...request, stage })),
     }),
   projections: async (stage) =>
     runtimeOutcome({
-      catalogue: stage.catalogue,
       outcome: await projectNamedEngines(mapEngineStageToEnginesRequest({ ...request, stage })),
     }),
   renamed: () =>

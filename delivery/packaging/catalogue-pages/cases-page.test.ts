@@ -37,7 +37,6 @@ const FILE: CatalogueFile = {
   ],
   recipes: [],
   recordKinds: [],
-  engines: [],
   symptoms: [],
   clauses: [],
   checks: [],

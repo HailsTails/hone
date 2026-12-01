@@ -47,18 +47,6 @@
     },
     {
       "answers": "long-function#function-length",
-      "file": "src/infrastructure/content-files/symptom-catalogues/symptom-catalogue-wire.test.ts"
-    },
-    {
-      "answers": "long-function#function-length",
-      "file": "src/infrastructure/discipline-exceptions-folder/found-tree-records-source.test.ts"
-    },
-    {
-      "answers": "long-function#function-length",
-      "file": "src/infrastructure/engines/walker/throw-between-our-units/throw-statement/throws-in-production.test.ts"
-    },
-    {
-      "answers": "long-function#function-length",
       "file": "src/infrastructure/node/process/execution-port.test.ts"
     }
   ]

@@ -17,7 +17,6 @@ import {
   readVersionOneNames,
   type VersionOneNames,
 } from "../../disciplines-file/version-one-names.ts";
-import { ENGINE_REGISTRY } from "../../engines/engine-registry.ts";
 import { absolutePathSchema } from "../absolute-path.ts";
 import { createItemFolderCatalogueRepository } from "../item-folders/read-item-folder-catalogue.ts";
 import { catalogueClausesOf } from "../rule-sets/installed-pieces.ts";
@@ -116,7 +115,6 @@ const readSymptomCatalogue = (
     return clauses;
   }
   const beside = {
-    engines: ENGINE_REGISTRY,
     clauses: clauses.value,
     clauseOfCheck: names.value.clauseOfCheck,
     formatsOfToday: names.value.formatsOfToday,

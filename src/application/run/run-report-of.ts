@@ -233,7 +233,7 @@ const createComparisonEvidence = (
 });
 
 export const namedRunReportOf = (request: RunReportRequest): Result<RunReport, SymptomUnheld> => {
-  const { catalogue, records, runs, selection } = request;
+  const { records, runs, selection } = request;
   const selected = selection.selected.map(({ binding }) => binding);
   const status = {
     "not-adopted": selection.notAdopted.map(({ check }) => check),
@@ -246,7 +246,7 @@ export const namedRunReportOf = (request: RunReportRequest): Result<RunReport, S
         edition: binding.edition,
         latest: editions.latest,
       })),
-    "projection-problems": engineProblemsOf({ catalogue, runs }),
+    "projection-problems": engineProblemsOf({ runs }),
   };
   const findings = runs.flatMap(({ hits, mechanism }) =>
     hits.map((hit): RaisedFinding => {
@@ -261,7 +261,7 @@ export const namedRunReportOf = (request: RunReportRequest): Result<RunReport, S
       base: records.base,
       touched: request.touched,
     }),
-    ...engineUnmeasuredOf({ ...request, selected }),
+    ...engineUnmeasuredOf({ runs, selected, tracked: request.tracked }),
   ];
   const answering = request.answer({
     ...request,

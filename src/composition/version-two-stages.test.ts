@@ -292,7 +292,6 @@ const REPORT_CATALOGUE: SymptomCatalogue = {
   cases: [NEEDS_THE_CURRENT_TIME, DOES_ONE_JOB, CHECKS_A_VALUE, GIVES_A_VALUE_ITS_TYPE],
   recipes: [WORLD_VALUES_THROUGH_A_PORT, ASSERT_TO_NARROW, IT_EACH_OVER_TYPED_ROWS],
   recordKinds: [AUTHORISED_LOCATION_KIND, DEBT_KIND],
-  engines: [WALKER, ESLINT_ENGINE],
   symptoms: [DATE_USED_DIRECTLY, BRANCH_IN_A_TEST, CLAIMED_TYPE],
   clauses: [
     {
@@ -398,7 +397,6 @@ const SETTINGS: NamedSettingsReading = {
 describe("mapEngineStageToEnginesRequest", () => {
   it("hands the engines the stage's checks, with their symptoms' titles, and the files its records answer, alongside the ports and locations", () => {
     const stage = {
-      catalogue: REPORT_CATALOGUE,
       settings: SETTINGS,
       records: {
         records: [
@@ -455,7 +453,7 @@ describe("mapEngineStageToEnginesRequest", () => {
 });
 
 describe("versionTwoStagesOver", () => {
-  it("runs the selected Walker check over the tracked TypeScript file", async () => {
+  it("names Walker when its check fails over the tracked TypeScript file", async () => {
     const run = vi.fn<LoadedEngine["run"]>().mockResolvedValue({
       outcome: "failed",
       error: {
@@ -479,7 +477,6 @@ describe("versionTwoStagesOver", () => {
     });
 
     const outcome = await stages.engines({
-      catalogue: REPORT_CATALOGUE,
       settings: {
         selection: {
           selected: [
@@ -506,7 +503,14 @@ describe("versionTwoStagesOver", () => {
       checks: [{ name: "clock-sources", symptom: DATE_USED_DIRECTLY, engines: [WALKER] }],
     });
 
-    expect(outcome.outcome).toBe("failed");
+    expect(outcome).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "engine-failed",
+        engine: { named: "engine", engine: { name: "walker" } },
+        failure: { kind: "tool-failed", detail: "stopped" },
+      },
+    });
     expect(run.mock.calls).toMatchObject([
       [{ checks: [{ name: "clock-sources" }], files: ["src/clock.ts"] }],
     ]);
@@ -702,7 +706,6 @@ describe("createChildMeasuredStagesOver", () => {
     });
 
     const runs = await stages.engines({
-      catalogue: REPORT_CATALOGUE,
       settings: SETTINGS,
       records: { records: [] },
       tree: { tracked: [], declaredConfigRoots: [] },

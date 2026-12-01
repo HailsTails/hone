@@ -51,7 +51,6 @@ const FILE: CatalogueFile = {
       todaysFormat: "authorised-location",
     },
   ],
-  engines: [],
   symptoms: [
     {
       name: "claimed-type",

@@ -134,7 +134,6 @@ const CATALOGUE: SymptomCatalogue = {
   cases: [],
   recipes: [FAILURES_AS_VALUES],
   recordKinds: [AUTHORISED_LOCATION, DEBT],
-  engines: [WALKER],
   symptoms: [LOOP_KEYWORD, REBINDING],
   clauses: [
     {

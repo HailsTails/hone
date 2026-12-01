@@ -1,12 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type {
-  Engine,
-  RecordKind,
-  SymptomCatalogue,
-  AuthorisedLocationKind,
-  UnboundRecordKind,
-} from "../../../domain/language-layer/symptom-catalogue.ts";
+import type { Engine } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { RunMeasurement } from "../../../domain/records/measurement/measured-at.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import type { CheckBinding } from "../../../domain/runner/check-binding.ts";
@@ -24,36 +18,7 @@ const AUDIT = "walker" as const;
 
 const ESLINT = "eslint" as const;
 
-const WALKER: Engine = { name: "walker" };
-
 const ESLINT_ENGINE: Engine = { name: "eslint" };
-
-const DEBT: UnboundRecordKind = {
-  name: "debt",
-  title: "Debt",
-  phrase: "debt",
-  todaysFormat: "file-carve-out",
-};
-
-const AUTHORISED_LOCATION: AuthorisedLocationKind = {
-  name: "authorised-location",
-  title: "Authorised location",
-  phrase: "an authorised location",
-  todaysFormat: "authorised-location",
-};
-
-const REPORT_CATALOGUE: SymptomCatalogue = {
-  principles: [],
-  rules: [],
-  cases: [],
-  recipes: [],
-  recordKinds: [AUTHORISED_LOCATION, DEBT],
-  engines: [WALKER, ESLINT_ENGINE],
-  symptoms: [],
-  clauses: [],
-  checks: [],
-  namedBans: [],
-};
 
 const PROJECTION_FILE = repoPathOf("hone.eslint.mjs");
 
@@ -99,7 +64,6 @@ describe("engineUnmeasuredOf", () => {
   it("names the engine a run left out of effect because its projection is not written", () => {
     expect(
       engineUnmeasuredOf({
-        catalogue: REPORT_CATALOGUE,
         runs: [MISSING_PROJECTION],
         tracked: TRACKED,
         selected: [],
@@ -117,7 +81,6 @@ describe("engineUnmeasuredOf", () => {
   it("names the engine a run left out of effect because the team's configuration does not include its projection", () => {
     expect(
       engineUnmeasuredOf({
-        catalogue: REPORT_CATALOGUE,
         runs: [NOT_INCLUDED_PROJECTION],
         tracked: TRACKED,
         selected: [],
@@ -142,7 +105,6 @@ describe("engineUnmeasuredOf", () => {
     const folder = repoPathOf("pkg");
     expect(
       engineUnmeasuredOf({
-        catalogue: REPORT_CATALOGUE,
         runs: [
           {
             ...run,
@@ -164,20 +126,25 @@ describe("engineUnmeasuredOf", () => {
     ]);
   });
 
-  it("names the mechanism when the catalogue gives it no engine", () => {
+  it("names Oxlint from its run when the projection is missing", () => {
     expect(
       engineUnmeasuredOf({
-        catalogue: { ...REPORT_CATALOGUE, engines: [WALKER] },
-        runs: [MISSING_PROJECTION],
+        runs: [
+          {
+            ...MISSING_PROJECTION,
+            mechanism: "oxlint",
+            projectionFile: repoPathOf("hone.oxlint.json"),
+          },
+        ],
         tracked: TRACKED,
         selected: [],
       }),
     ).toEqual([
       {
         kind: "engine-not-run",
-        engine: { name: "eslint" },
+        engine: { name: "oxlint" },
         projection: "missing",
-        file: repoPathOf("hone.eslint.mjs"),
+        file: repoPathOf("hone.oxlint.json"),
       },
     ]);
   });
@@ -185,7 +152,6 @@ describe("engineUnmeasuredOf", () => {
   it("names nothing for a run whose projection is current, out of date or not needed", () => {
     expect(
       engineUnmeasuredOf({
-        catalogue: REPORT_CATALOGUE,
         runs: [ESLINT_RUN, OUT_OF_DATE_PROJECTION, WALKER_RUN],
         tracked: TRACKED,
         selected: [],
@@ -208,7 +174,6 @@ describe("engineUnmeasuredOf, an engine that measured nothing", () => {
   it("names an engine with selected checks that measured no file under a current or out-of-date projection", () => {
     expect(
       engineUnmeasuredOf({
-        catalogue: REPORT_CATALOGUE,
         runs: [ESLINT_RUN, OUT_OF_DATE_PROJECTION],
         tracked: TRACKED,
         selected: SELECTED,
@@ -219,7 +184,6 @@ describe("engineUnmeasuredOf, an engine that measured nothing", () => {
   it("names nothing for an engine with selected checks when the tree holds no TypeScript file to measure", () => {
     expect(
       engineUnmeasuredOf({
-        catalogue: REPORT_CATALOGUE,
         runs: [ESLINT_RUN],
         tracked: [repoPathOf("README.md")],
         selected: SELECTED,
@@ -229,7 +193,6 @@ describe("engineUnmeasuredOf, an engine that measured nothing", () => {
 
   it("names nothing when the only TypeScript files are the engine's own projection outputs", () => {
     const unmeasured = engineUnmeasuredOf({
-      catalogue: REPORT_CATALOGUE,
       runs: [
         {
           ...ESLINT_RUN,
@@ -248,7 +211,6 @@ describe("engineUnmeasuredOf, an engine that measured nothing", () => {
 
   it("names nothing when the only TypeScript files are the engine's own typed projections", () => {
     const unmeasured = engineUnmeasuredOf({
-      catalogue: REPORT_CATALOGUE,
       runs: [
         {
           ...ESLINT_RUN,
@@ -266,7 +228,6 @@ describe("engineUnmeasuredOf, an engine that measured nothing", () => {
     "names an engine that measured nothing when %s is tracked beside its own projection outputs",
     (file) => {
       const unmeasured = engineUnmeasuredOf({
-        catalogue: REPORT_CATALOGUE,
         runs: [
           {
             ...ESLINT_RUN,
@@ -284,7 +245,6 @@ describe("engineUnmeasuredOf, an engine that measured nothing", () => {
   it("names the missing projection and not the engine measuring nothing when both hold", () => {
     expect(
       engineUnmeasuredOf({
-        catalogue: REPORT_CATALOGUE,
         runs: [MISSING_PROJECTION],
         tracked: TRACKED,
         selected: SELECTED,
@@ -302,7 +262,6 @@ describe("engineUnmeasuredOf, an engine that measured nothing", () => {
   it("names nothing for an engine that measured a file, one that needs no projection, or one with no selected check", () => {
     expect(
       engineUnmeasuredOf({
-        catalogue: REPORT_CATALOGUE,
         runs: [
           {
             ...ESLINT_RUN,
@@ -316,7 +275,6 @@ describe("engineUnmeasuredOf, an engine that measured nothing", () => {
     ).toEqual([]);
     expect(
       engineUnmeasuredOf({
-        catalogue: REPORT_CATALOGUE,
         runs: [ESLINT_RUN],
         tracked: TRACKED,
         selected: [],
@@ -374,7 +332,6 @@ describe("engineProblemsOf", () => {
 
     expect(
       engineProblemsOf({
-        catalogue: REPORT_CATALOGUE,
         runs: [
           {
             ...ESLINT_RUN,
@@ -387,7 +344,6 @@ describe("engineProblemsOf", () => {
   it("names the engine whose projection differs from what project writes now", () => {
     expect(
       engineProblemsOf({
-        catalogue: REPORT_CATALOGUE,
         runs: [OUT_OF_DATE_PROJECTION],
       }),
     ).toEqual([
@@ -413,7 +369,7 @@ describe("engineProblemsOf", () => {
         },
       ],
     };
-    expect(engineProblemsOf({ catalogue: REPORT_CATALOGUE, runs: [run] })).toEqual([
+    expect(engineProblemsOf({ runs: [run] })).toEqual([
       {
         scope: "slice",
         engine: ESLINT_ENGINE,
@@ -441,7 +397,7 @@ describe("engineProblemsOf", () => {
       ...OUT_OF_DATE_PROJECTION,
       slices: [{ file: repoPathOf("packages/a/hone.eslint.mjs"), state: "out-of-date" }],
     };
-    expect(engineProblemsOf({ catalogue: REPORT_CATALOGUE, runs: [run] })).toEqual([
+    expect(engineProblemsOf({ runs: [run] })).toEqual([
       {
         scope: "projection",
         engine: ESLINT_ENGINE,
@@ -460,7 +416,6 @@ describe("engineProblemsOf", () => {
   it("names nothing for a projection that is current, missing, not included or not needed", () => {
     expect(
       engineProblemsOf({
-        catalogue: REPORT_CATALOGUE,
         runs: [ESLINT_RUN, MISSING_PROJECTION, NOT_INCLUDED_PROJECTION, WALKER_RUN],
       }),
     ).toEqual([]);

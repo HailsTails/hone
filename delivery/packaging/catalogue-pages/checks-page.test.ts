@@ -16,7 +16,6 @@ const FILE: CatalogueFile = {
   cases: [],
   recipes: [],
   recordKinds: [],
-  engines: [],
   symptoms: [
     {
       name: "claimed-type",
