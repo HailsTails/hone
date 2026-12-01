@@ -7,19 +7,14 @@ import type { Edition } from "../../../../../domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { Remedy } from "../../../../../domain/runner/runner-result-types.ts";
 import { observeWalkerFile } from "../../runner/observe-walker-file.ts";
+import { sourceValueLookupOf } from "../../runner/pieces/source-bindings.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
 import type { WalkerFile, WalkerRepository } from "../../runner/pieces/walker-piece.ts";
 import {
   defaultTypeScriptPeers,
   loadParsePort,
 } from "../../runner/toolchain/typescript-toolchain.ts";
-import {
-  check,
-  declarationsOf,
-  TEST_BODY_FORMS,
-  TEST_BODY_REMEDIES,
-  testBodyFormOf,
-} from "./test-body-logic.ts";
+import { check, TEST_BODY_FORMS, TEST_BODY_REMEDIES, testBodyFormOf } from "./test-body-logic.ts";
 
 const FILE = repoPathOf("src/form.test.ts");
 
@@ -276,13 +271,13 @@ describe("testBodyFormOf", () => {
         true,
       );
       const node = sourceFile.getChildAt(0).getChildAt(0);
-      const declarations = declarationsOf({ syntaxApi, sourceFile });
+      const declarationsOf = sourceValueLookupOf({ syntaxApi, sourceFile });
 
       const named = testBodyFormOf({
         syntaxApi,
         node,
         ownPackageNames: ["@app/paths"],
-        declarations,
+        declarationsOf,
       });
 
       expect(named).toMatchObject({
@@ -310,13 +305,13 @@ describe("testBodyFormOf", () => {
         true,
       );
       const node = sourceFile.getChildAt(0).getChildAt(0).getChildAt(0);
-      const declarations = declarationsOf({ syntaxApi, sourceFile });
+      const declarationsOf = sourceValueLookupOf({ syntaxApi, sourceFile });
 
       const named = testBodyFormOf({
         syntaxApi,
         node,
         ownPackageNames: ["@app/paths"],
-        declarations,
+        declarationsOf,
       });
 
       expect(named).toMatchObject({
@@ -342,13 +337,13 @@ describe("testBodyFormOf", () => {
       true,
     );
     const node = sourceFile.getChildAt(0).getChildAt(0).getChildAt(0);
-    const declarations = declarationsOf({ syntaxApi, sourceFile });
+    const declarationsOf = sourceValueLookupOf({ syntaxApi, sourceFile });
 
     const named = testBodyFormOf({
       syntaxApi,
       node,
       ownPackageNames: ["@app/paths"],
-      declarations,
+      declarationsOf,
     });
 
     expect(named).toBeUndefined();
@@ -370,13 +365,13 @@ describe("testBodyFormOf", () => {
       true,
     );
     const node = sourceFile.getChildAt(0).getChildAt(0);
-    const declarations = declarationsOf({ syntaxApi, sourceFile });
+    const declarationsOf = sourceValueLookupOf({ syntaxApi, sourceFile });
 
     const named = testBodyFormOf({
       syntaxApi,
       node,
       ownPackageNames: ["@app/paths"],
-      declarations,
+      declarationsOf,
     });
 
     expect(named).toBeUndefined();
@@ -398,13 +393,13 @@ describe("testBodyFormOf", () => {
       true,
     );
     const node = sourceFile.getChildAt(0).getChildAt(0).getChildAt(0);
-    const declarations = declarationsOf({ syntaxApi, sourceFile });
+    const declarationsOf = sourceValueLookupOf({ syntaxApi, sourceFile });
 
     const named = testBodyFormOf({
       syntaxApi,
       node,
       ownPackageNames: ["@app/paths"],
-      declarations,
+      declarationsOf,
     });
 
     expect(named).toEqual({
@@ -1322,57 +1317,4 @@ describe("the walker on a listed method name that is the adopter's own API", () 
       });
     },
   );
-});
-
-describe("declarationsOf", () => {
-  it("names each declaration of each bound name in source order, destructured and nested ones included", async () => {
-    const loaded = await loadParsePort({
-      peers: defaultTypeScriptPeers({
-        installRoot: `${import.meta.dirname}/../../../../../..`,
-        installForm: "source",
-      }),
-    });
-    assert(loaded.outcome === "ok");
-    const { syntaxApi } = loaded.value;
-    const declarations = declarationsOf({
-      syntaxApi,
-      sourceFile: syntaxApi.createSourceFile(
-        "form.test.ts",
-        'const a = 1; const { b, c: [d] } = x; import e = require("e"); function f() { const a = 2; }',
-        syntaxApi.ScriptTarget.Latest,
-        true,
-      ),
-    });
-    const declaredA = declarations.get("a");
-    const declaredB = declarations.get("b");
-    const declaredD = declarations.get("d");
-    const declaredE = declarations.get("e");
-    assert.isDefined(declaredA);
-    assert.isDefined(declaredB);
-    assert.isDefined(declaredD);
-    assert.isDefined(declaredE);
-    const [outerA, innerA] = declaredA;
-    const [bindingB] = declaredB;
-    const [bindingD] = declaredD;
-    const [importE] = declaredE;
-    assert.isDefined(outerA);
-    assert.isDefined(innerA);
-    assert.isDefined(bindingB);
-    assert.isDefined(bindingD);
-    assert.isDefined(importE);
-
-    expect({
-      names: declarations.size,
-      a: [outerA.getText(), innerA.getText()],
-      b: bindingB.getText(),
-      d: bindingD.getText(),
-      e: importE.getText(),
-    }).toEqual({
-      names: 4,
-      a: ["a = 1", "a = 2"],
-      b: "{ b, c: [d] } = x",
-      d: "{ b, c: [d] } = x",
-      e: 'import e = require("e");',
-    });
-  });
 });
