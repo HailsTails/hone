@@ -53,4 +53,21 @@ export type GitTreePort = {
   }) => Result<readonly RepoPath[], GitFailure>;
 };
 
+export type PrePushScope =
+  | { readonly kind: "check"; readonly baseRevision: string }
+  | { readonly kind: "deletions-only" }
+  | { readonly kind: "no-updates" };
+
+export type GitPrePushQuery = {
+  readonly repoRoot: AbsolutePath;
+  readonly remote: string;
+  readonly updates: string;
+};
+
+export type GitPrePushResult = Result<PrePushScope, { readonly detail: string }>;
+
+export type GitPrePushPort = {
+  readonly resolveScope: (request: GitPrePushQuery) => GitPrePushResult;
+};
+
 export type CommitRecord = { readonly parentCount: number; readonly message: string };

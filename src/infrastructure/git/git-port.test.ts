@@ -8,6 +8,7 @@ import {
   createGitExecutionPolicy,
   createGitHistoryPort,
   createGitPort,
+  createGitPrePushPort,
   createGitTreePort,
   type GitRun,
   type GitSpawn,
@@ -45,6 +46,120 @@ const ERRORED_ON_BUFFER = { outcome: "errored", detail: "spawnSync git ENOBUFS" 
 
 const gitOver = (spawn: GitSpawn) =>
   createGitPort({ spawn, ambientEnvironment: AMBIENT_ENVIRONMENT });
+
+describe("the pre-push Git boundary", () => {
+  const head = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+  const remoteHead = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+  const baseRevision = "cccccccccccccccccccccccccccccccccccccccc";
+  const absent = "0000000000000000000000000000000000000000";
+  const update = `refs/heads/topic ${head} refs/heads/topic ${absent}\n`;
+
+  it("resolves the default branch merge base for multiple updates of the same detached HEAD", () => {
+    const spawn = vi
+      .fn<GitSpawn>()
+      .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: `${head}\n` })
+      .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: "H src/checked.ts\0" })
+      .mockReturnValueOnce(EXITED_EMPTY)
+      .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: `${remoteHead}\n` })
+      .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: `${baseRevision}\n` });
+    const git = createGitPrePushPort({ spawn, ambientEnvironment: AMBIENT_ENVIRONMENT });
+
+    const resolved = git.resolveScope({
+      repoRoot: REPO_ROOT,
+      remote: "upstream",
+      updates: `${update}HEAD ${head} refs/heads/another ${remoteHead}\n`,
+    });
+
+    expect(resolved).toEqual({ outcome: "ok", value: { kind: "check", baseRevision } });
+    expect(spawn).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        arguments: ["-C", "/repo", "merge-base", "--end-of-options", head, remoteHead],
+      }),
+    );
+  });
+
+  it("passes ref deletions without looking up HEAD or the remote default branch", () => {
+    const spawn = vi.fn<GitSpawn>();
+    const git = createGitPrePushPort({ spawn, ambientEnvironment: AMBIENT_ENVIRONMENT });
+
+    const resolved = git.resolveScope({
+      repoRoot: REPO_ROOT,
+      remote: "origin",
+      updates: `(delete) ${absent} refs/heads/topic ${remoteHead}\n`,
+    });
+
+    expect(resolved).toEqual({ outcome: "ok", value: { kind: "deletions-only" } });
+    expect(spawn).not.toHaveBeenCalled();
+  });
+
+  it("refuses a pushed commit that does not match HEAD", () => {
+    const spawn = vi
+      .fn<GitSpawn>()
+      .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: `${remoteHead}\n` });
+    const git = createGitPrePushPort({ spawn, ambientEnvironment: AMBIENT_ENVIRONMENT });
+
+    const resolved = git.resolveScope({ repoRoot: REPO_ROOT, remote: "origin", updates: update });
+
+    expect(resolved).toEqual({
+      outcome: "failed",
+      error: { detail: expect.stringContaining("Check out the commit being pushed") },
+    });
+    expect(spawn).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses to rely on a diff that would skip an assume-unchanged file", () => {
+    const spawn = vi
+      .fn<GitSpawn>()
+      .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: `${head}\n` })
+      .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: "H src/checked.ts\0h src/hidden file.ts\0" });
+    const git = createGitPrePushPort({ spawn, ambientEnvironment: AMBIENT_ENVIRONMENT });
+
+    const resolved = git.resolveScope({ repoRoot: REPO_ROOT, remote: "origin", updates: update });
+
+    expect(resolved).toEqual({
+      outcome: "failed",
+      error: { detail: expect.stringContaining('"src/hidden file.ts" assume-unchanged') },
+    });
+    expect(spawn).toHaveBeenLastCalledWith(
+      expect.objectContaining({ arguments: ["-C", "/repo", "ls-files", "-v", "-z"] }),
+    );
+  });
+
+  it("gives the remote command when its default tracking ref is absent", () => {
+    const spawn = vi
+      .fn<GitSpawn>()
+      .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: `${head}\n` })
+      .mockReturnValueOnce(EXITED_EMPTY)
+      .mockReturnValueOnce(EXITED_EMPTY)
+      .mockReturnValueOnce(EXITED_NOT_A_REPOSITORY);
+    const git = createGitPrePushPort({ spawn, ambientEnvironment: AMBIENT_ENVIRONMENT });
+
+    const resolved = git.resolveScope({ repoRoot: REPO_ROOT, remote: "origin", updates: update });
+
+    expect(resolved).toEqual({
+      outcome: "failed",
+      error: { detail: expect.stringContaining("git remote set-head origin --auto") },
+    });
+  });
+
+  it("gives the history command when the two commits have no available merge base", () => {
+    const spawn = vi
+      .fn<GitSpawn>()
+      .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: `${head}\n` })
+      .mockReturnValueOnce(EXITED_EMPTY)
+      .mockReturnValueOnce(EXITED_EMPTY)
+      .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: `${remoteHead}\n` })
+      .mockReturnValueOnce({ ...EXITED_EMPTY, status: 1 });
+    const git = createGitPrePushPort({ spawn, ambientEnvironment: AMBIENT_ENVIRONMENT });
+
+    const resolved = git.resolveScope({ repoRoot: REPO_ROOT, remote: "origin", updates: update });
+
+    expect(resolved).toEqual({
+      outcome: "failed",
+      error: { detail: expect.stringContaining("git fetch --unshallow origin") },
+    });
+  });
+});
 
 describe("createGitPort trackedPaths", () => {
   it("runs git ls-files -z under the request's root", () => {

@@ -4,7 +4,7 @@ import type { CommandRequest } from "../application/ports/command-request.ts";
 import type { NamedEngineRun } from "../application/ports/engine/engine-run.ts";
 import type { DirectoryPort } from "../application/ports/file-system/directory-port.ts";
 import type { FileTextPort } from "../application/ports/file-system/file-text-port.ts";
-import type { GitPort, GitTreePort } from "../application/ports/git-port.ts";
+import type { GitPort, GitPrePushPort, GitTreePort } from "../application/ports/git-port.ts";
 import type { ModuleLoaderPort } from "../application/ports/host/module-loader-port.ts";
 import type { ProcessPort } from "../application/ports/host/process-port.ts";
 import type { ExceptionRepositoryOf } from "../application/ports/records/exception-repository.ts";
@@ -39,7 +39,11 @@ import { editionOf } from "../domain/rule-set/edition-of.ts";
 import type { CheckMeasurement } from "../domain/runner/check-observations.ts";
 import { DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
-import { VERSION_TWO_CHECK, versionTwoReportRequestOf } from "./check-command.ts";
+import {
+  createVersionTwoCheck,
+  VERSION_TWO_CHECK,
+  versionTwoReportRequestOf,
+} from "./check-command.ts";
 import { commandOf } from "./composed-command.ts";
 import type { VersionTwoRepositoryPorts } from "./version-two-repository.ts";
 import type { StagesOver } from "./version-two-stages.ts";
@@ -545,6 +549,43 @@ const FAILING_STAGES = stagesGiving({
 const SETTINGS_ABSENT: RunLoadFailure = { kind: "config-absent", repo: "/repo" };
 
 describe("versionTwoCheckCommandOf", () => {
+  it("prints a deletion-only pass without building the check stages", async () => {
+    const process = processWith({ arguments: ["--repo", "/repo", "--pre-push", "upstream"] });
+    const command = commandWith({ process, moduleUrl: ENTRY_URL });
+    const resolveScope = vi.fn<GitPrePushPort["resolveScope"]>().mockReturnValue({
+      outcome: "ok",
+      value: { kind: "deletions-only" },
+    });
+    const stagesOver = vi.fn<StagesOver>();
+    const check = createVersionTwoCheck({
+      read: vi.fn().mockResolvedValue("Git's ref updates"),
+      git: { resolveScope },
+    });
+    const invoked = commandOf({
+      tool: check,
+      ports: {
+        ...command,
+        namedEngine: { load: vi.fn() },
+        gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
+        directory: { list: vi.fn(), create: vi.fn() },
+        recordsSourceOf: vi.fn<RecordsSourceOf>(),
+        settingsSourcesOf: vi.fn<SettingsSourcesOf>(),
+        stagesOver,
+      },
+    });
+
+    await invoked(command);
+
+    expect(resolveScope.mock.calls).toEqual([
+      [{ repoRoot: "/repo", remote: "upstream", updates: "Git's ref updates" }],
+    ]);
+    expect(stagesOver).not.toHaveBeenCalled();
+    expect(process.writeOut).toHaveBeenCalledWith({
+      text: "pre-push: only ref deletions, no commits to check\nverdict: pass\n",
+    });
+    expect(process.exitWith).toHaveBeenCalledWith({ code: 0 });
+  });
+
   it("prints the report's verdict and exits 0 when the run is clean", async () => {
     const ran = await ranWith({
       moduleUrl: ENTRY_URL,

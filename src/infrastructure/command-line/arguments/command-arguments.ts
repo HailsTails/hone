@@ -28,6 +28,7 @@ import {
   type HelpTopic,
   LEAVE_OPTION,
   type OptionName,
+  PRE_PUSH_OPTION,
   REPO_OPTION,
   VERSION_ONE_REPO_OPTION,
   REPORT_OUTPUT_OPTION,
@@ -186,10 +187,17 @@ const chosenValue = <Choice extends string>(request: {
   return { outcome: "ok", value: chosen };
 };
 
+export type ParsedCheckArguments<Output extends string> =
+  | CheckArguments<Output>
+  | (CheckArguments<Output> & {
+      readonly prePushRemote: string;
+      readonly baseRevision: undefined;
+    });
+
 const checkArgumentsOf = <Output extends string>(request: {
   readonly values: OptionValues;
   readonly reportOutputs: readonly Output[];
-}): Result<CheckArguments<Output>, LoadFailure> => {
+}): Result<ParsedCheckArguments<Output>, LoadFailure> => {
   const repo = requiredValue({ subcommand: "check", values: request.values, option: REPO_OPTION });
   if (repo.outcome === "failed") {
     return repo;
@@ -211,6 +219,27 @@ const checkArgumentsOf = <Output extends string>(request: {
     return forfeiture;
   }
   const baseRevision = singleValue({ option: BASE_REVISION_OPTION, values: request.values });
+  const prePushRemote = singleValue({ option: PRE_PUSH_OPTION, values: request.values });
+  if (prePushRemote !== undefined) {
+    return baseRevision === undefined
+      ? {
+          outcome: "ok",
+          value: {
+            repo: repo.value,
+            baseRevision,
+            prePushRemote,
+            reportOutput: reportOutput.value,
+            forfeiture: forfeiture.value,
+          },
+        }
+      : {
+          outcome: "failed",
+          error: {
+            kind: "arguments-invalid",
+            detail: "Give --pre-push or --base-revision. The pre-push hook resolves its own base.",
+          },
+        };
+  }
   if (
     forfeiture.value === "no-new-findings" &&
     (baseRevision === undefined || !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i.test(baseRevision))
@@ -237,7 +266,7 @@ const checkArgumentsOf = <Output extends string>(request: {
 export const parseCheckArguments = <Output extends string>(request: {
   readonly arguments: readonly string[];
   readonly reportOutputs: readonly Output[];
-}): Result<CheckArguments<Output>, LoadFailure> => {
+}): Result<ParsedCheckArguments<Output>, LoadFailure> => {
   const values = givenOptionValues({ subcommand: "check", arguments: request.arguments });
   return values.outcome === "failed"
     ? values
