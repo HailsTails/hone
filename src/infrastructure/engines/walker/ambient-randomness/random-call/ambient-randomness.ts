@@ -1,6 +1,7 @@
 import { type BuiltInImport, builtInImportOf } from "../../runner/pieces/node-built-in-import.ts";
 import { sourceValueLookupOf } from "../../runner/pieces/source-bindings.ts";
 import { typeScriptSourceEligibility } from "../../runner/pieces/source-scope.ts";
+import { joinSnippetLines } from "../../runner/pieces/source-snippet.ts";
 import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 import type { SyntaxApi, SyntaxNode } from "../../runner/toolchain/typescript-parse.ts";
 
@@ -119,7 +120,7 @@ export const check: WalkerPiece = {
                   const callee = randomCall({ syntaxApi, node, declarationsOf });
                   if (callee === undefined) return;
                   const anchor = anchorAt({ position: callee.getStart(sourceFile) });
-                  const snippet = callee.getText(sourceFile).replace(/\r?\n/g, " ");
+                  const snippet = joinSnippetLines(callee.getText(sourceFile));
                   hits.push(
                     ...bindings.map(({ address }) => ({ check: address, anchor, snippet })),
                   );
