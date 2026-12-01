@@ -1,11 +1,13 @@
 import { editionOf } from "../../../../../domain/rule-set/edition-of.ts";
 import { editionReaches } from "../../../../../domain/rule-set/edition-reach.ts";
 import type { Edition } from "../../../../../domain/rule-set/edition-types.ts";
+import { sourceValueLookupOf } from "../../runner/pieces/source-bindings.ts";
 import { testFileEligibility } from "../../runner/pieces/source-scope.ts";
 import { sourceSnippetAt } from "../../runner/pieces/source-snippet.ts";
 import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 import type {
   CallExpression,
+  Identifier,
   PropertyAccessExpression,
   SyntaxApi,
   SyntaxNode,
@@ -24,10 +26,10 @@ export type TestBodyForm = {
 
 type FormRequest = { readonly syntaxApi: SyntaxApi; readonly node: SyntaxNode };
 
-export type Declarations = ReadonlyMap<string, readonly SyntaxNode[]>;
+type DeclarationsOf = (node: SyntaxNode) => readonly SyntaxNode[];
 
 type BodyRequest = FormRequest & {
-  readonly declarations: Declarations;
+  readonly declarationsOf: DeclarationsOf;
   readonly ownPackageNames: OwnPackageNames;
 };
 
@@ -447,118 +449,66 @@ const loadedModuleOf = (request: FormRequest): string | undefined => {
     : undefined;
 };
 
-const boundNames = (request: {
-  readonly syntaxApi: SyntaxApi;
-  readonly binding: SyntaxNode;
-}): readonly string[] => {
-  const { syntaxApi, binding } = request;
-  if (syntaxApi.isIdentifier(binding)) return [binding.text];
-  if (!syntaxApi.isObjectBindingPattern(binding) && !syntaxApi.isArrayBindingPattern(binding))
-    return [];
-  return binding.elements.flatMap((element) =>
-    syntaxApi.isBindingElement(element) ? boundNames({ syntaxApi, binding: element.name }) : [],
-  );
-};
-
-const declaredNames = (request: FormRequest): readonly string[] => {
+const importedModuleSpecifier = (request: FormRequest): SyntaxNode | undefined => {
   const { syntaxApi, node } = request;
-  if (syntaxApi.isVariableDeclaration(node))
-    return [...new Set(boundNames({ syntaxApi, binding: node.name }))];
-  return syntaxApi.isImportEqualsDeclaration(node) ? [node.name.text] : [];
-};
-
-export const declarationsOf = (request: {
-  readonly syntaxApi: SyntaxApi;
-  readonly sourceFile: SyntaxNode;
-}): Declarations => {
-  const { syntaxApi } = request;
-  const declared: { readonly name: string; readonly node: SyntaxNode }[] = [];
-  const visit = (node: SyntaxNode): void => {
-    declared.push(...declaredNames({ syntaxApi, node }).map((name) => ({ name, node })));
-    syntaxApi.forEachChild(node, visit);
-  };
-  visit(request.sourceFile);
-  return new Map(
-    [...Map.groupBy(declared, ({ name }) => name)].map(([name, entries]) => [
-      name,
-      entries.map(({ node }) => node),
-    ]),
-  );
-};
-
-const declarationsNamed = (request: {
-  readonly declarations: Declarations;
-  readonly name: string;
-}): readonly SyntaxNode[] => request.declarations.get(request.name) ?? [];
-
-type OriginRequest = BodyRequest & { readonly visited: readonly string[] };
-
-const declarationTarget = (request: OriginRequest): CallTarget => {
-  const { syntaxApi, declarations, ownPackageNames, node, visited } = request;
   if (syntaxApi.isImportEqualsDeclaration(node)) {
     const reference = node.moduleReference;
-    return syntaxApi.isExternalModuleReference(reference) &&
-      syntaxApi.isStringLiteralLike(reference.expression)
-      ? moduleTarget({ specifier: reference.expression.text, ownPackageNames })
-      : "own-api";
+    return syntaxApi.isExternalModuleReference(reference) ? reference.expression : undefined;
   }
-  if (!syntaxApi.isVariableDeclaration(node) || node.initializer === undefined) return "own-api";
-  return originTarget({
-    syntaxApi,
-    declarations,
-    ownPackageNames,
-    node: node.initializer,
-    visited,
-  });
+  if (syntaxApi.isImportClause(node)) return node.parent.moduleSpecifier;
+  if (syntaxApi.isNamespaceImport(node)) return node.parent.parent.moduleSpecifier;
+  return syntaxApi.isImportSpecifier(node) ? node.parent.parent.parent.moduleSpecifier : undefined;
 };
 
-const nameTarget = (request: OriginRequest & { readonly name: string }): CallTarget => {
-  const { syntaxApi, declarations, ownPackageNames, node, name, visited } = request;
-  if (visited.includes(name)) return "own-api";
-  if (
-    BUILT_IN_NAMESPACES.includes(name) ||
-    packageBindingsOf({ syntaxApi, ownPackageNames, node }).includes(name)
-  )
-    return "built-in-or-library";
-  const fromLibrary = declarationsNamed({ declarations, name }).some(
+type OriginRequest = BodyRequest & { readonly visited: readonly SyntaxNode[] };
+
+const declarationTarget = (request: OriginRequest): CallTarget => {
+  const { syntaxApi, ownPackageNames, node } = request;
+  if (syntaxApi.isBindingElement(node))
+    return declarationTarget({ ...request, node: node.parent.parent });
+  const specifier = importedModuleSpecifier(request);
+  if (specifier !== undefined && syntaxApi.isStringLiteralLike(specifier))
+    return moduleTarget({ specifier: specifier.text, ownPackageNames });
+  if (!syntaxApi.isVariableDeclaration(node) || node.initializer === undefined) return "own-api";
+  return originTarget({ ...request, node: node.initializer });
+};
+
+const nameTarget = (request: OriginRequest & { readonly node: Identifier }): CallTarget => {
+  const { declarationsOf, node, visited } = request;
+  const declarations = declarationsOf(node);
+  if (declarations.length === 0) {
+    return BUILT_IN_NAMESPACES.includes(node.text) ? "built-in-or-library" : "own-api";
+  }
+  const fromLibrary = declarations.some(
     (declaration) =>
+      !visited.includes(declaration) &&
       declarationTarget({
-        syntaxApi,
-        declarations,
-        ownPackageNames,
+        ...request,
         node: declaration,
-        visited: [...visited, name],
+        visited: [...visited, declaration],
       }) === "built-in-or-library",
   );
   return fromLibrary ? "built-in-or-library" : "own-api";
 };
 
 const memberTarget = (request: OriginRequest & { readonly member: SyntaxNode }): CallTarget => {
-  const { syntaxApi, declarations, ownPackageNames, member, visited } = request;
+  const { syntaxApi, member } = request;
   if (syntaxApi.isShorthandPropertyAssignment(member)) {
-    return nameTarget({
-      syntaxApi,
-      declarations,
-      ownPackageNames,
-      node: member,
-      name: member.name.text,
-      visited,
-    });
+    return nameTarget({ ...request, node: member.name });
   }
   return syntaxApi.isPropertyAssignment(member)
-    ? originTarget({ syntaxApi, declarations, ownPackageNames, node: member.initializer, visited })
+    ? originTarget({ ...request, node: member.initializer })
     : "own-api";
 };
 
 const heldMembersNamed = (
   request: FormRequest & {
-    readonly declarations: Declarations;
-    readonly holder: string;
+    readonly declarationsOf: DeclarationsOf;
     readonly member: string;
   },
 ): readonly SyntaxNode[] => {
-  const { syntaxApi, declarations, holder, member } = request;
-  return declarationsNamed({ declarations, name: holder }).flatMap((declaration) => {
+  const { syntaxApi, declarationsOf, node, member } = request;
+  return declarationsOf(node).flatMap((declaration) => {
     if (!syntaxApi.isVariableDeclaration(declaration) || !syntaxApi.isIdentifier(declaration.name))
       return [];
     const { initializer } = declaration;
@@ -573,33 +523,28 @@ const heldMembersNamed = (
 };
 
 const heldValueTarget = (request: OriginRequest): CallTarget | undefined => {
-  const { syntaxApi, declarations, ownPackageNames, node, visited } = request;
+  const { syntaxApi, node } = request;
   if (!syntaxApi.isPropertyAccessExpression(node) || !syntaxApi.isIdentifier(node.expression))
     return undefined;
   const members = heldMembersNamed({
-    syntaxApi,
-    declarations,
-    node,
-    holder: node.expression.text,
+    ...request,
+    node: node.expression,
     member: node.name.text,
   });
   if (members.length === 0) return undefined;
   const fromLibrary = members.some(
-    (member) =>
-      memberTarget({ syntaxApi, declarations, ownPackageNames, node, member, visited }) ===
-      "built-in-or-library",
+    (member) => memberTarget({ ...request, member }) === "built-in-or-library",
   );
   return fromLibrary ? "built-in-or-library" : "own-api";
 };
 
 const originTarget = (request: OriginRequest): CallTarget => {
-  const { syntaxApi, declarations, ownPackageNames, node, visited } = request;
+  const { syntaxApi, ownPackageNames, node } = request;
   const loadedModule = loadedModuleOf({ syntaxApi, node });
   if (loadedModule !== undefined) return moduleTarget({ specifier: loadedModule, ownPackageNames });
   const held = heldValueTarget(request);
   if (held !== undefined) return held;
-  if (syntaxApi.isIdentifier(node))
-    return nameTarget({ syntaxApi, declarations, ownPackageNames, node, name: node.text, visited });
+  if (syntaxApi.isIdentifier(node)) return nameTarget({ ...request, node });
   if (
     syntaxApi.isStringLiteralLike(node) ||
     syntaxApi.isArrayLiteralExpression(node) ||
@@ -616,38 +561,8 @@ const originTarget = (request: OriginRequest): CallTarget => {
     syntaxApi.isAwaitExpression(node) ||
     syntaxApi.isAsExpression(node) ||
     syntaxApi.isSatisfiesExpression(node);
-  return isChain
-    ? originTarget({ syntaxApi, declarations, ownPackageNames, node: node.expression, visited })
-    : "own-api";
+  return isChain ? originTarget({ ...request, node: node.expression }) : "own-api";
 };
-
-const packageBindingsOf = (
-  request: FormRequest & { readonly ownPackageNames: OwnPackageNames },
-): readonly string[] =>
-  request.node.getSourceFile().statements.flatMap((statement) => {
-    const { syntaxApi } = request;
-    if (
-      !syntaxApi.isImportDeclaration(statement) ||
-      !syntaxApi.isStringLiteral(statement.moduleSpecifier)
-    )
-      return [];
-    if (
-      moduleTarget({
-        specifier: statement.moduleSpecifier.text,
-        ownPackageNames: request.ownPackageNames,
-      }) === "own-api" ||
-      statement.importClause === undefined
-    )
-      return [];
-    const { name, namedBindings } = statement.importClause;
-    const named =
-      namedBindings === undefined
-        ? []
-        : syntaxApi.isNamespaceImport(namedBindings)
-          ? [namedBindings.name.text]
-          : namedBindings.elements.map((element) => element.name.text);
-    return name === undefined ? named : [name.text, ...named];
-  });
 
 const argumentsTarget = (request: {
   readonly syntaxApi: SyntaxApi;
@@ -669,15 +584,15 @@ const argumentsTarget = (request: {
 
 const callTargetOf = (request: {
   readonly syntaxApi: SyntaxApi;
-  readonly declarations: Declarations;
+  readonly declarationsOf: DeclarationsOf;
   readonly ownPackageNames: OwnPackageNames;
   readonly call: CallExpression;
   readonly method: PropertyAccessExpression;
 }): CallTarget => {
-  const { syntaxApi, declarations, ownPackageNames, call, method } = request;
+  const { syntaxApi, declarationsOf, ownPackageNames, call, method } = request;
   const target = originTarget({
     syntaxApi,
-    declarations,
+    declarationsOf,
     ownPackageNames,
     node: method.expression,
     visited: [],
@@ -688,7 +603,7 @@ const callTargetOf = (request: {
 
 const listedMethodForm = (request: {
   readonly syntaxApi: SyntaxApi;
-  readonly declarations: Declarations;
+  readonly declarationsOf: DeclarationsOf;
   readonly ownPackageNames: OwnPackageNames;
   readonly call: CallExpression;
   readonly method: PropertyAccessExpression;
@@ -699,13 +614,11 @@ const listedMethodForm = (request: {
 };
 
 const callForm = (request: BodyRequest): TestBodyForm | undefined => {
-  const { syntaxApi, declarations, ownPackageNames, node } = request;
+  const { syntaxApi, node } = request;
   if (!syntaxApi.isCallExpression(node)) return undefined;
   const calledForm = syntaxApi.isPropertyAccessExpression(node.expression)
     ? (listedMethodForm({
-        syntaxApi,
-        declarations,
-        ownPackageNames,
+        ...request,
         call: node,
         method: node.expression,
       }) ??
@@ -833,12 +746,12 @@ export const check: WalkerPiece = {
               kind: "syntax",
               begin: ({ sourceFile, anchorAt }) => {
                 const hits: PieceHit[] = [];
-                const declarations = declarationsOf({ syntaxApi, sourceFile });
+                const declarationsOf = sourceValueLookupOf({ syntaxApi, sourceFile });
                 return {
                   enter: ({ node }) => {
                     const form = testBodyFormOf({
                       syntaxApi,
-                      declarations,
+                      declarationsOf,
                       ownPackageNames,
                       node,
                     });
