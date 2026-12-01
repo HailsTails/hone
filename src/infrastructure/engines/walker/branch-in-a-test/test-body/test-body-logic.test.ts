@@ -8,6 +8,7 @@ import { editionOf } from "../../../../../domain/rule-set/edition-of.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
+import { observeWalkerFile } from "../../runner/observe-walker-file.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
 import type {
   PieceHit,
@@ -1089,7 +1090,7 @@ describe("own API imported through a package of the repository", () => {
     expect(findings).toEqual([]);
   });
 
-  it("still flags a port imported from a package the repository does not hold", async () => {
+  it("flags the package receiver while allowing its name on a test-local port and parameter", async () => {
     const loaded = await loadParsePort({
       peers: defaultTypeScriptPeers({
         installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -1098,7 +1099,17 @@ describe("own API imported through a package of the repository", () => {
     });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
-    const source = 'import { paths } from "path-kit";\npaths.join({ segments: ["a"] });';
+    const source = `import { paths } from "path-kit";
+it("local port", () => {
+  const paths = makePaths();
+  paths.join({ segments: ["local"] });
+});
+it("supplied port", (paths) => {
+  paths.join({ segments: ["parameter"] });
+});
+it("package receiver", () => {
+  paths.join({ segments: ["package"] });
+});`;
     const prepared = check.prepare({
       bindings: [CLAUSE],
       repository: {
@@ -1116,35 +1127,33 @@ describe("own API imported through a package of the repository", () => {
       syntaxApi,
     });
     assert(prepared.outcome === "ok");
-    const selection = prepared.value.prepareFile({
-      file: FILE,
-      readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: source }),
-    });
-    assert(selection.outcome === "ok");
-    assert(selection.value.kind === "syntax");
-    const tree = syntaxApi.createSourceFile(FILE, source, syntaxApi.ScriptTarget.Latest, true);
-    const anchorAt = vi
-      .fn<(request: { readonly position: number }) => Anchor>()
-      .mockReturnValue({ line: 1, column: 0 });
-    const observers = selection.value.begin({ sourceFile: tree, anchorAt });
-    const { enter } = observers;
-    assert.isDefined(enter);
-    const call = tree.statements[1];
-    assert.isDefined(call);
-    assert(syntaxApi.isExpressionStatement(call));
-    anchorAt.mockReturnValue({ line: 2, column: 0 });
-
-    enter({ node: call.expression });
-    const findings = observers.finish();
-
-    expect(findings).toEqual([
-      {
-        check: ADDRESS,
-        anchor: { line: 2, column: 0 },
-        snippet: 'paths.join({ segments: ["a"] });',
-        remedy: expect.objectContaining({ form: "a-method-that-computes-a-value" }),
+    const observed = observeWalkerFile({
+      file: {
+        file: FILE,
+        readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: source }),
       },
-    ]);
+      pieces: [{ modulePath: CLAUSE.pieceRoot, bindings: [CLAUSE], check: prepared.value }],
+      parse: loaded.value,
+      escapes: [],
+    });
+
+    expect(observed).toEqual({
+      outcome: "ok",
+      value: {
+        hits: [
+          {
+            file: FILE,
+            check: ADDRESS,
+            anchor: { line: 10, column: 2 },
+            snippet: 'paths.join({ segments: ["package"] }); });',
+            remedy: expect.objectContaining({ form: "a-method-that-computes-a-value" }),
+          },
+        ],
+        nativeExceptions: [],
+        applicable: [ADDRESS],
+        inapplicable: [],
+      },
+    });
   });
 });
 
