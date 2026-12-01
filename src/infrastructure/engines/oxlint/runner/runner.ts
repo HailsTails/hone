@@ -1,6 +1,7 @@
 import type { NamedEngineRunRequest } from "../../../../application/ports/engine/engine-run.ts";
 import type { FileTextPort } from "../../../../application/ports/file-system/file-text-port.ts";
 import { gatheredOutcomes, listedOutcome } from "../../../../domain/gathered-outcomes.ts";
+import type { CheckNativeException } from "../../../../domain/runner/check-observations.ts";
 import { createDefaultFileTextPort } from "../../../node/file-system/file-text-port.ts";
 import { installRootOfRunnerEntry } from "../../../node/modules/package-location-port.ts";
 import { createDefaultPathPort } from "../../../node/path-port.ts";
@@ -17,6 +18,7 @@ import {
   findUntrackedConfig,
   OXLINT_PROJECTION,
 } from "./projection/scopes.ts";
+import { readOxlintScriptExceptions } from "./script-exceptions.ts";
 import { listPeerFolders, readRule } from "./selected-rule.ts";
 import { runConfiguredOxlint } from "./toolchain/configured-oxlint.ts";
 import { runOxlint, type RunOxlint } from "./toolchain/oxlint-port.ts";
@@ -55,6 +57,7 @@ const createRootProjection = (root: ScopeObservation | undefined): ChecksRunProj
 
 const createReport = (request: {
   readonly observations: readonly ScopeObservation[];
+  readonly scriptExceptions: readonly CheckNativeException[];
 }): NamedChecksRunReport => {
   const rootFile = createScopeFilePath("", OXLINT_PROJECTION);
   const root = request.observations.find(({ file }) => file === rootFile);
@@ -94,7 +97,10 @@ const createReport = (request: {
     hits: request.observations.flatMap(({ hits }) => hits),
     measured: request.observations.flatMap(({ measured }) => measured),
     inapplicable: [],
-    nativeExceptions: request.observations.flatMap(({ nativeExceptions }) => nativeExceptions),
+    nativeExceptions: [
+      ...request.observations.flatMap(({ nativeExceptions }) => nativeExceptions),
+      ...request.scriptExceptions,
+    ],
   };
 };
 
@@ -139,7 +145,20 @@ const createRun =
       ),
     });
     if (observed.outcome === "failed") return observed;
-    return { outcome: "ok", value: createReport({ observations: observed.value }) };
+    const scripts = readOxlintScriptExceptions({
+      repoRoot: request.repoRoot,
+      trackedPaths: request.trackedPaths,
+      fileText: ports.fileText,
+      rules,
+      scopes,
+      resolveCli,
+      disableConfiguration,
+    });
+    if (scripts.outcome === "failed") return scripts;
+    return {
+      outcome: "ok",
+      value: createReport({ observations: observed.value, scriptExceptions: scripts.value }),
+    };
   };
 
 const project: NamedChecksRunner["project"] = (request) => {
