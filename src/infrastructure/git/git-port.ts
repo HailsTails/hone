@@ -216,6 +216,18 @@ const refusedPush = (detail: string): GitPrePushResult => ({
 const ZERO_OBJECT = /^0+$/;
 
 const comparePushedTree = (request: PushRequest & { readonly head: string }): GitPrePushResult => {
+  const indexed = gitOutput({ ...request, gitArguments: ["ls-files", "-v", "-z"] });
+  if (indexed.outcome === "failed") return indexed;
+  const unchecked = indexed.value.stdout.split("\0").find((entry) => /^[Sa-z] /u.test(entry));
+  if (unchecked !== undefined) {
+    const flag =
+      unchecked.startsWith("S ") || unchecked.startsWith("s ")
+        ? "skip-worktree"
+        : "assume-unchanged";
+    return refusedPush(
+      `Git marks ${JSON.stringify(unchecked.slice(2))} ${flag}. Push from a checkout where Git checks this tracked file.`,
+    );
+  }
   const changed = gitOutput({
     ...request,
     gitArguments: ["diff", "--name-only", "-z", "--end-of-options", request.head, "--"],

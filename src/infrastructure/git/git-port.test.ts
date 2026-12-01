@@ -58,6 +58,7 @@ describe("the pre-push Git boundary", () => {
     const spawn = vi
       .fn<GitSpawn>()
       .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: `${head}\n` })
+      .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: "H src/checked.ts\0" })
       .mockReturnValueOnce(EXITED_EMPTY)
       .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: `${remoteHead}\n` })
       .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: `${baseRevision}\n` });
@@ -106,10 +107,29 @@ describe("the pre-push Git boundary", () => {
     expect(spawn).toHaveBeenCalledTimes(1);
   });
 
+  it("refuses to rely on a diff that would skip an assume-unchanged file", () => {
+    const spawn = vi
+      .fn<GitSpawn>()
+      .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: `${head}\n` })
+      .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: "H src/checked.ts\0h src/hidden file.ts\0" });
+    const git = createGitPrePushPort({ spawn, ambientEnvironment: AMBIENT_ENVIRONMENT });
+
+    const resolved = git.resolveScope({ repoRoot: REPO_ROOT, remote: "origin", updates: update });
+
+    expect(resolved).toEqual({
+      outcome: "failed",
+      error: { detail: expect.stringContaining('"src/hidden file.ts" assume-unchanged') },
+    });
+    expect(spawn).toHaveBeenLastCalledWith(
+      expect.objectContaining({ arguments: ["-C", "/repo", "ls-files", "-v", "-z"] }),
+    );
+  });
+
   it("gives the remote command when its default tracking ref is absent", () => {
     const spawn = vi
       .fn<GitSpawn>()
       .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: `${head}\n` })
+      .mockReturnValueOnce(EXITED_EMPTY)
       .mockReturnValueOnce(EXITED_EMPTY)
       .mockReturnValueOnce(EXITED_NOT_A_REPOSITORY);
     const git = createGitPrePushPort({ spawn, ambientEnvironment: AMBIENT_ENVIRONMENT });
@@ -126,6 +146,7 @@ describe("the pre-push Git boundary", () => {
     const spawn = vi
       .fn<GitSpawn>()
       .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: `${head}\n` })
+      .mockReturnValueOnce(EXITED_EMPTY)
       .mockReturnValueOnce(EXITED_EMPTY)
       .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: `${remoteHead}\n` })
       .mockReturnValueOnce({ ...EXITED_EMPTY, status: 1 });
