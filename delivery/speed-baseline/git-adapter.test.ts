@@ -75,7 +75,11 @@ describe("createBaselineCheckoutPort write", () => {
   it("adds a detached worktree of the revision", () => {
     const run = vi
       .fn<ExecutionPort<"captured", "none">["run"]>()
-      .mockReturnValue({ outcome: "ok", value: { status: 0, stdout: "", stderr: "" } });
+      .mockReturnValueOnce({
+        outcome: "ok",
+        value: { status: 0, stdout: "worktree /work/hone\0HEAD abc\0\0", stderr: "" },
+      })
+      .mockReturnValueOnce({ outcome: "ok", value: { status: 0, stdout: "", stderr: "" } });
     const checkouts = createBaselineCheckoutPort({
       git: { run },
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
@@ -90,6 +94,12 @@ describe("createBaselineCheckoutPort write", () => {
     expect({ written, git: run.mock.calls }).toEqual({
       written: { outcome: "ok", value: null },
       git: [
+        [
+          {
+            arguments: ["worktree", "list", "--porcelain", "-z"],
+            cwd: "/work/hone",
+          },
+        ],
         [
           {
             arguments: [
@@ -149,7 +159,7 @@ describe("createBaselineCheckoutPort remove", () => {
       })
       .mockReturnValueOnce({
         outcome: "ok",
-        value: { status: 0, stdout: "worktree /work/hone\nHEAD abc\n", stderr: "" },
+        value: { status: 0, stdout: "worktree /work/hone\0HEAD abc\0\0", stderr: "" },
       });
     const checkouts = createBaselineCheckoutPort({
       git: { run },
@@ -175,12 +185,12 @@ describe("createBaselineCheckoutPort remove", () => {
             cwd: "/work/hone",
           },
         ],
-        [{ arguments: ["worktree", "list", "--porcelain"], cwd: "/work/hone" }],
+        [{ arguments: ["worktree", "list", "--porcelain", "-z"], cwd: "/work/hone" }],
       ],
     });
   });
 
-  it("fails with git's refusal when git still registers the worktree", () => {
+  it("keeps git's refusal for a registered path with a newline and trailing space", () => {
     const run = vi
       .fn<ExecutionPort<"captured", "none">["run"]>()
       .mockReturnValueOnce({
@@ -192,7 +202,7 @@ describe("createBaselineCheckoutPort remove", () => {
         value: {
           status: 0,
           stdout:
-            "worktree /work/hone\nHEAD abc\n\nworktree /work/hone/.claude/worktrees/baseline-31098fa5\nHEAD def\ndetached\nlocked\n",
+            "worktree /work/hone\0HEAD abc\0\0worktree /work/hone/.claude/worktrees/baseline-\n31098fa5 \0HEAD def\0detached\0locked\0\0",
           stderr: "",
         },
       });
@@ -203,14 +213,14 @@ describe("createBaselineCheckoutPort remove", () => {
     });
 
     const removed = checkouts.remove({
-      directory: absoluteRootOf("/work/hone/.claude/worktrees/baseline-31098fa5"),
+      directory: absoluteRootOf("/work/hone/.claude/worktrees/baseline-\n31098fa5 "),
     });
 
     expect(removed).toEqual({
       outcome: "failed",
       error: {
         kind: "baseline-unremoved",
-        directory: "/work/hone/.claude/worktrees/baseline-31098fa5",
+        directory: "/work/hone/.claude/worktrees/baseline-\n31098fa5 ",
         command: { kind: "exited", status: 128, output: "fatal: locked\n" },
       },
     });

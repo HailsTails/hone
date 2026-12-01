@@ -13,7 +13,7 @@ type WorktreeFailure =
   | { readonly kind: "command"; readonly command: CommandFailure }
   | { readonly kind: "unresolved"; readonly path: string };
 
-const WORKTREE_LINE_PREFIX = "worktree ";
+const WORKTREE_PREFIX = "worktree ";
 
 type CreateGit = (request: { readonly indexFile?: string }) => ExecutionPort<"captured", "none">;
 
@@ -64,14 +64,14 @@ const readRegistration = (request: {
 }): Result<Registration, CommandFailure> => {
   const listed = runGit({
     git: request.git,
-    arguments: ["worktree", "list", "--porcelain"],
+    arguments: ["worktree", "list", "--porcelain", "-z"],
     cwd: request.repository,
   });
   if (listed.outcome === "failed") return listed;
   const registered = listed.value
-    .split("\n")
-    .filter((line) => line.startsWith(WORKTREE_LINE_PREFIX))
-    .map((line) => request.path.resolve({ path: line.slice(WORKTREE_LINE_PREFIX.length).trim() }))
+    .split("\0")
+    .filter((field) => field.startsWith(WORKTREE_PREFIX))
+    .map((field) => request.path.resolve({ path: field.slice(WORKTREE_PREFIX.length) }))
     .some((resolved) => resolved.outcome === "ok" && resolved.value === request.directory);
   return { outcome: "ok", value: registered ? "registered" : "unregistered" };
 };
@@ -124,14 +124,28 @@ export const createBaselineCheckoutPort = (options: {
       : { outcome: "failed", error: { kind: "baseline-unresolved", path: directory.error.path } };
   },
   write: (request) => {
+    const checkout = { ...options, directory: request.directory };
+    const before = readRegistration(checkout);
     const added = runGit({
       git: options.git,
       arguments: ["worktree", "add", "--detach", request.directory, request.revision],
       cwd: options.repository,
     });
-    return added.outcome === "failed"
-      ? { outcome: "failed", error: { kind: "baseline-unchecked-out", command: added.error } }
-      : { outcome: "ok", value: null };
+    if (added.outcome === "ok") return { outcome: "ok", value: null };
+    if (before.outcome === "ok" && before.value === "unregistered") {
+      const after = readRegistration(checkout);
+      if (after.outcome === "ok" && after.value === "registered") {
+        return {
+          outcome: "failed",
+          error: {
+            kind: "baseline-checkout-left-registered",
+            directory: request.directory,
+            command: added.error,
+          },
+        };
+      }
+    }
+    return { outcome: "failed", error: { kind: "baseline-unchecked-out", command: added.error } };
   },
   remove: (request) => {
     const removed = removeWorktree({ ...options, directory: request.directory });

@@ -19,6 +19,7 @@ import type { HonePackagePort } from "./hone-package-port.ts";
 import { readTargetTree } from "./read-target-tree.ts";
 import { removeTargetCopy } from "./remove-sample.ts";
 import { removeSpeedSides } from "./speed-baseline-cleanup.ts";
+import { mapSpeedBaselineOutcomeToReport } from "./speed-baseline-report.ts";
 import { createTemporaryFolderPort } from "./temporary-folder-adapter.ts";
 import { writeTarballs } from "./write-tarballs.ts";
 
@@ -108,7 +109,59 @@ describe("readTargetTree, through real git", () => {
   });
 });
 
-describe("a worktree already at the baseline checkout's fixed place, through real git", () => {
+describe("a failed baseline checkout, through real git", () => {
+  it("reports the original hook failure and the worktree that became registered", () => {
+    const made = scratch.createTemporaryDirectory({ prefix: "hone-speed-" });
+    assert(made.outcome === "ok");
+    const repo = absolutePathSchema.parse(made.value);
+    onTestFinished(() => {
+      scratch.removeTree({ path: repo });
+    });
+    git.run({ arguments: ["init", "--quiet", "--template="], cwd: repo });
+    git.run({ arguments: EMPTY_COMMIT, cwd: repo });
+    fileText.write({
+      path: `${repo}/post-checkout`,
+      text: "#!/bin/sh\nprintf 'proof checkout hook failed\\n' >&2\nexit 1\n",
+    });
+    git.run({
+      arguments: ["update-index", "--add", "--chmod=+x", "--", "post-checkout"],
+      cwd: repo,
+    });
+    git.run({
+      arguments: ["checkout-index", "--force", "--", "post-checkout"],
+      cwd: repo,
+    });
+    git.run({
+      arguments: ["config", "--local", "core.hooksPath", repo],
+      cwd: repo,
+    });
+    const checkouts = createBaselineCheckoutPort({ git, path, repository: repo });
+    const place = checkouts.read({ revision: "HEAD" });
+    assert(place.outcome === "ok");
+
+    const written = checkouts.write({ revision: "HEAD", directory: place.value });
+
+    assert(written.outcome === "failed");
+    const report = mapSpeedBaselineOutcomeToReport({
+      outcome: {
+        kind: "unprepared",
+        refusal: { side: "baseline", failure: written.error },
+        leftovers: [],
+      },
+    });
+    const checkout = git.run({ arguments: ["rev-parse", "--show-toplevel"], cwd: place.value });
+    assert(checkout.outcome === "ok");
+    expect(checkout.value.status).toBe(0);
+    const registered = git.run({ arguments: ["worktree", "list", "--porcelain"], cwd: repo });
+    expect(registered).toMatchObject({
+      outcome: "ok",
+      value: { status: 0, stdout: expect.stringContaining(`worktree ${checkout.value.stdout}`) },
+    });
+    expect(report.exitCode).toBe(3);
+    expect(report.error).toContain("proof checkout hook failed");
+    expect(report.error).toContain(place.value);
+  });
+
   it("survives a refused checkout and the clean-up after it", () => {
     const made = scratch.createTemporaryDirectory({ prefix: "hone-speed-" });
     assert(made.outcome === "ok", "the scratch folder is made");

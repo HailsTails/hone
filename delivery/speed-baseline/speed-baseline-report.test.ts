@@ -121,6 +121,27 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
     });
   });
 
+  it("prints a registered checkout beside its original Git failure", () => {
+    const outcome: SpeedBaselineOutcome = {
+      kind: "unprepared",
+      refusal: {
+        side: "baseline",
+        failure: {
+          kind: "baseline-checkout-left-registered",
+          directory: absoluteRootOf("/work/hone/baseline"),
+          command: { kind: "exited", status: 1, output: "hook refused\n" },
+        },
+      },
+      leftovers: [],
+    };
+
+    const report = mapSpeedBaselineOutcomeToReport({ outcome });
+
+    expect(report).toMatchObject({ out: "", exitCode: 3 });
+    expect(report.error).toContain("exited 1: hook refused");
+    expect(report.error).toContain("/work/hone/baseline");
+  });
+
   it("prints each measure's spread and exits 0 when calibrating", () => {
     const outcome: SpeedBaselineOutcome = {
       kind: "calibrated",
