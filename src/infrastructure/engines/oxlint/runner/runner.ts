@@ -151,6 +151,8 @@ const createRun =
       fileText: ports.fileText,
       rules,
       scopes,
+      resolveCli,
+      disableConfiguration,
     });
     if (scripts.outcome === "failed") return scripts;
     return {
