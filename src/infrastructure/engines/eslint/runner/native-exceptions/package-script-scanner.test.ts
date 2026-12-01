@@ -128,6 +128,22 @@ describe("the ordinary script forms", () => {
     });
   });
 
+  it("reports a nested ESLint command when an outer sibling makes the script unreadable", () => {
+    const scanned = scannedPackageScripts({
+      path: rootPackageJson,
+      scripts: { lint: `sh -c 'eslint --ignore-pattern harmless.ts .'; echo "$(printf ok)"` },
+      selectedRules: [classRule],
+    });
+
+    expect(scanned).toMatchObject({
+      outcome: "ok",
+      value: {
+        scriptOptions: [],
+        unreadableScripts: [{ command: "eslint", form: "command-substitution" }],
+      },
+    });
+  });
+
   it("keeps a readable ESLint command beside an unsupported nested script", () => {
     const scanned = scannedPackageScripts({
       path: rootPackageJson,

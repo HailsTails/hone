@@ -307,8 +307,16 @@ const readNested = (command: ShellCommand): readonly ReadCommand[] => {
     : shellCommandsOf({ script: argument.text });
 };
 
+const readCommands = (pieces: readonly ScriptPiece[]): readonly ReadCommand[] => {
+  const read = pieces.reduce<ScriptCommands>(appendPiece, { finished: [], current: [] });
+  return [...read.finished, read.current]
+    .filter((command) => command.length > 0)
+    .flatMap(readNested);
+};
+
 const shellCommandsOf = (request: { readonly script: string }): readonly ReadCommand[] => {
   const pieces = readPieces(request.script);
+  const commands = readCommands(pieces);
   const words = wordsIn(pieces);
   const substitutions = words.flatMap((word) => word.substitutions);
   const refused = pieces.find((piece) => piece.kind === "unreadable");
@@ -326,6 +334,9 @@ const shellCommandsOf = (request: { readonly script: string }): readonly ReadCom
           kind: refused?.form ?? "command-substitution",
           words: [
             ...words,
+            ...commands.flatMap((command) =>
+              command.outcome === "ok" ? command.value : command.error.words,
+            ),
             ...substitutions.flatMap((part) => wordsIn(readPieces(part))),
             ...opaqueComments.flatMap((part) => wordsIn(readPieces(part))),
           ],
@@ -333,10 +344,7 @@ const shellCommandsOf = (request: { readonly script: string }): readonly ReadCom
       },
     ];
   }
-  const read = pieces.reduce<ScriptCommands>(appendPiece, { finished: [], current: [] });
-  return [...read.finished, read.current]
-    .filter((command) => command.length > 0)
-    .flatMap(readNested);
+  return commands;
 };
 
 export const scriptCommandsOf = (request: {
