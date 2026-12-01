@@ -11,6 +11,7 @@ import {
   type CommandSpec,
   HELP_FLAGS,
   type HelpTopic,
+  PRE_PUSH_OPTION,
   SPLIT_RECORDS_SUBCOMMAND,
   type Subcommand,
   UPGRADE_SUBCOMMAND,
@@ -106,7 +107,13 @@ const LEAVE_OPTION: CommandOption = {
 export const RUN_COMMANDS: Readonly<Record<Subcommand, CommandSpec>> = {
   check: {
     summary: `check the repository against the checks ${SETTINGS_FILE_NAME} lists and print the report, ending in its verdict`,
-    options: [REPO_OPTION, BASE_REVISION_OPTION, REPORT_OUTPUT_OPTION, CHECK_FORFEITURE_OPTION],
+    options: [
+      REPO_OPTION,
+      BASE_REVISION_OPTION,
+      PRE_PUSH_OPTION,
+      REPORT_OUTPUT_OPTION,
+      CHECK_FORFEITURE_OPTION,
+    ],
     exits: [
       { code: 0, meaning: "the verdict is pass" },
       { code: 1, meaning: "the verdict is fail" },

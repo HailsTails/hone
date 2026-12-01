@@ -9,7 +9,7 @@ import {
 import { createDefaultFileTextPort } from "../infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultModuleLoaderPort } from "../infrastructure/node/modules/module-loader-port.ts";
 import { createDefaultPathPort } from "../infrastructure/node/path-port.ts";
-import { VERSION_TWO_CHECK } from "./check-command.ts";
+import { CHECK_COMMAND } from "./check-command.ts";
 import {
   AUTHORISE,
   SPLIT_RECORDS,
@@ -47,7 +47,7 @@ export const INSTALLED_PORTS: ToolPorts = installedPortsOver({
 });
 
 export const toolSubcommandsOf = (ports: ToolPorts): Subcommands => ({
-  check: namedSettingsCommandOf({ ports, run: commandOf({ tool: VERSION_TWO_CHECK, ports }) }),
+  check: namedSettingsCommandOf({ ports, run: commandOf({ tool: CHECK_COMMAND, ports }) }),
   project: namedSettingsCommandOf({ ports, run: commandOf({ tool: VERSION_TWO_PROJECT, ports }) }),
   "record-debt": namedSettingsCommandOf({
     ports,

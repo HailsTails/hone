@@ -214,14 +214,16 @@ A known limit: `hone check` runs its own ESLint pass over the governed files, ev
 A first adoption assesses forfeiture at push only, so that a hotfix in a file that holds debt is not blocked in CI while the check is new: set `"forfeiture": "elsewhere"` in `hone.config.json`. CI and the pre-push hook then run different commands. The pre-push hook assesses forfeiture for its run:
 
 ```bash
-npm run --silent hone:check -- --forfeiture this-run --base-revision origin/main
+npm run --silent hone:check -- --pre-push "$1" --forfeiture this-run
 ```
 
 With pnpm:
 
 ```bash
-pnpm run --silent hone:check --forfeiture this-run --base-revision origin/main
+pnpm run --silent hone:check --pre-push "$1" --forfeiture this-run
 ```
+
+Use the line in a Git pre-push hook or a hook manager that passes Git's remote name as the first argument and preserves standard input. Hone prints the full merge-base SHA it uses. Fetch the default branch and run `git remote set-head <remote> --auto` if its tracking reference is missing.
 
 A run that leaves forfeiture to another run marks its verdict line as a partial assessment. Act on the exit code.
 
