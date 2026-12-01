@@ -31,6 +31,7 @@ export type HelpTopic = "tool" | Subcommand;
 export type OptionName =
   | "--repo"
   | "--base-revision"
+  | "--pre-push"
   | "--report-output"
   | "--forfeiture"
   | "--leave"
@@ -93,6 +94,15 @@ export const BASE_REVISION_OPTION: CommandOption = {
   occurrence: "once",
   summary:
     "the revision the change is measured from; without it no file carve-out can be forfeited",
+};
+
+export const PRE_PUSH_OPTION: CommandOption = {
+  name: "--pre-push",
+  value: "<remote>",
+  need: "optional",
+  occurrence: "once",
+  summary:
+    "read Git pre-push updates from standard input and compare with the remote default branch",
 };
 
 export const REPORT_OUTPUT_OPTION: CommandOption = {
@@ -221,7 +231,13 @@ export const AUTHORISE_COMMAND_OPTIONS: readonly CommandOption[] = [
 export const COMMANDS: Readonly<Record<Subcommand, Pick<CommandSpec, "options">>> &
   Readonly<Record<MigrationSubcommand, CommandSpec>> = {
   check: {
-    options: [REPO_OPTION, BASE_REVISION_OPTION, REPORT_OUTPUT_OPTION, CHECK_FORFEITURE_OPTION],
+    options: [
+      REPO_OPTION,
+      BASE_REVISION_OPTION,
+      PRE_PUSH_OPTION,
+      REPORT_OUTPUT_OPTION,
+      CHECK_FORFEITURE_OPTION,
+    ],
   },
   project: { options: [REPO_OPTION] },
   [RECORD_DEBT_SUBCOMMAND]: { options: [REPO_OPTION, ADOPTION_BASE_REVISION_OPTION, LEAVE_OPTION] },

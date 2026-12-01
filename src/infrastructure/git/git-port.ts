@@ -6,6 +6,9 @@ import type {
   GitContentQuery,
   GitHistoryPort,
   GitPort,
+  GitPrePushPort,
+  GitPrePushQuery,
+  GitPrePushResult,
   GitTreePort,
 } from "../../application/ports/git-port.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
@@ -202,6 +205,96 @@ const objectNameStatus = (request: { readonly text: string }): "valid" | "invali
   (request.text.length === 40 || request.text.length === 64) && !/[^0-9a-f]/.test(request.text)
     ? "valid"
     : "invalid";
+
+type PushRequest = GitContext & GitPrePushQuery;
+
+const refusedPush = (detail: string): GitPrePushResult => ({
+  outcome: "failed",
+  error: { detail },
+});
+
+const ZERO_OBJECT = /^0+$/;
+
+const comparePushedTree = (request: PushRequest & { readonly head: string }): GitPrePushResult => {
+  const indexed = gitOutput({ ...request, gitArguments: ["ls-files", "-v", "-z"] });
+  if (indexed.outcome === "failed") return indexed;
+  const unchecked = indexed.value.stdout.split("\0").find((entry) => /^[Sa-z] /u.test(entry));
+  if (unchecked !== undefined) {
+    const flag =
+      unchecked.startsWith("S ") || unchecked.startsWith("s ")
+        ? "skip-worktree"
+        : "assume-unchanged";
+    return refusedPush(
+      `Git marks ${JSON.stringify(unchecked.slice(2))} ${flag}. Push from a checkout where Git checks this tracked file.`,
+    );
+  }
+  const changed = gitOutput({
+    ...request,
+    gitArguments: ["diff", "--name-only", "-z", "--end-of-options", request.head, "--"],
+  });
+  if (changed.outcome === "failed") return changed;
+  if (changed.value.stdout.length > 0) {
+    return refusedPush(
+      "Tracked files differ from the pushed commit. Commit or stash the tracked changes, then push again.",
+    );
+  }
+  const trackedDefault = `refs/remotes/${request.remote}/HEAD`;
+  const remoteHead = gitOutput({
+    ...request,
+    gitArguments: ["rev-parse", "--verify", "--end-of-options", `${trackedDefault}^{commit}`],
+  });
+  if (remoteHead.outcome === "failed") {
+    return refusedPush(
+      `Cannot resolve ${trackedDefault}. Fetch the remote default branch and run git remote set-head ${request.remote} --auto, then push again.`,
+    );
+  }
+  const common = gitOutput({
+    ...request,
+    gitArguments: ["merge-base", "--end-of-options", request.head, remoteHead.value.stdout.trim()],
+  });
+  const baseRevision = common.outcome === "ok" ? common.value.stdout.trim() : "";
+  return objectNameStatus({ text: baseRevision }) === "valid"
+    ? { outcome: "ok", value: { kind: "check", baseRevision } }
+    : refusedPush(
+        `Cannot find a merge base with ${trackedDefault}. If this is a shallow clone, run git fetch --unshallow ${request.remote}, then push again.`,
+      );
+};
+
+const resolvePushScope = (request: PushRequest): GitPrePushResult => {
+  const rows = request.updates.split(/\r?\n/).filter((line) => line.length > 0);
+  if (rows.length === 0) return { outcome: "ok", value: { kind: "no-updates" } };
+  const updates = rows.map((line) => line.split(" "));
+  if (
+    updates.some(
+      ([localReference, localObject, remoteReference, remoteObject, additionalField]) =>
+        !localReference ||
+        !remoteReference ||
+        localObject === undefined ||
+        remoteObject === undefined ||
+        additionalField !== undefined ||
+        objectNameStatus({ text: localObject }) === "invalid" ||
+        objectNameStatus({ text: remoteObject }) === "invalid",
+    )
+  ) {
+    return refusedPush(
+      "Cannot read Git's pre-push input. Run this check from the Git pre-push hook.",
+    );
+  }
+  const pushed = updates.filter(([, localObject]) => !ZERO_OBJECT.test(localObject));
+  if (pushed.length === 0) return { outcome: "ok", value: { kind: "deletions-only" } };
+  const resolved = gitOutput({
+    ...request,
+    gitArguments: ["rev-parse", "--verify", "--end-of-options", "HEAD^{commit}"],
+  });
+  if (resolved.outcome === "failed") return resolved;
+  const head = resolved.value.stdout.trim();
+  const other = pushed.find(([, localObject]) => localObject !== head);
+  return other === undefined
+    ? comparePushedTree({ ...request, head })
+    : refusedPush(
+        `Cannot check the pushed ref ${other[0]} from the current HEAD. Check out the commit being pushed and run the push again.`,
+      );
+};
 
 const readLandingHead = (request: GitContext & GitChangeQuery): Result<string, GitFailure> => {
   const resolved = gitOutput({
@@ -478,6 +571,18 @@ export const createGitPort = (options: {
   };
 };
 
+export const createGitPrePushPort = (options: {
+  readonly spawn: GitSpawn;
+  readonly ambientEnvironment: GitEnvironment;
+}): GitPrePushPort => {
+  const environment = createEnvironmentOutsideRepository({
+    ambientEnvironment: options.ambientEnvironment,
+  });
+  return {
+    resolveScope: (request) => resolvePushScope({ ...request, spawn: options.spawn, environment }),
+  };
+};
+
 const TRAILING_LINE_BREAKS = /\n+$/;
 
 const gitListing = (
@@ -592,6 +697,9 @@ const defaultGitSpawn = (): GitSpawn => {
 
 export const createDefaultGitPort = (): GitPort =>
   createGitPort({ spawn: defaultGitSpawn(), ambientEnvironment: {} });
+
+export const createDefaultGitPrePushPort = (): GitPrePushPort =>
+  createGitPrePushPort({ spawn: defaultGitSpawn(), ambientEnvironment: {} });
 
 export const createDefaultGitTreePort = (): GitTreePort =>
   createGitTreePort({ spawn: defaultGitSpawn(), ambientEnvironment: {} });

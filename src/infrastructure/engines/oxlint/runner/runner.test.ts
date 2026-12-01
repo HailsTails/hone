@@ -86,6 +86,77 @@ describe("createOxlintRunner", () => {
     });
   });
 
+  it.each([
+    { manifest: '{"scripts":{"lint":"oxlint ."}}', exceptions: [] },
+    {
+      manifest: '{"scripts":{"lint":"node_modules/.bin/oxlint -A max-params ."}}',
+      exceptions: [
+        {
+          check: "positional-parameters#parameter-count",
+          option: "-A max-params",
+          cause: { kind: "weakens-run" },
+        },
+      ],
+    },
+    {
+      manifest: '{"scripts":{"lint":"oxlint --config alternate.json ."}}',
+      exceptions: [
+        {
+          check: "untyped-value#explicit-any",
+          option: "--config alternate.json",
+          cause: { kind: "weakens-run" },
+        },
+        {
+          check: "positional-parameters#parameter-count",
+          option: "--config alternate.json",
+          cause: { kind: "weakens-run" },
+        },
+      ],
+    },
+    {
+      manifest: '{"scripts":{"lint":"echo $(oxlint .)"}}',
+      exceptions: [
+        {
+          check: "untyped-value#explicit-any",
+          cause: { kind: "unreadable-form", command: "oxlint", form: "command-substitution" },
+        },
+        {
+          check: "positional-parameters#parameter-count",
+          cause: { kind: "unreadable-form", command: "oxlint", form: "command-substitution" },
+        },
+      ],
+    },
+  ])("observes native script options in $manifest", async ({ manifest, exceptions }) => {
+    const file = repoPathOf("src/value.ts");
+    const packageFile = repoPathOf("package.json");
+    const runner = createOxlintRunner({
+      lint: vi.fn<RunOxlint>(),
+      configured: vi.fn<typeof runConfiguredOxlint>(),
+      readToolchain: vi.fn<typeof readOxlintToolchain>(),
+      fileText: {
+        exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
+        read: vi.fn<FileTextPort["read"]>().mockReturnValue({
+          outcome: "ok",
+          value: manifest,
+        }),
+      },
+    });
+
+    const report = await runner.run({
+      repoRoot: absoluteRootOf("/repo"),
+      installRoot: INSTALL_ROOT,
+      files: [file],
+      trackedPaths: [packageFile, file, repoPathOf(".oxlintrc.json")],
+      answered: [],
+      declaredConfigRoots: [],
+      declaredConfigLookup: undefined,
+      testFiles: DEFAULT_TEST_FILES,
+      bindings: BINDINGS,
+    });
+
+    expect(report).toMatchObject({ outcome: "ok", value: { nativeExceptions: exceptions } });
+  });
+
   it("maps Oxlint sites to named source cases by index", async () => {
     const fileName = repoPathOf("src/value.ts");
     const binding: CheckBinding = {

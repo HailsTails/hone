@@ -498,3 +498,36 @@ it("requires an explicit landing revision for no-new-findings", () => {
 
   expect(unpinned).toMatchObject({ outcome: "failed", error: { kind: "arguments-invalid" } });
 });
+
+it("lets the pre-push check resolve its own revision and refuses an explicit base beside it", () => {
+  const argumentsForHook = [
+    "--repo",
+    "/repo",
+    "--pre-push",
+    "upstream",
+    "--forfeiture",
+    "no-new-findings",
+  ];
+
+  const hook = parseCheckArguments({ arguments: argumentsForHook, reportOutputs: [] });
+  const both = parseCheckArguments({
+    arguments: [...argumentsForHook, "--base-revision", "origin/main"],
+    reportOutputs: [],
+  });
+
+  expect(hook).toEqual({
+    outcome: "ok",
+    value: {
+      repo: "/repo",
+      prePushRemote: "upstream",
+      baseRevision: undefined,
+      reportOutput: undefined,
+      forfeiture: "no-new-findings",
+    },
+  });
+  expect(both).toMatchObject(
+    invalid({
+      detail: "Give --pre-push or --base-revision. The pre-push hook resolves its own base.",
+    }),
+  );
+});
