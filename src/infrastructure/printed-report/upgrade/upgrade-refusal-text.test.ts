@@ -158,7 +158,7 @@ describe("upgradeFailureOutcomeOf", () => {
       },
       outcome: {
         code: 1,
-        text: "upgrade refused:\nversion 2 would project packages/a/hone.eslint.mjs, but version 1 projects nothing in packages/a: it leaves out a folder that holds its own disciplines.json. Remove that disciplines.json and spread ./disciplines.eslint.mjs last in the ESLint config of packages/a, then run the upgrade again.\nNothing was changed.\n",
+        text: "upgrade refused:\nversion 2 would project packages/a/hone.eslint.mjs, but version 1 has no matching projection in packages/a.\nNothing was changed.\n",
       },
     },
     {
@@ -178,7 +178,7 @@ describe("upgradeFailureOutcomeOf", () => {
       },
       outcome: {
         code: 1,
-        text: "upgrade refused:\nversion 2 would project hone.eslint.mjs, but version 1 projects nothing in the repository root: it leaves out a folder that holds its own disciplines.json. Remove that disciplines.json and spread ./disciplines.eslint.mjs last in the ESLint config of the repository root, then run the upgrade again.\nNothing was changed.\n",
+        text: "upgrade refused:\nversion 2 would project hone.eslint.mjs, but version 1 has no matching projection in the repository root.\nNothing was changed.\n",
       },
     },
     {
