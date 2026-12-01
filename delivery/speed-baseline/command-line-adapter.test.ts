@@ -39,6 +39,17 @@ describe("createCommandLineArgumentsPort read", () => {
       commandLine: ["--repo", "/work/large-repo", "--base-revision", "--calibrate"],
     },
     {
+      case: "a repeated target revision",
+      commandLine: [
+        "--repo",
+        "/work/large-repo",
+        "--base-revision",
+        "HEAD",
+        "--base-revision",
+        "HEAD~1",
+      ],
+    },
+    {
       case: "a per-run allowance",
       commandLine: [
         "--repo",

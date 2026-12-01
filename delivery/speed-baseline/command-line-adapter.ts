@@ -54,8 +54,9 @@ const mapArgumentsToJoinedOptionRefusal = (request: {
 
 const mapArgumentsToGivenOptions = (request: {
   readonly arguments: readonly string[];
+  readonly revisionPosition: number;
 }): unknown => {
-  const revisionPosition = request.arguments.indexOf(BASE_REVISION_OPTION.name);
+  const { revisionPosition } = request;
   return {
     repo: repoArgumentOf(request),
     targetBaseRevision:
@@ -78,7 +79,20 @@ export const createCommandLineArgumentsPort = (options: {
   read: (): Result<SpeedBaselineArguments, SpeedBaselineUsageRefusal> => {
     const joined = mapArgumentsToJoinedOptionRefusal(options);
     if (joined !== undefined) return { outcome: "failed", error: joined };
-    const parsed = speedBaselineOptionsSchema.safeParse(mapArgumentsToGivenOptions(options));
+    const revisionPosition = options.arguments.indexOf(BASE_REVISION_OPTION.name);
+    if (revisionPosition !== options.arguments.lastIndexOf(BASE_REVISION_OPTION.name)) {
+      return {
+        outcome: "failed",
+        error: createUsageRefusal({
+          detail: argumentProblemText({
+            problem: { kind: "option-repeated", option: BASE_REVISION_OPTION },
+          }),
+        }),
+      };
+    }
+    const parsed = speedBaselineOptionsSchema.safeParse(
+      mapArgumentsToGivenOptions({ ...options, revisionPosition }),
+    );
     if (!parsed.success) {
       return {
         outcome: "failed",
