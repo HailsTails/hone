@@ -48,7 +48,6 @@ import { writeTarballs } from "./write-tarballs.ts";
 
 const SPEED_BASELINE_CONFIGURATION: SpeedBaselineConfiguration = {
   baselineRevision: "v2.0.0-pre.4",
-  targetBaseRevision: "a4af1c897",
   allowancePercents: { coldCpu: 6, coldWall: 6, warmCpu: 7, warmWall: 5 },
   pairCount: 5,
 };

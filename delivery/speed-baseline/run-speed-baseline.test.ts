@@ -1,17 +1,26 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { absoluteRootOf } from "../../src/domain/repository/absolute-root-of.ts";
+import { createPathPort } from "../../src/infrastructure/node/path-port.ts";
+import { createCommandLineArgumentsPort } from "./command-line-adapter.ts";
 import { runSpeedBaseline, type SpeedBaselinePhases } from "./run-speed-baseline.ts";
 import type { SpeedBaselineArgumentsPort } from "./speed-baseline-arguments-port.ts";
 
 describe("runSpeedBaseline", () => {
-  it("hands the prepared installs, tree, pinned target base and pair count to measure", () => {
+  it("hands the supplied target base to measure and the pinned Hone revision to prepare", () => {
     const install = {
       directory: absoluteRootOf("/work/install"),
       command: absoluteRootOf("/work/install/hone.js"),
       resolvedHone: "/work/install/node_modules/hone",
     };
     const installs = { baseline: install, head: install };
+    const prepare = vi.fn<SpeedBaselinePhases["prepare"]>().mockReturnValue({
+      prepared: {
+        outcome: "ok",
+        value: { installs, tree: "4b825dc6", made: { installs: [], checkouts: [] } },
+      },
+      leftovers: [],
+    });
     const measure = vi.fn<SpeedBaselinePhases["measure"]>().mockReturnValue({
       run: { kind: "unprepared", refusal: { side: "head", failure: { kind: "lockfile-missing" } } },
       setUpMilliseconds: [],
@@ -20,39 +29,33 @@ describe("runSpeedBaseline", () => {
 
     runSpeedBaseline({
       ports: {
-        arguments: {
-          read: vi.fn<SpeedBaselineArgumentsPort["read"]>().mockReturnValue({
-            outcome: "ok",
-            value: { repo: absoluteRootOf("/work/large-repo"), mode: "compare" },
-          }),
-        },
+        arguments: createCommandLineArgumentsPort({
+          arguments: ["--repo", "large-repo", "--base-revision", "origin/main"],
+          path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
+        }),
       },
       phases: {
-        prepare: vi.fn<SpeedBaselinePhases["prepare"]>().mockReturnValue({
-          prepared: {
-            outcome: "ok",
-            value: { installs, tree: "4b825dc6", made: { installs: [], checkouts: [] } },
-          },
-          leftovers: [],
-        }),
+        prepare,
         measure,
         cleanUp: vi.fn<SpeedBaselinePhases["cleanUp"]>().mockReturnValue([]),
       },
       configuration: {
         baselineRevision: "v2.0.0-pre.4",
-        targetBaseRevision: "a4af1c897",
         allowancePercents: { coldCpu: 5, coldWall: 5, warmCpu: 5, warmWall: 5 },
         pairCount: 5,
       },
     });
 
+    expect(prepare.mock.calls).toEqual([
+      [{ repo: "/work/large-repo", mode: "compare", revision: "v2.0.0-pre.4" }],
+    ]);
     expect(measure.mock.calls).toEqual([
       [
         {
           repo: "/work/large-repo",
           installs,
           tree: "4b825dc6",
-          baseRevision: "a4af1c897",
+          baseRevision: "origin/main",
           pairCount: 5,
         },
       ],
@@ -72,7 +75,11 @@ describe("runSpeedBaseline", () => {
         arguments: {
           read: vi.fn<SpeedBaselineArgumentsPort["read"]>().mockReturnValue({
             outcome: "ok",
-            value: { repo: absoluteRootOf("/work/large-repo"), mode: "compare" },
+            value: {
+              repo: absoluteRootOf("/work/large-repo"),
+              mode: "compare",
+              targetBaseRevision: "HEAD",
+            },
           }),
         },
       },
@@ -103,7 +110,6 @@ describe("runSpeedBaseline", () => {
       },
       configuration: {
         baselineRevision: "v2.0.0-pre.4",
-        targetBaseRevision: "a4af1c897",
         allowancePercents: { coldCpu: 5, coldWall: 5, warmCpu: 5, warmWall: 5 },
         pairCount: 5,
       },
@@ -126,7 +132,11 @@ describe("runSpeedBaseline", () => {
         arguments: {
           read: vi.fn<SpeedBaselineArgumentsPort["read"]>().mockReturnValue({
             outcome: "ok",
-            value: { repo: absoluteRootOf("/work/large-repo"), mode: "compare" },
+            value: {
+              repo: absoluteRootOf("/work/large-repo"),
+              mode: "compare",
+              targetBaseRevision: "HEAD",
+            },
           }),
         },
       },
@@ -162,7 +172,6 @@ describe("runSpeedBaseline", () => {
       },
       configuration: {
         baselineRevision: "v2.0.0-pre.4",
-        targetBaseRevision: "a4af1c897",
         allowancePercents: { coldCpu: 5, coldWall: 5, warmCpu: 5, warmWall: 5 },
         pairCount: 5,
       },
@@ -195,14 +204,17 @@ describe("runSpeedBaseline", () => {
         arguments: {
           read: vi.fn<SpeedBaselineArgumentsPort["read"]>().mockReturnValue({
             outcome: "ok",
-            value: { repo: absoluteRootOf("/work/large-repo"), mode: "calibrate" },
+            value: {
+              repo: absoluteRootOf("/work/large-repo"),
+              mode: "calibrate",
+              targetBaseRevision: "HEAD",
+            },
           }),
         },
       },
       phases: { prepare, measure, cleanUp: vi.fn<SpeedBaselinePhases["cleanUp"]>() },
       configuration: {
         baselineRevision: "v2.0.0-pre.4",
-        targetBaseRevision: "a4af1c897",
         allowancePercents: { coldCpu: 5, coldWall: 5, warmCpu: 5, warmWall: 5 },
         pairCount: 5,
       },
@@ -219,17 +231,15 @@ describe("runSpeedBaseline", () => {
     });
   });
 
-  it("refuses the usage and runs no phase when the command line is refused", () => {
+  it("refuses a missing target base revision before preparation", () => {
     const prepare = vi.fn<SpeedBaselinePhases["prepare"]>();
 
     const outcome = runSpeedBaseline({
       ports: {
-        arguments: {
-          read: vi.fn<SpeedBaselineArgumentsPort["read"]>().mockReturnValue({
-            outcome: "failed",
-            error: { kind: "usage-refused", detail: "Missing --repo", usage: "usage\n" },
-          }),
-        },
+        arguments: createCommandLineArgumentsPort({
+          arguments: ["--repo", "large-repo"],
+          path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
+        }),
       },
       phases: {
         prepare,
@@ -238,7 +248,6 @@ describe("runSpeedBaseline", () => {
       },
       configuration: {
         baselineRevision: "v2.0.0-pre.4",
-        targetBaseRevision: "a4af1c897",
         allowancePercents: { coldCpu: 5, coldWall: 5, warmCpu: 5, warmWall: 5 },
         pairCount: 5,
       },
@@ -247,7 +256,11 @@ describe("runSpeedBaseline", () => {
     expect({ outcome, prepared: prepare.mock.calls }).toEqual({
       outcome: {
         kind: "usage-refused",
-        refusal: { kind: "usage-refused", detail: "Missing --repo", usage: "usage\n" },
+        refusal: {
+          kind: "usage-refused",
+          detail: expect.any(String),
+          usage: expect.stringContaining("--base-revision <revision>"),
+        },
       },
       prepared: [],
     });
