@@ -2,6 +2,7 @@ import type { ShownPathOf } from "../../application/ports/installation/shown-pat
 import type { SymptomCatalogue } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { DebtComparisonIssue } from "../../domain/records/answering/debt-comparison.ts";
 import {
+  countFindingsByCheck,
   RUN_SECTION_NAMES,
   type RunSectionName,
   runSectionRoleOf,
@@ -206,5 +207,9 @@ const renderDebtComparison = ({ report, output }: RunReportRequest): string => {
     : `${heading}${issues.map((issue) => `${mapDebtIssueToLine(issue)}\n`).join("")}`;
 };
 
-export const renderRunReportText = (request: RunReportRequest): string =>
-  `${renderRunSectionsText(request)}${verdictLine(request)}\n`;
+export const renderRunReportText = (request: RunReportRequest): string => {
+  const sections = renderRunSectionsText(request);
+  const counts = countFindingsByCheck({ findings: request.report.findings });
+  const countLines = counts.map(({ check, count }) => `findings for ${check}: ${count}\n`).join("");
+  return `${sections}${countLines}${verdictLine(request)}\n`;
+};

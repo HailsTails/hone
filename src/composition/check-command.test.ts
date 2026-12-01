@@ -430,6 +430,7 @@ const FAILING_REPORT = `findings (1)
 claimed-type#cast-expressions eslint src/a.ts:4:9 body as Event symptom: claimed-type (../install/rules/typescript/symptoms.md#claimed-type) may indicate: declared-not-asserted
 symptoms (1)
 claimed-type: Claimed type. May indicate: gives a value its type: or needs it narrower → Declared, not asserted. The breach usually sits at the producer. Read ../install/rules/typescript/symptoms.md#claimed-type
+findings for claimed-type#cast-expressions: 1
 verdict: fail
 `;
 

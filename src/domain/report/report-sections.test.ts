@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 
+import type { CheckFinding } from "../finding/governance.ts";
 import type { Check, Symptom } from "../language-layer/symptom-catalogue.ts";
 import type { PlacedRecord } from "../records/hone-records/hone-record.ts";
 import { repoPathOf } from "../repository/repo-path-of.ts";
 import { TOOL_RULE_SET } from "../rule-set/clause-address.ts";
 import { clauseIdOf } from "../rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../rule-set/discipline-id-of.ts";
+import { ruleSetNameOf } from "../rule-set/rule-set-name-of.ts";
 import {
+  countFindingsByCheck,
   RUN_SECTION_NAMES,
   type RunSectionName,
   type RunSectionRole,
@@ -137,6 +140,31 @@ describe("runSectionRoleOf", () => {
   ])("gives $section the role $role", ({ section, role }) => {
     expect(runSectionRoleOf({ section })).toBe(role);
   });
+});
+
+it("counts findings by qualified check in first appearance order", () => {
+  const finding: CheckFinding = {
+    check: "claimed-type#cast-expressions",
+    ruleSet: TOOL_RULE_SET,
+    mechanism: "eslint",
+    file: repoPathOf("src/a.ts"),
+    anchor: { line: 1, column: 0 },
+    snippet: "record as Person",
+  };
+  const acme = { name: ruleSetNameOf("acme") };
+
+  const counts = countFindingsByCheck({
+    findings: [
+      finding,
+      { ...finding, ruleSet: acme },
+      { ...finding, file: repoPathOf("src/b.ts") },
+    ],
+  });
+
+  expect(counts).toEqual([
+    { check: "claimed-type#cast-expressions", count: 2 },
+    { check: "acme/claimed-type#cast-expressions", count: 1 },
+  ]);
 });
 
 describe("runVerdictOf", () => {

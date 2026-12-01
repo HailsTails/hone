@@ -1,3 +1,5 @@
+import type { CheckAddressText } from "../language-layer/check-address-text.ts";
+import { qualifiedAddressOf } from "../language-layer/check-address.ts";
 import type { RunReport, RunReportSections } from "./run-report.ts";
 
 export type RunSectionName = keyof RunReportSections;
@@ -56,6 +58,20 @@ export const RUN_SECTION_NAMES: readonly RunSectionName[] = [
 
 export const runSectionRoleOf = (request: { readonly section: RunSectionName }): RunSectionRole =>
   RUN_SECTION_ROLES[request.section];
+
+type FindingCount = {
+  readonly check: CheckAddressText;
+  readonly count: number;
+};
+
+export const countFindingsByCheck = (request: {
+  readonly findings: RunReportSections["findings"];
+}): readonly FindingCount[] =>
+  [
+    ...Map.groupBy(request.findings, ({ check, ruleSet }) =>
+      qualifiedAddressOf({ ruleSet, address: check }),
+    ),
+  ].map(([check, findings]) => ({ check, count: findings.length }));
 
 type FailingRunSection = {
   readonly name: RunSectionName | "debtComparison";
