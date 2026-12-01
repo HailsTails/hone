@@ -2,11 +2,10 @@ import { z } from "zod";
 
 import { eslintConfigLookupSchema } from "../../eslint-config-lookup.ts";
 
-export const packageJsonSchema = z.looseObject({
-  scripts: z.record(z.string(), z.string()).optional(),
-});
-
-export type PackageJson = z.infer<typeof packageJsonSchema>;
+export {
+  packageJsonSchema,
+  type PackageJson,
+} from "../../../package-scripts/package-script-scanner.ts";
 
 export const suppressionsFileSchema = z.record(
   z.string(),

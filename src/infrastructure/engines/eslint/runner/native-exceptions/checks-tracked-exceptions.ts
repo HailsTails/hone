@@ -19,6 +19,8 @@ import {
   type ScriptOptionException,
   scannedScriptsFor,
   type SelectedRule,
+  trackedPackagePaths,
+  unreadableScriptExceptions,
 } from "./package-script-scanner.ts";
 import type { OptionVerdict, ScriptOptionJudge } from "./script-option-effect.ts";
 import {
@@ -33,8 +35,6 @@ type TrackedException<Subject extends RuleSubject> =
   | (ScriptOptionException<Subject> & { readonly cause: ScriptOptionCause });
 
 const SUPPRESSIONS_FILE_NAME = "eslint-suppressions.json";
-
-const PACKAGE_JSON_NAME = "package.json";
 
 const suppressionsExceptions = <Subject extends RuleSubject>(request: {
   readonly suppressionsAt: SuppressionsReader;
@@ -97,19 +97,6 @@ const judgedScriptExceptions = <Subject extends RuleSubject>(request: {
       weakeningExceptions({ option, judge: request.judge }),
     ),
   ).then((outcomes) => gatheredOutcomes({ outcomes }));
-
-const unreadableScriptExceptions = <Subject extends RuleSubject>(request: {
-  readonly scan: PackageJsonScan<Subject>;
-}): readonly TrackedException<Subject>[] =>
-  request.scan.unreadableScripts.flatMap((unreadable) =>
-    unreadable.exceptions.map((exception): TrackedException<Subject> => ({
-      ...exception,
-      cause:
-        unreadable.form === "shell-syntax"
-          ? { kind: "unreadable", command: unreadable.command }
-          : { kind: "unreadable-form", command: unreadable.command, form: unreadable.form },
-    })),
-  );
 
 const scannedPackageExceptions = <Subject extends RuleSubject>(request: {
   readonly suppressionsAt: SuppressionsReader;
@@ -177,8 +164,8 @@ const trackedFor = <Subject extends RuleSubject>(
           }),
         ),
     ),
-    ...filesNamed({ trackedPaths: request.trackedPaths, name: PACKAGE_JSON_NAME }).map(
-      (packagePath) => packageJsonExceptions({ ...request, packagePath }),
+    ...trackedPackagePaths(request.trackedPaths).map((packagePath) =>
+      packageJsonExceptions({ ...request, packagePath }),
     ),
   ]).then((outcomes) => gatheredOutcomes({ outcomes }));
 
