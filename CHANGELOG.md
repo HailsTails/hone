@@ -2,6 +2,43 @@
 
 Every release of Hone, newest first. `pnpm run release-pull-request` writes each new section from the commits merged to `main` since the previous release tag, whose subjects are the squash-merged pull request titles; README.md's Compatibility section says what each kind of release may change. The sections below were written by hand from the merged pull requests when the changelog started.
 
+## 2.3.0
+
+### Features
+
+- print finding counts before the verdict (#646)
+- resolve the base for pre-push checks (#664)
+
+### Fixes
+
+- keep the selected check owner in findings (#631)
+- make report page links open from the adopter repository (#628)
+- report files the upgrade could not restore (#626)
+- isolate temporary indexes for speed baseline reads (#632)
+- keep Oxlint bulk suppressions from pruning live debt (#635)
+- fit more Oxlint targets in Windows launches (#636)
+- report baseline worktrees left registered after a failed checkout (#649)
+- require the speed baseline target revision (#656)
+- read ordinary ESLint package scripts (#650)
+- render LF and CRLF the same in Walker snippets (#652)
+- report unmatched upgrade projections without guessing (#655)
+- resolve Walker test receivers at the reference (#662)
+- report Oxlint options in package scripts (#663)
+
+### Other changes
+
+- record the applied agent definitions (#457)
+- agents pull roadmap work and own it by label (#558)
+- record the applied agent definitions (#613)
+- test the Claude WIF exchange on main (#634)
+- resolve recipe checks by qualified address (#629)
+- pay down native adopter setup debt (#630)
+- use version 2 settings and records on check pages (#627)
+- authenticate managed agent sessions with workload identity (#660)
+- move decided TypeScript guidance to its owning pages (#647)
+- carry the void forEach ruling into Functional iteration (#658)
+- remove the catalogue-wide engine list (#665)
+
 ## 2.2.0
 
 ### Features
