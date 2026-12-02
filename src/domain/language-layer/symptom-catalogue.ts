@@ -134,7 +134,6 @@ type CatalogueBody = {
   readonly cases: readonly Case[];
   readonly recipes: readonly Recipe[];
   readonly recordKinds: readonly RecordKind[];
-  readonly engines: readonly Engine[];
   readonly symptoms: readonly Symptom[];
   readonly clauses: readonly CataloguedClause[];
   readonly namedBans: readonly NamedBan[];

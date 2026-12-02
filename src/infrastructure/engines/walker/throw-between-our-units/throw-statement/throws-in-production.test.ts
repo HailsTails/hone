@@ -67,7 +67,6 @@ const CATALOGUE: SymptomCatalogue = {
   cases: [],
   recipes: [],
   recordKinds: [DEBT, LOCATION],
-  engines: [],
   symptoms: [SYMPTOM],
   clauses: [],
   checks: [],
@@ -289,7 +288,7 @@ describe("throws in production", () => {
     expect(observed.value.hits).toEqual([]);
   });
 
-  it("lets an authorised exception adapter answer its production throw", () => {
+  it("raises the production throw in an exception adapter", () => {
     const source = "throw new Error('legacy failure');";
     assert(parsed.outcome === "ok");
     const prepared = check.prepare({
@@ -325,6 +324,9 @@ describe("throws in production", () => {
         snippet: "throw new Error('legacy failure');",
       },
     ]);
+  });
+
+  it("accepts the authorised location for the exception adapter's throw", () => {
     const throwStatement: Check = {
       name: "throw-statement",
       symptom: { ruleSet: "hone", name: "throw-between-our-units" },

@@ -109,7 +109,6 @@ const SETTINGS_CATALOGUE: SymptomCatalogue = {
   cases: [],
   recipes: [],
   recordKinds: [AUTHORISED_LOCATION, DEBT],
-  engines: [WALKER, ESLINT],
   symptoms: [LOOP_KEYWORD, REBINDING],
   clauses: [
     { clause: LOOPS_CLAUSE, sight: { kind: "one-symptom", symptom: LOOP_KEYWORD } },

@@ -83,7 +83,6 @@ const CATALOGUE: SymptomCatalogue = {
   cases: [],
   recipes: [],
   recordKinds: [DEBT, AUTHORISED],
-  engines: LOOP.engines,
   symptoms: [LOOP_KEYWORD],
   clauses: [{ clause: CLAUSE, sight: { kind: "one-symptom", symptom: LOOP.symptom } }],
   checks: [LOOP],

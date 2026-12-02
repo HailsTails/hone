@@ -121,8 +121,6 @@ export type RunLoadFailure =
   | UpgradeNeeded
   | SymptomUnheld;
 
-type EnginesRequest = { readonly engines: readonly Engine[] };
-
 const recordsFolderFailureOf = (request: {
   readonly failure: RecordsFolderFailure;
 }): RunLoadFailure => {
@@ -168,10 +166,10 @@ const choiceRefusalOf = (request: { readonly refusal: CheckChoiceRefusal }): Run
   }
 };
 
-export const runLoadFailureOf = (
-  request: EnginesRequest & { readonly source: RunLoadFailureSource },
-): RunLoadFailure => {
-  const { source, engines } = request;
+export const runLoadFailureOf = (request: {
+  readonly source: RunLoadFailureSource;
+}): RunLoadFailure => {
+  const { source } = request;
   switch (source.kind) {
     case "arguments-invalid":
     case "install-root-unresolvable":
@@ -204,7 +202,7 @@ export const runLoadFailureOf = (
     case "runner-invalid":
     case "runner-failed":
     case "piece-missing":
-      return mapVersionOneSourceToFailure({ engines, source });
+      return mapVersionOneSourceToFailure({ source });
     case "unknown-check":
     case "review-only-listed":
     case "engine-not-allowed":

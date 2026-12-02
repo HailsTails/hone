@@ -1,4 +1,3 @@
-import type { Engine } from "../language-layer/symptom-catalogue.ts";
 import {
   type RunLoadFailure,
   type RunLoadFailureSource,
@@ -9,10 +8,7 @@ export type NotReadyYetSource = Extract<RunLoadFailure, { readonly kind: "not-re
 
 export type RunFailureSource = RunLoadFailureSource | NotReadyYetSource;
 
-export const runFailureOf = (request: {
-  readonly engines: readonly Engine[];
-  readonly source: RunFailureSource;
-}): RunLoadFailure =>
+export const runFailureOf = (request: { readonly source: RunFailureSource }): RunLoadFailure =>
   request.source.kind === "not-ready-yet"
     ? request.source
-    : runLoadFailureOf({ engines: request.engines, source: request.source });
+    : runLoadFailureOf({ source: request.source });

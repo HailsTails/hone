@@ -1,4 +1,4 @@
-import type { Engine, SymptomCatalogue } from "../../../domain/language-layer/symptom-catalogue.ts";
+import type { Engine } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type {
   RunMeasurement,
   RunMeasurements,
@@ -12,20 +12,10 @@ import type {
 import { typescriptFilesOf } from "../../../domain/repository/checked-tree.ts";
 import { excludeProjectionOutputs } from "../../../domain/repository/projection-outputs.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
-import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
 import type { CheckBinding } from "../../../domain/runner/check-binding.ts";
 import type { NamedEngineRun } from "../../ports/engine/engine-run.ts";
 
-type CatalogueEngines = Pick<SymptomCatalogue, "engines">;
 export type SelectedEngineCheck = Pick<CheckBinding, "address" | "engine">;
-
-const engineOf = (request: {
-  readonly catalogue: CatalogueEngines;
-  readonly mechanism: EngineId;
-}): Engine =>
-  request.catalogue.engines.find((engine) => engine.name === request.mechanism) ?? {
-    name: request.mechanism,
-  };
 
 export type EngineMeasurement =
   | "measured-something"
@@ -84,12 +74,11 @@ const measuredNothingOf = (request: {
 };
 
 const notRunOf = (request: {
-  readonly catalogue: CatalogueEngines;
   readonly run: NamedEngineRun;
   readonly selected: readonly SelectedEngineCheck[];
   readonly tracked: readonly RepoPath[];
 }): readonly EngineNotRun[] => {
-  const engine = engineOf({ catalogue: request.catalogue, mechanism: request.run.mechanism });
+  const engine = { name: request.run.mechanism };
   const { nestedConfigurations, measured } = request.run;
   switch (request.run.projection) {
     case "missing":
@@ -153,11 +142,8 @@ const projectionProblemOf = (request: {
       ]
     : [];
 
-const problemOf = (request: {
-  readonly catalogue: CatalogueEngines;
-  readonly run: NamedEngineRun;
-}): readonly RunProjectionProblem[] => {
-  const engine = engineOf({ catalogue: request.catalogue, mechanism: request.run.mechanism });
+const problemOf = (request: { readonly run: NamedEngineRun }): readonly RunProjectionProblem[] => {
+  const engine = { name: request.run.mechanism };
   return [
     ...projectionProblemOf({ engine, run: request.run }),
     ...request.run.slices.map((problem): RunProjectionProblem =>
@@ -169,14 +155,12 @@ const problemOf = (request: {
 };
 
 export const engineUnmeasuredOf = (request: {
-  readonly catalogue: CatalogueEngines;
   readonly runs: readonly NamedEngineRun[];
   readonly selected: readonly SelectedEngineCheck[];
   readonly tracked: readonly RepoPath[];
 }): readonly EngineNotRun[] =>
   request.runs.flatMap((run) =>
     notRunOf({
-      catalogue: request.catalogue,
       run,
       selected: request.selected,
       tracked: request.tracked,
@@ -184,10 +168,8 @@ export const engineUnmeasuredOf = (request: {
   );
 
 export const engineProblemsOf = (request: {
-  readonly catalogue: CatalogueEngines;
   readonly runs: readonly NamedEngineRun[];
-}): readonly RunProjectionProblem[] =>
-  request.runs.flatMap((run) => problemOf({ catalogue: request.catalogue, run }));
+}): readonly RunProjectionProblem[] => request.runs.flatMap((run) => problemOf({ run }));
 
 type RefreshableProjection = RunProjectionProblem | MissingProjection;
 

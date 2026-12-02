@@ -1173,7 +1173,6 @@ describe("recordsReader", () => {
         cases: [],
         recipes: [],
         recordKinds: [AUTHORISED_LOCATION_KIND],
-        engines: [],
         symptoms: [CLAIMED_TYPE],
         clauses: [],
         checks: [],

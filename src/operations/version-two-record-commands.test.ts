@@ -114,7 +114,6 @@ const CATALOGUE: SymptomCatalogue = {
   cases: [],
   recipes: [],
   recordKinds: [DEBT_KIND, AUTHORISED_LOCATION_KIND],
-  engines: [{ name: "eslint" }],
   symptoms: [],
   clauses: [],
   namedBans: [],
@@ -303,7 +302,6 @@ const inputAnsweringAcrossARename = (): VersionTwoRecordInput => {
         outcome: "ok",
         value: {
           ...CATALOGUE,
-          engines: [{ name: "walker" }],
           symptoms: [CLAIMED_TYPE],
           checks: [CAST_CHECK],
         },

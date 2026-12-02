@@ -5,7 +5,6 @@ import type { FileTextPort } from "../../../application/ports/file-system/file-t
 import type {
   Case,
   CatalogueContent,
-  Engine,
   Principle,
   RecordKind,
   Symptom,
@@ -70,11 +69,6 @@ const MAKES_A_NEW_VALUE: Case = {
   standing: "accepted",
   owes: [{ kind: "principle", principle: NO_HIDDEN_EFFECTS }],
 };
-
-const WALKER: Engine = { name: "walker" };
-
-const ESLINT: Engine = { name: "eslint" };
-const OXLINT: Engine = { name: "oxlint" };
 
 const PARAMETER_REASSIGNMENT = {
   ruleSet: TOOL_RULE_SET,
@@ -153,7 +147,7 @@ const ITEM_FOLDER_DIRECTORY: DirectoryPort = {
 };
 
 describe("createSymptomCatalogueRepository", () => {
-  it("reads the items under the rule set's rules folder, with the clauses and formats of today the version 1 names give and the engines the registry names", () => {
+  it("reads the items under the rule set's rules folder, with the clauses and record formats supplied by the version 1 names", () => {
     expect(
       createSymptomCatalogueRepository({
         fileText: ITEM_FOLDER_FILE_TEXT,
@@ -174,7 +168,6 @@ describe("createSymptomCatalogueRepository", () => {
           cases: [MAKES_A_NEW_VALUE],
           recipes: [],
           recordKinds: [AUTHORISED_LOCATION, DEBT],
-          engines: [WALKER, ESLINT, OXLINT],
           symptoms: [REBINDING],
           clauses: [
             {
@@ -214,7 +207,6 @@ const CONTENT_NAMED_BY_THE_TEAM: CatalogueContent = {
   cases: [MAKES_A_NEW_VALUE],
   recipes: [],
   recordKinds: [AUTHORISED_LOCATION, DEBT],
-  engines: [WALKER, ESLINT, OXLINT],
   symptoms: [
     {
       ...REBINDING,

@@ -25,7 +25,6 @@ const CATALOGUE: SymptomCatalogue = {
   cases: [],
   recipes: [],
   recordKinds: [],
-  engines: [{ name: "walker" }],
   symptoms: [
     {
       ruleSet: "hone",

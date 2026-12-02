@@ -83,7 +83,7 @@ const settingsReadingOf = (
     path: SETTINGS_FILE_NAME,
   });
   return read.outcome === "failed"
-    ? refusedBy({ failure: runFailureOf({ engines: catalogue.engines, source: read.error }) })
+    ? refusedBy({ failure: runFailureOf({ source: read.error }) })
     : read;
 };
 
@@ -103,7 +103,6 @@ const recordsReadingFor = (request: {
   return read.outcome === "failed"
     ? refusedBy({
         failure: runFailureOf({
-          engines: request.catalogue.engines,
           source: { kind: "records-documents", refusals: read.error },
         }),
       })
@@ -123,7 +122,7 @@ const treeOf = (
     eslintConfigRoots: settings.selection.eslintConfigRoots,
   });
   return tree.outcome === "failed"
-    ? refusedBy({ failure: runFailureOf({ engines: [], source: tree.error }) })
+    ? refusedBy({ failure: runFailureOf({ source: tree.error }) })
     : tree;
 };
 
@@ -186,7 +185,7 @@ export const plannedProjectionOf =
     });
     if (projected.outcome === "failed") {
       return refusedBy({
-        failure: runFailureOf({ engines: catalogue.value.engines, source: projected.error }),
+        failure: runFailureOf({ source: projected.error }),
       });
     }
     return {

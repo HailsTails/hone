@@ -41,7 +41,6 @@ const CATALOGUE: SymptomCatalogue = {
   cases: [],
   recipes: [],
   recordKinds: [],
-  engines: [{ name: "eslint" }],
   symptoms: [],
   clauses: [],
   namedBans: [],

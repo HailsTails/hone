@@ -40,7 +40,6 @@ const FILE: CatalogueFile = {
     },
   ],
   recordKinds: [],
-  engines: [],
   symptoms: [],
   clauses: [],
   checks: [],

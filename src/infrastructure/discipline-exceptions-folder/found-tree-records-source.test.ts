@@ -119,7 +119,6 @@ const SETTINGS_CATALOGUE: SymptomCatalogue = {
   cases: [],
   recipes: [],
   recordKinds: [AUTHORISED_LOCATION_KIND, DEBT_KIND],
-  engines: [WALKER, ESLINT_ENGINE],
   symptoms: [LOOP_KEYWORD, REBINDING],
   clauses: [
     { clause: LOOPS_CLAUSE, sight: { kind: "one-symptom", symptom: LOOP_KEYWORD } },
@@ -172,6 +171,66 @@ const sourceReading = (): RecordsSource => ({
   readAt: vi.fn<RecordsSource["readAt"]>(),
 });
 
+const ACME = { name: ruleSetNameOf("acme") };
+const DIRECT_CONSOLE: Symptom = { ...LOOP_KEYWORD, ruleSet: ACME, name: "direct-console" };
+const CONSOLE_CALLS: Check = {
+  name: "console-calls",
+  symptom: DIRECT_CONSOLE,
+  page: "direct-console/console-calls.md",
+  clause: {
+    ruleSet: ACME,
+    discipline: disciplineIdOf("ACME-1"),
+    clause: clauseIdOf("console-calls"),
+  },
+  engines: [WALKER],
+  forms: [],
+  findingSpecifics: [],
+};
+
+const TEAM_CONSOLE_CATALOGUE: SymptomCatalogue = {
+  ...SETTINGS_CATALOGUE,
+  symptoms: [DIRECT_CONSOLE],
+  checks: [CONSOLE_CALLS],
+};
+
+const IMPORT_BOUNDARIES = {
+  ruleSet: TOOL_RULE_SET,
+  discipline: disciplineIdOf("CD-19"),
+  clause: clauseIdOf("import-boundaries"),
+};
+const OUTSIDE_IMPORT: Symptom = {
+  ruleSet: TOOL_RULE_SET,
+  name: "outside-import-past-a-boundary",
+  title: "Outside import past a boundary",
+  seen: "A package imported outside its adapter.",
+  mayIndicate: [],
+  breachUsuallySits: "in the importing file",
+  recipes: [],
+  correctUses: [
+    {
+      situation: "the adapter for that outside party",
+      kind: AUTHORISED_LOCATION_KIND,
+      binding: "check-file-and-outside-party",
+    },
+  ],
+};
+const IMPORT_OR_REQUIRE: Check = {
+  name: "import-or-require",
+  symptom: OUTSIDE_IMPORT,
+  page: "outside-import-past-a-boundary/import-or-require.md",
+  clause: IMPORT_BOUNDARIES,
+  engines: [WALKER],
+  forms: [],
+  findingSpecifics: ["outside-party"],
+};
+
+const IMPORT_BOUNDARY_CATALOGUE: SymptomCatalogue = {
+  ...SETTINGS_CATALOGUE,
+  symptoms: [OUTSIDE_IMPORT],
+  clauses: [{ clause: IMPORT_BOUNDARIES, sight: { kind: "one-symptom", symptom: OUTSIDE_IMPORT } }],
+  checks: [IMPORT_OR_REQUIRE],
+};
+
 describe("foundTreeRecordsSourceOver", () => {
   it("reads the records the working tree holds as they are", () => {
     const source = foundTreeRecordsSourceOver({
@@ -218,21 +277,6 @@ describe("foundTreeRecordsSourceOver", () => {
   });
 
   it("holds at the base a team's location and carve-out at the check its catalogue names for their clause", () => {
-    const acme = { name: ruleSetNameOf("acme") };
-    const directConsole: Symptom = { ...LOOP_KEYWORD, ruleSet: acme, name: "direct-console" };
-    const consoleCalls: Check = {
-      name: "console-calls",
-      symptom: directConsole,
-      page: "direct-console/console-calls.md",
-      clause: {
-        ruleSet: acme,
-        discipline: disciplineIdOf("ACME-1"),
-        clause: clauseIdOf("console-calls"),
-      },
-      engines: [WALKER],
-      forms: [],
-      findingSpecifics: [],
-    };
     const location: StructuralExceptionEntry = {
       kind: "authorised-location",
       clause: "acme/ACME-1#console-calls",
@@ -257,7 +301,7 @@ describe("foundTreeRecordsSourceOver", () => {
           .mockReturnValue({ outcome: "ok", value: { presence: "absent-from-base" } }),
       },
       repoRoot: absoluteRootOf("/repo"),
-      catalogue: { ...SETTINGS_CATALOGUE, symptoms: [directConsole], checks: [consoleCalls] },
+      catalogue: TEAM_CONSOLE_CATALOGUE,
     });
 
     const atBase = source.readAt({ revision: FOUND_TREE });
@@ -288,36 +332,6 @@ describe("foundTreeRecordsSourceOver", () => {
   });
 
   it("holds at the base a record for each package the found tree's disciplines.json confined", () => {
-    const importBoundaries = {
-      ruleSet: TOOL_RULE_SET,
-      discipline: disciplineIdOf("CD-19"),
-      clause: clauseIdOf("import-boundaries"),
-    };
-    const outsideImport: Symptom = {
-      ruleSet: TOOL_RULE_SET,
-      name: "outside-import-past-a-boundary",
-      title: "Outside import past a boundary",
-      seen: "A package imported outside its adapter.",
-      mayIndicate: [],
-      breachUsuallySits: "in the importing file",
-      recipes: [],
-      correctUses: [
-        {
-          situation: "the adapter for that outside party",
-          kind: AUTHORISED_LOCATION_KIND,
-          binding: "check-file-and-outside-party",
-        },
-      ],
-    };
-    const importOrRequire: Check = {
-      name: "import-or-require",
-      symptom: outsideImport,
-      page: "outside-import-past-a-boundary/import-or-require.md",
-      clause: importBoundaries,
-      engines: [WALKER],
-      forms: [],
-      findingSpecifics: ["outside-party"],
-    };
     const entry: StructuralExceptionEntry = {
       kind: "authorised-location",
       clause: "CD-19#import-boundaries",
@@ -341,14 +355,7 @@ describe("foundTreeRecordsSourceOver", () => {
         }),
       },
       repoRoot: absoluteRootOf("/repo"),
-      catalogue: {
-        ...SETTINGS_CATALOGUE,
-        symptoms: [outsideImport],
-        clauses: [
-          { clause: importBoundaries, sight: { kind: "one-symptom", symptom: outsideImport } },
-        ],
-        checks: [importOrRequire],
-      },
+      catalogue: IMPORT_BOUNDARY_CATALOGUE,
     });
 
     const atBase = source.readAt({ revision: FOUND_TREE });

@@ -183,7 +183,6 @@ const CATALOGUE: SymptomCatalogue = {
   cases: [],
   recipes: [ADAPTER_PER_OUTSIDE_PARTY],
   recordKinds: [AUTHORISED_LOCATION_KIND, DEBT_KIND],
-  engines: [{ name: "walker" }],
   symptoms: [],
   clauses: [
     { clause: NO_CLASS, sight: { kind: "one-symptom", symptom: AUTHORED_CLASS } },
@@ -1997,7 +1996,6 @@ const ESLINT_ENGINE: Engine = { name: "eslint" };
 
 const MIXED_ENGINES: SymptomCatalogue = {
   ...CATALOGUE,
-  engines: [...CATALOGUE.engines, ESLINT_ENGINE],
   checks: [
     ...CATALOGUE.checks,
     {

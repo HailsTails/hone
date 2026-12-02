@@ -50,7 +50,6 @@ const CATALOGUE: SymptomCatalogue = {
   cases: [],
   recipes: [],
   recordKinds: [AUTHORISED_LOCATION_KIND, DEBT_KIND],
-  engines: [],
   symptoms: [CLAIMED_TYPE],
   clauses: [],
   checks: [],

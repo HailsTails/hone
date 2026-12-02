@@ -115,7 +115,6 @@ const CATALOGUE: SymptomCatalogue = {
   cases: [CHECKS_A_VALUE, MAKES_A_NEW_VALUE],
   recipes: [ASSERT_TO_NARROW, RESULT_UNION],
   recordKinds: [AUTHORISED_LOCATION, DEBT],
-  engines: [],
   symptoms: [BRANCH_IN_A_TEST, REBINDING],
   clauses: [
     {

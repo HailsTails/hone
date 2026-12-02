@@ -127,7 +127,6 @@ const CATALOGUE: SymptomCatalogue = {
   cases: [GIVES_A_VALUE_ITS_TYPE],
   recipes: [ADAPTER_PER_OUTSIDE_PARTY, STUB_WITH_VIFN],
   recordKinds: [AUTHORISED_LOCATION_KIND, DEBT_KIND],
-  engines: [],
   symptoms: [],
   clauses: [],
   checks: [],

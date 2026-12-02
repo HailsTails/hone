@@ -17,7 +17,6 @@ import {
   type VersionOneNames,
   versionOneNamesOf,
 } from "../../../src/infrastructure/disciplines-file/version-one-names.ts";
-import { ENGINE_REGISTRY } from "../../../src/infrastructure/engines/engine-registry.ts";
 import { loadFailureText } from "../../../src/infrastructure/printed-report/load-failures/load-failure-text.ts";
 import { casesPageOf } from "./cases-page.ts";
 import type { CatalogueClausesPort } from "./catalogue-clauses-port.ts";
@@ -123,7 +122,6 @@ export const cataloguePagesOf = (request: {
   const file = catalogueFileOf({
     items: items.value.map((each) => each.placed),
     beside: {
-      engines: ENGINE_REGISTRY,
       clauses: clauses.value,
       clauseOfCheck: names.value.clauseOfCheck,
       formatsOfToday: names.value.formatsOfToday,
