@@ -1,11 +1,37 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../../src/application/ports/file-system/file-text-port.ts";
+import { absoluteRootOf } from "../../../src/domain/repository/absolute-root-of.ts";
+import { TOOL_RULE_SET } from "../../../src/domain/rule-set/clause-address.ts";
+import { clauseIdOf } from "../../../src/domain/rule-set/clause-id-of.ts";
+import { disciplineIdOf } from "../../../src/domain/rule-set/discipline-id-of.ts";
+import type { VersionOneNames } from "../../../src/infrastructure/disciplines-file/version-one-names.ts";
 import { createPathPort } from "../../../src/infrastructure/node/path-port.ts";
 import type { ScratchFilesPort } from "../../install-proof/install-proof-ports.ts";
 import type { DeclarationPort } from "../type-declarations/package-declarations.ts";
 import type { BundlerPort } from "./esbuild-bundler-port.ts";
 import { createPublishedPackagePorts } from "./package-build.ts";
+
+const CLAUSE = {
+  ruleSet: TOOL_RULE_SET,
+  discipline: disciplineIdOf("CD-27"),
+  clause: clauseIdOf("test-body-logic"),
+};
+
+const NAMES: VersionOneNames = {
+  clauses: [],
+  claimsPieceForms: [CLAUSE],
+  namedClauses: [
+    {
+      clause: CLAUSE,
+      kind: "mechanical",
+      anchor: { kind: "file" },
+      checks: [{ name: "test-body", symptom: { name: "branch-in-a-test" } }],
+    },
+  ],
+  clauseOfCheck: new Map(),
+  formatsOfToday: {},
+};
 
 describe("createPublishedPackagePorts", () => {
   it("binds each read, stage and output port the build uses onto the file-text and scratch ports, and hands on the path, bundler and declaration ports", () => {
@@ -50,6 +76,71 @@ describe("createPublishedPackagePorts", () => {
       bundler,
       declarations,
       createCatalogueSources: expect.any(Function),
+    });
+  });
+
+  it("reads the engine bindings and the claimed clauses' pieces under the root it is given", () => {
+    const fileText: FileTextPort = {
+      read: vi.fn<FileTextPort["read"]>().mockReturnValue({
+        outcome: "failed",
+        error: { kind: "unreadable", path: "", detail: "ENOENT" },
+      }),
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
+      write: vi.fn<FileTextPort["write"]>(),
+    };
+    const scratch: ScratchFilesPort = {
+      createTemporaryDirectory: vi.fn<ScratchFilesPort["createTemporaryDirectory"]>(),
+      removeTree: vi.fn<ScratchFilesPort["removeTree"]>(),
+      makeDirectory: vi.fn<ScratchFilesPort["makeDirectory"]>(),
+      copyTree: vi.fn<ScratchFilesPort["copyTree"]>(),
+      listTree: vi.fn<ScratchFilesPort["listTree"]>(),
+      digestOf: vi.fn<ScratchFilesPort["digestOf"]>(),
+      realPathOf: vi.fn<ScratchFilesPort["realPathOf"]>(),
+    };
+    const path = createPathPort({ flavour: "posix", workingDirectory: () => "/" });
+    const ports = createPublishedPackagePorts({
+      ports: {
+        path,
+        fileText,
+        scratch,
+        bundler: { bundle: vi.fn<BundlerPort["bundle"]>() },
+        declarations: { emit: vi.fn<DeclarationPort["emit"]>() },
+      },
+    });
+    const sources = ports.createCatalogueSources({ root: absoluteRootOf("/package") });
+
+    sources.engineBindings.read({
+      checks: [{ name: "random-call", symptom: { name: "ambient-randomness" } }],
+    });
+    sources.clauses.read({ names: NAMES });
+
+    expect({
+      exists: vi.mocked(fileText.exists).mock.calls,
+      read: vi.mocked(fileText.read).mock.calls,
+    }).toEqual({
+      exists: [
+        [
+          {
+            path: "/package/src/infrastructure/engines/walker/ambient-randomness/random-call/piece.json",
+          },
+        ],
+        [
+          {
+            path: "/package/src/infrastructure/engines/eslint/ambient-randomness/random-call/piece.json",
+          },
+        ],
+        [
+          {
+            path: "/package/src/infrastructure/engines/oxlint/ambient-randomness/random-call/piece.json",
+          },
+        ],
+        [
+          {
+            path: "/package/src/infrastructure/engines/walker/branch-in-a-test/test-body/piece.json",
+          },
+        ],
+      ],
+      read: [],
     });
   });
 });

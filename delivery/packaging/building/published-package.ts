@@ -82,7 +82,7 @@ type Built<Value> = Result<Value, string>;
 
 type OutputFile = { readonly path: string; readonly text: string };
 
-export const SOURCE_FOLDERS: readonly string[] = ["src", "rules", "methods", "docs"];
+const SOURCE_FOLDERS: readonly string[] = ["src", "rules", "methods", "docs"];
 
 const BUNDLED_SOURCE_FOLDERS: readonly string[] = ["src", "rules"];
 
@@ -92,11 +92,11 @@ const BUNDLED_SOURCE_FILES: readonly string[] = [
   "tsconfig.base.json",
 ];
 
-export const LEFT_OUT_FOLDERS: ReadonlySet<string> = new Set([...TEST_FOLDERS, "node_modules"]);
+const LEFT_OUT_FOLDERS: ReadonlySet<string> = new Set([...TEST_FOLDERS, "node_modules"]);
 
 const LEFT_OUT_FILE_SUFFIX = ".test.ts";
 
-export const ROOT_FILES: readonly string[] = [
+const ROOT_FILES: readonly string[] = [
   "README.md",
   "ADOPTING.md",
   "MIGRATING.md",

@@ -334,6 +334,15 @@ const bundlerReturning = (bundle: Result<Bundle, BundleFailure>): BundlerPort =>
   bundle: vi.fn<BundlerPort["bundle"]>().mockResolvedValue(bundle),
 });
 
+const rootFilesFinding = (changelog: "present" | "absent"): PublishedPackagePorts["findRootFile"] =>
+  vi
+    .fn<PublishedPackagePorts["findRootFile"]>()
+    .mockReturnValueOnce("present")
+    .mockReturnValueOnce("absent")
+    .mockReturnValueOnce("absent")
+    .mockReturnValueOnce(changelog)
+    .mockReturnValueOnce("present");
+
 const shippedFilesReading = (readme: string): PublishedPackagePorts["readShippedFile"] =>
   vi
     .fn<PublishedPackagePorts["readShippedFile"]>()
@@ -344,21 +353,37 @@ const shippedFilesReading = (readme: string): PublishedPackagePorts["readShipped
     .mockReturnValueOnce({ outcome: "ok", value: DISCIPLINE })
     .mockReturnValueOnce({ outcome: "ok", value: WHY_CHAIN });
 
+const POSIX_PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/" });
+
+const DECLARATIONS: DeclarationPort = {
+  emit: vi.fn<DeclarationPort["emit"]>().mockResolvedValue({
+    outcome: "ok",
+    value: { declarations: ENTRY_DECLARATIONS, diagnostics: [] },
+  }),
+};
+
+const CATALOGUE_SOURCES: PublishedPackagePorts["createCatalogueSources"] = vi
+  .fn<PublishedPackagePorts["createCatalogueSources"]>()
+  .mockReturnValue({
+    engineBindings: {
+      read: vi
+        .fn<EngineBindingsRepository["read"]>()
+        .mockReturnValue({ outcome: "ok", value: new Map() }),
+    },
+    clauses: {
+      read: vi.fn<CatalogueClausesPort["read"]>().mockReturnValue({ outcome: "ok", value: [] }),
+    },
+  });
+
 const createPorts = (overrides: Partial<PublishedPackagePorts>): PublishedPackagePorts => ({
-  path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
+  path: POSIX_PATH,
   listSourceFolder: vi
     .fn<PublishedPackagePorts["listSourceFolder"]>()
     .mockReturnValueOnce({ outcome: "ok", value: SOURCE_LISTING })
     .mockReturnValueOnce({ outcome: "ok", value: RULES_LISTING })
     .mockReturnValueOnce({ outcome: "ok", value: [] })
     .mockReturnValueOnce({ outcome: "ok", value: DOCS_LISTING }),
-  findRootFile: vi
-    .fn<PublishedPackagePorts["findRootFile"]>()
-    .mockReturnValueOnce("present")
-    .mockReturnValueOnce("absent")
-    .mockReturnValueOnce("absent")
-    .mockReturnValueOnce("absent")
-    .mockReturnValueOnce("present"),
+  findRootFile: rootFilesFinding("absent"),
   readPiece: vi
     .fn<PublishedPackagePorts["readPiece"]>()
     .mockReturnValue({ outcome: "ok", value: PIECE }),
@@ -394,22 +419,8 @@ const createPorts = (overrides: Partial<PublishedPackagePorts>): PublishedPackag
     .fn<PublishedPackagePorts["writeOutput"]>()
     .mockReturnValue({ outcome: "ok", value: undefined }),
   bundler: bundlerReturning({ outcome: "ok", value: BUNDLE }),
-  declarations: {
-    emit: vi.fn<DeclarationPort["emit"]>().mockResolvedValue({
-      outcome: "ok",
-      value: { declarations: ENTRY_DECLARATIONS, diagnostics: [] },
-    }),
-  },
-  createCatalogueSources: vi.fn<PublishedPackagePorts["createCatalogueSources"]>().mockReturnValue({
-    engineBindings: {
-      read: vi
-        .fn<EngineBindingsRepository["read"]>()
-        .mockReturnValue({ outcome: "ok", value: new Map() }),
-    },
-    clauses: {
-      read: vi.fn<CatalogueClausesPort["read"]>().mockReturnValue({ outcome: "ok", value: [] }),
-    },
-  }),
+  declarations: DECLARATIONS,
+  createCatalogueSources: CATALOGUE_SOURCES,
   ...overrides,
 });
 
@@ -488,16 +499,76 @@ describe("writePublishedPackage", () => {
     });
   });
 
+  it("clears the output root before it writes the first file", async () => {
+    const ports = createPorts({});
+
+    await writePublishedPackage({ ports, packageRoot: "/package", outputRoot: "/out" });
+
+    expect(ports.clearOutput).toHaveBeenCalledBefore(vi.mocked(ports.writeOutput));
+  });
+
+  it("lists each source folder, looks for each root file and reads each shipped piece under the package root", async () => {
+    const ports = createPorts({});
+
+    await writePublishedPackage({ ports, packageRoot: "/package", outputRoot: "/out" });
+
+    expect({
+      listed: vi.mocked(ports.listSourceFolder).mock.calls,
+      found: vi.mocked(ports.findRootFile).mock.calls,
+      pieces: vi.mocked(ports.readPiece).mock.calls,
+    }).toEqual({
+      listed: [
+        [{ path: "/package/src" }],
+        [{ path: "/package/rules" }],
+        [{ path: "/package/methods" }],
+        [{ path: "/package/docs" }],
+      ],
+      found: [
+        [{ path: "/package/README.md" }],
+        [{ path: "/package/ADOPTING.md" }],
+        [{ path: "/package/MIGRATING.md" }],
+        [{ path: "/package/CHANGELOG.md" }],
+        [{ path: "/package/LICENSE" }],
+      ],
+      pieces: [
+        [{ path: "/package/src/infrastructure/engines/typescript-compiler/CD-15/piece.json" }],
+      ],
+    });
+  });
+
+  it("reads the manifest, the lock, the files staged for the bundler and the shipped files under the package root", async () => {
+    const ports = createPorts({});
+
+    await writePublishedPackage({ ports, packageRoot: "/package", outputRoot: "/out" });
+
+    expect({
+      manifest: vi.mocked(ports.readManifest).mock.calls,
+      lock: vi.mocked(ports.readLock).mock.calls,
+      staged: vi.mocked(ports.readStagedSource).mock.calls,
+      shipped: vi.mocked(ports.readShippedFile).mock.calls,
+    }).toEqual({
+      manifest: [[{ path: "/package/package.json" }]],
+      lock: [[{ path: "/package/pnpm-lock.yaml" }]],
+      staged: [
+        [{ path: "/package/package.json" }],
+        [{ path: "/package/tsconfig.json" }],
+        [{ path: "/package/tsconfig.base.json" }],
+      ],
+      shipped: [
+        [{ path: "/package/README.md" }],
+        [{ path: "/package/LICENSE" }],
+        [{ path: "/package/src/infrastructure/disciplines-file/version-one-names.json" }],
+        [{ path: "/package/rules/CD-15/README.md" }],
+        [{ path: "/package/rules/CD-15/discipline.json" }],
+        [{ path: "/package/docs/why-chain-contract.md" }],
+      ],
+    });
+  });
+
   it("ships the changelog the release writes, though it names the version being built", async () => {
     const changelog = "# Changelog\n\n## 0.0.0\n\n### Fixes\n\n- read the right line (#1)\n";
     const ports = createPorts({
-      findRootFile: vi
-        .fn<PublishedPackagePorts["findRootFile"]>()
-        .mockReturnValueOnce("present")
-        .mockReturnValueOnce("absent")
-        .mockReturnValueOnce("absent")
-        .mockReturnValueOnce("present")
-        .mockReturnValueOnce("present"),
+      findRootFile: rootFilesFinding("present"),
       readShippedFile: vi
         .fn<PublishedPackagePorts["readShippedFile"]>()
         .mockReturnValueOnce({ outcome: "ok", value: README })
@@ -516,13 +587,7 @@ describe("writePublishedPackage", () => {
 
   it("fails naming a guide page that names the version being built when the changelog ships beside it, writing nothing", async () => {
     const ports = createPorts({
-      findRootFile: vi
-        .fn<PublishedPackagePorts["findRootFile"]>()
-        .mockReturnValueOnce("present")
-        .mockReturnValueOnce("absent")
-        .mockReturnValueOnce("absent")
-        .mockReturnValueOnce("present")
-        .mockReturnValueOnce("present"),
+      findRootFile: rootFilesFinding("present"),
       readShippedFile: vi
         .fn<PublishedPackagePorts["readShippedFile"]>()
         .mockReturnValueOnce({ outcome: "ok", value: "# Hone\n\nVersion 0.0.0.\n" })
@@ -540,7 +605,12 @@ describe("writePublishedPackage", () => {
       outputRoot: "/out",
     });
 
-    expect({ packaged, written: vi.mocked(ports.writeOutput).mock.calls }).toEqual({
+    expect({
+      packaged,
+      cleared: vi.mocked(ports.clearOutput).mock.calls,
+      written: vi.mocked(ports.writeOutput).mock.calls,
+    }).toEqual({
+      cleared: [],
       packaged: {
         outcome: "failed",
         error:
@@ -644,8 +714,9 @@ describe("writePublishedPackage", () => {
       expect({
         packaged,
         bundled: vi.mocked(ports.bundler.bundle).mock.calls,
+        cleared: vi.mocked(ports.clearOutput).mock.calls,
         written: vi.mocked(ports.writeOutput).mock.calls,
-      }).toEqual({ packaged: { outcome: "failed", error }, bundled: [], written: [] });
+      }).toEqual({ packaged: { outcome: "failed", error }, bundled: [], cleared: [], written: [] });
     },
   );
 
@@ -671,7 +742,12 @@ describe("writePublishedPackage", () => {
       outputRoot: "/out",
     });
 
-    expect({ packaged, written: vi.mocked(ports.writeOutput).mock.calls }).toEqual({
+    expect({
+      packaged,
+      cleared: vi.mocked(ports.clearOutput).mock.calls,
+      written: vi.mocked(ports.writeOutput).mock.calls,
+    }).toEqual({
+      cleared: [],
       packaged: { outcome: "failed", error },
       written: [],
     });
@@ -702,7 +778,12 @@ describe("writePublishedPackage", () => {
       outputRoot: "/out",
     });
 
-    expect({ packaged, written: vi.mocked(ports.writeOutput).mock.calls }).toEqual({
+    expect({
+      packaged,
+      cleared: vi.mocked(ports.clearOutput).mock.calls,
+      written: vi.mocked(ports.writeOutput).mock.calls,
+    }).toEqual({
+      cleared: [],
       packaged: { outcome: "failed", error: RENDER_FAILURE },
       written: [],
     });
@@ -725,7 +806,12 @@ describe("writePublishedPackage", () => {
       outputRoot: "/out",
     });
 
-    expect({ packaged, written: vi.mocked(ports.writeOutput).mock.calls }).toEqual({
+    expect({
+      packaged,
+      cleared: vi.mocked(ports.clearOutput).mock.calls,
+      written: vi.mocked(ports.writeOutput).mock.calls,
+    }).toEqual({
+      cleared: [],
       packaged: { outcome: "failed", error: "FAIL: resolve the package root: /package" },
       written: [],
     });
@@ -747,10 +833,12 @@ describe("writePublishedPackage", () => {
 
     expect({
       packaged,
+      cleared: vi.mocked(ports.clearOutput).mock.calls,
       written: vi.mocked(ports.writeOutput).mock.calls,
       removed: vi.mocked(ports.removeStage).mock.calls,
     }).toEqual({
       packaged: { outcome: "failed", error: 'FAIL: bundle: Could not resolve "x"' },
+      cleared: [],
       written: [],
       removed: [[{ path: STAGE }]],
     });
@@ -769,7 +857,12 @@ describe("writePublishedPackage", () => {
       outputRoot: "/out",
     });
 
-    expect({ packaged, written: vi.mocked(ports.writeOutput).mock.calls }).toEqual({
+    expect({
+      packaged,
+      cleared: vi.mocked(ports.clearOutput).mock.calls,
+      written: vi.mocked(ports.writeOutput).mock.calls,
+    }).toEqual({
+      cleared: [],
       packaged: { outcome: "failed", error: PIECE_FAILURE },
       written: [],
     });
