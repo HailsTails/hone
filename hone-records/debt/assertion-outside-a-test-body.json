@@ -23,10 +23,6 @@
     },
     {
       "answers": "assertion-outside-a-test-body#assertion-site",
-      "file": "src/application/upgrade/patching/version-one-plugin-specifiers.test.ts"
-    },
-    {
-      "answers": "assertion-outside-a-test-body#assertion-site",
       "file": "src/composition/prune-debt-answered.integration.test.ts"
     },
     {
@@ -64,22 +60,6 @@
     {
       "answers": "assertion-outside-a-test-body#assertion-site",
       "file": "src/infrastructure/engines/eslint/authored-class-or-this/class-keyword/anchor-parity.integration.test.ts"
-    },
-    {
-      "answers": "assertion-outside-a-test-body#assertion-site",
-      "file": "src/infrastructure/engines/eslint/claimed-type/non-null-assertions/eslint-plugin.test.ts"
-    },
-    {
-      "answers": "assertion-outside-a-test-body#assertion-site",
-      "file": "src/infrastructure/engines/eslint/name-off-its-casing/naming-convention/eslint-plugin.test.ts"
-    },
-    {
-      "answers": "assertion-outside-a-test-body#assertion-site",
-      "file": "src/infrastructure/engines/eslint/positional-parameters/parameter-count/eslint-plugin.test.ts"
-    },
-    {
-      "answers": "assertion-outside-a-test-body#assertion-site",
-      "file": "src/infrastructure/engines/eslint/rebinding/parameter-reassignment/eslint-plugin.test.ts"
     },
     {
       "answers": "assertion-outside-a-test-body#assertion-site",
