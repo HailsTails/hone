@@ -15,8 +15,8 @@ import {
 import {
   mapAddressToSymptom,
   type RuleContent,
-  type CheckPage,
-  type CheckPages,
+  type CheckEngines,
+  type ObservedCheckMiss,
 } from "../../../domain/language-layer/rule-content.ts";
 import {
   type Check,
@@ -28,6 +28,7 @@ import type {
   HeldException,
 } from "../../../domain/records/answering/answering.ts";
 import type { CheckEdition } from "../../../domain/report/run-report.ts";
+import type { Result } from "../../../domain/result.ts";
 import type { ScriptOptionCause } from "../../../domain/runner/runner-result-types.ts";
 import { onOneLine } from "../printed-text.ts";
 import { referencesText } from "../records/record-lines.ts";
@@ -42,7 +43,8 @@ const locatedText = (request: {
 }): string =>
   `${checkSiteText(request)} ${request.finding.file}:${request.finding.anchor.line}:${request.finding.anchor.column} ${onOneLine({ text: request.finding.snippet })}`;
 
-export type NotedContent = RuleContent<"name" | "sourceFile" | "mayIndicate"> & CheckPages;
+export type NotedContent = Pick<RuleContent<"name" | "sourceFile" | "mayIndicate">, "symptoms"> &
+  CheckEngines;
 
 const symptomNote = (request: {
   readonly site: CheckSite;
@@ -86,23 +88,23 @@ const mapExamplesToText = (request: {
 
 const fixNote = (
   request: CatalogueRequest & {
-    readonly page: CheckPage;
+    readonly check: Result<Check, ObservedCheckMiss>;
     readonly showPage: ShownPathOf;
     readonly finding: CheckFinding;
   },
 ): string => {
   const {
-    page,
+    check,
     catalogue,
     finding: { remedy },
   } = request;
-  if (page.resolved === "none" || remedy === undefined) return "";
+  if (check.outcome === "failed" || remedy === undefined) return "";
   const examples = listExamplesOfForm({
     recipes: catalogue.recipes,
-    check: page.check,
+    check: check.value,
     form: remedy.form,
   });
-  return ` form: ${remedy.form} (${request.showPage({ target: page.check.page })}#${remedy.form}) fix: ${onOneLine({ text: remedy.fix })}${mapExamplesToText({ examples, showPage: request.showPage })}`;
+  return ` form: ${remedy.form} (${request.showPage({ target: check.value.page })}#${remedy.form}) fix: ${onOneLine({ text: remedy.fix })}${mapExamplesToText({ examples, showPage: request.showPage })}`;
 };
 
 export const findingLine = (
@@ -113,24 +115,24 @@ export const findingLine = (
     readonly content: NotedContent;
   },
 ): string => {
-  const { page, site } = locateRenderedFinding({
+  const { check, site } = locateRenderedFinding({
     finding: request.finding,
-    pages: request.content,
+    engines: request.content,
   });
-  return `${locatedText({ site, finding: request.finding })}${symptomNote({ ...request, site })}${fixNote({ ...request, page })}`;
+  return `${locatedText({ site, finding: request.finding })}${symptomNote({ ...request, site })}${fixNote({ ...request, check })}`;
 };
 
 export const answeredLine = (
   request: CatalogueRequest & {
     readonly answered: AnsweredFinding;
-    readonly content: CheckPages;
+    readonly content: CheckEngines;
     readonly showPage: ShownPathOf;
   },
 ): string => {
   const { finding, by } = request.answered;
-  const { page, site } = locateRenderedFinding({ finding, pages: request.content });
+  const { check, site } = locateRenderedFinding({ finding, engines: request.content });
   const owedFix = by.some((placed) => placed.record.kind === "debt")
-    ? fixNote({ ...request, page, finding })
+    ? fixNote({ ...request, check, finding })
     : "";
   return `${locatedText({ site, finding })}${owedFix}${referencesText({ lead: "answered by", records: by })}`;
 };

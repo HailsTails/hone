@@ -68,7 +68,7 @@ type DebtStanding = "answers-in-debts-place" | "answers-beside-debt";
 
 type Catalogued = {
   readonly catalogue: SymptomCatalogue;
-  readonly content: RuleContent<"recipes">;
+  readonly content: Pick<RuleContent<"recipes">, "symptoms">;
 };
 
 export type AnsweringRequest = Catalogued & {

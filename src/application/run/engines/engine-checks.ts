@@ -3,6 +3,7 @@ import {
   createRuleContent,
   mapAddressToSymptom,
   type RuleContent,
+  type RuleSetContent,
   type SymptomUnheld,
 } from "../../../domain/language-layer/rule-content.ts";
 import type { Check, SymptomCatalogue } from "../../../domain/language-layer/symptom-catalogue.ts";
@@ -11,7 +12,7 @@ import type { EngineCheck } from "../../ports/engine/engine-run.ts";
 
 export const mapChecksToEngineChecks = (request: {
   readonly checks: readonly Check[];
-  readonly content: RuleContent<"title">;
+  readonly content: Pick<RuleContent<"title">, "symptoms">;
 }): Result<readonly EngineCheck[], SymptomUnheld> =>
   gatheredOutcomes({
     outcomes: request.checks.map((check): Result<readonly EngineCheck[], SymptomUnheld> => {
@@ -35,9 +36,11 @@ export const mapChecksToEngineChecks = (request: {
   });
 
 export const mapCataloguesToEngineChecks = (request: {
-  readonly catalogues: readonly Pick<SymptomCatalogue, "checks" | "symptoms">[];
+  readonly catalogues: readonly (RuleSetContent & {
+    readonly catalogue: Pick<SymptomCatalogue, "checks">;
+  })[];
 }): Result<readonly EngineCheck[], SymptomUnheld> =>
   mapChecksToEngineChecks({
-    checks: request.catalogues.flatMap((catalogue) => catalogue.checks),
+    checks: request.catalogues.flatMap(({ catalogue }) => catalogue.checks),
     content: createRuleContent({ catalogues: request.catalogues }),
   });

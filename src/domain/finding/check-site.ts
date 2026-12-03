@@ -1,7 +1,8 @@
 import type { CheckAddressText } from "../language-layer/check-address-text.ts";
 import { qualifiedAddressOf, qualifiedCheckAddressOf } from "../language-layer/check-address.ts";
-import type { CheckPage, CheckPages } from "../language-layer/rule-content.ts";
-import type { CheckAddress, SymptomCatalogue } from "../language-layer/symptom-catalogue.ts";
+import type { CheckEngines, ObservedCheckMiss } from "../language-layer/rule-content.ts";
+import type { Check, CheckAddress, SymptomCatalogue } from "../language-layer/symptom-catalogue.ts";
+import type { Result } from "../result.ts";
 import type { EngineId } from "../rule-set/identifier-types.ts";
 import { resolveObservedCheck } from "./finding-check.ts";
 import type { AttributedCheckException, CheckFinding } from "./governance.ts";
@@ -16,10 +17,12 @@ export type CheckSite =
 
 type CheckedAddress = Pick<CheckFinding, "check" | "mechanism" | "ruleSet">;
 
+type ResolvedCheck =
+  | { readonly resolved: "check"; readonly check: CheckAddress }
+  | { readonly resolved: "none" };
+
 const createCheckSite = (request: {
-  readonly resolved:
-    | { readonly resolved: "check"; readonly check: CheckAddress }
-    | { readonly resolved: "none" };
+  readonly resolved: ResolvedCheck;
   readonly observation: CheckedAddress;
 }): CheckSite => {
   const {
@@ -52,11 +55,17 @@ export const findingSiteOf = (request: {
 
 export const locateRenderedFinding = (request: {
   readonly finding: CheckedAddress;
-  readonly pages: CheckPages;
-}): { readonly site: CheckSite; readonly page: CheckPage } => {
+  readonly engines: CheckEngines;
+}): { readonly site: CheckSite; readonly check: Result<Check, ObservedCheckMiss> } => {
   const { finding } = request;
-  const page = request.pages.checkPage({ ...finding, engine: finding.mechanism });
-  return { site: createCheckSite({ resolved: page, observation: finding }), page };
+  const check = request.engines.checkOnEngine({
+    ruleSet: finding.ruleSet,
+    check: finding.check,
+    engine: finding.mechanism,
+  });
+  const resolved: ResolvedCheck =
+    check.outcome === "ok" ? { resolved: "check", check: check.value } : { resolved: "none" };
+  return { site: createCheckSite({ resolved, observation: finding }), check };
 };
 
 export const locateNativeException = (request: {

@@ -12,7 +12,7 @@ import type { RecordsSourceOf } from "../application/ports/records/records-sourc
 import type { SettingsSourcesOf } from "../application/ports/settings-sources.ts";
 import type { NamedSettingsReading } from "../application/run/settings/read-settings.ts";
 import type { VersionTwoStages } from "../application/run/version-two-run.ts";
-import { createCheckPages, createRuleContent } from "../domain/language-layer/rule-content.ts";
+import { createCheckEngines, createRuleContent } from "../domain/language-layer/rule-content.ts";
 import type {
   Case,
   Check,
@@ -763,8 +763,21 @@ const EMPTY_RUN_REPORT: RunReport = {
 describe("versionTwoReportRequestOf", () => {
   it("hands the printed report the run's report, catalogue and output, the check's commands and the symptom page shown from the repository", () => {
     const content = {
-      ...createRuleContent({ catalogues: [{ symptoms: [CLAIMED_TYPE] }] }),
-      ...createCheckPages({ catalogues: [REPORT_CATALOGUE] }),
+      ...createRuleContent({
+        catalogues: [
+          {
+            ruleSet: TOOL_RULE_SET,
+            catalogue: {
+              symptoms: [CLAIMED_TYPE],
+              checks: [],
+              recipes: [],
+              cases: [],
+              namedBans: [],
+            },
+          },
+        ],
+      }),
+      ...createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
     };
 
     const { showPage, ...report } = versionTwoReportRequestOf({

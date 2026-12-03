@@ -1,8 +1,50 @@
 import { describe, expect, it } from "vitest";
 
-import type { Check, SymptomCatalogue } from "../../../domain/language-layer/symptom-catalogue.ts";
+import type { Check, Symptom } from "../../../domain/language-layer/symptom-catalogue.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { mapCataloguesToEngineChecks, mapChecksToEngineChecks } from "./engine-checks.ts";
+
+const NO_CONTENT = { symptoms: [], checks: [], recipes: [], cases: [], namedBans: [] };
+
+const LOOP_KEYWORD: Symptom = {
+  ruleSet: TOOL_RULE_SET,
+  name: "loop-keyword",
+  title: "Loop keyword",
+  seen: "seen",
+  mayIndicate: [],
+  breachUsuallySits: "somewhere",
+  recipes: [],
+  correctUses: [],
+};
+
+const CLASS_KEYWORD: Symptom = {
+  ruleSet: TOOL_RULE_SET,
+  name: "class-keyword",
+  title: "Class keyword",
+  seen: "seen",
+  mayIndicate: [],
+  breachUsuallySits: "somewhere",
+  recipes: [],
+  correctUses: [],
+};
+
+const FOR_OF: Check = {
+  name: "for-of",
+  symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
+  page: "loop-keyword/for-of.md",
+  forms: [],
+  findingSpecifics: [],
+  engines: [{ name: "walker" }],
+};
+
+const CLASS: Check = {
+  name: "class",
+  symptom: { ruleSet: TOOL_RULE_SET, name: "class-keyword" },
+  page: "class-keyword/class.md",
+  forms: [],
+  findingSpecifics: [],
+  engines: [{ name: "walker" }],
+};
 
 describe("mapChecksToEngineChecks", () => {
   it("gives each check with the title of its symptom", () => {
@@ -59,56 +101,15 @@ describe("mapChecksToEngineChecks", () => {
 
 describe("mapCataloguesToEngineChecks", () => {
   it("gives the checks of every catalogue with the title of the symptom each names across them", () => {
-    const first: Pick<SymptomCatalogue, "checks" | "symptoms"> = {
-      symptoms: [
-        {
-          ruleSet: TOOL_RULE_SET,
-          name: "loop-keyword",
-          title: "Loop keyword",
-          seen: "seen",
-          mayIndicate: [],
-          breachUsuallySits: "somewhere",
-          recipes: [],
-          correctUses: [],
-        },
-      ],
-      checks: [
-        {
-          name: "for-of",
-          symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
-          page: "loop-keyword/for-of.md",
-          forms: [],
-          findingSpecifics: [],
-          engines: [{ name: "walker" }],
-        },
-      ],
-    };
-    const second: Pick<SymptomCatalogue, "checks" | "symptoms"> = {
-      symptoms: [
-        {
-          ruleSet: TOOL_RULE_SET,
-          name: "class-keyword",
-          title: "Class keyword",
-          seen: "seen",
-          mayIndicate: [],
-          breachUsuallySits: "somewhere",
-          recipes: [],
-          correctUses: [],
-        },
-      ],
-      checks: [
-        {
-          name: "class",
-          symptom: { ruleSet: TOOL_RULE_SET, name: "class-keyword" },
-          page: "class-keyword/class.md",
-          forms: [],
-          findingSpecifics: [],
-          engines: [{ name: "walker" }],
-        },
-      ],
-    };
+    const first = { ...NO_CONTENT, symptoms: [LOOP_KEYWORD], checks: [FOR_OF] };
+    const second = { ...NO_CONTENT, symptoms: [CLASS_KEYWORD], checks: [CLASS] };
 
-    const engineChecks = mapCataloguesToEngineChecks({ catalogues: [first, second] });
+    const engineChecks = mapCataloguesToEngineChecks({
+      catalogues: [
+        { ruleSet: TOOL_RULE_SET, catalogue: first },
+        { ruleSet: TOOL_RULE_SET, catalogue: second },
+      ],
+    });
 
     expect(engineChecks).toEqual({
       outcome: "ok",

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { ShownPathOf } from "../../../application/ports/installation/shown-path-of.ts";
 import type { AttributedCheckException, CheckFinding } from "../../../domain/finding/governance.ts";
 import {
-  createCheckPages,
+  createCheckEngines,
   createRuleContent,
 } from "../../../domain/language-layer/rule-content.ts";
 import type {
@@ -416,13 +416,20 @@ const NOTED_TEST_BODY_LOCATION: PlacedRecord = {
 };
 
 const CONTENT = {
-  ...createRuleContent({ catalogues: [REPORT_CATALOGUE] }),
-  ...createCheckPages({ catalogues: [REPORT_CATALOGUE] }),
+  ...createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: REPORT_CATALOGUE }] }),
+  ...createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
 };
 
 const UNSITED_CONTENT = {
-  ...createRuleContent({ catalogues: [{ symptoms: [] }] }),
-  ...createCheckPages({ catalogues: [REPORT_CATALOGUE] }),
+  ...createRuleContent({
+    catalogues: [
+      {
+        ruleSet: TOOL_RULE_SET,
+        catalogue: { symptoms: [], checks: [], recipes: [], cases: [], namedBans: [] },
+      },
+    ],
+  }),
+  ...createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
 };
 
 const HONE_REMEDY_CHECK: CheckAddress = {
@@ -544,8 +551,10 @@ describe("findingLine", () => {
     const line = findingLine({
       catalogue: HONE_REMEDY_CATALOGUE,
       content: {
-        ...createRuleContent({ catalogues: [HONE_REMEDY_CATALOGUE] }),
-        ...createCheckPages({ catalogues: [HONE_REMEDY_CATALOGUE] }),
+        ...createRuleContent({
+          catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: HONE_REMEDY_CATALOGUE }],
+        }),
+        ...createCheckEngines({ catalogues: [HONE_REMEDY_CATALOGUE] }),
       },
       finding: BRANCH_FINDING,
       symptomPage: "/installed/rules/typescript/symptoms.md",
@@ -605,8 +614,8 @@ describe("findingLine", () => {
     const line = findingLine({
       catalogue,
       content: {
-        ...createRuleContent({ catalogues: [catalogue] }),
-        ...createCheckPages({ catalogues: [catalogue] }),
+        ...createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] }),
+        ...createCheckEngines({ catalogues: [catalogue] }),
       },
       finding: BRANCH_FINDING,
       symptomPage: SYMPTOM_PAGE,
@@ -628,8 +637,10 @@ describe("findingLine", () => {
     const line = findingLine({
       catalogue: ACME_REMEDY_CATALOGUE,
       content: {
-        ...createRuleContent({ catalogues: [ACME_REMEDY_CATALOGUE] }),
-        ...createCheckPages({ catalogues: [ACME_REMEDY_CATALOGUE] }),
+        ...createRuleContent({
+          catalogues: [{ ruleSet: ACME_REMEDY_RULE_SET, catalogue: ACME_REMEDY_CATALOGUE }],
+        }),
+        ...createCheckEngines({ catalogues: [ACME_REMEDY_CATALOGUE] }),
       },
       finding: { ...BRANCH_FINDING, ruleSet: ACME_REMEDY_RULE_SET },
       symptomPage: SYMPTOM_PAGE,
@@ -652,8 +663,15 @@ describe("findingLine", () => {
     const line = findingLine({
       catalogue,
       content: {
-        ...createRuleContent({ catalogues: [{ symptoms: [] }] }),
-        ...createCheckPages({ catalogues: [catalogue] }),
+        ...createRuleContent({
+          catalogues: [
+            {
+              ruleSet: TOOL_RULE_SET,
+              catalogue: { symptoms: [], checks: [], recipes: [], cases: [], namedBans: [] },
+            },
+          ],
+        }),
+        ...createCheckEngines({ catalogues: [catalogue] }),
       },
       finding: BRANCH_FINDING,
       symptomPage: SYMPTOM_PAGE,
@@ -695,8 +713,8 @@ describe("findingLine", () => {
       findingLine({
         catalogue,
         content: {
-          ...createRuleContent({ catalogues: [catalogue] }),
-          ...createCheckPages({ catalogues: [catalogue] }),
+          ...createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] }),
+          ...createCheckEngines({ catalogues: [catalogue] }),
         },
         finding: { ...TEAM_FINDING, ruleSet: symptom.ruleSet },
         symptomPage: SYMPTOM_PAGE,

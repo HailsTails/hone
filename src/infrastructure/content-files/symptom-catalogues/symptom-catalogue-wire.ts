@@ -28,8 +28,8 @@ import {
   type ServingRecipe,
 } from "../../../domain/language-layer/recipe-reach.ts";
 import {
-  createCheckMembership,
   createRuleContent,
+  type RuleContent,
 } from "../../../domain/language-layer/rule-content.ts";
 import {
   type Case,
@@ -861,12 +861,9 @@ const listExampleFaults = (request: {
   readonly file: CatalogueFile;
   readonly ruleSet: RuleSetIdentity;
   readonly pointable: Pointable;
-  readonly symptoms: readonly Symptom[];
-  readonly checks: readonly CheckContent[];
+  readonly content: Pick<RuleContent, "symptoms" | "check">;
 }): readonly string[] => {
-  const { symptoms, checks, pointable, ruleSet } = request;
-  const content = createRuleContent({ catalogues: [{ symptoms }] });
-  const membership = createCheckMembership({ catalogues: [{ checks }] });
+  const { content, pointable, ruleSet } = request;
   return request.file.recipes.flatMap((wire) => {
     const serves = resolveServes({ wire, pointable });
     return serves.outcome === "failed"
@@ -875,7 +872,6 @@ const listExampleFaults = (request: {
           recipe: recipeOf({ wire, ruleSet }),
           serves: serves.value,
           content,
-          checks: membership,
         }).map((fault) => mapExampleFaultToText({ fault }));
   });
 };
@@ -910,11 +906,25 @@ const catalogueOf = (request: {
   if (checks.outcome === "failed") {
     return checks;
   }
+  const namedBans = request.file.namedBans.map(namedBanOf);
   const chain = {
     ...request,
     pointable: definitions.value,
     symptoms: symptoms.value,
-    checks: checks.value,
+    content: createRuleContent({
+      catalogues: [
+        {
+          ruleSet: request.ruleSet,
+          catalogue: {
+            symptoms: symptoms.value,
+            checks: checks.value,
+            recipes: definitions.value.recipes,
+            cases: definitions.value.cases,
+            namedBans,
+          },
+        },
+      ],
+    }),
   };
   const chainFaults = [...listRecipeFaults(chain), ...listExampleFaults(chain)];
   return chainFaults.length > 0
@@ -924,7 +934,7 @@ const catalogueOf = (request: {
         symptoms: symptoms.value,
         clauses: clauses.value,
         checks: checks.value,
-        namedBans: request.file.namedBans.map(namedBanOf),
+        namedBans,
       });
 };
 
