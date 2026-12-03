@@ -101,8 +101,11 @@ describe("createRunLoadFailure, a failure no context owns yet", () => {
     },
     {
       name: "upgrade-needed",
-      source: { kind: "upgrade-needed", path: "disciplines.json" },
-      failure: { context: "shared", failure: { kind: "upgrade-needed", path: "disciplines.json" } },
+      source: { kind: "upgrade-needed", path: "disciplines.json", outdated: "version-one-file" },
+      failure: {
+        context: "shared",
+        failure: { kind: "upgrade-needed", path: "disciplines.json", outdated: "version-one-file" },
+      },
     },
     {
       name: "symptom-unheld",

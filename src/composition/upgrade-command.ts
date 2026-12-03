@@ -7,10 +7,15 @@ import type { MeasureVersionOneProjection } from "../application/ports/upgrade/v
 import type { FoundTreeChanges } from "../application/upgrade/found-tree/found-tree-git.ts";
 import { foundTreeRunReachOf } from "../application/upgrade/found-tree/found-tree-reach.ts";
 import { upgradeProof } from "../application/upgrade/proof/upgrade-proof.ts";
+import {
+  type LayersListUpgrade,
+  runLayersListUpgrade,
+} from "../application/upgrade/settings-format/layers-list-upgrade.ts";
 import type { LoadFailure } from "../domain/report/load-failure.ts";
+import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
 import type { Result } from "../domain/result.ts";
+import type { SettingsFileFault } from "../domain/settings/settings-file.ts";
 import { parseUpgradeArguments } from "../infrastructure/command-line/arguments/command-arguments.ts";
-import { printOutcome } from "../infrastructure/command-line/outcomes/print-outcome.ts";
 import { proofRunsOf } from "../infrastructure/command-line/proof-runs.ts";
 import { itemTextFrom } from "../infrastructure/content-files/item-folders/item-text.ts";
 import { shippedCataloguesOf } from "../infrastructure/content-files/symptom-catalogues/shipped-catalogues.ts";
@@ -22,10 +27,13 @@ import { createNamedConfigurationRunLoader } from "../infrastructure/engines/pro
 import { runnerModuleAt } from "../infrastructure/engines/protocol/runner-module/runner-module-at.ts";
 import { createImportSpecifierSitesLoader } from "../infrastructure/engines/protocol/syntax/load-import-specifier-sites.ts";
 import { excludeEntriesEditor } from "../infrastructure/hone-config-file/exclude-entries-editor.ts";
+import { LAYERS_OBJECT_FORM } from "../infrastructure/hone-config-file/layers-object-form.ts";
+import { readSettingsDocument } from "../infrastructure/hone-config-file/settings-sources.ts";
 import { createSettingsText } from "../infrastructure/hone-config-file/settings-text.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
 import {
   ALREADY_ON_VERSION_TWO,
+  LAYERS_LIST_WRITTEN,
   upgradeSuccessOutcomeOf,
 } from "../infrastructure/printed-report/upgrade/upgrade-success-text.ts";
 import { createVersionOneEslintMeasurement } from "../infrastructure/upgrade/eslint-measurement/version-one-eslint-measurement.ts";
@@ -38,7 +46,12 @@ import {
   upgradeOf,
 } from "../operations/upgrade/run-upgrade-command.ts";
 import { checkCommandsOf, createReportPages } from "./check-command.ts";
-import { type CommandHandler, loadFailed, type ToolCommand } from "./composed-command.ts";
+import {
+  type CommandFailure,
+  loadFailed,
+  runFailed,
+  type ToolCommand,
+} from "./composed-command.ts";
 import type { ToolInvocation, ToolPorts, VersionOneToolPorts } from "./tool-ports.ts";
 import {
   repositoryLocatedOf,
@@ -221,7 +234,72 @@ export const UPGRADE: ToolCommand<UpgradeArguments, Upgraded, UpgradeCommandPort
     }),
 };
 
-export const alreadyUpgradedCommand: CommandHandler = (command) => {
-  printOutcome({ process: command.process, outcome: ALREADY_ON_VERSION_TWO });
-  return Promise.resolve();
+type SettingsFormatUpgradePorts = Pick<ToolPorts, "fileText" | "path" | "settingsFormat">;
+
+const mapSettingsFaultToFailure = (request: {
+  readonly fault: SettingsFileFault;
+  readonly path: string;
+  readonly repoRoot: AbsolutePath;
+}): Result<never, CommandFailure> => {
+  const { fault, path, repoRoot } = request;
+  switch (fault.kind) {
+    case "malformed":
+      return loadFailed({ failure: { kind: "file-malformed", path, detail: fault.detail } });
+    case "reserved-rule-set-name":
+    case "rule-set-name-collision":
+      return loadFailed({ failure: fault });
+    case "layers-object-form":
+      return runFailed({
+        failure: {
+          context: "shared",
+          failure: { kind: "upgrade-needed", path, outdated: "layers-object-form" },
+        },
+        repoRoot,
+      });
+  }
+};
+
+export const VERSION_TWO_UPGRADE: ToolCommand<
+  UpgradeArguments,
+  LayersListUpgrade,
+  SettingsFormatUpgradePorts
+> = {
+  parse: parseUpgradeArguments,
+  run: ({ command, ports, parsed }) => {
+    const located = repositoryLocatedOf({
+      path: ports.path,
+      moduleUrl: command.moduleUrl,
+      repo: parsed.repo,
+    });
+    if (located.outcome === "failed")
+      return Promise.resolve(loadFailed({ failure: located.error }));
+    const { repoRoot } = located.value;
+    const settings = readSettingsDocument({ fileText: ports.fileText, path: ports.path, repoRoot });
+    if (settings.outcome === "failed")
+      return Promise.resolve(loadFailed({ failure: settings.error }));
+    const upgraded = runLayersListUpgrade({
+      document: settings.value.document,
+      objectForm: LAYERS_OBJECT_FORM,
+      settingsFormat: ports.settingsFormat,
+    });
+    if (upgraded.outcome === "failed")
+      return Promise.resolve(
+        mapSettingsFaultToFailure({ fault: upgraded.error, path: settings.value.path, repoRoot }),
+      );
+    if (upgraded.value.kind === "unchanged") return Promise.resolve(upgraded);
+    const written = ports.fileText.write({ path: settings.value.path, text: upgraded.value.text });
+    return Promise.resolve(
+      written.outcome === "failed"
+        ? loadFailed({
+            failure: {
+              kind: "file-unwritable",
+              path: written.error.path,
+              detail: written.error.detail,
+            },
+          })
+        : upgraded,
+    );
+  },
+  print: ({ produced }) =>
+    produced.kind === "unchanged" ? ALREADY_ON_VERSION_TWO : LAYERS_LIST_WRITTEN,
 };

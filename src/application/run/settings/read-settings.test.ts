@@ -313,7 +313,14 @@ describe("readNamedSettings and the settings document", () => {
           conventions: {
             conventions: {
               generated: [{ files: ["src/generated/**"], outsideParty: "@graphql-codegen/cli" }],
-              layers: [{ layer: "domain", folders: [repoPathOf("src/domain")] }],
+              layers: [
+                {
+                  name: "domain",
+                  role: "domain",
+                  folders: [repoPathOf("src/domain")],
+                  reaches: [],
+                },
+              ],
               testFiles: {
                 suffixes: ["spec"],
                 folders: ["__tests__"],
@@ -378,6 +385,24 @@ describe("readNamedSettings and the settings document", () => {
         detail:
           '✖ removed: "fileExceptionWhyChains"; every record shows its why-chain in version 2\n  → at fileExceptionWhyChains',
       },
+    });
+  });
+
+  it("asks for the upgrade when the file holds layers in their earlier object form", () => {
+    const settingsFormat = formatGiving({
+      outcome: "failed",
+      error: { kind: "layers-object-form" },
+    });
+
+    const read = readNamedSettings({
+      settingsFormat,
+      sources: sourcesHolding({ document: DOCUMENT }),
+      readPiece: vi.fn<CheckPieceSource>(),
+    });
+
+    expect(read).toEqual({
+      outcome: "failed",
+      error: { kind: "upgrade-needed", path: SETTINGS_PATH, outdated: "layers-object-form" },
     });
   });
 

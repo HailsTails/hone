@@ -681,8 +681,11 @@ describe("TOOL_SUBCOMMANDS on a repository holding hone.config.json", () => {
           exists: vi
             .fn<FileTextPort["exists"]>()
             .mockReturnValueOnce("absent")
-            .mockReturnValueOnce("present"),
-          read: vi.fn<FileTextPort["read"]>(),
+            .mockReturnValue("present"),
+          read: vi.fn<FileTextPort["read"]>().mockReturnValue({
+            outcome: "ok",
+            value: '{ "version": 2, "ruleSets": {}, "checks": {} }',
+          }),
           write,
         },
       }),

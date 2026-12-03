@@ -26,9 +26,7 @@ const SMALLEST_FILE: VersionTwoSettingsFile = {
 
 describe("settingsFileOf", () => {
   it("reads the smallest file with every default today's version 1 file gives", () => {
-    const settingsFile = settingsFileOf({ document: SMALLEST_DOCUMENT });
-
-    expect(settingsFile).toEqual({
+    expect(settingsFileOf({ document: SMALLEST_DOCUMENT })).toEqual({
       outcome: "ok",
       value: SMALLEST_FILE,
     });
@@ -252,14 +250,14 @@ describe("settingsFileOf", () => {
   });
 
   it("reads a top-level generated key into the conventions it declares", () => {
-    const settingsFile = settingsFileOf({
-      document: {
-        ...SMALLEST_DOCUMENT,
-        generated: [{ files: ["generated/*.ts"], outsideParty: "codegen" }],
-      },
-    });
-
-    expect(settingsFile).toMatchObject({
+    expect(
+      settingsFileOf({
+        document: {
+          ...SMALLEST_DOCUMENT,
+          generated: [{ files: ["generated/*.ts"], outsideParty: "codegen" }],
+        },
+      }),
+    ).toMatchObject({
       outcome: "ok",
       value: {
         conventions: {
@@ -271,34 +269,47 @@ describe("settingsFileOf", () => {
   });
 
   it("hands the conventions and layers it declares to their own reading", () => {
-    const settingsFile = settingsFileOf({
-      document: { ...SMALLEST_DOCUMENT, layers: { domain: ["src/domain"] } },
-    });
-
-    expect(settingsFile).toMatchObject({
+    expect(
+      settingsFileOf({
+        document: {
+          ...SMALLEST_DOCUMENT,
+          layers: [{ name: "domain", role: "domain", folders: ["src/domain"] }],
+        },
+      }),
+    ).toMatchObject({
       outcome: "ok",
       value: {
         conventions: {
-          conventions: { layers: [{ layer: "domain", folders: ["src/domain"] }] },
+          conventions: {
+            layers: [{ name: "domain", role: "domain", folders: ["src/domain"], reaches: [] }],
+          },
           declared: ["layers"],
         },
       },
     });
   });
 
-  it("reads a top-level testFiles key into the conventions it declares", () => {
-    const settingsFile = settingsFileOf({
-      document: {
-        ...SMALLEST_DOCUMENT,
-        testFiles: {
-          suffixes: ["spec"],
-          folders: ["__tests__"],
-          integrationSuffixes: ["integration"],
-        },
-      },
-    });
+  it("refuses layers in their earlier object form as needing the upgrade", () => {
+    const document = { ...SMALLEST_DOCUMENT, layers: { domain: ["src/domain"] } };
 
-    expect(settingsFile).toMatchObject({
+    const file = settingsFileOf({ document });
+
+    expect(file).toEqual({ outcome: "failed", error: { kind: "layers-object-form" } });
+  });
+
+  it("reads a top-level testFiles key into the conventions it declares", () => {
+    expect(
+      settingsFileOf({
+        document: {
+          ...SMALLEST_DOCUMENT,
+          testFiles: {
+            suffixes: ["spec"],
+            folders: ["__tests__"],
+            integrationSuffixes: ["integration"],
+          },
+        },
+      }),
+    ).toMatchObject({
       outcome: "ok",
       value: {
         conventions: {
@@ -316,16 +327,16 @@ describe("settingsFileOf", () => {
   });
 
   it("keeps tracker patterns on their check, as version 1 does", () => {
-    const settingsFile = settingsFileOf({
-      document: {
-        ...SMALLEST_DOCUMENT,
-        checkSettings: {
-          "untracked-escape#directive-pointers": { trackerPatterns: ["^\\(spec-\\d+\\)$"] },
+    expect(
+      settingsFileOf({
+        document: {
+          ...SMALLEST_DOCUMENT,
+          checkSettings: {
+            "untracked-escape#directive-pointers": { trackerPatterns: ["^\\(spec-\\d+\\)$"] },
+          },
         },
-      },
-    });
-
-    expect(settingsFile).toMatchObject({
+      }),
+    ).toMatchObject({
       outcome: "ok",
       value: {
         checkSettings: [
@@ -487,9 +498,7 @@ describe("settingsFileOf", () => {
       fault: { kind: "rule-set-name-collision", name: "team", other: "team-web" },
     },
   ])("refuses $name", ({ document, fault }) => {
-    const settingsFile = settingsFileOf({ document });
-
-    expect(settingsFile).toEqual({ outcome: "failed", error: fault });
+    expect(settingsFileOf({ document })).toEqual({ outcome: "failed", error: fault });
   });
 });
 
@@ -536,7 +545,15 @@ const FULL_FILE: VersionTwoSettingsFile = {
   conventions: {
     conventions: {
       generated: [{ files: ["generated/*.ts"], outsideParty: "codegen" }],
-      layers: [{ layer: "domain", folders: [repoPathOf("src/domain")] }],
+      layers: [
+        { name: "domain", role: "domain", folders: [repoPathOf("src/domain")], reaches: [] },
+        {
+          name: "adapters",
+          role: "adapters",
+          folders: [repoPathOf("src/adapters")],
+          reaches: [],
+        },
+      ],
       testFiles: {
         suffixes: ["spec"],
         folders: ["__tests__"],
@@ -583,9 +600,7 @@ const UNSORTED_TEXT = `{
 
 describe("settingsWireOf", () => {
   it("writes only the version, the rule sets and the checks for the smallest file, every default left out", () => {
-    const wire = settingsWireOf({ settings: SMALLEST_FILE });
-
-    expect(wire).toEqual({
+    expect(settingsWireOf({ settings: SMALLEST_FILE })).toEqual({
       version: 2,
       ruleSets: {},
       checks: {},
@@ -593,9 +608,7 @@ describe("settingsWireOf", () => {
   });
 
   it("writes every field of a full settings file", () => {
-    const wire = settingsWireOf({ settings: FULL_FILE });
-
-    expect(wire).toEqual({
+    expect(settingsWireOf({ settings: FULL_FILE })).toEqual({
       version: 2,
       ruleSets: { local: ".", team: "tools/hone-rules" },
       checks: {
@@ -618,7 +631,10 @@ describe("settingsWireOf", () => {
       eslintConfigLookup: "nearest-to-file",
       eslintProjectionKind: "ts",
       generated: [{ files: ["generated/*.ts"], outsideParty: "codegen" }],
-      layers: { domain: ["src/domain"] },
+      layers: [
+        { name: "domain", role: "domain", folders: ["src/domain"] },
+        { name: "adapters", role: "adapters", folders: ["src/adapters"], reaches: [] },
+      ],
       testFiles: {
         suffixes: ["spec"],
         folders: ["__tests__"],
@@ -628,18 +644,14 @@ describe("settingsWireOf", () => {
   });
 
   it("is read back by settingsFileOf as the same full settings file", () => {
-    const settingsFile = settingsFileOf({ document: settingsWireOf({ settings: FULL_FILE }) });
-
-    expect(settingsFile).toEqual({
+    expect(settingsFileOf({ document: settingsWireOf({ settings: FULL_FILE }) })).toEqual({
       outcome: "ok",
       value: FULL_FILE,
     });
   });
 
   it("is read back by settingsFileOf as the same smallest settings file", () => {
-    const settingsFile = settingsFileOf({ document: settingsWireOf({ settings: SMALLEST_FILE }) });
-
-    expect(settingsFile).toEqual({
+    expect(settingsFileOf({ document: settingsWireOf({ settings: SMALLEST_FILE }) })).toEqual({
       outcome: "ok",
       value: SMALLEST_FILE,
     });
@@ -648,8 +660,6 @@ describe("settingsWireOf", () => {
 
 describe("settingsTextOf", () => {
   it("writes rule sets and checks in key order, indented by two spaces, with a closing newline", () => {
-    const text = settingsTextOf({ settings: UNSORTED_FILE });
-
-    expect(text).toBe(UNSORTED_TEXT);
+    expect(settingsTextOf({ settings: UNSORTED_FILE })).toBe(UNSORTED_TEXT);
   });
 });

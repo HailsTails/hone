@@ -20,7 +20,11 @@ describe("runLoadFailureOutcomeOf", () => {
       runLoadFailureOutcomeOf({
         failure: {
           context: "shared",
-          failure: { kind: "upgrade-needed", path: "disciplines.json" },
+          failure: {
+            kind: "upgrade-needed",
+            path: "disciplines.json",
+            outdated: "version-one-file",
+          },
         },
         upgradeCommand: "node /tool/tool-command.js upgrade --repo /repo",
       }),

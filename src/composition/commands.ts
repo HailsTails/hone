@@ -199,7 +199,11 @@ export const VERSION_TWO_NEEDED: ToolCommand<
         failure: versionOnePresent
           ? {
               context: "shared",
-              failure: { kind: "upgrade-needed", path: VERSION_ONE_SETTINGS_FILE_NAME },
+              failure: {
+                kind: "upgrade-needed",
+                path: VERSION_ONE_SETTINGS_FILE_NAME,
+                outdated: "version-one-file",
+              },
             }
           : { context: "shared", failure: { kind: "config-absent", repo: repoRoot.value } },
         repoRoot: repoRoot.value,

@@ -131,5 +131,24 @@
     "src/infrastructure/engines/eslint/runner/projection/projection-pair/before",
     "src/operations/prune-debt/prune-debt-answered"
   ],
-  "reportOutput": "actionable"
+  "reportOutput": "actionable",
+  "layers": [
+    { "name": "domain", "role": "domain", "folders": ["src/domain"] },
+    { "name": "ports", "role": "application", "folders": ["src/application/ports"] },
+    { "name": "application", "role": "application", "folders": ["src/application"] },
+    {
+      "name": "infrastructure",
+      "role": "adapters",
+      "folders": ["src/infrastructure"],
+      "reaches": ["domain", "ports"]
+    },
+    {
+      "name": "operations",
+      "role": "application",
+      "folders": ["src/operations"],
+      "reaches": ["domain", "ports", "application"]
+    },
+    { "name": "composition", "role": "root", "folders": ["src/composition"] },
+    { "name": "entry", "role": "root", "folders": ["src"] }
+  ]
 }
