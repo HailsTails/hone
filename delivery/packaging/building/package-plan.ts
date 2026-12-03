@@ -2,16 +2,16 @@ import { z } from "zod";
 
 import { CATALOGUE_NAME } from "../../../src/domain/language-layer/catalogue-name.ts";
 import type { Result } from "../../../src/domain/result.ts";
-import {
-  runnerFolderSegments,
-  sharedPluginFolderSegments,
-} from "../../../src/domain/rule-set/piece-folder.ts";
 import { parsedJson } from "../../../src/infrastructure/content-files/rule-sets/rule-set-reader.ts";
 import {
   namedPieceImplementationSchema,
   namedPieceModuleScopeSchema,
 } from "../../../src/infrastructure/engines/named-piece.ts";
 import { engineIdSchema } from "../../../src/infrastructure/hone-config-file/identifiers.ts";
+import {
+  createRunnerFolderSegments,
+  createSharedPluginFolderSegments,
+} from "../../../src/infrastructure/node/modules/install-layout.ts";
 import { CHANGELOG_FILE } from "../../release/changelog.ts";
 import type { ModuleExport } from "../published-manifest/published-manifest.ts";
 import { dataShippingOf } from "../shipped-files/shipped-data.ts";
@@ -209,9 +209,9 @@ const pieceModuleEntries = (request: ParsedPiece): readonly string[] => {
   const engine = engineIdSchema.safeParse(NAMED_PIECE_FILE.exec(request.piece.path)?.[1]);
   const moduleFolder =
     moduleScope === "shared"
-      ? sharedPluginFolderSegments("").slice(1).join("/")
+      ? createSharedPluginFolderSegments({ installRoot: "" }).slice(1).join("/")
       : moduleScope === "runner" && engine.success
-        ? runnerFolderSegments({ installRoot: "", mechanism: engine.data }).slice(1).join("/")
+        ? createRunnerFolderSegments({ installRoot: "", mechanism: engine.data }).slice(1).join("/")
         : implementation === undefined
           ? folder
           : `${mechanismFolder}/${implementation.symptom}/${implementation.check}`;
@@ -238,7 +238,7 @@ const sharedEslintExport = (request: ParsedPiece): readonly ModuleExport[] => {
     {
       specifier: `${folder}/eslint-plugin.js`,
       module: builtModulePath({
-        path: `${sharedPluginFolderSegments("").slice(1).join("/")}/${plugin}`,
+        path: `${createSharedPluginFolderSegments({ installRoot: "" }).slice(1).join("/")}/${plugin}`,
       }),
     },
   ];

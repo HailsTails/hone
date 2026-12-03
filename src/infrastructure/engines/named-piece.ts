@@ -13,13 +13,14 @@ import type { Result } from "../../domain/result.ts";
 import type { AuthoredPieceDeclaration } from "../../domain/rule-set/authored-rule-set-types.ts";
 import type { PieceSettings } from "../../domain/rule-set/authored-rule-set-types.ts";
 import type { EngineId } from "../../domain/rule-set/identifier-types.ts";
-import {
-  namedPieceFolderSegmentsOf,
-  runnerFolderSegments,
-  sharedPluginFolderSegments,
-} from "../../domain/rule-set/piece-folder.ts";
 import { parsedJson } from "../content-files/parsed-json.ts";
+import { createNamedPieceFolderSegments } from "../content-files/rule-sets/piece-folder.ts";
 import { anchorKindSchema, pieceFileSchema } from "../content-files/rule-sets/rule-set-reader.ts";
+import {
+  createRunnerFolderSegments,
+  createSharedPluginFolderSegments,
+  INSTALL_INFRASTRUCTURE_SEGMENTS,
+} from "../node/modules/install-layout.ts";
 import type { DeepReadonly, Equal } from "./protocol/runner-module/type-equality.ts";
 
 const legacyPieceEntry = pieceFileSchema.shape.clauses.element.shape;
@@ -134,7 +135,7 @@ const readPieceDeclaration = (request: {
 };
 
 export const namedPiecePathOf = (request: Omit<NamedPieceRequest, "fileText">): string =>
-  request.path.join({ segments: [...namedPieceFolderSegmentsOf(request), "piece.json"] });
+  request.path.join({ segments: [...createNamedPieceFolderSegments(request), "piece.json"] });
 
 type PieceDeclaration = z.output<typeof namedPieceSchema>;
 
@@ -189,14 +190,13 @@ const resolveExamplesPath = (
   const { exampleOwner, fileText, installRoot, path, ruleSetRoot } = request;
   const file = `${exampleOwner.check}.examples.json`;
   const local = path.join({
-    segments: [...namedPieceFolderSegmentsOf({ ...request, ...exampleOwner }), file],
+    segments: [...createNamedPieceFolderSegments({ ...request, ...exampleOwner }), file],
   });
   if (ruleSetRoot !== installRoot || fileText.exists({ path: local }) === "present") return local;
   const shared = path.join({
     segments: [
       installRoot,
-      "src",
-      "infrastructure",
+      ...INSTALL_INFRASTRUCTURE_SEGMENTS,
       "content-files",
       "rule-sets",
       "check-examples",
@@ -236,10 +236,10 @@ export const readNamedPiece = (
     "examples" in piece && piece.examples === "with-implementation" ? implementation : localCheck;
   const moduleFolder =
     owner.moduleScope === "shared"
-      ? sharedPluginFolderSegments(request.installRoot)
+      ? createSharedPluginFolderSegments(request)
       : owner.moduleScope === "runner"
-        ? runnerFolderSegments(request)
-        : namedPieceFolderSegmentsOf({ ...request, ...implementation });
+        ? createRunnerFolderSegments(request)
+        : createNamedPieceFolderSegments({ ...request, ...implementation });
   return {
     outcome: "ok",
     value: {

@@ -10,7 +10,6 @@ import type {
   DisciplineId,
   EngineId,
 } from "../../../domain/rule-set/identifier-types.ts";
-import { pieceFolderSegmentsOf } from "../../../domain/rule-set/piece-folder.ts";
 import type {
   DisciplineFile,
   PieceFile,
@@ -32,6 +31,7 @@ import {
 import { repoPathSchema } from "../../hone-records-folder/repo-path.ts";
 import { clauseEditionsSchema, editionSchema } from "../edition.ts";
 import { parsedJson } from "../parsed-json.ts";
+import { createPieceFolderSegments } from "./piece-folder.ts";
 
 const SUPPORTED_VERSION = 1;
 
@@ -265,7 +265,8 @@ export const pieceFilePath = (request: {
   readonly installRoot: AbsolutePath;
   readonly mechanism: EngineId;
   readonly discipline: DisciplineId;
-}): string => request.path.join({ segments: [...pieceFolderSegmentsOf(request), "piece.json"] });
+}): string =>
+  request.path.join({ segments: [...createPieceFolderSegments(request), "piece.json"] });
 
 const clauseSummariesSchema = z.object({
   clauses: z.array(z.object({ id: clauseIdSchema, summary: z.string() })),
