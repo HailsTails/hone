@@ -406,11 +406,11 @@ const editorAdding = (request: {
 
 const editorRemoving = (request: {
   readonly edit: RecordsEdit;
-  readonly recounted?: readonly RecordsDocument[];
+  readonly recounted: readonly RecordsDocument[];
 }): Pick<RecordsEditor, "documentsWithRecounted" | "documentsWithRemoved"> => ({
   documentsWithRecounted: vi
     .fn<RecordsEditor["documentsWithRecounted"]>()
-    .mockReturnValue({ outcome: "ok", value: request.recounted ?? [] }),
+    .mockReturnValue({ outcome: "ok", value: request.recounted }),
   documentsWithRemoved: vi
     .fn<RecordsEditor["documentsWithRemoved"]>()
     .mockReturnValue({ outcome: "ok", value: request.edit }),
@@ -979,7 +979,10 @@ const PAID_DEBT: PlacedRecord = {
 describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
   it("removes exactly the debt the report listed, from the document that holds it", () => {
     const { apply, store } = storeOf();
-    const recordsEditor = editorRemoving({ edit: { write: [], remove: [DEBT_FILE] } });
+    const recordsEditor = editorRemoving({
+      edit: { write: [], remove: [DEBT_FILE] },
+      recounted: [],
+    });
     const pruned = pruneDebtOf({
       ports: { recordsEditor, source: sourceOf({ documents: [DEBT_DOCUMENT] }), store },
       report: {
@@ -1004,7 +1007,7 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
 
   it("writes nothing when the report lists nothing to remove", () => {
     const { apply, store } = storeOf();
-    const recordsEditor = editorRemoving({ edit: { write: [], remove: [] } });
+    const recordsEditor = editorRemoving({ edit: { write: [], remove: [] }, recounted: [] });
     expect(
       pruneDebtOf({
         ports: { recordsEditor, source: sourceOf({ documents: [DEBT_DOCUMENT] }), store },

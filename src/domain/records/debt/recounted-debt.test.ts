@@ -33,6 +33,11 @@ const UNCOUNTED_DEBT: Debt = {
 
 const UNTOUCHED: TouchedSet = { measured: "yes", paths: new Set() };
 
+const COUNTED_ONCE: PlacedRecord = {
+  place: { file: LEDGER, index: 0 },
+  record: { ...UNCOUNTED_DEBT, findings: 1 },
+};
+
 describe("createRecountedDebt", () => {
   it("lowers a count that fell, on a file the change touched", () => {
     const placed: PlacedRecord = {
@@ -49,19 +54,16 @@ describe("createRecountedDebt", () => {
     ]);
   });
 
-  it.each<[string, readonly CheckFinding[]]>([
-    ["held", [LOOP_IN_ORDER]],
-    ["rose above", [LOOP_IN_ORDER, { ...LOOP_IN_ORDER, anchor: { line: 9, column: 2 } }]],
-  ])("leaves a count of 1 that the run's findings %s", (_case, findings) => {
-    const placed: PlacedRecord = {
-      place: { file: LEDGER, index: 0 },
-      record: { ...UNCOUNTED_DEBT, findings: 1 },
-    };
-    const answered: readonly AnsweredFinding[] = findings.map((finding) => ({
-      finding,
-      by: [placed],
-    }));
-
+  it.each<{ readonly name: string; readonly answered: readonly AnsweredFinding[] }>([
+    { name: "held", answered: [{ finding: LOOP_IN_ORDER, by: [COUNTED_ONCE] }] },
+    {
+      name: "rose above",
+      answered: [
+        { finding: LOOP_IN_ORDER, by: [COUNTED_ONCE] },
+        { finding: { ...LOOP_IN_ORDER, anchor: { line: 9, column: 2 } }, by: [COUNTED_ONCE] },
+      ],
+    },
+  ])("leaves a count of 1 that the run's findings $name", ({ answered }) => {
     const recounted = createRecountedDebt({ answered, held: [], touched: UNTOUCHED });
 
     expect(recounted).toEqual([]);

@@ -242,9 +242,15 @@ const reportOver = async (ports: ToolPorts) => {
   return checked.value.run.report;
 };
 
-const FORFEITED_LINES =
+const PRUNED_LINES =
   "authored-class-or-this#class-keyword removed src/answered.ts: forfeited\n" +
-  "authored-class-or-this#class-keyword removed src/refused.ts: forfeited\n";
+  "authored-class-or-this#class-keyword removed src/refused.ts: forfeited\n" +
+  "authored-class-or-this#class-keyword counted src/doubly.ts: 1 finding\n";
+
+const COUNTED_LINES =
+  "authored-class-or-this#class-keyword counted src/answered.ts: 1 finding\n" +
+  "authored-class-or-this#class-keyword counted src/doubly.ts: 1 finding\n" +
+  "authored-class-or-this#class-keyword counted src/refused.ts: 1 finding\n";
 
 describe("hone prune-debt through the walker over debt and authorised locations", () => {
   it("prunes debt on both touched files while reporting the invalid authorised location", async () => {
@@ -265,13 +271,13 @@ describe("hone prune-debt through the walker over debt and authorised locations"
       },
     ]);
     expect(await pruneDebtOver(ports)).toEqual({
-      printed: [[{ text: FORFEITED_LINES }]],
+      printed: [[{ text: PRUNED_LINES }]],
       exits: [[{ code: 0 }]],
     });
     expect(recordsSourceOver(fileText).read()).toMatchObject({
       outcome: "ok",
       value: [
-        { file: DEBT_FILE, document: { records: [heldAt(DOUBLY)] } },
+        { file: DEBT_FILE, document: { records: [{ ...heldAt(DOUBLY), findings: 1 }] } },
         {
           file: AUTHORISED_FILE,
           document: { records: [carriedAt(ANSWERED), carriedAt(DOUBLY), expect.any(Object)] },
@@ -280,7 +286,7 @@ describe("hone prune-debt through the walker over debt and authorised locations"
     });
   });
 
-  it("preserves untouched debt held beside a carried authorised location", async () => {
+  it("keeps untouched debt held beside a carried authorised location, writing its missing counts", async () => {
     const fileText = fixtureRepository();
     const ports = commandPortsOver({ fileText, git: gitChanging([]) });
     const report = await reportOver(ports);
@@ -292,12 +298,29 @@ describe("hone prune-debt through the walker over debt and authorised locations"
         ],
       }),
     );
-    const before = recordsSourceOver(fileText).read();
     expect(await pruneDebtOver(ports)).toEqual({
-      printed: [[{ text: "" }]],
+      printed: [[{ text: COUNTED_LINES }]],
       exits: [[{ code: 0 }]],
     });
-    expect(recordsSourceOver(fileText).read()).toEqual(before);
+    expect(recordsSourceOver(fileText).read()).toMatchObject({
+      outcome: "ok",
+      value: [
+        {
+          file: DEBT_FILE,
+          document: {
+            records: [
+              { ...heldAt(ANSWERED), findings: 1 },
+              { ...heldAt(DOUBLY), findings: 1 },
+              { ...heldAt(REFUSED), findings: 1 },
+            ],
+          },
+        },
+        {
+          file: AUTHORISED_FILE,
+          document: { records: [carriedAt(ANSWERED), carriedAt(DOUBLY), expect.any(Object)] },
+        },
+      ],
+    });
   });
 
   it("writes the pruned records on the first run and removes nothing on retry", async () => {
@@ -308,7 +331,7 @@ describe("hone prune-debt through the walker over debt and authorised locations"
     const first = await pruneDebtOver(ports);
     const second = await pruneDebtOver(ports);
     expect({ first, second }).toEqual({
-      first: { printed: [[{ text: FORFEITED_LINES }]], exits: [[{ code: 0 }]] },
+      first: { printed: [[{ text: PRUNED_LINES }]], exits: [[{ code: 0 }]] },
       second: { printed: [[{ text: "" }]], exits: [[{ code: 0 }]] },
     });
   });
