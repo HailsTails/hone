@@ -191,9 +191,32 @@ describe.each(LINES)(
         records: [ROUTE_LOCATION],
       });
 
-      expect(run).toMatchObject({
+      expect(run).toEqual({
         outcome: "ok",
-        value: { nativeExceptions: [], projection: "current" },
+        value: {
+          hits: [
+            {
+              anchor: { column: 7, line: 1 },
+              clause: CLASS_SYNTAX,
+              file: "route/[id].ts",
+              snippet: "export class Kept {}",
+            },
+            {
+              anchor: { column: 7, line: 1 },
+              clause: CLASS_SYNTAX,
+              file: "route/i.ts",
+              snippet: "export class Kept {}",
+            },
+          ],
+          measured: [
+            { clause: CLASS_SYNTAX, file: "route/[id].ts" },
+            { clause: CLASS_SYNTAX, file: "route/i.ts" },
+          ],
+          nativeExceptions: [],
+          projection: "current",
+          slices: [],
+          unprojectedFolders: [],
+        },
       });
     });
 
@@ -219,12 +242,33 @@ describe.each(LINES)(
         records: [],
       });
 
-      expect(run).toMatchObject({
+      expect(run).toEqual({
         outcome: "ok",
         value: {
+          hits: [
+            {
+              anchor: { column: 7, line: 1 },
+              clause: CLASS_SYNTAX,
+              file: "route/[id].ts",
+              snippet: "export class Kept {}",
+            },
+            {
+              anchor: { column: 7, line: 1 },
+              clause: CLASS_SYNTAX,
+              file: "route/i.ts",
+              snippet: "export class Kept {}",
+            },
+          ],
+          measured: [
+            { clause: CLASS_SYNTAX, file: "route/[id].ts" },
+            { clause: CLASS_SYNTAX, file: "route/i.ts" },
+          ],
           nativeExceptions: [
             { kind: "config-override", clause: CLASS_SYNTAX, file: "route/[id].ts" },
           ],
+          projection: "out-of-date",
+          slices: [],
+          unprojectedFolders: [],
         },
       });
     });

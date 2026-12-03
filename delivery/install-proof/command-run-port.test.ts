@@ -10,16 +10,23 @@ describe("createProofCommandPolicy", () => {
     { command: "npm", launch: "command-shim" },
     { command: "pnpm", launch: "command-shim" },
   ] as const)(
-    "runs $command by name as a $launch launch, captured, up to a mebibyte, with no time-out",
+    "runs $command by name as a $launch launch, captured, up to a mebibyte, with no time-out, less every GIT_ variable",
     ({ command, launch }) => {
       const policy = createProofCommandPolicy(command);
 
-      const environment = policy.environment({ ambient: { home: "/home/someone" } });
+      const environment = policy.environment({
+        ambient: {
+          GIT_DIR: "/elsewhere/.git",
+          GIT_INDEX_FILE: "/elsewhere/.git/index",
+          PATH: "/usr/bin",
+          HOME: "/home/someone",
+        },
+      });
 
       expect({ ...policy, environment }).toEqual({
         executable: command,
         launch,
-        environment: { home: "/home/someone" },
+        environment: { PATH: "/usr/bin", HOME: "/home/someone" },
         timeoutMilliseconds: undefined,
         maximumOutputBytes: 1048576,
         stdout: "captured",
