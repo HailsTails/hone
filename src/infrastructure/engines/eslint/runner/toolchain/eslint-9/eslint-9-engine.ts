@@ -1,25 +1,30 @@
 import * as typescriptParser from "@typescript-eslint/parser";
 import * as eslint9 from "eslint-9";
 import { builtinRules } from "eslint-9/use-at-your-own-risk";
-import { z } from "zod";
 
-import type { ModuleLoaderPort } from "../../../../../../application/ports/host/module-loader-port.ts";
 import type { SourceCase } from "../../../../../../domain/rule-set/rule-set-types.ts";
 import type { RunnerClause } from "../../../../../../domain/runner/runner-module-types.ts";
-import { eslintPieceSettingsSchema } from "../../../../protocol/plugin-settings/eslint-piece-settings-schema.ts";
-import { readLegacyEslintCheckOptions } from "../../pieces/check-options.ts";
+import { createDefaultModuleLoaderPort } from "../../../../../node/modules/module-loader-port.ts";
+import { createDefaultPathPort } from "../../../../../node/path-port.ts";
 import {
-  type LoadedEslintPlugin,
-  eslintPluginModuleSchema,
-} from "../../pieces/eslint-plugin-schema.ts";
-import { defaultNativeRuleSources, type NativeRuleSources } from "../../pieces/native-rules.ts";
-import { defaultEslintToolchainModules, type EslintToolchainModules } from "../eslint-toolchain.ts";
+  type EslintPieceSettings,
+  eslintPieceSettingsSchema,
+} from "../../../../protocol/plugin-settings/eslint-piece-settings-schema.ts";
+import { readLegacyEslintCheckOptions } from "../../pieces/check-options.ts";
+import type { LoadedEslintPlugin } from "../../pieces/eslint-plugin-schema.ts";
+import { mapPiecePluginFailureToText, readPiecePlugin } from "../../pieces/piece-plugin.ts";
+import {
+  defaultEslintToolchainModules,
+  type EslintToolchainModules,
+  readInstalledReusedRules,
+} from "../eslint-toolchain.ts";
 
 export const ESLINT_9_VERSION = eslint9.ESLint.version;
 
 export const eslint9ToolchainModules: EslintToolchainModules = {
   ...defaultEslintToolchainModules,
   eslint: () => Promise.resolve(eslint9),
+  eslintRules: () => Promise.resolve({ builtinRules }),
 };
 
 type ConformanceRow = {
@@ -34,46 +39,23 @@ export type CaseMismatch = {
   readonly flaggedLines: readonly number[];
 };
 
-const ESLINT_9_SOURCES: NativeRuleSources = {
-  ...defaultNativeRuleSources,
-  eslintCore: builtinRules,
-};
-
-const nativeRulePieceSchema = z.object({
-  createPlugin: z.function({
-    input: [z.custom<NativeRuleSources>((sources) => sources === ESLINT_9_SOURCES)],
-    output: z.unknown(),
-  }),
-});
-
 const distinctSorted = (lines: readonly number[]): readonly number[] =>
   [...new Set(lines)].sort((left, right) => left - right);
 
-const pieceModuleUnderEslint9 = (request: { readonly pieceModule: unknown }): unknown => {
-  const injected = nativeRulePieceSchema.safeParse(request.pieceModule);
-  return injected.success
-    ? { default: injected.data.createPlugin(ESLINT_9_SOURCES) }
-    : request.pieceModule;
-};
-
-export const eslint9PieceModules = (request: {
-  readonly base: ModuleLoaderPort;
-}): ModuleLoaderPort => ({
-  load: (load) =>
-    request.base
-      .load(load)
-      .then((loaded) =>
-        loaded.outcome === "failed"
-          ? loaded
-          : { outcome: "ok", value: pieceModuleUnderEslint9({ pieceModule: loaded.value }) },
-      ),
-});
-
 const pluginUnderEslint9 = async (request: {
-  readonly modulePath: string;
+  readonly settings: EslintPieceSettings;
+  readonly pieceRoot: string;
 }): Promise<LoadedEslintPlugin> => {
-  const pieceModule: unknown = await import(request.modulePath);
-  return eslintPluginModuleSchema.parse(pieceModuleUnderEslint9({ pieceModule })).default;
+  const plugin = await readPiecePlugin({
+    ...request,
+    path: createDefaultPathPort({}),
+    modules: createDefaultModuleLoaderPort({}),
+    reusedRules: await readInstalledReusedRules(eslint9ToolchainModules),
+  });
+  if (plugin.outcome === "failed") {
+    throw new Error(mapPiecePluginFailureToText({ failure: plugin.error }));
+  }
+  return plugin.value;
 };
 
 const linesFlagged = async (request: {
@@ -95,7 +77,7 @@ export const eslint9CaseMismatches = async (request: {
   readonly row: ConformanceRow;
 }): Promise<readonly CaseMismatch[]> => {
   const settings = eslintPieceSettingsSchema.parse(request.row.clause.settings);
-  const { pluginNamespace, pluginModule, rule } = settings;
+  const { pluginNamespace, rule } = settings;
   const options = readLegacyEslintCheckOptions({
     address: request.row.clause.address,
     settings,
@@ -109,7 +91,8 @@ export const eslint9CaseMismatches = async (request: {
         languageOptions: { parser: typescriptParser },
         plugins: {
           [pluginNamespace]: await pluginUnderEslint9({
-            modulePath: `${request.row.clause.pieceRoot}/${pluginModule}`,
+            settings,
+            pieceRoot: request.row.clause.pieceRoot,
           }),
         },
         rules: { [`${pluginNamespace}/${rule}`]: ["error", ...options] },

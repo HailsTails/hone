@@ -13,6 +13,7 @@ import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.
 import type { RunnerClause } from "../../../../../domain/runner/runner-module-types.ts";
 import type { CaseVerdict } from "../../../../../domain/runner/runner-result-types.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
+import type { PieceRule, ReusedRulePort } from "../pieces/reused-rule-port.ts";
 import type { EslintPort } from "../toolchain/eslint-instance.ts";
 import {
   type ConfiguredClause,
@@ -388,7 +389,7 @@ describe("conformedNamedCases", () => {
         cases: [CLASS_CASE],
         path: POSIX_PATH,
         modules: { load },
-        eslint: { lintSourceCases },
+        eslint: { lintSourceCases, reusedRules: { read: vi.fn<ReusedRulePort["read"]>() } },
       }),
     ).resolves.toEqual(CLASS_VERDICTS);
     expect(load).toHaveBeenCalledExactlyOnceWith({ path: CONFIGURED.modulePath });
@@ -404,5 +405,53 @@ describe("conformedNamedCases", () => {
       options: [{ allowed: false }],
       cases: [CLASS_CASE],
     });
+  });
+
+  it("passes the rule a piece reuses from the loaded toolchain to the linter, loading no module", async () => {
+    const reusedRule: PieceRule = { meta: { type: "suggestion" }, create: () => ({}) };
+    const read = vi
+      .fn<ReusedRulePort["read"]>()
+      .mockReturnValue({ outcome: "ok", value: reusedRule });
+    const load = vi.fn<ModuleLoaderPort["load"]>();
+    const lintSourceCases = vi
+      .fn<EslintPort["lintSourceCases"]>()
+      .mockResolvedValue(CLASS_VERDICTS);
+
+    const verdicts = await conformedNamedCases({
+      binding: {
+        address: "authored-class-or-this#static-members-only",
+        ruleSet: { name: ruleSetNameOf("acme") },
+        engine: "eslint",
+        checkOptions: { kind: "piece" },
+        anchor: CLASS_CLAUSE.anchor,
+        pieceRoot: PIECE_ROOT,
+        checkSettings: {},
+        edition: editionOf("2"),
+        settings: {
+          pluginNamespace: "acme",
+          reuses: "typescript-eslint",
+          rule: "no-extraneous-class",
+        },
+      },
+      cases: [CLASS_CASE],
+      path: POSIX_PATH,
+      modules: { load },
+      eslint: { lintSourceCases, reusedRules: { read } },
+    });
+
+    expect(verdicts).toEqual(CLASS_VERDICTS);
+    expect(load).not.toHaveBeenCalled();
+    expect(lintSourceCases.mock.calls).toEqual([
+      [
+        {
+          cwd: PIECE_ROOT,
+          plugin: { rules: { "no-extraneous-class": reusedRule } },
+          pluginNamespace: "acme",
+          rule: "no-extraneous-class",
+          options: [],
+          cases: [CLASS_CASE],
+        },
+      ],
+    ]);
   });
 });

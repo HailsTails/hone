@@ -32,6 +32,7 @@ import type {
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import type { NativeException } from "../../../../../domain/runner/runner-result-types.ts";
 import type { EslintConfigLookup } from "../../../../../domain/settings/eslint-config-lookup.ts";
+import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import type {
   NamedChecksRunner,
   ChecksRunProjection,
@@ -88,6 +89,7 @@ import {
   eslintPluginModuleSchema,
   type LoadedEslintPlugin,
 } from "../pieces/eslint-plugin-schema.ts";
+import type { PieceRule, ReusedRulePort } from "../pieces/reused-rule-port.ts";
 import {
   checksProjectionText,
   type ProjectedCheck,
@@ -308,6 +310,7 @@ const builtPlugin = async (request: {
     path: request.platform.path,
     modules: request.platform.modules,
     boundary: request.ports.eslint.boundary,
+    reusedRules: request.ports.eslint.reusedRules,
   });
   return plugin.outcome === "failed"
     ? toolFailed({ detail: honePluginFailureText({ failure: plugin.error }) })
@@ -337,7 +340,7 @@ const pluginSourcesOf = (request: {
   ];
   const repeatedNamespace = byNamespace.find(
     ([, plugins]) =>
-      new Set(plugins.map((plugin) => modulePathOf({ ...request, plugin }))).size > 1,
+      new Set(plugins.map((plugin) => pluginOriginOf({ ...request, plugin }))).size > 1,
   );
   if (repeatedNamespace !== undefined) {
     return toolFailed({
@@ -352,11 +355,40 @@ const pluginSourcesOf = (request: {
   };
 };
 
-const modulePathOf = (request: {
+const pluginOriginOf = (request: {
   readonly ports: Pick<ChecksRunnerPorts, "path">;
   readonly plugin: PluginSource;
-}): string =>
-  request.ports.path.join({ segments: [request.plugin.pieceRoot, request.plugin.module] });
+}): string => {
+  const { plugin } = request;
+  return "reuses" in plugin
+    ? plugin.reuses
+    : request.ports.path.join({ segments: [plugin.pieceRoot, plugin.module] });
+};
+
+const reusedPluginOf = (request: {
+  readonly projected: readonly ProjectedCheck[];
+  readonly namespace: string;
+  readonly reusedRules: ReusedRulePort;
+}): Result<readonly (readonly [string, LoadedEslintPlugin])[], RunnerFailure> => {
+  const rules = everyOk({
+    entries: request.projected.flatMap(({ plugin }) =>
+      plugin !== undefined && "reuses" in plugin && plugin.namespace === request.namespace
+        ? [plugin]
+        : [],
+    ),
+    resolve: (plugin): Result<readonly [string, PieceRule], RunnerFailure> => {
+      const rule = request.reusedRules.read({ reuses: plugin.reuses, rule: plugin.rule });
+      return rule.outcome === "failed"
+        ? toolFailed({
+            detail: `the ${plugin.namespace} plugin reuses the rule ${plugin.rule}, which ${plugin.reuses} does not hold`,
+          })
+        : { outcome: "ok", value: [plugin.rule, rule.value] };
+    },
+  });
+  return rules.outcome === "failed"
+    ? rules
+    : { outcome: "ok", value: [[request.namespace, { rules: Object.fromEntries(rules.value) }]] };
+};
 
 const externalPluginsOf = async (request: {
   readonly projected: readonly ProjectedCheck[];
@@ -371,7 +403,14 @@ const externalPluginsOf = async (request: {
         async (
           plugin,
         ): Promise<Result<readonly (readonly [string, LoadedEslintPlugin])[], RunnerFailure>> => {
-          const path = modulePathOf({ ...request, plugin });
+          if ("reuses" in plugin) {
+            return reusedPluginOf({
+              projected: request.projected,
+              namespace: plugin.namespace,
+              reusedRules: request.ports.eslint.reusedRules,
+            });
+          }
+          const path = pluginOriginOf({ ...request, plugin });
           const parsed = parsedPluginOf({ loaded: await request.platform.modules.load({ path }) });
           return parsed.outcome === "failed"
             ? toolFailed({
@@ -459,6 +498,9 @@ const expectedSliceOf = (
   if (sources.outcome === "failed") return sources;
   const plugins = gatheredOutcomes({
     outcomes: sources.value.map((source): Result<readonly ProjectedPlugin[], RunnerFailure> => {
+      if ("reuses" in source) {
+        return { outcome: "ok", value: [{ namespace: source.namespace, reuses: source.reuses }] };
+      }
       const imported = pluginImportOf({
         path: request.ports.path,
         importingDirectory: importing.value,

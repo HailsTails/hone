@@ -16,10 +16,7 @@ import { createDefaultExceptionRepositoryOf } from "../../src/infrastructure/dis
 import { exceptionEntryParser } from "../../src/infrastructure/discipline-exceptions-folder/exception-records.ts";
 import { createSelectionRepository } from "../../src/infrastructure/disciplines-file/consumer-selection.ts";
 import { eslintRunnerModuleOver } from "../../src/infrastructure/engines/eslint/runner/eslint-runner-module.ts";
-import {
-  eslint9PieceModules,
-  eslint9ToolchainModules,
-} from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-9/eslint-9-engine.ts";
+import { eslint9ToolchainModules } from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-9/eslint-9-engine.ts";
 import {
   defaultEslintToolchainPeers,
   loadEslintToolchain,
@@ -261,7 +258,7 @@ const ESLINT_LINES = [
       platform: {
         fileText,
         fileRemoval: createDefaultFileRemovalPort({}),
-        modules: eslint9PieceModules({ base: createDefaultModuleLoaderPort({}) }),
+        modules: createDefaultModuleLoaderPort({}),
         path,
         moduleExtension: ".ts",
       },

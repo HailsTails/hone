@@ -6,7 +6,7 @@
   },
   "settings": {
     "pluginNamespace": "hone-cd6",
-    "pluginModule": "eslint-plugin.ts",
+    "reuses": "typescript-eslint",
     "rule": "naming-convention"
   }
 }

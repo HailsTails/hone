@@ -4,6 +4,7 @@ import { absoluteRootOf } from "../../../../../domain/repository/absolute-root-o
 import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
 import { eslintPluginModuleSchema } from "../pieces/eslint-plugin-schema.ts";
+import type { ReusedRulePort } from "../pieces/reused-rule-port.ts";
 import { eslint9ToolchainModules } from "./eslint-9/eslint-9-engine.ts";
 import {
   type CreateEslint,
@@ -99,8 +100,31 @@ const portWith = (request: { readonly createEslint: CreateEslint }): EslintPort 
       },
       typescriptParser: PARSER,
       createEslint: request.createEslint,
+      reusedRules: { read: vi.fn<ReusedRulePort["read"]>() },
     },
   });
+
+describe("createEslintPort", () => {
+  it("hands on the rules its loaded toolchain gives pieces to reuse", () => {
+    const reusedRules: ReusedRulePort = { read: vi.fn<ReusedRulePort["read"]>() };
+
+    const port = createEslintPort({
+      toolchain: {
+        eslintVersion: "10.15.0",
+        boundary: {
+          nearestLookup: { flags: [] },
+          reportDataOf: () => undefined,
+          declarationText: "export default [];",
+        },
+        typescriptParser: PARSER,
+        createEslint: vi.fn<CreateEslint>(),
+        reusedRules,
+      },
+    });
+
+    expect(port.reusedRules).toBe(reusedRules);
+  });
+});
 
 describe("governanceConfig", () => {
   it("builds one block for TypeScript files", () => {

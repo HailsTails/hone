@@ -25,6 +25,7 @@ import { createPathPort } from "../../../../node/path-port.ts";
 import type { ConfigLookup } from "../config-roots/config-lookup.ts";
 import type { PackageScripts } from "../native-exceptions/package-script-scanner.ts";
 import type { SuppressionsFile } from "../native-exceptions/suppressions-scanner.ts";
+import type { ReusedRulePort } from "../pieces/reused-rule-port.ts";
 import type { ProjectionStates } from "../projection/projection-states.ts";
 import type { CurrentProjection, ProjectionFiles } from "../projection/projection.ts";
 import type { RuleState } from "../toolchain/eslint-config-schema.ts";
@@ -485,6 +486,7 @@ const eslintOver = (overrides: Partial<EslintFakeParts>): EslintPort => {
   };
   return {
     boundary: SILENT_BOUNDARY,
+    reusedRules: { read: vi.fn<ReusedRulePort["read"]>() },
     createQueryInstance: vi.fn<EslintPort["createQueryInstance"]>().mockReturnValue(parts.query),
     ignoredByConfig: vi.fn<EslintPort["ignoredByConfig"]>(),
     ignoredByPatterns: vi.fn<EslintPort["ignoredByPatterns"]>(),

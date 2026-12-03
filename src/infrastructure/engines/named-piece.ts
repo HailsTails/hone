@@ -60,6 +60,7 @@ const SHARED_SETTING_FIELDS: ReadonlySet<string> = new Set([
   "module",
   "pluginModule",
   "pluginNamespace",
+  "reuses",
 ]);
 
 const pointerSchema = z.strictObject({

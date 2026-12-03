@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import type { Engine } from "../../../../../domain/language-layer/symptom-catalogue.ts";
-import cd27Plugin from "../../../protocol/plugin-rules/test-modifiers.ts";
-import cd2Plugin from "../../claimed-type/non-null-assertions/eslint-plugin.ts";
-import cd40Plugin from "../../positional-parameters/parameter-count/eslint-plugin.ts";
+import testModifiers from "../../../protocol/plugin-rules/test-modifiers.ts";
+import {
+  eslintPluginModuleSchema,
+  type LoadedEslintPlugin,
+} from "../pieces/eslint-plugin-schema.ts";
 import type { EslintMajorBoundary } from "../toolchain/eslint-major-boundary.ts";
 import type { PluginCheck } from "./check-rule-id.ts";
 import { checksPluginOf, inSymptomWords, reportInSymptomWords } from "./checks-plugin.ts";
@@ -46,9 +48,20 @@ const PARAMETER_COUNT_CHECK: PluginCheck = {
   engines: [ESLINT],
 };
 
+const createsNoVisitor = () => ({});
+
+const cd2Plugin: LoadedEslintPlugin = {
+  rules: { "no-restricted-syntax": { meta: { type: "suggestion" }, create: createsNoVisitor } },
+};
+
+const cd27Plugin = eslintPluginModuleSchema.parse({ default: testModifiers }).default;
+
+const cd40Plugin: LoadedEslintPlugin = {
+  rules: { "max-params": { meta: { type: "suggestion" }, create: createsNoVisitor } },
+};
+
 const CD_2_SOURCE = {
   pieceFile: "/install/mechanisms/eslint/CD-2/piece.json",
-  pluginModule: "eslint-plugin.ts",
   check: NON_NULL_ASSERTIONS_CHECK,
   ruleName: "no-restricted-syntax",
   plugin: cd2Plugin,
@@ -56,7 +69,6 @@ const CD_2_SOURCE = {
 
 const CD_27_SOURCE = {
   pieceFile: "/install/mechanisms/eslint/CD-27/piece.json",
-  pluginModule: "eslint-plugin.ts",
   check: SKIPPED_TESTS_CHECK,
   ruleName: "skipped-tests",
   plugin: cd27Plugin,
@@ -64,7 +76,6 @@ const CD_27_SOURCE = {
 
 const CD_40_SOURCE = {
   pieceFile: "/install/mechanisms/eslint/CD-40/piece.json",
-  pluginModule: "eslint-plugin.ts",
   check: PARAMETER_COUNT_CHECK,
   ruleName: "max-params",
   plugin: cd40Plugin,
@@ -113,22 +124,6 @@ describe("checksPluginOf", () => {
             },
           },
         },
-      },
-    });
-  });
-
-  it("fails naming the piece file and module of a plugin that is not an ESLint plugin", () => {
-    expect(
-      checksPluginOf({
-        sources: [{ ...CD_27_SOURCE, plugin: { rules: "none" } }],
-        boundary: SILENT_BOUNDARY,
-      }),
-    ).toMatchObject({
-      outcome: "failed",
-      error: {
-        kind: "plugin-invalid",
-        pieceFile: "/install/mechanisms/eslint/CD-27/piece.json",
-        pluginModule: "eslint-plugin.ts",
       },
     });
   });

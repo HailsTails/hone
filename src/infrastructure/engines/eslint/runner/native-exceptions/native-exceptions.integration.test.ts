@@ -20,10 +20,7 @@ import {
   createEslintRunner,
   ESLINT_PROJECTED_KINDS,
 } from "../embedded-runner/create-eslint-runner.ts";
-import {
-  eslint9PieceModules,
-  eslint9ToolchainModules,
-} from "../toolchain/eslint-9/eslint-9-engine.ts";
+import { eslint9ToolchainModules } from "../toolchain/eslint-9/eslint-9-engine.ts";
 import { createEslintPort } from "../toolchain/eslint-instance.ts";
 import { defaultEslintToolchainPeers, loadEslintToolchain } from "../toolchain/eslint-toolchain.ts";
 
@@ -49,8 +46,6 @@ const ESLINT_10_TOOLCHAIN = loadEslintToolchain({ peers: DEVELOPMENT_PEERS });
 const ESLINT_9_TOOLCHAIN = loadEslintToolchain({
   peers: { location: DEVELOPMENT_PEERS.location, modules: eslint9ToolchainModules },
 });
-
-const ESLINT_9_PIECE_MODULES = eslint9PieceModules({ base: modules });
 
 const LINES = [
   {
@@ -86,7 +81,7 @@ const LINES = [
         createEslintRunner({
           fileText,
           fileRemoval,
-          modules: ESLINT_9_PIECE_MODULES,
+          modules,
           path,
           eslint: createEslintPort({ toolchain }),
           moduleExtension: ".ts",

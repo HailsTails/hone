@@ -4,7 +4,10 @@ import type { RepoPath } from "../../../../../domain/repository/repo-path-types.
 import type { RuleSetIdentity } from "../../../../../domain/rule-set/clause-address-types.ts";
 import { ownedNameText } from "../../../../../domain/rule-set/rule-set-identity.ts";
 import type { AnsweredFile } from "../../../../../domain/runner/checks-run-report.ts";
-import type { RuleOptions } from "../../../protocol/plugin-settings/eslint-piece-settings-types.ts";
+import type {
+  ReusedRuleSource,
+  RuleOptions,
+} from "../../../protocol/plugin-settings/eslint-piece-settings-types.ts";
 import { CHECKS_PLUGIN_NAMESPACE } from "../hone-plugin/check-rule-id.ts";
 import { enabledRuleEntry } from "../toolchain/eslint-instance.ts";
 import { PROJECTION_TYPE_TEXT } from "../toolchain/eslint-major-boundary.ts";
@@ -17,14 +20,16 @@ export type ProjectedCheck = {
   readonly check: string;
   readonly ruleId: string;
   readonly options: RuleOptions;
-  readonly plugin?: {
-    readonly namespace: string;
-    readonly module: string;
-    readonly pieceRoot: string;
-  };
+  readonly plugin?: ProjectedCheckPlugin;
 };
 
-export type ProjectedPlugin = { readonly namespace: string; readonly specifier: string };
+export type ProjectedCheckPlugin =
+  | { readonly namespace: string; readonly module: string; readonly pieceRoot: string }
+  | { readonly namespace: string; readonly reuses: ReusedRuleSource; readonly rule: string };
+
+export type ProjectedPlugin =
+  | { readonly namespace: string; readonly specifier: string }
+  | { readonly namespace: string; readonly reuses: ReusedRuleSource };
 
 type AnsweredGroup = { readonly reaches: readonly string[]; readonly files: readonly RepoPath[] };
 
@@ -158,6 +163,28 @@ const exportedProjectionText = (request: {
   }
 };
 
+const reusedPluginImportText = (request: {
+  readonly reuses: ReusedRuleSource;
+  readonly index: number;
+}): string => {
+  switch (request.reuses) {
+    case "typescript-eslint":
+      return `import plugin${request.index} from ${quoted({ text: "@typescript-eslint/eslint-plugin" })};\n`;
+    case "eslint":
+      return `import { builtinRules as plugin${request.index}Rules } from ${quoted({ text: "eslint/use-at-your-own-risk" })};\nconst plugin${request.index} = { rules: Object.fromEntries(plugin${request.index}Rules) };\n`;
+  }
+};
+
+const pluginImportText = (request: {
+  readonly plugin: ProjectedPlugin;
+  readonly index: number;
+}): string => {
+  const { plugin, index } = request;
+  return "reuses" in plugin
+    ? reusedPluginImportText({ reuses: plugin.reuses, index })
+    : `import plugin${index} from ${quoted({ text: plugin.specifier })};\n`;
+};
+
 export const checksProjectionText = (request: {
   readonly kind: ProjectionKind;
   readonly pluginImport: string;
@@ -166,9 +193,7 @@ export const checksProjectionText = (request: {
   readonly answered: readonly AnsweredFile[];
 }): string => {
   const plugins = request.plugins ?? [];
-  const imports = plugins.map(
-    ({ specifier }, index) => `import plugin${index} from ${quoted({ text: specifier })};\n`,
-  );
+  const imports = plugins.map((plugin, index) => pluginImportText({ plugin, index }));
   const blocks = [
     checksBlock({ kind: request.kind, checks: request.checks, plugins }),
     ...answeredGroupsOf(request).map((group) => answeredBlock({ group, checks: request.checks })),

@@ -6,7 +6,8 @@
   },
   "settings": {
     "pluginNamespace": "hone",
-    "pluginModule": "eslint-plugin.ts",
+    "pluginModule": "class-authoring.ts",
     "rule": "no-class-authoring"
-  }
+  },
+  "moduleScope": "shared"
 }

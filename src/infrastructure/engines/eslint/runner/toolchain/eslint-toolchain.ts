@@ -17,6 +17,7 @@ import {
   loadedPeer,
   type PeerToolchain,
 } from "../../../protocol/toolchain/toolchain-requirement.ts";
+import type { ReusedRulePort } from "../pieces/reused-rule-port.ts";
 import {
   createEslintOn,
   type EslintModule,
@@ -24,16 +25,19 @@ import {
   type TypescriptParser,
 } from "./eslint-instance.ts";
 import type { EslintMajorBoundary } from "./eslint-major-boundary.ts";
+import { createReusedRulePort } from "./reused-rules.ts";
 
 export type TypescriptEslintPluginModule = {
-  readonly default: Pick<typeof typescriptEslintPlugin, "meta">;
+  readonly default: Pick<typeof typescriptEslintPlugin, "meta"> & {
+    readonly rules: Readonly<Record<string, unknown>>;
+  };
 };
 
-export type TypescriptEslintRule =
-  (typeof typescriptEslintPlugin)["rules"][keyof (typeof typescriptEslintPlugin)["rules"]];
+export type EslintRulesModule = { readonly builtinRules: ReadonlyMap<string, unknown> };
 
 export type EslintToolchainModules = {
   readonly eslint: () => Promise<EslintModule>;
+  readonly eslintRules: () => Promise<EslintRulesModule>;
   readonly typescriptParser: () => Promise<TypescriptParser>;
   readonly typescriptEslintPlugin: () => Promise<TypescriptEslintPluginModule>;
 };
@@ -44,9 +48,27 @@ type ToolchainLoad<T> = Promise<Result<T, RunnerFailure>>;
 
 export const defaultEslintToolchainModules: EslintToolchainModules = {
   eslint: () => import("eslint"),
+  eslintRules: () => import("eslint/use-at-your-own-risk"),
   typescriptParser: () => import("@typescript-eslint/parser"),
   typescriptEslintPlugin: () => import("@typescript-eslint/eslint-plugin"),
 };
+
+export const createReusedRules = (request: {
+  readonly eslintRules: EslintRulesModule;
+  readonly typescriptEslintPlugin: TypescriptEslintPluginModule;
+}): ReusedRulePort =>
+  createReusedRulePort({
+    eslint: request.eslintRules.builtinRules,
+    "typescript-eslint": new Map(Object.entries(request.typescriptEslintPlugin.default.rules)),
+  });
+
+export const readInstalledReusedRules = (
+  modules: Pick<EslintToolchainModules, "eslintRules" | "typescriptEslintPlugin">,
+): Promise<ReusedRulePort> =>
+  Promise.all([modules.eslintRules(), modules.typescriptEslintPlugin()]).then(
+    ([eslintRules, typescriptEslintPlugin]) =>
+      createReusedRules({ eslintRules, typescriptEslintPlugin }),
+  );
 
 const boundaryModuleSchema = z.object({
   eslintBoundary: z.object({
@@ -107,10 +129,15 @@ const failedWith = (request: {
   error: gatheredPeerFailure({ failures: request.failures }),
 });
 
-type BoundEslint = { readonly module: EslintModule; readonly boundary: EslintMajorBoundary };
+type BoundEslint = {
+  readonly module: EslintModule;
+  readonly rules: EslintRulesModule;
+  readonly boundary: EslintMajorBoundary;
+};
 
 const boundEslintOf = async (request: {
   readonly loaded: Result<EslintModule, RunnerFailure>;
+  readonly loadRules: EslintToolchainModules["eslintRules"];
 }): Promise<Result<BoundEslint, RunnerFailure>> => {
   if (request.loaded.outcome === "failed") {
     return request.loaded;
@@ -118,7 +145,10 @@ const boundEslintOf = async (request: {
   const module = request.loaded.value;
   const boundary = await eslintBoundaryFor({ version: module.ESLint.version });
   return boundary.outcome === "ok"
-    ? { outcome: "ok", value: { module, boundary: boundary.value } }
+    ? {
+        outcome: "ok",
+        value: { module, rules: await request.loadRules(), boundary: boundary.value },
+      }
     : { outcome: "failed", error: { kind: "tool-failed", detail: boundary.error } };
 };
 
@@ -157,6 +187,10 @@ const toolchainOf = (request: {
         boundary: request.eslint.value.boundary,
       }),
       typescriptParser: request.typescriptParser.value,
+      reusedRules: createReusedRules({
+        eslintRules: request.eslint.value.rules,
+        typescriptEslintPlugin: request.typescriptEslintPlugin.value,
+      }),
     },
   };
 };
@@ -169,7 +203,7 @@ export const loadEslintToolchain = (request: {
     location: request.peers.location,
     load: request.peers.modules.eslint,
     versionOf: (module) => module.ESLint.version,
-  }).then((loaded) => boundEslintOf({ loaded }));
+  }).then((loaded) => boundEslintOf({ loaded, loadRules: request.peers.modules.eslintRules }));
   const typescriptParser = loadedPeer({
     requirement: TYPESCRIPT_ESLINT_PARSER_REQUIREMENT,
     location: request.peers.location,

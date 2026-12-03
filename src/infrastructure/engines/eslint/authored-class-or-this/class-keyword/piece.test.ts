@@ -8,18 +8,20 @@ import { eslintPieceSettingsSchema } from "../../../protocol/plugin-settings/esl
 import classKeyword from "./piece.json" with { type: "json" };
 
 describe("authored class ESLint declarations", () => {
-  it("names the class authoring rule", () => {
-    expect(eslintPieceSettingsSchema.safeParse(classKeyword.settings)).toEqual({
+  it("names the class authoring rule in Hone's shared plugin rules", () => {
+    const settings = eslintPieceSettingsSchema.safeParse(classKeyword.settings);
+
+    expect(settings).toEqual({
       success: true,
       data: {
         pluginNamespace: "hone",
-        pluginModule: "eslint-plugin.ts",
+        pluginModule: "class-authoring.ts",
         rule: "no-class-authoring",
       },
     });
   });
 
-  it("reuses the class plugin for the check for classes with only static members", () => {
+  it("reuses typescript-eslint's rule for the check for classes with only static members", () => {
     const path = createDefaultPathPort({});
     const installRoot = path.join({ segments: [import.meta.dirname, "../../../../../../"] });
     const piece = readNamedPiece({
@@ -32,12 +34,11 @@ describe("authored class ESLint declarations", () => {
       check: catalogueNameOf("static-members-only"),
     });
     assert(piece.outcome === "ok");
-    expect(piece.value.pieceRoot).toBe(import.meta.dirname);
     expect(eslintPieceSettingsSchema.safeParse(piece.value.settings)).toEqual({
       success: true,
       data: {
         pluginNamespace: "hone",
-        pluginModule: "eslint-plugin.ts",
+        reuses: "typescript-eslint",
         rule: "no-extraneous-class",
       },
     });
