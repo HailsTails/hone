@@ -1255,7 +1255,7 @@ describe("upgradeProof", () => {
     });
   });
 
-  it("undoes what it wrote and stops at a record command that fails, running no later step and no check", async () => {
+  it("undoes what it wrote and stops at a record command that fails, running no later record command and no check", async () => {
     const undo = vi.fn<ProofEffects["undo"]>().mockReturnValue([]);
     const versionTwo = vi.fn<ProofRuns["versionTwo"]>();
     const recordDebt = vi.fn<RecordCommands["recordDebt"]>().mockResolvedValue({
