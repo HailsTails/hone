@@ -72,6 +72,23 @@ describe("conventionsOf", () => {
     });
   });
 
+  it("leaves out the default integration suffix when the test suffixes already name it", () => {
+    const document = { layers: {}, testFiles: { suffixes: ["test", "integration"], folders: [] } };
+
+    const reading = conventionsOf({ document });
+
+    expect(reading).toEqual({
+      outcome: "ok",
+      value: {
+        conventions: {
+          ...DEFAULT_CONVENTIONS,
+          testFiles: { suffixes: ["test", "integration"], folders: [], integrationSuffixes: [] },
+        },
+        declared: ["testFiles"],
+      },
+    });
+  });
+
   it("reads an empty integration suffix list as every test being a unit test", () => {
     const document = {
       layers: {},

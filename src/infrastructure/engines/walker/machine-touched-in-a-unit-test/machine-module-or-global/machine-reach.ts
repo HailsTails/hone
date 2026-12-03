@@ -35,11 +35,11 @@ const MACHINE_GLOBALS: ReadonlySet<string> = new Set([
 ]);
 const GLOBAL_RECEIVERS: ReadonlySet<string> = new Set(["globalThis", "window", "self"]);
 
-type DeclarationsOf = (node: SyntaxNode) => readonly SyntaxNode[];
+type ReadDeclarations = (node: SyntaxNode) => readonly SyntaxNode[];
 type SiteRequest = {
   readonly syntaxApi: SyntaxApi;
   readonly node: SyntaxNode;
-  readonly declarationsOf: DeclarationsOf;
+  readonly readDeclarations: ReadDeclarations;
 };
 type MachineSite =
   | { readonly kind: "import"; readonly specifier: string; readonly node: SyntaxNode }
@@ -65,8 +65,14 @@ const isTypeOnlyImport = (request: {
   );
 };
 
-const loadedSpecifier = (request: SiteRequest): SyntaxNode | undefined => {
-  const { syntaxApi, node, declarationsOf } = request;
+const isModuleMockArgument = (request: {
+  readonly syntaxApi: SyntaxApi;
+  readonly node: SyntaxNode;
+}): boolean =>
+  mapNodeToModuleMock({ syntaxApi: request.syntaxApi, node: request.node.parent }) !== undefined;
+
+const mapNodeToLoadedSpecifier = (request: SiteRequest): SyntaxNode | undefined => {
+  const { syntaxApi, node, readDeclarations } = request;
   if (syntaxApi.isImportDeclaration(node))
     return isTypeOnlyImport(request) ? undefined : node.moduleSpecifier;
   if (syntaxApi.isImportEqualsDeclaration(node))
@@ -76,19 +82,20 @@ const loadedSpecifier = (request: SiteRequest): SyntaxNode | undefined => {
   if (!syntaxApi.isCallExpression(node)) return undefined;
   const callee = node.expression;
   const loads =
-    callee.kind === syntaxApi.SyntaxKind.ImportKeyword ||
+    (callee.kind === syntaxApi.SyntaxKind.ImportKeyword &&
+      !isModuleMockArgument({ syntaxApi, node })) ||
     (syntaxApi.isIdentifier(callee) &&
       callee.text === "require" &&
-      declarationsOf(callee).length === 0);
+      readDeclarations(callee).length === 0);
   return loads ? node.arguments[0] : undefined;
 };
 
-const globalReference = (request: SiteRequest): SyntaxNode | undefined => {
-  const { syntaxApi, node, declarationsOf } = request;
+const mapNodeToGlobalCall = (request: SiteRequest): SyntaxNode | undefined => {
+  const { syntaxApi, node, readDeclarations } = request;
   if (!syntaxApi.isCallExpression(node) && !syntaxApi.isNewExpression(node)) return undefined;
   const callee = node.expression;
   if (syntaxApi.isIdentifier(callee))
-    return MACHINE_GLOBALS.has(callee.text) && declarationsOf(callee).length === 0
+    return MACHINE_GLOBALS.has(callee.text) && readDeclarations(callee).length === 0
       ? node
       : undefined;
   if (!syntaxApi.isPropertyAccessExpression(callee)) return undefined;
@@ -96,20 +103,23 @@ const globalReference = (request: SiteRequest): SyntaxNode | undefined => {
   return MACHINE_GLOBALS.has(callee.name.text) &&
     syntaxApi.isIdentifier(receiver) &&
     GLOBAL_RECEIVERS.has(receiver.text) &&
-    declarationsOf(receiver).length === 0
+    readDeclarations(receiver).length === 0
     ? node
     : undefined;
 };
 
-const machineSite = (request: SiteRequest): MachineSite | undefined => {
-  const specifier = loadedSpecifier(request);
+const mapNodeToMachineSite = (request: SiteRequest): MachineSite | undefined => {
+  const specifier = mapNodeToLoadedSpecifier(request);
   if (specifier !== undefined)
     return request.syntaxApi.isStringLiteralLike(specifier)
       ? { kind: "import", specifier: specifier.text, node: request.node }
       : undefined;
-  const reference = globalReference(request);
+  const reference = mapNodeToGlobalCall(request);
   return reference === undefined ? undefined : { kind: "global", node: reference };
 };
+
+const mapSpecifierToModuleName = (specifier: string): string =>
+  specifier.startsWith(NODE_SCHEME) ? specifier.slice(NODE_SCHEME.length) : specifier;
 
 const isMachineBuiltIn = (specifier: string): boolean => {
   if (specifier.startsWith(NODE_SCHEME)) {
@@ -128,32 +138,44 @@ const isMachinePackage = (request: {
       request.specifier === packageName || request.specifier.startsWith(`${packageName}/`),
   );
 
-const reachingChecks = (request: {
+const mapSiteToReachingChecks = (request: {
   readonly site: MachineSite;
   readonly checks: readonly MachineCheck[];
   readonly mocked: ReadonlySet<string>;
 }): readonly MachineCheck[] => {
   const { site } = request;
   if (site.kind === "global") return request.checks;
-  if (request.mocked.has(site.specifier)) return [];
+  if (request.mocked.has(mapSpecifierToModuleName(site.specifier))) return [];
   if (isMachineBuiltIn(site.specifier)) return request.checks;
   return request.checks.filter(({ packages }) =>
     isMachinePackage({ specifier: site.specifier, packages }),
   );
 };
 
-const mockedSpecifier = (request: {
+const mapMockTargetToSpecifier = (request: {
+  readonly syntaxApi: SyntaxApi;
+  readonly target: SyntaxNode;
+}): SyntaxNode | undefined => {
+  const { syntaxApi, target } = request;
+  return syntaxApi.isCallExpression(target) &&
+    target.expression.kind === syntaxApi.SyntaxKind.ImportKeyword
+    ? target.arguments[0]
+    : target;
+};
+
+const mapNodeToMockedModuleName = (request: {
   readonly syntaxApi: SyntaxApi;
   readonly node: SyntaxNode;
 }): string | undefined => {
-  const mock = mapNodeToModuleMock(request);
-  const [target] = mock?.arguments ?? [];
-  return target !== undefined && request.syntaxApi.isStringLiteralLike(target)
-    ? target.text
+  const [target] = mapNodeToModuleMock(request)?.arguments ?? [];
+  if (target === undefined) return undefined;
+  const specifier = mapMockTargetToSpecifier({ syntaxApi: request.syntaxApi, target });
+  return specifier !== undefined && request.syntaxApi.isStringLiteralLike(specifier)
+    ? mapSpecifierToModuleName(specifier.text)
     : undefined;
 };
 
-const machineChecks = (request: {
+const createMachineChecks = (request: {
   readonly bindings: readonly CheckBinding[];
 }): Result<readonly MachineCheck[], PieceFailure> =>
   gatheredOutcomes({
@@ -169,7 +191,7 @@ const machineChecks = (request: {
 
 export const check: WalkerPiece = {
   prepare: ({ bindings, repository, syntaxApi }) => {
-    const settled = machineChecks({ bindings });
+    const settled = createMachineChecks({ bindings });
     if (settled.outcome === "failed") return settled;
     const checks = settled.value;
     return {
@@ -187,25 +209,27 @@ export const check: WalkerPiece = {
             value: {
               kind: "syntax",
               begin: ({ sourceFile, anchorAt }) => {
-                const declarationsOf = sourceValueLookupOf({ syntaxApi, sourceFile });
+                const readDeclarations = sourceValueLookupOf({ syntaxApi, sourceFile });
                 const sites: MachineSite[] = [];
                 const mocked = new Set<string>();
                 return {
                   enter: ({ node }) => {
-                    const specifier = mockedSpecifier({ syntaxApi, node });
-                    if (specifier !== undefined) mocked.add(specifier);
-                    const site = machineSite({ syntaxApi, node, declarationsOf });
+                    const mockedName = mapNodeToMockedModuleName({ syntaxApi, node });
+                    if (mockedName !== undefined) mocked.add(mockedName);
+                    const site = mapNodeToMachineSite({ syntaxApi, node, readDeclarations });
                     if (site !== undefined) sites.push(site);
                   },
                   finish: () =>
                     sites.flatMap((site): readonly PieceHit[] => {
                       const anchor = anchorAt({ position: site.node.getStart(sourceFile) });
                       const snippet = joinSnippetLines(site.node.getText(sourceFile));
-                      return reachingChecks({ site, checks, mocked }).map(({ binding }) => ({
-                        check: binding.address,
-                        anchor,
-                        snippet,
-                      }));
+                      return mapSiteToReachingChecks({ site, checks, mocked }).map(
+                        ({ binding }) => ({
+                          check: binding.address,
+                          anchor,
+                          snippet,
+                        }),
+                      );
                     }),
                 };
               },

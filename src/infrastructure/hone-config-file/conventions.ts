@@ -46,12 +46,10 @@ const testFilesWireSchema = z
   .strictObject({
     suffixes: z.tuple([firstTestFileSuffixSchema], testFileSuffixSchema),
     folders: z.array(namePartSchema({ refusal: "a test folder is one folder name, not a path" })),
-    integrationSuffixes: z
-      .array(testFileSuffixSchema)
-      .default([...DEFAULT_CONVENTIONS.testFiles.integrationSuffixes]),
+    integrationSuffixes: z.array(testFileSuffixSchema).optional(),
   })
   .superRefine((testFiles, context) => {
-    testFiles.integrationSuffixes
+    (testFiles.integrationSuffixes ?? [])
       .filter((suffix) => testFiles.suffixes.includes(suffix))
       .forEach((suffix) => {
         context.addIssue({
@@ -61,6 +59,15 @@ const testFilesWireSchema = z
         });
       });
   })
+  .transform((testFiles): TestFiles => ({
+    suffixes: testFiles.suffixes,
+    folders: testFiles.folders,
+    integrationSuffixes:
+      testFiles.integrationSuffixes ??
+      DEFAULT_CONVENTIONS.testFiles.integrationSuffixes.filter(
+        (suffix) => !testFiles.suffixes.includes(suffix),
+      ),
+  }))
   .optional();
 
 const layerFolderSchema = brandedRepoPathSchema({

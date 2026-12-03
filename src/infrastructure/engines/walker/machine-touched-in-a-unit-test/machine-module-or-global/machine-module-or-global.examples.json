@@ -17,6 +17,12 @@
       "fileName": "src/order.spec.ts",
       "source": "await fetch(\"https://example.com\");\nnew WebSocket(\"wss://example.com\");\nglobalThis.fetch(\"https://example.com\");",
       "expectedLines": [1, 2, 3]
+    },
+    {
+      "name": "globals through window and self, and the SQLite module",
+      "fileName": "src/order.test.ts",
+      "source": "window.fetch(\"https://example.com\");\nnew self.EventSource(\"/events\");\nnew XMLHttpRequest();\nimport { DatabaseSync } from \"node:sqlite\";",
+      "expectedLines": [1, 2, 3, 4]
     }
   ],
   "allow": [
@@ -36,6 +42,18 @@
       "name": "type-only imports",
       "fileName": "src/order.test.ts",
       "source": "import type { Stats } from \"node:fs\";\nimport { type ChildProcess } from \"node:child_process\";",
+      "expectedLines": []
+    },
+    {
+      "name": "a module mocked through import() or under the other spelling",
+      "fileName": "src/order.test.ts",
+      "source": "import { readFileSync } from \"node:fs\";\nimport { spawnSync } from \"child_process\";\nvi.mock(import(\"node:fs\"));\nvi.mock(\"node:child_process\");",
+      "expectedLines": []
+    },
+    {
+      "name": "a re-export, a local require and the bare sqlite name",
+      "fileName": "src/order.test.ts",
+      "source": "export { readFileSync } from \"node:fs\";\nconst require = createLoader();\nrequire(\"fs\");\nimport { open } from \"sqlite\";",
       "expectedLines": []
     },
     {
