@@ -17,6 +17,8 @@ export type ExecutionStdout = "captured" | "passed-through";
 
 export type ExecutionReplyPipe = "none" | "opened";
 
+export type ExecutionLaunch = "direct" | "command-shim";
+
 type NoChannelOutput = Readonly<Record<never, never>>;
 
 type StdoutExit<Stdout extends ExecutionStdout> = Stdout extends "captured"
@@ -65,6 +67,7 @@ export type ExecutionPolicy<
   ReplyPipe extends ExecutionReplyPipe,
 > = {
   readonly executable: string;
+  readonly launch: ExecutionLaunch;
   readonly environment: (request: {
     readonly ambient: ExecutionEnvironment;
   }) => ExecutionEnvironment;
@@ -76,6 +79,7 @@ export type ExecutionPolicy<
 
 type ExecutionSpawnRequest<Stdout extends ExecutionStdout, ReplyPipe extends ExecutionReplyPipe> = {
   readonly executable: string;
+  readonly launch: ExecutionLaunch;
   readonly arguments: readonly string[];
   readonly cwd?: AbsolutePath;
   readonly input?: string;
@@ -228,8 +232,19 @@ const createStdio = (request: {
   return request.replyPipe === "opened" ? openReplyPipe({ standardStreams }) : [...standardStreams];
 };
 
+const COMMAND_SHIM_SHELL_PLATFORM: NodeJS.Platform = "win32";
+
+const mapLaunchToShell = (request: {
+  readonly launch: ExecutionLaunch;
+  readonly platform: NodeJS.Platform;
+}): boolean =>
+  request.launch === "command-shim" && request.platform === COMMAND_SHIM_SHELL_PLATFORM;
+
 export const createExecutionSpawn =
-  (options: { readonly spawnProvider: ExecutionSpawnProvider }): ExecutionSpawner =>
+  (options: {
+    readonly spawnProvider: ExecutionSpawnProvider;
+    readonly platform: NodeJS.Platform;
+  }): ExecutionSpawner =>
   (request) => {
     try {
       return nativeOutcome({
@@ -243,6 +258,7 @@ export const createExecutionSpawn =
             env: request.environment,
             stdio: createStdio(request),
             windowsHide: true,
+            shell: mapLaunchToShell({ launch: request.launch, platform: options.platform }),
             timeout: request.timeoutMilliseconds,
             killSignal: "SIGKILL",
             maxBuffer: request.maximumOutputBytes,
@@ -283,8 +299,15 @@ const bindPolicy = <Stdout extends ExecutionStdout, ReplyPipe extends ExecutionR
         detail: z.prettifyError(parsedAmbient.error),
       });
     }
-    const { executable, environment, timeoutMilliseconds, maximumOutputBytes, stdout, replyPipe } =
-      options.policy;
+    const {
+      executable,
+      launch,
+      environment,
+      timeoutMilliseconds,
+      maximumOutputBytes,
+      stdout,
+      replyPipe,
+    } = options.policy;
     const parsedPolicy = policySchema.safeParse({
       executable,
       environment: environment({ ambient: parsedAmbient.data }),
@@ -294,7 +317,7 @@ const bindPolicy = <Stdout extends ExecutionStdout, ReplyPipe extends ExecutionR
     return parsedPolicy.success
       ? {
           outcome: "ok",
-          value: { ...parsedPolicy.data, stdout, replyPipe },
+          value: { ...parsedPolicy.data, launch, stdout, replyPipe },
         }
       : failedExecution({
           ...EMPTY_DIAGNOSTICS,
@@ -343,6 +366,7 @@ export const createDefaultExecutionPort = <
     spawn: createExecutionSpawn({
       spawnProvider: (request) =>
         spawnSync(request.command, [...request.commandArguments], request.options),
+      platform: process.platform,
     }),
     policy: options.policy,
     ambientEnvironment: { ...process.env },

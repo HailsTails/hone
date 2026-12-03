@@ -1070,8 +1070,9 @@ describe("createGitExecutionPolicy", () => {
       ambient: { GIT_DIR: "/elsewhere/.git", GIT_INDEX_FILE: "/elsewhere/index", PATH: "/usr/bin" },
     });
 
-    expect({ executable: policy.executable, environment }).toEqual({
+    expect({ executable: policy.executable, launch: policy.launch, environment }).toEqual({
       executable: "git",
+      launch: "direct",
       environment: { PATH: "/usr/bin", GIT_INDEX_FILE: "/repo/.git/speed-index" },
     });
   });

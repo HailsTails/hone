@@ -5,6 +5,7 @@ const executable = process.execPath;
 const execution = createDefaultExecutionPort({
   policy: {
     executable,
+    launch: "direct",
     environment: ({ ambient }) => ambient,
     timeoutMilliseconds: undefined,
     maximumOutputBytes: 64 * 1024 * 1024,

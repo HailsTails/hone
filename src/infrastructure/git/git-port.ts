@@ -72,6 +72,7 @@ export const createEnvironmentOutsideRepository = (request: {
 
 const GIT_EXECUTION_POLICY: ExecutionPolicy<"captured", "none"> = {
   executable: "git",
+  launch: "direct",
   environment: ({ ambient }) => createEnvironmentOutsideRepository({ ambientEnvironment: ambient }),
   timeoutMilliseconds: undefined,
   maximumOutputBytes: LARGEST_GIT_OUTPUT_BYTES,
