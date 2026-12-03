@@ -9,14 +9,6 @@ import { readRepositoryImports } from "./source-imports.ts";
 const ESLINT_MAJOR_IMPORTS = [
   {
     boundary: "no ESLint major",
-    file: "src/infrastructure/engines/eslint/runner/toolchain/reused-eslint-rules.ts",
-    specifier: "eslint/use-at-your-own-risk",
-    kind: "import",
-    form: "value",
-    names: ["builtinRules"],
-  },
-  {
-    boundary: "no ESLint major",
     file: "src/infrastructure/engines/eslint/runner/toolchain/eslint-9/eslint-9-engine.ts",
     specifier: "eslint-9",
     kind: "import",
@@ -54,6 +46,14 @@ const ESLINT_MAJOR_IMPORTS = [
     kind: "load",
     form: "dynamic",
     names: [],
+  },
+  {
+    boundary: "no ESLint major",
+    file: "src/infrastructure/engines/eslint/runner/toolchain/reused-eslint-rules.ts",
+    specifier: "eslint/use-at-your-own-risk",
+    kind: "import",
+    form: "value",
+    names: ["builtinRules"],
   },
 ];
 

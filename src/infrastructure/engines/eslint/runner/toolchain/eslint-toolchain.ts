@@ -25,6 +25,7 @@ import {
   type TypescriptParser,
 } from "./eslint-instance.ts";
 import type { EslintMajorBoundary } from "./eslint-major-boundary.ts";
+import type { ReusedRulesPlugin } from "./reused-rules-plugin.ts";
 import { createReusedRulePort } from "./reused-rules.ts";
 
 export type TypescriptEslintPluginModule = {
@@ -33,11 +34,9 @@ export type TypescriptEslintPluginModule = {
   };
 };
 
-export type EslintRulesModule = { readonly builtinRules: ReadonlyMap<string, unknown> };
-
 export type EslintToolchainModules = {
   readonly eslint: () => Promise<EslintModule>;
-  readonly eslintRules: () => Promise<EslintRulesModule>;
+  readonly eslintRules: () => Promise<ReusedRulesPlugin>;
   readonly typescriptParser: () => Promise<TypescriptParser>;
   readonly typescriptEslintPlugin: () => Promise<TypescriptEslintPluginModule>;
 };
@@ -48,17 +47,17 @@ type ToolchainLoad<T> = Promise<Result<T, RunnerFailure>>;
 
 export const defaultEslintToolchainModules: EslintToolchainModules = {
   eslint: () => import("eslint"),
-  eslintRules: () => import("eslint/use-at-your-own-risk"),
+  eslintRules: () => import("./reused-eslint-rules.ts").then((module) => module.reusedEslintRules),
   typescriptParser: () => import("@typescript-eslint/parser"),
   typescriptEslintPlugin: () => import("@typescript-eslint/eslint-plugin"),
 };
 
 export const createReusedRules = (request: {
-  readonly eslintRules: EslintRulesModule;
+  readonly eslintRules: ReusedRulesPlugin;
   readonly typescriptEslintPlugin: TypescriptEslintPluginModule;
 }): ReusedRulePort =>
   createReusedRulePort({
-    eslint: request.eslintRules.builtinRules,
+    eslint: new Map(Object.entries(request.eslintRules.rules)),
     "typescript-eslint": new Map(Object.entries(request.typescriptEslintPlugin.default.rules)),
   });
 
@@ -131,7 +130,7 @@ const failedWith = (request: {
 
 type BoundEslint = {
   readonly module: EslintModule;
-  readonly rules: EslintRulesModule;
+  readonly rules: ReusedRulesPlugin;
   readonly boundary: EslintMajorBoundary;
 };
 

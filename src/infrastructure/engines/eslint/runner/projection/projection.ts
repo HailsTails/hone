@@ -109,7 +109,7 @@ export const createReusedRulesImport = (request: {
     : pluginImportOf({
         ...request,
         pieceRoot: request.installRoot,
-        pluginModule: `src/reused-rules/${request.reuses}.ts`,
+        pluginModule: `src/reused-${request.reuses}-rules.ts`,
       });
 
 export const projectionState = (request: {

@@ -24,7 +24,7 @@ export const ESLINT_9_VERSION = eslint9.ESLint.version;
 export const eslint9ToolchainModules: EslintToolchainModules = {
   ...defaultEslintToolchainModules,
   eslint: () => Promise.resolve(eslint9),
-  eslintRules: () => Promise.resolve({ builtinRules }),
+  eslintRules: () => Promise.resolve({ rules: Object.fromEntries(builtinRules) }),
 };
 
 type ConformanceRow = {

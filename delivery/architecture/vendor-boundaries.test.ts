@@ -21,6 +21,12 @@ describe("VENDOR_BOUNDARIES", () => {
     },
     { boundary: "core", file: "src/run/a.ts", specifier: "../walker.ts", form: "value" },
     {
+      boundary: "core",
+      file: "src/run/a.ts",
+      specifier: "../reused-typescript-eslint-rules.ts",
+      form: "value",
+    },
+    {
       boundary: "outside mechanisms",
       file: "hone.eslint.d.mts",
       specifier: "eslint",
@@ -102,6 +108,12 @@ describe("VENDOR_BOUNDARIES", () => {
       boundary: "inline config parser",
       file: "src/infrastructure/engines/eslint/runner/native-exceptions/inline-config-parser.ts",
       specifier: "@eslint/plugin-kit",
+      form: "dynamic",
+    },
+    {
+      boundary: "ESLint toolchain",
+      file: "src/infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.ts",
+      specifier: "eslint/use-at-your-own-risk",
       form: "dynamic",
     },
     {

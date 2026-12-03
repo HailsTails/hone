@@ -60,7 +60,7 @@ export const VENDOR_BOUNDARIES: readonly ImportBoundary[] = [
     holds: [/^src\//],
     leavesOut: [
       TEST_FILE,
-      /^src\/(?:walker|eslint-plugin|rule-set|testing)\.ts$/,
+      /^src\/(?:walker|eslint-plugin|reused-eslint-rules|reused-typescript-eslint-rules|rule-set|testing)\.ts$/,
       MECHANISM,
       /^src\/infrastructure\/content-files\/rule-sets\/(?:probe|team)-rule-set\//,
     ],
@@ -68,7 +68,7 @@ export const VENDOR_BOUNDARIES: readonly ImportBoundary[] = [
       {
         kind: "relative-reach",
         reach:
-          /^src\/(?!(?:eslint-plugin|rule-set|testing|walker)\.ts$|infrastructure\/engines\/(?:walker|eslint\/[^/]+)\/)/,
+          /^src\/(?!(?:eslint-plugin|reused-eslint-rules|reused-typescript-eslint-rules|rule-set|testing|walker)\.ts$|infrastructure\/engines\/(?:walker|eslint\/[^/]+)\/)/,
       },
       PACKAGE_OR_COMPUTED_IMPORT,
     ],
@@ -183,6 +183,7 @@ export const VENDOR_BOUNDARIES: readonly ImportBoundary[] = [
         specifier: /^`\.\/\$\{folder\}\/eslint-\$\{major\}-boundary\.ts`$/,
         forms: ["dynamic"],
       },
+      { kind: "specifier", specifier: /^\.\/reused-eslint-rules\.ts$/, forms: ["dynamic"] },
       {
         kind: "specifier",
         specifier: /^@typescript-eslint\/eslint-plugin$/,
@@ -190,7 +191,7 @@ export const VENDOR_BOUNDARIES: readonly ImportBoundary[] = [
       },
       {
         kind: "specifier",
-        specifier: /^(?:eslint|eslint\/use-at-your-own-risk|@typescript-eslint\/parser)$/,
+        specifier: /^(?:eslint|@typescript-eslint\/parser)$/,
         forms: ["dynamic"],
       },
     ],

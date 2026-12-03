@@ -88,9 +88,7 @@ const KNOWN_FILES = [
   },
   {
     boundary: "ESLint pieces",
-    files: expect.arrayContaining([
-      "src/infrastructure/engines/eslint/authored-class-or-this/class-keyword/eslint-plugin.ts",
-    ]),
+    files: [],
   },
   {
     boundary: "tests",
