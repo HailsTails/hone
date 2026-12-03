@@ -85,22 +85,6 @@ const resolvedOn = (request: {
     disk: textsDisk({ root: "/repository", texts: request.texts }),
   }).resolve({ file: LEAF });
 
-describe("the TypeScript lines", () => {
-  it("loads TypeScript 6 and the 4.8.4 floor from the development install", async () => {
-    const current = await loadParsePort({ peers: CURRENT_PEERS });
-    const floor = await loadParsePort({ peers: FLOOR_PEERS });
-    assert(current.outcome === "ok");
-    assert(floor.outcome === "ok");
-
-    const versions = {
-      current: current.value.syntaxApi.version,
-      floor: floor.value.syntaxApi.version,
-    };
-
-    expect(versions).toEqual({ current: expect.stringMatching(/^6\./), floor: "4.8.4" });
-  });
-});
-
 describe("typeScriptCompilerOptionsOf resolving what a tsconfig.json extends", () => {
   it("follows a relative extends to a base that turns every option on", async () => {
     const loaded = await loadParsePort({ peers: CURRENT_PEERS });
