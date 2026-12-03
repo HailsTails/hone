@@ -6,7 +6,7 @@ import {
   createDefaultFileTextPort,
 } from "../../src/infrastructure/node/file-system/file-system-port.ts";
 import { createTemporaryDirectoryOutside } from "../../src/infrastructure/node/file-system/temporary-directory-port.ts";
-import { createPackageManifestPort } from "../../src/infrastructure/node/modules/package-manifest-port.ts";
+import { createDefaultPackageManifestPort } from "../../src/infrastructure/node/modules/package-manifest-port.ts";
 import { createDefaultPathPort } from "../../src/infrastructure/node/path-port.ts";
 import { createDefaultExecutionPort } from "../../src/infrastructure/node/process/execution-port.ts";
 import { createDefaultProcessPort } from "../../src/infrastructure/node/process/process-port.ts";
@@ -83,7 +83,7 @@ const ports: SpeedBaselinePorts = {
     allocateOutside: createTemporaryDirectoryOutside,
   }),
   directories: createDirectoryRemovalPort({ tree: createDefaultDirectoryTreePort({}) }),
-  resolutions: createPackageManifestPort({ path }),
+  resolutions: createDefaultPackageManifestPort({ path }),
   checks: createHoneCheckPort({
     createExecution: createSampleExecutionPort,
     cpuTimeReportUrl: new URL("./cpu-time-report.ts", import.meta.url).href,
