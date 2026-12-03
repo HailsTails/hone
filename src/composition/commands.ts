@@ -25,7 +25,7 @@ import {
   parseSplitRecordsArguments,
 } from "../infrastructure/command-line/arguments/command-arguments.ts";
 import { projectCommandOf } from "../infrastructure/command-line/arguments/tool-invocations.ts";
-import { installRootOf } from "../infrastructure/command-line/installation/install-root.ts";
+import { mapEntryToInstallRoot } from "../infrastructure/command-line/installation/install-root.ts";
 import {
   type CommandOutcome,
   projectCommandOutcome,
@@ -145,7 +145,11 @@ export const SPLIT_RECORDS: ToolCommand<
           path,
           fileText,
           repoRoot: repoRoot.value,
-          installRoot: installRootOf({ path, moduleUrl: command.moduleUrl }),
+          installRoot: mapEntryToInstallRoot({
+            path,
+            moduleUrl: command.moduleUrl,
+            entry: "command",
+          }),
           run: ports.exceptionRepositoryOf({ repoRoot: repoRoot.value }).moveToSplitLayout(),
         }),
       }),

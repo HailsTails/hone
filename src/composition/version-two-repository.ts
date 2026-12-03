@@ -6,7 +6,7 @@ import type { LoadFailure } from "../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
 import type { Result } from "../domain/result.ts";
 import { argumentsInvalid } from "../infrastructure/command-line/arguments/argument-problem.ts";
-import { installRootOf } from "../infrastructure/command-line/installation/install-root.ts";
+import { mapEntryToInstallRoot } from "../infrastructure/command-line/installation/install-root.ts";
 import type { ToolPorts } from "./tool-ports.ts";
 import type { VersionTwoPorts } from "./version-two-stages.ts";
 
@@ -31,7 +31,11 @@ export const repositoryLocatedOf = (request: {
   if (repoRoot.outcome === "failed") {
     return repoRoot;
   }
-  const installRoot = installRootOf({ path: request.path, moduleUrl: request.moduleUrl });
+  const installRoot = mapEntryToInstallRoot({
+    path: request.path,
+    moduleUrl: request.moduleUrl,
+    entry: "command",
+  });
   return installRoot.outcome === "failed"
     ? installRoot
     : { outcome: "ok", value: { repoRoot: repoRoot.value, installRoot: installRoot.value } };

@@ -3,7 +3,6 @@ import type { FileTextPort } from "../../../../application/ports/file-system/fil
 import { gatheredOutcomes, listedOutcome } from "../../../../domain/gathered-outcomes.ts";
 import type { CheckNativeException } from "../../../../domain/runner/check-observations.ts";
 import { createDefaultFileTextPort } from "../../../node/file-system/file-text-port.ts";
-import { installRootOfRunnerEntry } from "../../../node/modules/package-location-port.ts";
 import { createDefaultPathPort } from "../../../node/path-port.ts";
 import type { RunnerFileScope } from "../../protocol/checks/checks-runner-module-schema.ts";
 import type {
@@ -23,8 +22,6 @@ import { listPeerFolders, readRule } from "./selected-rule.ts";
 import { runConfiguredOxlint } from "./toolchain/configured-oxlint.ts";
 import { runOxlint, type RunOxlint } from "./toolchain/oxlint-port.ts";
 import { readOxlintToolchain, type OxlintToolchain } from "./toolchain/oxlint-toolchain.ts";
-
-const installRoot = installRootOfRunnerEntry({ entryFile: import.meta.filename });
 
 const path = createDefaultPathPort({});
 const DISABLE_CONFIGURATION =

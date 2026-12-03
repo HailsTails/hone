@@ -34,21 +34,11 @@ export const createSharedPluginFolderSegments = (request: {
   "plugin-rules",
 ];
 
-const FOLDERS_BETWEEN_INSTALL_ROOT_AND_ENTRY: Readonly<Record<InstallEntry, number>> = {
+export const FOLDERS_BETWEEN_INSTALL_ROOT_AND_ENTRY: Readonly<Record<InstallEntry, number>> = {
   api: 1,
   command: 1,
   runner: [...INSTALL_ENGINES_SEGMENTS, "mechanism", RUNNER_FOLDER].length,
 };
-
-export const installRootAboveEntry = (request: {
-  readonly entryFile: string;
-  readonly entry: InstallEntry;
-  readonly directoryOf: (path: string) => string;
-}): string =>
-  Array.from({ length: FOLDERS_BETWEEN_INSTALL_ROOT_AND_ENTRY[request.entry] + 1 }).reduce<string>(
-    (path) => request.directoryOf(path),
-    request.entryFile,
-  );
 
 export type InstallForm = "package" | "source";
 

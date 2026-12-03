@@ -9,7 +9,7 @@ import type {
   RepoPathOf,
 } from "./application/conformance/conformance-testing-types.ts";
 import { moduleExtensionOf } from "./application/ports/host/module-extension.ts";
-import { installRootOfApiEntry } from "./infrastructure/command-line/installation/install-root.ts";
+import { mapEntryToInstallRoot } from "./infrastructure/command-line/installation/install-root.ts";
 import { createNamedCheckExamplesRepository } from "./infrastructure/content-files/rule-sets/named-check-examples.ts";
 import { namedCheckConformance } from "./infrastructure/engines/protocol/conformance.ts";
 import { createRunnerLoader } from "./infrastructure/engines/protocol/engine-run/engine-run.ts";
@@ -36,7 +36,7 @@ const path = createDefaultPathPort({});
 
 const moduleUrl = import.meta.url;
 
-const installRoot = installRootOfApiEntry({ path, moduleUrl });
+const installRoot = mapEntryToInstallRoot({ path, moduleUrl, entry: "api" });
 const fileText = createDefaultFileTextPort({});
 const modules = createDefaultModuleLoaderPort({});
 const examples = createNamedCheckExamplesRepository({ fileText, path });

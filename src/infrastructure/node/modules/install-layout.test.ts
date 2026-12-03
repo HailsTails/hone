@@ -1,13 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { createPathPort } from "../path-port.ts";
 import {
   createMeasurementEntrySegments,
   createRunnerFolderSegments,
   createSharedPluginFolderSegments,
+  FOLDERS_BETWEEN_INSTALL_ROOT_AND_ENTRY,
   INSTALL_ENGINES_SEGMENTS,
   installFormOf,
-  installRootAboveEntry,
   runnerModuleSegmentsOf,
 } from "./install-layout.ts";
 
@@ -46,31 +45,11 @@ describe("createRunnerFolderSegments", () => {
   });
 });
 
-const posixPath = createPathPort({ flavour: "posix", workingDirectory: () => "/" });
+describe("FOLDERS_BETWEEN_INSTALL_ROOT_AND_ENTRY", () => {
+  it("counts src/ above a command or public entry and src/infrastructure/engines/<mechanism>/runner/ above a runner entry", () => {
+    const folders = FOLDERS_BETWEEN_INSTALL_ROOT_AND_ENTRY;
 
-const directoryOf = (path: string): string => posixPath.directoryOf({ path });
-
-describe("installRootAboveEntry", () => {
-  it("is the folder holding src/ for a command entry under src/", () => {
-    expect(
-      installRootAboveEntry({ entryFile: "/install/src/hone.js", entry: "command", directoryOf }),
-    ).toBe("/install");
-  });
-
-  it("is the folder holding src/ for a public entry under src/", () => {
-    expect(
-      installRootAboveEntry({ entryFile: "/install/src/testing.js", entry: "api", directoryOf }),
-    ).toBe("/install");
-  });
-
-  it("is the folder holding src/ for a runner entry under src/infrastructure/engines/<mechanism>/runner/", () => {
-    expect(
-      installRootAboveEntry({
-        entryFile: "/install/src/infrastructure/engines/eslint/runner/runner.ts",
-        entry: "runner",
-        directoryOf,
-      }),
-    ).toBe("/install");
+    expect(folders).toEqual({ api: 1, command: 1, runner: 5 });
   });
 });
 

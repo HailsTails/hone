@@ -5,7 +5,7 @@ import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { Result } from "../../../domain/result.ts";
 import { parsedJson } from "../../content-files/parsed-json.ts";
-import { installRootOf } from "./install-root.ts";
+import { mapEntryToInstallRoot } from "./install-root.ts";
 import { UNLINKED } from "./package-link.ts";
 import { shownFailureOf } from "./shown-path.ts";
 
@@ -43,7 +43,7 @@ const versionAt = (request: {
   readonly path: PathPort;
   readonly moduleUrl: string;
 }): Result<string, LoadFailure> => {
-  const installRoot = installRootOf(request);
+  const installRoot = mapEntryToInstallRoot({ ...request, entry: "command" });
   if (installRoot.outcome === "failed") {
     return installRoot;
   }

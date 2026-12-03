@@ -2,7 +2,7 @@ import { mapToolCatalogueToEngineChecks } from "./application/run/engines/tool-e
 import type { AbsolutePath } from "./domain/repository/absolute-path-types.ts";
 import type { Result } from "./domain/result.ts";
 import { TOOL_IDENTITY } from "./domain/rule-set/tool-identity.ts";
-import { installRootOfApiEntry } from "./infrastructure/command-line/installation/install-root.ts";
+import { mapEntryToInstallRoot } from "./infrastructure/command-line/installation/install-root.ts";
 import { createBoundCatalogueOf } from "./infrastructure/content-files/symptom-catalogues/bound-catalogue.ts";
 import type { ChecksPlugin } from "./infrastructure/engines/eslint/runner/hone-plugin/checks-plugin.ts";
 import { createPluginAt } from "./infrastructure/engines/eslint/runner/hone-plugin/plugin-build.ts";
@@ -51,7 +51,7 @@ const pluginAt = async (request: {
       });
 };
 
-const installRoot = installRootOfApiEntry({ path, moduleUrl: import.meta.url });
+const installRoot = mapEntryToInstallRoot({ path, moduleUrl: import.meta.url, entry: "api" });
 
 const built: Result<ChecksPlugin, string> =
   installRoot.outcome === "failed"
