@@ -197,6 +197,7 @@ const TEST_BODY_FORMS = {
   "building-an-object-from-entries": "computed-value-in-a-test#test-body",
   "building-an-array-from-a-length": "computed-value-in-a-test#test-body",
   "a-math-call": "computed-value-in-a-test#test-body",
+  "building-an-expected-value-from-a-template": "computed-value-in-a-test#test-body",
   "a-let": "rebinding#test-body",
   "serialising-or-parsing-json": "text-past-its-reader#test-body",
   "a-try-block": "throw-or-catch-in-a-test#try-block",
@@ -206,6 +207,8 @@ const TEST_BODY_FORMS = {
 const ONE_EDITION = { declared: ["1"], default: "1", latest: "1" };
 
 const TWO_EDITIONS = { declared: ["1", "2"], default: "1", latest: "2" };
+
+const TEST_BODY_EDITIONS = { declared: ["1", "2", "3"], default: "1", latest: "3" };
 
 const VERSION_TWO_SELECTED = [
   {
@@ -288,7 +291,7 @@ const VERSION_TWO_SELECTED = [
       forms: TEST_BODY_FORMS,
       checkSettings: {},
     },
-    editions: TWO_EDITIONS,
+    editions: TEST_BODY_EDITIONS,
   },
   {
     position: 6,
@@ -301,7 +304,7 @@ const VERSION_TWO_SELECTED = [
       forms: TEST_BODY_FORMS,
       checkSettings: {},
     },
-    editions: TWO_EDITIONS,
+    editions: TEST_BODY_EDITIONS,
   },
   {
     position: 7,
@@ -314,7 +317,7 @@ const VERSION_TWO_SELECTED = [
       forms: TEST_BODY_FORMS,
       checkSettings: {},
     },
-    editions: TWO_EDITIONS,
+    editions: TEST_BODY_EDITIONS,
   },
   {
     position: 8,
@@ -327,7 +330,7 @@ const VERSION_TWO_SELECTED = [
       forms: TEST_BODY_FORMS,
       checkSettings: {},
     },
-    editions: TWO_EDITIONS,
+    editions: TEST_BODY_EDITIONS,
   },
   {
     position: 9,
@@ -340,7 +343,7 @@ const VERSION_TWO_SELECTED = [
       forms: TEST_BODY_FORMS,
       checkSettings: {},
     },
-    editions: TWO_EDITIONS,
+    editions: TEST_BODY_EDITIONS,
   },
   {
     position: 10,
@@ -353,7 +356,7 @@ const VERSION_TWO_SELECTED = [
       forms: TEST_BODY_FORMS,
       checkSettings: {},
     },
-    editions: TWO_EDITIONS,
+    editions: TEST_BODY_EDITIONS,
   },
 ];
 
@@ -423,7 +426,7 @@ const VERSION_ONE_SELECTION = {
   editions: [
     { address: CLOCK_SOURCES, mechanism: "walker", edition: "1", latest: "2" },
     { address: CAST_EXPRESSIONS, mechanism: "walker", edition: "1", latest: "2" },
-    { address: TEST_BODY_LOGIC, mechanism: "walker", edition: "2", latest: "2" },
+    { address: TEST_BODY_LOGIC, mechanism: "walker", edition: "2", latest: "3" },
   ],
 };
 
