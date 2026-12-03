@@ -230,6 +230,18 @@ const DEBT_ON_BASKET: PlacedRecord = {
   },
 };
 
+const COUNTED_DEBT: PlacedRecord = {
+  place: DEBT_ON_BASKET.place,
+  record: {
+    kind: "debt",
+    symptom: CLAIMED_TYPE,
+    reach: { reaches: "one-check", check: CAST_CHECK },
+    file: MOVED_BASKET,
+    holding: { held: "stated" },
+    findings: 3,
+  },
+};
+
 const CAST_ADDRESS = "claimed-type#cast-expressions";
 
 const MOVED_BASKET_MEASUREMENT: CheckMeasurement = { check: CAST_ADDRESS, file: MOVED_BASKET };
@@ -385,22 +397,11 @@ describe("versionTwoRecordDebtOf, debt the run answers across a rename", () => {
 describe("versionTwoPruneDebtOf, debt the run answers fewer findings with", () => {
   it("recounts the debt against the run's touched set, removing nothing", async () => {
     const input = inputAnsweringAcrossARename();
-    const counted: PlacedRecord = {
-      place: DEBT_ON_BASKET.place,
-      record: {
-        kind: "debt",
-        symptom: CLAIMED_TYPE,
-        reach: { reaches: "one-check", check: CAST_CHECK },
-        file: MOVED_BASKET,
-        holding: { held: "stated" },
-        findings: 3,
-      },
-    };
     const records: RecordsReading = {
-      records: [counted],
+      records: [COUNTED_DEBT],
       refused: [],
       notes: [],
-      base: { measured: "yes", placements: [counted] },
+      base: { measured: "yes", placements: [COUNTED_DEBT] },
     };
     const touched = vi
       .fn<VersionTwoStages["touched"]>()
@@ -439,7 +440,7 @@ describe("versionTwoPruneDebtOf, debt the run answers fewer findings with", () =
       value: {
         debts: {
           removed: [],
-          recounted: [{ place: counted.place, debt: counted.record, findings: 1 }],
+          recounted: [{ place: COUNTED_DEBT.place, debt: COUNTED_DEBT.record, findings: 1 }],
         },
         excludes: [],
       },

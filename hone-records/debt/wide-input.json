@@ -3,47 +3,58 @@
   "records": [
     {
       "answers": "wide-input#unread-parameter",
-      "file": "delivery/install-proof/install-proof-ports.test.ts"
+      "file": "delivery/install-proof/install-proof-ports.test.ts",
+      "findings": 1
     },
     {
       "answers": "wide-input#unread-parameter",
-      "file": "delivery/install-proof/install-proof-ports.ts"
+      "file": "delivery/install-proof/install-proof-ports.ts",
+      "findings": 2
     },
     {
       "answers": "wide-input#unread-parameter",
-      "file": "delivery/packaging/type-declarations/typescript-declaration-port.ts"
+      "file": "delivery/packaging/type-declarations/typescript-declaration-port.ts",
+      "findings": 1
     },
     {
       "answers": "wide-input#unread-parameter",
-      "file": "src/infrastructure/hone-config-file/settings-sources.ts"
+      "file": "src/infrastructure/hone-config-file/settings-sources.ts",
+      "findings": 1
     },
     {
       "answers": "wide-input#unread-parameter",
-      "file": "src/infrastructure/node/file-system/directory-removal-port.ts"
+      "file": "src/infrastructure/node/file-system/directory-removal-port.ts",
+      "findings": 1
     },
     {
       "answers": "wide-input#unread-parameter",
-      "file": "src/infrastructure/node/file-system/directory-tree-port.ts"
+      "file": "src/infrastructure/node/file-system/directory-tree-port.ts",
+      "findings": 1
     },
     {
       "answers": "wide-input#unread-parameter",
-      "file": "src/infrastructure/node/file-system/file-creation-port.ts"
+      "file": "src/infrastructure/node/file-system/file-creation-port.ts",
+      "findings": 1
     },
     {
       "answers": "wide-input#unread-parameter",
-      "file": "src/infrastructure/node/file-system/file-system-port.ts"
+      "file": "src/infrastructure/node/file-system/file-system-port.ts",
+      "findings": 4
     },
     {
       "answers": "wide-input#unread-parameter",
-      "file": "src/infrastructure/node/modules/module-loader-port.ts"
+      "file": "src/infrastructure/node/modules/module-loader-port.ts",
+      "findings": 1
     },
     {
       "answers": "wide-input#unread-parameter",
-      "file": "src/infrastructure/node/path-port.ts"
+      "file": "src/infrastructure/node/path-port.ts",
+      "findings": 1
     },
     {
       "answers": "wide-input#unread-parameter",
-      "file": "src/infrastructure/node/process/process-port.ts"
+      "file": "src/infrastructure/node/process/process-port.ts",
+      "findings": 1
     }
   ]
 }

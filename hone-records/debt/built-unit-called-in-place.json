@@ -11,10 +11,6 @@
     },
     {
       "answers": "built-unit-called-in-place#call-of-a-call",
-      "file": "src/composition/prune-debt-answered.integration.test.ts"
-    },
-    {
-      "answers": "built-unit-called-in-place#call-of-a-call",
       "file": "src/composition/version-chosen-command.test.ts"
     },
     {

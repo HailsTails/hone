@@ -132,6 +132,36 @@ describe("createRecountedDebt", () => {
     expect(recounted).toEqual([]);
   });
 
+  it("writes a missing count on debt that answers a finding beside an authorised location", () => {
+    const debtPlaced: PlacedRecord = { place: { file: LEDGER, index: 0 }, record: UNCOUNTED_DEBT };
+    const authorisedPlaced: PlacedRecord = {
+      place: { file: repoPathOf("hone-records/authorised-location/loop-keyword.json"), index: 0 },
+      record: {
+        kind: "authorised-location",
+        symptom: { ruleSet: "hone", name: "loop-keyword" },
+        reach: {
+          reaches: "one-check",
+          check: { name: "loop-statement", symptom: { ruleSet: "hone", name: "loop-keyword" } },
+        },
+        file: ORDER,
+        holding: {
+          held: "carried",
+          entry: {},
+          lacks: [],
+          standing: "established",
+          binding: { binds: "check-and-file" },
+        },
+      },
+    };
+    const answered: readonly AnsweredFinding[] = [
+      { finding: LOOP_IN_ORDER, by: [authorisedPlaced, debtPlaced] },
+    ];
+
+    const recounted = createRecountedDebt({ answered, held: [], touched: UNTOUCHED });
+
+    expect(recounted).toEqual([{ place: debtPlaced.place, debt: UNCOUNTED_DEBT, findings: 1 }]);
+  });
+
   it("recounts no record that is not debt", () => {
     const placed: PlacedRecord = {
       place: { file: repoPathOf("hone-records/authorised-location/loop-keyword.json"), index: 0 },

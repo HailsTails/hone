@@ -3,31 +3,38 @@
   "records": [
     {
       "answers": "boolean-in-a-signature#boolean-annotation",
-      "file": "src/composition/commands.version-two-needed.test.ts"
+      "file": "src/composition/commands.version-two-needed.test.ts",
+      "findings": 1
     },
     {
       "answers": "boolean-in-a-signature#boolean-annotation",
-      "file": "delivery/release/changelog.ts"
+      "file": "delivery/release/changelog.ts",
+      "findings": 1
     },
     {
       "answers": "boolean-in-a-signature#boolean-annotation",
-      "file": "src/infrastructure/engines/walker/assertion-outside-a-test-body/assertion-site/assertion-site.ts"
+      "file": "src/infrastructure/engines/walker/assertion-outside-a-test-body/assertion-site/assertion-site.ts",
+      "findings": 4
     },
     {
       "answers": "boolean-in-a-signature#boolean-annotation",
-      "file": "src/infrastructure/engines/walker/code-or-prose-read-as-text-in-a-test/raw-read/raw-read.ts"
+      "file": "src/infrastructure/engines/walker/code-or-prose-read-as-text-in-a-test/raw-read/raw-read.ts",
+      "findings": 6
     },
     {
       "answers": "boolean-in-a-signature#boolean-annotation",
-      "file": "src/infrastructure/engines/walker/failure-shaped-as-success/empty-catch/empty-catch.ts"
+      "file": "src/infrastructure/engines/walker/failure-shaped-as-success/empty-catch/empty-catch.ts",
+      "findings": 1
     },
     {
       "answers": "boolean-in-a-signature#boolean-annotation",
-      "file": "src/infrastructure/engines/walker/floating-version/version-selector/version-selector.ts"
+      "file": "src/infrastructure/engines/walker/floating-version/version-selector/version-selector.ts",
+      "findings": 2
     },
     {
       "answers": "boolean-in-a-signature#boolean-annotation",
-      "file": "src/infrastructure/engines/walker/runner/pieces/vitest-import.ts"
+      "file": "src/infrastructure/engines/walker/runner/pieces/vitest-import.ts",
+      "findings": 1
     }
   ]
 }

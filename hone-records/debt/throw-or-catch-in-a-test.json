@@ -3,11 +3,13 @@
   "records": [
     {
       "answers": "throw-or-catch-in-a-test#throw-statement",
-      "file": "src/composition/commands.version-two-needed.test.ts"
+      "file": "src/composition/commands.version-two-needed.test.ts",
+      "findings": 1
     },
     {
       "answers": "throw-or-catch-in-a-test#throw-statement",
-      "file": "delivery/eslint-runner/projected-off-switch.integration.test.ts"
+      "file": "delivery/eslint-runner/projected-off-switch.integration.test.ts",
+      "findings": 2
     }
   ]
 }
