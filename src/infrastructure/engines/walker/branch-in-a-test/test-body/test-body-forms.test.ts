@@ -14,6 +14,7 @@ import {
   defaultTypeScriptPeers,
   loadParsePort,
 } from "../../runner/toolchain/typescript-toolchain.ts";
+import type { ReadModuleOrigin } from "./own-modules.ts";
 import { check, TEST_BODY_FORMS, TEST_BODY_REMEDIES, testBodyFormOf } from "./test-body-logic.ts";
 
 const FILE = repoPathOf("src/form.test.ts");
@@ -276,7 +277,7 @@ describe("testBodyFormOf", () => {
       const named = testBodyFormOf({
         syntaxApi,
         node,
-        ownPackageNames: ["@app/paths"],
+        readModuleOrigin: vi.fn<ReadModuleOrigin>().mockReturnValue("outside"),
         declarationsOf,
       });
 
@@ -310,7 +311,7 @@ describe("testBodyFormOf", () => {
       const named = testBodyFormOf({
         syntaxApi,
         node,
-        ownPackageNames: ["@app/paths"],
+        readModuleOrigin: vi.fn<ReadModuleOrigin>().mockReturnValue("outside"),
         declarationsOf,
       });
 
@@ -342,7 +343,7 @@ describe("testBodyFormOf", () => {
     const named = testBodyFormOf({
       syntaxApi,
       node,
-      ownPackageNames: ["@app/paths"],
+      readModuleOrigin: vi.fn<ReadModuleOrigin>().mockReturnValue("outside"),
       declarationsOf,
     });
 
@@ -370,7 +371,7 @@ describe("testBodyFormOf", () => {
     const named = testBodyFormOf({
       syntaxApi,
       node,
-      ownPackageNames: ["@app/paths"],
+      readModuleOrigin: vi.fn<ReadModuleOrigin>().mockReturnValue("outside"),
       declarationsOf,
     });
 
@@ -398,7 +399,7 @@ describe("testBodyFormOf", () => {
     const named = testBodyFormOf({
       syntaxApi,
       node,
-      ownPackageNames: ["@app/paths"],
+      readModuleOrigin: vi.fn<ReadModuleOrigin>().mockReturnValue("outside"),
       declarationsOf,
     });
 

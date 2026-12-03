@@ -1,68 +1,331 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
-import { moduleOriginOf, ownPackageNamesOf } from "./own-modules.ts";
+import type { WalkerDisk } from "../../runner/pieces/walker-piece.ts";
+import {
+  defaultTypeScriptPeers,
+  loadParsePort,
+} from "../../runner/toolchain/typescript-toolchain.ts";
+import { createModuleOriginReader, type ModuleOrigin } from "./own-modules.ts";
 
-describe("own package names", () => {
-  it("names every tracked package.json outside generated folders", () => {
-    expect(
-      ownPackageNamesOf({
+type OriginRow = {
+  readonly name: string;
+  readonly files: readonly RepoPath[];
+  readonly texts: Readonly<Record<string, string>>;
+  readonly file: RepoPath;
+  readonly specifier: string;
+  readonly origin: ModuleOrigin;
+};
+
+const PACKAGE_ROWS: readonly OriginRow[] = [
+  {
+    name: "a relative module",
+    files: [],
+    texts: {},
+    file: repoPathOf("src/a.test.ts"),
+    specifier: "./paths.ts",
+    origin: "own",
+  },
+  {
+    name: "a # subpath import",
+    files: [],
+    texts: {},
+    file: repoPathOf("src/a.test.ts"),
+    specifier: "#src/paths.ts",
+    origin: "own",
+  },
+  {
+    name: "a package some package.json names",
+    files: [repoPathOf("package.json"), repoPathOf("packages/paths/package.json")],
+    texts: {
+      "package.json": '{ "name": "app" }',
+      "packages/paths/package.json": '{ "name": "@app/paths" }',
+    },
+    file: repoPathOf("src/a.test.ts"),
+    specifier: "@app/paths",
+    origin: "own",
+  },
+  {
+    name: "a subpath of a package some package.json names",
+    files: [repoPathOf("packages/paths/package.json")],
+    texts: { "packages/paths/package.json": '{ "name": "@app/paths" }' },
+    file: repoPathOf("src/a.test.ts"),
+    specifier: "@app/paths/posix",
+    origin: "own",
+  },
+  {
+    name: "a package that only starts with an own package's name",
+    files: [repoPathOf("packages/paths/package.json")],
+    texts: { "packages/paths/package.json": '{ "name": "@app/paths" }' },
+    file: repoPathOf("src/a.test.ts"),
+    specifier: "@app/paths-extra",
+    origin: "outside",
+  },
+  {
+    name: "a package named only by a package.json in node_modules",
+    files: [repoPathOf("node_modules/react/package.json")],
+    texts: { "node_modules/react/package.json": '{ "name": "react" }' },
+    file: repoPathOf("src/a.test.ts"),
+    specifier: "react",
+    origin: "outside",
+  },
+  {
+    name: "a package named only by a package.json in a dist folder",
+    files: [repoPathOf("packages/paths/dist/package.json")],
+    texts: { "packages/paths/dist/package.json": '{ "name": "@app/paths-dist" }' },
+    file: repoPathOf("src/a.test.ts"),
+    specifier: "@app/paths-dist",
+    origin: "outside",
+  },
+  {
+    name: "a package named by a package.json without a name",
+    files: [repoPathOf("package.json")],
+    texts: { "package.json": '{ "private": true }' },
+    file: repoPathOf("src/a.test.ts"),
+    specifier: "app",
+    origin: "outside",
+  },
+  {
+    name: "a package named by a package.json that does not parse",
+    files: [repoPathOf("package.json")],
+    texts: { "package.json": "{ name" },
+    file: repoPathOf("src/a.test.ts"),
+    specifier: "app",
+    origin: "outside",
+  },
+  {
+    name: "a node: module",
+    files: [],
+    texts: {},
+    file: repoPathOf("src/a.test.ts"),
+    specifier: "node:path",
+    origin: "outside",
+  },
+];
+
+const ALIAS_ROWS: readonly OriginRow[] = [
+  {
+    name: "a wildcard alias into the repository",
+    files: [repoPathOf("tsconfig.json"), repoPathOf("src/paths.ts")],
+    texts: {
+      "tsconfig.json": '{ "compilerOptions": { "paths": { "@/*": ["./src/*"] } } }',
+      "src/paths.ts": "",
+    },
+    file: repoPathOf("src/a.test.ts"),
+    specifier: "@/paths",
+    origin: "own",
+  },
+  {
+    name: "an exact alias into the repository under a baseUrl",
+    files: [repoPathOf("tsconfig.json"), repoPathOf("src/paths.ts")],
+    texts: {
+      "tsconfig.json":
+        '{ "compilerOptions": { "baseUrl": "src", "paths": { "paths": ["paths.ts"] } } }',
+      "src/paths.ts": "",
+    },
+    file: repoPathOf("src/a.test.ts"),
+    specifier: "paths",
+    origin: "own",
+  },
+  {
+    name: "a module a baseUrl alone reaches in the repository",
+    files: [repoPathOf("tsconfig.json"), repoPathOf("src/paths.ts")],
+    texts: {
+      "tsconfig.json": '{ "compilerOptions": { "baseUrl": "." } }',
+      "src/paths.ts": "",
+    },
+    file: repoPathOf("src/a.test.ts"),
+    specifier: "src/paths",
+    origin: "own",
+  },
+  {
+    name: "an alias declared in a config the governing config extends",
+    files: [
+      repoPathOf("tsconfig.json"),
+      repoPathOf("tsconfig.base.json"),
+      repoPathOf("src/paths.ts"),
+    ],
+    texts: {
+      "tsconfig.json": '{ "extends": "./tsconfig.base.json" }',
+      "tsconfig.base.json": '{ "compilerOptions": { "paths": { "@/*": ["./src/*"] } } }',
+      "src/paths.ts": "",
+    },
+    file: repoPathOf("src/a.test.ts"),
+    specifier: "@/paths",
+    origin: "own",
+  },
+  {
+    name: "an alias in the nearest tsconfig.json above the test file",
+    files: [
+      repoPathOf("tsconfig.json"),
+      repoPathOf("packages/web/tsconfig.json"),
+      repoPathOf("packages/web/src/paths.ts"),
+    ],
+    texts: {
+      "tsconfig.json": '{ "compilerOptions": { "strict": true } }',
+      "packages/web/tsconfig.json": '{ "compilerOptions": { "paths": { "@/*": ["./src/*"] } } }',
+      "packages/web/src/paths.ts": "",
+    },
+    file: repoPathOf("packages/web/src/a.test.ts"),
+    specifier: "@/paths",
+    origin: "own",
+  },
+  {
+    name: "an alias only another folder's tsconfig.json declares",
+    files: [
+      repoPathOf("tsconfig.json"),
+      repoPathOf("packages/web/tsconfig.json"),
+      repoPathOf("packages/web/src/paths.ts"),
+    ],
+    texts: {
+      "tsconfig.json": '{ "compilerOptions": { "strict": true } }',
+      "packages/web/tsconfig.json": '{ "compilerOptions": { "paths": { "@/*": ["./src/*"] } } }',
+      "packages/web/src/paths.ts": "",
+    },
+    file: repoPathOf("packages/api/src/a.test.ts"),
+    specifier: "@/paths",
+    origin: "outside",
+  },
+  {
+    name: "an alias in a tsconfig.json under a generated folder",
+    files: [repoPathOf("dist/tsconfig.json"), repoPathOf("dist/src/paths.ts")],
+    texts: {
+      "dist/tsconfig.json": '{ "compilerOptions": { "paths": { "@/*": ["./src/*"] } } }',
+      "dist/src/paths.ts": "",
+    },
+    file: repoPathOf("dist/src/a.test.ts"),
+    specifier: "@/paths",
+    origin: "outside",
+  },
+  {
+    name: "an alias into node_modules",
+    files: [repoPathOf("tsconfig.json"), repoPathOf("node_modules/vendor/index.ts")],
+    texts: {
+      "tsconfig.json":
+        '{ "compilerOptions": { "paths": { "vendor": ["./node_modules/vendor/index.ts"] } } }',
+      "node_modules/vendor/index.ts": "",
+    },
+    file: repoPathOf("src/a.test.ts"),
+    specifier: "vendor",
+    origin: "outside",
+  },
+  {
+    name: "an alias whose target does not exist",
+    files: [repoPathOf("tsconfig.json")],
+    texts: { "tsconfig.json": '{ "compilerOptions": { "paths": { "@/*": ["./src/*"] } } }' },
+    file: repoPathOf("src/a.test.ts"),
+    specifier: "@/paths",
+    origin: "outside",
+  },
+  {
+    name: "a bare specifier under a config without paths or baseUrl",
+    files: [repoPathOf("tsconfig.json"), repoPathOf("src/paths.ts")],
+    texts: { "tsconfig.json": '{ "compilerOptions": { "strict": true } }', "src/paths.ts": "" },
+    file: repoPathOf("src/a.test.ts"),
+    specifier: "src/paths",
+    origin: "outside",
+  },
+  {
+    name: "a bare specifier with no tsconfig.json above the test file",
+    files: [repoPathOf("src/paths.ts")],
+    texts: { "src/paths.ts": "" },
+    file: repoPathOf("src/a.test.ts"),
+    specifier: "src/paths",
+    origin: "outside",
+  },
+];
+
+describe("createModuleOriginReader", () => {
+  it.each<OriginRow>([...PACKAGE_ROWS, ...ALIAS_ROWS])(
+    "places $name as $origin",
+    async ({ files, texts, file, specifier, origin }) => {
+      const loaded = await loadParsePort({
+        peers: defaultTypeScriptPeers({
+          installRoot: `${import.meta.dirname}/../../../../../..`,
+          installForm: "source",
+        }),
+      });
+      assert(loaded.outcome === "ok");
+      const readModuleOrigin = createModuleOriginReader({
         repository: {
-          files: [
-            repoPathOf("package.json"),
-            repoPathOf("packages/paths/package.json"),
-            repoPathOf("node_modules/react/package.json"),
-            repoPathOf("packages/paths/dist/package.json"),
-            repoPathOf("src/a.test.ts"),
-          ],
+          files,
           exists: vi.fn().mockReturnValue("present"),
-          disk: textsDisk({
-            root: "/repo",
-            texts: {
-              "package.json": '{ "name": "app" }',
-              "packages/paths/package.json": '{ "name": "@app/paths" }',
-              "node_modules/react/package.json": '{ "name": "react" }',
-              "packages/paths/dist/package.json": '{ "name": "@app/paths-dist" }',
-              "src/a.test.ts": "",
-            },
-          }),
+          disk: textsDisk({ root: "/repo", texts }),
           testFiles: DEFAULT_TEST_FILES,
         },
+        syntaxApi: loaded.value.syntaxApi,
+      });
+
+      const read = readModuleOrigin({ file, specifier });
+
+      expect(read).toBe(origin);
+    },
+  );
+
+  it("places an alias whose target is outside the repository as outside", async () => {
+    const loaded = await loadParsePort({
+      peers: defaultTypeScriptPeers({
+        installRoot: `${import.meta.dirname}/../../../../../..`,
+        installForm: "source",
       }),
-    ).toEqual(["app", "@app/paths"]);
+    });
+    assert(loaded.outcome === "ok");
+    const work = textsDisk({
+      root: "/work",
+      texts: {
+        "repo/tsconfig.json":
+          '{ "compilerOptions": { "paths": { "shared": ["../shared/index.ts"] } } }',
+        "shared/index.ts": "",
+      },
+    });
+    const readModuleOrigin = createModuleOriginReader({
+      repository: {
+        files: [repoPathOf("tsconfig.json")],
+        exists: vi.fn().mockReturnValue("present"),
+        disk: { ...work, root: "/work/repo" },
+        testFiles: DEFAULT_TEST_FILES,
+      },
+      syntaxApi: loaded.value.syntaxApi,
+    });
+
+    const read = readModuleOrigin({ file: repoPathOf("src/a.test.ts"), specifier: "shared" });
+
+    expect(read).toBe("outside");
   });
 
-  it("names nothing for a manifest without a name or that does not parse", () => {
-    expect(
-      ownPackageNamesOf({
-        repository: {
-          files: [repoPathOf("package.json"), repoPathOf("packages/paths/package.json")],
-          exists: vi.fn().mockReturnValue("present"),
-          disk: textsDisk({
-            root: "/repo",
-            texts: {
-              "package.json": '{ "private": true }',
-              "packages/paths/package.json": "{ name",
-            },
-          }),
-          testFiles: DEFAULT_TEST_FILES,
-        },
+  it("reads each tsconfig.json once for every test file it governs", async () => {
+    const loaded = await loadParsePort({
+      peers: defaultTypeScriptPeers({
+        installRoot: `${import.meta.dirname}/../../../../../..`,
+        installForm: "source",
       }),
-    ).toEqual([]);
-  });
-});
+    });
+    assert(loaded.outcome === "ok");
+    const disk = textsDisk({
+      root: "/repo",
+      texts: {
+        "tsconfig.json": '{ "compilerOptions": { "paths": { "@/*": ["./src/*"] } } }',
+        "src/paths.ts": "",
+      },
+    });
+    const textAt = vi.fn<WalkerDisk["textAt"]>(disk.textAt);
+    const readModuleOrigin = createModuleOriginReader({
+      repository: {
+        files: [repoPathOf("tsconfig.json"), repoPathOf("src/paths.ts")],
+        exists: vi.fn().mockReturnValue("present"),
+        disk: { ...disk, textAt },
+        testFiles: DEFAULT_TEST_FILES,
+      },
+      syntaxApi: loaded.value.syntaxApi,
+    });
 
-describe("module origin", () => {
-  it.each([
-    { specifier: "./paths.ts", origin: "own" },
-    { specifier: "#src/paths.ts", origin: "own" },
-    { specifier: "@app/paths", origin: "own" },
-    { specifier: "@app/paths/posix", origin: "own" },
-    { specifier: "@app/paths-extra", origin: "outside" },
-    { specifier: "node:path", origin: "outside" },
-  ])("places $specifier as $origin", ({ specifier, origin }) => {
-    expect(moduleOriginOf({ specifier, ownPackageNames: ["@app/paths"] })).toBe(origin);
+    readModuleOrigin({ file: repoPathOf("src/a.test.ts"), specifier: "@/paths" });
+    readModuleOrigin({ file: repoPathOf("src/b.test.ts"), specifier: "@/paths" });
+    readModuleOrigin({ file: repoPathOf("src/c.test.ts"), specifier: "@/other" });
+
+    expect(textAt.mock.calls).toEqual([[{ path: "/repo/tsconfig.json" }]]);
   });
 });
