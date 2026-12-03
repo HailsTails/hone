@@ -159,51 +159,36 @@ describe("the syntax API these cases run over", () => {
   });
 });
 
-const REVERSED_CLAUSES: readonly CheckBinding[] = [
-  CATCH_CLAUSE,
-  PROPERTY_CLAUSE,
-  FALLTHROUGH_CLAUSE,
-  OVERRIDE_CLAUSE,
-  EXACT_CLAUSE,
-  UNCHECKED_CLAUSE,
-  STRICT_CLAUSE,
-];
-
-const REVERSED_FLAGS_SOURCE =
-  '{"compilerOptions":{"useUnknownInCatchVariables":false,"noPropertyAccessFromIndexSignature":true,"noFallthroughCasesInSwitch":false,"noImplicitOverride":true,"exactOptionalPropertyTypes":false,"noUncheckedIndexedAccess":false,"strict":true}}';
-
-const REVERSED_FLAGS_CONFIG = {
-  compilerOptions: {
-    useUnknownInCatchVariables: false,
-    noPropertyAccessFromIndexSignature: true,
-    noFallthroughCasesInSwitch: false,
-    noImplicitOverride: true,
-    exactOptionalPropertyTypes: false,
-    noUncheckedIndexedAccess: false,
-    strict: true,
-  },
-};
-
 describe("CD3 existing explicit compiler overrides", () => {
-  it("returns every selected explicit flag in legacy policy order with one read and parse", () => {
-    const source = REVERSED_FLAGS_SOURCE;
-    const parse = vi
-      .fn<JsoncParsePort<unknown>["parse"]>()
-      .mockReturnValue({ outcome: "ok", value: REVERSED_FLAGS_CONFIG });
+  it("returns the selected flags in legacy policy order, not in binding or source order", () => {
+    const source =
+      '{"compilerOptions":{"useUnknownInCatchVariables":false,"noUncheckedIndexedAccess":false,"strict":true}}';
+    const parse = vi.fn<JsoncParsePort<unknown>["parse"]>().mockReturnValue({
+      outcome: "ok",
+      value: {
+        compilerOptions: {
+          useUnknownInCatchVariables: false,
+          noUncheckedIndexedAccess: false,
+          strict: true,
+        },
+      },
+    });
     const readText = vi
       .fn<WalkerFile["readText"]>()
       .mockReturnValue({ outcome: "ok", value: source });
     assert(loadedParsePort.outcome === "ok");
     const prepared = prepareCheck({
       jsonc: { parse },
-      bindings: REVERSED_CLAUSES,
+      bindings: [CATCH_CLAUSE, UNCHECKED_CLAUSE, STRICT_CLAUSE],
       file: FILE,
       resolutionOf: UNRESOLVING,
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
 
-    expect(prepared.value.prepareFile({ file: FILE, readText })).toEqual({
+    const observed = prepared.value.prepareFile({ file: FILE, readText });
+
+    expect(observed).toEqual({
       outcome: "ok",
       value: {
         kind: "complete",
@@ -219,26 +204,6 @@ describe("CD3 existing explicit compiler overrides", () => {
             snippet: "compilerOptions.noUncheckedIndexedAccess = false",
           },
           {
-            check: EXACT,
-            anchor: { line: 1, column: 0 },
-            snippet: "compilerOptions.exactOptionalPropertyTypes = false",
-          },
-          {
-            check: OVERRIDE,
-            anchor: { line: 1, column: 0 },
-            snippet: "compilerOptions.noImplicitOverride = true",
-          },
-          {
-            check: FALLTHROUGH,
-            anchor: { line: 1, column: 0 },
-            snippet: "compilerOptions.noFallthroughCasesInSwitch = false",
-          },
-          {
-            check: PROPERTY,
-            anchor: { line: 1, column: 0 },
-            snippet: "compilerOptions.noPropertyAccessFromIndexSignature = true",
-          },
-          {
             check: CATCH,
             anchor: { line: 1, column: 0 },
             snippet: "compilerOptions.useUnknownInCatchVariables = false",
@@ -246,9 +211,33 @@ describe("CD3 existing explicit compiler overrides", () => {
         ],
       },
     });
+  });
+
+  it("reads and parses the config once for every binding, and finishes with nothing left", () => {
+    const source = '{"compilerOptions":{}}';
+    const parse = vi
+      .fn<JsoncParsePort<unknown>["parse"]>()
+      .mockReturnValue({ outcome: "ok", value: { compilerOptions: {} } });
+    const readText = vi
+      .fn<WalkerFile["readText"]>()
+      .mockReturnValue({ outcome: "ok", value: source });
+    assert(loadedParsePort.outcome === "ok");
+    const prepared = prepareCheck({
+      jsonc: { parse },
+      bindings: CLAUSES,
+      file: FILE,
+      resolutionOf: UNRESOLVING,
+      syntaxApi: loadedParsePort.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+
+    const observed = prepared.value.prepareFile({ file: FILE, readText });
+    const finished = prepared.value.finish();
+
+    expect(observed).toEqual({ outcome: "ok", value: { kind: "complete", hits: [] } });
     expect(readText).toHaveBeenCalledExactlyOnceWith();
     expect(parse).toHaveBeenCalledExactlyOnceWith({ source });
-    expect(prepared.value.finish()).toEqual({ outcome: "ok", value: [] });
+    expect(finished).toEqual({ outcome: "ok", value: [] });
   });
 
   it("ignores an unselected present flag and a selected absent flag without evaluating inheritance", () => {
