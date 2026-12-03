@@ -67,8 +67,7 @@ describe("core's shipped source under the oldest supported TypeScript, read as b
   it("reads a known file, so the scanned set is not silently empty", () => {
     expect(shippedSources).toEqual(
       expect.objectContaining({
-        "./src/infrastructure/engines/eslint/authored-class-or-this/class-keyword/eslint-plugin.ts":
-          expect.any(String),
+        "./src/infrastructure/engines/protocol/plugin-rules/class-authoring.ts": expect.any(String),
       }),
     );
   });

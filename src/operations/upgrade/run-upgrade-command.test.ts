@@ -578,7 +578,7 @@ describe("upgradeOf", () => {
       .mockReturnValue({ outcome: "ok", value: undefined });
     const versionOneProjectionOf = vi
       .fn<UpgradePorts["versionOneProjectionOf"]>()
-      .mockReturnValue({ inspect: vi.fn(), prepare: vi.fn() });
+      .mockReturnValue({ inspect: vi.fn(), prepare: vi.fn(), mapImportsToVersionTwo: vi.fn() });
     const proofOf = vi.fn<UpgradeInput["proofOf"]>().mockResolvedValue({
       outcome: "failed",
       error: {
@@ -621,6 +621,53 @@ describe("upgradeOf", () => {
       },
     });
     expect(write.mock.calls).toEqual([[{ path: projection, text: "projected" }]]);
+  });
+
+  it("hands the proof a mapping of version 1 projection imports that names version 1's load failure", async () => {
+    const git = gitListing({ tracked: TRACKED });
+    const command = commandOver({ git });
+    const mapImportsToVersionTwo = vi.fn();
+    const proofOf = vi.fn<UpgradeInput["proofOf"]>().mockResolvedValue({
+      outcome: "failed",
+      error: {
+        kind: "unplaceable-path",
+        file: repoPathOf("a"),
+        unrestored: [],
+        removedByVersionOne: [],
+      },
+    });
+    await upgradeOf(
+      inputWith({
+        git,
+        command: {
+          ...command,
+          selectionRepositoryOf: () => ({
+            read: () => ({ outcome: "failed", error: SELECTION_ABSENT }),
+          }),
+        },
+        ports: {
+          ...PORTS,
+          versionOneProjectionOf: vi
+            .fn<UpgradePorts["versionOneProjectionOf"]>()
+            .mockReturnValue({ inspect: vi.fn(), prepare: vi.fn(), mapImportsToVersionTwo }),
+          loadFailureDetail: () => "selection is absent",
+        },
+        recordsOnDiskOf: vi.fn<RecordsOnDiskOf>().mockReturnValue(RECORDS_ON_DISK),
+        versionOneReadOf: vi
+          .fn<VersionOneReadOf>()
+          .mockReturnValue(VERSION_ONE_READ_EXCLUDING_VENDOR),
+        proofOf,
+      }),
+    );
+    const [[proofRequest]] = proofOf.mock.calls;
+
+    const mapped = await proofRequest.mapVersionOneImports({
+      file: repoPathOf("disciplines.eslint.mjs"),
+      text: "export default [];\n",
+    });
+
+    expect(mapped).toEqual({ outcome: "failed", error: { detail: "selection is absent" } });
+    expect(mapImportsToVersionTwo).not.toHaveBeenCalled();
   });
 
   it("passes the team layout and proof writes to the version 2 run", async () => {

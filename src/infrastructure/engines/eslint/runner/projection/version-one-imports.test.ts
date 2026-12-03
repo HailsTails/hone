@@ -1,0 +1,91 @@
+import { describe, expect, it } from "vitest";
+
+import { findVersionOneImports, mapVersionOneImportsToVersionTwo } from "./version-one-imports.ts";
+
+const CLASS_IMPORT =
+  'import piece0 from "@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.js";';
+
+const NON_NULL_IMPORT =
+  'import piece1 from "@hailstails/hone/mechanisms/eslint/CD-2/cd2/cd2.eslint-plugin.js";';
+
+const BODY = [
+  'import tseslint from "typescript-eslint";',
+  "",
+  "export default [",
+  '  { plugins: { hone: piece0, "hone-cd2": piece1 }, rules: { "hone/no-class-authoring": "error", "hone-cd2/no-restricted-syntax": "error" } },',
+  "];",
+  "",
+].join("\n");
+
+describe("findVersionOneImports", () => {
+  it("finds each version 1 plugin import with its import name and namespace, passing over other imports", () => {
+    const text = [CLASS_IMPORT, NON_NULL_IMPORT, BODY].join("\n");
+
+    const found = findVersionOneImports({ text });
+
+    expect(found).toEqual([
+      { statement: CLASS_IMPORT, importName: "piece0", namespace: "hone" },
+      { statement: NON_NULL_IMPORT, importName: "piece1", namespace: "hone-cd2" },
+    ]);
+  });
+});
+
+describe("mapVersionOneImportsToVersionTwo", () => {
+  it("binds a one-source namespace's import to the version 1 name and draws a two-source namespace's rules from each source, leaving the rest of the text as it was", () => {
+    const text = [CLASS_IMPORT, NON_NULL_IMPORT, BODY].join("\n");
+    const imports = [
+      { statement: CLASS_IMPORT, importName: "piece0", namespace: "hone" },
+      { statement: NON_NULL_IMPORT, importName: "piece1", namespace: "hone-cd2" },
+    ];
+
+    const mapped = mapVersionOneImportsToVersionTwo({
+      text,
+      imports,
+      namespaces: [
+        {
+          namespace: "hone",
+          sources: [
+            "@hailstails/hone/reused-rules/typescript-eslint",
+            "@hailstails/hone/src/infrastructure/engines/protocol/plugin-rules/class-authoring.js",
+          ],
+          rules: [
+            { rule: "no-class-authoring", source: 1 },
+            { rule: "no-extraneous-class", source: 0 },
+          ],
+        },
+        {
+          namespace: "hone-cd2",
+          sources: ["@hailstails/hone/reused-rules/eslint"],
+          rules: [{ rule: "no-restricted-syntax", source: 0 }],
+        },
+      ],
+    });
+
+    expect(mapped).toEqual({
+      outcome: "ok",
+      value: [
+        'import piece0_0 from "@hailstails/hone/reused-rules/typescript-eslint";',
+        'import piece0_1 from "@hailstails/hone/src/infrastructure/engines/protocol/plugin-rules/class-authoring.js";',
+        'const piece0 = { rules: { "no-class-authoring": piece0_1.rules["no-class-authoring"], "no-extraneous-class": piece0_0.rules["no-extraneous-class"] } };',
+        'import piece1 from "@hailstails/hone/reused-rules/eslint";',
+        BODY,
+      ].join("\n"),
+    });
+  });
+
+  it("refuses naming a version 1 namespace that no planned check draws on", () => {
+    const text = [NON_NULL_IMPORT, BODY].join("\n");
+    const imports = [{ statement: NON_NULL_IMPORT, importName: "piece1", namespace: "hone-cd2" }];
+
+    const mapped = mapVersionOneImportsToVersionTwo({ text, imports, namespaces: [] });
+
+    expect(mapped).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "tool-failed",
+        detail:
+          "the version 1 projection imports the hone-cd2 rules, but no selected check draws on them",
+      },
+    });
+  });
+});

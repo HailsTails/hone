@@ -3,10 +3,15 @@ import type { FileRemovalPort } from "../../../../../application/ports/file-syst
 import type { FileTextPort } from "../../../../../application/ports/file-system/file-text-port.ts";
 import type { ModuleLoaderPort } from "../../../../../application/ports/host/module-loader-port.ts";
 import type { PathPort } from "../../../../../application/ports/host/path-port.ts";
-import type { VersionOneProjectionPort } from "../../../../../application/ports/upgrade/version-one-projection-port.ts";
+import type {
+  VersionOneProjectionFile,
+  VersionOneProjectionPort,
+} from "../../../../../application/ports/upgrade/version-one-projection-port.ts";
 import { gatheredOutcomes, listedOutcome } from "../../../../../domain/gathered-outcomes.ts";
 import type { ExceptionRecord } from "../../../../../domain/records/discipline-exceptions/exception-record.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
+import { isAbsolutePath } from "../../../../../domain/repository/absolute-path.ts";
+import { absoluteWithin } from "../../../../../domain/repository/absolute-within.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import {
@@ -46,6 +51,7 @@ import {
   slicePathOf,
 } from "../config-roots/projection-slices.ts";
 import {
+  createNamespaceImports,
   packageSliceProblemsOf,
   type ProjectionClause,
   type SliceOrigin,
@@ -105,6 +111,10 @@ import {
   pluginImportOf,
   projectionState,
 } from "../projection/projection.ts";
+import {
+  findVersionOneImports,
+  mapVersionOneImportsToVersionTwo,
+} from "../projection/version-one-imports.ts";
 import type {
   EslintPort,
   GovernedRule,
@@ -1017,6 +1027,38 @@ const projectedWrite = (request: {
   return Promise.resolve(plan.outcome === "failed" ? plan : slicedProjectionWrites(plan.value));
 };
 
+const mapVersionOneProjectionImports = (request: {
+  readonly projectionFile: VersionOneProjectionFile;
+  readonly ports: ProjectionPorts;
+}): Outcome<string> => {
+  const { projection, file, text } = request.projectionFile;
+  const imports = findVersionOneImports({ text });
+  if (imports.length === 0) {
+    return { outcome: "ok", value: text };
+  }
+  const plan = projectionPlanOf({ request: projection, ports: request.ports });
+  if (plan.outcome === "failed") {
+    return plan;
+  }
+  const importingDirectory = request.ports.path.directoryOf({
+    path: absoluteWithin({ root: projection.repoRoot, file }),
+  });
+  if (!isAbsolutePath(importingDirectory)) {
+    return {
+      outcome: "failed",
+      error: { kind: "tool-failed", detail: `the folder of ${file} is not an absolute path` },
+    };
+  }
+  const namespaces = createNamespaceImports({
+    clauses: plan.value.clauses,
+    importingDirectory,
+    origin: plan.value.origin,
+  });
+  return namespaces.outcome === "failed"
+    ? namespaces
+    : mapVersionOneImportsToVersionTwo({ text, imports, namespaces: namespaces.value });
+};
+
 const ranClauses = (request: {
   readonly run: EmbeddedRunRequest;
   readonly ports: EslintRunnerPorts;
@@ -1109,5 +1151,7 @@ export const versionOneProjectionOver = (platform: {
       };
     },
     prepare: (request) => projectedWrite({ request, ports }),
+    mapImportsToVersionTwo: (projectionFile) =>
+      Promise.resolve(mapVersionOneProjectionImports({ projectionFile, ports })),
   };
 };

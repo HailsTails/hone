@@ -92,6 +92,11 @@ export type ProofRefusalBeforeRemoval = (
   | { readonly kind: "version-one-uncovered"; readonly clauses: readonly ClauseAddress[] }
   | { readonly kind: "version-one-project-failed"; readonly detail: string }
   | { readonly kind: "unplaceable-path"; readonly file: RepoPath }
+  | {
+      readonly kind: "version-one-imports-unmapped";
+      readonly file: RepoPath;
+      readonly detail: string;
+    }
   | { readonly kind: "removal-refused"; readonly failure: OutsideRoot }
   | { readonly kind: "write-refused"; readonly failure: ProofWriteFailure }
   | { readonly kind: "team-layout-unreadable"; readonly failure: LoadFailure }

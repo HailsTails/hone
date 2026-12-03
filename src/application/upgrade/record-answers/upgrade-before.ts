@@ -4,6 +4,7 @@ import type { CheckReport } from "../../../domain/report/check-report.ts";
 import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { CheckedTree } from "../../../domain/repository/checked-tree.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import { clauseAddressText } from "../../../domain/rule-set/clause-address.ts";
 import type { ProjectionWrite } from "../../../domain/runner/runner-result-types.ts";
@@ -142,6 +143,11 @@ export type UpgradeBefore = {
   readonly prepareProjections: (
     records: readonly ExceptionRecord[],
   ) => Promise<Result<readonly ProjectionWrite[], LoadFailure>>;
+  readonly mapProjectionImports: (request: {
+    readonly records: readonly ExceptionRecord[];
+    readonly file: RepoPath;
+    readonly text: string;
+  }) => Promise<Result<string, LoadFailure>>;
 };
 
 export const createUpgradeBefore = (request: BeforeInput): UpgradeBefore => {
@@ -200,6 +206,21 @@ export const createUpgradeBefore = (request: BeforeInput): UpgradeBefore => {
             error: { kind: "runner-failed", mechanism: ESLINT, failure: prepared.error },
           }
         : prepared;
+    },
+    mapProjectionImports: async (given): Promise<Result<string, LoadFailure>> => {
+      const ready = readReady();
+      if (ready.outcome === "failed") return ready;
+      const mapped = await request.projection.mapImportsToVersionTwo({
+        projection: projectRequestOf({ ...request, ready: ready.value, records: given.records }),
+        file: given.file,
+        text: given.text,
+      });
+      return mapped.outcome === "failed"
+        ? {
+            outcome: "failed",
+            error: { kind: "runner-failed", mechanism: ESLINT, failure: mapped.error },
+          }
+        : mapped;
     },
   };
 };

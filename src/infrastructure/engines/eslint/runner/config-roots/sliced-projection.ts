@@ -118,40 +118,10 @@ const mapProjectionSourceToKey = (request: {
     : request.path.join({ segments: [source.pieceRoot, source.pluginModule] });
 };
 
-const projectedPieceOf = (request: {
-  readonly namespace: NamespaceSources<ProjectionSource>;
-  readonly clauses: readonly ProjectionClause[];
-  readonly importingDirectory: AbsolutePath;
-  readonly origin: SliceOrigin;
-}): Outcome<readonly ProjectedPiece[]> => {
-  const pluginImports = gatheredOutcomes({
-    outcomes: request.namespace.sources.map((source) =>
-      createNamespaceImport({ ...request, source }),
-    ),
-  });
-  return pluginImports.outcome === "failed"
-    ? pluginImports
-    : {
-        outcome: "ok",
-        value: [
-          {
-            pluginNamespace: request.namespace.namespace,
-            pluginImports: pluginImports.value,
-            pluginRules: request.namespace.rules,
-            clauses: request.clauses
-              .filter((entry) => entry.pluginNamespace === request.namespace.namespace)
-              .map((entry) => ({
-                address: entry.address,
-                ruleId: entry.ruleId,
-                options: entry.options,
-              })),
-          },
-        ],
-      };
-};
+type NamespaceClause = Pick<ProjectionClause, "pluginNamespace" | "rule" | "source">;
 
 const mapClausesToNamespaces = (request: {
-  readonly clauses: readonly ProjectionClause[];
+  readonly clauses: readonly NamespaceClause[];
   readonly path: PathPort;
 }): readonly NamespaceSources<ProjectionSource>[] =>
   mapRulesToNamespaceSources({
@@ -163,27 +133,76 @@ const mapClausesToNamespaces = (request: {
     mapSourceToKey: (source) => mapProjectionSourceToKey({ source, path: request.path }),
   });
 
+const createNamespaceImportSources = (request: {
+  readonly namespace: NamespaceSources<ProjectionSource>;
+  readonly importingDirectory: AbsolutePath;
+  readonly origin: SliceOrigin;
+}): Outcome<readonly NamespaceSources<string>[]> => {
+  const specifiers = gatheredOutcomes({
+    outcomes: request.namespace.sources.map((source) =>
+      createNamespaceImport({ ...request, source }),
+    ),
+  });
+  return specifiers.outcome === "failed"
+    ? specifiers
+    : {
+        outcome: "ok",
+        value: [
+          {
+            namespace: request.namespace.namespace,
+            sources: specifiers.value,
+            rules: request.namespace.rules,
+          },
+        ],
+      };
+};
+
+export const createNamespaceImports = (request: {
+  readonly clauses: readonly NamespaceClause[];
+  readonly importingDirectory: AbsolutePath;
+  readonly origin: SliceOrigin;
+}): Outcome<readonly NamespaceSources<string>[]> =>
+  gatheredOutcomes({
+    outcomes: mapClausesToNamespaces({ clauses: request.clauses, path: request.origin.path }).map(
+      (namespace) => createNamespaceImportSources({ ...request, namespace }),
+    ),
+  });
+
+const mapNamespaceToProjectedPiece = (request: {
+  readonly namespace: NamespaceSources<string>;
+  readonly clauses: readonly ProjectionClause[];
+}): ProjectedPiece => ({
+  pluginNamespace: request.namespace.namespace,
+  pluginImports: request.namespace.sources,
+  pluginRules: request.namespace.rules,
+  clauses: request.clauses
+    .filter((entry) => entry.pluginNamespace === request.namespace.namespace)
+    .map((entry) => ({
+      address: entry.address,
+      ruleId: entry.ruleId,
+      options: entry.options,
+    })),
+});
+
 export const sliceTextOf = (
   request: SliceSource & { readonly root: ConfigRoot },
 ): Outcome<string> => {
-  const importingDirectory = importingDirectoryOf(request);
-  const pieces = gatheredOutcomes({
-    outcomes: mapClausesToNamespaces({ clauses: request.clauses, path: request.origin.path }).map(
-      (namespace) =>
-        projectedPieceOf({
-          namespace,
-          clauses: request.clauses,
-          importingDirectory,
-          origin: request.origin,
-        }),
-    ),
+  const namespaces = createNamespaceImports({
+    clauses: request.clauses,
+    importingDirectory: importingDirectoryOf(request),
+    origin: request.origin,
   });
-  if (pieces.outcome === "failed") {
-    return pieces;
+  if (namespaces.outcome === "failed") {
+    return namespaces;
   }
   return {
     outcome: "ok",
-    value: projectionText({ selectedPieces: pieces.value, records: sliceRecordsOf(request) }),
+    value: projectionText({
+      selectedPieces: namespaces.value.map((namespace) =>
+        mapNamespaceToProjectedPiece({ namespace, clauses: request.clauses }),
+      ),
+      records: sliceRecordsOf(request),
+    }),
   };
 };
 

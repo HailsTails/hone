@@ -13,6 +13,7 @@ import { type ProjectedPiece, projectionText } from "../projection/projection-te
 import type { CurrentProjection, ProjectionFiles } from "../projection/projection.ts";
 import type { ConfigRoot } from "./projection-slices.ts";
 import {
+  createNamespaceImports,
   packageSliceProblemsOf,
   type ProjectionClause,
   type ProjectionSource,
@@ -261,6 +262,60 @@ describe("sliceTextOf", () => {
     ).toMatchObject({
       outcome: "failed",
       error: { kind: "piece-invalid", pieceRoot: "D:\\pieces\\CD-14" },
+    });
+  });
+});
+
+describe("createNamespaceImports", () => {
+  it("groups each namespace's sources and imports each from the given folder, a reused source by its package entry", () => {
+    const explicitAny: ProjectionClause = {
+      ...CLASS_CLAUSE,
+      ruleId: "hone-cd1/no-explicit-any",
+      pluginNamespace: "hone-cd1",
+      rule: "no-explicit-any",
+      source: { kind: "reused", reuses: "typescript-eslint" },
+    };
+    const implicitAnyLet: ProjectionClause = {
+      ...explicitAny,
+      ruleId: "hone-cd1/implicit-any-let",
+      rule: "implicit-any-let",
+      source: {
+        kind: "module",
+        pieceRoot: "/install/src/infrastructure/engines/protocol/plugin-rules",
+        pluginModule: "implicit-any-let.js",
+      },
+    };
+
+    const namespaces = createNamespaceImports({
+      clauses: [CLASS_CLAUSE, explicitAny, implicitAnyLet],
+      importingDirectory: absoluteRootOf("/repo/packages/a"),
+      origin: {
+        ...ORIGIN,
+        installRoot: absoluteRootOf("/install"),
+        install: { form: "package", root: "/install", name: "@hailstails/hone" },
+      },
+    });
+
+    expect(namespaces).toEqual({
+      outcome: "ok",
+      value: [
+        {
+          namespace: "hone",
+          sources: ["../../mechanisms/eslint/CD-14/cd14.eslint-plugin.ts"],
+          rules: [{ rule: "no-class-authoring", source: 0 }],
+        },
+        {
+          namespace: "hone-cd1",
+          sources: [
+            "@hailstails/hone/src/infrastructure/engines/protocol/plugin-rules/implicit-any-let.js",
+            "@hailstails/hone/reused-rules/typescript-eslint",
+          ],
+          rules: [
+            { rule: "implicit-any-let", source: 0 },
+            { rule: "no-explicit-any", source: 1 },
+          ],
+        },
+      ],
     });
   });
 });

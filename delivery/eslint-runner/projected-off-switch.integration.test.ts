@@ -379,12 +379,12 @@ const CLASS_SYNTAX = { ruleSet: "hone", discipline: "CD-14", clause: "class-synt
 const ESLINT_CLAUSE: RunnerClause = {
   address: CLAUSE,
   anchor: { kind: "keyword", keyword: "class" },
-  pieceRoot: `${INSTALL_ROOT}/src/infrastructure/engines/eslint/authored-class-or-this/class-keyword`,
+  pieceRoot: `${INSTALL_ROOT}/src/infrastructure/engines/protocol/plugin-rules`,
   clauseSettings: {},
   edition: editionOf("1"),
   settings: {
     pluginNamespace: "hone",
-    pluginModule: "eslint-plugin.ts",
+    pluginModule: "class-authoring.ts",
     rule: "no-class-authoring",
   },
 };

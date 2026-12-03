@@ -11,20 +11,25 @@ import {
   restoredAfterRefusal,
   writtenProofFiles,
 } from "../proof-writes/proof-writes.ts";
-import { projectionWithVersionTwoPlugins } from "./version-one-plugin-specifiers.ts";
 
 const VERSION_ONE_ESLINT_PROJECTION = /(?:^|\/)disciplines\.eslint\.mjs$/;
 
+export type VersionOneImportsMapping = (request: {
+  readonly file: RepoPath;
+  readonly text: string;
+}) => Promise<Result<string, { readonly detail: string }>>;
+
 export type ProjectionPatchRequest = {
+  readonly mapImports: VersionOneImportsMapping;
   readonly queries: ProofQueries;
   readonly effects: ProofEffects;
   readonly repoRoot: AbsolutePath;
   readonly trackedPaths: readonly RepoPath[];
 };
 
-const plannedPatchOf = (
+const plannedPatchOf = async (
   request: ProjectionPatchRequest & { readonly file: RepoPath },
-): Result<readonly PlannedFile[], ProofRefusal> => {
+): Promise<Result<readonly PlannedFile[], ProofRefusal>> => {
   const path = request.queries.path.join({ segments: [request.repoRoot, request.file] });
   if (!isAbsolutePath(path)) {
     return {
@@ -59,16 +64,33 @@ const plannedPatchOf = (
       },
     };
   }
-  const text = projectionWithVersionTwoPlugins({ text: read.value });
-  return { outcome: "ok", value: text === read.value ? [] : [{ path, text }] };
+  const mapped = await request.mapImports({ file: request.file, text: read.value });
+  if (mapped.outcome === "failed") {
+    return {
+      outcome: "failed",
+      error: {
+        kind: "version-one-imports-unmapped",
+        file: request.file,
+        detail: mapped.error.detail,
+        unrestored: [],
+        removedByVersionOne: [],
+      },
+    };
+  }
+  return {
+    outcome: "ok",
+    value: mapped.value === read.value ? [] : [{ path, text: mapped.value }],
+  };
 };
 
-const plannedPatchesOf = (
+const plannedPatchesOf = async (
   request: ProjectionPatchRequest,
-): Result<readonly PlannedFile[], ProofRefusal> => {
-  const planned = request.trackedPaths
-    .filter((file) => VERSION_ONE_ESLINT_PROJECTION.test(file))
-    .map((file) => plannedPatchOf({ ...request, file }));
+): Promise<Result<readonly PlannedFile[], ProofRefusal>> => {
+  const planned = await Promise.all(
+    request.trackedPaths
+      .filter((file) => VERSION_ONE_ESLINT_PROJECTION.test(file))
+      .map((file) => plannedPatchOf({ ...request, file })),
+  );
   const refused = planned.find((each) => each.outcome === "failed");
   return (
     refused ?? {
@@ -78,10 +100,10 @@ const plannedPatchesOf = (
   );
 };
 
-export const patchedProjectionsOf = (
+export const patchedProjectionsOf = async (
   request: ProjectionPatchRequest,
-): Result<ProofWrites, ProofRefusal> => {
-  const planned = plannedPatchesOf(request);
+): Promise<Result<ProofWrites, ProofRefusal>> => {
+  const planned = await plannedPatchesOf(request);
   if (planned.outcome === "failed") {
     return planned;
   }

@@ -512,6 +512,20 @@ Nothing was changed.
       },
     },
     {
+      name: "the engine cannot map a version 1 projection's plugin imports",
+      failure: {
+        kind: "version-one-imports-unmapped",
+        file: repoPathOf("disciplines.eslint.mjs"),
+        detail: "eslint not run: no selected check draws on the hone-cd2 rules",
+        unrestored: [],
+        removedByVersionOne: [],
+      },
+      outcome: {
+        code: 1,
+        text: "upgrade refused:\nthe version 1 projection disciplines.eslint.mjs cannot be moved onto version 2's plugins (eslint not run: no selected check draws on the hone-cd2 rules). Fix what it names, then run the upgrade again.\nNothing was changed.\n",
+      },
+    },
+    {
       name: "a version 2 file already exists",
       failure: {
         kind: "write-refused",
