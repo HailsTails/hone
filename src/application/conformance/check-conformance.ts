@@ -5,7 +5,7 @@ import { isRepoPath } from "../../domain/repository/repo-path.ts";
 import type { Result } from "../../domain/result.ts";
 import type { RuleSetIdentity } from "../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
-import { teamRuleSetOf } from "../../domain/rule-set/rule-set-identity.ts";
+import { createTeamRuleSet } from "../../domain/rule-set/rule-set-facts.ts";
 import { casesByEdition } from "../../domain/runner/edition-runs.ts";
 import type { NamedConformancePort } from "../ports/engine/engine-port.ts";
 import type { RunnerLocation } from "../ports/engine/runner-location.ts";
@@ -49,7 +49,7 @@ const placedTeamRuleSet = (request: {
   readonly path: Pick<PathPort, "resolve">;
 }): Result<PlacedRuleSet, ConformanceSetupFailure> => {
   const { name, root } = request.ruleSet;
-  const identity = teamRuleSetOf({ name });
+  const identity = createTeamRuleSet({ name });
   if (identity === undefined) {
     return ruleSetInvalid({
       detail: `${name} is not a team rule set name: use lower-case letters, digits and hyphens, and not ${TOOL_RULE_SET}`,

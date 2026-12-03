@@ -39,4 +39,31 @@ describe("resolveCheckOptions", () => {
 
     expect(options).toEqual({ ruleSet, checkOptions: { kind: "piece" } });
   });
+
+  it("gives Hone's own rule set its fixed options for a check that has them", () => {
+    const address = "rebinding#parameter-reassignment";
+
+    const options = resolveCheckOptions({
+      ruleSet: TOOL_RULE_SET,
+      address,
+      edition: editionOf("1"),
+    });
+
+    expect(options).toEqual({
+      ruleSet: TOOL_RULE_SET,
+      checkOptions: { kind: "parameter-reassignment", assignments: "binding" },
+    });
+  });
+
+  it("gives Hone's own rule set no options for a check without them", () => {
+    const address = "claimed-type#casts";
+
+    const options = resolveCheckOptions({
+      ruleSet: TOOL_RULE_SET,
+      address,
+      edition: editionOf("1"),
+    });
+
+    expect(options).toEqual({ ruleSet: TOOL_RULE_SET, checkOptions: { kind: "none" } });
+  });
 });
