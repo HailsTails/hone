@@ -5,7 +5,7 @@ import type {
   RecordsReading,
 } from "../../../domain/records/hone-records/hone-record.ts";
 import type { MappedRecordsDocument } from "../../../domain/records/upgrade/records-mapping.ts";
-import { runFailureOf } from "../../../domain/report/run-failure.ts";
+import { createRunFailure } from "../../../domain/report/run-failure.ts";
 import type { RunLoadFailure } from "../../../domain/report/run-load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { CheckedTree } from "../../../domain/repository/checked-tree.ts";
@@ -84,7 +84,7 @@ const settingsReadingOf = (
     path: SETTINGS_FILE_NAME,
   });
   return read.outcome === "failed"
-    ? refusedBy({ failure: runFailureOf({ source: read.error }) })
+    ? refusedBy({ failure: createRunFailure({ source: read.error }) })
     : read;
 };
 
@@ -103,7 +103,7 @@ const recordsReadingFor = (request: {
   });
   return read.outcome === "failed"
     ? refusedBy({
-        failure: runFailureOf({
+        failure: createRunFailure({
           source: { kind: "records-documents", refusals: read.error },
         }),
       })
@@ -123,7 +123,7 @@ const treeOf = (
     eslintConfigRoots: settings.selection.eslintConfigRoots,
   });
   return tree.outcome === "failed"
-    ? refusedBy({ failure: runFailureOf({ source: tree.error }) })
+    ? refusedBy({ failure: createRunFailure({ source: tree.error }) })
     : { outcome: "ok", value: tree.value.tree };
 };
 
@@ -160,7 +160,7 @@ export const plannedProjectionOf =
       catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: effectiveCatalogue }],
     });
     if (checks.outcome === "failed") {
-      return refusedBy({ failure: checks.error });
+      return refusedBy({ failure: { context: "shared", failure: checks.error } });
     }
     const records = recordsReadingFor({
       recordsReader: context.recordsReader,
@@ -188,7 +188,7 @@ export const plannedProjectionOf =
     });
     if (projected.outcome === "failed") {
       return refusedBy({
-        failure: runFailureOf({ source: projected.error }),
+        failure: createRunFailure({ source: projected.error }),
       });
     }
     return {

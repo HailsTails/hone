@@ -8,7 +8,10 @@ import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
 import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
 import { versionTwoProjectedOf } from "./version-two-project-command.ts";
 
-const SETTINGS_ABSENT: RunLoadFailure = { kind: "config-absent", repo: "/repo" };
+const SETTINGS_ABSENT: RunLoadFailure = {
+  context: "shared",
+  failure: { kind: "config-absent", repo: "/repo" },
+};
 
 const stagesFailingCatalogue = (): VersionTwoStages => ({
   catalogue: vi

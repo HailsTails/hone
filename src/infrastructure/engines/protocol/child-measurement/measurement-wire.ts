@@ -138,7 +138,13 @@ const readMeasured = async (request: {
   });
   return measuring.outcome === "ok"
     ? request.measure(measuring.value)
-    : { outcome: "failed", error: { kind: "arguments-invalid", detail: measuring.error } };
+    : {
+        outcome: "failed",
+        error: {
+          context: "shared",
+          failure: { kind: "arguments-invalid", detail: measuring.error },
+        },
+      };
 };
 
 export const runEnginesMeasurement = async (request: {
@@ -187,8 +193,11 @@ export const decodeMeasuredRuns = (request: {
     : {
         outcome: "failed",
         error: {
-          kind: "unexpected-error",
-          detail: `the measurement reply could not be decoded (exit status ${request.status}): ${reply.error}; error output: ${request.stderr}`,
+          context: "shared",
+          failure: {
+            kind: "unexpected-error",
+            detail: `the measurement reply could not be decoded (exit status ${request.status}): ${reply.error}; error output: ${request.stderr}`,
+          },
         },
       };
 };

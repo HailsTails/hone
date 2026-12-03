@@ -11,6 +11,9 @@ export const createPlannedAssessment = (request: {
   const { assessment, baseRevision } = request;
   return assessment.forfeiture === "no-new-findings" &&
     (baseRevision === undefined || !FULL_COMMIT_SHA.test(baseRevision))
-    ? { outcome: "failed", error: { kind: "landing-revision-required" } }
+    ? {
+        outcome: "failed",
+        error: { context: "shared", failure: { kind: "landing-revision-required" } },
+      }
     : { outcome: "ok", value: assessment };
 };

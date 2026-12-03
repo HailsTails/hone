@@ -327,15 +327,18 @@ describe("an ESLint check in named settings, and no ESLint installed", () => {
     ).toMatchObject({
       outcome: "failed",
       error: {
-        kind: "engine-failed",
-        engine: { named: "engine", engine: { name: "eslint" } },
+        context: "engines",
         failure: {
-          kind: "toolchain-unavailable",
-          peers: [
-            { packageName: "eslint" },
-            { packageName: "@typescript-eslint/parser" },
-            { packageName: "@typescript-eslint/eslint-plugin" },
-          ],
+          kind: "engine-failed",
+          engine: "eslint",
+          failure: {
+            kind: "toolchain-unavailable",
+            peers: [
+              { packageName: "eslint" },
+              { packageName: "@typescript-eslint/parser" },
+              { packageName: "@typescript-eslint/eslint-plugin" },
+            ],
+          },
         },
       },
     });

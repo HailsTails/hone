@@ -48,7 +48,10 @@ const AUTHORISING: AuthoriseRequest = {
 
 const PROJECT_COMMAND = "node /tool/hone.js project --repo /repo";
 
-const SETTINGS_ABSENT: RunLoadFailure = { kind: "config-absent", repo: "/repo" };
+const SETTINGS_ABSENT: RunLoadFailure = {
+  context: "shared",
+  failure: { kind: "config-absent", repo: "/repo" },
+};
 
 const inputFailingCatalogue = (): VersionTwoRecordInput => ({
   stages: {
@@ -464,14 +467,17 @@ describe("versionTwoRecordDebtOf, an out-of-date projection", () => {
     ).toEqual({
       outcome: "failed",
       error: {
-        kind: "projection-stale",
-        problem: {
-          scope: "projection",
-          engine: { name: "eslint" },
-          state: "out-of-date",
-          file: repoPathOf("hone.eslint.ts"),
+        context: "shared",
+        failure: {
+          kind: "projection-stale",
+          problem: {
+            scope: "projection",
+            engine: { name: "eslint" },
+            state: "out-of-date",
+            file: repoPathOf("hone.eslint.ts"),
+          },
+          projectCommand: PROJECT_COMMAND,
         },
-        projectCommand: PROJECT_COMMAND,
       },
     });
     expect(input.recordsStoreOf).not.toHaveBeenCalled();
@@ -521,14 +527,17 @@ describe("versionTwoPruneDebtOf, an out-of-date projection", () => {
       pruned: {
         outcome: "failed",
         error: {
-          kind: "projection-stale",
-          problem: {
-            scope: "projection",
-            engine: { name: "eslint" },
-            state: "out-of-date",
-            file: repoPathOf("hone.eslint.ts"),
+          context: "shared",
+          failure: {
+            kind: "projection-stale",
+            problem: {
+              scope: "projection",
+              engine: { name: "eslint" },
+              state: "out-of-date",
+              file: repoPathOf("hone.eslint.ts"),
+            },
+            projectCommand: PROJECT_COMMAND,
           },
-          projectCommand: PROJECT_COMMAND,
         },
       },
       storesOpened: [],

@@ -122,8 +122,11 @@ describe("installedPortsOver", () => {
     expect(measured).toEqual({
       outcome: "failed",
       error: {
-        kind: "unexpected-error",
-        detail: "the measurement process did not finish: launch refused",
+        context: "shared",
+        failure: {
+          kind: "unexpected-error",
+          detail: "the measurement process did not finish: launch refused",
+        },
       },
     });
     expect(node.path.join).toHaveBeenCalledExactlyOnceWith({

@@ -110,7 +110,10 @@ describe("upgradeFailureOutcomeOf", () => {
         kind: "plan-refused",
         refusal: {
           kind: "projection-failed",
-          failure: { kind: "unknown-check", check: "names#names" },
+          failure: {
+            context: "settings",
+            failure: { kind: "unknown-check", address: "names#names" },
+          },
         },
         unrestored: [],
         removedByVersionOne: [],
@@ -419,14 +422,17 @@ Nothing was changed.
         failure: {
           kind: "run-failed",
           failure: {
-            kind: "projection-stale",
-            problem: {
-              scope: "projection",
-              engine: { name: "eslint" },
-              state: "out-of-date",
-              file: repoPathOf("hone.eslint.mjs"),
+            context: "shared",
+            failure: {
+              kind: "projection-stale",
+              problem: {
+                scope: "projection",
+                engine: { name: "eslint" },
+                state: "out-of-date",
+                file: repoPathOf("hone.eslint.mjs"),
+              },
+              projectCommand: "hone project --repo /repo",
             },
-            projectCommand: "hone project --repo /repo",
           },
         },
         unrestored: [{ written: "file-removed", path: SETTINGS, detail: "EPERM" }],

@@ -78,7 +78,10 @@ describe("toolCatalogueOf", () => {
       toolCatalogueOf({ boundCatalogueOf, fileText: FILE_TEXT, path: POSIX, installRoot: INSTALL }),
     ).toEqual({
       outcome: "failed",
-      error: { kind: "catalogue-not-read", path: CATALOGUE_PATH, reason: { reason: "absent" } },
+      error: {
+        context: "shared",
+        failure: { kind: "catalogue-not-read", path: CATALOGUE_PATH, reason: { reason: "absent" } },
+      },
     });
   });
 
@@ -96,9 +99,12 @@ describe("toolCatalogueOf", () => {
     ).toEqual({
       outcome: "failed",
       error: {
-        kind: "catalogue-not-read",
-        path: CATALOGUE_PATH,
-        reason: { reason: "unreadable", detail: "EACCES" },
+        context: "shared",
+        failure: {
+          kind: "catalogue-not-read",
+          path: CATALOGUE_PATH,
+          reason: { reason: "unreadable", detail: "EACCES" },
+        },
       },
     });
   });
@@ -117,11 +123,14 @@ describe("toolCatalogueOf", () => {
     ).toEqual({
       outcome: "failed",
       error: {
-        kind: "catalogue-not-read",
-        path: CATALOGUE_PATH,
-        reason: {
-          reason: "unreadable",
-          detail: "no piece runs the clause of date-used-directly#clock-sources",
+        context: "shared",
+        failure: {
+          kind: "catalogue-not-read",
+          path: CATALOGUE_PATH,
+          reason: {
+            reason: "unreadable",
+            detail: "no piece runs the clause of date-used-directly#clock-sources",
+          },
         },
       },
     });
@@ -137,9 +146,12 @@ describe("toolCatalogueOf", () => {
     ).toEqual({
       outcome: "failed",
       error: {
-        kind: "catalogue-not-read",
-        path: CATALOGUE_PATH,
-        reason: { reason: "unreadable", detail: "unsupported-version" },
+        context: "shared",
+        failure: {
+          kind: "catalogue-not-read",
+          path: CATALOGUE_PATH,
+          reason: { reason: "unreadable", detail: "unsupported-version" },
+        },
       },
     });
   });

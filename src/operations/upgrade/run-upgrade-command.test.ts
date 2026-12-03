@@ -639,7 +639,10 @@ describe("upgradeOf", () => {
     const proofRunsOf = vi.fn<ProofRunsOf>();
     const foundTreeReach = vi.fn<UpgradeInput["foundTreeReach"]>().mockReturnValue({
       stages: {
-        catalogue: () => ({ outcome: "failed", error: { kind: "config-absent", repo: "/repo" } }),
+        catalogue: () => ({
+          outcome: "failed",
+          error: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
+        }),
         settings: vi.fn(),
         records: vi.fn(),
         tree: vi.fn(),
@@ -675,7 +678,10 @@ describe("upgradeOf", () => {
 
     const run = await sources.versionTwo({ written });
 
-    expect(run).toEqual({ outcome: "failed", error: { kind: "config-absent", repo: "/repo" } });
+    expect(run).toEqual({
+      outcome: "failed",
+      error: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
+    });
     expect(sources.pointers).toEqual(input.pointers);
     expect(foundTreeReach).toHaveBeenCalledExactlyOnceWith({
       written: [
@@ -693,7 +699,10 @@ describe("upgradeOf", () => {
       .mockResolvedValue({ outcome: "ok", value: EMPTY_PROOF });
     const foundTreeReach = vi.fn<UpgradeInput["foundTreeReach"]>().mockReturnValue({
       stages: {
-        catalogue: () => ({ outcome: "failed", error: { kind: "config-absent", repo: "/repo" } }),
+        catalogue: () => ({
+          outcome: "failed",
+          error: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
+        }),
         settings: vi.fn(),
         records: vi.fn(),
         tree: vi.fn(),
@@ -730,7 +739,10 @@ describe("upgradeOf", () => {
 
     expect(projected).toEqual({
       outcome: "failed",
-      error: { kind: "run-failed", failure: { kind: "config-absent", repo: "/repo" } },
+      error: {
+        kind: "run-failed",
+        failure: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
+      },
     });
     expect(foundTreeReach).toHaveBeenCalledExactlyOnceWith({
       written: [

@@ -23,7 +23,7 @@ describe("createDefaultMeasurementExecutionPort", () => {
 
     expect(runs).toEqual({
       outcome: "failed",
-      error: { kind: "config-absent", repo: "/absent-repository" },
+      error: { context: "shared", failure: { kind: "config-absent", repo: "/absent-repository" } },
     });
   });
 });

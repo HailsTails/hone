@@ -195,8 +195,11 @@ export const VERSION_TWO_NEEDED: ToolCommand<
     return Promise.resolve(
       runFailed({
         failure: versionOnePresent
-          ? { kind: "upgrade-needed", path: VERSION_ONE_SETTINGS_FILE_NAME }
-          : { kind: "config-absent", repo: repoRoot.value },
+          ? {
+              context: "shared",
+              failure: { kind: "upgrade-needed", path: VERSION_ONE_SETTINGS_FILE_NAME },
+            }
+          : { context: "shared", failure: { kind: "config-absent", repo: repoRoot.value } },
         repoRoot: repoRoot.value,
       }),
     );

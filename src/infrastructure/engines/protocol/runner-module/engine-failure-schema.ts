@@ -1,0 +1,25 @@
+import { z } from "zod";
+
+import type { EngineFailure } from "../../../../domain/runner/engine-failure.ts";
+import { engineIdSchema } from "../../../hone-config-file/identifiers.ts";
+import { runnerFailureSchema } from "./runner-failure-schema.ts";
+import type { Equal } from "./type-equality.ts";
+
+export const engineFailureSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("engine-missing"), engine: engineIdSchema }).readonly(),
+  z
+    .strictObject({ kind: z.literal("engine-invalid"), engine: engineIdSchema, detail: z.string() })
+    .readonly(),
+  z
+    .strictObject({
+      kind: z.literal("engine-failed"),
+      engine: engineIdSchema,
+      failure: runnerFailureSchema,
+    })
+    .readonly(),
+]);
+
+export const isEngineFailureSchemaEqual: Equal<
+  z.output<typeof engineFailureSchema>,
+  EngineFailure
+> = true;

@@ -1,107 +1,35 @@
 import { describe, expect, it } from "vitest";
 
-import type { RecordsDocumentRefusal } from "../records/hone-records/hone-record.ts";
 import { repoPathOf } from "../repository/repo-path-of.ts";
 import {
+  createRunLoadFailure,
   type RunLoadFailure,
   type RunLoadFailureSource,
-  runLoadFailureOf,
 } from "./run-load-failure.ts";
 
-type MappedRow = {
+type TaggedRow = {
   readonly name: string;
   readonly source: RunLoadFailureSource;
   readonly failure: RunLoadFailure;
 };
 
-const RECORDS_FILE = repoPathOf("hone-records/debt/claimed-type.json");
-
-const DOCUMENT_REFUSED: RecordsDocumentRefusal = {
-  kind: "document-refused",
-  file: RECORDS_FILE,
-  issues: [{ path: ["records"], message: "expected an array" }],
-};
-
-describe("runLoadFailureOf, a failure the version 1 settings path names in version 2's words", () => {
-  it("hands a failure of the version 1 settings path to its own naming", () => {
-    expect(
-      runLoadFailureOf({
-        source: { kind: "selection-absent", repo: "/work/shop" },
-      }),
-    ).toEqual({ kind: "config-absent", repo: "/work/shop" });
-  });
-
-  it.each<MappedRow>([
+describe("createRunLoadFailure, a failure no context owns yet", () => {
+  it.each<TaggedRow>([
     {
       name: "arguments-invalid",
       source: { kind: "arguments-invalid", detail: "--repo needs a value" },
-      failure: { kind: "arguments-invalid", detail: "--repo needs a value" },
-    },
-    {
-      name: "install-root-unresolvable",
-      source: {
-        kind: "install-root-unresolvable",
-        url: "https://example.invalid/tool.js",
-        detail: "not a file URL",
-      },
       failure: {
-        kind: "install-root-unresolvable",
-        url: "https://example.invalid/tool.js",
-        detail: "not a file URL",
+        context: "shared",
+        failure: { kind: "arguments-invalid", detail: "--repo needs a value" },
       },
     },
     {
       name: "file-unreadable",
       source: { kind: "file-unreadable", path: "hone.config.json", detail: "EACCES" },
-      failure: { kind: "file-unreadable", path: "hone.config.json", detail: "EACCES" },
-    },
-    {
-      name: "file-malformed",
-      source: {
-        kind: "file-malformed",
-        path: "hone.config.json",
-        detail: "checks is not an array",
-      },
       failure: {
-        kind: "file-malformed",
-        path: "hone.config.json",
-        detail: "checks is not an array",
+        context: "shared",
+        failure: { kind: "file-unreadable", path: "hone.config.json", detail: "EACCES" },
       },
-    },
-    {
-      name: "file-unwritable",
-      source: { kind: "file-unwritable", path: "hone.eslint.mjs", detail: "EACCES" },
-      failure: { kind: "file-unwritable", path: "hone.eslint.mjs", detail: "EACCES" },
-    },
-    {
-      name: "unsupported-version",
-      source: { kind: "unsupported-version", path: "rules/CD-1/discipline.json", found: 3 },
-      failure: { kind: "unsupported-version", path: "rules/CD-1/discipline.json", found: 3 },
-    },
-    {
-      name: "reserved-rule-set-name",
-      source: { kind: "reserved-rule-set-name", name: "hone" },
-      failure: { kind: "reserved-rule-set-name", name: "hone" },
-    },
-    {
-      name: "rule-set-name-collision",
-      source: { kind: "rule-set-name-collision", name: "team", other: "Team" },
-      failure: { kind: "rule-set-name-collision", name: "team", other: "Team" },
-    },
-    {
-      name: "unknown-rule-set",
-      source: { kind: "unknown-rule-set", name: "team" },
-      failure: { kind: "unknown-rule-set", name: "team" },
-    },
-    {
-      name: "rule-set-invalid",
-      source: { kind: "rule-set-invalid", path: "team/rules", detail: "no clauses" },
-      failure: { kind: "rule-set-invalid", path: "team/rules", detail: "no clauses" },
-    },
-    {
-      name: "rule-set-not-upgraded",
-      source: { kind: "rule-set-not-upgraded", path: "/repo/tools/acme" },
-      failure: { kind: "rule-set-not-upgraded", path: "/repo/tools/acme" },
     },
     {
       name: "rule-sets-share-a-check",
@@ -111,55 +39,91 @@ describe("runLoadFailureOf, a failure the version 1 settings path names in versi
         ruleSets: ["hone", "acme"],
       },
       failure: {
-        kind: "rule-sets-share-a-check",
-        check: "loop-keyword#loops",
-        ruleSets: ["hone", "acme"],
+        context: "shared",
+        failure: {
+          kind: "rule-sets-share-a-check",
+          check: "loop-keyword#loops",
+          ruleSets: ["hone", "acme"],
+        },
       },
     },
     {
-      name: "rule-set-half-upgraded",
-      source: {
-        kind: "rule-set-half-upgraded",
-        path: "/repo/tools/acme",
-        files: ["/repo/tools/acme/rules/ACME-1/discipline.json"],
-      },
+      name: "mechanism-not-allowed",
+      source: { kind: "mechanism-not-allowed", address: "CD-15#loops", mechanism: "walker" },
       failure: {
-        kind: "rule-set-half-upgraded",
-        path: "/repo/tools/acme",
-        files: ["/repo/tools/acme/rules/ACME-1/discipline.json"],
+        context: "shared",
+        failure: { kind: "mechanism-not-allowed", address: "CD-15#loops", mechanism: "walker" },
+      },
+    },
+    {
+      name: "piece-missing",
+      source: { kind: "piece-missing", address: "CD-15#loops", mechanism: "walker" },
+      failure: {
+        context: "shared",
+        failure: { kind: "piece-missing", address: "CD-15#loops", mechanism: "walker" },
       },
     },
     {
       name: "git-failed",
       source: { kind: "git-failed", detail: "not a git repository" },
-      failure: { kind: "git-failed", detail: "not a git repository" },
+      failure: {
+        context: "shared",
+        failure: { kind: "git-failed", detail: "not a git repository" },
+      },
     },
     {
       name: "config-root-untracked",
       source: { kind: "config-root-untracked", root: repoPathOf("packages/gone") },
-      failure: { kind: "config-root-untracked", root: repoPathOf("packages/gone") },
+      failure: {
+        context: "shared",
+        failure: { kind: "config-root-untracked", root: repoPathOf("packages/gone") },
+      },
     },
     {
-      name: "unexpected-error",
-      source: { kind: "unexpected-error", detail: "boom" },
-      failure: { kind: "unexpected-error", detail: "boom" },
+      name: "catalogue-not-read",
+      source: {
+        kind: "catalogue-not-read",
+        path: "rules/typescript/symptoms.json",
+        reason: { reason: "absent" },
+      },
+      failure: {
+        context: "shared",
+        failure: {
+          kind: "catalogue-not-read",
+          path: "rules/typescript/symptoms.json",
+          reason: { reason: "absent" },
+        },
+      },
     },
-  ])("keeps $name as it is", ({ source, failure }) => {
-    expect(runLoadFailureOf({ source })).toEqual(failure);
+    {
+      name: "upgrade-needed",
+      source: { kind: "upgrade-needed", path: "disciplines.json" },
+      failure: { context: "shared", failure: { kind: "upgrade-needed", path: "disciplines.json" } },
+    },
+    {
+      name: "symptom-unheld",
+      source: { kind: "symptom-unheld", symptom: { ruleSet: "hone", name: "loop-keyword" } },
+      failure: {
+        context: "shared",
+        failure: { kind: "symptom-unheld", symptom: { ruleSet: "hone", name: "loop-keyword" } },
+      },
+    },
+  ])("tags $name as shared", ({ source, failure }) => {
+    const tagged = createRunLoadFailure({ source });
+
+    expect(tagged).toEqual(failure);
   });
 });
 
-describe("runLoadFailureOf, a check choice the settings refuse", () => {
-  it.each<MappedRow>([
+describe("createRunLoadFailure, a check choice the settings refuse", () => {
+  it.each<TaggedRow>([
     {
       name: "an unknown check",
       source: { kind: "unknown-check", address: "claimed-type#casts" },
-      failure: { kind: "unknown-check", check: "claimed-type#casts" },
-    },
-    {
-      name: "a review-only check listed",
-      source: { kind: "review-only-listed", address: "names#names" },
-      failure: { kind: "review-only-listed", check: "names#names" },
+      failure: {
+        context: "settings",
+        failure: { kind: "unknown-check", address: "claimed-type#casts" },
+      },
     },
     {
       name: "an engine the check does not run on",
@@ -170,186 +134,101 @@ describe("runLoadFailureOf, a check choice the settings refuse", () => {
         engines: ["walker"],
       },
       failure: {
-        kind: "engine-not-allowed",
-        check: "date-used-directly#clock-sources",
-        engine: "eslint",
-        allowed: { stated: "by-catalogue", engines: ["walker"] },
+        context: "settings",
+        failure: {
+          kind: "engine-not-allowed",
+          address: "date-used-directly#clock-sources",
+          engine: "eslint",
+          engines: ["walker"],
+        },
       },
     },
     {
-      name: "a check listed twice",
-      source: {
-        kind: "duplicate-check",
-        key: "checkSettings",
-        address: "claimed-type#cast-expressions",
-        prefixedAddress: "hone/claimed-type#cast-expressions",
-      },
-      failure: {
-        kind: "duplicate-check",
-        key: "checkSettings",
-        check: "claimed-type#cast-expressions",
-        prefixedCheck: "hone/claimed-type#cast-expressions",
-      },
-    },
-    {
-      name: "checks that run together listed apart",
-      source: {
-        kind: "checks-run-together",
-        address: "branch-in-a-test#conditionals",
-        others: ["branch-in-a-test#loops"],
-      },
-      failure: {
-        kind: "checks-run-together",
-        check: "branch-in-a-test#conditionals",
-        others: ["branch-in-a-test#loops"],
-      },
-    },
-    {
-      name: "settings for a check not run",
-      source: {
-        kind: "check-settings-refused",
-        address: "claimed-type#cast-expressions",
-        listing: "not-run",
-      },
-      failure: {
-        kind: "check-settings-refused",
-        check: "claimed-type#cast-expressions",
-        listing: "not-run",
-      },
-    },
-    {
-      name: "different settings for checks that run together",
+      name: "checks given different settings",
       source: {
         kind: "check-settings-differ",
         address: "branch-in-a-test#loops",
         other: "branch-in-a-test#conditionals",
       },
       failure: {
-        kind: "check-settings-differ",
-        check: "branch-in-a-test#loops",
-        other: "branch-in-a-test#conditionals",
+        context: "settings",
+        failure: {
+          kind: "check-settings-differ",
+          address: "branch-in-a-test#loops",
+          other: "branch-in-a-test#conditionals",
+        },
       },
     },
-  ])("names $name", ({ source, failure }) => {
-    expect(runLoadFailureOf({ source })).toEqual(failure);
+  ])("tags $name as the settings'", ({ source, failure }) => {
+    const tagged = createRunLoadFailure({ source });
+
+    expect(tagged).toEqual(failure);
   });
 });
 
-describe("runLoadFailureOf, records that could not be read", () => {
-  it.each<MappedRow>([
-    {
-      name: "an unreadable records folder",
-      source: {
-        kind: "records-folder",
-        failure: {
-          kind: "records-folder-unreadable",
-          folder: repoPathOf("hone-records/debt"),
-          detail: "EACCES",
-        },
-      },
-      failure: {
-        kind: "records-folder-unreadable",
-        folder: repoPathOf("hone-records/debt"),
-        detail: "EACCES",
-      },
-    },
-    {
-      name: "an unreadable records file",
-      source: {
-        kind: "records-folder",
-        failure: { kind: "records-file-unreadable", file: RECORDS_FILE, detail: "EACCES" },
-      },
-      failure: { kind: "records-file-unreadable", file: RECORDS_FILE, detail: "EACCES" },
-    },
-    {
-      name: "a records file that is not JSON",
-      source: {
-        kind: "records-folder",
-        failure: { kind: "records-file-not-json", file: RECORDS_FILE, detail: "Unexpected token" },
-      },
-      failure: { kind: "records-file-not-json", file: RECORDS_FILE, detail: "Unexpected token" },
-    },
-    {
-      name: "a file where no records file can be",
-      source: {
-        kind: "records-folder",
-        failure: { kind: "not-a-records-file", file: repoPathOf("hone-records/notes.md") },
-      },
-      failure: { kind: "not-a-records-file", file: repoPathOf("hone-records/notes.md") },
-    },
-    {
-      name: "a name no repository path can hold",
-      source: {
-        kind: "records-folder",
-        failure: {
-          kind: "not-a-records-name",
-          folder: repoPathOf("hone-records/debt"),
-          name: "a\\b.json",
-        },
-      },
-      failure: {
-        kind: "not-a-records-name",
-        folder: repoPathOf("hone-records/debt"),
-        name: "a\\b.json",
-      },
-    },
+describe("createRunLoadFailure, records that could not be read", () => {
+  it.each<TaggedRow>([
     {
       name: "git failing to read the records at the base",
       source: {
         kind: "records-folder",
         failure: { kind: "git-failed", command: "git ls-tree", detail: "bad object origin/main" },
       },
-      failure: { kind: "git-failed", detail: "bad object origin/main" },
+      failure: {
+        context: "records",
+        failure: {
+          kind: "records-folder",
+          failure: { kind: "git-failed", command: "git ls-tree", detail: "bad object origin/main" },
+        },
+      },
     },
     {
       name: "refused records documents",
-      source: { kind: "records-documents", refusals: [DOCUMENT_REFUSED] },
-      failure: { kind: "records-refused", refusals: [DOCUMENT_REFUSED] },
+      source: {
+        kind: "records-documents",
+        refusals: [{ kind: "not-a-records-file", file: repoPathOf("hone-records/notes.md") }],
+      },
+      failure: {
+        context: "records",
+        failure: {
+          kind: "records-documents",
+          refusals: [{ kind: "not-a-records-file", file: repoPathOf("hone-records/notes.md") }],
+        },
+      },
     },
-  ])("names $name", ({ source, failure }) => {
-    expect(runLoadFailureOf({ source })).toEqual(failure);
+  ])("tags $name as the records'", ({ source, failure }) => {
+    const tagged = createRunLoadFailure({ source });
+
+    expect(tagged).toEqual(failure);
   });
 });
 
-describe("runLoadFailureOf, failures version 2 names first", () => {
-  it.each<MappedRow>([
+describe("createRunLoadFailure, a failure named by the version 1 settings path", () => {
+  it.each<TaggedRow>([
     {
-      name: "the catalogue absent",
+      name: "the absent settings file",
+      source: { kind: "selection-absent", repo: "/work/shop" },
+      failure: { context: "shared", failure: { kind: "config-absent", repo: "/work/shop" } },
+    },
+    {
+      name: "a runner that failed",
       source: {
-        kind: "catalogue-not-read",
-        path: "rules/typescript/symptoms.json",
-        reason: { reason: "absent" },
+        kind: "runner-failed",
+        mechanism: "eslint",
+        failure: { kind: "tool-failed", detail: "ESLint stopped" },
       },
       failure: {
-        kind: "catalogue-not-read",
-        path: "rules/typescript/symptoms.json",
-        reason: { reason: "absent" },
+        context: "engines",
+        failure: {
+          kind: "engine-failed",
+          engine: "eslint",
+          failure: { kind: "tool-failed", detail: "ESLint stopped" },
+        },
       },
     },
-    {
-      name: "the catalogue unreadable",
-      source: {
-        kind: "catalogue-not-read",
-        path: "rules/typescript/symptoms.json",
-        reason: { reason: "unreadable", detail: "symptoms is not an array" },
-      },
-      failure: {
-        kind: "catalogue-not-read",
-        path: "rules/typescript/symptoms.json",
-        reason: { reason: "unreadable", detail: "symptoms is not an array" },
-      },
-    },
-    {
-      name: "version 1 files found",
-      source: { kind: "upgrade-needed", path: "disciplines.json" },
-      failure: { kind: "upgrade-needed", path: "disciplines.json" },
-    },
-    {
-      name: "a symptom no catalogue holds",
-      source: { kind: "symptom-unheld", symptom: { ruleSet: "hone", name: "loop-keyword" } },
-      failure: { kind: "symptom-unheld", symptom: { ruleSet: "hone", name: "loop-keyword" } },
-    },
-  ])("keeps $name", ({ source, failure }) => {
-    expect(runLoadFailureOf({ source })).toEqual(failure);
+  ])("hands $name to the version 1 naming", ({ source, failure }) => {
+    const tagged = createRunLoadFailure({ source });
+
+    expect(tagged).toEqual(failure);
   });
 });

@@ -163,9 +163,12 @@ describe("runEnginesMeasurement", () => {
     const measure = vi.fn<MeasureEngines>().mockResolvedValue({
       outcome: "failed",
       error: {
-        kind: "engine-failed",
-        engine: { named: "engine", engine: { name: "eslint" } },
-        failure: { kind: "team-config-unloadable", detail: "eslint.config.mjs threw" },
+        context: "engines",
+        failure: {
+          kind: "engine-failed",
+          engine: "eslint",
+          failure: { kind: "team-config-unloadable", detail: "eslint.config.mjs threw" },
+        },
       },
     });
     const request: RequestPort = {
@@ -183,7 +186,7 @@ describe("runEnginesMeasurement", () => {
     expect(vi.mocked(reply.write).mock.calls).toEqual([
       [
         {
-          text: '{"outcome":"not-loaded","failure":{"kind":"engine-failed","engine":{"named":"engine","engine":{"name":"eslint"}},"failure":{"kind":"team-config-unloadable","detail":"eslint.config.mjs threw"}}}',
+          text: '{"outcome":"not-loaded","failure":{"context":"engines","failure":{"kind":"engine-failed","engine":"eslint","failure":{"kind":"team-config-unloadable","detail":"eslint.config.mjs threw"}}}}',
         },
       ],
     ]);
@@ -212,7 +215,7 @@ describe("runEnginesMeasurement", () => {
         [
           {
             text: expect.stringMatching(
-              /^\{"outcome":"not-loaded","failure":\{"kind":"arguments-invalid","detail":".+"\}\}$/,
+              /^\{"outcome":"not-loaded","failure":\{"context":"shared","failure":\{"kind":"arguments-invalid","detail":".+"\}\}\}$/,
             ),
           },
         ],
@@ -246,7 +249,7 @@ describe("runEnginesMeasurement over a tree that does not parse", () => {
         [
           {
             text: expect.stringMatching(
-              /^\{"outcome":"not-loaded","failure":\{"kind":"arguments-invalid","detail":".+"\}\}$/,
+              /^\{"outcome":"not-loaded","failure":\{"context":"shared","failure":\{"kind":"arguments-invalid","detail":".+"\}\}\}$/,
             ),
           },
         ],
@@ -396,14 +399,14 @@ describe("decodeMeasuredRuns", () => {
       status: 2,
       stderr: "warning: slow disk",
       reply:
-        '{"outcome":"not-loaded","failure":{"kind":"upgrade-needed","path":"disciplines.json"}}',
+        '{"outcome":"not-loaded","failure":{"context":"shared","failure":{"kind":"upgrade-needed","path":"disciplines.json"}}}',
     });
 
     expect(runs).toEqual({
       outcome: "failed",
       error: {
-        kind: "upgrade-needed",
-        path: "disciplines.json",
+        context: "shared",
+        failure: { kind: "upgrade-needed", path: "disciplines.json" },
       },
     });
   });
@@ -419,10 +422,13 @@ describe("decodeMeasuredRuns", () => {
     expect(runs).toEqual({
       outcome: "failed",
       error: {
-        kind: "unexpected-error",
-        detail: expect.stringMatching(
-          /^the measurement reply could not be decoded \(exit status 0\): .+; error output: $/s,
-        ),
+        context: "shared",
+        failure: {
+          kind: "unexpected-error",
+          detail: expect.stringMatching(
+            /^the measurement reply could not be decoded \(exit status 0\): .+; error output: $/s,
+          ),
+        },
       },
     });
   });
@@ -437,10 +443,13 @@ describe("decodeMeasuredRuns", () => {
     expect(runs).toEqual({
       outcome: "failed",
       error: {
-        kind: "unexpected-error",
-        detail: expect.stringMatching(
-          /^the measurement reply could not be decoded \(exit status 1\): .+; error output: TypeError: boom$/,
-        ),
+        context: "shared",
+        failure: {
+          kind: "unexpected-error",
+          detail: expect.stringMatching(
+            /^the measurement reply could not be decoded \(exit status 1\): .+; error output: TypeError: boom$/,
+          ),
+        },
       },
     });
   });
@@ -455,10 +464,13 @@ describe("decodeMeasuredRuns", () => {
     expect(runs).toEqual({
       outcome: "failed",
       error: {
-        kind: "unexpected-error",
-        detail: expect.stringMatching(
-          /^the measurement reply could not be decoded \(exit status 0\): .+; error output: $/s,
-        ),
+        context: "shared",
+        failure: {
+          kind: "unexpected-error",
+          detail: expect.stringMatching(
+            /^the measurement reply could not be decoded \(exit status 0\): .+; error output: $/s,
+          ),
+        },
       },
     });
   });

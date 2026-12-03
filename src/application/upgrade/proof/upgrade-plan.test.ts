@@ -586,14 +586,20 @@ describe("upgradePlanOf", () => {
       outcome: "failed",
       error: {
         kind: "projection-failed",
-        failure: { kind: "unknown-check", check: "names#names" },
+        failure: {
+          context: "settings",
+          failure: { kind: "unknown-check", address: "names#names" },
+        },
       },
     });
     await expect(upgradePlanOf(requestOver({ projectionFilesOf: failed }))).resolves.toEqual({
       outcome: "failed",
       error: {
         kind: "projection-failed",
-        failure: { kind: "unknown-check", check: "names#names" },
+        failure: {
+          context: "settings",
+          failure: { kind: "unknown-check", address: "names#names" },
+        },
       },
     });
   });

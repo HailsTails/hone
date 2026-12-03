@@ -113,7 +113,10 @@ describe("commandRunPathOf", () => {
     ).toEqual({
       kind: "repository",
       repoRoot: "/repo",
-      chosen: { outcome: "failed", error: { kind: "settings-in-both-versions", repo: "/repo" } },
+      chosen: {
+        outcome: "failed",
+        error: { context: "shared", failure: { kind: "settings-in-both-versions", repo: "/repo" } },
+      },
     });
   });
 });

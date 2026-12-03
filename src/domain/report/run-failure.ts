@@ -1,14 +1,15 @@
 import {
+  createRunLoadFailure,
   type RunLoadFailure,
   type RunLoadFailureSource,
-  runLoadFailureOf,
+  type SharedLoadFailure,
 } from "./run-load-failure.ts";
 
-export type NotReadyYetSource = Extract<RunLoadFailure, { readonly kind: "not-ready-yet" }>;
+export type NotReadyYetSource = Extract<SharedLoadFailure, { readonly kind: "not-ready-yet" }>;
 
 export type RunFailureSource = RunLoadFailureSource | NotReadyYetSource;
 
-export const runFailureOf = (request: { readonly source: RunFailureSource }): RunLoadFailure =>
+export const createRunFailure = (request: { readonly source: RunFailureSource }): RunLoadFailure =>
   request.source.kind === "not-ready-yet"
-    ? request.source
-    : runLoadFailureOf({ source: request.source });
+    ? { context: "shared", failure: request.source }
+    : createRunLoadFailure({ source: request.source });

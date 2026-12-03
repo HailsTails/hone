@@ -26,7 +26,7 @@ import type { SymptomCatalogue } from "../domain/language-layer/symptom-catalogu
 import { answeredFilesOf } from "../domain/records/answering/answered-files.ts";
 import type { RecordsReading } from "../domain/records/hone-records/hone-record.ts";
 import type { RunFailureSource } from "../domain/report/run-failure.ts";
-import { runFailureOf } from "../domain/report/run-failure.ts";
+import { createRunFailure } from "../domain/report/run-failure.ts";
 import type { RunLoadFailure } from "../domain/report/run-load-failure.ts";
 import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
 import type { CheckedTreeReading } from "../domain/repository/checked-tree.ts";
@@ -80,7 +80,7 @@ const settingsStage = (
   return read.outcome === "failed"
     ? {
         outcome: "failed",
-        error: runFailureOf({ source: read.error }),
+        error: createRunFailure({ source: read.error }),
       }
     : read;
 };
@@ -105,7 +105,7 @@ const recordsStage = (
   return read.outcome === "failed"
     ? {
         outcome: "failed",
-        error: runFailureOf({ source: read.error }),
+        error: createRunFailure({ source: read.error }),
       }
     : read;
 };
@@ -123,7 +123,7 @@ const treeStage = (
     eslintConfigRoots: request.settings.selection.eslintConfigRoots,
   });
   return tree.outcome === "failed"
-    ? { outcome: "failed", error: runFailureOf({ source: tree.error }) }
+    ? { outcome: "failed", error: createRunFailure({ source: tree.error }) }
     : tree;
 };
 
@@ -150,7 +150,7 @@ const runtimeOutcome = <Value>(request: {
     ? request.outcome
     : {
         outcome: "failed",
-        error: runFailureOf({ source: request.outcome.error }),
+        error: createRunFailure({ source: request.outcome.error }),
       };
 
 export const versionTwoStagesOver = (request: StagesRequest): VersionTwoStages => ({

@@ -26,7 +26,10 @@ const existingTextOf = (request: {
   return read.outcome === "failed"
     ? {
         outcome: "failed",
-        error: { kind: "file-unreadable", path: request.location, detail: read.error.detail },
+        error: {
+          context: "shared",
+          failure: { kind: "file-unreadable", path: request.location, detail: read.error.detail },
+        },
       }
     : { outcome: "ok", value: read.value.replaceAll("\r\n", "\n") };
 };
@@ -45,7 +48,10 @@ const writtenFileOf = (request: FileWrite): Result<ProjectionWrite, RunLoadFailu
   return written.outcome === "failed"
     ? {
         outcome: "failed",
-        error: { kind: "file-unwritable", path: location, detail: written.error.detail },
+        error: {
+          context: "shared",
+          failure: { kind: "file-unwritable", path: location, detail: written.error.detail },
+        },
       }
     : { outcome: "ok", value: { path: projected.file, effect: "written" } };
 };
@@ -62,7 +68,10 @@ const removeFile = (request: {
   return removed.outcome === "failed"
     ? {
         outcome: "failed",
-        error: { kind: "file-unremovable", file, detail: removed.error.detail },
+        error: {
+          context: "shared",
+          failure: { kind: "file-unremovable", file, detail: removed.error.detail },
+        },
       }
     : { outcome: "ok", value: { path: file, effect: "removed" } };
 };

@@ -442,14 +442,17 @@ describe("createRecordCommands", () => {
       error: {
         kind: "run-failed",
         failure: {
-          kind: "projection-stale",
-          problem: {
-            scope: "projection",
-            engine: { name: "eslint" },
-            state: "out-of-date",
-            file: repoPathOf("hone.eslint.mjs"),
+          context: "shared",
+          failure: {
+            kind: "projection-stale",
+            problem: {
+              scope: "projection",
+              engine: { name: "eslint" },
+              state: "out-of-date",
+              file: repoPathOf("hone.eslint.mjs"),
+            },
+            projectCommand: PROJECT_COMMAND,
           },
-          projectCommand: PROJECT_COMMAND,
         },
       },
     });

@@ -263,14 +263,17 @@ describe("runRecordCommands", () => {
     const stale = {
       kind: "run-failed",
       failure: {
-        kind: "projection-stale",
-        problem: {
-          scope: "projection",
-          engine: { name: "eslint" },
-          state: "out-of-date",
-          file: repoPathOf("hone.eslint.mjs"),
+        context: "shared",
+        failure: {
+          kind: "projection-stale",
+          problem: {
+            scope: "projection",
+            engine: { name: "eslint" },
+            state: "out-of-date",
+            file: repoPathOf("hone.eslint.mjs"),
+          },
+          projectCommand: "hone project --repo /repo",
         },
-        projectCommand: "hone project --repo /repo",
       },
     } as const;
     const commands = commandsWith({
@@ -364,7 +367,10 @@ describe("runRecordCommands", () => {
         command: "remove-carried",
         failure: {
           kind: "run-failed",
-          failure: { kind: "unexpected-error", detail: "the run threw" },
+          failure: {
+            context: "shared",
+            failure: { kind: "unexpected-error", detail: "the run threw" },
+          },
         },
         unrestored: [],
         removedByVersionOne: [],

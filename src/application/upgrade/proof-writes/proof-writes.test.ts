@@ -377,7 +377,10 @@ describe("restoredAfterRefusal", () => {
     const refusal = {
       kind: "record-command-failed",
       command: "prune-debt",
-      failure: { kind: "run-failed", failure: { kind: "config-absent", repo: "/repo" } },
+      failure: {
+        kind: "run-failed",
+        failure: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
+      },
       unrestored: [earlier],
       removedByVersionOne: [],
     } satisfies ProofRefusal;

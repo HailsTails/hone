@@ -714,7 +714,10 @@ const ranWith = async (request: {
   };
 };
 
-const CONFIG_ABSENT: RunLoadFailure = { kind: "config-absent", repo: "/repo" };
+const CONFIG_ABSENT: RunLoadFailure = {
+  context: "shared",
+  failure: { kind: "config-absent", repo: "/repo" },
+};
 
 const CONFIG_ABSENT_LINE =
   "load failure: config-absent /repo holds no hone.config.json; give the folder that holds it, usually the repository root\n";

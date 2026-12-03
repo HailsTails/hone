@@ -8,22 +8,6 @@ import { loadFailureOutcome } from "../infrastructure/command-line/outcomes/comm
 import { runLoadFailureOutcomeOf } from "../infrastructure/command-line/run-path/run-load-failure-outcome.ts";
 import { commandOf, loadFailed, runFailed, type ToolCommand } from "./composed-command.ts";
 
-type Recorded = {
-  readonly writes: Parameters<ProcessPort["writeOut"]>[];
-  readonly exits: Parameters<ProcessPort["exitWith"]>[];
-};
-
-const recordedProcessWith = (request: { readonly arguments: readonly string[] }) => {
-  const recorded: Recorded = { writes: [], exits: [] };
-  const port: ProcessPort = {
-    arguments: request.arguments,
-    writeOut: (written) => recorded.writes.push([written]),
-    writeError: () => undefined,
-    exitWith: (exit) => recorded.exits.push([exit]),
-  };
-  return { port, recorded };
-};
-
 const PATH: PathPort = {
   join: vi.fn(),
   joinRepository: vi.fn(),
@@ -37,68 +21,127 @@ const PATH: PathPort = {
 const NO_REPO: LoadFailure = { kind: "arguments-invalid", detail: "--repo is required" };
 
 const NOT_READY: RunLoadFailure = {
-  kind: "not-ready-yet",
-  what: { thing: "command", command: "split-records" },
+  context: "shared",
+  failure: { kind: "not-ready-yet", what: { thing: "command", command: "split-records" } },
 };
 
-const echoing = (request: {
-  readonly run: ToolCommand<string, string, { readonly path: PathPort }>["run"];
-}): ToolCommand<string, string, { readonly path: PathPort }> => ({
-  parse: ({ arguments: given }) =>
-    given[0] === undefined
-      ? { outcome: "failed", error: NO_REPO }
-      : { outcome: "ok", value: given[0] },
-  run: request.run,
-  print: ({ produced }) => ({ code: 0, text: `${produced}\n` }),
-});
-
-const ranWith = async (request: {
-  readonly arguments: readonly string[];
-  readonly tool: ToolCommand<string, string, { readonly path: PathPort }>;
-}): Promise<Recorded> => {
-  const { port, recorded } = recordedProcessWith(request);
-  const handler = commandOf({ tool: request.tool, ports: { path: PATH } });
-  await handler({ process: port, moduleUrl: "file:///install/src/hone.ts" });
-  return recorded;
-};
+const MODULE_URL = "file:///install/src/hone.ts";
 
 describe("commandOf", () => {
   it("prints the parsed input's outcome through the command's printer", async () => {
-    const tool = echoing({
-      run: ({ parsed }) => Promise.resolve({ outcome: "ok", value: `ran ${parsed}` }),
-    });
+    const process: ProcessPort = {
+      arguments: ["shop"],
+      writeOut: vi.fn<ProcessPort["writeOut"]>(),
+      writeError: vi.fn<ProcessPort["writeError"]>(),
+      exitWith: vi.fn<ProcessPort["exitWith"]>(),
+    };
+    const tool: ToolCommand<string, string, { readonly path: PathPort }> = {
+      parse: vi
+        .fn<ToolCommand<string, string, { readonly path: PathPort }>["parse"]>()
+        .mockReturnValue({ outcome: "ok", value: "shop" }),
+      run: vi
+        .fn<ToolCommand<string, string, { readonly path: PathPort }>["run"]>()
+        .mockResolvedValue({ outcome: "ok", value: "ran shop" }),
+      print: vi
+        .fn<ToolCommand<string, string, { readonly path: PathPort }>["print"]>()
+        .mockReturnValue({ code: 0, text: "ran shop\n" }),
+    };
 
-    expect(await ranWith({ arguments: ["shop"], tool })).toEqual({
-      writes: [[{ text: "ran shop\n" }]],
-      exits: [[{ code: 0 }]],
-    });
+    const handler = commandOf({ tool, ports: { path: PATH } });
+
+    await handler({ process, moduleUrl: MODULE_URL });
+
+    expect({
+      writes: vi.mocked(process.writeOut).mock.calls,
+      exits: vi.mocked(process.exitWith).mock.calls,
+    }).toEqual({ writes: [[{ text: "ran shop\n" }]], exits: [[{ code: 0 }]] });
   });
 
   it("prints the parse failure and runs nothing", async () => {
-    const run = vi.fn<ToolCommand<string, string, { readonly path: PathPort }>["run"]>();
+    const process: ProcessPort = {
+      arguments: [],
+      writeOut: vi.fn<ProcessPort["writeOut"]>(),
+      writeError: vi.fn<ProcessPort["writeError"]>(),
+      exitWith: vi.fn<ProcessPort["exitWith"]>(),
+    };
+    const tool: ToolCommand<string, string, { readonly path: PathPort }> = {
+      parse: vi
+        .fn<ToolCommand<string, string, { readonly path: PathPort }>["parse"]>()
+        .mockReturnValue({ outcome: "failed", error: NO_REPO }),
+      run: vi.fn<ToolCommand<string, string, { readonly path: PathPort }>["run"]>(),
+      print: vi.fn<ToolCommand<string, string, { readonly path: PathPort }>["print"]>(),
+    };
 
-    expect(await ranWith({ arguments: [], tool: echoing({ run }) })).toEqual({
+    const handler = commandOf({ tool, ports: { path: PATH } });
+
+    await handler({ process, moduleUrl: MODULE_URL });
+
+    expect({
+      writes: vi.mocked(process.writeOut).mock.calls,
+      exits: vi.mocked(process.exitWith).mock.calls,
+      runs: vi.mocked(tool.run).mock.calls,
+    }).toEqual({
       writes: [[{ text: loadFailureOutcome({ failure: NO_REPO }).text }]],
       exits: [[{ code: 2 }]],
+      runs: [],
     });
-    expect(run).not.toHaveBeenCalled();
   });
 
   it("prints a load failure the run gives", async () => {
-    const tool = echoing({ run: () => Promise.resolve(loadFailed({ failure: NO_REPO })) });
+    const process: ProcessPort = {
+      arguments: ["shop"],
+      writeOut: vi.fn<ProcessPort["writeOut"]>(),
+      writeError: vi.fn<ProcessPort["writeError"]>(),
+      exitWith: vi.fn<ProcessPort["exitWith"]>(),
+    };
+    const tool: ToolCommand<string, string, { readonly path: PathPort }> = {
+      parse: vi
+        .fn<ToolCommand<string, string, { readonly path: PathPort }>["parse"]>()
+        .mockReturnValue({ outcome: "ok", value: "shop" }),
+      run: vi
+        .fn<ToolCommand<string, string, { readonly path: PathPort }>["run"]>()
+        .mockResolvedValue(loadFailed({ failure: NO_REPO })),
+      print: vi.fn<ToolCommand<string, string, { readonly path: PathPort }>["print"]>(),
+    };
 
-    expect(await ranWith({ arguments: ["shop"], tool })).toEqual({
+    const handler = commandOf({ tool, ports: { path: PATH } });
+
+    await handler({ process, moduleUrl: MODULE_URL });
+
+    expect({
+      writes: vi.mocked(process.writeOut).mock.calls,
+      exits: vi.mocked(process.exitWith).mock.calls,
+    }).toEqual({
       writes: [[{ text: loadFailureOutcome({ failure: NO_REPO }).text }]],
       exits: [[{ code: 2 }]],
     });
   });
 
   it("prints a run failure the run gives, with no upgrade command when no repository was located", async () => {
-    const tool = echoing({
-      run: () => Promise.resolve(runFailed({ failure: NOT_READY, repoRoot: undefined })),
-    });
+    const process: ProcessPort = {
+      arguments: ["shop"],
+      writeOut: vi.fn<ProcessPort["writeOut"]>(),
+      writeError: vi.fn<ProcessPort["writeError"]>(),
+      exitWith: vi.fn<ProcessPort["exitWith"]>(),
+    };
+    const tool: ToolCommand<string, string, { readonly path: PathPort }> = {
+      parse: vi
+        .fn<ToolCommand<string, string, { readonly path: PathPort }>["parse"]>()
+        .mockReturnValue({ outcome: "ok", value: "shop" }),
+      run: vi
+        .fn<ToolCommand<string, string, { readonly path: PathPort }>["run"]>()
+        .mockResolvedValue(runFailed({ failure: NOT_READY, repoRoot: undefined })),
+      print: vi.fn<ToolCommand<string, string, { readonly path: PathPort }>["print"]>(),
+    };
 
-    expect(await ranWith({ arguments: ["shop"], tool })).toEqual({
+    const handler = commandOf({ tool, ports: { path: PATH } });
+
+    await handler({ process, moduleUrl: MODULE_URL });
+
+    expect({
+      writes: vi.mocked(process.writeOut).mock.calls,
+      exits: vi.mocked(process.exitWith).mock.calls,
+    }).toEqual({
       writes: [
         [{ text: runLoadFailureOutcomeOf({ failure: NOT_READY, upgradeCommand: undefined }).text }],
       ],
