@@ -6,6 +6,7 @@ import type {
   UnavailablePeer,
   UnavailablePeers,
 } from "../../../domain/runner/runner-failure.ts";
+import { SETTINGS_FILE_NAME } from "../../../domain/settings/settings-file.ts";
 import { NOT_INSTALLED } from "../../engines/protocol/toolchain/toolchain-requirement.ts";
 import { symptomUnheldText } from "../symptoms/symptom-lines.ts";
 
@@ -15,8 +16,7 @@ const escapedLineBreaks = (request: { readonly text: string }): string =>
 const JUDGEMENT_CLAUSE_LISTED_REPAIR =
   "a judgement clause is enforced by review and is left out of clauses, adopted or not; remove it";
 
-const CONFIG_ROOT_REPAIR =
-  "an eslintConfigRoots entry is a folder git tracks files under outside every excluded path, spelled exactly as git spells it; fix or remove it in disciplines.json";
+const CONFIG_ROOT_REPAIR = `an eslintConfigRoots entry is a folder git tracks files under outside every excluded path, spelled exactly as git spells it; fix or remove it in ${SETTINGS_FILE_NAME}`;
 
 const SELECTION_ABSENT_REPAIR =
   "holds no disciplines.json; give the folder that holds it, usually the repository root";
