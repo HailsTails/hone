@@ -76,14 +76,14 @@ const mapDebtToCountedPlace = (debt: Debt): readonly CountedPlace[] =>
       ]
     : [];
 
-const raisesCeiling = (request: {
+const mapCountsToCeiling = (request: {
   readonly base: CountedPlace | undefined;
   readonly findings: number | undefined;
-}): boolean => {
+}): "raised" | "held" => {
   const { base, findings } = request;
-  if (base === undefined) return true;
-  if (findings === undefined) return false;
-  return base.findings === undefined || findings > base.findings;
+  if (base === undefined) return "raised";
+  if (findings === undefined) return "held";
+  return base.findings === undefined || findings > base.findings ? "raised" : "held";
 };
 
 const listWholeSymptomDebt = (debt: Debt): readonly DebtComparisonIssue[] =>
@@ -165,7 +165,8 @@ const compareMeasuredDebt = (
     ...currentDebts
       .flatMap(mapDebtToCountedPlace)
       .flatMap(({ check, file, findings }): readonly DebtComparisonIssue[] =>
-        raisesCeiling({ base: counted.get(mapPairToKey({ check, file })), findings })
+        mapCountsToCeiling({ base: counted.get(mapPairToKey({ check, file })), findings }) ===
+        "raised"
           ? [{ check, file, kind: "head-record-changed" }]
           : [],
       ),
