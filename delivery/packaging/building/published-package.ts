@@ -30,7 +30,7 @@ import {
   deadLinksOf,
   misplacedEntriesOf,
   undeclaredImportsOf,
-  unlockedRangesOf,
+  mapPinsToLockProblems,
   versionMentionsOf,
 } from "./package-guards.ts";
 import {
@@ -367,8 +367,8 @@ const lockedRangesOf = (request: {
     return failedWith({ label: `read ${lockPath}`, detail: locked.error });
   }
   const checked = failedOnProblems({
-    label: `the published dependency ranges do not start at the versions ${INSTALL_LOCK.join("/")} locks`,
-    problems: unlockedRangesOf({ ranges: request.ranges, locked: locked.value }),
+    label: `the root dependency pins are not the versions ${INSTALL_LOCK.join("/")} locks`,
+    problems: mapPinsToLockProblems({ pins: request.ranges, locked: locked.value }),
   });
   return checked.outcome === "failed" ? checked : { outcome: "ok", value: request.ranges };
 };

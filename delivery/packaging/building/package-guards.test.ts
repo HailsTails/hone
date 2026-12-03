@@ -6,7 +6,7 @@ import {
   deadLinksOf,
   misplacedEntriesOf,
   undeclaredImportsOf,
-  unlockedRangesOf,
+  mapPinsToLockProblems,
   versionMentionsOf,
 } from "./package-guards.ts";
 
@@ -117,43 +117,44 @@ const LOCKED: readonly LockedPackage[] = [
   { name: "@eslint/plugin-kit", version: "0.7.3" },
 ];
 
-describe("unlockedRangesOf", () => {
-  it("accepts dependencies published as caret ranges whose floor is the version the lock holds", () => {
-    expect(
-      unlockedRangesOf({
-        ranges: { zod: "^4.4.3", "@eslint/plugin-kit": "^0.7.3" },
-        locked: LOCKED,
-      }),
-    ).toEqual([]);
+describe("mapPinsToLockProblems", () => {
+  it("accepts dependencies pinned to the version the lock holds", () => {
+    const pins = { zod: "4.4.3", "@eslint/plugin-kit": "0.7.3" };
+
+    const problems = mapPinsToLockProblems({ pins, locked: LOCKED });
+
+    expect(problems).toEqual([]);
   });
 
-  it("names a dependency whose caret range starts below or above the version the lock holds", () => {
-    expect(
-      unlockedRangesOf({
-        ranges: { zod: "^4.4.2", "@eslint/plugin-kit": "^0.7.4" },
-        locked: LOCKED,
-      }),
-    ).toEqual([
-      "zod is published as ^4.4.2, whose floor is not the locked 4.4.3",
-      "@eslint/plugin-kit is published as ^0.7.4, whose floor is not the locked 0.7.3",
+  it("names a dependency pinned below or above the version the lock holds", () => {
+    const pins = { zod: "4.4.2", "@eslint/plugin-kit": "0.7.4" };
+
+    const problems = mapPinsToLockProblems({ pins, locked: LOCKED });
+
+    expect(problems).toEqual([
+      "zod is pinned to 4.4.2, not the locked 4.4.3",
+      "@eslint/plugin-kit is pinned to 0.7.4, not the locked 0.7.3",
     ]);
   });
 
-  it("names a dependency published as an exact version or as anything wider than a caret range", () => {
-    expect(
-      unlockedRangesOf({
-        ranges: { zod: "4.4.3", "@eslint/plugin-kit": ">=0.7.3" },
-        locked: LOCKED,
-      }),
-    ).toEqual([
-      "zod is published as 4.4.3, which is not a caret range of one release",
-      "@eslint/plugin-kit is published as >=0.7.3, which is not a caret range of one release",
+  it("names a dependency given as a range rather than the locked version", () => {
+    const pins = { zod: "^4.4.3", "@eslint/plugin-kit": ">=0.7.3" };
+
+    const problems = mapPinsToLockProblems({ pins, locked: LOCKED });
+
+    expect(problems).toEqual([
+      "zod is pinned to ^4.4.3, not the locked 4.4.3",
+      "@eslint/plugin-kit is pinned to >=0.7.3, not the locked 0.7.3",
     ]);
   });
 
   it("names a dependency the lock's root importer holds no version of", () => {
-    expect(unlockedRangesOf({ ranges: { levn: "^0.4.1" }, locked: LOCKED })).toEqual([
-      "levn is published as ^0.4.1, but the lock's root importer holds no version of it",
+    const pins = { levn: "0.4.1" };
+
+    const problems = mapPinsToLockProblems({ pins, locked: LOCKED });
+
+    expect(problems).toEqual([
+      "levn is pinned to 0.4.1, but the lock's root importer holds no version of it",
     ]);
   });
 });

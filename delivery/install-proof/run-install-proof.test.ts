@@ -18,7 +18,7 @@ import { type InstallProofRequest, runInstallProof } from "./run-install-proof.t
 const ENTRY_URL = "file:///package/delivery/install-proof/install-proof.ts";
 
 const PACKAGE_MANIFEST =
-  '{ "packageManager": "pnpm@10.34.9", "dependencies": { "zod": "^4.4.3" }, "peerDependencies": { "typescript": ">=4.8.4 <7.0.0" }, "devDependencies": { "typescript-floor": "npm:typescript@4.8.4" } }';
+  '{ "packageManager": "pnpm@10.34.9", "dependencies": { "zod": "4.4.3" }, "peerDependencies": { "typescript": ">=4.8.4 <7.0.0" }, "devDependencies": { "typescript-floor": "npm:typescript@4.8.4" } }';
 
 const CONSUMER_MANIFEST = `{
   "private": true,

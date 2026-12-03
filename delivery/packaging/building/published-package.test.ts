@@ -22,17 +22,17 @@ const STAGE = "/tmp/hailstails-hone-package-stage-1";
 const STAGE_SOURCE = `${STAGE}/source`;
 
 const DEVELOPMENT_MANIFEST =
-  '{ "version": "0.0.0", "private": true, "type": "module", "description": "Runs disciplines.", "keywords": ["disciplines"], "license": "MIT-0", "author": "Example Author", "engines": { "node": ">=22.18.0" }, "dependencies": { "zod": "^4.4.3" }, "peerDependencies": { "eslint": "^9.28.0 || ^10.0.0", "typescript": ">=4.8.4 <7.0.0" }, "peerDependenciesMeta": { "eslint": { "optional": true }, "typescript": { "optional": true } }, "devDependencies": { "esbuild": "0.25.12" } }';
+  '{ "version": "0.0.0", "private": true, "type": "module", "description": "Runs disciplines.", "keywords": ["disciplines"], "license": "MIT-0", "author": "Example Author", "engines": { "node": ">=22.18.0" }, "dependencies": { "zod": "4.4.3" }, "peerDependencies": { "eslint": "^9.28.0 || ^10.0.0", "typescript": ">=4.8.4 <7.0.0" }, "peerDependenciesMeta": { "eslint": { "optional": true }, "typescript": { "optional": true } }, "devDependencies": { "esbuild": "0.25.12" } }';
 
 const LOCK = `lockfileVersion: '9.0'
 importers:
   .:
     dependencies:
       levn:
-        specifier: ^0.4.1
+        specifier: 0.4.1
         version: 0.4.1
       zod:
-        specifier: ^4.4.3
+        specifier: 4.4.3
         version: 4.4.3
 snapshots:
   zod@4.4.3: {}
@@ -683,15 +683,14 @@ describe("writePublishedPackage", () => {
 
   it.each([
     {
-      failure:
-        "a dependency is published as a range wider than a caret, or from another floor than the version core's lock holds",
-      dependencies: '{ "zod": ">=4.4.3", "levn": "^0.4.0" }',
+      failure: "a dependency is pinned to anything but the version core's lock holds",
+      dependencies: '{ "zod": ">=4.4.3", "levn": "0.4.0" }',
       error:
-        "FAIL: the published dependency ranges do not start at the versions pnpm-lock.yaml locks: zod is published as >=4.4.3, which is not a caret range of one release; levn is published as ^0.4.0, whose floor is not the locked 0.4.1",
+        "FAIL: the root dependency pins are not the versions pnpm-lock.yaml locks: zod is pinned to >=4.4.3, not the locked 4.4.3; levn is pinned to 0.4.0, not the locked 0.4.1",
     },
     {
       failure: "core depends on a package the lock does not hold",
-      dependencies: '{ "zod": "^4.4.3", "other": "^1.0.0" }',
+      dependencies: '{ "zod": "4.4.3", "other": "1.0.0" }',
       error:
         "FAIL: read /package/pnpm-lock.yaml: core depends on other, which the lock does not hold",
     },

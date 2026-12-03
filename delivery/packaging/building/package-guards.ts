@@ -1,4 +1,3 @@
-import { caretRangeOf } from "../published-manifest/caret-range.ts";
 import type { LockedPackage } from "../published-manifest/pnpm-lock.ts";
 import type { DependencyRanges } from "../published-manifest/published-manifest.ts";
 import type { BundledOutput } from "./esbuild-bundler-port.ts";
@@ -82,31 +81,25 @@ export const misplacedEntriesOf = (request: {
         `${entryPoint} is not emitted with its own code at ${builtModulePath({ path: entryPoint })}`,
     );
 
-const rangeProblemOf = (request: {
+const mapPinToLockProblems = (request: {
   readonly name: string;
-  readonly range: string;
+  readonly pin: string;
   readonly locked: readonly LockedPackage[];
 }): readonly string[] => {
-  const published = `${request.name} is published as ${request.range}`;
-  const caret = caretRangeOf({ range: request.range });
-  if (caret.outcome === "failed") {
-    return [`${published}, which is not a caret range of one release`];
-  }
+  const pinned = `${request.name} is pinned to ${request.pin}`;
   const held = request.locked.find((locked) => locked.name === request.name);
   if (held === undefined) {
-    return [`${published}, but the lock's root importer holds no version of it`];
+    return [`${pinned}, but the lock's root importer holds no version of it`];
   }
-  return held.version === caret.value.floor
-    ? []
-    : [`${published}, whose floor is not the locked ${held.version}`];
+  return held.version === request.pin ? [] : [`${pinned}, not the locked ${held.version}`];
 };
 
-export const unlockedRangesOf = (request: {
-  readonly ranges: DependencyRanges;
+export const mapPinsToLockProblems = (request: {
+  readonly pins: DependencyRanges;
   readonly locked: readonly LockedPackage[];
 }): readonly string[] =>
-  Object.entries(request.ranges).flatMap(([name, range]) =>
-    rangeProblemOf({ name, range, locked: request.locked }),
+  Object.entries(request.pins).flatMap(([name, pin]) =>
+    mapPinToLockProblems({ name, pin, locked: request.locked }),
   );
 
 const resolvedLink = (request: { readonly page: string; readonly link: string }): string => {
