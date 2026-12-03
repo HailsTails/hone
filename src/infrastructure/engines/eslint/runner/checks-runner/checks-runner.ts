@@ -88,6 +88,12 @@ import {
   eslintPluginModuleSchema,
   type LoadedEslintPlugin,
 } from "../pieces/eslint-plugin-schema.ts";
+import { mergeNamespacePlugins } from "../pieces/namespace-plugin.ts";
+import {
+  findRepeatedRule,
+  mapRulesToNamespaceSources,
+  type NamespaceSources,
+} from "../pieces/namespace-sources.ts";
 import {
   checksProjectionText,
   type ProjectedCheck,
@@ -319,36 +325,20 @@ type PluginSource = NonNullable<ProjectedCheck["plugin"]>;
 const pluginSourcesOf = (request: {
   readonly projected: readonly ProjectedCheck[];
   readonly ports: Pick<ChecksRunnerPorts, "path">;
-}): Result<readonly PluginSource[], RunnerFailure> => {
-  const external = request.projected.flatMap(({ plugin, ruleId }) =>
-    plugin === undefined ? [] : [{ plugin, ruleId }],
+}): Result<readonly NamespaceSources<PluginSource>[], RunnerFailure> => {
+  const rules = request.projected.flatMap(({ plugin, ruleId }) =>
+    plugin === undefined ? [] : [{ namespace: plugin.namespace, ruleId, source: plugin }],
   );
-  const repeatedRule = [...Map.groupBy(external, ({ ruleId }) => ruleId)].find(
-    ([, checks]) => checks.length > 1,
-  );
-  if (repeatedRule !== undefined) {
-    return toolFailed({ detail: `several checks enable the ESLint rule ${repeatedRule[0]}` });
-  }
-  const byNamespace = [
-    ...Map.groupBy(
-      external.map(({ plugin }) => plugin),
-      ({ namespace }) => namespace,
-    ),
-  ];
-  const repeatedNamespace = byNamespace.find(
-    ([, plugins]) =>
-      new Set(plugins.map((plugin) => modulePathOf({ ...request, plugin }))).size > 1,
-  );
-  if (repeatedNamespace !== undefined) {
-    return toolFailed({
-      detail: `several modules declare the ESLint plugin ${repeatedNamespace[0]}`,
-    });
+  const repeated = findRepeatedRule(rules);
+  if (repeated !== undefined) {
+    return toolFailed({ detail: `several checks enable the ESLint rule ${repeated.ruleId}` });
   }
   return {
     outcome: "ok",
-    value: byNamespace
-      .flatMap(([, plugins]) => plugins.slice(-1))
-      .toSorted((left, right) => left.namespace.localeCompare(right.namespace, "en")),
+    value: mapRulesToNamespaceSources({
+      rules,
+      mapSourceToKey: (plugin) => modulePathOf({ ...request, plugin }),
+    }).toSorted((left, right) => left.namespace.localeCompare(right.namespace, "en")),
   };
 };
 
@@ -357,6 +347,20 @@ const modulePathOf = (request: {
   readonly plugin: PluginSource;
 }): string =>
   request.ports.path.join({ segments: [request.plugin.pieceRoot, request.plugin.module] });
+
+const readPluginSource = async (request: {
+  readonly plugin: PluginSource;
+  readonly platform: EslintPlatformPorts;
+  readonly ports: Pick<ChecksRunnerPorts, "path">;
+}): Promise<Result<readonly LoadedEslintPlugin[], RunnerFailure>> => {
+  const path = modulePathOf(request);
+  const parsed = parsedPluginOf({ loaded: await request.platform.modules.load({ path }) });
+  return parsed.outcome === "failed"
+    ? toolFailed({
+        detail: `the plugin module ${path} could not be loaded: ${parsed.error.detail}`,
+      })
+    : { outcome: "ok", value: [parsed.value] };
+};
 
 const externalPluginsOf = async (request: {
   readonly projected: readonly ProjectedCheck[];
@@ -368,16 +372,21 @@ const externalPluginsOf = async (request: {
   return gatheredOutcomes({
     outcomes: await Promise.all(
       sources.value.map(
-        async (
-          plugin,
-        ): Promise<Result<readonly (readonly [string, LoadedEslintPlugin])[], RunnerFailure>> => {
-          const path = modulePathOf({ ...request, plugin });
-          const parsed = parsedPluginOf({ loaded: await request.platform.modules.load({ path }) });
-          return parsed.outcome === "failed"
-            ? toolFailed({
-                detail: `the plugin module ${path} could not be loaded: ${parsed.error.detail}`,
-              })
-            : { outcome: "ok", value: [[plugin.namespace, parsed.value]] };
+        async ({
+          namespace,
+          sources: plugins,
+        }): Promise<Result<readonly (readonly [string, LoadedEslintPlugin])[], RunnerFailure>> => {
+          const loaded = gatheredOutcomes({
+            outcomes: await Promise.all(
+              plugins.map((plugin) => readPluginSource({ ...request, plugin })),
+            ),
+          });
+          return loaded.outcome === "failed"
+            ? loaded
+            : {
+                outcome: "ok",
+                value: [[namespace, mergeNamespacePlugins({ plugins: loaded.value })]],
+              };
         },
       ),
     ),
@@ -458,19 +467,26 @@ const expectedSliceOf = (
   const sources = pluginSourcesOf(request);
   if (sources.outcome === "failed") return sources;
   const plugins = gatheredOutcomes({
-    outcomes: sources.value.map((source): Result<readonly ProjectedPlugin[], RunnerFailure> => {
-      const imported = pluginImportOf({
-        path: request.ports.path,
-        importingDirectory: importing.value,
-        install: install.value,
-        pieceRoot: source.pieceRoot,
-        pluginModule: source.module,
-      });
-      return imported.placement === "importable"
-        ? { outcome: "ok", value: [{ namespace: source.namespace, specifier: imported.specifier }] }
-        : toolFailed({
-            detail: `the ${source.namespace} plugin cannot be imported from ${importing.value}`,
+    outcomes: sources.value.map(({ namespace, sources: modules }) => {
+      const specifiers = gatheredOutcomes({
+        outcomes: modules.map((source): Result<readonly string[], RunnerFailure> => {
+          const imported = pluginImportOf({
+            path: request.ports.path,
+            importingDirectory: importing.value,
+            install: install.value,
+            pieceRoot: source.pieceRoot,
+            pluginModule: source.module,
           });
+          return imported.placement === "importable"
+            ? { outcome: "ok", value: [imported.specifier] }
+            : toolFailed({
+                detail: `the ${namespace} plugin cannot be imported from ${importing.value}`,
+              });
+        }),
+      });
+      return specifiers.outcome === "failed"
+        ? specifiers
+        : { outcome: "ok", value: [{ namespace, specifiers: specifiers.value }] };
     }),
   });
   if (plugins.outcome === "failed") return plugins;

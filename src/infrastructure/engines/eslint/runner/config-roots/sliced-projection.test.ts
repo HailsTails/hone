@@ -117,7 +117,7 @@ const authorisedInRootSource: ExceptionRecord = {
 
 const PACKAGE_PIECE = {
   pluginNamespace: "hone",
-  pluginImport: "../../mechanisms/eslint/CD-14/cd14.eslint-plugin.ts",
+  pluginImports: ["../../mechanisms/eslint/CD-14/cd14.eslint-plugin.ts"],
   clauses: [{ address: classSyntax, ruleId: "hone/no-class-authoring", options: [] }],
 };
 
@@ -162,6 +162,44 @@ describe("sliceTextOf", () => {
     ).toEqual({ outcome: "ok", value: PACKAGE_A_SLICE });
   });
 
+  it("imports each module a namespace draws on once, in the order its clauses name them", () => {
+    const loopsClause: ProjectionClause = {
+      ...CLASS_CLAUSE,
+      ruleId: "hone/no-for-of",
+      pieceRoot: "/repo/mechanisms/eslint/CD-15",
+      pluginModule: "cd15.eslint-plugin.ts",
+    };
+    const thisClause: ProjectionClause = { ...CLASS_CLAUSE, ruleId: "hone/no-this" };
+
+    const slice = sliceTextOf({
+      clauses: [CLASS_CLAUSE, loopsClause, thisClause],
+      records: [],
+      origin: ORIGIN,
+      root: REPOSITORY,
+    });
+
+    expect(slice).toEqual({
+      outcome: "ok",
+      value: projectionText({
+        selectedPieces: [
+          {
+            pluginNamespace: "hone",
+            pluginImports: [
+              "./mechanisms/eslint/CD-14/cd14.eslint-plugin.ts",
+              "./mechanisms/eslint/CD-15/cd15.eslint-plugin.ts",
+            ],
+            clauses: [
+              { address: classSyntax, ruleId: "hone/no-class-authoring", options: [] },
+              { address: classSyntax, ruleId: "hone/no-for-of", options: [] },
+              { address: classSyntax, ruleId: "hone/no-this", options: [] },
+            ],
+          },
+        ],
+        records: [],
+      }),
+    });
+  });
+
   it("gives the repository root every record with root-relative paths and a root-relative import", () => {
     expect(
       sliceTextOf({
@@ -174,7 +212,7 @@ describe("sliceTextOf", () => {
       outcome: "ok",
       value: projectionText({
         selectedPieces: [
-          { ...PACKAGE_PIECE, pluginImport: "./mechanisms/eslint/CD-14/cd14.eslint-plugin.ts" },
+          { ...PACKAGE_PIECE, pluginImports: ["./mechanisms/eslint/CD-14/cd14.eslint-plugin.ts"] },
         ],
         records: [carveOutInLegacy, authorisedInRootSource],
       }),
