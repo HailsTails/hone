@@ -17,8 +17,7 @@ import { upgradeRuleSetCataloguesOf } from "../infrastructure/content-files/symp
 import { recordsOnDiskOf } from "../infrastructure/discipline-exceptions-folder/version-one-records-on-disk.ts";
 import { readRunSettings } from "../infrastructure/disciplines-file/consumer-selection.ts";
 import { versionOneReadOf } from "../infrastructure/disciplines-file/version-one-reading.ts";
-import { defaultTypeScriptPeers } from "../infrastructure/engines/walker/runner/toolchain/typescript-toolchain.ts";
-import { installFormOf } from "../infrastructure/node/modules/install-layout.ts";
+import { createImportSpecifierSitesLoader } from "../infrastructure/engines/protocol/syntax/load-import-specifier-sites.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
 import {
   ALREADY_ON_VERSION_TWO,
@@ -147,11 +146,11 @@ const upgradeInputOf = (
       }),
     itemTextOf: itemTextFrom,
     importsRewriterOf: createImportsRewriterOf({
-      peers: defaultTypeScriptPeers({
+      loadSites: createImportSpecifierSitesLoader({
+        modules: ports.modules,
+        path,
         installRoot: located.installRoot,
-        installForm: installFormOf({
-          moduleExtension: moduleExtensionOf({ moduleUrl: command.moduleUrl }),
-        }),
+        moduleExtension: moduleExtensionOf({ moduleUrl: command.moduleUrl }),
       }),
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
     }),

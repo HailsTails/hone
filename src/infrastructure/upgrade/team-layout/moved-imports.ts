@@ -1,20 +1,14 @@
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import type {
+  ImportSpecifierSite,
+  ReadImportSpecifierSites,
+} from "../../../application/ports/syntax/import-specifier-sites.ts";
+import type {
   ImportsRewrittenOf,
   SpecifierRefusal,
 } from "../../../application/ports/upgrade/version-one-team-layout.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
-import type {
-  SyntaxApi,
-  SyntaxNode,
-  SyntaxTree,
-  TypeScriptParsePort,
-} from "../../engines/walker/runner/toolchain/typescript-parse.ts";
-
-type SpecifierSite =
-  | { readonly site: "literal"; readonly node: SyntaxNode; readonly text: string }
-  | { readonly site: "computed"; readonly node: SyntaxNode };
 
 type Rewrite = { readonly start: number; readonly end: number; readonly text: string };
 
@@ -29,24 +23,9 @@ type MovedFile = {
   readonly moved: ReadonlyMap<RepoPath, RepoPath>;
 };
 
-const SCRIPT_FILE = /\.[cm]?[jt]sx?$/;
-
 const RELATIVE_SPECIFIER = /^\.\.?(\/|$)/;
 
 const PARENT_SPECIFIER = /^\.\.(\/|$)/;
-
-const MOCKING_RECEIVERS: ReadonlySet<string> = new Set(["vi", "jest"]);
-
-const MOCKING_METHODS: ReadonlySet<string> = new Set([
-  "mock",
-  "doMock",
-  "unmock",
-  "importActual",
-  "importMock",
-  "requireActual",
-]);
-
-const REQUIRE = "require";
 
 const ANCHOR = "/";
 
@@ -71,77 +50,6 @@ const RESOLUTION_CANDIDATES: readonly ResolutionCandidate[] = [
     { written: "", onDisk: `/index${extension}` },
   ]),
   ...SOURCE_FOR_EMITTED,
-];
-
-const QUOTE_LENGTH = 1;
-
-const importCallOf = (request: {
-  readonly syntaxApi: SyntaxApi;
-  readonly node: SyntaxNode;
-}): SyntaxNode | undefined =>
-  request.syntaxApi.isCallExpression(request.node) &&
-  request.node.expression.kind === request.syntaxApi.SyntaxKind.ImportKeyword
-    ? request.node
-    : undefined;
-
-const callSpecifierOf = (request: {
-  readonly syntaxApi: SyntaxApi;
-  readonly node: SyntaxNode;
-}): SyntaxNode | undefined => {
-  const { syntaxApi, node } = request;
-  if (!syntaxApi.isCallExpression(node)) return undefined;
-  const callee = node.expression;
-  const [first] = node.arguments;
-  if (first !== undefined && importCallOf({ syntaxApi, node: first }) !== undefined)
-    return undefined;
-  const named =
-    importCallOf(request) !== undefined ||
-    (syntaxApi.isIdentifier(callee) && callee.text === REQUIRE) ||
-    (syntaxApi.isPropertyAccessExpression(callee) &&
-      syntaxApi.isIdentifier(callee.expression) &&
-      MOCKING_RECEIVERS.has(callee.expression.text) &&
-      MOCKING_METHODS.has(callee.name.text));
-  return named ? (first ?? node) : undefined;
-};
-
-const specifierNodeOf = (request: {
-  readonly syntaxApi: SyntaxApi;
-  readonly node: SyntaxNode;
-}): SyntaxNode | undefined => {
-  const { syntaxApi, node } = request;
-  if (syntaxApi.isImportDeclaration(node)) return node.moduleSpecifier;
-  if (syntaxApi.isExportDeclaration(node)) return node.moduleSpecifier;
-  if (
-    syntaxApi.isImportEqualsDeclaration(node) &&
-    syntaxApi.isExternalModuleReference(node.moduleReference)
-  ) {
-    return node.moduleReference.expression;
-  }
-  if (syntaxApi.isImportTypeNode(node)) {
-    return syntaxApi.isLiteralTypeNode(node.argument) ? node.argument.literal : node.argument;
-  }
-  return callSpecifierOf(request);
-};
-
-const siteOf = (request: {
-  readonly syntaxApi: SyntaxApi;
-  readonly node: SyntaxNode;
-}): readonly SpecifierSite[] => {
-  const specifier = specifierNodeOf(request);
-  if (specifier === undefined) return [];
-  return request.syntaxApi.isStringLiteralLike(specifier)
-    ? [{ site: "literal", node: specifier, text: specifier.text }]
-    : [{ site: "computed", node: specifier }];
-};
-
-const sitesOf = (request: {
-  readonly parse: TypeScriptParsePort;
-  readonly node: SyntaxNode;
-}): readonly SpecifierSite[] => [
-  ...siteOf({ syntaxApi: request.parse.syntaxApi, node: request.node }),
-  ...request.parse
-    .children({ node: request.node })
-    .flatMap((child) => sitesOf({ parse: request.parse, node: child })),
 ];
 
 const anchored = (path: string): string => `${ANCHOR}${path}`;
@@ -188,16 +96,12 @@ const specifierTextOf = (relative: string): string => {
   return PARENT_SPECIFIER.test(relative) ? relative : `${CURRENT_FOLDER}${ANCHOR}${relative}`;
 };
 
-const lineOf = (request: { readonly tree: SyntaxTree; readonly node: SyntaxNode }): number =>
-  request.tree.getLineAndCharacterOfPosition(request.node.getStart(request.tree)).line + 1;
-
 const refusedAt = (request: {
-  readonly tree: SyntaxTree;
-  readonly node: SyntaxNode;
+  readonly line: number;
   readonly reason: SpecifierRefusal["reason"];
 }): Result<never, SpecifierRefusal> => ({
   outcome: "failed",
-  error: { reason: request.reason, line: lineOf(request) },
+  error: { reason: request.reason, line: request.line },
 });
 
 const destinationOf = (
@@ -214,15 +118,11 @@ const destinationOf = (
 };
 
 const rewriteOf = (
-  request: MovedFile & {
-    readonly path: PathPort;
-    readonly tree: SyntaxTree;
-    readonly site: SpecifierSite;
-  },
+  request: MovedFile & { readonly path: PathPort; readonly site: ImportSpecifierSite },
 ): Result<readonly Rewrite[], SpecifierRefusal> => {
-  const { path, tree, site } = request;
+  const { path, site } = request;
   if (site.site === "computed") {
-    return refusedAt({ tree, node: site.node, reason: "specifier-not-literal" });
+    return refusedAt({ line: site.line, reason: "specifier-not-literal" });
   }
   if (!RELATIVE_SPECIFIER.test(site.text)) return { outcome: "ok", value: [] };
   const target = unanchored(
@@ -230,14 +130,14 @@ const rewriteOf = (
   );
   const destination = destinationOf({ ...request, target });
   if (destination === "not-moved") {
-    return refusedAt({ tree, node: site.node, reason: "target-not-moved" });
+    return refusedAt({ line: site.line, reason: "target-not-moved" });
   }
   return {
     outcome: "ok",
     value: [
       {
-        start: site.node.getStart(tree) + QUOTE_LENGTH,
-        end: site.node.getEnd() - QUOTE_LENGTH,
+        start: site.start,
+        end: site.end,
         text: specifierTextOf(
           relativeBetween({
             from: path.directoryOf({ path: anchored(request.movedTo) }),
@@ -259,13 +159,14 @@ const rewrittenText = (request: {
   );
 
 export const createImportsRewrittenOf =
-  (options: { readonly path: PathPort; readonly parse: TypeScriptParsePort }): ImportsRewrittenOf =>
+  (options: {
+    readonly path: PathPort;
+    readonly readSites: ReadImportSpecifierSites;
+  }): ImportsRewrittenOf =>
   (request) => {
-    if (!SCRIPT_FILE.test(request.file)) return { outcome: "ok", value: request.text };
-    const tree = options.parse.parse({ fileName: request.file, source: request.text });
-    const rewrites = sitesOf({ parse: options.parse, node: tree }).map((site) =>
-      rewriteOf({ ...request, path: options.path, tree, site }),
-    );
+    const rewrites = options
+      .readSites({ file: request.file, text: request.text })
+      .map((site) => rewriteOf({ ...request, path: options.path, site }));
     const refused = rewrites.find((rewrite) => rewrite.outcome === "failed");
     if (refused?.outcome === "failed") return refused;
     return {

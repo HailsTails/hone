@@ -1,4 +1,7 @@
 import { moduleExtensionOf } from "../../../../application/ports/host/module-extension.ts";
+import type { ReadImportSpecifierSites } from "../../../../application/ports/syntax/import-specifier-sites.ts";
+import type { Result } from "../../../../domain/result.ts";
+import type { RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
 import { createDefaultEntryKindPort } from "../../../node/file-system/file-system-port.ts";
 import { createDefaultFileTextPort } from "../../../node/file-system/file-text-port.ts";
 import { installFormOf } from "../../../node/modules/install-layout.ts";
@@ -7,6 +10,7 @@ import { installRootOfRunnerEntry } from "../../../node/modules/package-location
 import { createDefaultPathPort } from "../../../node/path-port.ts";
 import { toolchainBoundNamedChecksRunner } from "../../protocol/toolchain/toolchain-bound-runner.ts";
 import { createWalkerRunner } from "./create-walker-runner.ts";
+import { createImportSpecifierSites } from "./import-specifier-sites.ts";
 import { defaultTypeScriptPeers, loadParsePort } from "./toolchain/typescript-toolchain.ts";
 
 const parsePort = loadParsePort({
@@ -31,3 +35,12 @@ export const namedChecksRunner = toolchainBoundNamedChecksRunner({
       entryKind: createDefaultEntryKindPort({}),
     }),
 });
+
+export const loadImportSpecifierSites = (): Promise<
+  Result<ReadImportSpecifierSites, RunnerFailure>
+> =>
+  parsePort.then((parse) =>
+    parse.outcome === "failed"
+      ? parse
+      : { outcome: "ok", value: createImportSpecifierSites({ parse: parse.value }) },
+  );

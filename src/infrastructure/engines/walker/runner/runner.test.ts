@@ -1,11 +1,25 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import { repoPathOf } from "../../../../domain/repository/repo-path-of.ts";
 import { editionOf } from "../../../../domain/rule-set/edition-of.ts";
 import { namedChecksRunnerModuleSchema } from "../../protocol/checks/checks-runner-module-schema.ts";
-import { namedChecksRunner } from "./runner.ts";
+import { loadImportSpecifierSites, namedChecksRunner } from "./runner.ts";
 
 describe("runner", () => {
+  it("hands the upgrade the import specifier sites of a file over the TypeScript it loads", async () => {
+    const readSites = await loadImportSpecifierSites();
+    assert(readSites.outcome === "ok");
+
+    const sites = readSites.value({
+      file: repoPathOf("acme/mechanisms/audit/ACME-1/scratch.ts"),
+      text: 'import { names } from "./names.ts";\n',
+    });
+
+    expect(sites).toStrictEqual([
+      { site: "literal", text: "./names.ts", start: 23, end: 33, line: 1 },
+    ]);
+  });
+
   it("is a named runner module core accepts", () => {
     expect(namedChecksRunnerModuleSchema.safeParse(namedChecksRunner)).toMatchObject({
       success: true,

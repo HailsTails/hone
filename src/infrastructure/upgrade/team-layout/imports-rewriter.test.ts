@@ -1,19 +1,15 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
-import {
-  defaultTypeScriptPeers,
-  type TypeScriptPeers,
-} from "../../engines/walker/runner/toolchain/typescript-toolchain.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import { createImportsRewriterOf } from "./imports-rewriter.ts";
 
 describe("createImportsRewriterOf", () => {
-  it("hands back an import rewriter over the TypeScript it loads", async () => {
+  it("hands back an import rewriter over the import specifier sites it loads", async () => {
     const importsRewriterOf = createImportsRewriterOf({
-      peers: defaultTypeScriptPeers({
-        installRoot: `${import.meta.dirname}/../../../..`,
-        installForm: "source",
+      loadSites: async () => ({
+        outcome: "ok",
+        value: () => [{ site: "literal", text: "./names.ts", start: 23, end: 33, line: 1 }],
       }),
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
     });
@@ -37,20 +33,16 @@ describe("createImportsRewriterOf", () => {
     ).toStrictEqual({ outcome: "ok", value: 'import { names } from "../draft-files/names.ts";\n' });
   });
 
-  it("gives TypeScript that cannot be located as the walker's load failure", async () => {
-    const peers: TypeScriptPeers = {
-      location: {
-        installRoot: "/install",
-        installForm: "source",
-        locate: () => ({
-          outcome: "failed",
-          error: { kind: "not-a-file-url", url: "node:typescript", detail: "not a file URL" },
-        }),
-      },
-      modules: { typescript: () => import("typescript") },
-    };
+  it("gives back the sites' load failure", async () => {
     const importsRewriterOf = createImportsRewriterOf({
-      peers,
+      loadSites: async () => ({
+        outcome: "failed",
+        error: {
+          kind: "runner-failed",
+          mechanism: "walker",
+          failure: { kind: "runner-invalid-output", detail: "typescript could not be loaded" },
+        },
+      }),
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
     });
 
@@ -61,17 +53,7 @@ describe("createImportsRewriterOf", () => {
       error: {
         kind: "runner-failed",
         mechanism: "walker",
-        failure: {
-          kind: "toolchain-unavailable",
-          peers: [
-            {
-              packageName: "typescript",
-              peer: "required",
-              supported: ">=4.8.4 <7.0.0",
-              found: "unloadable: node:typescript (not a file URL)",
-            },
-          ],
-        },
+        failure: { kind: "runner-invalid-output", detail: "typescript could not be loaded" },
       },
     });
   });
