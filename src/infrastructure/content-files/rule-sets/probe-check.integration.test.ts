@@ -168,7 +168,7 @@ const RUN: NamedEngineRunRequest = {
   answered: [],
   declaredConfigRoots: [],
   declaredConfigLookup: undefined,
-  testFiles: { suffixes: ["test", "spec"], folders: [] },
+  testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
 };
 
 const probeRun = () => {

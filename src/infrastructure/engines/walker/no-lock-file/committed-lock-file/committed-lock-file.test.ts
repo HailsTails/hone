@@ -48,7 +48,7 @@ const findingsIn = (request: {
       files,
       exists: () => "present",
       disk: textsDisk({ root: "/repo", texts: {} }),
-      testFiles: { suffixes: ["test", "spec"], folders: [] },
+      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
     },
     syntaxApi: parse.syntaxApi,
   });

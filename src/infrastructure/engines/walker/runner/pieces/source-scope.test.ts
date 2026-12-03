@@ -4,6 +4,7 @@ import { DEFAULT_TEST_FILES, type TestFiles } from "../../../../../domain/settin
 import {
   fileRoleOf,
   folderScope,
+  mapTestFileToKind,
   testFileEligibility,
   typeScriptSourceEligibility,
   typeScriptSourceKindOf,
@@ -34,30 +35,98 @@ describe("folderScope", () => {
 
 describe("fileRoleOf", () => {
   it.each<{ readonly file: string; readonly testFiles: TestFiles; readonly role: string }>([
-    { file: "src/order.test.ts", testFiles: { suffixes: ["test"], folders: [] }, role: "test" },
-    { file: "src/order.spec.ts", testFiles: { suffixes: ["test"], folders: [] }, role: "source" },
-    { file: "src/order.spec.ts", testFiles: { suffixes: ["spec"], folders: [] }, role: "test" },
-    { file: "src/order.test.ts", testFiles: { suffixes: ["spec"], folders: [] }, role: "source" },
-    { file: "src/order.test.mjs", testFiles: { suffixes: ["test"], folders: [] }, role: "test" },
-    { file: "src/test.ts", testFiles: { suffixes: ["test"], folders: [] }, role: "source" },
-    { file: "test/order.ts", testFiles: { suffixes: ["test"], folders: [] }, role: "source" },
+    {
+      file: "src/order.test.ts",
+      testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
+      role: "test",
+    },
+    {
+      file: "src/order.spec.ts",
+      testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
+      role: "source",
+    },
+    {
+      file: "src/order.spec.ts",
+      testFiles: { suffixes: ["spec"], folders: [], integrationSuffixes: ["integration"] },
+      role: "test",
+    },
+    {
+      file: "src/order.test.ts",
+      testFiles: { suffixes: ["spec"], folders: [], integrationSuffixes: ["integration"] },
+      role: "source",
+    },
+    {
+      file: "src/order.test.mjs",
+      testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
+      role: "test",
+    },
+    {
+      file: "src/test.ts",
+      testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
+      role: "source",
+    },
+    {
+      file: "test/order.ts",
+      testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
+      role: "source",
+    },
     {
       file: "src/__tests__/order.ts",
-      testFiles: { suffixes: ["test"], folders: ["__tests__"] },
+      testFiles: {
+        suffixes: ["test"],
+        folders: ["__tests__"],
+        integrationSuffixes: ["integration"],
+      },
       role: "test",
     },
     {
       file: "src/__tests__/order.ts",
-      testFiles: { suffixes: ["test"], folders: [] },
+      testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
       role: "source",
     },
     {
       file: "src/__tests__.ts",
-      testFiles: { suffixes: ["test"], folders: ["__tests__"] },
+      testFiles: {
+        suffixes: ["test"],
+        folders: ["__tests__"],
+        integrationSuffixes: ["integration"],
+      },
       role: "source",
     },
   ])("names $file a $role file under $testFiles", ({ file, testFiles, role }) => {
     expect(fileRoleOf({ file, testFiles })).toBe(role);
+  });
+});
+
+describe("mapTestFileToKind", () => {
+  it.each<{ readonly file: string; readonly testFiles: TestFiles; readonly kind: string }>([
+    { file: "src/order.integration.test.ts", testFiles: DEFAULT_TEST_FILES, kind: "integration" },
+    { file: "src/order.integration.spec.tsx", testFiles: DEFAULT_TEST_FILES, kind: "integration" },
+    { file: "src/order.test.ts", testFiles: DEFAULT_TEST_FILES, kind: "unit" },
+    { file: "src/integration.test.ts", testFiles: DEFAULT_TEST_FILES, kind: "unit" },
+    { file: "src/integration/order.test.ts", testFiles: DEFAULT_TEST_FILES, kind: "unit" },
+    { file: "src/order.integration.helper.test.ts", testFiles: DEFAULT_TEST_FILES, kind: "unit" },
+    {
+      file: "src/__tests__/order.integration.ts",
+      testFiles: {
+        suffixes: ["test"],
+        folders: ["__tests__"],
+        integrationSuffixes: ["integration"],
+      },
+      kind: "integration",
+    },
+    {
+      file: "src/order.slow.test.ts",
+      testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["slow"] },
+      kind: "integration",
+    },
+    {
+      file: "src/order.integration.test.ts",
+      testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: [] },
+      kind: "unit",
+    },
+  ])("names $file a $kind test", ({ file, testFiles, kind }) => {
+    expect(mapTestFileToKind({ file, testFiles })).toBe(kind);
   });
 });
 
@@ -86,7 +155,14 @@ describe("testFileEligibility", () => {
     { file: "src/order.test.ts", expected: "skipped" },
   ])("scopes $file as $expected under declared test files", ({ file, expected }) => {
     expect(
-      testFileEligibility({ file, testFiles: { suffixes: ["spec"], folders: ["__tests__"] } }),
+      testFileEligibility({
+        file,
+        testFiles: {
+          suffixes: ["spec"],
+          folders: ["__tests__"],
+          integrationSuffixes: ["integration"],
+        },
+      }),
     ).toBe(expected);
   });
 });

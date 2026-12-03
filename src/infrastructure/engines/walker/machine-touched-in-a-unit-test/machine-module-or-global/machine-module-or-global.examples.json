@@ -1,0 +1,54 @@
+{
+  "flag": [
+    {
+      "name": "file system, subprocess and network imports in a unit test",
+      "fileName": "src/order.test.ts",
+      "source": "import { readFileSync } from \"node:fs\";\nimport * as files from \"fs/promises\";\nimport { spawnSync } from \"node:child_process\";\nimport http from \"http\";\nimport \"node:net\";",
+      "expectedLines": [1, 2, 3, 4, 5]
+    },
+    {
+      "name": "the OS module, required and loaded",
+      "fileName": "src/order.test.ts",
+      "source": "import os = require(\"node:os\");\nconst dns = require(\"dns\");\nconst tls = await import(\"node:tls\");",
+      "expectedLines": [1, 2, 3]
+    },
+    {
+      "name": "network globals",
+      "fileName": "src/order.spec.ts",
+      "source": "await fetch(\"https://example.com\");\nnew WebSocket(\"wss://example.com\");\nglobalThis.fetch(\"https://example.com\");",
+      "expectedLines": [1, 2, 3]
+    }
+  ],
+  "allow": [
+    {
+      "name": "an integration test",
+      "fileName": "src/order.integration.test.ts",
+      "source": "import { readFileSync } from \"node:fs\";\nawait fetch(\"https://example.com\");",
+      "expectedLines": []
+    },
+    {
+      "name": "a stub port handed to the unit",
+      "fileName": "src/order.test.ts",
+      "source": "import type { FilePort } from \"./file-port.ts\";\nconst files: FilePort = { read: () => \"text\" };\nconst fetch = () => \"stubbed\";\nfetch();",
+      "expectedLines": []
+    },
+    {
+      "name": "type-only imports",
+      "fileName": "src/order.test.ts",
+      "source": "import type { Stats } from \"node:fs\";\nimport { type ChildProcess } from \"node:child_process\";",
+      "expectedLines": []
+    },
+    {
+      "name": "a mocked module",
+      "fileName": "src/order.test.ts",
+      "source": "import { readFileSync } from \"node:fs\";\nvi.mock(\"node:fs\");",
+      "expectedLines": []
+    },
+    {
+      "name": "production source",
+      "fileName": "src/order.ts",
+      "source": "import { readFileSync } from \"node:fs\";",
+      "expectedLines": []
+    }
+  ]
+}

@@ -60,7 +60,7 @@ const sourceObservations = (request: { readonly source: string }): ObservationFi
     files: [FILE],
     exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
     disk: EMPTY_DISK,
-    testFiles: { suffixes: ["test", "spec"], folders: [] },
+    testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
   };
   const prepared = check.prepare({ bindings: [CLAUSE], repository, syntaxApi: SYNTAX_API });
   assert(prepared.outcome === "ok");
@@ -103,7 +103,11 @@ describe("CD43 existing authored boolean signatures", () => {
         files: [file],
         exists: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: { suffixes: ["test", "spec"], folders: [] },
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi: SYNTAX_API,
     });
@@ -129,7 +133,11 @@ describe("CD43 existing authored boolean signatures", () => {
         files: [file],
         exists: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: { suffixes: ["test", "spec"], folders: [] },
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi: SYNTAX_API,
     });

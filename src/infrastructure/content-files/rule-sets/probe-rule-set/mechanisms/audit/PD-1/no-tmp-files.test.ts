@@ -45,7 +45,7 @@ const fileCheckOf = (request: { readonly file: string }) => {
       files: [file],
       exists: vi.fn().mockReturnValue("present"),
       disk: EMPTY_DISK,
-      testFiles: { suffixes: ["test", "spec"], folders: [] },
+      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
     },
     syntaxApi: SYNTAX_API,
   });

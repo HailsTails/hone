@@ -77,7 +77,11 @@ describe("CD-23 existing exported-source sibling obligation", () => {
         files: [FILE],
         exists: vi.fn().mockReturnValue("absent"),
         disk: EMPTY_DISK,
-        testFiles: { suffixes: ["test", "spec"], folders: [] },
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
     });
 
@@ -97,7 +101,11 @@ describe("CD-23 existing exported-source sibling obligation", () => {
         files: [FILE, SIBLING],
         exists: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: { suffixes: ["test", "spec"], folders: [] },
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
     });
 
@@ -111,7 +119,11 @@ describe("CD-23 existing exported-source sibling obligation", () => {
         files: [FILE],
         exists: vi.fn().mockReturnValue("absent"),
         disk: EMPTY_DISK,
-        testFiles: { suffixes: ["test", "spec"], folders: [] },
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
     });
 
@@ -131,7 +143,11 @@ describe("CD-23 existing exported-source sibling obligation", () => {
         files: [FILE],
         exists: vi.fn().mockReturnValue("absent"),
         disk: EMPTY_DISK,
-        testFiles: { suffixes: ["test", "spec"], folders: [] },
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
     });
 
@@ -152,7 +168,11 @@ describe("CD-23 existing exported-source sibling obligation", () => {
         files: [FILE],
         exists: vi.fn().mockReturnValue("absent"),
         disk: EMPTY_DISK,
-        testFiles: { suffixes: ["test", "spec"], folders: [] },
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
     });
 
@@ -169,7 +189,11 @@ describe("CD-23 existing exported-source sibling obligation", () => {
         files: [file, sibling],
         exists: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: { suffixes: ["test", "spec"], folders: [] },
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi: SYNTAX_API,
     });
@@ -196,7 +220,11 @@ describe("CD-23 existing exported-source sibling obligation", () => {
         files: [FILE],
         exists: vi.fn().mockReturnValue("absent"),
         disk: EMPTY_DISK,
-        testFiles: { suffixes: ["test", "spec"], folders: [] },
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
     });
 
@@ -210,7 +238,11 @@ describe("CD-23 existing exported-source sibling obligation", () => {
         files: [FILE],
         exists: vi.fn().mockReturnValue("absent"),
         disk: EMPTY_DISK,
-        testFiles: { suffixes: ["test", "spec"], folders: [] },
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
     });
 
@@ -233,7 +265,11 @@ describe("CD-23 existing exported-source sibling obligation", () => {
         files: [file],
         exists: vi.fn().mockReturnValue("absent"),
         disk: EMPTY_DISK,
-        testFiles: { suffixes: ["test", "spec"], folders: [] },
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi: SYNTAX_API,
     });
@@ -256,7 +292,11 @@ describe("CD-23 existing exported-source sibling obligation", () => {
           files: [file],
           exists: vi.fn().mockReturnValue("absent"),
           disk: EMPTY_DISK,
-          testFiles: { suffixes: ["test", "spec"], folders: [] },
+          testFiles: {
+            suffixes: ["test", "spec"],
+            folders: [],
+            integrationSuffixes: ["integration"],
+          },
         },
         syntaxApi: SYNTAX_API,
       });
@@ -290,7 +330,7 @@ describe("the repository's declared test files", () => {
         files: [file],
         exists: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: { suffixes: ["check"], folders: [] },
+        testFiles: { suffixes: ["check"], folders: [], integrationSuffixes: ["integration"] },
       },
       syntaxApi: SYNTAX_API,
     });
@@ -325,7 +365,7 @@ describe("the repository's declared test files", () => {
         files,
         exists: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: { suffixes: ["check"], folders: [] },
+        testFiles: { suffixes: ["check"], folders: [], integrationSuffixes: ["integration"] },
       },
       syntaxApi: SYNTAX_API,
     });
@@ -355,7 +395,11 @@ describe("the repository's declared test files", () => {
         files: [file, sibling],
         exists: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: { suffixes: ["test", "spec"], folders: [] },
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi: SYNTAX_API,
     });
@@ -383,7 +427,7 @@ describe("the repository's declared test files", () => {
         files: [file, repoPathOf("src/order.spec.ts")],
         exists: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: { suffixes: ["test"], folders: [] },
+        testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
       },
       syntaxApi: SYNTAX_API,
     });
@@ -416,7 +460,7 @@ describe("the repository's declared test files", () => {
         files: [file],
         exists: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: { suffixes: ["test"], folders: [] },
+        testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
       },
       syntaxApi: SYNTAX_API,
     });

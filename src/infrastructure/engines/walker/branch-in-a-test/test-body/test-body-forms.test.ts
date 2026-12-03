@@ -73,7 +73,7 @@ const REPOSITORY: WalkerRepository = {
       "packages/paths/package.json": '{ "name": "@app/paths" }',
     },
   }),
-  testFiles: { suffixes: ["test", "spec"], folders: [] },
+  testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
 };
 
 const PASSED_ON_FUNCTION_REMEDY: Remedy = {

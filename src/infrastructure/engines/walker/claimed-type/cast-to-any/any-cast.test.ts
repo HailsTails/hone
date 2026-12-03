@@ -59,7 +59,7 @@ const sourceObservations = (request: { readonly source: string }): ObservationFi
     files: [FILE],
     exists: vi.fn().mockReturnValue("present"),
     disk: EMPTY_DISK,
-    testFiles: { suffixes: ["test", "spec"], folders: [] },
+    testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
   };
   const prepared = check.prepare({ bindings: [CLAUSE], repository, syntaxApi: SYNTAX_API });
   assert(prepared.outcome === "ok");
@@ -108,7 +108,11 @@ describe("CD-1 existing any-cast capability", () => {
         files: [file],
         exists: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: { suffixes: ["test", "spec"], folders: [] },
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi: SYNTAX_API,
     });

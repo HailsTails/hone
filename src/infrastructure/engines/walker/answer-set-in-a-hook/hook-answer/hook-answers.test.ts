@@ -44,7 +44,7 @@ const findingsIn = (request: {
       files: [request.file],
       exists: () => "present",
       disk: textsDisk({ root: "/repo", texts: {} }),
-      testFiles: { suffixes: ["test", "spec"], folders: [] },
+      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
     },
     syntaxApi: parse.syntaxApi,
   });
@@ -174,7 +174,11 @@ describe("the repository's declared test files", () => {
         files: [file],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: { suffixes: ["spec"], folders: ["__tests__"] },
+        testFiles: {
+          suffixes: ["spec"],
+          folders: ["__tests__"],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi: parse.syntaxApi,
     });

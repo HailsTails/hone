@@ -122,7 +122,11 @@ describe("throwStatementCheck", () => {
           files: [file],
           exists: () => "present",
           disk: textsDisk({ root: "/repo", texts: {} }),
-          testFiles: { suffixes: ["check"], folders: ["__tests__"] },
+          testFiles: {
+            suffixes: ["check"],
+            folders: ["__tests__"],
+            integrationSuffixes: ["integration"],
+          },
         },
         syntaxApi,
       });

@@ -91,7 +91,7 @@ const prepareCheck = ({
       files: [file],
       exists: vi.fn().mockReturnValue("present"),
       disk: EMPTY_DISK,
-      testFiles: { suffixes: ["test", "spec"], folders: [] },
+      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
     },
     syntaxApi: SYNTAX_API,
   });
@@ -559,7 +559,11 @@ describe("CD-19 confined package settings", () => {
         files: [FILE],
         exists: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: { suffixes: ["test", "spec"], folders: [] },
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi: SYNTAX_API,
     });

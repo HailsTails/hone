@@ -45,7 +45,11 @@ describe("process globals", () => {
         files: [SOURCE_FILE],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: { suffixes: ["test", "spec"], folders: [] },
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -85,7 +89,11 @@ describe("process globals", () => {
         files: [SOURCE_FILE],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: { suffixes: ["test", "spec"], folders: [] },
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -118,7 +126,11 @@ describe("process globals", () => {
         files: [SOURCE_FILE],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: { suffixes: ["test", "spec"], folders: [] },
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -164,7 +176,11 @@ describe("process globals", () => {
         files: [SOURCE_FILE],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: { suffixes: ["test", "spec"], folders: [] },
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -234,7 +250,11 @@ describe("process globals", () => {
         files: [SOURCE_FILE],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: { suffixes: ["test", "spec"], folders: [] },
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -266,7 +286,11 @@ describe("process globals", () => {
         files: [SOURCE_FILE],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: { suffixes: ["test", "spec"], folders: [] },
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -299,7 +323,11 @@ describe("process globals", () => {
         files: [SOURCE_FILE],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: { suffixes: ["test", "spec"], folders: [] },
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -332,7 +360,11 @@ describe("process globals", () => {
         files: [file],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: { suffixes: ["test", "spec"], folders: [] },
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -368,7 +400,11 @@ describe("process globals", () => {
         files: [SOURCE_FILE],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: { suffixes: ["test", "spec"], folders: [] },
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -416,7 +452,11 @@ describe("browser dialog calls by edition", () => {
         files: [SOURCE_FILE],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: { suffixes: ["test", "spec"], folders: [] },
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -447,7 +487,11 @@ describe("browser dialog calls by edition", () => {
         files: [SOURCE_FILE],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: { suffixes: ["test", "spec"], folders: [] },
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -499,7 +543,11 @@ describe("browser dialog calls by edition", () => {
         files: [SOURCE_FILE],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: { suffixes: ["test", "spec"], folders: [] },
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -536,7 +584,11 @@ describe("browser dialog calls by edition", () => {
         files: [SOURCE_FILE],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: { suffixes: ["test", "spec"], folders: [] },
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -583,7 +635,11 @@ describe("browser dialog calls by edition", () => {
         files: [SOURCE_FILE],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: { suffixes: ["test", "spec"], folders: [] },
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi: parsed.value.syntaxApi,
     });

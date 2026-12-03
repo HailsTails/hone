@@ -56,7 +56,7 @@ const RUN: NamedEngineRunRequest = {
   answered: [],
   declaredConfigRoots: [],
   declaredConfigLookup: undefined,
-  testFiles: { suffixes: ["test", "spec"], folders: [] },
+  testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
   bindings: [FIRST_CLAUSE, SECOND_CLAUSE],
 };
 
@@ -343,14 +343,22 @@ describe("createWalkerRunner run", () => {
       answered: [],
       declaredConfigRoots: [],
       declaredConfigLookup: undefined,
-      testFiles: { suffixes: ["spec"], folders: ["__tests__"] },
+      testFiles: {
+        suffixes: ["spec"],
+        folders: ["__tests__"],
+        integrationSuffixes: ["integration"],
+      },
       bindings: [FIRST_CLAUSE],
     });
 
     expect(prepare).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         repository: expect.objectContaining({
-          testFiles: { suffixes: ["spec"], folders: ["__tests__"] },
+          testFiles: {
+            suffixes: ["spec"],
+            folders: ["__tests__"],
+            integrationSuffixes: ["integration"],
+          },
         }),
       }),
     );
@@ -671,7 +679,11 @@ describe("createWalkerRunner conform", () => {
     expect(prepare).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         repository: expect.objectContaining({
-          testFiles: { suffixes: ["test", "spec"], folders: [] },
+          testFiles: {
+            suffixes: ["test", "spec"],
+            folders: [],
+            integrationSuffixes: ["integration"],
+          },
         }),
       }),
     );

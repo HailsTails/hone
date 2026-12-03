@@ -57,7 +57,7 @@ const sourceObservations = (request: {
       files: [FILE],
       exists: vi.fn().mockReturnValue("present"),
       disk: EMPTY_DISK,
-      testFiles: { suffixes: ["test", "spec"], folders: [] },
+      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
     },
     syntaxApi: SYNTAX_API,
   });
@@ -107,7 +107,11 @@ describe("CD-6 existing binding-name capability", () => {
         files: [file],
         exists: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: { suffixes: ["test", "spec"], folders: [] },
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi: SYNTAX_API,
     });

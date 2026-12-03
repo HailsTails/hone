@@ -315,7 +315,11 @@ describe("readNamedSettings and the settings document", () => {
               conventions: {
                 generated: [{ files: ["src/generated/**"], outsideParty: "@graphql-codegen/cli" }],
                 layers: [{ layer: "domain", folders: [repoPathOf("src/domain")] }],
-                testFiles: { suffixes: ["spec"], folders: ["__tests__"] },
+                testFiles: {
+                  suffixes: ["spec"],
+                  folders: ["__tests__"],
+                  integrationSuffixes: ["integration"],
+                },
               },
               declared: ["generated", "layers", "testFiles"],
             },
@@ -332,7 +336,13 @@ describe("readNamedSettings and the settings document", () => {
     ).toMatchObject({
       outcome: "ok",
       value: {
-        conventions: { testFiles: { suffixes: ["spec"], folders: ["__tests__"] } },
+        conventions: {
+          testFiles: {
+            suffixes: ["spec"],
+            folders: ["__tests__"],
+            integrationSuffixes: ["integration"],
+          },
+        },
         notes: [
           { kind: "declared-not-read", key: "generated" },
           { kind: "declared-not-read", key: "layers" },

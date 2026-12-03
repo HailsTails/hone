@@ -140,7 +140,7 @@ const prepareCheck = (request: {
     files: [request.file],
     exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
     disk: EMPTY_DISK,
-    testFiles: { suffixes: ["test", "spec"], folders: [] },
+    testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
   };
   return createCompilerOverridesCheck({
     jsonc: request.jsonc,

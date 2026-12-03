@@ -28,6 +28,10 @@ describe("the walker entry's isRuleSetName", () => {
 
 describe("the walker entry's DEFAULT_TEST_FILES", () => {
   it("counts .test and .spec files as tests, under no folder", () => {
-    expect(DEFAULT_TEST_FILES).toEqual({ suffixes: ["test", "spec"], folders: [] });
+    expect(DEFAULT_TEST_FILES).toEqual({
+      suffixes: ["test", "spec"],
+      folders: [],
+      integrationSuffixes: ["integration"],
+    });
   });
 });

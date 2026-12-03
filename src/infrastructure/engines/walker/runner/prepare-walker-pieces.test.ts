@@ -33,7 +33,7 @@ const REPOSITORY: WalkerRepository = {
   files: [ALPHA, BETA],
   exists: () => "present",
   disk: textsDisk({ root: "/repo", texts: {} }),
-  testFiles: { suffixes: ["test", "spec"], folders: [] },
+  testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
 };
 
 const FIRST_CLAUSE: CheckBinding = {
