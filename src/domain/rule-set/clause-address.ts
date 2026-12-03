@@ -19,7 +19,9 @@ type ClauseAddressMatch = {
 
 const CLAUSE_ADDRESS_TEXT = /^(?:(?<ruleSet>[^/#]+)\/)?(?<discipline>[^/#]+)#(?<clause>[^/#]+)$/;
 
-const matchClauseAddress = (request: { readonly text: string }): ClauseAddressMatch | undefined => {
+const mapTextToClauseAddressMatch = (request: {
+  readonly text: string;
+}): ClauseAddressMatch | undefined => {
   const parts = CLAUSE_ADDRESS_TEXT.exec(request.text)?.groups;
   const discipline = parts?.discipline;
   const clause = parts?.clause;
@@ -28,17 +30,20 @@ const matchClauseAddress = (request: { readonly text: string }): ClauseAddressMa
     : { owner: parts?.ruleSet, discipline, clause };
 };
 
+const mapOwnerToRuleSetPart = (request: {
+  readonly owner: string;
+}): ClauseAddressParts["ruleSet"] => mapOwnerToRuleSet(request) ?? { name: request.owner };
+
 export const clauseAddressPartsOf = (request: {
   readonly text: string;
 }): ClauseAddressParts | "not-a-clause-address" => {
-  const match = matchClauseAddress(request);
+  const match = mapTextToClauseAddressMatch(request);
   if (match === undefined) {
     return "not-a-clause-address";
   }
   const { owner } = match;
   return {
-    ruleSet:
-      owner === undefined ? TOOL_RULE_SET : (mapOwnerToRuleSet({ owner }) ?? { name: owner }),
+    ruleSet: owner === undefined ? TOOL_RULE_SET : mapOwnerToRuleSetPart({ owner }),
     discipline: match.discipline,
     clause: match.clause,
   };
@@ -47,7 +52,7 @@ export const clauseAddressPartsOf = (request: {
 export const clauseAddressOf = (request: {
   readonly text: string;
 }): ClauseAddress | "not-a-clause-address" => {
-  const match = matchClauseAddress(request);
+  const match = mapTextToClauseAddressMatch(request);
   if (match === undefined) {
     return "not-a-clause-address";
   }

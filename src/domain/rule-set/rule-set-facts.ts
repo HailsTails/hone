@@ -1,13 +1,13 @@
-import type { RuleSetIdentity, ToolRuleSet } from "./clause-address-types.ts";
+import type { RuleSetIdentity, TeamRuleSet, ToolRuleSet } from "./clause-address-types.ts";
 import type { RuleSetName } from "./identifier-types.ts";
 import { isRuleSetName } from "./identifiers.ts";
 import { TOOL_IDENTITY } from "./tool-identity.ts";
 
-export const RULE_SET_SEPARATOR = "/";
+export type RuleSetSeparator = "/";
+
+export const RULE_SET_SEPARATOR: RuleSetSeparator = "/";
 
 export const RESERVED_RULE_SET_NAME: ToolRuleSet = TOOL_IDENTITY.ownRuleSet;
-
-export type TeamRuleSet = Exclude<RuleSetIdentity, ToolRuleSet>;
 
 type ToolRuleSetFacts = {
   readonly ruleSet: ToolRuleSet;
@@ -22,7 +22,7 @@ type ToolRuleSetFacts = {
 type TeamRuleSetFacts = {
   readonly ruleSet: TeamRuleSet;
   readonly owner: RuleSetName;
-  readonly namePrefix: `${RuleSetName}${typeof RULE_SET_SEPARATOR}`;
+  readonly namePrefix: `${RuleSetName}${RuleSetSeparator}`;
   readonly recordsSegments: readonly [RuleSetName];
   readonly filesRoot: "declared-location";
   readonly sharedRecordKinds: "receives";

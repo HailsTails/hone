@@ -1,12 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { RuleSetIdentity } from "./clause-address-types.ts";
-import {
-  createRuleSetFacts,
-  createTeamRuleSet,
-  mapOwnerToRuleSet,
-  type TeamRuleSet,
-} from "./rule-set-facts.ts";
+import type { RuleSetIdentity, TeamRuleSet } from "./clause-address-types.ts";
+import { createRuleSetFacts, createTeamRuleSet, mapOwnerToRuleSet } from "./rule-set-facts.ts";
 import { ruleSetNameOf } from "./rule-set-name-of.ts";
 
 describe("createRuleSetFacts", () => {
