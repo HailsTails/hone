@@ -9,10 +9,7 @@ import { absolutePathSchema } from "../infrastructure/content-files/absolute-pat
 import { createNamedCheckExamplesRepository } from "../infrastructure/content-files/rule-sets/named-check-examples.ts";
 import { createChecksRunner } from "../infrastructure/engines/eslint/runner/checks-runner/checks-runner.ts";
 import { ESLINT_PROJECTED_KINDS } from "../infrastructure/engines/eslint/runner/embedded-runner/create-eslint-runner.ts";
-import {
-  eslint9PieceModules,
-  eslint9ToolchainModules,
-} from "../infrastructure/engines/eslint/runner/toolchain/eslint-9/eslint-9-engine.ts";
+import { eslint9ToolchainModules } from "../infrastructure/engines/eslint/runner/toolchain/eslint-9/eslint-9-engine.ts";
 import { createEslintPort } from "../infrastructure/engines/eslint/runner/toolchain/eslint-instance.ts";
 import {
   defaultEslintToolchainPeers,
@@ -72,7 +69,7 @@ const ESLINT_MAJORS: readonly {
     line: "eslint-9",
     eslintVersion: "9.39.5",
     modules: eslint9ToolchainModules,
-    pieceModules: eslint9PieceModules,
+    pieceModules: (request) => request.base,
   },
 ];
 

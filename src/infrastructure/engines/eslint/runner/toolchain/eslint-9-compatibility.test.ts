@@ -31,7 +31,6 @@ import {
 import {
   ESLINT_9_VERSION,
   eslint9CaseMismatches,
-  eslint9PieceModules,
   eslint9ToolchainModules,
 } from "./eslint-9/eslint-9-engine.ts";
 import { createEslintPort, type EslintToolchain } from "./eslint-instance.ts";
@@ -71,7 +70,7 @@ const eslintRunnerOnEslint9 = (): EmbeddedRunner =>
       createEslintRunner({
         fileText: createDefaultFileTextPort({}),
         fileRemoval: createDefaultFileRemovalPort({}),
-        modules: eslint9PieceModules({ base: createDefaultModuleLoaderPort({}) }),
+        modules: createDefaultModuleLoaderPort({}),
         path: createDefaultPathPort({}),
         eslint: createEslintPort({ toolchain }),
         moduleExtension: ".ts",

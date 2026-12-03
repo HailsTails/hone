@@ -9,7 +9,7 @@ import { readRepositoryImports } from "./source-imports.ts";
 const ESLINT_MAJOR_IMPORTS = [
   {
     boundary: "no ESLint major",
-    file: "src/infrastructure/engines/eslint/runner/pieces/native-rules.ts",
+    file: "src/infrastructure/engines/eslint/runner/toolchain/reused-eslint-rules.ts",
     specifier: "eslint/use-at-your-own-risk",
     kind: "import",
     form: "value",

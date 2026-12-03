@@ -18,10 +18,7 @@ import {
   createEslintRunner,
   ESLINT_PROJECTED_KINDS,
 } from "../../src/infrastructure/engines/eslint/runner/embedded-runner/create-eslint-runner.ts";
-import {
-  eslint9PieceModules,
-  eslint9ToolchainModules,
-} from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-9/eslint-9-engine.ts";
+import { eslint9ToolchainModules } from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-9/eslint-9-engine.ts";
 import {
   createEslintPort,
   type EslintToolchain,
@@ -68,7 +65,7 @@ const LINES: Readonly<Record<EslintLine, LineDefinition>> = {
   "eslint-9": {
     eslintVersion: /^9\./,
     modules: eslint9ToolchainModules,
-    pieceModules: eslint9PieceModules,
+    pieceModules: (request) => request.base,
   },
 };
 

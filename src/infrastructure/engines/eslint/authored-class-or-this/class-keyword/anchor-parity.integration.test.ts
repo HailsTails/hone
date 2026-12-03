@@ -8,6 +8,7 @@ import type { SourceCase } from "../../../../../domain/rule-set/rule-set-types.t
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
+import classAuthoringPlugin from "../../../protocol/plugin-rules/class-authoring.ts";
 import { check } from "../../../walker/authored-class-or-this/class-keyword/class-syntax.ts";
 import { createWalkerRunner } from "../../../walker/runner/create-walker-runner.ts";
 import {
@@ -20,7 +21,6 @@ import {
   defaultEslintToolchainPeers,
   loadEslintToolchain,
 } from "../../runner/toolchain/eslint-toolchain.ts";
-import classAuthoringPlugin from "./eslint-plugin.ts";
 
 const PIECE_ROOT = absolutePathSchema.parse(import.meta.dirname);
 

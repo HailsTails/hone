@@ -28,6 +28,8 @@ export type PublishedFile = { readonly path: string; readonly text: string };
 
 export const PUBLIC_TYPE_ENTRIES: readonly PublicTypeEntry[] = [
   { subpath: "eslint-plugin", source: "src/eslint-plugin.ts" },
+  { subpath: "reused-rules/eslint", source: "src/reused-rules/eslint.ts" },
+  { subpath: "reused-rules/typescript-eslint", source: "src/reused-rules/typescript-eslint.ts" },
   { subpath: "rule-set", source: "src/rule-set.ts" },
   { subpath: "testing", source: "src/testing.ts" },
   { subpath: "walker", source: "src/walker.ts" },

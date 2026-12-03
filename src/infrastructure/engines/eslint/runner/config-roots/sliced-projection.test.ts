@@ -9,12 +9,13 @@ import { clauseIdOf } from "../../../../../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../../../../domain/rule-set/discipline-id-of.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
 import type { ProjectionStates } from "../projection/projection-states.ts";
-import { projectionText } from "../projection/projection-text.ts";
+import { type ProjectedPiece, projectionText } from "../projection/projection-text.ts";
 import type { CurrentProjection, ProjectionFiles } from "../projection/projection.ts";
 import type { ConfigRoot } from "./projection-slices.ts";
 import {
   packageSliceProblemsOf,
   type ProjectionClause,
+  type ProjectionSource,
   type SliceOrigin,
   slicedProjectionWrites,
   sliceTextOf,
@@ -69,25 +70,32 @@ const classSyntax = {
 };
 const eslint = "eslint" as const;
 
+const CLASS_MODULE: Extract<ProjectionSource, { readonly kind: "module" }> = {
+  kind: "module",
+  pieceRoot: "/repo/mechanisms/eslint/CD-14",
+  pluginModule: "cd14.eslint-plugin.ts",
+};
+
 const CLASS_CLAUSE: ProjectionClause = {
   address: classSyntax,
   ruleId: "hone/no-class-authoring",
   options: [],
   pluginNamespace: "hone",
   rule: "no-class-authoring",
-  pieceRoot: "/repo/mechanisms/eslint/CD-14",
-  pluginModule: "cd14.eslint-plugin.ts",
+  source: CLASS_MODULE,
 };
 
 const ORIGIN: SliceOrigin = {
   path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
   repoRoot: absoluteRootOf("/repo"),
+  installRoot: absoluteRootOf("/repo/node_modules/@hailstails/hone"),
   install: { form: "source" },
 };
 
 const WINDOWS_ORIGIN: SliceOrigin = {
   path: createPathPort({ flavour: "windows", workingDirectory: () => "C:\\repo" }),
   repoRoot: absoluteRootOf("C:\\repo"),
+  installRoot: absoluteRootOf("C:\\repo\\node_modules\\@hailstails\\hone"),
   install: { form: "source" },
 };
 
@@ -116,7 +124,7 @@ const authorisedInRootSource: ExceptionRecord = {
   reason: "Structural location for the vendor adapter",
 };
 
-const PACKAGE_PIECE = {
+const PACKAGE_PIECE: ProjectedPiece = {
   pluginNamespace: "hone",
   pluginImports: ["../../mechanisms/eslint/CD-14/cd14.eslint-plugin.ts"],
   pluginRules: [{ rule: "no-class-authoring", source: 0 }],
@@ -169,8 +177,11 @@ describe("sliceTextOf", () => {
       ...CLASS_CLAUSE,
       ruleId: "hone/no-for-of",
       rule: "no-for-of",
-      pieceRoot: "/repo/mechanisms/eslint/CD-15",
-      pluginModule: "cd15.eslint-plugin.ts",
+      source: {
+        kind: "module",
+        pieceRoot: "/repo/mechanisms/eslint/CD-15",
+        pluginModule: "cd15.eslint-plugin.ts",
+      },
     };
     const thisClause: ProjectionClause = {
       ...CLASS_CLAUSE,
@@ -224,7 +235,10 @@ describe("sliceTextOf", () => {
       outcome: "ok",
       value: projectionText({
         selectedPieces: [
-          { ...PACKAGE_PIECE, pluginImports: ["./mechanisms/eslint/CD-14/cd14.eslint-plugin.ts"] },
+          {
+            ...PACKAGE_PIECE,
+            pluginImports: ["./mechanisms/eslint/CD-14/cd14.eslint-plugin.ts"],
+          },
         ],
         records: [carveOutInLegacy, authorisedInRootSource],
       }),
@@ -234,7 +248,12 @@ describe("sliceTextOf", () => {
   it("is piece-invalid when the piece is on another drive from the package it would be imported into", () => {
     expect(
       sliceTextOf({
-        clauses: [{ ...CLASS_CLAUSE, pieceRoot: "D:\\pieces\\CD-14" }],
+        clauses: [
+          {
+            ...CLASS_CLAUSE,
+            source: { ...CLASS_MODULE, pieceRoot: "D:\\pieces\\CD-14" },
+          },
+        ],
         records: [],
         origin: WINDOWS_ORIGIN,
         root: PACKAGE_A,
@@ -481,7 +500,12 @@ describe("slicedProjectionWrites on Windows paths", () => {
     const projectionFiles = projectionFilesHolding(new Map());
 
     slicedProjectionWrites({
-      clauses: [{ ...CLASS_CLAUSE, pieceRoot: "C:\\repo\\mechanisms\\eslint\\CD-14" }],
+      clauses: [
+        {
+          ...CLASS_CLAUSE,
+          source: { ...CLASS_MODULE, pieceRoot: "C:\\repo\\mechanisms\\eslint\\CD-14" },
+        },
+      ],
       records: [],
       origin: WINDOWS_ORIGIN,
       projectionFiles,

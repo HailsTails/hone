@@ -86,7 +86,7 @@ export const projectedNamedChecksOf = (request: {
           checkOptions: binding.checkOptions,
         });
         if (binding.ruleSet === TOOL_RULE_SET) return { outcome: "ok", value: [projected] };
-        const { pluginNamespace, pluginModule, rule } = settings.data;
+        const { pluginNamespace, rule } = settings.data;
         if (pluginNamespace === CHECKS_PLUGIN_NAMESPACE) {
           return {
             outcome: "failed",
@@ -103,12 +103,15 @@ export const projectedNamedChecksOf = (request: {
             {
               ...projected,
               ruleId: `${pluginNamespace}/${rule}`,
-              plugin: {
-                namespace: pluginNamespace,
-                rule,
-                module: pluginModule,
-                pieceRoot: binding.pieceRoot,
-              },
+              plugin:
+                settings.data.reuses !== undefined
+                  ? { namespace: pluginNamespace, rule, reuses: settings.data.reuses }
+                  : {
+                      namespace: pluginNamespace,
+                      rule,
+                      module: settings.data.pluginModule,
+                      pieceRoot: binding.pieceRoot,
+                    },
             },
           ],
         };

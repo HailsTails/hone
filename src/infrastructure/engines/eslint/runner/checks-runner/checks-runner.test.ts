@@ -18,6 +18,7 @@ import { createDefaultFileTextPort } from "../../../../node/file-system/file-tex
 import { createDefaultModuleLoaderPort } from "../../../../node/modules/module-loader-port.ts";
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
 import ESLINT_CD_14_PIECE from "../../authored-class-or-this/class-keyword/piece.json" with { type: "json" };
+import type { ReusedRulePort } from "../pieces/reused-rule-port.ts";
 import { checksProjectionText } from "../projection/checks-projection.ts";
 import type { CurrentProjection, ProjectionFiles } from "../projection/projection.ts";
 import type { RuleState } from "../toolchain/eslint-config-schema.ts";
@@ -46,6 +47,7 @@ const SILENT_BOUNDARY: EslintMajorBoundary = {
 
 const eslint: EslintPort = {
   boundary: SILENT_BOUNDARY,
+  reusedRules: { read: vi.fn<ReusedRulePort["read"]>() },
   createQueryInstance: vi.fn<EslintPort["createQueryInstance"]>(),
   createGovernanceInstance: vi.fn<EslintPort["createGovernanceInstance"]>(),
   ignoredByConfig: vi.fn<EslintPort["ignoredByConfig"]>(),
@@ -260,6 +262,7 @@ const runnerOverQuery = (stubs: {
   const realModules = createDefaultModuleLoaderPort({});
   const stubbedEslint: EslintPort = {
     boundary: SILENT_BOUNDARY,
+    reusedRules: { read: vi.fn<ReusedRulePort["read"]>() },
     createQueryInstance: vi.fn<EslintPort["createQueryInstance"]>().mockReturnValue(stubs.query),
     createGovernanceInstance: vi
       .fn<EslintPort["createGovernanceInstance"]>()

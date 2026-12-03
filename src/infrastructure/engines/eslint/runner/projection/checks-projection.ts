@@ -4,7 +4,10 @@ import type { RepoPath } from "../../../../../domain/repository/repo-path-types.
 import type { RuleSetIdentity } from "../../../../../domain/rule-set/clause-address-types.ts";
 import { ownedNameText } from "../../../../../domain/rule-set/rule-set-identity.ts";
 import type { AnsweredFile } from "../../../../../domain/runner/checks-run-report.ts";
-import type { RuleOptions } from "../../../protocol/plugin-settings/eslint-piece-settings-types.ts";
+import type {
+  ReusedRuleSource,
+  RuleOptions,
+} from "../../../protocol/plugin-settings/eslint-piece-settings-types.ts";
 import { CHECKS_PLUGIN_NAMESPACE } from "../hone-plugin/check-rule-id.ts";
 import type { NamespaceRule } from "../pieces/namespace-sources.ts";
 import { enabledRuleEntry } from "../toolchain/eslint-instance.ts";
@@ -19,13 +22,17 @@ export type ProjectedCheck = {
   readonly check: string;
   readonly ruleId: string;
   readonly options: RuleOptions;
-  readonly plugin?: {
-    readonly namespace: string;
-    readonly rule: string;
-    readonly module: string;
-    readonly pieceRoot: string;
-  };
+  readonly plugin?: ProjectedCheckPlugin;
 };
+
+export type ProjectedCheckPlugin =
+  | {
+      readonly namespace: string;
+      readonly rule: string;
+      readonly module: string;
+      readonly pieceRoot: string;
+    }
+  | { readonly namespace: string; readonly rule: string; readonly reuses: ReusedRuleSource };
 
 export type ProjectedPlugin = {
   readonly namespace: string;

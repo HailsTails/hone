@@ -7,6 +7,7 @@ import type { RepoPath } from "../../../../../domain/repository/repo-path-types.
 import type { Result } from "../../../../../domain/result.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import type { ProjectionWrite } from "../../../../../domain/runner/runner-result-types.ts";
+import type { ReusedRuleSource } from "../../../protocol/plugin-settings/eslint-piece-settings-types.ts";
 import type { CoreInstall } from "./core-install.ts";
 import type { ProjectionStates } from "./projection-states.ts";
 
@@ -92,6 +93,24 @@ export const pluginImportOf = (request: {
     })
   );
 };
+
+export const createReusedRulesImport = (request: {
+  readonly path: PathPort;
+  readonly importingDirectory: AbsolutePath;
+  readonly installRoot: string;
+  readonly install: CoreInstall;
+  readonly reuses: ReusedRuleSource;
+}): PluginImport =>
+  request.install.form === "package"
+    ? {
+        placement: "importable",
+        specifier: `${request.install.name}/reused-rules/${request.reuses}`,
+      }
+    : pluginImportOf({
+        ...request,
+        pieceRoot: request.installRoot,
+        pluginModule: `src/reused-rules/${request.reuses}.ts`,
+      });
 
 export const projectionState = (request: {
   readonly current: CurrentProjection;

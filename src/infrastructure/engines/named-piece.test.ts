@@ -265,6 +265,32 @@ describe("readNamedPiece", () => {
     expect(read).not.toHaveBeenCalled();
   });
 
+  it("refuses a pointing declaration that names the package its implementation reuses", () => {
+    const join = vi.fn<PathPort["join"]>().mockReturnValue(PIECE_PATH);
+    const read = vi.fn<FileTextPort["read"]>().mockReturnValue({
+      outcome: "ok",
+      value:
+        '{"version":2,"implementation":{"symptom":"ambient-randomness","check":"random-call"},"settings":{"reuses":"eslint"}}',
+    });
+
+    const piece = readNamedPiece({
+      ...SUBJECT,
+      path: { join },
+      fileText: { exists: () => "present", read },
+    });
+
+    expect(piece).toMatchObject({
+      outcome: "failed",
+      error: {
+        kind: "file-malformed",
+        path: PIECE_PATH,
+        detail: expect.stringContaining(
+          "implementation settings belong to the referenced declaration",
+        ),
+      },
+    });
+  });
+
   it("names the check and path when the declaration is malformed", () => {
     const join = vi.fn<PathPort["join"]>().mockReturnValue(PIECE_PATH);
     const read = vi

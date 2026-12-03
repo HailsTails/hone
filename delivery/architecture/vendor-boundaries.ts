@@ -42,7 +42,8 @@ const ESLINT_INSTANCE =
 const INLINE_CONFIG_PARSER =
   /^src\/infrastructure\/engines\/eslint\/runner\/native-exceptions\/inline-config-parser\.ts$/;
 
-const NATIVE_RULES = /^src\/infrastructure\/engines\/eslint\/runner\/pieces\/native-rules\.ts$/;
+const REUSED_RULES =
+  /^src\/infrastructure\/engines\/eslint\/runner\/toolchain\/reused-(?:eslint|typescript-eslint)-rules\.ts$/;
 
 const OXLINT_NAMING_PLUGIN =
   /^src\/infrastructure\/engines\/oxlint\/name-off-its-casing\/naming-convention\/naming-plugin\.ts$/;
@@ -118,7 +119,7 @@ export const VENDOR_BOUNDARIES: readonly ImportBoundary[] = [
       ESLINT_INSTANCE,
       ESLINT_TOOLCHAIN,
       INLINE_CONFIG_PARSER,
-      NATIVE_RULES,
+      REUSED_RULES,
     ],
     allowed: [RELATIVE_IMPORT, ZOD_IMPORT],
   },
@@ -189,7 +190,7 @@ export const VENDOR_BOUNDARIES: readonly ImportBoundary[] = [
       },
       {
         kind: "specifier",
-        specifier: /^(?:eslint|@typescript-eslint\/parser)$/,
+        specifier: /^(?:eslint|eslint\/use-at-your-own-risk|@typescript-eslint\/parser)$/,
         forms: ["dynamic"],
       },
     ],
@@ -219,10 +220,11 @@ export const VENDOR_BOUNDARIES: readonly ImportBoundary[] = [
     ],
   },
   {
-    name: "native rules",
-    holds: [NATIVE_RULES],
+    name: "reused rules",
+    holds: [REUSED_RULES],
     leavesOut: [],
     allowed: [
+      RELATIVE_IMPORT,
       {
         kind: "specifier",
         specifier: /^(?:eslint\/use-at-your-own-risk|@typescript-eslint\/eslint-plugin)$/,

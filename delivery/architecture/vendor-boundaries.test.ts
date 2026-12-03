@@ -105,8 +105,8 @@ describe("VENDOR_BOUNDARIES", () => {
       form: "dynamic",
     },
     {
-      boundary: "native rules",
-      file: "src/infrastructure/engines/eslint/runner/pieces/native-rules.ts",
+      boundary: "reused rules",
+      file: "src/infrastructure/engines/eslint/runner/toolchain/reused-eslint-rules.ts",
       specifier: "zod",
       form: "value",
     },
