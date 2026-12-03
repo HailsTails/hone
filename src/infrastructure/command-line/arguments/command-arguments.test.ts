@@ -390,7 +390,7 @@ describe("parsePruneDebtArguments", () => {
       problem: {
         kind: "choice-invalid",
         option: FORFEITURE_OPTION,
-        choices: ["this-run", "elsewhere"],
+        choices: ["this-run", "elsewhere", "no-new-findings"],
         given: "reported",
       },
     },
@@ -475,28 +475,25 @@ describe("a version 1 command given no --repo", () => {
   });
 });
 
-it("takes a full landing commit only for the checked comparison", () => {
-  const revision = "1234567890123456789012345678901234567890";
+it("takes no-new-findings with any base revision for check and prune-debt, leaving the landing commit to the run", () => {
   const words = ["--repo", "/work/repo", "--forfeiture", "no-new-findings", "--base-revision"];
 
-  const pinned = parseCheckArguments({ arguments: [...words, revision], reportOutputs: [] });
-  const mutable = parseCheckArguments({ arguments: [...words, "HEAD"], reportOutputs: [] });
-  const pruning = parsePruneDebtArguments({ arguments: [...words, revision] });
+  const checking = parseCheckArguments({ arguments: [...words, "HEAD"], reportOutputs: [] });
+  const pruning = parsePruneDebtArguments({ arguments: [...words, "HEAD"] });
 
-  expect(pinned).toMatchObject({
+  expect(checking).toEqual({
     outcome: "ok",
-    value: { baseRevision: revision, forfeiture: "no-new-findings" },
+    value: {
+      repo: "/work/repo",
+      baseRevision: "HEAD",
+      reportOutput: undefined,
+      forfeiture: "no-new-findings",
+    },
   });
-  expect(mutable).toMatchObject({ outcome: "failed", error: { kind: "arguments-invalid" } });
-  expect(pruning).toMatchObject({ outcome: "failed", error: { kind: "arguments-invalid" } });
-});
-
-it("requires an explicit landing revision for no-new-findings", () => {
-  const words = ["--repo", "/work/repo", "--forfeiture", "no-new-findings"];
-
-  const unpinned = parseCheckArguments({ arguments: words, reportOutputs: [] });
-
-  expect(unpinned).toMatchObject({ outcome: "failed", error: { kind: "arguments-invalid" } });
+  expect(pruning).toEqual({
+    outcome: "ok",
+    value: { repo: "/work/repo", baseRevision: "HEAD", forfeiture: "no-new-findings" },
+  });
 });
 
 it("lets the pre-push check resolve its own revision and refuses an explicit base beside it", () => {

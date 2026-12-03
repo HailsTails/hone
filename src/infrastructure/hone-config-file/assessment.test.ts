@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { assessmentSchema, DEFAULT_ASSESSMENT, forfeitureAssessmentSchema } from "./assessment.ts";
 
 describe("forfeitureAssessmentSchema", () => {
-  it.each(["this-run", "elsewhere"])("accepts %s", (forfeiture) => {
+  it.each(["this-run", "elsewhere", "no-new-findings"])("accepts %s", (forfeiture) => {
     expect(forfeitureAssessmentSchema.safeParse(forfeiture)).toEqual({
       success: true,
       data: forfeiture,
@@ -39,6 +39,7 @@ describe("assessmentSchema", () => {
 
   it.each([
     ["a forfeiture that is not one of the two", { forfeiture: "reported" }],
+    ["no-new-findings, which version 1 does not take", { forfeiture: "no-new-findings" }],
     ["a null forfeiture", { forfeiture: null }],
     ["a forfeiture list", { forfeiture: ["elsewhere"] }],
   ])("refuses %s", (_shape, assessment) => {

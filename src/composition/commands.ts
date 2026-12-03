@@ -92,6 +92,7 @@ const recordInputOf = (request: {
       baseRevision: request.baseRevision,
     }),
     repoRoot: located.repoRoot,
+    baseRevision: request.baseRevision,
     recordsSourceFor: ({ catalogue }) =>
       ports.recordsSourceOf({
         fileText,

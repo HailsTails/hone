@@ -21,6 +21,7 @@ import type {
   DisciplineFile,
 } from "../../domain/rule-set/rule-set-types.ts";
 import type { ClauseSettingValues } from "../../domain/runner/runner-module-types.ts";
+import type { UnpinnedForfeitureAssessment } from "../../domain/settings/assessment.ts";
 import { settledClauseEdition } from "../../domain/settings/clause-settings/clause-edition.ts";
 import { defaultClauseSettings } from "../../domain/settings/clause-settings/default-clause-settings.ts";
 import { editionPinOf } from "../../domain/settings/clause-settings/edition-pin.ts";
@@ -642,7 +643,7 @@ export const readRunSettings = (request: {
   readonly fileText: FileTextPort;
   readonly path: PathPort;
   readonly repoRoot: AbsolutePath;
-}): Result<RunSettings<ReportOutput>, LoadFailure> => {
+}): Result<RunSettings<ReportOutput, UnpinnedForfeitureAssessment>, LoadFailure> => {
   const file = readSelectionFile({
     fileText: request.fileText,
     path: selectionFilePathOf(request),

@@ -82,7 +82,6 @@ import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
-import { assessmentInEffect } from "../../domain/settings/assessment.ts";
 import type { RuleSetCatalogue } from "../../domain/settings/check-choices.ts";
 import type { ConsumerSelectionFile } from "../../domain/settings/selection/selection-file.ts";
 import {
@@ -161,10 +160,7 @@ const checkRequestOf = (request: UpgradeInput): Result<VersionOneCheckInput, Loa
       installRoot,
       moduleExtension,
       baseRevision: undefined,
-      assessment: assessmentInEffect({
-        requested: { forfeiture: undefined },
-        configured: configured.value.assessment,
-      }),
+      assessment: configured.value.assessment,
       fileText,
       modules: command.modules,
       path,

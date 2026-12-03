@@ -109,6 +109,7 @@ const createRecordInput = (
   return {
     stages: reach.stages,
     repoRoot: request.repoRoot,
+    baseRevision: undefined,
     recordsSourceFor: reach.recordsSourceFor,
     recordsStoreOf: () => request.store,
     recordsReader: request.recordsReader,

@@ -9,6 +9,7 @@ import {
   TOOL_RULE_SET,
 } from "../../domain/rule-set/clause-address.ts";
 import { NOT_ADOPTED, NOT_RUN } from "../../domain/rule-set/identifiers.ts";
+import type { UnpinnedForfeitureAssessment } from "../../domain/settings/assessment.ts";
 import type { ReportOutput } from "../../domain/settings/report-output.ts";
 import type { RunSettings } from "../../domain/settings/run-settings.ts";
 import type {
@@ -220,7 +221,7 @@ export const selectionFileOf = (request: {
 
 export const runSettingsOf = (request: {
   readonly file: ConsumerSelectionFile;
-}): RunSettings<ReportOutput> => ({
+}): RunSettings<ReportOutput, UnpinnedForfeitureAssessment> => ({
   reportOutput: request.file.reportOutput,
   assessment: request.file.assessment,
 });

@@ -65,6 +65,7 @@ const inputFailingCatalogue = (): VersionTwoRecordInput => ({
     touched: vi.fn<VersionTwoStages["touched"]>(),
   },
   repoRoot: absoluteRootOf("/repo"),
+  baseRevision: undefined,
   recordsSourceFor: vi.fn<RecordsSourceFor>(),
   recordsStoreOf: vi.fn<RecordsStoreOf>(),
   recordsReader: { recordsReadingOf: vi.fn() },
@@ -505,6 +506,47 @@ describe("versionTwoPruneDebtOf, an exclude entry matching no tracked file", () 
       value: { debts: [], excludes: [repoPathOf("dist")] },
     });
     expect(vi.mocked(settingsText.write).mock.calls).toEqual([[{ text: '{ "exclude": [] }' }]]);
+  });
+});
+
+describe("versionTwoPruneDebtOf, no-new-findings without a landing commit", () => {
+  it("refuses with landing-revision-required and runs no engine", async () => {
+    const input = inputWithOutOfDateProjection();
+
+    const pruned = await versionTwoPruneDebtOf({
+      ...input,
+      forfeiture: "no-new-findings",
+      projectCommand: PROJECT_COMMAND,
+      settingsText: { read: vi.fn<SettingsText["read"]>(), write: vi.fn<SettingsText["write"]>() },
+      excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
+    });
+
+    expect(pruned).toEqual({ outcome: "failed", error: { kind: "landing-revision-required" } });
+    expect(input.stages.engines).not.toHaveBeenCalled();
+  });
+});
+
+describe("versionTwoRecordDebtOf, no-new-findings in the config file", () => {
+  it("refuses a base revision that is not a full commit SHA and runs no engine", async () => {
+    const input = inputWithOutOfDateProjection();
+    const settings = vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
+      outcome: "ok",
+      value: {
+        ...PROJECTION_SETTINGS,
+        runSettings: { reportOutput: "actionable", assessment: { forfeiture: "no-new-findings" } },
+      },
+    });
+
+    const recorded = await versionTwoRecordDebtOf({
+      ...input,
+      stages: { ...input.stages, settings },
+      baseRevision: "origin/main",
+      leave: [],
+      projectCommand: PROJECT_COMMAND,
+    });
+
+    expect(recorded).toEqual({ outcome: "failed", error: { kind: "landing-revision-required" } });
+    expect(input.stages.engines).not.toHaveBeenCalled();
   });
 });
 

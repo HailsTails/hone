@@ -12,6 +12,7 @@ import {
   recordDebtOf,
 } from "../application/records/record-commands.ts";
 import { refreshableProjectionOf } from "../application/run/engines/engine-states.ts";
+import { createPlannedAssessment } from "../application/run/planned-assessment.ts";
 import {
   settledCatalogueOf,
   versionTwoInputsOf,
@@ -40,6 +41,7 @@ export type RecordedDebt = {
 export type VersionTwoRecordInput = {
   readonly stages: VersionTwoStages;
   readonly repoRoot: AbsolutePath;
+  readonly baseRevision: string | undefined;
   readonly recordsSourceFor: RecordsSourceFor;
   readonly recordsStoreOf: RecordsStoreOf;
   readonly recordsReader: RecordsReader;
@@ -90,11 +92,17 @@ export const versionTwoRecordDebtOf = async (
 ): Promise<Result<RecordedDebt, RunLoadFailure>> => {
   const inputs = versionTwoInputsOf(request);
   if (inputs.outcome === "failed") return inputs;
+  const configured = inputs.value.settings.runSettings;
+  const assessment = createPlannedAssessment({
+    assessment: configured.assessment,
+    baseRevision: request.baseRevision,
+  });
+  if (assessment.outcome === "failed") return assessment;
   const run = await runOverCurrentProjection({
     stages: request.stages,
     projectCommand: request.projectCommand,
     inputs: inputs.value,
-    plan: { ...inputs.value.settings.runSettings, measuring: "always" },
+    plan: { ...configured, assessment: assessment.value, measuring: "always" },
   });
   if (run.outcome === "failed") {
     return run;
@@ -136,15 +144,16 @@ export const versionTwoPruneDebtOf = async (
   const inputs = versionTwoInputsOf(request);
   if (inputs.outcome === "failed") return inputs;
   const configured = inputs.value.settings.runSettings;
+  const assessment = createPlannedAssessment({
+    assessment: assessmentInEffect({ requested: request, configured: configured.assessment }),
+    baseRevision: request.baseRevision,
+  });
+  if (assessment.outcome === "failed") return assessment;
   const run = await runOverCurrentProjection({
     stages: request.stages,
     projectCommand: request.projectCommand,
     inputs: inputs.value,
-    plan: {
-      ...configured,
-      assessment: assessmentInEffect({ requested: request, configured: configured.assessment }),
-      measuring: "when-debt-held",
-    },
+    plan: { ...configured, assessment: assessment.value, measuring: "when-debt-held" },
   });
   if (run.outcome === "failed") {
     return run;

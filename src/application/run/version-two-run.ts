@@ -24,7 +24,7 @@ import type { TouchedSet } from "../../domain/repository/touched-set.ts";
 import type { Result } from "../../domain/result.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import type { ProjectionEntry } from "../../domain/runner/checks-run-report.ts";
-import type { Assessment, CheckForfeiture } from "../../domain/settings/assessment.ts";
+import type { Assessment } from "../../domain/settings/assessment.ts";
 import type { VersionTwoReportOutput } from "../../domain/settings/report-output.ts";
 import type { EngineCheck, NamedEngineRun } from "../ports/engine/engine-run.ts";
 import { readingFollowingRenames } from "../records/read-hone-records.ts";
@@ -80,7 +80,7 @@ export type VersionTwoStages = {
 };
 
 export type VersionTwoPlan = {
-  readonly assessment: Assessment<CheckForfeiture>;
+  readonly assessment: Assessment;
   readonly reportOutput: VersionTwoReportOutput;
   readonly measuring: TouchedMeasuring;
 };

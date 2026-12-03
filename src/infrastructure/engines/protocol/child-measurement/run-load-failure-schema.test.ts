@@ -11,6 +11,12 @@ describe("runLoadFailureSchema", () => {
     expect(parsed).toEqual({ success: true, data: { kind: "config-absent", repo: "/repo" } });
   });
 
+  it("reads back a refused no-new-findings run that lacks a landing commit", () => {
+    const parsed = runLoadFailureSchema.safeParse({ kind: "landing-revision-required" });
+
+    expect(parsed).toEqual({ success: true, data: { kind: "landing-revision-required" } });
+  });
+
   it("reads a stale projection back with the project command and the file", () => {
     const parsed = runLoadFailureSchema.safeParse({
       kind: "projection-stale",

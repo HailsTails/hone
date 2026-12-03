@@ -111,6 +111,7 @@ export const runLoadFailureSchema = z.discriminatedUnion("kind", [
     kind: z.literal("not-ready-yet"),
     what: z.strictObject({ thing: z.literal("command"), command: z.string() }),
   }),
+  z.strictObject({ kind: z.literal("landing-revision-required") }),
   z.strictObject({ kind: z.literal("unknown-check"), check: z.string() }),
   z.strictObject({ kind: z.literal("review-only-listed"), check: z.string() }),
   z.strictObject({

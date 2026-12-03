@@ -248,7 +248,7 @@ const checkOf = (request: { readonly eslint: ModuleLoad; readonly settings: stri
         value: { tree: { tracked: TRACKED, declaredConfigRoots: [] }, unmatchedExcludes: [] },
       }),
     },
-    arguments: { reportOutput: undefined, forfeiture: undefined },
+    arguments: { baseRevision: undefined, reportOutput: undefined, forfeiture: undefined },
   });
 };
 
