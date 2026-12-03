@@ -117,6 +117,21 @@ describe("createRecountedDebt", () => {
     expect(recounted).toEqual([{ place: placed.place, debt: UNCOUNTED_DEBT, findings: 0 }]);
   });
 
+  it("recounts no debt carried from version 1, so the carried record stays as it was at the base", () => {
+    const placed: PlacedRecord = {
+      place: { file: LEDGER, index: 0 },
+      record: {
+        ...UNCOUNTED_DEBT,
+        holding: { held: "carried", entry: {}, lacks: [], standing: "established" },
+      },
+    };
+    const answered: readonly AnsweredFinding[] = [{ finding: LOOP_IN_ORDER, by: [placed] }];
+
+    const recounted = createRecountedDebt({ answered, held: [], touched: UNTOUCHED });
+
+    expect(recounted).toEqual([]);
+  });
+
   it("recounts no record that is not debt", () => {
     const placed: PlacedRecord = {
       place: { file: repoPathOf("hone-records/authorised-location/loop-keyword.json"), index: 0 },

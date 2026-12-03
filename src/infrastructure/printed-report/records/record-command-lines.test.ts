@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Authorising } from "../../../application/ports/authorising.ts";
 import type { Symptom } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { DebtOutcome } from "../../../domain/records/debt/debt-effects.ts";
+import type { StatedDebt } from "../../../domain/records/debt/recounted-debt.ts";
 import type { Debt, SymptomReach } from "../../../domain/records/hone-records/hone-record.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import { ruleSetNameOf } from "../../../domain/rule-set/rule-set-name-of.ts";
@@ -218,7 +219,7 @@ const OUTCOME_LINES: readonly (readonly [DebtOutcome, string])[] = [
   ],
 ];
 
-const DEBT: Debt = {
+const DEBT: StatedDebt = {
   kind: "debt",
   symptom: DATE_USED_DIRECTLY,
   reach: WHOLE_SYMPTOM,
@@ -271,14 +272,17 @@ describe("the line hone record-debt prints after the debt it recorded", () => {
 });
 
 describe("the line hone prune-debt prints for a recounted debt", () => {
-  it.each([
-    [1, "date-used-directly counted src/orders/charge-order.ts: 1 finding"],
-    [2, "date-used-directly counted src/orders/charge-order.ts: 2 findings"],
-  ])("names the debt, its file and the count of %s it now holds", (findings, expected) => {
-    const line = recountedDebtLine({ recounted: { place: PLACE, debt: DEBT, findings } });
+  it.each<{ readonly findings: number; readonly expected: string }>([
+    { findings: 1, expected: "date-used-directly counted src/orders/charge-order.ts: 1 finding" },
+    { findings: 2, expected: "date-used-directly counted src/orders/charge-order.ts: 2 findings" },
+  ])(
+    "names the debt, its file and the count of $findings it now holds",
+    ({ findings, expected }) => {
+      const line = recountedDebtLine({ recounted: { place: PLACE, debt: DEBT, findings } });
 
-    expect(line).toBe(expected);
-  });
+      expect(line).toBe(expected);
+    },
+  );
 });
 
 describe("the lines hone prune-debt prints", () => {

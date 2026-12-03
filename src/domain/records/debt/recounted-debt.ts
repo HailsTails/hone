@@ -1,26 +1,32 @@
 import type { TouchedSet } from "../../repository/touched-set.ts";
 import type { AnsweredFinding, HeldException } from "../answering/answering.ts";
-import type { Debt, PlacedRecord, RecordPlace } from "../hone-records/hone-record.ts";
+import type { Debt, PlacedRecord, RecordPlace, Stated } from "../hone-records/hone-record.ts";
+
+export type StatedDebt = Debt & { readonly holding: Stated };
 
 export type RecountedDebt = {
   readonly place: RecordPlace;
-  readonly debt: Debt;
+  readonly debt: StatedDebt;
   readonly findings: number;
 };
 
-type CreditedDebt = { readonly place: RecordPlace; readonly debt: Debt };
+type CreditedDebt = { readonly place: RecordPlace; readonly debt: StatedDebt };
 
 const mapPlaceToKey = (place: RecordPlace): string => `${place.file}\n${place.index}`;
 
-const mapPlacedToCreditedDebt = (placed: PlacedRecord): readonly CreditedDebt[] =>
-  placed.record.kind === "debt" ? [{ place: placed.place, debt: placed.record }] : [];
+const mapPlacedToCreditedDebt = ({ place, record }: PlacedRecord): readonly CreditedDebt[] => {
+  if (record.kind !== "debt") return [];
+  const { holding } = record;
+  return holding.held === "stated" ? [{ place, debt: { ...record, holding } }] : [];
+};
 
-const isUntouched = (request: { readonly touched: TouchedSet; readonly debt: Debt }): boolean => {
+const mapDebtToTouch = (request: {
+  readonly touched: TouchedSet;
+  readonly debt: Debt;
+}): "touched" | "untouched" | "unmeasured" => {
   const { touched } = request;
-  return (
-    (touched.measured === "yes" || touched.measured === "pinned-ancestor") &&
-    !touched.paths.has(request.debt.file)
-  );
+  if (touched.measured === "no" || touched.measured === "elsewhere") return "unmeasured";
+  return touched.paths.has(request.debt.file) ? "touched" : "untouched";
 };
 
 const createRecount = (request: {
@@ -31,7 +37,7 @@ const createRecount = (request: {
   const { credited, findings } = request;
   const recorded = credited.debt.findings;
   if (recorded === undefined) {
-    return isUntouched({ touched: request.touched, debt: credited.debt })
+    return mapDebtToTouch({ touched: request.touched, debt: credited.debt }) === "untouched"
       ? [{ ...credited, findings }]
       : [];
   }
