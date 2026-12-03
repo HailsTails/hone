@@ -4,13 +4,17 @@ import type { CheckNames } from "../../../domain/language-layer/check-address-te
 import type { Result } from "../../../domain/result.ts";
 import type { DisciplineId, EngineId } from "../../../domain/rule-set/identifier-types.ts";
 import { isDisciplineId } from "../../../domain/rule-set/identifiers.ts";
-import {
-  enginesFolderSegmentsOf,
-  namedPieceFolderSegmentsOf,
-  pieceFolderSegmentsOf,
-  versionOneEnginesFolderSegmentsOf,
-} from "../../../domain/rule-set/piece-folder.ts";
 import { engineIdSchema, versionOneEngineIdSchema } from "../../hone-config-file/identifiers.ts";
+import {
+  createRunnerFolderSegments,
+  INSTALL_INFRASTRUCTURE_SEGMENTS,
+} from "../../node/modules/install-layout.ts";
+import {
+  createEnginesFolderSegments,
+  createNamedPieceFolderSegments,
+  createPieceFolderSegments,
+  createVersionOneEnginesFolderSegments,
+} from "../rule-sets/piece-folder.ts";
 import { parsedJson } from "../rule-sets/rule-set-reader.ts";
 import { pieceTypePackagesSchema } from "./piece-type-packages-schema.ts";
 
@@ -204,7 +208,7 @@ const pieceLocationOf = (request: {
   const namedSegments = pieceSegmentsUnder({
     file,
     ruleSetRoot: request.ruleSetRoot,
-    folder: enginesFolderSegmentsOf(place),
+    folder: createEnginesFolderSegments(place),
   });
   const named =
     namedSegments === undefined
@@ -219,7 +223,7 @@ const pieceLocationOf = (request: {
   const versionOneSegments = pieceSegmentsUnder({
     file,
     ruleSetRoot: request.ruleSetRoot,
-    folder: versionOneEnginesFolderSegmentsOf(place),
+    folder: createVersionOneEnginesFolderSegments(place),
   });
   return versionOneSegments === undefined
     ? NO_PIECES
@@ -276,15 +280,18 @@ const relativeRefusal = (request: {
   const location = { ...request.piece, installRoot: request.installRoot };
   const localReach =
     "symptom" in location
-      ? [namedPieceFolderSegmentsOf(location)]
-      : [pieceFolderSegmentsOf(location), [location.ruleSetRoot, "rules", location.discipline]];
+      ? [createNamedPieceFolderSegments(location)]
+      : [createPieceFolderSegments(location), [location.ruleSetRoot, "rules", location.discipline]];
   const reach = [
     ...localReach,
-    [request.installRoot, "src", "infrastructure", "engines", request.piece.mechanism, "runner"],
+    createRunnerFolderSegments({
+      installRoot: request.installRoot,
+      mechanism: request.piece.mechanism,
+    }),
     [request.installRoot, "src", "domain"],
     [request.installRoot, "src", "application", "ports"],
-    [request.installRoot, "src", "infrastructure", "content-files"],
-    [request.installRoot, "src", "infrastructure", "discipline-exceptions-folder"],
+    [request.installRoot, ...INSTALL_INFRASTRUCTURE_SEGMENTS, "content-files"],
+    [request.installRoot, ...INSTALL_INFRASTRUCTURE_SEGMENTS, "discipline-exceptions-folder"],
   ].map((segments) => `${request.path.joinRepository({ segments })}/`);
   return reach.some((folder) => target.startsWith(folder))
     ? []
@@ -345,24 +352,14 @@ type TypePackagesByMechanism = Readonly<Record<string, readonly string[]>>;
 const typePackagesOf = (request: {
   readonly path: PathPort;
   readonly installRoot: string;
-  readonly mechanism: string;
+  readonly mechanism: EngineId;
   readonly typePackageTexts: Readonly<Record<string, string>>;
 }): Result<readonly string[], PieceImportFindingsFailure> => {
   const listPath = request.path.joinRepository({
-    segments: [
-      request.installRoot,
-      "src",
-      "infrastructure",
-      "engines",
-      request.mechanism,
-      "runner",
-      "piece-type-packages.json",
-    ],
+    segments: [...createRunnerFolderSegments(request), "piece-type-packages.json"],
   });
-  const suffix = `/engines/${request.mechanism}/runner/piece-type-packages.json`;
   const text = Object.entries(request.typePackageTexts).find(
-    ([key]) =>
-      key.endsWith(suffix) && request.path.joinRepository({ segments: [key] }) === listPath,
+    ([key]) => request.path.joinRepository({ segments: [key] }) === listPath,
   );
   if (text === undefined) {
     return { outcome: "failed", error: { kind: "type-packages-missing", path: listPath } };
@@ -402,7 +399,7 @@ const withTypePackages = (request: {
   readonly installRoot: string;
   readonly typePackageTexts: Readonly<Record<string, string>>;
   readonly collected: Result<TypePackagesByMechanism, PieceImportFindingsFailure>;
-  readonly mechanism: string;
+  readonly mechanism: EngineId;
 }): Result<TypePackagesByMechanism, PieceImportFindingsFailure> => {
   if (request.collected.outcome === "failed") {
     return request.collected;

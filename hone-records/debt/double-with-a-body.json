@@ -11,10 +11,6 @@
     },
     {
       "answers": "double-with-a-body#logic-in-a-passed-function",
-      "file": "src/infrastructure/content-files/rule-sets/probe-rule-set/probe-piece-imports.test.ts"
-    },
-    {
-      "answers": "double-with-a-body#logic-in-a-passed-function",
       "file": "delivery/packaging/building/package-build.test.ts"
     },
     {

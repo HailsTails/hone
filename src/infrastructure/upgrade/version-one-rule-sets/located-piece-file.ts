@@ -6,13 +6,13 @@ import type { AbsolutePath } from "../../../domain/repository/absolute-path-type
 import type { Result } from "../../../domain/result.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
-import { pieceFolderSegmentsOf } from "../../../domain/rule-set/piece-folder.ts";
 import type { DisciplineFile } from "../../../domain/rule-set/rule-set-types.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import {
   firstInstalledPieceFor,
   readInstalledNames,
 } from "../../content-files/rule-sets/installed-pieces.ts";
+import { createPieceFolderSegments } from "../../content-files/rule-sets/piece-folder.ts";
 import { readPieceFile } from "../../content-files/rule-sets/rule-set-reader.ts";
 
 type PieceRequest = {
@@ -90,7 +90,7 @@ export const readLocatedPieceFile = (
     return read;
   }
   const pieceRoot = request.path.join({
-    segments: pieceFolderSegmentsOf({ ...request, discipline: request.discipline.id }),
+    segments: createPieceFolderSegments({ ...request, discipline: request.discipline.id }),
   });
   return {
     outcome: "ok",

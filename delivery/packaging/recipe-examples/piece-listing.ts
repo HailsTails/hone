@@ -5,7 +5,7 @@ import { gatheredOutcomes, listedOutcome } from "../../../src/domain/gathered-ou
 import { checkNamesOf } from "../../../src/domain/language-layer/check-address-text.ts";
 import type { Result } from "../../../src/domain/result.ts";
 import type { EngineId } from "../../../src/domain/rule-set/identifier-types.ts";
-import { enginesFolderSegmentsOf } from "../../../src/domain/rule-set/piece-folder.ts";
+import { createEnginesFolderSegments } from "../../../src/infrastructure/content-files/rule-sets/piece-folder.ts";
 import { ENGINE_REGISTRY } from "../../../src/infrastructure/engines/engine-registry.ts";
 import { readNamedPiece } from "../../../src/infrastructure/engines/named-piece.ts";
 import type { ListedPiece } from "./listed-piece.ts";
@@ -90,7 +90,7 @@ const readPiecesOfEngine = (
   const { engine, repoRoot } = request;
   const segments = [
     repoRoot,
-    ...enginesFolderSegmentsOf({ ruleSetRoot: repoRoot, installRoot: repoRoot }),
+    ...createEnginesFolderSegments({ ruleSetRoot: repoRoot, installRoot: repoRoot }),
     engine,
   ];
   const symptoms = listFolders({ ...request, segments });

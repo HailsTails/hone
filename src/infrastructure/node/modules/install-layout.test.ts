@@ -3,10 +3,48 @@ import { describe, expect, it } from "vitest";
 import { createPathPort } from "../path-port.ts";
 import {
   createMeasurementEntrySegments,
+  createRunnerFolderSegments,
+  createSharedPluginFolderSegments,
+  INSTALL_ENGINES_SEGMENTS,
   installFormOf,
   installRootAboveEntry,
   runnerModuleSegmentsOf,
 } from "./install-layout.ts";
+
+describe("INSTALL_ENGINES_SEGMENTS", () => {
+  it("is the engines folder under the install's infrastructure", () => {
+    const segments = INSTALL_ENGINES_SEGMENTS;
+
+    expect(segments).toEqual(["src", "infrastructure", "engines"]);
+  });
+});
+
+describe("createSharedPluginFolderSegments", () => {
+  it("locates a shared plugin without choosing an engine's folder", () => {
+    const install = { installRoot: "/install" };
+
+    const segments = createSharedPluginFolderSegments(install);
+
+    expect(segments).toEqual([
+      "/install",
+      "src",
+      "infrastructure",
+      "engines",
+      "protocol",
+      "plugin-rules",
+    ]);
+  });
+});
+
+describe("createRunnerFolderSegments", () => {
+  it("locates an engine's own bindings from the install", () => {
+    const runner = { installRoot: "/install", mechanism: "oxlint" as const };
+
+    const segments = createRunnerFolderSegments(runner);
+
+    expect(segments).toEqual(["/install", "src", "infrastructure", "engines", "oxlint", "runner"]);
+  });
+});
 
 const posixPath = createPathPort({ flavour: "posix", workingDirectory: () => "/" });
 
