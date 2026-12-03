@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import type { VersionTwoSettingsFile } from "../../application/ports/settings/settings-file-format.ts";
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
@@ -6,12 +6,7 @@ import { ruleSetNameOf } from "../../domain/rule-set/rule-set-name-of.ts";
 import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
 import type { ReadonlyJsonValue } from "../../domain/settings/json-values/json-value.ts";
 import type { SettingsFileFault } from "../../domain/settings/settings-file.ts";
-import {
-  SETTINGS_FILE_FORMAT,
-  settingsFileOf,
-  settingsTextOf,
-  settingsWireOf,
-} from "./settings-file.ts";
+import { settingsFileOf, settingsTextOf, settingsWireOf } from "./settings-file.ts";
 
 const SMALLEST_DOCUMENT = { version: 2, ruleSets: {}, checks: {} };
 
