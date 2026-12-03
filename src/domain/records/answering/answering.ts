@@ -28,6 +28,7 @@ import {
   type RecordsUnmeasured,
   unmeasuredDebtForfeiture,
 } from "../measurement/records-unmeasured.ts";
+import { type CheckTotal, createCheckTotals } from "./check-totals.ts";
 import {
   compareDebt,
   type DebtComparison,
@@ -112,13 +113,14 @@ type CountedAnswering = FindingAnswers & {
   readonly judged: "counted-debt";
   readonly unmeasured: readonly RecordsUnmeasured[];
   readonly debtComparison: DebtComparison;
+  readonly checkTotals: readonly CheckTotal[];
 };
 
 export type Answering = TouchedFileAnswering | CountedAnswering;
 
 export type ForfeitureJudgement =
   | Pick<TouchedFileAnswering, "judged">
-  | Pick<CountedAnswering, "judged" | "debtComparison">;
+  | Pick<CountedAnswering, "judged" | "debtComparison" | "checkTotals">;
 
 const NOT_REPORTED: PartyReport = { reported: "not-reported" };
 
@@ -537,18 +539,30 @@ export const answerCountedFindings = (
     landing: base.measured === "yes" ? base.placements : [],
   });
   if (debtFindings.outcome === "failed") return debtFindings;
+  const checkTotals =
+    base.measured === "yes"
+      ? createCheckTotals({
+          landing: base.placements.flatMap(({ record }) =>
+            record.kind === "debt" ? [record] : [],
+          ),
+          observed: debtFindings.value,
+          changed: comparison.changed,
+        })
+      : [];
   return {
     outcome: "ok",
     value: {
       ...judged.value,
       judged: "counted-debt",
       unmeasured: [],
+      checkTotals,
       debtComparison: compareDebt({
         ...comparison,
         records: request.records,
         touched: request.touched,
         findings: request.findings.map(({ finding }) => finding),
         debtFindings: debtFindings.value,
+        totals: checkTotals,
       }),
     },
   };

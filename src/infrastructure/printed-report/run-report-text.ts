@@ -195,10 +195,8 @@ const mapDebtIssueToLine = (issue: DebtComparisonIssue): string => {
       return `${issue.file} ${issue.check}: no verified measurement`;
     case "suppressed":
       return `${issue.file} ${issue.check}: suppressed coverage`;
-    case "uncovered":
-      return `${issue.file} ${issue.check}: no landing debt allowance, observed ${issue.observed}`;
     case "increased":
-      return `${issue.file} ${issue.check}: landing ${issue.ceiling}, observed ${issue.observed}; reduce by ${issue.observed - issue.ceiling}`;
+      return `${issue.check} in ${issue.files.join(", ")}: landing ${issue.ceiling}, observed ${issue.observed}; remove ${issue.observed - issue.ceiling}`;
   }
 };
 

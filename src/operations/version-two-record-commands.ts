@@ -111,7 +111,7 @@ export const versionTwoRecordDebtOf = async (
   if (run.outcome === "failed") {
     return run;
   }
-  const { catalogue, content, report, runs, touched, moved } = run.value;
+  const { catalogue, content, report, runs, touched, changed, moved } = run.value;
   const recorded = recordFailureOf({
     recorded: recordDebtOf({
       ports: {
@@ -127,6 +127,8 @@ export const versionTwoRecordDebtOf = async (
         unrecorded: report.unrecorded,
         runs,
         touched,
+        changed,
+        totals: report.judged === "counted-debt" ? report.checkTotals : [],
         moved,
         leave: request.leave,
       },

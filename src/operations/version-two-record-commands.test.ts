@@ -16,6 +16,7 @@ import type {
   AuthorisedLocationKind,
   UnboundRecordKind,
 } from "../domain/language-layer/symptom-catalogue.ts";
+import type { DecidedDebtEffect } from "../domain/records/debt/debt-effects.ts";
 import type { PlacedRecord, RecordsReading } from "../domain/records/hone-records/hone-record.ts";
 import type { RunLoadFailure } from "../domain/report/run-load-failure.ts";
 import { absoluteRootOf } from "../domain/repository/absolute-root-of.ts";
@@ -678,4 +679,79 @@ describe("versionTwoAuthoriseOf", () => {
     });
     expect(base.stages.records).not.toHaveBeenCalled();
   });
+});
+
+const SPLIT_LANDINGS: readonly { readonly landing: number; readonly effect: DecidedDebtEffect }[] =
+  [
+    { landing: 1, effect: { effect: "recorded", findings: 1 } },
+    { landing: 0, effect: { effect: "touched", of: "finding" } },
+  ];
+
+describe("versionTwoRecordDebtOf, a split under no-new-findings", () => {
+  it.each(SPLIT_LANDINGS)(
+    "judges the new file's site against a landing total of $landing across the changed files",
+    async ({ landing, effect }) => {
+      const input = inputAnsweringAcrossARename();
+      const counted: PlacedRecord = {
+        place: DEBT_ON_BASKET.place,
+        record: {
+          kind: "debt",
+          symptom: CLAIMED_TYPE,
+          reach: { reaches: "one-check", check: CAST_CHECK },
+          file: BASKET,
+          holding: { held: "stated" },
+          findings: landing,
+        },
+      };
+      const records: RecordsReading = {
+        records: [counted],
+        refused: [],
+        notes: [],
+        base: { measured: "yes", placements: [counted] },
+      };
+      const settings: NamedSettingsReading = {
+        ...RENAME_SETTINGS,
+        runSettings: { reportOutput: "actionable", assessment: { forfeiture: "no-new-findings" } },
+      };
+
+      const recorded = await versionTwoRecordDebtOf({
+        ...input,
+        stages: {
+          ...input.stages,
+          settings: vi
+            .fn<VersionTwoStages["settings"]>()
+            .mockReturnValue({ outcome: "ok", value: settings }),
+          records: vi
+            .fn<VersionTwoStages["records"]>()
+            .mockReturnValue({ outcome: "ok", value: records }),
+          renamed: vi
+            .fn<VersionTwoStages["renamed"]>()
+            .mockReturnValue({ measured: "yes", renamed: new Map() }),
+          touched: vi.fn<VersionTwoStages["touched"]>().mockReturnValue({
+            measured: "pinned-ancestor",
+            paths: new Set([BASKET, MOVED_BASKET]),
+            landingRevision: "1234567890abcdef1234567890abcdef12345678",
+          }),
+        },
+        recordsReader: {
+          recordsReadingOf: vi
+            .fn<RecordsReader["recordsReadingOf"]>()
+            .mockReturnValue({ outcome: "ok", value: records }),
+        },
+        baseRevision: "1234567890abcdef1234567890abcdef12345678",
+        leave: [],
+        projectCommand: PROJECT_COMMAND,
+      });
+
+      expect(recorded).toEqual({
+        outcome: "ok",
+        value: {
+          outcomes: [
+            { ruleSet: TOOL_RULE_SET, address: CAST_ADDRESS, file: MOVED_BASKET, ...effect },
+          ],
+          moved: [],
+        },
+      });
+    },
+  );
 });

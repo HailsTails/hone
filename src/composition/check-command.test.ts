@@ -808,6 +808,7 @@ describe("versionTwoReportRequestOf", () => {
           output: "counts",
           runs: [],
           moved: [],
+          changed: new Set(),
         },
       },
     });

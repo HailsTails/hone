@@ -2416,7 +2416,7 @@ describe("answerFindings, what the runs measured", () => {
   });
 });
 
-it("retains touched debt when a finding comparison judges it", () => {
+it("retains touched debt and totals each check across the changed files when a finding comparison judges it", () => {
   const request = {
     catalogue: CATALOGUE,
     content: {
@@ -2438,6 +2438,7 @@ it("retains touched debt when a finding comparison judges it", () => {
       measured: [],
       exceptions: [],
       projection: "current",
+      changed: new Set([FILE_A]),
     }),
   } satisfies Parameters<typeof answerCountedFindings>[0];
 
@@ -2450,6 +2451,7 @@ it("retains touched debt when a finding comparison judges it", () => {
       unmeasured: [],
       forfeited: [],
       answered: [{ finding: NO_CLASS_IN_A }],
+      checkTotals: [{ check: NO_CLASS_IN_A.check, landing: 0, observed: 1, files: [FILE_A] }],
       debtComparison: { issues: [{ kind: "base-unavailable" }] },
     },
   });

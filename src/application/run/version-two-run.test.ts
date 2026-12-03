@@ -514,7 +514,7 @@ describe("versionTwoRunOver", () => {
     ]);
   });
 
-  it("judges the records at the paths git moved them to, refusing each where it is held, and measures with the files as they are", async () => {
+  it("judges the records at the paths git moved them to, refusing each where it is held, counts both paths as changed, and measures with the files as they are", async () => {
     const debtAtBase = {
       place: { file: repoPathOf("hone-records/debt/claimed-type.json"), index: 0 },
       record: {
@@ -549,10 +549,12 @@ describe("versionTwoRunOver", () => {
     assert(run.outcome === "ok", "the run completes");
     expect({
       moved: run.value.moved,
+      changed: run.value.changed,
       forfeited: run.value.report.forfeited,
       refused: run.value.report.refused,
     }).toEqual({
       moved: [{ place: debtAtBase.place, file: FILE_A }],
+      changed: new Set([FILE_A, repoPathOf("src/basket.ts")]),
       forfeited: [
         {
           place: debtAtBase.place,

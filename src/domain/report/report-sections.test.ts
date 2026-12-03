@@ -265,6 +265,7 @@ it("fails a run when the measured debt comparison refuses a pair", () => {
   const report: RunReport = {
     ...EMPTY_REPORT,
     judged: "counted-debt",
+    checkTotals: [],
     debtComparison: { revision: "pinned", issues: [{ kind: "base-unavailable" }] },
   };
 

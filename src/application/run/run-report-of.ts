@@ -55,6 +55,7 @@ type ReportInputs = {
   readonly notes: readonly SettingsNote[];
   readonly records: RecordsReading;
   readonly touched: TouchedSet;
+  readonly changed: ReadonlySet<RepoPath>;
   readonly tracked: readonly RepoPath[];
   readonly unmatchedExcludes: readonly RepoPath[];
   readonly available: readonly Check[];
@@ -171,7 +172,11 @@ const reportAfterAnswering = (
     refused: records.refused,
     unmeasured: [...answering.unmeasured, ...request.unmeasured],
     ...(answering.judged === "counted-debt"
-      ? { judged: answering.judged, debtComparison: answering.debtComparison }
+      ? {
+          judged: answering.judged,
+          debtComparison: answering.debtComparison,
+          checkTotals: answering.checkTotals,
+        }
       : { judged: answering.judged }),
     assessment: assessmentOf(request),
     "settings-notes": request.notes,
@@ -232,6 +237,7 @@ const createComparisonEvidence = (
     return measured.filter(({ check }) => chosen.has(check));
   }),
   exceptions: request.runs.flatMap(({ nativeExceptions }) => nativeExceptions),
+  changed: request.changed,
   projection:
     request.status["projection-problems"].length === 0 && request.unmeasured.length === 0
       ? "current"
