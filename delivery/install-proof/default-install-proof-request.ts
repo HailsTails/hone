@@ -17,6 +17,12 @@ export const defaultInstallProofRequestOf = (request: {
   process: createDefaultProcessPort({}),
   path: createDefaultPathPort({}),
   fileText: createDefaultFileTextPort({}),
+  reads: {
+    readPackageManifest: createDefaultFileTextPort({}).read,
+    readInstallSettings: createDefaultFileTextPort({}).read,
+    readInstalledManifest: createDefaultFileTextPort({}).read,
+    readConsumerFile: createDefaultFileTextPort({}).read,
+  },
   scratch: createDefaultScratchFilesPort({}),
   commands: createDefaultCommandRunPort({}),
   packer: createTarballPacker({

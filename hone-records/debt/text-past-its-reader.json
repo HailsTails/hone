@@ -19,10 +19,6 @@
     },
     {
       "answers": "text-past-its-reader#test-body",
-      "file": "delivery/install-proof/run-install-proof.test.ts"
-    },
-    {
-      "answers": "text-past-its-reader#test-body",
       "file": "src/application/upgrade/team-layout/team-layout-plan.test.ts"
     },
     {

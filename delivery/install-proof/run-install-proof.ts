@@ -26,11 +26,13 @@ import {
   toolchainPinsOf,
 } from "./install-proof-plan.ts";
 import type { CommandRunPort, ProofCommand, ScratchFilesPort } from "./install-proof-ports.ts";
+import type { InstallProofReadsPort } from "./install-proof-reads-port.ts";
 
 export type InstallProofRequest = {
   readonly process: ProcessPort;
   readonly path: PathPort;
   readonly fileText: FileTextPort;
+  readonly reads: InstallProofReadsPort;
   readonly scratch: ScratchFilesPort;
   readonly commands: CommandRunPort;
   readonly packer: TarballPackerPort;
@@ -44,6 +46,7 @@ type ProofContext = {
   readonly process: ProcessPort;
   readonly path: PathPort;
   readonly fileText: FileTextPort;
+  readonly reads: InstallProofReadsPort;
   readonly scratch: ScratchFilesPort;
   readonly commands: CommandRunPort;
   readonly packageRoot: string;
@@ -293,7 +296,7 @@ const readExactly = (request: {
 }): Result<null, string> => {
   const read = labelled({
     label: request.label,
-    result: request.context.fileText.read({ path: request.path }),
+    result: request.context.reads.readConsumerFile({ path: request.path }),
   });
   if (read.outcome === "failed") {
     return read;
@@ -627,7 +630,7 @@ const installedDependencyOf = (request: {
   const folder = request.context.path.join({
     segments: [request.besideInstall, ...request.name.split(PACKAGE_NAME_SEPARATOR)],
   });
-  const manifest = request.context.fileText.read({
+  const manifest = request.context.reads.readInstalledManifest({
     path: request.context.path.join({ segments: [folder, PACKAGE_MANIFEST] }),
   });
   if (manifest.outcome === "failed") {
@@ -910,14 +913,25 @@ const packageRootOf = (request: {
   };
 };
 
-const readPackageFile = (request: {
-  readonly context: ProofContext;
-  readonly name: string;
-}): Result<string, string> =>
+const PACKAGE_INSTALL_SETTINGS = "pnpm-workspace.yaml";
+
+const readPackageManifest = (request: { readonly context: ProofContext }): Result<string, string> =>
   labelled({
-    label: `read ${request.name}`,
-    result: request.context.fileText.read({
-      path: request.context.path.join({ segments: [request.context.packageRoot, request.name] }),
+    label: `read ${PACKAGE_MANIFEST}`,
+    result: request.context.reads.readPackageManifest({
+      path: request.context.path.join({
+        segments: [request.context.packageRoot, PACKAGE_MANIFEST],
+      }),
+    }),
+  });
+
+const readInstallSettings = (request: { readonly context: ProofContext }): Result<string, string> =>
+  labelled({
+    label: `read ${PACKAGE_INSTALL_SETTINGS}`,
+    result: request.context.reads.readInstallSettings({
+      path: request.context.path.join({
+        segments: [request.context.packageRoot, PACKAGE_INSTALL_SETTINGS],
+      }),
     }),
   });
 
@@ -932,10 +946,7 @@ const installSettingsOf = (request: {
   if (packageManager.outcome === "failed") {
     return packageManager;
   }
-  const workspaceSettings = readPackageFile({
-    context: request.context,
-    name: "pnpm-workspace.yaml",
-  });
+  const workspaceSettings = readInstallSettings({ context: request.context });
   if (workspaceSettings.outcome === "failed") {
     return workspaceSettings;
   }
@@ -968,7 +979,7 @@ const proof = (request: {
   readonly source: TarballSource;
   readonly proofCases: readonly ProofCase[];
 }): Promise<Result<null, string>> => {
-  const packageManifest = readPackageFile({ context: request.context, name: "package.json" });
+  const packageManifest = readPackageManifest({ context: request.context });
   if (packageManifest.outcome === "failed") {
     return Promise.resolve(packageManifest);
   }
@@ -1004,6 +1015,7 @@ const proofOutcome = (request: InstallProofRequest): Promise<Result<null, string
       process: request.process,
       path: request.path,
       fileText: request.fileText,
+      reads: request.reads,
       scratch: request.scratch,
       commands: request.commands,
       packageRoot: packageRoot.value,

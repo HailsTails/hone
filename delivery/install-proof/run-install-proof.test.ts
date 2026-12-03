@@ -1,4 +1,4 @@
-import { assert, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../src/application/ports/file-system/file-text-port.ts";
 import type { ProcessPort } from "../../src/application/ports/host/process-port.ts";
@@ -12,46 +12,45 @@ import type {
   ListedEntry,
   ScratchFilesPort,
 } from "./install-proof-ports.ts";
+import type { InstallProofReadsPort } from "./install-proof-reads-port.ts";
 import { type InstallProofRequest, runInstallProof } from "./run-install-proof.ts";
-
-const requiredEntry = <Entry>(request: {
-  readonly table: Readonly<Record<string, Entry>>;
-  readonly key: string;
-}): Entry => {
-  const entry = request.table[request.key];
-  assert(entry !== undefined, `the fake table holds no entry for ${request.key}`);
-  return entry;
-};
 
 const ENTRY_URL = "file:///package/delivery/install-proof/install-proof.ts";
 
 const PACKAGE_MANIFEST =
   '{ "packageManager": "pnpm@10.34.9", "dependencies": { "zod": "^4.4.3" }, "peerDependencies": { "typescript": ">=4.8.4 <7.0.0" }, "devDependencies": { "typescript-floor": "npm:typescript@4.8.4" } }';
 
-const consumerManifestPinning = (request: { readonly tarball: string }): string =>
-  `${JSON.stringify(
-    {
-      private: true,
-      type: "commonjs",
-      packageManager: "pnpm@10.34.9",
-      scripts: {
-        "hone:check": "hone check --repo .",
-        "hone:project": "hone project --repo .",
-        "hone:upgrade": "hone upgrade --repo .",
-      },
-      devDependencies: { typescript: "4.8.4", "@hailstails/hone": request.tarball },
-    },
-    null,
-    2,
-  )}\n`;
+const CONSUMER_MANIFEST = `{
+  "private": true,
+  "type": "commonjs",
+  "packageManager": "pnpm@10.34.9",
+  "scripts": {
+    "hone:check": "hone check --repo .",
+    "hone:project": "hone project --repo .",
+    "hone:upgrade": "hone upgrade --repo ."
+  },
+  "devDependencies": {
+    "typescript": "4.8.4",
+    "@hailstails/hone": "file:../package-tarball/hailstails-hone-0.0.0.tgz"
+  }
+}
+`;
 
-const CONSUMER_MANIFEST = consumerManifestPinning({
-  tarball: "file:../package-tarball/hailstails-hone-0.0.0.tgz",
-});
-
-const CONSUMER_MANIFEST_PINNING_GIVEN_TARBALL = consumerManifestPinning({
-  tarball: "file:../given-tarball/hailstails-hone.tgz",
-});
+const CONSUMER_MANIFEST_PINNING_GIVEN_TARBALL = `{
+  "private": true,
+  "type": "commonjs",
+  "packageManager": "pnpm@10.34.9",
+  "scripts": {
+    "hone:check": "hone check --repo .",
+    "hone:project": "hone project --repo .",
+    "hone:upgrade": "hone upgrade --repo ."
+  },
+  "devDependencies": {
+    "typescript": "4.8.4",
+    "@hailstails/hone": "file:../given-tarball/hailstails-hone.tgz"
+  }
+}
+`;
 
 const CONSUMER = "/scratch/audit";
 
@@ -61,26 +60,10 @@ const STORED_PACKAGE = "/node_modules/.pnpm/hone/node_modules/@hailstails/hone";
 
 const INSTALLED_ZOD = `${CONSUMER}/node_modules/.pnpm/hone/node_modules/zod`;
 
-const installedZodManifest = (request: { readonly version: string }): string =>
-  `{ "name": "zod", "version": "${request.version}" }`;
-
 const TARBALL = "/scratch/package-tarball/hailstails-hone-0.0.0.tgz";
 
 const PROJECTION =
   'import piece0 from "@hailstails/hone/src/infrastructure/engines/eslint/authored-class-or-this/class-keyword/eslint-plugin.js";\n';
-
-const PACKAGE_FILES: Readonly<Record<string, string>> = {
-  "/package/package.json": PACKAGE_MANIFEST,
-  "/package/pnpm-workspace.yaml": "minimumReleaseAge: 4320\n",
-  [`${CONSUMER}/disciplines.eslint.mjs`]: PROJECTION,
-  [`${INSTALLED_ZOD}/package.json`]: installedZodManifest({ version: "4.4.3" }),
-  [`${SECOND_REPO}/node_modules/.pnpm/hone/node_modules/zod/package.json`]: installedZodManifest({
-    version: "4.4.3",
-  }),
-  "/scratch/typed/node_modules/.pnpm/hone/node_modules/zod/package.json": installedZodManifest({
-    version: "4.4.3",
-  }),
-};
 
 const EXPECTING_PASS: ProofCase = {
   consumer: "audit",
@@ -109,9 +92,6 @@ const EXPECTING_FAIL: ProofCase = {
     },
   ],
 };
-
-const REPORT_OF_FINDINGS =
-  "findings (1)\nCD-23#export-test-sibling audit src/kept.ts:1:0 missing co-located *.test.ts(x) sibling\nverdict: fail\n";
 
 const EXPECTING_FINDINGS: ProofCase = {
   ...EXPECTING_PASS,
@@ -185,13 +165,26 @@ const processPort = (scriptArguments: readonly string[] = []): ProcessPort => ({
   exitWith: vi.fn<ProcessPort["exitWith"]>(),
 });
 
-const fileTextPort = (overrides: Readonly<Record<string, string>> = {}): FileTextPort => ({
-  read: ({ path }) => ({
-    outcome: "ok",
-    value: requiredEntry({ table: { ...PACKAGE_FILES, ...overrides }, key: path }),
-  }),
+const fileTextPort = (): FileTextPort => ({
+  read: vi.fn<FileTextPort["read"]>(),
   exists: vi.fn<FileTextPort["exists"]>(),
   write: vi.fn<FileTextPort["write"]>().mockReturnValue({ outcome: "ok", value: undefined }),
+});
+
+const readsPort = (overrides: Partial<InstallProofReadsPort>): InstallProofReadsPort => ({
+  readPackageManifest: vi
+    .fn<InstallProofReadsPort["readPackageManifest"]>()
+    .mockReturnValue({ outcome: "ok", value: PACKAGE_MANIFEST }),
+  readInstallSettings: vi
+    .fn<InstallProofReadsPort["readInstallSettings"]>()
+    .mockReturnValue({ outcome: "ok", value: "minimumReleaseAge: 4320\n" }),
+  readInstalledManifest: vi
+    .fn<InstallProofReadsPort["readInstalledManifest"]>()
+    .mockReturnValue({ outcome: "ok", value: '{ "name": "zod", "version": "4.4.3" }' }),
+  readConsumerFile: vi
+    .fn<InstallProofReadsPort["readConsumerFile"]>()
+    .mockReturnValue({ outcome: "ok", value: PROJECTION }),
+  ...overrides,
 });
 
 const LINKED_PACKAGE = "/node_modules/@hailstails/hone";
@@ -246,6 +239,7 @@ const proofRequest = (overrides: Partial<InstallProofRequest>): InstallProofRequ
   process: processPort(),
   path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
   fileText: fileTextPort(),
+  reads: readsPort({}),
   scratch: scratchPort({}),
   commands: commandsReturning(EXITED_PASSING),
   packer: packerReturning({ outcome: "ok", value: TARBALL }),
@@ -352,8 +346,10 @@ describe("runInstallProof", () => {
     await runInstallProof(
       proofRequest({
         process: proofProcess,
-        fileText: fileTextPort({
-          [`${INSTALLED_ZOD}/package.json`]: installedZodManifest({ version: "4.9.1" }),
+        reads: readsPort({
+          readInstalledManifest: vi
+            .fn<InstallProofReadsPort["readInstalledManifest"]>()
+            .mockReturnValue({ outcome: "ok", value: '{ "name": "zod", "version": "4.9.1" }' }),
         }),
       }),
     );
@@ -378,8 +374,10 @@ describe("runInstallProof", () => {
       proofRequest({
         process: proofProcess,
         commands,
-        fileText: fileTextPort({
-          [`${INSTALLED_ZOD}/package.json`]: installedZodManifest({ version: "5.0.0" }),
+        reads: readsPort({
+          readInstalledManifest: vi
+            .fn<InstallProofReadsPort["readInstalledManifest"]>()
+            .mockReturnValue({ outcome: "ok", value: '{ "name": "zod", "version": "5.0.0" }' }),
         }),
       }),
     );
@@ -390,19 +388,35 @@ describe("runInstallProof", () => {
     expect(commands.run).toHaveBeenCalledTimes(1);
   });
 
+  it("reads the package's manifest and install settings from its root, the dependency installed beside it, and the consumer file a step reads", async () => {
+    const reads = readsPort({});
+
+    await runInstallProof(proofRequest({ reads }));
+
+    expect({
+      packageManifest: vi.mocked(reads.readPackageManifest).mock.calls,
+      installSettings: vi.mocked(reads.readInstallSettings).mock.calls,
+      installedManifest: vi.mocked(reads.readInstalledManifest).mock.calls,
+      consumerFile: vi.mocked(reads.readConsumerFile).mock.calls,
+    }).toEqual({
+      packageManifest: [[{ path: "/package/package.json" }]],
+      installSettings: [[{ path: "/package/pnpm-workspace.yaml" }]],
+      installedManifest: [[{ path: `${INSTALLED_ZOD}/package.json` }]],
+      consumerFile: [[{ path: `${CONSUMER}/disciplines.eslint.mjs` }]],
+    });
+  });
+
   it("exits 1 naming a dependency the package pins that pnpm did not install beside it", async () => {
     const proofProcess = processPort();
-    const missingZod = vi
-      .fn<FileTextPort["read"]>()
-      .mockReturnValueOnce({ outcome: "ok", value: PACKAGE_MANIFEST })
-      .mockReturnValueOnce({ outcome: "ok", value: "minimumReleaseAge: 4320\n" })
+    const readInstalledManifest = vi
+      .fn<InstallProofReadsPort["readInstalledManifest"]>()
       .mockReturnValue({
         outcome: "failed",
         error: { kind: "unreadable", path: `${INSTALLED_ZOD}/package.json`, detail: "ENOENT" },
       });
 
     await runInstallProof(
-      proofRequest({ process: proofProcess, fileText: { ...fileTextPort(), read: missingZod } }),
+      proofRequest({ process: proofProcess, reads: readsPort({ readInstalledManifest }) }),
     );
 
     expect(proofProcess.writeOut).toHaveBeenLastCalledWith({
@@ -787,7 +801,7 @@ describe("runInstallProof", () => {
     );
 
     expect(proofProcess.writeOut).toHaveBeenLastCalledWith({
-      text: `FAIL: audit disciplines.eslint.mjs: expected ${JSON.stringify(expected)}, but it reads ${JSON.stringify(PROJECTION)}\n`,
+      text: 'FAIL: audit disciplines.eslint.mjs: expected "import piece0 from \\"./node_modules/@hailstails/hone/x.js\\";\\n", but it reads "import piece0 from \\"@hailstails/hone/src/infrastructure/engines/eslint/authored-class-or-this/class-keyword/eslint-plugin.js\\";\\n"\n',
     });
   });
 
@@ -827,7 +841,7 @@ describe("runInstallProof", () => {
         ],
         [
           {
-            text: `FAIL: audit check: expected exit 1 and output ${JSON.stringify(REPORT_OF_FINDINGS)}, got exit 1 and output ${JSON.stringify(altered)}\n`,
+            text: 'FAIL: audit check: expected exit 1 and output "findings (1)\\nCD-23#export-test-sibling audit src/kept.ts:1:0 missing co-located *.test.ts(x) sibling\\nverdict: fail\\n", got exit 1 and output "findings (1)\\nCD-23#export-test-sibling audit src/kept.ts:1:1 missing co-located *.test.ts(x) sibling\\nverdict: fail\\n"\n',
           },
         ],
       ],
@@ -1152,12 +1166,15 @@ describe("runInstallProof, failing to take the given tarball", () => {
 
 describe("runInstallProof, taking its arguments", () => {
   it.each([
-    [["--tarball"]],
-    [["--tarball", GIVEN_TARBALL, "--tarball", GIVEN_TARBALL]],
-    [["--pack"]],
+    { scriptArguments: ["--tarball"], shown: '["--tarball"]' },
+    {
+      scriptArguments: ["--tarball", GIVEN_TARBALL, "--tarball", GIVEN_TARBALL],
+      shown: `["--tarball","${GIVEN_TARBALL}","--tarball","${GIVEN_TARBALL}"]`,
+    },
+    { scriptArguments: ["--pack"], shown: '["--pack"]' },
   ])(
-    "exits 1 naming the arguments it takes, creating nothing, given %j",
-    async (scriptArguments) => {
+    "exits 1 naming the arguments it takes, creating nothing, given $shown",
+    async ({ scriptArguments, shown }) => {
       const proofProcess = processPort(scriptArguments);
       const scratch = scratchPort({});
 
@@ -1171,7 +1188,7 @@ describe("runInstallProof, taking its arguments", () => {
           writes: [
             [
               {
-                text: `FAIL: install-proof takes no arguments, to pack the package itself, or --tarball <path>, to prove a packed tarball; got ${JSON.stringify(scriptArguments)}\n`,
+                text: `FAIL: install-proof takes no arguments, to pack the package itself, or --tarball <path>, to prove a packed tarball; got ${shown}\n`,
               },
             ],
           ],

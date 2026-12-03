@@ -774,36 +774,38 @@ const mapExpectedLineToText = (request: { readonly line: ExpectedLine }): string
   }
 };
 
+type LineMatch = "matches" | "differs";
+
 const matchExpectedLine = (request: {
   readonly line: ExpectedLine;
   readonly text: string;
-}): boolean => {
+}): LineMatch => {
   switch (request.line.kind) {
     case "exact":
-      return request.text === request.line.text;
+      return request.text === request.line.text ? "matches" : "differs";
     case "page-prose":
-      return (
-        request.text.length > request.line.opens.length + request.line.closes.length &&
+      return request.text.length > request.line.opens.length + request.line.closes.length &&
         request.text.startsWith(request.line.opens) &&
         request.text.endsWith(request.line.closes)
-      );
+        ? "matches"
+        : "differs";
   }
 };
 
 const matchOutput = (request: {
   readonly expected: readonly ExpectedLine[];
   readonly output: string;
-}): boolean => {
+}): LineMatch => {
   const lines = request.output.split("\n");
   const completeLines = lines.slice(0, -1);
-  return (
-    lines.at(-1) === "" &&
+  return lines.at(-1) === "" &&
     completeLines.length === request.expected.length &&
     request.expected.every((line, index) => {
       const text = completeLines[index];
-      return text !== undefined && matchExpectedLine({ line, text });
+      return text !== undefined && matchExpectedLine({ line, text }) === "matches";
     })
-  );
+    ? "matches"
+    : "differs";
 };
 
 const PACKAGE_PAGE_PREFIX = `node_modules/${TOOL_IDENTITY.packageName}/`;
@@ -835,7 +837,7 @@ export const judgedStep = (request: {
     };
   }
   return request.run.exitCode === request.expectation.exitCode &&
-    matchOutput({ expected: request.expectation.output, output: request.run.output })
+    matchOutput({ expected: request.expectation.output, output: request.run.output }) === "matches"
     ? {
         outcome: "ok",
         value: `ok: ${request.label} -> exit ${request.run.exitCode}, output exactly as expected`,
