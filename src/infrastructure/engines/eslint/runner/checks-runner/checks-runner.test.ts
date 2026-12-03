@@ -18,7 +18,7 @@ import { createDefaultFileTextPort } from "../../../../node/file-system/file-tex
 import { createDefaultModuleLoaderPort } from "../../../../node/modules/module-loader-port.ts";
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
 import ESLINT_CD_14_PIECE from "../../authored-class-or-this/class-keyword/piece.json" with { type: "json" };
-import type { ReusedRulePort } from "../pieces/reused-rule-port.ts";
+import type { PieceRule, ReusedRulePort } from "../pieces/reused-rule-port.ts";
 import { checksProjectionText } from "../projection/checks-projection.ts";
 import type { CurrentProjection, ProjectionFiles } from "../projection/projection.ts";
 import type { RuleState } from "../toolchain/eslint-config-schema.ts";
@@ -1760,6 +1760,166 @@ describe("checksRunnerOver, giving the projection as project", () => {
         projection: "current",
         slices: [],
       },
+    });
+  });
+});
+
+describe("checksRunnerOver, over a team's check whose piece reuses an outside rule", () => {
+  const acme = { name: ruleSetNameOf("acme") };
+
+  const reusingCheck: EngineCheck = {
+    name: "no-reassign",
+    symptom: { ruleSet: acme, name: "team-only", title: "Team only" },
+    engines: [{ name: "eslint" }],
+  };
+
+  const reusingBinding: NamedEslintRunRequest["bindings"][number] = {
+    address: "team-only#no-reassign",
+    ruleSet: acme,
+    engine: "eslint",
+    checkOptions: { kind: "piece" },
+    pieceRoot: `${SCRATCH_REPO_ROOT}/rules/no-reassign`,
+    settings: { pluginNamespace: "acme", reuses: "eslint", rule: "no-param-reassign" },
+    anchor: { kind: "file" },
+    checkSettings: {},
+    edition: editionOf("1"),
+  };
+
+  const reusingRequest: NamedEslintRunRequest = {
+    ...SELECTING_THE_CLASS_CHECK,
+    checks: [reusingCheck],
+    bindings: [reusingBinding],
+  };
+
+  it("lints with the rule the reused rules port gives, under the team's namespace", async () => {
+    const reusedRule: PieceRule = { meta: { type: "suggestion" }, create: () => ({}) };
+    const read = vi
+      .fn<ReusedRulePort["read"]>()
+      .mockReturnValue({ outcome: "ok", value: reusedRule });
+    const createGovernanceInstance = vi
+      .fn<EslintPort["createGovernanceInstance"]>()
+      .mockReturnValue(lintingNothing());
+    const reusingEslint: EslintPort = {
+      ...eslint,
+      reusedRules: { read },
+      createQueryInstance: vi
+        .fn<EslintPort["createQueryInstance"]>()
+        .mockReturnValue(queryInstanceOver(CONFIGURED_ON)),
+      createGovernanceInstance,
+    };
+    const load = vi.fn<ModuleLoaderPort["load"]>();
+    const reusingModules: ModuleLoaderPort = { load };
+    const reusingRunner = checksRunnerOver({
+      ports: {
+        repositoryAt: vi
+          .fn<ChecksRunnerPorts["repositoryAt"]>()
+          .mockReturnValue(repositoryHolding(rootOnly(PROJECTION_THAT_DIFFERS))),
+        coreInstall: vi
+          .fn<ChecksRunnerPorts["coreInstall"]>()
+          .mockReturnValue({ outcome: "ok", value: { form: "source" } }),
+        modules: reusingModules,
+        path,
+        eslint: reusingEslint,
+      },
+      platform: {
+        fileText: createDefaultFileTextPort({}),
+        fileRemoval: createDefaultFileRemovalPort({}),
+        modules: reusingModules,
+        path,
+        eslint: reusingEslint,
+        moduleExtension: ".ts",
+      },
+    });
+
+    const outcome = await reusingRunner.run(reusingRequest);
+
+    expect(outcome).toMatchObject({ outcome: "ok", value: { projection: "out-of-date" } });
+    expect(read.mock.calls).toEqual([[{ reuses: "eslint", rule: "no-param-reassign" }]]);
+    expect(load).not.toHaveBeenCalled();
+    expect(createGovernanceInstance.mock.calls[0]?.[0].plugins["acme"]).toEqual({
+      rules: { "no-param-reassign": reusedRule },
+    });
+  });
+
+  it("fails naming the rule and its source when the reused rules port does not hold the rule", async () => {
+    const read = vi.fn<ReusedRulePort["read"]>().mockReturnValue({
+      outcome: "failed",
+      error: { kind: "rule-missing", reuses: "eslint", rule: "no-param-reassign" },
+    });
+    const createGovernanceInstance = vi.fn<EslintPort["createGovernanceInstance"]>();
+    const reusingEslint: EslintPort = {
+      ...eslint,
+      reusedRules: { read },
+      createQueryInstance: vi
+        .fn<EslintPort["createQueryInstance"]>()
+        .mockReturnValue(queryInstanceOver(CONFIGURED_ON)),
+      createGovernanceInstance,
+    };
+    const reusingModules: ModuleLoaderPort = { load: vi.fn<ModuleLoaderPort["load"]>() };
+    const reusingRunner = checksRunnerOver({
+      ports: {
+        repositoryAt: vi
+          .fn<ChecksRunnerPorts["repositoryAt"]>()
+          .mockReturnValue(repositoryHolding(rootOnly(PROJECTION_THAT_DIFFERS))),
+        coreInstall: vi
+          .fn<ChecksRunnerPorts["coreInstall"]>()
+          .mockReturnValue({ outcome: "ok", value: { form: "source" } }),
+        modules: reusingModules,
+        path,
+        eslint: reusingEslint,
+      },
+      platform: {
+        fileText: createDefaultFileTextPort({}),
+        fileRemoval: createDefaultFileRemovalPort({}),
+        modules: reusingModules,
+        path,
+        eslint: reusingEslint,
+        moduleExtension: ".ts",
+      },
+    });
+
+    const outcome = await reusingRunner.run(reusingRequest);
+
+    expect(outcome).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "tool-failed",
+        detail: "the acme plugin reuses the rule no-param-reassign, which eslint does not hold",
+      },
+    });
+    expect(createGovernanceInstance).not.toHaveBeenCalled();
+  });
+
+  it("projects an import of the reused rules export of a package install", async () => {
+    const realModules = createDefaultModuleLoaderPort({});
+    const projecting = checksRunnerOver({
+      ports: {
+        repositoryAt: vi.fn<ChecksRunnerPorts["repositoryAt"]>(),
+        coreInstall: vi.fn<ChecksRunnerPorts["coreInstall"]>().mockReturnValue({
+          outcome: "ok",
+          value: { form: "package", root: "/install", name: "@hailstails/hone" },
+        }),
+        modules: realModules,
+        path,
+        eslint,
+      },
+      platform: {
+        fileText: createDefaultFileTextPort({}),
+        fileRemoval: createDefaultFileRemovalPort({}),
+        modules: realModules,
+        path,
+        eslint,
+        moduleExtension: ".ts",
+      },
+    });
+
+    const outcome = await projecting.project(reusingRequest);
+
+    assert(outcome.outcome === "ok");
+    expect(outcome.value[0]).toEqual({
+      kind: "write",
+      file: CHECKS_PROJECTION_PATH,
+      text: 'import hone from "@hailstails/hone/eslint-plugin";\nimport plugin0 from "@hailstails/hone/reused-rules/eslint";\nexport default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts"], plugins: { hone, "acme": plugin0 }, rules: { "acme/no-param-reassign": "error" } }];\n',
     });
   });
 });
