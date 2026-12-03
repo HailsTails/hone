@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { CheckFinding } from "../../domain/finding/governance.ts";
-import { createCheckPages, createRuleContent } from "../../domain/language-layer/rule-content.ts";
+import { createCheckEngines, createRuleContent } from "../../domain/language-layer/rule-content.ts";
 import type {
   Case,
   Check,
@@ -553,8 +553,8 @@ const LINES = {
 };
 
 const CONTENT = {
-  ...createRuleContent({ catalogues: [REPORT_CATALOGUE] }),
-  ...createCheckPages({ catalogues: [REPORT_CATALOGUE] }),
+  ...createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: REPORT_CATALOGUE }] }),
+  ...createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
 };
 
 const rendered = (request: {

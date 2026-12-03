@@ -10,6 +10,7 @@ import type { RunLoadFailure } from "../../../domain/report/run-load-failure.ts"
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { CheckedTree } from "../../../domain/repository/checked-tree.ts";
 import type { Result } from "../../../domain/result.ts";
+import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import type { ProjectionEntry } from "../../../domain/runner/checks-run-report.ts";
 import { SETTINGS_FILE_NAME } from "../../../domain/settings/settings-file.ts";
 import type { CommandRequest } from "../../ports/command-request.ts";
@@ -155,7 +156,9 @@ export const plannedProjectionOf =
       catalogue: catalogue.value,
       settings: planned.value,
     });
-    const checks = mapCataloguesToEngineChecks({ catalogues: [effectiveCatalogue] });
+    const checks = mapCataloguesToEngineChecks({
+      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: effectiveCatalogue }],
+    });
     if (checks.outcome === "failed") {
       return refusedBy({ failure: checks.error });
     }

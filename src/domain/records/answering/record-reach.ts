@@ -37,7 +37,7 @@ export type Site = {
 
 export type ResolvedSite = Site & { readonly recipes: readonly Recipe[] };
 
-type RecipeContent = { readonly content: RuleContent<"recipes"> };
+type RecipeContent = { readonly content: Pick<RuleContent<"recipes">, "symptoms"> };
 
 export const createResolvedSite = (
   request: RecipeContent & { readonly site: Site },

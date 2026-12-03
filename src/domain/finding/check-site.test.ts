@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { createCheckEngines } from "../language-layer/rule-content.ts";
 import type {
   Case,
   Check,
@@ -18,7 +19,12 @@ import { repoPathOf } from "../repository/repo-path-of.ts";
 import { TOOL_RULE_SET } from "../rule-set/clause-address.ts";
 import { clauseIdOf } from "../rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../rule-set/discipline-id-of.ts";
-import { checkSiteText, findingSiteOf, nativeSitesOf } from "./check-site.ts";
+import {
+  checkSiteText,
+  findingSiteOf,
+  locateRenderedFinding,
+  nativeSitesOf,
+} from "./check-site.ts";
 import type { CheckFinding } from "./governance.ts";
 
 const AUDIT = "walker" as const;
@@ -573,5 +579,66 @@ describe("checkSiteText", () => {
         },
       }),
     ).toBe("outside-import-past-a-boundary#no-moment eslint");
+  });
+});
+
+describe("locateRenderedFinding", () => {
+  it("sites a finding at the check its engine runs and keeps an unbound engine's finding unchecked", () => {
+    const engines = createCheckEngines({
+      catalogues: [
+        {
+          checks: [
+            {
+              name: "loops",
+              symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
+              page: "loop-keyword/loops.md",
+              forms: [],
+              findingSpecifics: [],
+              engines: [{ name: "walker" }],
+            },
+          ],
+        },
+      ],
+    });
+
+    const bound = locateRenderedFinding({
+      finding: { ruleSet: TOOL_RULE_SET, check: "loop-keyword#loops", mechanism: "walker" },
+      engines,
+    });
+    const unbound = locateRenderedFinding({
+      finding: { ruleSet: TOOL_RULE_SET, check: "loop-keyword#loops", mechanism: "eslint" },
+      engines,
+    });
+
+    expect([bound, unbound]).toEqual([
+      {
+        site: {
+          sited: "check",
+          address: { name: "loops", symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } },
+          mechanism: "walker",
+        },
+        page: {
+          outcome: "ok",
+          value: {
+            name: "loops",
+            symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
+            page: "loop-keyword/loops.md",
+            forms: [],
+            findingSpecifics: [],
+            engines: [{ name: "walker" }],
+          },
+        },
+      },
+      {
+        site: { sited: "unchecked-check", address: "loop-keyword#loops", mechanism: "eslint" },
+        page: {
+          outcome: "failed",
+          error: {
+            kind: "engine-unbound",
+            observed: { ruleSet: TOOL_RULE_SET, check: "loop-keyword#loops", engine: "eslint" },
+          },
+        },
+      },
+    ]);
   });
 });

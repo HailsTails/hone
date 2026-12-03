@@ -10,6 +10,7 @@ import {
 } from "../../domain/records/upgrade/base-standing-documents.ts";
 import type { RecordInput } from "../../domain/records/upgrade/records-mapping.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
+import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { repoPathSchema } from "../hone-records-folder/repo-path.ts";
 import { carriedDebtDocumentsAtBaseOf } from "./carried-debt-at-base.ts";
 import { clauseAddressSchema } from "./clause-address.ts";
@@ -58,7 +59,9 @@ export const baseStandingRecordsSource = (request: {
       return selection;
     }
     const clauseChecks = createClauseChecks({ catalogues: [{ catalogue: request.catalogue }] });
-    const content = createRuleContent({ catalogues: [request.catalogue] });
+    const content = createRuleContent({
+      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: request.catalogue }],
+    });
     const standings = entries.value
       .flatMap((each) => createLocationInput({ base: each }))
       .map((input) =>

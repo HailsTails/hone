@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { ProofRunSources } from "../../application/ports/upgrade/proof-runs.ts";
-import { createCheckPages, createRuleContent } from "../../domain/language-layer/rule-content.ts";
+import { createCheckEngines, createRuleContent } from "../../domain/language-layer/rule-content.ts";
 import type { SymptomCatalogue } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { CheckReport } from "../../domain/report/check-report.ts";
 import type { RunReport } from "../../domain/report/run-report.ts";
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
+import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { proofRunsOf } from "./proof-runs.ts";
 
 const AFTER: RunReport = {
@@ -48,8 +49,8 @@ const CATALOGUE: SymptomCatalogue = {
 };
 
 const CONTENT = {
-  ...createRuleContent({ catalogues: [CATALOGUE] }),
-  ...createCheckPages({ catalogues: [CATALOGUE] }),
+  ...createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: CATALOGUE }] }),
+  ...createCheckEngines({ catalogues: [CATALOGUE] }),
 };
 
 const POINTERS = {

@@ -16,7 +16,7 @@ import type {
   CheckFinding,
 } from "../../src/domain/finding/governance.ts";
 import {
-  createCheckPages,
+  createCheckEngines,
   createRuleContent,
 } from "../../src/domain/language-layer/rule-content.ts";
 import type {
@@ -127,8 +127,10 @@ const producedOf = (request: {
     report: request.report,
     catalogue: EMPTY_CATALOGUE,
     content: {
-      ...createRuleContent({ catalogues: [EMPTY_CATALOGUE] }),
-      ...createCheckPages({ catalogues: [EMPTY_CATALOGUE] }),
+      ...createRuleContent({
+        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: EMPTY_CATALOGUE }],
+      }),
+      ...createCheckEngines({ catalogues: [EMPTY_CATALOGUE] }),
     },
     touched: { measured: "yes", paths: new Set() },
     output: request.output,

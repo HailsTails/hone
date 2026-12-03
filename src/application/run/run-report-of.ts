@@ -48,7 +48,7 @@ import type { NamedSettingsReading } from "./settings/read-settings.ts";
 
 type ReportInputs = {
   readonly catalogue: SymptomCatalogue;
-  readonly content: RuleContent;
+  readonly content: Pick<RuleContent, "symptoms">;
   readonly excluded: readonly RepoPath[];
   readonly notes: readonly SettingsNote[];
   readonly records: RecordsReading;
@@ -64,7 +64,7 @@ const partyOf = (request: { readonly finding: CheckFinding }): PartyReport =>
 
 const symptomsOf = (request: {
   readonly catalogue: SymptomCatalogue;
-  readonly content: RuleContent;
+  readonly content: Pick<RuleContent, "symptoms">;
   readonly findings: readonly CheckFinding[];
 }): Result<readonly Symptom[], SymptomUnheld> => {
   const named = request.findings.flatMap((finding): readonly SymptomAddress[] => {

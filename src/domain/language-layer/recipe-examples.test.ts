@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { TOOL_RULE_SET } from "../rule-set/clause-address.ts";
 import { ruleSetNameOf } from "../rule-set/rule-set-name-of.ts";
 import { findExampleFaults, listExamplesOfForm } from "./recipe-examples.ts";
-import { createCheckMembership, createRuleContent } from "./rule-content.ts";
+import { createRuleContent } from "./rule-content.ts";
 import type { Case, CheckContent, Principle, Recipe, Rule, Symptom } from "./symptom-catalogue.ts";
 
 const TESTS_ARE_OURS: Principle = { name: "tests-are-ours", title: "Tests are ours" };
@@ -80,18 +80,24 @@ describe("findExampleFaults", () => {
       content: createRuleContent({
         catalogues: [
           {
-            symptoms: [
-              {
-                ...REBINDING,
-                mayIndicate: [
-                  { case: KEEPS_STATE, points: [{ kind: "rule", rule: WRITTEN_OUT_ANSWERS }] },
-                ],
-              },
-            ],
+            ruleSet: TOOL_RULE_SET,
+            catalogue: {
+              symptoms: [
+                {
+                  ...REBINDING,
+                  mayIndicate: [
+                    { case: KEEPS_STATE, points: [{ kind: "rule", rule: WRITTEN_OUT_ANSWERS }] },
+                  ],
+                },
+              ],
+              checks: [TEST_BODY],
+              recipes: [],
+              cases: [],
+              namedBans: [],
+            },
           },
         ],
       }),
-      checks: createCheckMembership({ catalogues: [{ checks: [TEST_BODY] }] }),
     });
 
     expect(found).toEqual([]);
@@ -107,18 +113,24 @@ describe("findExampleFaults", () => {
       content: createRuleContent({
         catalogues: [
           {
-            symptoms: [
-              {
-                ...REBINDING,
-                mayIndicate: [
-                  { case: KEEPS_STATE, points: [{ kind: "rule", rule: WRITTEN_OUT_ANSWERS }] },
-                ],
-              },
-            ],
+            ruleSet: TOOL_RULE_SET,
+            catalogue: {
+              symptoms: [
+                {
+                  ...REBINDING,
+                  mayIndicate: [
+                    { case: KEEPS_STATE, points: [{ kind: "rule", rule: WRITTEN_OUT_ANSWERS }] },
+                  ],
+                },
+              ],
+              checks: [TEST_BODY],
+              recipes: [],
+              cases: [],
+              namedBans: [],
+            },
           },
         ],
       }),
-      checks: createCheckMembership({ catalogues: [{ checks: [TEST_BODY] }] }),
     });
 
     expect(found).toEqual([
@@ -137,17 +149,22 @@ describe("findExampleFaults", () => {
     const found = findExampleFaults({
       recipe: STUB,
       serves: [{ kind: "rule", rule: WRITTEN_OUT_ANSWERS }],
-
-      content: createRuleContent({ catalogues: [{ symptoms: [REBINDING] }] }),
-      checks: createCheckMembership({
+      content: createRuleContent({
         catalogues: [
           {
-            checks: [
-              {
-                ...TEST_BODY,
-                symptom: { ...TEST_BODY.symptom, ruleSet: { name: ruleSetNameOf("acme") } },
-              },
-            ],
+            ruleSet: TOOL_RULE_SET,
+            catalogue: {
+              symptoms: [REBINDING],
+              checks: [
+                {
+                  ...TEST_BODY,
+                  symptom: { ...TEST_BODY.symptom, ruleSet: { name: ruleSetNameOf("acme") } },
+                },
+              ],
+              recipes: [],
+              cases: [],
+              namedBans: [],
+            },
           },
         ],
       }),
@@ -174,7 +191,6 @@ describe("findExampleFaults", () => {
       },
       serves: [{ kind: "rule", rule: WRITTEN_OUT_ANSWERS }],
       content: createRuleContent({ catalogues: [] }),
-      checks: createCheckMembership({ catalogues: [] }),
     });
 
     expect(found).toEqual([]);

@@ -41,7 +41,20 @@ const LOOP_KEYWORD: Symptom = {
 
 const REBINDING: Symptom = { ...LOOP_KEYWORD, name: "rebinding", title: "Rebinding" };
 
-const CONTENT = createRuleContent({ catalogues: [{ symptoms: [LOOP_KEYWORD, REBINDING] }] });
+const CONTENT = createRuleContent({
+  catalogues: [
+    {
+      ruleSet: TOOL_RULE_SET,
+      catalogue: {
+        symptoms: [LOOP_KEYWORD, REBINDING],
+        checks: [],
+        recipes: [],
+        cases: [],
+        namedBans: [],
+      },
+    },
+  ],
+});
 
 const LOOPS_CLAUSE: ClauseAddress = {
   ruleSet: TOOL_RULE_SET,
@@ -704,7 +717,18 @@ describe("mappedRecords carrying an authorised location on outside imports", () 
     ],
   };
   const IMPORT_CONTENT = createRuleContent({
-    catalogues: [{ symptoms: [OUTSIDE_IMPORT_PAST_A_BOUNDARY] }],
+    catalogues: [
+      {
+        ruleSet: TOOL_RULE_SET,
+        catalogue: {
+          symptoms: [OUTSIDE_IMPORT_PAST_A_BOUNDARY],
+          checks: [],
+          recipes: [],
+          cases: [],
+          namedBans: [],
+        },
+      },
+    ],
   });
   const IMPORTS_CLAUSE: ClauseAddress = {
     ruleSet: TOOL_RULE_SET,
@@ -1081,7 +1105,18 @@ describe("mappedRecords refusing a symptom name that cannot name a records file"
       symptom: { ...LOOP_KEYWORD_LOOPS.symptom, name: "Bad Name" },
     };
     const content = createRuleContent({
-      catalogues: [{ symptoms: [{ ...LOOP_KEYWORD, name: "Bad Name" }] }],
+      catalogues: [
+        {
+          ruleSet: TOOL_RULE_SET,
+          catalogue: {
+            symptoms: [{ ...LOOP_KEYWORD, name: "Bad Name" }],
+            checks: [],
+            recipes: [],
+            cases: [],
+            namedBans: [],
+          },
+        },
+      ],
     });
     expect(
       mappedRecords({
@@ -1112,7 +1147,14 @@ describe("mappedRecords refusing a check whose symptom no catalogue holds", () =
       ...LOOP_KEYWORD_LOOPS,
       symptom: { ruleSet: "hone", name: "loop-keyword" },
     };
-    const content = createRuleContent({ catalogues: [{ symptoms: [REBINDING] }] });
+    const content = createRuleContent({
+      catalogues: [
+        {
+          ruleSet: TOOL_RULE_SET,
+          catalogue: { symptoms: [REBINDING], checks: [], recipes: [], cases: [], namedBans: [] },
+        },
+      ],
+    });
 
     const mapped = mappedRecords({
       confinedOutsideDependencies: [],

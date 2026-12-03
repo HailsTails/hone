@@ -59,31 +59,41 @@ describe("mapChecksToEngineChecks", () => {
 
 describe("mapCataloguesToEngineChecks", () => {
   it("gives the checks of every catalogue with the title of the symptom each names across them", () => {
-    const first: Pick<SymptomCatalogue, "checks" | "symptoms"> = {
-      symptoms: [
-        {
-          ruleSet: TOOL_RULE_SET,
-          name: "loop-keyword",
-          title: "Loop keyword",
-          seen: "seen",
-          mayIndicate: [],
-          breachUsuallySits: "somewhere",
-          recipes: [],
-          correctUses: [],
-        },
-      ],
-      checks: [
-        {
-          name: "for-of",
-          symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
-          page: "loop-keyword/for-of.md",
-          forms: [],
-          findingSpecifics: [],
-          engines: [{ name: "walker" }],
-        },
-      ],
-    };
-    const second: Pick<SymptomCatalogue, "checks" | "symptoms"> = {
+    const first: Pick<SymptomCatalogue, "checks" | "symptoms" | "recipes" | "cases" | "namedBans"> =
+      {
+        recipes: [],
+        cases: [],
+        namedBans: [],
+        symptoms: [
+          {
+            ruleSet: TOOL_RULE_SET,
+            name: "loop-keyword",
+            title: "Loop keyword",
+            seen: "seen",
+            mayIndicate: [],
+            breachUsuallySits: "somewhere",
+            recipes: [],
+            correctUses: [],
+          },
+        ],
+        checks: [
+          {
+            name: "for-of",
+            symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
+            page: "loop-keyword/for-of.md",
+            forms: [],
+            findingSpecifics: [],
+            engines: [{ name: "walker" }],
+          },
+        ],
+      };
+    const second: Pick<
+      SymptomCatalogue,
+      "checks" | "symptoms" | "recipes" | "cases" | "namedBans"
+    > = {
+      recipes: [],
+      cases: [],
+      namedBans: [],
       symptoms: [
         {
           ruleSet: TOOL_RULE_SET,
@@ -108,7 +118,12 @@ describe("mapCataloguesToEngineChecks", () => {
       ],
     };
 
-    const engineChecks = mapCataloguesToEngineChecks({ catalogues: [first, second] });
+    const engineChecks = mapCataloguesToEngineChecks({
+      catalogues: [
+        { ruleSet: TOOL_RULE_SET, catalogue: first },
+        { ruleSet: TOOL_RULE_SET, catalogue: second },
+      ],
+    });
 
     expect(engineChecks).toEqual({
       outcome: "ok",

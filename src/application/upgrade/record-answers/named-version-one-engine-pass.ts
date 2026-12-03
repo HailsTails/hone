@@ -114,8 +114,7 @@ const findingsFor = async (
   if (names.outcome === "failed") return names;
   const checkedProjection = await request.checkProjection({ records: request.records });
   if (checkedProjection.outcome === "failed") return checkedProjection;
-  const catalogues = request.catalogues.map(({ catalogue }) => catalogue);
-  const checks = mapCataloguesToEngineChecks({ catalogues });
+  const checks = mapCataloguesToEngineChecks({ catalogues: request.catalogues });
   if (checks.outcome === "failed") {
     return refused(request.loadFailureDetail({ failure: checks.error }));
   }

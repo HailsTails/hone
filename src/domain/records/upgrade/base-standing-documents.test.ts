@@ -56,7 +56,20 @@ describe("createBaseEntryStanding", () => {
         answer: { reach: "whole-clause" },
       },
       clauseChecks: new Map([["CD-19#import-boundaries", [importOrRequire]]]),
-      content: createRuleContent({ catalogues: [{ symptoms: [outsideImport] }] }),
+      content: createRuleContent({
+        catalogues: [
+          {
+            ruleSet: TOOL_RULE_SET,
+            catalogue: {
+              symptoms: [outsideImport],
+              checks: [],
+              recipes: [],
+              cases: [],
+              namedBans: [],
+            },
+          },
+        ],
+      }),
     });
 
     expect(standing).toEqual({
@@ -139,7 +152,20 @@ describe("createBaseEntryStanding", () => {
         answer: { reach: "whole-clause" },
       },
       clauseChecks: new Map([["CD-19#import-boundaries", [importOrRequire]]]),
-      content: createRuleContent({ catalogues: [{ symptoms: [outsideImport] }] }),
+      content: createRuleContent({
+        catalogues: [
+          {
+            ruleSet: TOOL_RULE_SET,
+            catalogue: {
+              symptoms: [outsideImport],
+              checks: [],
+              recipes: [],
+              cases: [],
+              namedBans: [],
+            },
+          },
+        ],
+      }),
     });
 
     expect(standing).toEqual({
@@ -228,7 +254,20 @@ describe("createBaseEntryStanding", () => {
         answer: { reach: "whole-clause" },
       },
       clauseChecks: new Map([["CD-19#import-boundaries", [importOrRequire]]]),
-      content: createRuleContent({ catalogues: [{ symptoms: [outsideImport] }] }),
+      content: createRuleContent({
+        catalogues: [
+          {
+            ruleSet: TOOL_RULE_SET,
+            catalogue: {
+              symptoms: [outsideImport],
+              checks: [],
+              recipes: [],
+              cases: [],
+              namedBans: [],
+            },
+          },
+        ],
+      }),
     });
 
     expect(standing).toEqual({ standing: "held-without-parties-at-base", documents: [] });
@@ -270,7 +309,20 @@ describe("createBaseEntryStanding", () => {
         answer: { reach: "whole-clause" },
       },
       clauseChecks: new Map([["CD-15#loops", [loopKeywordLoops]]]),
-      content: createRuleContent({ catalogues: [{ symptoms: [loopKeyword] }] }),
+      content: createRuleContent({
+        catalogues: [
+          {
+            ruleSet: TOOL_RULE_SET,
+            catalogue: {
+              symptoms: [loopKeyword],
+              checks: [],
+              recipes: [],
+              cases: [],
+              namedBans: [],
+            },
+          },
+        ],
+      }),
     });
 
     expect(standing).toEqual({
@@ -343,7 +395,20 @@ describe("createBaseEntryStanding", () => {
         answer: { reach: "whole-clause" },
       },
       clauseChecks: new Map([["CD-15#loops", [loopKeywordLoops]]]),
-      content: createRuleContent({ catalogues: [{ symptoms: [loopKeyword] }] }),
+      content: createRuleContent({
+        catalogues: [
+          {
+            ruleSet: TOOL_RULE_SET,
+            catalogue: {
+              symptoms: [loopKeyword],
+              checks: [],
+              recipes: [],
+              cases: [],
+              namedBans: [],
+            },
+          },
+        ],
+      }),
     });
 
     expect(standing).toEqual({

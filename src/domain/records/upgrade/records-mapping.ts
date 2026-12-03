@@ -47,7 +47,7 @@ export type RecordInput =
     }
   | { readonly kind: "clause-wide-carve-out"; readonly record: RecordOf<"clause-wide-carve-out"> };
 
-export type AuthorisationContent = RuleContent<"correctUses">;
+export type AuthorisationContent = Pick<RuleContent<"correctUses">, "symptoms">;
 
 export type RecordsMappingRequest = {
   readonly inputs: readonly RecordInput[];

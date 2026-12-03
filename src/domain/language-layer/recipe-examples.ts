@@ -1,7 +1,7 @@
 import { type CheckAddressText, checkAddressTextOf } from "./check-address-text.ts";
 import { qualifiedCheckAddressOf } from "./check-address.ts";
 import { mapSymptomToReach } from "./recipe-reach.ts";
-import { type CheckMembership, mapAddressToSymptom, type RuleContent } from "./rule-content.ts";
+import { mapAddressToSymptom, type RuleContent } from "./rule-content.ts";
 import {
   type CheckAddress,
   type Pointed,
@@ -28,8 +28,7 @@ export type ExampleAddress = { readonly recipe: Recipe; readonly anchor: string 
 type CheckedExamples = {
   readonly recipe: Recipe;
   readonly serves: readonly Pointed[];
-  readonly content: RuleContent<"mayIndicate">;
-  readonly checks: CheckMembership;
+  readonly content: Pick<RuleContent<"mayIndicate">, "symptoms" | "check">;
 };
 
 const findCheckFaults = (
@@ -42,7 +41,7 @@ const findCheckFaults = (
     check: checkAddressTextOf({ check }),
   };
   const symptom = mapAddressToSymptom({ content: request.content, symptom: check.symptom });
-  if (!request.checks.hasCheck(check) || symptom.outcome === "failed") {
+  if (request.content.check(check).outcome === "failed" || symptom.outcome === "failed") {
     return [{ kind: "check-unheld", ...answering }];
   }
   return mapSymptomToReach({ symptom: symptom.value, serves }) === "reached"

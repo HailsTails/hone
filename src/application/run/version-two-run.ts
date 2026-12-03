@@ -1,9 +1,9 @@
 import type { NamedGovernedRun } from "../../domain/finding/governance.ts";
 import {
-  createCheckPages,
+  createCheckEngines,
   createRuleContent,
   type RuleContent,
-  type CheckPages,
+  type CheckEngines,
 } from "../../domain/language-layer/rule-content.ts";
 import type { SymptomCatalogue } from "../../domain/language-layer/symptom-catalogue.ts";
 import {
@@ -21,6 +21,7 @@ import type { CheckedTree } from "../../domain/repository/checked-tree.ts";
 import type { RenamedSinceBase } from "../../domain/repository/renamed-path.ts";
 import type { TouchedSet } from "../../domain/repository/touched-set.ts";
 import type { Result } from "../../domain/result.ts";
+import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import type { ProjectionEntry } from "../../domain/runner/checks-run-report.ts";
 import type { Assessment, CheckForfeiture } from "../../domain/settings/assessment.ts";
 import type { VersionTwoReportOutput } from "../../domain/settings/report-output.ts";
@@ -38,7 +39,7 @@ import type { TouchedMeasuring, TouchedScope } from "./touched-set/touched-set-o
 export type VersionTwoRun = {
   readonly report: RunReport;
   readonly catalogue: SymptomCatalogue;
-  readonly content: RuleContent & CheckPages;
+  readonly content: RuleContent & CheckEngines;
   readonly touched: TouchedSet;
   readonly output: VersionTwoReportOutput;
   readonly runs: readonly NamedGovernedRun[];
@@ -142,7 +143,9 @@ export const versionTwoInputsOf = (request: {
   if (records.outcome === "failed") {
     return records;
   }
-  const content = createRuleContent({ catalogues: [settled.value.catalogue] });
+  const content = createRuleContent({
+    catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: settled.value.catalogue }],
+  });
   const checks = mapChecksToEngineChecks({ checks: settled.value.catalogue.checks, content });
   return checks.outcome === "failed"
     ? checks
@@ -249,7 +252,7 @@ export const versionTwoRunOver = async (request: {
     value: {
       report: report.value,
       catalogue,
-      content: { ...content, ...createCheckPages({ catalogues: [catalogue] }) },
+      content: { ...content, ...createCheckEngines({ catalogues: [catalogue] }) },
       touched,
       runs,
       moved,
