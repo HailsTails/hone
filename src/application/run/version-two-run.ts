@@ -19,7 +19,7 @@ import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import type { RunReport } from "../../domain/report/run-report.ts";
 import { createChangedPaths } from "../../domain/repository/changed-paths.ts";
 import type { CheckedTree, CheckedTreeReading } from "../../domain/repository/checked-tree.ts";
-import type { RenamedSinceBase } from "../../domain/repository/renamed-path.ts";
+import type { RenamedPaths, RenamedSinceBase } from "../../domain/repository/renamed-path.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { TouchedSet } from "../../domain/repository/touched-set.ts";
 import type { Result } from "../../domain/result.ts";
@@ -200,6 +200,7 @@ type RecordsAfterRenames = {
   readonly followed: RecordsReading;
   readonly touched: TouchedSet;
   readonly changed: ReadonlySet<RepoPath>;
+  readonly renamed: RenamedPaths;
 };
 
 const createRecordsAfterRenames = (request: {
@@ -223,11 +224,9 @@ const createRecordsAfterRenames = (request: {
     records: followed,
     renamed,
   });
-  const changed = createChangedPaths({
-    touched,
-    renamed: renamed.measured === "yes" ? renamed.renamed : new Map(),
-  });
-  return { moved, followed, touched, changed };
+  const renamedPaths: RenamedPaths = renamed.measured === "yes" ? renamed.renamed : new Map();
+  const changed = createChangedPaths({ touched, renamed: renamedPaths });
+  return { moved, followed, touched, changed, renamed: renamedPaths };
 };
 
 export const versionTwoRunOver = async (request: {
@@ -241,7 +240,7 @@ export const versionTwoRunOver = async (request: {
   }
   const { catalogue, settings, records, content, tree, unmatchedExcludes, runs } = measured.value;
   const { scope, answer } = selectForfeiture(request.plan);
-  const { moved, followed, touched, changed } = createRecordsAfterRenames({
+  const { moved, followed, touched, changed, renamed } = createRecordsAfterRenames({
     stages: request.stages,
     scope,
     records,
@@ -255,6 +254,7 @@ export const versionTwoRunOver = async (request: {
     records: followed,
     touched,
     changed,
+    renamed,
     runs,
     tracked: tree.tracked,
     unmatchedExcludes,

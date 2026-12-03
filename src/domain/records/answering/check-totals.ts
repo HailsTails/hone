@@ -14,6 +14,19 @@ export type CheckTotal = {
   readonly files: readonly RepoPath[];
 };
 
+export type TotalStanding =
+  | { readonly standing: "within" }
+  | { readonly standing: "unknown" }
+  | { readonly standing: "increased"; readonly landing: number };
+
+export const mapTotalToStanding = (
+  total: Pick<CheckTotal, "landing" | "observed">,
+): TotalStanding => {
+  const { landing } = total;
+  if (landing === undefined) return { standing: "unknown" };
+  return total.observed > landing ? { standing: "increased", landing } : { standing: "within" };
+};
+
 export const mapDebtToCountedPlace = (debt: Debt): readonly CountedPlace[] =>
   debt.reach.reaches === "one-check"
     ? [

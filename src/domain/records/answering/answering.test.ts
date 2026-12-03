@@ -2439,6 +2439,7 @@ it("retains touched debt and totals each check across the changed files when a f
       exceptions: [],
       projection: "current",
       changed: new Set([FILE_A]),
+      renamed: new Map(),
     }),
   } satisfies Parameters<typeof answerCountedFindings>[0];
 

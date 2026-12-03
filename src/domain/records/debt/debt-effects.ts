@@ -2,7 +2,7 @@ import { checkAddressOf } from "../../language-layer/check-address.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { TouchedSet } from "../../repository/touched-set.ts";
 import { ownedNameText } from "../../rule-set/rule-set-identity.ts";
-import type { CheckTotal } from "../answering/check-totals.ts";
+import { type CheckTotal, mapTotalToStanding } from "../answering/check-totals.ts";
 import { type DebtForfeiture, debtForfeitureAt } from "../answering/debt-forfeiture.ts";
 import type { Debt, PlacedRecord } from "../hone-records/hone-record.ts";
 import {
@@ -81,7 +81,7 @@ const leavingPath = (request: {
 }): RepoPath | undefined =>
   request.leave.find((path) => request.file === path || request.file.startsWith(`${path}/`));
 
-const readSiteForfeiture = (request: {
+const mapSiteToForfeiture = (request: {
   readonly site: DebtSite;
   readonly rest: Pick<DebtEffectsRequest, "touched" | "changed" | "totals">;
 }): DebtForfeiture => {
@@ -91,7 +91,9 @@ const readSiteForfeiture = (request: {
   }
   if (!rest.changed.has(site.file)) return "keeps";
   const total = rest.totals.find(({ check }) => check === site.address);
-  return total?.landing !== undefined && total.observed <= total.landing ? "keeps" : "forfeits";
+  return total !== undefined && mapTotalToStanding(total).standing === "within"
+    ? "keeps"
+    : "forfeits";
 };
 
 const effectOf = (request: {
@@ -111,7 +113,7 @@ const effectOf = (request: {
   if (site.unprojected !== undefined) {
     return { effect: "nested-configuration", ...site.unprojected };
   }
-  if (readSiteForfeiture({ site, rest }) === "forfeits") {
+  if (mapSiteToForfeiture({ site, rest }) === "forfeits") {
     return { effect: "touched", of: site.origin };
   }
   return { effect: "recorded", findings: site.findings };

@@ -445,6 +445,7 @@ const REQUEST: RunReportRequest = {
   records: NO_RECORDS,
   touched: MEASURED_NOTHING_TOUCHED,
   changed: new Set(),
+  renamed: new Map(),
   runs: [],
   tracked: [FILE_A, FILE_B],
   unmatchedExcludes: [],

@@ -4,7 +4,7 @@ import { repoPathOf } from "../../repository/repo-path-of.ts";
 import { ruleSetNameOf } from "../../rule-set/rule-set-name-of.ts";
 import type { CheckMeasurement } from "../../runner/check-observations.ts";
 import type { Debt } from "../hone-records/hone-record.ts";
-import { compareDebt } from "./debt-comparison.ts";
+import { compareDebt, type DebtComparisonIssue } from "./debt-comparison.ts";
 
 const ORDER = repoPathOf("src/order.ts");
 const RECEIPT = repoPathOf("src/receipt.ts");
@@ -38,6 +38,7 @@ const MEASURED_INPUT: Parameters<typeof compareWithoutAllowances>[0] = {
   records: [DEBT_PLACEMENT],
   touched: { measured: "pinned-ancestor", paths: new Set([ORDER]), landingRevision: "pinned" },
   changed: new Set([ORDER]),
+  renamed: new Map(),
   ruleSets: ["hone"],
   coverage: SCOPE,
   findings: [ORDER_LOOP, ORDER_LOOP],
@@ -109,6 +110,58 @@ it("passes a pure move whose debt follows the file to its new path", () => {
   expect(compared).toEqual({ revision: "pinned", issues: [] });
 });
 
+it("passes an edited move that keeps its count while it answers fewer findings at the new path", () => {
+  const request = {
+    ...MEASURED_INPUT,
+    records: [{ place: { file: LEDGER, index: 0 }, record: { ...DEBT, file: RECEIPT } }],
+    touched: { measured: "pinned-ancestor", paths: new Set([RECEIPT]), landingRevision: "pinned" },
+    changed: new Set([ORDER, RECEIPT]),
+    renamed: new Map([[RECEIPT, { basePath: ORDER, content: "edited" }]]),
+    findings: [RECEIPT_LOOP],
+    totals: [{ check: ORDER_LOOP.check, landing: 2, observed: 1, files: [RECEIPT] }],
+  } satisfies Parameters<typeof compareWithoutAllowances>[0];
+
+  const compared = compareWithoutAllowances(request);
+
+  expect(compared).toEqual({ revision: "pinned", issues: [] });
+});
+
+it.each<{
+  readonly name: string;
+  readonly findings: number;
+  readonly issues: readonly DebtComparisonIssue[];
+}>([
+  {
+    name: "fails while the new file's count is above what the run answers",
+    findings: 3,
+    issues: [{ ...RECEIPT_LOOP, kind: "head-record-changed", recorded: 3, answered: 2 }],
+  },
+  {
+    name: "passes once the new file's count is lowered to what the run answers",
+    findings: 2,
+    issues: [],
+  },
+])("in a split whose new file then lost a finding, $name", ({ findings, issues }) => {
+  const request = {
+    ...MEASURED_INPUT,
+    base: {
+      measured: "yes",
+      placements: [{ ...DEBT_PLACEMENT, record: { ...DEBT, findings: 5 } }],
+    },
+    records: [
+      { place: { file: LEDGER, index: 0 }, record: { ...DEBT, findings: 2 } },
+      { place: { file: LEDGER, index: 1 }, record: { ...DEBT, file: RECEIPT, findings } },
+    ],
+    changed: new Set([ORDER, RECEIPT]),
+    findings: [ORDER_LOOP, ORDER_LOOP, RECEIPT_LOOP, RECEIPT_LOOP],
+    totals: [{ check: ORDER_LOOP.check, landing: 5, observed: 4, files: [ORDER, RECEIPT] }],
+  } satisfies Parameters<typeof compareWithoutAllowances>[0];
+
+  const compared = compareWithoutAllowances(request);
+
+  expect(compared.issues).toEqual(issues);
+});
+
 it("charges a raised count that matches the findings against the landing total", () => {
   const request = {
     ...MEASURED_INPUT,
@@ -132,7 +185,9 @@ it("fails a head count raised above the findings the run answers", () => {
 
   const compared = compareWithoutAllowances(request);
 
-  expect(compared.issues).toEqual([{ ...ORDER_LOOP, kind: "head-record-changed" }]);
+  expect(compared.issues).toEqual([
+    { ...ORDER_LOOP, kind: "head-record-changed", recorded: 10, answered: 2 },
+  ]);
 });
 
 it.each([1, 2])(
@@ -151,10 +206,10 @@ it.each([1, 2])(
   },
 );
 
-it.each<[string, Debt]>([
-  ["removed", UNCOUNTED_DEBT],
-  ["lowered below what the run answers", { ...DEBT, findings: 0 }],
-])("fails a head count %s", (_case, current) => {
+it.each<{ readonly name: string; readonly current: Debt; readonly recorded: number | undefined }>([
+  { name: "removed", current: UNCOUNTED_DEBT, recorded: undefined },
+  { name: "lowered below what the run answers", current: { ...DEBT, findings: 0 }, recorded: 0 },
+])("fails a head count $name", ({ current, recorded }) => {
   const request = {
     ...MEASURED_INPUT,
     records: [{ place: { file: LEDGER, index: 0 }, record: current }],
@@ -164,7 +219,9 @@ it.each<[string, Debt]>([
 
   const compared = compareWithoutAllowances(request);
 
-  expect(compared.issues).toEqual([{ ...ORDER_LOOP, kind: "head-record-changed" }]);
+  expect(compared.issues).toEqual([
+    { ...ORDER_LOOP, kind: "head-record-changed", recorded, answered: 1 },
+  ]);
 });
 
 it("refuses a missing landing count on a changed file even when the head fills it", () => {
@@ -217,7 +274,9 @@ it("fails an untouched file's head count that equals neither landing nor what th
 
   const compared = compareWithoutAllowances(request);
 
-  expect(compared.issues).toEqual([{ ...RECEIPT_LOOP, kind: "head-record-changed" }]);
+  expect(compared.issues).toEqual([
+    { ...RECEIPT_LOOP, kind: "head-record-changed", recorded: 3, answered: 1 },
+  ]);
 });
 
 it("reports the coverage problem of an untouched head count it cannot read", () => {

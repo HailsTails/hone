@@ -3,7 +3,12 @@ import { expect, it } from "vitest";
 import type { CheckAddressText } from "../../language-layer/check-address-text.ts";
 import { repoPathOf } from "../../repository/repo-path-of.ts";
 import type { Debt } from "../hone-records/hone-record.ts";
-import { createCheckTotals } from "./check-totals.ts";
+import {
+  type CheckTotal,
+  createCheckTotals,
+  mapTotalToStanding,
+  type TotalStanding,
+} from "./check-totals.ts";
 
 const ORDER = repoPathOf("src/order.ts");
 const RECEIPT = repoPathOf("src/receipt.ts");
@@ -64,4 +69,27 @@ it("gives a check found only at head a landing total of zero and skips whole-sym
   expect(totals).toEqual([
     { check: "line-count#file-lines", landing: 0, observed: 1, files: [ORDER] },
   ]);
+});
+
+it.each<{
+  readonly name: string;
+  readonly total: Pick<CheckTotal, "landing" | "observed">;
+  readonly expected: TotalStanding;
+}>([
+  { name: "at landing", total: { landing: 2, observed: 2 }, expected: { standing: "within" } },
+  { name: "below landing", total: { landing: 2, observed: 1 }, expected: { standing: "within" } },
+  {
+    name: "above landing",
+    total: { landing: 2, observed: 3 },
+    expected: { standing: "increased", landing: 2 },
+  },
+  {
+    name: "against an unknown landing",
+    total: { landing: undefined, observed: 0 },
+    expected: { standing: "unknown" },
+  },
+])("judges a total $name", ({ total, expected }) => {
+  const standing = mapTotalToStanding(total);
+
+  expect(standing).toEqual(expected);
 });
