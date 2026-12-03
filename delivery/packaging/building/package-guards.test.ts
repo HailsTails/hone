@@ -10,26 +10,16 @@ import {
   versionMentionsOf,
 } from "./package-guards.ts";
 
-const output = (request: {
-  readonly path: string;
-  readonly entryPoint?: string;
-  readonly inputs?: readonly string[];
-  readonly externalImports?: readonly string[];
-}) => ({
-  path: request.path,
-  text: "",
-  entryPoint: request.entryPoint,
-  inputs: request.inputs ?? [],
-  externalImports: request.externalImports ?? [],
-});
-
 describe("undeclaredImportsOf", () => {
   it("accepts imports of node: builtins, of each declared peer and dependency and of each one's subpaths", () => {
     expect(
       undeclaredImportsOf({
         outputs: [
-          output({
+          {
             path: "chunks/chunk-A.js",
+            text: "",
+            entryPoint: undefined,
+            inputs: [],
             externalImports: [
               "node:fs",
               "eslint",
@@ -39,7 +29,7 @@ describe("undeclaredImportsOf", () => {
               "zod/v4",
               "@eslint/plugin-kit",
             ],
-          }),
+          },
         ],
         declared: ["eslint", "typescript", "zod", "@eslint/plugin-kit"],
       }),
@@ -50,8 +40,20 @@ describe("undeclaredImportsOf", () => {
     expect(
       undeclaredImportsOf({
         outputs: [
-          output({ path: "chunks/chunk-A.js", externalImports: ["levn", "eslint", "zod"] }),
-          output({ path: "src/hone.js", externalImports: ["fs", "zod-extra", "eslint-plugin-x"] }),
+          {
+            path: "chunks/chunk-A.js",
+            text: "",
+            entryPoint: undefined,
+            inputs: [],
+            externalImports: ["levn", "eslint", "zod"],
+          },
+          {
+            path: "src/hone.js",
+            text: "",
+            entryPoint: undefined,
+            inputs: [],
+            externalImports: ["fs", "zod-extra", "eslint-plugin-x"],
+          },
         ],
         declared: ["eslint", "zod"],
       }),
@@ -70,11 +72,13 @@ describe("misplacedEntriesOf", () => {
       misplacedEntriesOf({
         entryPoints: ["mechanisms/eslint/runner/runner.ts"],
         outputs: [
-          output({
+          {
             path: "mechanisms/eslint/runner/runner.js",
+            text: "",
             entryPoint: "mechanisms/eslint/runner/runner.ts",
             inputs: ["mechanisms/eslint/runner/runner.ts"],
-          }),
+            externalImports: [],
+          },
         ],
       }),
     ).toEqual([]);
@@ -85,12 +89,20 @@ describe("misplacedEntriesOf", () => {
       misplacedEntriesOf({
         entryPoints: ["mechanisms/eslint/runner/runner.ts", "src/hone.ts"],
         outputs: [
-          output({
+          {
             path: "mechanisms/eslint/runner/runner.js",
+            text: "",
             entryPoint: "mechanisms/eslint/runner/runner.ts",
             inputs: [],
-          }),
-          output({ path: "chunks/chunk-A.js", inputs: ["mechanisms/eslint/runner/runner.ts"] }),
+            externalImports: [],
+          },
+          {
+            path: "chunks/chunk-A.js",
+            text: "",
+            entryPoint: undefined,
+            inputs: ["mechanisms/eslint/runner/runner.ts"],
+            externalImports: [],
+          },
         ],
       }),
     ).toEqual([
@@ -192,6 +204,15 @@ describe("deadLinksOf", () => {
       "README.md links to MIGRATING.md",
       "rules/CD-1/README.md links to mechanisms/eslint/CD-1/README.md",
     ]);
+  });
+
+  it("reads no link inside a code span or a fenced code block, but still names one in the prose beside them", () => {
+    const page =
+      'Spelt through a computed key, `rows["map"](f)`, or ``calls[0](a)``.\n\n```ts\nconst mapped = rows["map"](f);\n```\n\n~~~\n[guide](missing-guide.md)\n~~~\n\nSee [the walkthrough](walkthrough.md).\n';
+
+    const dead = deadLinksOf({ files: [{ path: "rules/README.md", text: page }] });
+
+    expect(dead).toEqual(["rules/README.md links to rules/walkthrough.md"]);
   });
 });
 

@@ -47,6 +47,10 @@ A method call is flagged wherever it could be the string or array method of that
   - It does not trace a receiver that is a function parameter, an `it.each` row, a value from another module (even a relative module that re-exports a package), a name destructured from an object literal, or a property nested deeper in one, such as `deps.nested.path`; it reads these as the unit's own.
   - It releases a method of another built-in or library type that shares a name, such as a stream's `values` or `reduce`, when that call passes an object or more arguments than the string or array method takes.
   Only a check that reads types knows a receiver's identity, and Hone does not have one yet.
+- Not seen: a call spelt another way than the direct call it flags.
+  - A method called through a computed key, such as `rows["map"](f)`.
+  - A method called with `.call`, such as `Array.prototype.map.call(rows, f)`.
+  - A namespace reached through `globalThis`, such as `globalThis.JSON.parse(text)`.
 
 An array too long to read written out, such as one row past a page size of 1,000, is flagged too. A record at the site answers it.
 
