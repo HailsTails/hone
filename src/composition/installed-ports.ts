@@ -5,7 +5,7 @@ import { exceptionRepositoryOf } from "../infrastructure/discipline-exceptions-f
 import { exceptionEntryParser } from "../infrastructure/discipline-exceptions-folder/exception-records.ts";
 import { foundTreeRecordsSourceOf } from "../infrastructure/discipline-exceptions-folder/found-tree-records-source.ts";
 import { createSelectionRepository } from "../infrastructure/disciplines-file/consumer-selection.ts";
-import { createDefaultChildEnginesStage } from "../infrastructure/engines/protocol/child-measurement/child-measurement.ts";
+import { createChildEnginesStage } from "../infrastructure/engines/protocol/child-measurement/child-measurement.ts";
 import { runnerModuleAt } from "../infrastructure/engines/protocol/runner-module/runner-module-at.ts";
 import { SETTINGS_FILE_FORMAT } from "../infrastructure/hone-config-file/settings-file.ts";
 import {
@@ -15,6 +15,7 @@ import {
 import { createRecordsFolder } from "../infrastructure/hone-records-folder/folder-layout/records-folder.ts";
 import { recordsReader } from "../infrastructure/hone-records-folder/reading/records-reading.ts";
 import { recordsEditor } from "../infrastructure/hone-records-folder/writing/records-edit.ts";
+import type { ExecutionPort } from "../infrastructure/node/process/execution-port.ts";
 import { loadFailureDetail } from "../infrastructure/printed-report/load-failures/load-failure-text.ts";
 import { runnerEnginesOver } from "./runner-engines.ts";
 import type { ToolPorts } from "./tool-ports.ts";
@@ -32,9 +33,10 @@ export type NodePorts = Pick<
   | "fileRemoval"
   | "directoryRemoval"
   | "entryKind"
->;
+> & { readonly measurementExecution: ExecutionPort<"passed-through", "opened"> };
 
 export const installedPortsOver = (node: NodePorts): ToolPorts => {
+  const { measurementExecution, ...host } = node;
   const exceptionRepositories = exceptionRepositoryOf({
     fileText: node.fileText,
     path: node.path,
@@ -44,7 +46,7 @@ export const installedPortsOver = (node: NodePorts): ToolPorts => {
     gitTree: node.gitTree,
   });
   return {
-    ...node,
+    ...host,
     ...runnerEnginesOver({ runnerModuleOf: runnerModuleAt }),
     exceptionRepositoryOf: exceptionRepositories,
     exceptionEntryParser,
@@ -52,7 +54,8 @@ export const installedPortsOver = (node: NodePorts): ToolPorts => {
     shownPathOfRepository,
     stagesOver: versionTwoStagesOver,
     childMeasuredStagesOver: createChildMeasuredStagesOver({
-      createEngines: createDefaultChildEnginesStage,
+      createEngines: (locations) =>
+        createChildEnginesStage({ ...locations, execution: measurementExecution }),
     }),
     recordsSourceOf: versionOneAwareRecordsSourceOf({
       recordsSourceOf: createRecordsFolder,

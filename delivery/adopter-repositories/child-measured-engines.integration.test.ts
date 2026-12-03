@@ -4,7 +4,10 @@ import type { ProcessPort } from "../../src/application/ports/host/process-port.
 import { INSTALLED_PORTS, runToolCommand } from "../../src/composition/run-tool-command.ts";
 import { repoPathOf } from "../../src/domain/repository/repo-path-of.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
-import { createDefaultChildEnginesStage } from "../../src/infrastructure/engines/protocol/child-measurement/child-measurement.ts";
+import {
+  createChildEnginesStage,
+  createDefaultMeasurementExecutionPort,
+} from "../../src/infrastructure/engines/protocol/child-measurement/child-measurement.ts";
 import { createDefaultDirectoryTreePort } from "../../src/infrastructure/node/file-system/directory-tree-port.ts";
 import { createDefaultFileTextPort } from "../../src/infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultCommandRunPort } from "../install-proof/install-proof-ports.ts";
@@ -38,8 +41,9 @@ describe("an engines stage measured in a child process", () => {
     await runToolCommand({ process: cli, moduleUrl: import.meta.resolve("../../src/hone.ts") });
     commands.run({ command: "git", arguments: ["add", "--all"], directory: repo });
     const { path } = INSTALLED_PORTS;
-    const located = { installRoot, repoRoot: repo, baseRevision: undefined };
-    const engines = createDefaultChildEnginesStage({ ...located, path, moduleExtension: ".ts" });
+    const execution = createDefaultMeasurementExecutionPort();
+    const located = { installRoot, repoRoot: repo, baseRevision: undefined, path };
+    const engines = createChildEnginesStage({ ...located, execution, moduleExtension: ".ts" });
 
     const tree = {
       tracked: [
@@ -68,7 +72,6 @@ describe("an engines stage measured in a child process", () => {
   });
 
   it("decodes the measurement while the adopter's config prints to standard output", async () => {
-    const check = "claimed-type#non-null-assertions";
     const fileText = createDefaultFileTextPort({});
     const commands = createDefaultCommandRunPort({});
     const installRoot = absolutePathSchema.parse(`${import.meta.dirname}/../..`);
@@ -87,7 +90,7 @@ describe("an engines stage measured in a child process", () => {
     commands.run({ command: "git", arguments: ["init", "--quiet", repo], directory: installRoot });
     fileText.write({
       path: `${repo}/hone.config.json`,
-      text: `{"version":2,"ruleSets":{},"checks":{"${check}":"eslint"}}`,
+      text: '{"version":2,"ruleSets":{},"checks":{"claimed-type#non-null-assertions":"eslint"}}',
     });
     fileText.write({
       path: `${repo}/eslint.config.mjs`,
@@ -97,8 +100,9 @@ describe("an engines stage measured in a child process", () => {
     await runToolCommand({ process: cli, moduleUrl: import.meta.resolve("../../src/hone.ts") });
     commands.run({ command: "git", arguments: ["add", "--all"], directory: repo });
     const { path } = INSTALLED_PORTS;
-    const located = { installRoot, repoRoot: repo, baseRevision: undefined };
-    const engines = createDefaultChildEnginesStage({ ...located, path, moduleExtension: ".ts" });
+    const execution = createDefaultMeasurementExecutionPort();
+    const located = { installRoot, repoRoot: repo, baseRevision: undefined, path };
+    const engines = createChildEnginesStage({ ...located, execution, moduleExtension: ".ts" });
 
     const measured = await engines({
       tree: {

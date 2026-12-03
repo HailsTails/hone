@@ -34,6 +34,7 @@ import { installFormOf } from "../infrastructure/node/modules/install-layout.ts"
 import { createDefaultModuleLoaderPort } from "../infrastructure/node/modules/module-loader-port.ts";
 import type { PackageLocationPort } from "../infrastructure/node/modules/package-location-port.ts";
 import { createDefaultPathPort } from "../infrastructure/node/path-port.ts";
+import type { ExecutionPort } from "../infrastructure/node/process/execution-port.ts";
 import { versionTwoCheckOf } from "../operations/check/version-two-check-command.ts";
 import { installedPortsOver } from "./installed-ports.ts";
 import { runnerEnginesOver } from "./runner-engines.ts";
@@ -222,6 +223,7 @@ const fixturePorts = installedPortsOver({
   fileRemoval: { remove: vi.fn<FileRemovalPort["remove"]>() },
   directoryRemoval: { removeEmpty: vi.fn<DirectoryRemovalPort["removeEmpty"]>() },
   entryKind: ABSENT_ENTRY_KIND,
+  measurementExecution: { run: vi.fn<ExecutionPort<"passed-through", "opened">["run"]>() },
 });
 
 const checkOf = (request: { readonly eslint: ModuleLoad; readonly settings: string }) => {
