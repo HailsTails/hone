@@ -123,10 +123,6 @@
     },
     {
       "answers": "branch-in-a-test#test-body",
-      "file": "src/infrastructure/engines/protocol/toolchain/toolchain-unavailable.integration.test.ts"
-    },
-    {
-      "answers": "branch-in-a-test#test-body",
       "file": "src/infrastructure/engines/walker/built-unit-called-in-place/call-of-a-call/call-of-a-call.test.ts"
     },
     {
