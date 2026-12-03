@@ -69,12 +69,14 @@ const cd14Piece: ProjectedPiece = {
   pluginImports: [
     "./node_modules/@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts",
   ],
+  pluginRules: [{ rule: "no-class-authoring", source: 0 }],
   clauses: [{ address: classSyntax, ruleId: "hone/no-class-authoring", options: [] }],
 };
 
 const probePiece: ProjectedPiece = {
   pluginNamespace: "custom-lint",
   pluginImports: ["../team-rules/mechanisms/eslint/PD-1/plugin.ts"],
+  pluginRules: [{ rule: "no-tmp-files", source: 0 }],
   clauses: [{ address: noTmpFiles, ruleId: "custom-lint/no-tmp-files", options: [] }],
 };
 
@@ -329,6 +331,10 @@ describe("projectionText", () => {
     const piece: ProjectedPiece = {
       ...cd14Piece,
       pluginImports: ["./tools/class.ts", "./tools/loops.ts"],
+      pluginRules: [
+        { rule: "no-class-authoring", source: 0 },
+        { rule: "no-for-of", source: 1 },
+      ],
     };
 
     const projection = projectionText({ selectedPieces: [piece], records: [] });
@@ -340,7 +346,7 @@ export default [
   {
     name: "hone-core/piece/hone",
     files: ["**/*.{ts,tsx,mts,cts}"],
-    plugins: { "hone": { rules: { ...piece0_0.rules, ...piece0_1.rules } } },
+    plugins: { "hone": { rules: { "no-class-authoring": piece0_0.rules["no-class-authoring"], "no-for-of": piece0_1.rules["no-for-of"] } } },
     rules: { "hone/no-class-authoring": "error" },
   },
 ];

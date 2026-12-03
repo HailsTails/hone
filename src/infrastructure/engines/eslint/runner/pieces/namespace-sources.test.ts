@@ -3,26 +3,22 @@ import { describe, expect, it } from "vitest";
 import { findRepeatedRule, mapRulesToNamespaceSources } from "./namespace-sources.ts";
 
 describe("findRepeatedRule", () => {
-  it("finds the second selection of one rule id", () => {
+  it("finds the second selection of one rule of one namespace", () => {
     const rules = [
-      { namespace: "hone", ruleId: "hone/no-class-authoring", source: "class.ts" },
-      { namespace: "loops", ruleId: "loops/no-for-of", source: "loops.ts" },
-      { namespace: "hone", ruleId: "hone/no-class-authoring", source: "other.ts" },
+      { namespace: "hone", rule: "no-class-authoring", source: "class.ts" },
+      { namespace: "loops", rule: "no-class-authoring", source: "loops.ts" },
+      { namespace: "hone", rule: "no-class-authoring", source: "other.ts" },
     ];
 
     const repeated = findRepeatedRule(rules);
 
-    expect(repeated).toEqual({
-      namespace: "hone",
-      ruleId: "hone/no-class-authoring",
-      source: "other.ts",
-    });
+    expect(repeated).toEqual({ namespace: "hone", rule: "no-class-authoring", source: "other.ts" });
   });
 
-  it("finds none when every rule id is selected once, two of them in one namespace", () => {
+  it("finds none when every rule of a namespace is selected once", () => {
     const rules = [
-      { namespace: "hone", ruleId: "hone/no-class-authoring", source: "class.ts" },
-      { namespace: "hone", ruleId: "hone/no-extraneous-class", source: "static.ts" },
+      { namespace: "hone", rule: "no-class-authoring", source: "class.ts" },
+      { namespace: "hone", rule: "no-extraneous-class", source: "static.ts" },
     ];
 
     const repeated = findRepeatedRule(rules);
@@ -32,12 +28,12 @@ describe("findRepeatedRule", () => {
 });
 
 describe("mapRulesToNamespaceSources", () => {
-  it("gives each namespace its distinct sources in the order the rules name them", () => {
+  it("gives each namespace its distinct sources by key and each selected rule the source it comes from, both in code-unit order", () => {
     const rules = [
-      { namespace: "hone", ruleId: "hone/no-class-authoring", source: "class.ts" },
-      { namespace: "loops", ruleId: "loops/no-for-of", source: "loops.ts" },
-      { namespace: "hone", ruleId: "hone/no-extraneous-class", source: "static.ts" },
-      { namespace: "hone", ruleId: "hone/no-this", source: "class.ts" },
+      { namespace: "loops", rule: "no-for-of", source: "loops.ts" },
+      { namespace: "hone", rule: "no-this", source: "static.ts" },
+      { namespace: "hone", rule: "no-class-authoring", source: "class.ts" },
+      { namespace: "hone", rule: "no-extraneous-class", source: "static.ts" },
     ];
 
     const namespaces = mapRulesToNamespaceSources({
@@ -46,8 +42,20 @@ describe("mapRulesToNamespaceSources", () => {
     });
 
     expect(namespaces).toEqual([
-      { namespace: "hone", sources: ["class.ts", "static.ts"] },
-      { namespace: "loops", sources: ["loops.ts"] },
+      {
+        namespace: "loops",
+        sources: ["loops.ts"],
+        rules: [{ rule: "no-for-of", source: 0 }],
+      },
+      {
+        namespace: "hone",
+        sources: ["class.ts", "static.ts"],
+        rules: [
+          { rule: "no-class-authoring", source: 0 },
+          { rule: "no-extraneous-class", source: 1 },
+          { rule: "no-this", source: 1 },
+        ],
+      },
     ]);
   });
 });

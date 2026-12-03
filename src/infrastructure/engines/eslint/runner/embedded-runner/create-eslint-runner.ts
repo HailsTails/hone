@@ -175,7 +175,7 @@ const mapSelectedToNamespacedRules = <Entry extends ConfiguredClause>(request: {
 }): readonly NamespacedRule<Entry>[] =>
   request.selected.map((entry) => ({
     namespace: entry.settings.pluginNamespace,
-    ruleId: entry.ruleId,
+    rule: entry.settings.rule,
     source: entry,
   }));
 
@@ -199,7 +199,7 @@ const configuredSelection = (request: {
     ? configured
     : pieceInvalid({
         pieceRoot: repeated.source.clause.pieceRoot,
-        detail: `the rule ${repeated.ruleId} is already selected from another piece`,
+        detail: `the rule ${repeated.namespace}/${repeated.rule} is already selected from another piece`,
       });
 };
 
@@ -285,6 +285,7 @@ const projectionClausesOf = (request: {
       edition: entry.clause.edition,
     }),
     pluginNamespace: entry.settings.pluginNamespace,
+    rule: entry.settings.rule,
     pieceRoot: entry.clause.pieceRoot,
     pluginModule: entry.settings.pluginModule,
   }));
@@ -506,9 +507,9 @@ const pluginsByNamespace = (request: {
     mapRulesToNamespaceSources({
       rules: mapSelectedToNamespacedRules({ selected: request.selected }),
       mapSourceToKey: ({ modulePath }) => modulePath,
-    }).map(({ namespace, sources }) => [
+    }).map(({ namespace, sources, rules }) => [
       namespace,
-      mergeNamespacePlugins({ plugins: sources.map(({ plugin }) => plugin) }),
+      mergeNamespacePlugins({ plugins: sources.map(({ plugin }) => plugin), rules }),
     ]),
   );
 

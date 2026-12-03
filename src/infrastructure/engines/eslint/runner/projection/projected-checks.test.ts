@@ -318,7 +318,12 @@ describe("projectedNamedChecksOf", () => {
           check: "skipped-tests",
           ruleId: "team/no-skips",
           options: [{ allowed: ["warn"] }],
-          plugin: { namespace: "team", module: "plugin.ts", pieceRoot: "/repo/team" },
+          plugin: {
+            namespace: "team",
+            rule: "no-skips",
+            module: "plugin.ts",
+            pieceRoot: "/repo/team",
+          },
         },
       ],
     });
