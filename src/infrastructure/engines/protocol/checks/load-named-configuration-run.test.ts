@@ -126,6 +126,54 @@ describe("createNamedConfigurationRunLoader", () => {
     });
   });
 
+  it("refuses a run result that is not a measurement as invalid runner output", async () => {
+    const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue({
+      outcome: "ok",
+      value: {
+        namedChecksRunner: { fileScope: "typescript", projectedKinds: [] },
+        namedConfigurationRun: vi.fn().mockResolvedValue({ outcome: "ok", value: {} }),
+      },
+    });
+    const load = createNamedConfigurationRunLoader({ runnerModuleOf, location: LOCATION });
+
+    const loaded = await load();
+    assert(loaded.outcome === "ok");
+    const measured = await loaded.value({ run: RUN, names: NAMES });
+
+    expect(measured).toStrictEqual({
+      outcome: "failed",
+      error: {
+        kind: "runner-failed",
+        mechanism: "eslint",
+        failure: {
+          kind: "runner-invalid-output",
+          detail:
+            "✖ Invalid input: expected object, received undefined\n  → at value.report\n✖ Invalid input: expected array, received undefined\n  → at value.unappliedSlices",
+        },
+      },
+    });
+  });
+
+  it("refuses a runner module that offers no named configuration run as an invalid ESLint runner", async () => {
+    const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue({
+      outcome: "ok",
+      value: { namedChecksRunner: { fileScope: "typescript", projectedKinds: [] } },
+    });
+    const load = createNamedConfigurationRunLoader({ runnerModuleOf, location: LOCATION });
+
+    const loaded = await load();
+
+    expect(loaded).toStrictEqual({
+      outcome: "failed",
+      error: {
+        kind: "runner-invalid",
+        mechanism: "eslint",
+        detail:
+          "✖ Invalid input: expected function, received undefined\n  → at namedConfigurationRun",
+      },
+    });
+  });
+
   it("gives a rejected run as ESLint's runner failure", async () => {
     const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue({
       outcome: "ok",
