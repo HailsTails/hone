@@ -247,7 +247,7 @@ Select each test-body check independently under `checks` in `hone.config.json`. 
 
 - They read test files only: `.ts` and `.tsx` files that `testFiles` in `hone.config.json` names. Generated folders such as `node_modules`, `dist`, `build` and `coverage` are skipped. Helper files that tests import are not checked.
 - None flags loops, which [loop-statement](typescript/symptoms/loop-keyword/loop-statement.md) covers, or `throw`, which [throw-statement](typescript/symptoms/throw-or-catch-in-a-test/throw-statement.md) covers.
-- None flags element access such as `calls[0]`, calls to free functions, a method called through a computed key, such as `rows["map"]`, or text built with a template literal.
+- None flags element access such as `calls[0]`, calls to free functions, a method called through a computed key, such as `rows["map"](f)`, a method called with `.call`, such as `Array.prototype.map.call(rows, f)`, a namespace reached through `globalThis`, such as `globalThis.JSON.parse(text)`, or text built with a template literal.
 
 The checks have two editions. Edition 1 runs by default. Edition 2 adds what each check lists on its page. In `hone.config.json`, use `checkSettings` to pin an edition for each check you want to change. Setting `checkEditions` to `"latest"` runs the latest edition of every listed check without its own pin.
 
