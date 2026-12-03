@@ -5,6 +5,7 @@ import type {
   DirectoryPort,
 } from "../../../application/ports/file-system/directory-port.ts";
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
+import type { RecordKind } from "../../../domain/language-layer/symptom-catalogue.ts";
 import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
 import { ruleSetNameOf } from "../../../domain/rule-set/rule-set-name-of.ts";
 import { createPathPort } from "../../node/path-port.ts";
@@ -35,6 +36,27 @@ const REBINDING_TEXT =
   '# Rebinding\n\n```json\n{ "group": "Effects and state", "seen": "A `let` assigned again.", "mayIndicate": [{ "case": "makes-a-new-value-from-what-it-has", "points": [{ "principle": "no-hidden-effects" }] }], "breachUsuallySits": "in the unit", "seenBy": ["syntax"], "recipes": [], "correctUses": [] }\n```\n';
 
 const PARAMETER_REASSIGNMENT_TEXT = "# parameter-reassignment\n\n```json\n{}\n```\n";
+
+const NO_CLAUSES_NAMES_TEXT =
+  '{ "version": 1, "clauses": [], "recordKinds": { "authorised-location": "authorised-location", "debt": "file-carve-out" } }';
+
+const RECORD_KINDS_LISTINGS: readonly DirectoryEntry[][] = [
+  [{ name: "record-kinds", kind: "directory" }],
+  [
+    { name: "authorised-location.md", kind: "file" },
+    { name: "debt.md", kind: "file" },
+  ],
+];
+
+const RECORD_KINDS: readonly RecordKind[] = [
+  {
+    name: "authorised-location",
+    title: "Authorised location",
+    phrase: "an authorised location",
+    todaysFormat: "authorised-location",
+  },
+  { name: "debt", title: "Debt", phrase: "debt", todaysFormat: "file-carve-out" },
+];
 
 const CATALOGUE_LISTINGS: readonly DirectoryEntry[][] = [
   [
@@ -109,6 +131,57 @@ describe("readBoundCatalogue", () => {
       },
     });
   });
+  it("holds a catalogue that has no check to bind", () => {
+    const fileText: FileTextPort = {
+      exists: vi
+        .fn<FileTextPort["exists"]>()
+        .mockReturnValueOnce("present")
+        .mockReturnValueOnce("present")
+        .mockReturnValue("absent"),
+      read: vi
+        .fn<FileTextPort["read"]>()
+        .mockReturnValueOnce({ outcome: "ok", value: NO_CLAUSES_NAMES_TEXT })
+        .mockReturnValueOnce({ outcome: "ok", value: AUTHORISED_LOCATION_TEXT })
+        .mockReturnValueOnce({ outcome: "ok", value: DEBT_TEXT }),
+      write: vi.fn<FileTextPort["write"]>(),
+    };
+    const directory: DirectoryPort = {
+      list: vi
+        .fn<DirectoryPort["list"]>()
+        .mockReturnValueOnce({ outcome: "ok", value: RECORD_KINDS_LISTINGS[0] })
+        .mockReturnValueOnce({ outcome: "ok", value: RECORD_KINDS_LISTINGS[1] }),
+      create: vi.fn<DirectoryPort["create"]>(),
+    };
+
+    const catalogue = readBoundCatalogue({
+      fileText,
+      directory,
+      path: PATH,
+      ruleSetRoot: INSTALL_ROOT,
+      ruleSet: "hone",
+      installRoot: INSTALL_ROOT,
+      inheritedRecordKinds: [],
+    });
+
+    expect(catalogue).toEqual({
+      outcome: "ok",
+      value: {
+        held: "catalogue",
+        catalogue: {
+          principles: [],
+          rules: [],
+          cases: [],
+          recipes: [],
+          recordKinds: RECORD_KINDS,
+          symptoms: [],
+          clauses: [],
+          checks: [],
+          namedBans: [],
+        },
+      },
+    });
+  });
+
   it("reports an unreadable catalogue in the team's own rules folder", () => {
     const fileText: FileTextPort = {
       read: vi.fn<FileTextPort["read"]>(),

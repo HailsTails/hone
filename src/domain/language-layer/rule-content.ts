@@ -108,19 +108,24 @@ const mapCataloguesToOwnedContents = <Content>(request: {
   );
 
 const createPointsIndex = (request: {
-  readonly symptoms: readonly Symptom[];
+  readonly catalogues: readonly RuleSetContent[];
 }): ReadonlyMap<string, readonly Pointed[]> =>
   new Map(
-    request.symptoms.map((symptom): readonly [string, readonly Pointed[]] => [
-      ownedNameText(symptom),
-      symptom.mayIndicate.flatMap(({ points }) => points),
-    ]),
+    request.catalogues
+      .flatMap(({ catalogue }) => catalogue.symptoms)
+      .map((symptom): readonly [string, readonly Pointed[]] => [
+        ownedNameText(symptom),
+        symptom.mayIndicate.flatMap(({ points }) => points),
+      ]),
   );
 
-const createChecksOfSymptomIndex = (request: {
-  readonly checks: readonly CheckContent[];
+const createChecksIndex = (request: {
+  readonly catalogues: readonly RuleSetContent[];
 }): ReadonlyMap<string, readonly CheckContent[]> =>
-  Map.groupBy(request.checks, (check) => ownedNameText(check.symptom));
+  Map.groupBy(
+    request.catalogues.flatMap(({ catalogue }) => catalogue.checks),
+    (check) => ownedNameText(check.symptom),
+  );
 
 type FormExample = {
   readonly check: string;
@@ -142,10 +147,17 @@ const mapRecipeToFormExamples = (recipe: Recipe): readonly FormExample[] =>
   });
 
 const createExamplesIndex = (request: {
-  readonly recipes: readonly Recipe[];
+  readonly catalogues: readonly RuleSetContent[];
 }): ReadonlyMap<string, ReadonlyMap<string, readonly ExampleAddress[]>> =>
   new Map(
-    [...Map.groupBy(request.recipes.flatMap(mapRecipeToFormExamples), ({ check }) => check)].map(
+    [
+      ...Map.groupBy(
+        request.catalogues.flatMap(({ catalogue }) =>
+          catalogue.recipes.flatMap(mapRecipeToFormExamples),
+        ),
+        ({ check }) => check,
+      ),
+    ].map(
       ([check, examples]): readonly [string, ReadonlyMap<string, readonly ExampleAddress[]>] => [
         check,
         new Map(
@@ -173,16 +185,10 @@ export const createRuleContent = (request: {
   readonly catalogues: readonly RuleSetContent[];
 }): RuleContent => {
   const { catalogues } = request;
-  const checksOfSymptom = createChecksOfSymptomIndex({
-    checks: catalogues.flatMap(({ catalogue }) => catalogue.checks),
-  });
-  const examples = createExamplesIndex({
-    recipes: catalogues.flatMap(({ catalogue }) => catalogue.recipes),
-  });
+  const checksOfSymptom = createChecksIndex({ catalogues });
+  const examples = createExamplesIndex({ catalogues });
   return {
-    pointsOfSymptom: mapPointsIndexToAccessor(
-      createPointsIndex({ symptoms: catalogues.flatMap(({ catalogue }) => catalogue.symptoms) }),
-    ),
+    pointsOfSymptom: mapPointsIndexToAccessor(createPointsIndex({ catalogues })),
     checksOfSymptom: (symptom) => checksOfSymptom.get(ownedNameText(symptom)) ?? [],
     examplesOfForm: ({ check, form }) =>
       examples.get(qualifiedCheckAddressOf({ check }))?.get(form) ?? [],

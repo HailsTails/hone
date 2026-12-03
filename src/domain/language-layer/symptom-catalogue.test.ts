@@ -16,6 +16,7 @@ import {
   type Symptom,
   type SymptomCatalogue,
   type SymptomReading,
+  mapContentToCatalogue,
   mapPointsToNames,
   mapCheckToPartyNaming,
   mapSpecificsToBinding,
@@ -279,6 +280,74 @@ describe("symptomReadingOf", () => {
     },
   ])("$name", ({ finding, reading }) => {
     expect(symptomReadingOf({ catalogue: CATALOGUE, finding })).toEqual(reading);
+  });
+});
+
+describe("mapContentToCatalogue", () => {
+  it("holds no catalogue when no content is held", () => {
+    const catalogue = mapContentToCatalogue({ holding: { held: "none" }, checks: [] });
+
+    expect(catalogue).toEqual({ held: "none" });
+  });
+
+  it("holds the content with the bound checks given", () => {
+    const content = {
+      principles: [],
+      rules: [],
+      cases: [],
+      recipes: [],
+      recordKinds: [],
+      symptoms: [],
+      clauses: [],
+      checks: [
+        {
+          name: "clock-sources",
+          symptom: { ruleSet: TOOL_RULE_SET, name: "date-used-directly" },
+          page: "date-used-directly/clock-sources.md",
+          forms: [],
+          findingSpecifics: [],
+        },
+      ],
+      namedBans: [],
+    };
+
+    const catalogue = mapContentToCatalogue({
+      holding: { held: "catalogue", content },
+      checks: [
+        {
+          name: "clock-sources",
+          symptom: { ruleSet: TOOL_RULE_SET, name: "date-used-directly" },
+          page: "date-used-directly/clock-sources.md",
+          forms: [],
+          findingSpecifics: [],
+          engines: [{ name: "walker" }],
+        },
+      ],
+    });
+
+    expect(catalogue).toEqual({
+      held: "catalogue",
+      catalogue: {
+        principles: [],
+        rules: [],
+        cases: [],
+        recipes: [],
+        recordKinds: [],
+        symptoms: [],
+        clauses: [],
+        checks: [
+          {
+            name: "clock-sources",
+            symptom: { ruleSet: TOOL_RULE_SET, name: "date-used-directly" },
+            page: "date-used-directly/clock-sources.md",
+            forms: [],
+            findingSpecifics: [],
+            engines: [{ name: "walker" }],
+          },
+        ],
+        namedBans: [],
+      },
+    });
   });
 });
 

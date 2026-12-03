@@ -864,12 +864,14 @@ const listRecipeFaults = (request: {
 };
 
 const listBindingFaults = (request: {
-  readonly symptoms: readonly Symptom[];
-  readonly content: Pick<RuleContent, "checksOfSymptom">;
+  readonly content: Pick<
+    RuleContent<"ruleSet" | "name" | "correctUses">,
+    "symptoms" | "checksOfSymptom"
+  >;
 }): readonly string[] =>
-  request.symptoms.flatMap((symptom) =>
+  [...request.content.symptoms.values()].flatMap((symptom) =>
     listUnreportedBindings({
-      symptom: mapSymptomToAddress({ symptom }),
+      symptom: { ruleSet: symptom.ruleSet, name: symptom.name },
       correctUses: symptom.correctUses,
       content: request.content,
     }).map((fault) => mapBindingFaultToText({ fault })),
