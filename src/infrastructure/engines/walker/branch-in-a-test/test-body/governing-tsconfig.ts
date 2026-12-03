@@ -11,7 +11,7 @@ import type { CompilerOptions, SyntaxApi } from "../../runner/toolchain/typescri
 
 export type ParsedTsconfig = {
   readonly options: CompilerOptions;
-  readonly fileNames: readonly string[];
+  readonly fileNames: ReadonlySet<string>;
   readonly references: readonly ConfigReference[];
 };
 
@@ -45,7 +45,7 @@ export const createParsedTsconfigReader = (request: {
     );
     const read: ParsedTsconfig = {
       options: parsed.options,
-      fileNames: parsed.fileNames,
+      fileNames: new Set(parsed.fileNames),
       references: mapProjectReferencesToConfigReferences({
         syntaxApi,
         disk,
@@ -84,20 +84,29 @@ export const createGoverningTsconfigReader = (request: {
     readonly config: RepoPath;
     readonly file: RepoPath;
   }): "holds" | "does-not-hold" =>
-    readParsedTsconfig({ config: held.config }).fileNames.includes(`${root}/${held.file}`)
+    readParsedTsconfig({ config: held.config }).fileNames.has(`${root}/${held.file}`)
       ? "holds"
       : "does-not-hold";
+  const reachedConfigs = new Map<RepoPath, readonly RepoPath[]>();
+  const readReachedConfigs = ({ config }: { readonly config: RepoPath }): readonly RepoPath[] => {
+    const known = reachedConfigs.get(config);
+    if (known !== undefined) return known;
+    const { rootsReaching } = createConfigReach({
+      roots: [config],
+      checked: files,
+      readReferences: ({ file: referencing }) =>
+        readParsedTsconfig({ config: referencing }).references,
+    });
+    const reached = [...rootsReaching.keys()];
+    reachedConfigs.set(config, reached);
+    return reached;
+  };
   const governing = new Map<RepoPath, RepoPath | undefined>();
   const findGoverning = ({ file }: { readonly file: RepoPath }): RepoPath | undefined => {
     const nearest = mapFileToNearestTsconfig({ file, configs });
     if (nearest === undefined || mapConfigToHolding({ config: nearest, file }) === "holds")
       return nearest;
-    const { rootsReaching } = createConfigReach({
-      roots: [nearest],
-      checked: files,
-      readReferences: ({ file: config }) => readParsedTsconfig({ config }).references,
-    });
-    const referenced = [...rootsReaching.keys()].find(
+    const referenced = readReachedConfigs({ config: nearest }).find(
       (config) => mapConfigToHolding({ config, file }) === "holds",
     );
     return referenced ?? nearest;

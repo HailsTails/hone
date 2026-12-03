@@ -252,7 +252,13 @@ describe("createModuleOriginReader", () => {
           disk: textsDisk({ root: "/repo", texts }),
           testFiles: DEFAULT_TEST_FILES,
         },
-        syntaxApi: loaded.value.syntaxApi,
+        syntaxApi: {
+          ...loaded.value.syntaxApi,
+          sys: {
+            ...loaded.value.syntaxApi.sys,
+            readDirectory: vi.fn<typescript.System["readDirectory"]>().mockReturnValue([]),
+          },
+        },
       });
 
       const read = readModuleOrigin({ file, specifier });
@@ -284,7 +290,13 @@ describe("createModuleOriginReader", () => {
         disk: { ...work, root: "/work/repo" },
         testFiles: DEFAULT_TEST_FILES,
       },
-      syntaxApi: loaded.value.syntaxApi,
+      syntaxApi: {
+        ...loaded.value.syntaxApi,
+        sys: {
+          ...loaded.value.syntaxApi.sys,
+          readDirectory: vi.fn<typescript.System["readDirectory"]>().mockReturnValue([]),
+        },
+      },
     });
 
     const read = readModuleOrigin({ file: repoPathOf("src/a.test.ts"), specifier: "shared" });
@@ -321,7 +333,13 @@ describe("createModuleOriginReader", () => {
         disk: { ...disk, textAt },
         testFiles: DEFAULT_TEST_FILES,
       },
-      syntaxApi: loaded.value.syntaxApi,
+      syntaxApi: {
+        ...loaded.value.syntaxApi,
+        sys: {
+          ...loaded.value.syntaxApi.sys,
+          readDirectory: vi.fn<typescript.System["readDirectory"]>().mockReturnValue([]),
+        },
+      },
     });
 
     readModuleOrigin({ file: repoPathOf("src/a.test.ts"), specifier: "@/paths" });

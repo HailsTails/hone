@@ -1119,7 +1119,13 @@ it("vendor", () => { kit.join({ segments: ["vendor"] }); });`;
         }),
         testFiles: TEST_FILES,
       },
-      syntaxApi,
+      syntaxApi: {
+        ...syntaxApi,
+        sys: {
+          ...syntaxApi.sys,
+          readDirectory: vi.fn<SyntaxApi["sys"]["readDirectory"]>().mockReturnValue([]),
+        },
+      },
     });
     assert(prepared.outcome === "ok");
 

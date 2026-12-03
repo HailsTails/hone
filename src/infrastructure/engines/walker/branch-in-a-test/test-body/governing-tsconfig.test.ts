@@ -7,7 +7,12 @@ import {
   defaultTypeScriptPeers,
   loadParsePort,
 } from "../../runner/toolchain/typescript-toolchain.ts";
-import { createGoverningTsconfigReader, createParsedTsconfigReader } from "./governing-tsconfig.ts";
+import {
+  createGoverningTsconfigReader,
+  createParsedTsconfigReader,
+  type ParsedTsconfig,
+  type ReadParsedTsconfig,
+} from "./governing-tsconfig.ts";
 
 describe("createGoverningTsconfigReader", () => {
   it("picks the first referenced config whose files hold the test file when the nearest holds none", async () => {
@@ -123,6 +128,49 @@ describe("createGoverningTsconfigReader", () => {
     });
   });
 
+  it("walks the references of a nearest tsconfig.json once for every test file it does not hold", () => {
+    const solution: ParsedTsconfig = {
+      options: {},
+      fileNames: new Set(),
+      references: [{ kind: "repository", file: repoPathOf("tsconfig.app.json") }],
+    };
+    const app: ParsedTsconfig = {
+      options: {},
+      fileNames: new Set(["/repo/src/a.test.ts", "/repo/src/b.test.ts"]),
+      references: [],
+    };
+    const readParsedTsconfig = vi
+      .fn<ReadParsedTsconfig>()
+      .mockReturnValueOnce(solution)
+      .mockReturnValueOnce(solution)
+      .mockReturnValueOnce(app)
+      .mockReturnValueOnce(app)
+      .mockReturnValueOnce(solution)
+      .mockReturnValueOnce(app);
+    const readGoverningTsconfig = createGoverningTsconfigReader({
+      files: [repoPathOf("tsconfig.json"), repoPathOf("tsconfig.app.json")],
+      root: "/repo",
+      readParsedTsconfig,
+    });
+
+    const governing = [
+      readGoverningTsconfig({ file: repoPathOf("src/a.test.ts") }),
+      readGoverningTsconfig({ file: repoPathOf("src/b.test.ts") }),
+    ];
+
+    expect({ governing, read: readParsedTsconfig.mock.calls }).toEqual({
+      governing: ["tsconfig.app.json", "tsconfig.app.json"],
+      read: [
+        [{ config: "tsconfig.json" }],
+        [{ config: "tsconfig.json" }],
+        [{ config: "tsconfig.app.json" }],
+        [{ config: "tsconfig.app.json" }],
+        [{ config: "tsconfig.json" }],
+        [{ config: "tsconfig.app.json" }],
+      ],
+    });
+  });
+
   it("names no config for a test file with no tsconfig.json above it", async () => {
     const loaded = await loadParsePort({
       peers: defaultTypeScriptPeers({
@@ -182,7 +230,7 @@ describe("createParsedTsconfigReader", () => {
       listed: readDirectory.mock.calls.length,
     }).toEqual({
       baseUrl: "/repo",
-      fileNames: ["/repo/src/a.ts"],
+      fileNames: new Set(["/repo/src/a.ts"]),
       references: [{ kind: "repository", file: "tsconfig.node.json" }],
       same: true,
       listed: 1,
