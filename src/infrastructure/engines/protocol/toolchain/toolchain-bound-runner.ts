@@ -6,8 +6,7 @@ import type { RunnerFileScope } from "../checks/checks-runner-module-schema.ts";
 import type { NamedChecksRunner } from "../checks/checks-runner-types.ts";
 import type { EmbeddedRunner } from "../embedded/embedded-runner-module-schema.ts";
 import type { StandaloneRunner } from "../runner-module/runner-module-schema.ts";
-
-type ToolchainLoad<Loaded> = Promise<Result<Loaded, RunnerFailure>>;
+import type { ToolchainLoad } from "./toolchain-load.ts";
 
 const builtOnce = <Toolchain, Runner>(request: {
   readonly toolchain: ToolchainLoad<Toolchain>;

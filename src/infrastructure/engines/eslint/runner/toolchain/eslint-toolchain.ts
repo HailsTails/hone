@@ -11,6 +11,7 @@ import {
   TYPESCRIPT_ESLINT_PARSER_REQUIREMENT,
   TYPESCRIPT_ESLINT_PLUGIN_REQUIREMENT,
 } from "../../../protocol/toolchain/eslint-peer-requirements.ts";
+import type { ToolchainLoad } from "../../../protocol/toolchain/toolchain-load.ts";
 import {
   gatheredPeerFailure,
   installedPeer,
@@ -39,8 +40,6 @@ export type EslintToolchainModules = {
 };
 
 export type EslintToolchainPeers = PeerToolchain<EslintToolchainModules>;
-
-type ToolchainLoad<T> = Promise<Result<T, RunnerFailure>>;
 
 export const defaultEslintToolchainModules: EslintToolchainModules = {
   eslint: () => import("eslint"),
