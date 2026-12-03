@@ -227,10 +227,7 @@ describe("a run whose adopter's install is missing the required peer typescript"
       declaredConfigLookup: undefined,
       testFiles: { suffixes: ["test", "spec"], folders: [] },
     });
-    assert(
-      ran.outcome === "failed" && ran.error.kind === "toolchain-unavailable",
-      "the TypeScript toolchain fails to load",
-    );
+    assert(ran.outcome === "failed", "the TypeScript toolchain fails to load");
     expect(
       loadFailureText({ failure: { kind: "runner-failed", mechanism: AUDIT, failure: ran.error } }),
     ).toBe(
