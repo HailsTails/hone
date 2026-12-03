@@ -249,6 +249,29 @@ const createUnresolvedReferenceHits = (request: {
     })),
   );
 
+const createConfigHits = (request: {
+  readonly config: ConfigFile;
+  readonly root: RepoPath | undefined;
+  readonly flags: readonly SelectedFlag[];
+  readonly resolution: CompilerOptionsResolution;
+  readonly unresolvedDetails: readonly string[];
+}): readonly PieceHit[] => {
+  const { config, root, resolution } = request;
+  const referencingFlags = request.flags.filter((flag) => flag.judges === "referenced-configs");
+  const judged = hitsOf({
+    config,
+    flags: root === undefined ? request.flags : referencingFlags,
+    resolution,
+  });
+  return [
+    ...judged.map((hit) => mapHitToReachedHit({ hit, root })),
+    ...createUnresolvedReferenceHits({
+      details: request.unresolvedDetails,
+      flags: referencingFlags,
+    }),
+  ];
+};
+
 const createReachForFlags = (request: {
   readonly flags: readonly SelectedFlag[];
   readonly files: readonly RepoPath[];
@@ -270,7 +293,6 @@ export const createCompilerOverridesCheck = (options: {
   prepare: ({ bindings, repository, syntaxApi }) => {
     const flags = selectedFlagsOf({ bindings });
     const resolution = options.resolutionOf({ syntaxApi, disk: repository.disk });
-    const referencingFlags = flags.filter((flag) => flag.judges === "referenced-configs");
     const reach = createReachForFlags({ flags, files: repository.files, resolution });
     return {
       outcome: "ok",
@@ -286,18 +308,13 @@ export const createCompilerOverridesCheck = (options: {
             return unparseable({ file, detail: parsed.error.detail });
           const own = ownOptionsOf({ file, config: parsed.value });
           if (own.outcome === "failed") return own;
-          const judged = hitsOf({
+          const hits = createConfigHits({
             config: { file, options: own.value },
-            flags: root === undefined ? flags : referencingFlags,
+            root,
+            flags,
             resolution,
+            unresolvedDetails: reach.unresolvedReferences.get(file) ?? [],
           });
-          const hits = [
-            ...judged.map((hit) => mapHitToReachedHit({ hit, root })),
-            ...createUnresolvedReferenceHits({
-              details: reach.unresolvedReferences.get(file) ?? [],
-              flags: referencingFlags,
-            }),
-          ];
           return { outcome: "ok", value: { kind: "complete", hits } };
         },
         finish: () => ({ outcome: "ok", value: [] }),

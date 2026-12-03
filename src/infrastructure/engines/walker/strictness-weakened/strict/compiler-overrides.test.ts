@@ -1083,6 +1083,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
       .mockReturnValueOnce([{ kind: "repository", file: repoPathOf("tsconfig.app.json") }])
       .mockReturnValueOnce([]);
     const resolve = vi.fn<CompilerOptionsResolution["resolve"]>();
+    assert(loadedParsePort.outcome === "ok");
     const prepared = createCompilerOverridesCheck({
       jsonc: createDefaultJsoncParsePort({ trailingCommas: "refused" }),
       resolutionOf: vi
@@ -1096,7 +1097,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
         disk: EMPTY_DISK,
         testFiles: { suffixes: ["test", "spec"], folders: [] },
       },
-      syntaxApi: SYNTAX_API,
+      syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
 
@@ -1125,6 +1126,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
   });
 
   it("passes a referenced config whose base turns every option on", () => {
+    assert(loadedParsePort.outcome === "ok");
     const prepared = createCompilerOverridesCheck({
       jsonc: createDefaultJsoncParsePort({ trailingCommas: "refused" }),
       resolutionOf: vi.fn<CompilerOptionsResolutionOf>().mockReturnValue({
@@ -1144,7 +1146,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
         disk: EMPTY_DISK,
         testFiles: { suffixes: ["test", "spec"], folders: [] },
       },
-      syntaxApi: SYNTAX_API,
+      syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
 
@@ -1157,6 +1159,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
   });
 
   it("flags each selected option as unknown on a config whose reference is missing or closes a cycle", () => {
+    assert(loadedParsePort.outcome === "ok");
     const prepared = createCompilerOverridesCheck({
       jsonc: createDefaultJsoncParsePort({ trailingCommas: "refused" }),
       resolutionOf: vi.fn<CompilerOptionsResolutionOf>().mockReturnValue({
@@ -1182,7 +1185,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
         disk: EMPTY_DISK,
         testFiles: { suffixes: ["test", "spec"], folders: [] },
       },
-      syntaxApi: SYNTAX_API,
+      syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
 
@@ -1244,6 +1247,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
       .mockReturnValueOnce([
         { kind: "repository", file: repoPathOf("excluded/tsconfig.app.json") },
       ]);
+    assert(loadedParsePort.outcome === "ok");
     const prepared = createCompilerOverridesCheck({
       jsonc: createDefaultJsoncParsePort({ trailingCommas: "refused" }),
       resolutionOf: vi.fn<CompilerOptionsResolutionOf>().mockReturnValue({
@@ -1260,7 +1264,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
         disk: EMPTY_DISK,
         testFiles: { suffixes: ["test", "spec"], folders: [] },
       },
-      syntaxApi: SYNTAX_API,
+      syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
 
@@ -1282,6 +1286,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
 
   it("reads no references and leaves a referenced config unjudged under edition 2", () => {
     const readReferences = vi.fn<CompilerOptionsResolution["readReferences"]>();
+    assert(loadedParsePort.outcome === "ok");
     const prepared = createCompilerOverridesCheck({
       jsonc: createDefaultJsoncParsePort({ trailingCommas: "refused" }),
       resolutionOf: vi.fn<CompilerOptionsResolutionOf>().mockReturnValue({
@@ -1296,7 +1301,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
         disk: EMPTY_DISK,
         testFiles: { suffixes: ["test", "spec"], folders: [] },
       },
-      syntaxApi: SYNTAX_API,
+      syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
 
