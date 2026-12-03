@@ -1,6 +1,5 @@
 import type { SymptomUnheld } from "../../../domain/language-layer/rule-content.ts";
 import type { LoadFailure } from "../../../domain/report/load-failure.ts";
-import { versionOneEngineNameOf } from "../../../domain/rule-set/engine-id.ts";
 import { TOOL_IDENTITY } from "../../../domain/rule-set/tool-identity.ts";
 import type {
   RunnerFailure,
@@ -45,7 +44,9 @@ const unavailablePeersRepair = (request: { readonly peers: UnavailablePeers }): 
 const unavailablePeerText = (request: { readonly peer: UnavailablePeer }): string =>
   `${request.peer.packageName} found ${request.peer.found}, supported ${request.peer.supported}`;
 
-const runnerFailureFields = (request: { readonly failure: RunnerFailure }): readonly string[] => {
+const mapRunnerFailureToFields = (request: {
+  readonly failure: RunnerFailure;
+}): readonly string[] => {
   switch (request.failure.kind) {
     case "piece-invalid":
       return [request.failure.kind, request.failure.pieceRoot, request.failure.detail];
@@ -71,61 +72,165 @@ const runnerFailureFields = (request: { readonly failure: RunnerFailure }): read
   }
 };
 
-const loadFailureFields = (request: { readonly failure: LoadFailure }): readonly string[] => {
-  switch (request.failure.kind) {
+type ToolFailure = Extract<
+  LoadFailure,
+  {
+    readonly kind:
+      | "arguments-invalid"
+      | "git-failed"
+      | "unexpected-error"
+      | "selection-absent"
+      | "install-root-unresolvable"
+      | "file-unreadable"
+      | "file-malformed"
+      | "file-unwritable"
+      | "records-unsplittable"
+      | "records-in-both-layouts"
+      | "why-chains-required"
+      | "unsupported-version"
+      | "rule-set-invalid"
+      | "rule-set-not-upgraded"
+      | "rule-set-half-upgraded";
+  }
+>;
+
+type SelectionFailure = Extract<
+  LoadFailure,
+  {
+    readonly kind:
+      | "reserved-rule-set-name"
+      | "unknown-rule-set"
+      | "rule-set-name-collision"
+      | "rule-sets-share-a-check"
+      | "duplicate-clause"
+      | "unknown-discipline"
+      | "unknown-clause"
+      | "judgement-clause-selected"
+      | "judgement-clause-listed"
+      | "config-root-untracked";
+  }
+>;
+
+type EngineFailure = Extract<
+  LoadFailure,
+  {
+    readonly kind:
+      | "mechanism-not-allowed"
+      | "piece-missing"
+      | "runner-missing"
+      | "runner-invalid"
+      | "runner-failed";
+  }
+>;
+
+const mapToolFailureToFields = (request: { readonly failure: ToolFailure }): readonly string[] => {
+  const { failure } = request;
+  switch (failure.kind) {
     case "arguments-invalid":
     case "git-failed":
     case "unexpected-error":
-      return [request.failure.detail];
+      return [failure.detail];
     case "selection-absent":
-      return [request.failure.repo, SELECTION_ABSENT_REPAIR];
+      return [failure.repo, SELECTION_ABSENT_REPAIR];
     case "install-root-unresolvable":
-      return [request.failure.url, request.failure.detail];
+      return [failure.url, failure.detail];
     case "file-unreadable":
     case "file-malformed":
     case "file-unwritable":
     case "records-unsplittable":
     case "rule-set-invalid":
-      return [request.failure.path, request.failure.detail];
+      return [failure.path, failure.detail];
     case "rule-set-not-upgraded":
-      return [request.failure.path];
+      return [failure.path];
     case "rule-set-half-upgraded":
-      return [request.failure.path, ...request.failure.files];
+      return [failure.path, ...failure.files];
     case "records-in-both-layouts":
-      return [request.failure.path, `${request.failure.folder}:`, BOTH_LAYOUTS_REPAIR];
+      return [failure.path, `${failure.folder}:`, BOTH_LAYOUTS_REPAIR];
     case "why-chains-required":
-      return [`${request.failure.path}:`, WHY_CHAINS_REQUIRED_REPAIR];
+      return [`${failure.path}:`, WHY_CHAINS_REQUIRED_REPAIR];
     case "unsupported-version":
-      return [request.failure.path, String(JSON.stringify(request.failure.found))];
+      return [failure.path, String(JSON.stringify(failure.found))];
+  }
+};
+
+const mapSelectionFailureToFields = (request: {
+  readonly failure: SelectionFailure;
+}): readonly string[] => {
+  const { failure } = request;
+  switch (failure.kind) {
     case "reserved-rule-set-name":
     case "unknown-rule-set":
-      return [request.failure.name];
+      return [failure.name];
     case "duplicate-clause":
-      return [request.failure.address, request.failure.prefixedAddress];
+      return [failure.address, failure.prefixedAddress];
     case "rule-set-name-collision":
-      return [request.failure.name, request.failure.other];
+      return [failure.name, failure.other];
     case "rule-sets-share-a-check":
-      return [request.failure.check, ...request.failure.ruleSets];
+      return [failure.check, ...failure.ruleSets];
     case "unknown-discipline":
     case "unknown-clause":
     case "judgement-clause-selected":
-      return [request.failure.address];
+      return [failure.address];
     case "judgement-clause-listed":
-      return [`${request.failure.address}:`, JUDGEMENT_CLAUSE_LISTED_REPAIR];
+      return [`${failure.address}:`, JUDGEMENT_CLAUSE_LISTED_REPAIR];
+    case "config-root-untracked":
+      return [`${failure.root}:`, CONFIG_ROOT_REPAIR];
+  }
+};
+
+const mapEngineFailureToFields = (request: {
+  readonly failure: EngineFailure;
+}): readonly string[] => {
+  const { failure } = request;
+  switch (failure.kind) {
     case "mechanism-not-allowed":
     case "piece-missing":
-      return [request.failure.address, versionOneEngineNameOf(request.failure.mechanism)];
-    case "config-root-untracked":
-      return [`${request.failure.root}:`, CONFIG_ROOT_REPAIR];
+      return [failure.address, failure.mechanism];
     case "runner-missing":
-      return [versionOneEngineNameOf(request.failure.mechanism)];
+      return [failure.mechanism];
     case "runner-invalid":
-      return [versionOneEngineNameOf(request.failure.mechanism), request.failure.detail];
+      return [failure.mechanism, failure.detail];
     case "runner-failed":
-      return [
-        versionOneEngineNameOf(request.failure.mechanism),
-        ...runnerFailureFields({ failure: request.failure.failure }),
-      ];
+      return [failure.mechanism, ...mapRunnerFailureToFields({ failure: failure.failure })];
+  }
+};
+
+const mapLoadFailureToFields = (request: { readonly failure: LoadFailure }): readonly string[] => {
+  const { failure } = request;
+  switch (failure.kind) {
+    case "arguments-invalid":
+    case "git-failed":
+    case "unexpected-error":
+    case "selection-absent":
+    case "install-root-unresolvable":
+    case "file-unreadable":
+    case "file-malformed":
+    case "file-unwritable":
+    case "records-unsplittable":
+    case "records-in-both-layouts":
+    case "why-chains-required":
+    case "unsupported-version":
+    case "rule-set-invalid":
+    case "rule-set-not-upgraded":
+    case "rule-set-half-upgraded":
+      return mapToolFailureToFields({ failure });
+    case "reserved-rule-set-name":
+    case "unknown-rule-set":
+    case "rule-set-name-collision":
+    case "rule-sets-share-a-check":
+    case "duplicate-clause":
+    case "unknown-discipline":
+    case "unknown-clause":
+    case "judgement-clause-selected":
+    case "judgement-clause-listed":
+    case "config-root-untracked":
+      return mapSelectionFailureToFields({ failure });
+    case "mechanism-not-allowed":
+    case "piece-missing":
+    case "runner-missing":
+    case "runner-invalid":
+    case "runner-failed":
+      return mapEngineFailureToFields({ failure });
   }
 };
 
@@ -134,7 +239,7 @@ export const loadFailureDetail = (request: {
 }): string => {
   const { failure } = request;
   if (failure.kind === "symptom-unheld") return symptomUnheldText({ failure });
-  return [failure.kind, ...loadFailureFields({ failure })]
+  return [failure.kind, ...mapLoadFailureToFields({ failure })]
     .map((text) => escapedLineBreaks({ text }))
     .join(" ");
 };

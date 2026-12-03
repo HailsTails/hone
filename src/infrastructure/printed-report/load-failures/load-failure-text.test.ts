@@ -91,7 +91,7 @@ describe("loadFailureText", () => {
           mechanism: WALKER,
         },
       }),
-    ).toBe("load failure: mechanism-not-allowed CD-14#class-syntax audit\n");
+    ).toBe("load failure: mechanism-not-allowed CD-14#class-syntax walker\n");
   });
 
   it("prints judgement-clause-listed with its address and that judgement clauses are left out of clauses", () => {
@@ -106,7 +106,7 @@ describe("loadFailureText", () => {
 
   it("prints runner-missing with its mechanism", () => {
     expect(loadFailureText({ failure: { kind: "runner-missing", mechanism: WALKER } })).toBe(
-      "load failure: runner-missing audit\n",
+      "load failure: runner-missing walker\n",
     );
   });
 
@@ -131,7 +131,7 @@ describe("loadFailureText", () => {
           },
         },
       }),
-    ).toBe("load failure: runner-failed audit file-unparseable src/a.ts unexpected token\n");
+    ).toBe("load failure: runner-failed walker file-unparseable src/a.ts unexpected token\n");
   });
 
   it("prints a missing optional peer with the package, what was found, the supported range and where to install it", () => {
@@ -154,7 +154,7 @@ describe("loadFailureText", () => {
         },
       }),
     ).toBe(
-      "load failure: runner-failed audit toolchain-unavailable eslint found not installed, supported ^9.39.5 || ^10.15.0: add a supported version to the devDependencies of the repository root\n",
+      "load failure: runner-failed walker toolchain-unavailable eslint found not installed, supported ^9.39.5 || ^10.15.0: add a supported version to the devDependencies of the repository root\n",
     );
   });
 
@@ -205,7 +205,7 @@ describe("loadFailureText", () => {
         },
       }),
     ).toBe(
-      "load failure: runner-failed audit toolchain-shadowed eslint resolved from /repo/node_modules/.pnpm/@hailstails+hone@0.0.0/node_modules/@hailstails/hone/node_modules/eslint/lib/api.js inside the core install /repo/node_modules/.pnpm/@hailstails+hone@0.0.0/node_modules/@hailstails/hone: delete /repo/node_modules/.pnpm/@hailstails+hone@0.0.0/node_modules/@hailstails/hone/node_modules, then reinstall the package with the repository's package manager, so the repository's own copy is used\n",
+      "load failure: runner-failed walker toolchain-shadowed eslint resolved from /repo/node_modules/.pnpm/@hailstails+hone@0.0.0/node_modules/@hailstails/hone/node_modules/eslint/lib/api.js inside the core install /repo/node_modules/.pnpm/@hailstails+hone@0.0.0/node_modules/@hailstails/hone: delete /repo/node_modules/.pnpm/@hailstails+hone@0.0.0/node_modules/@hailstails/hone/node_modules, then reinstall the package with the repository's package manager, so the repository's own copy is used\n",
     );
   });
 
@@ -225,7 +225,7 @@ describe("loadFailureText", () => {
         },
       }),
     ).toBe(
-      "load failure: runner-failed audit toolchain-shadowed typescript resolved from /repo/node_modules/@hailstails/hone/node_modules/typescript/lib/typescript.js inside the core install /repo/node_modules/@hailstails/hone: delete /repo/node_modules/@hailstails/hone/node_modules, then reinstall the package with the repository's package manager, so the repository's own copy is used\n",
+      "load failure: runner-failed walker toolchain-shadowed typescript resolved from /repo/node_modules/@hailstails/hone/node_modules/typescript/lib/typescript.js inside the core install /repo/node_modules/@hailstails/hone: delete /repo/node_modules/@hailstails/hone/node_modules, then reinstall the package with the repository's package manager, so the repository's own copy is used\n",
     );
   });
 
@@ -270,7 +270,7 @@ describe("loadFailureText", () => {
           failure: { kind: "tool-failed", detail: "crashed\nverdict: pass" },
         },
       }),
-    ).toBe("load failure: runner-failed audit tool-failed crashed\\nverdict: pass\n");
+    ).toBe("load failure: runner-failed walker tool-failed crashed\\nverdict: pass\n");
   });
 });
 
@@ -295,7 +295,7 @@ describe("loadFailureText for a missing required peer", () => {
         },
       }),
     ).toBe(
-      "load failure: runner-failed audit toolchain-unavailable typescript found not installed, supported >=4.8.4 <7.0.0: typescript is a required peer of @hailstails/hone, so this install is incomplete; add a supported version to the devDependencies of the repository root and reinstall\n",
+      "load failure: runner-failed walker toolchain-unavailable typescript found not installed, supported >=4.8.4 <7.0.0: typescript is a required peer of @hailstails/hone, so this install is incomplete; add a supported version to the devDependencies of the repository root and reinstall\n",
     );
   });
 
@@ -319,7 +319,7 @@ describe("loadFailureText for a missing required peer", () => {
           },
         }),
       ).toBe(
-        `load failure: runner-failed audit toolchain-unavailable typescript found ${found}, supported >=4.8.4 <7.0.0: add a supported version to the devDependencies of the repository root\n`,
+        `load failure: runner-failed walker toolchain-unavailable typescript found ${found}, supported >=4.8.4 <7.0.0: add a supported version to the devDependencies of the repository root\n`,
       );
     },
   );

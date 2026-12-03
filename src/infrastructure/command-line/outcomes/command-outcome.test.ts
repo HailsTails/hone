@@ -45,7 +45,7 @@ describe("loadFailureOutcome", () => {
       }),
     ).toEqual({
       code: 2,
-      text: "load failure: runner-failed audit runner-invalid-output run rejected\n",
+      text: "load failure: runner-failed walker runner-invalid-output run rejected\n",
     });
   });
 });
@@ -80,7 +80,7 @@ describe("projectCommandOutcome", () => {
       projectCommandOutcome({
         result: { outcome: "failed", error: { kind: "runner-missing", mechanism: WALKER } },
       }),
-    ).toEqual({ code: 2, text: "load failure: runner-missing audit\n" });
+    ).toEqual({ code: 2, text: "load failure: runner-missing walker\n" });
   });
 });
 
