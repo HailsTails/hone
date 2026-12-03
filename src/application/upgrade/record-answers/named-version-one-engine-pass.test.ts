@@ -234,6 +234,12 @@ describe("createNamedVersionOneEnginePass", () => {
           catalogue: {
             ...CATALOGUE,
             symptoms: [{ ...LOOP_KEYWORD, ruleSet: ACME }],
+            clauses: [
+              {
+                clause: { ...CLAUSE, ruleSet: ACME },
+                sight: { kind: "one-symptom", symptom: TEAM_LOOP.symptom },
+              },
+            ],
             checks: [TEAM_LOOP],
           },
         },

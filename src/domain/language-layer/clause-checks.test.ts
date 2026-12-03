@@ -160,6 +160,20 @@ describe("createClauseChecks", () => {
     expect(clauseChecks).toEqual(new Map([["team/TM-1#no-tmp-files", [teamCheck]]]));
   });
 
+  it("holds every catalogue's checks of one clause together under its address", () => {
+    const team = { name: ruleSetNameOf("team") };
+    const teamCheck: Check = {
+      ...LOOP_KEYWORD_LOOPS,
+      symptom: { ruleSet: team, name: "loop-keyword" },
+    };
+
+    const clauseChecks = createClauseChecks({
+      catalogues: [{ checks: [LOOP_KEYWORD_LOOPS] }, { checks: [teamCheck] }],
+    });
+
+    expect(clauseChecks).toEqual(new Map([["CD-15#loops", [LOOP_KEYWORD_LOOPS, teamCheck]]]));
+  });
+
   it("holds the checks of every catalogue together, each under its own clause", () => {
     const team = { name: ruleSetNameOf("team") };
     const teamLoopsClause = { ...LOOPS_CLAUSE, ruleSet: team };
