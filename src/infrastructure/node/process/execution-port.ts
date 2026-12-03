@@ -234,11 +234,15 @@ const createStdio = (request: {
 
 const COMMAND_SHIM_SHELL_PLATFORM: NodeJS.Platform = "win32";
 
-const mapLaunchToShell = (request: {
+type ExecutionSpawnRoute = "through-shell" | "direct";
+
+const mapLaunchToSpawnRoute = (request: {
   readonly launch: ExecutionLaunch;
   readonly platform: NodeJS.Platform;
-}): boolean =>
-  request.launch === "command-shim" && request.platform === COMMAND_SHIM_SHELL_PLATFORM;
+}): ExecutionSpawnRoute =>
+  request.launch === "command-shim" && request.platform === COMMAND_SHIM_SHELL_PLATFORM
+    ? "through-shell"
+    : "direct";
 
 export const createExecutionSpawn =
   (options: {
@@ -258,7 +262,9 @@ export const createExecutionSpawn =
             env: request.environment,
             stdio: createStdio(request),
             windowsHide: true,
-            shell: mapLaunchToShell({ launch: request.launch, platform: options.platform }),
+            shell:
+              mapLaunchToSpawnRoute({ launch: request.launch, platform: options.platform }) ===
+              "through-shell",
             timeout: request.timeoutMilliseconds,
             killSignal: "SIGKILL",
             maxBuffer: request.maximumOutputBytes,
