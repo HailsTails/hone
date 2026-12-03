@@ -420,7 +420,7 @@ const carriedLocationAt = (request: {
       held: "carried",
       entry: {},
       lacks: [],
-      standing: "unjudged",
+      standing: { judgement: "unjudged", cause: "base-not-measured" },
     },
   },
 });
@@ -466,6 +466,7 @@ const EMPTY_REPORT: RunReport = {
   held: [],
   available: [],
   stale: [],
+  unjudged: [],
   forfeited: [],
   unrecorded: [],
   misnamed: [],
@@ -681,7 +682,7 @@ describe("namedRunReportOf, findings and records", () => {
     });
   });
 
-  it("reports an inline disable a record holds as held by that record, and the record as not stale", () => {
+  it("reports an inline disable a record holds as held by that record, and the record as not stale but unjudged for its base", () => {
     const location = carriedLocationAt({ file: FILE_A, index: 0 });
     const disable: BoundCheckException = {
       ruleSet: "hone",
@@ -708,7 +709,14 @@ describe("namedRunReportOf, findings and records", () => {
       value: {
         ...EMPTY_REPORT,
         held: [{ exception: { ...disable, mechanism: ESLINT }, by: [location] }],
-        carried: [{ place: location.place, lacks: [], standing: "unjudged" }],
+        unjudged: [{ placed: location, cause: "base-not-measured" }],
+        carried: [
+          {
+            place: location.place,
+            lacks: [],
+            standing: { judgement: "unjudged", cause: "base-not-measured" },
+          },
+        ],
       },
     });
   });
@@ -775,7 +783,7 @@ describe("namedRunReportOf, findings and records", () => {
     });
   });
 
-  it("does not call a record stale when the engine measuring its check was not in effect, since nothing was measured", () => {
+  it("calls a record unjudged for its file, not stale, when the engine measuring its check was not in effect, since nothing was measured", () => {
     const debt = debtAt({ file: FILE_A, index: 0 });
     expect(
       namedRunReportOf({
@@ -793,6 +801,7 @@ describe("namedRunReportOf, findings and records", () => {
       outcome: "ok",
       value: {
         ...EMPTY_REPORT,
+        unjudged: [{ placed: debt, cause: "file-not-measured" }],
         unmeasured: [
           {
             kind: "engine-not-run",
@@ -807,7 +816,7 @@ describe("namedRunReportOf, findings and records", () => {
     });
   });
 
-  it("does not call a record stale when a package slice is missing and the engine measured no file under a current root projection, and says the engine measured nothing", () => {
+  it("calls a record unjudged for its file, not stale, when a package slice is missing and the engine measured no file under a current root projection, and says the engine measured nothing", () => {
     const debt = debtAt({ file: FILE_A, index: 0 });
     const missingSlice: ChecksSliceProblem = {
       file: repoPathOf("packages/a/hone.eslint.mjs"),
@@ -824,6 +833,7 @@ describe("namedRunReportOf, findings and records", () => {
       outcome: "ok",
       value: {
         ...EMPTY_REPORT,
+        unjudged: [{ placed: debt, cause: "file-not-measured" }],
         unmeasured: [
           { kind: "engine-not-run", engine: ESLINT_ENGINE, projection: "measured-nothing" },
         ],
@@ -834,7 +844,7 @@ describe("namedRunReportOf, findings and records", () => {
     });
   });
 
-  it("does not call a record stale when the projection is out of date and the engine linted nothing, and says the engine measured nothing beside the out-of-date problem", () => {
+  it("calls a record unjudged for its file, not stale, when the projection is out of date and the engine linted nothing, and says the engine measured nothing beside the out-of-date problem", () => {
     const debt = debtAt({ file: FILE_A, index: 0 });
     expect(
       namedRunReportOf({
@@ -847,6 +857,7 @@ describe("namedRunReportOf, findings and records", () => {
       outcome: "ok",
       value: {
         ...EMPTY_REPORT,
+        unjudged: [{ placed: debt, cause: "file-not-measured" }],
         unmeasured: [
           { kind: "engine-not-run", engine: ESLINT_ENGINE, projection: "measured-nothing" },
         ],
@@ -935,7 +946,7 @@ describe("namedRunReportOf, findings and records", () => {
     });
   });
 
-  it("does not call a record stale when the engine measured other files but not its file", () => {
+  it("calls a record unjudged for its file, not stale, when the engine measured other files but not its file", () => {
     const debt = debtAt({ file: FILE_B, index: 0 });
     expect(
       namedRunReportOf({
@@ -949,7 +960,10 @@ describe("namedRunReportOf, findings and records", () => {
           },
         ],
       }),
-    ).toEqual({ outcome: "ok", value: EMPTY_REPORT });
+    ).toEqual({
+      outcome: "ok",
+      value: { ...EMPTY_REPORT, unjudged: [{ placed: debt, cause: "file-not-measured" }] },
+    });
   });
 
   it("reports debt on a file the change touched as forfeited, and the finding it held as unanswered", () => {
@@ -981,7 +995,7 @@ describe("namedRunReportOf, findings and records", () => {
         symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
         reach: WHOLE_SYMPTOM,
         file: FILE_B,
-        holding: { held: "carried", entry: {}, lacks: [], standing: "established" },
+        holding: { held: "carried", entry: {}, lacks: [], standing: { judgement: "established" } },
       },
     };
     const refused: RefusedRecord = {
@@ -1002,7 +1016,13 @@ describe("namedRunReportOf, findings and records", () => {
       outcome: "ok",
       value: {
         refused: [refused],
-        carried: [{ place: { file: DEBT_FILE, index: 3 }, lacks: [], standing: "established" }],
+        carried: [
+          {
+            place: { file: DEBT_FILE, index: 3 },
+            lacks: [],
+            standing: { judgement: "established" },
+          },
+        ],
       },
     });
   });
@@ -1078,7 +1098,7 @@ describe("namedRunReportOf, what the run could not measure", () => {
     });
   });
 
-  it("counts the carried records left to another run when forfeiture is left elsewhere and no base was measured", () => {
+  it("counts the carried records left to another run when forfeiture is left elsewhere and no base was measured, listing each both unjudged for its base and stale", () => {
     expect(
       namedRunReportOf({
         ...REQUEST,
@@ -1102,11 +1122,20 @@ describe("namedRunReportOf, what the run could not measure", () => {
             },
           },
         ],
+        unjudged: [
+          { placed: carriedLocationAt({ file: FILE_A, index: 0 }), cause: "base-not-measured" },
+        ],
         assessment: [
           { concern: "forfeiture", assessedBy: "elsewhere", debts: 0 },
           { concern: "carried-standing", assessedBy: "elsewhere", carried: 1 },
         ],
-        carried: [{ place: { file: LOCATION_FILE, index: 0 }, lacks: [], standing: "unjudged" }],
+        carried: [
+          {
+            place: { file: LOCATION_FILE, index: 0 },
+            lacks: [],
+            standing: { judgement: "unjudged", cause: "base-not-measured" },
+          },
+        ],
       },
     });
   });
@@ -1264,7 +1293,7 @@ it("counts a finding held only by the proposal and accepts one answered by landi
         held: "carried",
         entry: { reason: "A cast at the handoff" },
         lacks: [],
-        standing: "established",
+        standing: { judgement: "established" },
         binding: { binds: "check-and-file" },
       },
     },

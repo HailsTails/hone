@@ -346,7 +346,7 @@ describe("throws in production", () => {
             held: "carried",
             entry: { reason: "The caller expects exceptions." },
             lacks: ["case", "owes", "whyChain"],
-            standing: "established",
+            standing: { judgement: "established" },
             binding: { binds: "check-and-file" },
           },
         },

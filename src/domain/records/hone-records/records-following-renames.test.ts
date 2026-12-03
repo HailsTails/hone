@@ -168,7 +168,7 @@ describe("recordsFollowingRenames, an authorised location bound to an outside pa
       },
       entry: { reason: "zod stays here." },
       lacks: ["case", "owes", "whyChain"],
-      standing: "unjudged",
+      standing: { judgement: "unjudged", cause: "base-not-measured" },
     };
     const located: PlacedRecord = {
       place,

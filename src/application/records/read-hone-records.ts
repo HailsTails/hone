@@ -26,7 +26,7 @@ const recordsAtBaseOf = (request: {
   }
   const atBase = request.source.readAt({ revision: request.baseRevision });
   if (atBase.outcome === "ok") {
-    return { outcome: "ok", value: { measured: "yes", documents: atBase.value } };
+    return { outcome: "ok", value: { measured: "yes", ...atBase.value } };
   }
   return atBase.error.kind === "git-failed"
     ? {

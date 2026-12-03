@@ -7,36 +7,46 @@ import type { SymptomCatalogue } from "../../domain/language-layer/symptom-catal
 import {
   createBaseEntryStanding,
   mapStandingsToHeldDocuments,
+  mapStandingsToUnmappedEntries,
 } from "../../domain/records/upgrade/base-standing-documents.ts";
 import type { RecordInput } from "../../domain/records/upgrade/records-mapping.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { repoPathSchema } from "../hone-records-folder/repo-path.ts";
-import { carriedDebtDocumentsAtBaseOf } from "./carried-debt-at-base.ts";
+import { createCarriedDebtAtBase } from "./carried-debt-at-base.ts";
 import { clauseAddressSchema } from "./clause-address.ts";
 import {
   type BaseEntry,
   type VersionOneEntries,
+  type VersionOneEntry,
   versionOneEntriesOf,
 } from "./version-one-entries.ts";
 
-const createLocationInput = (request: { readonly base: BaseEntry }): readonly RecordInput[] => {
+type LocationInput = Extract<RecordInput, { readonly kind: "authorised-location" }>;
+
+type LocationEntry =
+  | { readonly location: "none" }
+  | { readonly location: "input"; readonly input: LocationInput }
+  | { readonly location: "unreadable"; readonly entry: VersionOneEntry };
+
+const createLocationEntry = (request: { readonly base: BaseEntry }): LocationEntry => {
   const { entry, carried } = request.base;
   if (entry.kind !== "authorised-location") {
-    return [];
+    return { location: "none" };
   }
   const clause = clauseAddressSchema.safeParse(entry.clause);
   const file = repoPathSchema.safeParse(entry.file);
   return clause.success && file.success
-    ? [
-        {
+    ? {
+        location: "input",
+        input: {
           kind: "authorised-location",
           record: { clause: clause.data, file: file.data },
           entry: carried,
           answer: { reach: "whole-clause" },
         },
-      ]
-    : [];
+      }
+    : { location: "unreadable", entry: carried };
 };
 
 export const baseStandingRecordsSource = (request: {
@@ -62,23 +72,36 @@ export const baseStandingRecordsSource = (request: {
     const content = createRuleContent({
       catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: request.catalogue }],
     });
-    const standings = entries.value
-      .flatMap((each) => createLocationInput({ base: each }))
+    const locations = entries.value.map((each) => createLocationEntry({ base: each }));
+    const standings = locations
+      .flatMap((each) => (each.location === "input" ? [each.input] : []))
       .map((input) =>
         createBaseEntryStanding({ selection: selection.value, input, clauseChecks, content }),
       );
-    const heldAtBase = new Set(base.value.map(({ file }) => file));
+    const debt = createCarriedDebtAtBase({
+      entries: entries.value.map(({ carried }) => carried),
+      clauseChecks,
+    });
+    const heldAtBase = new Set(base.value.documents.map(({ file }) => file));
     const absentAtBase = [
       ...mapStandingsToHeldDocuments({ standings }).map(({ file, version, records }) => ({
         file,
         document: { version, records },
       })),
-      ...carriedDebtDocumentsAtBaseOf({
-        entries: entries.value.map(({ carried }) => carried),
-        clauseChecks,
-      }),
+      ...debt.documents,
     ].filter(({ file }) => !heldAtBase.has(file));
-    return { outcome: "ok", value: [...base.value, ...absentAtBase] };
+    return {
+      outcome: "ok",
+      value: {
+        documents: [...base.value.documents, ...absentAtBase],
+        unmapped: [
+          ...base.value.unmapped,
+          ...locations.flatMap((each) => (each.location === "unreadable" ? [each.entry] : [])),
+          ...mapStandingsToUnmappedEntries({ standings }),
+          ...debt.unmapped,
+        ],
+      },
+    };
   },
 });
 

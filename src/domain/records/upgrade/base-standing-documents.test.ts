@@ -6,8 +6,13 @@ import { repoPathOf } from "../../repository/repo-path-of.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
 import { clauseIdOf } from "../../rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../rule-set/discipline-id-of.ts";
+import { ruleSetNameOf } from "../../rule-set/rule-set-name-of.ts";
 import type { ConsumerSelectionFile } from "../../settings/selection/selection-file.ts";
-import { createBaseEntryStanding, mapStandingsToHeldDocuments } from "./base-standing-documents.ts";
+import {
+  createBaseEntryStanding,
+  mapStandingsToHeldDocuments,
+  mapStandingsToUnmappedEntries,
+} from "./base-standing-documents.ts";
 
 const NO_CONTENT = { symptoms: [], checks: [], recipes: [], cases: [], namedBans: [] };
 
@@ -178,7 +183,7 @@ describe("createBaseEntryStanding", () => {
     });
   });
 
-  it("holds no record that needs a party at a base whose confinedPackages is not a list of names", () => {
+  it("keeps an entry whose records all need a party as not held at a base whose confinedPackages is not a list of names", () => {
     const standing = createBaseEntryStanding({
       selection: {
         presence: "present-in-base",
@@ -201,7 +206,7 @@ describe("createBaseEntryStanding", () => {
       }),
     });
 
-    expect(standing).toEqual({ standing: "held-without-parties-at-base", documents: [] });
+    expect(standing).toEqual({ standing: "not-held-at-base", entry: IMPORT_ENTRY });
   });
 
   it("holds no record that needs a party at a base whose disciplines.json is unreadable, keeping the records that need none", () => {
@@ -277,7 +282,90 @@ describe("createBaseEntryStanding", () => {
     });
   });
 
-  it("holds nothing at the base for an authorised location the records mapping refuses", () => {
+  it("holds an authorised location on a team rule set's check as its record in the team's records folder", () => {
+    const ui = { name: ruleSetNameOf("ui") };
+    const clientScripts = {
+      ruleSet: ui,
+      discipline: disciplineIdOf("UI-15"),
+      clause: clauseIdOf("client-scripts"),
+    };
+    const inlineScript: Symptom = {
+      ruleSet: ui,
+      name: "inline-script",
+      title: "Inline script",
+      seen: "A script written into the page.",
+      mayIndicate: [],
+      breachUsuallySits: "in the page",
+      recipes: [],
+      correctUses: [],
+    };
+    const scriptTags: Check = {
+      name: "script-tags",
+      symptom: { ruleSet: ui, name: "inline-script" },
+      page: "inline-script/script-tags.md",
+      clause: clientScripts,
+      engines: [{ name: "walker" }],
+      forms: [],
+      findingSpecifics: [],
+    };
+    const entry = {
+      kind: "authorised-location",
+      clause: "ui/UI-15#client-scripts",
+      file: "src/page.ts",
+    };
+
+    const standing = createBaseEntryStanding({
+      selection: { presence: "absent-from-base" },
+      input: {
+        kind: "authorised-location",
+        record: { clause: clientScripts, file: repoPathOf("src/page.ts") },
+        entry,
+        answer: { reach: "whole-clause" },
+      },
+      clauseChecks: new Map([["ui/UI-15#client-scripts", [scriptTags]]]),
+      content: createRuleContent({
+        catalogues: [{ ruleSet: ui, catalogue: { ...NO_CONTENT, symptoms: [inlineScript] } }],
+      }),
+    });
+
+    expect(standing).toEqual({
+      standing: "held-at-base",
+      documents: [
+        {
+          file: "hone-records/ui/authorised-locations/inline-script.json",
+          version: 2,
+          records: [{ answers: "inline-script#script-tags", file: "src/page.ts", carried: entry }],
+        },
+      ],
+    });
+  });
+
+  it("holds nothing for an entry on a rule set not in effect for the run, keeping it only as its entry", () => {
+    const entry = { kind: "authorised-location", clause: "gone/GONE-1#old", file: "src/a.ts" };
+
+    const standing = createBaseEntryStanding({
+      selection: { presence: "absent-from-base" },
+      input: {
+        kind: "authorised-location",
+        record: {
+          clause: {
+            ruleSet: { name: ruleSetNameOf("gone") },
+            discipline: disciplineIdOf("GONE-1"),
+            clause: clauseIdOf("old"),
+          },
+          file: repoPathOf("src/a.ts"),
+        },
+        entry,
+        answer: { reach: "whole-clause" },
+      },
+      clauseChecks: new Map(),
+      content: createRuleContent({ catalogues: [] }),
+    });
+
+    expect(standing).toEqual({ standing: "not-held-at-base", entry });
+  });
+
+  it("keeps an authorised location the records mapping refuses as not held, naming its entry", () => {
     const standing = createBaseEntryStanding({
       selection: { presence: "absent-from-base" },
       input: {
@@ -297,7 +385,10 @@ describe("createBaseEntryStanding", () => {
       content: createRuleContent({ catalogues: [] }),
     });
 
-    expect(standing).toEqual({ standing: "not-held-at-base" });
+    expect(standing).toEqual({
+      standing: "not-held-at-base",
+      entry: { kind: "authorised-location", clause: "CD-15#loops" },
+    });
   });
 });
 
@@ -324,7 +415,7 @@ describe("mapStandingsToHeldDocuments", () => {
             },
           ],
         },
-        { standing: "not-held-at-base" },
+        { standing: "not-held-at-base", entry: { kind: "authorised-location" } },
         {
           standing: "held-without-parties-at-base",
           documents: [
@@ -353,5 +444,32 @@ describe("mapStandingsToHeldDocuments", () => {
         records: [{ answers: "rebinding#test-body", file: "src/a.ts", carried: rebinding }],
       },
     ]);
+  });
+});
+
+describe("mapStandingsToUnmappedEntries", () => {
+  it("gives the entry of each standing not held at base, in the order held, and nothing of the held ones", () => {
+    const loops = { kind: "authorised-location", clause: "CD-15#loops", file: "src/a.ts" };
+    const unknown = { kind: "authorised-location", clause: "CD-99#unknown", file: "src/a.ts" };
+    const gone = { kind: "authorised-location", clause: "gone/GONE-1#old", file: "src/b.ts" };
+
+    const entries = mapStandingsToUnmappedEntries({
+      standings: [
+        { standing: "not-held-at-base", entry: unknown },
+        {
+          standing: "held-at-base",
+          documents: [
+            {
+              file: repoPathOf("hone-records/authorised-locations/loop-keyword.json"),
+              version: 2,
+              records: [{ answers: "loop-keyword#loops", file: "src/a.ts", carried: loops }],
+            },
+          ],
+        },
+        { standing: "not-held-at-base", entry: gone },
+      ],
+    });
+
+    expect(entries).toEqual([unknown, gone]);
   });
 });

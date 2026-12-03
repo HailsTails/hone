@@ -123,10 +123,11 @@ describe("readHoneRecords", () => {
     });
   });
 
-  it("judges carried records against the records the base revision holds", () => {
+  it("judges carried records against the records the base revision holds and the entries it could not map", () => {
+    const unmapped = [{ kind: "file-carve-out", clause: "CD-99#unknown", file: "src/a.ts" }];
     const readAt = vi
       .fn<RecordsSource["readAt"]>()
-      .mockReturnValue({ outcome: "ok", value: DOCUMENTS });
+      .mockReturnValue({ outcome: "ok", value: { documents: DOCUMENTS, unmapped } });
     const recordsReader = readerGiving({ outcome: "ok", value: READING });
     const reading = readHoneRecords({
       recordsReader,
@@ -149,7 +150,7 @@ describe("readHoneRecords", () => {
           {
             documents: DOCUMENTS,
             catalogue: CATALOGUE,
-            base: { measured: "yes", documents: DOCUMENTS },
+            base: { measured: "yes", documents: DOCUMENTS, unmapped },
           },
         ],
       ],

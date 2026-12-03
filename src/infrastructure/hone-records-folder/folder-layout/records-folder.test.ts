@@ -314,16 +314,19 @@ describe("createRecordsFolder, readAt", () => {
     }).toEqual({
       read: {
         outcome: "ok",
-        value: [
-          {
-            file: "hone-records/acme/debt/console-output.json",
-            document: { version: 2, records: [{ answers: "claimed-type", file: "src/a.ts" }] },
-          },
-          {
-            file: "hone-records/debt/claimed-type.json",
-            document: { version: 2, records: [{ answers: "claimed-type", file: "src/a.ts" }] },
-          },
-        ],
+        value: {
+          documents: [
+            {
+              file: "hone-records/acme/debt/console-output.json",
+              document: { version: 2, records: [{ answers: "claimed-type", file: "src/a.ts" }] },
+            },
+            {
+              file: "hone-records/debt/claimed-type.json",
+              document: { version: 2, records: [{ answers: "claimed-type", file: "src/a.ts" }] },
+            },
+          ],
+          unmapped: [],
+        },
       },
       asked: [
         [

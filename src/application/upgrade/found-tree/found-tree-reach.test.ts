@@ -250,7 +250,7 @@ const FOUND_RECORDS_SOURCE: RecordsSource = {
   read: vi.fn<RecordsSource["read"]>(),
   readAt: vi
     .fn<RecordsSource["readAt"]>()
-    .mockReturnValue({ outcome: "ok", value: [AUTHORISED_DOCUMENT] }),
+    .mockReturnValue({ outcome: "ok", value: { documents: [AUTHORISED_DOCUMENT], unmapped: [] } }),
 };
 
 describe("foundTreeRunReachOf", () => {
@@ -332,7 +332,7 @@ describe("foundTreeRunReachOf", () => {
       askedRecords: vi.mocked(underlyingSource.readAt).mock.calls,
       askedEntries: vi.mocked(underlyingExceptions.readAt).mock.calls,
     }).toEqual({
-      recordsAtBase: { outcome: "ok", value: [AUTHORISED_DOCUMENT] },
+      recordsAtBase: { outcome: "ok", value: { documents: [AUTHORISED_DOCUMENT], unmapped: [] } },
       handedOver: { recordsSourceOf, entriesAtBase: { outcome: "ok", value: [ENTRY] } },
       askedRecords: [],
       askedEntries: [],

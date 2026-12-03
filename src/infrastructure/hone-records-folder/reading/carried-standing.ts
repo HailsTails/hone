@@ -9,8 +9,10 @@ import { sameJsonValue } from "../../../domain/settings/json-values/json-kind.ts
 import type { ReadonlyJsonValue } from "../../../domain/settings/json-values/json-value.ts";
 import { recordsDocumentSchema } from "../records-wire.ts";
 
-const entriesAtBaseOf = (request: {
-  readonly base: Extract<RecordsAtBase, { readonly measured: "yes" }>;
+type MeasuredBase = Extract<RecordsAtBase, { readonly measured: "yes" }>;
+
+const readEntriesAtBase = (request: {
+  readonly base: MeasuredBase;
   readonly file: RepoPath;
 }): readonly ReadonlyJsonValue[] =>
   request.base.documents
@@ -20,17 +22,36 @@ const entriesAtBaseOf = (request: {
       return parsed.success ? parsed.data.records : [];
     });
 
-export const carriedStandingOf = (request: {
+const holdsSame = (request: {
+  readonly values: readonly ReadonlyJsonValue[];
+  readonly value: ReadonlyJsonValue;
+}): boolean =>
+  request.values.some((each) => sameJsonValue({ left: request.value, right: each }) === "same");
+
+const claimsUnmappedEntry = (request: {
+  readonly base: MeasuredBase;
+  readonly file: RepoPath;
+  readonly carried: ReadonlyJsonValue;
+}): boolean =>
+  !request.base.documents.some((document) => document.file === request.file) &&
+  holdsSame({ values: request.base.unmapped, value: request.carried });
+
+export const createCarriedStanding = (request: {
   readonly base: RecordsAtBase;
   readonly file: RepoPath;
   readonly entry: ReadonlyJsonValue;
+  readonly carried: ReadonlyJsonValue;
 }): Result<CarriedStanding, readonly RecordRefusal[]> => {
-  if (request.base.measured === "no") {
-    return { outcome: "ok", value: "unjudged" };
+  const { base } = request;
+  if (base.measured === "no") {
+    return { outcome: "ok", value: { judgement: "unjudged", cause: "base-not-measured" } };
   }
-  return entriesAtBaseOf({ base: request.base, file: request.file }).some(
-    (atBase) => sameJsonValue({ left: request.entry, right: atBase }) === "same",
-  )
-    ? { outcome: "ok", value: "established" }
+  if (
+    holdsSame({ values: readEntriesAtBase({ base, file: request.file }), value: request.entry })
+  ) {
+    return { outcome: "ok", value: { judgement: "established" } };
+  }
+  return claimsUnmappedEntry({ base, file: request.file, carried: request.carried })
+    ? { outcome: "ok", value: { judgement: "unjudged", cause: "base-entry-unmapped" } }
     : { outcome: "failed", error: [{ kind: "carried-changed-since-base" }] };
 };

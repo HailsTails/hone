@@ -410,7 +410,7 @@ const NOTED_TEST_BODY_LOCATION: PlacedRecord = {
       held: "carried",
       entry: {},
       lacks: ["case", "owes", "whyChain"],
-      standing: "unjudged",
+      standing: { judgement: "unjudged", cause: "base-not-measured" },
     },
   },
 };
@@ -764,7 +764,7 @@ describe("answeredLine", () => {
           held: "carried",
           entry: {},
           lacks: ["case", "owes", "whyChain"],
-          standing: "unjudged",
+          standing: { judgement: "unjudged", cause: "base-not-measured" },
         },
       },
     };
@@ -821,7 +821,7 @@ describe("heldLine", () => {
           held: "carried",
           entry: {},
           lacks: ["case", "owes", "whyChain"],
-          standing: "unjudged",
+          standing: { judgement: "unjudged", cause: "base-not-measured" },
         },
       },
     };
@@ -863,7 +863,7 @@ describe("heldLine", () => {
           held: "carried",
           entry: {},
           lacks: ["case", "owes", "whyChain"],
-          standing: "unjudged",
+          standing: { judgement: "unjudged", cause: "base-not-measured" },
         },
       },
     };

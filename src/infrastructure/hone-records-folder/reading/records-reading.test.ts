@@ -391,6 +391,7 @@ describe("readRecords", () => {
         namedBans: [],
         base: {
           measured: "yes",
+          unmapped: [],
           documents: [
             {
               file: DEBT_FILE,
@@ -656,7 +657,7 @@ describe("readRecords", () => {
                 held: "carried",
                 entry: { kind: "authorised-location" },
                 lacks: ["case", "owes", "whyChain"],
-                standing: "unjudged",
+                standing: { judgement: "unjudged", cause: "base-not-measured" },
               },
             },
           },
@@ -766,7 +767,7 @@ describe("readRecords", () => {
             held: "carried",
             entry: {},
             lacks: [],
-            standing: "unjudged",
+            standing: { judgement: "unjudged", cause: "base-not-measured" },
           },
         },
         right: {
@@ -782,7 +783,7 @@ describe("readRecords", () => {
             held: "carried",
             entry: {},
             lacks: [],
-            standing: "unjudged",
+            standing: { judgement: "unjudged", cause: "base-not-measured" },
           },
         },
       }),
@@ -805,7 +806,7 @@ describe("readRecords", () => {
             held: "carried",
             entry: {},
             lacks: [],
-            standing: "unjudged",
+            standing: { judgement: "unjudged", cause: "base-not-measured" },
           },
         },
         right: {
@@ -821,7 +822,7 @@ describe("readRecords", () => {
             held: "carried",
             entry: {},
             lacks: [],
-            standing: "unjudged",
+            standing: { judgement: "unjudged", cause: "base-not-measured" },
           },
         },
       }),
@@ -874,7 +875,7 @@ describe("readRecords", () => {
       },
       entry: { kind: "authorised-location" },
       lacks: ["case", "owes", "whyChain"],
-      standing: "unjudged",
+      standing: { judgement: "unjudged", cause: "base-not-measured" },
     },
   };
 
@@ -1211,7 +1212,7 @@ it("keeps readable landing records and marks incomplete evidence when a landing 
 
   const read = readRecords({
     documents: [],
-    base: { measured: "yes", documents },
+    base: { measured: "yes", documents, unmapped: [] },
     symptoms: [CLAIMED_TYPE],
     checks: [CAST_CHECK],
     recipes: [],

@@ -6,6 +6,7 @@ import type {
   HeldException,
   PaidDebt,
   StaleRecord,
+  UnjudgedRecord,
 } from "../records/answering/answering.ts";
 import type {
   CarriedListing,
@@ -106,6 +107,7 @@ export type RunReportSections = {
   readonly held: readonly HeldException[];
   readonly available: readonly Check[];
   readonly stale: readonly StaleEntry[];
+  readonly unjudged: readonly UnjudgedRecord[];
   readonly forfeited: readonly PlacedRecord[];
   readonly unrecorded: readonly AttributedCheckException[];
   readonly misnamed: readonly MisnamedRuleId[];

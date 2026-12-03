@@ -163,6 +163,7 @@ const reportAfterAnswering = (
       ...answering.stale.map((record): StaleEntry => ({ kind: "record", record })),
       ...request.unmatchedExcludes.map((exclude): StaleEntry => ({ kind: "exclude", exclude })),
     ],
+    unjudged: answering.unjudged,
     forfeited: answering.forfeited,
     unrecorded: answering.unrecorded,
     misnamed: runs.flatMap((run) => run.misnamedRuleIds),

@@ -159,7 +159,7 @@ describe("carriedListingOf", () => {
             held: "carried",
             entry: { kind: "authorised-location" },
             lacks: ["case", "owes", "whyChain"],
-            standing: "established",
+            standing: { judgement: "established" },
           },
         },
       },
@@ -170,7 +170,12 @@ describe("carriedListingOf", () => {
           symptom: claimedType,
           reach: { reaches: "whole-symptom" },
           file: adapter,
-          holding: { held: "carried", entry: {}, lacks: [], standing: "unjudged" },
+          holding: {
+            held: "carried",
+            entry: {},
+            lacks: [],
+            standing: { judgement: "unjudged", cause: "base-not-measured" },
+          },
         },
       },
       {
@@ -200,9 +205,13 @@ describe("carriedListingOf", () => {
       {
         place: { file: authorisedFile, index: 0 },
         lacks: ["case", "owes", "whyChain"],
-        standing: "established",
+        standing: { judgement: "established" },
       },
-      { place: { file: debtFile, index: 0 }, lacks: [], standing: "unjudged" },
+      {
+        place: { file: debtFile, index: 0 },
+        lacks: [],
+        standing: { judgement: "unjudged", cause: "base-not-measured" },
+      },
     ]);
   });
 });

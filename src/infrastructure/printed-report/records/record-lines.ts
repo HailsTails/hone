@@ -93,17 +93,31 @@ const reachedText = (request: {
   }
 };
 
-const subjectOf = (request: { readonly record: HoneRecord }): string => {
+export const recordAddressText = (request: { readonly record: HoneRecord }): string => {
   const { record } = request;
   switch (record.kind) {
     case "debt":
-      return `${reachedText(record)} ${record.kind} ${record.file}`;
     case "authorised-location":
-      return `${reachedText(record)} ${record.kind} ${record.file}${bindingText(record.holding)}`;
+      return reachedText(record);
     case "deviation":
-      return `${record.recipe.name} ${record.kind} ${record.file}`;
+      return record.recipe.name;
     case "dependency-record":
-      return `${record.dependency} ${record.kind}`;
+      return record.dependency;
+  }
+};
+
+const subjectOf = (request: { readonly record: HoneRecord }): string => {
+  const { record } = request;
+  const address = recordAddressText(request);
+  switch (record.kind) {
+    case "debt":
+      return `${address} ${record.kind} ${record.file}`;
+    case "authorised-location":
+      return `${address} ${record.kind} ${record.file}${bindingText(record.holding)}`;
+    case "deviation":
+      return `${address} ${record.kind} ${record.file}`;
+    case "dependency-record":
+      return `${address} ${record.kind}`;
   }
 };
 
@@ -189,5 +203,5 @@ export const refusedLines = (request: { readonly refused: RefusedRecord }): read
 export const carriedLine = (request: { readonly listing: CarriedListing }): string => {
   const lacks =
     request.listing.lacks.length === 0 ? "" : ` lacks ${request.listing.lacks.join(", ")}`;
-  return `${recordPlaceText(request.listing)} ${request.listing.standing}${lacks}`;
+  return `${recordPlaceText(request.listing)} ${request.listing.standing.judgement}${lacks}`;
 };

@@ -23,6 +23,7 @@ import {
 import { misnamedLine } from "./misnamed-lines.ts";
 import { forfeitedLine, type PruneCommand, paidLine, staleLine } from "./records/debt-lines.ts";
 import { carriedLine, recordNoteLine, refusedLines } from "./records/record-lines.ts";
+import { mapUnjudgedToLines } from "./records/unjudged-lines.ts";
 import {
   assessmentLine,
   projectionProblemLine,
@@ -75,6 +76,7 @@ const SECTION_LINES: Readonly<Record<RunSectionName, SectionLines>> = {
         ? staleLine({ stale: stale.record, pruneCommand: request.pruneCommand })
         : mapStaleExcludeToLine({ exclude: stale.exclude, pruneCommand: request.pruneCommand }),
     ),
+  unjudged: (request) => mapUnjudgedToLines({ unjudged: request.report.unjudged }),
   forfeited: (request) =>
     request.report.forfeited.map((placed) =>
       forfeitedLine({ placed, pruneCommand: request.pruneCommand }),

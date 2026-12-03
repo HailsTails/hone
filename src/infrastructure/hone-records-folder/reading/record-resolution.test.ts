@@ -589,7 +589,7 @@ describe("recordOf, authorised locations", () => {
           held: "carried",
           entry: CARRIED_ENTRY,
           lacks: ["case", "owes", "whyChain"],
-          standing: "unjudged",
+          standing: { judgement: "unjudged", cause: "base-not-measured" },
         },
       },
     });
@@ -952,7 +952,7 @@ describe("recordOf, a record naming one check of its symptom", () => {
           held: "carried",
           entry: CARRIED_ENTRY,
           lacks: ["case", "owes", "whyChain"],
-          standing: "unjudged",
+          standing: { judgement: "unjudged", cause: "base-not-measured" },
         },
       },
     });
@@ -1043,7 +1043,7 @@ describe("recordOf, a record naming one check of its symptom", () => {
           held: "carried",
           entry: CARRIED_ENTRY,
           lacks: ["case", "owes", "whyChain"],
-          standing: "unjudged",
+          standing: { judgement: "unjudged", cause: "base-not-measured" },
         },
       },
     });
@@ -1177,7 +1177,7 @@ describe("recordOf, carried records", () => {
           held: "carried",
           entry: CARRIED_ENTRY,
           lacks: ["case", "owes", "whyChain"],
-          standing: "unjudged",
+          standing: { judgement: "unjudged", cause: "base-not-measured" },
         },
       },
     });
@@ -1193,6 +1193,7 @@ describe("recordOf, carried records", () => {
         namedBans: [],
         base: {
           measured: "yes",
+          unmapped: [],
           documents: [
             {
               file: AUTHORISED_FILE,
@@ -1222,7 +1223,7 @@ describe("recordOf, carried records", () => {
           held: "carried",
           entry: CARRIED_ENTRY,
           lacks: ["case", "owes", "whyChain"],
-          standing: "established",
+          standing: { judgement: "established" },
         },
       },
     });
@@ -1238,6 +1239,7 @@ describe("recordOf, carried records", () => {
         namedBans: [],
         base: {
           measured: "yes",
+          unmapped: [],
           documents: [
             {
               file: AUTHORISED_FILE,
@@ -1253,6 +1255,84 @@ describe("recordOf, carried records", () => {
         },
       }),
     ).toEqual({ outcome: "failed", error: [{ kind: "carried-changed-since-base" }] });
+  });
+
+  it("leaves a carried authorised location unjudged when the entry it carries is one the base could not map", () => {
+    const record = recordOf({
+      symptoms: [CLAIMED_TYPE],
+      checks: [CAST_CHECK],
+      recipes: [],
+      cases: [],
+      namedBans: [],
+      base: { measured: "yes", documents: [], unmapped: [CARRIED_ENTRY] },
+      file: AUTHORISED_FILE,
+      filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
+      entry: CARRIED_AUTHORISED_LOCATION,
+    });
+
+    expect(record).toEqual({
+      outcome: "ok",
+      value: {
+        kind: "authorised-location",
+        symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
+        reach: {
+          reaches: "one-check",
+          check: {
+            name: "cast-expressions",
+            symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
+          },
+        },
+        file: "src/adapters/stripe-webhook.ts",
+        holding: {
+          binding: { binds: "check-and-file" },
+          held: "carried",
+          entry: CARRIED_ENTRY,
+          lacks: ["case", "owes", "whyChain"],
+          standing: { judgement: "unjudged", cause: "base-entry-unmapped" },
+        },
+      },
+    });
+  });
+
+  it("leaves a carried debt record unjudged when the entry it carries is one the base could not map", () => {
+    const entry = {
+      kind: "file-carve-out",
+      clause: "CD-27#test-body-logic",
+      file: "src/orders/charge-order.test.ts",
+      provenance: { kind: "inherited-debt", source: "legacy.json", decision: "#3" },
+    };
+
+    const record = recordOf({
+      symptoms: [TEXT_PAST_ITS_READER],
+      checks: [],
+      recipes: [],
+      cases: [],
+      namedBans: [],
+      base: { measured: "yes", documents: [], unmapped: [entry] },
+      file: DEBT_FILE,
+      filedUnder: { kind: "debt", ruleSet: TOOL_RULE_SET },
+      entry: {
+        answers: "text-past-its-reader",
+        file: "src/orders/charge-order.test.ts",
+        carried: entry,
+      },
+    });
+
+    expect(record).toEqual({
+      outcome: "ok",
+      value: {
+        kind: "debt",
+        symptom: { ruleSet: TOOL_RULE_SET, name: "text-past-its-reader" },
+        reach: WHOLE_SYMPTOM,
+        file: "src/orders/charge-order.test.ts",
+        holding: {
+          held: "carried",
+          entry,
+          lacks: [],
+          standing: { judgement: "unjudged", cause: "base-entry-unmapped" },
+        },
+      },
+    });
   });
 
   it("holds a carried debt record as lacking nothing", () => {
@@ -1285,7 +1365,12 @@ describe("recordOf, carried records", () => {
         symptom: { ruleSet: TOOL_RULE_SET, name: "text-past-its-reader" },
         reach: WHOLE_SYMPTOM,
         file: "src/orders/charge-order.test.ts",
-        holding: { held: "carried", entry, lacks: [], standing: "unjudged" },
+        holding: {
+          held: "carried",
+          entry,
+          lacks: [],
+          standing: { judgement: "unjudged", cause: "base-not-measured" },
+        },
       },
     });
   });
@@ -1407,7 +1492,7 @@ describe("recordOf, an authorised location's outside party", () => {
           held: "carried",
           entry: CARRIED_ENTRY,
           lacks: ["case", "owes", "whyChain"],
-          standing: "unjudged",
+          standing: { judgement: "unjudged", cause: "base-not-measured" },
         },
       },
     });

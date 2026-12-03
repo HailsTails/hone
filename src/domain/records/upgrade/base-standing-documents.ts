@@ -5,6 +5,7 @@ import { codePointOrder } from "../code-point-order.ts";
 import { RECORDS_VERSION } from "../hone-records/records-layout.ts";
 import {
   type AuthorisationContent,
+  type CarriedEntry,
   mappedRecords,
   type MappedRecordsDocument,
   type RecordInput,
@@ -18,7 +19,7 @@ export type BaseSelection =
 
 export type BaseEntryRequest = {
   readonly selection: BaseSelection;
-  readonly input: RecordInput;
+  readonly input: Extract<RecordInput, { readonly kind: "authorised-location" }>;
   readonly clauseChecks: ClauseChecks;
   readonly content: AuthorisationContent;
 };
@@ -29,7 +30,7 @@ export type BaseEntryStanding =
       readonly standing: "held-without-parties-at-base";
       readonly documents: readonly MappedRecordsDocument[];
     }
-  | { readonly standing: "not-held-at-base" };
+  | { readonly standing: "not-held-at-base"; readonly entry: CarriedEntry };
 
 type ConfinedAtBase =
   | Extract<ConfinedPackages, { readonly confined: "listed" }>
@@ -69,16 +70,23 @@ export const createBaseEntryStanding = (request: BaseEntryRequest): BaseEntrySta
     content: request.content,
     confinedOutsideDependencies: confined.confined === "listed" ? confined.packages : [],
   });
+  const notHeld: BaseEntryStanding = { standing: "not-held-at-base", entry: request.input.entry };
   if (mapped.outcome === "failed") {
-    return { standing: "not-held-at-base" };
+    return notHeld;
   }
-  return confined.confined === "listed"
-    ? { standing: "held-at-base", documents: mapped.value.documents }
-    : {
-        standing: "held-without-parties-at-base",
-        documents: mapDocumentsToPartyless({ documents: mapped.value.documents }),
-      };
+  if (confined.confined === "listed") {
+    return { standing: "held-at-base", documents: mapped.value.documents };
+  }
+  const partyless = mapDocumentsToPartyless({ documents: mapped.value.documents });
+  return partyless.length === 0
+    ? notHeld
+    : { standing: "held-without-parties-at-base", documents: partyless };
 };
+
+export const mapStandingsToUnmappedEntries = (request: {
+  readonly standings: readonly BaseEntryStanding[];
+}): readonly CarriedEntry[] =>
+  request.standings.flatMap((each) => (each.standing === "not-held-at-base" ? [each.entry] : []));
 
 export const mapStandingsToHeldDocuments = (request: {
   readonly standings: readonly BaseEntryStanding[];

@@ -36,6 +36,7 @@ import {
   type RaisedFinding,
   type StaleReason,
   type StaleRecord,
+  type UnjudgedRecord,
 } from "./answering.ts";
 
 const CAUSAL_WHY_CHAIN: WhyChain = {
@@ -355,7 +356,7 @@ const CARRIED_CLASS_IN_A: PlacedRecord = {
       held: "carried",
       entry: { reason: "The parser's class is wrapped here." },
       lacks: ["case", "owes", "whyChain"],
-      standing: "unjudged",
+      standing: { judgement: "unjudged", cause: "base-not-measured" },
     },
   },
 };
@@ -369,7 +370,7 @@ const ESTABLISHED_CLASS_IN_A: PlacedRecord = {
       held: "carried",
       entry: { reason: "The parser's class is wrapped here." },
       lacks: ["case", "owes", "whyChain"],
-      standing: "established",
+      standing: { judgement: "established" },
     },
   },
 };
@@ -415,7 +416,7 @@ const LOCATED_UUID_IN_IDS: PlacedRecord = {
       held: "carried",
       entry: { reason: "uuid stays here." },
       lacks: ["case", "owes", "whyChain"],
-      standing: "established",
+      standing: { judgement: "established" },
     },
   },
 };
@@ -495,6 +496,7 @@ const NOTHING_ANSWERED = {
   answered: [],
   held: [],
   stale: [],
+  unjudged: [],
   forfeited: [],
   paid: [],
   unrecorded: [],
@@ -545,13 +547,16 @@ describe("answerFindings, symptom not held", () => {
 });
 
 describe("answerFindings, answer", () => {
-  it.each([
-    { placed: DEBT_ON_CLASS_IN_A },
-    { placed: LOCATED_CLASS_IN_A },
-    { placed: CARRIED_CLASS_IN_A },
+  it.each<{ readonly placed: PlacedRecord; readonly unjudged: readonly UnjudgedRecord[] }>([
+    { placed: DEBT_ON_CLASS_IN_A, unjudged: [] },
+    { placed: LOCATED_CLASS_IN_A, unjudged: [] },
+    {
+      placed: CARRIED_CLASS_IN_A,
+      unjudged: [{ placed: CARRIED_CLASS_IN_A, cause: "base-not-measured" }],
+    },
   ])(
     "answers a finding whose symptom and file the $placed.record.kind at $placed.place.file names, and leaves it out of findings",
-    ({ placed }) => {
+    ({ placed, unjudged }) => {
       expect(
         answerFindings({
           catalogue: CATALOGUE,
@@ -567,6 +572,7 @@ describe("answerFindings, answer", () => {
         value: {
           ...NOTHING_ANSWERED,
           answered: [{ finding: NO_CLASS_IN_A, by: [placed] }],
+          unjudged,
         },
       });
     },
@@ -1141,7 +1147,7 @@ describe("answerFindings, paid debt", () => {
     });
   });
 
-  it("does not pay debt that a carried authorised location unjudged at the base also holds, and both answer", () => {
+  it("does not pay debt that a carried authorised location unjudged at the base also holds, and both answer, the location listed unjudged", () => {
     expect(
       answerFindings({
         catalogue: CATALOGUE,
@@ -1157,6 +1163,7 @@ describe("answerFindings, paid debt", () => {
       value: {
         ...NOTHING_ANSWERED,
         answered: [{ finding: NO_CLASS_IN_A, by: [CARRIED_CLASS_IN_A, DEBT_ON_CLASS_IN_A] }],
+        unjudged: [{ placed: CARRIED_CLASS_IN_A, cause: "base-not-measured" }],
       },
     });
   });
@@ -2090,7 +2097,44 @@ describe("answerFindings, what the runs measured", () => {
     });
   });
 
-  it("does not list a record as stale when one check it reaches was measured and another, selected, was not", () => {
+  it("lists a carried record whose base entry could not be mapped as unjudged and, once its file was measured and it credited nothing, as stale too", () => {
+    const unmappedAtBase: PlacedRecord = {
+      ...CARRIED_CLASS_IN_A,
+      record: {
+        ...CLASS_LOCATION_IN_A,
+        holding: {
+          binding: { binds: "check-and-file" },
+          held: "carried",
+          entry: { reason: "The parser's class is wrapped here." },
+          lacks: ["case", "owes", "whyChain"],
+          standing: { judgement: "unjudged", cause: "base-entry-unmapped" },
+        },
+      },
+    };
+    const eslintMeasured: RunMeasurement = {
+      mechanism: ESLINT,
+      selected: ["authored-class-or-this#class-in-types"],
+      measured: [{ check: "authored-class-or-this#class-in-types", file: FILE_A }],
+    };
+
+    const answering = staleAmong({
+      tracked: TRACKED,
+      excluded: [],
+      record: unmappedAtBase,
+      measurements: [walkerMeasured({ file: FILE_A }), eslintMeasured],
+    });
+
+    expect(answering).toEqual({
+      outcome: "ok",
+      value: {
+        ...NOTHING_ANSWERED,
+        stale: [creditedNothing(unmappedAtBase)],
+        unjudged: [{ placed: unmappedAtBase, cause: "base-entry-unmapped" }],
+      },
+    });
+  });
+
+  it("lists a record as unjudged for its file, not stale, when one check it reaches was measured and another, selected, was not", () => {
     expect(
       staleAmong({
         tracked: TRACKED,
@@ -2098,7 +2142,13 @@ describe("answerFindings, what the runs measured", () => {
         record: DEBT_ON_CLASS_IN_A,
         measurements: [walkerMeasured({ file: FILE_A }), ESLINT_SELECTED_MEASURING_NOTHING],
       }),
-    ).toEqual({ outcome: "ok", value: NOTHING_ANSWERED });
+    ).toEqual({
+      outcome: "ok",
+      value: {
+        ...NOTHING_ANSWERED,
+        unjudged: [{ placed: DEBT_ON_CLASS_IN_A, cause: "file-not-measured" }],
+      },
+    });
   });
 
   it("lists a record that reaches only a measured check as stale while an engine of another check measured nothing", () => {
@@ -2115,7 +2165,7 @@ describe("answerFindings, what the runs measured", () => {
     });
   });
 
-  it("does not list a record as stale when the engine of a check it reaches measured only other files", () => {
+  it("lists a record as unjudged for its file, not stale, when the engine of a check it reaches measured only other files", () => {
     expect(
       staleAmong({
         tracked: TRACKED,
@@ -2123,7 +2173,13 @@ describe("answerFindings, what the runs measured", () => {
         record: DEBT_ON_CLASS_SYNTAX_IN_A,
         measurements: [walkerMeasured({ file: FILE_B })],
       }),
-    ).toEqual({ outcome: "ok", value: NOTHING_ANSWERED });
+    ).toEqual({
+      outcome: "ok",
+      value: {
+        ...NOTHING_ANSWERED,
+        unjudged: [{ placed: DEBT_ON_CLASS_SYNTAX_IN_A, cause: "file-not-measured" }],
+      },
+    });
   });
 
   it("lists a record as stale when no run selected a check it reaches", () => {
@@ -2186,7 +2242,7 @@ describe("answerFindings, what the runs measured", () => {
     });
   });
 
-  it("does not list a record as stale when its file is in the tree and a check it reaches was not measured there", () => {
+  it("lists a record as unjudged for its file, not stale, when its file is in the tree and a check it reaches was not measured there", () => {
     expect(
       staleAmong({
         tracked: [FILE_A],
@@ -2194,10 +2250,16 @@ describe("answerFindings, what the runs measured", () => {
         record: DEBT_ON_CLASS_IN_A,
         measurements: [walkerMeasured({ file: FILE_A }), ESLINT_SELECTED_MEASURING_NOTHING],
       }),
-    ).toEqual({ outcome: "ok", value: NOTHING_ANSWERED });
+    ).toEqual({
+      outcome: "ok",
+      value: {
+        ...NOTHING_ANSWERED,
+        unjudged: [{ placed: DEBT_ON_CLASS_IN_A, cause: "file-not-measured" }],
+      },
+    });
   });
 
-  it("does not list a deviation on an imported-party symptom as stale when an engine of a check it reaches measured nothing", () => {
+  it("lists a deviation on an imported-party symptom as unjudged for its file, not stale, when an engine of a check it reaches measured nothing", () => {
     expect(
       staleAmong({
         tracked: TRACKED,
@@ -2205,7 +2267,13 @@ describe("answerFindings, what the runs measured", () => {
         record: ADAPTER_DEVIATION_IN_A,
         measurements: [walkerMeasured({ file: FILE_A }), ESLINT_SELECTED_MEASURING_NOTHING],
       }),
-    ).toEqual({ outcome: "ok", value: NOTHING_ANSWERED });
+    ).toEqual({
+      outcome: "ok",
+      value: {
+        ...NOTHING_ANSWERED,
+        unjudged: [{ placed: ADAPTER_DEVIATION_IN_A, cause: "file-not-measured" }],
+      },
+    });
   });
 });
 

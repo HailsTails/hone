@@ -112,7 +112,7 @@ describe("sameRecordIdentity, an authorised location bound to an outside party",
     held: "carried",
     entry: { reason: "zod stays here." },
     lacks: ["case", "owes", "whyChain"],
-    standing: "unjudged",
+    standing: { judgement: "unjudged", cause: "base-not-measured" },
   };
 
   const ZOD_LOCATION: AuthorisedLocation = {
@@ -128,7 +128,7 @@ describe("sameRecordIdentity, an authorised location bound to an outside party",
       held: "carried",
       entry: { reason: "zod stays here." },
       lacks: ["case", "owes", "whyChain"],
-      standing: "unjudged",
+      standing: { judgement: "unjudged", cause: "base-not-measured" },
     },
   };
 

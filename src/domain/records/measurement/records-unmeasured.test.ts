@@ -55,7 +55,7 @@ const CARRIED_LOCATION: PlacedRecord = {
       held: "carried",
       entry: { reason: "Kept." },
       lacks: ["case", "owes", "whyChain"],
-      standing: "unjudged",
+      standing: { judgement: "unjudged", cause: "base-not-measured" },
     },
   },
 };

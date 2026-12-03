@@ -125,7 +125,7 @@ const OTHER_ADAPTER_UUID_LOCATION = placedOf({
       held: "carried",
       entry: { reason: "uuid stays here." },
       lacks: ["case", "owes", "whyChain"],
-      standing: "unjudged",
+      standing: { judgement: "unjudged", cause: "base-not-measured" },
     },
   },
 });

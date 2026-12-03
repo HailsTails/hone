@@ -222,6 +222,7 @@ const EMPTY_AFTER: RunReport = {
   held: [],
   available: [],
   stale: [],
+  unjudged: [],
   forfeited: [],
   unrecorded: [],
   misnamed: [],

@@ -11,6 +11,7 @@ import type { RuleSetName } from "../../rule-set/identifier-types.ts";
 import type { ReadonlyJsonValue } from "../../settings/json-values/json-value.ts";
 import type { WhyChain } from "../why-chain.ts";
 import type { NamedFolderKind } from "./named-folder-kind.ts";
+import type { Unjudged } from "./unjudged.ts";
 
 export type RecordIssue = { readonly path: readonly (string | number)[]; readonly message: string };
 
@@ -19,7 +20,7 @@ export type OutsideParty =
   | { readonly kind: "scheme-module"; readonly specifier: string }
   | { readonly kind: "scheme"; readonly scheme: string };
 
-export type CarriedStanding = "established" | "unjudged";
+export type CarriedStanding = { readonly judgement: "established" } | Unjudged;
 
 export type Carried<Lack extends string> = {
   readonly held: "carried";
@@ -139,8 +140,13 @@ export type RefusedRecord = {
 
 export type RecordsDocument = { readonly file: RepoPath; readonly document: unknown };
 
+export type RecordsAtRevision = {
+  readonly documents: readonly RecordsDocument[];
+  readonly unmapped: readonly ReadonlyJsonValue[];
+};
+
 export type RecordsAtBase =
-  | { readonly measured: "yes"; readonly documents: readonly RecordsDocument[] }
+  | ({ readonly measured: "yes" } & RecordsAtRevision)
   | { readonly measured: "no"; readonly base: BaseRevisionAvailability };
 
 export type CarriedListing = {
