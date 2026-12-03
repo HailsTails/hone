@@ -11,6 +11,20 @@
       "fileName": "wall-clock.ts",
       "source": "export const stampNow = (): number => new Date().getTime();\n",
       "expectedLines": [1]
+    },
+    {
+      "name": "edition one reads a value-taking Date as the clock",
+      "edition": "1",
+      "fileName": "src/parse.ts",
+      "source": "export const parsed = (request: { readonly text: string }): Date => new Date(request.text);\n",
+      "expectedLines": [1]
+    },
+    {
+      "name": "the other reads of and waits on the current time",
+      "edition": "2",
+      "fileName": "src/elapsed.ts",
+      "source": "const startedAt = performance.now();\nconst high = process.hrtime.bigint();\nsetTimeout(done, 10);\nconst ticker = setInterval(tick, 10);\nsetImmediate(done);\nconst stampedAt = new Date();\n",
+      "expectedLines": [1, 2, 3, 4, 5, 6]
     }
   ],
   "allow": [
@@ -24,6 +38,20 @@
       "name": "parsing a date string",
       "fileName": "src/parse.ts",
       "source": "export const parsed = (request: { readonly text: string }): number => Date.parse(request.text);\n",
+      "expectedLines": []
+    },
+    {
+      "name": "edition one leaves the other clock reads to review",
+      "edition": "1",
+      "fileName": "src/elapsed.ts",
+      "source": "const startedAt = performance.now();\nsetTimeout(done, 10);\n",
+      "expectedLines": []
+    },
+    {
+      "name": "a Date built from a value and a timeout on a receiver",
+      "edition": "2",
+      "fileName": "src/parse.ts",
+      "source": "export const parsed = (request: { readonly text: string }): Date => new Date(request.text);\nsocket.setTimeout(1000);\n",
       "expectedLines": []
     }
   ]

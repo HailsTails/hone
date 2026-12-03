@@ -205,9 +205,9 @@ const TEST_BODY_FORMS = {
   "logic-inside-a-function-the-test-passes-on": "double-with-a-body#logic-in-a-passed-function",
 };
 
-const SINGLE_EDITION = { declared: ["1"], default: "1", latest: "1" };
+const ONE_EDITION = { declared: ["1"], default: "1", latest: "1" };
 
-const TEST_BODY_EDITIONS = { declared: ["1", "2"], default: "1", latest: "2" };
+const TWO_EDITIONS = { declared: ["1", "2"], default: "1", latest: "2" };
 
 const VERSION_TWO_SELECTED = [
   {
@@ -221,7 +221,7 @@ const VERSION_TWO_SELECTED = [
       forms: {},
       checkSettings: {},
     },
-    editions: SINGLE_EDITION,
+    editions: TWO_EDITIONS,
   },
   {
     position: 1,
@@ -234,7 +234,7 @@ const VERSION_TWO_SELECTED = [
       forms: {},
       checkSettings: {},
     },
-    editions: SINGLE_EDITION,
+    editions: ONE_EDITION,
   },
   {
     position: 2,
@@ -251,7 +251,7 @@ const VERSION_TWO_SELECTED = [
       forms: {},
       checkSettings: {},
     },
-    editions: SINGLE_EDITION,
+    editions: ONE_EDITION,
   },
   {
     position: 3,
@@ -264,7 +264,7 @@ const VERSION_TWO_SELECTED = [
       forms: {},
       checkSettings: TRACKER_SETTINGS,
     },
-    editions: SINGLE_EDITION,
+    editions: ONE_EDITION,
   },
   {
     position: 4,
@@ -277,7 +277,7 @@ const VERSION_TWO_SELECTED = [
       forms: {},
       checkSettings: CONFINED_SETTINGS,
     },
-    editions: SINGLE_EDITION,
+    editions: ONE_EDITION,
   },
   {
     position: 5,
@@ -290,7 +290,7 @@ const VERSION_TWO_SELECTED = [
       forms: TEST_BODY_FORMS,
       checkSettings: {},
     },
-    editions: TEST_BODY_EDITIONS,
+    editions: TWO_EDITIONS,
   },
   {
     position: 6,
@@ -303,7 +303,7 @@ const VERSION_TWO_SELECTED = [
       forms: TEST_BODY_FORMS,
       checkSettings: {},
     },
-    editions: TEST_BODY_EDITIONS,
+    editions: TWO_EDITIONS,
   },
   {
     position: 7,
@@ -316,7 +316,7 @@ const VERSION_TWO_SELECTED = [
       forms: TEST_BODY_FORMS,
       checkSettings: {},
     },
-    editions: TEST_BODY_EDITIONS,
+    editions: TWO_EDITIONS,
   },
   {
     position: 8,
@@ -329,7 +329,7 @@ const VERSION_TWO_SELECTED = [
       forms: TEST_BODY_FORMS,
       checkSettings: {},
     },
-    editions: TEST_BODY_EDITIONS,
+    editions: TWO_EDITIONS,
   },
   {
     position: 9,
@@ -342,7 +342,7 @@ const VERSION_TWO_SELECTED = [
       forms: TEST_BODY_FORMS,
       checkSettings: {},
     },
-    editions: TEST_BODY_EDITIONS,
+    editions: TWO_EDITIONS,
   },
   {
     position: 10,
@@ -355,7 +355,7 @@ const VERSION_TWO_SELECTED = [
       forms: TEST_BODY_FORMS,
       checkSettings: {},
     },
-    editions: TEST_BODY_EDITIONS,
+    editions: TWO_EDITIONS,
   },
 ];
 
@@ -422,7 +422,10 @@ const VERSION_ONE_SELECTION = {
   ],
   notAdopted: [LOOPS],
   notRun: [],
-  editions: [{ address: TEST_BODY_LOGIC, mechanism: "walker", edition: "2", latest: "2" }],
+  editions: [
+    { address: CLOCK_SOURCES, mechanism: "walker", edition: "1", latest: "2" },
+    { address: TEST_BODY_LOGIC, mechanism: "walker", edition: "2", latest: "2" },
+  ],
 };
 
 const RUN_SETTINGS = { reportOutput: "full", assessment: { forfeiture: "elsewhere" } };
