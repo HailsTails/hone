@@ -32,6 +32,9 @@ A call named `copyWithin`, `fill`, `pop`, `push`, `reverse`, `shift`, `splice` o
 ### A Math call
 Any `Math` method. Edition 2 adds it.
 
+### An expected value built from a template
+A template literal with at least one substitution, tagged or not, in an assertion's expected value: an argument of a matcher on `expect(...)`, an argument of an `expect.*` matcher there, or the second argument of `assert.*`. It is flagged directly, nested in an object or array literal, or held in a `const` declared in the test file and passed there. Edition 3 adds it.
+
 ## Margin
 
 A method call is flagged wherever it could be the string or array method of that name.
@@ -51,6 +54,8 @@ A method call is flagged wherever it could be the string or array method of that
   - A method called through a computed key, such as `rows["map"](f)`.
   - A method called with `.call`, such as `Array.prototype.map.call(rows, f)`.
   - A namespace reached through `globalThis`, such as `globalThis.JSON.parse(text)`.
+
+A template used as input is not flagged. Integration tests build paths and other machine values with templates, and syntax cannot tell those from a built input.
 
 An array too long to read written out, such as one row past a page size of 1,000, is flagged too. A record at the site answers it.
 

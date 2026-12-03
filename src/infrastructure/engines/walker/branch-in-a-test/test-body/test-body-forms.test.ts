@@ -435,6 +435,7 @@ describe("TEST_BODY_FORMS", () => {
       "building-an-object-from-entries",
       "building-an-array-from-a-length",
       "a-math-call",
+      "building-an-expected-value-from-a-template",
       "logic-inside-a-function-the-test-passes-on",
     ]);
   });
@@ -579,6 +580,13 @@ describe("TEST_BODY_REMEDIES", () => {
     },
     {
       index: 19,
+      remedy: {
+        fix: "Building the expected text from a template can repeat the mistake in the implementation. Write the expected text out.",
+        form: "building-an-expected-value-from-a-template",
+      },
+    },
+    {
+      index: 20,
       remedy: {
         fix: "A callback with its own logic makes the test depend on a second implementation. Give the collaborator a fixed answer and assert how it was used.",
         form: "logic-inside-a-function-the-test-passes-on",

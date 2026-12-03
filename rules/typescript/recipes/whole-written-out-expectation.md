@@ -111,6 +111,15 @@
           "form": "serialising-or-parsing-json"
         }
       ]
+    },
+    {
+      "anchor": "building-an-expected-value-from-a-template",
+      "answers": [
+        {
+          "check": "computed-value-in-a-test#test-body",
+          "form": "building-an-expected-value-from-a-template"
+        }
+      ]
     }
   ]
 }
@@ -295,4 +304,20 @@ Assert the object the unit gives back, written out:
 ```ts
 declare const rowOf: (row: { readonly id: string }) => { readonly id: string };
 expect(rowOf({ id: "a" })).toEqual({ id: "a" });
+```
+
+### Building an expected value from a template
+```ts
+declare const MARKER: string;
+declare const lineFor: (count: number) => string;
+const line = lineFor(2);
+expect(line).toBe(`${MARKER} 2`);
+```
+
+Write the expected text out:
+
+```ts
+declare const lineFor: (count: number) => string;
+const line = lineFor(2);
+expect(line).toBe("TODO 2");
 ```

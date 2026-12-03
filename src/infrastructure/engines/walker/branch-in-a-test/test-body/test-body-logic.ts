@@ -39,6 +39,8 @@ const firstEdition = (remedy: Remedy): TestBodyForm => ({ introducedIn: editionO
 
 const secondEdition = (remedy: Remedy): TestBodyForm => ({ introducedIn: SECOND_EDITION, remedy });
 
+const thirdEdition = (remedy: Remedy): TestBodyForm => ({ introducedIn: editionOf("3"), remedy });
+
 const BRANCHING = firstEdition({
   fix: "The test branches because the unit can return more than one shape. Give each outcome its own test or make the return type express the one outcome callers can rely on.",
   form: "branching-with-if",
@@ -115,6 +117,10 @@ const MATH_CALL = secondEdition({
   fix: "Calculating the expected number can reproduce the implementation's error. State the expected number directly.",
   form: "a-math-call",
 });
+const TEMPLATE_IN_EXPECTED_VALUE = thirdEdition({
+  fix: "Building the expected text from a template can repeat the mistake in the implementation. Write the expected text out.",
+  form: "building-an-expected-value-from-a-template",
+});
 const PASSED_ON_FUNCTION: Remedy = {
   fix: "A callback with its own logic makes the test depend on a second implementation. Give the collaborator a fixed answer and assert how it was used.",
   form: "logic-inside-a-function-the-test-passes-on",
@@ -140,6 +146,7 @@ const FORMS_IN_PAGE_ORDER: readonly TestBodyForm[] = [
   OBJECT_FROM_ENTRIES,
   ARRAY_FROM,
   MATH_CALL,
+  TEMPLATE_IN_EXPECTED_VALUE,
 ];
 
 export const TEST_BODY_REMEDIES: readonly Remedy[] = [
@@ -649,6 +656,103 @@ const optionalChainForm = (request: FormRequest): TestBodyForm | undefined => {
     : PROPERTY_OPTIONAL_CHAIN;
 };
 
+type ExpectedValue = "built-from-a-template" | "written-out";
+
+type ConstTracing = "follows-consts" | "stops-at-names";
+
+type AssertionPart = "expect-chain" | "asymmetric-matcher" | "other";
+
+const mapNodeToAssertionPart = (request: FormRequest): AssertionPart => {
+  const { syntaxApi, node } = request;
+  if (syntaxApi.isPropertyAccessExpression(node))
+    return mapNodeToAssertionPart({ syntaxApi, node: node.expression }) === "expect-chain"
+      ? "expect-chain"
+      : "other";
+  if (!syntaxApi.isCallExpression(node)) return "other";
+  const callee = node.expression;
+  if (syntaxApi.isIdentifier(callee) && callee.text === "expect") return "expect-chain";
+  return syntaxApi.isPropertyAccessExpression(callee) &&
+    syntaxApi.isIdentifier(callee.expression) &&
+    callee.expression.text === "expect"
+    ? "asymmetric-matcher"
+    : "other";
+};
+
+const expectedArgumentPosition = (request: FormRequest): "expected" | "elsewhere" => {
+  const { syntaxApi, node } = request;
+  if (syntaxApi.isSourceFile(node)) return "elsewhere";
+  const call = node.parent;
+  if (!syntaxApi.isCallExpression(call) || !syntaxApi.isPropertyAccessExpression(call.expression))
+    return "elsewhere";
+  const position = call.arguments.findIndex((argument) => argument === node);
+  if (position < 0) return "elsewhere";
+  const receiver = call.expression.expression;
+  if (mapNodeToAssertionPart({ syntaxApi, node: receiver }) === "expect-chain") return "expected";
+  const isAssert = syntaxApi.isIdentifier(receiver) && receiver.text === "assert";
+  return isAssert && position === 1 ? "expected" : "elsewhere";
+};
+
+const mapConstToExpectedValue = (request: BodyRequest): ExpectedValue => {
+  const held = request.declarationsOf(request.node).some(
+    (declaration) =>
+      request.syntaxApi.isVariableDeclaration(declaration) &&
+      (declaration.parent.flags & request.syntaxApi.NodeFlags.Const) ===
+        request.syntaxApi.NodeFlags.Const &&
+      declaration.initializer !== undefined &&
+      mapNodeToExpectedValue({
+        ...request,
+        node: declaration.initializer,
+        tracing: "stops-at-names",
+      }) === "built-from-a-template",
+  );
+  return held ? "built-from-a-template" : "written-out";
+};
+
+const mapNodeToExpectedValue = (
+  request: BodyRequest & { readonly tracing: ConstTracing },
+): ExpectedValue => {
+  const { syntaxApi, node } = request;
+  const mapChild = (child: SyntaxNode): ExpectedValue =>
+    mapNodeToExpectedValue({ ...request, node: child });
+  const mapChildren = (children: readonly SyntaxNode[]): ExpectedValue =>
+    children.some((child) => mapChild(child) === "built-from-a-template")
+      ? "built-from-a-template"
+      : "written-out";
+  if (syntaxApi.isTemplateExpression(node)) return "built-from-a-template";
+  if (syntaxApi.isTaggedTemplateExpression(node))
+    return syntaxApi.isTemplateExpression(node.template) ? "built-from-a-template" : "written-out";
+  if (
+    syntaxApi.isParenthesizedExpression(node) ||
+    syntaxApi.isAsExpression(node) ||
+    syntaxApi.isSatisfiesExpression(node) ||
+    syntaxApi.isNonNullExpression(node) ||
+    syntaxApi.isSpreadElement(node) ||
+    syntaxApi.isSpreadAssignment(node)
+  )
+    return mapChild(node.expression);
+  if (syntaxApi.isArrayLiteralExpression(node)) return mapChildren(node.elements);
+  if (syntaxApi.isObjectLiteralExpression(node)) return mapChildren(node.properties);
+  if (syntaxApi.isPropertyAssignment(node)) return mapChild(node.initializer);
+  if (
+    syntaxApi.isCallExpression(node) &&
+    mapNodeToAssertionPart({ syntaxApi, node }) === "asymmetric-matcher"
+  )
+    return mapChildren(node.arguments);
+  if (syntaxApi.isShorthandPropertyAssignment(node) && request.tracing === "follows-consts")
+    return mapConstToExpectedValue({ ...request, node: node.name });
+  return syntaxApi.isIdentifier(node) && request.tracing === "follows-consts"
+    ? mapConstToExpectedValue(request)
+    : "written-out";
+};
+
+const expectedValueForm = (request: BodyRequest): TestBodyForm | undefined => {
+  if (expectedArgumentPosition(request) === "elsewhere") return undefined;
+  return mapNodeToExpectedValue({ ...request, tracing: "follows-consts" }) ===
+    "built-from-a-template"
+    ? TEMPLATE_IN_EXPECTED_VALUE
+    : undefined;
+};
+
 const expressionForm = (request: BodyRequest): TestBodyForm | undefined => {
   const { syntaxApi, node } = request;
   if (syntaxApi.isConditionalExpression(node)) return TERNARY;
@@ -658,7 +762,7 @@ const expressionForm = (request: BodyRequest): TestBodyForm | undefined => {
   ) {
     return SHORT_CIRCUIT;
   }
-  return callForm(request) ?? optionalChainForm(request);
+  return callForm(request) ?? optionalChainForm(request) ?? expectedValueForm(request);
 };
 
 type Enclosure = "passed-on-function" | "elsewhere";

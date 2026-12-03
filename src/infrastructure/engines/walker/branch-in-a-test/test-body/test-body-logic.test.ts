@@ -1260,3 +1260,229 @@ describe("the repository's declared test files", () => {
     expect(selection).toMatchObject({ outcome: "ok", value: { kind } });
   });
 });
+
+type ExpectedTemplateRow = {
+  readonly name: string;
+  readonly source: string;
+  readonly line: number;
+  readonly column: number;
+  readonly snippet: string;
+};
+
+const TEMPLATE_ADDRESS: CheckAddressText = "computed-value-in-a-test#test-body";
+
+const TEMPLATE_FORM_REMEDY = {
+  fix: "Building the expected text from a template can repeat the mistake in the implementation. Write the expected text out.",
+  form: "building-an-expected-value-from-a-template",
+};
+
+const FLAGGED_EXPECTED_TEMPLATES: readonly ExpectedTemplateRow[] = [
+  {
+    name: "a template given to a matcher",
+    source: "expect(line).toBe(`${MARKER} ${count}`);",
+    line: 1,
+    column: 18,
+    snippet: "`${MARKER} ${count}`);",
+  },
+  {
+    name: "a template nested in an expected object",
+    source: "expect(line).toEqual({ text: `${MARKER} 1` });",
+    line: 1,
+    column: 21,
+    snippet: "{ text: `${MARKER} 1` });",
+  },
+  {
+    name: "a template held in a const and given to a matcher",
+    source: "const expected = `${MARKER} 1`;\nexpect(line).toBe(expected);",
+    line: 2,
+    column: 18,
+    snippet: "expected);",
+  },
+  {
+    name: "an imported constant in a template",
+    source: 'import { MARKER } from "./marker.ts";\nexpect(line).toBe(`${MARKER}`);',
+    line: 2,
+    column: 18,
+    snippet: "`${MARKER}`);",
+  },
+  {
+    name: "a template inside an asymmetric matcher",
+    source: "expect(line).toEqual(expect.stringContaining(`${MARKER}`));",
+    line: 1,
+    column: 21,
+    snippet: "expect.stringContaining(`${MARKER}`));",
+  },
+  {
+    name: "a tagged template with a substitution",
+    source: "expect(line).toBe(String.raw`a${MARKER}`);",
+    line: 1,
+    column: 18,
+    snippet: "String.raw`a${MARKER}`);",
+  },
+  {
+    name: "a template after a negated matcher",
+    source: "expect(line).not.toBe(`${MARKER}`);",
+    line: 1,
+    column: 22,
+    snippet: "`${MARKER}`);",
+  },
+  {
+    name: "a template as the expected argument of assert",
+    source: "assert.equal(line, `${MARKER} 1`);",
+    line: 1,
+    column: 19,
+    snippet: "`${MARKER} 1`);",
+  },
+];
+
+const ALLOWED_TEMPLATES: readonly { readonly name: string; readonly source: string }[] = [
+  { name: "a written-out expected value", source: 'expect(line).toBe("x 1");' },
+  { name: "a template without a substitution", source: "expect(line).toBe(`x 1`);" },
+  {
+    name: "a template used as input",
+    source: 'const input = `${MARKER} 1`;\nexpect(run(input)).toBe("x 1");',
+  },
+  { name: "a template in a test title", source: "it(`reads ${MARKER}`, run);" },
+  { name: "a template as the actual value of assert", source: 'assert.equal(`${MARKER}`, "x");' },
+  {
+    name: "a template as the message of assert",
+    source: 'assert.equal(line, "x", `failed for ${MARKER}`);',
+  },
+  {
+    name: "a template given to a call whose result is held in a const",
+    source: "const expected = render(`${MARKER}`);\nexpect(line).toBe(expected);",
+  },
+];
+
+describe("an expected value built from a template", () => {
+  it.each<ExpectedTemplateRow>(FLAGGED_EXPECTED_TEMPLATES)(
+    "flags $name under the third edition",
+    async ({ source, line, column, snippet }) => {
+      const loaded = await loadParsePort({
+        peers: defaultTypeScriptPeers({
+          installRoot: `${import.meta.dirname}/../../../../../..`,
+          installForm: "source",
+        }),
+      });
+      assert(loaded.outcome === "ok");
+      const binding: CheckBinding = {
+        ...CLAUSE,
+        address: TEMPLATE_ADDRESS,
+        forms: { "building-an-expected-value-from-a-template": TEMPLATE_ADDRESS },
+        edition: editionOf("3"),
+      };
+      const prepared = check.prepare({
+        bindings: [binding],
+        repository: { files: [FILE], exists: vi.fn(), disk: EMPTY_DISK, testFiles: TEST_FILES },
+        syntaxApi: loaded.value.syntaxApi,
+      });
+      assert(prepared.outcome === "ok");
+
+      const observed = observeWalkerFile({
+        file: {
+          file: FILE,
+          readText: vi
+            .fn<WalkerFile["readText"]>()
+            .mockReturnValue({ outcome: "ok", value: source }),
+        },
+        pieces: [{ modulePath: CLAUSE.pieceRoot, bindings: [binding], check: prepared.value }],
+        parse: loaded.value,
+        escapes: [],
+      });
+
+      expect(observed).toEqual({
+        outcome: "ok",
+        value: {
+          hits: [
+            {
+              file: FILE,
+              check: TEMPLATE_ADDRESS,
+              anchor: { line, column },
+              snippet,
+              remedy: TEMPLATE_FORM_REMEDY,
+            },
+          ],
+          nativeExceptions: [],
+          applicable: [TEMPLATE_ADDRESS],
+          inapplicable: [],
+        },
+      });
+    },
+  );
+
+  it.each(ALLOWED_TEMPLATES)("allows $name under the third edition", async ({ source }) => {
+    const loaded = await loadParsePort({
+      peers: defaultTypeScriptPeers({
+        installRoot: `${import.meta.dirname}/../../../../../..`,
+        installForm: "source",
+      }),
+    });
+    assert(loaded.outcome === "ok");
+    const binding: CheckBinding = {
+      ...CLAUSE,
+      address: TEMPLATE_ADDRESS,
+      forms: { "building-an-expected-value-from-a-template": TEMPLATE_ADDRESS },
+      edition: editionOf("3"),
+    };
+    const prepared = check.prepare({
+      bindings: [binding],
+      repository: { files: [FILE], exists: vi.fn(), disk: EMPTY_DISK, testFiles: TEST_FILES },
+      syntaxApi: loaded.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+
+    const observed = observeWalkerFile({
+      file: {
+        file: FILE,
+        readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: source }),
+      },
+      pieces: [{ modulePath: CLAUSE.pieceRoot, bindings: [binding], check: prepared.value }],
+      parse: loaded.value,
+      escapes: [],
+    });
+
+    expect(observed).toEqual({
+      outcome: "ok",
+      value: { hits: [], nativeExceptions: [], applicable: [TEMPLATE_ADDRESS], inapplicable: [] },
+    });
+  });
+
+  it("leaves a template in an expected value unflagged under the second edition", async () => {
+    const loaded = await loadParsePort({
+      peers: defaultTypeScriptPeers({
+        installRoot: `${import.meta.dirname}/../../../../../..`,
+        installForm: "source",
+      }),
+    });
+    assert(loaded.outcome === "ok");
+    const binding: CheckBinding = {
+      ...CLAUSE,
+      address: TEMPLATE_ADDRESS,
+      forms: { "building-an-expected-value-from-a-template": TEMPLATE_ADDRESS },
+      edition: editionOf("2"),
+    };
+    const prepared = check.prepare({
+      bindings: [binding],
+      repository: { files: [FILE], exists: vi.fn(), disk: EMPTY_DISK, testFiles: TEST_FILES },
+      syntaxApi: loaded.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+
+    const observed = observeWalkerFile({
+      file: {
+        file: FILE,
+        readText: vi
+          .fn<WalkerFile["readText"]>()
+          .mockReturnValue({ outcome: "ok", value: "expect(line).toBe(`${MARKER} 1`);" }),
+      },
+      pieces: [{ modulePath: CLAUSE.pieceRoot, bindings: [binding], check: prepared.value }],
+      parse: loaded.value,
+      escapes: [],
+    });
+
+    expect(observed).toEqual({
+      outcome: "ok",
+      value: { hits: [], nativeExceptions: [], applicable: [TEMPLATE_ADDRESS], inapplicable: [] },
+    });
+  });
+});
