@@ -256,7 +256,7 @@ export const recordDebtOf = (request: {
   return stored.outcome === "failed" ? stored : outcomes;
 };
 
-const recountedEdit = (request: {
+const createRecountedEdit = (request: {
   readonly ports: Pick<PruneDebtPorts, "recordsEditor">;
   readonly documents: readonly RecordsDocument[];
   readonly removed: readonly PrunableDebt[];
@@ -314,7 +314,7 @@ export const pruneDebtOf = (request: {
   if (documents.outcome === "failed") {
     return documents;
   }
-  const edit = recountedEdit({ ports, documents: documents.value, removed, recounted });
+  const edit = createRecountedEdit({ ports, documents: documents.value, removed, recounted });
   if (edit.outcome === "failed") {
     return edit;
   }

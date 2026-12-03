@@ -1165,7 +1165,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
     });
 
     expect({ writes: ran.writes, exits: ran.exits, written: ran.written }).toEqual({
-      writes: [[{ text: "claimed-type counted src/a.ts: 1 findings\n" }]],
+      writes: [[{ text: "claimed-type counted src/a.ts: 1 finding\n" }]],
       exits: [[{ code: 0 }]],
       written: [
         [

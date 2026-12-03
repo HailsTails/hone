@@ -13,6 +13,7 @@ import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { ScriptOptionCause } from "../../../domain/runner/runner-result-types.ts";
 import { SETTINGS_FILE_NAME } from "../../../domain/settings/settings-file.ts";
 import { NESTED_CONFIGURATION_ISSUE } from "../../command-line/nested-configuration-issue.ts";
+import { counted } from "../printed-text.ts";
 import { recordPlaceText, recordsFileText, refusalText } from "./record-lines.ts";
 import { scriptOptionAdviceOf } from "./script-option-advice.ts";
 
@@ -102,7 +103,7 @@ export const prunedDebtLine = (request: { readonly pruned: PrunableDebt }): stri
   `${debtAddressOf({ debt: request.pruned.debt })} removed ${request.pruned.debt.file}: ${PRUNED_REASON_TEXT[request.pruned.reason]}`;
 
 export const recountedDebtLine = (request: { readonly recounted: RecountedDebt }): string =>
-  `${debtAddressOf({ debt: request.recounted.debt })} counted ${request.recounted.debt.file}: ${request.recounted.findings} findings`;
+  `${debtAddressOf({ debt: request.recounted.debt })} counted ${request.recounted.debt.file}: ${counted({ count: request.recounted.findings, noun: "finding" })}`;
 
 export const authorisingLines = (request: {
   readonly address: string;

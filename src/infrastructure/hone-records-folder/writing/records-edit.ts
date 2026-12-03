@@ -113,7 +113,7 @@ export const documentsWithRepointed = (request: {
     { outcome: "ok", value: [] },
   );
 
-const recountedEntryOf = (request: {
+const mapEntryToRecounted = (request: {
   readonly entry: ReadonlyJsonValue;
   readonly findings: number | undefined;
 }): ReadonlyJsonValue => {
@@ -142,7 +142,7 @@ export const documentsWithRecounted = (request: {
           .map(({ place, findings }) => [place.index, findings]),
       );
       const records = held.value.map((entry, index) =>
-        recountedEntryOf({ entry, findings: recountedAt.get(index) }),
+        mapEntryToRecounted({ entry, findings: recountedAt.get(index) }),
       );
       return { outcome: "ok", value: [...sofar.value, createRecordsDocument({ file, records })] };
     },

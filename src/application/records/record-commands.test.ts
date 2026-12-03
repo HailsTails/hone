@@ -1063,6 +1063,116 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
     });
     expect(apply).toHaveBeenCalledWith({ edit: { write: [recountedDocument], remove: [] } });
   });
+
+  it("removes paid debt from the document it recounts, writing that document once with both edits", () => {
+    const { apply, store } = storeOf();
+    const counted: PlacedRecord = {
+      place: { file: DEBT_FILE, index: 1 },
+      record: {
+        kind: "debt",
+        symptom: DATE_USED_DIRECTLY,
+        reach: WHOLE_SYMPTOM,
+        file: ORDER_FILE,
+        holding: { held: "stated" },
+        findings: 3,
+      },
+    };
+    const recountedDocument: RecordsDocument = {
+      file: DEBT_FILE,
+      document: { version: 2, records: [CLOCK_DEBT_ENTRY, { ...CLOCK_DEBT_ENTRY, findings: 1 }] },
+    };
+    const removedDocument: RecordsDocument = {
+      file: DEBT_FILE,
+      document: { version: 2, records: [{ ...CLOCK_DEBT_ENTRY, findings: 1 }] },
+    };
+    const recordsEditor = editorRemoving({
+      edit: { write: [removedDocument], remove: [] },
+      recounted: [recountedDocument],
+    });
+
+    const pruned = pruneDebtOf({
+      ports: { recordsEditor, source: sourceOf({ documents: [DEBT_DOCUMENT] }), store },
+      report: {
+        paid: [{ debt: PAID_DEBT, answeredBy: [] }],
+        stale: [],
+        forfeited: [],
+        answered: [{ finding: CLOCK_FINDING, by: [counted] }],
+        held: [],
+      },
+      touched: NOTHING_CHANGED,
+    });
+
+    expect({
+      pruned,
+      removedFrom: vi.mocked(recordsEditor.documentsWithRemoved).mock.calls,
+      applied: apply.mock.calls,
+    }).toEqual({
+      pruned: {
+        outcome: "ok",
+        value: {
+          removed: [{ place: PAID_DEBT.place, debt: PAID_DEBT.record, reason: "paid" }],
+          recounted: [{ place: counted.place, debt: counted.record, findings: 1 }],
+        },
+      },
+      removedFrom: [[{ documents: [recountedDocument], places: [PAID_DEBT.place] }]],
+      applied: [[{ edit: { write: [removedDocument], remove: [] } }]],
+    });
+  });
+
+  it("writes a recounted document beside the removal of another document", () => {
+    const { apply, store } = storeOf();
+    const otherFile = repoPathOf("hone-records/debt/claimed-type.json");
+    const counted: PlacedRecord = {
+      place: { file: otherFile, index: 0 },
+      record: {
+        kind: "debt",
+        symptom: DATE_USED_DIRECTLY,
+        reach: WHOLE_SYMPTOM,
+        file: ORDER_FILE,
+        holding: { held: "stated" },
+        findings: 3,
+      },
+    };
+    const otherDocument: RecordsDocument = {
+      file: otherFile,
+      document: { version: 2, records: [{ ...CLOCK_DEBT_ENTRY, findings: 3 }] },
+    };
+    const recountedDocument: RecordsDocument = {
+      file: otherFile,
+      document: { version: 2, records: [{ ...CLOCK_DEBT_ENTRY, findings: 1 }] },
+    };
+    const recordsEditor = editorRemoving({
+      edit: { write: [], remove: [DEBT_FILE] },
+      recounted: [recountedDocument],
+    });
+
+    const pruned = pruneDebtOf({
+      ports: {
+        recordsEditor,
+        source: sourceOf({ documents: [DEBT_DOCUMENT, otherDocument] }),
+        store,
+      },
+      report: {
+        paid: [{ debt: PAID_DEBT, answeredBy: [] }],
+        stale: [],
+        forfeited: [],
+        answered: [{ finding: CLOCK_FINDING, by: [counted] }],
+        held: [],
+      },
+      touched: NOTHING_CHANGED,
+    });
+
+    expect({ pruned, applied: apply.mock.calls }).toEqual({
+      pruned: {
+        outcome: "ok",
+        value: {
+          removed: [{ place: PAID_DEBT.place, debt: PAID_DEBT.record, reason: "paid" }],
+          recounted: [{ place: counted.place, debt: counted.record, findings: 1 }],
+        },
+      },
+      applied: [[{ edit: { write: [recountedDocument], remove: [DEBT_FILE] } }]],
+    });
+  });
 });
 
 const AUTHORISE: AuthoriseRequest = {
