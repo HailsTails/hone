@@ -790,7 +790,7 @@ describe("what the upgrade takes from Hone's own catalogue", () => {
         },
       };
 
-      await upgradeOf(
+      const upgraded = await upgradeOf(
         inputWith({
           git: gitListing({ tracked: TRACKED }),
           catalogues: () => ({ outcome: "ok", value: [catalogue] }),
@@ -812,6 +812,10 @@ describe("what the upgrade takes from Hone's own catalogue", () => {
           checkEditions: "pinned",
         },
         toolRecordKinds,
+      });
+      expect(upgraded).toEqual({
+        outcome: "failed",
+        error: { stopped: "load-failed", failure: SELECTION_ABSENT },
       });
     },
   );

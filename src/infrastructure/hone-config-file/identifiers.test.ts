@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { ruleSetNameOf } from "../../domain/rule-set/rule-set-name-of.ts";
 import {
   clauseIdSchema,
   disciplineIdSchema,
@@ -7,6 +8,7 @@ import {
   versionOneEngineIdSchema,
   ruleSetIdentitySchema,
   ruleSetNameSchema,
+  teamRuleSetSchema,
 } from "./identifiers.ts";
 
 describe("ruleSetNameSchema", () => {
@@ -31,6 +33,25 @@ describe("ruleSetIdentitySchema", () => {
     "refuses %j",
     (identity) => {
       expect(ruleSetIdentitySchema.safeParse(identity).success).toBe(false);
+    },
+  );
+});
+
+describe("teamRuleSetSchema", () => {
+  it("reads a team's rule set as its identity", () => {
+    const declared = { name: "acme" };
+
+    const parsed = teamRuleSetSchema.safeParse(declared);
+
+    expect(parsed).toEqual({ success: true, data: { name: ruleSetNameOf("acme") } });
+  });
+
+  it.each<unknown>([{ name: "hone" }, { name: "Acme" }, { name: "acme", extra: 1 }, "acme"])(
+    "refuses %j",
+    (declared) => {
+      const parsed = teamRuleSetSchema.safeParse(declared);
+
+      expect(parsed.success).toBe(false);
     },
   );
 });
