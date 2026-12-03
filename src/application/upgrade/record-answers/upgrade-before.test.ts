@@ -223,7 +223,7 @@ describe("createUpgradeBefore", () => {
       error: ABSENT,
     });
 
-    expect(read).toHaveBeenCalledExactlyOnceWith({});
+    expect(read).toHaveBeenCalledExactlyOnceWith();
     expect(input.check.git.trackedPaths).not.toHaveBeenCalled();
     expect(input.projection.inspect).not.toHaveBeenCalled();
   });

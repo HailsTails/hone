@@ -16,18 +16,20 @@ import { readLocatedPieceFile } from "../../upgrade/version-one-rule-sets/locate
 import { readInstallChecks } from "./install-checks.ts";
 import { pieceFilePath } from "./rule-set-reader.ts";
 
+export type HeldResult<File> = Result<Held<File>, LoadFailure>;
+
 export type RuleSetFiles = {
   readonly discipline: (request: {
     readonly ruleSetRoot: AbsolutePath;
     readonly installRoot: AbsolutePath;
     readonly discipline: DisciplineId;
-  }) => Result<Held<DisciplineFile>, LoadFailure>;
+  }) => HeldResult<DisciplineFile>;
   readonly piece: (request: {
     readonly ruleSetRoot: AbsolutePath;
     readonly installRoot: AbsolutePath;
     readonly discipline: DisciplineFile;
     readonly mechanism: EngineId;
-  }) => Result<Held<LocatedPieceFile>, LoadFailure>;
+  }) => HeldResult<LocatedPieceFile>;
   readonly checks: (request: {
     readonly installRoot: AbsolutePath;
     readonly clause: ClauseAddress;
@@ -42,7 +44,7 @@ export type RuleSetFiles = {
 const heldOf = <File>(request: {
   readonly presence: "present" | "absent";
   readonly read: () => Result<File, LoadFailure>;
-}): Result<Held<File>, LoadFailure> => {
+}): HeldResult<File> => {
   if (request.presence === "absent") {
     return { outcome: "ok", value: { held: "absent" } };
   }

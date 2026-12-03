@@ -15,7 +15,11 @@ import { itemTextFrom } from "../infrastructure/content-files/item-folders/item-
 import { shippedCataloguesOf } from "../infrastructure/content-files/symptom-catalogues/shipped-catalogues.ts";
 import { upgradeRuleSetCataloguesOf } from "../infrastructure/content-files/symptom-catalogues/upgrade-rule-set-catalogues.ts";
 import { recordsOnDiskOf } from "../infrastructure/discipline-exceptions-folder/version-one-records-on-disk.ts";
-import { readRunSettings } from "../infrastructure/disciplines-file/consumer-selection.ts";
+import { runSettingsOf } from "../infrastructure/disciplines-file/selection-file.ts";
+import {
+  readSelectionFile,
+  selectionFilePathOf,
+} from "../infrastructure/disciplines-file/selection-reader.ts";
 import { versionOneReadOf } from "../infrastructure/disciplines-file/version-one-reading.ts";
 import { createImportSpecifierSitesLoader } from "../infrastructure/engines/protocol/syntax/load-import-specifier-sites.ts";
 import { excludeEntriesEditor } from "../infrastructure/hone-config-file/exclude-entries-editor.ts";
@@ -122,7 +126,12 @@ const upgradeInputOf = (
     ports,
     measureVersionOne: ports.measureVersionOne,
     located,
-    runSettingsOf: ({ repoRoot }) => readRunSettings({ fileText, path, repoRoot }),
+    runSettingsOf: ({ repoRoot }) => {
+      const file = readSelectionFile({ fileText, path: selectionFilePathOf({ path, repoRoot }) });
+      return file.outcome === "failed"
+        ? file
+        : { outcome: "ok", value: runSettingsOf({ file: file.value }) };
+    },
     catalogues: () =>
       shippedCataloguesOf({
         fileText,

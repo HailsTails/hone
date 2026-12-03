@@ -1,4 +1,3 @@
-import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
 import type { ModuleExtension } from "../../application/ports/host/module-extension.ts";
 import type { PathPort } from "../../application/ports/host/path-port.ts";
 import type { LocatedPieceFile } from "../../application/ports/rule-set/rule-set-files.ts";
@@ -22,8 +21,6 @@ import type { UnpinnedForfeitureAssessment } from "../../domain/settings/assessm
 import { settledClauseEdition } from "../../domain/settings/clause-settings/clause-edition.ts";
 import { defaultClauseSettings } from "../../domain/settings/clause-settings/default-clause-settings.ts";
 import { editionPinOf } from "../../domain/settings/clause-settings/edition-pin.ts";
-import type { ReportOutput } from "../../domain/settings/report-output.ts";
-import type { RunSettings } from "../../domain/settings/run-settings.ts";
 import type {
   ConsumerSelectionFile,
   RuleSetLocation,
@@ -35,36 +32,8 @@ import type {
   SelectionReading,
 } from "../../domain/settings/selection/selection.ts";
 import { RENAMED_SETTINGS } from "../../domain/settings/settings-file.ts";
-import {
-  createRuleSetFiles,
-  type RuleSetFiles,
-} from "../content-files/rule-sets/rule-set-files.ts";
-import { createDefaultFileTextPort } from "../node/file-system/file-text-port.ts";
-import { createDefaultPathPort } from "../node/path-port.ts";
+import type { RuleSetFiles } from "../content-files/rule-sets/rule-set-files.ts";
 import { settledClauseSettings } from "./clause-settings.ts";
-import { runSettingsOf } from "./selection-file.ts";
-import { readSelectionFile, selectionFilePathOf } from "./selection-reader.ts";
-
-export const createSelectionRepository = (options: {
-  readonly repoRoot: AbsolutePath;
-  readonly installRoot: AbsolutePath;
-  readonly moduleExtension: ModuleExtension;
-  readonly fileText: FileTextPort;
-  readonly path: PathPort;
-}): SelectionRepository => ({
-  read: () => readSelection(options),
-});
-
-export const createDefaultSelectionRepository = (options: {
-  readonly repoRoot: AbsolutePath;
-  readonly installRoot: AbsolutePath;
-  readonly moduleExtension: ModuleExtension;
-}): SelectionRepository =>
-  createSelectionRepository({
-    ...options,
-    fileText: createDefaultFileTextPort({}),
-    path: createDefaultPathPort({}),
-  });
 
 type ResolvedClause = {
   readonly ruleSetRoot: AbsolutePath;
@@ -124,7 +93,6 @@ type ClauseRequest = {
   readonly ruleSetRoot: AbsolutePath;
   readonly address: ClauseAddress;
   readonly mechanism: EngineId;
-  readonly earlier: readonly ResolvedClause[];
 };
 
 type MechanicalDefinition = Extract<
@@ -140,14 +108,6 @@ type DefinedClause = {
 const disciplineOf = (
   request: Omit<ClauseRequest, "mechanism">,
 ): Result<DisciplineFile, LoadFailure> => {
-  const loaded = request.earlier.find(
-    (earlier) =>
-      earlier.ruleSetRoot === request.ruleSetRoot &&
-      earlier.discipline.id === request.address.discipline,
-  );
-  if (loaded !== undefined) {
-    return { outcome: "ok", value: loaded.discipline };
-  }
   const held = request.ruleSetFiles.discipline({
     ruleSetRoot: request.ruleSetRoot,
     installRoot: request.installRoot,
@@ -210,15 +170,6 @@ const pieceMissing = (request: PieceRequest): LoadFailure => ({
 });
 
 const pieceOf = (request: PieceRequest): Result<LocatedPieceFile, LoadFailure> => {
-  const loaded = request.earlier.find(
-    (earlier) =>
-      earlier.ruleSetRoot === request.ruleSetRoot &&
-      earlier.discipline.id === request.address.discipline &&
-      earlier.binding.mechanism === request.mechanism,
-  );
-  if (loaded !== undefined) {
-    return { outcome: "ok", value: loaded.piece };
-  }
   const held = request.ruleSetFiles.piece({
     ruleSetRoot: request.ruleSetRoot,
     installRoot: request.installRoot,
@@ -310,7 +261,6 @@ const resolveClause = (request: {
   readonly ruleSets: ConsumerSelectionFile["ruleSets"];
   readonly address: ClauseAddress;
   readonly mechanism: EngineId;
-  readonly earlier: readonly ResolvedClause[];
 }): Result<ResolvedClause, LoadFailure> => {
   const root = ruleSetRootOf({
     ...request,
@@ -436,24 +386,16 @@ const resolvedClauses = (
     (sofar, [address, mechanism]) =>
       appendedClause({
         sofar,
-        resolve: ({ earlier }) =>
-          resolveClause({
-            ...request,
-            ruleSets: request.file.ruleSets,
-            address,
-            mechanism,
-            earlier,
-          }),
+        resolve: () =>
+          resolveClause({ ...request, ruleSets: request.file.ruleSets, address, mechanism }),
       }),
     { outcome: "ok", value: [] },
   );
 
-type UnrunRequest = SelectionRequest & { readonly adopted: readonly ResolvedClause[] };
-
 type UnrunClause = ListedClause & { readonly state: UnrunState };
 
 const unrunClause = (
-  request: UnrunRequest & { readonly address: ClauseAddress; readonly state: UnrunState },
+  request: SelectionRequest & { readonly address: ClauseAddress; readonly state: UnrunState },
 ): Result<UnrunClause, LoadFailure> => {
   const root = ruleSetRootOf({
     ...request,
@@ -466,7 +408,6 @@ const unrunClause = (
   const defined = mechanicalClause({
     ...request,
     ruleSetRoot: root.value,
-    earlier: request.adopted,
     judgementRefusal: "judgement-clause-listed",
   });
   return defined.outcome === "failed"
@@ -481,7 +422,7 @@ const unrunClause = (
       };
 };
 
-const unrunClauses = (request: UnrunRequest): Result<readonly UnrunClause[], LoadFailure> =>
+const unrunClauses = (request: SelectionRequest): Result<readonly UnrunClause[], LoadFailure> =>
   unrunEntries(request).reduce<Result<readonly UnrunClause[], LoadFailure>>(
     (sofar, [address, state]) =>
       appendedClause({ sofar, resolve: () => unrunClause({ ...request, address, state }) }),
@@ -496,14 +437,12 @@ const addressesIn = (request: {
 
 const appendedClause = <Clause>(request: {
   readonly sofar: Result<readonly Clause[], LoadFailure>;
-  readonly resolve: (resolution: {
-    readonly earlier: readonly Clause[];
-  }) => Result<Clause, LoadFailure>;
+  readonly resolve: () => Result<Clause, LoadFailure>;
 }): Result<readonly Clause[], LoadFailure> => {
   if (request.sofar.outcome === "failed") {
     return request.sofar;
   }
-  const clause = request.resolve({ earlier: request.sofar.value });
+  const clause = request.resolve();
   if (clause.outcome === "failed") {
     return clause;
   }
@@ -637,20 +576,6 @@ const withClauseSettings = (request: {
     { outcome: "ok", value: [] },
   );
 
-export const readRunSettings = (request: {
-  readonly fileText: FileTextPort;
-  readonly path: PathPort;
-  readonly repoRoot: AbsolutePath;
-}): Result<RunSettings<ReportOutput, UnpinnedForfeitureAssessment>, LoadFailure> => {
-  const file = readSelectionFile({
-    fileText: request.fileText,
-    path: selectionFilePathOf(request),
-  });
-  return file.outcome === "failed"
-    ? file
-    : { outcome: "ok", value: runSettingsOf({ file: file.value }) };
-};
-
 export const selectionFrom = (request: SelectionRequest): Result<SelectionReading, LoadFailure> => {
   const resolved = resolvedClauses(request);
   if (resolved.outcome === "failed") {
@@ -664,7 +589,7 @@ export const selectionFrom = (request: SelectionRequest): Result<SelectionReadin
   if (settled.outcome === "failed") {
     return settled;
   }
-  const unrun = unrunClauses({ ...request, adopted: settled.value });
+  const unrun = unrunClauses(request);
   if (unrun.outcome === "failed") {
     return unrun;
   }
@@ -674,22 +599,17 @@ export const selectionFrom = (request: SelectionRequest): Result<SelectionReadin
   };
 };
 
-export const readSelection = (request: {
-  readonly fileText: FileTextPort;
+export const createSelectionRepository = (request: {
+  readonly ruleSetFiles: RuleSetFiles;
   readonly path: PathPort;
   readonly repoRoot: AbsolutePath;
   readonly installRoot: AbsolutePath;
   readonly moduleExtension: ModuleExtension;
-}): Result<SelectionReading, LoadFailure> => {
-  const filePath = selectionFilePathOf(request);
-  const file = readSelectionFile({ fileText: request.fileText, path: filePath });
-  if (file.outcome === "failed") {
-    return file;
-  }
-  return selectionFrom({
-    ...request,
-    ruleSetFiles: createRuleSetFiles(request),
-    file: file.value,
-    filePath,
-  });
-};
+  readonly filePath: string;
+  readonly selectionFile: () => Result<ConsumerSelectionFile, LoadFailure>;
+}): SelectionRepository => ({
+  read: () => {
+    const file = request.selectionFile();
+    return file.outcome === "failed" ? file : selectionFrom({ ...request, file: file.value });
+  },
+});
