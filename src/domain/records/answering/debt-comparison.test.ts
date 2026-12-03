@@ -77,21 +77,21 @@ it("takes its ceiling from the landing ledger even when the current row is raise
   ]);
 });
 
-it.each([undefined, 1, 2])(
-  "keeps the landing ceiling when the current row lowers, keeps or drops its count to %s",
-  (findings) => {
-    const current = findings === undefined ? UNCOUNTED_DEBT : { ...DEBT, findings };
-    const request = {
-      ...MEASURED_INPUT,
-      records: [{ place: { file: LEDGER, index: 0 }, record: current }],
-      findings: [ORDER_LOOP],
-    };
+it.each<{ readonly name: string; readonly current: Debt }>([
+  { name: "drops its count", current: UNCOUNTED_DEBT },
+  { name: "lowers its count", current: { ...UNCOUNTED_DEBT, findings: 1 } },
+  { name: "keeps its count", current: DEBT },
+])("keeps the landing ceiling when the current row $name", ({ current }) => {
+  const request = {
+    ...MEASURED_INPUT,
+    records: [{ place: { file: LEDGER, index: 0 }, record: current }],
+    findings: [ORDER_LOOP],
+  };
 
-    const compared = compareWithoutAllowances(request);
+  const compared = compareWithoutAllowances(request);
 
-    expect(compared).toEqual({ revision: "pinned", issues: [] });
-  },
-);
+  expect(compared).toEqual({ revision: "pinned", issues: [] });
+});
 
 it("refuses a current row that adds a count where the landing row held none", () => {
   const request = {
