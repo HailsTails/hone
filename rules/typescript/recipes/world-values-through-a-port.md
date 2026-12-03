@@ -20,3 +20,5 @@
 - **Industry name:** Volatile Dependencies (Seemann).
 
 Call `Intl.NumberFormat` inside the adapter and pass a formatting port to business logic. The result depends on the runtime's locale data.
+
+A test hands the clock the instant it needs as a written-out value, and never waits on wall time.

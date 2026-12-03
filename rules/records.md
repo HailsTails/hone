@@ -11,14 +11,14 @@ Hone has four record kinds.
 ### Authorised location
 
 - **Answers:** A symptom whose correct use a case makes right at one place. Each symptom's correct uses are on [the symptoms page](typescript/symptoms.md).
-- **States:** The symptom and check; the site; for Outside import past a boundary, the outside party; the case that makes it correct here and the rule or principle that case owes; a why-chain whose root, if it changed, would remove the need; an owner. It is refused on a symptom with no authorised-location correct use. Otherwise what it lacks is [noted](#what-is-noted-never-refused), and a note changes no verdict. A why that only restates the symptom is [refused](#what-is-refused).
+- **States:** The symptom and check; the site; where the correct use binds an outside party, that party; the case that makes it correct here and the rule or principle that case owes; a why-chain whose root, if it changed, would remove the need; an owner. It is refused on a symptom with no authorised-location correct use. Otherwise what it lacks is [noted](#what-is-noted-never-refused), and a note changes no verdict. A why that only restates the symptom is [refused](#what-is-refused).
 - **Scope:** One check of one symptom in one file.
 - **Stale or paid when:** Stale when the symptom is no longer at the site. A vendored edit is also re-tested when the vendored version moves. A person removes it.
 - **Industry name:** suppression with justification, as .NET's `SuppressMessage` justification does.
 
 ### Deviation
 
-- **Answers:** A method other than a recipe, where the rule still holds: a fake in place of Stub with vi.fn, or any other recipe.
+- **Answers:** A method other than a recipe, where the rule still holds.
 - **Must state:** The recipe by name; the reason it was chosen, as its recipe states it; why that reason does not hold at this site, with evidence; how the rule still holds.
 - **Scope:** One recipe at one site.
 - **Stale or paid when:** Stale when the symptom is gone. Review owes "the reason holds again".
@@ -34,7 +34,7 @@ Hone has four record kinds.
 
 ### Dependency record
 
-- **Answers:** Outside dependencies justified, and Dependency without a record.
+- **Answers:** the rule Outside dependencies justified.
 - **Must state:** The outside dependency; the native way weighed; why it fell short. For a peer dependency, the risk to whoever runs it.
 - **Scope:** One direct outside dependency.
 - **Stale or paid when:** Stale when the dependency is removed.
@@ -48,7 +48,7 @@ Only the tool, and only debt, for findings the base revision already held ("reco
 
 - **Site-level record for one symptom:** debt and authorised locations name the symptom and file they answer.
 - **Conformist:** a Conformist statement is the root of an authorised location's why-chain.
-- **Drift record:** merged into Authorised location, on the symptom Edit inside vendored code. Its case: "justified as additional drift as impossible to apply as an extension instead". It states when it should be dropped.
+- **Drift record:** merged into Authorised location, for an edit inside vendored code that cannot be made as an extension. Its case: "justified as additional drift as impossible to apply as an extension instead". It states when it should be dropped.
 - **Inline suppression:** not a kind. It is where a record shows at the site. An inline disable or a tool directive is held only by a record of its symptom at that site.
 - **Tracked pointer:** not a record. It is an allowed annotation.
 - **Safety opt-in:** outside the cases. It is not in this model.
@@ -59,7 +59,7 @@ Only the tool, and only debt, for findings the base revision already held ("reco
 - **Scope.** "Exclude is any codebases choice to say this is not in scope. It's never bound by any rules."
 - **Adopter config:** layer folders, casing, test-file naming and folder-scoped conventions. Hone does not read these as config yet. "A simple manifest of top level folders is config. Not hand kept manifest." A folder setting never switches a rule off.
 - **A threshold.** "Line and complexity are symptoms that flag many things." Where a symptom fires is a check setting.
-- **A named ban.** "Lodash is banned. Personal rule." No record makes it correct. Existing use is still held as debt, like any symptom: "All rules have to allow the checks to be debt. As existing repos need the opportunity to adopt and improve. Debt is debt. Not blockers."
+- **A named ban.** A library the owner bans by name. No record makes it correct. Existing use is still held as debt, like any symptom: "All rules have to allow the checks to be debt. As existing repos need the opportunity to adopt and improve. Debt is debt. Not blockers."
 - **A tracked pointer.** A TODO is tracked when it holds a reference to an issue or spec, in the form the adopter's config declares for its tracker (`#42`, `owner/repo#42`, `PROJ-7`), and nothing else. It is a pointer, not an explanation. A TODO beside a breach does not hold the breach: the breach still needs a record of its own.
 
 ## What is refused
@@ -71,7 +71,7 @@ An authorised location is refused on a symptom with no authorised-location corre
 | An authorised location whose why only restates the symptom ("needed here", "the check flags this") | The why-chain's purpose: "to ensure an agent has thought deeply about what its doing". | Yes, as today: the why-chain checks refuse stock restatements and answers with no new cause, the record is listed under invalid records and the run fails. A reworded restatement is left to review. |
 | A deviation that only shows another method works | "The proof of burden is on the deviation to show that the reason it was chosen no longer holds." | Not yet enforced. In the model the form must name the recipe and use its reason's words; whether the reason fails here is left to review. |
 | A fake with no showing that a stub cannot do the test | "Moving a fake is only allowed if the test cannot be done with deterministic stubs or hardcoded things." | No; review. |
-| A deviation or a dependency record that makes a named ban correct. Debt is not refused. | "Lodash is banned." and "Debt is debt. Not blockers." | Not yet enforced. |
+| A deviation or a dependency record that makes a named ban correct. Debt is not refused. | "Debt is debt. Not blockers." | Not yet enforced. |
 | Debt written by the tool for a file the base did not hold | today's `new-file` | Yes, as today. |
 | A record standing in for a design fix, where friction points at the design | "if we have such a complex test that needs exemption we have a code architecture problem" | No; review. A machine can show records clustering on one symptom or one cause. Only review rules on it. |
 | An option that weakens the whole run (`--rule`, `-c`) | today | Yes, as today: it cannot be recorded. |
@@ -106,7 +106,7 @@ Which kind answers each symptom is on [the symptoms page](typescript/symptoms.md
 
 | Method | Kind |
 |---|---|
-| A fake | Deviation from Stub with vi.fn |
+| A fake | Deviation from the recipe it replaces |
 | A fresh scratch in an integration test | Not a record: it is the recipe |
 | A real file, subprocess or temp directory in a unit test | Debt. It breaks Tested where it's owned, which is a rule, not a recipe. |
 | A stream drain | Authorised location |
