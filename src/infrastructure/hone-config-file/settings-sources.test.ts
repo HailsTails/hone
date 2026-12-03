@@ -3,9 +3,11 @@ import { assert, describe, expect, it, vi } from "vitest";
 import type { DirectoryPort } from "../../application/ports/file-system/directory-port.ts";
 import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
 import { checkNamesOf } from "../../domain/language-layer/check-address-text.ts";
-import type { RecordKind } from "../../domain/language-layer/symptom-catalogue.ts";
+import type { CatalogueHolding } from "../../domain/language-layer/symptom-catalogue.ts";
+import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import { absoluteRootOf } from "../../domain/repository/absolute-root-of.ts";
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
+import type { RuleSetIdentity } from "../../domain/rule-set/clause-address-types.ts";
 import { ruleSetNameOf } from "../../domain/rule-set/rule-set-name-of.ts";
 import type { DeclaredRuleSet } from "../../domain/settings/settings-file.ts";
 import { createPathPort } from "../node/path-port.ts";
@@ -207,115 +209,123 @@ describe("createSettingsSources", () => {
     expect(catalogue).toEqual({ outcome: "ok", value: { held: "none" } });
   });
 
-  it("gives Hone's record kinds to a team's catalogue", () => {
-    const toolRecordKinds: readonly RecordKind[] = [
-      { name: "debt", title: "Debt", phrase: "debt", todaysFormat: "none-yet" },
-      {
-        name: "authorised-location",
-        title: "Authorised location",
-        phrase: "an authorised location",
-        todaysFormat: "none-yet",
-      },
-    ];
-    const sources = createSettingsSources({
-      directory: {
-        list: vi
-          .fn<DirectoryPort["list"]>()
-          .mockReturnValueOnce({
-            outcome: "ok",
-            value: [{ name: "principles", kind: "directory" }],
-          })
-          .mockReturnValueOnce({
-            outcome: "ok",
-            value: [{ name: "tests-are-ours.md", kind: "file" }],
-          }),
-        create: vi.fn<DirectoryPort["create"]>(),
-      },
-      repoRoot: absoluteRootOf("/repo"),
-      installRoot: absoluteRootOf("/install"),
-      moduleExtension: ".ts",
-      toolRecordKinds,
-      fileText: {
-        read: vi
-          .fn<FileTextPort["read"]>()
-          .mockReturnValueOnce({ outcome: "ok", value: "# Tests are ours\n\n```json\n{}\n```\n" }),
-        exists: vi.fn<FileTextPort["exists"]>().mockReturnValueOnce("present"),
-        write: vi.fn<FileTextPort["write"]>(),
-      },
-      path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
-    });
-
-    const catalogue = sources.catalogue({
-      ruleSetRoot: absoluteRootOf("/repo/tools/hone-rules"),
-      ruleSet: { name: ruleSetNameOf("team") },
-    });
-
-    expect(catalogue).toEqual({
-      outcome: "ok",
-      value: {
+  it.each<{
+    readonly ruleSet: RuleSetIdentity;
+    readonly ruleSetRoot: AbsolutePath;
+    readonly holding: CatalogueHolding;
+  }>([
+    {
+      ruleSet: "hone",
+      ruleSetRoot: absoluteRootOf("/install"),
+      holding: {
         held: "catalogue",
         catalogue: {
           cases: [],
           checks: [],
           clauses: [],
           namedBans: [],
-          principles: [{ name: "tests-are-ours", title: "Tests are ours" }],
+          principles: [],
           recipes: [],
-          recordKinds: toolRecordKinds,
+          recordKinds: [
+            {
+              name: "authorised-location",
+              title: "Authorised location",
+              phrase: "an authorised location",
+              todaysFormat: "none-yet",
+            },
+            { name: "debt", title: "Debt", phrase: "debt", todaysFormat: "none-yet" },
+          ],
           rules: [],
           symptoms: [],
         },
       },
-    });
-  });
-
-  it("gives Hone's own catalogue no record kinds but its own", () => {
-    const sources = createSettingsSources({
-      directory: {
-        list: vi
-          .fn<DirectoryPort["list"]>()
-          .mockReturnValueOnce({
-            outcome: "ok",
-            value: [{ name: "principles", kind: "directory" }],
-          })
-          .mockReturnValueOnce({
-            outcome: "ok",
-            value: [{ name: "tests-are-ours.md", kind: "file" }],
-          }),
-        create: vi.fn<DirectoryPort["create"]>(),
-      },
-      repoRoot: absoluteRootOf("/repo"),
-      installRoot: absoluteRootOf("/install"),
-      moduleExtension: ".ts",
-      toolRecordKinds: [
-        { name: "debt", title: "Debt", phrase: "debt", todaysFormat: "none-yet" },
-        {
-          name: "authorised-location",
-          title: "Authorised location",
-          phrase: "an authorised location",
-          todaysFormat: "none-yet",
+    },
+    {
+      ruleSet: { name: ruleSetNameOf("team") },
+      ruleSetRoot: absoluteRootOf("/repo/tools/hone-rules"),
+      holding: {
+        held: "catalogue",
+        catalogue: {
+          cases: [],
+          checks: [],
+          clauses: [],
+          namedBans: [],
+          principles: [],
+          recipes: [],
+          recordKinds: [
+            {
+              name: "deviation",
+              title: "Deviation",
+              phrase: "a deviation",
+              todaysFormat: "none-yet",
+            },
+            {
+              name: "authorised-location",
+              title: "Authorised location",
+              phrase: "an authorised location",
+              todaysFormat: "none-yet",
+            },
+            { name: "debt", title: "Debt", phrase: "debt", todaysFormat: "none-yet" },
+          ],
+          rules: [],
+          symptoms: [],
         },
-      ],
-      fileText: {
-        read: vi
-          .fn<FileTextPort["read"]>()
-          .mockReturnValueOnce({ outcome: "ok", value: "# Tests are ours\n\n```json\n{}\n```\n" }),
-        exists: vi.fn<FileTextPort["exists"]>().mockReturnValueOnce("present"),
-        write: vi.fn<FileTextPort["write"]>(),
       },
-      path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
-    });
+    },
+  ])(
+    "gives Hone's record kinds only to a team's catalogue, read at $ruleSetRoot",
+    ({ ruleSet, ruleSetRoot, holding }) => {
+      const sources = createSettingsSources({
+        directory: {
+          list: vi
+            .fn<DirectoryPort["list"]>()
+            .mockReturnValueOnce({
+              outcome: "ok",
+              value: [{ name: "record-kinds", kind: "directory" }],
+            })
+            .mockReturnValueOnce({
+              outcome: "ok",
+              value: [
+                { name: "authorised-location.md", kind: "file" },
+                { name: "debt.md", kind: "file" },
+              ],
+            }),
+          create: vi.fn<DirectoryPort["create"]>(),
+        },
+        repoRoot: absoluteRootOf("/repo"),
+        installRoot: absoluteRootOf("/install"),
+        moduleExtension: ".ts",
+        toolRecordKinds: [
+          {
+            name: "deviation",
+            title: "Deviation",
+            phrase: "a deviation",
+            todaysFormat: "none-yet",
+          },
+        ],
+        fileText: {
+          read: vi
+            .fn<FileTextPort["read"]>()
+            .mockReturnValueOnce({
+              outcome: "ok",
+              value:
+                '# Authorised location\n\n```json\n{ "phrase": "an authorised location" }\n```\n',
+            })
+            .mockReturnValueOnce({
+              outcome: "ok",
+              value: '# Debt\n\n```json\n{ "phrase": "debt" }\n```\n',
+            }),
+          exists: vi.fn<FileTextPort["exists"]>().mockReturnValueOnce("present"),
+          write: vi.fn<FileTextPort["write"]>(),
+        },
+        path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
+      });
 
-    const catalogue = sources.catalogue({
-      ruleSetRoot: absoluteRootOf("/install"),
-      ruleSet: "hone",
-    });
+      const catalogue = sources.catalogue({ ruleSetRoot, ruleSet });
 
-    expect(catalogue).toEqual({
-      outcome: "failed",
-      error: { kind: "file-malformed", path: "/install/rules", detail: expect.any(String) },
-    });
-  });
+      expect(catalogue).toEqual({ outcome: "ok", value: holding });
+    },
+  );
 
   it("reports an unreadable named catalogue at the declared rule-set root", () => {
     const sources = createSettingsSources({
