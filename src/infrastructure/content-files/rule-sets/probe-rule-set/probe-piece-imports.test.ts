@@ -47,6 +47,8 @@ const typePackageTexts = import.meta.glob(
 const JOINED_REPOSITORY_PATHS: Readonly<Record<string, string>> = {
   '["./src/infrastructure/engines/eslint/runner/piece-type-packages.json"]':
     "src/infrastructure/engines/eslint/runner/piece-type-packages.json",
+  '["./src/infrastructure/engines/oxlint/runner/piece-type-packages.json"]':
+    "src/infrastructure/engines/oxlint/runner/piece-type-packages.json",
   '[".","src","infrastructure","engines","walker","runner","piece-type-packages.json"]':
     "src/infrastructure/engines/walker/runner/piece-type-packages.json",
   '["./src/infrastructure/engines/walker/runner/piece-type-packages.json"]':
