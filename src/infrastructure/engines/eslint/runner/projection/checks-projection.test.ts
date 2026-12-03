@@ -71,7 +71,7 @@ describe("checksProjectionText", () => {
     const projection = checksProjectionText({
       kind: "mjs",
       pluginImport: PACKAGE_IMPORT,
-      plugins: [{ namespace: "team", specifier: "./tools/plugin.ts" }],
+      plugins: [{ namespace: "team", specifiers: ["./tools/plugin.ts"] }],
       checks: [SKIPPED_TESTS, { ...SKIPPED_TESTS, ruleSet: TEAM, ruleId: "team/no-skips" }],
       answered: [
         {
@@ -90,6 +90,20 @@ describe("checksProjectionText", () => {
     });
     expect(projection).toBe(
       'import hone from "@hailstails/hone/eslint-plugin";\nimport plugin0 from "./tools/plugin.ts";\nexport default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts"], plugins: { hone, "team": plugin0 }, rules: { "hone/test-switched-off#skipped-tests": "error", "team/no-skips": "error" } },\n{ name: "hone/answered/team/test-switched-off#skipped-tests", files: ["src/a.ts"], rules: { "team/no-skips": "off" } },\n{ name: "hone/answered/test-switched-off#skipped-tests", files: ["src/b.ts"], rules: { "hone/test-switched-off#skipped-tests": "off" } }];\n',
+    );
+  });
+
+  it("gives a team namespace drawn from two modules one plugin holding the rules of both", () => {
+    const projection = checksProjectionText({
+      kind: "mjs",
+      pluginImport: PACKAGE_IMPORT,
+      plugins: [{ namespace: "team", specifiers: ["./tools/skips.ts", "./tools/loops.ts"] }],
+      checks: [{ ...SKIPPED_TESTS, ruleSet: TEAM, ruleId: "team/no-skips" }],
+      answered: [],
+    });
+
+    expect(projection).toBe(
+      'import hone from "@hailstails/hone/eslint-plugin";\nimport plugin0_0 from "./tools/skips.ts";\nimport plugin0_1 from "./tools/loops.ts";\nexport default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts"], plugins: { hone, "team": { rules: { ...plugin0_0.rules, ...plugin0_1.rules } } }, rules: { "team/no-skips": "error" } }];\n',
     );
   });
 
@@ -218,7 +232,7 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
     const projection = checksProjectionText({
       kind: "ts",
       pluginImport: PACKAGE_IMPORT,
-      plugins: [{ namespace: "team", specifier: "./tools/plugin.ts" }],
+      plugins: [{ namespace: "team", specifiers: ["./tools/plugin.ts"] }],
       checks: [SKIPPED_TESTS],
       answered: [
         {
