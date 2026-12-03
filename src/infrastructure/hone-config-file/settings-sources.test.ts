@@ -100,7 +100,7 @@ describe("createSettingsSources", () => {
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
     });
 
-    const document = sources.settingsFile({});
+    const document = sources.settingsFile();
 
     expect(document).toEqual({
       outcome: "ok",
@@ -123,7 +123,7 @@ describe("createSettingsSources", () => {
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
     });
 
-    const document = sources.settingsFile({});
+    const document = sources.settingsFile();
 
     expect(document).toEqual({
       outcome: "failed",
@@ -148,7 +148,7 @@ describe("createSettingsSources", () => {
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
     });
 
-    const document = sources.settingsFile({});
+    const document = sources.settingsFile();
 
     expect(document).toEqual({
       outcome: "failed",

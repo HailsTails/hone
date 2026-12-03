@@ -89,7 +89,7 @@ const cataloguesHeld = (
 const parsedSettingsFile = (
   request: Pick<NamedSettingsRequest, "sources" | "settingsFormat">,
 ): Result<SettingsDocument & { readonly file: VersionTwoSettingsFile }, VersionTwoLoadFailure> => {
-  const document = request.sources.settingsFile({});
+  const document = request.sources.settingsFile();
   if (document.outcome === "failed") {
     return document;
   }
