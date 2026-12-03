@@ -95,7 +95,7 @@ No rule. The principle decides. State that changes between calls lives only in a
 
 ## Rules: External behaviour sits at a boundary
 
-Outside dependency: what was called a package. An internal package is our own code, under One reason per module and the layering.
+Outside dependency: what was called a package. An internal package is our own code, under One reason per module and [Ports declared inside](rules/ports-declared-inside.md).
 
 ## Rules: No leak across a boundary
 
@@ -145,7 +145,7 @@ Meaning by name, never by position: a unit whose signature is ours takes one arg
 
 Quoted reasons: "Packages need a justification for the maintenance they add."
 
-Outside dependency: what was called a package. An internal package is our own code. An internal package falls under One place decides and the layering, not this case.
+Outside dependency: what was called a package. An internal package is our own code. An internal package falls under One place decides and [Ports declared inside](rules/ports-declared-inside.md), not this case.
 
 ## Outside the cases
 
@@ -182,22 +182,6 @@ The principle decides.
 ## Recipes: Shipped risk declared
 
 Proposed, not accepted: the rule, its case [Ships code for others](cases.md#proposed-cases), and this recipe.
-
-## Built-ins and libraries: decided answers
-
-Whether code of ours may use a built-in or a library directly, as the principles decide it. Short names in the "By" column: Tests ([Tests are ours](principles.md#tests-are-ours)), One place ([One place decides](principles.md#one-place-decides)), Effects ([No hidden effects](principles.md#no-hidden-effects)), Boundary ([External behaviour sits at a boundary](principles.md#external-behaviour-sits-at-a-boundary)), Leak ([No leak across a boundary](principles.md#no-leak-across-a-boundary)), Checker ([The type checker proves it](principles.md#the-type-checker-proves-it)), Language ([Our code reads in the common language](principles.md#our-code-reads-in-the-common-language)), Outside risk ([Outside risk is carried on purpose](principles.md#outside-risk-is-carried-on-purpose)).
-
-| Case | Answer | By |
-|---|---|---|
-| `console` | Only through a port passed in | Effects |
-| `Date.now()` in `chargeOrder` | No: it depends on more than its arguments, and dating is another unit's decision | Boundary, One place, Tests |
-| An HTTP client, or our own wrapper of one, imported | No: a port passed in | Boundary |
-| `JSON.parse` | Direct, no wrapper, in the adapter | Leak |
-| `z.infer` as a business-logic type | No: not our own type, and an outside dependency's type in a signature | Leak, Boundary, Language |
-| `neverthrow`, `ts-pattern`, `fp-ts`, `type-fest` | No | Language, Outside risk |
-| lodash | No | named ban |
-
-Quoted reasons: "json and Zod indicate a boundary about external behaviour. Same with clock." "Zod is the wire. We can use infer to create a native type we then use on an adapter to create our domain object." "For of mutates by its nature. It doesn't return. It's state holding required or side effect based." "no for of, use functional paradigms and avoid mutation, this solution is rejected" "Lodash is banned. Personal rule."
 
 ## Symptoms
 

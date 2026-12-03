@@ -7,7 +7,6 @@ import {
   projectCommandOf,
   pruneCommandOf,
 } from "../../src/infrastructure/command-line/arguments/tool-invocations.ts";
-import { shownPathOf } from "../../src/infrastructure/command-line/installation/shown-path.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
 import { createDefaultFileTextPort } from "../../src/infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultPathPort } from "../../src/infrastructure/node/path-port.ts";
@@ -158,14 +157,6 @@ const PATH = createDefaultPathPort({});
 
 const ENTRY_URL = new URL("../../src/hone.ts", import.meta.url).href;
 
-const classPageIn = (request: { readonly repo: AbsolutePath }): string =>
-  shownPathOf({
-    path: PATH,
-    repoRoot: request.repo,
-    link: { kind: "unlinked" },
-    target: `${INSTALL_ROOT}/rules/typescript/symptoms.md`,
-  });
-
 const pruneCommandIn = (request: { readonly repo: AbsolutePath }) =>
   pruneCommandOf({
     path: PATH,
@@ -185,23 +176,9 @@ const projectCommandIn = (request: { readonly repo: AbsolutePath }) =>
 const NOT_ADOPTED =
   "not-adopted (3)\nauthored-class-or-this#static-members-only\nclaimed-type#cast-to-any\nclaimed-type#non-null-assertions\n";
 
-const classSymptomText = (request: { readonly page: string }): string =>
-  `authored-class-or-this: Authored class or this. May indicate: keeps state or settings across calls → No hidden effects; reuses behaviour from another unit or type → One reason per module; gives a value its type (declares it, or needs it narrower) → Declared, not asserted. The breach usually sits in the unit. Recipe: Closure factory. Read ${request.page}#authored-class-or-this\n`;
-
-const inheritedText = (request: { readonly page: string }): string => `${NOT_ADOPTED}findings (2)
-authored-class-or-this#class-keyword eslint src/kept.ts:1:7 export class Kept {} symptom: authored-class-or-this (${request.page}#authored-class-or-this) may indicate: no-hidden-effects, one-reason-per-module, declared-not-asserted
-authored-class-or-this#class-keyword eslint src/legacy-class.ts:1:7 export class Legacy {} symptom: authored-class-or-this (${request.page}#authored-class-or-this) may indicate: no-hidden-effects, one-reason-per-module, declared-not-asserted
-unrecorded (4)
-authored-class-or-this#class-keyword eslint config-override src/legacy-class.ts
-authored-class-or-this#class-keyword eslint config-override src/legacy-clean.ts
-authored-class-or-this#class-keyword eslint inline-disable src/disabled.ts:1 // eslint-disable-next-line hone/authored-class-or-this#class-keyword
-claimed-type#unlisted-cast-site walker inline-disable src/directive.ts:1 // @ts-expect-error
-assessment (1)
-forfeiture elsewhere: 0 debt records not checked for forfeiture in this run
-symptoms (1)
-${classSymptomText(request)}findings for authored-class-or-this#class-keyword: 2
-verdict: fail (partial assessment)
-`;
+const INHERITED_REPORT = expect.stringMatching(
+  /^not-adopted \(3\)\nauthored-class-or-this#static-members-only\nclaimed-type#cast-to-any\nclaimed-type#non-null-assertions\nfindings \(2\)\nauthored-class-or-this#class-keyword eslint src\/kept\.ts:1:7 export class Kept \{\} symptom: authored-class-or-this \(.+#authored-class-or-this\) may indicate: no-hidden-effects, one-reason-per-module, declared-not-asserted\nauthored-class-or-this#class-keyword eslint src\/legacy-class\.ts:1:7 export class Legacy \{\} symptom: authored-class-or-this \(.+#authored-class-or-this\) may indicate: no-hidden-effects, one-reason-per-module, declared-not-asserted\nunrecorded \(4\)\nauthored-class-or-this#class-keyword eslint config-override src\/legacy-class\.ts\nauthored-class-or-this#class-keyword eslint config-override src\/legacy-clean\.ts\nauthored-class-or-this#class-keyword eslint inline-disable src\/disabled\.ts:1 \/\/ eslint-disable-next-line hone\/authored-class-or-this#class-keyword\nclaimed-type#unlisted-cast-site walker inline-disable src\/directive\.ts:1 \/\/ @ts-expect-error\nassessment \(1\)\nforfeiture elsewhere: 0 debt records not checked for forfeiture in this run\nsymptoms \(1\)\nauthored-class-or-this: .+ Read .+#authored-class-or-this\nfindings for authored-class-or-this#class-keyword: 2\nverdict: fail \(partial assessment\)\n$/,
+);
 
 const OVERRIDE_DETAIL =
   "an override in the ESLint configuration turns the check down for this file, which no record can hold; where debt holds the check the projection already turns it off, so remove the override or narrow it to the files that need it";
@@ -309,7 +286,7 @@ describe("hone record-debt over a repository that inherits a finding, an inline 
       assert(project.outcome === "ok", "the project command is made");
       assert(prune.outcome === "ok", "the prune command is made");
       expect({ inherited, recorded, projected, adopted, paid, pruned }).toEqual({
-        inherited: exited(1, inheritedText({ page: classPageIn({ repo }) })),
+        inherited: exited(1, INHERITED_REPORT),
         recorded: exited(0, recordedText({ projectCommand: project.value })),
         projected: exited(0, "hone.eslint.mjs written\nhone.eslint.d.mts unchanged\n"),
         adopted: exited(0, ADOPTED_TEXT),
@@ -336,12 +313,6 @@ const HIDDEN_FILES = [
   { file: "src/suppressed.ts", text: CLASS_SOURCE },
 ];
 
-const hiddenFindings = (request: {
-  readonly page: string;
-}): string => `authored-class-or-this#class-keyword eslint src/ignored.ts:1:7 export class Kept {} symptom: authored-class-or-this (${request.page}#authored-class-or-this) may indicate: no-hidden-effects, one-reason-per-module, declared-not-asserted
-authored-class-or-this#class-keyword eslint src/suppressed.ts:1:7 export class Kept {} symptom: authored-class-or-this (${request.page}#authored-class-or-this) may indicate: no-hidden-effects, one-reason-per-module, declared-not-asserted
-`;
-
 const HIDDEN_UNRECORDED = `authored-class-or-this#class-keyword eslint ignore src/ignored.ts
 authored-class-or-this#class-keyword eslint suppression-entry src/suppressed.ts eslint-suppressions.json
 `;
@@ -350,16 +321,9 @@ const HIDDEN_ANSWERED = `authored-class-or-this#class-keyword eslint src/ignored
 authored-class-or-this#class-keyword eslint src/suppressed.ts:1:7 export class Kept {} answered by debt
 `;
 
-const hiddenInheritedText = (request: {
-  readonly page: string;
-}): string => `${NOT_ADOPTED}findings (2)
-${hiddenFindings(request)}unrecorded (2)
-${HIDDEN_UNRECORDED}assessment (1)
-forfeiture elsewhere: 0 debt records not checked for forfeiture in this run
-symptoms (1)
-${classSymptomText(request)}findings for authored-class-or-this#class-keyword: 2
-verdict: fail (partial assessment)
-`;
+const HIDDEN_INHERITED_REPORT = expect.stringMatching(
+  /^not-adopted \(3\)\nauthored-class-or-this#static-members-only\nclaimed-type#cast-to-any\nclaimed-type#non-null-assertions\nfindings \(2\)\nauthored-class-or-this#class-keyword eslint src\/ignored\.ts:1:7 export class Kept \{\} symptom: authored-class-or-this \(.+#authored-class-or-this\) may indicate: no-hidden-effects, one-reason-per-module, declared-not-asserted\nauthored-class-or-this#class-keyword eslint src\/suppressed\.ts:1:7 export class Kept \{\} symptom: authored-class-or-this \(.+#authored-class-or-this\) may indicate: no-hidden-effects, one-reason-per-module, declared-not-asserted\nunrecorded \(2\)\nauthored-class-or-this#class-keyword eslint ignore src\/ignored\.ts\nauthored-class-or-this#class-keyword eslint suppression-entry src\/suppressed\.ts eslint-suppressions\.json\nassessment \(1\)\nforfeiture elsewhere: 0 debt records not checked for forfeiture in this run\nsymptoms \(1\)\nauthored-class-or-this: .+ Read .+#authored-class-or-this\nfindings for authored-class-or-this#class-keyword: 2\nverdict: fail \(partial assessment\)\n$/,
+);
 
 const IGNORE_DETAIL =
   "an ESLint ignore leaves the file out of the team's lint run, which no record can hold; Hone's run checked the file and recorded what it found there as debt, so what is left is the ignore: remove it, or, if the file is generated or vendored and not yours to hold to the checks, list it in exclude in hone.config.json so Hone's setting and the team's ignore agree";
@@ -406,21 +370,9 @@ const ESLINT_CONFIG_IGNORING_VENDORED = `import hone from "./hone.eslint.mjs";
 export default [...hone, { ignores: ["src/ignored.ts", "src/vendor-*.ts"] }];
 `;
 
-const excludedCheckText = (request: { readonly page: string }): string => `excluded (2)
-src/ignored.ts
-src/vendor-a.ts
-not-adopted (3)
-authored-class-or-this#static-members-only
-claimed-type#cast-to-any
-claimed-type#non-null-assertions
-findings (1)
-authored-class-or-this#class-keyword eslint src/vendor-b.ts:1:7 export class Kept {} symptom: authored-class-or-this (${request.page}#authored-class-or-this) may indicate: no-hidden-effects, one-reason-per-module, declared-not-asserted
-unrecorded (1)
-authored-class-or-this#class-keyword eslint ignore src/vendor-b.ts
-symptoms (1)
-${classSymptomText(request)}findings for authored-class-or-this#class-keyword: 1
-verdict: fail
-`;
+const EXCLUDED_CHECK_REPORT = expect.stringMatching(
+  /^excluded \(2\)\nsrc\/ignored\.ts\nsrc\/vendor-a\.ts\nnot-adopted \(3\)\nauthored-class-or-this#static-members-only\nclaimed-type#cast-to-any\nclaimed-type#non-null-assertions\nfindings \(1\)\nauthored-class-or-this#class-keyword eslint src\/vendor-b\.ts:1:7 export class Kept \{\} symptom: authored-class-or-this \(.+#authored-class-or-this\) may indicate: no-hidden-effects, one-reason-per-module, declared-not-asserted\nunrecorded \(1\)\nauthored-class-or-this#class-keyword eslint ignore src\/vendor-b\.ts\nsymptoms \(1\)\nauthored-class-or-this: .+ Read .+#authored-class-or-this\nfindings for authored-class-or-this#class-keyword: 1\nverdict: fail\n$/,
+);
 
 const EXCLUDED_FILES = [
   { file: "hone.config.json", text: CONFIG_EXCLUDING_SOME_IGNORED },
@@ -464,7 +416,7 @@ describe("hone over a repository whose ESLint configuration ignores files that H
 
       assert(project.outcome === "ok", "the project command is made");
       expect({ checked, recorded }).toEqual({
-        checked: exited(1, excludedCheckText({ page: classPageIn({ repo }) })),
+        checked: exited(1, EXCLUDED_CHECK_REPORT),
         recorded: exited(0, excludedRecordedText({ projectCommand: project.value })),
       });
     },
@@ -517,7 +469,7 @@ describe("hone record-debt over a repository whose ESLint configuration ignores 
 
       assert(project.outcome === "ok", "the project command is made");
       expect({ inherited, recorded, projected, stillHidden, reprojected, adopted }).toEqual({
-        inherited: exited(1, hiddenInheritedText({ page: classPageIn({ repo }) })),
+        inherited: exited(1, HIDDEN_INHERITED_REPORT),
         recorded: exited(0, hiddenRecordedText({ projectCommand: project.value })),
         projected: exited(0, "hone.eslint.mjs written\nhone.eslint.d.mts unchanged\n"),
         stillHidden: exited(1, STILL_HIDDEN_TEXT),

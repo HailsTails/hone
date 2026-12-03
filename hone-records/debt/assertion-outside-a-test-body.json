@@ -7,10 +7,6 @@
     },
     {
       "answers": "assertion-outside-a-test-body#assertion-site",
-      "file": "delivery/install-proof/run-install-proof.test.ts"
-    },
-    {
-      "answers": "assertion-outside-a-test-body#assertion-site",
       "file": "delivery/packaging/type-declarations/public-type-declarations.test.ts"
     },
     {

@@ -13,22 +13,31 @@ import type { InstallProofRequest } from "./run-install-proof.ts";
 
 export const defaultInstallProofRequestOf = (request: {
   readonly moduleUrl: string;
-}): InstallProofRequest => ({
-  process: createDefaultProcessPort({}),
-  path: createDefaultPathPort({}),
-  fileText: createDefaultFileTextPort({}),
-  scratch: createDefaultScratchFilesPort({}),
-  commands: createDefaultCommandRunPort({}),
-  packer: createTarballPacker({
-    ports: {
-      path: createDefaultPathPort({}),
-      fileText: createDefaultFileTextPort({}),
-      scratch: createDefaultScratchFilesPort({}),
-      bundler: createEsbuildBundlerPort({ path: createDefaultPathPort({}) }),
-      declarations: createDefaultTypeScriptDeclarationPort({}),
+}): InstallProofRequest => {
+  const fileText = createDefaultFileTextPort({});
+  return {
+    process: createDefaultProcessPort({}),
+    path: createDefaultPathPort({}),
+    fileText,
+    reads: {
+      readPackageManifest: fileText.read,
+      readInstallSettings: fileText.read,
+      readInstalledManifest: fileText.read,
+      readConsumerFile: fileText.read,
     },
+    scratch: createDefaultScratchFilesPort({}),
     commands: createDefaultCommandRunPort({}),
-  }),
-  moduleUrl: request.moduleUrl,
-  proofCases: PROOF_CASES,
-});
+    packer: createTarballPacker({
+      ports: {
+        path: createDefaultPathPort({}),
+        fileText: createDefaultFileTextPort({}),
+        scratch: createDefaultScratchFilesPort({}),
+        bundler: createEsbuildBundlerPort({ path: createDefaultPathPort({}) }),
+        declarations: createDefaultTypeScriptDeclarationPort({}),
+      },
+      commands: createDefaultCommandRunPort({}),
+    }),
+    moduleUrl: request.moduleUrl,
+    proofCases: PROOF_CASES,
+  };
+};

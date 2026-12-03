@@ -8,7 +8,14 @@ export type EntryKind = "folder" | "file";
 
 export type EntryDisposition = "left-out" | "kept";
 
-export type StepExpectation = { readonly exitCode: number; readonly output: string };
+export type ExpectedLine =
+  | { readonly kind: "exact"; readonly text: string }
+  | { readonly kind: "page-prose"; readonly opens: string; readonly closes: string };
+
+export type StepExpectation = {
+  readonly exitCode: number;
+  readonly output: readonly ExpectedLine[];
+};
 
 export type StepRun =
   | { readonly outcome: "exited"; readonly exitCode: number; readonly output: string }
@@ -150,27 +157,40 @@ const ESLINT_PROJECTION = `import hone from "${TOOL_IDENTITY.packageName}/eslint
 export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts"], plugins: { hone }, rules: { "hone/authored-class-or-this#class-keyword": "error", "hone/authored-class-or-this#static-members-only": ["error",{"allowConstructorOnly":true,"allowEmpty":true,"allowStaticOnly":false,"allowWithDecorator":true}] } }];
 `;
 
-const CLASS_SYMPTOM =
-  "authored-class-or-this: Authored class or this. May indicate: keeps state or settings across calls → No hidden effects; reuses behaviour from another unit or type → One reason per module; gives a value its type (declares it, or needs it narrower) → Declared, not asserted. The breach usually sits in the unit. Recipe: Closure factory. Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#authored-class-or-this";
+const CLASS_SYMPTOM_LINE: ExpectedLine = {
+  kind: "page-prose",
+  opens: "authored-class-or-this: ",
+  closes: " Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#authored-class-or-this",
+};
 
 const ESLINT_CHECK: ProofAction = {
   kind: "check",
   expectation: {
     exitCode: 1,
-    output: `findings (1)
-authored-class-or-this#class-keyword eslint src/kept.ts:1:7 export class Kept {} symptom: authored-class-or-this (node_modules/@hailstails/hone/rules/typescript/symptoms.md#authored-class-or-this) may indicate: no-hidden-effects, one-reason-per-module, declared-not-asserted
-symptoms (1)
-${CLASS_SYMPTOM}
-findings for authored-class-or-this#class-keyword: 1
-verdict: fail
-`,
+    output: [
+      { kind: "exact", text: "findings (1)" },
+      {
+        kind: "exact",
+        text: "authored-class-or-this#class-keyword eslint src/kept.ts:1:7 export class Kept {} symptom: authored-class-or-this (node_modules/@hailstails/hone/rules/typescript/symptoms.md#authored-class-or-this) may indicate: no-hidden-effects, one-reason-per-module, declared-not-asserted",
+      },
+      { kind: "exact", text: "symptoms (1)" },
+      CLASS_SYMPTOM_LINE,
+      { kind: "exact", text: "findings for authored-class-or-this#class-keyword: 1" },
+      { kind: "exact", text: "verdict: fail" },
+    ],
   },
 };
 
 const ESLINT_CONSUMER_ACTIONS: readonly ProofAction[] = [
   {
     kind: "project",
-    expectation: { exitCode: 0, output: "hone.eslint.mjs written\nhone.eslint.d.mts written\n" },
+    expectation: {
+      exitCode: 0,
+      output: [
+        { kind: "exact", text: "hone.eslint.mjs written" },
+        { kind: "exact", text: "hone.eslint.d.mts written" },
+      ],
+    },
   },
   { kind: "read", path: V2_PROJECTION, text: ESLINT_PROJECTION },
   { kind: "commit", message: "project" },
@@ -213,7 +233,10 @@ export default projection;
 const TYPESCRIPT_CONFIG_ACTIONS: readonly ProofAction[] = [
   {
     kind: "project",
-    expectation: { exitCode: 0, output: `${TYPESCRIPT_PROJECTION} written\n` },
+    expectation: {
+      exitCode: 0,
+      output: [{ kind: "exact", text: `${TYPESCRIPT_PROJECTION} written` }],
+    },
   },
   { kind: "read", path: TYPESCRIPT_PROJECTION, text: TYPESCRIPT_CONFIG_PROJECTION },
   { kind: "commit", message: "project" },
@@ -225,19 +248,37 @@ const AUDIT_CONSUMER_ACTIONS: readonly ProofAction[] = [
     kind: "check",
     expectation: {
       exitCode: 1,
-      output: `editions (1)
-branch-in-a-test#test-body walker edition 1 of 2
-findings (1)
-unit-without-a-running-test#companion-test-file walker src/kept.ts:1:0 missing co-located *.test.ts(x) sibling symptom: unit-without-a-running-test (node_modules/@hailstails/hone/rules/typescript/symptoms.md#unit-without-a-running-test) may indicate: tested-where-its-owned
-answered (1)
-branch-in-a-test#test-body walker src/plain.test.ts:2:26 if (true) expect(3).toBe(3); });  form: branching-with-if (node_modules/@hailstails/hone/rules/typescript/symptoms/branch-in-a-test/test-body.md#branching-with-if) fix: The test branches because the unit can return more than one shape. Give each outcome its own test or make the return type express the one outcome callers can rely on. (node_modules/@hailstails/hone/rules/typescript/recipes/it-each-over-typed-rows.md#branching-with-if, node_modules/@hailstails/hone/rules/typescript/recipes/whole-written-out-expectation.md#branching-with-if) answered by debt
-assessment (1)
-forfeiture elsewhere: 1 debt record not checked for forfeiture in this run
-symptoms (1)
-unit-without-a-running-test: Unit without a running test. May indicate: gives each unit its test → Tested where it's owned. The breach usually sits in the missing test. Recipe: Companion test file. Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#unit-without-a-running-test
-findings for unit-without-a-running-test#companion-test-file: 1
-verdict: fail (partial assessment)
-`,
+      output: [
+        { kind: "exact", text: "editions (1)" },
+        { kind: "exact", text: "branch-in-a-test#test-body walker edition 1 of 2" },
+        { kind: "exact", text: "findings (1)" },
+        {
+          kind: "exact",
+          text: "unit-without-a-running-test#companion-test-file walker src/kept.ts:1:0 missing co-located *.test.ts(x) sibling symptom: unit-without-a-running-test (node_modules/@hailstails/hone/rules/typescript/symptoms.md#unit-without-a-running-test) may indicate: tested-where-its-owned",
+        },
+        { kind: "exact", text: "answered (1)" },
+        {
+          kind: "page-prose",
+          opens:
+            "branch-in-a-test#test-body walker src/plain.test.ts:2:26 if (true) expect(3).toBe(3); });  form: branching-with-if (node_modules/@hailstails/hone/rules/typescript/symptoms/branch-in-a-test/test-body.md#branching-with-if) fix: ",
+          closes:
+            " (node_modules/@hailstails/hone/rules/typescript/recipes/it-each-over-typed-rows.md#branching-with-if, node_modules/@hailstails/hone/rules/typescript/recipes/whole-written-out-expectation.md#branching-with-if) answered by debt",
+        },
+        { kind: "exact", text: "assessment (1)" },
+        {
+          kind: "exact",
+          text: "forfeiture elsewhere: 1 debt record not checked for forfeiture in this run",
+        },
+        { kind: "exact", text: "symptoms (1)" },
+        {
+          kind: "page-prose",
+          opens: "unit-without-a-running-test: ",
+          closes:
+            " Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#unit-without-a-running-test",
+        },
+        { kind: "exact", text: "findings for unit-without-a-running-test#companion-test-file: 1" },
+        { kind: "exact", text: "verdict: fail (partial assessment)" },
+      ],
     },
   },
 ];
@@ -247,8 +288,12 @@ const ESLINT_MISSING_ACTIONS: readonly ProofAction[] = [
     kind: "project",
     expectation: {
       exitCode: 2,
-      output:
-        "load failure: engine-failed eslint toolchain-unavailable eslint found not installed, supported ^9.39.5 || ^10.15.0; @typescript-eslint/parser found not installed, supported ^8.73.0; @typescript-eslint/eslint-plugin found not installed, supported ^8.73.0: add a supported version of each to the devDependencies of the repository root\n",
+      output: [
+        {
+          kind: "exact",
+          text: "load failure: engine-failed eslint toolchain-unavailable eslint found not installed, supported ^9.39.5 || ^10.15.0; @typescript-eslint/parser found not installed, supported ^8.73.0; @typescript-eslint/eslint-plugin found not installed, supported ^8.73.0: add a supported version of each to the devDependencies of the repository root",
+        },
+      ],
     },
   },
 ];
@@ -258,27 +303,41 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
 { name: "hone/answered/authored-class-or-this#class-keyword", files: ["src/legacy.ts"], rules: { "hone/authored-class-or-this#class-keyword": "off" } }];
 `;
 
-const WORKSPACE_REPORT = `findings (1)
-authored-class-or-this#class-keyword eslint packages/web/src/kept.ts:1:7 export class Kept {} symptom: authored-class-or-this (node_modules/@hailstails/hone/rules/typescript/symptoms.md#authored-class-or-this) may indicate: no-hidden-effects, one-reason-per-module, declared-not-asserted
-answered (1)
-authored-class-or-this#class-keyword eslint packages/web/src/legacy.ts:1:7 export class Legacy {} answered by debt
-available (1)
-authored-class-or-this#static-members-only
-assessment (1)
-forfeiture elsewhere: 1 debt record not checked for forfeiture in this run
-symptoms (1)
-${CLASS_SYMPTOM}
-findings for authored-class-or-this#class-keyword: 1
-verdict: fail (partial assessment)
-`;
+const WORKSPACE_REPORT: readonly ExpectedLine[] = [
+  { kind: "exact", text: "findings (1)" },
+  {
+    kind: "exact",
+    text: "authored-class-or-this#class-keyword eslint packages/web/src/kept.ts:1:7 export class Kept {} symptom: authored-class-or-this (node_modules/@hailstails/hone/rules/typescript/symptoms.md#authored-class-or-this) may indicate: no-hidden-effects, one-reason-per-module, declared-not-asserted",
+  },
+  { kind: "exact", text: "answered (1)" },
+  {
+    kind: "exact",
+    text: "authored-class-or-this#class-keyword eslint packages/web/src/legacy.ts:1:7 export class Legacy {} answered by debt",
+  },
+  { kind: "exact", text: "available (1)" },
+  { kind: "exact", text: "authored-class-or-this#static-members-only" },
+  { kind: "exact", text: "assessment (1)" },
+  {
+    kind: "exact",
+    text: "forfeiture elsewhere: 1 debt record not checked for forfeiture in this run",
+  },
+  { kind: "exact", text: "symptoms (1)" },
+  CLASS_SYMPTOM_LINE,
+  { kind: "exact", text: "findings for authored-class-or-this#class-keyword: 1" },
+  { kind: "exact", text: "verdict: fail (partial assessment)" },
+];
 
 const WORKSPACE_ACTIONS: readonly ProofAction[] = [
   {
     kind: "project",
     expectation: {
       exitCode: 0,
-      output:
-        "hone.eslint.mjs written\npackages/web/hone.eslint.mjs written\nhone.eslint.d.mts written\npackages/web/hone.eslint.d.mts written\n",
+      output: [
+        { kind: "exact", text: "hone.eslint.mjs written" },
+        { kind: "exact", text: "packages/web/hone.eslint.mjs written" },
+        { kind: "exact", text: "hone.eslint.d.mts written" },
+        { kind: "exact", text: "packages/web/hone.eslint.d.mts written" },
+      ],
     },
   },
   { kind: "read", path: "packages/web/hone.eslint.mjs", text: WORKSPACE_SLICE },
@@ -289,37 +348,71 @@ const WORKSPACE_ACTIONS: readonly ProofAction[] = [
     directory: "packages/web",
     expectation: {
       exitCode: 1,
-      output: "src/kept.ts:1:8 hone/authored-class-or-this#class-keyword\n",
+      output: [
+        { kind: "exact", text: "src/kept.ts:1:8 hone/authored-class-or-this#class-keyword" },
+      ],
     },
   },
 ];
 
-const SILENT_SUCCESS: StepExpectation = { exitCode: 0, output: "" };
+const SILENT_SUCCESS: StepExpectation = { exitCode: 0, output: [] };
 
 const WRONG_FIELD_TYPES_REJECTED: ProofAction = {
   kind: "typecheck",
   project: "typing/tsconfig.wrong.json",
   expectation: {
     exitCode: 2,
-    output:
-      "typing/wrong-piece-settings.mts(7,37): error TS2344: Type '{ pluginNamespace: string; pluginModule: string; rule: number; }' does not satisfy the constraint 'EslintPieceSettings'.\n  Types of property 'rule' are incompatible.\n    Type 'number' is not assignable to type 'string'.\ntyping/wrong-piece.mts(16,27): error TS2345: Argument of type '{ check: `${string}#${string}`; anchor: Anchor; snippet: number; }' is not assignable to parameter of type 'PieceHit'.\n  Types of property 'snippet' are incompatible.\n    Type 'number' is not assignable to type 'string'.\ntyping/wrong-rule-set.mts(3,260): error TS2322: Type '\"lint\"' is not assignable to type 'SeenBy'.\n",
+    output: [
+      {
+        kind: "exact",
+        text: "typing/wrong-piece-settings.mts(7,37): error TS2344: Type '{ pluginNamespace: string; pluginModule: string; rule: number; }' does not satisfy the constraint 'EslintPieceSettings'.",
+      },
+      { kind: "exact", text: "  Types of property 'rule' are incompatible." },
+      { kind: "exact", text: "    Type 'number' is not assignable to type 'string'." },
+      {
+        kind: "exact",
+        text: "typing/wrong-piece.mts(16,27): error TS2345: Argument of type '{ check: `${string}#${string}`; anchor: Anchor; snippet: number; }' is not assignable to parameter of type 'PieceHit'.",
+      },
+      { kind: "exact", text: "  Types of property 'snippet' are incompatible." },
+      { kind: "exact", text: "    Type 'number' is not assignable to type 'string'." },
+      {
+        kind: "exact",
+        text: "typing/wrong-rule-set.mts(3,260): error TS2322: Type '\"lint\"' is not assignable to type 'SeenBy'.",
+      },
+    ],
   },
 };
 
 const TEAM_RULE_SET = "tools/disciplines/acme";
 
-const TEAM_ANSWERED_REPORT = `editions (1)
-acme/scratch-file#scratch-files walker edition 1 of 2
-answered (4)
-acme/direct-console#console-calls eslint src/start-banner.ts:1:0 console.log("web started"); answered by debt
-acme/scratch-file#scratch-files walker legacy.scratch.md:1:0 legacy.scratch.md answered by debt carried
-acme/scratch-file#scratch-files walker notes.scratch.md:1:0 notes.scratch.md answered by debt
-acme/scratch-file#scratch-files walker plan.scratch.md:1:0 plan.scratch.md answered by authorised-location carried
-carried (2)
-hone-records/acme/authorised-locations/scratch-file.json records[0] established lacks case, owes, whyChain
-hone-records/acme/debt/scratch-file.json records[0] established
-verdict: pass
-`;
+const TEAM_ANSWERED_REPORT: readonly ExpectedLine[] = [
+  { kind: "exact", text: "editions (1)" },
+  { kind: "exact", text: "acme/scratch-file#scratch-files walker edition 1 of 2" },
+  { kind: "exact", text: "answered (4)" },
+  {
+    kind: "exact",
+    text: 'acme/direct-console#console-calls eslint src/start-banner.ts:1:0 console.log("web started"); answered by debt',
+  },
+  {
+    kind: "exact",
+    text: "acme/scratch-file#scratch-files walker legacy.scratch.md:1:0 legacy.scratch.md answered by debt carried",
+  },
+  {
+    kind: "exact",
+    text: "acme/scratch-file#scratch-files walker notes.scratch.md:1:0 notes.scratch.md answered by debt",
+  },
+  {
+    kind: "exact",
+    text: "acme/scratch-file#scratch-files walker plan.scratch.md:1:0 plan.scratch.md answered by authorised-location carried",
+  },
+  { kind: "exact", text: "carried (2)" },
+  {
+    kind: "exact",
+    text: "hone-records/acme/authorised-locations/scratch-file.json records[0] established lacks case, owes, whyChain",
+  },
+  { kind: "exact", text: "hone-records/acme/debt/scratch-file.json records[0] established" },
+  { kind: "exact", text: "verdict: pass" },
+];
 
 const TEAM_FLOOR_ACTIONS: readonly ProofAction[] = [WRONG_FIELD_TYPES_REJECTED];
 
@@ -429,8 +522,112 @@ const TEAM_ACTIONS: readonly ProofAction[] = [
     kind: "upgrade",
     expectation: {
       exitCode: 0,
-      output:
-        "upgraded to version 2\nwrote tools/disciplines/acme/rules/principles/repository-ready.md\nwrote tools/disciplines/acme/rules/cases/changes-a-repository.md\nwrote tools/disciplines/acme/rules/typescript/symptoms/direct-console.md\nwrote tools/disciplines/acme/rules/typescript/symptoms/scratch-file.md\nwrote tools/disciplines/acme/rules/typescript/symptoms/direct-console/console-calls.md\nwrote tools/disciplines/acme/rules/typescript/symptoms/scratch-file/scratch-files.md\nwrote tools/disciplines/acme/rules/version-one-names.json\nwrote tools/disciplines/acme/engines/eslint/direct-console/console-calls/piece.json\nwrote tools/disciplines/acme/engines/eslint/direct-console/console-calls/console-calls.examples.json\nwrote tools/disciplines/acme/engines/walker/scratch-file/scratch-files/piece.json\nwrote tools/disciplines/acme/engines/walker/scratch-file/scratch-files/scratch-files.examples.json\nwrote tools/disciplines/acme/engines/eslint/direct-console/console-calls/acme.eslint-plugin.ts\nwrote tools/disciplines/acme/engines/walker/scratch-file/scratch-files/scratch-files.ts\nwrote hone.config.json\nwrote hone-records/acme/authorised-locations/scratch-file.json\nwrote hone-records/acme/debt/scratch-file.json\nwrote hone.eslint.mjs\nwrote hone.eslint.d.mts\nwrote hone-records/acme/debt/direct-console.json\nrewrote eslint.config.mjs\nremoved discipline-exceptions.json\nremoved disciplines.eslint.mjs\nremoved disciplines.json\nremoved tools/disciplines/acme/rules/ACME-1/discipline.json\nremoved tools/disciplines/acme/mechanisms/eslint/ACME-1/piece.json\nremoved tools/disciplines/acme/rules/ACME-2/discipline.json\nremoved tools/disciplines/acme/mechanisms/audit/ACME-2/piece.json\nremoved tools/disciplines/acme/mechanisms/eslint/ACME-1/acme.eslint-plugin.ts\nremoved tools/disciplines/acme/mechanisms/audit/ACME-2/scratch-files.ts\nremoved tools/disciplines/acme/version-two-names.json\nremoved tools/disciplines/acme/mechanisms/eslint/ACME-1\nremoved tools/disciplines/acme/mechanisms/audit/ACME-2\nremoved tools/disciplines/acme/rules/ACME-1\nremoved tools/disciplines/acme/mechanisms/eslint\nremoved tools/disciplines/acme/rules/ACME-2\nremoved tools/disciplines/acme/mechanisms/audit\nremoved tools/disciplines/acme/mechanisms\nauthorised-location acme/ACME-2#scratch-files plan.scratch.md -> authorised-location scratch-file#scratch-files\nfile-carve-out acme/ACME-2#scratch-files legacy.scratch.md -> debt scratch-file#scratch-files\ncarried scratch-file#scratch-files plan.scratch.md\ncarried scratch-file#scratch-files legacy.scratch.md\nkeep tools/disciplines/acme/rules/version-one-names.json until your main branch is on version 2, then you can delete it: until then the check judges carried records by it\nacme/scratch-file#scratch-files recorded notes.scratch.md\nacme/direct-console#console-calls recorded src/start-banner.ts\nprojected hone.eslint.mjs\nupgrade: records written 2, carried records removed 0, debt recorded 2, debt pruned 0; version 2's check passes\n",
+      output: [
+        { kind: "exact", text: "upgraded to version 2" },
+        {
+          kind: "exact",
+          text: "wrote tools/disciplines/acme/rules/principles/repository-ready.md",
+        },
+        { kind: "exact", text: "wrote tools/disciplines/acme/rules/cases/changes-a-repository.md" },
+        {
+          kind: "exact",
+          text: "wrote tools/disciplines/acme/rules/typescript/symptoms/direct-console.md",
+        },
+        {
+          kind: "exact",
+          text: "wrote tools/disciplines/acme/rules/typescript/symptoms/scratch-file.md",
+        },
+        {
+          kind: "exact",
+          text: "wrote tools/disciplines/acme/rules/typescript/symptoms/direct-console/console-calls.md",
+        },
+        {
+          kind: "exact",
+          text: "wrote tools/disciplines/acme/rules/typescript/symptoms/scratch-file/scratch-files.md",
+        },
+        { kind: "exact", text: "wrote tools/disciplines/acme/rules/version-one-names.json" },
+        {
+          kind: "exact",
+          text: "wrote tools/disciplines/acme/engines/eslint/direct-console/console-calls/piece.json",
+        },
+        {
+          kind: "exact",
+          text: "wrote tools/disciplines/acme/engines/eslint/direct-console/console-calls/console-calls.examples.json",
+        },
+        {
+          kind: "exact",
+          text: "wrote tools/disciplines/acme/engines/walker/scratch-file/scratch-files/piece.json",
+        },
+        {
+          kind: "exact",
+          text: "wrote tools/disciplines/acme/engines/walker/scratch-file/scratch-files/scratch-files.examples.json",
+        },
+        {
+          kind: "exact",
+          text: "wrote tools/disciplines/acme/engines/eslint/direct-console/console-calls/acme.eslint-plugin.ts",
+        },
+        {
+          kind: "exact",
+          text: "wrote tools/disciplines/acme/engines/walker/scratch-file/scratch-files/scratch-files.ts",
+        },
+        { kind: "exact", text: "wrote hone.config.json" },
+        { kind: "exact", text: "wrote hone-records/acme/authorised-locations/scratch-file.json" },
+        { kind: "exact", text: "wrote hone-records/acme/debt/scratch-file.json" },
+        { kind: "exact", text: "wrote hone.eslint.mjs" },
+        { kind: "exact", text: "wrote hone.eslint.d.mts" },
+        { kind: "exact", text: "wrote hone-records/acme/debt/direct-console.json" },
+        { kind: "exact", text: "rewrote eslint.config.mjs" },
+        { kind: "exact", text: "removed discipline-exceptions.json" },
+        { kind: "exact", text: "removed disciplines.eslint.mjs" },
+        { kind: "exact", text: "removed disciplines.json" },
+        { kind: "exact", text: "removed tools/disciplines/acme/rules/ACME-1/discipline.json" },
+        {
+          kind: "exact",
+          text: "removed tools/disciplines/acme/mechanisms/eslint/ACME-1/piece.json",
+        },
+        { kind: "exact", text: "removed tools/disciplines/acme/rules/ACME-2/discipline.json" },
+        {
+          kind: "exact",
+          text: "removed tools/disciplines/acme/mechanisms/audit/ACME-2/piece.json",
+        },
+        {
+          kind: "exact",
+          text: "removed tools/disciplines/acme/mechanisms/eslint/ACME-1/acme.eslint-plugin.ts",
+        },
+        {
+          kind: "exact",
+          text: "removed tools/disciplines/acme/mechanisms/audit/ACME-2/scratch-files.ts",
+        },
+        { kind: "exact", text: "removed tools/disciplines/acme/version-two-names.json" },
+        { kind: "exact", text: "removed tools/disciplines/acme/mechanisms/eslint/ACME-1" },
+        { kind: "exact", text: "removed tools/disciplines/acme/mechanisms/audit/ACME-2" },
+        { kind: "exact", text: "removed tools/disciplines/acme/rules/ACME-1" },
+        { kind: "exact", text: "removed tools/disciplines/acme/mechanisms/eslint" },
+        { kind: "exact", text: "removed tools/disciplines/acme/rules/ACME-2" },
+        { kind: "exact", text: "removed tools/disciplines/acme/mechanisms/audit" },
+        { kind: "exact", text: "removed tools/disciplines/acme/mechanisms" },
+        {
+          kind: "exact",
+          text: "authorised-location acme/ACME-2#scratch-files plan.scratch.md -> authorised-location scratch-file#scratch-files",
+        },
+        {
+          kind: "exact",
+          text: "file-carve-out acme/ACME-2#scratch-files legacy.scratch.md -> debt scratch-file#scratch-files",
+        },
+        { kind: "exact", text: "carried scratch-file#scratch-files plan.scratch.md" },
+        { kind: "exact", text: "carried scratch-file#scratch-files legacy.scratch.md" },
+        {
+          kind: "exact",
+          text: "keep tools/disciplines/acme/rules/version-one-names.json until your main branch is on version 2, then you can delete it: until then the check judges carried records by it",
+        },
+        { kind: "exact", text: "acme/scratch-file#scratch-files recorded notes.scratch.md" },
+        { kind: "exact", text: "acme/direct-console#console-calls recorded src/start-banner.ts" },
+        { kind: "exact", text: "projected hone.eslint.mjs" },
+        {
+          kind: "exact",
+          text: "upgrade: records written 2, carried records removed 0, debt recorded 2, debt pruned 0; version 2's check passes",
+        },
+      ],
     },
   },
   { kind: "check", expectation: { exitCode: 0, output: TEAM_ANSWERED_REPORT } },
@@ -448,7 +645,10 @@ const TEAM_ACTIONS: readonly ProofAction[] = [
     kind: "project",
     expectation: {
       exitCode: 0,
-      output: "hone.eslint.mjs unchanged\nhone.eslint.d.mts unchanged\n",
+      output: [
+        { kind: "exact", text: "hone.eslint.mjs unchanged" },
+        { kind: "exact", text: "hone.eslint.d.mts unchanged" },
+      ],
     },
   },
   { kind: "check", expectation: { exitCode: 0, output: TEAM_ANSWERED_REPORT } },
@@ -565,12 +765,71 @@ export const packagedConsumerManifest = (request: {
     2,
   )}\n`;
 
+const mapExpectedLineToText = (request: { readonly line: ExpectedLine }): string => {
+  switch (request.line.kind) {
+    case "exact":
+      return request.line.text;
+    case "page-prose":
+      return `${request.line.opens}…${request.line.closes}`;
+  }
+};
+
+type LineMatch = "matches" | "differs";
+
+const matchExpectedLine = (request: {
+  readonly line: ExpectedLine;
+  readonly text: string;
+}): LineMatch => {
+  switch (request.line.kind) {
+    case "exact":
+      return request.text === request.line.text ? "matches" : "differs";
+    case "page-prose":
+      return request.text.length > request.line.opens.length + request.line.closes.length &&
+        request.text.startsWith(request.line.opens) &&
+        request.text.endsWith(request.line.closes)
+        ? "matches"
+        : "differs";
+  }
+};
+
+const matchOutput = (request: {
+  readonly expected: readonly ExpectedLine[];
+  readonly output: string;
+}): LineMatch => {
+  const lines = request.output.split("\n");
+  const completeLines = lines.slice(0, -1);
+  return lines.at(-1) === "" &&
+    completeLines.length === request.expected.length &&
+    request.expected.every((line, index) => {
+      const text = completeLines[index];
+      return text !== undefined && matchExpectedLine({ line, text }) === "matches";
+    })
+    ? "matches"
+    : "differs";
+};
+
+const PACKAGE_PAGE_PREFIX = `node_modules/${TOOL_IDENTITY.packageName}/`;
+
+export const mapOutputToPackagePages = (request: {
+  readonly output: string;
+}): readonly string[] => [
+  ...new Set(
+    request.output
+      .split(/[\s(),]+/)
+      .filter((word) => word.startsWith(PACKAGE_PAGE_PREFIX))
+      .map((word) => word.split("#")[0] ?? word),
+  ),
+];
+
 export const judgedStep = (request: {
   readonly label: string;
   readonly expectation: StepExpectation;
   readonly run: StepRun;
 }): Result<string, string> => {
-  const expected = `expected exit ${request.expectation.exitCode} and output ${JSON.stringify(request.expectation.output)}`;
+  const expectedOutput = request.expectation.output
+    .map((line) => `${mapExpectedLineToText({ line })}\n`)
+    .join("");
+  const expected = `expected exit ${request.expectation.exitCode} and output ${JSON.stringify(expectedOutput)}`;
   if (request.run.outcome === "not-exited") {
     return {
       outcome: "failed",
@@ -578,7 +837,7 @@ export const judgedStep = (request: {
     };
   }
   return request.run.exitCode === request.expectation.exitCode &&
-    request.run.output === request.expectation.output
+    matchOutput({ expected: request.expectation.output, output: request.run.output }) === "matches"
     ? {
         outcome: "ok",
         value: `ok: ${request.label} -> exit ${request.run.exitCode}, output exactly as expected`,

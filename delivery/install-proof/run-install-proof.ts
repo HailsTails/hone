@@ -14,21 +14,25 @@ import {
   consumerSettingsOf,
   installedVersionOf,
   judgedStep,
+  mapOutputToPackagePages,
   minimumReleaseAgeOf,
   packageManagerPinOf,
   packagedScriptsOf,
   packagedConsumerManifest,
   type ProofAction,
   type ProofCase,
+  type StepExpectation,
   type StepRun,
   toolchainPinsOf,
 } from "./install-proof-plan.ts";
 import type { CommandRunPort, ProofCommand, ScratchFilesPort } from "./install-proof-ports.ts";
+import type { InstallProofReadsPort } from "./install-proof-reads-port.ts";
 
 export type InstallProofRequest = {
   readonly process: ProcessPort;
   readonly path: PathPort;
   readonly fileText: FileTextPort;
+  readonly reads: InstallProofReadsPort;
   readonly scratch: ScratchFilesPort;
   readonly commands: CommandRunPort;
   readonly packer: TarballPackerPort;
@@ -42,6 +46,7 @@ type ProofContext = {
   readonly process: ProcessPort;
   readonly path: PathPort;
   readonly fileText: FileTextPort;
+  readonly reads: InstallProofReadsPort;
   readonly scratch: ScratchFilesPort;
   readonly commands: CommandRunPort;
   readonly packageRoot: string;
@@ -167,6 +172,39 @@ const commandRun = (request: {
     directory: request.repo,
   });
 
+const judgeInstalledStep = (request: {
+  readonly context: ProofContext;
+  readonly repo: string;
+  readonly label: string;
+  readonly expectation: StepExpectation;
+  readonly run: StepRun;
+}): Result<null, string> => {
+  const judged = judgedStep({
+    label: request.label,
+    expectation: request.expectation,
+    run: request.run,
+  });
+  if (judged.outcome === "failed") {
+    return judged;
+  }
+  const missingPages = (
+    request.run.outcome === "exited" ? mapOutputToPackagePages({ output: request.run.output }) : []
+  ).filter(
+    (page) =>
+      request.context.fileText.exists({
+        path: request.context.path.join({ segments: [request.repo, page] }),
+      }) === "absent",
+  );
+  if (missingPages.length > 0) {
+    return {
+      outcome: "failed",
+      error: `FAIL: ${request.label}: the report names pages the installed package does not hold: ${missingPages.join(", ")}`,
+    };
+  }
+  request.context.process.writeOut({ text: `${judged.value}\n` });
+  return SUCCEEDED;
+};
+
 const installedCommand = (request: {
   readonly context: ProofContext;
   readonly repo: string;
@@ -174,18 +212,14 @@ const installedCommand = (request: {
   readonly script: CommandScript;
   readonly arguments: readonly string[];
   readonly action: Extract<ProofAction, { readonly kind: CommandScript }>;
-}): Result<null, string> => {
-  const judged = judgedStep({
+}): Result<null, string> =>
+  judgeInstalledStep({
+    context: request.context,
+    repo: request.repo,
     label: request.label,
     expectation: request.action.expectation,
     run: commandRun(request),
   });
-  if (judged.outcome === "failed") {
-    return judged;
-  }
-  request.context.process.writeOut({ text: `${judged.value}\n` });
-  return SUCCEEDED;
-};
 
 const withLineFeeds = (request: { readonly run: StepRun }): StepRun =>
   request.run.outcome === "exited"
@@ -197,8 +231,10 @@ const typeCheckedProject = (request: {
   readonly repo: string;
   readonly consumer: string;
   readonly action: Extract<ProofAction, { readonly kind: "typecheck" }>;
-}): Result<null, string> => {
-  const judged = judgedStep({
+}): Result<null, string> =>
+  judgeInstalledStep({
+    context: request.context,
+    repo: request.repo,
     label: `${request.consumer} tsc -p ${request.action.project}`,
     expectation: request.action.expectation,
     run: withLineFeeds({
@@ -209,20 +245,16 @@ const typeCheckedProject = (request: {
       }),
     }),
   });
-  if (judged.outcome === "failed") {
-    return judged;
-  }
-  request.context.process.writeOut({ text: `${judged.value}\n` });
-  return SUCCEEDED;
-};
 
 const packageLint = (request: {
   readonly context: ProofContext;
   readonly repo: string;
   readonly consumer: string;
   readonly action: Extract<ProofAction, { readonly kind: "lint" }>;
-}): Result<null, string> => {
-  const judged = judgedStep({
+}): Result<null, string> =>
+  judgeInstalledStep({
+    context: request.context,
+    repo: request.repo,
     label: `${request.consumer} lint in ${request.action.directory}`,
     expectation: request.action.expectation,
     run: withLineFeeds({
@@ -235,20 +267,16 @@ const packageLint = (request: {
       }),
     }),
   });
-  if (judged.outcome === "failed") {
-    return judged;
-  }
-  request.context.process.writeOut({ text: `${judged.value}\n` });
-  return SUCCEEDED;
-};
 
 const consumerScript = (request: {
   readonly context: ProofContext;
   readonly repo: string;
   readonly consumer: string;
   readonly action: Extract<ProofAction, { readonly kind: "run" }>;
-}): Result<null, string> => {
-  const judged = judgedStep({
+}): Result<null, string> =>
+  judgeInstalledStep({
+    context: request.context,
+    repo: request.repo,
     label: `${request.consumer} node ${request.action.script}`,
     expectation: request.action.expectation,
     run: withLineFeeds({
@@ -259,12 +287,6 @@ const consumerScript = (request: {
       }),
     }),
   });
-  if (judged.outcome === "failed") {
-    return judged;
-  }
-  request.context.process.writeOut({ text: `${judged.value}\n` });
-  return SUCCEEDED;
-};
 
 const readExactly = (request: {
   readonly context: ProofContext;
@@ -274,7 +296,7 @@ const readExactly = (request: {
 }): Result<null, string> => {
   const read = labelled({
     label: request.label,
-    result: request.context.fileText.read({ path: request.path }),
+    result: request.context.reads.readConsumerFile({ path: request.path }),
   });
   if (read.outcome === "failed") {
     return read;
@@ -608,7 +630,7 @@ const installedDependencyOf = (request: {
   const folder = request.context.path.join({
     segments: [request.besideInstall, ...request.name.split(PACKAGE_NAME_SEPARATOR)],
   });
-  const manifest = request.context.fileText.read({
+  const manifest = request.context.reads.readInstalledManifest({
     path: request.context.path.join({ segments: [folder, PACKAGE_MANIFEST] }),
   });
   if (manifest.outcome === "failed") {
@@ -891,14 +913,25 @@ const packageRootOf = (request: {
   };
 };
 
-const readPackageFile = (request: {
-  readonly context: ProofContext;
-  readonly name: string;
-}): Result<string, string> =>
+const PACKAGE_INSTALL_SETTINGS = "pnpm-workspace.yaml";
+
+const readPackageManifest = (request: { readonly context: ProofContext }): Result<string, string> =>
   labelled({
-    label: `read ${request.name}`,
-    result: request.context.fileText.read({
-      path: request.context.path.join({ segments: [request.context.packageRoot, request.name] }),
+    label: `read ${PACKAGE_MANIFEST}`,
+    result: request.context.reads.readPackageManifest({
+      path: request.context.path.join({
+        segments: [request.context.packageRoot, PACKAGE_MANIFEST],
+      }),
+    }),
+  });
+
+const readInstallSettings = (request: { readonly context: ProofContext }): Result<string, string> =>
+  labelled({
+    label: `read ${PACKAGE_INSTALL_SETTINGS}`,
+    result: request.context.reads.readInstallSettings({
+      path: request.context.path.join({
+        segments: [request.context.packageRoot, PACKAGE_INSTALL_SETTINGS],
+      }),
     }),
   });
 
@@ -913,10 +946,7 @@ const installSettingsOf = (request: {
   if (packageManager.outcome === "failed") {
     return packageManager;
   }
-  const workspaceSettings = readPackageFile({
-    context: request.context,
-    name: "pnpm-workspace.yaml",
-  });
+  const workspaceSettings = readInstallSettings({ context: request.context });
   if (workspaceSettings.outcome === "failed") {
     return workspaceSettings;
   }
@@ -949,7 +979,7 @@ const proof = (request: {
   readonly source: TarballSource;
   readonly proofCases: readonly ProofCase[];
 }): Promise<Result<null, string>> => {
-  const packageManifest = readPackageFile({ context: request.context, name: "package.json" });
+  const packageManifest = readPackageManifest({ context: request.context });
   if (packageManifest.outcome === "failed") {
     return Promise.resolve(packageManifest);
   }
@@ -985,6 +1015,7 @@ const proofOutcome = (request: InstallProofRequest): Promise<Result<null, string
       process: request.process,
       path: request.path,
       fileText: request.fileText,
+      reads: request.reads,
       scratch: request.scratch,
       commands: request.commands,
       packageRoot: packageRoot.value,
