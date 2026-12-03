@@ -1,13 +1,16 @@
 import { assert, describe, expect, it } from "vitest";
 
-import { repoPathOf } from "../../../../domain/repository/repo-path-of.ts";
-import { createPathPort } from "../../../node/path-port.ts";
+import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import {
+  defaultTypeScriptPeers,
+  loadParsePort,
+} from "../../engines/walker/runner/toolchain/typescript-toolchain.ts";
+import { createPathPort } from "../../node/path-port.ts";
 import { createImportsRewrittenOf } from "./moved-imports.ts";
-import { defaultTypeScriptPeers, loadParsePort } from "./toolchain/typescript-toolchain.ts";
 
 const loadedParsePort = await loadParsePort({
   peers: defaultTypeScriptPeers({
-    installRoot: `${import.meta.dirname}/../../../../..`,
+    installRoot: `${import.meta.dirname}/../../../..`,
     installForm: "source",
   }),
 });

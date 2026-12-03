@@ -8,9 +8,9 @@ import { installFormOf } from "../../../node/modules/install-layout.ts";
 import { createDefaultModuleLoaderPort } from "../../../node/modules/module-loader-port.ts";
 import { installRootOfRunnerEntry } from "../../../node/modules/package-location-port.ts";
 import { createDefaultPathPort, createPathPort } from "../../../node/path-port.ts";
+import { createImportsRewrittenOf } from "../../../upgrade/team-layout/moved-imports.ts";
 import { toolchainBoundNamedChecksRunner } from "../../protocol/toolchain/toolchain-bound-runner.ts";
 import { createWalkerRunner } from "./create-walker-runner.ts";
-import { createImportsRewrittenOf } from "./moved-imports.ts";
 import { defaultTypeScriptPeers, loadParsePort } from "./toolchain/typescript-toolchain.ts";
 
 const parsePort = loadParsePort({

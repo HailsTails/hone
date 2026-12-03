@@ -1,16 +1,16 @@
-import type { PathPort } from "../../../../application/ports/host/path-port.ts";
+import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import type {
   ImportsRewrittenOf,
   SpecifierRefusal,
-} from "../../../../application/ports/upgrade/version-one-team-layout.ts";
-import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts";
-import type { Result } from "../../../../domain/result.ts";
+} from "../../../application/ports/upgrade/version-one-team-layout.ts";
+import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
+import type { Result } from "../../../domain/result.ts";
 import type {
   SyntaxApi,
   SyntaxNode,
   SyntaxTree,
   TypeScriptParsePort,
-} from "./toolchain/typescript-parse.ts";
+} from "../../engines/walker/runner/toolchain/typescript-parse.ts";
 
 type SpecifierSite =
   | { readonly site: "literal"; readonly node: SyntaxNode; readonly text: string }
