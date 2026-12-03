@@ -59,9 +59,9 @@ describe("createReusedRulePort", () => {
     });
   });
 
-  it("gives a rule that reports nothing for a source that is not installed or not read", () => {
+  it("gives a rule that reports nothing for a source that is not installed", () => {
     const port = createReusedRulePort({
-      eslint: { state: "unread" },
+      eslint: { state: "read", rules: new Map() },
       "typescript-eslint": {
         state: "unavailable",
         peers: [
@@ -75,21 +75,26 @@ describe("createReusedRulePort", () => {
       },
     });
 
-    const reads = [
-      port.read({ reuses: "eslint", rule: "no-param-reassign" }),
-      port.read({ reuses: "typescript-eslint", rule: "max-params" }),
-    ];
+    const read = port.read({ reuses: "typescript-eslint", rule: "max-params" });
 
-    expect(reads).toEqual([
-      {
-        outcome: "ok",
-        value: { meta: { type: "problem", schema: false }, create: expect.any(Function) },
-      },
-      {
-        outcome: "ok",
-        value: { meta: { type: "problem", schema: false }, create: expect.any(Function) },
-      },
-    ]);
+    expect(read).toEqual({
+      outcome: "ok",
+      value: { meta: { type: "problem", schema: false }, create: expect.any(Function) },
+    });
+  });
+
+  it("gives a rule that reports nothing for a source no selected check reuses, so it was not read", () => {
+    const port = createReusedRulePort({
+      eslint: { state: "unread" },
+      "typescript-eslint": { state: "read", rules: new Map() },
+    });
+
+    const read = port.read({ reuses: "eslint", rule: "no-param-reassign" });
+
+    expect(read).toEqual({
+      outcome: "ok",
+      value: { meta: { type: "problem", schema: false }, create: expect.any(Function) },
+    });
   });
 });
 

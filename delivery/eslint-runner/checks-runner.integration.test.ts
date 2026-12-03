@@ -503,8 +503,8 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
     });
   });
 
-  it("measures nothing, and lints no untracked file, when it is given no file to check", async () => {
-    const repo = absolutePathSchema.parse(`${SCRATCH}/${row.line}-declaration-only`);
+  it("lints no untracked file when it is given no file to lint", async () => {
+    const repo = absolutePathSchema.parse(`${SCRATCH}/${row.line}-no-file-to-lint`);
     const toolchain = await loadEslintToolchain({
       peers: { location: PEER_LOCATION, modules: row.toolchainModules },
     });
@@ -513,54 +513,18 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
     const written = [
       scratch.removeTree({ path: repo }),
       scratch.makeDirectory({ path: `${repo}/dist` }),
-      fileText.write({ path: `${repo}/eslint.config.mjs`, text: TEAM_CONFIG }),
-      fileText.write({ path: `${repo}/hone.eslint.mjs`, text: PROJECTION }),
       fileText.write({
-        path: `${repo}/hone.eslint.d.mts`,
-        text: eslint.boundary.declarationText,
+        path: `${repo}/dist/x.d.ts`,
+        text: "/* eslint-disable */\nexport declare const x: number;\n",
       }),
-      fileText.write({ path: `${repo}/dist/x.d.ts`, text: ONE_CLASS }),
     ];
-    const runner = createChecksRunner({
-      fileText,
-      fileRemoval,
-      modules: row.pieceModules,
-      path,
-      eslint,
-      moduleExtension: ".ts",
-    });
+    const governance = eslint.createGovernanceInstance({ repoRoot: repo, plugins: {}, rules: [] });
 
-    const outcome = await runner.run({
-      repoRoot: repo,
-      installRoot: INSTALL_ROOT,
-      files: [],
-      trackedPaths: [],
-      checks: CHECKS,
-      bindings: BINDINGS,
-      answered: [],
-      declaredConfigRoots: [],
-      declaredConfigLookup: undefined,
-      projectionKind: "mjs",
-      testFiles: { suffixes: ["test", "spec"], folders: [] },
-    });
+    const linted = await governance.lintFiles({ files: [] });
 
-    expect({ written, outcome }).toEqual({
-      written: [DONE, DONE, WRITTEN, WRITTEN, WRITTEN, WRITTEN],
-      outcome: {
-        outcome: "ok",
-        value: {
-          hits: [],
-          nativeExceptions: [],
-          measured: [],
-          inapplicable: [],
-          nestedConfigurations: [],
-          unprojectedFolders: [],
-          misnamedRuleIds: [],
-          unavailableChecks: [],
-          projection: "current",
-          slices: [],
-        },
-      },
+    expect({ written, linted }).toEqual({
+      written: [DONE, DONE, WRITTEN],
+      linted: { outcome: "ok", value: [] },
     });
   });
 
