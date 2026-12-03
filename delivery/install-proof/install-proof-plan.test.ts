@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   consumerSettingsOf,
-  environmentWithoutGit,
   installedVersionOf,
   judgedStep,
   mapOutputToPackagePages,
@@ -1067,18 +1066,5 @@ describe("installedVersionOf", () => {
       },
       { outcome: "failed", error: { kind: "manifest-invalid", detail: expect.any(String) } },
     ]);
-  });
-});
-
-describe("environmentWithoutGit", () => {
-  it("removes every GIT_ variable and keeps the rest", () => {
-    expect(
-      environmentWithoutGit({
-        environment: { GIT_DIR: "/x", GIT_INDEX_FILE: "/y", PATH: "/bin", HOME: "/h" },
-      }),
-    ).toEqual({
-      PATH: "/bin",
-      HOME: "/h",
-    });
   });
 });

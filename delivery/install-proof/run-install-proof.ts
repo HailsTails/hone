@@ -56,7 +56,7 @@ type ProofContext = {
 const SUCCEEDED: Result<null, string> = { outcome: "ok", value: null };
 const IGNORED_INSTALLS = "node_modules/\n";
 const TEMPORARY_PREFIX = `${packageFileStemOf({ packageName: TOOL_IDENTITY.packageName })}-install-proof-`;
-const GIT_IDENTITY = [
+const PROOF_COMMITTER_CONFIGURATION = [
   "-c",
   "user.name=proof",
   "-c",
@@ -140,7 +140,7 @@ const git = (request: {
     context: request.context,
     label: `git ${request.arguments.join(" ")} in ${request.consumer}`,
     command: "git",
-    arguments: [...GIT_IDENTITY, ...request.arguments],
+    arguments: [...PROOF_COMMITTER_CONFIGURATION, ...request.arguments],
     directory: request.repo,
   });
 

@@ -29,10 +29,8 @@ import { createDefaultFileRemovalPort } from "../../src/infrastructure/node/file
 import { createDefaultFileTextPort } from "../../src/infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultModuleLoaderPort } from "../../src/infrastructure/node/modules/module-loader-port.ts";
 import { createDefaultPathPort } from "../../src/infrastructure/node/path-port.ts";
-import {
-  createDefaultCommandRunPort,
-  createDefaultScratchFilesPort,
-} from "../install-proof/install-proof-ports.ts";
+import { createDefaultCommandRunPort } from "../install-proof/command-run-port.ts";
+import { createDefaultScratchFilesPort } from "../install-proof/install-proof-ports.ts";
 
 const INSTALL_ROOT = absolutePathSchema.parse(`${import.meta.dirname}/../..`);
 
@@ -44,7 +42,7 @@ const path = createDefaultPathPort({});
 
 const scratch = createDefaultScratchFilesPort({});
 
-const commands = createDefaultCommandRunPort({});
+const commands = createDefaultCommandRunPort();
 
 const DEVELOPMENT_PEERS = defaultEslintToolchainPeers({
   installRoot: INSTALL_ROOT,

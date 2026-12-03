@@ -10,11 +10,9 @@ import {
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
 import { createDefaultFileTextPort } from "../../src/infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultPathPort } from "../../src/infrastructure/node/path-port.ts";
+import { createDefaultCommandRunPort } from "../install-proof/command-run-port.ts";
 import type { StepRun } from "../install-proof/install-proof-plan.ts";
-import {
-  createDefaultCommandRunPort,
-  createDefaultScratchFilesPort,
-} from "../install-proof/install-proof-ports.ts";
+import { createDefaultScratchFilesPort } from "../install-proof/install-proof-ports.ts";
 
 const INSTALL_ROOT = absolutePathSchema.parse(
   createDefaultPathPort({}).join({ segments: [`${import.meta.dirname}/..`, ".."] }),
@@ -28,7 +26,7 @@ const fileText = createDefaultFileTextPort({});
 
 const scratch = createDefaultScratchFilesPort({});
 
-const commands = createDefaultCommandRunPort({});
+const commands = createDefaultCommandRunPort();
 
 const CONFIG = `{
   "version": 2,

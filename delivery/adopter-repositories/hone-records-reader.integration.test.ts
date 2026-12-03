@@ -13,10 +13,8 @@ import { recordsReader } from "../../src/infrastructure/hone-records-folder/read
 import { createDefaultDirectoryPort } from "../../src/infrastructure/node/file-system/file-system-port.ts";
 import { createDefaultFileTextPort } from "../../src/infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultPathPort } from "../../src/infrastructure/node/path-port.ts";
-import {
-  createDefaultCommandRunPort,
-  createDefaultScratchFilesPort,
-} from "../install-proof/install-proof-ports.ts";
+import { createDefaultCommandRunPort } from "../install-proof/command-run-port.ts";
+import { createDefaultScratchFilesPort } from "../install-proof/install-proof-ports.ts";
 
 const fileText = createDefaultFileTextPort({});
 
@@ -26,7 +24,7 @@ const directory = createDefaultDirectoryPort({});
 
 const scratch = createDefaultScratchFilesPort({});
 
-const commands = createDefaultCommandRunPort({});
+const commands = createDefaultCommandRunPort();
 
 const INSTALL_ROOT = absolutePathSchema.parse(
   path.join({ segments: [import.meta.dirname, "..", ".."] }),

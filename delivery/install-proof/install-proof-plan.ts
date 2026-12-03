@@ -980,10 +980,3 @@ export const installedVersionOf = (request: {
     ? { outcome: "ok", value: manifest.data.version }
     : manifestInvalid({ detail: "its package.json names no version" });
 };
-
-export const environmentWithoutGit = (request: {
-  readonly environment: Readonly<Record<string, string | undefined>>;
-}): Readonly<Record<string, string | undefined>> =>
-  Object.fromEntries(
-    Object.entries(request.environment).filter(([name]) => !name.startsWith("GIT_")),
-  );

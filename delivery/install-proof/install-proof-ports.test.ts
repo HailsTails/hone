@@ -8,26 +8,14 @@ import {
   createDefaultEntryKindPort,
   createDefaultFileTextPort,
 } from "../../src/infrastructure/node/file-system/file-system-port.ts";
-import type { EntryDisposition, StepRun } from "./install-proof-plan.ts";
+import type { EntryDisposition } from "./install-proof-plan.ts";
 import {
-  type CommandSpawn,
-  type CopiedEntry,
-  createCommandRunPort,
   createDefaultScratchFilesPort,
   createScratchFilesPort,
   type ScratchFilesSurface,
 } from "./install-proof-ports.ts";
 
 const PERMISSION_DENIED = new Error("EACCES: permission denied, rm '/scratch/proof'");
-
-const EXITED_CLEAN: StepRun = { outcome: "exited", exitCode: 0, output: "" };
-
-const AMBIENT_ENVIRONMENT = {
-  GIT_DIR: "/elsewhere/.git",
-  GIT_INDEX_FILE: "/elsewhere/.git/index",
-  PATH: "/usr/bin",
-  HOME: "/home/someone",
-};
 
 const surfaceOver = (surface: Partial<ScratchFilesSurface>): ScratchFilesSurface => ({
   makeTemporaryDirectory: vi.fn(),
@@ -44,15 +32,7 @@ const treeOver = (tree: Partial<DirectoryTreePort>): DirectoryTreePort => ({
   ...tree,
 });
 
-const keepEverything = (_entry: CopiedEntry): EntryDisposition => "kept";
-
-const commandsOver = (request: { readonly spawn: CommandSpawn; readonly platform: string }) =>
-  createCommandRunPort({
-    spawn: request.spawn,
-    platform: request.platform,
-    executablePath: "/opt/node/bin/node",
-    ambientEnvironment: AMBIENT_ENVIRONMENT,
-  });
+const keepEverything = (): EntryDisposition => "kept";
 
 describe("createScratchFilesPort createTemporaryDirectory", () => {
   it("returns the directory the surface made, for the requested prefix", () => {
@@ -297,96 +277,9 @@ describe("createScratchFilesPort realPathOf", () => {
   });
 });
 
-describe("createCommandRunPort run", () => {
-  it("runs git by name, directly, in the requested directory, with the ambient environment less every GIT_ variable", () => {
-    const spawn = vi.fn<CommandSpawn>().mockReturnValue(EXITED_CLEAN);
-
-    commandsOver({ spawn, platform: "linux" }).run({
-      command: "git",
-      arguments: ["init", "-q"],
-      directory: "/repo",
-    });
-
-    expect(spawn.mock.calls).toEqual([
-      [
-        {
-          file: "git",
-          arguments: ["init", "-q"],
-          directory: "/repo",
-          environment: { PATH: "/usr/bin", HOME: "/home/someone" },
-          launch: "direct",
-        },
-      ],
-    ]);
-  });
-
-  it("runs node as the injected executable path", () => {
-    const spawn = vi.fn<CommandSpawn>().mockReturnValue(EXITED_CLEAN);
-
-    commandsOver({ spawn, platform: "linux" }).run({
-      command: "node",
-      arguments: ["entry.ts"],
-      directory: "/repo",
-    });
-
-    expect(spawn).toHaveBeenCalledWith(
-      expect.objectContaining({ file: "/opt/node/bin/node", launch: "direct" }),
-    );
-  });
-
-  it.each(["npm", "pnpm"] as const)("runs %s directly off Windows", (command) => {
-    const spawn = vi.fn<CommandSpawn>().mockReturnValue(EXITED_CLEAN);
-
-    commandsOver({ spawn, platform: "linux" }).run({
-      command,
-      arguments: ["install"],
-      directory: "/root",
-    });
-
-    expect(spawn).toHaveBeenCalledWith(
-      expect.objectContaining({ file: command, launch: "direct" }),
-    );
-  });
-
-  it.each(["npm", "pnpm"] as const)("runs %s through a shell on Windows", (command) => {
-    const spawn = vi.fn<CommandSpawn>().mockReturnValue(EXITED_CLEAN);
-
-    commandsOver({ spawn, platform: "win32" }).run({
-      command,
-      arguments: ["install"],
-      directory: "C:\\root",
-    });
-
-    expect(spawn).toHaveBeenCalledWith(expect.objectContaining({ file: command, launch: "shell" }));
-  });
-
-  it("runs git directly on Windows", () => {
-    const spawn = vi.fn<CommandSpawn>().mockReturnValue(EXITED_CLEAN);
-
-    commandsOver({ spawn, platform: "win32" }).run({
-      command: "git",
-      arguments: ["init"],
-      directory: "C:\\repo",
-    });
-
-    expect(spawn).toHaveBeenCalledWith(expect.objectContaining({ file: "git", launch: "direct" }));
-  });
-
-  it("returns the run the spawn reported", () => {
-    const run = commandsOver({
-      spawn: vi
-        .fn<CommandSpawn>()
-        .mockReturnValue({ outcome: "not-exited", detail: "spawnSync npm ENOENT" }),
-      platform: "linux",
-    }).run({ command: "npm", arguments: ["install"], directory: "/root" });
-
-    expect(run).toEqual({ outcome: "not-exited", detail: "spawnSync npm ENOENT" });
-  });
-});
-
 describe("createDefaultScratchFilesPort lists and removes a tree through the directory tree port", () => {
   const SCRATCH = absolutePathSchema.parse(
-    `${import.meta.dirname}/../../artefacts/install-proof-ports-${globalThis.crypto.randomUUID()}`,
+    `${import.meta.dirname}/../../artefacts/install-proof-ports-default-scratch`,
   );
 
   it("lists each entry of a tree by slash-separated path and kind, then removes the whole tree", () => {
