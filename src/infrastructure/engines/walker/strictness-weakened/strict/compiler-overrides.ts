@@ -23,6 +23,8 @@ import { typeScriptCompilerOptionsOf } from "./typescript-compiler-options.ts";
 
 const RESOLVING_EDITION: Edition = editionOf("2");
 
+const REFERENCING_EDITION: Edition = editionOf("3");
+
 const IMPLIED_BY_STRICT: readonly StrictOption[] = ["useUnknownInCatchVariables"];
 
 const FILE_ANCHOR = { line: 1, column: 0 } as const;
@@ -56,17 +58,30 @@ const STRICT_FLAGS: readonly { readonly check: CheckAddressText; readonly option
 type SelectedFlag = {
   readonly address: CheckAddressText;
   readonly option: StrictOption;
-  readonly judges: "own-options" | "resolved-options";
+  readonly judges: "own-options" | "resolved-options" | "referenced-configs";
 };
 
 type OwnOptions = readonly (readonly [string, unknown])[];
 
 type ConfigFile = { readonly file: RepoPath; readonly options: OwnOptions };
 
+type ConfigReach = {
+  readonly rootsReaching: ReadonlyMap<RepoPath, RepoPath>;
+  readonly unresolvedReferences: ReadonlyMap<RepoPath, readonly string[]>;
+};
+
 const configEligibility = (request: { readonly file: string }): "eligible" | "excluded" => {
   if (request.file.split("/").at(-1) !== "tsconfig.json") return "excluded";
   if (folderScope({ file: request.file }) === "generated") return "excluded";
   return "eligible";
+};
+
+const mapEditionToJudging = (request: { readonly edition: Edition }): SelectedFlag["judges"] => {
+  if (editionReaches({ edition: request.edition, introducedIn: REFERENCING_EDITION }) === "reached")
+    return "referenced-configs";
+  return editionReaches({ edition: request.edition, introducedIn: RESOLVING_EDITION }) === "reached"
+    ? "resolved-options"
+    : "own-options";
 };
 
 const selectedFlagsOf = (request: {
@@ -78,13 +93,57 @@ const selectedFlagsOf = (request: {
       .map((binding) => ({
         address: binding.address,
         option: flag.option,
-        judges:
-          editionReaches({ edition: binding.edition, introducedIn: RESOLVING_EDITION }) ===
-          "reached"
-            ? "resolved-options"
-            : "own-options",
+        judges: mapEditionToJudging({ edition: binding.edition }),
       })),
   );
+
+const createConfigReach = (request: {
+  readonly roots: readonly RepoPath[];
+  readonly checked: ReadonlyMap<string, RepoPath>;
+  readonly resolution: CompilerOptionsResolution;
+}): ConfigReach => {
+  const rootsReaching = new Map<RepoPath, RepoPath>();
+  const unresolvedReferences = new Map<RepoPath, readonly string[]>();
+  const explored = new Set<RepoPath>();
+  const recordUnresolved = (unresolved: {
+    readonly config: RepoPath;
+    readonly detail: string;
+  }): void => {
+    unresolvedReferences.set(unresolved.config, [
+      ...(unresolvedReferences.get(unresolved.config) ?? []),
+      unresolved.detail,
+    ]);
+  };
+  const explore = (walk: {
+    readonly root: RepoPath;
+    readonly config: RepoPath;
+    readonly chain: readonly RepoPath[];
+  }): void => {
+    explored.add(walk.config);
+    request.resolution.readReferences({ file: walk.config }).forEach((reference) => {
+      if (reference.kind === "missing") {
+        recordUnresolved({ config: walk.config, detail: `reference ${reference.path} is missing` });
+        return;
+      }
+      const target = request.checked.get(reference.path);
+      if (target === undefined) return;
+      if (walk.chain.includes(target)) {
+        recordUnresolved({
+          config: walk.config,
+          detail: `reference ${target} forms a cycle: ${[...walk.chain, target].join(", ")}`,
+        });
+        return;
+      }
+      if (explored.has(target)) return;
+      if (configEligibility({ file: target }) === "excluded") rootsReaching.set(target, walk.root);
+      explore({ root: walk.root, config: target, chain: [...walk.chain, target] });
+    });
+  };
+  request.roots
+    .filter((root) => !explored.has(root))
+    .forEach((root) => explore({ root, config: root, chain: [root] }));
+  return { rootsReaching, unresolvedReferences };
+};
 
 const unparseable = (request: {
   readonly file: RepoPath;
@@ -198,7 +257,7 @@ const resolutionNeed = (request: {
 }): "needed" | "not-needed" =>
   request.flags.some(
     (flag) =>
-      flag.judges === "resolved-options" &&
+      flag.judges !== "own-options" &&
       ownEntryOf({ options: request.config.options, option: flag.option }) === undefined,
   )
     ? "needed"
@@ -222,6 +281,40 @@ const hitsOf = (request: {
   });
 };
 
+const reachedHit = (request: {
+  readonly hit: PieceHit;
+  readonly root: RepoPath | undefined;
+}): PieceHit =>
+  request.root === undefined
+    ? request.hit
+    : { ...request.hit, snippet: `${request.hit.snippet}, referenced from ${request.root}` };
+
+const unresolvedReferenceHits = (request: {
+  readonly details: readonly string[];
+  readonly flags: readonly SelectedFlag[];
+}): readonly PieceHit[] =>
+  request.flags.flatMap((flag) =>
+    request.details.map((detail) => ({
+      check: flag.address,
+      anchor: FILE_ANCHOR,
+      snippet: `compilerOptions.${flag.option} unknown: ${detail}`,
+    })),
+  );
+
+const createReachForFlags = (request: {
+  readonly flags: readonly SelectedFlag[];
+  readonly files: readonly RepoPath[];
+  readonly resolution: CompilerOptionsResolution;
+}): ConfigReach => {
+  if (!request.flags.some((flag) => flag.judges === "referenced-configs"))
+    return { rootsReaching: new Map(), unresolvedReferences: new Map() };
+  return createConfigReach({
+    roots: request.files.filter((file) => configEligibility({ file }) === "eligible"),
+    checked: new Map(request.files.map((file) => [file, file])),
+    resolution: request.resolution,
+  });
+};
+
 export const createCompilerOverridesCheck = (options: {
   readonly jsonc: JsoncParsePort<unknown>;
   readonly resolutionOf: CompilerOptionsResolutionOf;
@@ -229,11 +322,14 @@ export const createCompilerOverridesCheck = (options: {
   prepare: ({ bindings, repository, syntaxApi }) => {
     const flags = selectedFlagsOf({ bindings });
     const resolution = options.resolutionOf({ syntaxApi, disk: repository.disk });
+    const referencingFlags = flags.filter((flag) => flag.judges === "referenced-configs");
+    const reach = createReachForFlags({ flags, files: repository.files, resolution });
     return {
       outcome: "ok",
       value: {
         prepareFile: ({ file, readText }) => {
-          if (configEligibility({ file }) === "excluded")
+          const root = reach.rootsReaching.get(file);
+          if (configEligibility({ file }) === "excluded" && root === undefined)
             return { outcome: "ok", value: { kind: "skipped" } };
           const text = readText();
           if (text.outcome === "failed") return text;
@@ -242,7 +338,18 @@ export const createCompilerOverridesCheck = (options: {
             return unparseable({ file, detail: parsed.error.detail });
           const own = ownOptionsOf({ file, config: parsed.value });
           if (own.outcome === "failed") return own;
-          const hits = hitsOf({ config: { file, options: own.value }, flags, resolution });
+          const judged = hitsOf({
+            config: { file, options: own.value },
+            flags: root === undefined ? flags : referencingFlags,
+            resolution,
+          });
+          const hits = [
+            ...judged.map((hit) => reachedHit({ hit, root })),
+            ...unresolvedReferenceHits({
+              details: reach.unresolvedReferences.get(file) ?? [],
+              flags: referencingFlags,
+            }),
+          ];
           return { outcome: "ok", value: { kind: "complete", hits } };
         },
         finish: () => ({ outcome: "ok", value: [] }),

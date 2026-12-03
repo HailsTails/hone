@@ -5,6 +5,7 @@ import type { SyntaxApi } from "../../runner/toolchain/typescript-parse.ts";
 import type {
   BaseConfig,
   CompilerOptionsResolutionOf,
+  ConfigReference,
   OptionSetting,
   OptionSettings,
   OptionState,
@@ -220,12 +221,42 @@ const resolvedConfigOf = (
   };
 };
 
+const readConfigReferences = (
+  request: Paths & {
+    readonly syntaxApi: SyntaxApi;
+    readonly disk: WalkerDisk;
+    readonly recording: RecordingHost;
+    readonly path: string;
+  },
+): readonly ConfigReference[] => {
+  const host = request.recording.host;
+  const source = request.syntaxApi.readJsonConfigFile(request.path, host.readFile);
+  const parsed = request.syntaxApi.parseJsonSourceFileConfigFileContent(
+    source,
+    host,
+    folderOf(request),
+    undefined,
+    request.path,
+  );
+  return (parsed.projectReferences ?? []).map((reference) => {
+    const path = request.syntaxApi.resolveProjectReferencePath(reference);
+    const shown = shownPath({ root: request.root, path });
+    return request.disk.kindAt({ path }) === "file"
+      ? { kind: "config", path: shown }
+      : { kind: "missing", path: shown };
+  });
+};
+
 export const typeScriptCompilerOptionsOf: CompilerOptionsResolutionOf = ({ syntaxApi, disk }) => {
   const root = disk.root.split("\\").join("/");
   return {
     resolve: ({ file }) => {
       const recording = recordingHostOf({ syntaxApi, disk, root });
       return resolvedConfigOf({ syntaxApi, recording, root, path: `${root}/${file}` });
+    },
+    readReferences: ({ file }) => {
+      const recording = recordingHostOf({ syntaxApi, disk, root });
+      return readConfigReferences({ syntaxApi, disk, recording, root, path: `${root}/${file}` });
     },
   };
 };

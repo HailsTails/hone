@@ -445,3 +445,76 @@ describe("typeScriptCompilerOptionsOf telling whether TypeScript would compile a
     ).toMatchObject({ kind });
   });
 });
+
+describe("typeScriptCompilerOptionsOf reading the configs a tsconfig.json references", () => {
+  it("names each reference as TypeScript resolves it, a folder reaching its tsconfig.json", () => {
+    const resolution = typeScriptCompilerOptionsOf({
+      syntaxApi: CURRENT,
+      disk: textsDisk({
+        root: "/repository",
+        texts: {
+          "tsconfig.json":
+            '{ "files": [], "references": [{ "path": "./tsconfig.app.json" }, { "path": "./packages/a" }] }',
+          "tsconfig.app.json": "{}",
+          "packages/a/tsconfig.json": "{}",
+        },
+      }),
+    });
+
+    const references = resolution.readReferences({ file: repoPathOf("tsconfig.json") });
+
+    expect(references).toEqual([
+      { kind: "config", path: "tsconfig.app.json" },
+      { kind: "config", path: "packages/a/tsconfig.json" },
+    ]);
+  });
+
+  it("tells a reference to a config that does not exist", () => {
+    const resolution = typeScriptCompilerOptionsOf({
+      syntaxApi: CURRENT,
+      disk: textsDisk({
+        root: "/repository",
+        texts: {
+          "tsconfig.json": '{ "files": [], "references": [{ "path": "./tsconfig.app.json" }] }',
+        },
+      }),
+    });
+
+    const references = resolution.readReferences({ file: repoPathOf("tsconfig.json") });
+
+    expect(references).toEqual([{ kind: "missing", path: "tsconfig.app.json" }]);
+  });
+
+  it("names a config outside the repository by its full path", () => {
+    const work = textsDisk({
+      root: "/work",
+      texts: {
+        "repository/tsconfig.json":
+          '{ "files": [], "references": [{ "path": "../shared/tsconfig.json" }] }',
+        "shared/tsconfig.json": "{}",
+      },
+    });
+    const resolution = typeScriptCompilerOptionsOf({
+      syntaxApi: CURRENT,
+      disk: { ...work, root: "/work/repository" },
+    });
+
+    const references = resolution.readReferences({ file: repoPathOf("tsconfig.json") });
+
+    expect(references).toEqual([{ kind: "config", path: "/work/shared/tsconfig.json" }]);
+  });
+
+  it("reads no references from a tsconfig.json that lists none under TypeScript 4.8.4", () => {
+    const resolution = typeScriptCompilerOptionsOf({
+      syntaxApi: FLOOR,
+      disk: textsDisk({
+        root: "/repository",
+        texts: { "tsconfig.json": '{ "compilerOptions": { "strict": true } }' },
+      }),
+    });
+
+    const references = resolution.readReferences({ file: repoPathOf("tsconfig.json") });
+
+    expect(references).toEqual([]);
+  });
+});

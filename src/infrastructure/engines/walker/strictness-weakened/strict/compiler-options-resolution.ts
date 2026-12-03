@@ -28,8 +28,13 @@ export type ResolvedConfig =
   | { readonly kind: "unresolved"; readonly detail: string }
   | { readonly kind: "compiles-nothing" };
 
+export type ConfigReference =
+  | { readonly kind: "config"; readonly path: string }
+  | { readonly kind: "missing"; readonly path: string };
+
 export type CompilerOptionsResolution = {
   readonly resolve: (request: { readonly file: RepoPath }) => ResolvedConfig;
+  readonly readReferences: (request: { readonly file: RepoPath }) => readonly ConfigReference[];
 };
 
 export type CompilerOptionsResolutionOf = (request: {
