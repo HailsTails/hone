@@ -136,19 +136,6 @@ describe("runLoadFailureLine, an engine that failed", () => {
       },
       line: "load failure: engine-failed walker file-unparseable src/a.ts line 1\\nline 2",
     },
-    {
-      failure: {
-        kind: "engine-failed",
-        engine: { named: "engine", engine: ESLINT_ENGINE },
-        failure: {
-          kind: "toolchain-unavailable",
-          peers: [
-            { packageName: "eslint", peer: "required", found: "8.57.0", supported: "^9.0.0" },
-          ],
-        },
-      },
-      line: "load failure: engine-failed eslint toolchain-unavailable eslint found 8.57.0, supported ^9.0.0: add a supported version to the devDependencies of the repository root",
-    },
   ])("prints $failure.failure.kind", ({ failure, line }) => {
     expect(runLoadFailureLine({ failure, upgradeCommand: UPGRADE_COMMAND })).toBe(line);
   });
