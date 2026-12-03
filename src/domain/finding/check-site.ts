@@ -1,13 +1,13 @@
 import type { CheckAddressText } from "../language-layer/check-address-text.ts";
 import { qualifiedAddressOf, qualifiedCheckAddressOf } from "../language-layer/check-address.ts";
 import type { CheckPage, CheckPages } from "../language-layer/rule-content.ts";
-import type { CheckAddress, SymptomCatalogue } from "../language-layer/symptom-catalogue.ts";
+import type { Check } from "../language-layer/symptom-catalogue.ts";
 import type { EngineId } from "../rule-set/identifier-types.ts";
 import { resolveObservedCheck } from "./finding-check.ts";
 import type { AttributedCheckException, CheckFinding } from "./governance.ts";
 
-export type CheckSite =
-  | { readonly sited: "check"; readonly address: CheckAddress; readonly mechanism: EngineId }
+export type CheckSite<Held extends Check = Check> =
+  | { readonly sited: "check"; readonly check: Held; readonly mechanism: EngineId }
   | {
       readonly sited: "unchecked-check";
       readonly address: CheckAddressText;
@@ -16,53 +16,49 @@ export type CheckSite =
 
 type CheckedAddress = Pick<CheckFinding, "check" | "mechanism" | "ruleSet">;
 
-const createCheckSite = (request: {
+type HeldCatalogue<Held extends Check> = { readonly checks: readonly Held[] };
+
+const createCheckSite = <Held extends Check>(request: {
   readonly resolved:
-    | { readonly resolved: "check"; readonly check: CheckAddress }
+    | { readonly resolved: "check"; readonly check: Held }
     | { readonly resolved: "none" };
   readonly observation: CheckedAddress;
-}): CheckSite => {
+}): CheckSite<Held> => {
   const {
     resolved,
     observation: { mechanism, check: address, ruleSet },
   } = request;
-  if (resolved.resolved === "none") {
-    return {
-      sited: "unchecked-check",
-      address: qualifiedAddressOf({ ruleSet, address }),
-      mechanism,
-    };
-  }
-  const { name, symptom } = resolved.check;
-  return {
-    sited: "check",
-    address: { name, symptom: { name: symptom.name, ruleSet: symptom.ruleSet } },
-    mechanism,
-  };
+  return resolved.resolved === "none"
+    ? {
+        sited: "unchecked-check",
+        address: qualifiedAddressOf({ ruleSet, address }),
+        mechanism,
+      }
+    : { sited: "check", check: resolved.check, mechanism };
 };
 
-export const findingSiteOf = (request: {
-  readonly catalogue: SymptomCatalogue;
+export const findingSiteOf = <Held extends Check>(request: {
+  readonly catalogue: HeldCatalogue<Held>;
   readonly finding: CheckedAddress;
-}): CheckSite =>
+}): CheckSite<Held> =>
   createCheckSite({
     resolved: resolveObservedCheck({ catalogue: request.catalogue, observation: request.finding }),
     observation: request.finding,
   });
 
-export const locateRenderedFinding = (request: {
+export const locateRenderedFinding = <Held extends Check>(request: {
   readonly finding: CheckedAddress;
-  readonly pages: CheckPages;
-}): { readonly site: CheckSite; readonly page: CheckPage } => {
+  readonly pages: CheckPages<Held>;
+}): { readonly site: CheckSite<Held>; readonly page: CheckPage<Held> } => {
   const { finding } = request;
   const page = request.pages.checkPage({ ...finding, engine: finding.mechanism });
   return { site: createCheckSite({ resolved: page, observation: finding }), page };
 };
 
-export const locateNativeException = (request: {
-  readonly catalogue: SymptomCatalogue;
+export const locateNativeException = <Held extends Check>(request: {
+  readonly catalogue: HeldCatalogue<Held>;
   readonly exception: AttributedCheckException;
-}): CheckSite =>
+}): CheckSite<Held> =>
   createCheckSite({
     resolved: resolveObservedCheck({
       catalogue: request.catalogue,
@@ -71,10 +67,10 @@ export const locateNativeException = (request: {
     observation: request.exception,
   });
 
-export const nativeSitesOf = (request: {
-  readonly catalogue: SymptomCatalogue;
+export const nativeSitesOf = <Held extends Check>(request: {
+  readonly catalogue: HeldCatalogue<Held>;
   readonly exception: AttributedCheckException;
-}): readonly CheckSite[] => [locateNativeException(request)];
+}): readonly CheckSite<Held>[] => [locateNativeException(request)];
 
 export const checkSiteText = ({ site }: { readonly site: CheckSite }): string =>
-  `${site.sited === "check" ? qualifiedCheckAddressOf({ check: site.address }) : site.address} ${site.mechanism}`;
+  `${site.sited === "check" ? qualifiedCheckAddressOf({ check: site.check }) : site.address} ${site.mechanism}`;

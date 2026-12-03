@@ -1,15 +1,9 @@
 import { findingSiteOf } from "../../domain/finding/check-site.ts";
 import type { CheckFinding } from "../../domain/finding/governance.ts";
-import { gatheredOutcomes } from "../../domain/gathered-outcomes.ts";
-import {
-  mapAddressToSymptom,
-  type RuleContent,
-  type SymptomUnheld,
-} from "../../domain/language-layer/rule-content.ts";
+import type { HeldCheck, HeldChecks } from "../../domain/language-layer/rule-content.ts";
 import type {
   Check,
   Symptom,
-  SymptomAddress,
   SymptomCatalogue,
 } from "../../domain/language-layer/symptom-catalogue.ts";
 import {
@@ -34,7 +28,6 @@ import type {
 import { excludeProjectionOutputs } from "../../domain/repository/projection-outputs.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { baseJudgementOf, type TouchedSet } from "../../domain/repository/touched-set.ts";
-import type { Result } from "../../domain/result.ts";
 import { sameOwnedName } from "../../domain/rule-set/rule-set-identity.ts";
 import type { SettingsNote } from "../../domain/settings/settings-note.ts";
 import type { NamedEngineRun } from "../ports/engine/engine-run.ts";
@@ -48,7 +41,7 @@ import type { NamedSettingsReading } from "./settings/read-settings.ts";
 
 type ReportInputs = {
   readonly catalogue: SymptomCatalogue;
-  readonly content: RuleContent;
+  readonly held: HeldChecks;
   readonly excluded: readonly RepoPath[];
   readonly notes: readonly SettingsNote[];
   readonly records: RecordsReading;
@@ -63,27 +56,21 @@ const partyOf = (request: { readonly finding: CheckFinding }): PartyReport =>
     : { reported: "specifier", specifier: request.finding.importSpecifier };
 
 const symptomsOf = (request: {
-  readonly catalogue: SymptomCatalogue;
-  readonly content: RuleContent;
+  readonly held: HeldChecks;
   readonly findings: readonly CheckFinding[];
-}): Result<readonly Symptom[], SymptomUnheld> => {
-  const named = request.findings.flatMap((finding): readonly SymptomAddress[] => {
-    const site = findingSiteOf({ catalogue: request.catalogue, finding });
-    return site.sited === "check" ? [site.address.symptom] : [];
+}): readonly Symptom[] => {
+  const named = request.findings.flatMap((finding): readonly HeldCheck[] => {
+    const site = findingSiteOf({ catalogue: { checks: request.held }, finding });
+    return site.sited === "check" ? [site.check] : [];
   });
-  return gatheredOutcomes({
-    outcomes: named
-      .filter(
-        (symptom, index) =>
-          named.findIndex(
-            (earlier) => sameOwnedName({ left: earlier, right: symptom }) === "same",
-          ) === index,
-      )
-      .map((symptom): Result<readonly Symptom[], SymptomUnheld> => {
-        const found = mapAddressToSymptom({ content: request.content, symptom });
-        return found.outcome === "failed" ? found : { outcome: "ok", value: [found.value] };
-      }),
-  });
+  return named
+    .filter(
+      (check, index) =>
+        named.findIndex(
+          (earlier) => sameOwnedName({ left: earlier.symptom, right: check.symptom }) === "same",
+        ) === index,
+    )
+    .map(({ heldSymptom }) => heldSymptom);
 };
 
 const forfeitureLeftElsewhereOf = (request: ReportInputs): readonly AssessmentLeftElsewhere[] =>
@@ -144,13 +131,9 @@ const reportAfterAnswering = (
     readonly runs: readonly NamedEngineRun[];
     readonly unmeasured: RunReport["unmeasured"];
   },
-): Result<RunReport, SymptomUnheld> => {
-  const { answering, catalogue, content, records, runs } = request;
-  const symptoms = symptomsOf({ catalogue, content, findings: answering.findings });
-  if (symptoms.outcome === "failed") {
-    return symptoms;
-  }
-  const report: RunReport = {
+): RunReport => {
+  const { answering, held, records, runs } = request;
+  return {
     ...request.status,
     excluded: request.excluded,
     findings: answering.findings,
@@ -171,9 +154,8 @@ const reportAfterAnswering = (
     "settings-notes": request.notes,
     "record-notes": records.notes,
     carried: carriedListingOf({ records: records.records }),
-    symptoms: symptoms.value,
+    symptoms: symptomsOf({ held, findings: answering.findings }),
   };
-  return { outcome: "ok", value: report };
 };
 
 export type RunReportRequest = ReportInputs & {
@@ -232,7 +214,7 @@ const createComparisonEvidence = (
       : "unmeasured",
 });
 
-export const namedRunReportOf = (request: RunReportRequest): Result<RunReport, SymptomUnheld> => {
+export const namedRunReportOf = (request: RunReportRequest): RunReport => {
   const { records, runs, selection } = request;
   const selected = selection.selected.map(({ binding }) => binding);
   const status = {
@@ -277,10 +259,9 @@ export const namedRunReportOf = (request: RunReportRequest): Result<RunReport, S
         measurements,
       }),
   });
-  if (answering.outcome === "failed") return answering;
   return reportAfterAnswering({
     ...request,
-    answering: answering.value,
+    answering,
     status,
     unmeasured,
   });

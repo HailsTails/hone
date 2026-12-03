@@ -49,7 +49,7 @@ const CATALOGUE: SymptomCatalogue = {
 
 const CONTENT = {
   ...createRuleContent({ catalogues: [CATALOGUE] }),
-  ...createCheckPages({ catalogues: [CATALOGUE] }),
+  ...createCheckPages({ catalogues: [{ checks: [] }] }),
 };
 
 const POINTERS = {

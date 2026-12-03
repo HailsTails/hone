@@ -405,4 +405,17 @@ describe("resolveObservedCheck", () => {
   ])("$name", ({ catalogue, finding, resolved }) => {
     expect(resolveObservedCheck({ catalogue, observation: finding })).toEqual(resolved);
   });
+
+  it("resolves to the check it was given, with what that check carries", () => {
+    const held = { ...CAST_CHECK, heldSymptom: { title: "Claimed type" } };
+    const finding = findingOf({ mechanism: ESLINT, check: "claimed-type#cast-expressions" });
+
+    const resolved = resolveObservedCheck({ catalogue: { checks: [held] }, observation: finding });
+
+    expect(resolved).toEqual({
+      resolved: "check",
+      check: { ...CAST_CHECK, heldSymptom: { title: "Claimed type" } },
+      engine: ESLINT_ENGINE,
+    });
+  });
 });

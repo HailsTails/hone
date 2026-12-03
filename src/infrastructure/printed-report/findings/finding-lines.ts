@@ -12,11 +12,10 @@ import {
   type ExampleAddress,
   listExamplesOfForm,
 } from "../../../domain/language-layer/recipe-examples.ts";
-import {
-  mapAddressToSymptom,
-  type RuleContent,
-  type CheckPage,
-  type CheckPages,
+import type {
+  CheckPage,
+  CheckPages,
+  HeldCheck,
 } from "../../../domain/language-layer/rule-content.ts";
 import {
   type Check,
@@ -32,7 +31,7 @@ import type { ScriptOptionCause } from "../../../domain/runner/runner-result-typ
 import { onOneLine } from "../printed-text.ts";
 import { referencesText } from "../records/record-lines.ts";
 import { scriptOptionAdviceOf } from "../records/script-option-advice.ts";
-import { symptomSourceOf, symptomUnheldText } from "../symptoms/symptom-lines.ts";
+import { symptomSourceOf } from "../symptoms/symptom-lines.ts";
 
 type CatalogueRequest = { readonly catalogue: SymptomCatalogue };
 
@@ -42,21 +41,17 @@ const locatedText = (request: {
 }): string =>
   `${checkSiteText(request)} ${request.finding.file}:${request.finding.anchor.line}:${request.finding.anchor.column} ${onOneLine({ text: request.finding.snippet })}`;
 
-export type NotedContent = RuleContent<"name" | "sourceFile" | "mayIndicate"> & CheckPages;
+type NotedCheck = HeldCheck<"name" | "sourceFile" | "mayIndicate">;
+
+export type NotedContent = CheckPages<NotedCheck>;
 
 const symptomNote = (request: {
-  readonly site: CheckSite;
+  readonly site: CheckSite<NotedCheck>;
   readonly symptomPage: string;
   readonly showPage: ShownPathOf;
-  readonly content: NotedContent;
 }): string => {
   if (request.site.sited !== "check") return "";
-  const found = mapAddressToSymptom({
-    content: request.content,
-    symptom: request.site.address.symptom,
-  });
-  if (found.outcome === "failed") return ` ${symptomUnheldText({ failure: found.error })}`;
-  const symptom = found.value;
+  const symptom = request.site.check.heldSymptom;
   const source = symptomSourceOf({
     symptom,
     page: request.symptomPage,

@@ -26,7 +26,13 @@ import type {
   SymptomReach,
 } from "../hone-records/hone-record.ts";
 import type { WhyChain } from "../why-chain.ts";
-import { type Holding, holdsAt, type PartyReport, placesReachedBy } from "./record-reach.ts";
+import {
+  createResolvedSite,
+  type Holding,
+  holdsAt,
+  type PartyReport,
+  placesReachedBy,
+} from "./record-reach.ts";
 
 const CAUSAL_WHY_CHAIN: WhyChain = {
   whys: [
@@ -770,83 +776,65 @@ describe("holdsAt, an authorised location naming a check its symptom does not ha
   );
 });
 
-const CATALOGUE_WITH_CHECKS: SymptomCatalogue = {
-  ...CATALOGUE,
-  checks: [CAST_CHECK, NON_NULL_CHECK, IMPORT_CHECK],
-};
-
 describe("placesReachedBy", () => {
   it("places a debt on a whole symptom at its file for every check of the symptom", () => {
-    const content = { symptoms: new Map<string, { readonly recipes: readonly Recipe[] }>() };
+    const held = [
+      { ...CAST_CHECK, heldSymptom: { recipes: [] } },
+      { ...NON_NULL_CHECK, heldSymptom: { recipes: [] } },
+      { ...IMPORT_CHECK, heldSymptom: { recipes: [] } },
+    ];
 
-    const places = placesReachedBy({ record: DEBT, catalogue: CATALOGUE_WITH_CHECKS, content });
+    const places = placesReachedBy({ record: DEBT, held });
 
-    expect(places).toEqual({
-      outcome: "ok",
-      value: [
-        { check: CAST_CHECK, file: ADAPTER },
-        { check: NON_NULL_CHECK, file: ADAPTER },
-      ],
-    });
+    expect(places).toEqual([
+      { check: { ...CAST_CHECK, heldSymptom: { recipes: [] } }, file: ADAPTER },
+      { check: { ...NON_NULL_CHECK, heldSymptom: { recipes: [] } }, file: ADAPTER },
+    ]);
   });
 
   it("places a debt that names one check at its file for that check alone", () => {
-    const content = { symptoms: new Map<string, { readonly recipes: readonly Recipe[] }>() };
+    const held = [
+      { ...CAST_CHECK, heldSymptom: { recipes: [] } },
+      { ...NON_NULL_CHECK, heldSymptom: { recipes: [] } },
+      { ...IMPORT_CHECK, heldSymptom: { recipes: [] } },
+    ];
 
-    const places = placesReachedBy({
-      record: CAST_DEBT,
-      catalogue: CATALOGUE_WITH_CHECKS,
-      content,
-    });
+    const places = placesReachedBy({ record: CAST_DEBT, held });
 
-    expect(places).toEqual({ outcome: "ok", value: [{ check: CAST_CHECK, file: ADAPTER }] });
+    expect(places).toEqual([
+      { check: { ...CAST_CHECK, heldSymptom: { recipes: [] } }, file: ADAPTER },
+    ]);
   });
 
   it("places an authorised location bound to an outside party at its file for its check alone", () => {
-    const content = { symptoms: new Map<string, { readonly recipes: readonly Recipe[] }>() };
+    const held = [
+      { ...CAST_CHECK, heldSymptom: { recipes: [] } },
+      { ...NON_NULL_CHECK, heldSymptom: { recipes: [] } },
+      { ...IMPORT_CHECK, heldSymptom: { recipes: [] } },
+    ];
 
-    const places = placesReachedBy({
-      record: IMPORT_LOCATION,
-      catalogue: CATALOGUE_WITH_CHECKS,
-      content,
-    });
+    const places = placesReachedBy({ record: IMPORT_LOCATION, held });
 
-    expect(places).toEqual({ outcome: "ok", value: [{ check: IMPORT_CHECK, file: ADAPTER }] });
+    expect(places).toEqual([
+      { check: { ...IMPORT_CHECK, heldSymptom: { recipes: [] } }, file: ADAPTER },
+    ]);
   });
 
-  it("places a deviation at its file for the checks of every symptom that has its recipe", () => {
-    const content = {
-      symptoms: new Map([
-        ["claimed-type", { recipes: [] }],
-        ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
-      ]),
-    };
+  it("places a deviation at its file for the checks whose symptom has its recipe", () => {
+    const held = [
+      { ...CAST_CHECK, heldSymptom: { recipes: [] } },
+      { ...NON_NULL_CHECK, heldSymptom: { recipes: [] } },
+      { ...IMPORT_CHECK, heldSymptom: { recipes: [ADAPTER_PER_OUTSIDE_PARTY] } },
+    ];
 
-    const places = placesReachedBy({
-      record: ADAPTER_DEVIATION,
-      catalogue: CATALOGUE_WITH_CHECKS,
-      content,
-    });
+    const places = placesReachedBy({ record: ADAPTER_DEVIATION, held });
 
-    expect(places).toEqual({ outcome: "ok", value: [{ check: IMPORT_CHECK, file: ADAPTER }] });
-  });
-
-  it("refuses to place a deviation when a check names a symptom the content does not hold", () => {
-    const content = { symptoms: new Map([["claimed-type", { recipes: [] }]]) };
-
-    const places = placesReachedBy({
-      record: ADAPTER_DEVIATION,
-      catalogue: CATALOGUE_WITH_CHECKS,
-      content,
-    });
-
-    expect(places).toEqual({
-      outcome: "failed",
-      error: {
-        kind: "symptom-unheld",
-        symptom: { ruleSet: TOOL_RULE_SET, name: "outside-import-past-a-boundary" },
+    expect(places).toEqual([
+      {
+        check: { ...IMPORT_CHECK, heldSymptom: { recipes: [ADAPTER_PER_OUTSIDE_PARTY] } },
+        file: ADAPTER,
       },
-    });
+    ]);
   });
 
   it("places a dependency record nowhere", () => {
@@ -856,14 +844,55 @@ describe("placesReachedBy", () => {
       nativeWay: "by hand",
       whyNotEnough: "Each adapter would repeat its checks.",
     };
-    const content = { symptoms: new Map<string, { readonly recipes: readonly Recipe[] }>() };
+    const held = [{ ...CAST_CHECK, heldSymptom: { recipes: [] } }];
 
-    const places = placesReachedBy({
-      record: dependency,
-      catalogue: CATALOGUE_WITH_CHECKS,
-      content,
+    const places = placesReachedBy({ record: dependency, held });
+
+    expect(places).toEqual([]);
+  });
+});
+
+describe("createResolvedSite", () => {
+  it("gives a site the recipes of the symptom its check carries", () => {
+    const check = { ...IMPORT_CHECK, heldSymptom: { recipes: [ADAPTER_PER_OUTSIDE_PARTY] } };
+    const found: FoundCheck<typeof check> = { found: "check", check };
+    const site = {
+      symptom: IMPORT_CHECK.symptom,
+      check: found,
+      file: ADAPTER,
+      party: NOT_REPORTED,
+    };
+
+    const resolved = createResolvedSite({ site });
+
+    expect(resolved).toEqual({
+      symptom: IMPORT_CHECK.symptom,
+      check: {
+        found: "check",
+        check: { ...IMPORT_CHECK, heldSymptom: { recipes: [ADAPTER_PER_OUTSIDE_PARTY] } },
+      },
+      file: ADAPTER,
+      party: NOT_REPORTED,
+      recipes: [ADAPTER_PER_OUTSIDE_PARTY],
     });
+  });
 
-    expect(places).toEqual({ outcome: "ok", value: [] });
+  it("gives a site with no check no recipes", () => {
+    const site = {
+      symptom: IMPORT_CHECK.symptom,
+      check: UNCHECKED,
+      file: ADAPTER,
+      party: NOT_REPORTED,
+    };
+
+    const resolved = createResolvedSite({ site });
+
+    expect(resolved).toEqual({
+      symptom: IMPORT_CHECK.symptom,
+      check: { found: "none" },
+      file: ADAPTER,
+      party: NOT_REPORTED,
+      recipes: [],
+    });
   });
 });

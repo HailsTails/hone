@@ -741,13 +741,11 @@ describe("measureEngines", () => {
         records: RECORDS,
         tree: { tracked: [FILE_A], declaredConfigRoots: [] },
         checks: STAGE_CHECKS,
-        content: {
-          symptoms: new Map([
-            ["date-used-directly", DATE_USED_DIRECTLY],
-            ["branch-in-a-test", BRANCH_IN_A_TEST],
-            ["claimed-type", CLAIMED_TYPE],
-          ]),
-        },
+        held: [
+          { ...CLOCK_CHECK, heldSymptom: DATE_USED_DIRECTLY },
+          { ...TEST_BODY_CHECK, heldSymptom: BRANCH_IN_A_TEST },
+          { ...CAST_CHECK, heldSymptom: CLAIMED_TYPE },
+        ],
         runs: [RUN],
       },
     });

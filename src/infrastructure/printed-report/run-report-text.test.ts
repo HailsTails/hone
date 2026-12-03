@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { CheckFinding } from "../../domain/finding/governance.ts";
-import { createCheckPages, createRuleContent } from "../../domain/language-layer/rule-content.ts";
+import { createCheckPages } from "../../domain/language-layer/rule-content.ts";
 import type {
   Case,
   Check,
@@ -552,10 +552,17 @@ const LINES = {
   symptoms: `date-used-directly: Date used directly. May indicate: needs the current time, a random value, a new id or an outside ordering → Ports declared inside, Written-out answers; does one job → Doer or orchestrator. The breach usually sits in the unit that should be passed the time, often a doer doing two jobs. Recipe: World values through a port. Read ${SYMPTOM_PAGE}#date-used-directly`,
 };
 
-const CONTENT = {
-  ...createRuleContent({ catalogues: [REPORT_CATALOGUE] }),
-  ...createCheckPages({ catalogues: [REPORT_CATALOGUE] }),
-};
+const CONTENT = createCheckPages({
+  catalogues: [
+    {
+      checks: [
+        { ...CLOCK_CHECK, heldSymptom: DATE_USED_DIRECTLY },
+        { ...TEST_BODY_CHECK, heldSymptom: BRANCH_IN_A_TEST },
+        { ...CAST_CHECK, heldSymptom: CLAIMED_TYPE },
+      ],
+    },
+  ],
+});
 
 const rendered = (request: {
   readonly report: RunReport;

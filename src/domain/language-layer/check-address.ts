@@ -11,11 +11,11 @@ import type {
   SymptomCatalogue,
 } from "./symptom-catalogue.ts";
 
-export type FoundCheck =
-  | { readonly found: "check"; readonly check: Check }
+export type FoundCheck<Held extends Check = Check> =
+  | { readonly found: "check"; readonly check: Held }
   | { readonly found: "none" };
 
-const NO_CHECK: FoundCheck = { found: "none" };
+const NO_CHECK: { readonly found: "none" } = { found: "none" };
 
 const foundAmong = (request: { readonly checks: readonly Check[] }): FoundCheck => {
   const [check] = request.checks;
@@ -33,11 +33,11 @@ export const qualifiedAddressOf = (request: {
   readonly address: CheckAddressText;
 }): CheckAddressText => ownedNameText({ ruleSet: request.ruleSet, name: request.address });
 
-const findCheck = (request: {
-  readonly catalogue: SymptomCatalogue;
-  readonly key: (check: Check) => string;
+const findCheck = <Held extends Check>(request: {
+  readonly catalogue: { readonly checks: readonly Held[] };
+  readonly key: (check: Held) => string;
   readonly address: string;
-}): FoundCheck => {
+}): FoundCheck<Held> => {
   const check = request.catalogue.checks.find((check) => request.key(check) === request.address);
   return check === undefined ? NO_CHECK : { found: "check", check };
 };
@@ -47,11 +47,11 @@ export const checkAt = (request: {
   readonly address: string;
 }): FoundCheck => findCheck({ ...request, key: (check) => checkAddressOf({ check }) });
 
-export const findQualifiedCheck = (request: {
-  readonly catalogue: SymptomCatalogue;
+export const findQualifiedCheck = <Held extends Check>(request: {
+  readonly catalogue: { readonly checks: readonly Held[] };
   readonly ruleSet: RuleSetIdentity;
   readonly address: CheckAddressText;
-}): FoundCheck => {
+}): FoundCheck<Held> => {
   const address = qualifiedAddressOf(request);
   return findCheck({
     ...request,

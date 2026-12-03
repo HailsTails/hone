@@ -363,10 +363,7 @@ describe("findingSiteOf, a finding that names its check", () => {
       }),
     ).toEqual({
       sited: "check",
-      address: {
-        name: "angle-brackets",
-        symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
-      },
+      check: ANGLE_BRACKETS_CHECK,
       mechanism: ESLINT,
     });
   });
@@ -380,6 +377,20 @@ describe("findingSiteOf, a finding that names its check", () => {
     ).toEqual({
       sited: "unchecked-check",
       address: "claimed-type#loops",
+      mechanism: ESLINT,
+    });
+  });
+});
+
+describe("findingSiteOf, checks that carry their symptom", () => {
+  it("sites the finding at the check it was given, with what that check carries", () => {
+    const held = { ...CAST_CHECK, heldSymptom: { title: "Claimed type" } };
+
+    const site = findingSiteOf({ catalogue: { checks: [held] }, finding: CAST_FINDING });
+
+    expect(site).toEqual({
+      sited: "check",
+      check: { ...CAST_CHECK, heldSymptom: { title: "Claimed type" } },
       mechanism: ESLINT,
     });
   });
@@ -401,10 +412,7 @@ describe("nativeSitesOf, an exception that names its check", () => {
     ).toEqual([
       {
         sited: "check",
-        address: {
-          name: "angle-brackets",
-          symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
-        },
+        check: ANGLE_BRACKETS_CHECK,
         mechanism: ESLINT,
       },
     ]);
@@ -425,10 +433,7 @@ describe("nativeSitesOf, an exception that names its check", () => {
     ).toEqual([
       {
         sited: "check",
-        address: {
-          name: "cast-expressions",
-          symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
-        },
+        check: CAST_CHECK,
         mechanism: ESLINT,
       },
     ]);
@@ -454,10 +459,7 @@ describe("findingSiteOf", () => {
   it("names the check and engine that saw a finding", () => {
     expect(findingSiteOf({ catalogue: REPORT_CATALOGUE, finding: CLOCK_FINDING })).toEqual({
       sited: "check",
-      address: {
-        name: "clock-sources",
-        symptom: { ruleSet: TOOL_RULE_SET, name: "date-used-directly" },
-      },
+      check: CLOCK_CHECK,
       mechanism: AUDIT,
     });
   });
@@ -465,7 +467,7 @@ describe("findingSiteOf", () => {
   it("names the selected check when the finding carries a remedy", () => {
     expect(findingSiteOf({ catalogue: REPORT_CATALOGUE, finding: BRANCH_FINDING })).toEqual({
       sited: "check",
-      address: { name: "test-body", symptom: { ruleSet: TOOL_RULE_SET, name: "branch-in-a-test" } },
+      check: TEST_BODY_CHECK,
       mechanism: AUDIT,
     });
   });
@@ -516,10 +518,7 @@ describe("nativeSitesOf", () => {
     ).toEqual([
       {
         sited: "check",
-        address: {
-          name: "cast-expressions",
-          symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
-        },
+        check: CAST_CHECK,
         mechanism: ESLINT,
       },
     ]);
@@ -553,10 +552,7 @@ describe("checkSiteText", () => {
       checkSiteText({
         site: {
           sited: "check",
-          address: {
-            name: "test-body",
-            symptom: { ruleSet: TOOL_RULE_SET, name: "branch-in-a-test" },
-          },
+          check: TEST_BODY_CHECK,
           mechanism: AUDIT,
         },
       }),

@@ -1,9 +1,12 @@
 import type { NamedGovernedRun } from "../../domain/finding/governance.ts";
 import {
   createCheckPages,
+  createHeldChecks,
   createRuleContent,
-  type RuleContent,
   type CheckPages,
+  type HeldCheck,
+  type HeldChecks,
+  type RuleContent,
 } from "../../domain/language-layer/rule-content.ts";
 import type { SymptomCatalogue } from "../../domain/language-layer/symptom-catalogue.ts";
 import {
@@ -14,7 +17,6 @@ import {
 import type { RecordsReading } from "../../domain/records/hone-records/hone-record.ts";
 import type { RecordRepointing } from "../../domain/records/hone-records/records-edit.ts";
 import { recordsAtMovedPathsOf } from "../../domain/records/hone-records/records-following-renames.ts";
-import { runFailureOf } from "../../domain/report/run-failure.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import type { RunReport } from "../../domain/report/run-report.ts";
 import type { CheckedTree } from "../../domain/repository/checked-tree.ts";
@@ -26,7 +28,7 @@ import type { Assessment, CheckForfeiture } from "../../domain/settings/assessme
 import type { VersionTwoReportOutput } from "../../domain/settings/report-output.ts";
 import type { EngineCheck, NamedEngineRun } from "../ports/engine/engine-run.ts";
 import { readingFollowingRenames } from "../records/read-hone-records.ts";
-import { mapChecksToEngineChecks } from "./engines/engine-checks.ts";
+import { mapHeldChecksToEngineChecks } from "./engines/engine-checks.ts";
 import type { NamedEnginesRequest } from "./engines/named-engines-run.ts";
 import { namedRunReportOf } from "./run-report-of.ts";
 import {
@@ -38,7 +40,7 @@ import type { TouchedMeasuring, TouchedScope } from "./touched-set/touched-set-o
 export type VersionTwoRun = {
   readonly report: RunReport;
   readonly catalogue: SymptomCatalogue;
-  readonly content: RuleContent & CheckPages;
+  readonly content: RuleContent & CheckPages<HeldCheck>;
   readonly touched: TouchedSet;
   readonly output: VersionTwoReportOutput;
   readonly runs: readonly NamedGovernedRun[];
@@ -107,7 +109,7 @@ type ReadStageInputs = {
 };
 
 type Inputs = Omit<EngineStageRequest, "tree" | keyof ReadStageInputs> &
-  ReadStageInputs & { readonly content: RuleContent };
+  ReadStageInputs & { readonly held: HeldChecks };
 
 export const settledCatalogueOf = (request: {
   readonly stages: Pick<VersionTwoStages, "catalogue" | "settings">;
@@ -142,13 +144,17 @@ export const versionTwoInputsOf = (request: {
   if (records.outcome === "failed") {
     return records;
   }
-  const content = createRuleContent({ catalogues: [settled.value.catalogue] });
-  const checks = mapChecksToEngineChecks({ checks: settled.value.catalogue.checks, content });
-  return checks.outcome === "failed"
-    ? checks
+  const held = createHeldChecks({ catalogues: [settled.value.catalogue] });
+  return held.outcome === "failed"
+    ? held
     : {
         outcome: "ok",
-        value: { ...settled.value, records: records.value, content, checks: checks.value },
+        value: {
+          ...settled.value,
+          records: records.value,
+          held: held.value,
+          checks: mapHeldChecksToEngineChecks({ held: held.value }),
+        },
       };
 };
 
@@ -161,7 +167,7 @@ export const measureEngines = async (request: {
   readonly stages: Pick<VersionTwoStages, "tree" | "engines">;
   readonly inputs: Inputs;
 }): Promise<Result<MeasuredEngines, RunLoadFailure>> => {
-  const { catalogue, content, ...stageInputs } = request.inputs;
+  const { catalogue, held, ...stageInputs } = request.inputs;
   const tree = request.stages.tree({ settings: stageInputs.settings });
   if (tree.outcome === "failed") {
     return tree;
@@ -175,7 +181,7 @@ export const measureEngines = async (request: {
     ? runs
     : {
         outcome: "ok",
-        value: { ...stageInputs, tree: tree.value, catalogue, content, runs: runs.value },
+        value: { ...stageInputs, tree: tree.value, catalogue, held, runs: runs.value },
       };
 };
 
@@ -218,7 +224,7 @@ export const versionTwoRunOver = async (request: {
   if (measured.outcome === "failed") {
     return measured;
   }
-  const { catalogue, settings, records, content, tree, runs } = measured.value;
+  const { catalogue, settings, records, held, tree, runs } = measured.value;
   const { scope, answer } = selectForfeiture(request.plan);
   const { moved, followed, touched } = createRecordsAfterRenames({
     stages: request.stages,
@@ -227,7 +233,7 @@ export const versionTwoRunOver = async (request: {
   });
   const report = namedRunReportOf({
     catalogue,
-    content,
+    held,
     selection: settings.selection,
     excluded: settings.selection.excluded,
     notes: settings.notes,
@@ -238,18 +244,15 @@ export const versionTwoRunOver = async (request: {
     available: settings.available,
     answer,
   });
-  if (report.outcome === "failed") {
-    return {
-      outcome: "failed",
-      error: runFailureOf({ source: report.error }),
-    };
-  }
   return {
     outcome: "ok",
     value: {
-      report: report.value,
+      report,
       catalogue,
-      content: { ...content, ...createCheckPages({ catalogues: [catalogue] }) },
+      content: {
+        ...createRuleContent({ catalogues: [catalogue] }),
+        ...createCheckPages({ catalogues: [{ checks: held }] }),
+      },
       touched,
       runs,
       moved,

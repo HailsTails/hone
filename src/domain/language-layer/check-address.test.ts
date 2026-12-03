@@ -225,6 +225,21 @@ describe("checkAt", () => {
     expect(missing).toEqual({ found: "none" });
   });
 
+  it("gives back the check it was given, with what that check carries", () => {
+    const held = { ...LOOP_KEYWORD_LOOPS, heldSymptom: { title: "Loop keyword" } };
+
+    const found = findQualifiedCheck({
+      catalogue: { checks: [held] },
+      ruleSet: TOOL_RULE_SET,
+      address: "loop-keyword#loops",
+    });
+
+    expect(found).toEqual({
+      found: "check",
+      check: { ...LOOP_KEYWORD_LOOPS, heldSymptom: { title: "Loop keyword" } },
+    });
+  });
+
   it.each<AddressedRow>([
     { address: "loop-keyword#loops", check: LOOP_KEYWORD_LOOPS },
     { address: "loop-keyword#test-body", check: LOOP_KEYWORD_TEST_BODY },

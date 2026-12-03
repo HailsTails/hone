@@ -128,7 +128,7 @@ const producedOf = (request: {
     catalogue: EMPTY_CATALOGUE,
     content: {
       ...createRuleContent({ catalogues: [EMPTY_CATALOGUE] }),
-      ...createCheckPages({ catalogues: [EMPTY_CATALOGUE] }),
+      ...createCheckPages({ catalogues: [{ checks: [] }] }),
     },
     touched: { measured: "yes", paths: new Set() },
     output: request.output,

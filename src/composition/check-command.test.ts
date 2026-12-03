@@ -764,7 +764,9 @@ describe("versionTwoReportRequestOf", () => {
   it("hands the printed report the run's report, catalogue and output, the check's commands and the symptom page shown from the repository", () => {
     const content = {
       ...createRuleContent({ catalogues: [{ symptoms: [CLAIMED_TYPE] }] }),
-      ...createCheckPages({ catalogues: [REPORT_CATALOGUE] }),
+      ...createCheckPages({
+        catalogues: [{ checks: [{ ...CAST_CHECK, heldSymptom: CLAIMED_TYPE }] }],
+      }),
     };
 
     const { showPage, ...report } = versionTwoReportRequestOf({

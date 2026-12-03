@@ -4,12 +4,10 @@ import type {
   CheckFinding,
   NamedGovernedRun,
 } from "../../finding/governance.ts";
-import { gatheredOutcomes, listedOutcome } from "../../gathered-outcomes.ts";
-import type { RuleContent, SymptomUnheld } from "../../language-layer/rule-content.ts";
-import type { SymptomCatalogue } from "../../language-layer/symptom-catalogue.ts";
+import type { HeldCheck, HeldChecks } from "../../language-layer/rule-content.ts";
+import type { Check, SymptomCatalogue } from "../../language-layer/symptom-catalogue.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { TouchedSet } from "../../repository/touched-set.ts";
-import type { Result } from "../../result.ts";
 import type { EngineId } from "../../rule-set/identifier-types.ts";
 import type { BoundCheckException } from "../../runner/check-observations.ts";
 import type { HoneRecord, PlacedRecord } from "../hone-records/hone-record.ts";
@@ -68,7 +66,7 @@ type DebtStanding = "answers-in-debts-place" | "answers-beside-debt";
 
 type Catalogued = {
   readonly catalogue: SymptomCatalogue;
-  readonly content: RuleContent<"recipes">;
+  readonly held: HeldChecks<"recipes">;
 };
 
 export type AnsweringRequest = Catalogued & {
@@ -83,7 +81,7 @@ type ComparisonRequest = AnsweringRequest & {
   readonly readComparison: () => DebtComparisonEvidence;
 };
 
-export type FindingAssessment = (request: ComparisonRequest) => Result<Answering, SymptomUnheld>;
+export type FindingAssessment = (request: ComparisonRequest) => Answering;
 
 type FindingAnswers = {
   readonly findings: readonly CheckFinding[];
@@ -115,23 +113,17 @@ export type ForfeitureJudgement =
 const NOT_REPORTED: PartyReport = { reported: "not-reported" };
 
 const holdersAt = (
-  request: Catalogued & { readonly byPlace: RecordsByPlace; readonly sites: readonly Site[] },
-): Result<readonly PlacedRecord[], SymptomUnheld> => {
-  const sites = gatheredOutcomes({
-    outcomes: request.sites.map((site) =>
-      listedOutcome({ outcome: createResolvedSite({ site, content: request.content }) }),
+  request: Pick<Catalogued, "catalogue"> & {
+    readonly byPlace: RecordsByPlace;
+    readonly sites: readonly Site<HeldCheck<"recipes">>[];
+  },
+): readonly PlacedRecord[] => {
+  const sites = request.sites.map((site) => createResolvedSite({ site }));
+  return recordsReachingSites({ byPlace: request.byPlace, sites }).filter((placed) =>
+    sites.some(
+      (site) => holdsAt({ record: placed.record, site, catalogue: request.catalogue }) === "holds",
     ),
-  });
-  if (sites.outcome === "failed") return sites;
-  return {
-    outcome: "ok",
-    value: recordsReachingSites({ byPlace: request.byPlace, sites: sites.value }).filter((placed) =>
-      sites.value.some(
-        (site) =>
-          holdsAt({ record: placed.record, site, catalogue: request.catalogue }) === "holds",
-      ),
-    ),
-  };
+  );
 };
 
 const debtStandingOf = (request: { readonly record: HoneRecord }): DebtStanding => {
@@ -205,10 +197,10 @@ const forfeitedRecords = (request: {
       debtForfeitureAt({ touched: request.touched, file: placed.record.file }) === "forfeits",
   );
 
-export const findingSitesOf = (request: {
+export const findingSitesOf = <Held extends Check>(request: {
   readonly raised: RaisedFinding;
-  readonly catalogue: SymptomCatalogue;
-}): readonly Site[] => {
+  readonly catalogue: { readonly checks: readonly Held[] };
+}): readonly Site<Held>[] => {
   const { finding, party } = request.raised;
   const resolved = resolveObservedCheck({ catalogue: request.catalogue, observation: finding });
   return resolved.resolved === "none"
@@ -238,11 +230,11 @@ const fileOfNative = (request: {
   }
 };
 
-export const nativeSitesOf = (request: {
+export const nativeSitesOf = <Held extends Check>(request: {
   readonly exception: BoundCheckException;
   readonly run: NamedGovernedRun;
-  readonly catalogue: SymptomCatalogue;
-}): readonly Site[] => {
+  readonly catalogue: { readonly checks: readonly Held[] };
+}): readonly Site<Held>[] => {
   if (!request.run.coverableKinds.includes(request.exception.kind)) {
     return [];
   }
@@ -278,77 +270,59 @@ const nativeHoldings = (
     readonly runs: readonly NamedGovernedRun[];
     readonly byPlace: RecordsByPlace;
   },
-): Result<readonly NativeHolding[], SymptomUnheld> =>
-  gatheredOutcomes({
-    outcomes: request.runs.flatMap((run) =>
-      run.nativeExceptions.map((exception): Result<readonly NativeHolding[], SymptomUnheld> => {
-        const holders = holdersAt({
-          byPlace: request.byPlace,
-          sites: nativeSitesOf({ exception, run, catalogue: request.catalogue }),
-          catalogue: request.catalogue,
-          content: request.content,
-        });
-        if (holders.outcome === "failed") return holders;
-        return {
-          outcome: "ok",
-          value: [
-            {
-              exception: attributed({ exception, mechanism: run.mechanism }),
-              holders: holders.value,
-            },
-          ],
-        };
+): readonly NativeHolding[] =>
+  request.runs.flatMap((run) =>
+    run.nativeExceptions.map((exception) => ({
+      exception: attributed({ exception, mechanism: run.mechanism }),
+      holders: holdersAt({
+        byPlace: request.byPlace,
+        sites: nativeSitesOf({ exception, run, catalogue: { checks: request.held } }),
+        catalogue: request.catalogue,
       }),
-    ),
-  });
+    })),
+  );
 
 const staleReasonOf = (
-  request: Catalogued & { readonly record: HoneRecord; readonly measurements: MeasurementIndex },
-): Result<StaleReason | "unjudged", SymptomUnheld> => {
-  const reached = placesReachedBy(request);
-  if (reached.outcome === "failed") return reached;
-  const measurements = reached.value.map((place) =>
+  request: Pick<Catalogued, "held"> & {
+    readonly record: HoneRecord;
+    readonly measurements: MeasurementIndex;
+  },
+): StaleReason | "unjudged" => {
+  const measurements = placesReachedBy(request).map((place) =>
     measurementOf({ measurements: request.measurements, reached: place }),
   );
   if (measurements.includes("not-measured")) {
-    return { outcome: "ok", value: "unjudged" };
+    return "unjudged";
   }
   if (measurements.includes("excluded")) {
-    return { outcome: "ok", value: "file-excluded" };
+    return "file-excluded";
   }
-  return { outcome: "ok", value: measurements.includes("gone") ? "file-gone" : "credited-nothing" };
+  return measurements.includes("gone") ? "file-gone" : "credited-nothing";
 };
 
 const staleRecords = (
-  request: Catalogued & {
+  request: Pick<Catalogued, "held"> & {
     readonly inForce: readonly PlacedRecord[];
     readonly credited: ReadonlySet<PlacedRecord>;
     readonly paidDebt: ReadonlySet<PlacedRecord>;
     readonly measurements: MeasurementIndex;
   },
-): Result<readonly StaleRecord[], SymptomUnheld> =>
-  gatheredOutcomes({
-    outcomes: request.inForce
-      .filter(
-        (placed) =>
-          placed.record.kind !== "dependency-record" &&
-          !request.credited.has(placed) &&
-          !request.paidDebt.has(placed),
-      )
-      .map((placed): Result<readonly StaleRecord[], SymptomUnheld> => {
-        const reason = staleReasonOf({
-          record: placed.record,
-          catalogue: request.catalogue,
-          content: request.content,
-          measurements: request.measurements,
-        });
-        if (reason.outcome === "failed") return reason;
-        return {
-          outcome: "ok",
-          value: reason.value === "unjudged" ? [] : [{ placed, reason: reason.value }],
-        };
-      }),
-  });
+): readonly StaleRecord[] =>
+  request.inForce
+    .filter(
+      (placed) =>
+        placed.record.kind !== "dependency-record" &&
+        !request.credited.has(placed) &&
+        !request.paidDebt.has(placed),
+    )
+    .flatMap((placed) => {
+      const reason = staleReasonOf({
+        record: placed.record,
+        held: request.held,
+        measurements: request.measurements,
+      });
+      return reason === "unjudged" ? [] : [{ placed, reason }];
+    });
 
 type FindingHolding = {
   readonly finding: CheckFinding;
@@ -360,19 +334,15 @@ const findingHoldings = (
     readonly findings: readonly RaisedFinding[];
     readonly byPlace: RecordsByPlace;
   },
-): Result<readonly FindingHolding[], SymptomUnheld> =>
-  gatheredOutcomes({
-    outcomes: request.findings.map((raised): Result<readonly FindingHolding[], SymptomUnheld> => {
-      const holders = holdersAt({
-        byPlace: request.byPlace,
-        sites: findingSitesOf({ raised, catalogue: request.catalogue }),
-        catalogue: request.catalogue,
-        content: request.content,
-      });
-      if (holders.outcome === "failed") return holders;
-      return { outcome: "ok", value: [{ finding: raised.finding, holders: holders.value }] };
+): readonly FindingHolding[] =>
+  request.findings.map((raised) => ({
+    finding: raised.finding,
+    holders: holdersAt({
+      byPlace: request.byPlace,
+      sites: findingSitesOf({ raised, catalogue: { checks: request.held } }),
+      catalogue: request.catalogue,
     }),
-  });
+  }));
 
 export const filterFindingsForDebtComparison = (
   request: Catalogued & {
@@ -380,7 +350,7 @@ export const filterFindingsForDebtComparison = (
     readonly answered: readonly AnsweredFinding[];
     readonly landing: readonly PlacedRecord[];
   },
-): Result<readonly CheckFinding[], SymptomUnheld> => {
+): readonly CheckFinding[] => {
   const answered = new Set(
     request.answered.flatMap(({ finding, by }) =>
       answersInDebtsPlace({ records: by }).length === 0 ? [] : [finding],
@@ -391,16 +361,10 @@ export const filterFindingsForDebtComparison = (
     findings: request.findings.filter(({ finding }) => answered.has(finding)),
     byPlace: recordsByPlaceOf({ records: answersInDebtsPlace({ records: request.landing }) }),
   });
-  if (landing.outcome === "failed") return landing;
   const covered = new Set(
-    landing.value.flatMap(({ finding, holders }) => (holders.length > 0 ? [finding] : [])),
+    landing.flatMap(({ finding, holders }) => (holders.length > 0 ? [finding] : [])),
   );
-  return {
-    outcome: "ok",
-    value: request.findings
-      .map(({ finding }) => finding)
-      .filter((finding) => !covered.has(finding)),
-  };
+  return request.findings.map(({ finding }) => finding).filter((finding) => !covered.has(finding));
 };
 
 const heldExceptions = (request: {
@@ -414,97 +378,78 @@ const heldExceptions = (request: {
 
 const judgeFindings = (
   request: AnsweringRequest & { readonly forfeited: readonly PlacedRecord[] },
-): Result<FindingAnswers, SymptomUnheld> => {
-  const { catalogue, content, forfeited } = request;
+): FindingAnswers => {
+  const { catalogue, held: heldChecks, forfeited } = request;
   const forfeit = new Set(forfeited);
   const inForce = request.records.filter((placed) => !forfeit.has(placed));
   const byPlace = recordsByPlaceOf({ records: inForce });
-  const held = findingHoldings({ findings: request.findings, byPlace, catalogue, content });
-  if (held.outcome === "failed") return held;
-  const natives = nativeHoldings({ runs: request.runs, byPlace, catalogue, content });
-  if (natives.outcome === "failed") return natives;
-  const judged = held.value.map((entry) => ({
+  const held = findingHoldings({
+    findings: request.findings,
+    byPlace,
+    catalogue,
+    held: heldChecks,
+  });
+  const natives = nativeHoldings({ runs: request.runs, byPlace, catalogue, held: heldChecks });
+  const judged = held.map((entry) => ({
     finding: entry.finding,
     by: answerersOf({ holders: entry.holders }),
   }));
   const credited = new Set([
     ...judged.flatMap((entry) => entry.by),
-    ...natives.value.flatMap((native) => answerersOf({ holders: native.holders })),
+    ...natives.flatMap((native) => answerersOf({ holders: native.holders })),
   ]);
   const paid = paidDebts({
     inForce,
     byPlace,
-    holdings: [...held.value, ...natives.value].map((holding) => holding.holders),
+    holdings: [...held, ...natives].map((holding) => holding.holders),
     credited,
   });
   const stale = staleRecords({
     inForce,
     credited,
     paidDebt: new Set(paid.map((entry) => entry.debt)),
-    catalogue,
-    content,
+    held: heldChecks,
     measurements: measurementIndexOf({ measurements: request.measurements }),
   });
-  if (stale.outcome === "failed") return stale;
   const answered = judged.filter((entry) => entry.by.length > 0);
   return {
-    outcome: "ok",
-    value: {
-      findings: judged.flatMap((entry) => (entry.by.length === 0 ? [entry.finding] : [])),
-      answered,
-      held: heldExceptions({ natives: natives.value }),
-      stale: stale.value,
-      forfeited,
-      paid,
-      unrecorded: natives.value.flatMap((native) =>
-        native.holders.length === 0 ? [native.exception] : [],
-      ),
-    },
+    findings: judged.flatMap((entry) => (entry.by.length === 0 ? [entry.finding] : [])),
+    answered,
+    held: heldExceptions({ natives }),
+    stale,
+    forfeited,
+    paid,
+    unrecorded: natives.flatMap((native) =>
+      native.holders.length === 0 ? [native.exception] : [],
+    ),
   };
 };
 
-export const answerFindings = (
-  request: AnsweringRequest,
-): Result<TouchedFileAnswering, SymptomUnheld> => {
-  const judged = judgeFindings({ ...request, forfeited: forfeitedRecords(request) });
-  return judged.outcome === "failed"
-    ? judged
-    : {
-        outcome: "ok",
-        value: {
-          ...judged.value,
-          judged: "touched-debt",
-          unmeasured: unmeasuredDebtForfeiture(request),
-        },
-      };
-};
+export const answerFindings = (request: AnsweringRequest): TouchedFileAnswering => ({
+  ...judgeFindings({ ...request, forfeited: forfeitedRecords(request) }),
+  judged: "touched-debt",
+  unmeasured: unmeasuredDebtForfeiture(request),
+});
 
-export const answerCountedFindings = (
-  request: ComparisonRequest,
-): Result<CountedAnswering, SymptomUnheld> => {
+export const answerCountedFindings = (request: ComparisonRequest): CountedAnswering => {
   const judged = judgeFindings({ ...request, forfeited: [] });
-  if (judged.outcome === "failed") return judged;
   const comparison = request.readComparison();
   const { base } = comparison;
   const debtFindings = filterFindingsForDebtComparison({
     ...request,
-    answered: judged.value.answered,
+    answered: judged.answered,
     landing: base.measured === "yes" ? base.placements : [],
   });
-  if (debtFindings.outcome === "failed") return debtFindings;
   return {
-    outcome: "ok",
-    value: {
-      ...judged.value,
-      judged: "counted-debt",
-      unmeasured: [],
-      debtComparison: compareDebt({
-        ...comparison,
-        records: request.records,
-        touched: request.touched,
-        findings: request.findings.map(({ finding }) => finding),
-        debtFindings: debtFindings.value,
-      }),
-    },
+    ...judged,
+    judged: "counted-debt",
+    unmeasured: [],
+    debtComparison: compareDebt({
+      ...comparison,
+      records: request.records,
+      touched: request.touched,
+      findings: request.findings.map(({ finding }) => finding),
+      debtFindings,
+    }),
   };
 };

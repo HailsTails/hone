@@ -5,10 +5,11 @@ import { ruleSetNameOf } from "../rule-set/rule-set-name-of.ts";
 import {
   createCheckMembership,
   createCheckPages,
+  createHeldChecks,
   createRuleContent,
   mapAddressToSymptom,
 } from "./rule-content.ts";
-import type { CheckAddress } from "./symptom-catalogue.ts";
+import type { CheckAddress, SymptomCatalogue } from "./symptom-catalogue.ts";
 
 describe("mapAddressToSymptom", () => {
   it("gives the symptom a catalogue holds at the address", () => {
@@ -179,9 +180,154 @@ describe("createCheckPages", () => {
     });
 
     expect([toolPage, teamPage, unheld]).toEqual([
-      { resolved: "check", check: tool },
-      { resolved: "check", check: team },
+      { resolved: "check", check: { ...tool, engines: [{ name: "walker" }] } },
+      { resolved: "check", check: { ...team, engines: [{ name: "walker" }] } },
       { resolved: "none" },
     ]);
+  });
+});
+
+describe("createHeldChecks", () => {
+  it("gives each check with the symptom it names", () => {
+    const catalogues: readonly Pick<SymptomCatalogue, "checks" | "symptoms">[] = [
+      {
+        symptoms: [
+          {
+            ruleSet: TOOL_RULE_SET,
+            name: "loop-keyword",
+            title: "Loop keyword",
+            seen: "`for` or `while`.",
+            mayIndicate: [],
+            breachUsuallySits: "in the unit",
+            recipes: [],
+            correctUses: [],
+          },
+        ],
+        checks: [
+          {
+            name: "for-of",
+            symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
+            page: "loop-keyword/for-of.md",
+            forms: [],
+            findingSpecifics: [],
+            engines: [{ name: "walker" }],
+          },
+        ],
+      },
+    ];
+
+    const held = createHeldChecks({ catalogues });
+
+    expect(held).toEqual({
+      outcome: "ok",
+      value: [
+        {
+          name: "for-of",
+          symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
+          page: "loop-keyword/for-of.md",
+          forms: [],
+          findingSpecifics: [],
+          engines: [{ name: "walker" }],
+          heldSymptom: {
+            ruleSet: TOOL_RULE_SET,
+            name: "loop-keyword",
+            title: "Loop keyword",
+            seen: "`for` or `while`.",
+            mayIndicate: [],
+            breachUsuallySits: "in the unit",
+            recipes: [],
+            correctUses: [],
+          },
+        },
+      ],
+    });
+  });
+
+  it("finds a check's symptom in another catalogue of the run", () => {
+    const acme = { name: ruleSetNameOf("acme") };
+    const catalogues: readonly Pick<SymptomCatalogue, "checks" | "symptoms">[] = [
+      {
+        symptoms: [
+          {
+            ruleSet: acme,
+            name: "loop-keyword",
+            title: "Loop keyword",
+            seen: "`for`.",
+            mayIndicate: [],
+            breachUsuallySits: "in the unit",
+            recipes: [],
+            correctUses: [],
+          },
+        ],
+        checks: [],
+      },
+      {
+        symptoms: [],
+        checks: [
+          {
+            name: "for-of",
+            symptom: { ruleSet: acme, name: "loop-keyword" },
+            page: "loop-keyword/for-of.md",
+            forms: [],
+            findingSpecifics: [],
+            engines: [{ name: "walker" }],
+          },
+        ],
+      },
+    ];
+
+    const held = createHeldChecks({ catalogues });
+
+    expect(held).toEqual({
+      outcome: "ok",
+      value: [
+        {
+          name: "for-of",
+          symptom: { ruleSet: acme, name: "loop-keyword" },
+          page: "loop-keyword/for-of.md",
+          forms: [],
+          findingSpecifics: [],
+          engines: [{ name: "walker" }],
+          heldSymptom: {
+            ruleSet: acme,
+            name: "loop-keyword",
+            title: "Loop keyword",
+            seen: "`for`.",
+            mayIndicate: [],
+            breachUsuallySits: "in the unit",
+            recipes: [],
+            correctUses: [],
+          },
+        },
+      ],
+    });
+  });
+
+  it("refuses a catalogue whose check names a symptom no catalogue holds, naming it unheld", () => {
+    const catalogues: readonly Pick<SymptomCatalogue, "checks" | "symptoms">[] = [
+      {
+        symptoms: [],
+        checks: [
+          {
+            name: "for-of",
+            symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
+            page: "loop-keyword/for-of.md",
+            forms: [],
+            findingSpecifics: [],
+            engines: [{ name: "walker" }],
+          },
+        ],
+      },
+    ];
+
+    const held = createHeldChecks({ catalogues });
+
+    expect(held).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "symptom-unheld",
+        symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
+      },
+    });
   });
 });

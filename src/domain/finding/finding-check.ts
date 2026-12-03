@@ -3,30 +3,30 @@ import {
   findQualifiedCheck,
   type FoundCheck,
 } from "../language-layer/check-address.ts";
-import type { Check, Engine, SymptomCatalogue } from "../language-layer/symptom-catalogue.ts";
+import type { Check, Engine } from "../language-layer/symptom-catalogue.ts";
 import type { EngineId } from "../rule-set/identifier-types.ts";
 import type { CheckFinding } from "./governance.ts";
 
-export type FindingCheck =
-  | { readonly resolved: "check"; readonly check: Check; readonly engine: Engine }
+export type FindingCheck<Held extends Check = Check> =
+  | { readonly resolved: "check"; readonly check: Held; readonly engine: Engine }
   | { readonly resolved: "none" };
 
-const UNRESOLVED: FindingCheck = { resolved: "none" };
+const UNRESOLVED: { readonly resolved: "none" } = { resolved: "none" };
 
-const mapCheckToFindingCheck = (request: {
-  readonly found: FoundCheck;
+const mapCheckToFindingCheck = <Held extends Check>(request: {
+  readonly found: FoundCheck<Held>;
   readonly mechanism: EngineId;
-}): FindingCheck => {
+}): FindingCheck<Held> => {
   const { found, mechanism } = request;
   if (found.found === "none") return UNRESOLVED;
   const engine = findCheckEngine({ check: found.check, engine: mechanism });
   return engine === undefined ? UNRESOLVED : { resolved: "check", check: found.check, engine };
 };
 
-export const resolveObservedCheck = (request: {
-  readonly catalogue: SymptomCatalogue;
+export const resolveObservedCheck = <Held extends Check>(request: {
+  readonly catalogue: { readonly checks: readonly Held[] };
   readonly observation: Pick<CheckFinding, "check" | "mechanism" | "ruleSet">;
-}): FindingCheck => {
+}): FindingCheck<Held> => {
   const { catalogue, observation } = request;
   return mapCheckToFindingCheck({
     found: findQualifiedCheck({
