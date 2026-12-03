@@ -186,26 +186,6 @@ export const namedChecksRunResultSchema = z.discriminatedUnion("outcome", [
     .readonly(),
 ]);
 
-export const measurementResultSchema = z.discriminatedUnion("outcome", [
-  z
-    .strictObject({
-      outcome: z.literal("ok"),
-      value: z
-        .strictObject({
-          report: namedChecksRunReportSchema,
-          unappliedSlices: z.array(repoPathSchema).readonly(),
-        })
-        .readonly(),
-    })
-    .readonly(),
-  z
-    .strictObject({
-      outcome: z.literal("failed"),
-      error: runnerFailureSchema,
-    })
-    .readonly(),
-]);
-
 const projectedFileSchema = z
   .strictObject({
     kind: z.literal("write"),

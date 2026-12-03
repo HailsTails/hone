@@ -8,7 +8,13 @@ import type { CheckBinding } from "../../../domain/runner/check-binding.ts";
 import type { LoadedEngine, NamedEnginePort } from "../../ports/engine/engine-port.ts";
 import type { EngineCheck, NamedEngineRun } from "../../ports/engine/engine-run.ts";
 import type { PathPort } from "../../ports/host/path-port.ts";
-import { mapEnginesRequestToRunRequest, runNamedEngines } from "./named-engines-run.ts";
+import {
+  mapEnginesRequestToRunRequest,
+  type RunLoadedEngine,
+  runLoadedEngine,
+  runNamedEngines,
+  runProjectedEngines,
+} from "./named-engines-run.ts";
 
 const REPO = absoluteRootOf("/repo");
 const INSTALL = absoluteRootOf("/install");
@@ -30,6 +36,26 @@ const BINDING: CheckBinding = {
   settings: { module: "named-check.ts" },
   checkSettings: {},
   edition: FIRST_EDITION,
+};
+const ESLINT_BINDING: CheckBinding = {
+  ...BINDING,
+  ruleSet: "hone",
+  engine: "eslint",
+  checkOptions: { kind: "none" },
+};
+const EMPTY_RUN: NamedEngineRun = {
+  mechanism: "walker",
+  coverableKinds: [],
+  projection: "none",
+  coverage: { kind: "scoped", candidateFiles: [], inapplicable: [] },
+  comparedOutputs: [],
+  slices: [],
+  nestedConfigurations: [],
+  unprojectedFolders: [],
+  misnamedRuleIds: [],
+  hits: [],
+  nativeExceptions: [],
+  measured: [],
 };
 
 describe("mapEnginesRequestToRunRequest", () => {
@@ -305,5 +331,95 @@ describe("runNamedEngines", () => {
     });
 
     expect(report).toEqual({ outcome: "ok", value: [measured] });
+  });
+});
+
+describe("runProjectedEngines", () => {
+  it("hands each loaded engine the run without the projection's outputs and stamps those outputs on its measurement", async () => {
+    const written = repoPathOf("hone.eslint.mjs");
+    const loaded: LoadedEngine = {
+      run: vi.fn<LoadedEngine["run"]>(),
+      project: async () => ({
+        outcome: "ok",
+        value: [{ kind: "write", file: written, text: "export {};" }],
+      }),
+    };
+    const report: NamedEngineRun = { ...EMPTY_RUN, mechanism: "eslint", projection: "current" };
+    const runEngine = vi.fn<RunLoadedEngine>().mockResolvedValue({
+      outcome: "ok",
+      value: { report, unappliedSlices: [repoPathOf("packages/a")] },
+    });
+
+    const measured = await runProjectedEngines({
+      settings: {
+        selection: { selected: [{ binding: ESLINT_BINDING }] },
+        eslintConfigLookup: { lookup: "detected" },
+        eslintProjectionKind: "mjs",
+        conventions: { testFiles: { suffixes: ["test"], folders: [] } },
+      },
+      repoRoot: REPO,
+      installRoot: INSTALL,
+      moduleExtension: ".ts",
+      path: { join: vi.fn<PathPort["join"]>() },
+      modules: { load: vi.fn() },
+      engine: {
+        load: vi.fn<NamedEnginePort["load"]>().mockResolvedValue({ outcome: "ok", value: loaded }),
+      },
+      checks: [CHECK],
+      answered: [],
+      tree: { tracked: [TYPESCRIPT, written], declaredConfigRoots: [] },
+      runEngine,
+    });
+
+    expect(measured).toEqual({
+      outcome: "ok",
+      value: [
+        {
+          report: { ...report, comparedOutputs: [written] },
+          unappliedSlices: [repoPathOf("packages/a")],
+        },
+      ],
+    });
+    expect(runEngine).toHaveBeenCalledExactlyOnceWith({
+      mechanism: "eslint",
+      engine: loaded,
+      run: {
+        repoRoot: REPO,
+        installRoot: INSTALL,
+        files: [TYPESCRIPT],
+        trackedPaths: [TYPESCRIPT],
+        checks: [CHECK],
+        bindings: [ESLINT_BINDING],
+        answered: [],
+        declaredConfigRoots: [],
+        declaredConfigLookup: undefined,
+        testFiles: { suffixes: ["test"], folders: [] },
+      },
+    });
+  });
+});
+
+describe("runLoadedEngine", () => {
+  it("measures the engine's run with no unapplied slices", async () => {
+    const engine: LoadedEngine = {
+      run: vi.fn<LoadedEngine["run"]>().mockResolvedValue({ outcome: "ok", value: EMPTY_RUN }),
+      project: vi.fn<LoadedEngine["project"]>(),
+    };
+    const run = mapEnginesRequestToRunRequest({
+      repoRoot: REPO,
+      installRoot: INSTALL,
+      tree: { tracked: [TYPESCRIPT], declaredConfigRoots: [] },
+      settings: {
+        selection: { selected: [] },
+        eslintConfigLookup: { lookup: "detected" },
+        conventions: { testFiles: { suffixes: ["test"], folders: [] } },
+      },
+      checks: [],
+      answered: [],
+    });
+
+    const measured = await runLoadedEngine({ mechanism: "walker", engine, run });
+
+    expect(measured).toEqual({ outcome: "ok", value: { report: EMPTY_RUN, unappliedSlices: [] } });
   });
 });

@@ -19,6 +19,7 @@ import type { RuleSetCatalogue } from "../../src/domain/settings/check-choices.t
 import type { ConsumerSelectionFile } from "../../src/domain/settings/selection/selection-file.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
 import { exceptionEntryParser } from "../../src/infrastructure/discipline-exceptions-folder/exception-records.ts";
+import { loadProjectedRun } from "../../src/infrastructure/engines/eslint/runner/load-projected-run.ts";
 import {
   defaultEslintToolchainPeers,
   loadEslintToolchain,
@@ -35,6 +36,7 @@ import { createDefaultFileTextPort } from "../../src/infrastructure/node/file-sy
 import { createDefaultModuleLoaderPort } from "../../src/infrastructure/node/modules/module-loader-port.ts";
 import { createDefaultPathPort } from "../../src/infrastructure/node/path-port.ts";
 import { loadFailureDetail } from "../../src/infrastructure/printed-report/load-failures/load-failure-text.ts";
+import { createVersionOneEslintMeasurement } from "../../src/infrastructure/upgrade/eslint-measurement/version-one-eslint-measurement.ts";
 import { createDefaultScratchFilesPort } from "../install-proof/install-proof-ports.ts";
 
 const path = createDefaultPathPort({});
@@ -157,7 +159,19 @@ const UPGRADE_INPUT = {
   selection: SELECTION,
   catalogues: CATALOGUES,
   loadFailureDetail,
-  measureVersionOne: RUNNER_ENGINES.measureVersionOne,
+  measureVersionOne: createVersionOneEslintMeasurement({
+    projectedRunOf: () =>
+      loadProjectedRun({
+        peers: defaultEslintToolchainPeers({ installRoot: INSTALL_ROOT, installForm: "source" }),
+        platform: {
+          fileText,
+          fileRemoval: createDefaultFileRemovalPort({}),
+          modules,
+          path,
+          moduleExtension: ".ts",
+        },
+      }),
+  }),
   projection: RUNNER_ENGINES.versionOneProjectionOf({
     ...REPO_PLATFORM,
     fileRemoval: createDefaultFileRemovalPort({}),

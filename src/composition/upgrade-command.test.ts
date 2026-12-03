@@ -47,7 +47,6 @@ const PORTS = {
   checkPieceSourceOf: vi.fn(),
   namedEngine: { load: vi.fn() },
   versionOneProjectionOf: vi.fn(),
-  measureVersionOne: vi.fn(),
 };
 
 const CATALOGUE: SymptomCatalogue = {

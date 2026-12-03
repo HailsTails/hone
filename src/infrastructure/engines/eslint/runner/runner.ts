@@ -9,29 +9,28 @@ import { mapRootResolutionToToolchainLoad } from "../../protocol/toolchain/toolc
 import { eslintRunnerModuleOver } from "./eslint-runner-module.ts";
 import { defaultEslintToolchainPeers, loadEslintToolchain } from "./toolchain/eslint-toolchain.ts";
 
-export const { namedChecksRunner, measureVersionOne, versionOneProjectionOver } =
-  eslintRunnerModuleOver({
-    toolchain: mapRootResolutionToToolchainLoad({
-      installRoot: mapEntryToInstallRoot({
-        path: createDefaultPathPort({}),
-        moduleUrl: import.meta.url,
-        entry: "runner",
-      }),
-      load: (installRoot) =>
-        loadEslintToolchain({
-          peers: defaultEslintToolchainPeers({
-            installRoot,
-            installForm: installFormOf({
-              moduleExtension: moduleExtensionOf({ moduleUrl: import.meta.url }),
-            }),
+export const { namedChecksRunner, versionOneProjectionOver } = eslintRunnerModuleOver({
+  toolchain: mapRootResolutionToToolchainLoad({
+    installRoot: mapEntryToInstallRoot({
+      path: createDefaultPathPort({}),
+      moduleUrl: import.meta.url,
+      entry: "runner",
+    }),
+    load: (installRoot) =>
+      loadEslintToolchain({
+        peers: defaultEslintToolchainPeers({
+          installRoot,
+          installForm: installFormOf({
+            moduleExtension: moduleExtensionOf({ moduleUrl: import.meta.url }),
           }),
         }),
-    }),
-    platform: {
-      fileText: createDefaultFileTextPort({}),
-      fileRemoval: createDefaultFileRemovalPort({}),
-      modules: createDefaultModuleLoaderPort({}),
-      path: createDefaultPathPort({}),
-      moduleExtension: moduleExtensionOf({ moduleUrl: import.meta.url }),
-    },
-  });
+      }),
+  }),
+  platform: {
+    fileText: createDefaultFileTextPort({}),
+    fileRemoval: createDefaultFileRemovalPort({}),
+    modules: createDefaultModuleLoaderPort({}),
+    path: createDefaultPathPort({}),
+    moduleExtension: moduleExtensionOf({ moduleUrl: import.meta.url }),
+  },
+});

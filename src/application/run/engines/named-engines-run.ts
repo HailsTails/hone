@@ -1,7 +1,9 @@
 import { gatheredOutcomes, listedOutcome } from "../../../domain/gathered-outcomes.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { type CheckedTree, typescriptFilesOf } from "../../../domain/repository/checked-tree.ts";
+import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
+import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
 import type { CheckBinding } from "../../../domain/runner/check-binding.ts";
 import type { AnsweredFile, ProjectionEntry } from "../../../domain/runner/checks-run-report.ts";
 import type { Conventions } from "../../../domain/settings/conventions.ts";
@@ -86,15 +88,24 @@ const callSelectedEngines = async <Value>(
   return gatheredOutcomes({ outcomes });
 };
 
-export const callNamedEngines = <Value>(
-  request: EnginesRequest & CallEngine<Value>,
-): Promise<Result<readonly Value[], NamedEngineFailure>> =>
-  callSelectedEngines({ ...request, engineRequest: mapEnginesRequestToRunRequest(request) });
+type MechanismEngine = {
+  readonly mechanism: EngineId;
+  readonly engine: LoadedEngine;
+};
 
 type LoadedEngines = {
-  readonly engines: readonly LoadedEngine[];
+  readonly engines: readonly MechanismEngine[];
   readonly engineRequest: NamedEngineRunRequest;
 };
+
+export type EngineMeasurement = {
+  readonly report: NamedEngineRun;
+  readonly unappliedSlices: readonly RepoPath[];
+};
+
+export type RunLoadedEngine = (
+  request: MechanismEngine & { readonly run: NamedEngineRunRequest },
+) => Promise<Result<EngineMeasurement, NamedEngineFailure>>;
 
 const loadNamedEngines = async (
   request: NamedEnginesRequest,
@@ -103,8 +114,8 @@ const loadNamedEngines = async (
   const engines = await callSelectedEngines({
     ...request,
     engineRequest,
-    call: (location) =>
-      request.engine.load(
+    call: async (location): Promise<Result<MechanismEngine, NamedEngineFailure>> => {
+      const loaded = await request.engine.load(
         location.mechanism === "eslint"
           ? {
               ...location,
@@ -112,7 +123,11 @@ const loadNamedEngines = async (
               projectionKind: request.settings.eslintProjectionKind,
             }
           : { ...location, mechanism: location.mechanism },
-      ),
+      );
+      return loaded.outcome === "failed"
+        ? loaded
+        : { outcome: "ok", value: { mechanism: location.mechanism, engine: loaded.value } };
+    },
   });
   return engines.outcome === "failed"
     ? engines
@@ -124,12 +139,22 @@ const projectLoadedEngines = async ({
   engineRequest,
 }: LoadedEngines): Promise<Result<readonly ProjectionEntry[], NamedEngineFailure>> =>
   gatheredOutcomes({
-    outcomes: await Promise.all(engines.map((engine) => engine.project(engineRequest))),
+    outcomes: await Promise.all(engines.map(({ engine }) => engine.project(engineRequest))),
   });
 
-export const runNamedEngines = async (
-  request: NamedEnginesRequest,
-): Promise<Result<readonly NamedEngineRun[], NamedEngineFailure>> => {
+const mapMeasurementToCompared = (request: {
+  readonly measurement: EngineMeasurement;
+  readonly outputs: readonly RepoPath[];
+}): EngineMeasurement => {
+  const { measurement, outputs } = request;
+  return measurement.report.projection === "none" || outputs.length === 0
+    ? measurement
+    : { ...measurement, report: { ...measurement.report, comparedOutputs: outputs } };
+};
+
+export const runProjectedEngines = async (
+  request: NamedEnginesRequest & { readonly runEngine: RunLoadedEngine },
+): Promise<Result<readonly EngineMeasurement[], NamedEngineFailure>> => {
   const loaded = await loadNamedEngines(request);
   if (loaded.outcome === "failed") return loaded;
   const projected = await projectLoadedEngines(loaded.value);
@@ -137,22 +162,39 @@ export const runNamedEngines = async (
 
   const { engines, engineRequest } = loaded.value;
   const outputs = projected.value.map(({ file }) => file);
-  const judged = mapRequestToJudgedRequest({ engineRequest, outputs });
+  const run = mapRequestToJudgedRequest({ engineRequest, outputs });
   return gatheredOutcomes({
     outcomes: await Promise.all(
       engines.map(async (engine) => {
-        const outcome = await engine.run(judged);
+        const outcome = await request.runEngine({ ...engine, run });
         return listedOutcome({
           outcome:
-            outcome.outcome === "failed" ||
-            outcome.value.projection === "none" ||
-            outputs.length === 0
+            outcome.outcome === "failed"
               ? outcome
-              : { outcome: "ok", value: { ...outcome.value, comparedOutputs: outputs } },
+              : {
+                  outcome: "ok",
+                  value: mapMeasurementToCompared({ measurement: outcome.value, outputs }),
+                },
         });
       }),
     ),
   });
+};
+
+export const runLoadedEngine: RunLoadedEngine = async ({ engine, run }) => {
+  const outcome = await engine.run(run);
+  return outcome.outcome === "failed"
+    ? outcome
+    : { outcome: "ok", value: { report: outcome.value, unappliedSlices: [] } };
+};
+
+export const runNamedEngines = async (
+  request: NamedEnginesRequest,
+): Promise<Result<readonly NamedEngineRun[], NamedEngineFailure>> => {
+  const measured = await runProjectedEngines({ ...request, runEngine: runLoadedEngine });
+  return measured.outcome === "failed"
+    ? measured
+    : { outcome: "ok", value: measured.value.map(({ report }) => report) };
 };
 
 export const projectNamedEngines = async (

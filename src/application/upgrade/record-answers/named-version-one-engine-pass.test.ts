@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 
 import type {
   Check,
-  RecordKind,
   Symptom,
   SymptomCatalogue,
   AuthorisedLocationKind,
@@ -17,6 +16,7 @@ import { editionOf } from "../../../domain/rule-set/edition-of.ts";
 import { ruleSetNameOf } from "../../../domain/rule-set/rule-set-name-of.ts";
 import type { CheckBinding } from "../../../domain/runner/check-binding.ts";
 import { DEFAULT_TEST_FILES } from "../../../domain/settings/test-files.ts";
+import type { LoadedEngine, NamedEnginePort } from "../../ports/engine/engine-port.ts";
 import type { RunnerLocation } from "../../ports/engine/runner-location.ts";
 import {
   createNamedVersionOneEnginePass,
@@ -33,6 +33,7 @@ const CLAUSE = {
 
 const INPUT: NamedVersionOnePassRequest = {
   measureVersionOne: vi.fn<NamedVersionOnePassRequest["measureVersionOne"]>(),
+  engine: { load: vi.fn<NamedEnginePort["load"]>() },
   selected: [{ address: CLAUSE, mechanism: "walker", exceptions: "allowed" }],
   selection: {
     version: 1,
@@ -186,10 +187,18 @@ describe("createNamedVersionOneEnginePass", () => {
     expect(INPUT.measureVersionOne).not.toHaveBeenCalled();
   });
 
-  it("sends a selected Walker check through the upgrade measurement port with the inspected projection", async () => {
-    const measureVersionOne = vi
-      .fn<NamedVersionOnePassRequest["measureVersionOne"]>()
-      .mockResolvedValue({ outcome: "ok", value: WALKER_MEASURED });
+  it("runs a selected Walker check on the loaded Walker engine, leaving the version 1 measurement to ESLint", async () => {
+    const measureVersionOne = vi.fn<NamedVersionOnePassRequest["measureVersionOne"]>();
+    const run = vi
+      .fn<LoadedEngine["run"]>()
+      .mockResolvedValue({ outcome: "ok", value: WALKER_MEASURED.report });
+    const load = vi.fn<NamedEnginePort["load"]>().mockResolvedValue({
+      outcome: "ok",
+      value: {
+        run,
+        project: vi.fn<LoadedEngine["project"]>().mockResolvedValue({ outcome: "ok", value: [] }),
+      },
+    });
     const pass = createNamedVersionOneEnginePass({
       ...INPUT,
       catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: CATALOGUE }],
@@ -204,27 +213,76 @@ describe("createNamedVersionOneEnginePass", () => {
       readPiece: vi.fn().mockReturnValue({ outcome: "ok", value: WALKER_PIECE }),
       checkProjection: vi.fn().mockResolvedValue({ outcome: "ok", value: PROJECTION }),
       measureVersionOne,
+      engine: { load },
     });
-    await expect(pass.findingsFor({ records: [] })).resolves.toEqual({
+
+    const found = await pass.findingsFor({ records: [] });
+
+    expect(found).toEqual({
       outcome: "ok",
       value: {
         findings: [],
         runs: [{ mechanism: "walker", coverableKinds: [], nativeExceptions: [] }],
       },
     });
-    expect(measureVersionOne).toHaveBeenCalledExactlyOnceWith({
-      request: expect.objectContaining({
-        bindings: [expect.objectContaining({ engine: "walker" })],
-      }),
-      projection: PROJECTION,
-      location: WALKER_LOCATION,
-    });
+    expect(load).toHaveBeenCalledExactlyOnceWith(WALKER_LOCATION);
+    expect(run).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ bindings: [expect.objectContaining({ engine: "walker" })] }),
+    );
+    expect(measureVersionOne).not.toHaveBeenCalled();
   });
 
-  it("sends a team rule set's checks with their own rule set", async () => {
-    const measureVersionOne = vi
-      .fn<NamedVersionOnePassRequest["measureVersionOne"]>()
-      .mockResolvedValue({ outcome: "ok", value: WALKER_MEASURED });
+  it("leaves out of the run the files the loaded engines' projection would write", async () => {
+    const declaration = repoPathOf("hone.eslint.d.mts");
+    const source = repoPathOf("src/a.ts");
+    const run = vi
+      .fn<LoadedEngine["run"]>()
+      .mockResolvedValue({ outcome: "ok", value: WALKER_MEASURED.report });
+    const load = vi.fn<NamedEnginePort["load"]>().mockResolvedValue({
+      outcome: "ok",
+      value: {
+        run,
+        project: vi.fn<LoadedEngine["project"]>().mockResolvedValue({
+          outcome: "ok",
+          value: [{ kind: "write", file: declaration, text: "" }],
+        }),
+      },
+    });
+    const pass = createNamedVersionOneEnginePass({
+      ...INPUT,
+      tree: { tracked: [source, declaration], declaredConfigRoots: [] },
+      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: CATALOGUE }],
+      sources: {
+        ...INPUT.sources,
+        ruleSetRoot: vi.fn().mockReturnValue({ outcome: "ok", value: INSTALL }),
+        catalogue: vi.fn().mockReturnValue({
+          outcome: "ok",
+          value: { held: "catalogue", catalogue: CATALOGUE },
+        }),
+      },
+      readPiece: vi.fn().mockReturnValue({ outcome: "ok", value: WALKER_PIECE }),
+      checkProjection: vi.fn().mockResolvedValue({ outcome: "ok", value: PROJECTION }),
+      engine: { load },
+    });
+
+    await pass.findingsFor({ records: [] });
+
+    expect(run).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ files: [source], trackedPaths: [source] }),
+    );
+  });
+
+  it("runs a team rule set's checks with their own rule set", async () => {
+    const run = vi
+      .fn<LoadedEngine["run"]>()
+      .mockResolvedValue({ outcome: "ok", value: WALKER_MEASURED.report });
+    const load = vi.fn<NamedEnginePort["load"]>().mockResolvedValue({
+      outcome: "ok",
+      value: {
+        run,
+        project: vi.fn<LoadedEngine["project"]>().mockResolvedValue({ outcome: "ok", value: [] }),
+      },
+    });
     const pass = createNamedVersionOneEnginePass({
       ...INPUT,
       catalogues: [
@@ -254,34 +312,32 @@ describe("createNamedVersionOneEnginePass", () => {
       },
       readPiece: vi.fn().mockReturnValue({ outcome: "ok", value: WALKER_PIECE }),
       checkProjection: vi.fn().mockResolvedValue({ outcome: "ok", value: PROJECTION }),
-      measureVersionOne,
+      engine: { load },
     });
+
     await pass.findingsFor({ records: [] });
-    expect(measureVersionOne).toHaveBeenCalledExactlyOnceWith({
-      request: {
-        repoRoot: REPO,
-        installRoot: INSTALL,
-        files: [],
-        trackedPaths: [],
-        bindings: [LOOP_BINDING],
-        checks: [
-          {
-            name: "loops",
-            symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword", title: "Loop keyword" },
-            engines: [{ name: "walker" }],
-          },
-          {
-            name: "loops",
-            symptom: { ruleSet: ACME, name: "loop-keyword", title: "Loop keyword" },
-            engines: [{ name: "walker" }],
-          },
-        ],
-        answered: [],
-        declaredConfigRoots: [],
-        testFiles: DEFAULT_TEST_FILES,
-      },
-      projection: PROJECTION,
-      location: WALKER_LOCATION,
+
+    expect(run).toHaveBeenCalledExactlyOnceWith({
+      repoRoot: REPO,
+      installRoot: INSTALL,
+      files: [],
+      trackedPaths: [],
+      bindings: [LOOP_BINDING],
+      checks: [
+        {
+          name: "loops",
+          symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword", title: "Loop keyword" },
+          engines: [{ name: "walker" }],
+        },
+        {
+          name: "loops",
+          symptom: { ruleSet: ACME, name: "loop-keyword", title: "Loop keyword" },
+          engines: [{ name: "walker" }],
+        },
+      ],
+      answered: [],
+      declaredConfigRoots: [],
+      testFiles: DEFAULT_TEST_FILES,
     });
   });
 

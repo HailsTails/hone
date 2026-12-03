@@ -3,6 +3,7 @@ import type { RepositoryLocated } from "../application/ports/command/repository-
 import { moduleExtensionOf } from "../application/ports/host/module-extension.ts";
 import type { CheckReportPointers } from "../application/ports/upgrade/proof-runs.ts";
 import type { UpgradeCarriedOver } from "../application/ports/upgrade/upgrade-carried-over.ts";
+import type { MeasureVersionOneProjection } from "../application/ports/upgrade/version-one-measurement.ts";
 import type { FoundTreeChanges } from "../application/upgrade/found-tree/found-tree-git.ts";
 import { foundTreeRunReachOf } from "../application/upgrade/found-tree/found-tree-reach.ts";
 import { upgradeProof } from "../application/upgrade/proof/upgrade-proof.ts";
@@ -17,14 +18,18 @@ import { upgradeRuleSetCataloguesOf } from "../infrastructure/content-files/symp
 import { recordsOnDiskOf } from "../infrastructure/discipline-exceptions-folder/version-one-records-on-disk.ts";
 import { readRunSettings } from "../infrastructure/disciplines-file/run-settings-reader.ts";
 import { versionOneReadOf } from "../infrastructure/disciplines-file/version-one-reading.ts";
+import { loadProjectedRun } from "../infrastructure/engines/eslint/runner/load-projected-run.ts";
+import { defaultEslintToolchainPeers } from "../infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.ts";
 import { createImportSpecifierSitesLoader } from "../infrastructure/engines/protocol/syntax/load-import-specifier-sites.ts";
 import { excludeEntriesEditor } from "../infrastructure/hone-config-file/exclude-entries-editor.ts";
 import { createSettingsText } from "../infrastructure/hone-config-file/settings-text.ts";
+import { installFormOf } from "../infrastructure/node/modules/install-layout.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
 import {
   ALREADY_ON_VERSION_TWO,
   upgradeSuccessOutcomeOf,
 } from "../infrastructure/printed-report/upgrade/upgrade-success-text.ts";
+import { createVersionOneEslintMeasurement } from "../infrastructure/upgrade/eslint-measurement/version-one-eslint-measurement.ts";
 import { createImportsRewriterOf } from "../infrastructure/upgrade/team-layout/imports-rewriter.ts";
 import { versionOneTeamLayoutsOf } from "../infrastructure/upgrade/team-layout/version-one-team-layout.ts";
 import type { FoundTreeReach } from "../operations/upgrade/record-commands.ts";
@@ -44,13 +49,7 @@ import {
 
 export type UpgradeCommandPorts = VersionOneToolPorts &
   VersionTwoRepositoryPorts &
-  Pick<
-    ToolPorts,
-    | keyof UpgradePorts
-    | "foundTreeRecordsSourceOf"
-    | "measureVersionOne"
-    | "childMeasuredStagesOver"
-  >;
+  Pick<ToolPorts, keyof UpgradePorts | "foundTreeRecordsSourceOf" | "childMeasuredStagesOver">;
 
 type Placed = {
   readonly ports: UpgradeCommandPorts;
@@ -112,15 +111,37 @@ export const createUpgradeReportPointers = (
       };
 };
 
+const createUpgradeMeasurement = (request: Placed): MeasureVersionOneProjection => {
+  const { ports, command, located } = request;
+  const moduleExtension = moduleExtensionOf({ moduleUrl: command.moduleUrl });
+  return createVersionOneEslintMeasurement({
+    projectedRunOf: () =>
+      loadProjectedRun({
+        peers: defaultEslintToolchainPeers({
+          installRoot: located.installRoot,
+          installForm: installFormOf({ moduleExtension }),
+        }),
+        platform: {
+          fileText: ports.fileText,
+          fileRemoval: ports.fileRemoval,
+          modules: ports.modules,
+          path: ports.path,
+          moduleExtension,
+        },
+      }),
+  });
+};
+
 const upgradeInputOf = (
   request: Placed & { readonly pointers: CheckReportPointers },
 ): UpgradeInput => {
   const { ports, command, located } = request;
   const { fileText, path } = ports;
+  const moduleExtension = moduleExtensionOf({ moduleUrl: command.moduleUrl });
   return {
     command: { ...ports, moduleUrl: command.moduleUrl },
     ports,
-    measureVersionOne: ports.measureVersionOne,
+    measureVersionOne: createUpgradeMeasurement(request),
     located,
     runSettingsOf: ({ repoRoot }) => readRunSettings({ fileText, path, repoRoot }),
     catalogues: () =>
@@ -152,7 +173,7 @@ const upgradeInputOf = (
         modules: ports.modules,
         path,
         installRoot: located.installRoot,
-        moduleExtension: moduleExtensionOf({ moduleUrl: command.moduleUrl }),
+        moduleExtension,
       }),
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
     }),

@@ -21,7 +21,6 @@ export type EslintRunnerModule = {
     readonly fileScope: RunnerFileScope;
     readonly projectedKinds: readonly NativeException["kind"][];
   };
-  readonly measureVersionOne: EslintChecksRunner["measureVersionOne"];
   readonly versionOneProjectionOver: typeof versionOneProjectionOver;
 };
 

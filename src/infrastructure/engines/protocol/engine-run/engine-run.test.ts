@@ -5,18 +5,13 @@ import type { NamedEngineRunRequest } from "../../../../application/ports/engine
 import type { RunnerModuleOf } from "../../../../application/ports/engine/runner-location.ts";
 import type { RunnerCall } from "../../../../application/ports/engine/runner-module.ts";
 import type { ModuleLoaderPort } from "../../../../application/ports/host/module-loader-port.ts";
-import type { CheckedVersionOneProjection } from "../../../../application/ports/upgrade/version-one-measurement.ts";
 import { absoluteRootOf } from "../../../../domain/repository/absolute-root-of.ts";
 import { repoPathOf } from "../../../../domain/repository/repo-path-of.ts";
 import { editionOf } from "../../../../domain/rule-set/edition-of.ts";
 import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
 import { createPathPort } from "../../../node/path-port.ts";
 import type { NamedChecksRunReport } from "../checks/checks-runner-types.ts";
-import {
-  createNamedEnginePort,
-  createRunnerLoader,
-  measureVersionOneProjectionOver,
-} from "./engine-run.ts";
+import { createNamedEnginePort, createRunnerLoader, mapReportToEngineRun } from "./engine-run.ts";
 
 const REPO = absoluteRootOf("/repo");
 const INSTALL = absoluteRootOf("/install");
@@ -503,155 +498,54 @@ describe("createNamedEnginePort", () => {
   });
 });
 
-const UPGRADE_SLICE = repoPathOf("packages/web/disciplines.eslint.mjs");
-
-const UPGRADE_PROJECTION: CheckedVersionOneProjection = {
-  settingsFile: "disciplines.json",
-  projectionFile: repoPathOf("disciplines.eslint.mjs"),
-  packageFiles: [UPGRADE_SLICE],
-  rules: new Map(),
-};
-
-const UPGRADE_REPORT = {
-  hits: [],
-  nativeExceptions: [],
-  measured: [],
-  projection: "not-included",
-  projectionFile: UPGRADE_PROJECTION.projectionFile,
-  recovery: { kind: "include-projection" },
-  slices: [],
-  nestedConfigurations: [],
-  unprojectedFolders: [],
-  misnamedRuleIds: [],
-} satisfies Omit<Extract<NamedChecksRunReport, { projection: "not-included" }>, "inapplicable">;
-
-describe("measureVersionOneProjectionOver", () => {
-  it("uses an engine’s declared upgrade export and returns the inspected slice separately from the named report", async () => {
-    const upgradeExport = vi.fn().mockResolvedValue({
-      outcome: "ok",
-      value: { report: { ...UPGRADE_REPORT, inapplicable: [] }, unappliedSlices: [UPGRADE_SLICE] },
-    });
-    const run = vi.fn<RunnerCall>();
-    const runner = {
-      fileScope: "typescript",
-      projectedKinds: [],
-      run,
-      conform: vi.fn(),
-      project: vi.fn(),
+describe("mapReportToEngineRun", () => {
+  it("names the engine, the kinds it covers and the files it ran on beside what the report found", () => {
+    const requested: NamedEngineRunRequest = {
+      repoRoot: REPO,
+      installRoot: INSTALL,
+      files: [FILE_A],
+      trackedPaths: [FILE_A],
+      answered: [],
+      declaredConfigRoots: [],
+      declaredConfigLookup: undefined,
+      testFiles: { suffixes: ["test"], folders: [] },
+      bindings: [],
     };
-    const measureVersionOneProjection = measureVersionOneProjectionOver({
-      runnerModuleOf: vi.fn<RunnerModuleOf>().mockResolvedValue({
-        outcome: "ok",
-        value: { namedChecksRunner: runner, measureVersionOne: upgradeExport },
-      }),
-    });
 
-    await expect(
-      measureVersionOneProjection({
-        request: REQUEST,
-        location: LOCATION,
-        projection: UPGRADE_PROJECTION,
-      }),
-    ).resolves.toEqual({
-      outcome: "ok",
-      value: {
-        report: {
-          ...UPGRADE_REPORT,
-          mechanism: "walker",
-          coverableKinds: [],
-          coverage: { kind: "scoped", candidateFiles: [FILE_A], inapplicable: [] },
-          comparedOutputs: [],
-        },
-        unappliedSlices: [UPGRADE_SLICE],
-      },
-    });
-    expect(upgradeExport).toHaveBeenCalledExactlyOnceWith({
-      run: {
-        ...REQUEST,
-        bindings: [BINDING],
-      },
-      projection: UPGRADE_PROJECTION,
-    });
-    expect(run).not.toHaveBeenCalled();
-  });
-
-  it("returns an invalid runner when version one measurement cannot load the named module", async () => {
-    const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue({
-      outcome: "failed",
-      error: { kind: "module-unloadable", path: "/install/runner.ts", detail: "install missing" },
-    });
-    const measureVersionOne = measureVersionOneProjectionOver({ runnerModuleOf });
-
-    const measured = await measureVersionOne({
-      request: REQUEST,
-      location: LOCATION,
-      projection: undefined,
-    });
-
-    expect(measured).toEqual({
-      outcome: "failed",
-      error: { kind: "runner-invalid", mechanism: "walker", detail: "install missing" },
-    });
-    expect(runnerModuleOf).toHaveBeenCalledExactlyOnceWith(LOCATION);
-  });
-
-  it.each([
-    { label: "no projection", projection: undefined },
-    {
-      label: "no upgrade export",
-      projection: {
-        settingsFile: "disciplines.json",
+    const run = mapReportToEngineRun({
+      engine: { mechanism: "eslint", fileScope: "typescript", projectedKinds: ["inline-disable"] },
+      requested,
+      report: {
+        hits: [],
+        nativeExceptions: [],
+        measured: [],
+        inapplicable: [],
+        projection: "current",
         projectionFile: repoPathOf("disciplines.eslint.mjs"),
-        packageFiles: [],
-        rules: new Map(),
+        slices: [],
+        nestedConfigurations: [],
+        unprojectedFolders: [],
+        misnamedRuleIds: [],
       },
-    },
-  ])("uses the named run in the absence of $label", async ({ projection }) => {
-    const report = {
-      hits: [],
-      nativeExceptions: [],
-      measured: [{ check: BINDING.address, file: CONFIG }],
-      projection: "none",
-      slices: [],
-      nestedConfigurations: [],
-      unprojectedFolders: [],
-      misnamedRuleIds: [],
-    };
-    const run = vi
-      .fn<RunnerCall>()
-      .mockResolvedValue({ outcome: "ok", value: { ...report, inapplicable: [] } });
-    const runner = {
-      fileScope: "tracked",
-      projectedKinds: [],
-      run,
-      conform: vi.fn(),
-      project: vi.fn(),
-    };
-    const measureVersionOneProjection = measureVersionOneProjectionOver({
-      runnerModuleOf: vi
-        .fn<RunnerModuleOf>()
-        .mockResolvedValue({ outcome: "ok", value: { namedChecksRunner: runner } }),
     });
 
-    await expect(
-      measureVersionOneProjection({
-        request: REQUEST,
-        location: LOCATION,
-        projection,
-      }),
-    ).resolves.toEqual({
+    expect(run).toStrictEqual({
       outcome: "ok",
       value: {
-        report: {
-          ...report,
-          mechanism: "walker",
-          coverableKinds: [],
-          coverage: { kind: "scoped", candidateFiles: [FILE_A, CONFIG], inapplicable: [] },
-          comparedOutputs: [],
-        },
-        unappliedSlices: [],
+        hits: [],
+        nativeExceptions: [],
+        measured: [],
+        projection: "current-with-file",
+        projectionFile: "disciplines.eslint.mjs",
+        slices: [],
+        nestedConfigurations: [],
+        unprojectedFolders: [],
+        misnamedRuleIds: [],
+        mechanism: "eslint",
+        coverableKinds: ["inline-disable"],
+        coverage: { kind: "scoped", candidateFiles: ["src/a.ts"], inapplicable: [] },
+        comparedOutputs: [],
       },
     });
-    expect(run).toHaveBeenCalledExactlyOnceWith({ ...REQUEST, bindings: [BINDING] });
   });
 });

@@ -29,7 +29,7 @@ import type {
 import type { EslintMajorBoundary } from "../toolchain/eslint-major-boundary.ts";
 import type { ChecksRunnerPorts } from "./checks-ports.ts";
 import type { ChecksRepository } from "./checks-repository.ts";
-import { checksRunnerOver } from "./checks-runner.ts";
+import { checksRunnerOver, createProjectedRun } from "./checks-runner.ts";
 
 const CHECKS_PROJECTION_PATH = repoPathOf("hone.eslint.mjs");
 
@@ -250,13 +250,13 @@ const lintingNothing = (): GovernanceInstance => ({
     .mockResolvedValue({ outcome: "ok", value: [] }),
 });
 
-const runnerOverQuery = (stubs: {
+const requestOverQuery = (stubs: {
   readonly currents: ReadonlyMap<RepoPath, CurrentProjection>;
   readonly governance: GovernanceInstance;
   readonly fileText: FileTextPort;
   readonly query: QueryInstance;
   readonly repository?: Partial<ChecksRepository>;
-}) => {
+}): Parameters<typeof createProjectedRun>[0] => {
   const realModules = createDefaultModuleLoaderPort({});
   const stubbedEslint: EslintPort = {
     boundary: SILENT_BOUNDARY,
@@ -268,7 +268,7 @@ const runnerOverQuery = (stubs: {
     ignoredByPatterns: vi.fn<EslintPort["ignoredByPatterns"]>(),
     lintSourceCases: vi.fn<EslintPort["lintSourceCases"]>(),
   };
-  return checksRunnerOver({
+  return {
     ports: {
       repositoryAt: vi
         .fn<ChecksRunnerPorts["repositoryAt"]>()
@@ -288,8 +288,11 @@ const runnerOverQuery = (stubs: {
       eslint: stubbedEslint,
       moduleExtension: ".ts",
     },
-  });
+  };
 };
+
+const runnerOverQuery = (stubs: Parameters<typeof requestOverQuery>[0]) =>
+  checksRunnerOver(requestOverQuery(stubs));
 
 const runnerOverProjectionReading = (stubs: {
   readonly currents: ReadonlyMap<RepoPath, CurrentProjection>;
@@ -304,32 +307,43 @@ const runnerOverProjection = (stubs: {
   readonly governance: GovernanceInstance;
 }) => runnerOverProjectionReading({ ...stubs, fileText: createDefaultFileTextPort({}) });
 
-describe("checksRunnerOver, measuring an inspected version one projection", () => {
-  it("reports the unapplied package to upgrade separately from the named check report", async () => {
+describe("createProjectedRun, run against a projection whose status the caller has read", () => {
+  it("reports each given package file whose projection is not in effect separately from the check report", async () => {
     const webSource = repoPathOf("packages/web/src/a.ts");
     const webProjection = repoPathOf("packages/web/disciplines.eslint.mjs");
-    const runner = runnerOverProjection({
-      currents: rootOnly(PROJECTION_NOT_WRITTEN),
-      ruleState: RULE_ABSENT,
-      governance: lintingNothing(),
-    });
+    const projectedRun = createProjectedRun(
+      requestOverQuery({
+        currents: rootOnly(PROJECTION_NOT_WRITTEN),
+        governance: lintingNothing(),
+        fileText: createDefaultFileTextPort({}),
+        query: queryInstanceOver(RULE_ABSENT),
+      }),
+    );
     const run: NamedEslintRunRequest = {
       ...SELECTING_THE_CLASS_CHECK,
       files: [webSource],
       trackedPaths: [webSource],
     };
 
-    await expect(
-      runner.measureVersionOne({
-        run,
-        projection: {
-          settingsFile: "disciplines.json",
+    const measured = await projectedRun({
+      run,
+      names: {
+        settingsFile: "disciplines.json",
+        configuration: repoPathOf("disciplines.eslint.mjs"),
+        packageFiles: [webProjection],
+        ruleIds: new Map([["authored-class-or-this#class-keyword", "cd14/no-class"]]),
+      },
+      projectionStatusOf: () => ({
+        outcome: "ok",
+        value: {
+          projection: "current",
           projectionFile: repoPathOf("disciplines.eslint.mjs"),
-          packageFiles: [webProjection],
-          rules: new Map([["authored-class-or-this#class-keyword", "cd14/no-class"]]),
+          slices: [],
         },
       }),
-    ).resolves.toEqual({
+    });
+
+    expect(measured).toEqual({
       outcome: "ok",
       value: {
         report: {

@@ -83,7 +83,6 @@ import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";
 import { createRuleSetFacts } from "../../domain/rule-set/rule-set-facts.ts";
 import type { RuleSetCatalogue } from "../../domain/settings/check-choices.ts";
-import type { ConsumerSelectionFile } from "../../domain/settings/selection/selection-file.ts";
 import {
   createRecordCommands,
   type FoundTreeReach,
@@ -314,6 +313,7 @@ const createVersionOneBefore = (
   };
   return createUpgradeBefore({
     measureVersionOne: request.measureVersionOne,
+    engine: ports.namedEngine,
     check: prepared.check,
     selection: prepared.read.reading.selection,
     catalogues: prepared.catalogues,

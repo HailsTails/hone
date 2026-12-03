@@ -3,8 +3,6 @@ import { describe, expect, it, vi } from "vitest";
 import type { FileRemovalPort } from "../../../../application/ports/file-system/file-removal-port.ts";
 import type { FileTextPort } from "../../../../application/ports/file-system/file-text-port.ts";
 import type { ModuleLoaderPort } from "../../../../application/ports/host/module-loader-port.ts";
-import { absoluteRootOf } from "../../../../domain/repository/absolute-root-of.ts";
-import { repoPathOf } from "../../../../domain/repository/repo-path-of.ts";
 import { createPathPort } from "../../../node/path-port.ts";
 import { namedChecksRunnerModuleSchema } from "../../protocol/checks/checks-runner-module-schema.ts";
 import { versionOneProjectionOver } from "./embedded-runner/create-eslint-runner.ts";
@@ -38,33 +36,5 @@ describe("eslintRunnerModuleOver", () => {
       data: { fileScope: "typescript", projectedKinds: ["config-override", "inline-disable"] },
     });
     expect(runnerModule.versionOneProjectionOver).toBe(versionOneProjectionOver);
-  });
-
-  it("measures over the toolchain it is given, failing with that toolchain's load failure", async () => {
-    const runnerModule = eslintRunnerModuleOver({
-      toolchain: Promise.resolve(UNLOADED),
-      platform: PLATFORM,
-    });
-    await expect(
-      runnerModule.measureVersionOne({
-        run: {
-          repoRoot: absoluteRootOf("/repo"),
-          installRoot: absoluteRootOf("/install"),
-          files: [repoPathOf("src/a.ts")],
-          trackedPaths: [repoPathOf("src/a.ts")],
-          answered: [],
-          declaredConfigRoots: [],
-          declaredConfigLookup: undefined,
-          testFiles: { suffixes: ["test"], folders: [] },
-          bindings: [],
-        },
-        projection: {
-          settingsFile: "disciplines.json",
-          projectionFile: repoPathOf("disciplines.eslint.mjs"),
-          packageFiles: [],
-          rules: new Map(),
-        },
-      }),
-    ).resolves.toEqual(UNLOADED);
   });
 });
