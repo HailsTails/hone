@@ -15,10 +15,6 @@
     },
     {
       "answers": "wide-input#unread-parameter",
-      "file": "src/infrastructure/disciplines-file/consumer-selection.ts"
-    },
-    {
-      "answers": "wide-input#unread-parameter",
       "file": "src/infrastructure/hone-config-file/settings-sources.ts"
     },
     {

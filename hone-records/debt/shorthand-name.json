@@ -3,10 +3,6 @@
   "records": [
     {
       "answers": "shorthand-name#identifier-names",
-      "file": "src/infrastructure/disciplines-file/consumer-selection.ts"
-    },
-    {
-      "answers": "shorthand-name#identifier-names",
       "file": "src/infrastructure/engines/walker/answer-set-in-a-hook/hook-answer/hook-answers.test.ts"
     },
     {
