@@ -6,13 +6,16 @@ import {
   listUnreportedBindings,
 } from "../../../domain/language-layer/binding-invariants.ts";
 import { findCaseNameFaults } from "../../../domain/language-layer/case-name.ts";
-import { mapSymptomToAddress } from "../../../domain/language-layer/catalogue-address.ts";
 import { CATALOGUE_NAME } from "../../../domain/language-layer/catalogue-name.ts";
 import {
   type CheckNames,
   checkNamesOf,
 } from "../../../domain/language-layer/check-address-text.ts";
-import { checksOf } from "../../../domain/language-layer/check-address.ts";
+import {
+  type ClauseChecks,
+  createClauseChecks,
+  mapClauseToChecks,
+} from "../../../domain/language-layer/clause-checks.ts";
 import {
   createUnowedPointFault,
   findOwedPoint,
@@ -38,6 +41,7 @@ import {
   type CheckContent,
   type ClauseSight,
   mapSpecificsToBinding,
+  mapSymptomToAddress,
   type CorrectUse,
   type FormSight,
   type Indication,
@@ -792,9 +796,12 @@ const checkOf = (request: Checking & { readonly wire: CheckWire }): Resolution<C
 
 const uncheckedSightingsOf = (request: {
   readonly clause: CataloguedClause;
-  readonly checks: readonly CheckContent[];
+  readonly clauseChecks: ClauseChecks<CheckContent>;
 }): readonly string[] => {
-  const checked = checksOf({ catalogue: request, clause: request.clause.clause });
+  const checked = mapClauseToChecks({
+    clauseChecks: request.clauseChecks,
+    clause: request.clause.clause,
+  });
   return checked.length === 0
     ? []
     : sightedNamesOf(request)
@@ -812,8 +819,9 @@ const resolvedChecksOf = (
   if (checks.outcome === "failed") {
     return checks;
   }
+  const clauseChecks = createClauseChecks({ catalogues: [{ checks: checks.value }] });
   const unchecked = request.clauses.flatMap((clause) =>
-    uncheckedSightingsOf({ clause, checks: checks.value }),
+    uncheckedSightingsOf({ clause, clauseChecks }),
   );
   return unchecked.length > 0 ? { outcome: "failed", error: unchecked } : checks;
 };

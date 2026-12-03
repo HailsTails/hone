@@ -1,8 +1,7 @@
-import type { ClauseAddress, RuleSetIdentity } from "../rule-set/clause-address-types.ts";
-import { sameClauseAddress } from "../rule-set/clause-address.ts";
+import type { RuleSetIdentity } from "../rule-set/clause-address-types.ts";
 import { ownedNameText } from "../rule-set/rule-set-identity.ts";
 import { type CheckAddressText, checkAddressTextOf } from "./check-address-text.ts";
-import type { Check, CheckAddress, CheckContent, SymptomCatalogue } from "./symptom-catalogue.ts";
+import type { CheckAddress } from "./symptom-catalogue.ts";
 
 export const checkAddressOf = (request: { readonly check: CheckAddress }): CheckAddressText =>
   checkAddressTextOf(request);
@@ -14,31 +13,3 @@ export const qualifiedAddressOf = (request: {
   readonly ruleSet: RuleSetIdentity;
   readonly address: CheckAddressText;
 }): CheckAddressText => ownedNameText({ ruleSet: request.ruleSet, name: request.address });
-
-export const checksOf = <Each extends CheckContent>(request: {
-  readonly catalogue: { readonly checks: readonly Each[] };
-  readonly clause: ClauseAddress;
-}): readonly (Each & { readonly clause: ClauseAddress })[] =>
-  request.catalogue.checks.filter(
-    (check): check is Each & { readonly clause: ClauseAddress } =>
-      check.clause !== undefined &&
-      sameClauseAddress({ left: check.clause, right: request.clause }) === "same",
-  );
-
-export type NamedCheck =
-  | { readonly named: "unnamed" }
-  | { readonly named: "check"; readonly check: Check }
-  | { readonly named: "not-of-the-clause"; readonly address: string };
-
-export const checkNamedAt = (request: {
-  readonly catalogue: Pick<SymptomCatalogue, "checks">;
-  readonly clause: ClauseAddress;
-  readonly address: string | undefined;
-}): NamedCheck => {
-  const { address } = request;
-  if (address === undefined) {
-    return { named: "unnamed" };
-  }
-  const check = checksOf(request).find((each) => checkAddressOf({ check: each }) === address);
-  return check === undefined ? { named: "not-of-the-clause", address } : { named: "check", check };
-};

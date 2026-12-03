@@ -3,6 +3,7 @@ import {
   checkNamesOf,
   type AddressedCheck,
 } from "../../../domain/language-layer/check-address-text.ts";
+import { createClauseChecks } from "../../../domain/language-layer/clause-checks.ts";
 import { createCheckEngines } from "../../../domain/language-layer/rule-content.ts";
 import type { Check, SymptomCatalogue } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.ts";
@@ -259,9 +260,11 @@ export const bindNamedSettings = (
   if (shared !== undefined) {
     return { outcome: "failed", error: shared };
   }
+  const contents = catalogues.value.map(({ catalogue }) => catalogue);
   const choices = namedCheckChoicesOf({
     catalogues: catalogues.value,
-    engines: createCheckEngines({ catalogues: catalogues.value.map(({ catalogue }) => catalogue) }),
+    engines: createCheckEngines({ catalogues: contents }),
+    clauseChecks: createClauseChecks({ catalogues: contents }),
     checks: file.checks,
     checkSettings: file.checkSettings,
   });

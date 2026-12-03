@@ -146,7 +146,11 @@ const WALKER_PIECE = {
 
 const ACME = { name: ruleSetNameOf("acme") };
 
-const TEAM_LOOP: Check = { ...LOOP, symptom: { ruleSet: ACME, name: "loop-keyword" } };
+const TEAM_LOOP: Check = {
+  ...LOOP,
+  symptom: { ruleSet: ACME, name: "loop-keyword" },
+  clause: { ...CLAUSE, ruleSet: ACME },
+};
 
 const LOOP_BINDING: CheckBinding = {
   address: "loop-keyword#loops",

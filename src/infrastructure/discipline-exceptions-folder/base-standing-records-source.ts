@@ -68,7 +68,7 @@ export const baseStandingRecordsSource = (request: {
     if (selection.outcome === "failed") {
       return selection;
     }
-    const clauseChecks = createClauseChecks({ catalogues: [{ catalogue: request.catalogue }] });
+    const clauseChecks = createClauseChecks({ catalogues: [request.catalogue] });
     const content = createRuleContent({
       catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: request.catalogue }],
     });

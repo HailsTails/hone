@@ -228,3 +228,13 @@ export type PartyNaming = "names-the-party" | "names-no-party";
 
 export const mapCheckToPartyNaming = (request: { readonly check: CheckContent }): PartyNaming =>
   request.check.findingSpecifics.includes("outside-party") ? "names-the-party" : "names-no-party";
+
+export const mapSymptomToAddress = (request: { readonly symptom: Symptom }): SymptomAddress => ({
+  ruleSet: request.symptom.ruleSet,
+  name: request.symptom.name,
+});
+
+export const mapCheckToAddress = (request: { readonly check: Check }): CheckAddress => ({
+  name: request.check.name,
+  symptom: request.check.symptom,
+});

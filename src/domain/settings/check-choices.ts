@@ -1,4 +1,5 @@
-import { checkAddressOf, checksOf } from "../language-layer/check-address.ts";
+import { checkAddressOf } from "../language-layer/check-address.ts";
+import { type ClauseChecks, mapClauseToChecks } from "../language-layer/clause-checks.ts";
 import type { CheckEngines } from "../language-layer/rule-content.ts";
 import type {
   CataloguedClause,
@@ -79,6 +80,7 @@ type CatalogueRequest = { readonly catalogues: readonly RuleSetCatalogue[] };
 
 type EnginesRequest = CatalogueRequest & {
   readonly engines: Pick<CheckEngines, "checkWithEngines">;
+  readonly clauseChecks: ClauseChecks;
 };
 
 export const sameRuleSet = (request: {
@@ -111,11 +113,12 @@ const seenSymptomNames = (request: { readonly sight: ClauseSight }): readonly st
 };
 
 const listingOfClause = (request: {
-  readonly catalogue: SymptomCatalogue;
+  readonly clauseChecks: ClauseChecks;
   readonly entry: CataloguedClause;
   readonly check: string;
 }): "review-only" | "other" =>
-  checksOf({ catalogue: request.catalogue, clause: request.entry.clause }).length === 0 &&
+  mapClauseToChecks({ clauseChecks: request.clauseChecks, clause: request.entry.clause }).length ===
+    0 &&
   seenSymptomNames({ sight: request.entry.sight }).some(
     (symptom) => `${symptom}#${request.entry.clause.clause}` === request.check,
   )
@@ -137,7 +140,11 @@ const checkOf = (
   return catalogue !== undefined &&
     catalogue.clauses.some(
       (entry) =>
-        listingOfClause({ catalogue, entry, check: request.address.check }) === "review-only",
+        listingOfClause({
+          clauseChecks: request.clauseChecks,
+          entry,
+          check: request.address.check,
+        }) === "review-only",
     )
     ? { outcome: "failed", error: { kind: "review-only-listed", address } }
     : { outcome: "failed", error: { kind: "unknown-check", address } };

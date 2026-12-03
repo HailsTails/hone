@@ -54,7 +54,9 @@ const settingsFor = (
 ): Result<Omit<NamedSettingsReading, "eslintProjectionKind">, EnginePassFailure> => {
   const mapped = mappedSettings({
     selection: request.selection,
-    clauseChecks: createClauseChecks({ catalogues: request.catalogues }),
+    clauseChecks: createClauseChecks({
+      catalogues: request.catalogues.map(({ catalogue }) => catalogue),
+    }),
   });
   if (mapped.outcome === "failed") {
     return refused(

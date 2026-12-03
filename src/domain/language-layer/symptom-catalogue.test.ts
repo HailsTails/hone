@@ -8,6 +8,7 @@ import type { Specific } from "./authored-item-types.ts";
 import {
   type Binding,
   type Case,
+  type Check,
   type ClauseAndRemedy,
   type Principle,
   type Recipe,
@@ -16,10 +17,12 @@ import {
   type Symptom,
   type SymptomCatalogue,
   type SymptomReading,
+  mapCheckToAddress,
   mapContentToCatalogue,
   mapPointsToNames,
   mapCheckToPartyNaming,
   mapSpecificsToBinding,
+  mapSymptomToAddress,
   mapSymptomToAuthorisation,
   symptomReadingOf,
   type AuthorisedLocationKind,
@@ -458,5 +461,44 @@ describe("mapCheckToPartyNaming", () => {
     });
 
     expect(naming).toBe("names-the-party");
+  });
+});
+
+describe("mapSymptomToAddress", () => {
+  it("keeps only the rule set and name of a symptom", () => {
+    const symptom: Symptom = {
+      ruleSet: TOOL_RULE_SET,
+      name: "loop-keyword",
+      title: "Loop keyword",
+      seen: "`for` or `while`.",
+      mayIndicate: [],
+      breachUsuallySits: "in the unit",
+      recipes: [],
+      correctUses: [],
+    };
+
+    const address = mapSymptomToAddress({ symptom });
+
+    expect(address).toEqual({ ruleSet: TOOL_RULE_SET, name: "loop-keyword" });
+  });
+});
+
+describe("mapCheckToAddress", () => {
+  it("keeps only the name of a check and the address of its symptom", () => {
+    const check: Check = {
+      name: "for-of",
+      symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
+      page: "loop-keyword/for-of.md",
+      forms: [],
+      findingSpecifics: [],
+      engines: [{ name: "walker" }],
+    };
+
+    const address = mapCheckToAddress({ check });
+
+    expect(address).toEqual({
+      name: "for-of",
+      symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
+    });
   });
 });

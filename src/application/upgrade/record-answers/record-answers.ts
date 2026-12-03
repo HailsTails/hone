@@ -1,10 +1,11 @@
 import type { Finding, GovernedRun } from "../../../domain/finding/governance.ts";
-import { checkNamedAt, checksOf } from "../../../domain/language-layer/check-address.ts";
 import {
-  type Check,
-  type SymptomCatalogue,
-  symptomReadingOf,
-} from "../../../domain/language-layer/symptom-catalogue.ts";
+  checkNamedAt,
+  type ClauseChecks,
+  createClauseChecks,
+  mapClauseToChecks,
+} from "../../../domain/language-layer/clause-checks.ts";
+import { type Check, symptomReadingOf } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { ExceptionRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
 import type { GovernanceResult } from "../../../domain/records/discipline-exceptions/governance.ts";
 import type { Result } from "../../../domain/result.ts";
@@ -28,6 +29,11 @@ export type RecordAnswersRequest = {
   readonly catalogues: readonly RuleSetCatalogue[];
 };
 
+type Catalogued = {
+  readonly catalogues: readonly RuleSetCatalogue[];
+  readonly clauseChecks: ClauseChecks;
+};
+
 const attributionFailureOf = (request: { readonly finding: Finding }): OracleFailure => ({
   kind: "finding-not-attributable",
   clause: clauseAddressText({ address: request.finding.clause }),
@@ -36,26 +42,31 @@ const attributionFailureOf = (request: { readonly finding: Finding }): OracleFai
 });
 
 const measuredChecksOf = (request: {
-  readonly catalogue: SymptomCatalogue;
+  readonly clauseChecks: ClauseChecks;
   readonly clause: ClauseAddress;
   readonly address: string | undefined;
   readonly mechanism: EngineId;
 }): readonly Check[] => {
   const named = checkNamedAt(request);
   const checks =
-    named.named === "unnamed" ? checksOf(request) : named.named === "check" ? [named.check] : [];
+    named.named === "unnamed"
+      ? mapClauseToChecks(request)
+      : named.named === "check"
+        ? [named.check]
+        : [];
   return checks.filter(({ engines }) => engines.some(({ name }) => name === request.mechanism));
 };
 
 const checksOfFinding = (request: {
   readonly finding: Finding;
   readonly catalogues: readonly RuleSetCatalogue[];
+  readonly clauseChecks: ClauseChecks;
 }): readonly Check[] => {
   const { finding, catalogues } = request;
   const catalogue = catalogueOf({ catalogues, ruleSet: finding.clause.ruleSet });
   if (catalogue === undefined) return [];
   const measured = measuredChecksOf({
-    catalogue,
+    clauseChecks: request.clauseChecks,
     clause: finding.clause,
     address: finding.check,
     mechanism: finding.mechanism,
@@ -67,13 +78,12 @@ const checksOfFinding = (request: {
   return matches.length === 1 ? matches : [];
 };
 
-const checksOfFindings = (request: {
-  readonly findings: readonly Finding[];
-  readonly catalogues: readonly RuleSetCatalogue[];
-}): Result<readonly Check[], OracleFailure> => {
+const checksOfFindings = (
+  request: Catalogued & { readonly findings: readonly Finding[] },
+): Result<readonly Check[], OracleFailure> => {
   const sited = request.findings.map((finding) => ({
     finding,
-    checks: checksOfFinding({ finding, catalogues: request.catalogues }),
+    checks: checksOfFinding({ ...request, finding }),
   }));
   const unsited = sited.find(({ checks }) => checks.length === 0);
   return unsited === undefined
@@ -108,49 +118,47 @@ const findingsExemptedBy = (request: {
 const checksOfHeldSuppressions = (request: {
   readonly record: FileCarveOutRecord;
   readonly runs: readonly GovernedRun[];
-  readonly catalogues: readonly RuleSetCatalogue[];
+  readonly clauseChecks: ClauseChecks;
 }): readonly Check[] => {
-  const { record, runs, catalogues } = request;
-  const catalogue = catalogueOf({ catalogues, ruleSet: record.clause.ruleSet });
-  return catalogue === undefined
-    ? []
-    : runs
-        .filter((run) => run.mechanism === record.mechanism)
-        .flatMap((run) =>
-          run.nativeExceptions
-            .filter(
-              (exception) =>
-                exception.kind !== "config-override" &&
-                exception.kind !== "command-line-option" &&
-                run.coverableKinds.includes(exception.kind) &&
-                exception.file === record.file &&
-                sameClauseAddress({ left: exception.clause, right: record.clause }) === "same",
-            )
-            .flatMap((exception) =>
-              measuredChecksOf({
-                catalogue,
-                clause: exception.clause,
-                address: exception.check,
-                mechanism: run.mechanism,
-              }),
-            ),
-        );
+  const { record, runs } = request;
+  return runs
+    .filter((run) => run.mechanism === record.mechanism)
+    .flatMap((run) =>
+      run.nativeExceptions
+        .filter(
+          (exception) =>
+            exception.kind !== "config-override" &&
+            exception.kind !== "command-line-option" &&
+            run.coverableKinds.includes(exception.kind) &&
+            exception.file === record.file &&
+            sameClauseAddress({ left: exception.clause, right: record.clause }) === "same",
+        )
+        .flatMap((exception) =>
+          measuredChecksOf({
+            clauseChecks: request.clauseChecks,
+            clause: exception.clause,
+            address: exception.check,
+            mechanism: run.mechanism,
+          }),
+        ),
+    );
 };
 
-const carveOutAnsweredOf = (request: {
-  readonly record: FileCarveOutRecord;
-  readonly governed: GovernanceResult;
-  readonly runs: readonly GovernedRun[];
-  readonly catalogues: readonly RuleSetCatalogue[];
-}): Result<CarveOutAnswered, OracleFailure> => {
-  const { record, governed, runs, catalogues } = request;
+const carveOutAnsweredOf = (
+  request: Catalogued & {
+    readonly record: FileCarveOutRecord;
+    readonly governed: GovernanceResult;
+    readonly runs: readonly GovernedRun[];
+  },
+): Result<CarveOutAnswered, OracleFailure> => {
+  const { record, governed } = request;
   const doublyHeld = doublyHeldFailureOf({ record, governed });
   if (doublyHeld !== undefined) {
     return { outcome: "failed", error: doublyHeld };
   }
   const credited = findingsExemptedBy({ record, governed });
   if (credited.length > 0) {
-    const checks = checksOfFindings({ findings: credited, catalogues });
+    const checks = checksOfFindings({ ...request, findings: credited });
     return checks.outcome === "failed"
       ? checks
       : {
@@ -171,18 +179,19 @@ const carveOutAnsweredOf = (request: {
         ? { credit: "nothing" }
         : {
             credit: "suppression-only",
-            checks: checksOfHeldSuppressions({ record, runs, catalogues }),
+            checks: checksOfHeldSuppressions(request),
           },
     },
   };
 };
 
-const locationAnsweredOf = (request: {
-  readonly record: AuthorisedLocationRecord;
-  readonly governed: GovernanceResult;
-  readonly catalogues: readonly RuleSetCatalogue[];
-}): Result<LocationAnswered, OracleFailure> => {
-  const { record, governed, catalogues } = request;
+const locationAnsweredOf = (
+  request: Catalogued & {
+    readonly record: AuthorisedLocationRecord;
+    readonly governed: GovernanceResult;
+  },
+): Result<LocationAnswered, OracleFailure> => {
+  const { record, governed } = request;
   const credited = findingsExemptedBy({ record, governed });
   if (credited.length === 0) {
     return {
@@ -190,7 +199,7 @@ const locationAnsweredOf = (request: {
       value: { kind: "authorised-location", record, answer: { reach: "whole-clause" } },
     };
   }
-  const checks = checksOfFindings({ findings: credited, catalogues });
+  const checks = checksOfFindings({ ...request, findings: credited });
   return checks.outcome === "failed"
     ? checks
     : {
@@ -203,18 +212,19 @@ const locationAnsweredOf = (request: {
       };
 };
 
-const answeredOf = (request: {
-  readonly record: ExceptionRecord;
-  readonly governed: GovernanceResult;
-  readonly runs: readonly GovernedRun[];
-  readonly catalogues: readonly RuleSetCatalogue[];
-}): readonly Result<RecordAnswered, OracleFailure>[] => {
-  const { record, governed, runs, catalogues } = request;
+const answeredOf = (
+  request: Catalogued & {
+    readonly record: ExceptionRecord;
+    readonly governed: GovernanceResult;
+    readonly runs: readonly GovernedRun[];
+  },
+): readonly Result<RecordAnswered, OracleFailure>[] => {
+  const { record } = request;
   switch (record.kind) {
     case "file-carve-out":
-      return [carveOutAnsweredOf({ record, governed, runs, catalogues })];
+      return [carveOutAnsweredOf({ ...request, record })];
     case "authorised-location":
-      return [locationAnsweredOf({ record, governed, catalogues })];
+      return [locationAnsweredOf({ ...request, record })];
     case "clause-wide-carve-out":
       return [];
   }
@@ -223,12 +233,16 @@ const answeredOf = (request: {
 export const recordAnswersOf = (
   request: RecordAnswersRequest,
 ): Result<readonly RecordAnswered[], OracleFailure> => {
+  const clauseChecks = createClauseChecks({
+    catalogues: request.catalogues.map(({ catalogue }) => catalogue),
+  });
   const answered = request.records.flatMap((record) =>
     answeredOf({
       record,
       governed: request.governed,
       runs: request.runs,
       catalogues: request.catalogues,
+      clauseChecks,
     }),
   );
   const failed = answered.find((each) => each.outcome === "failed");

@@ -1,42 +1,50 @@
 import type { ClauseAddress } from "../rule-set/clause-address-types.ts";
 import { clauseAddressText } from "../rule-set/clause-address.ts";
-import { catalogueOf, type RuleSetCatalogue } from "../settings/check-choices.ts";
-import { checksOf } from "./check-address.ts";
-import type { Check } from "./symptom-catalogue.ts";
+import { checkAddressOf } from "./check-address.ts";
+import type { Check, CheckContent } from "./symptom-catalogue.ts";
 
-export const checksOfClause = (request: {
-  readonly catalogues: readonly RuleSetCatalogue[];
-  readonly clause: ClauseAddress;
-}): readonly Check[] => {
-  const catalogue = catalogueOf({
-    catalogues: request.catalogues,
-    ruleSet: request.clause.ruleSet,
-  });
-  return catalogue === undefined ? [] : checksOf({ catalogue, clause: request.clause });
-};
+export type ClauseChecks<Each extends CheckContent = Check> = ReadonlyMap<string, readonly Each[]>;
 
-export type ClauseChecks = ReadonlyMap<string, readonly Check[]>;
-
-export const createClauseChecks = (request: {
-  readonly catalogues: readonly Pick<RuleSetCatalogue, "catalogue">[];
-}): ClauseChecks =>
+export const createClauseChecks = <Each extends CheckContent>(request: {
+  readonly catalogues: readonly { readonly checks: readonly Each[] }[];
+}): ClauseChecks<Each> =>
   new Map(
-    request.catalogues.flatMap(({ catalogue }) =>
-      catalogue.checks.flatMap((check): readonly (readonly [string, readonly Check[]])[] =>
-        check.clause === undefined
-          ? []
-          : [
-              [
-                clauseAddressText({ address: check.clause }),
-                checksOf({ catalogue, clause: check.clause }),
-              ],
-            ],
+    [
+      ...Map.groupBy(
+        request.catalogues.flatMap(({ checks }) =>
+          checks.flatMap((check) =>
+            check.clause === undefined
+              ? []
+              : [{ check, address: clauseAddressText({ address: check.clause }) }],
+          ),
+        ),
+        ({ address }) => address,
       ),
-    ),
+    ].map(([address, held]) => [address, held.map(({ check }) => check)]),
   );
 
-export const mapClauseToChecks = (request: {
+export const mapClauseToChecks = <Each extends CheckContent>(request: {
+  readonly clauseChecks: ClauseChecks<Each>;
+  readonly clause: ClauseAddress;
+}): readonly Each[] =>
+  request.clauseChecks.get(clauseAddressText({ address: request.clause })) ?? [];
+
+export type NamedCheck =
+  | { readonly named: "unnamed" }
+  | { readonly named: "check"; readonly check: Check }
+  | { readonly named: "not-of-the-clause"; readonly address: string };
+
+export const checkNamedAt = (request: {
   readonly clauseChecks: ClauseChecks;
   readonly clause: ClauseAddress;
-}): readonly Check[] =>
-  request.clauseChecks.get(clauseAddressText({ address: request.clause })) ?? [];
+  readonly address: string | undefined;
+}): NamedCheck => {
+  const { address } = request;
+  if (address === undefined) {
+    return { named: "unnamed" };
+  }
+  const check = mapClauseToChecks(request).find(
+    (each) => checkAddressOf({ check: each }) === address,
+  );
+  return check === undefined ? { named: "not-of-the-clause", address } : { named: "check", check };
+};
