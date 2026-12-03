@@ -17,11 +17,14 @@ import { upgradeRuleSetCataloguesOf } from "../infrastructure/content-files/symp
 import { recordsOnDiskOf } from "../infrastructure/discipline-exceptions-folder/version-one-records-on-disk.ts";
 import { readRunSettings } from "../infrastructure/disciplines-file/consumer-selection.ts";
 import { versionOneReadOf } from "../infrastructure/disciplines-file/version-one-reading.ts";
-import { createImportsRewriterOf } from "../infrastructure/engines/protocol/upgrade/load-imports-rewriter.ts";
+import { defaultTypeScriptPeers } from "../infrastructure/engines/walker/runner/toolchain/typescript-toolchain.ts";
+import { installFormOf } from "../infrastructure/node/modules/install-layout.ts";
+import { createPathPort } from "../infrastructure/node/path-port.ts";
 import {
   ALREADY_ON_VERSION_TWO,
   upgradeSuccessOutcomeOf,
 } from "../infrastructure/printed-report/upgrade/upgrade-success-text.ts";
+import { createImportsRewriterOf } from "../infrastructure/upgrade/team-layout/imports-rewriter.ts";
 import { versionOneTeamLayoutsOf } from "../infrastructure/upgrade/team-layout/version-one-team-layout.ts";
 import type { FoundTreeReach } from "../operations/upgrade/record-commands.ts";
 import {
@@ -144,10 +147,13 @@ const upgradeInputOf = (
       }),
     itemTextOf: itemTextFrom,
     importsRewriterOf: createImportsRewriterOf({
-      modules: ports.modules,
-      path,
-      installRoot: located.installRoot,
-      moduleExtension: moduleExtensionOf({ moduleUrl: command.moduleUrl }),
+      peers: defaultTypeScriptPeers({
+        installRoot: located.installRoot,
+        installForm: installFormOf({
+          moduleExtension: moduleExtensionOf({ moduleUrl: command.moduleUrl }),
+        }),
+      }),
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
     }),
     recordsOnDiskOf: ({ repoRoot }) =>
       recordsOnDiskOf({ repoRoot, fileText, directory: ports.directory }),
