@@ -31,7 +31,7 @@ const BUNDLER_PORT = /^delivery\/packaging\/building\/esbuild-bundler-port\.ts$/
 const TYPESCRIPT_PARSE =
   /^src\/infrastructure\/engines\/walker\/runner\/toolchain\/typescript-parse\.ts$/;
 
-const JSONC_PARSE = /^src\/infrastructure\/engines\/walker\/runner\/pieces\/jsonc-parse\.ts$/;
+const JSONC_PARSE = /^src\/infrastructure\/content-files\/jsonc-parse\.ts$/;
 
 const ESLINT_TOOLCHAIN =
   /^src\/infrastructure\/engines\/eslint\/runner\/toolchain\/eslint-toolchain\.ts$/;
@@ -86,6 +86,7 @@ export const VENDOR_BOUNDARIES: readonly ImportBoundary[] = [
       PROBE_AUDIT_PIECE,
       PROBE_ESLINT_PIECE,
       OXLINT_NAMING_PLUGIN,
+      JSONC_PARSE,
     ],
     allowed: [RELATIVE_IMPORT, ZOD_IMPORT],
   },
@@ -114,7 +115,6 @@ export const VENDOR_BOUNDARIES: readonly ImportBoundary[] = [
       /^src\/infrastructure\/engines\/eslint\/runner\/projection\/projection-pair\//,
       /^src\/infrastructure\/engines\/eslint\/runner\/toolchain\/eslint-9\/eslint-9-engine\.ts$/,
       TYPESCRIPT_PARSE,
-      JSONC_PARSE,
       ESLINT_INSTANCE,
       ESLINT_TOOLCHAIN,
       INLINE_CONFIG_PARSER,

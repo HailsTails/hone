@@ -18,6 +18,8 @@ import { recordsOnDiskOf } from "../infrastructure/discipline-exceptions-folder/
 import { readRunSettings } from "../infrastructure/disciplines-file/consumer-selection.ts";
 import { versionOneReadOf } from "../infrastructure/disciplines-file/version-one-reading.ts";
 import { createImportSpecifierSitesLoader } from "../infrastructure/engines/protocol/syntax/load-import-specifier-sites.ts";
+import { excludeEntriesEditor } from "../infrastructure/hone-config-file/exclude-entries-editor.ts";
+import { createSettingsText } from "../infrastructure/hone-config-file/settings-text.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
 import {
   ALREADY_ON_VERSION_TWO,
@@ -160,6 +162,8 @@ const upgradeInputOf = (
     proofRunsOf,
     proofOf: upgradeProof,
     foundTreeReach: (changes) => createFoundTreeReach({ ...request, ...changes }),
+    settingsText: createSettingsText({ fileText, path, repoRoot: located.repoRoot }),
+    excludeEntriesEditor,
     pointers: request.pointers,
   };
 };

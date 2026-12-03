@@ -413,9 +413,10 @@ const stagesGiving = (request: Partial<VersionTwoStages>): VersionTwoStages => (
     .fn<VersionTwoStages["settings"]>()
     .mockReturnValue({ outcome: "ok", value: SETTINGS }),
   records: vi.fn<VersionTwoStages["records"]>().mockReturnValue({ outcome: "ok", value: RECORDS }),
-  tree: vi
-    .fn<VersionTwoStages["tree"]>()
-    .mockReturnValue({ outcome: "ok", value: { tracked: [FILE_A], declaredConfigRoots: [] } }),
+  tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
+    outcome: "ok",
+    value: { tree: { tracked: [FILE_A], declaredConfigRoots: [] }, unmatchedExcludes: [] },
+  }),
   engines: vi
     .fn<VersionTwoStages["engines"]>()
     .mockResolvedValue({ outcome: "ok", value: [CLEAN_RUN] }),

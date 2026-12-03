@@ -20,7 +20,7 @@ The audit runner is Hone's standalone mechanism for checks that read a project's
 - `observe-walker-file.ts` offers one file to every prepared piece, parses it once if any piece asks for syntax, walks it, and collects the hits.
 - `create-walker-runner.ts` builds the runner from its ports: file text, module loading, paths and parsing.
 - `typescript-parse.ts` binds the parse port to TypeScript. It parses with parent pointers set, so a piece can walk a node's ancestors through `node.parent`.
-- `jsonc-parse.ts` parses JSON with comments for Hone's own pieces, such as the one that reads `tsconfig.json`. It is not one of the package's public entries. A team's piece reads such a file with TypeScript's own parser on the syntax API `prepare` hands it, `syntaxApi.parseConfigFileTextToJson(file, text)`, which returns the parsed value as `config` and sets `error` when it cannot parse the text.
+- Hone's own pieces parse JSON with comments, such as `tsconfig.json`, through `src/infrastructure/content-files/jsonc-parse.ts`, which is not one of the package's public entries. A team's piece reads such a file with TypeScript's own parser on the syntax API `prepare` hands it, `syntaxApi.parseConfigFileTextToJson(file, text)`, which returns the parsed value as `config` and sets `error` when it cannot parse the text.
 - `runner.ts` is the runner core loads, wired to the default ports.
 - `piece-type-packages.json` lists the packages a piece may import types from. It is not the runtime list above.
 

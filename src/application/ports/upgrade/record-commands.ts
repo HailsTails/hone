@@ -1,5 +1,5 @@
 import type { DebtOutcome } from "../../../domain/records/debt/debt-effects.ts";
-import type { PrunableDebt } from "../../../domain/records/debt/prunable-debt.ts";
+import type { PruneOutcome } from "../../../domain/records/debt/prune-outcome.ts";
 import type { PlacedRecord } from "../../../domain/records/hone-records/hone-record.ts";
 import type { RunLoadFailure } from "../../../domain/report/run-load-failure.ts";
 import type { RunUnmeasured } from "../../../domain/report/run-report.ts";
@@ -32,5 +32,5 @@ export type RecordCommands = {
   readonly project: RecordCommand<RecordCommandChanges>;
   readonly removeCarried: RecordCommand<RecordCommandDone<readonly PlacedRecord[]>>;
   readonly recordDebt: RecordCommand<RecordCommandDone<readonly DebtOutcome[]>>;
-  readonly pruneDebt: RecordCommand<RecordCommandDone<readonly PrunableDebt[]>>;
+  readonly pruneDebt: RecordCommand<RecordCommandDone<PruneOutcome>>;
 };

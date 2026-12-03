@@ -245,7 +245,7 @@ const checkOf = (request: { readonly eslint: ModuleLoad; readonly settings: stri
       ...stages,
       tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
         outcome: "ok",
-        value: { tracked: TRACKED, declaredConfigRoots: [] },
+        value: { tree: { tracked: TRACKED, declaredConfigRoots: [] }, unmatchedExcludes: [] },
       }),
     },
     arguments: { reportOutput: undefined, forfeiture: undefined },

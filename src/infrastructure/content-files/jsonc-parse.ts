@@ -1,6 +1,6 @@
 import { type Node, parse, type ParseError, parseTree } from "jsonc-parser";
 
-import type { Result } from "../../../../../domain/result.ts";
+import type { Result } from "../../domain/result.ts";
 
 export type JsoncParsePort<Value> = {
   readonly parse: (request: {

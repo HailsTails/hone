@@ -33,7 +33,9 @@ export const prunableDebtOf = (request: {
   [
     ...reasoned({ placed: request.report.paid.map((paid) => paid.debt), reason: "paid" }),
     ...request.report.stale.flatMap((stale) =>
-      reasoned({ placed: [stale.placed], reason: stale.reason }),
+      stale.kind === "record"
+        ? reasoned({ placed: [stale.record.placed], reason: stale.record.reason })
+        : [],
     ),
     ...reasoned({ placed: request.report.forfeited, reason: "forfeited" }),
   ].toSorted((left, right) => placeOrder({ left, right }));

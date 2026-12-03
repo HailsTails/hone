@@ -528,9 +528,10 @@ const VERSION_ONE_REPOSITORY: Pick<
     recordDebt: vi
       .fn<RecordCommands["recordDebt"]>()
       .mockResolvedValue({ outcome: "ok", value: { changes: NOTHING_CHANGED, done: [] } }),
-    pruneDebt: vi
-      .fn<RecordCommands["pruneDebt"]>()
-      .mockResolvedValue({ outcome: "ok", value: { changes: NOTHING_CHANGED, done: [] } }),
+    pruneDebt: vi.fn<RecordCommands["pruneDebt"]>().mockResolvedValue({
+      outcome: "ok",
+      value: { changes: NOTHING_CHANGED, done: { debts: [], excludes: [] } },
+    }),
   },
 };
 
@@ -1155,7 +1156,7 @@ describe("upgradeProof", () => {
     const versionTwo = vi.fn<ProofRuns["versionTwo"]>().mockResolvedValue(AFTER_RUN);
     const pruneDebt = vi.fn<RecordCommands["pruneDebt"]>().mockResolvedValue({
       outcome: "ok",
-      value: { changes: { write: [], remove: [] }, done: [PRUNED_DEBT] },
+      value: { changes: { write: [], remove: [] }, done: { debts: [PRUNED_DEBT], excludes: [] } },
     });
 
     const proven = await upgradeProof({

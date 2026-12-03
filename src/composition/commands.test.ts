@@ -656,9 +656,10 @@ const stagesGiving = (request: Partial<VersionTwoStages>): VersionTwoStages => (
   records: vi
     .fn<VersionTwoStages["records"]>()
     .mockReturnValue({ outcome: "ok", value: NO_RECORDS }),
-  tree: vi
-    .fn<VersionTwoStages["tree"]>()
-    .mockReturnValue({ outcome: "ok", value: { tracked: [FILE_A], declaredConfigRoots: [] } }),
+  tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
+    outcome: "ok",
+    value: { tree: { tracked: [FILE_A], declaredConfigRoots: [] }, unmatchedExcludes: [] },
+  }),
   engines: vi
     .fn<VersionTwoStages["engines"]>()
     .mockResolvedValue({ outcome: "ok", value: [runOf({ hits: [CAST] })] }),
@@ -1192,9 +1193,10 @@ describe("versionTwoPruneDebtCommandOf", () => {
         records: vi
           .fn<VersionTwoStages["records"]>()
           .mockReturnValue({ outcome: "ok", value: { ...NO_RECORDS, records: [HELD_DEBT] } }),
-        tree: vi
-          .fn<VersionTwoStages["tree"]>()
-          .mockReturnValue({ outcome: "ok", value: { tracked: [], declaredConfigRoots: [] } }),
+        tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
+          outcome: "ok",
+          value: { tree: { tracked: [], declaredConfigRoots: [] }, unmatchedExcludes: [] },
+        }),
         engines: vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({
           outcome: "ok",
           value: [
@@ -1241,9 +1243,10 @@ describe("versionTwoPruneDebtCommandOf", () => {
         records: vi
           .fn<VersionTwoStages["records"]>()
           .mockReturnValue({ outcome: "ok", value: { ...NO_RECORDS, records: [HELD_DEBT] } }),
-        tree: vi
-          .fn<VersionTwoStages["tree"]>()
-          .mockReturnValue({ outcome: "ok", value: { tracked: [], declaredConfigRoots: [] } }),
+        tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
+          outcome: "ok",
+          value: { tree: { tracked: [], declaredConfigRoots: [] }, unmatchedExcludes: [] },
+        }),
         engines: vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({
           outcome: "ok",
           value: [
@@ -1298,6 +1301,40 @@ describe("versionTwoPruneDebtCommandOf", () => {
     expect(stages.touched).toHaveBeenCalledWith(
       expect.objectContaining({ scope: { baseScope: "merge-base", measuring: "when-debt-held" } }),
     );
+  });
+
+  it("removes each exclude entry that matches no tracked file from the settings file, printing each entry removed", async () => {
+    const stages = stagesGiving({
+      tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
+        outcome: "ok",
+        value: {
+          tree: { tracked: [FILE_A], declaredConfigRoots: [] },
+          unmatchedExcludes: [repoPathOf("dist")],
+        },
+      }),
+    });
+
+    const ran = await ranWith({
+      handler: versionTwoPruneDebtCommandOf,
+      arguments: ["--repo", "/repo"],
+      stages,
+      held: recordsFolderPorts({
+        exists: "absent",
+        folders: [],
+        files: [],
+        text: '{ "version": 2, "exclude": ["dist", "src/vendored"] }',
+      }),
+    });
+
+    expect({ writes: ran.writes, exits: ran.exits, written: ran.written }).toEqual({
+      writes: [
+        [{ text: "hone.config.json exclude dist removed: stale, it matches no tracked file\n" }],
+      ],
+      exits: [[{ code: 0 }]],
+      written: [
+        [{ path: "/repo/hone.config.json", text: '{ "version": 2, "exclude": ["src/vendored"] }' }],
+      ],
+    });
   });
 
   it("prints the load failure line and exits 2 when a stage fails", async () => {

@@ -1,7 +1,7 @@
 import type { LoadFailure } from "../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
-import type { CheckedTree } from "../../domain/repository/checked-tree.ts";
-import { exclusionOf } from "../../domain/repository/exclusion.ts";
+import type { CheckedTreeReading } from "../../domain/repository/checked-tree.ts";
+import { createUnmatchedExcludes, exclusionOf } from "../../domain/repository/exclusion.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";
 import type { FileTextPort } from "../ports/file-system/file-text-port.ts";
@@ -37,7 +37,7 @@ const trackedFolderOf = (request: {
     ? "tracked"
     : "untracked";
 
-export const checkedTreeOf = (request: TreeRequest): Result<CheckedTree, TreeFailure> => {
+export const checkedTreeOf = (request: TreeRequest): Result<CheckedTreeReading, TreeFailure> => {
   const listed = request.git.trackedPaths({ repoRoot: request.repoRoot });
   if (listed.outcome === "failed") {
     return {
@@ -54,6 +54,15 @@ export const checkedTreeOf = (request: TreeRequest): Result<CheckedTree, TreeFai
     (folder) => trackedFolderOf({ folder, tracked }) === "untracked",
   );
   return untracked === undefined
-    ? { outcome: "ok", value: { tracked, declaredConfigRoots: request.eslintConfigRoots } }
+    ? {
+        outcome: "ok",
+        value: {
+          tree: { tracked, declaredConfigRoots: request.eslintConfigRoots },
+          unmatchedExcludes: createUnmatchedExcludes({
+            excluded: request.excluded,
+            tracked: listed.value,
+          }),
+        },
+      }
     : { outcome: "failed", error: { kind: "config-root-untracked", root: untracked } };
 };

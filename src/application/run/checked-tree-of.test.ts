@@ -56,7 +56,10 @@ describe("checkedTreeOf", () => {
       treeOver({ tracked: [A, DIST_B, WEB_X], excluded: [DIST], roots: [PACKAGES_WEB] }),
     ).toEqual({
       outcome: "ok",
-      value: { tracked: [A, WEB_X], declaredConfigRoots: [PACKAGES_WEB] },
+      value: {
+        tree: { tracked: [A, WEB_X], declaredConfigRoots: [PACKAGES_WEB] },
+        unmatchedExcludes: [],
+      },
     });
   });
 
@@ -72,7 +75,10 @@ describe("checkedTreeOf", () => {
         excluded: [],
         eslintConfigRoots: [],
       }),
-    ).toEqual({ outcome: "ok", value: { tracked: [A], declaredConfigRoots: [] } });
+    ).toEqual({
+      outcome: "ok",
+      value: { tree: { tracked: [A], declaredConfigRoots: [] }, unmatchedExcludes: [] },
+    });
     expect(join.mock.calls).toEqual([[{ segments: [REPO, A] }]]);
     expect(exists.mock.calls).toEqual([[{ path: "/repo/src/a.ts" }]]);
   });
@@ -90,7 +96,30 @@ describe("checkedTreeOf", () => {
         excluded: [],
         eslintConfigRoots: [],
       }),
-    ).toEqual({ outcome: "ok", value: { tracked: [], declaredConfigRoots: [] } });
+    ).toEqual({
+      outcome: "ok",
+      value: { tree: { tracked: [], declaredConfigRoots: [] }, unmatchedExcludes: [] },
+    });
+  });
+
+  it("names each exclude entry that matches no file git tracks, even one whose files are not on disk", () => {
+    const absent: Pick<FileTextPort, "exists"> = {
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
+    };
+
+    const tree = checkedTreeOf({
+      git: trackedByGit({ tracked: [A, DIST_B] }),
+      fileText: absent,
+      path: POSIX,
+      repoRoot: REPO,
+      excluded: [DIST, PACKAGES_WEB],
+      eslintConfigRoots: [],
+    });
+
+    expect(tree).toEqual({
+      outcome: "ok",
+      value: { tree: { tracked: [], declaredConfigRoots: [] }, unmatchedExcludes: [PACKAGES_WEB] },
+    });
   });
 
   it("fails as a git failure when git cannot list the tracked files", () => {

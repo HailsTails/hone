@@ -9,7 +9,7 @@ import type { PieceFailure } from "../../../../../domain/runner/piece-failure-ty
 import {
   createDefaultJsoncParsePort,
   type JsoncParsePort,
-} from "../../runner/pieces/jsonc-parse.ts";
+} from "../../../../content-files/jsonc-parse.ts";
 import { folderScope } from "../../runner/pieces/source-scope.ts";
 import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 import type {

@@ -5,15 +5,16 @@ import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
 import { editionOf } from "../../../../../domain/rule-set/edition-of.ts";
 import type { Edition } from "../../../../../domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
+import type { JsoncParsePort } from "../../../../content-files/jsonc-parse.ts";
+import { createDefaultJsoncParsePort } from "../../../../content-files/jsonc-parse.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
-import type { JsoncParsePort } from "../../runner/pieces/jsonc-parse.ts";
-import { createDefaultJsoncParsePort } from "../../runner/pieces/jsonc-parse.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
 import type {
-  PreparedWalkerCheck,
   WalkerFile,
+  WalkerPiece,
   WalkerRepository,
 } from "../../runner/pieces/walker-piece.ts";
+import type { SyntaxApi } from "../../runner/toolchain/typescript-parse.ts";
 import {
   defaultTypeScriptPeers,
   loadParsePort,
@@ -33,16 +34,9 @@ const loadedParsePort = await loadParsePort({
     installForm: "source",
   }),
 });
-assert(loadedParsePort.outcome === "ok", "the typescript line loads from the development install");
-assert(
-  /^6\./.test(loadedParsePort.value.syntaxApi.version),
-  `the typescript line runs TypeScript ${loadedParsePort.value.syntaxApi.version}`,
-);
-const defaultParsePort = loadedParsePort.value;
 
 const FILE = repoPathOf("tsconfig.json");
 const SOURCE = '{"compilerOptions":{"strict":true}}';
-const SYNTAX_API = defaultParsePort.syntaxApi;
 const STRICT: CheckAddressText = "strictness-weakened#strict";
 const UNCHECKED: CheckAddressText = "strictness-weakened#no-unchecked-indexed-access";
 const EXACT: CheckAddressText = "strictness-weakened#exact-optional-property-types";
@@ -137,40 +131,43 @@ const UNRESOLVING: CompilerOptionsResolutionOf = () => ({
 const prepareCheck = (request: {
   readonly jsonc: JsoncParsePort<unknown>;
   readonly bindings: readonly CheckBinding[];
-  readonly file?: WalkerFile["file"];
-  readonly resolutionOf?: CompilerOptionsResolutionOf;
-}): PreparedWalkerCheck => {
+  readonly file: WalkerFile["file"];
+  readonly resolutionOf: CompilerOptionsResolutionOf;
+  readonly syntaxApi: SyntaxApi;
+}): ReturnType<WalkerPiece["prepare"]> => {
   const repository: WalkerRepository = {
-    files: [request.file ?? FILE],
+    files: [request.file],
     exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
     disk: EMPTY_DISK,
     testFiles: { suffixes: ["test", "spec"], folders: [] },
   };
-  const prepared = createCompilerOverridesCheck({
+  return createCompilerOverridesCheck({
     jsonc: request.jsonc,
-    resolutionOf: request.resolutionOf ?? UNRESOLVING,
+    resolutionOf: request.resolutionOf,
   }).prepare({
     bindings: request.bindings,
     repository,
-    syntaxApi: SYNTAX_API,
+    syntaxApi: request.syntaxApi,
   });
-  assert(prepared.outcome === "ok");
-  return prepared.value;
 };
 
+describe("the syntax API these cases run over", () => {
+  it("is the TypeScript 6 line from the development install", () => {
+    assert(loadedParsePort.outcome === "ok");
+
+    expect(loadedParsePort.value.syntaxApi.version).toMatch(/^6\./);
+  });
+});
+
 describe("CD3 existing explicit compiler overrides", () => {
-  it("returns every selected explicit flag in legacy policy order with one read and parse", () => {
+  it("returns the selected flags in legacy policy order, not in binding or source order", () => {
     const source =
-      '{"compilerOptions":{"useUnknownInCatchVariables":false,"noPropertyAccessFromIndexSignature":true,"noFallthroughCasesInSwitch":false,"noImplicitOverride":true,"exactOptionalPropertyTypes":false,"noUncheckedIndexedAccess":false,"strict":true}}';
+      '{"compilerOptions":{"useUnknownInCatchVariables":false,"noUncheckedIndexedAccess":false,"strict":true}}';
     const parse = vi.fn<JsoncParsePort<unknown>["parse"]>().mockReturnValue({
       outcome: "ok",
       value: {
         compilerOptions: {
           useUnknownInCatchVariables: false,
-          noPropertyAccessFromIndexSignature: true,
-          noFallthroughCasesInSwitch: false,
-          noImplicitOverride: true,
-          exactOptionalPropertyTypes: false,
           noUncheckedIndexedAccess: false,
           strict: true,
         },
@@ -179,20 +176,19 @@ describe("CD3 existing explicit compiler overrides", () => {
     const readText = vi
       .fn<WalkerFile["readText"]>()
       .mockReturnValue({ outcome: "ok", value: source });
+    assert(loadedParsePort.outcome === "ok");
     const prepared = prepareCheck({
       jsonc: { parse },
-      bindings: [
-        CATCH_CLAUSE,
-        PROPERTY_CLAUSE,
-        FALLTHROUGH_CLAUSE,
-        OVERRIDE_CLAUSE,
-        EXACT_CLAUSE,
-        UNCHECKED_CLAUSE,
-        STRICT_CLAUSE,
-      ],
+      bindings: [CATCH_CLAUSE, UNCHECKED_CLAUSE, STRICT_CLAUSE],
+      file: FILE,
+      resolutionOf: UNRESOLVING,
+      syntaxApi: loadedParsePort.value.syntaxApi,
     });
+    assert(prepared.outcome === "ok");
 
-    expect(prepared.prepareFile({ file: FILE, readText })).toEqual({
+    const observed = prepared.value.prepareFile({ file: FILE, readText });
+
+    expect(observed).toEqual({
       outcome: "ok",
       value: {
         kind: "complete",
@@ -208,26 +204,6 @@ describe("CD3 existing explicit compiler overrides", () => {
             snippet: "compilerOptions.noUncheckedIndexedAccess = false",
           },
           {
-            check: EXACT,
-            anchor: { line: 1, column: 0 },
-            snippet: "compilerOptions.exactOptionalPropertyTypes = false",
-          },
-          {
-            check: OVERRIDE,
-            anchor: { line: 1, column: 0 },
-            snippet: "compilerOptions.noImplicitOverride = true",
-          },
-          {
-            check: FALLTHROUGH,
-            anchor: { line: 1, column: 0 },
-            snippet: "compilerOptions.noFallthroughCasesInSwitch = false",
-          },
-          {
-            check: PROPERTY,
-            anchor: { line: 1, column: 0 },
-            snippet: "compilerOptions.noPropertyAccessFromIndexSignature = true",
-          },
-          {
             check: CATCH,
             anchor: { line: 1, column: 0 },
             snippet: "compilerOptions.useUnknownInCatchVariables = false",
@@ -235,9 +211,33 @@ describe("CD3 existing explicit compiler overrides", () => {
         ],
       },
     });
+  });
+
+  it("reads and parses the config once for every binding, and finishes with nothing left", () => {
+    const source = '{"compilerOptions":{}}';
+    const parse = vi
+      .fn<JsoncParsePort<unknown>["parse"]>()
+      .mockReturnValue({ outcome: "ok", value: { compilerOptions: {} } });
+    const readText = vi
+      .fn<WalkerFile["readText"]>()
+      .mockReturnValue({ outcome: "ok", value: source });
+    assert(loadedParsePort.outcome === "ok");
+    const prepared = prepareCheck({
+      jsonc: { parse },
+      bindings: CLAUSES,
+      file: FILE,
+      resolutionOf: UNRESOLVING,
+      syntaxApi: loadedParsePort.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+
+    const observed = prepared.value.prepareFile({ file: FILE, readText });
+    const finished = prepared.value.finish();
+
+    expect(observed).toEqual({ outcome: "ok", value: { kind: "complete", hits: [] } });
     expect(readText).toHaveBeenCalledExactlyOnceWith();
     expect(parse).toHaveBeenCalledExactlyOnceWith({ source });
-    expect(prepared.finish()).toEqual({ outcome: "ok", value: [] });
+    expect(finished).toEqual({ outcome: "ok", value: [] });
   });
 
   it("ignores an unselected present flag and a selected absent flag without evaluating inheritance", () => {
@@ -251,12 +251,17 @@ describe("CD3 existing explicit compiler overrides", () => {
     const readText = vi
       .fn<WalkerFile["readText"]>()
       .mockReturnValue({ outcome: "ok", value: SOURCE });
+    assert(loadedParsePort.outcome === "ok");
     const prepared = prepareCheck({
       jsonc: { parse },
       bindings: [STRICT_CLAUSE, UNCHECKED_CLAUSE],
+      file: FILE,
+      resolutionOf: UNRESOLVING,
+      syntaxApi: loadedParsePort.value.syntaxApi,
     });
+    assert(prepared.outcome === "ok");
 
-    expect(prepared.prepareFile({ file: FILE, readText })).toEqual({
+    expect(prepared.value.prepareFile({ file: FILE, readText })).toEqual({
       outcome: "ok",
       value: {
         kind: "complete",
@@ -289,9 +294,17 @@ describe("CD3 existing explicit compiler overrides", () => {
     const readText = vi
       .fn<WalkerFile["readText"]>()
       .mockReturnValue({ outcome: "ok", value: SOURCE });
-    const prepared = prepareCheck({ jsonc: { parse }, bindings: CLAUSES });
+    assert(loadedParsePort.outcome === "ok");
+    const prepared = prepareCheck({
+      jsonc: { parse },
+      bindings: CLAUSES,
+      file: FILE,
+      resolutionOf: UNRESOLVING,
+      syntaxApi: loadedParsePort.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
 
-    expect(prepared.prepareFile({ file: FILE, readText })).toEqual({
+    expect(prepared.value.prepareFile({ file: FILE, readText })).toEqual({
       outcome: "ok",
       value: {
         kind: "complete",
@@ -341,9 +354,17 @@ describe("CD3 existing explicit compiler overrides", () => {
     const readText = vi
       .fn<WalkerFile["readText"]>()
       .mockReturnValue({ outcome: "ok", value: SOURCE });
-    const prepared = prepareCheck({ jsonc: { parse }, bindings: CLAUSES });
+    assert(loadedParsePort.outcome === "ok");
+    const prepared = prepareCheck({
+      jsonc: { parse },
+      bindings: CLAUSES,
+      file: FILE,
+      resolutionOf: UNRESOLVING,
+      syntaxApi: loadedParsePort.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
 
-    expect(prepared.prepareFile({ file: FILE, readText })).toEqual({
+    expect(prepared.value.prepareFile({ file: FILE, readText })).toEqual({
       outcome: "ok",
       value: { kind: "complete", hits: [] },
     });
@@ -361,9 +382,17 @@ describe("CD3 existing explicit compiler overrides", () => {
       error: { kind: "file-unreadable", file: FILE, detail: "fixture read refused" },
     });
     const parse = vi.fn<JsoncParsePort<unknown>["parse"]>();
-    const prepared = prepareCheck({ jsonc: { parse }, bindings: CLAUSES });
+    assert(loadedParsePort.outcome === "ok");
+    const prepared = prepareCheck({
+      jsonc: { parse },
+      bindings: CLAUSES,
+      file: FILE,
+      resolutionOf: UNRESOLVING,
+      syntaxApi: loadedParsePort.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
 
-    expect(prepared.prepareFile({ file: FILE, readText })).toEqual(failure);
+    expect(prepared.value.prepareFile({ file: FILE, readText })).toEqual(failure);
     expect(readText).toHaveBeenCalledExactlyOnceWith();
     expect(parse).not.toHaveBeenCalled();
   });
@@ -376,9 +405,17 @@ describe("CD3 existing explicit compiler overrides", () => {
     const readText = vi
       .fn<WalkerFile["readText"]>()
       .mockReturnValue({ outcome: "ok", value: SOURCE });
-    const prepared = prepareCheck({ jsonc: { parse }, bindings: CLAUSES });
+    assert(loadedParsePort.outcome === "ok");
+    const prepared = prepareCheck({
+      jsonc: { parse },
+      bindings: CLAUSES,
+      file: FILE,
+      resolutionOf: UNRESOLVING,
+      syntaxApi: loadedParsePort.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
 
-    expect(prepared.prepareFile({ file: FILE, readText })).toEqual({
+    expect(prepared.value.prepareFile({ file: FILE, readText })).toEqual({
       outcome: "failed",
       error: {
         kind: "file-unparseable",
@@ -403,9 +440,17 @@ describe("CD3 existing explicit compiler overrides", () => {
     const readText = vi
       .fn<WalkerFile["readText"]>()
       .mockReturnValue({ outcome: "ok", value: SOURCE });
-    const prepared = prepareCheck({ jsonc: { parse }, bindings: CLAUSES });
+    assert(loadedParsePort.outcome === "ok");
+    const prepared = prepareCheck({
+      jsonc: { parse },
+      bindings: CLAUSES,
+      file: FILE,
+      resolutionOf: UNRESOLVING,
+      syntaxApi: loadedParsePort.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
 
-    expect(prepared.prepareFile({ file: FILE, readText })).toEqual({
+    expect(prepared.value.prepareFile({ file: FILE, readText })).toEqual({
       outcome: "failed",
       error: { kind: "file-unparseable", file: FILE, detail: expect.stringMatching(/\S/) },
     });
@@ -425,9 +470,17 @@ describe("CD3 existing explicit compiler overrides", () => {
     const readText = vi
       .fn<WalkerFile["readText"]>()
       .mockReturnValue({ outcome: "ok", value: SOURCE });
-    const prepared = prepareCheck({ jsonc: { parse }, bindings: CLAUSES, file });
+    assert(loadedParsePort.outcome === "ok");
+    const prepared = prepareCheck({
+      jsonc: { parse },
+      bindings: CLAUSES,
+      file,
+      resolutionOf: UNRESOLVING,
+      syntaxApi: loadedParsePort.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
 
-    expect(prepared.prepareFile({ file, readText })).toEqual({
+    expect(prepared.value.prepareFile({ file, readText })).toEqual({
       outcome: "ok",
       value: { kind: "complete", hits: [] },
     });
@@ -445,9 +498,17 @@ describe("CD3 existing explicit compiler overrides", () => {
     const file = repoPathSchema.parse(fileName);
     const parse = vi.fn<JsoncParsePort<unknown>["parse"]>();
     const readText = vi.fn<WalkerFile["readText"]>();
-    const prepared = prepareCheck({ jsonc: { parse }, bindings: CLAUSES, file });
+    assert(loadedParsePort.outcome === "ok");
+    const prepared = prepareCheck({
+      jsonc: { parse },
+      bindings: CLAUSES,
+      file,
+      resolutionOf: UNRESOLVING,
+      syntaxApi: loadedParsePort.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
 
-    expect(prepared.prepareFile({ file, readText })).toEqual({
+    expect(prepared.value.prepareFile({ file, readText })).toEqual({
       outcome: "ok",
       value: { kind: "skipped" },
     });
@@ -529,9 +590,17 @@ describe("CD3 in either edition", () => {
       const { resolve, resolutionOf } = resolvingTo({
         resolved: { kind: "resolved", effective: ALL_ON, bases: [] },
       });
-      const prepared = prepareCheck({ jsonc: JSONC, bindings, resolutionOf });
+      assert(loadedParsePort.outcome === "ok");
+      const prepared = prepareCheck({
+        jsonc: JSONC,
+        bindings,
+        resolutionOf,
+        file: FILE,
+        syntaxApi: loadedParsePort.value.syntaxApi,
+      });
+      assert(prepared.outcome === "ok");
 
-      expect(prepared.prepareFile(fileWith({ source: EVERY_OPTION_SOURCE }))).toEqual({
+      expect(prepared.value.prepareFile(fileWith({ source: EVERY_OPTION_SOURCE }))).toEqual({
         outcome: "ok",
         value: {
           kind: "complete",
@@ -585,10 +654,18 @@ describe("CD3 in either edition", () => {
         resolved: { kind: "resolved", effective: ALL_OFF, bases: [] },
       });
       const file = repoPathOf("tsconfig.base.json");
-      const prepared = prepareCheck({ jsonc: JSONC, bindings, file, resolutionOf });
+      assert(loadedParsePort.outcome === "ok");
+      const prepared = prepareCheck({
+        jsonc: JSONC,
+        bindings,
+        file,
+        resolutionOf,
+        syntaxApi: loadedParsePort.value.syntaxApi,
+      });
+      assert(prepared.outcome === "ok");
 
       expect(
-        prepared.prepareFile({ file, readText: () => ({ outcome: "ok", value: "{}" }) }),
+        prepared.value.prepareFile({ file, readText: () => ({ outcome: "ok", value: "{}" }) }),
       ).toEqual({ outcome: "ok", value: { kind: "skipped" } });
       expect(resolve).not.toHaveBeenCalled();
     },
@@ -604,9 +681,17 @@ describe("CD3 edition 1", () => {
         bases: [{ file: "tsconfig.base.json", settings: ALL_OFF }],
       },
     });
-    const prepared = prepareCheck({ jsonc: JSONC, bindings: CLAUSES, resolutionOf });
+    assert(loadedParsePort.outcome === "ok");
+    const prepared = prepareCheck({
+      jsonc: JSONC,
+      bindings: CLAUSES,
+      resolutionOf,
+      file: FILE,
+      syntaxApi: loadedParsePort.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
 
-    expect(prepared.prepareFile(fileWith({ source: EXTENDING_SOURCE }))).toEqual({
+    expect(prepared.value.prepareFile(fileWith({ source: EXTENDING_SOURCE }))).toEqual({
       outcome: "ok",
       value: { kind: "complete", hits: [] },
     });
@@ -623,9 +708,17 @@ describe("CD3 edition 2 judging the options a tsconfig.json resolves to", () => 
         bases: [{ file: "tsconfig.base.json", settings: ALL_ON }],
       },
     });
-    const prepared = prepareCheck({ jsonc: JSONC, bindings: SECOND_EDITION_CLAUSES, resolutionOf });
+    assert(loadedParsePort.outcome === "ok");
+    const prepared = prepareCheck({
+      jsonc: JSONC,
+      bindings: SECOND_EDITION_CLAUSES,
+      resolutionOf,
+      file: FILE,
+      syntaxApi: loadedParsePort.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
 
-    expect(prepared.prepareFile(fileWith({ source: EXTENDING_SOURCE }))).toEqual({
+    expect(prepared.value.prepareFile(fileWith({ source: EXTENDING_SOURCE }))).toEqual({
       outcome: "ok",
       value: { kind: "complete", hits: [] },
     });
@@ -635,12 +728,20 @@ describe("CD3 edition 2 judging the options a tsconfig.json resolves to", () => 
     const { resolve, resolutionOf } = resolvingTo({
       resolved: { kind: "resolved", effective: ALL_ON, bases: [] },
     });
-    const prepared = prepareCheck({ jsonc: JSONC, bindings: SECOND_EDITION_CLAUSES, resolutionOf });
+    assert(loadedParsePort.outcome === "ok");
+    const prepared = prepareCheck({
+      jsonc: JSONC,
+      bindings: SECOND_EDITION_CLAUSES,
+      resolutionOf,
+      file: FILE,
+      syntaxApi: loadedParsePort.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
 
-    prepared.prepareFile(fileWith({ source: EXTENDING_SOURCE }));
+    prepared.value.prepareFile(fileWith({ source: EXTENDING_SOURCE }));
 
     expect(resolutionOf).toHaveBeenCalledExactlyOnceWith({
-      syntaxApi: SYNTAX_API,
+      syntaxApi: loadedParsePort.value.syntaxApi,
       disk: EMPTY_DISK,
     });
     expect(resolve).toHaveBeenCalledExactlyOnceWith({ file: FILE });
@@ -657,13 +758,17 @@ describe("CD3 edition 2 judging the options a tsconfig.json resolves to", () => 
         ],
       },
     });
+    assert(loadedParsePort.outcome === "ok");
     const prepared = prepareCheck({
       jsonc: JSONC,
       bindings: [{ ...UNCHECKED_CLAUSE, edition: SECOND_EDITION }],
       resolutionOf,
+      file: FILE,
+      syntaxApi: loadedParsePort.value.syntaxApi,
     });
+    assert(prepared.outcome === "ok");
 
-    expect(prepared.prepareFile(fileWith({ source: EXTENDING_SOURCE }))).toEqual({
+    expect(prepared.value.prepareFile(fileWith({ source: EXTENDING_SOURCE }))).toEqual({
       outcome: "ok",
       value: {
         kind: "complete",
@@ -690,13 +795,17 @@ describe("CD3 edition 2 judging the options a tsconfig.json resolves to", () => 
         ],
       },
     });
+    assert(loadedParsePort.outcome === "ok");
     const prepared = prepareCheck({
       jsonc: JSONC,
       bindings: [{ ...EXACT_CLAUSE, edition: SECOND_EDITION }],
       resolutionOf,
+      file: FILE,
+      syntaxApi: loadedParsePort.value.syntaxApi,
     });
+    assert(prepared.outcome === "ok");
 
-    expect(prepared.prepareFile(fileWith({ source: EXTENDING_SOURCE }))).toEqual({
+    expect(prepared.value.prepareFile(fileWith({ source: EXTENDING_SOURCE }))).toEqual({
       outcome: "ok",
       value: {
         kind: "complete",
@@ -722,14 +831,20 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
         bases: [],
       },
     });
+    assert(loadedParsePort.outcome === "ok");
     const prepared = prepareCheck({
       jsonc: JSONC,
       bindings: [{ ...OVERRIDE_CLAUSE, edition: SECOND_EDITION }],
       resolutionOf,
+      file: FILE,
+      syntaxApi: loadedParsePort.value.syntaxApi,
     });
+    assert(prepared.outcome === "ok");
 
     expect(
-      prepared.prepareFile(fileWith({ source: '{ "compilerOptions": { "outDir": "dist" } }' })),
+      prepared.value.prepareFile(
+        fileWith({ source: '{ "compilerOptions": { "outDir": "dist" } }' }),
+      ),
     ).toEqual({
       outcome: "ok",
       value: {
@@ -753,13 +868,17 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
         bases: [{ file: "tsconfig.base.json", settings: { ...UNSET, strict: "off" } }],
       },
     });
+    assert(loadedParsePort.outcome === "ok");
     const prepared = prepareCheck({
       jsonc: JSONC,
       bindings: [{ ...CATCH_CLAUSE, edition: SECOND_EDITION }],
       resolutionOf,
+      file: FILE,
+      syntaxApi: loadedParsePort.value.syntaxApi,
     });
+    assert(prepared.outcome === "ok");
 
-    expect(prepared.prepareFile(fileWith({ source: EXTENDING_SOURCE }))).toEqual({
+    expect(prepared.value.prepareFile(fileWith({ source: EXTENDING_SOURCE }))).toEqual({
       outcome: "ok",
       value: {
         kind: "complete",
@@ -783,6 +902,7 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
         bases: [{ file: "tsconfig.base.json", settings: ALL_ON }],
       },
     });
+    assert(loadedParsePort.outcome === "ok");
     const prepared = prepareCheck({
       jsonc: JSONC,
       bindings: [
@@ -790,10 +910,13 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
         { ...CATCH_CLAUSE, edition: SECOND_EDITION },
       ],
       resolutionOf,
+      file: FILE,
+      syntaxApi: loadedParsePort.value.syntaxApi,
     });
+    assert(prepared.outcome === "ok");
 
     expect(
-      prepared.prepareFile(
+      prepared.value.prepareFile(
         fileWith({
           source: '{ "extends": "./tsconfig.base.json", "compilerOptions": { "strict": false } }',
         }),
@@ -823,6 +946,7 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
     const { resolutionOf } = resolvingTo({
       resolved: { kind: "unresolved", detail: "TS5083 Cannot read file 'missing.json'." },
     });
+    assert(loadedParsePort.outcome === "ok");
     const prepared = prepareCheck({
       jsonc: JSONC,
       bindings: [
@@ -830,10 +954,13 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
         { ...UNCHECKED_CLAUSE, edition: SECOND_EDITION },
       ],
       resolutionOf,
+      file: FILE,
+      syntaxApi: loadedParsePort.value.syntaxApi,
     });
+    assert(prepared.outcome === "ok");
 
     expect(
-      prepared.prepareFile(
+      prepared.value.prepareFile(
         fileWith({
           source: '{ "extends": "./missing.json", "compilerOptions": { "strict": true } }',
         }),
@@ -863,13 +990,17 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
     const { resolutionOf } = resolvingTo({
       resolved: { kind: "resolved", effective: ALL_OFF, bases: [] },
     });
+    assert(loadedParsePort.outcome === "ok");
     const prepared = prepareCheck({
       jsonc: JSONC,
       bindings: [STRICT_CLAUSE, { ...UNCHECKED_CLAUSE, edition: SECOND_EDITION }],
       resolutionOf,
+      file: FILE,
+      syntaxApi: loadedParsePort.value.syntaxApi,
     });
+    assert(prepared.outcome === "ok");
 
-    expect(prepared.prepareFile(fileWith({ source: '{ "compilerOptions": {} }' }))).toEqual({
+    expect(prepared.value.prepareFile(fileWith({ source: '{ "compilerOptions": {} }' }))).toEqual({
       outcome: "ok",
       value: {
         kind: "complete",
@@ -889,10 +1020,18 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
 describe("CD3 edition 2 over a tsconfig.json that compiles no files", () => {
   it("leaves the options of a solution-style tsconfig.json unjudged, since they apply to no file", () => {
     const { resolutionOf } = resolvingTo({ resolved: { kind: "compiles-nothing" } });
-    const prepared = prepareCheck({ jsonc: JSONC, bindings: SECOND_EDITION_CLAUSES, resolutionOf });
+    assert(loadedParsePort.outcome === "ok");
+    const prepared = prepareCheck({
+      jsonc: JSONC,
+      bindings: SECOND_EDITION_CLAUSES,
+      resolutionOf,
+      file: FILE,
+      syntaxApi: loadedParsePort.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
 
     expect(
-      prepared.prepareFile(
+      prepared.value.prepareFile(
         fileWith({ source: '{ "files": [], "references": [{ "path": "./tsconfig.app.json" }] }' }),
       ),
     ).toEqual({
@@ -903,10 +1042,18 @@ describe("CD3 edition 2 over a tsconfig.json that compiles no files", () => {
 
   it("still flags an option such a tsconfig.json sets itself, as edition 1 does", () => {
     const { resolutionOf } = resolvingTo({ resolved: { kind: "compiles-nothing" } });
-    const prepared = prepareCheck({ jsonc: JSONC, bindings: SECOND_EDITION_CLAUSES, resolutionOf });
+    assert(loadedParsePort.outcome === "ok");
+    const prepared = prepareCheck({
+      jsonc: JSONC,
+      bindings: SECOND_EDITION_CLAUSES,
+      resolutionOf,
+      file: FILE,
+      syntaxApi: loadedParsePort.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
 
     expect(
-      prepared.prepareFile(
+      prepared.value.prepareFile(
         fileWith({ source: '{ "files": [], "compilerOptions": { "strict": false } }' }),
       ),
     ).toEqual({

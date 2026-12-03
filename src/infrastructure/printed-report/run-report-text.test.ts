@@ -471,7 +471,7 @@ const EVERY_SECTION: RunReport = {
     },
   ],
   available: [CLOCK_CHECK],
-  stale: [{ placed: NOTED_LOCATION, reason: "credited-nothing" }],
+  stale: [{ kind: "record", record: { placed: NOTED_LOCATION, reason: "credited-nothing" } }],
   forfeited: [DEBT],
   unrecorded: [
     {
@@ -691,6 +691,17 @@ describe("renderRunReportText", () => {
         output: "verdict-only",
       }),
     ).toBe("verdict: pass (partial assessment)\n");
+  });
+
+  it("fails a run whose only entry is an exclude entry matching no tracked file, and says how to remove it", () => {
+    expect(
+      rendered({
+        report: { ...EMPTY_REPORT, stale: [{ kind: "exclude", exclude: repoPathOf("dist") }] },
+        output: "full",
+      }),
+    ).toBe(
+      "stale (1)\nhone.config.json exclude dist; it matches no tracked file, and a run reads only tracked files, so it has no effect: run node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop to remove it\nverdict: fail\n",
+    );
   });
 
   it("fails a run with a refused record and nothing else", () => {

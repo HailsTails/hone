@@ -1,5 +1,5 @@
+import { createDefaultJsoncParsePort } from "../../../../content-files/jsonc-parse.ts";
 import { PACKAGE_MANIFEST } from "../../runner/pieces/dependency-files.ts";
-import { createDefaultJsoncParsePort } from "../../runner/pieces/jsonc-parse.ts";
 import { folderScope } from "../../runner/pieces/source-scope.ts";
 import type { WalkerRepository } from "../../runner/pieces/walker-piece.ts";
 

@@ -1,7 +1,10 @@
 import type { Anchor } from "../../../../../domain/finding/anchor.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import type { PieceFailure } from "../../../../../domain/runner/piece-failure-types.ts";
-import { createDefaultJsoncTreePort, type JsoncNode } from "./jsonc-parse.ts";
+import {
+  createDefaultJsoncTreePort,
+  type JsoncNode,
+} from "../../../../content-files/jsonc-parse.ts";
 import { folderScope } from "./source-scope.ts";
 import type { WalkerFile } from "./walker-piece.ts";
 
