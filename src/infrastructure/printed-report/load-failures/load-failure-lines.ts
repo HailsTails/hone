@@ -19,9 +19,9 @@ type ContextFields = {
 const LOAD_FAILURE_LEAD = "load failure:";
 
 const CONTEXT_FIELDS: ContextFields = {
-  records: ({ failure }) => mapHoneRecordsFailureToFields(failure),
-  settings: ({ failure }) => mapCheckChoiceRefusalToFields(failure),
-  engines: ({ failure }) => mapEngineFailureToFields(failure),
+  records: ({ failure }) => mapHoneRecordsFailureToFields({ failure: failure.failure }),
+  settings: ({ failure }) => mapCheckChoiceRefusalToFields({ failure: failure.failure }),
+  engines: ({ failure }) => mapEngineFailureToFields({ failure: failure.failure }),
   shared: ({ failure, upgradeCommand }) =>
     mapSharedLoadFailureToFields({ failure: failure.failure, upgradeCommand }),
 };

@@ -4,10 +4,8 @@ import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import type { EngineFailure } from "../../../domain/runner/engine-failure.ts";
 import { mapEngineFailureToFields } from "./engine-failure-fields.ts";
 
-type FieldsRow = { readonly failure: EngineFailure; readonly fields: readonly string[] };
-
 describe("mapEngineFailureToFields", () => {
-  it.each<FieldsRow>([
+  it.each<{ readonly failure: EngineFailure; readonly fields: readonly string[] }>([
     {
       failure: { kind: "engine-missing", engine: "eslint" },
       fields: ["engine-missing", "eslint"],

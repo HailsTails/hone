@@ -49,18 +49,22 @@ describe("createRunLoadFailure, a failure no context owns yet", () => {
     },
     {
       name: "mechanism-not-allowed",
-      source: { kind: "mechanism-not-allowed", address: "CD-15#loops", mechanism: "walker" },
+      source: { kind: "mechanism-not-allowed", address: "loop-keyword#loops", mechanism: "walker" },
       failure: {
         context: "shared",
-        failure: { kind: "mechanism-not-allowed", address: "CD-15#loops", mechanism: "walker" },
+        failure: {
+          kind: "mechanism-not-allowed",
+          address: "loop-keyword#loops",
+          mechanism: "walker",
+        },
       },
     },
     {
       name: "piece-missing",
-      source: { kind: "piece-missing", address: "CD-15#loops", mechanism: "walker" },
+      source: { kind: "piece-missing", address: "loop-keyword#loops", mechanism: "walker" },
       failure: {
         context: "shared",
-        failure: { kind: "piece-missing", address: "CD-15#loops", mechanism: "walker" },
+        failure: { kind: "piece-missing", address: "loop-keyword#loops", mechanism: "walker" },
       },
     },
     {

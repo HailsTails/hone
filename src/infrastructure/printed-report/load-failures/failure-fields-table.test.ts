@@ -1,30 +1,31 @@
 import { describe, expect, it } from "vitest";
 
+import type { EngineFailure } from "../../../domain/runner/engine-failure.ts";
 import { type FailureFieldsTable, mapFailureToFields } from "./failure-fields-table.ts";
 
-type Spill = { readonly kind: "spilled"; readonly litres: number } | { readonly kind: "dry" };
-
-type Wording = { readonly unit: string };
-
-const SPILL_FIELDS: FailureFieldsTable<Spill, Wording> = {
-  spilled: ({ failure, unit }) => [failure.kind, `${failure.litres} ${unit}`],
-  dry: ({ failure }) => [failure.kind],
+const ENGINE_FIELDS: FailureFieldsTable<EngineFailure, { readonly lead: string }> = {
+  "engine-missing": ({ failure, lead }) => [lead, failure.kind, failure.engine],
+  "engine-invalid": ({ failure, lead }) => [lead, failure.kind, failure.detail],
+  "engine-failed": ({ failure, lead }) => [lead, failure.kind, failure.failure.kind],
 };
 
 describe("mapFailureToFields", () => {
   it("words a failure with the entry for its kind and the wording it is given", () => {
-    const failure: Spill = { kind: "spilled", litres: 3 };
+    const failure: EngineFailure = { kind: "engine-missing", engine: "eslint" };
 
-    const fields = mapFailureToFields({ table: SPILL_FIELDS, wording: { failure, unit: "l" } });
+    const fields = mapFailureToFields({
+      table: ENGINE_FIELDS,
+      wording: { failure, lead: "first" },
+    });
 
-    expect(fields).toEqual(["spilled", "3 l"]);
+    expect(fields).toEqual(["first", "engine-missing", "eslint"]);
   });
 
   it("words another kind with its own entry", () => {
-    const failure: Spill = { kind: "dry" };
+    const failure: EngineFailure = { kind: "engine-invalid", engine: "walker", detail: "no run" };
 
-    const fields = mapFailureToFields({ table: SPILL_FIELDS, wording: { failure, unit: "l" } });
+    const fields = mapFailureToFields({ table: ENGINE_FIELDS, wording: { failure, lead: "next" } });
 
-    expect(fields).toEqual(["dry"]);
+    expect(fields).toEqual(["next", "engine-invalid", "no run"]);
   });
 });

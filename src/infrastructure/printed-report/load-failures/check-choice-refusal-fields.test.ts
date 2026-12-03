@@ -3,10 +3,8 @@ import { describe, expect, it } from "vitest";
 import type { CheckChoiceRefusal } from "../../../domain/settings/check-choices.ts";
 import { mapCheckChoiceRefusalToFields } from "./check-choice-refusal-fields.ts";
 
-type FieldsRow = { readonly failure: CheckChoiceRefusal; readonly fields: readonly string[] };
-
 describe("mapCheckChoiceRefusalToFields", () => {
-  it.each<FieldsRow>([
+  it.each<{ readonly failure: CheckChoiceRefusal; readonly fields: readonly string[] }>([
     {
       failure: { kind: "unknown-check", address: "my check#x y" },
       fields: ["unknown-check", "my check#x y"],

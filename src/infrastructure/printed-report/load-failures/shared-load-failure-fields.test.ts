@@ -5,12 +5,6 @@ import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import { ruleSetNameOf } from "../../../domain/rule-set/rule-set-name-of.ts";
 import { mapSharedLoadFailureToFields } from "./shared-load-failure-fields.ts";
 
-type FieldsRow = {
-  readonly name: string;
-  readonly failure: SharedLoadFailure;
-  readonly fields: readonly string[];
-};
-
 const UPGRADE_COMMAND =
   "node /work/shop/node_modules/@hailstails/hone/src/hone.js upgrade --repo /work/shop";
 
@@ -18,21 +12,29 @@ const PROJECT_COMMAND =
   "node /work/shop/node_modules/@hailstails/hone/src/hone.js project --repo /work/shop";
 
 describe("mapSharedLoadFailureToFields, failures worded under another kind", () => {
-  it.each<FieldsRow>([
+  it.each<{
+    readonly name: string;
+    readonly failure: SharedLoadFailure;
+    readonly fields: readonly string[];
+  }>([
     {
       name: "an engine the rule set does not run the check on",
-      failure: { kind: "mechanism-not-allowed", address: "CD-15#loops", mechanism: "walker" },
+      failure: {
+        kind: "mechanism-not-allowed",
+        address: "loop-keyword#loops",
+        mechanism: "walker",
+      },
       fields: [
         "engine-not-allowed",
-        "CD-15#loops",
+        "loop-keyword#loops",
         "walker:",
         "the rule set does not run that check on that engine, though its catalogue says it does; list the check with an engine its rule set runs it on, or correct the rule set",
       ],
     },
     {
       name: "a check the engine does not hold",
-      failure: { kind: "piece-missing", address: "CD-15#loops", mechanism: "walker" },
-      fields: ["check-missing", "CD-15#loops", "walker"],
+      failure: { kind: "piece-missing", address: "loop-keyword#loops", mechanism: "walker" },
+      fields: ["check-missing", "loop-keyword#loops", "walker"],
     },
   ])("words $name", ({ failure, fields }) => {
     const worded = mapSharedLoadFailureToFields({ failure, upgradeCommand: UPGRADE_COMMAND });
@@ -42,7 +44,11 @@ describe("mapSharedLoadFailureToFields, failures worded under another kind", () 
 });
 
 describe("mapSharedLoadFailureToFields, failures worded under their own kind", () => {
-  it.each<FieldsRow>([
+  it.each<{
+    readonly name: string;
+    readonly failure: SharedLoadFailure;
+    readonly fields: readonly string[];
+  }>([
     {
       name: "config-absent",
       failure: { kind: "config-absent", repo: "/work/shop" },

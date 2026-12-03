@@ -82,7 +82,7 @@ describe("runLoadFailureSchema, a failure no context owns yet", () => {
   it("reads a check missing from its engine back with its address and mechanism", () => {
     const failure = {
       context: "shared",
-      failure: { kind: "piece-missing", address: "CD-15#loops", mechanism: "walker" },
+      failure: { kind: "piece-missing", address: "loop-keyword#loops", mechanism: "walker" },
     };
 
     const parsed = runLoadFailureSchema.safeParse(failure);

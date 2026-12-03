@@ -5,14 +5,12 @@ import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import { ruleSetNameOf } from "../../../domain/rule-set/rule-set-name-of.ts";
 import { mapHoneRecordsFailureToFields } from "./records-failure-fields.ts";
 
-type FieldsRow = {
-  readonly name: string;
-  readonly failure: HoneRecordsFailure;
-  readonly fields: readonly string[];
-};
-
 describe("mapHoneRecordsFailureToFields, a records folder that could not be read", () => {
-  it.each<FieldsRow>([
+  it.each<{
+    readonly name: string;
+    readonly failure: HoneRecordsFailure;
+    readonly fields: readonly string[];
+  }>([
     {
       name: "an unreadable folder",
       failure: {
@@ -98,7 +96,11 @@ describe("mapHoneRecordsFailureToFields, a records folder that could not be read
 });
 
 describe("mapHoneRecordsFailureToFields, records documents refused", () => {
-  it.each<FieldsRow>([
+  it.each<{
+    readonly name: string;
+    readonly failure: HoneRecordsFailure;
+    readonly fields: readonly string[];
+  }>([
     {
       name: "a refused document and a misplaced file",
       failure: {
