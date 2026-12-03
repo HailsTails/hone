@@ -13,7 +13,9 @@ type LoadFailureOfKind<Kind extends LoadFailureKind> = Extract<
 >;
 
 type LoadFailureFields = {
-  readonly [Kind in LoadFailureKind]: (failure: LoadFailureOfKind<Kind>) => readonly string[];
+  readonly [Kind in LoadFailureKind]: (request: {
+    readonly failure: LoadFailureOfKind<Kind>;
+  }) => readonly string[];
 };
 
 const escapedLineBreaks = (request: { readonly text: string }): string =>
@@ -29,57 +31,64 @@ const WHY_CHAINS_REQUIRED_REPAIR = `${TOOL_IDENTITY.command} record-debt writes 
 
 const BOTH_LAYOUTS_REPAIR = `${TOOL_IDENTITY.name} reads exception records from one layout; keep each record in one of them and remove the other`;
 
-const mapDetailToFields = (failure: { readonly detail: string }): readonly string[] => [
-  failure.detail,
-];
+const mapDetailToFields = (request: {
+  readonly failure: { readonly detail: string };
+}): readonly string[] => [request.failure.detail];
 
-const mapPathAndDetailToFields = (failure: {
-  readonly path: string;
-  readonly detail: string;
-}): readonly string[] => [failure.path, failure.detail];
+const mapPathAndDetailToFields = (request: {
+  readonly failure: { readonly path: string; readonly detail: string };
+}): readonly string[] => [request.failure.path, request.failure.detail];
 
-const mapNameToFields = (failure: { readonly name: string }): readonly string[] => [failure.name];
+const mapNameToFields = (request: {
+  readonly failure: { readonly name: string };
+}): readonly string[] => [request.failure.name];
 
-const mapAddressToFields = (failure: { readonly address: string }): readonly string[] => [
-  failure.address,
-];
+const mapAddressToFields = (request: {
+  readonly failure: { readonly address: string };
+}): readonly string[] => [request.failure.address];
 
-const mapAddressAndMechanismToFields = (failure: {
-  readonly address: string;
-  readonly mechanism: string;
-}): readonly string[] => [failure.address, failure.mechanism];
+const mapAddressAndMechanismToFields = (request: {
+  readonly failure: { readonly address: string; readonly mechanism: string };
+}): readonly string[] => [request.failure.address, request.failure.mechanism];
 
 const LOAD_FAILURE_FIELDS: LoadFailureFields = {
   "arguments-invalid": mapDetailToFields,
   "git-failed": mapDetailToFields,
   "unexpected-error": mapDetailToFields,
-  "selection-absent": (failure) => [failure.repo, SELECTION_ABSENT_REPAIR],
-  "install-root-unresolvable": (failure) => [failure.url, failure.detail],
+  "selection-absent": ({ failure }) => [failure.repo, SELECTION_ABSENT_REPAIR],
+  "install-root-unresolvable": ({ failure }) => [failure.url, failure.detail],
   "file-unreadable": mapPathAndDetailToFields,
   "file-malformed": mapPathAndDetailToFields,
   "file-unwritable": mapPathAndDetailToFields,
   "records-unsplittable": mapPathAndDetailToFields,
   "rule-set-invalid": mapPathAndDetailToFields,
-  "rule-set-not-upgraded": (failure) => [failure.path],
-  "rule-set-half-upgraded": (failure) => [failure.path, ...failure.files],
-  "records-in-both-layouts": (failure) => [failure.path, `${failure.folder}:`, BOTH_LAYOUTS_REPAIR],
-  "why-chains-required": (failure) => [`${failure.path}:`, WHY_CHAINS_REQUIRED_REPAIR],
-  "unsupported-version": (failure) => [failure.path, String(JSON.stringify(failure.found))],
+  "rule-set-not-upgraded": ({ failure }) => [failure.path],
+  "rule-set-half-upgraded": ({ failure }) => [failure.path, ...failure.files],
+  "records-in-both-layouts": ({ failure }) => [
+    failure.path,
+    `${failure.folder}:`,
+    BOTH_LAYOUTS_REPAIR,
+  ],
+  "why-chains-required": ({ failure }) => [`${failure.path}:`, WHY_CHAINS_REQUIRED_REPAIR],
+  "unsupported-version": ({ failure }) => [failure.path, String(JSON.stringify(failure.found))],
   "reserved-rule-set-name": mapNameToFields,
   "unknown-rule-set": mapNameToFields,
-  "rule-set-name-collision": (failure) => [failure.name, failure.other],
-  "rule-sets-share-a-check": (failure) => [failure.check, ...failure.ruleSets],
-  "duplicate-clause": (failure) => [failure.address, failure.prefixedAddress],
+  "rule-set-name-collision": ({ failure }) => [failure.name, failure.other],
+  "rule-sets-share-a-check": ({ failure }) => [failure.check, ...failure.ruleSets],
+  "duplicate-clause": ({ failure }) => [failure.address, failure.prefixedAddress],
   "unknown-discipline": mapAddressToFields,
   "unknown-clause": mapAddressToFields,
   "judgement-clause-selected": mapAddressToFields,
-  "judgement-clause-listed": (failure) => [`${failure.address}:`, JUDGEMENT_CLAUSE_LISTED_REPAIR],
-  "config-root-untracked": mapConfigRootUntrackedToFields,
+  "judgement-clause-listed": ({ failure }) => [
+    `${failure.address}:`,
+    JUDGEMENT_CLAUSE_LISTED_REPAIR,
+  ],
+  "config-root-untracked": ({ failure }) => mapConfigRootUntrackedToFields(failure),
   "mechanism-not-allowed": mapAddressAndMechanismToFields,
   "piece-missing": mapAddressAndMechanismToFields,
-  "runner-missing": (failure) => [failure.mechanism],
-  "runner-invalid": (failure) => [failure.mechanism, failure.detail],
-  "runner-failed": (failure) => [
+  "runner-missing": ({ failure }) => [failure.mechanism],
+  "runner-invalid": ({ failure }) => [failure.mechanism, failure.detail],
+  "runner-failed": ({ failure }) => [
     failure.mechanism,
     ...mapRunnerFailureToFields({ failure: failure.failure }),
   ],
@@ -89,7 +98,7 @@ const mapLoadFailureToFields = <Kind extends LoadFailureKind>(request: {
   readonly failure: LoadFailureOfKind<Kind> & { readonly kind: Kind };
 }): readonly string[] => {
   const mapFailureToFields: LoadFailureFields[Kind] = LOAD_FAILURE_FIELDS[request.failure.kind];
-  return mapFailureToFields(request.failure);
+  return mapFailureToFields(request);
 };
 
 export const loadFailureDetail = (request: {
