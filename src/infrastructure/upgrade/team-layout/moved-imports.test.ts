@@ -1,25 +1,16 @@
-import { assert, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
-import {
-  defaultTypeScriptPeers,
-  loadParsePort,
-} from "../../engines/walker/runner/toolchain/typescript-toolchain.ts";
+import { defaultTypeScriptModules } from "../../engines/walker/runner/toolchain/typescript-parse.ts";
+import { createParsePort } from "../../engines/walker/runner/toolchain/typescript-toolchain.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import { createImportsRewrittenOf } from "./moved-imports.ts";
 
-const loadedParsePort = await loadParsePort({
-  peers: defaultTypeScriptPeers({
-    installRoot: `${import.meta.dirname}/../../../..`,
-    installForm: "source",
-  }),
-});
-
-assert(loadedParsePort.outcome === "ok", "the typescript line loads from the development install");
+const { default: syntaxApi } = await defaultTypeScriptModules.typescript();
 
 const importsRewrittenOf = createImportsRewrittenOf({
   path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
-  parse: loadedParsePort.value,
+  parse: createParsePort({ syntaxApi }),
 });
 
 const FOLDER = repoPathOf("acme/mechanisms/eslint/ACME-1");
