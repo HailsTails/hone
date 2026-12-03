@@ -3,9 +3,9 @@ import { describe, expect, it, vi } from "vitest";
 import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../application/ports/host/path-port.ts";
 import { absoluteRootOf } from "../../domain/repository/absolute-root-of.ts";
-import { createSettingsTextOf } from "./settings-text.ts";
+import { createSettingsText } from "./settings-text.ts";
 
-describe("createSettingsTextOf", () => {
+describe("createSettingsText", () => {
   it("reads and writes the settings file at the repository root", () => {
     const fileText: Pick<FileTextPort, "read" | "write"> = {
       read: vi
@@ -16,8 +16,11 @@ describe("createSettingsTextOf", () => {
     const path: Pick<PathPort, "join"> = {
       join: vi.fn<PathPort["join"]>().mockReturnValue("/repo/hone.config.json"),
     };
-    const settingsTextOf = createSettingsTextOf({ fileText, path });
-    const settingsText = settingsTextOf({ repoRoot: absoluteRootOf("/repo") });
+    const settingsText = createSettingsText({
+      fileText,
+      path,
+      repoRoot: absoluteRootOf("/repo"),
+    });
 
     const read = settingsText.read({});
     const written = settingsText.write({ text: '{ "version": 2, "exclude": [] }' });
@@ -48,8 +51,11 @@ describe("createSettingsTextOf", () => {
     const path: Pick<PathPort, "join"> = {
       join: vi.fn<PathPort["join"]>().mockReturnValue("/repo/hone.config.json"),
     };
-    const settingsTextOf = createSettingsTextOf({ fileText, path });
-    const settingsText = settingsTextOf({ repoRoot: absoluteRootOf("/repo") });
+    const settingsText = createSettingsText({
+      fileText,
+      path,
+      repoRoot: absoluteRootOf("/repo"),
+    });
 
     const read = settingsText.read({});
     const written = settingsText.write({ text: "{}" });

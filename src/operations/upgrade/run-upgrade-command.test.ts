@@ -14,7 +14,7 @@ import type {
 } from "../../application/ports/records/version-one-reading.ts";
 import type { RunSettingsOf } from "../../application/ports/selection/selection-repository.ts";
 import type { ExcludeEntriesEditor } from "../../application/ports/settings/exclude-entries-editor.ts";
-import type { SettingsTextOf } from "../../application/ports/settings/settings-text.ts";
+import type { SettingsText } from "../../application/ports/settings/settings-text.ts";
 import type { ProofCarriedOver } from "../../application/ports/upgrade/proof-outcome.ts";
 import type { ProofRunsOf } from "../../application/ports/upgrade/proof-runs.ts";
 import type {
@@ -145,7 +145,7 @@ const inputWith = (
   measureVersionOne: vi.fn<UpgradeInput["measureVersionOne"]>(),
   located: { repoRoot: REPO_ROOT, installRoot: absoluteRootOf("/install") },
   runSettingsOf: vi.fn<RunSettingsOf>().mockReturnValue(SETTINGS_READ),
-  settingsTextOf: vi.fn<SettingsTextOf>(),
+  settingsText: { read: vi.fn<SettingsText["read"]>(), write: vi.fn<SettingsText["write"]>() },
   excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
   catalogues: () => ({ outcome: "ok", value: [] }),
   externalCataloguesOf: () => ({ outcome: "ok", value: [] }),

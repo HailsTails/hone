@@ -32,7 +32,7 @@ import {
 } from "../infrastructure/command-line/outcomes/command-outcome.ts";
 import { splitRecordsCommandOutcome } from "../infrastructure/command-line/outcomes/record-command-outcomes.ts";
 import { excludeEntriesEditor } from "../infrastructure/hone-config-file/exclude-entries-editor.ts";
-import { createSettingsTextOf } from "../infrastructure/hone-config-file/settings-text.ts";
+import { createSettingsText } from "../infrastructure/hone-config-file/settings-text.ts";
 import { createRecordsStore } from "../infrastructure/hone-records-folder/writing/records-store.ts";
 import { repoRootOf } from "../infrastructure/printed-report/check-locations.ts";
 import {
@@ -303,7 +303,6 @@ export const VERSION_TWO_PRUNE_DEBT: ToolCommand<
     if (projectCommand.outcome === "failed") {
       return loadFailed({ failure: projectCommand.error });
     }
-    const settingsTextOf = createSettingsTextOf({ fileText: ports.fileText, path: ports.path });
     const pruned = await versionTwoPruneDebtOf({
       ...recordInputOf({
         ports,
@@ -313,7 +312,11 @@ export const VERSION_TWO_PRUNE_DEBT: ToolCommand<
       }),
       forfeiture: parsed.forfeiture,
       projectCommand: projectCommand.value,
-      settingsText: settingsTextOf({ repoRoot: located.value.repoRoot }),
+      settingsText: createSettingsText({
+        fileText: ports.fileText,
+        path: ports.path,
+        repoRoot: located.value.repoRoot,
+      }),
       excludeEntriesEditor,
     });
     return pruned.outcome === "failed"

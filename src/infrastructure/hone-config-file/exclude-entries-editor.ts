@@ -8,7 +8,7 @@ const EXCLUDE_KEY = "exclude";
 
 type TextRange = { readonly start: number; readonly end: number };
 
-type ListedEntry = { readonly element: Node; readonly kept: "removed" | "kept" };
+type ListedEntry = { readonly element: Node; readonly fate: "removed" | "kept" };
 
 const createListedEntries = (request: {
   readonly text: string;
@@ -19,7 +19,7 @@ const createListedEntries = (request: {
   const list = root === undefined ? undefined : findNodeAtLocation(root, [EXCLUDE_KEY]);
   return (list?.children ?? []).map((element) => {
     const entry = repoPathSchema.safeParse(element.value);
-    return { element, kept: entry.success && removed.has(entry.data) ? "removed" : "kept" };
+    return { element, fate: entry.success && removed.has(entry.data) ? "removed" : "kept" };
   });
 };
 
@@ -31,11 +31,11 @@ const mapEntryToRange = (request: {
   readonly index: number;
 }): TextRange => {
   const { listed, element, index } = request;
-  const nextKept = listed.slice(index + 1).find(({ kept }) => kept === "kept");
+  const nextKept = listed.slice(index + 1).find(({ fate }) => fate === "kept");
   if (nextKept !== undefined) {
     return { start: element.offset, end: nextKept.element.offset };
   }
-  const previousKept = listed.slice(0, index).findLast(({ kept }) => kept === "kept");
+  const previousKept = listed.slice(0, index).findLast(({ fate }) => fate === "kept");
   const first = listed[0]?.element ?? element;
   const start = previousKept === undefined ? first.offset : mapElementToEnd(previousKept.element);
   return { start, end: mapElementToEnd(element) };
@@ -54,8 +54,8 @@ const mergeRanges = (ranges: readonly TextRange[]): readonly TextRange[] =>
 export const excludeEntriesEditor: ExcludeEntriesEditor = {
   remove: (request) => {
     const listed = createListedEntries(request);
-    const ranges = listed.flatMap(({ element, kept }, index) =>
-      kept === "removed" ? [mapEntryToRange({ listed, element, index })] : [],
+    const ranges = listed.flatMap(({ element, fate }, index) =>
+      fate === "removed" ? [mapEntryToRange({ listed, element, index })] : [],
     );
     return mergeRanges(ranges)
       .toReversed()
