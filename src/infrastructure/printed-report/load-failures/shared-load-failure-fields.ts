@@ -38,7 +38,7 @@ const mapCatalogueNotReadToFields = (request: {
 const upgradeCommandText = (request: UpgradeWording): string =>
   request.upgradeCommand ?? "hone upgrade";
 
-const upgradeNeededText = (
+const mapOutdatedFormToText = (
   request: UpgradeWording & { readonly outdated: OutdatedForm },
 ): string => {
   switch (request.outdated) {
@@ -129,7 +129,7 @@ const SHARED_LOAD_FAILURE_FIELDS: FailureFieldsTable<SharedLoadFailure, UpgradeW
   "upgrade-needed": (request) => [
     request.failure.kind,
     `${request.failure.path}:`,
-    upgradeNeededText({ ...request, outdated: request.failure.outdated }),
+    mapOutdatedFormToText({ ...request, outdated: request.failure.outdated }),
   ],
   "rule-set-not-upgraded": (request) => [
     request.failure.kind,

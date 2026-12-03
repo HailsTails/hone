@@ -20,10 +20,10 @@ const layerWireSchema = z.strictObject({
 
 type LayerWire = z.infer<typeof layerWireSchema>;
 
-const repeated = (values: readonly string[]): readonly string[] =>
+const mapValuesToRepeated = (values: readonly string[]): readonly string[] =>
   values.filter((value, index) => values.indexOf(value) !== index);
 
-const reachRefusals = (request: {
+const mapLayerToReachRefusals = (request: {
   readonly layer: LayerWire;
   readonly earlier: readonly string[];
 }): readonly string[] => {
@@ -35,22 +35,24 @@ const reachRefusals = (request: {
         (reached) =>
           `${request.layer.name} reaches ${reached}, which is not listed before it; a layer reaches only earlier layers`,
       ),
-    ...repeated(reaches).map(
+    ...mapValuesToRepeated(reaches).map(
       (reached) => `${request.layer.name} reaches ${reached} more than once`,
     ),
   ];
 };
 
-const layersRefusals = (layers: readonly LayerWire[]): readonly string[] => {
+const mapLayersToRefusals = (layers: readonly LayerWire[]): readonly string[] => {
   const names = layers.map(({ name }) => name);
   return [
-    ...repeated(names).map(
+    ...mapValuesToRepeated(names).map(
       (name) => `${name} names more than one layer; a layer name is used once`,
     ),
-    ...repeated(layers.flatMap(({ folders }) => folders)).map(
+    ...mapValuesToRepeated(layers.flatMap(({ folders }) => folders)).map(
       (folder) => `${folder} is listed more than once; a folder belongs to one layer, once`,
     ),
-    ...layers.flatMap((layer, index) => reachRefusals({ layer, earlier: names.slice(0, index) })),
+    ...layers.flatMap((layer, index) =>
+      mapLayerToReachRefusals({ layer, earlier: names.slice(0, index) }),
+    ),
   ];
 };
 
@@ -68,7 +70,7 @@ export const layersWireSchema = z
   .array(layerWireSchema)
   .min(1, { error: "layers lists at least one layer" })
   .superRefine((layers, context) => {
-    layersRefusals(layers).forEach((message) => {
+    mapLayersToRefusals(layers).forEach((message) => {
       context.addIssue({ code: "custom", message });
     });
   })
@@ -81,7 +83,11 @@ export const layersWireSchema = z
     ),
   );
 
-export const objectFormLayersSchema = z.record(z.string(), z.unknown());
+export const objectFormLayersSchema = z.strictObject({
+  domain: z.unknown().optional(),
+  application: z.unknown().optional(),
+  adapters: z.unknown().optional(),
+});
 
 export type LayerWireEntry = {
   readonly name: string;

@@ -22,7 +22,7 @@ export const ALREADY_ON_VERSION_TWO: CommandOutcome = {
 
 export const LAYERS_LIST_WRITTEN: CommandOutcome = {
   code: 0,
-  text: "rewrote layers in hone.config.json as an ordered list of named layers, with no change in meaning; commit what it wrote\n",
+  text: "rewrote layers in hone.config.json from the earlier object form, with no change in meaning; commit what it wrote\n",
 };
 
 const shownOf = (request: {
