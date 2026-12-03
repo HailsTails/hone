@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { absoluteRootOf } from "../../src/domain/repository/absolute-root-of.ts";
-import { type PrepareStages, prepareSpeedSides } from "./prepare-speed-sides.ts";
+import { type PrepareStages, writeSpeedSides } from "./write-speed-sides.ts";
 
-describe("prepareSpeedSides", () => {
+describe("writeSpeedSides", () => {
   it("hands the tarballs and the target tree to the installs", () => {
     const tarballs = {
       baseline: absoluteRootOf("/work/b.tgz"),
@@ -17,7 +17,7 @@ describe("prepareSpeedSides", () => {
       },
     });
 
-    prepareSpeedSides({
+    writeSpeedSides({
       stages: {
         readTargetTree: vi
           .fn<PrepareStages["readTargetTree"]>()
@@ -46,7 +46,7 @@ describe("prepareSpeedSides", () => {
       resolvedHone: "/work/install/node_modules/hone",
     };
 
-    const preparation = prepareSpeedSides({
+    const preparation = writeSpeedSides({
       stages: {
         readTargetTree: vi.fn<PrepareStages["readTargetTree"]>().mockReturnValue({
           tree: { outcome: "ok", value: "4b825dc6" },
@@ -93,7 +93,7 @@ describe("prepareSpeedSides", () => {
   it("removes what the installs made, and hands back the refusal, when a side cannot be installed", () => {
     const cleanUp = vi.fn<PrepareStages["cleanUp"]>().mockReturnValue([]);
 
-    const preparation = prepareSpeedSides({
+    const preparation = writeSpeedSides({
       stages: {
         readTargetTree: vi
           .fn<PrepareStages["readTargetTree"]>()
@@ -149,7 +149,7 @@ describe("prepareSpeedSides", () => {
       },
     });
 
-    prepareSpeedSides({
+    writeSpeedSides({
       stages: {
         readTargetTree: vi
           .fn<PrepareStages["readTargetTree"]>()
@@ -173,7 +173,7 @@ describe("prepareSpeedSides", () => {
     const cleanUp = vi.fn<PrepareStages["cleanUp"]>().mockReturnValue([]);
     const writeSideInstalls = vi.fn<PrepareStages["writeSideInstalls"]>();
 
-    const preparation = prepareSpeedSides({
+    const preparation = writeSpeedSides({
       stages: {
         readTargetTree: vi
           .fn<PrepareStages["readTargetTree"]>()
@@ -214,7 +214,7 @@ describe("prepareSpeedSides", () => {
   it("packs nothing when the target's tree cannot be read, and hands back what the tree left", () => {
     const writeTarballs = vi.fn<PrepareStages["writeTarballs"]>();
 
-    const preparation = prepareSpeedSides({
+    const preparation = writeSpeedSides({
       stages: {
         readTargetTree: vi.fn<PrepareStages["readTargetTree"]>().mockReturnValue({
           tree: {

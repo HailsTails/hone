@@ -41,7 +41,7 @@ const writeSampleContents = (request: {
 }): Result<AbsolutePath, PreparationFailure> => {
   const written = request.ports.trees.write({ copy: request.copy, tree: request.tree });
   if (written.outcome === "failed") return written;
-  const resolved = request.ports.resolutions.locateManifestFrom({
+  const resolved = request.ports.resolutions.read({
     packageName: TOOL_IDENTITY.packageName,
     folder: request.copy,
   });
@@ -56,7 +56,7 @@ const writeSampleContents = (request: {
     : request.ports.temporaryFolders.write({ place: "sample", copy: request.copy });
 };
 
-export const prepareSample = (request: {
+export const writeSample = (request: {
   readonly ports: PreparePorts;
   readonly repo: AbsolutePath;
   readonly side: SpeedSide;

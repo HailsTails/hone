@@ -14,19 +14,19 @@ describe("runSpeedSample", () => {
       command: absoluteRootOf("/work/head/hone.js"),
       resolvedHone: "/work/head/node_modules/hone",
     };
-    const prepareSample = vi.fn<SampleStages["prepareSample"]>().mockReturnValue({
+    const writeSample = vi.fn<SampleStages["writeSample"]>().mockReturnValue({
       kind: "prepared",
       copy: absoluteRootOf("/work/head/samples/2"),
       temporaryFolder: absoluteRootOf("/work/head/samples/2/.tmp"),
       setUpMilliseconds: 2_000,
     });
-    const timeSample = vi
-      .fn<SampleStages["timeSample"]>()
+    const runTimedChecks = vi
+      .fn<SampleStages["runTimedChecks"]>()
       .mockReturnValue({ outcome: "ok", value: times });
     const removeSample = vi.fn<SampleStages["removeSample"]>().mockReturnValue([]);
 
     const sample = runSpeedSample({
-      stages: { prepareSample, timeSample, removeSample },
+      stages: { writeSample, runTimedChecks, removeSample },
       repo: absoluteRootOf("/work/large-repo"),
       side: "head",
       sampleIndex: 2,
@@ -37,8 +37,8 @@ describe("runSpeedSample", () => {
 
     expect({
       sample,
-      prepared: prepareSample.mock.calls,
-      timed: timeSample.mock.calls,
+      prepared: writeSample.mock.calls,
+      timed: runTimedChecks.mock.calls,
       removed: removeSample.mock.calls,
     }).toEqual({
       sample: { kind: "measured", times, setUpMilliseconds: 2_000, leftovers: [] },
@@ -75,13 +75,13 @@ describe("runSpeedSample", () => {
     };
     const sample = runSpeedSample({
       stages: {
-        prepareSample: vi.fn<SampleStages["prepareSample"]>().mockReturnValue({
+        writeSample: vi.fn<SampleStages["writeSample"]>().mockReturnValue({
           kind: "prepared",
           copy: absoluteRootOf("/work/head/samples/0"),
           temporaryFolder: absoluteRootOf("/work/head/samples/0/.tmp"),
           setUpMilliseconds: 2_000,
         }),
-        timeSample: vi.fn<SampleStages["timeSample"]>().mockReturnValue({
+        runTimedChecks: vi.fn<SampleStages["runTimedChecks"]>().mockReturnValue({
           outcome: "failed",
           error: { kind: "check-exited", status: 2, output: "crash" },
         }),
@@ -116,12 +116,12 @@ describe("runSpeedSample", () => {
       command: absoluteRootOf("/work/head/hone.js"),
       resolvedHone: "/work/head/node_modules/hone",
     };
-    const timeSample = vi.fn<SampleStages["timeSample"]>();
+    const runTimedChecks = vi.fn<SampleStages["runTimedChecks"]>();
     const removeSample = vi.fn<SampleStages["removeSample"]>().mockReturnValue([]);
 
     const sample = runSpeedSample({
       stages: {
-        prepareSample: vi.fn<SampleStages["prepareSample"]>().mockReturnValue({
+        writeSample: vi.fn<SampleStages["writeSample"]>().mockReturnValue({
           kind: "unprepared",
           copy: absoluteRootOf("/work/head/samples/0"),
           refusal: {
@@ -129,7 +129,7 @@ describe("runSpeedSample", () => {
             failure: { kind: "package-manifest-unresolved", detail: "missing" },
           },
         }),
-        timeSample,
+        runTimedChecks,
         removeSample,
       },
       repo: absoluteRootOf("/work/large-repo"),
@@ -140,7 +140,7 @@ describe("runSpeedSample", () => {
       baseRevision: "a4af1c897",
     });
 
-    expect({ sample, timed: timeSample.mock.calls, removed: removeSample.mock.calls }).toEqual({
+    expect({ sample, timed: runTimedChecks.mock.calls, removed: removeSample.mock.calls }).toEqual({
       sample: {
         kind: "unprepared",
         refusal: {
@@ -164,11 +164,11 @@ describe("runSpeedSample", () => {
 
     const sample = runSpeedSample({
       stages: {
-        prepareSample: vi.fn<SampleStages["prepareSample"]>().mockReturnValue({
+        writeSample: vi.fn<SampleStages["writeSample"]>().mockReturnValue({
           kind: "unplaced",
           refusal: { side: "head", failure: { kind: "target-copy-unresolved", path: "samples/0" } },
         }),
-        timeSample: vi.fn<SampleStages["timeSample"]>(),
+        runTimedChecks: vi.fn<SampleStages["runTimedChecks"]>(),
         removeSample,
       },
       repo: absoluteRootOf("/work/large-repo"),

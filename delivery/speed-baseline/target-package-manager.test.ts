@@ -11,6 +11,14 @@ describe("mapFilesToTargetPackageManager", () => {
     expect(manager).toEqual({ outcome: "ok", value: "bun" });
   });
 
+  it("installs with bun when the target locks with bun's binary lockfile", () => {
+    const files = ["package.json", "bun.lockb"];
+
+    const manager = mapFilesToTargetPackageManager({ files });
+
+    expect(manager).toEqual({ outcome: "ok", value: "bun" });
+  });
+
   it("installs with pnpm when the target locks with pnpm", () => {
     const files = ["pnpm-lock.yaml", "package.json"];
 

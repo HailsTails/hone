@@ -5,16 +5,23 @@ import type { PathPort } from "../../../application/ports/host/path-port.ts";
 
 const RESOLVING_FILE = "package.json";
 
+export type ResolveModule = (request: {
+  readonly from: string;
+  readonly specifier: string;
+}) => string;
+
 export const createPackageManifestPort = (options: {
   readonly path: Pick<PathPort, "join">;
+  readonly resolve: ResolveModule;
 }): PackageManifestPort => ({
-  locateManifestFrom: (request) => {
+  read: (request) => {
     try {
       return {
         outcome: "ok",
-        value: createRequire(
-          options.path.join({ segments: [request.folder, RESOLVING_FILE] }),
-        ).resolve(`${request.packageName}/${RESOLVING_FILE}`),
+        value: options.resolve({
+          from: options.path.join({ segments: [request.folder, RESOLVING_FILE] }),
+          specifier: `${request.packageName}/${RESOLVING_FILE}`,
+        }),
       };
     } catch (thrown) {
       return {
@@ -27,3 +34,11 @@ export const createPackageManifestPort = (options: {
     }
   },
 });
+
+export const createDefaultPackageManifestPort = (options: {
+  readonly path: Pick<PathPort, "join">;
+}): PackageManifestPort =>
+  createPackageManifestPort({
+    path: options.path,
+    resolve: (request) => createRequire(request.from).resolve(request.specifier),
+  });

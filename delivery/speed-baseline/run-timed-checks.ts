@@ -26,7 +26,7 @@ const runTimedCheck = (request: TimedCheck): Result<CheckTime, HoneCheckFailure>
     : { outcome: "ok", value: { cpuMicroseconds: run.value, wallMilliseconds: ended - started } };
 };
 
-export const timeSample = (request: TimedCheck): Result<SampleTimes, HoneCheckFailure> => {
+export const runTimedChecks = (request: TimedCheck): Result<SampleTimes, HoneCheckFailure> => {
   const cold = runTimedCheck(request);
   if (cold.outcome === "failed") return cold;
   const warm = runTimedCheck(request);

@@ -8,7 +8,7 @@ import type {
   UnavailablePeer,
 } from "../../../../../domain/runner/runner-failure.ts";
 import { createDefaultFileTextPort } from "../../../../node/file-system/file-text-port.ts";
-import { createPackageManifestPort } from "../../../../node/modules/package-manifest-port.ts";
+import { createDefaultPackageManifestPort } from "../../../../node/modules/package-manifest-port.ts";
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
 import { ESLINT_TOOLCHAIN_REQUIREMENTS } from "../../../protocol/toolchain/eslint-peer-requirements.ts";
 import {
@@ -60,7 +60,7 @@ const readManifest = (
   },
 ): Result<string, UnavailablePeer> => {
   const { folder, requirement } = request;
-  const manifest = request.manifests.locateManifestFrom({
+  const manifest = request.manifests.read({
     folder,
     packageName: requirement.packageName,
   });
@@ -111,5 +111,5 @@ export const createReadOxlintToolchain =
 
 export const readOxlintToolchain = createReadOxlintToolchain({
   text: createDefaultFileTextPort({}),
-  manifests: createPackageManifestPort({ path }),
+  manifests: createDefaultPackageManifestPort({ path }),
 });

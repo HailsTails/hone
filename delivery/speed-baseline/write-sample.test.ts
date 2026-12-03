@@ -3,12 +3,12 @@ import { describe, expect, it, vi } from "vitest";
 import type { PackageManifestPort } from "../../src/application/ports/host/package-manifest-port.ts";
 import { absoluteRootOf } from "../../src/domain/repository/absolute-root-of.ts";
 import type { ClockPort } from "./clock-port.ts";
-import { prepareSample } from "./prepare-sample.ts";
 import type { TargetCopyPort } from "./target-copy-port.ts";
 import type { TargetTreePort } from "./target-tree-port.ts";
 import type { TemporaryFolderPort } from "./temporary-folder-port.ts";
+import { writeSample } from "./write-sample.ts";
 
-describe("prepareSample", () => {
+describe("writeSample", () => {
   it("makes a fresh sample worktree under the side's install, writes the tree, and times the set-up", () => {
     const install = {
       directory: absoluteRootOf("/work/head"),
@@ -25,7 +25,7 @@ describe("prepareSample", () => {
       .fn<TemporaryFolderPort["write"]>()
       .mockReturnValue({ outcome: "ok", value: absoluteRootOf("/work/head/samples/2/.tmp") });
 
-    const prepared = prepareSample({
+    const prepared = writeSample({
       ports: {
         copies: {
           read: copiesRead,
@@ -33,8 +33,8 @@ describe("prepareSample", () => {
         },
         trees: { write: treesWrite },
         resolutions: {
-          locateManifestFrom: vi
-            .fn<PackageManifestPort["locateManifestFrom"]>()
+          read: vi
+            .fn<PackageManifestPort["read"]>()
             .mockReturnValue({ outcome: "ok", value: install.resolvedHone }),
         },
         temporaryFolders: { write: writeTemporaryFolder },
@@ -74,10 +74,10 @@ describe("prepareSample", () => {
       resolvedHone: "/work/head/node_modules/.pnpm/hone/package.json",
     };
     const resolutionsRead = vi
-      .fn<PackageManifestPort["locateManifestFrom"]>()
+      .fn<PackageManifestPort["read"]>()
       .mockReturnValue({ outcome: "ok", value: "/work/large-repo/node_modules/hone/package.json" });
 
-    const prepared = prepareSample({
+    const prepared = writeSample({
       ports: {
         copies: {
           read: vi
@@ -88,7 +88,7 @@ describe("prepareSample", () => {
         trees: {
           write: vi.fn<TargetTreePort["write"]>().mockReturnValue({ outcome: "ok", value: null }),
         },
-        resolutions: { locateManifestFrom: resolutionsRead },
+        resolutions: { read: resolutionsRead },
         temporaryFolders: { write: vi.fn<TemporaryFolderPort["write"]>() },
         clock: { read: vi.fn<ClockPort["read"]>().mockReturnValue(0) },
       },
@@ -125,7 +125,7 @@ describe("prepareSample", () => {
     };
     const copiesWrite = vi.fn<TargetCopyPort["write"]>();
 
-    const prepared = prepareSample({
+    const prepared = writeSample({
       ports: {
         copies: {
           read: vi.fn<TargetCopyPort["read"]>().mockReturnValue({
@@ -135,7 +135,7 @@ describe("prepareSample", () => {
           write: copiesWrite,
         },
         trees: { write: vi.fn<TargetTreePort["write"]>() },
-        resolutions: { locateManifestFrom: vi.fn<PackageManifestPort["locateManifestFrom"]>() },
+        resolutions: { read: vi.fn<PackageManifestPort["read"]>() },
         temporaryFolders: { write: vi.fn<TemporaryFolderPort["write"]>() },
         clock: { read: vi.fn<ClockPort["read"]>() },
       },
@@ -163,7 +163,7 @@ describe("prepareSample", () => {
     };
     const treesWrite = vi.fn<TargetTreePort["write"]>();
 
-    const prepared = prepareSample({
+    const prepared = writeSample({
       ports: {
         copies: {
           read: vi
@@ -178,7 +178,7 @@ describe("prepareSample", () => {
           }),
         },
         trees: { write: treesWrite },
-        resolutions: { locateManifestFrom: vi.fn<PackageManifestPort["locateManifestFrom"]>() },
+        resolutions: { read: vi.fn<PackageManifestPort["read"]>() },
         temporaryFolders: { write: vi.fn<TemporaryFolderPort["write"]>() },
         clock: { read: vi.fn<ClockPort["read"]>().mockReturnValue(0) },
       },

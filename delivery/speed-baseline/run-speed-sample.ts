@@ -1,9 +1,9 @@
 import type { AbsolutePath } from "../../src/domain/repository/absolute-path-types.ts";
 import type { Result } from "../../src/domain/result.ts";
 import type { HoneCheckFailure } from "./hone-check-port.ts";
-import type { PreparedSample } from "./prepare-sample.ts";
 import type { Leftover, PreparationRefusal } from "./speed-baseline-outcome.ts";
 import type { SampleTimes, SpeedSide } from "./speed-samples.ts";
+import type { PreparedSample } from "./write-sample.ts";
 import type { SideInstall } from "./write-side-install.ts";
 
 export type SampleRun =
@@ -25,14 +25,14 @@ export type SampleRun =
     };
 
 export type SampleStages = {
-  readonly prepareSample: (request: {
+  readonly writeSample: (request: {
     readonly repo: AbsolutePath;
     readonly side: SpeedSide;
     readonly sampleIndex: number;
     readonly install: SideInstall;
     readonly tree: string;
   }) => PreparedSample;
-  readonly timeSample: (request: {
+  readonly runTimedChecks: (request: {
     readonly temporaryFolder: AbsolutePath;
     readonly command: AbsolutePath;
     readonly copy: AbsolutePath;
@@ -54,7 +54,7 @@ export const runSpeedSample = (request: {
   readonly baseRevision: string;
 }): SampleRun => {
   const { stages, repo } = request;
-  const prepared = stages.prepareSample({
+  const prepared = stages.writeSample({
     repo,
     side: request.side,
     sampleIndex: request.sampleIndex,
@@ -68,7 +68,7 @@ export const runSpeedSample = (request: {
     const leftovers = stages.removeSample({ repo, copy: prepared.copy });
     return { kind: "unprepared", refusal: prepared.refusal, leftovers };
   }
-  const times = stages.timeSample({
+  const times = stages.runTimedChecks({
     temporaryFolder: prepared.temporaryFolder,
     command: request.install.command,
     copy: prepared.copy,

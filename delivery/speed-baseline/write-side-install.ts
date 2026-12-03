@@ -60,7 +60,7 @@ const writeInstall = (request: {
   if (written.outcome === "failed") return written;
   const installed = writeInstalledHone(request);
   if (installed.outcome === "failed") return installed;
-  const resolvedHone = request.ports.resolutions.locateManifestFrom({
+  const resolvedHone = request.ports.resolutions.read({
     packageName: TOOL_IDENTITY.packageName,
     folder: request.directory,
   });

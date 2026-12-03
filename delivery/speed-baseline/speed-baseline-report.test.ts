@@ -182,7 +182,7 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
     });
   });
 
-  it("names the lockfile it refuses and the two it supports, and exits 3", () => {
+  it("names the lockfile it refuses and each one it supports, and exits 3", () => {
     const outcome: SpeedBaselineOutcome = {
       kind: "unprepared",
       refusal: {
@@ -197,7 +197,7 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
     expect(report).toEqual({
       out: "",
       error:
-        "speed-baseline: the head was not set up: the target locks with package-lock.json; Hone installs with pnpm-lock.yaml or bun.lock\n",
+        "speed-baseline: the head was not set up: the target locks with package-lock.json; Hone installs with pnpm-lock.yaml, bun.lock, or bun.lockb\n",
       exitCode: 3,
     });
   });

@@ -6,7 +6,7 @@ import {
   createDefaultFileTextPort,
 } from "../../src/infrastructure/node/file-system/file-system-port.ts";
 import { createTemporaryDirectoryOutside } from "../../src/infrastructure/node/file-system/temporary-directory-port.ts";
-import { createPackageManifestPort } from "../../src/infrastructure/node/modules/package-manifest-port.ts";
+import { createDefaultPackageManifestPort } from "../../src/infrastructure/node/modules/package-manifest-port.ts";
 import { createDefaultPathPort } from "../../src/infrastructure/node/path-port.ts";
 import { createDefaultExecutionPort } from "../../src/infrastructure/node/process/execution-port.ts";
 import { createDefaultProcessPort } from "../../src/infrastructure/node/process/process-port.ts";
@@ -28,22 +28,22 @@ import {
   createPnpmTargetInstallPort,
   PNPM_POLICY,
 } from "./pnpm-adapter.ts";
-import { prepareSample } from "./prepare-sample.ts";
-import { type CleanUpPhase, prepareSpeedSides } from "./prepare-speed-sides.ts";
 import { createEnvironmentVariablePort, defaultRunningProcessSurface } from "./process-adapter.ts";
 import { readTargetTree } from "./read-target-tree.ts";
 import { removeTargetCopy } from "./remove-sample.ts";
 import { runSpeedBaseline } from "./run-speed-baseline.ts";
 import { runSpeedPairs } from "./run-speed-pairs.ts";
 import { runSpeedSample, type SampleStages } from "./run-speed-sample.ts";
+import { runTimedChecks } from "./run-timed-checks.ts";
 import { removeSpeedSides } from "./speed-baseline-cleanup.ts";
 import type { SpeedBaselineConfiguration } from "./speed-baseline-configuration.ts";
 import type { SpeedBaselinePorts } from "./speed-baseline-ports.ts";
 import { createTemporaryFolderPort } from "./temporary-folder-adapter.ts";
-import { timeSample } from "./time-sample.ts";
+import { writeSample } from "./write-sample.ts";
 import { writeSideInstall } from "./write-side-install.ts";
 import { writeSideInstalls } from "./write-side-installs.ts";
 import { writeSpeedBaselineReport } from "./write-speed-baseline-report.ts";
+import { type CleanUpPhase, writeSpeedSides } from "./write-speed-sides.ts";
 import { writeTarballs } from "./write-tarballs.ts";
 
 const SPEED_BASELINE_CONFIGURATION: SpeedBaselineConfiguration = {
@@ -83,7 +83,7 @@ const ports: SpeedBaselinePorts = {
     allocateOutside: createTemporaryDirectoryOutside,
   }),
   directories: createDirectoryRemovalPort({ tree: createDefaultDirectoryTreePort({}) }),
-  resolutions: createPackageManifestPort({ path }),
+  resolutions: createDefaultPackageManifestPort({ path }),
   checks: createHoneCheckPort({
     createExecution: createSampleExecutionPort,
     cpuTimeReportUrl: new URL("./cpu-time-report.ts", import.meta.url).href,
@@ -92,8 +92,8 @@ const ports: SpeedBaselinePorts = {
 };
 
 const sampleStages: SampleStages = {
-  prepareSample: (request) => prepareSample({ ...request, ports }),
-  timeSample: (request) => timeSample({ ...request, ports }),
+  writeSample: (request) => writeSample({ ...request, ports }),
+  runTimedChecks: (request) => runTimedChecks({ ...request, ports }),
   removeSample: (request) => removeTargetCopy({ ...request, ports }),
 };
 
@@ -105,7 +105,7 @@ writeSpeedBaselineReport({
     ports,
     phases: {
       prepare: (request) =>
-        prepareSpeedSides({
+        writeSpeedSides({
           ...request,
           headRoot: honeRoot,
           stages: {

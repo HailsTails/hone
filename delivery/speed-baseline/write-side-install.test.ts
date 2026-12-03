@@ -42,8 +42,8 @@ describe("writeSideInstall", () => {
             .mockReturnValue({ outcome: "ok", value: absoluteRootOf("/work/head/hone.js") }),
         },
         resolutions: {
-          locateManifestFrom: vi
-            .fn<PackageManifestPort["locateManifestFrom"]>()
+          read: vi
+            .fn<PackageManifestPort["read"]>()
             .mockReturnValue({ outcome: "ok", value: "/work/head/node_modules/hone" }),
         },
       },
@@ -66,7 +66,7 @@ describe("writeSideInstall", () => {
 
   it("gives the install worktree, its installed command and the Hone it resolves to", () => {
     const resolutionsRead = vi
-      .fn<PackageManifestPort["locateManifestFrom"]>()
+      .fn<PackageManifestPort["read"]>()
       .mockReturnValue({ outcome: "ok", value: "/work/head/node_modules/.pnpm/hone/package.json" });
 
     const install = writeSideInstall({
@@ -98,7 +98,7 @@ describe("writeSideInstall", () => {
             .fn<InstalledCommandPort["read"]>()
             .mockReturnValue({ outcome: "ok", value: absoluteRootOf("/work/head/hone.js") }),
         },
-        resolutions: { locateManifestFrom: resolutionsRead },
+        resolutions: { read: resolutionsRead },
       },
       repo: absoluteRootOf("/work/large-repo"),
       side: "head",
@@ -144,7 +144,7 @@ describe("writeSideInstall", () => {
           bun: { write: vi.fn<TargetInstallPort["write"]>() },
         },
         installedCommands: { read: vi.fn<InstalledCommandPort["read"]>() },
-        resolutions: { locateManifestFrom: vi.fn<PackageManifestPort["locateManifestFrom"]>() },
+        resolutions: { read: vi.fn<PackageManifestPort["read"]>() },
       },
       repo: absoluteRootOf("/work/large-repo"),
       side: "baseline",
@@ -188,7 +188,7 @@ describe("writeSideInstall", () => {
           bun: { write: vi.fn<TargetInstallPort["write"]>() },
         },
         installedCommands: { read: vi.fn<InstalledCommandPort["read"]>() },
-        resolutions: { locateManifestFrom: vi.fn<PackageManifestPort["locateManifestFrom"]>() },
+        resolutions: { read: vi.fn<PackageManifestPort["read"]>() },
       },
       repo: absoluteRootOf("/work/large-repo"),
       side: "baseline",
