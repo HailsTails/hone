@@ -17,13 +17,13 @@ import { isAbsolutePath } from "../../../domain/repository/absolute-path.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { isRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../domain/result.ts";
-import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { versionOneEngineNameOf } from "../../../domain/rule-set/engine-id.ts";
 import type {
   DisciplineId,
   EngineId,
   RuleSetName,
 } from "../../../domain/rule-set/identifier-types.ts";
+import { createRuleSetFacts } from "../../../domain/rule-set/rule-set-facts.ts";
 import type { DisciplineFile, PieceFile } from "../../../domain/rule-set/rule-set-types.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type {
@@ -397,7 +397,7 @@ export const readVersionOneTeamLayout = (
 
 export const usedTeamRuleSetsOf = (selection: ConsumerSelectionFile): readonly TeamRuleSet[] => {
   const used = new Set(
-    selection.clauses.flatMap(([{ ruleSet }]) => (ruleSet === TOOL_RULE_SET ? [] : [ruleSet.name])),
+    selection.clauses.flatMap(([{ ruleSet }]) => createRuleSetFacts({ ruleSet }).recordsSegments),
   );
   return selection.ruleSets.flatMap(([name, location]) =>
     used.has(name) ? [{ name, location }] : [],

@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import type { ClauseAddress, ToolRuleSet } from "../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET, clauseAddressPartsOf } from "../../domain/rule-set/clause-address.ts";
+import { createTeamRuleSet } from "../../domain/rule-set/rule-set-facts.ts";
 import type { DeepReadonly, Equal } from "../engines/protocol/runner-module/type-equality.ts";
 import {
   clauseIdSchema,
@@ -15,7 +16,7 @@ export const clauseAddressObjectSchema = z.object({
   ruleSet: z.union([
     z.literal(TOOL_RULE_SET),
     z.object({
-      name: ruleSetNameSchema.refine((name) => name !== TOOL_RULE_SET),
+      name: ruleSetNameSchema.refine((name) => createTeamRuleSet({ name }) !== undefined),
     }),
   ]),
   discipline: disciplineIdSchema,

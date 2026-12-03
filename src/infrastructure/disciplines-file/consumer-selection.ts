@@ -8,13 +8,10 @@ import type { LoadFailure } from "../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../domain/result.ts";
 import type { ClauseAddress } from "../../domain/rule-set/clause-address-types.ts";
-import {
-  clauseAddressText,
-  sameClauseAddress,
-  TOOL_RULE_SET,
-} from "../../domain/rule-set/clause-address.ts";
+import { clauseAddressText, sameClauseAddress } from "../../domain/rule-set/clause-address.ts";
 import type { ClauseEditions } from "../../domain/rule-set/edition-types.ts";
 import type { EngineId } from "../../domain/rule-set/identifier-types.ts";
+import { createRuleSetFacts } from "../../domain/rule-set/rule-set-facts.ts";
 import type {
   ClauseExceptions,
   ClauseSettingDeclarations,
@@ -94,10 +91,11 @@ export const ruleSetRootOf = (request: {
   readonly installRoot: AbsolutePath;
   readonly path: PathPort;
 }): Result<AbsolutePath, LoadFailure> => {
-  const ruleSet = request.ruleSet;
-  if (ruleSet === TOOL_RULE_SET) {
+  const facts = createRuleSetFacts({ ruleSet: request.ruleSet });
+  if (facts.filesRoot === "install-root") {
     return { outcome: "ok", value: request.installRoot };
   }
+  const ruleSet = facts.ruleSet;
   const declared = Object.entries(request.ruleSets).find(([name]) => name === ruleSet.name);
   if (declared === undefined) {
     return failed({ kind: "unknown-rule-set", name: ruleSet.name });

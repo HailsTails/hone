@@ -81,7 +81,7 @@ import type { LoadFailure } from "../../domain/report/load-failure.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";
-import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
+import { createRuleSetFacts } from "../../domain/rule-set/rule-set-facts.ts";
 import type { RuleSetCatalogue } from "../../domain/settings/check-choices.ts";
 import type { ConsumerSelectionFile } from "../../domain/settings/selection/selection-file.ts";
 import {
@@ -136,7 +136,7 @@ type Prepared = {
 
 const toolRecordKindsOf = (prepared: Prepared): readonly RecordKind[] =>
   prepared.catalogues.flatMap(({ ruleSet, catalogue }) =>
-    ruleSet === TOOL_RULE_SET ? catalogue.recordKinds : [],
+    createRuleSetFacts({ ruleSet }).sharedRecordKinds === "gives" ? catalogue.recordKinds : [],
   );
 
 const stoppedByLoad = (request: { readonly failure: LoadFailure }): Result<never, UpgradeStop> => ({
@@ -428,7 +428,7 @@ const teamLayoutPlanFor = async (
   const plan = teamLayoutPlanOf({
     layouts: layouts.value,
     toolChecks: request.prepared.catalogues
-      .filter(({ ruleSet }) => ruleSet === TOOL_RULE_SET)
+      .filter(({ ruleSet }) => createRuleSetFacts({ ruleSet }).checks === "built-in")
       .flatMap(({ catalogue }) => catalogue.checks.map((check) => checkAddressOf({ check }))),
     itemTextOf: request.itemTextOf,
     importsRewrittenOf: importsRewrittenOf.value,
