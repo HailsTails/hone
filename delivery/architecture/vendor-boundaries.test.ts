@@ -76,7 +76,7 @@ describe("VENDOR_BOUNDARIES", () => {
     },
     {
       boundary: "jsonc parse",
-      file: "src/infrastructure/engines/walker/runner/pieces/jsonc-parse.ts",
+      file: "src/infrastructure/content-files/jsonc-parse.ts",
       specifier: "jsonc-parser",
       form: "dynamic",
     },

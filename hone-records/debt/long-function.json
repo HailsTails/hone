@@ -27,10 +27,6 @@
     },
     {
       "answers": "long-function#function-length",
-      "file": "src/infrastructure/engines/walker/strictness-weakened/strict/compiler-overrides.test.ts"
-    },
-    {
-      "answers": "long-function#function-length",
       "file": "src/domain/records/hone-records/record-listings.test.ts"
     },
     {

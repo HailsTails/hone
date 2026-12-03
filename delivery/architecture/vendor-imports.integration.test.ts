@@ -58,7 +58,7 @@ const KNOWN_FILES = [
   },
   {
     boundary: "jsonc parse",
-    files: ["src/infrastructure/engines/walker/runner/pieces/jsonc-parse.ts"],
+    files: ["src/infrastructure/content-files/jsonc-parse.ts"],
   },
   {
     boundary: "ESLint toolchain",

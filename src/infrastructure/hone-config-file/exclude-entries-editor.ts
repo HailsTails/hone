@@ -1,33 +1,39 @@
-import { findNodeAtLocation, type Node, parseTree } from "jsonc-parser";
-
 import type { ExcludeEntriesEditor } from "../../application/ports/settings/exclude-entries-editor.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
+import { createDefaultJsoncTreePort, type JsoncNode } from "../content-files/jsonc-parse.ts";
 import { repoPathSchema } from "../hone-records-folder/repo-path.ts";
 
 const EXCLUDE_KEY = "exclude";
 
+const settingsTree = createDefaultJsoncTreePort({ trailingCommas: "refused" });
+
 type TextRange = { readonly start: number; readonly end: number };
 
-type ListedEntry = { readonly element: Node; readonly fate: "removed" | "kept" };
+type ListedEntry = { readonly element: JsoncNode; readonly fate: "removed" | "kept" };
+
+const mapSettingsTreeToExcludeList = (root: JsoncNode | undefined): JsoncNode | undefined =>
+  root?.type === "object"
+    ? root.children?.find(({ children }) => children?.[0]?.value === EXCLUDE_KEY)?.children?.[1]
+    : undefined;
 
 const createListedEntries = (request: {
   readonly text: string;
   readonly entries: readonly RepoPath[];
 }): readonly ListedEntry[] => {
   const removed = new Set<string>(request.entries);
-  const root = parseTree(request.text);
-  const list = root === undefined ? undefined : findNodeAtLocation(root, [EXCLUDE_KEY]);
+  const root = settingsTree.parse({ source: request.text });
+  const list = root.outcome === "ok" ? mapSettingsTreeToExcludeList(root.value) : undefined;
   return (list?.children ?? []).map((element) => {
     const entry = repoPathSchema.safeParse(element.value);
     return { element, fate: entry.success && removed.has(entry.data) ? "removed" : "kept" };
   });
 };
 
-const mapElementToEnd = (element: Node): number => element.offset + element.length;
+const mapElementToEnd = (element: JsoncNode): number => element.offset + element.length;
 
 const mapEntryToRange = (request: {
   readonly listed: readonly ListedEntry[];
-  readonly element: Node;
+  readonly element: JsoncNode;
   readonly index: number;
 }): TextRange => {
   const { listed, element, index } = request;

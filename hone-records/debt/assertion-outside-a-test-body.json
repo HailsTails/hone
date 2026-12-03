@@ -215,10 +215,6 @@
     },
     {
       "answers": "assertion-outside-a-test-body#assertion-site",
-      "file": "src/infrastructure/engines/walker/strictness-weakened/strict/compiler-overrides.test.ts"
-    },
-    {
-      "answers": "assertion-outside-a-test-body#assertion-site",
       "file": "src/infrastructure/engines/walker/strictness-weakened/strict/typescript-compiler-options.test.ts"
     },
     {

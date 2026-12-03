@@ -52,4 +52,20 @@ describe("excludeEntriesEditor", () => {
 
     expect(edited).toBe('{ "version": 2, "checks": {} }');
   });
+
+  it("leaves a settings file that is not JSON as it was", () => {
+    const text = '{ "version": 2, "exclude": ["dist"], "checks": {} ';
+
+    const edited = excludeEntriesEditor.remove({ text, entries: [repoPathOf("dist")] });
+
+    expect(edited).toBe('{ "version": 2, "exclude": ["dist"], "checks": {} ');
+  });
+
+  it("leaves an exclude list nested below the top level as it was", () => {
+    const text = '{ "version": 2, "checks": { "exclude": ["dist"] } }';
+
+    const edited = excludeEntriesEditor.remove({ text, entries: [repoPathOf("dist")] });
+
+    expect(edited).toBe('{ "version": 2, "checks": { "exclude": ["dist"] } }');
+  });
 });
