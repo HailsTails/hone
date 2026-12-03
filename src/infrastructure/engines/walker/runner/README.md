@@ -38,4 +38,4 @@ After every file, the prepared check's `finish` may return repository-wide hits,
 
 `conform` runs each case of a clause's `discipline.json` as a one-file repository holding only that case, whose `disk` holds only the case's file under the root `/repository`.
 
-A piece that throws, or returns a value outside its schema, makes the run fail as `piece-invalid`. A piece that cannot parse a file returns a failed result whose error is `{ kind: "file-unparseable", file, detail }`, and the check stops with `load failure: runner-failed audit file-unparseable <file> <detail>`.
+A piece that throws, or returns a value outside its schema, makes the run fail as `piece-invalid`. A piece that cannot parse a file returns a failed result whose error is `{ kind: "file-unparseable", file, detail }`, and the check stops with `load failure: runner-failed walker file-unparseable <file> <detail>`.

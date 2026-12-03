@@ -227,14 +227,11 @@ describe("a run whose adopter's install is missing the required peer typescript"
       declaredConfigLookup: undefined,
       testFiles: { suffixes: ["test", "spec"], folders: [] },
     });
-    assert(
-      ran.outcome === "failed" && ran.error.kind === "toolchain-unavailable",
-      "the TypeScript toolchain fails to load",
-    );
+    assert(ran.outcome === "failed", "the TypeScript toolchain fails to load");
     expect(
       loadFailureText({ failure: { kind: "runner-failed", mechanism: AUDIT, failure: ran.error } }),
     ).toBe(
-      "load failure: runner-failed audit toolchain-unavailable typescript found not installed, supported >=4.8.4 <7.0.0: typescript is a required peer of @hailstails/hone, so this install is incomplete; add a supported version to the devDependencies of the repository root and reinstall\n",
+      "load failure: runner-failed walker toolchain-unavailable typescript found not installed, supported >=4.8.4 <7.0.0: typescript is a required peer of @hailstails/hone, so this install is incomplete; add a supported version to the devDependencies of the repository root and reinstall\n",
     );
   });
 });
