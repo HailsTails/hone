@@ -140,6 +140,13 @@ describe("judgedStep", () => {
         '"findings (1)\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom: Kept symptom. Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#other-symptom\\nverdict: fail\\n"',
     },
     {
+      change: "the opening of a page-prose line",
+      output:
+        "findings (1)\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\nsymptoms (1)\nother-symptom: Kept symptom. Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\nverdict: fail\n",
+      shown:
+        '"findings (1)\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nother-symptom: Kept symptom. Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\\nverdict: fail\\n"',
+    },
+    {
       change: "a page-prose line with no page wording",
       output:
         "findings (1)\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\nsymptoms (1)\nkept-symptom:  Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\nverdict: fail\n",

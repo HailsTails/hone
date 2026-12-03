@@ -48,7 +48,7 @@ Only the tool, and only debt, for findings the base revision already held ("reco
 
 - **Site-level record for one symptom:** debt and authorised locations name the symptom and file they answer.
 - **Conformist:** a Conformist statement is the root of an authorised location's why-chain.
-- **Drift record:** merged into Authorised location, for an edit inside vendored code that cannot be made as an extension. Its case: "justified as additional drift as impossible to apply as an extension instead". It states when it should be dropped.
+- **Drift record:** merged into Authorised location, for vendored code changed in place where an extension cannot do it. Its case: "justified as additional drift as impossible to apply as an extension instead". It states when it should be dropped.
 - **Inline suppression:** not a kind. It is where a record shows at the site. An inline disable or a tool directive is held only by a record of its symptom at that site.
 - **Tracked pointer:** not a record. It is an allowed annotation.
 - **Safety opt-in:** outside the cases. It is not in this model.

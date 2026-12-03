@@ -169,7 +169,7 @@ const commandRun = (request: {
     directory: request.repo,
   });
 
-const judgedInstalledStep = (request: {
+const judgeInstalledStep = (request: {
   readonly context: ProofContext;
   readonly repo: string;
   readonly label: string;
@@ -210,7 +210,7 @@ const installedCommand = (request: {
   readonly arguments: readonly string[];
   readonly action: Extract<ProofAction, { readonly kind: CommandScript }>;
 }): Result<null, string> =>
-  judgedInstalledStep({
+  judgeInstalledStep({
     context: request.context,
     repo: request.repo,
     label: request.label,
@@ -229,7 +229,7 @@ const typeCheckedProject = (request: {
   readonly consumer: string;
   readonly action: Extract<ProofAction, { readonly kind: "typecheck" }>;
 }): Result<null, string> =>
-  judgedInstalledStep({
+  judgeInstalledStep({
     context: request.context,
     repo: request.repo,
     label: `${request.consumer} tsc -p ${request.action.project}`,
@@ -249,7 +249,7 @@ const packageLint = (request: {
   readonly consumer: string;
   readonly action: Extract<ProofAction, { readonly kind: "lint" }>;
 }): Result<null, string> =>
-  judgedInstalledStep({
+  judgeInstalledStep({
     context: request.context,
     repo: request.repo,
     label: `${request.consumer} lint in ${request.action.directory}`,
@@ -271,7 +271,7 @@ const consumerScript = (request: {
   readonly consumer: string;
   readonly action: Extract<ProofAction, { readonly kind: "run" }>;
 }): Result<null, string> =>
-  judgedInstalledStep({
+  judgeInstalledStep({
     context: request.context,
     repo: request.repo,
     label: `${request.consumer} node ${request.action.script}`,

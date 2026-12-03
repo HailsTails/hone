@@ -774,7 +774,10 @@ const mapExpectedLineToText = (request: { readonly line: ExpectedLine }): string
   }
 };
 
-const lineMatches = (request: { readonly line: ExpectedLine; readonly text: string }): boolean => {
+const matchExpectedLine = (request: {
+  readonly line: ExpectedLine;
+  readonly text: string;
+}): boolean => {
   switch (request.line.kind) {
     case "exact":
       return request.text === request.line.text;
@@ -787,7 +790,7 @@ const lineMatches = (request: { readonly line: ExpectedLine; readonly text: stri
   }
 };
 
-const outputMatches = (request: {
+const matchOutput = (request: {
   readonly expected: readonly ExpectedLine[];
   readonly output: string;
 }): boolean => {
@@ -798,7 +801,7 @@ const outputMatches = (request: {
     completeLines.length === request.expected.length &&
     request.expected.every((line, index) => {
       const text = completeLines[index];
-      return text !== undefined && lineMatches({ line, text });
+      return text !== undefined && matchExpectedLine({ line, text });
     })
   );
 };
@@ -832,7 +835,7 @@ export const judgedStep = (request: {
     };
   }
   return request.run.exitCode === request.expectation.exitCode &&
-    outputMatches({ expected: request.expectation.output, output: request.run.output })
+    matchOutput({ expected: request.expectation.output, output: request.run.output })
     ? {
         outcome: "ok",
         value: `ok: ${request.label} -> exit ${request.run.exitCode}, output exactly as expected`,
