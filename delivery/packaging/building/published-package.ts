@@ -45,7 +45,7 @@ import {
   TEST_FOLDERS,
 } from "./package-plan.ts";
 
-export type CatalogueSources = {
+type CatalogueSources = {
   readonly engineBindings: EngineBindingsRepository;
   readonly clauses: CatalogueClausesPort;
 };
