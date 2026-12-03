@@ -761,6 +761,19 @@ const mapConstToExpectedValue = (request: BodyRequest): ExpectedValue => {
   return held ? "built-from-a-template" : "written-out";
 };
 
+const mapWrapperToExpression = (request: FormRequest): SyntaxNode | undefined => {
+  const { syntaxApi, node } = request;
+  const wraps =
+    syntaxApi.isParenthesizedExpression(node) ||
+    syntaxApi.isAsExpression(node) ||
+    (node.kind === syntaxApi.SyntaxKind.SatisfiesExpression &&
+      syntaxApi.isSatisfiesExpression(node)) ||
+    syntaxApi.isNonNullExpression(node) ||
+    syntaxApi.isSpreadElement(node) ||
+    syntaxApi.isSpreadAssignment(node);
+  return wraps ? node.expression : undefined;
+};
+
 const mapNodeToExpectedValue = (
   request: BodyRequest & { readonly tracing: ConstTracing },
 ): ExpectedValue => {
@@ -774,15 +787,8 @@ const mapNodeToExpectedValue = (
   if (syntaxApi.isTemplateExpression(node)) return "built-from-a-template";
   if (syntaxApi.isTaggedTemplateExpression(node))
     return syntaxApi.isTemplateExpression(node.template) ? "built-from-a-template" : "written-out";
-  if (
-    syntaxApi.isParenthesizedExpression(node) ||
-    syntaxApi.isAsExpression(node) ||
-    syntaxApi.isSatisfiesExpression(node) ||
-    syntaxApi.isNonNullExpression(node) ||
-    syntaxApi.isSpreadElement(node) ||
-    syntaxApi.isSpreadAssignment(node)
-  )
-    return mapChild(node.expression);
+  const wrapped = mapWrapperToExpression({ syntaxApi, node });
+  if (wrapped !== undefined) return mapChild(wrapped);
   if (syntaxApi.isArrayLiteralExpression(node)) return mapChildren(node.elements);
   if (syntaxApi.isObjectLiteralExpression(node)) return mapChildren(node.properties);
   if (syntaxApi.isPropertyAssignment(node)) return mapChild(node.initializer);

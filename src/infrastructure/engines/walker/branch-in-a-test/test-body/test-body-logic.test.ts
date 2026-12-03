@@ -20,6 +20,7 @@ import type { SyntaxApi } from "../../runner/toolchain/typescript-parse.ts";
 import {
   defaultTypeScriptPeers,
   loadParsePort,
+  typeScriptPeersNamed,
 } from "../../runner/toolchain/typescript-toolchain.ts";
 import { check } from "./test-body-logic.ts";
 
@@ -1484,6 +1485,46 @@ describe("an expected value built from a template", () => {
         readText: vi
           .fn<WalkerFile["readText"]>()
           .mockReturnValue({ outcome: "ok", value: "expect(line).toBe(`${MARKER} 1`);" }),
+      },
+      pieces: [{ modulePath: CLAUSE.pieceRoot, bindings: [binding], check: prepared.value }],
+      parse: loaded.value,
+      escapes: [],
+    });
+
+    expect(observed).toEqual({
+      outcome: "ok",
+      value: { hits: [], nativeExceptions: [], applicable: [TEMPLATE_ADDRESS], inapplicable: [] },
+    });
+  });
+
+  it("reads a written-out expected value on the TypeScript 4.8.4 floor, which has no satisfies", async () => {
+    const loaded = await loadParsePort({
+      peers: typeScriptPeersNamed({
+        installRoot: `${import.meta.dirname}/../../../../../..`,
+        installForm: "source",
+        packageName: "typescript-floor",
+      }),
+    });
+    assert(loaded.outcome === "ok");
+    const binding: CheckBinding = {
+      ...CLAUSE,
+      address: TEMPLATE_ADDRESS,
+      forms: { "building-an-expected-value-from-a-template": TEMPLATE_ADDRESS },
+      edition: editionOf("3"),
+    };
+    const prepared = check.prepare({
+      bindings: [binding],
+      repository: { files: [FILE], exists: vi.fn(), disk: EMPTY_DISK, testFiles: TEST_FILES },
+      syntaxApi: loaded.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+
+    const observed = observeWalkerFile({
+      file: {
+        file: FILE,
+        readText: vi
+          .fn<WalkerFile["readText"]>()
+          .mockReturnValue({ outcome: "ok", value: 'expect(line).toBe("row 1");' }),
       },
       pieces: [{ modulePath: CLAUSE.pieceRoot, bindings: [binding], check: prepared.value }],
       parse: loaded.value,
