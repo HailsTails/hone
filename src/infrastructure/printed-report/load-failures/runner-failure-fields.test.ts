@@ -1,0 +1,147 @@
+import { describe, expect, it } from "vitest";
+
+import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import type { RunnerFailure } from "../../../domain/runner/runner-failure.ts";
+import { mapRunnerFailureToFields } from "./runner-failure-fields.ts";
+
+describe("mapRunnerFailureToFields", () => {
+  it("gives a piece failure's kind, piece root and detail", () => {
+    const failure: RunnerFailure = {
+      kind: "piece-invalid",
+      pieceRoot: "/repo/pieces/loops",
+      detail: "no runner.mjs",
+    };
+
+    const fields = mapRunnerFailureToFields({ failure });
+
+    expect(fields).toStrictEqual(["piece-invalid", "/repo/pieces/loops", "no runner.mjs"]);
+  });
+
+  it("gives a file failure's kind, file and detail", () => {
+    const failure: RunnerFailure = {
+      kind: "file-unparseable",
+      file: repoPathOf("src/a.ts"),
+      detail: "unexpected token",
+    };
+
+    const fields = mapRunnerFailureToFields({ failure });
+
+    expect(fields).toStrictEqual(["file-unparseable", "src/a.ts", "unexpected token"]);
+  });
+
+  it("gives a tool failure's kind and detail", () => {
+    const failure: RunnerFailure = { kind: "tool-failed", detail: "ESLint exited 2" };
+
+    const fields = mapRunnerFailureToFields({ failure });
+
+    expect(fields).toStrictEqual(["tool-failed", "ESLint exited 2"]);
+  });
+
+  it("gives a missing optional peer with what was found, the supported range and where to install it", () => {
+    const failure: RunnerFailure = {
+      kind: "toolchain-unavailable",
+      peers: [
+        {
+          packageName: "eslint",
+          peer: "optional",
+          supported: "^9.39.5 || ^10.15.0",
+          found: "not installed",
+        },
+      ],
+    };
+
+    const fields = mapRunnerFailureToFields({ failure });
+
+    expect(fields).toStrictEqual([
+      "toolchain-unavailable",
+      "eslint found not installed, supported ^9.39.5 || ^10.15.0: add a supported version to the devDependencies of the repository root",
+    ]);
+  });
+
+  it("gives every unavailable peer with what was found and its range, and asks for a supported version of each", () => {
+    const failure: RunnerFailure = {
+      kind: "toolchain-unavailable",
+      peers: [
+        {
+          packageName: "@typescript-eslint/parser",
+          peer: "optional",
+          supported: "^8.73.0",
+          found: "not installed",
+        },
+        {
+          packageName: "@typescript-eslint/eslint-plugin",
+          peer: "optional",
+          supported: "^8.73.0",
+          found: "7.18.0",
+        },
+      ],
+    };
+
+    const fields = mapRunnerFailureToFields({ failure });
+
+    expect(fields).toStrictEqual([
+      "toolchain-unavailable",
+      "@typescript-eslint/parser found not installed, supported ^8.73.0; @typescript-eslint/eslint-plugin found 7.18.0, supported ^8.73.0: add a supported version of each to the devDependencies of the repository root",
+    ]);
+  });
+
+  it("gives a missing required peer as an incomplete install of the package and how to repair it", () => {
+    const failure: RunnerFailure = {
+      kind: "toolchain-unavailable",
+      peers: [
+        {
+          packageName: "typescript",
+          peer: "required",
+          supported: ">=4.8.4 <7.0.0",
+          found: "not installed",
+        },
+      ],
+    };
+
+    const fields = mapRunnerFailureToFields({ failure });
+
+    expect(fields).toStrictEqual([
+      "toolchain-unavailable",
+      "typescript found not installed, supported >=4.8.4 <7.0.0: typescript is a required peer of @hailstails/hone, so this install is incomplete; add a supported version to the devDependencies of the repository root and reinstall",
+    ]);
+  });
+
+  it.each([
+    { state: "out of range", found: "7.0.0" },
+    { state: "unloadable", found: "unloadable: Cannot find module './lib/typescript.js'" },
+  ])(
+    "gives a required peer that is installed but $state the plain repair, not an incomplete install",
+    ({ found }) => {
+      const failure: RunnerFailure = {
+        kind: "toolchain-unavailable",
+        peers: [
+          { packageName: "typescript", peer: "required", supported: ">=4.8.4 <7.0.0", found },
+        ],
+      };
+
+      const fields = mapRunnerFailureToFields({ failure });
+
+      expect(fields).toStrictEqual([
+        "toolchain-unavailable",
+        `typescript found ${found}, supported >=4.8.4 <7.0.0: add a supported version to the devDependencies of the repository root`,
+      ]);
+    },
+  );
+
+  it("gives a shadowed toolchain package with where it resolved and what to delete before reinstalling", () => {
+    const failure: RunnerFailure = {
+      kind: "toolchain-shadowed",
+      packageName: "typescript",
+      location: "/repo/node_modules/@hailstails/hone/node_modules/typescript/lib/typescript.js",
+      installRoot: "/repo/node_modules/@hailstails/hone",
+    };
+
+    const fields = mapRunnerFailureToFields({ failure });
+
+    expect(fields).toStrictEqual([
+      "toolchain-shadowed",
+      "typescript",
+      "resolved from /repo/node_modules/@hailstails/hone/node_modules/typescript/lib/typescript.js inside the core install /repo/node_modules/@hailstails/hone: delete /repo/node_modules/@hailstails/hone/node_modules, then reinstall the package with the repository's package manager, so the repository's own copy is used",
+    ]);
+  });
+});
