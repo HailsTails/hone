@@ -11,7 +11,7 @@ const RECEIPT = repoPathOf("src/receipt.ts");
 const LEDGER = repoPathOf("hone-records/debt/loop-keyword.json");
 const ORDER_LOOP: CheckMeasurement = { check: "loop-keyword#loop-statement", file: ORDER };
 const RECEIPT_LOOP: CheckMeasurement = { check: ORDER_LOOP.check, file: RECEIPT };
-const DEBT: Debt = {
+const UNCOUNTED_DEBT: Debt = {
   kind: "debt",
   file: ORDER,
   symptom: { ruleSet: "hone", name: "loop-keyword" },
@@ -20,8 +20,8 @@ const DEBT: Debt = {
     check: { name: "loop-statement", symptom: { ruleSet: "hone", name: "loop-keyword" } },
   },
   holding: { held: "stated" },
-  findings: 2,
 };
+const DEBT: Debt = { ...UNCOUNTED_DEBT, findings: 2 };
 const compareWithoutAllowances = (
   request: Omit<Parameters<typeof compareDebt>[0], "debtFindings">,
 ) => compareDebt({ ...request, debtFindings: request.findings });
@@ -74,6 +74,40 @@ it("takes its ceiling from the landing ledger even when the current row is raise
   expect(compared.issues).toEqual([
     { ...ORDER_LOOP, kind: "head-record-changed" },
     { ...ORDER_LOOP, kind: "increased", ceiling: 2, observed: 3 },
+  ]);
+});
+
+it.each([undefined, 1, 2])(
+  "keeps the landing ceiling when the current row lowers, keeps or drops its count to %s",
+  (findings) => {
+    const current = findings === undefined ? UNCOUNTED_DEBT : { ...DEBT, findings };
+    const request = {
+      ...MEASURED_INPUT,
+      records: [{ place: { file: LEDGER, index: 0 }, record: current }],
+      findings: [ORDER_LOOP],
+    };
+
+    const compared = compareWithoutAllowances(request);
+
+    expect(compared).toEqual({ revision: "pinned", issues: [] });
+  },
+);
+
+it("refuses a current row that adds a count where the landing row held none", () => {
+  const request = {
+    ...MEASURED_INPUT,
+    base: {
+      measured: "yes",
+      placements: [{ place: { file: LEDGER, index: 0 }, record: UNCOUNTED_DEBT }],
+    },
+    records: [DEBT_PLACEMENT],
+  } satisfies Parameters<typeof compareWithoutAllowances>[0];
+
+  const compared = compareWithoutAllowances(request);
+
+  expect(compared.issues).toEqual([
+    { ...ORDER_LOOP, kind: "head-record-changed" },
+    { ...ORDER_LOOP, kind: "base-count-missing" },
   ]);
 });
 

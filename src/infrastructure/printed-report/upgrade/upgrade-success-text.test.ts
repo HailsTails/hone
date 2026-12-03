@@ -176,6 +176,7 @@ describe("upgradeSuccessOutcomeOf", () => {
               file: repoPathOf("src/c.ts"),
               ruleSet: TOOL_RULE_SET,
               effect: "recorded",
+              findings: 1,
             },
             {
               address: "loop-keyword#loops",

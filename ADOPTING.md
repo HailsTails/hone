@@ -259,7 +259,7 @@ With pnpm:
 pnpm run --silent hone:check --base-revision "$(git merge-base HEAD origin/${{ github.base_ref }})"
 ```
 
-The pre-push hook's merge-base serves the same way.
+The pre-push hook's merge-base serves the same way. Before switching it on, land `findings` counts on your debt records in a change run under `this-run` or `elsewhere`: `hone record-debt` writes them on new records, and a record without one fails as `base-count-missing`.
 
 The trade: a push that bypasses the hook, for example with `git push --no-verify`, leaves no later gate, so debt can stop being forfeited unnoticed. Every run that leaves forfeiture to another run says so in its report (step 6). With `eslint` checks, the repository's own `eslint` run also reports them in the editor, from the projection.
 

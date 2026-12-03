@@ -16,7 +16,7 @@ import {
 import type { UnrecordableBecause, UnrecordableSite } from "./unrecordable-site.ts";
 
 export type DebtEffect =
-  | { readonly effect: "recorded" }
+  | { readonly effect: "recorded"; readonly findings: number }
   | { readonly effect: "already-recorded"; readonly heldIn: RepoPath }
   | { readonly effect: "left"; readonly under: RepoPath }
   | { readonly effect: "touched"; readonly of: DebtOrigin }
@@ -98,7 +98,7 @@ const effectOf = (request: {
   if (debtForfeitureAt({ touched: rest.touched, file: site.file }) === "forfeits") {
     return { effect: "touched", of: site.origin };
   }
-  return { effect: "recorded" };
+  return { effect: "recorded", findings: site.findings };
 };
 
 export const debtOutcomesOf = (request: DebtEffectsRequest): readonly DebtOutcome[] => {

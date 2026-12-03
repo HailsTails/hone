@@ -227,7 +227,15 @@ const HELD_CAST_DEBT: PlacedRecord = {
 };
 
 const REQUEST: DebtEffectsRequest = {
-  sites: [{ ruleSet: TOOL_RULE_SET, address: CLOCK_ADDRESS, file: ORDER_FILE, origin: "finding" }],
+  sites: [
+    {
+      ruleSet: TOOL_RULE_SET,
+      address: CLOCK_ADDRESS,
+      file: ORDER_FILE,
+      origin: "finding",
+      findings: 2,
+    },
+  ],
   unrecordable: [],
   records: [],
   leave: [],
@@ -237,7 +245,13 @@ const REQUEST: DebtEffectsRequest = {
 describe("what record-debt does with each symptom and file the check finds", () => {
   it("records debt on a file this change left alone", () => {
     expect(debtOutcomesOf(REQUEST)).toEqual([
-      { ruleSet: TOOL_RULE_SET, address: CLOCK_ADDRESS, file: ORDER_FILE, effect: "recorded" },
+      {
+        ruleSet: TOOL_RULE_SET,
+        address: CLOCK_ADDRESS,
+        file: ORDER_FILE,
+        effect: "recorded",
+        findings: 2,
+      },
     ]);
   });
 
@@ -253,6 +267,7 @@ describe("what record-debt does with each symptom and file the check finds", () 
             address: CLOCK_ADDRESS,
             file: ORDER_FILE,
             origin: "finding",
+            findings: 2,
             unprojected,
           },
         ],
@@ -285,10 +300,20 @@ describe("what record-debt does with each symptom and file the check finds", () 
     expect(
       debtOutcomesOf({
         ...REQUEST,
-        sites: [{ ruleSet: acme, address: CLOCK_ADDRESS, file: ORDER_FILE, origin: "finding" }],
+        sites: [
+          {
+            ruleSet: acme,
+            address: CLOCK_ADDRESS,
+            file: ORDER_FILE,
+            origin: "finding",
+            findings: 2,
+          },
+        ],
         records: [HELD_CLOCK_DEBT],
       }),
-    ).toEqual([{ ruleSet: acme, address: CLOCK_ADDRESS, file: ORDER_FILE, effect: "recorded" }]);
+    ).toEqual([
+      { ruleSet: acme, address: CLOCK_ADDRESS, file: ORDER_FILE, effect: "recorded", findings: 2 },
+    ]);
   });
 
   it("reports nested configuration when a touched file is beyond the projection", () => {
@@ -303,6 +328,7 @@ describe("what record-debt does with each symptom and file the check finds", () 
             address: CLOCK_ADDRESS,
             file: TOUCHED_FILE,
             origin: "finding",
+            findings: 2,
             unprojected,
           },
         ],
@@ -339,12 +365,19 @@ describe("what record-debt does with each symptom and file the check finds", () 
       debtOutcomesOf({
         ...REQUEST,
         sites: [
-          { ruleSet: TOOL_RULE_SET, address: "claimed-type", file: ORDER_FILE, origin: "finding" },
+          {
+            ruleSet: TOOL_RULE_SET,
+            address: "claimed-type",
+            file: ORDER_FILE,
+            origin: "finding",
+            findings: 2,
+          },
           {
             ruleSet: TOOL_RULE_SET,
             address: "claimed-type#cast-expressions",
             file: ORDER_FILE,
             origin: "finding",
+            findings: 2,
           },
         ],
         records: [HELD_WHOLE_SYMPTOM_DEBT],
@@ -362,6 +395,7 @@ describe("what record-debt does with each symptom and file the check finds", () 
         address: "claimed-type#cast-expressions",
         file: ORDER_FILE,
         effect: "recorded",
+        findings: 2,
       },
     ]);
   });
@@ -376,6 +410,7 @@ describe("what record-debt does with each symptom and file the check finds", () 
             address: "claimed-type#cast-expressions",
             file: LEFT_FILE,
             origin: "finding",
+            findings: 2,
           },
         ],
         records: [HELD_CAST_DEBT],
@@ -386,6 +421,7 @@ describe("what record-debt does with each symptom and file the check finds", () 
         address: "claimed-type#cast-expressions",
         file: LEFT_FILE,
         effect: "recorded",
+        findings: 2,
       },
     ]);
   });
@@ -395,7 +431,13 @@ describe("what record-debt does with each symptom and file the check finds", () 
       debtOutcomesOf({
         ...REQUEST,
         sites: [
-          { ruleSet: TOOL_RULE_SET, address: CLOCK_ADDRESS, file: LEFT_FILE, origin: "finding" },
+          {
+            ruleSet: TOOL_RULE_SET,
+            address: CLOCK_ADDRESS,
+            file: LEFT_FILE,
+            origin: "finding",
+            findings: 2,
+          },
         ],
         leave: [LEFT_FOLDER],
       }),
@@ -415,7 +457,13 @@ describe("what record-debt does with each symptom and file the check finds", () 
       debtOutcomesOf({
         ...REQUEST,
         sites: [
-          { ruleSet: TOOL_RULE_SET, address: CLOCK_ADDRESS, file: ORDER_FILE, origin: "finding" },
+          {
+            ruleSet: TOOL_RULE_SET,
+            address: CLOCK_ADDRESS,
+            file: ORDER_FILE,
+            origin: "finding",
+            findings: 2,
+          },
         ],
         leave: [ORDER_FILE],
       }),
@@ -435,10 +483,48 @@ describe("what record-debt does with each symptom and file the check finds", () 
       debtOutcomesOf({
         ...REQUEST,
         sites: [
-          { ruleSet: TOOL_RULE_SET, address: CLOCK_ADDRESS, file: TOUCHED_FILE, origin: "finding" },
+          {
+            ruleSet: TOOL_RULE_SET,
+            address: CLOCK_ADDRESS,
+            file: TOUCHED_FILE,
+            origin: "finding",
+            findings: 2,
+          },
         ],
       }),
     ).toEqual([
+      {
+        ruleSet: TOOL_RULE_SET,
+        address: CLOCK_ADDRESS,
+        file: TOUCHED_FILE,
+        effect: "touched",
+        of: "finding",
+      },
+    ]);
+  });
+
+  it("does not record new debt on a file this change changed under no-new-findings, since it would raise the landing ceiling", () => {
+    const request: DebtEffectsRequest = {
+      ...REQUEST,
+      sites: [
+        {
+          ruleSet: TOOL_RULE_SET,
+          address: CLOCK_ADDRESS,
+          file: TOUCHED_FILE,
+          origin: "finding",
+          findings: 2,
+        },
+      ],
+      touched: {
+        measured: "pinned-ancestor",
+        paths: new Set([TOUCHED_FILE]),
+        landingRevision: "1234567890abcdef1234567890abcdef12345678",
+      },
+    };
+
+    const outcomes = debtOutcomesOf(request);
+
+    expect(outcomes).toEqual([
       {
         ruleSet: TOOL_RULE_SET,
         address: CLOCK_ADDRESS,
@@ -454,7 +540,13 @@ describe("what record-debt does with each symptom and file the check finds", () 
       debtOutcomesOf({
         ...REQUEST,
         sites: [
-          { ruleSet: TOOL_RULE_SET, address: CLOCK_ADDRESS, file: NEW_FILE, origin: "finding" },
+          {
+            ruleSet: TOOL_RULE_SET,
+            address: CLOCK_ADDRESS,
+            file: NEW_FILE,
+            origin: "finding",
+            findings: 2,
+          },
         ],
       }),
     ).toEqual([
@@ -478,6 +570,7 @@ describe("what record-debt does with each symptom and file the check finds", () 
             address: CLOCK_ADDRESS,
             file: TOUCHED_FILE,
             origin: "native-exception",
+            findings: 0,
           },
         ],
       }),
@@ -497,12 +590,24 @@ describe("what record-debt does with each symptom and file the check finds", () 
       debtOutcomesOf({
         ...REQUEST,
         sites: [
-          { ruleSet: TOOL_RULE_SET, address: CLOCK_ADDRESS, file: TOUCHED_FILE, origin: "finding" },
+          {
+            ruleSet: TOOL_RULE_SET,
+            address: CLOCK_ADDRESS,
+            file: TOUCHED_FILE,
+            origin: "finding",
+            findings: 2,
+          },
         ],
         touched: { measured: "elsewhere" },
       }),
     ).toEqual([
-      { ruleSet: TOOL_RULE_SET, address: CLOCK_ADDRESS, file: TOUCHED_FILE, effect: "recorded" },
+      {
+        ruleSet: TOOL_RULE_SET,
+        address: CLOCK_ADDRESS,
+        file: TOUCHED_FILE,
+        effect: "recorded",
+        findings: 2,
+      },
     ]);
   });
 
@@ -528,7 +633,13 @@ describe("what record-debt does with each symptom and file the check finds", () 
         effect: "unrecordable",
         because: { kind: "no-check" },
       },
-      { ruleSet: TOOL_RULE_SET, address: CLOCK_ADDRESS, file: ORDER_FILE, effect: "recorded" },
+      {
+        ruleSet: TOOL_RULE_SET,
+        address: CLOCK_ADDRESS,
+        file: ORDER_FILE,
+        effect: "recorded",
+        findings: 2,
+      },
     ]);
   });
 });

@@ -140,6 +140,7 @@ describe("runRecordCommands", () => {
       file: repoPathOf("src/c.ts"),
       ruleSet: TOOL_RULE_SET,
       effect: "recorded",
+      findings: 1,
     } as const;
     const commands = commandsWith({
       recordDebt: vi.fn<RecordCommands["recordDebt"]>().mockResolvedValue({

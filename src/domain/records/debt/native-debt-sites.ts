@@ -45,7 +45,9 @@ const sitesOf = (
   return sites.length === 0
     ? { recordable: [], unrecordable: [unrecordableOf({ exception })] }
     : {
-        recordable: sites.map((site) => debtSiteOf({ site, origin: "native-exception", run })),
+        recordable: sites.map((site) =>
+          debtSiteOf({ site, origin: "native-exception", findings: 0, run }),
+        ),
         unrecordable: [],
       };
 };

@@ -308,9 +308,17 @@ const TOUCHED_FINDING: CheckFinding = {
 
 const OK = { outcome: "ok", value: undefined } as const;
 
-const CLOCK_DEBT_ENTRY = { answers: "date-used-directly#clock-sources", file: ORDER_FILE };
+const CLOCK_DEBT_ENTRY = {
+  answers: "date-used-directly#clock-sources",
+  file: ORDER_FILE,
+  findings: 1,
+};
 
-const WEBHOOK_DEBT_ENTRY = { answers: "claimed-type#cast-expressions", file: TOUCHED_FILE };
+const WEBHOOK_DEBT_ENTRY = {
+  answers: "claimed-type#cast-expressions",
+  file: TOUCHED_FILE,
+  findings: 1,
+};
 
 const DEBT_DOCUMENT: RecordsDocument = {
   file: DEBT_FILE,
@@ -487,6 +495,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
           address: "date-used-directly#clock-sources",
           file: ORDER_FILE,
           effect: "recorded",
+          findings: 1,
         },
       ],
     });
@@ -605,6 +614,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
           address: "date-used-directly#clock-sources",
           file: ORDER_FILE,
           effect: "recorded",
+          findings: 1,
         },
       ],
     });
@@ -769,6 +779,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
           address: "claimed-type#cast-expressions",
           file: TOUCHED_FILE,
           effect: "recorded",
+          findings: 1,
         },
       ],
     });
@@ -803,6 +814,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
           address: "date-used-directly#clock-sources",
           file: ORDER_FILE,
           effect: "recorded",
+          findings: 1,
         },
         {
           address: "unknown-symptom#nowhere",
