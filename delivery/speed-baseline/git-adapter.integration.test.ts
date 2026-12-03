@@ -149,13 +149,18 @@ describe("a failed baseline checkout, through real git", () => {
         leftovers: [],
       },
     });
-    const checkout = git.run({ arguments: ["rev-parse", "--show-toplevel"], cwd: place.value });
-    assert(checkout.outcome === "ok");
-    expect(checkout.value.status).toBe(0);
-    const registered = git.run({ arguments: ["worktree", "list", "--porcelain"], cwd: repo });
-    expect(registered).toMatchObject({
+    const commonFromCheckout = git.run({
+      arguments: ["rev-parse", "--path-format=absolute", "--git-common-dir"],
+      cwd: place.value,
+    });
+    const commonFromRepository = git.run({
+      arguments: ["rev-parse", "--path-format=absolute", "--git-common-dir"],
+      cwd: repo,
+    });
+    assert(commonFromRepository.outcome === "ok");
+    expect(commonFromCheckout).toEqual({
       outcome: "ok",
-      value: { status: 0, stdout: expect.stringContaining(`worktree ${checkout.value.stdout}`) },
+      value: { status: 0, stdout: commonFromRepository.value.stdout, stderr: "" },
     });
     expect(report.exitCode).toBe(3);
     expect(report.error).toContain("proof checkout hook failed");
