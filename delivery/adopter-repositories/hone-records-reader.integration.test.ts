@@ -22,7 +22,7 @@ const path = createDefaultPathPort({});
 
 const directory = createDefaultDirectoryPort({});
 
-const scratch = createDefaultScratchFilesPort({});
+const scratch = createDefaultScratchFilesPort();
 
 const commands = createDefaultCommandRunPort();
 

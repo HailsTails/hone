@@ -283,7 +283,7 @@ describe("createDefaultScratchFilesPort lists and removes a tree through the dir
   );
 
   it("lists each entry of a tree by slash-separated path and kind, then removes the whole tree", () => {
-    const scratch = createDefaultScratchFilesPort({});
+    const scratch = createDefaultScratchFilesPort();
     createDefaultDirectoryPort({}).create({ path: absolutePathSchema.parse(`${SCRATCH}/folder`) });
     createDefaultFileTextPort({}).write({ path: `${SCRATCH}/folder/file.txt`, text: "text" });
 
@@ -299,7 +299,7 @@ describe("createDefaultScratchFilesPort lists and removes a tree through the dir
   });
 
   it("reports listing a tree that is not there as a failure", () => {
-    expect(createDefaultScratchFilesPort({}).listTree({ path: SCRATCH })).toMatchObject({
+    expect(createDefaultScratchFilesPort().listTree({ path: SCRATCH })).toMatchObject({
       outcome: "failed",
     });
   });

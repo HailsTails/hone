@@ -39,7 +39,7 @@ const EMPTY_COMMIT = [
   "base",
 ];
 
-const scratch = createDefaultScratchFilesPort({});
+const scratch = createDefaultScratchFilesPort();
 
 const git = createDefaultGitExecutionPort({});
 

@@ -41,7 +41,7 @@ const path = createDefaultPathPort({});
 
 const fileText = createDefaultFileTextPort({});
 
-const scratch = createDefaultScratchFilesPort({});
+const scratch = createDefaultScratchFilesPort();
 
 const modules = createDefaultModuleLoaderPort({});
 

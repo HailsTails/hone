@@ -24,7 +24,7 @@ const EACH_STEP_IS_A_PROCESS_MILLISECONDS = 120_000;
 
 const fileText = createDefaultFileTextPort({});
 
-const scratch = createDefaultScratchFilesPort({});
+const scratch = createDefaultScratchFilesPort();
 
 const commands = createDefaultCommandRunPort();
 

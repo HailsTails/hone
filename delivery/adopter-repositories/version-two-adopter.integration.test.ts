@@ -10,7 +10,7 @@ const fileText = createDefaultFileTextPort({});
 
 const path = createDefaultPathPort({});
 
-const scratch = createDefaultScratchFilesPort({});
+const scratch = createDefaultScratchFilesPort();
 
 const commands = createDefaultCommandRunPort();
 

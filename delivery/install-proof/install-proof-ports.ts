@@ -157,7 +157,7 @@ export const defaultScratchFilesSurface: ScratchFilesSurface = {
   realPathOf: (request) => realpathSync.native(request.path),
 };
 
-export const createDefaultScratchFilesPort = (_options: Record<string, never>): ScratchFilesPort =>
+export const createDefaultScratchFilesPort = (): ScratchFilesPort =>
   createScratchFilesPort({
     surface: defaultScratchFilesSurface,
     tree: createDefaultDirectoryTreePort({}),

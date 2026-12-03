@@ -11,7 +11,7 @@ await runBuildPackage({
   process: createDefaultProcessPort({}),
   path: createDefaultPathPort({}),
   fileText: createDefaultFileTextPort({}),
-  scratch: createDefaultScratchFilesPort({}),
+  scratch: createDefaultScratchFilesPort(),
   bundler: createEsbuildBundlerPort({ path: createDefaultPathPort({}) }),
   declarations: createDefaultTypeScriptDeclarationPort({}),
   commands: createDefaultCommandRunPort(),
