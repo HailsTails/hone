@@ -7,6 +7,7 @@ import {
   sameClauseAddress,
 } from "../../../../../domain/rule-set/clause-address.ts";
 import type { RuleOptions } from "../../../protocol/plugin-settings/eslint-piece-settings-types.ts";
+import type { NamespaceRule } from "../pieces/namespace-sources.ts";
 import { enabledRuleEntry, reservedNamespace } from "../toolchain/eslint-instance.ts";
 import { createNamespacePluginText, type NamespacePluginText } from "./namespace-plugin-text.ts";
 import { escapedGlobPath } from "./projection.ts";
@@ -20,6 +21,7 @@ export type ProjectedClause = {
 export type ProjectedPiece = {
   readonly pluginNamespace: string;
   readonly pluginImports: readonly string[];
+  readonly pluginRules: readonly NamespaceRule[];
   readonly clauses: readonly ProjectedClause[];
 };
 
@@ -219,6 +221,7 @@ const mapPiecesToTexts = (request: {
     text: createNamespacePluginText({
       importName: `piece${index}`,
       specifiers: piece.pluginImports,
+      rules: piece.pluginRules,
     }),
   }));
 

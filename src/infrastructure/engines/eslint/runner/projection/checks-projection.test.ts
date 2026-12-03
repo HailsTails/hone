@@ -71,7 +71,13 @@ describe("checksProjectionText", () => {
     const projection = checksProjectionText({
       kind: "mjs",
       pluginImport: PACKAGE_IMPORT,
-      plugins: [{ namespace: "team", specifiers: ["./tools/plugin.ts"] }],
+      plugins: [
+        {
+          namespace: "team",
+          specifiers: ["./tools/plugin.ts"],
+          rules: [{ rule: "no-skips", source: 0 }],
+        },
+      ],
       checks: [SKIPPED_TESTS, { ...SKIPPED_TESTS, ruleSet: TEAM, ruleId: "team/no-skips" }],
       answered: [
         {
@@ -97,13 +103,22 @@ describe("checksProjectionText", () => {
     const projection = checksProjectionText({
       kind: "mjs",
       pluginImport: PACKAGE_IMPORT,
-      plugins: [{ namespace: "team", specifiers: ["./tools/skips.ts", "./tools/loops.ts"] }],
+      plugins: [
+        {
+          namespace: "team",
+          specifiers: ["./tools/skips.ts", "./tools/loops.ts"],
+          rules: [
+            { rule: "no-for-of", source: 1 },
+            { rule: "no-skips", source: 0 },
+          ],
+        },
+      ],
       checks: [{ ...SKIPPED_TESTS, ruleSet: TEAM, ruleId: "team/no-skips" }],
       answered: [],
     });
 
     expect(projection).toBe(
-      'import hone from "@hailstails/hone/eslint-plugin";\nimport plugin0_0 from "./tools/skips.ts";\nimport plugin0_1 from "./tools/loops.ts";\nexport default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts"], plugins: { hone, "team": { rules: { ...plugin0_0.rules, ...plugin0_1.rules } } }, rules: { "team/no-skips": "error" } }];\n',
+      'import hone from "@hailstails/hone/eslint-plugin";\nimport plugin0_0 from "./tools/skips.ts";\nimport plugin0_1 from "./tools/loops.ts";\nexport default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts"], plugins: { hone, "team": { rules: { \"no-for-of\": plugin0_1.rules[\"no-for-of\"], \"no-skips\": plugin0_0.rules[\"no-skips\"] } } }, rules: { "team/no-skips": "error" } }];\n',
     );
   });
 
@@ -232,7 +247,13 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
     const projection = checksProjectionText({
       kind: "ts",
       pluginImport: PACKAGE_IMPORT,
-      plugins: [{ namespace: "team", specifiers: ["./tools/plugin.ts"] }],
+      plugins: [
+        {
+          namespace: "team",
+          specifiers: ["./tools/plugin.ts"],
+          rules: [{ rule: "no-skips", source: 0 }],
+        },
+      ],
       checks: [SKIPPED_TESTS],
       answered: [
         {

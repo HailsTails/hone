@@ -1659,7 +1659,7 @@ describe("checksRunnerOver, giving the projection as project", () => {
     expect(outcome.value[0]).toEqual({
       kind: "write",
       file: CHECKS_PROJECTION_PATH,
-      text: 'import hone from "../../src/eslint-plugin.ts";\nimport plugin0_0 from "./rules/first/first.ts";\nimport plugin0_1 from "./rules/second/second.ts";\nexport default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts"], plugins: { hone, "acme": { rules: { ...plugin0_0.rules, ...plugin0_1.rules } } }, rules: { "acme/no-first": "error", "acme/no-second": "error" } }];\n',
+      text: 'import hone from "../../src/eslint-plugin.ts";\nimport plugin0_0 from "./rules/first/first.ts";\nimport plugin0_1 from "./rules/second/second.ts";\nexport default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts"], plugins: { hone, "acme": { rules: { \"no-first\": plugin0_0.rules[\"no-first\"], \"no-second\": plugin0_1.rules[\"no-second\"] } } }, rules: { "acme/no-first": "error", "acme/no-second": "error" } }];\n',
     });
   });
 

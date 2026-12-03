@@ -326,12 +326,16 @@ const pluginSourcesOf = (request: {
   readonly projected: readonly ProjectedCheck[];
   readonly ports: Pick<ChecksRunnerPorts, "path">;
 }): Result<readonly NamespaceSources<PluginSource>[], RunnerFailure> => {
-  const rules = request.projected.flatMap(({ plugin, ruleId }) =>
-    plugin === undefined ? [] : [{ namespace: plugin.namespace, ruleId, source: plugin }],
+  const rules = request.projected.flatMap(({ plugin }) =>
+    plugin === undefined
+      ? []
+      : [{ namespace: plugin.namespace, rule: plugin.rule, source: plugin }],
   );
   const repeated = findRepeatedRule(rules);
   if (repeated !== undefined) {
-    return toolFailed({ detail: `several checks enable the ESLint rule ${repeated.ruleId}` });
+    return toolFailed({
+      detail: `several checks enable the ESLint rule ${repeated.namespace}/${repeated.rule}`,
+    });
   }
   return {
     outcome: "ok",
@@ -348,7 +352,7 @@ const modulePathOf = (request: {
 }): string =>
   request.ports.path.join({ segments: [request.plugin.pieceRoot, request.plugin.module] });
 
-const readPluginSource = async (request: {
+const loadPluginSource = async (request: {
   readonly plugin: PluginSource;
   readonly platform: EslintPlatformPorts;
   readonly ports: Pick<ChecksRunnerPorts, "path">;
@@ -375,17 +379,18 @@ const externalPluginsOf = async (request: {
         async ({
           namespace,
           sources: plugins,
+          rules,
         }): Promise<Result<readonly (readonly [string, LoadedEslintPlugin])[], RunnerFailure>> => {
           const loaded = gatheredOutcomes({
             outcomes: await Promise.all(
-              plugins.map((plugin) => readPluginSource({ ...request, plugin })),
+              plugins.map((plugin) => loadPluginSource({ ...request, plugin })),
             ),
           });
           return loaded.outcome === "failed"
             ? loaded
             : {
                 outcome: "ok",
-                value: [[namespace, mergeNamespacePlugins({ plugins: loaded.value })]],
+                value: [[namespace, mergeNamespacePlugins({ plugins: loaded.value, rules })]],
               };
         },
       ),
@@ -467,7 +472,7 @@ const expectedSliceOf = (
   const sources = pluginSourcesOf(request);
   if (sources.outcome === "failed") return sources;
   const plugins = gatheredOutcomes({
-    outcomes: sources.value.map(({ namespace, sources: modules }) => {
+    outcomes: sources.value.map(({ namespace, sources: modules, rules }) => {
       const specifiers = gatheredOutcomes({
         outcomes: modules.map((source): Result<readonly string[], RunnerFailure> => {
           const imported = pluginImportOf({
@@ -480,13 +485,13 @@ const expectedSliceOf = (
           return imported.placement === "importable"
             ? { outcome: "ok", value: [imported.specifier] }
             : toolFailed({
-                detail: `the ${namespace} plugin cannot be imported from ${importing.value}`,
+                detail: `the ${namespace} plugin module ${modulePathOf({ ports: request.ports, plugin: source })} cannot be imported from ${importing.value}`,
               });
         }),
       });
       return specifiers.outcome === "failed"
         ? specifiers
-        : { outcome: "ok", value: [{ namespace, specifiers: specifiers.value }] };
+        : { outcome: "ok", value: [{ namespace, specifiers: specifiers.value, rules }] };
     }),
   });
   if (plugins.outcome === "failed") return plugins;

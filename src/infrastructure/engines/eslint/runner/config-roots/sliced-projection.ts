@@ -27,6 +27,7 @@ export type ProjectionClause = {
   readonly ruleId: string;
   readonly options: RuleOptions;
   readonly pluginNamespace: string;
+  readonly rule: string;
   readonly pieceRoot: string;
   readonly pluginModule: string;
 };
@@ -97,6 +98,7 @@ const projectedPieceOf = (request: {
           {
             pluginNamespace: request.namespace.namespace,
             pluginImports: pluginImports.value,
+            pluginRules: request.namespace.rules,
             clauses: request.clauses
               .filter((entry) => entry.pluginNamespace === request.namespace.namespace)
               .map((entry) => ({
@@ -116,7 +118,7 @@ const mapClausesToNamespaces = (request: {
   mapRulesToNamespaceSources({
     rules: request.clauses.map((clause) => ({
       namespace: clause.pluginNamespace,
-      ruleId: clause.ruleId,
+      rule: clause.rule,
       source: clause,
     })),
     mapSourceToKey: (module) =>

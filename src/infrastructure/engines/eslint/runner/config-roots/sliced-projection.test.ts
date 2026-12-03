@@ -74,6 +74,7 @@ const CLASS_CLAUSE: ProjectionClause = {
   ruleId: "hone/no-class-authoring",
   options: [],
   pluginNamespace: "hone",
+  rule: "no-class-authoring",
   pieceRoot: "/repo/mechanisms/eslint/CD-14",
   pluginModule: "cd14.eslint-plugin.ts",
 };
@@ -118,6 +119,7 @@ const authorisedInRootSource: ExceptionRecord = {
 const PACKAGE_PIECE = {
   pluginNamespace: "hone",
   pluginImports: ["../../mechanisms/eslint/CD-14/cd14.eslint-plugin.ts"],
+  pluginRules: [{ rule: "no-class-authoring", source: 0 }],
   clauses: [{ address: classSyntax, ruleId: "hone/no-class-authoring", options: [] }],
 };
 
@@ -166,10 +168,15 @@ describe("sliceTextOf", () => {
     const loopsClause: ProjectionClause = {
       ...CLASS_CLAUSE,
       ruleId: "hone/no-for-of",
+      rule: "no-for-of",
       pieceRoot: "/repo/mechanisms/eslint/CD-15",
       pluginModule: "cd15.eslint-plugin.ts",
     };
-    const thisClause: ProjectionClause = { ...CLASS_CLAUSE, ruleId: "hone/no-this" };
+    const thisClause: ProjectionClause = {
+      ...CLASS_CLAUSE,
+      ruleId: "hone/no-this",
+      rule: "no-this",
+    };
 
     const slice = sliceTextOf({
       clauses: [CLASS_CLAUSE, loopsClause, thisClause],
@@ -187,6 +194,11 @@ describe("sliceTextOf", () => {
             pluginImports: [
               "./mechanisms/eslint/CD-14/cd14.eslint-plugin.ts",
               "./mechanisms/eslint/CD-15/cd15.eslint-plugin.ts",
+            ],
+            pluginRules: [
+              { rule: "no-class-authoring", source: 0 },
+              { rule: "no-for-of", source: 1 },
+              { rule: "no-this", source: 0 },
             ],
             clauses: [
               { address: classSyntax, ruleId: "hone/no-class-authoring", options: [] },
