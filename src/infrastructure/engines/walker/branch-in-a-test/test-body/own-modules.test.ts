@@ -1,3 +1,4 @@
+import type typescript from "typescript";
 import { assert, describe, expect, it, vi } from "vitest";
 
 import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
@@ -9,18 +10,16 @@ import {
   defaultTypeScriptPeers,
   loadParsePort,
 } from "../../runner/toolchain/typescript-toolchain.ts";
-import { createModuleOriginReader, type ModuleOrigin } from "./own-modules.ts";
+import { createModuleOriginReader } from "./own-modules.ts";
 
-type OriginRow = {
+const ORIGIN_ROWS: readonly {
   readonly name: string;
   readonly files: readonly RepoPath[];
   readonly texts: Readonly<Record<string, string>>;
   readonly file: RepoPath;
   readonly specifier: string;
-  readonly origin: ModuleOrigin;
-};
-
-const PACKAGE_ROWS: readonly OriginRow[] = [
+  readonly origin: "own" | "outside";
+}[] = [
   {
     name: "a relative module",
     files: [],
@@ -104,9 +103,6 @@ const PACKAGE_ROWS: readonly OriginRow[] = [
     specifier: "node:path",
     origin: "outside",
   },
-];
-
-const ALIAS_ROWS: readonly OriginRow[] = [
   {
     name: "a wildcard alias into the repository",
     files: [repoPathOf("tsconfig.json"), repoPathOf("src/paths.ts")],
@@ -239,7 +235,7 @@ const ALIAS_ROWS: readonly OriginRow[] = [
 ];
 
 describe("createModuleOriginReader", () => {
-  it.each<OriginRow>([...PACKAGE_ROWS, ...ALIAS_ROWS])(
+  it.each(ORIGIN_ROWS)(
     "places $name as $origin",
     async ({ files, texts, file, specifier, origin }) => {
       const loaded = await loadParsePort({
@@ -311,7 +307,13 @@ describe("createModuleOriginReader", () => {
         "src/paths.ts": "",
       },
     });
-    const textAt = vi.fn<WalkerDisk["textAt"]>(disk.textAt);
+    const textAt = vi
+      .fn<WalkerDisk["textAt"]>()
+      .mockReturnValueOnce({
+        outcome: "ok",
+        value: '{ "compilerOptions": { "paths": { "@/*": ["./src/*"] } } }',
+      })
+      .mockReturnValue({ outcome: "failed", error: { detail: "not read in this test" } });
     const readModuleOrigin = createModuleOriginReader({
       repository: {
         files: [repoPathOf("tsconfig.json"), repoPathOf("src/paths.ts")],
@@ -327,5 +329,45 @@ describe("createModuleOriginReader", () => {
     readModuleOrigin({ file: repoPathOf("src/c.test.ts"), specifier: "@/other" });
 
     expect(textAt.mock.calls).toEqual([[{ path: "/repo/tsconfig.json" }]]);
+  });
+
+  it("reads an alias from the referenced config that holds the test file, as in a Vite solution", async () => {
+    const loaded = await loadParsePort({
+      peers: defaultTypeScriptPeers({
+        installRoot: `${import.meta.dirname}/../../../../../..`,
+        installForm: "source",
+      }),
+    });
+    assert(loaded.outcome === "ok");
+    const realTypeScript = loaded.value.syntaxApi;
+    const readDirectory = vi
+      .fn<typescript.System["readDirectory"]>()
+      .mockReturnValueOnce(["/repo/src/a.test.ts", "/repo/src/paths.ts"]);
+    const readModuleOrigin = createModuleOriginReader({
+      repository: {
+        files: [
+          repoPathOf("tsconfig.json"),
+          repoPathOf("tsconfig.app.json"),
+          repoPathOf("src/paths.ts"),
+        ],
+        exists: vi.fn().mockReturnValue("present"),
+        disk: textsDisk({
+          root: "/repo",
+          texts: {
+            "tsconfig.json": '{ "files": [], "references": [{ "path": "./tsconfig.app.json" }] }',
+            "tsconfig.app.json":
+              '{ "compilerOptions": { "paths": { "@/*": ["./src/*"] } }, "include": ["src"] }',
+            "src/paths.ts": "",
+          },
+        }),
+        testFiles: DEFAULT_TEST_FILES,
+      },
+      syntaxApi: { ...realTypeScript, sys: { ...realTypeScript.sys, readDirectory } },
+    });
+
+    const inside = readModuleOrigin({ file: repoPathOf("src/a.test.ts"), specifier: "@/paths" });
+    const outside = readModuleOrigin({ file: repoPathOf("e2e/a.test.ts"), specifier: "@/paths" });
+
+    expect({ inside, outside }).toEqual({ inside: "own", outside: "outside" });
   });
 });

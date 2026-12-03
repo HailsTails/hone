@@ -1,4 +1,5 @@
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
+import type { ReadConfigReferences } from "../../runner/pieces/config-references.ts";
 import type { WalkerDisk } from "../../runner/pieces/walker-piece.ts";
 import type { SyntaxApi } from "../../runner/toolchain/typescript-parse.ts";
 
@@ -28,14 +29,9 @@ export type ResolvedConfig =
   | { readonly kind: "unresolved"; readonly detail: string }
   | { readonly kind: "compiles-nothing" };
 
-export type ConfigReference =
-  | { readonly kind: "repository"; readonly file: RepoPath }
-  | { readonly kind: "outside" }
-  | { readonly kind: "missing"; readonly path: string };
-
 export type CompilerOptionsResolution = {
   readonly resolve: (request: { readonly file: RepoPath }) => ResolvedConfig;
-  readonly readReferences: (request: { readonly file: RepoPath }) => readonly ConfigReference[];
+  readonly readReferences: ReadConfigReferences;
 };
 
 export type CompilerOptionsResolutionOf = (request: {

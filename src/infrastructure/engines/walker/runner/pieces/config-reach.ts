@@ -1,5 +1,5 @@
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
-import type { CompilerOptionsResolution, ConfigReference } from "./compiler-options-resolution.ts";
+import type { ConfigReference, ReadConfigReferences } from "./config-references.ts";
 
 export type ConfigReach = {
   readonly rootsReaching: ReadonlyMap<RepoPath, RepoPath>;
@@ -11,7 +11,7 @@ type Walk = ConfigReach & { readonly explored: ReadonlySet<RepoPath> };
 type Graph = {
   readonly roots: ReadonlySet<RepoPath>;
   readonly checked: ReadonlySet<RepoPath>;
-  readonly readReferences: CompilerOptionsResolution["readReferences"];
+  readonly readReferences: ReadConfigReferences;
 };
 
 type Step = Graph & {
@@ -76,7 +76,7 @@ const exploreConfig = (request: Step): Walk =>
 export const createConfigReach = (request: {
   readonly roots: readonly RepoPath[];
   readonly checked: readonly RepoPath[];
-  readonly readReferences: CompilerOptionsResolution["readReferences"];
+  readonly readReferences: ReadConfigReferences;
 }): ConfigReach => {
   const graph: Graph = {
     roots: new Set(request.roots),
