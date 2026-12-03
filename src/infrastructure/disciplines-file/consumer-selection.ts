@@ -55,7 +55,7 @@ export const createSelectionRepository = (options: {
   readonly fileText: FileTextPort;
   readonly path: PathPort;
 }): SelectionRepository => ({
-  read: (_request) => readSelection(options),
+  read: () => readSelection(options),
 });
 
 export const createDefaultSelectionRepository = (options: {
@@ -572,13 +572,13 @@ const currentClauseSettingNames = (request: {
   readonly declarations: ClauseSettingDeclarations;
 }): ClauseSettingValues =>
   Object.fromEntries(
-    Object.entries(request.given).map(([name, value]) => {
-      const renamed = RENAMED_SETTINGS.find(({ pieceName }) => pieceName === name);
+    Object.entries(request.given).map(([settingName, settingValue]) => {
+      const renamed = RENAMED_SETTINGS.find(({ pieceName }) => pieceName === settingName);
       return [
         renamed !== undefined && Object.hasOwn(request.declarations, renamed.name)
           ? renamed.name
-          : name,
-        value,
+          : settingName,
+        settingValue,
       ];
     }),
   );

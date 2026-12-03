@@ -116,13 +116,33 @@ it("measures change for an explicitly requested comparison even when no debt is 
   );
 });
 
-it.each<[string, ForfeitureAssessment, ForfeitureAssessment | undefined, string | undefined]>([
-  ["configured, with no base revision", "no-new-findings", undefined, undefined],
-  ["configured, with a branch name", "no-new-findings", undefined, "origin/main"],
-  ["requested, with an abbreviated SHA", "this-run", "no-new-findings", "1234567"],
+it.each<{
+  readonly name: string;
+  readonly configured: ForfeitureAssessment;
+  readonly forfeiture: ForfeitureAssessment | undefined;
+  readonly baseRevision: string | undefined;
+}>([
+  {
+    name: "configured, with no base revision",
+    configured: "no-new-findings",
+    forfeiture: undefined,
+    baseRevision: undefined,
+  },
+  {
+    name: "configured, with a branch name",
+    configured: "no-new-findings",
+    forfeiture: undefined,
+    baseRevision: "origin/main",
+  },
+  {
+    name: "requested, with an abbreviated SHA",
+    configured: "this-run",
+    forfeiture: "no-new-findings",
+    baseRevision: "1234567",
+  },
 ])(
-  "refuses no-new-findings %s, measuring nothing",
-  async (_case, configured, forfeiture, baseRevision) => {
+  "refuses no-new-findings $name, measuring nothing",
+  async ({ configured, forfeiture, baseRevision }) => {
     const touched = vi.fn<VersionTwoStages["touched"]>();
     const stages = createEmptyLedgerStages({ touched, configured });
 
