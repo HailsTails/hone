@@ -13,7 +13,7 @@ const WHOLE_CLOCK_READS: readonly RegExp[] = [
   /\bnew\x20Date\b(?!\s*\(\s*[^\s)])/,
   /\bperformance\.now\(\)/,
   /\bprocess\.hrtime\b/,
-  /(?<![\w$.])set(?:Timeout|Interval|Immediate)\b/,
+  /(?<![\w$.])set(?:Timeout|Interval|Immediate)\b(?!\??:)/,
 ];
 
 const sourceEligibility = (request: { readonly file: string }): "eligible" | "excluded" => {

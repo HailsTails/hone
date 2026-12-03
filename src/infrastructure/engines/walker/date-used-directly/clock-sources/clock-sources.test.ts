@@ -193,6 +193,66 @@ describe("CD-17 existing raw clock observations", () => {
     expect(observed).toEqual({ outcome: "ok", value: { kind: "complete", hits: [] } });
   });
 
+  it("at edition 2 leaves a timer name written straight before a colon, as a member or a key", () => {
+    const readText = vi.fn<WalkerFile["readText"]>().mockReturnValue({
+      outcome: "ok",
+      value: `  readonly ${SET_TIMEOUT}: (run: () => void, wait: number) => void;\n  readonly ${SET_INTERVAL}?: (run: () => void, wait: number) => void;\n  ${SET_IMMEDIATE}: (run) => queue.push(run),\n`,
+    });
+    const binding: CheckBinding = { ...CLAUSE, edition: editionOf("2") };
+    const preparing = prepareCheck({ file: FILE, binding });
+    assert(preparing.outcome === "ok");
+
+    const observed = preparing.value.prepareFile({ file: FILE, readText });
+
+    expect(observed).toEqual({ outcome: "ok", value: { kind: "complete", hits: [] } });
+  });
+
+  it("at edition 2 still reports a timer name used as a reference, a shorthand key, an import or a ternary branch", () => {
+    const readText = vi.fn<WalkerFile["readText"]>().mockReturnValue({
+      outcome: "ok",
+      value: `const later = ${SET_TIMEOUT};\nconst ports = { ${SET_INTERVAL} };\nimport { ${SET_IMMEDIATE} } from "node:timers";\nconst wait = ready ? ${SET_TIMEOUT} : skip;\nconst other = ready ? skip : ${SET_TIMEOUT};\n`,
+    });
+    const binding: CheckBinding = { ...CLAUSE, edition: editionOf("2") };
+    const preparing = prepareCheck({ file: FILE, binding });
+    assert(preparing.outcome === "ok");
+
+    const observed = preparing.value.prepareFile({ file: FILE, readText });
+
+    expect(observed).toEqual({
+      outcome: "ok",
+      value: {
+        kind: "complete",
+        hits: [
+          {
+            check: ADDRESS,
+            anchor: { line: 1, column: 0 },
+            snippet: `const later = ${SET_TIMEOUT};`,
+          },
+          {
+            check: ADDRESS,
+            anchor: { line: 2, column: 0 },
+            snippet: `const ports = { ${SET_INTERVAL} };`,
+          },
+          {
+            check: ADDRESS,
+            anchor: { line: 3, column: 0 },
+            snippet: `import { ${SET_IMMEDIATE} } from "node:timers";`,
+          },
+          {
+            check: ADDRESS,
+            anchor: { line: 4, column: 0 },
+            snippet: `const wait = ready ? ${SET_TIMEOUT} : skip;`,
+          },
+          {
+            check: ADDRESS,
+            anchor: { line: 5, column: 0 },
+            snippet: `const other = ready ? skip : ${SET_TIMEOUT};`,
+          },
+        ],
+      },
+    });
+  });
+
   it("at edition 1 still reports a Date built from a value and leaves the other clock reads", () => {
     const readText = vi.fn<WalkerFile["readText"]>().mockReturnValue({
       outcome: "ok",
