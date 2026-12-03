@@ -11,10 +11,6 @@
     },
     {
       "answers": "type-declared-in-a-test#test-type-declaration",
-      "file": "delivery/packaging/building/package-build.test.ts"
-    },
-    {
-      "answers": "type-declared-in-a-test#test-type-declaration",
       "file": "delivery/packaging/packing/package-commands.test.ts"
     },
     {
