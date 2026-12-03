@@ -39,7 +39,9 @@ const MILLISECONDS_PER_SECOND = 1000;
 
 const SECONDS_DECIMALS = 1;
 
-const SUPPORTED_LOCKFILE_TEXT = SUPPORTED_LOCKFILES.join(" or ");
+const SUPPORTED_LOCKFILE_TEXT = new Intl.ListFormat("en", { type: "disjunction" }).format(
+  SUPPORTED_LOCKFILES,
+);
 
 const mapCommandFailureToText = (request: { readonly command: CommandFailure }): string =>
   request.command.kind === "exited"

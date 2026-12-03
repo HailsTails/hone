@@ -6,8 +6,8 @@ import { createReadOxlintToolchain } from "./oxlint-toolchain.ts";
 
 describe("readOxlintToolchain", () => {
   it("names an unsupported Oxlint version and missing plugin peers", () => {
-    const locateManifestFrom = vi
-      .fn<PackageManifestPort["locateManifestFrom"]>()
+    const readManifest = vi
+      .fn<PackageManifestPort["read"]>()
       .mockReturnValueOnce({ outcome: "ok", value: "/repo/oxlint/package.json" })
       .mockReturnValue({
         outcome: "failed",
@@ -18,7 +18,7 @@ describe("readOxlintToolchain", () => {
       .mockReturnValue({ outcome: "ok", value: '{"version":"1.94.0"}' });
     const readToolchain = createReadOxlintToolchain({
       text: { read },
-      manifests: { locateManifestFrom },
+      manifests: { read: readManifest },
     });
 
     const toolchain = readToolchain({ folder: "/repo", peerFolders: ["/install/piece"] });

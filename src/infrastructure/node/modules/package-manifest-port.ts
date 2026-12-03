@@ -8,7 +8,7 @@ const RESOLVING_FILE = "package.json";
 export const createPackageManifestPort = (options: {
   readonly path: Pick<PathPort, "join">;
 }): PackageManifestPort => ({
-  locateManifestFrom: (request) => {
+  read: (request) => {
     try {
       return {
         outcome: "ok",

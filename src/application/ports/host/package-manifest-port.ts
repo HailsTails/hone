@@ -6,7 +6,7 @@ export type PackageManifestUnresolved = {
 };
 
 export type PackageManifestPort = {
-  readonly locateManifestFrom: (request: {
+  readonly read: (request: {
     readonly packageName: string;
     readonly folder: string;
   }) => Result<string, PackageManifestUnresolved>;

@@ -60,7 +60,7 @@ const readManifest = (
   },
 ): Result<string, UnavailablePeer> => {
   const { folder, requirement } = request;
-  const manifest = request.manifests.locateManifestFrom({
+  const manifest = request.manifests.read({
     folder,
     packageName: requirement.packageName,
   });

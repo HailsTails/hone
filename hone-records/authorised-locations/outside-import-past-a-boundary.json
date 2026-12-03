@@ -17,12 +17,12 @@
           {
             "why": "Why does the caller name the folder the manifest search starts at?",
             "because": "The speed baseline compares two Hone builds, so it checks that every sample copy loads its own side's build.",
-            "evidence": "delivery/speed-baseline/prepare-sample.ts:44 and delivery/speed-baseline/hone-install-check.ts:11"
+            "evidence": "delivery/speed-baseline/write-sample.ts:44 and delivery/speed-baseline/hone-install-check.ts:11"
           },
           {
             "why": "Why might a sample copy load a build that is not its own side's?",
             "because": "Nothing is installed in a sample copy: it is a git worktree placed inside its side's install folder, so its packages are found in a folder above it.",
-            "evidence": "delivery/speed-baseline/prepare-sample.ts:76 and delivery/speed-baseline/speed-baseline-places.ts:27"
+            "evidence": "delivery/speed-baseline/write-sample.ts:76 and delivery/speed-baseline/speed-baseline-places.ts:27"
           },
           {
             "why": "Why does being placed below another folder settle which packages a copy finds?",

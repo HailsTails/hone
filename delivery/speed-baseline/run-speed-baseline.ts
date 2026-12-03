@@ -1,5 +1,4 @@
 import type { AbsolutePath } from "../../src/domain/repository/absolute-path-types.ts";
-import type { CleanUpPhase, SpeedSidesPreparation } from "./prepare-speed-sides.ts";
 import type { PairsResult } from "./run-speed-pairs.ts";
 import type {
   SpeedBaselineArgumentsPort,
@@ -13,6 +12,7 @@ import {
 import type { SpeedSide } from "./speed-samples.ts";
 import { createSpeedVerdict } from "./speed-verdict.ts";
 import type { SideInstall } from "./write-side-install.ts";
+import type { CleanUpPhase, SpeedSidesPreparation } from "./write-speed-sides.ts";
 
 export type SpeedBaselinePhases = {
   readonly prepare: (request: {

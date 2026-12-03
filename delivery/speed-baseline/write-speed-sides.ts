@@ -51,7 +51,7 @@ type PrepareRequest = {
   readonly headRoot: AbsolutePath;
 };
 
-const installSides = (
+const writePackedSides = (
   request: PrepareRequest & { readonly tree: string },
 ): SpeedSidesPreparation => {
   const { stages, repo } = request;
@@ -84,12 +84,12 @@ const installSides = (
       };
 };
 
-export const prepareSpeedSides = (request: PrepareRequest): SpeedSidesPreparation => {
+export const writeSpeedSides = (request: PrepareRequest): SpeedSidesPreparation => {
   const { stages, repo } = request;
   const target = stages.readTargetTree({ repo });
   if (target.tree.outcome === "failed") {
     return { prepared: target.tree, leftovers: target.leftovers };
   }
-  const installed = installSides({ ...request, tree: target.tree.value });
+  const installed = writePackedSides({ ...request, tree: target.tree.value });
   return { ...installed, leftovers: [...target.leftovers, ...installed.leftovers] };
 };
