@@ -57,7 +57,7 @@ type CarveOutDebt =
   | { readonly mapping: "mapped"; readonly placed: readonly PlacedDebt[] }
   | { readonly mapping: "unmapped" };
 
-const debtOf = (request: {
+const createCarveOutDebt = (request: {
   readonly entry: VersionOneEntry;
   readonly clauseChecks: ClauseChecks;
 }): CarveOutDebt => {
@@ -81,7 +81,7 @@ export const createCarriedDebtAtBase = (request: {
 }): RecordsAtRevision => {
   const debts = request.entries.map((entry) => ({
     entry,
-    debt: debtOf({ entry, clauseChecks: request.clauseChecks }),
+    debt: createCarveOutDebt({ entry, clauseChecks: request.clauseChecks }),
   }));
   const placed = debts.flatMap(({ debt }) => (debt.mapping === "mapped" ? debt.placed : []));
   return {

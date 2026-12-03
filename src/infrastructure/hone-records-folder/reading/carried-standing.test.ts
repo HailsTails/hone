@@ -17,7 +17,7 @@ const ENTRY = { answers: "claimed-type", file: "src/a.ts", carried: CARRIED };
 
 describe("createCarriedStanding", () => {
   it("leaves a carried record unjudged for its base when the base revision is not measured", () => {
-    const base: RecordsAtBase = { measured: "no", base: { state: "not-given" } } as const;
+    const base: RecordsAtBase = { measured: "no", base: { state: "not-given" } };
 
     const standing = createCarriedStanding({ base, file: FILE, entry: ENTRY, carried: CARRIED });
 

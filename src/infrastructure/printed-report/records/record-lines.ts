@@ -93,7 +93,7 @@ const reachedText = (request: {
   }
 };
 
-export const recordAddressText = (request: { readonly record: HoneRecord }): string => {
+export const mapRecordToAddressText = (request: { readonly record: HoneRecord }): string => {
   const { record } = request;
   switch (record.kind) {
     case "debt":
@@ -108,7 +108,7 @@ export const recordAddressText = (request: { readonly record: HoneRecord }): str
 
 const subjectOf = (request: { readonly record: HoneRecord }): string => {
   const { record } = request;
-  const address = recordAddressText(request);
+  const address = mapRecordToAddressText(request);
   switch (record.kind) {
     case "debt":
       return `${address} ${record.kind} ${record.file}`;

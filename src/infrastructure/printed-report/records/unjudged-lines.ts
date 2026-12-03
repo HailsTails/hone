@@ -1,7 +1,7 @@
 import type { UnjudgedRecord } from "../../../domain/records/answering/answering.ts";
 import type { UnjudgedCause } from "../../../domain/records/hone-records/unjudged.ts";
 import { counted } from "../printed-text.ts";
-import { recordAddressText, recordPlaceText } from "./record-lines.ts";
+import { mapRecordToAddressText, recordPlaceText } from "./record-lines.ts";
 
 const mapCauseToLines = (request: {
   readonly address: string;
@@ -24,7 +24,9 @@ export const mapUnjudgedToLines = (request: {
   readonly unjudged: readonly UnjudgedRecord[];
 }): readonly string[] =>
   [
-    ...Map.groupBy(request.unjudged, ({ placed }) => recordAddressText({ record: placed.record })),
+    ...Map.groupBy(request.unjudged, ({ placed }) =>
+      mapRecordToAddressText({ record: placed.record }),
+    ),
   ].flatMap(([address, atAddress]) =>
     [...Map.groupBy(atAddress, ({ cause }) => cause)].flatMap(([cause, unjudged]) =>
       mapCauseToLines({ address, cause, unjudged }),

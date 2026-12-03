@@ -11,7 +11,7 @@ import { recordsDocumentSchema } from "../records-wire.ts";
 
 type MeasuredBase = Extract<RecordsAtBase, { readonly measured: "yes" }>;
 
-const readEntriesAtBase = (request: {
+const mapBaseToEntriesInFile = (request: {
   readonly base: MeasuredBase;
   readonly file: RepoPath;
 }): readonly ReadonlyJsonValue[] =>
@@ -47,7 +47,10 @@ export const createCarriedStanding = (request: {
     return { outcome: "ok", value: { judgement: "unjudged", cause: "base-not-measured" } };
   }
   if (
-    holdsSame({ values: readEntriesAtBase({ base, file: request.file }), value: request.entry })
+    holdsSame({
+      values: mapBaseToEntriesInFile({ base, file: request.file }),
+      value: request.entry,
+    })
   ) {
     return { outcome: "ok", value: { judgement: "established" } };
   }
