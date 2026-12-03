@@ -45,6 +45,6 @@ A piece reuses an ESLint core or typescript-eslint rule by re-exporting it from 
 
 Both take the rules to read from as `NativeRuleSources`. A piece that wraps native rules exports `createPlugin(sources)` and builds its default export from `defaultNativeRuleSources`, so a test can hand it the rules of another ESLint or typescript-eslint line. In an install the default sources are the copies that resolve from the repository root: the same copies core's own ESLint run loads. When a package in a monorepo lints with its own, different `eslint`, its run wraps the root's rules, not its own.
 
-The namespace `reservedNamespace` names (currently `hone-core`) is reserved. Two selected clauses may not share a rule id, or a namespace with different plugin modules. A bad setting, a module that fails to load or does not match its schema, or a missing rule makes the run fail as `piece-invalid`.
+The namespace `reservedNamespace` names (currently `hone-core`) is reserved. Two selected clauses may not share a rule id. A namespace may draw its rules from several plugin modules. A bad setting, a module that fails to load or does not match its schema, or a missing rule makes the run fail as `piece-invalid`.
 
 A shipped piece writes each of its own rules with `siteRule` from `protocol/plugin-rules/rule-sites.ts`, Hone's one site contract for both engines, asking for the sites it looks at rather than ESLint's listener keys, and imports nothing from `eslint`. The guide (`docs/adding-a-discipline-or-mechanism.md`) walks through a shipped piece as the example.
