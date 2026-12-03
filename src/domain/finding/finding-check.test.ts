@@ -353,7 +353,7 @@ describe("resolveObservedCheck", () => {
       resolved: { outcome: "ok", value: ANGLE_BRACKETS_CHECK },
     },
     {
-      name: "a finding naming a check its engine does not measure resolves to nothing",
+      name: "a finding naming a check its engine does not measure names its engine unbound",
       catalogue: REPORT_CATALOGUE,
       finding: findingOf({
         mechanism: AUDIT,
@@ -372,7 +372,7 @@ describe("resolveObservedCheck", () => {
       },
     },
     {
-      name: "a finding naming an unregistered check resolves to nothing",
+      name: "a finding naming an unregistered check names the check unheld",
       catalogue: REPORT_CATALOGUE,
       finding: findingOf({
         mechanism: ESLINT,
@@ -403,7 +403,7 @@ describe("resolveObservedCheck", () => {
       resolved: { outcome: "ok", value: TEST_BODY_CHECK },
     },
     {
-      name: "a finding naming a missing check for a known symptom resolves to nothing",
+      name: "a finding naming a missing check for a known symptom names the check unheld",
       catalogue: REPORT_CATALOGUE,
       finding: findingOf({ check: "branch-in-a-test#missing", mechanism: AUDIT }),
       resolved: {
@@ -415,7 +415,7 @@ describe("resolveObservedCheck", () => {
       },
     },
     {
-      name: "a finding from the wrong engine does not resolve by its symptom alone",
+      name: "a finding from the wrong engine names its engine unbound, not resolving by its symptom alone",
       catalogue: REPORT_CATALOGUE,
       finding: findingOf({ check: "date-used-directly#clock-sources", mechanism: ESLINT }),
       resolved: {
@@ -431,7 +431,7 @@ describe("resolveObservedCheck", () => {
       },
     },
     {
-      name: "a missing check does not resolve to another check of the same symptom",
+      name: "a missing check is named unheld, not resolved to another check of the same symptom",
       catalogue: TWO_CAST_CHECKS,
       finding: findingOf({ check: "claimed-type#unknown", mechanism: ESLINT }),
       resolved: {
