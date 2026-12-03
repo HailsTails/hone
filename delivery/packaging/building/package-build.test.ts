@@ -31,6 +31,18 @@ const ENTRY_DECLARATIONS: readonly EmittedDeclaration[] = [
     specifiers: [],
     refusals: [],
   },
+  {
+    path: "src/reused-eslint-rules.d.ts",
+    text: "declare const _default: 1;\nexport default _default;\n",
+    specifiers: [],
+    refusals: [],
+  },
+  {
+    path: "src/reused-typescript-eslint-rules.d.ts",
+    text: "declare const _default: 1;\nexport default _default;\n",
+    specifiers: [],
+    refusals: [],
+  },
   { path: "src/rule-set.d.ts", text: "export type RuleSet = 1;\n", specifiers: [], refusals: [] },
   {
     path: "src/testing.d.ts",
@@ -243,6 +255,8 @@ const SOURCE: Readonly<Record<string, string>> = {
   "/package/LICENSE": "MIT No Attribution\n",
   "/package/pnpm-lock.yaml": LOCK,
   "/package/src/eslint-plugin.ts": "export default {};\n",
+  "/package/src/reused-eslint-rules.ts": "export default {};\n",
+  "/package/src/reused-typescript-eslint-rules.ts": "export default {};\n",
   "/package/src/rule-set.ts": "export {};\n",
   "/package/src/testing.ts": "export const repoPathOf = 1;\n",
   "/package/src/walker.ts": "export const folderScope = 1;\n",
@@ -300,6 +314,18 @@ const API_ESLINT_PLUGIN = entryOutput({
   text: "export default {};\n",
 });
 
+const API_REUSED_ESLINT_RULES = entryOutput({
+  source: "src/reused-eslint-rules.ts",
+  path: "src/reused-eslint-rules.js",
+  text: "export default {};\n",
+});
+
+const API_REUSED_TYPESCRIPT_ESLINT_RULES = entryOutput({
+  source: "src/reused-typescript-eslint-rules.ts",
+  path: "src/reused-typescript-eslint-rules.js",
+  text: "export default {};\n",
+});
+
 const API_RULE_SET = entryOutput({
   source: "src/rule-set.ts",
   path: "src/rule-set.js",
@@ -329,6 +355,8 @@ const BUNDLE: Bundle = {
     TOOL_COMMAND,
     API_WALKER,
     API_ESLINT_PLUGIN,
+    API_REUSED_ESLINT_RULES,
+    API_REUSED_TYPESCRIPT_ESLINT_RULES,
     API_RULE_SET,
     API_TESTING,
     RUNNER,
@@ -388,6 +416,10 @@ const SHIPPED_FILES = [
   "src/infrastructure/engines/typescript-compiler/CD-15/loops.js",
   "src/infrastructure/engines/typescript-compiler/CD-15/piece.json",
   "src/infrastructure/engines/typescript-compiler/runner/runner.js",
+  "src/reused-eslint-rules.d.ts",
+  "src/reused-eslint-rules.js",
+  "src/reused-typescript-eslint-rules.d.ts",
+  "src/reused-typescript-eslint-rules.js",
   "src/rule-set.d.ts",
   "src/rule-set.js",
   "src/testing.d.ts",
@@ -430,6 +462,8 @@ describe("buildPackage", () => {
           entryPoints: [
             "src/hone.ts",
             "src/eslint-plugin.ts",
+            "src/reused-eslint-rules.ts",
+            "src/reused-typescript-eslint-rules.ts",
             "src/rule-set.ts",
             "src/testing.ts",
             "src/walker.ts",
@@ -450,6 +484,8 @@ describe("buildPackage", () => {
         "src/infrastructure/engines/typescript-compiler/CD-15/loops.ts",
         "src/infrastructure/engines/typescript-compiler/CD-15/piece.json",
         "src/infrastructure/engines/typescript-compiler/runner/runner.ts",
+        "src/reused-eslint-rules.ts",
+        "src/reused-typescript-eslint-rules.ts",
         "src/rule-set.ts",
         "src/testing.ts",
         "src/walker.ts",
@@ -508,7 +544,7 @@ describe("buildPackage", () => {
       "/out/src/testing.d.ts": "export declare const repoPathOf: 1;\n",
       "/out/src/domain/result.d.ts": "export type Result = 1;\n",
       "/out/package.json": expect.stringContaining(
-        '"./eslint-plugin": {\n      "types": "./src/eslint-plugin.d.ts",\n      "default": "./src/eslint-plugin.js"\n    },\n    "./rule-set": {\n      "types": "./src/rule-set.d.ts",\n      "default": "./src/rule-set.js"\n    },\n    "./testing": {\n      "types": "./src/testing.d.ts",\n      "default": "./src/testing.js"\n    },\n    "./walker": {\n      "types": "./src/walker.d.ts",\n      "default": "./src/walker.js"\n    }',
+        '"./eslint-plugin": {\n      "types": "./src/eslint-plugin.d.ts",\n      "default": "./src/eslint-plugin.js"\n    },\n    "./reused-rules/eslint": {\n      "types": "./src/reused-eslint-rules.d.ts",\n      "default": "./src/reused-eslint-rules.js"\n    },\n    "./reused-rules/typescript-eslint": {\n      "types": "./src/reused-typescript-eslint-rules.d.ts",\n      "default": "./src/reused-typescript-eslint-rules.js"\n    },\n    "./rule-set": {\n      "types": "./src/rule-set.d.ts",\n      "default": "./src/rule-set.js"\n    },\n    "./testing": {\n      "types": "./src/testing.d.ts",\n      "default": "./src/testing.js"\n    },\n    "./walker": {\n      "types": "./src/walker.d.ts",\n      "default": "./src/walker.js"\n    }',
       ),
     });
   });
@@ -520,6 +556,8 @@ describe("buildPackage", () => {
         TOOL_COMMAND,
         API_WALKER,
         API_ESLINT_PLUGIN,
+        API_REUSED_ESLINT_RULES,
+        API_REUSED_TYPESCRIPT_ESLINT_RULES,
         API_RULE_SET,
         API_TESTING,
         RUNNER,
@@ -545,6 +583,8 @@ describe("buildPackage", () => {
         TOOL_COMMAND,
         API_WALKER,
         API_ESLINT_PLUGIN,
+        API_REUSED_ESLINT_RULES,
+        API_REUSED_TYPESCRIPT_ESLINT_RULES,
         API_RULE_SET,
         API_TESTING,
         { ...RUNNER, inputs: [] },

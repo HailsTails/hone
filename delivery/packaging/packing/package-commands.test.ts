@@ -38,6 +38,18 @@ const ENTRY_DECLARATIONS: readonly EmittedDeclaration[] = [
     specifiers: [],
     refusals: [],
   },
+  {
+    path: "src/reused-eslint-rules.d.ts",
+    text: "declare const _default: 1;\nexport default _default;\n",
+    specifiers: [],
+    refusals: [],
+  },
+  {
+    path: "src/reused-typescript-eslint-rules.d.ts",
+    text: "declare const _default: 1;\nexport default _default;\n",
+    specifiers: [],
+    refusals: [],
+  },
   { path: "src/rule-set.d.ts", text: "export type RuleSet = 1;\n", specifiers: [], refusals: [] },
   {
     path: "src/testing.d.ts",
@@ -233,6 +245,8 @@ const SOURCE_WITHOUT_LOCK: Readonly<Record<string, string>> = {
   "/package/README.md": "# Discipline core\n",
   "/package/src/walker.ts": "export {};\n",
   "/package/src/eslint-plugin.ts": "export {};\n",
+  "/package/src/reused-eslint-rules.ts": "export {};\n",
+  "/package/src/reused-typescript-eslint-rules.ts": "export {};\n",
   "/package/src/rule-set.ts": "export {};\n",
   "/package/src/testing.ts": "export {};\n",
   "/package/src/hone.ts": "await run();\n",
@@ -275,6 +289,16 @@ const API_OUTPUTS = [
   entryOutput({
     source: "src/eslint-plugin.ts",
     path: "src/eslint-plugin.js",
+    text: "export {};\n",
+  }),
+  entryOutput({
+    source: "src/reused-eslint-rules.ts",
+    path: "src/reused-eslint-rules.js",
+    text: "export {};\n",
+  }),
+  entryOutput({
+    source: "src/reused-typescript-eslint-rules.ts",
+    path: "src/reused-typescript-eslint-rules.js",
     text: "export {};\n",
   }),
   entryOutput({ source: "src/rule-set.ts", path: "src/rule-set.js", text: "export {};\n" }),
@@ -431,7 +455,7 @@ describe("runBuildPackage", () => {
       left: files.pathsUnder({ folder: "/tmp" }),
     }).toEqual({
       report: {
-        writes: [[{ text: "build package: wrote 20 files to /package/dist\n" }]],
+        writes: [[{ text: "build package: wrote 24 files to /package/dist\n" }]],
         exits: [[{ code: 0 }]],
       },
       runs: [],
@@ -503,7 +527,7 @@ describe("runPackageDeterminism", () => {
         writes: [
           [
             {
-              text: "package determinism: pass, 20 files and the packed tarball byte-identical across two builds\n",
+              text: "package determinism: pass, 24 files and the packed tarball byte-identical across two builds\n",
             },
           ],
         ],

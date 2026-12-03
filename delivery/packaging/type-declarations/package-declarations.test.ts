@@ -43,9 +43,14 @@ const EMITTED: DeclarationEmit = {
 };
 
 describe("PUBLIC_TYPE_ENTRIES", () => {
-  it("names the eslint-plugin, rule-set, testing and walker entries and their hand-written sources", () => {
+  it("names the eslint-plugin, reused-rules, rule-set, testing and walker entries and their hand-written sources", () => {
     expect(PUBLIC_TYPE_ENTRIES).toEqual([
       { subpath: "eslint-plugin", source: "src/eslint-plugin.ts" },
+      { subpath: "reused-rules/eslint", source: "src/reused-eslint-rules.ts" },
+      {
+        subpath: "reused-rules/typescript-eslint",
+        source: "src/reused-typescript-eslint-rules.ts",
+      },
       { subpath: "rule-set", source: "src/rule-set.ts" },
       { subpath: "testing", source: "src/testing.ts" },
       { subpath: "walker", source: "src/walker.ts" },
