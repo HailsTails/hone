@@ -140,7 +140,7 @@ const mapProjectionSourceToKey = (request: {
     : request.path.join({ segments: [source.pieceRoot, source.pluginModule] });
 };
 
-type NamespaceClause = Pick<ProjectionClause, "pluginNamespace" | "rule" | "source">;
+export type NamespaceClause = Pick<ProjectionClause, "pluginNamespace" | "rule" | "source">;
 
 const mapClausesToNamespaces = (request: {
   readonly clauses: readonly NamespaceClause[];

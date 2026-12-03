@@ -3489,17 +3489,17 @@ describe("versionOneProjectionOver mapping a version 1 projection's imports", ()
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
       moduleExtension: ".ts",
     });
-    const body = "export default [{ plugins: { hone: piece0 } }];\n";
+    const defaultExport = "export default [{ plugins: { hone: piece0 } }];\n";
 
     const mapped = await projection.mapImportsToVersionTwo({
       projection: projectRequest({ trackedPaths: [], records: [] }),
       file: repoPathOf("packages/a/disciplines.eslint.mjs"),
-      text: `import piece0 from "@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.js";\n${body}`,
+      text: `import piece0 from "@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.js";\n${defaultExport}`,
     });
 
     expect(mapped).toEqual({
       outcome: "ok",
-      value: `import piece0 from "../../node_modules/@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts";\n${body}`,
+      value: `import piece0 from "../../node_modules/@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts";\n${defaultExport}`,
     });
   });
 
@@ -3517,7 +3517,7 @@ describe("versionOneProjectionOver mapping a version 1 projection's imports", ()
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
       moduleExtension: ".ts",
     });
-    const body = "export default [{ plugins: { hone: piece0 } }];\n";
+    const defaultExport = "export default [{ plugins: { hone: piece0 } }];\n";
     const loopsInHone: RunnerClause = {
       ...LOOPS_CLAUSE,
       settings: {
@@ -3533,7 +3533,7 @@ describe("versionOneProjectionOver mapping a version 1 projection's imports", ()
         clauses: [CLASS_CLAUSE, loopsInHone],
       },
       file: repoPathOf("packages/a/disciplines.eslint.mjs"),
-      text: `import piece0 from "@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.js";\n${body}`,
+      text: `import piece0 from "@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.js";\n${defaultExport}`,
     });
 
     expect(mapped).toEqual({
@@ -3542,7 +3542,7 @@ describe("versionOneProjectionOver mapping a version 1 projection's imports", ()
 import piece0_0 from "../../node_modules/@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts";
 import piece0_1 from "../../node_modules/@hailstails/hone/mechanisms/eslint/CD-15/loops/loops.eslint-plugin.ts";
 const piece0 = piece0_create({ namespace: "hone", rules: { "no-class-authoring": piece0_0.rules["no-class-authoring"], "no-for-of": piece0_1.rules["no-for-of"] } });
-${body}`,
+${defaultExport}`,
     });
   });
 

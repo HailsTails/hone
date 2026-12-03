@@ -328,7 +328,16 @@ describe("createUpgradeBefore", () => {
         installRoot: INSTALL,
         declaredConfigRoots: [],
         trackedPaths: [],
-        clauses: [ESLINT_SELECTION.bindings[0]?.clause],
+        clauses: [
+          {
+            address: CLAUSE,
+            anchor: { kind: "file" },
+            pieceRoot: "/install/eslint/loop-keyword/loops",
+            settings: {},
+            clauseSettings: {},
+            edition: FIRST,
+          },
+        ],
         records: [],
       },
       file: PROJECTION,

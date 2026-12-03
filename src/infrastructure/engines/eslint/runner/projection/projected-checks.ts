@@ -48,6 +48,72 @@ const projectedRuleOf = (request: {
   options: readEslintCheckOptions(request),
 });
 
+const createPieceInvalid = (request: {
+  readonly binding: LintCheckBinding;
+  readonly detail: string;
+}): Result<never, ProjectionFailure> => ({
+  outcome: "failed",
+  error: { kind: "piece-invalid", pieceRoot: request.binding.pieceRoot, detail: request.detail },
+});
+
+const createPluginSource = (request: {
+  readonly binding: LintCheckBinding;
+  readonly settings: z.output<typeof eslintPieceSettingsSchema>;
+}): NonNullable<ProjectedCheck["plugin"]> => {
+  const { settings } = request;
+  if (settings.reuses !== undefined) {
+    return { namespace: settings.pluginNamespace, rule: settings.rule, reuses: settings.reuses };
+  }
+  return {
+    namespace: settings.pluginNamespace,
+    rule: settings.rule,
+    module: settings.pluginModule,
+    pieceRoot: request.binding.pieceRoot,
+  };
+};
+
+const createProjectedCheck = (request: {
+  readonly binding: LintCheckBinding;
+  readonly registered: ReadonlyMap<string, CheckAddress & Pick<RuledCheck, "engines">>;
+}): Result<readonly ProjectedCheck[], ProjectionFailure> => {
+  const { binding } = request;
+  const settings = eslintPieceSettingsSchema.safeParse(binding.settings);
+  if (!settings.success) {
+    return createPieceInvalid({ binding, detail: z.prettifyError(settings.error) });
+  }
+  const check = request.registered.get(
+    qualifiedAddressOf({ ruleSet: binding.ruleSet, address: binding.address }),
+  );
+  if (check === undefined) {
+    return { outcome: "failed", error: { kind: "check-unknown", address: binding.address } };
+  }
+  const projected = projectedRuleOf({
+    check,
+    ruleSet: binding.ruleSet,
+    settings: settings.data,
+    edition: binding.edition,
+    checkOptions: binding.checkOptions,
+  });
+  if (binding.ruleSet === TOOL_RULE_SET) return { outcome: "ok", value: [projected] };
+  const { pluginNamespace, rule } = settings.data;
+  if (pluginNamespace === CHECKS_PLUGIN_NAMESPACE) {
+    return createPieceInvalid({
+      binding,
+      detail: `the plugin namespace ${pluginNamespace} is reserved for Hone's own rules`,
+    });
+  }
+  return {
+    outcome: "ok",
+    value: [
+      {
+        ...projected,
+        ruleId: `${pluginNamespace}/${rule}`,
+        plugin: createPluginSource({ binding, settings: settings.data }),
+      },
+    ],
+  };
+};
+
 export const projectedNamedChecksOf = (request: {
   readonly checks: readonly (CheckAddress & Pick<RuledCheck, "engines">)[];
   readonly bindings: readonly CheckBinding[];
@@ -60,62 +126,7 @@ export const projectedNamedChecksOf = (request: {
   return gatheredOutcomes({
     outcomes: request.bindings
       .filter((binding): binding is LintCheckBinding => binding.engine === ESLINT_MECHANISM)
-      .map((binding): Result<readonly ProjectedCheck[], ProjectionFailure> => {
-        const settings = eslintPieceSettingsSchema.safeParse(binding.settings);
-        if (!settings.success) {
-          return {
-            outcome: "failed",
-            error: {
-              kind: "piece-invalid",
-              pieceRoot: binding.pieceRoot,
-              detail: z.prettifyError(settings.error),
-            },
-          };
-        }
-        const check = registered.get(
-          qualifiedAddressOf({ ruleSet: binding.ruleSet, address: binding.address }),
-        );
-        if (check === undefined) {
-          return { outcome: "failed", error: { kind: "check-unknown", address: binding.address } };
-        }
-        const projected = projectedRuleOf({
-          check,
-          ruleSet: binding.ruleSet,
-          settings: settings.data,
-          edition: binding.edition,
-          checkOptions: binding.checkOptions,
-        });
-        if (binding.ruleSet === TOOL_RULE_SET) return { outcome: "ok", value: [projected] };
-        const { pluginNamespace, rule } = settings.data;
-        if (pluginNamespace === CHECKS_PLUGIN_NAMESPACE) {
-          return {
-            outcome: "failed",
-            error: {
-              kind: "piece-invalid",
-              pieceRoot: binding.pieceRoot,
-              detail: `the plugin namespace ${pluginNamespace} is reserved for Hone's own rules`,
-            },
-          };
-        }
-        return {
-          outcome: "ok",
-          value: [
-            {
-              ...projected,
-              ruleId: `${pluginNamespace}/${rule}`,
-              plugin:
-                settings.data.reuses !== undefined
-                  ? { namespace: pluginNamespace, rule, reuses: settings.data.reuses }
-                  : {
-                      namespace: pluginNamespace,
-                      rule,
-                      module: settings.data.pluginModule,
-                      pieceRoot: binding.pieceRoot,
-                    },
-            },
-          ],
-        };
-      }),
+      .map((binding) => createProjectedCheck({ binding, registered })),
   });
 };
 

@@ -29,19 +29,33 @@ const PROJECTION_FILE = {
 };
 
 describe("versionOneProjectionPortOver", () => {
-  it("loads the ESLint runner module on demand and uses one projection adapter for every operation", async () => {
-    const inspect = vi.fn().mockResolvedValue({
-      outcome: "ok",
-      value: { files: [PROJECTION], ruleIds: new Map() },
+  it("does not load the ESLint runner module before an operation runs", () => {
+    const runnerModuleOf = vi.fn<RunnerModuleOf>();
+    const projectionOf = versionOneProjectionPortOver({ runnerModuleOf });
+
+    projectionOf({
+      installRoot: INSTALL_ROOT,
+      moduleExtension: ".js",
+      modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
+      fileText: {
+        read: vi.fn<FileTextPort["read"]>(),
+        write: vi.fn<FileTextPort["write"]>(),
+        exists: vi.fn<FileTextPort["exists"]>(),
+      },
+      fileRemoval: { remove: vi.fn<FileRemovalPort["remove"]>() },
     });
-    const prepare = vi
-      .fn()
-      .mockResolvedValue({ outcome: "ok", value: [{ path: PROJECTION, effect: "unchanged" }] });
-    const mapImportsToVersionTwo = vi.fn().mockResolvedValue({
-      outcome: "ok",
-      value: 'import piece0 from "@hailstails/hone/reused-rules/eslint";\n',
+
+    expect(runnerModuleOf).not.toHaveBeenCalled();
+  });
+
+  it("loads the ESLint runner module once and creates one projection adapter over the platform for every operation", async () => {
+    const operation = vi.fn().mockResolvedValue({ outcome: "ok", value: "" });
+    const factory = vi.fn().mockReturnValue({
+      inspect: operation,
+      prepare: operation,
+      mapImportsToVersionTwo: operation,
     });
-    const factory = vi.fn().mockReturnValue({ inspect, prepare, mapImportsToVersionTwo });
     const runnerModuleOf = vi
       .fn<RunnerModuleOf>()
       .mockResolvedValue({ outcome: "ok", value: { versionOneProjectionOver: factory } });
@@ -62,24 +76,11 @@ describe("versionOneProjectionPortOver", () => {
       fileText,
       fileRemoval,
     });
-    expect(runnerModuleOf).not.toHaveBeenCalled();
 
-    const inspected = await adapter.inspect(REQUEST);
-    const prepared = await adapter.prepare(REQUEST);
-    const mapped = await adapter.mapImportsToVersionTwo(PROJECTION_FILE);
+    await adapter.inspect(REQUEST);
+    await adapter.prepare(REQUEST);
+    await adapter.mapImportsToVersionTwo(PROJECTION_FILE);
 
-    expect(inspected).toEqual({
-      outcome: "ok",
-      value: { files: [PROJECTION], ruleIds: new Map() },
-    });
-    expect(prepared).toEqual({
-      outcome: "ok",
-      value: [{ path: PROJECTION, effect: "unchanged" }],
-    });
-    expect(mapped).toEqual({
-      outcome: "ok",
-      value: 'import piece0 from "@hailstails/hone/reused-rules/eslint";\n',
-    });
     expect(runnerModuleOf).toHaveBeenCalledExactlyOnceWith({
       installRoot: INSTALL_ROOT,
       moduleExtension: ".js",
@@ -92,6 +93,54 @@ describe("versionOneProjectionPortOver", () => {
       fileRemoval,
       moduleExtension: ".js",
       path,
+    });
+  });
+
+  it("hands each operation to the projection adapter and returns what it gives back", async () => {
+    const inspect = vi.fn().mockResolvedValue({
+      outcome: "ok",
+      value: { files: [PROJECTION], ruleIds: new Map() },
+    });
+    const prepare = vi
+      .fn()
+      .mockResolvedValue({ outcome: "ok", value: [{ path: PROJECTION, effect: "unchanged" }] });
+    const mapImportsToVersionTwo = vi.fn().mockResolvedValue({
+      outcome: "ok",
+      value: 'import piece0 from "@hailstails/hone/reused-rules/eslint";\n',
+    });
+    const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue({
+      outcome: "ok",
+      value: {
+        versionOneProjectionOver: vi
+          .fn()
+          .mockReturnValue({ inspect, prepare, mapImportsToVersionTwo }),
+      },
+    });
+    const projectionOf = versionOneProjectionPortOver({ runnerModuleOf });
+    const adapter = projectionOf({
+      installRoot: INSTALL_ROOT,
+      moduleExtension: ".js",
+      modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
+      fileText: {
+        read: vi.fn<FileTextPort["read"]>(),
+        write: vi.fn<FileTextPort["write"]>(),
+        exists: vi.fn<FileTextPort["exists"]>(),
+      },
+      fileRemoval: { remove: vi.fn<FileRemovalPort["remove"]>() },
+    });
+
+    const inspected = await adapter.inspect(REQUEST);
+    const prepared = await adapter.prepare(REQUEST);
+    const mapped = await adapter.mapImportsToVersionTwo(PROJECTION_FILE);
+
+    expect({ inspected, prepared, mapped }).toEqual({
+      inspected: { outcome: "ok", value: { files: [PROJECTION], ruleIds: new Map() } },
+      prepared: { outcome: "ok", value: [{ path: PROJECTION, effect: "unchanged" }] },
+      mapped: {
+        outcome: "ok",
+        value: 'import piece0 from "@hailstails/hone/reused-rules/eslint";\n',
+      },
     });
     expect(inspect).toHaveBeenCalledExactlyOnceWith(REQUEST);
     expect(prepare).toHaveBeenCalledExactlyOnceWith(REQUEST);

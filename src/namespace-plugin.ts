@@ -9,21 +9,23 @@ type NamespaceComposition = { readonly namespace: string; readonly rules: Namesp
 
 const createdPlugins: NamespacePlugin[] = [];
 
-const isSameComposition = (request: {
+type CompositionMatch = "same" | "different";
+
+const mapPluginToCompositionMatch = (request: {
   readonly plugin: NamespacePlugin;
   readonly composition: NamespaceComposition;
-}): boolean => {
+}): CompositionMatch => {
   const { plugin, composition } = request;
   const created = Object.entries(plugin.rules);
-  return (
-    plugin.meta.name === composition.namespace &&
-    created.length === Object.keys(composition.rules).length &&
-    created.every(([name, rule]) => composition.rules[name] === rule)
-  );
+  if (plugin.meta.name !== composition.namespace) return "different";
+  if (created.length !== Object.keys(composition.rules).length) return "different";
+  return created.every(([name, rule]) => composition.rules[name] === rule) ? "same" : "different";
 };
 
 const createNamespacePlugin = (composition: NamespaceComposition): NamespacePlugin => {
-  const created = createdPlugins.find((plugin) => isSameComposition({ plugin, composition }));
+  const created = createdPlugins.find(
+    (plugin) => mapPluginToCompositionMatch({ plugin, composition }) === "same",
+  );
   if (created !== undefined) {
     return created;
   }
