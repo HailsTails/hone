@@ -1261,14 +1261,6 @@ describe("the repository's declared test files", () => {
   });
 });
 
-type ExpectedTemplateRow = {
-  readonly name: string;
-  readonly source: string;
-  readonly line: number;
-  readonly column: number;
-  readonly snippet: string;
-};
-
 const TEMPLATE_ADDRESS: CheckAddressText = "computed-value-in-a-test#test-body";
 
 const TEMPLATE_FORM_REMEDY = {
@@ -1276,7 +1268,7 @@ const TEMPLATE_FORM_REMEDY = {
   form: "building-an-expected-value-from-a-template",
 };
 
-const FLAGGED_EXPECTED_TEMPLATES: readonly ExpectedTemplateRow[] = [
+const FLAGGED_EXPECTED_TEMPLATES = [
   {
     name: "a template given to a matcher",
     source: "expect(line).toBe(`${MARKER} ${count}`);",
@@ -1327,6 +1319,20 @@ const FLAGGED_EXPECTED_TEMPLATES: readonly ExpectedTemplateRow[] = [
     snippet: "`${MARKER}`);",
   },
   {
+    name: "a template given to a matcher on a soft expect",
+    source: "expect.soft(line).toBe(`${MARKER} 1`);",
+    line: 1,
+    column: 23,
+    snippet: "`${MARKER} 1`);",
+  },
+  {
+    name: "a template given to a matcher on a polled expect",
+    source: "await expect.poll(readLine).toBe(`${MARKER} 1`);",
+    line: 1,
+    column: 33,
+    snippet: "`${MARKER} 1`);",
+  },
+  {
     name: "a template as the expected argument of assert",
     source: "assert.equal(line, `${MARKER} 1`);",
     line: 1,
@@ -1335,7 +1341,7 @@ const FLAGGED_EXPECTED_TEMPLATES: readonly ExpectedTemplateRow[] = [
   },
 ];
 
-const ALLOWED_TEMPLATES: readonly { readonly name: string; readonly source: string }[] = [
+const ALLOWED_TEMPLATES = [
   { name: "a written-out expected value", source: 'expect(line).toBe("x 1");' },
   { name: "a template without a substitution", source: "expect(line).toBe(`x 1`);" },
   {
@@ -1344,6 +1350,10 @@ const ALLOWED_TEMPLATES: readonly { readonly name: string; readonly source: stri
   },
   { name: "a template in a test title", source: "it(`reads ${MARKER}`, run);" },
   { name: "a template as the actual value of assert", source: 'assert.equal(`${MARKER}`, "x");' },
+  {
+    name: "a template as the message of a one-argument assert",
+    source: "assert.ok(found, `missing ${MARKER}`);",
+  },
   {
     name: "a template as the message of assert",
     source: 'assert.equal(line, "x", `failed for ${MARKER}`);',
@@ -1355,7 +1365,7 @@ const ALLOWED_TEMPLATES: readonly { readonly name: string; readonly source: stri
 ];
 
 describe("an expected value built from a template", () => {
-  it.each<ExpectedTemplateRow>(FLAGGED_EXPECTED_TEMPLATES)(
+  it.each(FLAGGED_EXPECTED_TEMPLATES)(
     "flags $name under the third edition",
     async ({ source, line, column, snippet }) => {
       const loaded = await loadParsePort({

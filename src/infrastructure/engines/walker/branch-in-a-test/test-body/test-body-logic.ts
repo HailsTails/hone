@@ -662,6 +662,30 @@ type ConstTracing = "follows-consts" | "stops-at-names";
 
 type AssertionPart = "expect-chain" | "asymmetric-matcher" | "other";
 
+const EXPECT_CHAIN_STARTERS: readonly string[] = ["soft", "poll"];
+
+const COMPARING_ASSERTS: readonly string[] = [
+  "deepEqual",
+  "deepInclude",
+  "deepStrictEqual",
+  "equal",
+  "include",
+  "includeMembers",
+  "match",
+  "notDeepEqual",
+  "notDeepInclude",
+  "notDeepStrictEqual",
+  "notEqual",
+  "notInclude",
+  "notMatch",
+  "notStrictEqual",
+  "sameDeepMembers",
+  "sameMembers",
+  "sameOrderedMembers",
+  "strictEqual",
+  "throws",
+];
+
 const mapNodeToAssertionPart = (request: FormRequest): AssertionPart => {
   const { syntaxApi, node } = request;
   if (syntaxApi.isPropertyAccessExpression(node))
@@ -671,11 +695,13 @@ const mapNodeToAssertionPart = (request: FormRequest): AssertionPart => {
   if (!syntaxApi.isCallExpression(node)) return "other";
   const callee = node.expression;
   if (syntaxApi.isIdentifier(callee) && callee.text === "expect") return "expect-chain";
-  return syntaxApi.isPropertyAccessExpression(callee) &&
-    syntaxApi.isIdentifier(callee.expression) &&
-    callee.expression.text === "expect"
-    ? "asymmetric-matcher"
-    : "other";
+  if (
+    !syntaxApi.isPropertyAccessExpression(callee) ||
+    !syntaxApi.isIdentifier(callee.expression) ||
+    callee.expression.text !== "expect"
+  )
+    return "other";
+  return EXPECT_CHAIN_STARTERS.includes(callee.name.text) ? "expect-chain" : "asymmetric-matcher";
 };
 
 const expectedArgumentPosition = (request: FormRequest): "expected" | "elsewhere" => {
@@ -688,8 +714,11 @@ const expectedArgumentPosition = (request: FormRequest): "expected" | "elsewhere
   if (position < 0) return "elsewhere";
   const receiver = call.expression.expression;
   if (mapNodeToAssertionPart({ syntaxApi, node: receiver }) === "expect-chain") return "expected";
-  const isAssert = syntaxApi.isIdentifier(receiver) && receiver.text === "assert";
-  return isAssert && position === 1 ? "expected" : "elsewhere";
+  const comparesWithExpected =
+    syntaxApi.isIdentifier(receiver) &&
+    receiver.text === "assert" &&
+    COMPARING_ASSERTS.includes(call.expression.name.text);
+  return comparesWithExpected && position === 1 ? "expected" : "elsewhere";
 };
 
 const mapConstToExpectedValue = (request: BodyRequest): ExpectedValue => {

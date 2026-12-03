@@ -33,7 +33,7 @@ A call named `copyWithin`, `fill`, `pop`, `push`, `reverse`, `shift`, `splice` o
 Any `Math` method. Edition 2 adds it.
 
 ### An expected value built from a template
-A template literal with at least one substitution, tagged or not, in an assertion's expected value: an argument of a matcher on `expect(...)`, an argument of an `expect.*` matcher there, or the second argument of `assert.*`. It is flagged directly, nested in an object or array literal, or held in a `const` declared in the test file and passed there. Edition 3 adds it.
+A template literal with at least one substitution, tagged or not, in an assertion's expected value: an argument of a matcher on `expect(...)`, an argument of an `expect.*` matcher there, or the second argument of an `assert` that compares, such as `assert.equal`. It is flagged directly, nested in an object or array literal, or held in a `const` declared in the test file and passed there. Edition 3 adds it.
 
 ## Margin
 
