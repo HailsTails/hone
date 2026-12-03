@@ -12,10 +12,6 @@
     {
       "answers": "name-off-its-casing#naming-convention",
       "file": "delivery/install-proof/install-proof-ports.test.ts"
-    },
-    {
-      "answers": "name-off-its-casing#naming-convention",
-      "file": "src/infrastructure/engines/eslint/runner/pieces/rule-sites.ts"
     }
   ]
 }
