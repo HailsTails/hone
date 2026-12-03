@@ -115,6 +115,7 @@ const ESLINT_MEASURED = {
     nestedConfigurations: [],
     unprojectedFolders: [],
     misnamedRuleIds: [],
+    unavailableChecks: [],
   },
   unappliedSlices: [],
 } as const;

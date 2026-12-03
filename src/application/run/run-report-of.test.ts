@@ -361,6 +361,7 @@ const eslintRunOf = (request: {
   nestedConfigurations: [],
   unprojectedFolders: [],
   misnamedRuleIds: [],
+  unavailableChecks: [],
 });
 
 const debtAt = (request: {

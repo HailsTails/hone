@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../../../../application/ports/file-system/file-text-port.ts";
 import type { ModuleLoaderPort } from "../../../../../application/ports/host/module-loader-port.ts";
@@ -7,6 +7,10 @@ import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
 import { createDefaultFileTextPort } from "../../../../node/file-system/file-text-port.ts";
 import { createDefaultModuleLoaderPort } from "../../../../node/modules/module-loader-port.ts";
 import { createDefaultPathPort, createPathPort } from "../../../../node/path-port.ts";
+import type { ReusedRulePort } from "../pieces/reused-rule-port.ts";
+import { defaultEslintToolchainModules } from "../toolchain/eslint-toolchain.ts";
+import { readInstalledReusedRules } from "../toolchain/reused-rule-sources.ts";
+import { createReusedRulePort } from "../toolchain/reused-rules.ts";
 import type { PluginCheck } from "./check-rule-id.ts";
 import { createPluginAt } from "./plugin-build.ts";
 
@@ -47,6 +51,7 @@ describe("createPluginAt", () => {
       fileText: UNREADABLE_FILE_TEXT,
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
       modules: UNLOADABLE_MODULES,
+      reusedRules: { read: vi.fn<ReusedRulePort["read"]>() },
     });
 
     expect(built).toEqual({
@@ -71,6 +76,7 @@ describe("createPluginAt", () => {
       fileText: createDefaultFileTextPort({}),
       path: createDefaultPathPort({}),
       modules: createDefaultModuleLoaderPort({}),
+      reusedRules: await readInstalledReusedRules(defaultEslintToolchainModules),
     });
 
     expect(built).toMatchObject({
@@ -78,6 +84,51 @@ describe("createPluginAt", () => {
       value: {
         rules: {
           "claimed-type#non-null-assertions": { create: expect.any(Function) },
+        },
+      },
+    });
+  });
+
+  it("keeps the rule of a check whose reused package is not installed, reporting nothing", async () => {
+    const installRoot = absolutePathSchema.parse(`${import.meta.dirname}/../../../../../..`);
+    const reusedRules = createReusedRulePort({
+      eslint: { state: "read", rules: new Map() },
+      "typescript-eslint": {
+        state: "unavailable",
+        peers: [
+          {
+            packageName: "@typescript-eslint/eslint-plugin",
+            peer: "optional",
+            supported: "^8.73.0",
+            found: "not installed",
+          },
+        ],
+      },
+    });
+
+    const built = await createPluginAt({
+      checks: [
+        {
+          name: "explicit-any",
+          symptom: { name: "untyped-value", title: "Untyped value", ruleSet: "hone" },
+          engines: [{ name: "eslint" }],
+        },
+      ],
+      installRoot,
+      fileText: createDefaultFileTextPort({}),
+      path: createDefaultPathPort({}),
+      modules: createDefaultModuleLoaderPort({}),
+      reusedRules,
+    });
+
+    expect(built).toMatchObject({
+      outcome: "ok",
+      value: {
+        rules: {
+          "untyped-value#explicit-any": {
+            meta: { type: "problem" },
+            create: expect.any(Function),
+          },
         },
       },
     });

@@ -4,6 +4,7 @@ import type { Engine } from "../../../domain/language-layer/symptom-catalogue.ts
 import type { RunMeasurement } from "../../../domain/records/measurement/measured-at.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import type { CheckBinding } from "../../../domain/runner/check-binding.ts";
+import type { UnavailablePeer } from "../../../domain/runner/runner-failure.ts";
 import type { NamedEngineProjection, NamedEngineRun } from "../../ports/engine/engine-run.ts";
 import {
   engineMeasurementOf,
@@ -35,6 +36,7 @@ const ESLINT_RUN: NamedEngineRun = {
   nestedConfigurations: [],
   unprojectedFolders: [],
   misnamedRuleIds: [],
+  unavailableChecks: [],
 };
 
 const WALKER_RUN: NamedEngineRun = { ...ESLINT_RUN, mechanism: AUDIT, projection: "none" };
@@ -289,10 +291,41 @@ const FILE_B = repoPathOf("src/b.ts");
 
 const eslintRun = (request: Pick<RunMeasurement, "selected" | "measured">): RunMeasurement => ({
   mechanism: ESLINT,
+  notRun: [],
   ...request,
 });
 
 const IN_REACH = [FILE_A, FILE_B];
+
+describe("engineUnmeasuredOf, a selected check whose reused package is not installed", () => {
+  it("names the check as not run with the unavailable package, and not its engine as measuring nothing", () => {
+    const pluginMissing: UnavailablePeer = {
+      packageName: "@typescript-eslint/eslint-plugin",
+      peer: "optional",
+      supported: "^8.73.0",
+      found: "not installed",
+    };
+    const run: NamedEngineRun = {
+      ...ESLINT_RUN,
+      unavailableChecks: [{ check: "untyped-value#explicit-any", peers: [pluginMissing] }],
+    };
+
+    const unmeasured = engineUnmeasuredOf({
+      runs: [run],
+      tracked: [repoPathOf("src/a.ts")],
+      selected: [{ address: "untyped-value#explicit-any", engine: ESLINT }],
+    });
+
+    expect(unmeasured).toEqual([
+      {
+        kind: "check-not-run",
+        engine: ESLINT_ENGINE,
+        check: "untyped-value#explicit-any",
+        peers: [pluginMissing],
+      },
+    ]);
+  });
+});
 
 describe("engineMeasurementOf", () => {
   it("says measured-nothing for a run with selected checks that reported no measured pair", () => {

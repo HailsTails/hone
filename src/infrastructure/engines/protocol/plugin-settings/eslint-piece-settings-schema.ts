@@ -36,10 +36,12 @@ export const eslintModulePieceSettingsSchema = z.strictObject({
   reuses: z.undefined().optional(),
 });
 
+export const reusedRuleSourceSchema = z.enum(["eslint", "typescript-eslint"]);
+
 export const eslintPieceSettingsSchema = z
   .discriminatedUnion("reuses", [
     eslintModulePieceSettingsSchema,
-    z.strictObject({ ...sharedSettings, reuses: z.enum(["eslint", "typescript-eslint"]) }),
+    z.strictObject({ ...sharedSettings, reuses: reusedRuleSourceSchema }),
   ])
   .readonly();
 

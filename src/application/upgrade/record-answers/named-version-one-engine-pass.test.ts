@@ -130,6 +130,7 @@ const WALKER_MEASURED = {
     nestedConfigurations: [],
     unprojectedFolders: [],
     misnamedRuleIds: [],
+    unavailableChecks: [],
   },
   unappliedSlices: [],
 } as const;

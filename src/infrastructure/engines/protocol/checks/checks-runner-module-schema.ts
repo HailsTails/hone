@@ -15,7 +15,10 @@ import type {
 } from "../../../../domain/runner/checks-run-report.ts";
 import { repoPathSchema } from "../../../hone-records-folder/repo-path.ts";
 import { unprojectedFolderSchema } from "../embedded/embedded-run-report-schema.ts";
-import { runnerFailureSchema } from "../runner-module/runner-failure-schema.ts";
+import {
+  runnerFailureSchema,
+  unavailablePeerSchema,
+} from "../runner-module/runner-failure-schema.ts";
 import { runnerCallSchema } from "../runner-module/runner-module-schema.ts";
 import { nativeExceptionKindSchema } from "../runner-module/runner-result-schema.ts";
 import type {
@@ -24,6 +27,7 @@ import type {
   Equal,
 } from "../runner-module/type-equality.ts";
 import {
+  checkAddressSchema,
   boundCheckExceptionSchema,
   boundCheckHitSchema,
   checkHitSchema,
@@ -113,6 +117,16 @@ const checksReportSchema = z.strictObject({
   unprojectedFolders: z.array(unprojectedFolderSchema).readonly(),
   misnamedRuleIds: z.array(misnamedRuleIdSchema).readonly(),
   measured: z.array(checkMeasurementSchema).readonly(),
+  unavailableChecks: z
+    .array(
+      z
+        .strictObject({
+          check: checkAddressSchema,
+          peers: z.tuple([unavailablePeerSchema], unavailablePeerSchema).readonly(),
+        })
+        .readonly(),
+    )
+    .readonly(),
 });
 
 const reportWithProjection = <Shape extends z.ZodRawShape>(observations: Shape) => {

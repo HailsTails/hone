@@ -398,6 +398,7 @@ const RUN: NamedEngineRun = {
   nestedConfigurations: [],
   unprojectedFolders: [],
   misnamedRuleIds: [],
+  unavailableChecks: [],
 };
 
 const CATALOGUE_UNREAD: RunLoadFailure = {

@@ -16,21 +16,17 @@ import type {
   RunLoadFailure,
 } from "../../../domain/report/run-load-failure.ts";
 import { TOOL_IDENTITY } from "../../../domain/rule-set/tool-identity.ts";
-import type {
-  RunnerFailure,
-  UnavailablePeer,
-  UnavailablePeers,
-} from "../../../domain/runner/runner-failure.ts";
+import type { RunnerFailure } from "../../../domain/runner/runner-failure.ts";
 import type { CheckSettingsListing } from "../../../domain/settings/check-choices.ts";
 import {
   SETTINGS_FILE_NAME,
   VERSION_ONE_SETTINGS_FILE_NAME,
 } from "../../../domain/settings/settings-file.ts";
-import { NOT_INSTALLED } from "../../engines/protocol/toolchain/toolchain-requirement.ts";
 import { onOneLine, quoted } from "../printed-text.ts";
 import { recordsFileText } from "../records/record-lines.ts";
 import { projectionMissingLine, projectionProblemLine } from "../run-state-lines.ts";
 import { symptomUnheldText } from "../symptoms/symptom-lines.ts";
+import { mapUnavailablePeersToText } from "./unavailable-peer-text.ts";
 
 const LOAD_FAILURE_LEAD = "load failure:";
 
@@ -40,29 +36,10 @@ const ONE_RULE_TODAY = "these checks are one rule today, so they";
 
 const LISTED_TO_RUN = "checkSettings gives settings only to a check listed to run";
 
-const SUPPORTED_VERSION_REPAIR =
-  "add a supported version to the devDependencies of the repository root";
-
-const EACH_SUPPORTED_VERSION_REPAIR =
-  "add a supported version of each to the devDependencies of the repository root";
-
 const RECORDS_FILES = `a records file is ${SINGLE_FILE_KINDS.map((kind) => `${kind}${RECORDS_FILE_EXTENSION}`).join(" or ")}, or a ${RECORDS_FILE_EXTENSION} file named for its symptom, or for its recipe in ${NAMED_FOLDER_KINDS.at(-1)}, inside the folder ${NAMED_FOLDER_KINDS.slice(0, -1).join(", ")} or ${NAMED_FOLDER_KINDS.at(-1)} of ${RECORDS_FOLDER}`;
 
 const engineText = (request: { readonly engine: EngineNaming }): string =>
   request.engine.named === "engine" ? request.engine.engine.name : request.engine.mechanism;
-
-const unavailablePeerRepair = (request: { readonly peer: UnavailablePeer }): string =>
-  request.peer.peer === "required" && request.peer.found === NOT_INSTALLED
-    ? `${request.peer.packageName} is a required peer of ${TOOL_IDENTITY.packageName}, so this install is incomplete; ${SUPPORTED_VERSION_REPAIR} and reinstall`
-    : SUPPORTED_VERSION_REPAIR;
-
-const unavailablePeersRepair = (request: { readonly peers: UnavailablePeers }): string => {
-  const [first, ...rest] = request.peers;
-  return rest.length === 0 ? unavailablePeerRepair({ peer: first }) : EACH_SUPPORTED_VERSION_REPAIR;
-};
-
-const unavailablePeerText = (request: { readonly peer: UnavailablePeer }): string =>
-  `${request.peer.packageName} found ${request.peer.found}, supported ${request.peer.supported}`;
 
 const runnerFailureFields = (request: { readonly failure: RunnerFailure }): readonly string[] => {
   const { failure } = request;
@@ -73,10 +50,7 @@ const runnerFailureFields = (request: { readonly failure: RunnerFailure }): read
     case "file-unparseable":
       return [failure.kind, failure.file, failure.detail];
     case "toolchain-unavailable":
-      return [
-        failure.kind,
-        `${failure.peers.map((peer) => unavailablePeerText({ peer })).join("; ")}: ${unavailablePeersRepair({ peers: failure.peers })}`,
-      ];
+      return [failure.kind, mapUnavailablePeersToText({ peers: failure.peers })];
     case "toolchain-shadowed":
       return [
         failure.kind,

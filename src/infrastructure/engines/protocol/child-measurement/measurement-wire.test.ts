@@ -58,6 +58,7 @@ const MEASURED_WITH_APPLICABILITY: NamedEngineRun = {
   nestedConfigurations: [],
   unprojectedFolders: [],
   misnamedRuleIds: [],
+  unavailableChecks: [],
   hits: [],
   nativeExceptions: [
     {
@@ -120,7 +121,7 @@ describe("runEnginesMeasurement", () => {
       replied: [
         [
           {
-            text: '{"outcome":"measured","runs":[{"mechanism":"eslint","coverableKinds":["inline-disable"],"report":{"projection":"current","slices":[],"nestedConfigurations":[],"unprojectedFolders":[],"misnamedRuleIds":[],"hits":[],"nativeExceptions":[{"ruleSet":"hone","kind":"config-override","check":"claimed-type#non-null-assertions","file":"src/a.ts"}],"measured":[{"check":"claimed-type#non-null-assertions","file":"src/a.ts"}]},"comparedOutputs":[]}]}',
+            text: '{"outcome":"measured","runs":[{"mechanism":"eslint","coverableKinds":["inline-disable"],"report":{"projection":"current","slices":[],"nestedConfigurations":[],"unprojectedFolders":[],"misnamedRuleIds":[],"unavailableChecks":[],"hits":[],"nativeExceptions":[{"ruleSet":"hone","kind":"config-override","check":"claimed-type#non-null-assertions","file":"src/a.ts"}],"measured":[{"check":"claimed-type#non-null-assertions","file":"src/a.ts"}]},"comparedOutputs":[]}]}',
           },
         ],
       ],
@@ -261,7 +262,7 @@ describe("decodeMeasuredRuns", () => {
       status: 0,
       stderr: "",
       reply:
-        '{"outcome":"measured","runs":[{"mechanism":"eslint","coverableKinds":["config-override","inline-disable"],"report":{"slices":[],"nestedConfigurations":[],"unprojectedFolders":[],"misnamedRuleIds":[],"hits":[],"nativeExceptions":[{"ruleSet":"hone","kind":"config-override","check":"claimed-type#non-null-assertions","file":"src/a.ts"}],"measured":[{"check":"claimed-type#non-null-assertions","file":"src/a.ts"}],"projection":"out-of-date","projectionFile":"hone.eslint.ts"},"comparedOutputs":["hone.eslint.ts","hone.eslint.d.mts"]}]}',
+        '{"outcome":"measured","runs":[{"mechanism":"eslint","coverableKinds":["config-override","inline-disable"],"report":{"slices":[],"nestedConfigurations":[],"unprojectedFolders":[],"misnamedRuleIds":[],"unavailableChecks":[],"hits":[],"nativeExceptions":[{"ruleSet":"hone","kind":"config-override","check":"claimed-type#non-null-assertions","file":"src/a.ts"}],"measured":[{"check":"claimed-type#non-null-assertions","file":"src/a.ts"}],"projection":"out-of-date","projectionFile":"hone.eslint.ts"},"comparedOutputs":["hone.eslint.ts","hone.eslint.d.mts"]}]}',
     });
 
     expect(runs).toEqual({
@@ -274,6 +275,7 @@ describe("decodeMeasuredRuns", () => {
           nestedConfigurations: [],
           unprojectedFolders: [],
           misnamedRuleIds: [],
+          unavailableChecks: [],
           hits: [],
           nativeExceptions: [
             {
@@ -305,6 +307,7 @@ describe("decodeMeasuredRuns", () => {
       nestedConfigurations: [],
       unprojectedFolders: [],
       misnamedRuleIds: [],
+      unavailableChecks: [],
       hits: [],
       nativeExceptions: [],
       measured: [],
@@ -319,6 +322,7 @@ describe("decodeMeasuredRuns", () => {
       nestedConfigurations: [],
       unprojectedFolders: [],
       misnamedRuleIds: [],
+      unavailableChecks: [],
       hits: [],
       nativeExceptions: [],
       measured: [{ check: "claimed-type#non-null-assertions", file: repoPathOf("src/a.ts") }],
@@ -341,7 +345,7 @@ describe("decodeMeasuredRuns", () => {
     expect(vi.mocked(reply.write).mock.calls).toEqual([
       [
         {
-          text: '{"outcome":"measured","runs":[{"mechanism":"eslint","coverableKinds":["inline-disable"],"report":{"projection":"current","projectionFile":"hone.eslint.mjs","slices":[],"nestedConfigurations":[],"unprojectedFolders":[],"misnamedRuleIds":[],"hits":[],"nativeExceptions":[],"measured":[]},"comparedOutputs":[]},{"mechanism":"walker","coverableKinds":[],"report":{"projection":"none","slices":[],"nestedConfigurations":[],"unprojectedFolders":[],"misnamedRuleIds":[],"hits":[],"nativeExceptions":[],"measured":[{"check":"claimed-type#non-null-assertions","file":"src/a.ts"}]},"comparedOutputs":[]}]}',
+          text: '{"outcome":"measured","runs":[{"mechanism":"eslint","coverableKinds":["inline-disable"],"report":{"projection":"current","projectionFile":"hone.eslint.mjs","slices":[],"nestedConfigurations":[],"unprojectedFolders":[],"misnamedRuleIds":[],"unavailableChecks":[],"hits":[],"nativeExceptions":[],"measured":[]},"comparedOutputs":[]},{"mechanism":"walker","coverableKinds":[],"report":{"projection":"none","slices":[],"nestedConfigurations":[],"unprojectedFolders":[],"misnamedRuleIds":[],"unavailableChecks":[],"hits":[],"nativeExceptions":[],"measured":[{"check":"claimed-type#non-null-assertions","file":"src/a.ts"}]},"comparedOutputs":[]}]}',
         },
       ],
     ]);
@@ -352,7 +356,7 @@ describe("decodeMeasuredRuns", () => {
       status: 0,
       stderr: "",
       reply:
-        '{"outcome":"measured","runs":[{"mechanism":"eslint","coverableKinds":["inline-disable"],"report":{"projection":"current","projectionFile":"hone.eslint.mjs","slices":[],"nestedConfigurations":[],"unprojectedFolders":[],"misnamedRuleIds":[],"hits":[],"nativeExceptions":[],"measured":[]},"comparedOutputs":[]},{"mechanism":"walker","coverableKinds":[],"report":{"projection":"none","slices":[],"nestedConfigurations":[],"unprojectedFolders":[],"misnamedRuleIds":[],"hits":[],"nativeExceptions":[],"measured":[{"check":"claimed-type#non-null-assertions","file":"src/a.ts"}]},"comparedOutputs":[]}]}',
+        '{"outcome":"measured","runs":[{"mechanism":"eslint","coverableKinds":["inline-disable"],"report":{"projection":"current","projectionFile":"hone.eslint.mjs","slices":[],"nestedConfigurations":[],"unprojectedFolders":[],"misnamedRuleIds":[],"unavailableChecks":[],"hits":[],"nativeExceptions":[],"measured":[]},"comparedOutputs":[]},{"mechanism":"walker","coverableKinds":[],"report":{"projection":"none","slices":[],"nestedConfigurations":[],"unprojectedFolders":[],"misnamedRuleIds":[],"unavailableChecks":[],"hits":[],"nativeExceptions":[],"measured":[{"check":"claimed-type#non-null-assertions","file":"src/a.ts"}]},"comparedOutputs":[]}]}',
     });
 
     expect(runs).toEqual({
@@ -369,6 +373,7 @@ describe("decodeMeasuredRuns", () => {
           nestedConfigurations: [],
           unprojectedFolders: [],
           misnamedRuleIds: [],
+          unavailableChecks: [],
           hits: [],
           nativeExceptions: [],
           measured: [],
@@ -383,6 +388,7 @@ describe("decodeMeasuredRuns", () => {
           nestedConfigurations: [],
           unprojectedFolders: [],
           misnamedRuleIds: [],
+          unavailableChecks: [],
           hits: [],
           nativeExceptions: [],
           measured: [{ check: "claimed-type#non-null-assertions", file: repoPathOf("src/a.ts") }],

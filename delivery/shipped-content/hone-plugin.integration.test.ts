@@ -7,8 +7,8 @@ import { honePluginAt } from "../../src/infrastructure/engines/eslint/runner/hon
 import {
   defaultEslintToolchainModules,
   installedEslintBoundary,
-  readInstalledReusedRules,
 } from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.ts";
+import { readInstalledReusedRules } from "../../src/infrastructure/engines/eslint/runner/toolchain/reused-rule-sources.ts";
 import { createDefaultDirectoryPort } from "../../src/infrastructure/node/file-system/file-system-port.ts";
 import { createDefaultFileTextPort } from "../../src/infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultModuleLoaderPort } from "../../src/infrastructure/node/modules/module-loader-port.ts";

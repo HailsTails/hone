@@ -14,6 +14,7 @@ import { editionOf } from "../../../../../domain/rule-set/edition-of.ts";
 import { ruleSetNameOf } from "../../../../../domain/rule-set/rule-set-name-of.ts";
 import type { SourceCase } from "../../../../../domain/rule-set/rule-set-types.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
+import type { UnavailablePeer } from "../../../../../domain/runner/runner-failure.ts";
 import type { RunnerClause } from "../../../../../domain/runner/runner-module-types.ts";
 import type {
   CaseVerdict,
@@ -26,6 +27,7 @@ import type { ConfigLookup } from "../config-roots/config-lookup.ts";
 import type { PackageScripts } from "../native-exceptions/package-script-scanner.ts";
 import type { SuppressionsFile } from "../native-exceptions/suppressions-scanner.ts";
 import type { ReusedRulePort } from "../pieces/reused-rule-port.ts";
+import type { ReusedRuleSourcesPort } from "../pieces/reused-rule-sources-port.ts";
 import type { ProjectionStates } from "../projection/projection-states.ts";
 import type { CurrentProjection, ProjectionFiles } from "../projection/projection.ts";
 import type { RuleState } from "../toolchain/eslint-config-schema.ts";
@@ -481,7 +483,15 @@ const eslintOver = ({
   readonly lintSourceCases?: EslintPort["lintSourceCases"];
 }): EslintPort => ({
   boundary: SILENT_BOUNDARY,
-  reusedRules: { read: vi.fn<ReusedRulePort["read"]>() },
+  reusedRuleSources: {
+    read: vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
+      outcome: "ok",
+      value: {
+        states: { eslint: { state: "unread" }, "typescript-eslint": { state: "unread" } },
+        rules: { read: vi.fn<ReusedRulePort["read"]>() },
+      },
+    }),
+  },
   createQueryInstance: vi.fn<EslintPort["createQueryInstance"]>().mockReturnValue(query),
   ignoredByConfig: vi.fn<EslintPort["ignoredByConfig"]>(),
   ignoredByPatterns: vi.fn<EslintPort["ignoredByPatterns"]>(),
@@ -3600,5 +3610,39 @@ ${defaultExport}`,
     });
 
     expect(mapped).toEqual({ outcome: "ok", value: text });
+  });
+});
+
+describe("eslintRunnerOver, over a clause whose piece reuses a package that is not installed", () => {
+  it("fails as toolchain-unavailable naming the package, as version 1 requires every selected clause to run", async () => {
+    const pluginMissing: UnavailablePeer = {
+      packageName: "@typescript-eslint/eslint-plugin",
+      peer: "optional",
+      supported: "^8.73.0",
+      found: "not installed",
+    };
+    const reusingClause: RunnerClause = {
+      ...CLASS_CLAUSE,
+      settings: { pluginNamespace: "ts", reuses: "typescript-eslint", rule: "no-extraneous-class" },
+    };
+    const read = vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
+      outcome: "ok",
+      value: {
+        states: {
+          eslint: { state: "unread" },
+          "typescript-eslint": { state: "unavailable", peers: [pluginMissing] },
+        },
+        rules: { read: vi.fn<ReusedRulePort["read"]>() },
+      },
+    });
+
+    const ran = await runnerOver({
+      eslint: { ...eslintOver({}), reusedRuleSources: { read } },
+    }).run(runRequest({ clauses: [reusingClause], records: [] }));
+
+    expect({ ran, reads: read.mock.calls }).toEqual({
+      ran: { outcome: "failed", error: { kind: "toolchain-unavailable", peers: [pluginMissing] } },
+      reads: [[{ sources: ["typescript-eslint"] }]],
+    });
   });
 });

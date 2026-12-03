@@ -213,6 +213,7 @@ const CHECKS_REPORT: NamedChecksRunReport = {
   nestedConfigurations: [],
   unprojectedFolders: [],
   misnamedRuleIds: [],
+  unavailableChecks: [],
 };
 
 const WRITTEN: ProjectedFile = {

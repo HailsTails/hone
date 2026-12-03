@@ -4,6 +4,7 @@ import type {
   RunMeasurements,
 } from "../../../domain/records/measurement/measured-at.ts";
 import type {
+  CheckNotRun,
   EngineNotRun,
   MissingProjection,
   RunProjectionProblem,
@@ -39,13 +40,18 @@ export const engineMeasurementOf = (request: {
 const runMeasurementOf = (request: {
   readonly run: NamedEngineRun;
   readonly selected: readonly SelectedEngineCheck[];
-}): RunMeasurement => ({
-  mechanism: request.run.mechanism,
-  selected: request.selected
-    .filter(({ engine }) => engine === request.run.mechanism)
-    .map(({ address }) => address),
-  measured: request.run.measured,
-});
+}): RunMeasurement => {
+  const notRun = request.run.unavailableChecks.map(({ check }) => check);
+  const unrun = new Set(notRun);
+  return {
+    mechanism: request.run.mechanism,
+    selected: request.selected
+      .filter(({ engine, address }) => engine === request.run.mechanism && !unrun.has(address))
+      .map(({ address }) => address),
+    notRun,
+    measured: request.run.measured,
+  };
+};
 
 export const runMeasurementsOf = (request: {
   readonly runs: readonly NamedEngineRun[];
@@ -154,18 +160,26 @@ const problemOf = (request: { readonly run: NamedEngineRun }): readonly RunProje
   ];
 };
 
+const mapRunToChecksNotRun = (request: { readonly run: NamedEngineRun }): readonly CheckNotRun[] =>
+  request.run.unavailableChecks.map((unavailable) => ({
+    kind: "check-not-run",
+    engine: { name: request.run.mechanism },
+    ...unavailable,
+  }));
+
 export const engineUnmeasuredOf = (request: {
   readonly runs: readonly NamedEngineRun[];
   readonly selected: readonly SelectedEngineCheck[];
   readonly tracked: readonly RepoPath[];
-}): readonly EngineNotRun[] =>
-  request.runs.flatMap((run) =>
-    notRunOf({
+}): readonly (EngineNotRun | CheckNotRun)[] =>
+  request.runs.flatMap((run) => [
+    ...notRunOf({
       run,
       selected: request.selected,
       tracked: request.tracked,
     }),
-  );
+    ...mapRunToChecksNotRun({ run }),
+  ]);
 
 export const engineProblemsOf = (request: {
   readonly runs: readonly NamedEngineRun[];

@@ -226,6 +226,7 @@ describe("createWalkerRunner run", () => {
         nestedConfigurations: [],
         unprojectedFolders: [],
         misnamedRuleIds: [],
+        unavailableChecks: [],
         hits: [
           { check: FIRST, file: ALPHA, anchor: { line: 1, column: 0 }, snippet: "const a = 1;" },
           { check: SECOND, file: ALPHA, anchor: { line: 1, column: 0 }, snippet: "const a = 1;" },
@@ -274,6 +275,7 @@ describe("createWalkerRunner run", () => {
         nestedConfigurations: [],
         unprojectedFolders: [],
         misnamedRuleIds: [],
+        unavailableChecks: [],
       },
     });
   });
@@ -506,6 +508,7 @@ describe("createWalkerRunner run, type directives a clause declares as its escap
         nestedConfigurations: [],
         unprojectedFolders: [],
         misnamedRuleIds: [],
+        unavailableChecks: [],
         hits: [],
         nativeExceptions: [
           inlineDisable({ check: FIRST, file: ALPHA, line: 1, text: `// ${NOCHECK}` }),
@@ -543,6 +546,7 @@ describe("createWalkerRunner run, type directives a clause declares as its escap
         nestedConfigurations: [],
         unprojectedFolders: [],
         misnamedRuleIds: [],
+        unavailableChecks: [],
         hits: [],
         nativeExceptions: [
           inlineDisable({ check: FIRST, file: ALPHA, line: 4, text: `// ${IGNORE} reason (#42)` }),
@@ -572,6 +576,7 @@ describe("createWalkerRunner run, type directives several bindings or conform me
         nestedConfigurations: [],
         unprojectedFolders: [],
         misnamedRuleIds: [],
+        unavailableChecks: [],
         hits: [],
         nativeExceptions: [
           inlineDisable({ check: FIRST, file: ALPHA, line: 2, text: `// ${EXPECTATION} legacy` }),

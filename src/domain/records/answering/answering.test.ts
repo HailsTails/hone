@@ -2054,6 +2054,7 @@ const walkerMeasured = (request: { readonly file: RepoPath }): RunMeasurement =>
     "authored-class-or-this#this-keyword",
     "outside-import-past-a-boundary#import-or-require",
   ],
+  notRun: [],
   measured: [
     { check: "authored-class-or-this#class-syntax", file: request.file },
     { check: "authored-class-or-this#this-keyword", file: request.file },
@@ -2067,6 +2068,7 @@ const ESLINT_SELECTED_MEASURING_NOTHING: RunMeasurement = {
     "authored-class-or-this#class-in-types",
     "outside-import-past-a-boundary#import-in-types",
   ],
+  notRun: [],
   measured: [],
 };
 
@@ -2075,6 +2077,7 @@ describe("answerFindings, what the runs measured", () => {
     const eslintMeasured: RunMeasurement = {
       mechanism: ESLINT,
       selected: ["authored-class-or-this#class-in-types"],
+      notRun: [],
       measured: [{ check: "authored-class-or-this#class-in-types", file: FILE_A }],
     };
     expect(
@@ -2088,6 +2091,37 @@ describe("answerFindings, what the runs measured", () => {
       outcome: "ok",
       value: { ...NOTHING_ANSWERED, stale: [creditedNothing(DEBT_ON_CLASS_IN_A)] },
     });
+  });
+
+  it("neither forfeits nor lists as stale debt in a touched file when a check it reaches could not run", () => {
+    const eslintNotRun: RunMeasurement = {
+      mechanism: ESLINT,
+      selected: [],
+      notRun: ["authored-class-or-this#class-in-types"],
+      measured: [],
+    };
+
+    const answered = answerFindings({
+      catalogue: MIXED_ENGINES,
+      content: {
+        symptoms: new Map([
+          ["authored-class-or-this", { recipes: [] }],
+          ["loop-keyword", { recipes: [] }],
+          ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
+        ]),
+      },
+      records: [DEBT_ON_CLASS_IN_A],
+      findings: [],
+      touched: FILE_A_TOUCHED,
+      runs: [],
+      measurements: {
+        runs: [walkerMeasured({ file: FILE_A }), eslintNotRun],
+        tracked: TRACKED,
+        excluded: [],
+      },
+    });
+
+    expect(answered).toEqual({ outcome: "ok", value: NOTHING_ANSWERED });
   });
 
   it("does not list a record as stale when one check it reaches was measured and another, selected, was not", () => {

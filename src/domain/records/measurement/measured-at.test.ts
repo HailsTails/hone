@@ -52,6 +52,7 @@ const measurementsOf = (request: { readonly runs: readonly RunMeasurement[] }): 
 
 const eslintRun = (request: Pick<RunMeasurement, "selected" | "measured">): RunMeasurement => ({
   mechanism: ESLINT,
+  notRun: [],
   ...request,
 });
 
@@ -89,13 +90,27 @@ describe("measurementOf", () => {
     ).toBe("not-measured");
   });
 
+  it("says check-not-run when the run could not run the check, even at a file that is gone", () => {
+    const measurements = measurementIndexOf({
+      measurements: {
+        runs: [{ mechanism: ESLINT, selected: [], notRun: [CAST], measured: [] }],
+        tracked: [FILE_B],
+        excluded: [],
+      },
+    });
+
+    const measured = measurementOf({ measurements, reached: AT_FILE_A });
+
+    expect(measured).toBe("check-not-run");
+  });
+
   it("says not-run when no run of an engine selected the check", () => {
     expect(
       measurementOf({
         measurements: measurementsOf({
           runs: [
             eslintRun({ selected: [OTHER_CHECK], measured: [] }),
-            { mechanism: WALKER, selected: [CAST], measured: [] },
+            { mechanism: WALKER, selected: [CAST], notRun: [], measured: [] },
           ],
         }),
         reached: AT_FILE_A,

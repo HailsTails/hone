@@ -6,7 +6,7 @@ import type { Equal } from "./type-equality.ts";
 
 export const peerKindSchema = z.enum(["required", "optional"]);
 
-const unavailablePeerSchema = z
+export const unavailablePeerSchema = z
   .object({
     packageName: z.string(),
     peer: peerKindSchema,

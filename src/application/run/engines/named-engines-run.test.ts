@@ -274,6 +274,7 @@ describe("runNamedEngines", () => {
       nestedConfigurations: [],
       unprojectedFolders: [],
       misnamedRuleIds: [],
+      unavailableChecks: [],
       hits: [],
       nativeExceptions: [],
       measured: [{ check: "held-value#named-check", file: TYPESCRIPT }],

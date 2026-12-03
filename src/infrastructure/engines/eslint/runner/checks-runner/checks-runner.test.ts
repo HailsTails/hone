@@ -12,6 +12,7 @@ import type { RepoPath } from "../../../../../domain/repository/repo-path-types.
 import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
 import { editionOf } from "../../../../../domain/rule-set/edition-of.ts";
 import { ruleSetNameOf } from "../../../../../domain/rule-set/rule-set-name-of.ts";
+import type { UnavailablePeer } from "../../../../../domain/runner/runner-failure.ts";
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
 import { createDefaultFileRemovalPort } from "../../../../node/file-system/file-removal-port.ts";
 import { createDefaultFileTextPort } from "../../../../node/file-system/file-text-port.ts";
@@ -19,6 +20,7 @@ import { createDefaultModuleLoaderPort } from "../../../../node/modules/module-l
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
 import ESLINT_CD_14_PIECE from "../../authored-class-or-this/class-keyword/piece.json" with { type: "json" };
 import type { PieceRule, ReusedRulePort } from "../pieces/reused-rule-port.ts";
+import type { ReusedRuleSourcesPort } from "../pieces/reused-rule-sources-port.ts";
 import { checksProjectionText } from "../projection/checks-projection.ts";
 import type { CurrentProjection, ProjectionFiles } from "../projection/projection.ts";
 import type { RuleState } from "../toolchain/eslint-config-schema.ts";
@@ -30,7 +32,7 @@ import type {
 import type { EslintMajorBoundary } from "../toolchain/eslint-major-boundary.ts";
 import type { ChecksRunnerPorts } from "./checks-ports.ts";
 import type { ChecksRepository } from "./checks-repository.ts";
-import { checksRunnerOver } from "./checks-runner.ts";
+import { checksRunnerOver, type EslintChecksRunner } from "./checks-runner.ts";
 
 const CHECKS_PROJECTION_PATH = repoPathOf("hone.eslint.mjs");
 
@@ -47,7 +49,15 @@ const SILENT_BOUNDARY: EslintMajorBoundary = {
 
 const eslint: EslintPort = {
   boundary: SILENT_BOUNDARY,
-  reusedRules: { read: vi.fn<ReusedRulePort["read"]>() },
+  reusedRuleSources: {
+    read: vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
+      outcome: "ok",
+      value: {
+        states: { eslint: { state: "unread" }, "typescript-eslint": { state: "unread" } },
+        rules: { read: vi.fn<ReusedRulePort["read"]>() },
+      },
+    }),
+  },
   createQueryInstance: vi.fn<EslintPort["createQueryInstance"]>(),
   createGovernanceInstance: vi.fn<EslintPort["createGovernanceInstance"]>(),
   ignoredByConfig: vi.fn<EslintPort["ignoredByConfig"]>(),
@@ -118,6 +128,7 @@ describe("checksRunnerOver", () => {
         nestedConfigurations: [],
         unprojectedFolders: [],
         misnamedRuleIds: [],
+        unavailableChecks: [],
         projection: "current",
         slices: [],
       },
@@ -253,6 +264,32 @@ const lintingNothing = (): GovernanceInstance => ({
     .mockResolvedValue({ outcome: "ok", value: [] }),
 });
 
+const createRunnerOverDifferingProjection = (request: {
+  readonly eslint: EslintPort;
+  readonly modules: ModuleLoaderPort;
+}): EslintChecksRunner =>
+  checksRunnerOver({
+    ports: {
+      repositoryAt: vi
+        .fn<ChecksRunnerPorts["repositoryAt"]>()
+        .mockReturnValue(repositoryHolding(rootOnly(PROJECTION_THAT_DIFFERS))),
+      coreInstall: vi
+        .fn<ChecksRunnerPorts["coreInstall"]>()
+        .mockReturnValue({ outcome: "ok", value: { form: "source" } }),
+      modules: request.modules,
+      path,
+      eslint: request.eslint,
+    },
+    platform: {
+      fileText: createDefaultFileTextPort({}),
+      fileRemoval: createDefaultFileRemovalPort({}),
+      modules: request.modules,
+      path,
+      eslint: request.eslint,
+      moduleExtension: ".ts",
+    },
+  });
+
 const runnerOverQuery = (stubs: {
   readonly currents: ReadonlyMap<RepoPath, CurrentProjection>;
   readonly governance: GovernanceInstance;
@@ -263,7 +300,15 @@ const runnerOverQuery = (stubs: {
   const realModules = createDefaultModuleLoaderPort({});
   const stubbedEslint: EslintPort = {
     boundary: SILENT_BOUNDARY,
-    reusedRules: { read: vi.fn<ReusedRulePort["read"]>() },
+    reusedRuleSources: {
+      read: vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
+        outcome: "ok",
+        value: {
+          states: { eslint: { state: "unread" }, "typescript-eslint": { state: "unread" } },
+          rules: { read: vi.fn<ReusedRulePort["read"]>() },
+        },
+      }),
+    },
     createQueryInstance: vi.fn<EslintPort["createQueryInstance"]>().mockReturnValue(stubs.query),
     createGovernanceInstance: vi
       .fn<EslintPort["createGovernanceInstance"]>()
@@ -344,6 +389,7 @@ describe("checksRunnerOver, measuring an inspected version one projection", () =
           nestedConfigurations: [],
           unprojectedFolders: [],
           misnamedRuleIds: [],
+          unavailableChecks: [],
           projection: "not-included",
           recovery: { kind: "include-projection" },
           projectionFile: "disciplines.eslint.mjs",
@@ -406,6 +452,7 @@ describe("checksRunnerOver, reporting the state of hone.eslint.ts for the ts pro
           nestedConfigurations: [],
           unprojectedFolders: [],
           misnamedRuleIds: [],
+          unavailableChecks: [],
           projection: "current",
           slices: [],
         },
@@ -437,6 +484,7 @@ describe("checksRunnerOver, reporting the state of hone.eslint.ts for the ts pro
         nestedConfigurations: [],
         unprojectedFolders: [],
         misnamedRuleIds: [],
+        unavailableChecks: [],
         projection: "out-of-date",
         projectionFile: "hone.eslint.ts",
         slices: [],
@@ -468,6 +516,7 @@ describe("checksRunnerOver, reporting the state of hone.eslint.ts for the ts pro
           nestedConfigurations: [],
           unprojectedFolders: [],
           misnamedRuleIds: [],
+          unavailableChecks: [],
           projection: "missing",
           projectionFile: "hone.eslint.ts",
           slices: [],
@@ -497,6 +546,7 @@ describe("checksRunnerOver, reporting the state of hone.eslint.mjs from the repo
           nestedConfigurations: [],
           unprojectedFolders: [],
           misnamedRuleIds: [],
+          unavailableChecks: [],
           projection: "missing",
           projectionFile: "hone.eslint.mjs",
           slices: [],
@@ -524,6 +574,7 @@ describe("checksRunnerOver, reporting the state of hone.eslint.mjs from the repo
           nestedConfigurations: [],
           unprojectedFolders: [],
           misnamedRuleIds: [],
+          unavailableChecks: [],
           projection: "out-of-date",
           projectionFile: "hone.eslint.mjs",
           slices: [],
@@ -551,6 +602,7 @@ describe("checksRunnerOver, reporting the state of hone.eslint.mjs from the repo
           nestedConfigurations: [],
           unprojectedFolders: [],
           misnamedRuleIds: [],
+          unavailableChecks: [],
           projection: "current",
           slices: [],
         },
@@ -593,6 +645,7 @@ describe("checksRunnerOver, reporting the state of hone.eslint.mjs from the repo
         nestedConfigurations: [],
         unprojectedFolders: [],
         misnamedRuleIds: [],
+        unavailableChecks: [],
         projection: "current",
         slices: [],
       },
@@ -630,6 +683,7 @@ describe("checksRunnerOver, reporting the state of hone.eslint.mjs from the repo
           nestedConfigurations: [],
           unprojectedFolders: [],
           misnamedRuleIds: [],
+          unavailableChecks: [],
           projection: "out-of-date",
           projectionFile: "hone.eslint.mjs",
           slices: [],
@@ -680,6 +734,7 @@ describe("checksRunnerOver, reporting the state of hone.eslint.mjs from the repo
           nestedConfigurations: [],
           unprojectedFolders: [],
           misnamedRuleIds: [],
+          unavailableChecks: [],
           projection: "not-included",
           recovery: { kind: "include-projection" },
           projectionFile: "hone.eslint.mjs",
@@ -827,6 +882,7 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
         nestedConfigurations: [],
         unprojectedFolders: [],
         misnamedRuleIds: [],
+        unavailableChecks: [],
         projection: "current",
         slices: [],
       },
@@ -849,6 +905,7 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
         nestedConfigurations: [],
         unprojectedFolders: [],
         misnamedRuleIds: [],
+        unavailableChecks: [],
         projection: "current",
         slices: [{ file: PACKAGE_SLICE_PATH, state: "out-of-date" }],
       },
@@ -876,6 +933,7 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
           nestedConfigurations: [],
           unprojectedFolders: [],
           misnamedRuleIds: [],
+          unavailableChecks: [],
           projection: "current",
           slices: [{ file: PACKAGE_SLICE_PATH, state: "out-of-date" }],
         },
@@ -897,6 +955,7 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
         nestedConfigurations: [],
         unprojectedFolders: [],
         misnamedRuleIds: [],
+        unavailableChecks: [],
         projection: "out-of-date",
         projectionFile: "hone.eslint.mjs",
         slices: [{ file: PACKAGE_SLICE_PATH, state: "missing" }],
@@ -917,6 +976,7 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
         nestedConfigurations: [],
         unprojectedFolders: [],
         misnamedRuleIds: [],
+        unavailableChecks: [],
         projection: "out-of-date",
         projectionFile: "hone.eslint.mjs",
         slices: [],
@@ -937,6 +997,7 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
         nestedConfigurations: [],
         unprojectedFolders: [],
         misnamedRuleIds: [],
+        unavailableChecks: [],
         projection: "missing",
         projectionFile: "hone.eslint.mjs",
         slices: [],
@@ -965,6 +1026,7 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
           nestedConfigurations: [],
           unprojectedFolders: [],
           misnamedRuleIds: [],
+          unavailableChecks: [],
           projection: "current",
           slices: [{ file: CHECKS_DECLARATION_PATH, state: "missing" }],
         },
@@ -997,6 +1059,7 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
           nestedConfigurations: [],
           unprojectedFolders: [],
           misnamedRuleIds: [],
+          unavailableChecks: [],
           projection: "current",
           slices: [{ file: PACKAGE_DECLARATION_PATH, state: "out-of-date" }],
         },
@@ -1040,6 +1103,7 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
           nestedConfigurations: [],
           unprojectedFolders: [],
           misnamedRuleIds: [],
+          unavailableChecks: [],
           projection: "current",
           slices: [],
         },
@@ -1072,6 +1136,7 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
           nestedConfigurations: [],
           unprojectedFolders: [],
           misnamedRuleIds: [],
+          unavailableChecks: [],
           projection: "current",
           slices: [{ file: CHECKS_DECLARATION_PATH, state: "out-of-date" }],
         },
@@ -1105,6 +1170,7 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
           nestedConfigurations: [],
           unprojectedFolders: [],
           misnamedRuleIds: [],
+          unavailableChecks: [],
           projection: "current",
           slices: [],
         },
@@ -1134,6 +1200,7 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
           nestedConfigurations: [],
           unprojectedFolders: [],
           misnamedRuleIds: [],
+          unavailableChecks: [],
           projection: "current",
           slices: [{ file: PACKAGE_SLICE_PATH, state: "missing" }],
         },
@@ -1163,6 +1230,7 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
           nestedConfigurations: [],
           unprojectedFolders: [],
           misnamedRuleIds: [],
+          unavailableChecks: [],
           projection: "current",
           slices: [{ file: PACKAGE_SLICE_PATH, state: "out-of-date" }],
         },
@@ -1194,6 +1262,7 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
         nestedConfigurations: [],
         unprojectedFolders: [],
         misnamedRuleIds: [],
+        unavailableChecks: [],
         projection: "current",
         slices: [
           { file: PACKAGE_SLICE_PATH, state: "missing" },
@@ -1232,6 +1301,7 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
           nestedConfigurations: [],
           unprojectedFolders: [],
           misnamedRuleIds: [],
+          unavailableChecks: [],
           projection: "current",
           slices: [
             {
@@ -1278,6 +1348,7 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
         nestedConfigurations: [],
         unprojectedFolders: [],
         misnamedRuleIds: [],
+        unavailableChecks: [],
         projection: "current",
         slices: [],
       },
@@ -1299,6 +1370,7 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
         nestedConfigurations: [],
         unprojectedFolders: [],
         misnamedRuleIds: [],
+        unavailableChecks: [],
         projection: "current",
         slices: [],
       },
@@ -1360,6 +1432,7 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
         nestedConfigurations: [],
         unprojectedFolders: [],
         misnamedRuleIds: [],
+        unavailableChecks: [],
         projection: "current",
         slices: [],
       },
@@ -1390,6 +1463,7 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
         nestedConfigurations: [],
         unprojectedFolders: [],
         misnamedRuleIds: [],
+        unavailableChecks: [],
         projection: "current",
         slices: [],
       },
@@ -1482,6 +1556,7 @@ describe("checksRunnerOver, removing alternate projection files", () => {
         nestedConfigurations: [],
         unprojectedFolders: [],
         misnamedRuleIds: [],
+        unavailableChecks: [],
       },
     });
   });
@@ -1757,6 +1832,7 @@ describe("checksRunnerOver, giving the projection as project", () => {
         nestedConfigurations: [],
         unprojectedFolders: [],
         misnamedRuleIds: [],
+        unavailableChecks: [],
         projection: "current",
         slices: [],
       },
@@ -1801,7 +1877,18 @@ describe("checksRunnerOver, over a team's check whose piece reuses an outside ru
       .mockReturnValue(lintingNothing());
     const reusingEslint: EslintPort = {
       ...eslint,
-      reusedRules: { read },
+      reusedRuleSources: {
+        read: vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
+          outcome: "ok",
+          value: {
+            states: {
+              eslint: { state: "read", rules: new Map() },
+              "typescript-eslint": { state: "unread" },
+            },
+            rules: { read },
+          },
+        }),
+      },
       createQueryInstance: vi
         .fn<EslintPort["createQueryInstance"]>()
         .mockReturnValue(queryInstanceOver(CONFIGURED_ON)),
@@ -1809,26 +1896,9 @@ describe("checksRunnerOver, over a team's check whose piece reuses an outside ru
     };
     const load = vi.fn<ModuleLoaderPort["load"]>();
     const reusingModules: ModuleLoaderPort = { load };
-    const reusingRunner = checksRunnerOver({
-      ports: {
-        repositoryAt: vi
-          .fn<ChecksRunnerPorts["repositoryAt"]>()
-          .mockReturnValue(repositoryHolding(rootOnly(PROJECTION_THAT_DIFFERS))),
-        coreInstall: vi
-          .fn<ChecksRunnerPorts["coreInstall"]>()
-          .mockReturnValue({ outcome: "ok", value: { form: "source" } }),
-        modules: reusingModules,
-        path,
-        eslint: reusingEslint,
-      },
-      platform: {
-        fileText: createDefaultFileTextPort({}),
-        fileRemoval: createDefaultFileRemovalPort({}),
-        modules: reusingModules,
-        path,
-        eslint: reusingEslint,
-        moduleExtension: ".ts",
-      },
+    const reusingRunner = createRunnerOverDifferingProjection({
+      eslint: reusingEslint,
+      modules: reusingModules,
     });
 
     const outcome = await reusingRunner.run(reusingRequest);
@@ -1836,9 +1906,11 @@ describe("checksRunnerOver, over a team's check whose piece reuses an outside ru
     expect(outcome).toMatchObject({ outcome: "ok", value: { projection: "out-of-date" } });
     expect(read.mock.calls).toEqual([[{ reuses: "eslint", rule: "no-param-reassign" }]]);
     expect(load).not.toHaveBeenCalled();
-    expect(createGovernanceInstance.mock.calls[0]?.[0].plugins["acme"]).toEqual({
-      rules: { "no-param-reassign": reusedRule },
-    });
+    expect(createGovernanceInstance).toHaveBeenCalledWith(
+      expect.objectContaining({
+        plugins: expect.objectContaining({ acme: { rules: { "no-param-reassign": reusedRule } } }),
+      }),
+    );
   });
 
   it("fails naming the rule and its source when the reused rules port does not hold the rule", async () => {
@@ -1849,33 +1921,27 @@ describe("checksRunnerOver, over a team's check whose piece reuses an outside ru
     const createGovernanceInstance = vi.fn<EslintPort["createGovernanceInstance"]>();
     const reusingEslint: EslintPort = {
       ...eslint,
-      reusedRules: { read },
+      reusedRuleSources: {
+        read: vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
+          outcome: "ok",
+          value: {
+            states: {
+              eslint: { state: "read", rules: new Map() },
+              "typescript-eslint": { state: "unread" },
+            },
+            rules: { read },
+          },
+        }),
+      },
       createQueryInstance: vi
         .fn<EslintPort["createQueryInstance"]>()
         .mockReturnValue(queryInstanceOver(CONFIGURED_ON)),
       createGovernanceInstance,
     };
     const reusingModules: ModuleLoaderPort = { load: vi.fn<ModuleLoaderPort["load"]>() };
-    const reusingRunner = checksRunnerOver({
-      ports: {
-        repositoryAt: vi
-          .fn<ChecksRunnerPorts["repositoryAt"]>()
-          .mockReturnValue(repositoryHolding(rootOnly(PROJECTION_THAT_DIFFERS))),
-        coreInstall: vi
-          .fn<ChecksRunnerPorts["coreInstall"]>()
-          .mockReturnValue({ outcome: "ok", value: { form: "source" } }),
-        modules: reusingModules,
-        path,
-        eslint: reusingEslint,
-      },
-      platform: {
-        fileText: createDefaultFileTextPort({}),
-        fileRemoval: createDefaultFileRemovalPort({}),
-        modules: reusingModules,
-        path,
-        eslint: reusingEslint,
-        moduleExtension: ".ts",
-      },
+    const reusingRunner = createRunnerOverDifferingProjection({
+      eslint: reusingEslint,
+      modules: reusingModules,
     });
 
     const outcome = await reusingRunner.run(reusingRequest);
@@ -1921,5 +1987,120 @@ describe("checksRunnerOver, over a team's check whose piece reuses an outside ru
       file: CHECKS_PROJECTION_PATH,
       text: 'import hone from "@hailstails/hone/eslint-plugin";\nimport plugin0 from "@hailstails/hone/reused-rules/eslint";\nexport default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts"], plugins: { hone, "acme": plugin0 }, rules: { "acme/no-param-reassign": "error" } }];\n',
     });
+  });
+});
+
+describe("checksRunnerOver, when a selected check reuses a package that is not installed", () => {
+  const acme = { name: ruleSetNameOf("acme") };
+
+  const reusingCheck: EngineCheck = {
+    name: "parameter-count",
+    symptom: { ruleSet: acme, name: "positional-parameters", title: "Positional parameters" },
+    engines: [{ name: "eslint" }],
+  };
+
+  const reusingBinding: NamedEslintRunRequest["bindings"][number] = {
+    address: "positional-parameters#parameter-count",
+    ruleSet: acme,
+    engine: "eslint",
+    checkOptions: { kind: "piece" },
+    pieceRoot: `${SCRATCH_REPO_ROOT}/rules/parameter-count`,
+    settings: { pluginNamespace: "acme", reuses: "typescript-eslint", rule: "max-params" },
+    anchor: { kind: "file" },
+    checkSettings: {},
+    edition: editionOf("1"),
+  };
+
+  it("runs the checks that reuse nothing, reading no reused package", async () => {
+    const read = vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
+      outcome: "ok",
+      value: {
+        states: { eslint: { state: "unread" }, "typescript-eslint": { state: "unread" } },
+        rules: { read: vi.fn<ReusedRulePort["read"]>() },
+      },
+    });
+    const installedModules = createDefaultModuleLoaderPort({});
+    const reusingEslint: EslintPort = {
+      ...eslint,
+      reusedRuleSources: { read },
+      createQueryInstance: vi
+        .fn<EslintPort["createQueryInstance"]>()
+        .mockReturnValue(queryInstanceOver(CONFIGURED_ON)),
+      createGovernanceInstance: vi
+        .fn<EslintPort["createGovernanceInstance"]>()
+        .mockReturnValue(lintingNothing()),
+    };
+    const runner = createRunnerOverDifferingProjection({
+      eslint: reusingEslint,
+      modules: installedModules,
+    });
+
+    const outcome = await runner.run(SELECTING_THE_CLASS_CHECK);
+
+    expect({ outcome, reads: read.mock.calls }).toMatchObject({
+      outcome: { outcome: "ok", value: { projection: "out-of-date", unavailableChecks: [] } },
+      reads: [[{ sources: [] }]],
+    });
+  });
+
+  it("reports the reusing check as not run, naming the package, and lints every other selected check", async () => {
+    const pluginMissing: UnavailablePeer = {
+      packageName: "@typescript-eslint/eslint-plugin",
+      peer: "optional",
+      supported: "^8.73.0",
+      found: "not installed",
+    };
+    const read = vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
+      outcome: "ok",
+      value: {
+        states: {
+          eslint: { state: "unread" },
+          "typescript-eslint": { state: "unavailable", peers: [pluginMissing] },
+        },
+        rules: { read: vi.fn<ReusedRulePort["read"]>() },
+      },
+    });
+    const createGovernanceInstance = vi
+      .fn<EslintPort["createGovernanceInstance"]>()
+      .mockReturnValue(lintingNothing());
+    const installedModules = createDefaultModuleLoaderPort({});
+    const reusingEslint: EslintPort = {
+      ...eslint,
+      reusedRuleSources: { read },
+      createQueryInstance: vi
+        .fn<EslintPort["createQueryInstance"]>()
+        .mockReturnValue(queryInstanceOver(CONFIGURED_ON)),
+      createGovernanceInstance,
+    };
+    const runner = createRunnerOverDifferingProjection({
+      eslint: reusingEslint,
+      modules: installedModules,
+    });
+
+    const outcome = await runner.run({
+      ...SELECTING_THE_CLASS_CHECK,
+      checks: [CLASS_KEYWORD_CHECK, reusingCheck],
+      bindings: [...CLASS_BINDINGS, reusingBinding],
+    });
+
+    expect({ outcome, reads: read.mock.calls }).toMatchObject({
+      outcome: {
+        outcome: "ok",
+        value: {
+          unavailableChecks: [
+            { check: "positional-parameters#parameter-count", peers: [pluginMissing] },
+          ],
+        },
+      },
+      reads: [[{ sources: ["typescript-eslint"] }]],
+    });
+    expect(createGovernanceInstance).toHaveBeenCalledWith(
+      expect.objectContaining({
+        rules: [
+          expect.objectContaining({ ruleId: "hone/authored-class-or-this#class-keyword" }),
+          expect.objectContaining({ ruleId: "hone/misnamed-disable" }),
+        ],
+      }),
+    );
   });
 });

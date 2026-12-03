@@ -166,6 +166,32 @@ describe("unmeasuredLine", () => {
   });
 });
 
+describe("unmeasuredLine, a check that could not run", () => {
+  it("names the engine, the check and the package it needs, with what was found and its supported range", () => {
+    const line = unmeasuredLine({
+      projectCommand: PROJECT_COMMAND,
+      unmeasured: {
+        kind: "check-not-run",
+        engine: { name: "eslint" },
+        check: "untyped-value#explicit-any",
+        peers: [
+          {
+            packageName: "@typescript-eslint/eslint-plugin",
+            peer: "optional",
+            supported: "^8.73.0",
+            found: "not installed",
+          },
+        ],
+      },
+      problems: [],
+    });
+
+    expect(line).toBe(
+      "check-not-run eslint untyped-value#explicit-any: @typescript-eslint/eslint-plugin found not installed, supported ^8.73.0: add a supported version to the devDependencies of the repository root",
+    );
+  });
+});
+
 describe("projectionProblemLine", () => {
   it.each<{ readonly name: string; readonly problem: RunProjectionProblem; readonly line: string }>(
     [

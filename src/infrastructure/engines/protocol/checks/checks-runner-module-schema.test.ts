@@ -42,6 +42,19 @@ const REPORT = {
       replacedBy: ["hone/authored-class-or-this#class-keyword"],
     },
   ],
+  unavailableChecks: [
+    {
+      check: "untyped-value#explicit-any",
+      peers: [
+        {
+          packageName: "@typescript-eslint/eslint-plugin",
+          peer: "optional",
+          supported: "^8.73.0",
+          found: "not installed",
+        },
+      ],
+    },
+  ],
 };
 
 describe("the checks runner's ties to its module schema", () => {
@@ -267,6 +280,7 @@ describe("namedChecksRunResultSchema", () => {
     const report = {
       ...REPORT,
       misnamedRuleIds: [{ ...REPORT.misnamedRuleIds[0], kind: "misspelt" }],
+      unavailableChecks: [],
     };
     expect(namedChecksRunResultSchema.safeParse({ outcome: "ok", value: report }).success).toBe(
       false,

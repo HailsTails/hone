@@ -3,11 +3,8 @@ import type { ModuleLoaderPort } from "../../../../../application/ports/host/mod
 import type { PathPort } from "../../../../../application/ports/host/path-port.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
-import {
-  defaultEslintToolchainModules,
-  installedEslintBoundary,
-  readInstalledReusedRules,
-} from "../toolchain/eslint-toolchain.ts";
+import type { ReusedRulePort } from "../pieces/reused-rule-port.ts";
+import { installedEslintBoundary } from "../toolchain/eslint-toolchain.ts";
 import type { PluginCheck } from "./check-rule-id.ts";
 import type { ChecksPlugin } from "./checks-plugin.ts";
 import { honePluginAt, honePluginFailureText } from "./hone-plugin.ts";
@@ -18,16 +15,13 @@ export const createPluginAt = async (request: {
   readonly fileText: FileTextPort;
   readonly path: PathPort;
   readonly modules: ModuleLoaderPort;
+  readonly reusedRules: ReusedRulePort;
 }): Promise<Result<ChecksPlugin, string>> => {
   const boundary = await installedEslintBoundary();
   if (boundary.outcome === "failed") {
     return boundary;
   }
-  const plugin = await honePluginAt({
-    ...request,
-    boundary: boundary.value,
-    reusedRules: await readInstalledReusedRules(defaultEslintToolchainModules),
-  });
+  const plugin = await honePluginAt({ ...request, boundary: boundary.value });
   return plugin.outcome === "failed"
     ? { outcome: "failed", error: honePluginFailureText({ failure: plugin.error }) }
     : plugin;

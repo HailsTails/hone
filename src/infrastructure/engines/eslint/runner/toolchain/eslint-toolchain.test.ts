@@ -1,10 +1,9 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, assert, describe, expect, it, vi } from "vitest";
 
 import type { PackageLocationPort } from "../../../../node/modules/package-location-port.ts";
 import { eslint9ToolchainModules } from "./eslint-9/eslint-9-engine.ts";
 import type { EslintClass } from "./eslint-instance.ts";
 import {
-  createReusedRules,
   defaultEslintToolchainModules,
   defaultEslintToolchainPeers,
   type EslintToolchainModules,
@@ -101,13 +100,12 @@ describe("loadEslintToolchain over the development install", () => {
     },
   );
 
-  it("asks where eslint, the parser and the plugin resolve, and never typescript, which the parser bounds", async () => {
+  it("asks where eslint and the parser resolve, and never the plugin or typescript", async () => {
     const locate = vi.fn<PackageLocationPort["locate"]>().mockReturnValue(REPOSITORY_LOCATION);
     await loadEslintToolchain({ peers: locatedBy(locate) });
     expect(locate.mock.calls).toEqual([
       [{ packageName: "eslint" }],
       [{ packageName: "@typescript-eslint/parser" }],
-      [{ packageName: "@typescript-eslint/eslint-plugin" }],
     ]);
   });
 });
@@ -156,15 +154,25 @@ describe("loadEslintToolchain when a peer is missing, unsupported or shadowed", 
     });
   });
 
-  it("names @typescript-eslint/eslint-plugin as not installed when it does not resolve", async () => {
+  it("loads without @typescript-eslint/eslint-plugin, which its reused rule sources name as not installed when asked", async () => {
     const locate = vi
       .fn<PackageLocationPort["locate"]>()
       .mockReturnValueOnce(REPOSITORY_LOCATION)
       .mockReturnValueOnce(REPOSITORY_LOCATION)
       .mockThrow(PLUGIN_UNRESOLVED);
-    await expect(loadEslintToolchain({ peers: locatedBy(locate) })).resolves.toEqual({
-      outcome: "failed",
-      error: { kind: "toolchain-unavailable", peers: [PLUGIN_NOT_INSTALLED] },
+    const loaded = await loadEslintToolchain({ peers: locatedBy(locate) });
+    assert(loaded.outcome === "ok", "the toolchain loads without the plugin");
+
+    const read = await loaded.value.reusedRuleSources.read({ sources: ["typescript-eslint"] });
+
+    expect(read).toMatchObject({
+      outcome: "ok",
+      value: {
+        states: {
+          eslint: { state: "unread" },
+          "typescript-eslint": { state: "unavailable", peers: [PLUGIN_NOT_INSTALLED] },
+        },
+      },
     });
   });
 
@@ -206,7 +214,7 @@ describe("loadEslintToolchain when more than one peer is unavailable", () => {
       .mockThrowOnce(PLUGIN_UNRESOLVED);
     await expect(loadEslintToolchain({ peers: locatedBy(locate) })).resolves.toEqual({
       outcome: "failed",
-      error: { kind: "toolchain-unavailable", peers: [PARSER_NOT_INSTALLED, PLUGIN_NOT_INSTALLED] },
+      error: { kind: "toolchain-unavailable", peers: [PARSER_NOT_INSTALLED] },
     });
   });
 
@@ -253,7 +261,7 @@ describe("loadEslintToolchain when more than one peer is unavailable", () => {
     expect(typescriptEslintPlugin).not.toHaveBeenCalled();
   });
 
-  it("still names a plugin that is not installed when eslint is missing too", async () => {
+  it("names eslint but not the plugin when both are missing, since only a check reusing it needs the plugin", async () => {
     const locate = vi
       .fn<PackageLocationPort["locate"]>()
       .mockThrowOnce(ESLINT_UNRESOLVED)
@@ -261,7 +269,7 @@ describe("loadEslintToolchain when more than one peer is unavailable", () => {
       .mockThrowOnce(PLUGIN_UNRESOLVED);
     await expect(loadEslintToolchain({ peers: locatedBy(locate) })).resolves.toEqual({
       outcome: "failed",
-      error: { kind: "toolchain-unavailable", peers: [ESLINT_NOT_INSTALLED, PLUGIN_NOT_INSTALLED] },
+      error: { kind: "toolchain-unavailable", peers: [ESLINT_NOT_INSTALLED] },
     });
   });
 });
@@ -293,32 +301,5 @@ describe("defaultEslintToolchainModules", () => {
     const rules = await defaultEslintToolchainModules.eslintRules();
 
     expect(rules).toBe(reusedEslintRules);
-  });
-});
-
-describe("createReusedRules", () => {
-  it("reads a core rule from the ESLint rules and a typescript-eslint rule from the plugin", () => {
-    const createsNoVisitor = () => ({});
-    const reusedRules = createReusedRules({
-      eslintRules: {
-        rules: { "no-param-reassign": { meta: { type: "suggestion" }, create: createsNoVisitor } },
-      },
-      typescriptEslintPlugin: {
-        default: {
-          meta: { name: "@typescript-eslint/eslint-plugin", version: "8.73.0" },
-          rules: { "max-params": { meta: { type: "problem" }, create: createsNoVisitor } },
-        },
-      },
-    });
-
-    const read = [
-      reusedRules.read({ reuses: "eslint", rule: "no-param-reassign" }),
-      reusedRules.read({ reuses: "typescript-eslint", rule: "max-params" }),
-    ];
-
-    expect(read).toEqual([
-      { outcome: "ok", value: { meta: { type: "suggestion" }, create: expect.any(Function) } },
-      { outcome: "ok", value: { meta: { type: "problem" }, create: expect.any(Function) } },
-    ]);
   });
 });

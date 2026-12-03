@@ -82,6 +82,7 @@ const CURRENT_ESLINT_RUN: NamedEngineRun = {
   nestedConfigurations: [],
   unprojectedFolders: [],
   misnamedRuleIds: [],
+  unavailableChecks: [],
 };
 
 const PROJECT_COMMAND = "hone project --repo /repo";

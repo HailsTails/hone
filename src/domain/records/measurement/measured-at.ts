@@ -11,6 +11,7 @@ import type { ReachedPlace } from "../answering/record-reach.ts";
 export type RunMeasurement = {
   readonly mechanism: EngineId;
   readonly selected: readonly CheckAddressText[];
+  readonly notRun: readonly CheckAddressText[];
   readonly measured: readonly CheckMeasurement[];
 };
 
@@ -20,11 +21,18 @@ export type RunMeasurements = {
   readonly excluded: readonly RepoPath[];
 };
 
-export type Measurement = "measured" | "not-measured" | "not-run" | "gone" | "excluded";
+export type Measurement =
+  | "measured"
+  | "not-measured"
+  | "check-not-run"
+  | "not-run"
+  | "gone"
+  | "excluded";
 
 type IndexedRun = {
   readonly mechanism: EngineId;
   readonly selected: ReadonlySet<CheckAddressText>;
+  readonly notRun: ReadonlySet<CheckAddressText>;
   readonly measured: ReadonlyMap<CheckAddressText, ReadonlySet<string>>;
 };
 
@@ -37,6 +45,7 @@ export type MeasurementIndex = {
 const indexedRunOf = (request: { readonly run: RunMeasurement }): IndexedRun => ({
   mechanism: request.run.mechanism,
   selected: new Set(request.run.selected),
+  notRun: new Set(request.run.notRun),
   measured: new Map(
     [...Map.groupBy(request.run.measured, ({ check }) => check)].map(([address, pairs]) => [
       address,
@@ -60,9 +69,13 @@ export const measurementOf = (request: {
   const { measurements, reached } = request;
   const { check, file } = reached;
   const named = checkAddressTextOf({ check });
-  const running = measurements.runs.filter(
-    (run) => check.engines.some(({ name }) => name === run.mechanism) && run.selected.has(named),
+  const engineRuns = measurements.runs.filter((run) =>
+    check.engines.some(({ name }) => name === run.mechanism),
   );
+  if (engineRuns.some((run) => run.notRun.has(named))) {
+    return "check-not-run";
+  }
+  const running = engineRuns.filter((run) => run.selected.has(named));
   if (running.length === 0) {
     return "not-run";
   }

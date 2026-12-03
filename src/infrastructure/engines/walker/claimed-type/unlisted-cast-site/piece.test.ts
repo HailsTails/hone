@@ -107,6 +107,7 @@ describe("CD-2 audit piece.json", () => {
         nestedConfigurations: [],
         unprojectedFolders: [],
         misnamedRuleIds: [],
+        unavailableChecks: [],
         hits: [],
         nativeExceptions: [
           expectationOn({ line: 1, text: `// ${NOCHECK}` }),

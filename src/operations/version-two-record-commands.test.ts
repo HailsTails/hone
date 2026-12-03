@@ -132,6 +132,7 @@ const OUT_OF_DATE_ESLINT_RUN: NamedEngineRun = {
   nestedConfigurations: [],
   unprojectedFolders: [],
   misnamedRuleIds: [],
+  unavailableChecks: [],
 };
 
 const PROJECTION_SETTINGS: NamedSettingsReading = {
@@ -250,6 +251,7 @@ const CAST_IN_MOVED_BASKET_RUN: NamedEngineRun = {
   nestedConfigurations: [],
   unprojectedFolders: [],
   misnamedRuleIds: [],
+  unavailableChecks: [],
 };
 
 const HELD_DOCUMENTS = [{ file: DEBT_FILE, document: { version: 2, records: [] } }];

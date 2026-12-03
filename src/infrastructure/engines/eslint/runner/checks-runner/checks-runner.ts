@@ -11,7 +11,10 @@ import type {
   VersionOneMeasurementRequest,
 } from "../../../../../application/ports/upgrade/version-one-measurement.ts";
 import { gatheredOutcomes, listedOutcome } from "../../../../../domain/gathered-outcomes.ts";
-import { checkNamesOf } from "../../../../../domain/language-layer/check-address-text.ts";
+import {
+  type CheckAddressText,
+  checkNamesOf,
+} from "../../../../../domain/language-layer/check-address-text.ts";
 import {
   type AnsweredByPlace,
   answeredByPlaceOf,
@@ -131,6 +134,7 @@ import type {
   VersionOneRuleId,
 } from "./checks-run-types.ts";
 import { selectedNamedChecksOf } from "./checks-selection.ts";
+import { findUnavailableChecks, mapBindingsToReusedSources } from "./reused-rule-requirements.ts";
 
 type Outcome<Value> = Result<Value, ChecksRunFailure>;
 type MeasuredRun = Outcome<ProjectionMeasurement<NamedChecksRunReport>>;
@@ -163,6 +167,7 @@ const NO_FINDINGS = {
   measured: [],
   inapplicable: [],
   misnamedRuleIds: [],
+  unavailableChecks: [],
 };
 
 const reportAs = (request: {
@@ -311,6 +316,7 @@ const builtPlugin = async (request: {
   readonly checkRuleIds: readonly string[];
   readonly ports: ChecksRunnerPorts;
   readonly platform: EslintPlatformPorts;
+  readonly reusedRules: ReusedRulePort;
 }): Promise<Result<LoadedEslintPlugin, RunnerFailure>> => {
   const plugin = await honePluginAt({
     checks: toolChecksOf({ run: request.run }),
@@ -319,7 +325,7 @@ const builtPlugin = async (request: {
     path: request.platform.path,
     modules: request.platform.modules,
     boundary: request.ports.eslint.boundary,
-    reusedRules: request.ports.eslint.reusedRules,
+    reusedRules: request.reusedRules,
   });
   return plugin.outcome === "failed"
     ? toolFailed({ detail: honePluginFailureText({ failure: plugin.error }) })
@@ -397,14 +403,11 @@ const loadPluginSource = async (request: {
   readonly rules: readonly string[];
   readonly platform: EslintPlatformPorts;
   readonly ports: ChecksRunnerPorts;
+  readonly reusedRules: ReusedRulePort;
 }): Promise<Result<readonly LoadedEslintPlugin[], RunnerFailure>> => {
   const { plugin } = request;
   if ("reuses" in plugin) {
-    return createReusedPlugin({
-      plugin,
-      rules: request.rules,
-      reusedRules: request.ports.eslint.reusedRules,
-    });
+    return createReusedPlugin({ plugin, rules: request.rules, reusedRules: request.reusedRules });
   }
   const path = modulePathOf({ ...request, plugin });
   const parsed = parsedPluginOf({ loaded: await request.platform.modules.load({ path }) });
@@ -419,6 +422,7 @@ const externalPluginsOf = async (request: {
   readonly projected: readonly ProjectedCheck[];
   readonly platform: EslintPlatformPorts;
   readonly ports: ChecksRunnerPorts;
+  readonly reusedRules: ReusedRulePort;
 }): Promise<Result<readonly (readonly [string, LoadedEslintPlugin])[], RunnerFailure>> => {
   const sources = pluginSourcesOf(request);
   if (sources.outcome === "failed") return sources;
@@ -839,6 +843,7 @@ const lintedReport = async (
           ...reportProjection(request.status),
           slices: request.status.slices,
           misnamedRuleIds: findings.value.flatMap((found) => found.misnamedRuleIds),
+          unavailableChecks: [],
         },
       };
 };
@@ -1054,6 +1059,7 @@ const loadPlugins = async (
   request: Pick<ProjectedRunRequest, "run" | "ports" | "platform"> & {
     readonly projected: readonly ProjectedCheck[];
     readonly checkRuleIds: readonly string[];
+    readonly reusedRules: ReusedRulePort;
   },
 ): Promise<Result<LintRequest["plugins"], RunnerFailure>> => {
   const plugin = await builtPlugin(request);
@@ -1067,6 +1073,54 @@ const loadPlugins = async (
           [CHECKS_PLUGIN_NAMESPACE]: plugin.value,
           ...Object.fromEntries(external.value),
         },
+      };
+};
+
+type AvailableChecksRequest = ProjectedRunRequest & {
+  readonly selected: readonly SelectedNamedCheck[];
+  readonly projected: readonly ProjectedCheck[];
+  readonly status: ProjectionStatus;
+  readonly lookup: EslintConfigLookup;
+};
+
+const lintAvailableChecks = async (request: AvailableChecksRequest): Promise<MeasuredRun> => {
+  const { run, selected, projected } = request;
+  const reused = await request.ports.eslint.reusedRuleSources.read({
+    sources: mapBindingsToReusedSources({ bindings: run.bindings }),
+  });
+  if (reused.outcome === "failed") return reused;
+  const unavailableChecks = findUnavailableChecks({
+    bindings: run.bindings,
+    states: reused.value.states,
+  });
+  const unavailable = new Set(unavailableChecks.map(({ check }) => check));
+  const runnable = selected.filter(({ address }) => !unavailable.has(address));
+  const checkRuleIds = [
+    ...eslintRuleIdsOf({ checks: toolChecksOf({ run }) }),
+    ...selected.map(({ ruleId }) => ruleId),
+  ];
+  const plugins = await loadPlugins({
+    ...request,
+    projected: projected.filter(({ symptom, check }) => {
+      const address: CheckAddressText = `${symptom}#${check}`;
+      return !unavailable.has(address);
+    }),
+    checkRuleIds,
+    reusedRules: reused.value.rules,
+  });
+  if (plugins.outcome === "failed") return plugins;
+  const measured = await queriedRun({
+    ...request,
+    selected: runnable,
+    checkRuleIds,
+    plugins: plugins.value,
+    versionOneRuleIds: versionOneRuleIdsOf(run),
+  });
+  return measured.outcome === "failed"
+    ? measured
+    : {
+        outcome: "ok",
+        value: { ...measured.value, report: { ...measured.value.report, unavailableChecks } },
       };
 };
 
@@ -1093,19 +1147,10 @@ const projectedRun = async (request: ProjectedRunRequest): Promise<MeasuredRun> 
   if (status.projection === "missing" || status.slices.some((slice) => slice.state === "missing")) {
     return measurementOf({ result: reportAs({ ...status, projection: reportProjection(status) }) });
   }
-  const checkRuleIds = [
-    ...eslintRuleIdsOf({ checks: toolChecksOf({ run }) }),
-    ...selected.value.map(({ ruleId }) => ruleId),
-  ];
-  const plugins = await loadPlugins({ ...request, projected: projected.value, checkRuleIds });
-  if (plugins.outcome === "failed") return plugins;
-  return queriedRun({
+  return lintAvailableChecks({
     ...request,
-    run,
     selected: selected.value,
-    checkRuleIds,
-    plugins: plugins.value,
-    versionOneRuleIds: versionOneRuleIdsOf(run),
+    projected: projected.value,
     status,
     lookup,
   });

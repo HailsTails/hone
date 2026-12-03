@@ -13,11 +13,8 @@ import {
 import { readLegacyEslintCheckOptions } from "../../pieces/check-options.ts";
 import type { LoadedEslintPlugin } from "../../pieces/eslint-plugin-schema.ts";
 import { mapPiecePluginFailureToText, readPiecePlugin } from "../../pieces/piece-plugin.ts";
-import {
-  defaultEslintToolchainModules,
-  type EslintToolchainModules,
-  readInstalledReusedRules,
-} from "../eslint-toolchain.ts";
+import { defaultEslintToolchainModules, type EslintToolchainModules } from "../eslint-toolchain.ts";
+import { readInstalledReusedRules } from "../reused-rule-sources.ts";
 
 export const ESLINT_9_VERSION = eslint9.ESLint.version;
 

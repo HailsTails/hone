@@ -130,7 +130,7 @@ export const gatheredPeerFailure = (request: {
     : { kind: "toolchain-unavailable", peers: [first, ...rest] };
 };
 
-const thrownState = (request: {
+export const mapThrownToFound = (request: {
   readonly thrown: unknown;
   readonly packageName: string;
 }): string => {
@@ -196,7 +196,7 @@ const versionedPeer = <Module>(
       (thrown: unknown) =>
         toolchainUnavailable({
           requirement: request.requirement,
-          found: thrownState({ thrown, packageName: request.requirement.packageName }),
+          found: mapThrownToFound({ thrown, packageName: request.requirement.packageName }),
         }),
     );
 
@@ -263,7 +263,7 @@ export const installedPeer = (request: {
       (thrown: unknown) =>
         toolchainUnavailable({
           requirement: request.requirement,
-          found: thrownState({ thrown, packageName: request.requirement.packageName }),
+          found: mapThrownToFound({ thrown, packageName: request.requirement.packageName }),
         }),
     );
 
@@ -277,6 +277,6 @@ export const loadedPeer = <Module>(
       (thrown: unknown) =>
         toolchainUnavailable({
           requirement: request.requirement,
-          found: thrownState({ thrown, packageName: request.requirement.packageName }),
+          found: mapThrownToFound({ thrown, packageName: request.requirement.packageName }),
         }),
     );

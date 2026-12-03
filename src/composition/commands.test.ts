@@ -566,6 +566,7 @@ const runOf = (request: { readonly hits: readonly BoundCheckHit[] }): NamedEngin
   nestedConfigurations: [],
   unprojectedFolders: [],
   misnamedRuleIds: [],
+  unavailableChecks: [],
 });
 
 const INLINE_DISABLE: BoundCheckException = {

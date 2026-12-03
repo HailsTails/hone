@@ -331,11 +331,7 @@ describe("an ESLint check in named settings, and no ESLint installed", () => {
         engine: { named: "engine", engine: { name: "eslint" } },
         failure: {
           kind: "toolchain-unavailable",
-          peers: [
-            { packageName: "eslint" },
-            { packageName: "@typescript-eslint/parser" },
-            { packageName: "@typescript-eslint/eslint-plugin" },
-          ],
+          peers: [{ packageName: "eslint" }, { packageName: "@typescript-eslint/parser" }],
         },
       },
     });

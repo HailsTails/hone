@@ -12,6 +12,7 @@ import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { SETTINGS_FILE_NAME } from "../../domain/settings/settings-file.ts";
 import type { SettingsNote, UnreadConventionKey } from "../../domain/settings/settings-note.ts";
 import { NESTED_CONFIGURATION_ISSUE } from "../command-line/nested-configuration-issue.ts";
+import { mapUnavailablePeersToText } from "./load-failures/unavailable-peer-text.ts";
 import { counted, quoted } from "./printed-text.ts";
 
 export type ProjectCommand = { readonly projectCommand: string };
@@ -115,6 +116,8 @@ export const unmeasuredLine = (
       return recordsUnmeasuredLine({ unmeasured });
     case "engine-not-run":
       return engineNotRunLine({ ...request, unmeasured });
+    case "check-not-run":
+      return `${unmeasured.kind} ${unmeasured.engine.name} ${unmeasured.check}: ${mapUnavailablePeersToText(unmeasured)}`;
   }
 };
 

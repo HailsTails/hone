@@ -108,6 +108,7 @@ describe("CD-14 class-syntax audit check over TypeScript's own parse", () => {
         nestedConfigurations: [],
         unprojectedFolders: [],
         misnamedRuleIds: [],
+        unavailableChecks: [],
         hits: [
           {
             check: ADDRESS,

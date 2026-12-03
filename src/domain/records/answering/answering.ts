@@ -14,6 +14,7 @@ import type { EngineId } from "../../rule-set/identifier-types.ts";
 import type { BoundCheckException } from "../../runner/check-observations.ts";
 import type { HoneRecord, PlacedRecord } from "../hone-records/hone-record.ts";
 import {
+  type Measurement,
   type MeasurementIndex,
   measurementIndexOf,
   measurementOf,
@@ -195,15 +196,50 @@ const paidDebts = (request: {
   });
 };
 
-const forfeitedRecords = (request: {
-  readonly records: readonly PlacedRecord[];
-  readonly touched: TouchedSet;
-}): readonly PlacedRecord[] =>
-  request.records.filter(
-    (placed) =>
-      placed.record.kind === "debt" &&
-      debtForfeitureAt({ touched: request.touched, file: placed.record.file }) === "forfeits",
-  );
+type MeasuredRecord = Catalogued & {
+  readonly record: HoneRecord;
+  readonly measurements: MeasurementIndex;
+};
+
+const mapRecordToMeasurements = (
+  request: MeasuredRecord,
+): Result<readonly Measurement[], SymptomUnheld> => {
+  const reached = placesReachedBy(request);
+  return reached.outcome === "failed"
+    ? reached
+    : {
+        outcome: "ok",
+        value: reached.value.map((place) =>
+          measurementOf({ measurements: request.measurements, reached: place }),
+        ),
+      };
+};
+
+const forfeitedRecords = (
+  request: AnsweringRequest,
+): Result<readonly PlacedRecord[], SymptomUnheld> => {
+  const measurements = measurementIndexOf({ measurements: request.measurements });
+  return gatheredOutcomes({
+    outcomes: request.records
+      .filter(
+        (placed) =>
+          placed.record.kind === "debt" &&
+          debtForfeitureAt({ touched: request.touched, file: placed.record.file }) === "forfeits",
+      )
+      .map((placed): Result<readonly PlacedRecord[], SymptomUnheld> => {
+        const placeMeasurements = mapRecordToMeasurements({
+          ...request,
+          record: placed.record,
+          measurements,
+        });
+        if (placeMeasurements.outcome === "failed") return placeMeasurements;
+        return {
+          outcome: "ok",
+          value: placeMeasurements.value.includes("check-not-run") ? [] : [placed],
+        };
+      }),
+  });
+};
 
 export const findingSitesOf = (request: {
   readonly raised: RaisedFinding;
@@ -303,14 +339,12 @@ const nativeHoldings = (
   });
 
 const staleReasonOf = (
-  request: Catalogued & { readonly record: HoneRecord; readonly measurements: MeasurementIndex },
+  request: MeasuredRecord,
 ): Result<StaleReason | "unjudged", SymptomUnheld> => {
-  const reached = placesReachedBy(request);
-  if (reached.outcome === "failed") return reached;
-  const measurements = reached.value.map((place) =>
-    measurementOf({ measurements: request.measurements, reached: place }),
-  );
-  if (measurements.includes("not-measured")) {
+  const placed = mapRecordToMeasurements(request);
+  if (placed.outcome === "failed") return placed;
+  const measurements = placed.value;
+  if (measurements.includes("not-measured") || measurements.includes("check-not-run")) {
     return { outcome: "ok", value: "unjudged" };
   }
   if (measurements.includes("excluded")) {
@@ -466,7 +500,9 @@ const judgeFindings = (
 export const answerFindings = (
   request: AnsweringRequest,
 ): Result<TouchedFileAnswering, SymptomUnheld> => {
-  const judged = judgeFindings({ ...request, forfeited: forfeitedRecords(request) });
+  const forfeited = forfeitedRecords(request);
+  if (forfeited.outcome === "failed") return forfeited;
+  const judged = judgeFindings({ ...request, forfeited: forfeited.value });
   return judged.outcome === "failed"
     ? judged
     : {

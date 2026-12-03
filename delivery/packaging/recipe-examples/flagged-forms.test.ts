@@ -51,6 +51,7 @@ describe("createFlaggedFormsPort", () => {
         nestedConfigurations: [],
         unprojectedFolders: [],
         misnamedRuleIds: [],
+        unavailableChecks: [],
         hits: [
           {
             check: "branch-in-a-test#test-body",

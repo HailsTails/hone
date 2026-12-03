@@ -94,6 +94,7 @@ const createReport = (request: {
     nestedConfigurations: [],
     unprojectedFolders: [],
     misnamedRuleIds: [],
+    unavailableChecks: [],
     hits: request.observations.flatMap(({ hits }) => hits),
     measured: request.observations.flatMap(({ measured }) => measured),
     inapplicable: [],

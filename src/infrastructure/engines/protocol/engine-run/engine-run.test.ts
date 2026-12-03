@@ -150,6 +150,7 @@ describe("createNamedEnginePort", () => {
       nestedConfigurations: [],
       unprojectedFolders: [],
       misnamedRuleIds: [],
+      unavailableChecks: [],
     };
     const run = vi.fn<RunnerCall>().mockResolvedValue({
       outcome: "ok",
@@ -201,6 +202,7 @@ describe("createNamedEnginePort", () => {
           nestedConfigurations: [],
           unprojectedFolders: [],
           misnamedRuleIds: [],
+          unavailableChecks: [],
         },
       }),
       conform: vi.fn(),
@@ -240,6 +242,7 @@ describe("createNamedEnginePort", () => {
           nestedConfigurations: [],
           unprojectedFolders: [],
           misnamedRuleIds: [],
+          unavailableChecks: [],
         },
       }),
       conform: vi.fn(),
@@ -282,6 +285,7 @@ describe("createNamedEnginePort", () => {
       nestedConfigurations: [],
       unprojectedFolders: [],
       misnamedRuleIds: [],
+      unavailableChecks: [],
     };
     const runner = {
       fileScope: "tracked",
@@ -335,6 +339,7 @@ describe("createNamedEnginePort", () => {
           nestedConfigurations: [],
           unprojectedFolders: [],
           misnamedRuleIds: [],
+          unavailableChecks: [],
         },
       }),
     };
@@ -440,6 +445,7 @@ describe("createNamedEnginePort", () => {
       nestedConfigurations: [],
       unprojectedFolders: [],
       misnamedRuleIds: [],
+      unavailableChecks: [],
     };
     const run = vi.fn<RunnerCall>().mockResolvedValue({ outcome: "ok", value: report });
     const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue({
@@ -523,6 +529,7 @@ const UPGRADE_REPORT = {
   nestedConfigurations: [],
   unprojectedFolders: [],
   misnamedRuleIds: [],
+  unavailableChecks: [],
 } satisfies Omit<Extract<NamedChecksRunReport, { projection: "not-included" }>, "inapplicable">;
 
 describe("measureVersionOneProjectionOver", () => {
@@ -616,6 +623,7 @@ describe("measureVersionOneProjectionOver", () => {
       nestedConfigurations: [],
       unprojectedFolders: [],
       misnamedRuleIds: [],
+      unavailableChecks: [],
     };
     const run = vi
       .fn<RunnerCall>()

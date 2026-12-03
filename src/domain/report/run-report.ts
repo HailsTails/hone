@@ -21,6 +21,7 @@ import type {
   MisnamedRuleId,
   ProjectionInclusion,
 } from "../runner/checks-run-report.ts";
+import type { UnavailableCheck } from "../runner/unavailable-check.ts";
 import type { SettingsNote } from "../settings/settings-note.ts";
 
 export type CheckEdition = {
@@ -53,7 +54,12 @@ export type EngineNotRun =
 
 export type MissingProjection = Extract<EngineNotRun, { readonly projection: "missing" }>;
 
-export type RunUnmeasured = RecordsUnmeasured | EngineNotRun;
+export type CheckNotRun = UnavailableCheck & {
+  readonly kind: "check-not-run";
+  readonly engine: Engine;
+};
+
+export type RunUnmeasured = RecordsUnmeasured | EngineNotRun | CheckNotRun;
 
 export type RunProjectionProblem =
   | {

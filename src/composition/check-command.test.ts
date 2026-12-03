@@ -377,6 +377,7 @@ const CLEAN_RUN: NamedEngineRun = {
   nestedConfigurations: [],
   unprojectedFolders: [],
   misnamedRuleIds: [],
+  unavailableChecks: [],
 };
 
 const CAST_CHECK_ADDRESS = "claimed-type#cast-expressions";
