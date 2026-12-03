@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { createCheckEngines } from "../../domain/language-layer/rule-content.ts";
 import type {
   Case,
   Check,
@@ -447,6 +448,7 @@ const REQUEST: RunReportRequest = {
   tracked: [FILE_A, FILE_B],
   unmatchedExcludes: [],
   content: {
+    ...createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
     symptoms: new Map([
       ["date-used-directly", DATE_USED_DIRECTLY],
       ["branch-in-a-test", BRANCH_IN_A_TEST],
@@ -557,7 +559,7 @@ describe("namedRunReportOf, findings and records", () => {
       namedRunReportOf({
         ...REQUEST,
         selection: SELECTS_CAST,
-        content: { symptoms: new Map() },
+        content: { ...createCheckEngines({ catalogues: [REPORT_CATALOGUE] }), symptoms: new Map() },
         runs: [eslintRunOf({ hits: [CAST_HIT], projection: "current" })],
       }),
     ).toEqual({
@@ -599,6 +601,7 @@ describe("namedRunReportOf, findings and records", () => {
         checks: [CAST_CHECK, teamCastCheck],
       },
       content: {
+        ...createCheckEngines({ catalogues: [{ checks: [CAST_CHECK, teamCastCheck] }] }),
         symptoms: new Map([
           ["claimed-type", CLAIMED_TYPE],
           ["acme/claimed-type", teamClaimedType],

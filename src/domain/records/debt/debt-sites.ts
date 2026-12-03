@@ -1,6 +1,6 @@
 import type { CheckFinding, NamedGovernedRun } from "../../finding/governance.ts";
 import { checkAddressOf } from "../../language-layer/check-address.ts";
-import type { SymptomCatalogue } from "../../language-layer/symptom-catalogue.ts";
+import type { CheckEngines } from "../../language-layer/rule-content.ts";
 import { exclusionOf } from "../../repository/exclusion.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { RuleSetIdentity } from "../../rule-set/clause-address-types.ts";
@@ -84,16 +84,16 @@ export const debtSiteOf = (request: {
 };
 
 export const sitesOfFinding = (request: {
-  readonly catalogue: SymptomCatalogue;
+  readonly engines: CheckEngines;
   readonly finding: CheckFinding;
 }): readonly Site[] =>
   findingSitesOf({
     raised: { finding: request.finding, party: NOT_REPORTED },
-    catalogue: request.catalogue,
+    engines: request.engines,
   });
 
 const classifyFinding = (request: {
-  readonly catalogue: SymptomCatalogue;
+  readonly engines: CheckEngines;
   readonly finding: CheckFinding;
   readonly runs: readonly NamedGovernedRun[];
 }): FindingDebtSites => {
@@ -114,7 +114,7 @@ const classifyFinding = (request: {
 };
 
 export const debtSitesOf = (request: {
-  readonly catalogue: SymptomCatalogue;
+  readonly engines: CheckEngines;
   readonly findings: readonly CheckFinding[];
   readonly runs: readonly NamedGovernedRun[];
 }): FindingDebtSites => {

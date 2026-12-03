@@ -109,7 +109,7 @@ type ReadStageInputs = {
 };
 
 type Inputs = Omit<EngineStageRequest, "tree" | keyof ReadStageInputs> &
-  ReadStageInputs & { readonly content: RuleContent };
+  ReadStageInputs & { readonly content: RuleContent & CheckEngines };
 
 export const settledCatalogueOf = (request: {
   readonly stages: Pick<VersionTwoStages, "catalogue" | "settings">;
@@ -144,10 +144,12 @@ export const versionTwoInputsOf = (request: {
   if (records.outcome === "failed") {
     return records;
   }
-  const content = createRuleContent({
-    catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: settled.value.catalogue }],
-  });
-  const checks = mapChecksToEngineChecks({ checks: settled.value.catalogue.checks, content });
+  const { catalogue } = settled.value;
+  const content = {
+    ...createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] }),
+    ...createCheckEngines({ catalogues: [catalogue] }),
+  };
+  const checks = mapChecksToEngineChecks({ checks: catalogue.checks, content });
   return checks.outcome === "failed"
     ? checks
     : {
@@ -262,7 +264,7 @@ export const versionTwoRunOver = async (request: {
     value: {
       report: report.value,
       catalogue,
-      content: { ...content, ...createCheckEngines({ catalogues: [catalogue] }) },
+      content,
       touched,
       runs,
       moved,

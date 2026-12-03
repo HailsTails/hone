@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { AttributedCheckException, NamedGovernedRun } from "../../finding/governance.ts";
+import { createCheckEngines } from "../../language-layer/rule-content.ts";
 import type {
   Case,
   Check,
@@ -354,7 +355,7 @@ describe("nativeDebtSitesOf", () => {
   it("names the check and file of each exception a run's records can hold, once each, as a debt that comes from a native exception", () => {
     expect(
       nativeDebtSitesOf({
-        catalogue: REPORT_CATALOGUE,
+        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
         unrecorded: [INLINE_DISABLE, INLINE_DISABLE],
         runs: [ESLINT_RUN],
       }),
@@ -375,7 +376,7 @@ describe("nativeDebtSitesOf", () => {
     const folder = repoPathOf("src");
     expect(
       nativeDebtSitesOf({
-        catalogue: REPORT_CATALOGUE,
+        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
         unrecorded: [INLINE_DISABLE],
         runs: [{ ...ESLINT_RUN, unprojectedFolders: [{ folder, selectionFolder: folder }] }],
       }),
@@ -396,7 +397,7 @@ describe("nativeDebtSitesOf", () => {
   it("never takes a config override for the source of a debt, though the run's records could hold it, since debt holds what is owed and an override on a clean file owes nothing", () => {
     expect(
       nativeDebtSitesOf({
-        catalogue: REPORT_CATALOGUE,
+        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
         unrecorded: [CONFIG_OVERRIDE],
         runs: [ESLINT_RUN],
       }),
@@ -419,7 +420,7 @@ describe("nativeDebtSitesOf", () => {
     };
     expect(
       nativeDebtSitesOf({
-        catalogue: REPORT_CATALOGUE,
+        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
         unrecorded: [OPTION, wrapped],
         runs: [ESLINT_RUN],
       }).unrecordable,
@@ -443,7 +444,7 @@ describe("nativeDebtSitesOf", () => {
   it("names, by its kind, each exception no record can hold, with its check address", () => {
     expect(
       nativeDebtSitesOf({
-        catalogue: REPORT_CATALOGUE,
+        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
         unrecorded: [OPTION, NAMED_IGNORE, IGNORE],
         runs: [ESLINT_RUN],
       }),
@@ -464,7 +465,7 @@ describe("nativeDebtSitesOf", () => {
   it("names an exception of a kind the run's records do not hold by its kind, whichever kind it is", () => {
     expect(
       nativeDebtSitesOf({
-        catalogue: REPORT_CATALOGUE,
+        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
         unrecorded: [INLINE_DISABLE],
         runs: [{ ...ESLINT_RUN, coverableKinds: [] }],
       }),
@@ -483,7 +484,7 @@ describe("nativeDebtSitesOf", () => {
   it("names an exception of a mechanism that did not run by its kind", () => {
     expect(
       nativeDebtSitesOf({
-        catalogue: REPORT_CATALOGUE,
+        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
         unrecorded: [UNRUN_MECHANISM_EXCEPTION],
         runs: [ESLINT_RUN],
       }),
@@ -501,7 +502,11 @@ describe("nativeDebtSitesOf", () => {
 
   it("names nothing when no exception is unrecorded", () => {
     expect(
-      nativeDebtSitesOf({ catalogue: REPORT_CATALOGUE, unrecorded: [], runs: [ESLINT_RUN] }),
+      nativeDebtSitesOf({
+        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+        unrecorded: [],
+        runs: [ESLINT_RUN],
+      }),
     ).toEqual({ recordable: [], unrecordable: [] });
   });
 });

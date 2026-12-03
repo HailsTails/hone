@@ -364,7 +364,7 @@ describe("findingSiteOf, a finding that names its check", () => {
   it("names that check, not the first check of the symptom", () => {
     expect(
       findingSiteOf({
-        catalogue: TWO_CAST_CHECKS,
+        engines: createCheckEngines({ catalogues: [TWO_CAST_CHECKS] }),
         finding: { ...CAST_FINDING, check: "claimed-type#angle-brackets" },
       }),
     ).toEqual({
@@ -380,7 +380,7 @@ describe("findingSiteOf, a finding that names its check", () => {
   it("names the address and mechanism when the catalogue has no such check", () => {
     expect(
       findingSiteOf({
-        catalogue: TWO_CAST_CHECKS,
+        engines: createCheckEngines({ catalogues: [TWO_CAST_CHECKS] }),
         finding: { ...CAST_FINDING, check: "claimed-type#loops" },
       }),
     ).toEqual({
@@ -395,7 +395,7 @@ describe("nativeSitesOf, an exception that names its check", () => {
   it("names only that check", () => {
     expect(
       nativeSitesOf({
-        catalogue: TWO_CAST_CHECKS,
+        engines: createCheckEngines({ catalogues: [TWO_CAST_CHECKS] }),
         exception: {
           ruleSet: "hone",
           kind: "ignore",
@@ -419,7 +419,7 @@ describe("nativeSitesOf, an exception that names its check", () => {
   it("limits an exception to its named check when another check shares its symptom", () => {
     expect(
       nativeSitesOf({
-        catalogue: TWO_CAST_CHECKS,
+        engines: createCheckEngines({ catalogues: [TWO_CAST_CHECKS] }),
         exception: {
           ruleSet: "hone",
           kind: "ignore",
@@ -443,7 +443,7 @@ describe("nativeSitesOf, an exception that names its check", () => {
   it("names the address and mechanism when the catalogue has no such check", () => {
     expect(
       nativeSitesOf({
-        catalogue: TWO_CAST_CHECKS,
+        engines: createCheckEngines({ catalogues: [TWO_CAST_CHECKS] }),
         exception: {
           ruleSet: "hone",
           kind: "ignore",
@@ -458,7 +458,12 @@ describe("nativeSitesOf, an exception that names its check", () => {
 
 describe("findingSiteOf", () => {
   it("names the check and engine that saw a finding", () => {
-    expect(findingSiteOf({ catalogue: REPORT_CATALOGUE, finding: CLOCK_FINDING })).toEqual({
+    expect(
+      findingSiteOf({
+        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+        finding: CLOCK_FINDING,
+      }),
+    ).toEqual({
       sited: "check",
       address: {
         name: "clock-sources",
@@ -469,7 +474,12 @@ describe("findingSiteOf", () => {
   });
 
   it("names the selected check when the finding carries a remedy", () => {
-    expect(findingSiteOf({ catalogue: REPORT_CATALOGUE, finding: BRANCH_FINDING })).toEqual({
+    expect(
+      findingSiteOf({
+        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+        finding: BRANCH_FINDING,
+      }),
+    ).toEqual({
       sited: "check",
       address: { name: "test-body", symptom: { ruleSet: TOOL_RULE_SET, name: "branch-in-a-test" } },
       mechanism: AUDIT,
@@ -477,7 +487,12 @@ describe("findingSiteOf", () => {
   });
 
   it("names the unregistered check on a known symptom", () => {
-    expect(findingSiteOf({ catalogue: REPORT_CATALOGUE, finding: UNFORMED_FINDING })).toEqual({
+    expect(
+      findingSiteOf({
+        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+        finding: UNFORMED_FINDING,
+      }),
+    ).toEqual({
       sited: "unchecked-check",
       address: "branch-in-a-test#missing",
       mechanism: AUDIT,
@@ -485,7 +500,12 @@ describe("findingSiteOf", () => {
   });
 
   it("names the address and mechanism of a finding the catalogue has no check for", () => {
-    expect(findingSiteOf({ catalogue: REPORT_CATALOGUE, finding: TEAM_FINDING })).toEqual({
+    expect(
+      findingSiteOf({
+        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+        finding: TEAM_FINDING,
+      }),
+    ).toEqual({
       sited: "unchecked-check",
       address: "outside-import-past-a-boundary#no-moment",
       mechanism: ESLINT,
@@ -495,7 +515,7 @@ describe("findingSiteOf", () => {
   it("names the address and mechanism when the check runs on another engine", () => {
     expect(
       findingSiteOf({
-        catalogue: REPORT_CATALOGUE,
+        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
         finding: { ...CLOCK_FINDING, mechanism: ESLINT },
       }),
     ).toEqual({
@@ -510,7 +530,7 @@ describe("nativeSitesOf", () => {
   it("names the check on the suppressing engine", () => {
     expect(
       nativeSitesOf({
-        catalogue: REPORT_CATALOGUE,
+        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
         exception: {
           ruleSet: "hone",
           kind: "ignore",
@@ -534,7 +554,7 @@ describe("nativeSitesOf", () => {
   it("names the address and mechanism when the exception is unregistered", () => {
     expect(
       nativeSitesOf({
-        catalogue: REPORT_CATALOGUE,
+        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
         exception: {
           ruleSet: "hone",
           kind: "ignore",

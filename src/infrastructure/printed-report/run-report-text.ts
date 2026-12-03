@@ -68,7 +68,7 @@ const SECTION_LINES: Readonly<Record<RunSectionName, SectionLines>> = {
       }),
     ),
   held: (request) =>
-    request.report.held.map((held) => heldLine({ catalogue: request.catalogue, held })),
+    request.report.held.map((held) => heldLine({ engines: request.content, held })),
   available: (request) => request.report.available.map((check) => checkLine({ check })),
   stale: (request) =>
     request.report.stale.map((stale) =>
@@ -83,7 +83,7 @@ const SECTION_LINES: Readonly<Record<RunSectionName, SectionLines>> = {
     ),
   unrecorded: (request) =>
     request.report.unrecorded.flatMap((exception) =>
-      unrecordedLines({ catalogue: request.catalogue, exception }),
+      unrecordedLines({ engines: request.content, exception }),
     ),
   misnamed: (request) => request.report.misnamed.map((misnamed) => misnamedLine({ misnamed })),
   paid: (request) =>

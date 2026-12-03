@@ -3,6 +3,7 @@ import type {
   CheckFinding,
   NamedGovernedRun,
 } from "../../domain/finding/governance.ts";
+import type { CheckEngines } from "../../domain/language-layer/rule-content.ts";
 import type { SymptomCatalogue } from "../../domain/language-layer/symptom-catalogue.ts";
 import { type DebtOutcome, debtOutcomesOf } from "../../domain/records/debt/debt-effects.ts";
 import { debtSitesOf, inSiteOrder } from "../../domain/records/debt/debt-sites.ts";
@@ -39,6 +40,7 @@ export type RecordCommandFailure =
 
 export type RecordDebtPorts = {
   readonly catalogue: SymptomCatalogue;
+  readonly engines: CheckEngines;
   readonly source: Pick<RecordsSource, "read">;
   readonly store: RecordsStore;
   readonly recordsReader: Pick<RecordsReader, "recordsReadingOf">;
@@ -192,14 +194,14 @@ const outcomesOf = (request: {
   if (touched.measured === "no") {
     return unmeasuredFailure({ base: touched.base });
   }
-  const { catalogue } = request.ports;
+  const { engines } = request.ports;
   const natives = nativeDebtSitesOf({
-    catalogue,
+    engines,
     unrecorded: request.run.unrecorded,
     runs: request.run.runs,
   });
   const findings = debtSitesOf({
-    catalogue,
+    engines,
     findings: request.run.findings,
     runs: request.run.runs,
   });

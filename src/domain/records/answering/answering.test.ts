@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { CheckFinding, NamedGovernedRun } from "../../finding/governance.ts";
-import type { SymptomUnheld } from "../../language-layer/rule-content.ts";
+import { createCheckEngines, type SymptomUnheld } from "../../language-layer/rule-content.ts";
 import type {
   Check,
   Engine,
@@ -507,7 +507,10 @@ describe("answerFindings with no records", () => {
     expect(
       answerFindings({
         catalogue: CATALOGUE,
-        content: { symptoms: new Map([["authored-class-or-this", { recipes: [] }]]) },
+        content: {
+          ...createCheckEngines({ catalogues: [CATALOGUE] }),
+          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+        },
         records: [],
         findings: [unreported(NO_CLASS_IN_A)],
         touched: NOTHING_TOUCHED,
@@ -529,7 +532,7 @@ describe("answerFindings, symptom not held", () => {
     expect(
       answerFindings({
         catalogue: CATALOGUE,
-        content: { symptoms: new Map() },
+        content: { ...createCheckEngines({ catalogues: [CATALOGUE] }), symptoms: new Map() },
         records: [],
         findings: [unreported(NO_CLASS_IN_A)],
         touched: NOTHING_TOUCHED,
@@ -560,7 +563,10 @@ describe("answerFindings, answer", () => {
       expect(
         answerFindings({
           catalogue: CATALOGUE,
-          content: { symptoms: new Map([["authored-class-or-this", { recipes: [] }]]) },
+          content: {
+            ...createCheckEngines({ catalogues: [CATALOGUE] }),
+            symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+          },
           records: [placed],
           findings: [unreported(NO_CLASS_IN_A)],
           touched: NOTHING_TOUCHED,
@@ -583,6 +589,7 @@ describe("answerFindings, answer", () => {
       answerFindings({
         catalogue: CATALOGUE,
         content: {
+          ...createCheckEngines({ catalogues: [CATALOGUE] }),
           symptoms: new Map([
             ["authored-class-or-this", { recipes: [] }],
             ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
@@ -612,6 +619,7 @@ describe("answerFindings, answer", () => {
       answerFindings({
         catalogue: CATALOGUE,
         content: {
+          ...createCheckEngines({ catalogues: [CATALOGUE] }),
           symptoms: new Map([
             ["authored-class-or-this", { recipes: [] }],
             ["loop-keyword", { recipes: [] }],
@@ -639,6 +647,7 @@ describe("answerFindings, answer", () => {
       answerFindings({
         catalogue: CATALOGUE,
         content: {
+          ...createCheckEngines({ catalogues: [CATALOGUE] }),
           symptoms: new Map([
             ["authored-class-or-this", { recipes: [] }],
             ["loop-keyword", { recipes: [] }],
@@ -687,6 +696,7 @@ describe("answerFindings, answer", () => {
       answerFindings({
         catalogue: CATALOGUE,
         content: {
+          ...createCheckEngines({ catalogues: [CATALOGUE] }),
           symptoms: new Map([
             ["authored-class-or-this", { recipes: [] }],
             ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
@@ -737,6 +747,7 @@ describe("answerFindings, answer", () => {
       answerFindings({
         catalogue: CATALOGUE,
         content: {
+          ...createCheckEngines({ catalogues: [CATALOGUE] }),
           symptoms: new Map([
             ["authored-class-or-this", { recipes: [] }],
             ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
@@ -784,6 +795,7 @@ describe("answerFindings, answer", () => {
       answerFindings({
         catalogue: CATALOGUE,
         content: {
+          ...createCheckEngines({ catalogues: [CATALOGUE] }),
           symptoms: new Map([
             ["authored-class-or-this", { recipes: [] }],
             ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
@@ -808,7 +820,10 @@ describe("answerFindings, answer", () => {
     expect(
       answerFindings({
         catalogue: CATALOGUE,
-        content: { symptoms: new Map([["authored-class-or-this", { recipes: [] }]]) },
+        content: {
+          ...createCheckEngines({ catalogues: [CATALOGUE] }),
+          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+        },
         records: [DEBT_ON_CLASS_IN_A],
         findings: [unreported(NO_CLASS_IN_B)],
         touched: NOTHING_TOUCHED,
@@ -830,6 +845,7 @@ describe("answerFindings, answer", () => {
       answerFindings({
         catalogue: CATALOGUE,
         content: {
+          ...createCheckEngines({ catalogues: [CATALOGUE] }),
           symptoms: new Map([
             ["authored-class-or-this", { recipes: [] }],
             ["loop-keyword", { recipes: [] }],
@@ -856,7 +872,10 @@ describe("answerFindings, answer", () => {
     expect(
       answerFindings({
         catalogue: CATALOGUE,
-        content: { symptoms: new Map([["authored-class-or-this", { recipes: [] }]]) },
+        content: {
+          ...createCheckEngines({ catalogues: [CATALOGUE] }),
+          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+        },
         records: [DEBT_ON_CLASS_IN_A],
         findings: [unreported(UNCATALOGUED_IN_A)],
         touched: NOTHING_TOUCHED,
@@ -879,7 +898,10 @@ describe("answerFindings, forfeit", () => {
     expect(
       answerFindings({
         catalogue: CATALOGUE,
-        content: { symptoms: new Map([["authored-class-or-this", { recipes: [] }]]) },
+        content: {
+          ...createCheckEngines({ catalogues: [CATALOGUE] }),
+          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+        },
         records: [DEBT_ON_CLASS_IN_A],
         findings: [unreported(NO_CLASS_IN_A)],
         touched: FILE_A_TOUCHED,
@@ -900,7 +922,10 @@ describe("answerFindings, forfeit", () => {
     expect(
       answerFindings({
         catalogue: CATALOGUE,
-        content: { symptoms: new Map([["authored-class-or-this", { recipes: [] }]]) },
+        content: {
+          ...createCheckEngines({ catalogues: [CATALOGUE] }),
+          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+        },
         records: [DEBT_ON_CLASS_IN_A],
         findings: [unreported(NO_CLASS_IN_A)],
         touched: ELSEWHERE,
@@ -920,7 +945,10 @@ describe("answerFindings, forfeit", () => {
     expect(
       answerFindings({
         catalogue: CATALOGUE,
-        content: { symptoms: new Map([["authored-class-or-this", { recipes: [] }]]) },
+        content: {
+          ...createCheckEngines({ catalogues: [CATALOGUE] }),
+          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+        },
         records: [LOCATED_CLASS_IN_A],
         findings: [unreported(NO_CLASS_IN_A)],
         touched: FILE_A_TOUCHED,
@@ -948,7 +976,10 @@ describe("answerFindings, forfeit", () => {
       expect(
         answerFindings({
           catalogue: CATALOGUE,
-          content: { symptoms: new Map([["authored-class-or-this", { recipes: [] }]]) },
+          content: {
+            ...createCheckEngines({ catalogues: [CATALOGUE] }),
+            symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+          },
           records: [DEBT_ON_CLASS_IN_A],
           findings: [unreported(NO_CLASS_IN_A)],
           touched,
@@ -972,7 +1003,10 @@ describe("answerFindings, a record naming one check", () => {
     expect(
       answerFindings({
         catalogue: CATALOGUE,
-        content: { symptoms: new Map([["authored-class-or-this", { recipes: [] }]]) },
+        content: {
+          ...createCheckEngines({ catalogues: [CATALOGUE] }),
+          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+        },
         records: [DEBT_ON_CLASS_IN_A, LOCATED_CLASS_SYNTAX_IN_A],
         findings: [unreported(NO_CLASS_IN_A), unreported(NO_THIS_IN_A)],
         touched: NOTHING_TOUCHED,
@@ -995,7 +1029,10 @@ describe("answerFindings, a record naming one check", () => {
     expect(
       answerFindings({
         catalogue: CATALOGUE,
-        content: { symptoms: new Map([["authored-class-or-this", { recipes: [] }]]) },
+        content: {
+          ...createCheckEngines({ catalogues: [CATALOGUE] }),
+          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+        },
         records: [LOCATED_CLASS_SYNTAX_IN_A, DEBT_ON_CLASS_IN_A],
         findings: [unreported(NO_CLASS_IN_A_BY_ESLINT)],
         touched: NOTHING_TOUCHED,
@@ -1016,7 +1053,10 @@ describe("answerFindings, a record naming one check", () => {
     expect(
       answerFindings({
         catalogue: CATALOGUE,
-        content: { symptoms: new Map([["authored-class-or-this", { recipes: [] }]]) },
+        content: {
+          ...createCheckEngines({ catalogues: [CATALOGUE] }),
+          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+        },
         records: [LOCATED_THIS_KEYWORD_IN_A],
         findings: [],
         touched: NOTHING_TOUCHED,
@@ -1039,7 +1079,10 @@ describe("answerFindings, paid debt", () => {
     expect(
       answerFindings({
         catalogue: CATALOGUE,
-        content: { symptoms: new Map([["authored-class-or-this", { recipes: [] }]]) },
+        content: {
+          ...createCheckEngines({ catalogues: [CATALOGUE] }),
+          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+        },
         records: [LOCATED_CLASS_IN_A, DEBT_ON_CLASS_IN_A],
         findings: [unreported(NO_CLASS_IN_A)],
         touched: NOTHING_TOUCHED,
@@ -1060,7 +1103,10 @@ describe("answerFindings, paid debt", () => {
     expect(
       answerFindings({
         catalogue: CATALOGUE,
-        content: { symptoms: new Map([["authored-class-or-this", { recipes: [] }]]) },
+        content: {
+          ...createCheckEngines({ catalogues: [CATALOGUE] }),
+          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+        },
         records: [DEBT_ON_CLASS_IN_A, LOCATED_CLASS_IN_A],
         findings: [],
         touched: NOTHING_TOUCHED,
@@ -1081,6 +1127,7 @@ describe("answerFindings, paid debt", () => {
       answerFindings({
         catalogue: CATALOGUE,
         content: {
+          ...createCheckEngines({ catalogues: [CATALOGUE] }),
           symptoms: new Map([
             ["authored-class-or-this", { recipes: [] }],
             ["loop-keyword", { recipes: [] }],
@@ -1107,7 +1154,10 @@ describe("answerFindings, paid debt", () => {
     expect(
       answerFindings({
         catalogue: CATALOGUE,
-        content: { symptoms: new Map([["authored-class-or-this", { recipes: [] }]]) },
+        content: {
+          ...createCheckEngines({ catalogues: [CATALOGUE] }),
+          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+        },
         records: [DEBT_ON_CLASS_IN_A, LOCATED_UNKNOWN_CHECK_IN_A],
         findings: [unreported(NO_CLASS_IN_A)],
         touched: NOTHING_TOUCHED,
@@ -1128,7 +1178,10 @@ describe("answerFindings, paid debt", () => {
     expect(
       answerFindings({
         catalogue: CATALOGUE,
-        content: { symptoms: new Map([["authored-class-or-this", { recipes: [] }]]) },
+        content: {
+          ...createCheckEngines({ catalogues: [CATALOGUE] }),
+          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+        },
         records: [DEBT_ON_CLASS_IN_A, LOCATED_CLASS_IN_A, ESTABLISHED_CLASS_IN_A],
         findings: [unreported(NO_CLASS_IN_A)],
         touched: NOTHING_TOUCHED,
@@ -1151,7 +1204,10 @@ describe("answerFindings, paid debt", () => {
     expect(
       answerFindings({
         catalogue: CATALOGUE,
-        content: { symptoms: new Map([["authored-class-or-this", { recipes: [] }]]) },
+        content: {
+          ...createCheckEngines({ catalogues: [CATALOGUE] }),
+          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+        },
         records: [CARRIED_CLASS_IN_A, DEBT_ON_CLASS_IN_A],
         findings: [unreported(NO_CLASS_IN_A)],
         touched: NOTHING_TOUCHED,
@@ -1172,7 +1228,10 @@ describe("answerFindings, paid debt", () => {
     expect(
       answerFindings({
         catalogue: CATALOGUE,
-        content: { symptoms: new Map([["authored-class-or-this", { recipes: [] }]]) },
+        content: {
+          ...createCheckEngines({ catalogues: [CATALOGUE] }),
+          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+        },
         records: [ESTABLISHED_CLASS_IN_A, DEBT_ON_CLASS_IN_A],
         findings: [unreported(NO_CLASS_IN_A)],
         touched: NOTHING_TOUCHED,
@@ -1193,7 +1252,10 @@ describe("answerFindings, paid debt", () => {
     expect(
       answerFindings({
         catalogue: CATALOGUE,
-        content: { symptoms: new Map([["authored-class-or-this", { recipes: [] }]]) },
+        content: {
+          ...createCheckEngines({ catalogues: [CATALOGUE] }),
+          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+        },
         records: [DEBT_ON_CLASS_SYNTAX_IN_A, LOCATED_CLASS_IN_A],
         findings: [unreported(NO_CLASS_IN_A)],
         touched: NOTHING_TOUCHED,
@@ -1214,7 +1276,10 @@ describe("answerFindings, paid debt", () => {
     expect(
       answerFindings({
         catalogue: CATALOGUE,
-        content: { symptoms: new Map([["authored-class-or-this", { recipes: [] }]]) },
+        content: {
+          ...createCheckEngines({ catalogues: [CATALOGUE] }),
+          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+        },
         records: [DEBT_ON_CLASS_IN_A, LOCATED_CLASS_SYNTAX_IN_A],
         findings: [unreported(NO_CLASS_IN_A)],
         touched: NOTHING_TOUCHED,
@@ -1257,6 +1322,7 @@ describe("answerFindings, paid debt", () => {
       answerFindings({
         catalogue: CATALOGUE,
         content: {
+          ...createCheckEngines({ catalogues: [CATALOGUE] }),
           symptoms: new Map([
             ["authored-class-or-this", { recipes: [] }],
             ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
@@ -1282,7 +1348,10 @@ describe("answerFindings, paid debt", () => {
     expect(
       answerFindings({
         catalogue: CATALOGUE,
-        content: { symptoms: new Map([["authored-class-or-this", { recipes: [] }]]) },
+        content: {
+          ...createCheckEngines({ catalogues: [CATALOGUE] }),
+          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+        },
         records: [DEBT_ON_CLASS_IN_A, LOCATED_THIS_KEYWORD_IN_A, LOCATED_CLASS_SYNTAX_IN_A],
         findings: [unreported(NO_CLASS_IN_A), unreported(NO_THIS_IN_A)],
         touched: NOTHING_TOUCHED,
@@ -1311,7 +1380,10 @@ describe("answerFindings, paid debt", () => {
     expect(
       answerFindings({
         catalogue: CATALOGUE,
-        content: { symptoms: new Map([["authored-class-or-this", { recipes: [] }]]) },
+        content: {
+          ...createCheckEngines({ catalogues: [CATALOGUE] }),
+          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+        },
         records: [DEBT_ON_CLASS_IN_A, LOCATED_CLASS_SYNTAX_IN_A, LOCATED_THIS_KEYWORD_IN_A],
         findings: [unreported(NO_THIS_IN_A)],
         touched: NOTHING_TOUCHED,
@@ -1360,6 +1432,7 @@ describe("answerFindings, paid debt", () => {
       answerFindings({
         catalogue: CATALOGUE,
         content: {
+          ...createCheckEngines({ catalogues: [CATALOGUE] }),
           symptoms: new Map([
             ["authored-class-or-this", { recipes: [] }],
             ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
@@ -1392,7 +1465,10 @@ describe("answerFindings, paid debt", () => {
     expect(
       answerFindings({
         catalogue: CATALOGUE,
-        content: { symptoms: new Map([["authored-class-or-this", { recipes: [] }]]) },
+        content: {
+          ...createCheckEngines({ catalogues: [CATALOGUE] }),
+          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+        },
         records: [DEBT_ON_CLASS_IN_A, LOCATED_CLASS_IN_A],
         findings: [unreported(NO_CLASS_IN_A)],
         touched: FILE_A_TOUCHED,
@@ -1415,7 +1491,10 @@ describe("answerFindings, stale", () => {
     expect(
       answerFindings({
         catalogue: CATALOGUE,
-        content: { symptoms: new Map([["authored-class-or-this", { recipes: [] }]]) },
+        content: {
+          ...createCheckEngines({ catalogues: [CATALOGUE] }),
+          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+        },
         records: [LOCATED_CLASS_IN_A],
         findings: [],
         touched: NOTHING_TOUCHED,
@@ -1435,7 +1514,10 @@ describe("answerFindings, stale", () => {
     expect(
       answerFindings({
         catalogue: CATALOGUE,
-        content: { symptoms: new Map([["authored-class-or-this", { recipes: [] }]]) },
+        content: {
+          ...createCheckEngines({ catalogues: [CATALOGUE] }),
+          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+        },
         records: [DEBT_ON_CLASS_IN_A],
         findings: [],
         touched: FILE_A_TOUCHED,
@@ -1455,7 +1537,10 @@ describe("answerFindings, stale", () => {
     expect(
       answerFindings({
         catalogue: CATALOGUE,
-        content: { symptoms: new Map([["authored-class-or-this", { recipes: [] }]]) },
+        content: {
+          ...createCheckEngines({ catalogues: [CATALOGUE] }),
+          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+        },
         records: [ZOD_DEPENDENCY],
         findings: [],
         touched: NOTHING_TOUCHED,
@@ -1469,7 +1554,10 @@ describe("answerFindings, stale", () => {
     expect(
       answerFindings({
         catalogue: CATALOGUE,
-        content: { symptoms: new Map([["authored-class-or-this", { recipes: [] }]]) },
+        content: {
+          ...createCheckEngines({ catalogues: [CATALOGUE] }),
+          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+        },
         records: [DEBT_ON_CLASS_IN_B, LOCATED_UUID_IN_IDS],
         findings: [],
         touched: NOTHING_TOUCHED,
@@ -1491,7 +1579,10 @@ describe("answerFindings, natives held", () => {
     expect(
       answerFindings({
         catalogue: CATALOGUE,
-        content: { symptoms: new Map([["authored-class-or-this", { recipes: [] }]]) },
+        content: {
+          ...createCheckEngines({ catalogues: [CATALOGUE] }),
+          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+        },
         records: [DEBT_ON_CLASS_IN_A],
         findings: [],
         touched: NOTHING_TOUCHED,
@@ -1511,7 +1602,10 @@ describe("answerFindings, natives held", () => {
     expect(
       answerFindings({
         catalogue: CATALOGUE,
-        content: { symptoms: new Map([["authored-class-or-this", { recipes: [] }]]) },
+        content: {
+          ...createCheckEngines({ catalogues: [CATALOGUE] }),
+          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+        },
         records: [DEBT_ON_CLASS_IN_A, LOCATED_CLASS_IN_A],
         findings: [],
         touched: NOTHING_TOUCHED,
@@ -1532,7 +1626,10 @@ describe("answerFindings, natives held", () => {
     expect(
       answerFindings({
         catalogue: CATALOGUE,
-        content: { symptoms: new Map([["authored-class-or-this", { recipes: [] }]]) },
+        content: {
+          ...createCheckEngines({ catalogues: [CATALOGUE] }),
+          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+        },
         records: [DEBT_ON_CLASS_IN_A],
         findings: [],
         touched: NOTHING_TOUCHED,
@@ -1561,7 +1658,10 @@ describe("answerFindings, natives held", () => {
     expect(
       answerFindings({
         catalogue: CATALOGUE,
-        content: { symptoms: new Map([["authored-class-or-this", { recipes: [] }]]) },
+        content: {
+          ...createCheckEngines({ catalogues: [CATALOGUE] }),
+          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+        },
         records: [],
         findings: [],
         touched: NOTHING_TOUCHED,
@@ -1581,7 +1681,10 @@ describe("answerFindings, natives held", () => {
     expect(
       answerFindings({
         catalogue: CATALOGUE,
-        content: { symptoms: new Map([["authored-class-or-this", { recipes: [] }]]) },
+        content: {
+          ...createCheckEngines({ catalogues: [CATALOGUE] }),
+          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+        },
         records: [DEBT_ON_CLASS_IN_B],
         findings: [],
         touched: NOTHING_TOUCHED,
@@ -1602,7 +1705,10 @@ describe("answerFindings, natives held", () => {
     expect(
       answerFindings({
         catalogue: CATALOGUE,
-        content: { symptoms: new Map([["authored-class-or-this", { recipes: [] }]]) },
+        content: {
+          ...createCheckEngines({ catalogues: [CATALOGUE] }),
+          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+        },
         records: [DEBT_ON_CLASS_IN_A],
         findings: [],
         touched: NOTHING_TOUCHED,
@@ -1631,7 +1737,10 @@ describe("answerFindings, natives held", () => {
     expect(
       answerFindings({
         catalogue: CATALOGUE,
-        content: { symptoms: new Map([["authored-class-or-this", { recipes: [] }]]) },
+        content: {
+          ...createCheckEngines({ catalogues: [CATALOGUE] }),
+          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+        },
         records: [DEBT_ON_CLASS_IN_A],
         findings: [],
         touched: FILE_A_TOUCHED,
@@ -1683,6 +1792,7 @@ describe("answerFindings, natives held", () => {
       answerFindings({
         catalogue: CATALOGUE,
         content: {
+          ...createCheckEngines({ catalogues: [CATALOGUE] }),
           symptoms: new Map([
             ["authored-class-or-this", { recipes: [] }],
             ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
@@ -1718,6 +1828,7 @@ describe("answerFindings, natives held", () => {
       answerFindings({
         catalogue: CATALOGUE,
         content: {
+          ...createCheckEngines({ catalogues: [CATALOGUE] }),
           symptoms: new Map([
             ["authored-class-or-this", { recipes: [] }],
             ["loop-keyword", { recipes: [] }],
@@ -1744,7 +1855,10 @@ describe("answerFindings, natives held", () => {
     expect(
       answerFindings({
         catalogue: CATALOGUE,
-        content: { symptoms: new Map([["authored-class-or-this", { recipes: [] }]]) },
+        content: {
+          ...createCheckEngines({ catalogues: [CATALOGUE] }),
+          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+        },
         records: [],
         findings: [],
         touched: NOTHING_TOUCHED,
@@ -1761,7 +1875,10 @@ describe("answerFindings, natives held", () => {
     expect(
       answerFindings({
         catalogue: CATALOGUE,
-        content: { symptoms: new Map([["authored-class-or-this", { recipes: [] }]]) },
+        content: {
+          ...createCheckEngines({ catalogues: [CATALOGUE] }),
+          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+        },
         records: [DEBT_ON_CLASS_IN_A],
         findings: [],
         touched: NOTHING_TOUCHED,
@@ -1791,7 +1908,10 @@ describe("answerFindings, natives held", () => {
     expect(
       answerFindings({
         catalogue: CATALOGUE,
-        content: { symptoms: new Map([["authored-class-or-this", { recipes: [] }]]) },
+        content: {
+          ...createCheckEngines({ catalogues: [CATALOGUE] }),
+          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+        },
         records: [],
         findings: [],
         touched: NOTHING_TOUCHED,
@@ -1858,7 +1978,10 @@ describe("answerFindings, a finding or exception that names its check", () => {
     expect(
       answerFindings({
         catalogue: TWO_CHECKS_ON_NO_CLASS,
-        content: { symptoms: new Map([["authored-class-or-this", { recipes: [] }]]) },
+        content: {
+          ...createCheckEngines({ catalogues: [TWO_CHECKS_ON_NO_CLASS] }),
+          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+        },
         records: [LOCATED_CLASS_SYNTAX_IN_A, LOCATED_CLASS_HERITAGE_IN_A],
         findings: [unreported(HERITAGE_FINDING_IN_A)],
         touched: NOTHING_TOUCHED,
@@ -1879,7 +2002,10 @@ describe("answerFindings, a finding or exception that names its check", () => {
     expect(
       answerFindings({
         catalogue: TWO_CHECKS_ON_NO_CLASS,
-        content: { symptoms: new Map([["authored-class-or-this", { recipes: [] }]]) },
+        content: {
+          ...createCheckEngines({ catalogues: [TWO_CHECKS_ON_NO_CLASS] }),
+          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+        },
         records: [LOCATED_CLASS_IN_A],
         findings: [unreported(MISNAMED_FINDING_IN_A)],
         touched: NOTHING_TOUCHED,
@@ -1901,7 +2027,10 @@ describe("answerFindings, a finding or exception that names its check", () => {
     expect(
       answerFindings({
         catalogue: TWO_CHECKS_ON_NO_CLASS,
-        content: { symptoms: new Map([["authored-class-or-this", { recipes: [] }]]) },
+        content: {
+          ...createCheckEngines({ catalogues: [TWO_CHECKS_ON_NO_CLASS] }),
+          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+        },
         records: [LOCATED_CLASS_HERITAGE_IN_A],
         findings: [unreported(heritageByEslint)],
         touched: NOTHING_TOUCHED,
@@ -1922,7 +2051,10 @@ describe("answerFindings, a finding or exception that names its check", () => {
     expect(
       answerFindings({
         catalogue: TWO_CHECKS_ON_NO_CLASS,
-        content: { symptoms: new Map([["authored-class-or-this", { recipes: [] }]]) },
+        content: {
+          ...createCheckEngines({ catalogues: [TWO_CHECKS_ON_NO_CLASS] }),
+          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+        },
         records: [LOCATED_CLASS_HERITAGE_IN_A],
         findings: [],
         touched: NOTHING_TOUCHED,
@@ -1947,7 +2079,10 @@ describe("answerFindings, a finding or exception that names its check", () => {
     expect(
       answerFindings({
         catalogue: TWO_CHECKS_ON_NO_CLASS,
-        content: { symptoms: new Map([["authored-class-or-this", { recipes: [] }]]) },
+        content: {
+          ...createCheckEngines({ catalogues: [TWO_CHECKS_ON_NO_CLASS] }),
+          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+        },
         records: [LOCATED_CLASS_SYNTAX_IN_A],
         findings: [],
         touched: NOTHING_TOUCHED,
@@ -1968,7 +2103,10 @@ describe("answerFindings, a finding or exception that names its check", () => {
     expect(
       answerFindings({
         catalogue: TWO_CHECKS_ON_NO_CLASS,
-        content: { symptoms: new Map([["authored-class-or-this", { recipes: [] }]]) },
+        content: {
+          ...createCheckEngines({ catalogues: [TWO_CHECKS_ON_NO_CLASS] }),
+          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+        },
         records: [LOCATED_CLASS_SYNTAX_IN_A],
         findings: [],
         touched: NOTHING_TOUCHED,
@@ -2037,6 +2175,7 @@ const staleAmong = (request: {
   answerFindings({
     catalogue: MIXED_ENGINES,
     content: {
+      ...createCheckEngines({ catalogues: [MIXED_ENGINES] }),
       symptoms: new Map([
         ["authored-class-or-this", { recipes: [] }],
         ["loop-keyword", { recipes: [] }],
@@ -2280,7 +2419,10 @@ describe("answerFindings, what the runs measured", () => {
 it("retains touched debt when a finding comparison judges it", () => {
   const request = {
     catalogue: CATALOGUE,
-    content: { symptoms: new Map([["authored-class-or-this", { recipes: [] }]]) },
+    content: {
+      ...createCheckEngines({ catalogues: [CATALOGUE] }),
+      symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+    },
     records: [DEBT_ON_CLASS_IN_A],
     findings: [unreported(NO_CLASS_IN_A)],
     touched: FILE_A_TOUCHED,
@@ -2348,7 +2490,10 @@ it("keeps findings reached only by a proposed broader outside-party location in 
       },
     },
   };
-  const content = { symptoms: new Map([["outside-import-past-a-boundary", { recipes: [] }]]) };
+  const content = {
+    ...createCheckEngines({ catalogues: [CATALOGUE] }),
+    symptoms: new Map([["outside-import-past-a-boundary", { recipes: [] }]]),
+  };
   const findings = [
     importing({ finding: fs, specifier: fs.importSpecifier }),
     importing({ finding: path, specifier: path.importSpecifier }),
@@ -2377,7 +2522,10 @@ it.each([
   },
 ])("counts head-only, removed and unjudged allowances as debt %#", ({ landing, answered }) => {
   const findings = [unreported(NO_CLASS_IN_A)];
-  const content = { symptoms: new Map([["authored-class-or-this", { recipes: [] }]]) };
+  const content = {
+    ...createCheckEngines({ catalogues: [CATALOGUE] }),
+    symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+  };
 
   const compared = filterFindingsForDebtComparison({
     catalogue: CATALOGUE,

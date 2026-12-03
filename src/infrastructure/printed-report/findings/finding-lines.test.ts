@@ -827,7 +827,7 @@ describe("heldLine", () => {
     };
     expect(
       heldLine({
-        catalogue: REPORT_CATALOGUE,
+        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
         held: {
           exception: {
             ruleSet: "hone",
@@ -869,7 +869,7 @@ describe("heldLine", () => {
     };
     expect(
       heldLine({
-        catalogue: REPORT_CATALOGUE,
+        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
         held: {
           exception: {
             ruleSet: "hone",
@@ -1057,13 +1057,18 @@ describe("unrecordedLines", () => {
       line: "claimed-type#cast-expressions eslint command-line-option package.json lint eslint 'x: the script uses unreadable shell syntax, so Hone cannot read what the script passes to eslint or tell what that does to the files under check; rewrite the script without that form",
     },
   ])("prints $name led by the check it suppresses", ({ exception, line }) => {
-    expect(unrecordedLines({ catalogue: REPORT_CATALOGUE, exception })).toEqual([line]);
+    expect(
+      unrecordedLines({
+        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+        exception,
+      }),
+    ).toEqual([line]);
   });
 
   it("prints an unregistered suppression by its check address and engine", () => {
     expect(
       unrecordedLines({
-        catalogue: REPORT_CATALOGUE,
+        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
         exception: {
           ruleSet: "hone",
           kind: "ignore",
@@ -1080,7 +1085,7 @@ describe("unrecordedLines", () => {
   it("gives a suppression the line for its check when another check shares the symptom", () => {
     expect(
       unrecordedLines({
-        catalogue: { ...REPORT_CATALOGUE, checks: [CAST_CHECK, SECOND_CAST_CHECK] },
+        engines: createCheckEngines({ catalogues: [{ checks: [CAST_CHECK, SECOND_CAST_CHECK] }] }),
         exception: {
           ruleSet: "hone",
           kind: "ignore",

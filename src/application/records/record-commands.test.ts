@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { CheckFinding, NamedGovernedRun } from "../../domain/finding/governance.ts";
+import { createCheckEngines } from "../../domain/language-layer/rule-content.ts";
 import type {
   Case,
   Check,
@@ -441,6 +442,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
       recordDebtOf({
         ports: {
           catalogue: REPORT_CATALOGUE,
+          engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
           recordsReader: READER_HOLDING_NOTHING,
           recordsEditor,
           source: sourceOf({ documents: [] }),
@@ -469,6 +471,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
     const recorded = recordDebtOf({
       ports: {
         catalogue: REPORT_CATALOGUE,
+        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
         recordsReader: READER_HOLDING_NOTHING,
         recordsEditor,
         source: sourceOf({ documents: [] }),
@@ -512,6 +515,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
     const recorded = recordDebtOf({
       ports: {
         catalogue: REPORT_CATALOGUE,
+        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
         recordsReader: readerHolding({ records: [HELD_CLOCK_DEBT] }),
         recordsEditor,
         source: sourceOf({ documents: [DEBT_DOCUMENT] }),
@@ -553,6 +557,9 @@ describe("hone record-debt over a run's unanswered findings", () => {
           symptoms: [unnameable, CLAIMED_TYPE],
           checks: [{ ...CLOCK_CHECK, symptom: unnameable }, CAST_CHECK],
         },
+        engines: createCheckEngines({
+          catalogues: [{ checks: [{ ...CLOCK_CHECK, symptom: unnameable }, CAST_CHECK] }],
+        }),
         recordsReader: READER_HOLDING_NOTHING,
         recordsEditor,
         source: sourceOf({ documents: [] }),
@@ -580,6 +587,9 @@ describe("hone record-debt over a run's unanswered findings", () => {
           symptoms: [teamSymptom, CLAIMED_TYPE],
           checks: [{ ...CLOCK_CHECK, symptom: teamSymptom }, CAST_CHECK],
         },
+        engines: createCheckEngines({
+          catalogues: [{ checks: [{ ...CLOCK_CHECK, symptom: teamSymptom }, CAST_CHECK] }],
+        }),
         recordsReader: READER_HOLDING_NOTHING,
         recordsEditor,
         source: sourceOf({ documents: [] }),
@@ -614,6 +624,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
     const recorded = recordDebtOf({
       ports: {
         catalogue: REPORT_CATALOGUE,
+        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
         recordsReader: READER_HOLDING_NOTHING,
         recordsEditor: editorAdding({ added: [] }),
         source: sourceOf({ documents: [] }),
@@ -654,6 +665,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
     recordDebtOf({
       ports: {
         catalogue: REPORT_CATALOGUE,
+        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
         recordsReader,
         recordsEditor: editorAdding({ added: [] }),
         source: sourceOf({ documents: [DEBT_DOCUMENT] }),
@@ -673,6 +685,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
     const recorded = recordDebtOf({
       ports: {
         catalogue: REPORT_CATALOGUE,
+        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
         recordsReader: readerHolding({ records: [HELD_CLOCK_DEBT] }),
         recordsEditor: editorAdding({ added: [] }),
         source: sourceOf({ documents: [DEBT_DOCUMENT] }),
@@ -700,6 +713,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
     const recorded = recordDebtOf({
       ports: {
         catalogue: REPORT_CATALOGUE,
+        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
         recordsReader: READER_HOLDING_NOTHING,
         recordsEditor: editorAdding({ added: [] }),
         source: sourceOf({ documents: [] }),
@@ -739,6 +753,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
     const recorded = recordDebtOf({
       ports: {
         catalogue: REPORT_CATALOGUE,
+        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
         recordsReader: READER_HOLDING_NOTHING,
         recordsEditor,
         source: sourceOf({ documents: [] }),
@@ -772,6 +787,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
     const recorded = recordDebtOf({
       ports: {
         catalogue: REPORT_CATALOGUE,
+        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
         recordsReader: READER_HOLDING_NOTHING,
         recordsEditor,
         source: sourceOf({ documents: [] }),
@@ -812,6 +828,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
       recordDebtOf({
         ports: {
           catalogue: REPORT_CATALOGUE,
+          engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
           recordsReader: READER_HOLDING_NOTHING,
           recordsEditor,
           source: sourceOf({ documents: [] }),
@@ -841,6 +858,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
       recordDebtOf({
         ports: {
           catalogue: REPORT_CATALOGUE,
+          engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
           recordsReader: READER_HOLDING_NOTHING,
           recordsEditor: editorAdding({ added: [] }),
           source,
@@ -859,6 +877,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
       recordDebtOf({
         ports: {
           catalogue: REPORT_CATALOGUE,
+          engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
           recordsReader: READER_HOLDING_NOTHING,
           recordsEditor: editorAdding({ added: [] }),
           source: sourceOf({ documents: [] }),
@@ -878,6 +897,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
     const recorded = recordDebtOf({
       ports: {
         catalogue: REPORT_CATALOGUE,
+        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
         recordsReader: {
           recordsReadingOf: vi
             .fn<RecordsReader["recordsReadingOf"]>()
@@ -910,6 +930,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
       recordDebtOf({
         ports: {
           catalogue: REPORT_CATALOGUE,
+          engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
           recordsReader: READER_HOLDING_NOTHING,
           recordsEditor: editorAdding({ added: [DEBT_DOCUMENT] }),
           source: sourceOf({ documents: [] }),

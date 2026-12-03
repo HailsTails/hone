@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { createCheckEngines, type ObservedCheckMiss } from "../language-layer/rule-content.ts";
 import type {
   Case,
   Check,
@@ -15,10 +16,11 @@ import type {
   UnboundRecordKind,
 } from "../language-layer/symptom-catalogue.ts";
 import { repoPathOf } from "../repository/repo-path-of.ts";
+import type { Result } from "../result.ts";
 import { TOOL_RULE_SET } from "../rule-set/clause-address.ts";
 import { clauseIdOf } from "../rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../rule-set/discipline-id-of.ts";
-import { resolveObservedCheck, type FindingCheck } from "./finding-check.ts";
+import { resolveObservedCheck } from "./finding-check.ts";
 import type { CheckFinding } from "./governance.ts";
 
 const AUDIT = "walker" as const;
@@ -327,7 +329,7 @@ type Row = {
   readonly name: string;
   readonly catalogue: SymptomCatalogue;
   readonly finding: CheckFinding;
-  readonly resolved: FindingCheck;
+  readonly resolved: Result<Check, ObservedCheckMiss>;
 };
 
 describe("resolveObservedCheck", () => {
@@ -339,7 +341,7 @@ describe("resolveObservedCheck", () => {
         mechanism: ESLINT,
         check: "claimed-type#cast-expressions",
       }),
-      resolved: { resolved: "check", check: CAST_CHECK, engine: ESLINT_ENGINE },
+      resolved: { outcome: "ok", value: CAST_CHECK },
     },
     {
       name: "a finding naming one of two checks of a symptom resolves to the one it names",
@@ -348,7 +350,7 @@ describe("resolveObservedCheck", () => {
         mechanism: ESLINT,
         check: "claimed-type#angle-brackets",
       }),
-      resolved: { resolved: "check", check: ANGLE_BRACKETS_CHECK, engine: ESLINT_ENGINE },
+      resolved: { outcome: "ok", value: ANGLE_BRACKETS_CHECK },
     },
     {
       name: "a finding naming a check its engine does not measure resolves to nothing",
@@ -357,7 +359,17 @@ describe("resolveObservedCheck", () => {
         mechanism: AUDIT,
         check: "claimed-type#cast-expressions",
       }),
-      resolved: { resolved: "none" },
+      resolved: {
+        outcome: "failed",
+        error: {
+          kind: "engine-unbound",
+          observed: {
+            ruleSet: TOOL_RULE_SET,
+            check: "claimed-type#cast-expressions",
+            engine: AUDIT,
+          },
+        },
+      },
     },
     {
       name: "a finding naming an unregistered check resolves to nothing",
@@ -366,13 +378,19 @@ describe("resolveObservedCheck", () => {
         mechanism: ESLINT,
         check: "claimed-type#loops",
       }),
-      resolved: { resolved: "none" },
+      resolved: {
+        outcome: "failed",
+        error: {
+          kind: "check-unheld",
+          observed: { ruleSet: TOOL_RULE_SET, check: "claimed-type#loops", engine: ESLINT },
+        },
+      },
     },
     {
       name: "a Walker finding with a named check resolves to its catalogue entry",
       catalogue: REPORT_CATALOGUE,
       finding: findingOf({ check: "date-used-directly#clock-sources", mechanism: AUDIT }),
-      resolved: { resolved: "check", check: CLOCK_CHECK, engine: WALKER },
+      resolved: { outcome: "ok", value: CLOCK_CHECK },
     },
     {
       name: "a finding with a remedy resolves by its check address",
@@ -382,27 +400,53 @@ describe("resolveObservedCheck", () => {
         mechanism: AUDIT,
         remedy: BRANCH_REMEDY,
       }),
-      resolved: { resolved: "check", check: TEST_BODY_CHECK, engine: WALKER },
+      resolved: { outcome: "ok", value: TEST_BODY_CHECK },
     },
     {
       name: "a finding naming a missing check for a known symptom resolves to nothing",
       catalogue: REPORT_CATALOGUE,
       finding: findingOf({ check: "branch-in-a-test#missing", mechanism: AUDIT }),
-      resolved: { resolved: "none" },
+      resolved: {
+        outcome: "failed",
+        error: {
+          kind: "check-unheld",
+          observed: { ruleSet: TOOL_RULE_SET, check: "branch-in-a-test#missing", engine: AUDIT },
+        },
+      },
     },
     {
       name: "a finding from the wrong engine does not resolve by its symptom alone",
       catalogue: REPORT_CATALOGUE,
       finding: findingOf({ check: "date-used-directly#clock-sources", mechanism: ESLINT }),
-      resolved: { resolved: "none" },
+      resolved: {
+        outcome: "failed",
+        error: {
+          kind: "engine-unbound",
+          observed: {
+            ruleSet: TOOL_RULE_SET,
+            check: "date-used-directly#clock-sources",
+            engine: ESLINT,
+          },
+        },
+      },
     },
     {
       name: "a missing check does not resolve to another check of the same symptom",
       catalogue: TWO_CAST_CHECKS,
       finding: findingOf({ check: "claimed-type#unknown", mechanism: ESLINT }),
-      resolved: { resolved: "none" },
+      resolved: {
+        outcome: "failed",
+        error: {
+          kind: "check-unheld",
+          observed: { ruleSet: TOOL_RULE_SET, check: "claimed-type#unknown", engine: ESLINT },
+        },
+      },
     },
   ])("$name", ({ catalogue, finding, resolved }) => {
-    expect(resolveObservedCheck({ catalogue, observation: finding })).toEqual(resolved);
+    const engines = createCheckEngines({ catalogues: [catalogue] });
+
+    const found = resolveObservedCheck({ engines, observation: finding });
+
+    expect(found).toEqual(resolved);
   });
 });

@@ -183,14 +183,18 @@ const unrecordedDetail = (request: { readonly exception: AttributedCheckExceptio
   }
 };
 
-export const unrecordedLines = (
-  request: CatalogueRequest & { readonly exception: AttributedCheckException },
-): readonly string[] =>
+export const unrecordedLines = (request: {
+  readonly engines: CheckEngines;
+  readonly exception: AttributedCheckException;
+}): readonly string[] =>
   nativeSitesOf(request).map(
     (site) => `${checkSiteText({ site })} ${request.exception.kind} ${unrecordedDetail(request)}`,
   );
 
-export const heldLine = (request: CatalogueRequest & { readonly held: HeldException }): string => {
+export const heldLine = (request: {
+  readonly engines: CheckEngines;
+  readonly held: HeldException;
+}): string => {
   const { exception, by } = request.held;
-  return `${checkSiteText({ site: locateNativeException({ catalogue: request.catalogue, exception }) })} ${exception.kind} ${inlineDisableDetail({ exception })}${referencesText({ lead: "held by", records: by })}`;
+  return `${checkSiteText({ site: locateNativeException({ engines: request.engines, exception }) })} ${exception.kind} ${inlineDisableDetail({ exception })}${referencesText({ lead: "held by", records: by })}`;
 };
