@@ -1,12 +1,12 @@
+import type { OwnedName } from "../rule-set/rule-set-identity.ts";
 import { type CheckAddressText, checkAddressTextOf } from "./check-address-text.ts";
-import { qualifiedCheckAddressOf } from "./check-address.ts";
-import { mapSymptomToReach } from "./recipe-reach.ts";
-import { mapAddressToSymptom, type RuleContent } from "./rule-content.ts";
+import { mapServesToIndicated } from "./recipe-reach.ts";
+import type { RuleContent } from "./rule-content.ts";
 import {
   type CheckAddress,
   type Pointed,
   pointedNameOf,
-  type Recipe,
+  type RecipeExample,
 } from "./symptom-catalogue.ts";
 
 type AnsweringExample = {
@@ -23,12 +23,11 @@ export type ExampleFault =
       readonly serves: readonly string[];
     });
 
-export type ExampleAddress = { readonly recipe: Recipe; readonly anchor: string };
-
 type CheckedExamples = {
-  readonly recipe: Recipe;
+  readonly recipe: OwnedName;
+  readonly examples: readonly RecipeExample[];
   readonly serves: readonly Pointed[];
-  readonly content: Pick<RuleContent<"mayIndicate">, "symptoms" | "check">;
+  readonly content: Pick<RuleContent, "check" | "pointsOfSymptom">;
 };
 
 const findCheckFaults = (
@@ -40,11 +39,11 @@ const findCheckFaults = (
     anchor: request.anchor,
     check: checkAddressTextOf({ check }),
   };
-  const symptom = mapAddressToSymptom({ content: request.content, symptom: check.symptom });
-  if (request.content.check(check).outcome === "failed" || symptom.outcome === "failed") {
+  const points = request.content.pointsOfSymptom(check.symptom);
+  if (request.content.check(check).outcome === "failed" || points.outcome === "failed") {
     return [{ kind: "check-unheld", ...answering }];
   }
-  return mapSymptomToReach({ symptom: symptom.value, serves }) === "reached"
+  return mapServesToIndicated({ points: points.value, serves }) === "indicated"
     ? []
     : [
         {
@@ -57,24 +56,6 @@ const findCheckFaults = (
 };
 
 export const findExampleFaults = (request: CheckedExamples): readonly ExampleFault[] =>
-  (request.recipe.examples ?? []).flatMap(({ anchor, answers }) =>
+  request.examples.flatMap(({ anchor, answers }) =>
     answers.flatMap(({ check }) => findCheckFaults({ ...request, anchor, check })),
   );
-
-export const listExamplesOfForm = (request: {
-  readonly recipes: readonly Recipe[];
-  readonly check: CheckAddress;
-  readonly form: string;
-}): readonly ExampleAddress[] => {
-  const address = qualifiedCheckAddressOf(request);
-  return request.recipes.flatMap((recipe) =>
-    (recipe.examples ?? [])
-      .filter(({ answers }) =>
-        answers.some(
-          ({ check, form }) =>
-            form === request.form && qualifiedCheckAddressOf({ check }) === address,
-        ),
-      )
-      .map(({ anchor }) => ({ recipe, anchor })),
-  );
-};

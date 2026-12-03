@@ -5,12 +5,14 @@ import { type OwnedName, ownedNameText } from "../rule-set/rule-set-identity.ts"
 import type { CheckAddressText } from "./check-address-text.ts";
 import { qualifiedAddressOf, qualifiedCheckAddressOf } from "./check-address.ts";
 import type {
+  AnsweredForm,
   Case,
   CatalogueContent,
   Check,
   CheckAddress,
   CheckContent,
   NamedBan,
+  Pointed,
   Recipe,
   Symptom,
   SymptomAddress,
@@ -34,12 +36,17 @@ export type NamedBanUnheld = {
   readonly namedBan: NamedBanAddress;
 };
 
+export type ExampleAddress = { readonly recipe: OwnedName; readonly anchor: string };
+
 export type RuleContent<Field extends keyof Symptom = keyof Symptom> = {
   readonly symptoms: ReadonlyMap<string, Pick<Symptom, Field>>;
   readonly check: (address: CheckAddress) => Result<CheckContent, CheckUnheld>;
   readonly recipe: (address: OwnedName) => Result<Recipe, RecipeUnheld>;
   readonly case: (address: OwnedName) => Result<Case, CaseUnheld>;
   readonly namedBan: (address: NamedBanAddress) => Result<NamedBan, NamedBanUnheld>;
+  readonly pointsOfSymptom: (symptom: SymptomAddress) => Result<readonly Pointed[], SymptomUnheld>;
+  readonly checksOfSymptom: (symptom: SymptomAddress) => readonly CheckContent[];
+  readonly examplesOfForm: (answered: AnsweredForm) => readonly ExampleAddress[];
 };
 
 export type RuleSetContent = {
@@ -100,11 +107,85 @@ const mapCataloguesToOwnedContents = <Content>(request: {
     request.contents(catalogue).map((content) => ({ ruleSet, content })),
   );
 
+const createPointsIndex = (request: {
+  readonly symptoms: readonly Symptom[];
+}): ReadonlyMap<string, readonly Pointed[]> =>
+  new Map(
+    request.symptoms.map((symptom): readonly [string, readonly Pointed[]] => [
+      ownedNameText(symptom),
+      symptom.mayIndicate.flatMap(({ points }) => points),
+    ]),
+  );
+
+const createChecksOfSymptomIndex = (request: {
+  readonly checks: readonly CheckContent[];
+}): ReadonlyMap<string, readonly CheckContent[]> =>
+  Map.groupBy(request.checks, (check) => ownedNameText(check.symptom));
+
+type FormExample = {
+  readonly check: string;
+  readonly form: string;
+  readonly example: ExampleAddress;
+};
+
+const mapRecipeToFormExamples = (recipe: Recipe): readonly FormExample[] =>
+  (recipe.examples ?? []).flatMap(({ anchor, answers }) => {
+    const example: ExampleAddress = {
+      recipe: { ruleSet: recipe.ruleSet, name: recipe.name },
+      anchor,
+    };
+    return answers.map(({ check, form }) => ({
+      check: qualifiedCheckAddressOf({ check }),
+      form,
+      example,
+    }));
+  });
+
+const createExamplesIndex = (request: {
+  readonly recipes: readonly Recipe[];
+}): ReadonlyMap<string, ReadonlyMap<string, readonly ExampleAddress[]>> =>
+  new Map(
+    [...Map.groupBy(request.recipes.flatMap(mapRecipeToFormExamples), ({ check }) => check)].map(
+      ([check, examples]): readonly [string, ReadonlyMap<string, readonly ExampleAddress[]>] => [
+        check,
+        new Map(
+          [...Map.groupBy(examples, ({ form }) => form)].map(
+            ([form, formExamples]): readonly [string, readonly ExampleAddress[]] => [
+              form,
+              [...new Set(formExamples.map(({ example }) => example))],
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+
+const mapPointsIndexToAccessor =
+  (index: ReadonlyMap<string, readonly Pointed[]>) =>
+  (symptom: SymptomAddress): Result<readonly Pointed[], SymptomUnheld> => {
+    const points = index.get(ownedNameText(symptom));
+    return points === undefined
+      ? { outcome: "failed", error: { kind: "symptom-unheld", symptom } }
+      : { outcome: "ok", value: points };
+  };
+
 export const createRuleContent = (request: {
   readonly catalogues: readonly RuleSetContent[];
 }): RuleContent => {
   const { catalogues } = request;
+  const checksOfSymptom = createChecksOfSymptomIndex({
+    checks: catalogues.flatMap(({ catalogue }) => catalogue.checks),
+  });
+  const examples = createExamplesIndex({
+    recipes: catalogues.flatMap(({ catalogue }) => catalogue.recipes),
+  });
   return {
+    pointsOfSymptom: mapPointsIndexToAccessor(
+      createPointsIndex({ symptoms: catalogues.flatMap(({ catalogue }) => catalogue.symptoms) }),
+    ),
+    checksOfSymptom: (symptom) => checksOfSymptom.get(ownedNameText(symptom)) ?? [],
+    examplesOfForm: ({ check, form }) =>
+      examples.get(qualifiedCheckAddressOf({ check }))?.get(form) ?? [],
     symptoms: createIndex({
       contents: catalogues.flatMap(({ catalogue }) => catalogue.symptoms),
       address: ownedNameText,

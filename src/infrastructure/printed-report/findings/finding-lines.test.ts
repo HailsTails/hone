@@ -509,7 +509,6 @@ describe("findingLine", () => {
   it("leads with the check address and engine, then the place, the snippet and what the symptom may indicate", () => {
     expect(
       findingLine({
-        catalogue: REPORT_CATALOGUE,
         content: CONTENT,
         finding: CLOCK_FINDING,
         symptomPage: SYMPTOM_PAGE,
@@ -523,7 +522,6 @@ describe("findingLine", () => {
   it("ends with the form and its check's page, then the fix, when no recipe example answers the form, and keeps a line break in the snippet on one line", () => {
     expect(
       findingLine({
-        catalogue: REPORT_CATALOGUE,
         content: CONTENT,
         finding: BRANCH_FINDING,
         symptomPage: SYMPTOM_PAGE,
@@ -549,7 +547,6 @@ describe("findingLine", () => {
       );
 
     const line = findingLine({
-      catalogue: HONE_REMEDY_CATALOGUE,
       content: {
         ...createRuleContent({
           catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: HONE_REMEDY_CATALOGUE }],
@@ -612,7 +609,6 @@ describe("findingLine", () => {
     };
 
     const line = findingLine({
-      catalogue,
       content: {
         ...createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] }),
         ...createCheckEngines({ catalogues: [catalogue] }),
@@ -635,7 +631,6 @@ describe("findingLine", () => {
       .mockReturnValueOnce("team-rules/rules/typescript/recipes/it-each-over-typed-rows.md");
 
     const line = findingLine({
-      catalogue: ACME_REMEDY_CATALOGUE,
       content: {
         ...createRuleContent({
           catalogues: [{ ruleSet: ACME_REMEDY_RULE_SET, catalogue: ACME_REMEDY_CATALOGUE }],
@@ -661,7 +656,6 @@ describe("findingLine", () => {
     const catalogue = { ...REPORT_CATALOGUE, checks: [CLOCK_CHECK, CAST_CHECK] };
 
     const line = findingLine({
-      catalogue,
       content: {
         ...createRuleContent({
           catalogues: [
@@ -711,7 +705,6 @@ describe("findingLine", () => {
 
     expect(
       findingLine({
-        catalogue,
         content: {
           ...createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] }),
           ...createCheckEngines({ catalogues: [catalogue] }),
@@ -728,7 +721,6 @@ describe("findingLine", () => {
   it("leads with the check address and mechanism when the catalogue has no check for the finding, and names no symptom", () => {
     expect(
       findingLine({
-        catalogue: REPORT_CATALOGUE,
         content: UNSITED_CONTENT,
         finding: TEAM_FINDING,
         symptomPage: SYMPTOM_PAGE,
@@ -743,7 +735,6 @@ describe("findingLine", () => {
     const content = UNSITED_CONTENT;
 
     const line = findingLine({
-      catalogue: REPORT_CATALOGUE,
       content,
       finding: CLOCK_FINDING,
       symptomPage: SYMPTOM_PAGE,
@@ -779,7 +770,6 @@ describe("answeredLine", () => {
     };
     expect(
       answeredLine({
-        catalogue: REPORT_CATALOGUE,
         content: CONTENT,
         showPage: ({ target }) => target,
         answered: { finding: CLOCK_FINDING, by: [DEBT, clockLocation] },
@@ -792,7 +782,6 @@ describe("answeredLine", () => {
   it("names the form and the fix before the records when any answering record is a debt and the check names one, and names no indications", () => {
     expect(
       answeredLine({
-        catalogue: REPORT_CATALOGUE,
         content: CONTENT,
         showPage: ({ target }) => target,
         answered: { finding: BRANCH_FINDING, by: [NOTED_TEST_BODY_LOCATION, TEST_BODY_DEBT] },
@@ -805,7 +794,6 @@ describe("answeredLine", () => {
   it("names no fix when no debt answers the finding", () => {
     expect(
       answeredLine({
-        catalogue: REPORT_CATALOGUE,
         content: CONTENT,
         showPage: ({ target }) => target,
         answered: { finding: BRANCH_FINDING, by: [NOTED_TEST_BODY_LOCATION] },

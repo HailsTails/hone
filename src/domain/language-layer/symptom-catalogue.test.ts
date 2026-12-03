@@ -16,7 +16,7 @@ import {
   type Symptom,
   type SymptomCatalogue,
   type SymptomReading,
-  indicatedNamesOf,
+  mapPointsToNames,
   mapCheckToPartyNaming,
   mapSpecificsToBinding,
   mapSymptomToAuthorisation,
@@ -282,23 +282,17 @@ describe("symptomReadingOf", () => {
   });
 });
 
-describe("indicatedNamesOf", () => {
-  it("names each rule and principle the symptom may indicate once, in the order its cases first point at them", () => {
-    expect(
-      indicatedNamesOf({
-        symptom: {
-          ...REBINDING,
-          mayIndicate: [
-            {
-              case: MAKES_A_NEW_VALUE,
-              points: [{ kind: "principle", principle: NO_HIDDEN_EFFECTS }],
-            },
-            { case: CHECKS_A_VALUE, points: [{ kind: "rule", rule: STRAIGHT_THROUGH_TESTS }] },
-            { case: SENDS_DATA_OUT, points: [{ kind: "principle", principle: NO_HIDDEN_EFFECTS }] },
-          ],
-        },
-      }),
-    ).toEqual(["no-hidden-effects", "straight-through-tests"]);
+describe("mapPointsToNames", () => {
+  it("names each rule and principle pointed at once, in the order they are first pointed at", () => {
+    const names = mapPointsToNames({
+      points: [
+        { kind: "principle", principle: NO_HIDDEN_EFFECTS },
+        { kind: "rule", rule: STRAIGHT_THROUGH_TESTS },
+        { kind: "principle", principle: NO_HIDDEN_EFFECTS },
+      ],
+    });
+
+    expect(names).toEqual(["no-hidden-effects", "straight-through-tests"]);
   });
 });
 

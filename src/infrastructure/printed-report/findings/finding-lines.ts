@@ -10,9 +10,6 @@ import type { AttributedCheckException, CheckFinding } from "../../../domain/fin
 import { qualifiedCheckAddressOf } from "../../../domain/language-layer/check-address.ts";
 import {
   type ExampleAddress,
-  listExamplesOfForm,
-} from "../../../domain/language-layer/recipe-examples.ts";
-import {
   mapAddressToSymptom,
   type RuleContent,
   type CheckEngines,
@@ -20,7 +17,7 @@ import {
 } from "../../../domain/language-layer/rule-content.ts";
 import {
   type Check,
-  indicatedNamesOf,
+  mapPointsToNames,
   type SymptomCatalogue,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type {
@@ -43,7 +40,10 @@ const locatedText = (request: {
 }): string =>
   `${checkSiteText(request)} ${request.finding.file}:${request.finding.anchor.line}:${request.finding.anchor.column} ${onOneLine({ text: request.finding.snippet })}`;
 
-export type NotedContent = Pick<RuleContent<"name" | "sourceFile" | "mayIndicate">, "symptoms"> &
+export type NotedContent = Pick<
+  RuleContent<"name" | "sourceFile">,
+  "symptoms" | "pointsOfSymptom" | "examplesOfForm" | "recipe"
+> &
   CheckEngines;
 
 const symptomNote = (request: {
@@ -58,63 +58,66 @@ const symptomNote = (request: {
     symptom: request.site.address.symptom,
   });
   if (found.outcome === "failed") return ` ${symptomUnheldText({ failure: found.error })}`;
+  const points = request.content.pointsOfSymptom(request.site.address.symptom);
+  if (points.outcome === "failed") return ` ${symptomUnheldText({ failure: points.error })}`;
   const symptom = found.value;
   const source = symptomSourceOf({
     symptom,
     page: request.symptomPage,
     showPage: request.showPage,
   });
-  const indicated = indicatedNamesOf({ symptom }).join(", ");
+  const indicated = mapPointsToNames({ points: points.value }).join(", ");
   return ` symptom: ${symptom.name} (${source}) may indicate: ${indicated}`;
 };
 
 const RECIPE_PAGE_EXTENSION = ".md";
 
-const mapExampleToText = (request: {
-  readonly example: ExampleAddress;
-  readonly showPage: ShownPathOf;
-}): string => {
-  const { recipe, anchor } = request.example;
-  return `${request.showPage({ target: recipe.sourceFile ?? `${recipe.name}${RECIPE_PAGE_EXTENSION}` })}#${anchor}`;
-};
+type ExampleContent = { readonly content: Pick<RuleContent, "recipe"> };
 
-const mapExamplesToText = (request: {
-  readonly examples: readonly ExampleAddress[];
-  readonly showPage: ShownPathOf;
-}): string =>
-  request.examples.length === 0
-    ? ""
-    : ` (${request.examples.map((example) => mapExampleToText({ example, showPage: request.showPage })).join(", ")})`;
-
-const fixNote = (
-  request: CatalogueRequest & {
-    readonly check: Result<Check, ObservedCheckMiss>;
+const mapExampleToText = (
+  request: ExampleContent & {
+    readonly example: ExampleAddress;
     readonly showPage: ShownPathOf;
-    readonly finding: CheckFinding;
   },
 ): string => {
+  const { recipe, anchor } = request.example;
+  const held = request.content.recipe(recipe);
+  const sourceFile = held.outcome === "ok" ? held.value.sourceFile : undefined;
+  return `${request.showPage({ target: sourceFile ?? `${recipe.name}${RECIPE_PAGE_EXTENSION}` })}#${anchor}`;
+};
+
+const mapExamplesToText = (
+  request: ExampleContent & {
+    readonly examples: readonly ExampleAddress[];
+    readonly showPage: ShownPathOf;
+  },
+): string =>
+  request.examples.length === 0
+    ? ""
+    : ` (${request.examples.map((example) => mapExampleToText({ ...request, example })).join(", ")})`;
+
+const fixNote = (request: {
+  readonly check: Result<Check, ObservedCheckMiss>;
+  readonly content: Pick<NotedContent, "examplesOfForm" | "recipe">;
+  readonly showPage: ShownPathOf;
+  readonly finding: CheckFinding;
+}): string => {
   const {
     check,
-    catalogue,
+    content,
     finding: { remedy },
   } = request;
   if (check.outcome === "failed" || remedy === undefined) return "";
-  const examples = listExamplesOfForm({
-    recipes: catalogue.recipes,
-    check: check.value,
-    form: remedy.form,
-  });
-  return ` form: ${remedy.form} (${request.showPage({ target: check.value.page })}#${remedy.form}) fix: ${onOneLine({ text: remedy.fix })}${mapExamplesToText({ examples, showPage: request.showPage })}`;
+  const examples = content.examplesOfForm({ check: check.value, form: remedy.form });
+  return ` form: ${remedy.form} (${request.showPage({ target: check.value.page })}#${remedy.form}) fix: ${onOneLine({ text: remedy.fix })}${mapExamplesToText({ content, examples, showPage: request.showPage })}`;
 };
 
-export const findingLine = (
-  request: CatalogueRequest & {
-    readonly finding: CheckFinding;
-    readonly symptomPage: string;
-    readonly showPage: ShownPathOf;
-    readonly content: NotedContent;
-  },
-): string => {
+export const findingLine = (request: {
+  readonly finding: CheckFinding;
+  readonly symptomPage: string;
+  readonly showPage: ShownPathOf;
+  readonly content: NotedContent;
+}): string => {
   const { check, site } = locateRenderedFinding({
     finding: request.finding,
     engines: request.content,
@@ -122,13 +125,11 @@ export const findingLine = (
   return `${locatedText({ site, finding: request.finding })}${symptomNote({ ...request, site })}${fixNote({ ...request, check })}`;
 };
 
-export const answeredLine = (
-  request: CatalogueRequest & {
-    readonly answered: AnsweredFinding;
-    readonly content: CheckEngines;
-    readonly showPage: ShownPathOf;
-  },
-): string => {
+export const answeredLine = (request: {
+  readonly answered: AnsweredFinding;
+  readonly content: NotedContent;
+  readonly showPage: ShownPathOf;
+}): string => {
   const { finding, by } = request.answered;
   const { check, site } = locateRenderedFinding({ finding, engines: request.content });
   const owedFix = by.some((placed) => placed.record.kind === "debt")

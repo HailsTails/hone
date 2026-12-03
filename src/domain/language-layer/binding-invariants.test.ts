@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
+import { TOOL_RULE_SET } from "../rule-set/clause-address.ts";
 import { listDivergentBindings, listUnreportedBindings } from "./binding-invariants.ts";
-import type { AuthorisedLocationKind, CheckContent, Symptom } from "./symptom-catalogue.ts";
+import { createRuleContent } from "./rule-content.ts";
+import type { AuthorisedLocationKind } from "./symptom-catalogue.ts";
 
 const AUTHORISED_LOCATION: AuthorisedLocationKind = {
   name: "authorised-location",
@@ -12,65 +14,41 @@ const AUTHORISED_LOCATION: AuthorisedLocationKind = {
 
 describe("listDivergentBindings", () => {
   it("lists nothing for a symptom whose authorised-location correct uses bind alike", () => {
-    const outsideImport: Symptom = {
-      ruleSet: "hone",
-      name: "outside-import-past-a-boundary",
-      title: "Outside import past a boundary",
-      seen: "A package imported outside its adapter.",
-      mayIndicate: [],
-      breachUsuallySits: "in the importing file",
-      recipes: [],
+    const symptom = { ruleSet: TOOL_RULE_SET, name: "outside-import-past-a-boundary" };
+
+    const faults = listDivergentBindings({
+      symptom,
       correctUses: [
         {
           situation: "the adapter for that outside party",
           kind: AUTHORISED_LOCATION,
           binding: "check-file-and-outside-party",
         },
-      ],
-    };
-    const symptom: Symptom = {
-      ...outsideImport,
-      correctUses: [
-        ...outsideImport.correctUses,
         {
           situation: "a vendored copy",
           kind: AUTHORISED_LOCATION,
           binding: "check-file-and-outside-party",
         },
       ],
-    };
-
-    const faults = listDivergentBindings({ symptom });
+    });
 
     expect(faults).toEqual([]);
   });
 
   it("lists a symptom whose authorised-location correct uses bind differently", () => {
-    const outsideImport: Symptom = {
-      ruleSet: "hone",
-      name: "outside-import-past-a-boundary",
-      title: "Outside import past a boundary",
-      seen: "A package imported outside its adapter.",
-      mayIndicate: [],
-      breachUsuallySits: "in the importing file",
-      recipes: [],
+    const symptom = { ruleSet: TOOL_RULE_SET, name: "outside-import-past-a-boundary" };
+
+    const faults = listDivergentBindings({
+      symptom,
       correctUses: [
         {
           situation: "the adapter for that outside party",
           kind: AUTHORISED_LOCATION,
           binding: "check-file-and-outside-party",
         },
-      ],
-    };
-    const symptom: Symptom = {
-      ...outsideImport,
-      correctUses: [
-        ...outsideImport.correctUses,
         { situation: "a test", kind: AUTHORISED_LOCATION, binding: "check-and-file" },
       ],
-    };
-
-    const faults = listDivergentBindings({ symptom });
+    });
 
     expect(faults).toEqual([
       { kind: "divergent-bindings", symptom: "outside-import-past-a-boundary" },
@@ -80,14 +58,32 @@ describe("listDivergentBindings", () => {
 
 describe("listUnreportedBindings", () => {
   it("lists nothing when each check of a symptom that binds the outside party reports it", () => {
-    const outsideImport: Symptom = {
-      ruleSet: "hone",
-      name: "outside-import-past-a-boundary",
-      title: "Outside import past a boundary",
-      seen: "A package imported outside its adapter.",
-      mayIndicate: [],
-      breachUsuallySits: "in the importing file",
-      recipes: [],
+    const symptom = { ruleSet: TOOL_RULE_SET, name: "outside-import-past-a-boundary" };
+    const content = createRuleContent({
+      catalogues: [
+        {
+          ruleSet: TOOL_RULE_SET,
+          catalogue: {
+            symptoms: [],
+            checks: [
+              {
+                name: "import-or-require",
+                symptom,
+                page: "outside-import-past-a-boundary/import-or-require.md",
+                forms: [],
+                findingSpecifics: ["outside-party"],
+              },
+            ],
+            recipes: [],
+            cases: [],
+            namedBans: [],
+          },
+        },
+      ],
+    });
+
+    const faults = listUnreportedBindings({
+      symptom,
       correctUses: [
         {
           situation: "the adapter for that outside party",
@@ -95,29 +91,46 @@ describe("listUnreportedBindings", () => {
           binding: "check-file-and-outside-party",
         },
       ],
-    };
-    const check: CheckContent = {
-      name: "import-or-require",
-      symptom: outsideImport,
-      page: "outside-import-past-a-boundary/import-or-require.md",
-      forms: [],
-      findingSpecifics: ["outside-party"],
-    };
-
-    const faults = listUnreportedBindings({ symptoms: [outsideImport], checks: [check] });
+      content,
+    });
 
     expect(faults).toEqual([]);
   });
 
   it("lists each check of a symptom that binds the outside party whose findings do not report it", () => {
-    const outsideImport: Symptom = {
-      ruleSet: "hone",
-      name: "outside-import-past-a-boundary",
-      title: "Outside import past a boundary",
-      seen: "A package imported outside its adapter.",
-      mayIndicate: [],
-      breachUsuallySits: "in the importing file",
-      recipes: [],
+    const symptom = { ruleSet: TOOL_RULE_SET, name: "outside-import-past-a-boundary" };
+    const content = createRuleContent({
+      catalogues: [
+        {
+          ruleSet: TOOL_RULE_SET,
+          catalogue: {
+            symptoms: [],
+            checks: [
+              {
+                name: "import-or-require",
+                symptom,
+                page: "outside-import-past-a-boundary/import-or-require.md",
+                forms: [],
+                findingSpecifics: [],
+              },
+              {
+                name: "dynamic-import",
+                symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
+                page: "loop-keyword/dynamic-import.md",
+                forms: [],
+                findingSpecifics: [],
+              },
+            ],
+            recipes: [],
+            cases: [],
+            namedBans: [],
+          },
+        },
+      ],
+    });
+
+    const faults = listUnreportedBindings({
+      symptom,
       correctUses: [
         {
           situation: "the adapter for that outside party",
@@ -125,16 +138,8 @@ describe("listUnreportedBindings", () => {
           binding: "check-file-and-outside-party",
         },
       ],
-    };
-    const check: CheckContent = {
-      name: "import-or-require",
-      symptom: outsideImport,
-      page: "outside-import-past-a-boundary/import-or-require.md",
-      forms: [],
-      findingSpecifics: [],
-    };
-
-    const faults = listUnreportedBindings({ symptoms: [outsideImport], checks: [check] });
+      content,
+    });
 
     expect(faults).toEqual([
       {
@@ -146,35 +151,35 @@ describe("listUnreportedBindings", () => {
   });
 
   it("lists nothing for a check whose symptom binds only the check and file", () => {
-    const outsideImport: Symptom = {
-      ruleSet: "hone",
-      name: "outside-import-past-a-boundary",
-      title: "Outside import past a boundary",
-      seen: "A package imported outside its adapter.",
-      mayIndicate: [],
-      breachUsuallySits: "in the importing file",
-      recipes: [],
-      correctUses: [
+    const symptom = { ruleSet: TOOL_RULE_SET, name: "outside-import-past-a-boundary" };
+    const content = createRuleContent({
+      catalogues: [
         {
-          situation: "the adapter for that outside party",
-          kind: AUTHORISED_LOCATION,
-          binding: "check-file-and-outside-party",
+          ruleSet: TOOL_RULE_SET,
+          catalogue: {
+            symptoms: [],
+            checks: [
+              {
+                name: "import-or-require",
+                symptom,
+                page: "outside-import-past-a-boundary/import-or-require.md",
+                forms: [],
+                findingSpecifics: [],
+              },
+            ],
+            recipes: [],
+            cases: [],
+            namedBans: [],
+          },
         },
       ],
-    };
-    const symptom: Symptom = {
-      ...outsideImport,
-      correctUses: [{ situation: "a test", kind: AUTHORISED_LOCATION, binding: "check-and-file" }],
-    };
-    const check: CheckContent = {
-      name: "import-or-require",
-      symptom,
-      page: "outside-import-past-a-boundary/import-or-require.md",
-      forms: [],
-      findingSpecifics: [],
-    };
+    });
 
-    const faults = listUnreportedBindings({ symptoms: [symptom], checks: [check] });
+    const faults = listUnreportedBindings({
+      symptom,
+      correctUses: [{ situation: "a test", kind: AUTHORISED_LOCATION, binding: "check-and-file" }],
+      content,
+    });
 
     expect(faults).toEqual([]);
   });
