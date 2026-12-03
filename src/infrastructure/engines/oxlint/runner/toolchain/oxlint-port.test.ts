@@ -131,4 +131,20 @@ describe("runOxlint", () => {
 
     expect(sites).toMatchObject({ outcome: "failed", error: { kind: "tool-failed" } });
   });
+
+  it("fails as the tool when its workspace folder cannot be made under resolveFrom", async () => {
+    const resolveFrom = `${import.meta.dirname}/absent-folder`;
+
+    const sites = await runOxlint({
+      cli,
+      resolveFrom,
+      rules: [{ kind: "native", id: "typescript/no-explicit-any", options: [] }],
+      sources: [{ fileName: "src/value.ts", source: "const value = 1;" }],
+    });
+
+    expect(sites).toEqual({
+      outcome: "failed",
+      error: { kind: "tool-failed", detail: expect.stringContaining("absent-folder") },
+    });
+  });
 });

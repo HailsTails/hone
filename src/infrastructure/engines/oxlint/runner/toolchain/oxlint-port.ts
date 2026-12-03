@@ -8,6 +8,7 @@ import {
   createDefaultDirectoryPort,
   createDefaultFileTextPort,
 } from "../../../../node/file-system/file-system-port.ts";
+import { createFreshDirectory } from "../../../../node/file-system/temporary-directory-port.ts";
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
 import type { SelectedOxlintRule } from "../selected-rule.ts";
 import { createMeasurementConfiguration } from "./measurement-configuration.ts";
@@ -50,9 +51,9 @@ const createDirectory = (folder: string): AbsolutePath => {
 type OxlintRequest = Parameters<RunOxlint>[0];
 
 const conformInWorkspace = (request: OxlintRequest): readonly OxlintSite[] => {
-  const folder = createDirectory(
-    path.join({ segments: [request.resolveFrom, `.hone-oxlint-${crypto.randomUUID()}`] }),
-  );
+  const fresh = createFreshDirectory({ parent: request.resolveFrom, prefix: ".hone-oxlint-" });
+  if (fresh.outcome === "failed") throw new Error(fresh.error.detail);
+  const folder = fresh.value;
   try {
     write({ folder, file: CONFIGURATION, contents: JSON.stringify({ categories: CATEGORIES }) });
     return runInWorkspace({ ...request, folder });

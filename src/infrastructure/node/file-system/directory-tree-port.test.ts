@@ -6,12 +6,14 @@ import type { EntryKindPort } from "../../../application/ports/file-system/entry
 import type { FileRemovalPort } from "../../../application/ports/file-system/file-removal-port.ts";
 import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
 import { absolutePathSchema } from "../../content-files/absolute-path.ts";
+import { createDefaultPathPort } from "../path-port.ts";
 import { createDefaultDirectoryTreePort, createDirectoryTreePort } from "./directory-tree-port.ts";
 import {
   createDefaultDirectoryPort,
   createDefaultEntryKindPort,
   createDefaultFileTextPort,
 } from "./file-system-port.ts";
+import { createTemporaryDirectoryOutside } from "./temporary-directory-port.ts";
 
 const FOLDER = absoluteRootOf("/repo/scratch");
 
@@ -165,29 +167,30 @@ describe("createDirectoryTreePort removing where nothing is at the path", () => 
 });
 
 describe("createDefaultDirectoryTreePort", () => {
-  const SCRATCH = absolutePathSchema.parse(
-    `${import.meta.dirname}/../../../../artefacts/directory-tree-port-${globalThis.crypto.randomUUID()}`,
-  );
-
   it("lists every file and folder under a folder by slash-separated path, then removes the whole tree", () => {
+    const root = createDefaultPathPort({}).resolve({ path: import.meta.dirname });
+    assert(root.outcome === "ok");
+    const created = createTemporaryDirectoryOutside({ outside: root.value });
+    assert(created.outcome === "ok", "the scratch folder is made");
+    const scratch = created.value;
     const directory = createDefaultDirectoryPort({});
     const fileText = createDefaultFileTextPort({});
     const tree = createDefaultDirectoryTreePort({});
     assert(
-      directory.create({ path: absolutePathSchema.parse(`${SCRATCH}/nested/deeper`) }).outcome ===
+      directory.create({ path: absolutePathSchema.parse(`${scratch}/nested/deeper`) }).outcome ===
         "ok",
       "the nested folders are made",
     );
     assert(
-      fileText.write({ path: `${SCRATCH}/top.txt`, text: "top" }).outcome === "ok",
+      fileText.write({ path: `${scratch}/top.txt`, text: "top" }).outcome === "ok",
       "the top file is written",
     );
     assert(
-      fileText.write({ path: `${SCRATCH}/nested/deeper/leaf.txt`, text: "leaf" }).outcome === "ok",
+      fileText.write({ path: `${scratch}/nested/deeper/leaf.txt`, text: "leaf" }).outcome === "ok",
       "the leaf file is written",
     );
 
-    expect(tree.list({ path: SCRATCH })).toEqual({
+    expect(tree.list({ path: scratch })).toEqual({
       outcome: "ok",
       value: [
         { path: "nested", name: "nested", kind: "directory" },
@@ -196,7 +199,7 @@ describe("createDefaultDirectoryTreePort", () => {
         { path: "top.txt", name: "top.txt", kind: "file" },
       ],
     });
-    expect(tree.remove({ path: SCRATCH })).toEqual(OK_REMOVAL);
-    expect(createDefaultEntryKindPort({}).kindOf({ path: SCRATCH })).toBe("absent");
+    expect(tree.remove({ path: scratch })).toEqual(OK_REMOVAL);
+    expect(createDefaultEntryKindPort({}).kindOf({ path: scratch })).toBe("absent");
   });
 });

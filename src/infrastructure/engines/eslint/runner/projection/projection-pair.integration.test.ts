@@ -15,6 +15,7 @@ import { createCheckPieceSource } from "../../../../hone-config-file/settings-so
 import { createDefaultDirectoryTreePort } from "../../../../node/file-system/directory-tree-port.ts";
 import { createDefaultDirectoryPort } from "../../../../node/file-system/file-system-port.ts";
 import { createDefaultFileTextPort } from "../../../../node/file-system/file-text-port.ts";
+import { createFreshDirectory } from "../../../../node/file-system/temporary-directory-port.ts";
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
 import { eslint9ToolchainModules } from "../toolchain/eslint-9/eslint-9-engine.ts";
 import { resolvedConfigSchema } from "../toolchain/eslint-config-schema.ts";
@@ -103,10 +104,13 @@ const directory = createDefaultDirectoryPort({});
 
 const directoryTree = createDefaultDirectoryTreePort({});
 
-const createScratchPath = () =>
-  absolutePathSchema.parse(
-    path.join({ segments: [INSTALL_ROOT, "artefacts", `projection-pair-${crypto.randomUUID()}`] }),
-  );
+const createScratchPath = (): AbsolutePath => {
+  const artefacts = absolutePathSchema.parse(path.join({ segments: [INSTALL_ROOT, "artefacts"] }));
+  assert(directory.create({ path: artefacts }).outcome === "ok", "the artefacts folder is made");
+  const scratch = createFreshDirectory({ parent: artefacts, prefix: "projection-pair-" });
+  assert(scratch.outcome === "ok", "the scratch folder is made");
+  return scratch.value;
+};
 
 const writeConfigurations = (request: {
   readonly scratch: AbsolutePath;
