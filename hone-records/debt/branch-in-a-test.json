@@ -15,10 +15,6 @@
     },
     {
       "answers": "branch-in-a-test#test-body",
-      "file": "delivery/packaging/building/package-guards.test.ts"
-    },
-    {
-      "answers": "branch-in-a-test#test-body",
       "file": "delivery/release/release-pull-request.test.ts"
     },
     {

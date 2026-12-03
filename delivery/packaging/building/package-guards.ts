@@ -12,6 +12,10 @@ const PAGE_SUFFIX = ".md";
 
 const RELATIVE_LINK = /\]\(([^)\s]+)\)/g;
 
+const CODE_BLOCK = /^ {0,3}(`{3,}|~{3,})[^\n]*\n[\s\S]*?^ {0,3}\1[ \t]*$/gm;
+
+const CODE_SPAN = /(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/g;
+
 const PACKAGE_PATH = "/package/";
 
 const PACKAGE_BASE = `file://${PACKAGE_PATH}`;
@@ -123,6 +127,9 @@ const linkTargetOf = (request: {
     ? "shipped"
     : "dead";
 
+const mapPageToProse = (request: { readonly text: string }): string =>
+  request.text.replace(CODE_BLOCK, "").replace(CODE_SPAN, "");
+
 export const deadLinksOf = (request: {
   readonly files: readonly ShippedText[];
 }): readonly string[] => {
@@ -130,7 +137,7 @@ export const deadLinksOf = (request: {
   return request.files
     .filter((file) => file.path.endsWith(PAGE_SUFFIX))
     .flatMap((file) =>
-      [...file.text.matchAll(RELATIVE_LINK)]
+      [...mapPageToProse({ text: file.text }).matchAll(RELATIVE_LINK)]
         .map((match) => match[1])
         .filter((link) => !NOT_RELATIVE.test(link))
         .map((link) => resolvedLink({ page: file.path, link }))
