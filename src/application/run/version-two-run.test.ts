@@ -756,6 +756,7 @@ describe("measureEngines", () => {
           pointsOfSymptom: expect.any(Function),
           checksOfSymptom: expect.any(Function),
           examplesOfForm: expect.any(Function),
+          checkWithEngines: expect.any(Function),
           checkOnEngine: expect.any(Function),
         },
         runs: [RUN],

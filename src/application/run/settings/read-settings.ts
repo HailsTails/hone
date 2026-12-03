@@ -3,6 +3,7 @@ import {
   checkNamesOf,
   type AddressedCheck,
 } from "../../../domain/language-layer/check-address-text.ts";
+import { createCheckEngines } from "../../../domain/language-layer/rule-content.ts";
 import type { Check, SymptomCatalogue } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.ts";
 import type { Result } from "../../../domain/result.ts";
@@ -260,6 +261,7 @@ export const bindNamedSettings = (
   }
   const choices = namedCheckChoicesOf({
     catalogues: catalogues.value,
+    engines: createCheckEngines({ catalogues: catalogues.value.map(({ catalogue }) => catalogue) }),
     checks: file.checks,
     checkSettings: file.checkSettings,
   });

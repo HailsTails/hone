@@ -468,6 +468,27 @@ describe("examplesOfForm", () => {
 });
 
 describe("createCheckEngines", () => {
+  it("answers a team's check by its rule-set-qualified address, apart from Hone's of the same name", () => {
+    const engines = createCheckEngines({
+      catalogues: [{ checks: [HONE_LOOPS] }, { checks: [ACME_LOOPS] }],
+    });
+
+    const team = engines.checkWithEngines({ ruleSet: ACME, check: "loop-keyword#loops" });
+
+    expect(team).toEqual({ outcome: "ok", value: ACME_LOOPS });
+  });
+
+  it("names an address no owner holds unheld", () => {
+    const engines = createCheckEngines({ catalogues: [{ checks: [HONE_LOOPS] }] });
+
+    const unheld = engines.checkWithEngines({ ruleSet: ACME, check: "loop-keyword#loops" });
+
+    expect(unheld).toEqual({
+      outcome: "failed",
+      error: { kind: "check-unheld", address: { ruleSet: ACME, check: "loop-keyword#loops" } },
+    });
+  });
+
   it("answers a team's check on an engine it is bound to, apart from Hone's of the same name", () => {
     const engines = createCheckEngines({
       catalogues: [{ checks: [HONE_LOOPS] }, { checks: [ACME_LOOPS] }],

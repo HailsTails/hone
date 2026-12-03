@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import type { FoundCheck } from "../../language-layer/check-address.ts";
 import type {
   Case,
   Check,
@@ -26,7 +25,13 @@ import type {
   SymptomReach,
 } from "../hone-records/hone-record.ts";
 import type { WhyChain } from "../why-chain.ts";
-import { type Holding, holdsAt, type PartyReport, placesReachedBy } from "./record-reach.ts";
+import {
+  type FoundCheck,
+  type Holding,
+  holdsAt,
+  type PartyReport,
+  placesReachedBy,
+} from "./record-reach.ts";
 
 const CAUSAL_WHY_CHAIN: WhyChain = {
   whys: [

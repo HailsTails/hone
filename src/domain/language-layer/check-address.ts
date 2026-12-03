@@ -4,17 +4,6 @@ import { ownedNameText } from "../rule-set/rule-set-identity.ts";
 import { type CheckAddressText, checkAddressTextOf } from "./check-address-text.ts";
 import type { Check, CheckAddress, CheckContent, SymptomCatalogue } from "./symptom-catalogue.ts";
 
-export type FoundCheck =
-  | { readonly found: "check"; readonly check: Check }
-  | { readonly found: "none" };
-
-const NO_CHECK: FoundCheck = { found: "none" };
-
-const foundAmong = (request: { readonly checks: readonly Check[] }): FoundCheck => {
-  const [check] = request.checks;
-  return check === undefined ? NO_CHECK : { found: "check", check };
-};
-
 export const checkAddressOf = (request: { readonly check: CheckAddress }): CheckAddressText =>
   checkAddressTextOf(request);
 
@@ -25,16 +14,6 @@ export const qualifiedAddressOf = (request: {
   readonly ruleSet: RuleSetIdentity;
   readonly address: CheckAddressText;
 }): CheckAddressText => ownedNameText({ ruleSet: request.ruleSet, name: request.address });
-
-export const checkAt = (request: {
-  readonly catalogue: SymptomCatalogue;
-  readonly address: string;
-}): FoundCheck => {
-  const check = request.catalogue.checks.find(
-    (check) => checkAddressOf({ check }) === request.address,
-  );
-  return check === undefined ? NO_CHECK : { found: "check", check };
-};
 
 export const checksOf = <Each extends CheckContent>(request: {
   readonly catalogue: { readonly checks: readonly Each[] };
@@ -60,10 +39,6 @@ export const checkNamedAt = (request: {
   if (address === undefined) {
     return { named: "unnamed" };
   }
-  const found = foundAmong({
-    checks: checksOf(request).filter((check) => checkAddressOf({ check }) === address),
-  });
-  return found.found === "check"
-    ? { named: "check", check: found.check }
-    : { named: "not-of-the-clause", address };
+  const check = checksOf(request).find((each) => checkAddressOf({ check: each }) === address);
+  return check === undefined ? { named: "not-of-the-clause", address } : { named: "check", check };
 };

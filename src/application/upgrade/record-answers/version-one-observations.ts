@@ -1,14 +1,9 @@
-import type {
-  Finding,
-  GovernedRun,
-  AttributedCheckException,
-  CheckFinding,
-} from "../../../domain/finding/governance.ts";
+import type { Finding, GovernedRun } from "../../../domain/finding/governance.ts";
 import {
   checkNamesOf,
   type CheckAddressText,
 } from "../../../domain/language-layer/check-address-text.ts";
-import { checkAddressOf, checkAt } from "../../../domain/language-layer/check-address.ts";
+import { checkAddressOf } from "../../../domain/language-layer/check-address.ts";
 import { checksOfClause } from "../../../domain/language-layer/clause-checks.ts";
 import type { ExceptionRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
 import type { Result } from "../../../domain/result.ts";
@@ -18,7 +13,7 @@ import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
 import type { CheckHit, CheckNativeException } from "../../../domain/runner/check-observations.ts";
 import type { AnsweredFile } from "../../../domain/runner/checks-run-report.ts";
 import type { NativeException } from "../../../domain/runner/runner-result-types.ts";
-import { catalogueOf, type RuleSetCatalogue } from "../../../domain/settings/check-choices.ts";
+import type { RuleSetCatalogue } from "../../../domain/settings/check-choices.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { SelectedClause } from "../../../domain/settings/selection/selection.ts";
 import type { EngineFindings, EnginePassFailure } from "../../ports/upgrade/engine-pass.ts";
@@ -37,27 +32,69 @@ const refused = (detail: string): Result<never, EnginePassFailure> => ({
   error: { kind: "version-one-run-failed", detail },
 });
 
+type SelectedCheckName = {
+  readonly at: number;
+  readonly mechanism: EngineId;
+  readonly name: CheckAddressText;
+  readonly address: ClauseAddress;
+};
+
+type NamingRefusal = { readonly at: number; readonly detail: string };
+
+const mapNamesToEngines = (request: {
+  readonly named: readonly SelectedCheckName[];
+}): VersionOneNames =>
+  new Map(
+    [...new Set(request.named.map(({ mechanism }) => mechanism))].map((mechanism) => [
+      mechanism,
+      new Map(
+        request.named
+          .filter((each) => each.mechanism === mechanism)
+          .map(({ name, address }) => [name, address]),
+      ),
+    ]),
+  );
+
 export const versionOneNamesOf = (request: {
   readonly selected: readonly SelectedClause[];
   readonly catalogues: readonly RuleSetCatalogue[];
 }): Result<VersionOneNames, EnginePassFailure> => {
-  const names = new Map<EngineId, Map<CheckAddressText, ClauseAddress>>();
-  for (const { address, mechanism } of request.selected) {
-    const checks = checksOfClause({ catalogues: request.catalogues, clause: address });
-    if (checks.length === 0) {
-      return refused(`${clauseAddressText({ address })} maps to no check`);
-    }
-    const engineNames = names.get(mechanism) ?? new Map<CheckAddressText, ClauseAddress>();
-    for (const check of checks) {
-      const name = checkAddressOf({ check });
-      if (engineNames.has(name)) {
-        return refused(`${name} maps to more than one selected clause on ${mechanism}`);
-      }
-      engineNames.set(name, address);
-    }
-    names.set(mechanism, engineNames);
-  }
-  return { outcome: "ok", value: names };
+  const clauses = request.selected.map(({ address, mechanism }, at) => ({
+    at,
+    address,
+    mechanism,
+    checks: checksOfClause({ catalogues: request.catalogues, clause: address }),
+  }));
+  const named = clauses.flatMap(({ at, address, mechanism, checks }) =>
+    checks.map((check): SelectedCheckName => ({
+      at,
+      mechanism,
+      name: checkAddressOf({ check }),
+      address,
+    })),
+  );
+  const [first] = [
+    ...clauses.flatMap(({ at, address, checks }): readonly NamingRefusal[] =>
+      checks.length === 0
+        ? [{ at, detail: `${clauseAddressText({ address })} maps to no check` }]
+        : [],
+    ),
+    ...named.flatMap((each, index): readonly NamingRefusal[] =>
+      named
+        .slice(0, index)
+        .some((earlier) => earlier.mechanism === each.mechanism && earlier.name === each.name)
+        ? [
+            {
+              at: each.at,
+              detail: `${each.name} maps to more than one selected clause on ${each.mechanism}`,
+            },
+          ]
+        : [],
+    ),
+  ].toSorted((left, right) => left.at - right.at);
+  return first === undefined
+    ? { outcome: "ok", value: mapNamesToEngines({ named }) }
+    : refused(first.detail);
 };
 
 const clauseFor = (request: {
@@ -180,20 +217,3 @@ export const versionOneAnsweredFilesOf = (request: {
           ];
     });
   });
-
-export const versionOneClauseAt = (request: {
-  readonly catalogues: readonly RuleSetCatalogue[];
-  readonly observation: CheckFinding | AttributedCheckException;
-}): ClauseAddress | undefined => {
-  const { observation, catalogues } = request;
-  const candidates = catalogues.flatMap(({ catalogue }) => {
-    const found = checkAt({ catalogue, address: observation.check });
-    return found.found === "check" &&
-      found.check.clause !== undefined &&
-      found.check.engines.some(({ name }) => name === observation.mechanism)
-      ? [found.check.clause]
-      : [];
-  });
-  const [only, ...others] = candidates;
-  return others.length === 0 ? only : undefined;
-};

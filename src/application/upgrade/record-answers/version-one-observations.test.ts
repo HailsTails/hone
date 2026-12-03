@@ -1,13 +1,18 @@
 import { describe, expect, it } from "vitest";
 
 import type { CheckAddressText } from "../../../domain/language-layer/check-address-text.ts";
+import type { Check, SymptomCatalogue } from "../../../domain/language-layer/symptom-catalogue.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
 import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
 import { ruleSetNameOf } from "../../../domain/rule-set/rule-set-name-of.ts";
-import { versionOneAnsweredFilesOf, versionOneObservationsOf } from "./version-one-observations.ts";
+import {
+  versionOneAnsweredFilesOf,
+  versionOneNamesOf,
+  versionOneObservationsOf,
+} from "./version-one-observations.ts";
 
 const PATH = repoPathOf("src/sample.test.ts");
 const CLAUSE: ClauseAddress = {
@@ -122,5 +127,81 @@ describe("versionOneAnsweredFilesOf", () => {
     ).toEqual([
       { ruleSet: { name: "acme" }, symptom: "rebinding", check: "test-body", file: PATH },
     ]);
+  });
+});
+
+const LOOPS_CLAUSE: ClauseAddress = {
+  ruleSet: "hone",
+  discipline: disciplineIdOf("CD-15"),
+  clause: clauseIdOf("loops"),
+};
+
+const REBINDING_TEST_BODY: Check = {
+  name: "test-body",
+  symptom: { ruleSet: "hone", name: "rebinding" },
+  page: "rebinding/test-body.md",
+  clause: CLAUSE,
+  engines: [{ name: "walker" }],
+  forms: [],
+  findingSpecifics: [],
+};
+
+const NAMING_CATALOGUE: SymptomCatalogue = {
+  principles: [],
+  rules: [],
+  cases: [],
+  recipes: [],
+  recordKinds: [],
+  symptoms: [],
+  clauses: [],
+  checks: [REBINDING_TEST_BODY],
+  namedBans: [],
+};
+
+describe("versionOneNamesOf", () => {
+  it("names each selected clause's checks on the engine that runs it", () => {
+    const selected = [{ address: CLAUSE, mechanism: WALKER, exceptions: "allowed" as const }];
+
+    const names = versionOneNamesOf({
+      selected,
+      catalogues: [{ ruleSet: "hone", catalogue: NAMING_CATALOGUE }],
+    });
+
+    expect(names).toEqual({ outcome: "ok", value: NAMES });
+  });
+
+  it("refuses a selected clause that maps to no check", () => {
+    const selected = [{ address: LOOPS_CLAUSE, mechanism: WALKER, exceptions: "allowed" as const }];
+
+    const names = versionOneNamesOf({
+      selected,
+      catalogues: [{ ruleSet: "hone", catalogue: NAMING_CATALOGUE }],
+    });
+
+    expect(names).toEqual({
+      outcome: "failed",
+      error: { kind: "version-one-run-failed", detail: "CD-15#loops maps to no check" },
+    });
+  });
+
+  it("refuses a check name two selected clauses give on one engine", () => {
+    const selected = [
+      { address: CLAUSE, mechanism: WALKER, exceptions: "allowed" as const },
+      { address: LOOPS_CLAUSE, mechanism: WALKER, exceptions: "allowed" as const },
+    ];
+    const catalogue: SymptomCatalogue = {
+      ...NAMING_CATALOGUE,
+      checks: [REBINDING_TEST_BODY, { ...REBINDING_TEST_BODY, clause: LOOPS_CLAUSE }],
+    };
+
+    const names = versionOneNamesOf({ selected, catalogues: [{ ruleSet: "hone", catalogue }] });
+
+    expect(names).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "version-one-run-failed",
+        detail: "rebinding#test-body maps to more than one selected clause on walker",
+      },
+    });
   });
 });
