@@ -34,6 +34,8 @@ import type {
   NamedChecksRunner,
   ChecksRunProjection,
   NamedChecksRunReport,
+  ProjectedRunMeasurement,
+  ProjectedRunNames,
 } from "../../../protocol/checks/checks-runner-types.ts";
 import { eslintPieceSettingsSchema } from "../../../protocol/plugin-settings/eslint-piece-settings-schema.ts";
 import { toolchainBoundNamedChecksRunner } from "../../../protocol/toolchain/toolchain-bound-runner.ts";
@@ -125,18 +127,6 @@ import type {
 import { selectedNamedChecksOf } from "./checks-selection.ts";
 
 type Outcome<Value> = Result<Value, ChecksRunFailure>;
-
-export type ProjectedRunNames = {
-  readonly settingsFile: string;
-  readonly configuration: RepoPath;
-  readonly ruleIds: ReadonlyMap<CheckAddressText, string>;
-  readonly packageFiles: readonly RepoPath[];
-};
-
-export type ProjectedRunMeasurement = {
-  readonly report: NamedChecksRunReport;
-  readonly unappliedSlices: readonly RepoPath[];
-};
 
 type MeasuredRun = Outcome<ProjectedRunMeasurement>;
 

@@ -18,12 +18,11 @@ import { upgradeRuleSetCataloguesOf } from "../infrastructure/content-files/symp
 import { recordsOnDiskOf } from "../infrastructure/discipline-exceptions-folder/version-one-records-on-disk.ts";
 import { readRunSettings } from "../infrastructure/disciplines-file/run-settings-reader.ts";
 import { versionOneReadOf } from "../infrastructure/disciplines-file/version-one-reading.ts";
-import { loadProjectedRun } from "../infrastructure/engines/eslint/runner/load-projected-run.ts";
-import { defaultEslintToolchainPeers } from "../infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.ts";
+import { createNamedConfigurationRunLoader } from "../infrastructure/engines/protocol/checks/load-named-configuration-run.ts";
+import { runnerModuleAt } from "../infrastructure/engines/protocol/runner-module/runner-module-at.ts";
 import { createImportSpecifierSitesLoader } from "../infrastructure/engines/protocol/syntax/load-import-specifier-sites.ts";
 import { excludeEntriesEditor } from "../infrastructure/hone-config-file/exclude-entries-editor.ts";
 import { createSettingsText } from "../infrastructure/hone-config-file/settings-text.ts";
-import { installFormOf } from "../infrastructure/node/modules/install-layout.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
 import {
   ALREADY_ON_VERSION_TWO,
@@ -113,22 +112,16 @@ export const createUpgradeReportPointers = (
 
 const createUpgradeMeasurement = (request: Placed): MeasureVersionOneProjection => {
   const { ports, command, located } = request;
-  const moduleExtension = moduleExtensionOf({ moduleUrl: command.moduleUrl });
   return createVersionOneEslintMeasurement({
-    loadProjectedRun: () =>
-      loadProjectedRun({
-        peers: defaultEslintToolchainPeers({
-          installRoot: located.installRoot,
-          installForm: installFormOf({ moduleExtension }),
-        }),
-        platform: {
-          fileText: ports.fileText,
-          fileRemoval: ports.fileRemoval,
-          modules: ports.modules,
-          path: ports.path,
-          moduleExtension,
-        },
-      }),
+    loadNamedConfigurationRun: createNamedConfigurationRunLoader({
+      runnerModuleOf: runnerModuleAt,
+      location: {
+        installRoot: located.installRoot,
+        moduleExtension: moduleExtensionOf({ moduleUrl: command.moduleUrl }),
+        modules: ports.modules,
+        path: ports.path,
+      },
+    }),
   });
 };
 

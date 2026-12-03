@@ -3,6 +3,7 @@ import type {
   NamedEngineRun,
   NamedEngineRunRequest,
 } from "../../../../application/ports/engine/engine-run.ts";
+import type { CheckAddressText } from "../../../../domain/language-layer/check-address-text.ts";
 import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../../domain/result.ts";
 import type { SourceCase } from "../../../../domain/rule-set/rule-set-types.ts";
@@ -36,6 +37,23 @@ export type NamedChecksRunReport = ChecksRunProjection & {
     | "nativeExceptions"
     | keyof ChecksRunProjection
   >;
+
+export type ProjectedRunNames = {
+  readonly settingsFile: string;
+  readonly configuration: RepoPath;
+  readonly ruleIds: ReadonlyMap<CheckAddressText, string>;
+  readonly packageFiles: readonly RepoPath[];
+};
+
+export type ProjectedRunMeasurement = {
+  readonly report: NamedChecksRunReport;
+  readonly unappliedSlices: readonly RepoPath[];
+};
+
+export type NamedConfigurationRun = (request: {
+  readonly run: NamedEngineRunRequest;
+  readonly names: ProjectedRunNames;
+}) => Promise<Result<ProjectedRunMeasurement, RunnerFailure>>;
 
 export type NamedChecksRunner<Request extends NamedEngineRunRequest = NamedEngineRunRequest> = {
   readonly run: (request: Request) => Promise<Result<NamedChecksRunReport, ChecksRunFailure>>;

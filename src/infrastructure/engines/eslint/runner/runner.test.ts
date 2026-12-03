@@ -8,9 +8,10 @@ import * as runnerModule from "./runner.ts";
 const { namedChecksRunner } = runnerModule;
 
 describe("runner", () => {
-  it("exposes the named runner and the version 1 projection operation", () => {
+  it("exposes the named runner, the named configuration run and the version 1 projection operation", () => {
     expect({ ...runnerModule }).toEqual({
       namedChecksRunner: expect.any(Object),
+      namedConfigurationRun: expect.any(Function),
       versionOneProjectionOver: expect.any(Function),
     });
   });
