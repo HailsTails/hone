@@ -29,7 +29,8 @@ export type ResolvedConfig =
   | { readonly kind: "compiles-nothing" };
 
 export type ConfigReference =
-  | { readonly kind: "config"; readonly path: string }
+  | { readonly kind: "repository"; readonly file: RepoPath }
+  | { readonly kind: "outside" }
   | { readonly kind: "missing"; readonly path: string };
 
 export type CompilerOptionsResolution = {

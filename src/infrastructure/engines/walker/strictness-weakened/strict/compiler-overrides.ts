@@ -19,6 +19,7 @@ import type {
   ResolvedConfig,
   StrictOption,
 } from "./compiler-options-resolution.ts";
+import { type ConfigReach, createConfigReach } from "./config-reach.ts";
 import { typeScriptCompilerOptionsOf } from "./typescript-compiler-options.ts";
 
 const RESOLVING_EDITION: Edition = editionOf("2");
@@ -65,11 +66,6 @@ type OwnOptions = readonly (readonly [string, unknown])[];
 
 type ConfigFile = { readonly file: RepoPath; readonly options: OwnOptions };
 
-type ConfigReach = {
-  readonly rootsReaching: ReadonlyMap<RepoPath, RepoPath>;
-  readonly unresolvedReferences: ReadonlyMap<RepoPath, readonly string[]>;
-};
-
 const configEligibility = (request: { readonly file: string }): "eligible" | "excluded" => {
   if (request.file.split("/").at(-1) !== "tsconfig.json") return "excluded";
   if (folderScope({ file: request.file }) === "generated") return "excluded";
@@ -96,54 +92,6 @@ const selectedFlagsOf = (request: {
         judges: mapEditionToJudging({ edition: binding.edition }),
       })),
   );
-
-const createConfigReach = (request: {
-  readonly roots: readonly RepoPath[];
-  readonly checked: ReadonlyMap<string, RepoPath>;
-  readonly resolution: CompilerOptionsResolution;
-}): ConfigReach => {
-  const rootsReaching = new Map<RepoPath, RepoPath>();
-  const unresolvedReferences = new Map<RepoPath, readonly string[]>();
-  const explored = new Set<RepoPath>();
-  const recordUnresolved = (unresolved: {
-    readonly config: RepoPath;
-    readonly detail: string;
-  }): void => {
-    unresolvedReferences.set(unresolved.config, [
-      ...(unresolvedReferences.get(unresolved.config) ?? []),
-      unresolved.detail,
-    ]);
-  };
-  const explore = (walk: {
-    readonly root: RepoPath;
-    readonly config: RepoPath;
-    readonly chain: readonly RepoPath[];
-  }): void => {
-    explored.add(walk.config);
-    request.resolution.readReferences({ file: walk.config }).forEach((reference) => {
-      if (reference.kind === "missing") {
-        recordUnresolved({ config: walk.config, detail: `reference ${reference.path} is missing` });
-        return;
-      }
-      const target = request.checked.get(reference.path);
-      if (target === undefined) return;
-      if (walk.chain.includes(target)) {
-        recordUnresolved({
-          config: walk.config,
-          detail: `reference ${target} forms a cycle: ${[...walk.chain, target].join(", ")}`,
-        });
-        return;
-      }
-      if (explored.has(target)) return;
-      if (configEligibility({ file: target }) === "excluded") rootsReaching.set(target, walk.root);
-      explore({ root: walk.root, config: target, chain: [...walk.chain, target] });
-    });
-  };
-  request.roots
-    .filter((root) => !explored.has(root))
-    .forEach((root) => explore({ root, config: root, chain: [root] }));
-  return { rootsReaching, unresolvedReferences };
-};
 
 const unparseable = (request: {
   readonly file: RepoPath;
@@ -281,7 +229,7 @@ const hitsOf = (request: {
   });
 };
 
-const reachedHit = (request: {
+const mapHitToReachedHit = (request: {
   readonly hit: PieceHit;
   readonly root: RepoPath | undefined;
 }): PieceHit =>
@@ -289,7 +237,7 @@ const reachedHit = (request: {
     ? request.hit
     : { ...request.hit, snippet: `${request.hit.snippet}, referenced from ${request.root}` };
 
-const unresolvedReferenceHits = (request: {
+const createUnresolvedReferenceHits = (request: {
   readonly details: readonly string[];
   readonly flags: readonly SelectedFlag[];
 }): readonly PieceHit[] =>
@@ -310,8 +258,8 @@ const createReachForFlags = (request: {
     return { rootsReaching: new Map(), unresolvedReferences: new Map() };
   return createConfigReach({
     roots: request.files.filter((file) => configEligibility({ file }) === "eligible"),
-    checked: new Map(request.files.map((file) => [file, file])),
-    resolution: request.resolution,
+    checked: request.files,
+    readReferences: request.resolution.readReferences,
   });
 };
 
@@ -344,8 +292,8 @@ export const createCompilerOverridesCheck = (options: {
             resolution,
           });
           const hits = [
-            ...judged.map((hit) => reachedHit({ hit, root })),
-            ...unresolvedReferenceHits({
+            ...judged.map((hit) => mapHitToReachedHit({ hit, root })),
+            ...createUnresolvedReferenceHits({
               details: reach.unresolvedReferences.get(file) ?? [],
               flags: referencingFlags,
             }),

@@ -1080,7 +1080,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
   it("finds a weakened option in a referenced config, naming the root that reached it", () => {
     const readReferences = vi
       .fn<CompilerOptionsResolution["readReferences"]>()
-      .mockReturnValueOnce([{ kind: "config", path: "tsconfig.app.json" }])
+      .mockReturnValueOnce([{ kind: "repository", file: repoPathOf("tsconfig.app.json") }])
       .mockReturnValueOnce([]);
     const resolve = vi.fn<CompilerOptionsResolution["resolve"]>();
     const prepared = createCompilerOverridesCheck({
@@ -1133,7 +1133,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
           .mockReturnValue({ kind: "resolved", effective: ALL_ON, bases: [] }),
         readReferences: vi
           .fn<CompilerOptionsResolution["readReferences"]>()
-          .mockReturnValueOnce([{ kind: "config", path: "tsconfig.app.json" }])
+          .mockReturnValueOnce([{ kind: "repository", file: repoPathOf("tsconfig.app.json") }])
           .mockReturnValueOnce([]),
       }),
     }).prepare({
@@ -1156,62 +1156,6 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
     expect(judged).toEqual({ outcome: "ok", value: { kind: "complete", hits: [] } });
   });
 
-  it("follows a nested solution and judges each config once, however many roots reach it", () => {
-    const readReferences = vi
-      .fn<CompilerOptionsResolution["readReferences"]>()
-      .mockReturnValueOnce([{ kind: "config", path: "tsconfig.solution.json" }])
-      .mockReturnValueOnce([{ kind: "config", path: "tsconfig.app.json" }])
-      .mockReturnValueOnce([])
-      .mockReturnValueOnce([{ kind: "config", path: "tsconfig.app.json" }]);
-    const prepared = createCompilerOverridesCheck({
-      jsonc: createDefaultJsoncParsePort({ trailingCommas: "refused" }),
-      resolutionOf: vi.fn<CompilerOptionsResolutionOf>().mockReturnValue({
-        resolve: vi.fn<CompilerOptionsResolution["resolve"]>(),
-        readReferences,
-      }),
-    }).prepare({
-      bindings: [{ ...STRICT_CLAUSE, edition: editionOf("3") }],
-      repository: {
-        files: [
-          repoPathOf("tsconfig.json"),
-          repoPathOf("tsconfig.solution.json"),
-          repoPathOf("tsconfig.app.json"),
-          repoPathOf("packages/a/tsconfig.json"),
-        ],
-        exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: { suffixes: ["test", "spec"], folders: [] },
-      },
-      syntaxApi: SYNTAX_API,
-    });
-    assert(prepared.outcome === "ok");
-
-    const judged = prepared.value.prepareFile({
-      file: repoPathOf("tsconfig.app.json"),
-      readText: () => ({ outcome: "ok", value: '{ "compilerOptions": { "strict": false } }' }),
-    });
-
-    expect(judged).toEqual({
-      outcome: "ok",
-      value: {
-        kind: "complete",
-        hits: [
-          {
-            check: STRICT,
-            anchor: { line: 1, column: 0 },
-            snippet: "compilerOptions.strict = false, referenced from tsconfig.json",
-          },
-        ],
-      },
-    });
-    expect(readReferences.mock.calls).toEqual([
-      [{ file: "tsconfig.json" }],
-      [{ file: "tsconfig.solution.json" }],
-      [{ file: "tsconfig.app.json" }],
-      [{ file: "packages/a/tsconfig.json" }],
-    ]);
-  });
-
   it("flags each selected option as unknown on a config whose reference is missing or closes a cycle", () => {
     const prepared = createCompilerOverridesCheck({
       jsonc: createDefaultJsoncParsePort({ trailingCommas: "refused" }),
@@ -1223,9 +1167,9 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
           .fn<CompilerOptionsResolution["readReferences"]>()
           .mockReturnValueOnce([
             { kind: "missing", path: "tsconfig.node.json" },
-            { kind: "config", path: "tsconfig.app.json" },
+            { kind: "repository", file: repoPathOf("tsconfig.app.json") },
           ])
-          .mockReturnValueOnce([{ kind: "config", path: "tsconfig.json" }]),
+          .mockReturnValueOnce([{ kind: "repository", file: repoPathOf("tsconfig.json") }]),
       }),
     }).prepare({
       bindings: [
@@ -1297,7 +1241,9 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
   it("skips a referenced config outside the checked set, without judging it or following it", () => {
     const readReferences = vi
       .fn<CompilerOptionsResolution["readReferences"]>()
-      .mockReturnValueOnce([{ kind: "config", path: "excluded/tsconfig.app.json" }]);
+      .mockReturnValueOnce([
+        { kind: "repository", file: repoPathOf("excluded/tsconfig.app.json") },
+      ]);
     const prepared = createCompilerOverridesCheck({
       jsonc: createDefaultJsoncParsePort({ trailingCommas: "refused" }),
       resolutionOf: vi.fn<CompilerOptionsResolutionOf>().mockReturnValue({

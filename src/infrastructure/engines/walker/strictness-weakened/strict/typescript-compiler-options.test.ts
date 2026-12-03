@@ -464,8 +464,8 @@ describe("typeScriptCompilerOptionsOf reading the configs a tsconfig.json refere
     const references = resolution.readReferences({ file: repoPathOf("tsconfig.json") });
 
     expect(references).toEqual([
-      { kind: "config", path: "tsconfig.app.json" },
-      { kind: "config", path: "packages/a/tsconfig.json" },
+      { kind: "repository", file: "tsconfig.app.json" },
+      { kind: "repository", file: "packages/a/tsconfig.json" },
     ]);
   });
 
@@ -485,7 +485,7 @@ describe("typeScriptCompilerOptionsOf reading the configs a tsconfig.json refere
     expect(references).toEqual([{ kind: "missing", path: "tsconfig.app.json" }]);
   });
 
-  it("names a config outside the repository by its full path", () => {
+  it("tells a config outside the repository", () => {
     const work = textsDisk({
       root: "/work",
       texts: {
@@ -501,7 +501,7 @@ describe("typeScriptCompilerOptionsOf reading the configs a tsconfig.json refere
 
     const references = resolution.readReferences({ file: repoPathOf("tsconfig.json") });
 
-    expect(references).toEqual([{ kind: "config", path: "/work/shared/tsconfig.json" }]);
+    expect(references).toEqual([{ kind: "outside" }]);
   });
 
   it("reads no references from a tsconfig.json that lists none under TypeScript 4.8.4", () => {
