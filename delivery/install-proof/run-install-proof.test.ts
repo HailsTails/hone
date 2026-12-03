@@ -88,15 +88,26 @@ const EXPECTING_PASS: ProofCase = {
   toolchain: "typescript-floor",
   typeStripping: "disabled",
   actions: [
-    { kind: "check", expectation: { exitCode: 0, output: "verdict: pass\n" } },
-    { kind: "project", expectation: { exitCode: 0, output: "verdict: pass\n" } },
+    {
+      kind: "check",
+      expectation: { exitCode: 0, output: [{ kind: "exact", text: "verdict: pass" }] },
+    },
+    {
+      kind: "project",
+      expectation: { exitCode: 0, output: [{ kind: "exact", text: "verdict: pass" }] },
+    },
     { kind: "read", path: "disciplines.eslint.mjs", text: PROJECTION },
   ],
 };
 
 const EXPECTING_FAIL: ProofCase = {
   ...EXPECTING_PASS,
-  actions: [{ kind: "check", expectation: { exitCode: 1, output: "verdict: fail\n" } }],
+  actions: [
+    {
+      kind: "check",
+      expectation: { exitCode: 1, output: [{ kind: "exact", text: "verdict: fail" }] },
+    },
+  ],
 };
 
 const REPORT_OF_FINDINGS =
@@ -104,7 +115,22 @@ const REPORT_OF_FINDINGS =
 
 const EXPECTING_FINDINGS: ProofCase = {
   ...EXPECTING_PASS,
-  actions: [{ kind: "check", expectation: { exitCode: 1, output: REPORT_OF_FINDINGS } }],
+  actions: [
+    {
+      kind: "check",
+      expectation: {
+        exitCode: 1,
+        output: [
+          { kind: "exact", text: "findings (1)" },
+          {
+            kind: "exact",
+            text: "CD-23#export-test-sibling audit src/kept.ts:1:0 missing co-located *.test.ts(x) sibling",
+          },
+          { kind: "exact", text: "verdict: fail" },
+        ],
+      },
+    },
+  ],
 };
 
 const SECOND_CONSUMER: ProofCase = { ...EXPECTING_PASS, consumer: "second", actions: [] };
@@ -129,7 +155,7 @@ const EXPECTING_TYPES: ProofCase = {
     {
       kind: "typecheck",
       project: "tsconfig.nodenext.json",
-      expectation: { exitCode: 0, output: "" },
+      expectation: { exitCode: 0, output: [] },
     },
   ],
 };
@@ -504,7 +530,9 @@ describe("runInstallProof", () => {
                   kind: "check",
                   expectation: {
                     exitCode: 0,
-                    output: "read node_modules/@hailstails/hone/ADOPTING.md\n",
+                    output: [
+                      { kind: "exact", text: "read node_modules/@hailstails/hone/ADOPTING.md" },
+                    ],
                   },
                 },
               ],
@@ -606,7 +634,7 @@ describe("runInstallProof", () => {
               {
                 kind: "lint",
                 directory: "packages/web",
-                expectation: { exitCode: 0, output: "verdict: pass\n" },
+                expectation: { exitCode: 0, output: [{ kind: "exact", text: "verdict: pass" }] },
               },
             ],
           },
@@ -636,7 +664,7 @@ describe("runInstallProof", () => {
           {
             ...EXPECTING_TYPES,
             actions: [
-              { kind: "run", script: "tools/proof.ts", expectation: { exitCode: 0, output: "" } },
+              { kind: "run", script: "tools/proof.ts", expectation: { exitCode: 0, output: [] } },
             ],
           },
         ],
@@ -667,7 +695,7 @@ describe("runInstallProof", () => {
               {
                 kind: "run",
                 script: "tools/proof.ts",
-                expectation: { exitCode: 0, output: "proved\n" },
+                expectation: { exitCode: 0, output: [{ kind: "exact", text: "proved" }] },
               },
             ],
           },
@@ -697,7 +725,13 @@ describe("runInstallProof", () => {
               {
                 kind: "typecheck",
                 project: "tsconfig.wrong.json",
-                expectation: { exitCode: 0, output: "src/team.mts: reported\n  detail\n" },
+                expectation: {
+                  exitCode: 0,
+                  output: [
+                    { kind: "exact", text: "src/team.mts: reported" },
+                    { kind: "exact", text: "  detail" },
+                  ],
+                },
               },
             ],
           },
@@ -822,6 +856,74 @@ describe("runInstallProof", () => {
         [
           {
             text: 'FAIL: audit check: expected exit 1 and output "verdict: fail\\n", got exit 0 and output "verdict: pass\\n"\n',
+          },
+        ],
+      ],
+      exits: [[{ code: 1 }]],
+    });
+  });
+
+  it("exits 1 naming each page the report links that the installed package does not hold", async () => {
+    const proofProcess = processPort();
+    const exists = vi
+      .fn<FileTextPort["exists"]>()
+      .mockReturnValueOnce("present")
+      .mockReturnValueOnce("absent");
+
+    await runInstallProof(
+      proofRequest({
+        process: proofProcess,
+        fileText: { ...fileTextPort(), exists },
+        commands: commandsReturning({
+          outcome: "exited",
+          exitCode: 0,
+          output:
+            "kept: Kept. Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept (node_modules/@hailstails/hone/rules/typescript/recipes/gone.md#kept)\n",
+        }),
+        proofCases: [
+          {
+            ...EXPECTING_PASS,
+            actions: [
+              {
+                kind: "check",
+                expectation: {
+                  exitCode: 0,
+                  output: [
+                    {
+                      kind: "page-prose",
+                      opens: "kept: ",
+                      closes:
+                        " Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept (node_modules/@hailstails/hone/rules/typescript/recipes/gone.md#kept)",
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+        ],
+      }),
+    );
+
+    expect(exists.mock.calls).toEqual([
+      [{ path: "/scratch/audit/node_modules/@hailstails/hone/rules/typescript/symptoms.md" }],
+      [{ path: "/scratch/audit/node_modules/@hailstails/hone/rules/typescript/recipes/gone.md" }],
+    ]);
+    expect(reportOf({ process: proofProcess })).toEqual({
+      writes: [
+        [{ text: "ok: audit installed package holds no TypeScript source to strip\n" }],
+        [
+          {
+            text: "ok: audit runs the package from node_modules/.pnpm/hone/node_modules/@hailstails/hone\n",
+          },
+        ],
+        [
+          {
+            text: "ok: audit resolves zod 4.4.3 beside the package, within each published range, where pnpm installed it\n",
+          },
+        ],
+        [
+          {
+            text: "FAIL: audit check: the report names pages the installed package does not hold: node_modules/@hailstails/hone/rules/typescript/recipes/gone.md\n",
           },
         ],
       ],

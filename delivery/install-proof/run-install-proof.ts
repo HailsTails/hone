@@ -14,12 +14,14 @@ import {
   consumerSettingsOf,
   installedVersionOf,
   judgedStep,
+  mapOutputToPackagePages,
   minimumReleaseAgeOf,
   packageManagerPinOf,
   packagedScriptsOf,
   packagedConsumerManifest,
   type ProofAction,
   type ProofCase,
+  type StepExpectation,
   type StepRun,
   toolchainPinsOf,
 } from "./install-proof-plan.ts";
@@ -167,6 +169,39 @@ const commandRun = (request: {
     directory: request.repo,
   });
 
+const judgedInstalledStep = (request: {
+  readonly context: ProofContext;
+  readonly repo: string;
+  readonly label: string;
+  readonly expectation: StepExpectation;
+  readonly run: StepRun;
+}): Result<null, string> => {
+  const judged = judgedStep({
+    label: request.label,
+    expectation: request.expectation,
+    run: request.run,
+  });
+  if (judged.outcome === "failed") {
+    return judged;
+  }
+  const missingPages = (
+    request.run.outcome === "exited" ? mapOutputToPackagePages({ output: request.run.output }) : []
+  ).filter(
+    (page) =>
+      request.context.fileText.exists({
+        path: request.context.path.join({ segments: [request.repo, page] }),
+      }) === "absent",
+  );
+  if (missingPages.length > 0) {
+    return {
+      outcome: "failed",
+      error: `FAIL: ${request.label}: the report names pages the installed package does not hold: ${missingPages.join(", ")}`,
+    };
+  }
+  request.context.process.writeOut({ text: `${judged.value}\n` });
+  return SUCCEEDED;
+};
+
 const installedCommand = (request: {
   readonly context: ProofContext;
   readonly repo: string;
@@ -174,18 +209,14 @@ const installedCommand = (request: {
   readonly script: CommandScript;
   readonly arguments: readonly string[];
   readonly action: Extract<ProofAction, { readonly kind: CommandScript }>;
-}): Result<null, string> => {
-  const judged = judgedStep({
+}): Result<null, string> =>
+  judgedInstalledStep({
+    context: request.context,
+    repo: request.repo,
     label: request.label,
     expectation: request.action.expectation,
     run: commandRun(request),
   });
-  if (judged.outcome === "failed") {
-    return judged;
-  }
-  request.context.process.writeOut({ text: `${judged.value}\n` });
-  return SUCCEEDED;
-};
 
 const withLineFeeds = (request: { readonly run: StepRun }): StepRun =>
   request.run.outcome === "exited"
@@ -197,8 +228,10 @@ const typeCheckedProject = (request: {
   readonly repo: string;
   readonly consumer: string;
   readonly action: Extract<ProofAction, { readonly kind: "typecheck" }>;
-}): Result<null, string> => {
-  const judged = judgedStep({
+}): Result<null, string> =>
+  judgedInstalledStep({
+    context: request.context,
+    repo: request.repo,
     label: `${request.consumer} tsc -p ${request.action.project}`,
     expectation: request.action.expectation,
     run: withLineFeeds({
@@ -209,20 +242,16 @@ const typeCheckedProject = (request: {
       }),
     }),
   });
-  if (judged.outcome === "failed") {
-    return judged;
-  }
-  request.context.process.writeOut({ text: `${judged.value}\n` });
-  return SUCCEEDED;
-};
 
 const packageLint = (request: {
   readonly context: ProofContext;
   readonly repo: string;
   readonly consumer: string;
   readonly action: Extract<ProofAction, { readonly kind: "lint" }>;
-}): Result<null, string> => {
-  const judged = judgedStep({
+}): Result<null, string> =>
+  judgedInstalledStep({
+    context: request.context,
+    repo: request.repo,
     label: `${request.consumer} lint in ${request.action.directory}`,
     expectation: request.action.expectation,
     run: withLineFeeds({
@@ -235,20 +264,16 @@ const packageLint = (request: {
       }),
     }),
   });
-  if (judged.outcome === "failed") {
-    return judged;
-  }
-  request.context.process.writeOut({ text: `${judged.value}\n` });
-  return SUCCEEDED;
-};
 
 const consumerScript = (request: {
   readonly context: ProofContext;
   readonly repo: string;
   readonly consumer: string;
   readonly action: Extract<ProofAction, { readonly kind: "run" }>;
-}): Result<null, string> => {
-  const judged = judgedStep({
+}): Result<null, string> =>
+  judgedInstalledStep({
+    context: request.context,
+    repo: request.repo,
     label: `${request.consumer} node ${request.action.script}`,
     expectation: request.action.expectation,
     run: withLineFeeds({
@@ -259,12 +284,6 @@ const consumerScript = (request: {
       }),
     }),
   });
-  if (judged.outcome === "failed") {
-    return judged;
-  }
-  request.context.process.writeOut({ text: `${judged.value}\n` });
-  return SUCCEEDED;
-};
 
 const readExactly = (request: {
   readonly context: ProofContext;
