@@ -3,7 +3,12 @@ import { describe, expect, it, vi } from "vitest";
 import type { InstallForm } from "../../../node/modules/install-layout.ts";
 import type { PackageLocationPort } from "../../../node/modules/package-location-port.ts";
 import {
+  createUnavailablePeer,
   loadedPeer,
+  loadPeer,
+  mapPeerFailureToRunnerFailure,
+  type PeerFailure,
+  type PeerState,
   supportedRange,
   type ToolchainRequirement,
   versionSupport,
@@ -269,5 +274,182 @@ describe("loadedPeer", () => {
       outcome: "failed",
       error: { peers: [{ found: "unloadable: no version export" }] },
     });
+  });
+});
+
+describe("loadPeer", () => {
+  it("sets the state as not installed when the package itself cannot be found", async () => {
+    const notInstalled: NodeJS.ErrnoException = new Error(
+      "Cannot find package 'eslint' imported from /repo/x.ts",
+    );
+    notInstalled.code = "ERR_MODULE_NOT_FOUND";
+    const request = {
+      requirement: TWO_MAJORS,
+      location: {
+        installRoot: "/repo/tools/hone",
+        installForm: "package" as const,
+        locate: () => ({ outcome: "ok" as const, value: "/repo/node_modules/eslint/lib/api.js" }),
+      },
+      load: vi.fn<() => Promise<{ readonly version: string }>>().mockRejectedValue(notInstalled),
+      versionOf: (peer: { readonly version: string }) => peer.version,
+    };
+
+    const loaded = await loadPeer(request);
+
+    expect(loaded).toEqual({
+      outcome: "failed",
+      error: { kind: "peer-unavailable", state: { kind: "not-installed" } },
+    });
+  });
+
+  it("sets the state as an unsupported version, holding the version found, when the installed version is outside the range", async () => {
+    const request = {
+      requirement: TWO_MAJORS,
+      location: {
+        installRoot: "/repo/tools/hone",
+        installForm: "package" as const,
+        locate: () => ({ outcome: "ok" as const, value: "/repo/node_modules/eslint/lib/api.js" }),
+      },
+      load: () => Promise.resolve({ version: "8.57.1" }),
+      versionOf: (peer: { readonly version: string }) => peer.version,
+    };
+
+    const loaded = await loadPeer(request);
+
+    expect(loaded).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "peer-unavailable",
+        state: { kind: "unsupported-version", version: "8.57.1" },
+      },
+    });
+  });
+
+  it("sets the state as unloadable, holding the loader's message, when loading throws anything but the package missing", async () => {
+    const dependencyMissing: NodeJS.ErrnoException = new Error(
+      "Cannot find package 'espree' imported from /repo/x.ts",
+    );
+    dependencyMissing.code = "ERR_MODULE_NOT_FOUND";
+    const request = {
+      requirement: TWO_MAJORS,
+      location: {
+        installRoot: "/repo/tools/hone",
+        installForm: "package" as const,
+        locate: () => ({ outcome: "ok" as const, value: "/repo/node_modules/eslint/lib/api.js" }),
+      },
+      load: vi
+        .fn<() => Promise<{ readonly version: string }>>()
+        .mockRejectedValue(dependencyMissing),
+      versionOf: (peer: { readonly version: string }) => peer.version,
+    };
+
+    const loaded = await loadPeer(request);
+
+    expect(loaded).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "peer-unavailable",
+        state: {
+          kind: "unloadable",
+          detail: "Cannot find package 'espree' imported from /repo/x.ts",
+        },
+      },
+    });
+  });
+
+  it("sets the state as unloadable, holding the URL and why, when the package cannot be located", async () => {
+    const request = {
+      requirement: TWO_MAJORS,
+      location: {
+        installRoot: "/repo/tools/hone",
+        installForm: "package" as const,
+        locate: () => ({
+          outcome: "failed" as const,
+          error: {
+            kind: "not-a-file-url" as const,
+            url: "node:eslint",
+            detail: "the text is not a file: URL",
+          },
+        }),
+      },
+      load: () => Promise.resolve({ version: "10.11.0" }),
+      versionOf: (peer: { readonly version: string }) => peer.version,
+    };
+
+    const loaded = await loadPeer(request);
+
+    expect(loaded).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "peer-unavailable",
+        state: { kind: "unloadable", detail: "node:eslint (the text is not a file: URL)" },
+      },
+    });
+  });
+});
+
+describe("createUnavailablePeer", () => {
+  it("prints each state as the found text the report reads", () => {
+    const states: readonly PeerState[] = [
+      { kind: "not-installed" },
+      { kind: "unsupported-version", version: "8.57.1" },
+      { kind: "unloadable", detail: "no version export" },
+    ];
+
+    const peers = states.map((state) => createUnavailablePeer({ requirement: TWO_MAJORS, state }));
+
+    expect(peers).toEqual([
+      {
+        packageName: "eslint",
+        peer: "optional",
+        supported: "^9.28.0 || ^10.0.0",
+        found: "not installed",
+      },
+      { packageName: "eslint", peer: "optional", supported: "^9.28.0 || ^10.0.0", found: "8.57.1" },
+      {
+        packageName: "eslint",
+        peer: "optional",
+        supported: "^9.28.0 || ^10.0.0",
+        found: "unloadable: no version export",
+      },
+    ]);
+  });
+});
+
+describe("mapPeerFailureToRunnerFailure", () => {
+  it("maps an unavailable peer to a toolchain-unavailable failure and passes a shadowed peer through", () => {
+    const failures: readonly PeerFailure[] = [
+      { kind: "peer-unavailable", state: { kind: "not-installed" } },
+      {
+        kind: "toolchain-shadowed",
+        packageName: "eslint",
+        location: "/repo/tools/hone/node_modules/eslint/lib/api.js",
+        installRoot: "/repo/tools/hone",
+      },
+    ];
+
+    const mapped = failures.map((failure) =>
+      mapPeerFailureToRunnerFailure({ requirement: TWO_MAJORS, failure }),
+    );
+
+    expect(mapped).toEqual([
+      {
+        kind: "toolchain-unavailable",
+        peers: [
+          {
+            packageName: "eslint",
+            peer: "optional",
+            supported: "^9.28.0 || ^10.0.0",
+            found: "not installed",
+          },
+        ],
+      },
+      {
+        kind: "toolchain-shadowed",
+        packageName: "eslint",
+        location: "/repo/tools/hone/node_modules/eslint/lib/api.js",
+        installRoot: "/repo/tools/hone",
+      },
+    ]);
   });
 });

@@ -3,7 +3,13 @@ import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.
 import type { PackageLocationPort } from "../../../../node/modules/package-location-port.ts";
 import type { ReusedRuleSource } from "../../../protocol/plugin-settings/eslint-piece-settings-types.ts";
 import { TYPESCRIPT_ESLINT_PLUGIN_REQUIREMENT } from "../../../protocol/toolchain/eslint-peer-requirements.ts";
-import { loadedPeer } from "../../../protocol/toolchain/toolchain-requirement.ts";
+import {
+  createUnavailablePeer,
+  loadPeer,
+  mapPeerFailureToRunnerFailure,
+  type PeerFailure,
+  type PeerState,
+} from "../../../protocol/toolchain/toolchain-requirement.ts";
 import type { ReusedRulePort } from "../pieces/reused-rule-port.ts";
 import type {
   ReusedRuleSources,
@@ -38,20 +44,50 @@ const createReadState = (request: {
   readonly rules: Readonly<Record<string, unknown>>;
 }): ReusedRuleSourceState => ({ state: "read", rules: new Map(Object.entries(request.rules)) });
 
+type PeerStateReach = "source-unavailable" | "run-failed";
+
+const PEER_STATE_REACH: Readonly<Record<PeerState["kind"], PeerStateReach>> = {
+  "not-installed": "source-unavailable",
+  "unsupported-version": "source-unavailable",
+  unloadable: "run-failed",
+};
+
+const mapPeerFailureToSourceState = (
+  failure: PeerFailure,
+): Result<ReusedRuleSourceState, RunnerFailure> =>
+  failure.kind === "peer-unavailable" &&
+  PEER_STATE_REACH[failure.state.kind] === "source-unavailable"
+    ? {
+        outcome: "ok",
+        value: {
+          state: "unavailable",
+          peers: [
+            createUnavailablePeer({
+              requirement: TYPESCRIPT_ESLINT_PLUGIN_REQUIREMENT,
+              state: failure.state,
+            }),
+          ],
+        },
+      }
+    : {
+        outcome: "failed",
+        error: mapPeerFailureToRunnerFailure({
+          requirement: TYPESCRIPT_ESLINT_PLUGIN_REQUIREMENT,
+          failure,
+        }),
+      };
+
 const readTypescriptEslintState = (request: SourceRead): StateRead =>
-  loadedPeer({
+  loadPeer({
     requirement: TYPESCRIPT_ESLINT_PLUGIN_REQUIREMENT,
     location: request.location,
     load: request.typescriptEslintPlugin,
     versionOf: (plugin) => plugin.default.meta.version,
-  }).then((loaded): Result<ReusedRuleSourceState, RunnerFailure> => {
-    if (loaded.outcome === "ok") {
-      return { outcome: "ok", value: createReadState({ rules: loaded.value.default.rules }) };
-    }
-    return loaded.error.kind === "toolchain-unavailable"
-      ? { outcome: "ok", value: { state: "unavailable", peers: loaded.error.peers } }
-      : loaded;
-  });
+  }).then((loaded) =>
+    loaded.outcome === "ok"
+      ? { outcome: "ok", value: createReadState({ rules: loaded.value.default.rules }) }
+      : mapPeerFailureToSourceState(loaded.error),
+  );
 
 const SOURCE_READERS: Readonly<Record<ReusedRuleSource, (request: SourceRead) => StateRead>> = {
   eslint: (request) =>

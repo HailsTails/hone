@@ -117,6 +117,112 @@ describe("readReusedRuleSources", () => {
     });
   });
 
+  it("names the plugin as unavailable, found not installed, when the plugin's own package cannot be found", async () => {
+    const notInstalled: NodeJS.ErrnoException = new Error(
+      "Cannot find package '@typescript-eslint/eslint-plugin' imported from /repo/x.ts",
+    );
+    notInstalled.code = "ERR_MODULE_NOT_FOUND";
+
+    const read = await readReusedRuleSources({
+      location: {
+        installRoot: INSTALL_ROOT,
+        installForm: "package",
+        locate: () => ({ outcome: "ok", value: "/repo/node_modules/plugin/index.js" }),
+      },
+      eslintRules: ESLINT_RULES,
+      typescriptEslintPlugin: vi
+        .fn<ReusedRuleModules["typescriptEslintPlugin"]>()
+        .mockRejectedValue(notInstalled),
+      sources: ["typescript-eslint"],
+    });
+
+    expect(read).toEqual({
+      outcome: "ok",
+      value: {
+        states: {
+          eslint: { state: "unread" },
+          "typescript-eslint": {
+            state: "unavailable",
+            peers: [
+              {
+                packageName: "@typescript-eslint/eslint-plugin",
+                peer: "optional",
+                supported: "^8.73.0",
+                found: "not installed",
+              },
+            ],
+          },
+        },
+        rules: { read: expect.any(Function) },
+      },
+    });
+  });
+
+  it("fails the whole run as toolchain-unavailable when the plugin is installed but cannot be loaded", async () => {
+    const read = await readReusedRuleSources({
+      location: {
+        installRoot: INSTALL_ROOT,
+        installForm: "package",
+        locate: () => ({ outcome: "ok", value: "/repo/node_modules/plugin/index.js" }),
+      },
+      eslintRules: ESLINT_RULES,
+      typescriptEslintPlugin: vi
+        .fn<ReusedRuleModules["typescriptEslintPlugin"]>()
+        .mockRejectedValue(new Error("Unexpected token 'export'")),
+      sources: ["typescript-eslint"],
+    });
+
+    expect(read).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "toolchain-unavailable",
+        peers: [
+          {
+            packageName: "@typescript-eslint/eslint-plugin",
+            peer: "optional",
+            supported: "^8.73.0",
+            found: "unloadable: Unexpected token 'export'",
+          },
+        ],
+      },
+    });
+  });
+
+  it("fails the whole run as toolchain-unavailable when the plugin cannot be located", async () => {
+    const read = await readReusedRuleSources({
+      location: {
+        installRoot: INSTALL_ROOT,
+        installForm: "package",
+        locate: () => ({
+          outcome: "failed",
+          error: {
+            kind: "not-a-file-url",
+            url: "node:plugin",
+            detail: "the text is not a file: URL",
+          },
+        }),
+      },
+      eslintRules: ESLINT_RULES,
+      typescriptEslintPlugin: vi.fn<ReusedRuleModules["typescriptEslintPlugin"]>(),
+      sources: ["typescript-eslint"],
+    });
+
+    expect(read).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "toolchain-unavailable",
+        peers: [
+          {
+            packageName: "@typescript-eslint/eslint-plugin",
+            peer: "optional",
+            supported: "^8.73.0",
+            found: "unloadable: node:plugin (the text is not a file: URL)",
+          },
+        ],
+      },
+    });
+  });
+
   it("fails as toolchain-shadowed when the plugin resolves from inside the core install", async () => {
     const read = await readReusedRuleSources({
       location: {
