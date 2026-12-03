@@ -92,15 +92,18 @@ const mapIndexToAccessor =
 const mapNamedBanToKey = (address: NamedBanAddress): string =>
   ownedNameText({ ruleSet: address.ruleSet, name: address.outsideDependency.toLowerCase() });
 
+const mapCataloguesToOwnedContents = <Content>(request: {
+  readonly catalogues: readonly RuleSetContent[];
+  readonly contents: (catalogue: RuleSetContent["catalogue"]) => readonly Content[];
+}): readonly { readonly ruleSet: RuleSetIdentity; readonly content: Content }[] =>
+  request.catalogues.flatMap(({ ruleSet, catalogue }) =>
+    request.contents(catalogue).map((content) => ({ ruleSet, content })),
+  );
+
 export const createRuleContent = (request: {
   readonly catalogues: readonly RuleSetContent[];
 }): RuleContent => {
-  const owned = <Content>(
-    contents: (catalogue: RuleSetContent["catalogue"]) => readonly Content[],
-  ) =>
-    request.catalogues.flatMap(({ ruleSet, catalogue }) =>
-      contents(catalogue).map((content) => ({ ruleSet, content })),
-    );
+  const { catalogues } = request;
   return {
     symptoms: createIndex({
       contents: request.catalogues.flatMap(({ catalogue }) => catalogue.symptoms),
@@ -124,17 +127,19 @@ export const createRuleContent = (request: {
     }),
     case: mapIndexToAccessor({
       index: new Map(
-        owned(({ cases }) => cases).map(({ ruleSet, content }): readonly [string, Case] => [
-          ownedNameText({ ruleSet, name: content.name }),
-          content,
-        ]),
+        mapCataloguesToOwnedContents({ catalogues, contents: ({ cases }) => cases }).map(
+          ({ ruleSet, content }): readonly [string, Case] => [
+            ownedNameText({ ruleSet, name: content.name }),
+            content,
+          ],
+        ),
       ),
       address: (owning: OwnedName) => ownedNameText(owning),
       miss: (owning): CaseUnheld => ({ kind: "case-unheld", case: owning }),
     }),
     namedBan: mapIndexToAccessor({
       index: new Map(
-        owned(({ namedBans }) => namedBans).map(
+        mapCataloguesToOwnedContents({ catalogues, contents: ({ namedBans }) => namedBans }).map(
           ({ ruleSet, content }): readonly [string, NamedBan] => [
             mapNamedBanToKey({ ruleSet, outsideDependency: content.outsideDependency }),
             content,

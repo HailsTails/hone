@@ -56,16 +56,16 @@ export const findingSiteOf = (request: {
 export const locateRenderedFinding = (request: {
   readonly finding: CheckedAddress;
   readonly engines: CheckEngines;
-}): { readonly site: CheckSite; readonly page: Result<Check, ObservedCheckMiss> } => {
+}): { readonly site: CheckSite; readonly check: Result<Check, ObservedCheckMiss> } => {
   const { finding } = request;
-  const page = request.engines.checkOnEngine({
+  const check = request.engines.checkOnEngine({
     ruleSet: finding.ruleSet,
     check: finding.check,
     engine: finding.mechanism,
   });
   const resolved: ResolvedCheck =
-    page.outcome === "ok" ? { resolved: "check", check: page.value } : { resolved: "none" };
-  return { site: createCheckSite({ resolved, observation: finding }), page };
+    check.outcome === "ok" ? { resolved: "check", check: check.value } : { resolved: "none" };
+  return { site: createCheckSite({ resolved, observation: finding }), check };
 };
 
 export const locateNativeException = (request: {

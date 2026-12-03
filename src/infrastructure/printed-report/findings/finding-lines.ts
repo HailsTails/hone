@@ -88,23 +88,23 @@ const mapExamplesToText = (request: {
 
 const fixNote = (
   request: CatalogueRequest & {
-    readonly page: Result<Check, ObservedCheckMiss>;
+    readonly check: Result<Check, ObservedCheckMiss>;
     readonly showPage: ShownPathOf;
     readonly finding: CheckFinding;
   },
 ): string => {
   const {
-    page,
+    check,
     catalogue,
     finding: { remedy },
   } = request;
-  if (page.outcome === "failed" || remedy === undefined) return "";
+  if (check.outcome === "failed" || remedy === undefined) return "";
   const examples = listExamplesOfForm({
     recipes: catalogue.recipes,
-    check: page.value,
+    check: check.value,
     form: remedy.form,
   });
-  return ` form: ${remedy.form} (${request.showPage({ target: page.value.page })}#${remedy.form}) fix: ${onOneLine({ text: remedy.fix })}${mapExamplesToText({ examples, showPage: request.showPage })}`;
+  return ` form: ${remedy.form} (${request.showPage({ target: check.value.page })}#${remedy.form}) fix: ${onOneLine({ text: remedy.fix })}${mapExamplesToText({ examples, showPage: request.showPage })}`;
 };
 
 export const findingLine = (
@@ -115,11 +115,11 @@ export const findingLine = (
     readonly content: NotedContent;
   },
 ): string => {
-  const { page, site } = locateRenderedFinding({
+  const { check, site } = locateRenderedFinding({
     finding: request.finding,
     engines: request.content,
   });
-  return `${locatedText({ site, finding: request.finding })}${symptomNote({ ...request, site })}${fixNote({ ...request, page })}`;
+  return `${locatedText({ site, finding: request.finding })}${symptomNote({ ...request, site })}${fixNote({ ...request, check })}`;
 };
 
 export const answeredLine = (
@@ -130,9 +130,9 @@ export const answeredLine = (
   },
 ): string => {
   const { finding, by } = request.answered;
-  const { page, site } = locateRenderedFinding({ finding, engines: request.content });
+  const { check, site } = locateRenderedFinding({ finding, engines: request.content });
   const owedFix = by.some((placed) => placed.record.kind === "debt")
-    ? fixNote({ ...request, page, finding })
+    ? fixNote({ ...request, check, finding })
     : "";
   return `${locatedText({ site, finding })}${owedFix}${referencesText({ lead: "answered by", records: by })}`;
 };

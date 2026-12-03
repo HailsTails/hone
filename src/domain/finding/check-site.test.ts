@@ -617,7 +617,7 @@ describe("locateRenderedFinding", () => {
           address: { name: "loops", symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } },
           mechanism: "walker",
         },
-        page: {
+        check: {
           outcome: "ok",
           value: {
             name: "loops",
@@ -631,7 +631,7 @@ describe("locateRenderedFinding", () => {
       },
       {
         site: { sited: "unchecked-check", address: "loop-keyword#loops", mechanism: "eslint" },
-        page: {
+        check: {
           outcome: "failed",
           error: {
             kind: "engine-unbound",
