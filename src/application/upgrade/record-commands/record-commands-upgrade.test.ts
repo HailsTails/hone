@@ -131,7 +131,7 @@ describe("runRecordCommands", () => {
     });
   });
 
-  it("applies the files a step writes, hands them to every later step, and keeps what the step did", async () => {
+  it("applies the files a record command writes, hands them to every later record command, and keeps what it did", async () => {
     const debtFile = repoPathOf("hone-records/debt/loop-keyword.json");
     const debtPath = absoluteRootOf("/repo/hone-records/debt/loop-keyword.json");
     const recorded = {
@@ -188,7 +188,7 @@ describe("runRecordCommands", () => {
     });
   });
 
-  it("stops at a prune-debt that finds the projection stale, runs no later step, and undoes what was written", async () => {
+  it("stops at a prune-debt that finds the projection stale, runs no later record command, and undoes what was written", async () => {
     const stale = {
       kind: "run-failed",
       failure: {
@@ -253,7 +253,7 @@ describe("runRecordCommands", () => {
     });
   });
 
-  it("names a command that throws as the step's failed run", async () => {
+  it("names a record command that throws as its failed run", async () => {
     const nothing = { write: [], remove: [] };
     const commands: RecordCommands = {
       project: vi
@@ -331,7 +331,7 @@ describe("runRecordCommands", () => {
     expect(apply).not.toHaveBeenCalled();
   });
 
-  it("undoes what was written, the step's attempt included, when applying a step's files stops", async () => {
+  it("undoes what was written, the record command's attempt included, when applying its files stops", async () => {
     const debtPath = absoluteRootOf("/repo/hone-records/debt/loop-keyword.json");
     const commands = commandsWith({
       project: vi
