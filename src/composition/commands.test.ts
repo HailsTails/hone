@@ -1303,6 +1303,40 @@ describe("versionTwoPruneDebtCommandOf", () => {
     );
   });
 
+  it("removes each exclude entry that matches no tracked file from the settings file, printing each entry removed", async () => {
+    const stages = stagesGiving({
+      tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
+        outcome: "ok",
+        value: {
+          tree: { tracked: [FILE_A], declaredConfigRoots: [] },
+          unmatchedExcludes: [repoPathOf("dist")],
+        },
+      }),
+    });
+
+    const ran = await ranWith({
+      handler: versionTwoPruneDebtCommandOf,
+      arguments: ["--repo", "/repo"],
+      stages,
+      held: recordsFolderPorts({
+        exists: "absent",
+        folders: [],
+        files: [],
+        text: '{ "version": 2, "exclude": ["dist", "src/vendored"] }',
+      }),
+    });
+
+    expect({ writes: ran.writes, exits: ran.exits, written: ran.written }).toEqual({
+      writes: [
+        [{ text: "hone.config.json exclude dist removed: stale, it matches no tracked file\n" }],
+      ],
+      exits: [[{ code: 0 }]],
+      written: [
+        [{ path: "/repo/hone.config.json", text: '{ "version": 2, "exclude": ["src/vendored"] }' }],
+      ],
+    });
+  });
+
   it("prints the load failure line and exits 2 when a stage fails", async () => {
     const stages = stagesGiving({
       records: vi
