@@ -7,11 +7,7 @@ import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../domain/rule-set/discipline-id-of.ts";
 import { readBoundCatalogue } from "../infrastructure/content-files/symptom-catalogues/bound-catalogue.ts";
-import { runSettingsOf } from "../infrastructure/disciplines-file/selection-file.ts";
-import {
-  readSelectionFile,
-  selectionFilePathOf,
-} from "../infrastructure/disciplines-file/selection-reader.ts";
+import { readRunSettings } from "../infrastructure/disciplines-file/run-settings-reader.ts";
 import { runnerModuleAt } from "../infrastructure/engines/protocol/runner-module/runner-module-at.ts";
 import { createSettingsSources } from "../infrastructure/hone-config-file/settings-sources.ts";
 import { statedAuthorisedLocationWireSchema } from "../infrastructure/hone-records-folder/records-wire.ts";
@@ -669,12 +665,10 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
   it("version 1 gives its run settings", () => {
     const beforeRoot = path.resolve({ path: BEFORE_ROOT });
     assert(beforeRoot.outcome === "ok", "the version 1 root resolves");
-    const file = readSelectionFile({
-      fileText,
-      path: selectionFilePathOf({ path, repoRoot: beforeRoot.value }),
+    expect(readRunSettings({ fileText, path, repoRoot: beforeRoot.value })).toEqual({
+      outcome: "ok",
+      value: RUN_SETTINGS,
     });
-    assert(file.outcome === "ok", "the version 1 file loads");
-    expect(runSettingsOf({ file: file.value })).toEqual(RUN_SETTINGS);
   });
 
   it("version 2 gives the same run settings", () => {

@@ -117,7 +117,7 @@ describe("createCachedRuleSetFiles", () => {
     expect(piece).toHaveBeenCalledTimes(2);
   });
 
-  it("asks the rule set files for checks and runners every time", () => {
+  it("asks the rule set files for runners every time", () => {
     const runner = vi
       .fn<RuleSetFiles["runner"]>()
       .mockReturnValueOnce("present")
@@ -134,5 +134,36 @@ describe("createCachedRuleSetFiles", () => {
     const runners = [files.runner(request), files.runner(request)];
 
     expect(runners).toEqual(["present", "absent"]);
+  });
+
+  it("asks the rule set files for checks every time", () => {
+    const checks = vi
+      .fn<RuleSetFiles["checks"]>()
+      .mockReturnValueOnce({ outcome: "ok", value: [] })
+      .mockReturnValueOnce({
+        outcome: "failed",
+        error: { kind: "file-unreadable", path: "/install/names.json", detail: "EACCES" },
+      });
+    const files = createCachedRuleSetFiles({
+      ruleSetFiles: { discipline: vi.fn(), piece: vi.fn(), checks, runner: vi.fn() },
+    });
+    const request: Parameters<RuleSetFiles["checks"]>[0] = {
+      installRoot: absoluteRootOf("/install"),
+      clause: {
+        ruleSet: "hone",
+        discipline: disciplineIdOf("CD-14"),
+        clause: clauseIdOf("class-syntax"),
+      },
+    };
+
+    const read = [files.checks(request), files.checks(request)];
+
+    expect(read).toEqual([
+      { outcome: "ok", value: [] },
+      {
+        outcome: "failed",
+        error: { kind: "file-unreadable", path: "/install/names.json", detail: "EACCES" },
+      },
+    ]);
   });
 });
