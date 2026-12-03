@@ -93,12 +93,6 @@ const VERSION_ONE_CAUSAL_WHY_CHAIN: VersionOneWhyChain = {
   owner: "capture 01a0b421",
 };
 
-type EslintFakeParts = {
-  readonly query: QueryInstance;
-  readonly lintFiles: GovernanceInstance["lintFiles"];
-  readonly lintSourceCases: EslintPort["lintSourceCases"];
-};
-
 const REPO_ROOT = absoluteRootOf("/repo");
 const INSTALL_ROOT = absoluteRootOf("/repo/node_modules/@hailstails/hone");
 const PIECE_ROOT = "/repo/node_modules/@hailstails/hone/mechanisms/eslint/CD-14";
@@ -474,52 +468,47 @@ const HIT_IN_A = {
   snippet: "class A {}",
 };
 
-const eslintOver = (overrides: Partial<EslintFakeParts>): EslintPort => {
-  const parts: EslintFakeParts = {
-    query: IN_EFFECT_QUERY,
-    lintFiles: CLEAN_LINT,
-    lintSourceCases: vi
-      .fn<EslintPort["lintSourceCases"]>()
-      .mockResolvedValue({ outcome: "ok", value: [] }),
-    ...overrides,
-  };
-  return {
-    boundary: SILENT_BOUNDARY,
-    createQueryInstance: vi.fn<EslintPort["createQueryInstance"]>().mockReturnValue(parts.query),
-    ignoredByConfig: vi.fn<EslintPort["ignoredByConfig"]>(),
-    ignoredByPatterns: vi.fn<EslintPort["ignoredByPatterns"]>(),
-    createGovernanceInstance: vi.fn<EslintPort["createGovernanceInstance"]>().mockReturnValue({
-      lintFiles: parts.lintFiles,
-    }),
-    lintSourceCases: parts.lintSourceCases,
-  };
-};
+const eslintOver = ({
+  query = IN_EFFECT_QUERY,
+  lintFiles = CLEAN_LINT,
+  lintSourceCases = vi
+    .fn<EslintPort["lintSourceCases"]>()
+    .mockResolvedValue({ outcome: "ok", value: [] }),
+}: {
+  readonly query?: QueryInstance;
+  readonly lintFiles?: GovernanceInstance["lintFiles"];
+  readonly lintSourceCases?: EslintPort["lintSourceCases"];
+}): EslintPort => ({
+  boundary: SILENT_BOUNDARY,
+  createQueryInstance: vi.fn<EslintPort["createQueryInstance"]>().mockReturnValue(query),
+  ignoredByConfig: vi.fn<EslintPort["ignoredByConfig"]>(),
+  ignoredByPatterns: vi.fn<EslintPort["ignoredByPatterns"]>(),
+  createGovernanceInstance: vi.fn<EslintPort["createGovernanceInstance"]>().mockReturnValue({
+    lintFiles,
+  }),
+  lintSourceCases,
+});
 
-type RunnerParts = {
-  readonly repository: EslintRepository;
-  readonly coreInstall: EslintRunnerPorts["coreInstall"];
-  readonly modules: ModuleLoaderPort;
-  readonly path: EslintRunnerPorts["path"];
-  readonly eslint: EslintPort;
-};
-
-const runnerOver = (overrides: Partial<RunnerParts>) => {
-  const parts: RunnerParts = {
-    repository: repositoryHolding({}),
-    coreInstall: SOURCE_INSTALL,
-    modules: modulesOver(PLUGIN_MODULES),
-    path: createPathPort({ flavour: "posix", workingDirectory: () => "/elsewhere" }),
-    eslint: eslintOver({}),
-    ...overrides,
-  };
-  return eslintRunnerOver({
-    repositoryAt: () => parts.repository,
-    coreInstall: parts.coreInstall,
-    modules: parts.modules,
-    path: parts.path,
-    eslint: parts.eslint,
+const runnerOver = ({
+  repository = repositoryHolding({}),
+  coreInstall = SOURCE_INSTALL,
+  modules = modulesOver(PLUGIN_MODULES),
+  path = createPathPort({ flavour: "posix", workingDirectory: () => "/elsewhere" }),
+  eslint = eslintOver({}),
+}: {
+  readonly repository?: EslintRepository;
+  readonly coreInstall?: EslintRunnerPorts["coreInstall"];
+  readonly modules?: ModuleLoaderPort;
+  readonly path?: EslintRunnerPorts["path"];
+  readonly eslint?: EslintPort;
+}) =>
+  eslintRunnerOver({
+    repositoryAt: () => repository,
+    coreInstall,
+    modules,
+    path,
+    eslint,
   });
-};
 
 const runRequest = (request: {
   readonly clauses: readonly RunnerClause[];
@@ -677,25 +666,53 @@ describe("the governance run, step 1: selected pieces", () => {
     });
   });
 
-  it("is piece-invalid when two pieces map one plugin namespace to different plugin modules", async () => {
-    await expect(
-      runnerOver({}).run(
-        runRequest({
-          clauses: [
-            CLASS_CLAUSE,
-            {
-              ...LOOPS_CLAUSE,
-              settings: {
-                pluginNamespace: "hone",
-                pluginModule: "loops/loops.eslint-plugin.ts",
-                rule: "no-for-of",
-              },
+  it("runs two pieces whose rules share one plugin namespace from different modules", async () => {
+    const run = runnerOver({}).run(
+      runRequest({
+        clauses: [
+          CLASS_CLAUSE,
+          {
+            ...LOOPS_CLAUSE,
+            settings: {
+              pluginNamespace: "hone",
+              pluginModule: "loops/loops.eslint-plugin.ts",
+              rule: "no-for-of",
             },
-          ],
-          records: [],
-        }),
-      ),
-    ).resolves.toMatchObject({ outcome: "failed", error: { kind: "piece-invalid" } });
+          },
+        ],
+        records: [],
+      }),
+    );
+
+    await expect(run).resolves.toMatchObject({ outcome: "ok" });
+  });
+
+  it("is piece-invalid naming a rule two pieces select", async () => {
+    const run = runnerOver({}).run(
+      runRequest({
+        clauses: [
+          CLASS_CLAUSE,
+          {
+            ...LOOPS_CLAUSE,
+            settings: {
+              pluginNamespace: "hone",
+              pluginModule: "loops/loops.eslint-plugin.ts",
+              rule: "no-class-authoring",
+            },
+          },
+        ],
+        records: [],
+      }),
+    );
+
+    await expect(run).resolves.toEqual({
+      outcome: "failed",
+      error: {
+        kind: "piece-invalid",
+        pieceRoot: LOOPS_PIECE_ROOT,
+        detail: "the rule hone/no-class-authoring is already selected from another piece",
+      },
+    });
   });
 
   it("is piece-invalid naming the piece root when the plugin module cannot be loaded", async () => {

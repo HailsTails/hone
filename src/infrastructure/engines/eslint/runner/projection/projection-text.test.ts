@@ -66,14 +66,15 @@ const audit = "walker" as const;
 
 const cd14Piece: ProjectedPiece = {
   pluginNamespace: "hone",
-  pluginImport:
+  pluginImports: [
     "./node_modules/@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts",
+  ],
   clauses: [{ address: classSyntax, ruleId: "hone/no-class-authoring", options: [] }],
 };
 
 const probePiece: ProjectedPiece = {
   pluginNamespace: "custom-lint",
-  pluginImport: "../team-rules/mechanisms/eslint/PD-1/plugin.ts",
+  pluginImports: ["../team-rules/mechanisms/eslint/PD-1/plugin.ts"],
   clauses: [{ address: noTmpFiles, ruleId: "custom-lint/no-tmp-files", options: [] }],
 };
 
@@ -322,6 +323,28 @@ describe("projectionText", () => {
         records: [],
       }),
     ).toBe(enablingWithOptionsProjection);
+  });
+
+  it("gives a namespace drawn from two modules one plugin holding the rules of both", () => {
+    const piece: ProjectedPiece = {
+      ...cd14Piece,
+      pluginImports: ["./tools/class.ts", "./tools/loops.ts"],
+    };
+
+    const projection = projectionText({ selectedPieces: [piece], records: [] });
+
+    expect(projection).toBe(`import piece0_0 from "./tools/class.ts";
+import piece0_1 from "./tools/loops.ts";
+
+export default [
+  {
+    name: "hone-core/piece/hone",
+    files: ["**/*.{ts,tsx,mts,cts}"],
+    plugins: { "hone": { rules: { ...piece0_0.rules, ...piece0_1.rules } } },
+    rules: { "hone/no-class-authoring": "error" },
+  },
+];
+`);
   });
 
   it("emits a file carve-out block whether or not the carve-out is forfeited, since the projection takes no touched set", () => {

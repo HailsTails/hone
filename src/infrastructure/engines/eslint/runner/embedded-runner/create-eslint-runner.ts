@@ -82,6 +82,12 @@ import type { SelectedRule } from "../native-exceptions/package-script-scanner.t
 import { scriptOptionJudge } from "../native-exceptions/script-option-effect.ts";
 import { readLegacyEslintCheckOptions } from "../pieces/check-options.ts";
 import type { LoadedEslintPlugin } from "../pieces/eslint-plugin-schema.ts";
+import { mergeNamespacePlugins } from "../pieces/namespace-plugin.ts";
+import {
+  findRepeatedRule,
+  mapRulesToNamespaceSources,
+  type NamespacedRule,
+} from "../pieces/namespace-sources.ts";
 import { type CoreInstall, coreInstallOf } from "../projection/core-install.ts";
 import { projectionHolding } from "../projection/projection-holding.ts";
 import { projectionStateAt } from "../projection/projection-states.ts";
@@ -164,24 +170,14 @@ const importableConfiguredClause = (request: {
   });
 };
 
-const clashOf = (request: {
-  readonly earlier: ConfiguredClause;
-  readonly entry: ConfiguredClause;
-}): "clashing" | "distinct" =>
-  request.earlier.ruleId === request.entry.ruleId ||
-  (request.earlier.settings.pluginNamespace === request.entry.settings.pluginNamespace &&
-    request.earlier.modulePath !== request.entry.modulePath)
-    ? "clashing"
-    : "distinct";
-
-const clashingClause = (request: {
-  readonly configured: readonly ConfiguredClause[];
-}): ConfiguredClause | undefined =>
-  request.configured.find((entry, index) =>
-    request.configured
-      .slice(0, index)
-      .some((earlier) => clashOf({ earlier, entry }) === "clashing"),
-  );
+const mapSelectedToNamespacedRules = <Entry extends ConfiguredClause>(request: {
+  readonly selected: readonly Entry[];
+}): readonly NamespacedRule<Entry>[] =>
+  request.selected.map((entry) => ({
+    namespace: entry.settings.pluginNamespace,
+    ruleId: entry.ruleId,
+    source: entry,
+  }));
 
 const configuredSelection = (request: {
   readonly clauses: readonly RunnerClause[];
@@ -198,14 +194,13 @@ const configuredSelection = (request: {
   if (configured.outcome === "failed") {
     return configured;
   }
-  const clashing = clashingClause({ configured: configured.value });
-  if (clashing !== undefined) {
-    return pieceInvalid({
-      pieceRoot: clashing.clause.pieceRoot,
-      detail: `the rule ${clashing.ruleId} or its plugin namespace ${clashing.settings.pluginNamespace} is already selected from another piece`,
-    });
-  }
-  return configured;
+  const repeated = findRepeatedRule(mapSelectedToNamespacedRules({ selected: configured.value }));
+  return repeated === undefined
+    ? configured
+    : pieceInvalid({
+        pieceRoot: repeated.source.clause.pieceRoot,
+        detail: `the rule ${repeated.ruleId} is already selected from another piece`,
+      });
 };
 
 const parsedPlugin = (request: {
@@ -508,7 +503,13 @@ const pluginsByNamespace = (request: {
   readonly selected: readonly SelectedClause[];
 }): Readonly<Record<string, LoadedEslintPlugin>> =>
   Object.fromEntries(
-    request.selected.map((entry) => [entry.settings.pluginNamespace, entry.plugin]),
+    mapRulesToNamespaceSources({
+      rules: mapSelectedToNamespacedRules({ selected: request.selected }),
+      mapSourceToKey: ({ modulePath }) => modulePath,
+    }).map(({ namespace, sources }) => [
+      namespace,
+      mergeNamespacePlugins({ plugins: sources.map(({ plugin }) => plugin) }),
+    ]),
   );
 
 const selectedRulesOf = (request: {
