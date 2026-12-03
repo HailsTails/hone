@@ -375,8 +375,8 @@ describe("restoredAfterRefusal", () => {
       detail: "EPERM",
     } satisfies Unrestored;
     const refusal = {
-      kind: "smoothing-failed",
-      step: "prune-debt",
+      kind: "record-command-failed",
+      command: "prune-debt",
       failure: { kind: "run-failed", failure: { kind: "config-absent", repo: "/repo" } },
       unrestored: [earlier],
       removedByVersionOne: [],

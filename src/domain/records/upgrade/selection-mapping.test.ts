@@ -4,7 +4,7 @@ import type { Check } from "../../language-layer/symptom-catalogue.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
 import { clauseIdOf } from "../../rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../rule-set/discipline-id-of.ts";
-import { mapSelectionToVersionTwo, readConfinedPackages } from "./selection-mapping.ts";
+import { mapSelectionToVersionTwo, mapSelectionToConfinedPackages } from "./selection-mapping.ts";
 
 describe("mapSelectionToVersionTwo", () => {
   it("maps a version 1 selection to its version 2 settings", () => {
@@ -105,7 +105,7 @@ describe("mapSelectionToVersionTwo", () => {
   });
 });
 
-describe("readConfinedPackages", () => {
+describe("mapSelectionToConfinedPackages", () => {
   it("lists the packages a selection confines, leaving the clause's edition pin aside", () => {
     const importBoundaries = {
       ruleSet: TOOL_RULE_SET,
@@ -113,7 +113,7 @@ describe("readConfinedPackages", () => {
       clause: clauseIdOf("import-boundaries"),
     };
 
-    const confined = readConfinedPackages({
+    const confined = mapSelectionToConfinedPackages({
       selection: {
         version: 1,
         ruleSets: [],
@@ -138,7 +138,7 @@ describe("readConfinedPackages", () => {
       clause: clauseIdOf("loops"),
     };
 
-    const confined = readConfinedPackages({
+    const confined = mapSelectionToConfinedPackages({
       selection: {
         version: 1,
         ruleSets: [],
@@ -173,7 +173,7 @@ describe("readConfinedPackages", () => {
       clause: clauseIdOf("names"),
     };
 
-    const confined = readConfinedPackages({
+    const confined = mapSelectionToConfinedPackages({
       selection: {
         version: 1,
         ruleSets: [],
@@ -198,4 +198,36 @@ describe("readConfinedPackages", () => {
       packages: ["eslint"],
     });
   });
+
+  it.each(["lodash/fp", "@/lib"])(
+    "reads a confinedPackages naming %s, which is no package's bare name, as unreadable",
+    (entry) => {
+      const importBoundaries = {
+        ruleSet: TOOL_RULE_SET,
+        discipline: disciplineIdOf("CD-19"),
+        clause: clauseIdOf("import-boundaries"),
+      };
+
+      const confined = mapSelectionToConfinedPackages({
+        selection: {
+          version: 1,
+          ruleSets: [],
+          clauses: [[importBoundaries, { state: "run", mechanism: "walker" }]],
+          exclude: [],
+          eslintConfigRoots: [],
+          fileExceptionWhyChains: "required",
+          reportOutput: "full",
+          assessment: { forfeiture: "this-run" },
+          clauseSettings: [[importBoundaries, { confinedPackages: [entry] }]],
+          checkEditions: "pinned",
+        },
+      });
+
+      expect(confined).toEqual({
+        confined: "unreadable",
+        clauses: [importBoundaries],
+        packages: [],
+      });
+    },
+  );
 });

@@ -35,7 +35,7 @@ export const createClauseChecks = (request: {
     ),
   );
 
-export const readChecksOfClause = (request: {
+export const mapClauseToChecks = (request: {
   readonly clauseChecks: ClauseChecks;
   readonly clause: ClauseAddress;
 }): readonly Check[] =>

@@ -1,3 +1,4 @@
+import { createDefaultMeasurementExecutionPort } from "../infrastructure/engines/protocol/child-measurement/child-measurement.ts";
 import { createDefaultGitPort, createDefaultGitTreePort } from "../infrastructure/git/git-port.ts";
 import { createDefaultDirectoryRemovalPort } from "../infrastructure/node/file-system/directory-removal-port.ts";
 import { createDefaultFileCreationPort } from "../infrastructure/node/file-system/file-creation-port.ts";
@@ -44,6 +45,7 @@ export const INSTALLED_PORTS: ToolPorts = installedPortsOver({
   fileRemoval: createDefaultFileRemovalPort({}),
   directoryRemoval: createDefaultDirectoryRemovalPort({}),
   entryKind: createDefaultEntryKindPort({}),
+  measurementExecution: createDefaultMeasurementExecutionPort(),
 });
 
 export const toolSubcommandsOf = (ports: ToolPorts): Subcommands => ({

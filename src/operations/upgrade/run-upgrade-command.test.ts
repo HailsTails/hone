@@ -226,7 +226,7 @@ const EMPTY_PROOF: ProofCarriedOver = {
   replaced: [],
   removed: { files: [], folders: [] },
   records: [],
-  smoothed: { removedCarried: [], recordedDebt: [], prunedDebt: [], projected: [] },
+  commandsDone: { removedCarried: [], recordedDebt: [], prunedDebt: [], projected: [] },
 };
 
 describe("upgradeOf", () => {
@@ -675,7 +675,7 @@ describe("upgradeOf", () => {
     });
   });
 
-  it("passes the team layout and proof writes to the smoothing projection", async () => {
+  it("passes the team layout and proof writes to the record commands' projection", async () => {
     const proofOf = vi
       .fn<UpgradeInput["proofOf"]>()
       .mockResolvedValue({ outcome: "ok", value: EMPTY_PROOF });
@@ -714,7 +714,7 @@ describe("upgradeOf", () => {
     await upgradeOf(input);
     const [[proof]] = proofOf.mock.calls;
 
-    const projected = await proof.smoothing.project({ written });
+    const projected = await proof.recordCommands.project({ written });
 
     expect(projected).toEqual({
       outcome: "failed",

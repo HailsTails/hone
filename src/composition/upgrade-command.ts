@@ -23,12 +23,12 @@ import {
   upgradeSuccessOutcomeOf,
 } from "../infrastructure/printed-report/upgrade/upgrade-success-text.ts";
 import { versionOneTeamLayoutsOf } from "../infrastructure/upgrade/team-layout/version-one-team-layout.ts";
+import type { FoundTreeReach } from "../operations/upgrade/record-commands.ts";
 import {
   type UpgradeInput,
   type UpgradePorts,
   upgradeOf,
 } from "../operations/upgrade/run-upgrade-command.ts";
-import type { FoundTreeReach } from "../operations/upgrade/smoothing-commands.ts";
 import { checkCommandsOf, createReportPages } from "./check-command.ts";
 import { type CommandHandler, loadFailed, type ToolCommand } from "./composed-command.ts";
 import type { ToolInvocation, ToolPorts, VersionOneToolPorts } from "./tool-ports.ts";

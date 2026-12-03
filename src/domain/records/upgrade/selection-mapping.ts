@@ -4,6 +4,7 @@ import type { ClauseAddress } from "../../rule-set/clause-address-types.ts";
 import type { ReadonlyJsonValue } from "../../settings/json-values/json-value.ts";
 import type { ConsumerSelectionFile } from "../../settings/selection/selection-file.ts";
 import type { SettingsFile } from "../../settings/settings-file.ts";
+import { isPackageName } from "../hone-records/package-name.ts";
 import { mappedSettings } from "./settings-mapping.ts";
 import type { UpgradeRefusal } from "./upgrade-refusal.ts";
 
@@ -18,7 +19,7 @@ export type ConfinedPackages =
 const CONFINED_PACKAGES = "confinedPackages";
 
 const isPackageList = (given: ReadonlyJsonValue | undefined): given is readonly string[] =>
-  Array.isArray(given) && given.every((name) => typeof name === "string" && name.length > 0);
+  Array.isArray(given) && given.every((name) => typeof name === "string" && isPackageName(name));
 
 export const mapSelectionToVersionTwo = (request: {
   readonly selection: ConsumerSelectionFile;
@@ -28,7 +29,7 @@ export const mapSelectionToVersionTwo = (request: {
   return mapped.outcome === "failed" ? mapped : { outcome: "ok", value: mapped.value.settings };
 };
 
-export const readConfinedPackages = (request: {
+export const mapSelectionToConfinedPackages = (request: {
   readonly selection: ConsumerSelectionFile;
 }): ConfinedPackages => {
   const given = request.selection.clauseSettings.flatMap(([clause, values]) =>

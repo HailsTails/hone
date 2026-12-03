@@ -4,10 +4,10 @@ import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ProofEffect } from "../../ports/upgrade/proof-effect.ts";
 import type { ProofRefusal, ProofWriteFailure } from "../../ports/upgrade/proof-outcome.ts";
-import type { ChangedFile, SmoothingChanges } from "../../ports/upgrade/smoothing-commands.ts";
+import type { ChangedFile, RecordCommandChanges } from "../../ports/upgrade/record-commands.ts";
 import { type ProofQueries, proofWriteEffectsOf } from "../proof-writes/proof-writes.ts";
 
-export type SmoothingEffects = {
+export type RecordCommandEffects = {
   readonly effects: readonly ProofEffect[];
   readonly created: readonly RepoPath[];
   readonly changed: readonly RepoPath[];
@@ -53,7 +53,7 @@ const placeEvery = <Change>(
   );
 };
 
-const writeRefused = (request: {
+const createWriteRefusal = (request: {
   readonly failure: ProofWriteFailure;
 }): Result<never, ProofRefusal> => ({
   outcome: "failed",
@@ -72,7 +72,7 @@ const mapRemovalToEffect = (
   const original = request.queries.fileText.read({ path });
   return original.outcome === "ok"
     ? { outcome: "ok", value: { kind: "remove-restorable-file", path, original: original.value } }
-    : writeRefused({
+    : createWriteRefusal({
         failure: { kind: "removed-file-unreadable", path, detail: original.error.detail },
       });
 };
@@ -95,7 +95,7 @@ type TextChange = "changes-text" | "keeps-text";
 const mapEffectToTextChange = (effect: ProofEffect): TextChange =>
   effect.kind === "replace-file" && effect.text === effect.original ? "keeps-text" : "changes-text";
 
-const filesChangedBy = (request: {
+const mapWritesToFiles = (request: {
   readonly effects: readonly ProofEffect[];
   readonly writes: readonly Placed<ChangedFile>[];
   readonly kind: "create-file" | "replace-file";
@@ -107,8 +107,8 @@ const filesChangedBy = (request: {
     .map(({ change }) => change.file);
 
 export const mapChangesToEffects = (
-  request: Planning & { readonly changes: SmoothingChanges },
-): Result<SmoothingEffects, ProofRefusal> => {
+  request: Planning & { readonly changes: RecordCommandChanges },
+): Result<RecordCommandEffects, ProofRefusal> => {
   const writes = placeEvery({
     ...request,
     changes: request.changes.write,
@@ -131,7 +131,7 @@ export const mapChangesToEffects = (
       .map(({ change, path }) => ({ path, text: change.text })),
     replacements: present.map(({ change, path }) => ({ path, text: change.text })),
   });
-  if (written.outcome === "failed") return writeRefused({ failure: written.error });
+  if (written.outcome === "failed") return createWriteRefusal({ failure: written.error });
   const removed = mapRemovalsToEffects({ ...request, removals: removals.value });
   if (removed.outcome === "failed") return removed;
   const effects = [
@@ -142,8 +142,8 @@ export const mapChangesToEffects = (
     outcome: "ok",
     value: {
       effects,
-      created: filesChangedBy({ effects, writes: writes.value, kind: "create-file" }),
-      changed: filesChangedBy({ effects, writes: writes.value, kind: "replace-file" }),
+      created: mapWritesToFiles({ effects, writes: writes.value, kind: "create-file" }),
+      changed: mapWritesToFiles({ effects, writes: writes.value, kind: "replace-file" }),
       removed: removals.value.map(({ change }) => change),
     },
   };

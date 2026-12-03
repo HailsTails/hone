@@ -1,10 +1,7 @@
 import { z } from "zod";
 
 import { checkAddressOf } from "../../domain/language-layer/check-address.ts";
-import {
-  type ClauseChecks,
-  readChecksOfClause,
-} from "../../domain/language-layer/clause-checks.ts";
+import { type ClauseChecks, mapClauseToChecks } from "../../domain/language-layer/clause-checks.ts";
 import type { Check } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { RecordsDocument } from "../../domain/records/hone-records/hone-record.ts";
 import {
@@ -61,7 +58,7 @@ const debtOf = (request: {
 }): readonly PlacedDebt[] => {
   const parsed = carveOutEntrySchema.safeParse(request.entry);
   return parsed.success
-    ? readChecksOfClause({
+    ? mapClauseToChecks({
         clauseChecks: request.clauseChecks,
         clause: parsed.data.clause,
       }).flatMap((check) => debtAt({ check, entry: request.entry, file: parsed.data.file }))

@@ -9,7 +9,7 @@ import {
   type MappedRecordsDocument,
   type RecordInput,
 } from "./records-mapping.ts";
-import { type ConfinedPackages, readConfinedPackages } from "./selection-mapping.ts";
+import { type ConfinedPackages, mapSelectionToConfinedPackages } from "./selection-mapping.ts";
 
 export type BaseSelection =
   | { readonly presence: "absent-from-base" }
@@ -45,7 +45,7 @@ const readConfinedAtBase = (request: { readonly selection: BaseSelection }): Con
     case "absent-from-base":
       return NO_SELECTION_CONFINES_NOTHING;
     case "present-in-base": {
-      const confined = readConfinedPackages({ selection: selection.selection });
+      const confined = mapSelectionToConfinedPackages({ selection: selection.selection });
       return confined.confined === "listed" ? confined : UNREADABLE_AT_BASE;
     }
     case "unreadable-in-base":

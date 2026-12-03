@@ -69,10 +69,7 @@ export const createChildEnginesStage =
   ({ tree }) =>
     Promise.resolve(measureInChild({ ...request, tree }));
 
-export const createDefaultChildEnginesStage = (
-  locations: ChildEnginesLocations,
-): ChildEnginesStage =>
-  createChildEnginesStage({
-    ...locations,
-    execution: createDefaultExecutionPort({ policy: CHILD_MEASUREMENT_POLICY }),
-  });
+export const createDefaultMeasurementExecutionPort = (): ExecutionPort<
+  "passed-through",
+  "opened"
+> => createDefaultExecutionPort({ policy: CHILD_MEASUREMENT_POLICY });

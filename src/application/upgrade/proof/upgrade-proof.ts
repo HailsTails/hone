@@ -11,12 +11,11 @@ import type {
   AfterWriting,
   ProofCarriedOver,
   ProofRefusal,
-  Smoothed,
-  Unrestored,
+  RecordCommandsDone,
 } from "../../ports/upgrade/proof-outcome.ts";
 import type { ProofCheck, ProofRunFailure, ProofRuns } from "../../ports/upgrade/proof-runs.ts";
 import type { RecordAnswerOracle } from "../../ports/upgrade/record-answer-oracle.ts";
-import type { SmoothingCommands } from "../../ports/upgrade/smoothing-commands.ts";
+import type { RecordCommands } from "../../ports/upgrade/record-commands.ts";
 import type {
   VersionOneFiles,
   VersionOneReading,
@@ -29,7 +28,7 @@ import {
   type PlannedFile,
   type ProofQueries,
   type ProofWrites,
-  rolledBackWrites,
+  restoredAfterRefusal,
   writtenProofFiles,
 } from "../proof-writes/proof-writes.ts";
 import {
@@ -40,8 +39,11 @@ import {
   removedVersionOneFiles,
   type VersionOneRemoval,
 } from "../proof-writes/version-one-removal.ts";
-import { mapChangesToEffects } from "../smoothing/smoothing-effects.ts";
-import { runSmoothing, type SmoothingState } from "../smoothing/upgrade-smoothing.ts";
+import { mapChangesToEffects } from "../record-commands/record-command-effects.ts";
+import {
+  runRecordCommands,
+  type RecordCommandsState,
+} from "../record-commands/record-commands-upgrade.ts";
 import type { PlannedRepoFile } from "./planned-repo-file.ts";
 import { replacementsOf } from "./projection-replacements.ts";
 import type { VersionOneProjection } from "./team-config-finder.ts";
@@ -57,7 +59,7 @@ export type UpgradeProofRequest = {
   readonly effects: ProofEffects;
   readonly oracle: RecordAnswerOracle;
   readonly runs: ProofRuns;
-  readonly smoothing: SmoothingCommands;
+  readonly recordCommands: RecordCommands;
   readonly reading: VersionOneReading;
   readonly versionOneFiles: VersionOneFiles;
   readonly catalogues: readonly RuleSetCatalogue[];
@@ -265,20 +267,11 @@ type Written = {
 type CheckPasses = {
   readonly check: "passes";
   readonly written: readonly RepoPath[];
-  readonly smoothed: Smoothed;
+  readonly commandsDone: RecordCommandsDone;
 };
 
-const refusedWith = (request: {
-  readonly effects: ProofEffects;
-  readonly writes: ProofWrites;
-  readonly refusal: (unrestored: readonly Unrestored[]) => ProofRefusal;
-}): Result<never, ProofRefusal> => ({
-  outcome: "failed",
-  error: request.refusal(rolledBackWrites({ effects: request.effects, writes: request.writes })),
-});
-
-const checkedReport = async (
-  request: UpgradeProofRequest & { readonly state: SmoothingState },
+const runVersionTwoCheck = async (
+  request: UpgradeProofRequest & { readonly state: RecordCommandsState },
 ): Promise<Result<ProofCheck, ProofRunFailure>> => {
   try {
     return await request.runs.versionTwo({ written: request.state.written });
@@ -290,67 +283,71 @@ const checkedReport = async (
   }
 };
 
-const checkedAfterSmoothing = async (
-  request: UpgradeProofRequest & { readonly state: SmoothingState },
+const runCheckAfterCommands = async (
+  request: UpgradeProofRequest & { readonly state: RecordCommandsState },
 ): Promise<Result<CheckPasses, ProofRefusal>> => {
   const { effects, state } = request;
-  const checked = await checkedReport(request);
+  const checked = await runVersionTwoCheck(request);
   if (checked.outcome === "failed") {
-    return refusedWith({
-      effects,
-      writes: state.writes,
-      refusal: (unrestored) => ({
-        kind: "version-two-run-failed",
-        failure: checked.error,
-        unrestored,
-        removedByVersionOne: [],
+    return {
+      outcome: "failed",
+      error: restoredAfterRefusal({
+        effects,
+        writes: state.writes,
+        refusal: {
+          kind: "version-two-run-failed",
+          failure: checked.error,
+          unrestored: [],
+          removedByVersionOne: [],
+        },
       }),
-    });
+    };
   }
   const { report, failing } = checked.value;
   if (report.misnamed.length > 0) {
-    return refusedWith({
-      effects,
-      writes: state.writes,
-      refusal: (unrestored) => ({
-        kind: "directives-name-no-check",
-        directives: report.misnamed,
-        unrestored,
-        removedByVersionOne: [],
-      }),
-    });
-  }
-  return runVerdictOf({ report }) === "fail"
-    ? refusedWith({
+    return {
+      outcome: "failed",
+      error: restoredAfterRefusal({
         effects,
         writes: state.writes,
-        refusal: (unrestored) => ({
-          kind: "check-failed",
-          failing,
-          unrestored,
+        refusal: {
+          kind: "directives-name-no-check",
+          directives: report.misnamed,
+          unrestored: [],
           removedByVersionOne: [],
+        },
+      }),
+    };
+  }
+  return runVerdictOf({ report }) === "fail"
+    ? {
+        outcome: "failed",
+        error: restoredAfterRefusal({
+          effects,
+          writes: state.writes,
+          refusal: { kind: "check-failed", failing, unrestored: [], removedByVersionOne: [] },
         }),
-      })
+      }
     : {
         outcome: "ok",
-        value: { check: "passes", written: state.written, smoothed: state.smoothed },
+        value: { check: "passes", written: state.written, commandsDone: state.commandsDone },
       };
 };
 
-const smoothedAndChecked = async (
+const runRecordCommandsAndCheck = async (
   request: UpgradeProofRequest & Written,
 ): Promise<Result<CheckPasses, ProofRefusal>> => {
-  const smoothed = await runSmoothing({
+  const commandsDone = await runRecordCommands({
     queries: request.queries,
     effects: request.effects,
-    commands: request.smoothing,
+    commands: request.recordCommands,
     repoRoot: request.repoRoot,
     writes: request.writes,
     written: request.placed.files.map(({ file }) => file),
   });
-  return smoothed.outcome === "failed"
-    ? smoothed
-    : checkedAfterSmoothing({ ...request, state: smoothed.value });
+  return commandsDone.outcome === "failed"
+    ? commandsDone
+    : runCheckAfterCommands({ ...request, state: commandsDone.value });
 };
 
 const removedAfterPassing = (
@@ -393,7 +390,7 @@ const removedAfterPassing = (
             ],
           },
           records: request.plan.lines,
-          smoothed: request.passing.smoothed,
+          commandsDone: request.passing.commandsDone,
         },
       };
 };
@@ -426,7 +423,7 @@ const writtenAndChecked = async (
     };
   }
   const written: UpgradeProofRequest & Written = { ...request, writes: writes.value };
-  const passing = await smoothedAndChecked(written);
+  const passing = await runRecordCommandsAndCheck(written);
   return passing.outcome === "failed"
     ? passing
     : removedAfterPassing({ ...written, passing: passing.value });

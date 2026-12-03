@@ -55,19 +55,19 @@ const carriedLinesOf = (request: { readonly records: readonly RecordLine[] }): r
 const countWrittenRecords = (request: { readonly records: readonly RecordLine[] }): number =>
   request.records.filter((record) => "holding" in record).length;
 
-const mapSmoothedToLines = (request: {
+const mapCommandsDoneToLines = (request: {
   readonly carried: UpgradeCarriedOver;
 }): readonly string[] => {
-  const { records, smoothed } = request.carried;
-  const recordedDebt = smoothed.recordedDebt.filter(({ effect }) => effect === "recorded");
+  const { records, commandsDone } = request.carried;
+  const recordedDebt = commandsDone.recordedDebt.filter(({ effect }) => effect === "recorded");
   return [
-    ...smoothed.removedCarried.map(
+    ...commandsDone.removedCarried.map(
       ({ record }) => `removed ${recordSubjectText({ record })}: it answers nothing`,
     ),
     ...recordedDebt.map((outcome) => debtOutcomeLine({ outcome })),
-    ...smoothed.prunedDebt.map((pruned) => prunedDebtLine({ pruned })),
-    ...smoothed.projected.map((file) => `projected ${file}`),
-    `upgrade: records written ${countWrittenRecords({ records })}, carried records removed ${smoothed.removedCarried.length}, debt recorded ${recordedDebt.length}, debt pruned ${smoothed.prunedDebt.length}; version 2's check passes`,
+    ...commandsDone.prunedDebt.map((pruned) => prunedDebtLine({ pruned })),
+    ...commandsDone.projected.map((file) => `projected ${file}`),
+    `upgrade: records written ${countWrittenRecords({ records })}, carried records removed ${commandsDone.removedCarried.length}, debt recorded ${recordedDebt.length}, debt pruned ${commandsDone.prunedDebt.length}; version 2's check passes`,
   ];
 };
 
@@ -100,7 +100,7 @@ export const upgradeSuccessOutcomeOf = (request: {
       ...carried.mentions.map(({ file, line }) => `mention ${file}:${line}`),
       ...carried.unread.map(({ file, detail }) => `mention-unread ${file} ${detail}`),
       ...createNamesLines({ written: carried.written }),
-      ...mapSmoothedToLines({ carried }),
+      ...mapCommandsDoneToLines({ carried }),
     ]
       .map((line) => `${line}\n`)
       .join(""),

@@ -14,7 +14,7 @@ import {
 } from "../../../domain/records/upgrade/records-mapping.ts";
 import {
   mapSelectionToVersionTwo,
-  readConfinedPackages,
+  mapSelectionToConfinedPackages,
 } from "../../../domain/records/upgrade/selection-mapping.ts";
 import type { UpgradeRefusal } from "../../../domain/records/upgrade/upgrade-refusal.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
@@ -78,7 +78,7 @@ const mapInputsToVersionTwo = (request: {
     selection: request.selection,
     clauseChecks: request.clauseChecks,
   });
-  const confined = readConfinedPackages({ selection: request.selection });
+  const confined = mapSelectionToConfinedPackages({ selection: request.selection });
   const records = mappedRecords({
     inputs: request.inputs,
     clauseChecks: request.clauseChecks,

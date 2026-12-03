@@ -10,7 +10,7 @@ import type { MisnamedRuleId } from "../../../domain/runner/checks-run-report.ts
 import type { PlanRefusal } from "./plan-refusal.ts";
 import type { ProofRunFailure } from "./proof-runs.ts";
 import type { OracleFailure } from "./record-answer-oracle.ts";
-import type { SmoothingFailure, SmoothingStep } from "./smoothing-commands.ts";
+import type { CommandRunFailure, RecordCommandName } from "./record-commands.ts";
 
 export type ProofWrite =
   | { readonly kind: "directory-created"; readonly path: AbsolutePath }
@@ -65,7 +65,7 @@ export type RemovalFailure =
       readonly removed: Removed;
     };
 
-export type Smoothed = {
+export type RecordCommandsDone = {
   readonly removedCarried: readonly PlacedRecord[];
   readonly recordedDebt: readonly DebtOutcome[];
   readonly prunedDebt: readonly PrunableDebt[];
@@ -77,7 +77,7 @@ export type ProofCarriedOver = {
   readonly replaced: readonly RepoPath[];
   readonly removed: Removed;
   readonly records: readonly RecordLine[];
-  readonly smoothed: Smoothed;
+  readonly commandsDone: RecordCommandsDone;
 };
 
 export type AfterWriting = {
@@ -98,9 +98,9 @@ export type ProofRefusalBeforeRemoval = (
   | { readonly kind: "version-two-run-failed"; readonly failure: ProofRunFailure }
   | { readonly kind: "directives-name-no-check"; readonly directives: readonly MisnamedRuleId[] }
   | {
-      readonly kind: "smoothing-failed";
-      readonly step: SmoothingStep;
-      readonly failure: SmoothingFailure;
+      readonly kind: "record-command-failed";
+      readonly command: RecordCommandName;
+      readonly failure: CommandRunFailure;
     }
   | { readonly kind: "check-failed"; readonly failing: readonly string[] }
 ) & {

@@ -9,7 +9,10 @@ import type { FileTextPort } from "../application/ports/file-system/file-text-po
 import type { GitPort, GitTreePort } from "../application/ports/git-port.ts";
 import type { ModuleLoaderPort } from "../application/ports/host/module-loader-port.ts";
 import type { PathPort } from "../application/ports/host/path-port.ts";
+import type { EngineStageRequest } from "../application/run/version-two-run.ts";
 import { absoluteRootOf } from "../domain/repository/absolute-root-of.ts";
+import { DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
+import type { ExecutionPort } from "../infrastructure/node/process/execution-port.ts";
 import { installedPortsOver, type NodePorts } from "./installed-ports.ts";
 
 const nodePorts = (): NodePorts => ({
@@ -43,6 +46,7 @@ const nodePorts = (): NodePorts => ({
   fileRemoval: { remove: vi.fn<FileRemovalPort["remove"]>() },
   directoryRemoval: { removeEmpty: vi.fn<DirectoryRemovalPort["removeEmpty"]>() },
   entryKind: { kindOf: vi.fn<EntryKindPort["kindOf"]>() },
+  measurementExecution: { run: vi.fn<ExecutionPort<"passed-through", "opened">["run"]>() },
 });
 
 describe("installedPortsOver", () => {
@@ -74,6 +78,60 @@ describe("installedPortsOver", () => {
     expect({ read, asked: vi.mocked(node.gitTree.pathsAt).mock.calls }).toEqual({
       read: { outcome: "ok", value: [] },
       asked: [[{ repoRoot: "/repo", revision: "origin/main" }]],
+    });
+  });
+
+  it("measures upgrade's engines from the installed measurement entry, over the node path it was given", async () => {
+    const node = nodePorts();
+    vi.mocked(node.path.join).mockReturnValue("/install/src/measure-engines.process.js");
+    vi.mocked(node.measurementExecution.run).mockReturnValue({
+      outcome: "failed",
+      error: {
+        kind: "launch-failed",
+        detail: "launch refused",
+        stdout: "",
+        stderr: "",
+        code: "ENOENT",
+        signal: undefined,
+      },
+    });
+    const ports = installedPortsOver(node);
+    const stages = ports.childMeasuredStagesOver({
+      ports,
+      locations: {
+        repoRoot: absoluteRootOf("/repo"),
+        installRoot: absoluteRootOf("/install"),
+        moduleExtension: ".js",
+        baseRevision: "origin/main",
+      },
+    });
+    const stage: EngineStageRequest = {
+      settings: {
+        selection: { selected: [] },
+        eslintConfigLookup: { lookup: "detected" },
+        conventions: DEFAULT_CONVENTIONS,
+        eslintProjectionKind: "mjs",
+      },
+      records: { records: [] },
+      tree: { tracked: [], declaredConfigRoots: [] },
+      checks: [],
+    };
+
+    const measured = await stages.engines(stage);
+
+    expect(measured).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "unexpected-error",
+        detail: "the measurement process did not finish: launch refused",
+      },
+    });
+    expect(node.path.join).toHaveBeenCalledExactlyOnceWith({
+      segments: ["/install", "src", "measure-engines.process.js"],
+    });
+    expect(node.measurementExecution.run).toHaveBeenCalledExactlyOnceWith({
+      arguments: ["/install/src/measure-engines.process.js", "/install", "/repo", "origin/main"],
+      input: '{"tracked":[],"declaredConfigRoots":[]}',
     });
   });
 });

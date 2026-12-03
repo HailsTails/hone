@@ -2,11 +2,11 @@ import type { RecordsEditor } from "../../application/ports/records/records-edit
 import type { RecordsReader } from "../../application/ports/records/records-reader.ts";
 import type { RecordsStore } from "../../application/ports/records/records-store.ts";
 import type {
-  SmoothingChanges,
-  SmoothingCommands,
-  SmoothingFailure,
-  SmoothingWritten,
-} from "../../application/ports/upgrade/smoothing-commands.ts";
+  RecordCommandChanges,
+  RecordCommands,
+  CommandRunFailure,
+  WrittenFiles,
+} from "../../application/ports/upgrade/record-commands.ts";
 import { versionTwoProjectionOver } from "../../application/projection/version-two-projection.ts";
 import {
   versionTwoInputsOf,
@@ -30,8 +30,8 @@ export type FoundTreeReach = {
   readonly recordsSourceFor: RecordsSourceFor;
 };
 
-export type SmoothingCommandsRequest = {
-  readonly reach: (request: SmoothingWritten) => FoundTreeReach;
+export type RecordCommandsRequest = {
+  readonly reach: (request: WrittenFiles) => FoundTreeReach;
   readonly repoRoot: AbsolutePath;
   readonly recordsReader: RecordsReader;
   readonly recordsEditor: RecordsEditor;
@@ -43,7 +43,7 @@ type CapturingStore = {
   readonly edits: () => readonly RecordsEdit[];
 };
 
-const NO_CHANGES: SmoothingChanges = { write: [], remove: [] };
+const NO_CHANGES: RecordCommandChanges = { write: [], remove: [] };
 
 const createCapturingStore = (): CapturingStore => {
   const edits: RecordsEdit[] = [];
@@ -60,7 +60,7 @@ const createCapturingStore = (): CapturingStore => {
 
 const mapEditsToChanges = (request: {
   readonly edits: readonly RecordsEdit[];
-}): SmoothingChanges => ({
+}): RecordCommandChanges => ({
   write: request.edits.flatMap(({ write }) =>
     write.map(({ file, document }) => ({ file, text: recordsTextOf({ document }) })),
   ),
@@ -69,14 +69,14 @@ const mapEditsToChanges = (request: {
 
 const runFailed = (request: {
   readonly failure: RunLoadFailure;
-}): Result<never, SmoothingFailure> => ({
+}): Result<never, CommandRunFailure> => ({
   outcome: "failed",
   error: { kind: "run-failed", failure: request.failure },
 });
 
 const createRecordInput = (
-  request: SmoothingCommandsRequest & {
-    readonly proofWritten: SmoothingWritten;
+  request: RecordCommandsRequest & {
+    readonly proofWritten: WrittenFiles;
     readonly store: RecordsStore;
   },
 ): VersionTwoRecordInput => {
@@ -92,8 +92,8 @@ const createRecordInput = (
 };
 
 const runProject = async (
-  request: SmoothingCommandsRequest & { readonly proofWritten: SmoothingWritten },
-): Promise<Result<SmoothingChanges, SmoothingFailure>> => {
+  request: RecordCommandsRequest & { readonly proofWritten: WrittenFiles },
+): Promise<Result<RecordCommandChanges, CommandRunFailure>> => {
   const projected = await versionTwoProjectionOver({
     stages: request.reach(request.proofWritten).stages,
   });
@@ -111,8 +111,8 @@ const runProject = async (
 };
 
 const runRemoveCarried = async (
-  request: SmoothingCommandsRequest & { readonly proofWritten: SmoothingWritten },
-): ReturnType<SmoothingCommands["removeCarried"]> => {
+  request: RecordCommandsRequest & { readonly proofWritten: WrittenFiles },
+): ReturnType<RecordCommands["removeCarried"]> => {
   const reach = request.reach(request.proofWritten);
   const inputs = versionTwoInputsOf(reach);
   if (inputs.outcome === "failed") return runFailed({ failure: inputs.error });
@@ -154,8 +154,8 @@ const runRemoveCarried = async (
 };
 
 const runRecordDebt = async (
-  request: SmoothingCommandsRequest & { readonly proofWritten: SmoothingWritten },
-): ReturnType<SmoothingCommands["recordDebt"]> => {
+  request: RecordCommandsRequest & { readonly proofWritten: WrittenFiles },
+): ReturnType<RecordCommands["recordDebt"]> => {
   const capturing = createCapturingStore();
   const recorded = await versionTwoRecordDebtOf({
     ...createRecordInput({ ...request, store: capturing.store }),
@@ -174,8 +174,8 @@ const runRecordDebt = async (
 };
 
 const runPruneDebt = async (
-  request: SmoothingCommandsRequest & { readonly proofWritten: SmoothingWritten },
-): ReturnType<SmoothingCommands["pruneDebt"]> => {
+  request: RecordCommandsRequest & { readonly proofWritten: WrittenFiles },
+): ReturnType<RecordCommands["pruneDebt"]> => {
   const capturing = createCapturingStore();
   const pruned = await versionTwoPruneDebtOf({
     ...createRecordInput({ ...request, store: capturing.store }),
@@ -190,7 +190,7 @@ const runPruneDebt = async (
       };
 };
 
-export const createSmoothingCommands = (request: SmoothingCommandsRequest): SmoothingCommands => ({
+export const createRecordCommands = (request: RecordCommandsRequest): RecordCommands => ({
   project: (proofWritten) => runProject({ ...request, proofWritten }),
   removeCarried: (proofWritten) => runRemoveCarried({ ...request, proofWritten }),
   recordDebt: (proofWritten) => runRecordDebt({ ...request, proofWritten }),

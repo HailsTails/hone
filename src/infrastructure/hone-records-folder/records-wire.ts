@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { isPackageName } from "../../domain/records/hone-records/package-name.ts";
 import { recordedReachOf } from "../../domain/records/hone-records/recorded-reach.ts";
 import { RECORDS_VERSION } from "../../domain/records/hone-records/records-layout.ts";
 import type { WrittenRecord } from "../../domain/records/upgrade/records-mapping.ts";
@@ -7,8 +8,6 @@ import { catalogueNameSchema } from "../content-files/symptom-catalogues/symptom
 import type { DeepReadonly, Equal } from "../engines/protocol/runner-module/type-equality.ts";
 import { repoPathSchema } from "./repo-path.ts";
 import { whyChainSchema } from "./why-chain.ts";
-
-const PACKAGE_NAME = String.raw`(?:@[A-Za-z0-9][A-Za-z0-9._~-]*\/)?[A-Za-z0-9][A-Za-z0-9._~-]*`;
 
 const DRIVE_LETTER = "[A-Za-z]:";
 
@@ -31,13 +30,15 @@ export const recordedReachSchema = z.string().transform((text, context) => {
   return reach;
 });
 
-export const packageNameSchema = z.string().regex(new RegExp(`^${PACKAGE_NAME}$`), {
+const SCHEME_OR_MODULE = new RegExp(`^(?:${SCHEME_MODULE}|${SCHEME})$`);
+
+export const packageNameSchema = z.string().refine(isPackageName, {
   error: "is not the name of one direct outside dependency",
 });
 
 export const outsidePartySchema = z
   .string()
-  .regex(new RegExp(`^(?:${SCHEME_MODULE}|${SCHEME}|${PACKAGE_NAME})$`), {
+  .refine((text) => isPackageName(text) || SCHEME_OR_MODULE.test(text), {
     error: "is not a package's name, a module such as node:fs, or a scheme such as node:",
   });
 
