@@ -1,5 +1,5 @@
 import { checkAddressOf } from "../../language-layer/check-address.ts";
-import { type ClauseChecks, readChecksOfClause } from "../../language-layer/clause-checks.ts";
+import { type ClauseChecks, mapClauseToChecks } from "../../language-layer/clause-checks.ts";
 import {
   mapAddressToSymptom,
   type RuleContent,
@@ -302,7 +302,7 @@ const authorisedLocationOutcome = (request: {
   readonly confinedOutsideDependencies: readonly string[];
 }): InputOutcome => {
   const { record, entry, answer } = request.input;
-  const clauseChecks = readChecksOfClause({
+  const clauseChecks = mapClauseToChecks({
     clauseChecks: request.clauseChecks,
     clause: record.clause,
   });

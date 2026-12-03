@@ -31,7 +31,7 @@ import type {
   RecordAnswerOracle,
   FileCarveOutRecord,
 } from "../../ports/upgrade/record-answer-oracle.ts";
-import type { SmoothingCommands } from "../../ports/upgrade/smoothing-commands.ts";
+import type { RecordCommands } from "../../ports/upgrade/record-commands.ts";
 import type { VersionOneReading } from "../../ports/upgrade/version-one-reading.ts";
 import type { VersionOneProjection } from "./team-config-finder.ts";
 import type { ProjectionFilesOf } from "./upgrade-plan.ts";
@@ -504,7 +504,7 @@ const VERSION_ONE_REPOSITORY: Pick<
   | "trackedPaths"
   | "settingsFormat"
   | "ruleSetLayout"
-  | "smoothing"
+  | "recordCommands"
 > = {
   reading: READING,
   versionOneFiles: {
@@ -518,18 +518,18 @@ const VERSION_ONE_REPOSITORY: Pick<
   trackedPaths: [],
   settingsFormat: SETTINGS_FORMAT,
   ruleSetLayout: { removed: [], folders: [] },
-  smoothing: {
+  recordCommands: {
     project: vi
-      .fn<SmoothingCommands["project"]>()
+      .fn<RecordCommands["project"]>()
       .mockResolvedValue({ outcome: "ok", value: NOTHING_CHANGED }),
     removeCarried: vi
-      .fn<SmoothingCommands["removeCarried"]>()
+      .fn<RecordCommands["removeCarried"]>()
       .mockResolvedValue({ outcome: "ok", value: { changes: NOTHING_CHANGED, done: [] } }),
     recordDebt: vi
-      .fn<SmoothingCommands["recordDebt"]>()
+      .fn<RecordCommands["recordDebt"]>()
       .mockResolvedValue({ outcome: "ok", value: { changes: NOTHING_CHANGED, done: [] } }),
     pruneDebt: vi
-      .fn<SmoothingCommands["pruneDebt"]>()
+      .fn<RecordCommands["pruneDebt"]>()
       .mockResolvedValue({ outcome: "ok", value: { changes: NOTHING_CHANGED, done: [] } }),
   },
 };
@@ -620,11 +620,11 @@ const CARRIED_OVER = {
     folders: [VERSION_ONE_RECORDS_FOLDER],
   },
   records: [DEBT_LINE],
-  smoothed: { removedCarried: [], recordedDebt: [], prunedDebt: [], projected: [] },
+  commandsDone: { removedCarried: [], recordedDebt: [], prunedDebt: [], projected: [] },
 };
 
 describe("upgradeProof", () => {
-  it("writes the version 2 files, smooths them, finds version 2's check passes over what it wrote and removes the version 1 files", async () => {
+  it("writes the version 2 files, runs the record commands over them, finds version 2's check passes over what it wrote and removes the version 1 files", async () => {
     await expect(
       upgradeProof({
         ...VERSION_ONE_REPOSITORY,
@@ -1151,9 +1151,9 @@ describe("upgradeProof", () => {
     ]);
   });
 
-  it("smooths what it wrote, runs the check over every file the smoothing left, and reports the records it mapped with what the smoothing did", async () => {
+  it("runs the record commands over what it wrote, runs the check over every file they left, and reports the records it mapped with what the commands did", async () => {
     const versionTwo = vi.fn<ProofRuns["versionTwo"]>().mockResolvedValue(AFTER_RUN);
-    const pruneDebt = vi.fn<SmoothingCommands["pruneDebt"]>().mockResolvedValue({
+    const pruneDebt = vi.fn<RecordCommands["pruneDebt"]>().mockResolvedValue({
       outcome: "ok",
       value: { changes: { write: [], remove: [] }, done: [PRUNED_DEBT] },
     });
@@ -1181,7 +1181,7 @@ describe("upgradeProof", () => {
         versionOne: vi.fn<ProofRuns["versionOne"]>().mockResolvedValue(VERSION_ONE_PASSING),
         versionTwo,
       },
-      smoothing: { ...VERSION_ONE_REPOSITORY.smoothing, pruneDebt },
+      recordCommands: { ...VERSION_ONE_REPOSITORY.recordCommands, pruneDebt },
       projectionFilesOf: vi.fn<ProjectionFilesOf>().mockResolvedValue(ROOT_PROJECTION_FILES),
       versionOneProjectionsOf: vi
         .fn<VersionOneProjectionsOf>()
@@ -1193,7 +1193,7 @@ describe("upgradeProof", () => {
         outcome: "ok",
         value: {
           ...CARRIED_OVER,
-          smoothed: {
+          commandsDone: {
             removedCarried: [],
             recordedDebt: [],
             prunedDebt: [PRUNED_DEBT],
@@ -1255,10 +1255,10 @@ describe("upgradeProof", () => {
     });
   });
 
-  it("undoes what it wrote and stops at a smoothing step that fails, running no later step and no check", async () => {
+  it("undoes what it wrote and stops at a record command that fails, running no later step and no check", async () => {
     const undo = vi.fn<ProofEffects["undo"]>().mockReturnValue([]);
     const versionTwo = vi.fn<ProofRuns["versionTwo"]>();
-    const recordDebt = vi.fn<SmoothingCommands["recordDebt"]>().mockResolvedValue({
+    const recordDebt = vi.fn<RecordCommands["recordDebt"]>().mockResolvedValue({
       outcome: "failed",
       error: { kind: "run-failed", failure: { kind: "config-absent", repo: "/repo" } },
     });
@@ -1285,7 +1285,7 @@ describe("upgradeProof", () => {
         versionOne: vi.fn<ProofRuns["versionOne"]>().mockResolvedValue(VERSION_ONE_PASSING),
         versionTwo,
       },
-      smoothing: { ...VERSION_ONE_REPOSITORY.smoothing, recordDebt },
+      recordCommands: { ...VERSION_ONE_REPOSITORY.recordCommands, recordDebt },
       projectionFilesOf: vi.fn<ProjectionFilesOf>().mockResolvedValue(ROOT_PROJECTION_FILES),
       versionOneProjectionsOf: vi
         .fn<VersionOneProjectionsOf>()
@@ -1296,8 +1296,8 @@ describe("upgradeProof", () => {
       proven: {
         outcome: "failed",
         error: {
-          kind: "smoothing-failed",
-          step: "record-debt",
+          kind: "record-command-failed",
+          command: "record-debt",
           failure: { kind: "run-failed", failure: { kind: "config-absent", repo: "/repo" } },
           unrestored: [],
           removedByVersionOne: [],

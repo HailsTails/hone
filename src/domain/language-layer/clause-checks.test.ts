@@ -5,7 +5,7 @@ import { clauseIdOf } from "../rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../rule-set/discipline-id-of.ts";
 import { ruleSetNameOf } from "../rule-set/rule-set-name-of.ts";
 import type { RuleSetCatalogue } from "../settings/check-choices.ts";
-import { checksOfClause, createClauseChecks, readChecksOfClause } from "./clause-checks.ts";
+import { checksOfClause, createClauseChecks, mapClauseToChecks } from "./clause-checks.ts";
 import type {
   Check,
   Engine,
@@ -206,9 +206,9 @@ describe("createClauseChecks", () => {
   });
 });
 
-describe("readChecksOfClause", () => {
+describe("mapClauseToChecks", () => {
   it("reads the checks held under a clause's address", () => {
-    const checks = readChecksOfClause({
+    const checks = mapClauseToChecks({
       clauseChecks: new Map([["CD-15#loops", [LOOP_KEYWORD_LOOPS]]]),
       clause: LOOPS_CLAUSE,
     });
@@ -217,7 +217,7 @@ describe("readChecksOfClause", () => {
   });
 
   it("reads no check for a clause nothing is held under", () => {
-    const checks = readChecksOfClause({ clauseChecks: new Map(), clause: LAYERING_CLAUSE });
+    const checks = mapClauseToChecks({ clauseChecks: new Map(), clause: LAYERING_CLAUSE });
 
     expect(checks).toEqual([]);
   });

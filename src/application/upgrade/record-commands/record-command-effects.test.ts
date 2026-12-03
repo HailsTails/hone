@@ -5,7 +5,7 @@ import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import type { EntryKindPort } from "../../ports/file-system/entry-kind-port.ts";
 import type { FileTextPort } from "../../ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../ports/host/path-port.ts";
-import { mapChangesToEffects } from "./smoothing-effects.ts";
+import { mapChangesToEffects } from "./record-command-effects.ts";
 
 describe("mapChangesToEffects", () => {
   it("plans file creation after its parent and keeps the text of a removed file", () => {

@@ -1,5 +1,5 @@
 import { checkAddressOf } from "../../language-layer/check-address.ts";
-import { type ClauseChecks, readChecksOfClause } from "../../language-layer/clause-checks.ts";
+import { type ClauseChecks, mapClauseToChecks } from "../../language-layer/clause-checks.ts";
 import type { Check } from "../../language-layer/symptom-catalogue.ts";
 import type { Result } from "../../result.ts";
 import type { ClauseAddress } from "../../rule-set/clause-address-types.ts";
@@ -84,7 +84,7 @@ const listingOf = (request: {
   readonly clause: ClauseAddress;
   readonly choice: ClauseChoice;
 }): ClauseListing => {
-  const checks = readChecksOfClause(request);
+  const checks = mapClauseToChecks(request);
   if (checks.length === 0) {
     return {
       clause: request.clause,

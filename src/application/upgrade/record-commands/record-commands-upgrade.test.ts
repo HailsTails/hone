@@ -10,24 +10,24 @@ import type { FileTextPort } from "../../ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../ports/host/path-port.ts";
 import type { ProofEffects } from "../../ports/upgrade/proof-effect.ts";
 import type { Unrestored } from "../../ports/upgrade/proof-outcome.ts";
-import type { SmoothingCommands } from "../../ports/upgrade/smoothing-commands.ts";
+import type { RecordCommands } from "../../ports/upgrade/record-commands.ts";
 import type { ProofQueries } from "../proof-writes/proof-writes.ts";
-import { runSmoothing } from "./upgrade-smoothing.ts";
+import { runRecordCommands } from "./record-commands-upgrade.ts";
 
 const EMPTY_CHANGES = { write: [], remove: [] };
 
-const commandsWith = (overrides: Partial<SmoothingCommands>): SmoothingCommands => ({
+const commandsWith = (overrides: Partial<RecordCommands>): RecordCommands => ({
   project: vi
-    .fn<SmoothingCommands["project"]>()
+    .fn<RecordCommands["project"]>()
     .mockResolvedValue({ outcome: "ok", value: EMPTY_CHANGES }),
   removeCarried: vi
-    .fn<SmoothingCommands["removeCarried"]>()
+    .fn<RecordCommands["removeCarried"]>()
     .mockResolvedValue({ outcome: "ok", value: { changes: EMPTY_CHANGES, done: [] } }),
   recordDebt: vi
-    .fn<SmoothingCommands["recordDebt"]>()
+    .fn<RecordCommands["recordDebt"]>()
     .mockResolvedValue({ outcome: "ok", value: { changes: EMPTY_CHANGES, done: [] } }),
   pruneDebt: vi
-    .fn<SmoothingCommands["pruneDebt"]>()
+    .fn<RecordCommands["pruneDebt"]>()
     .mockResolvedValue({ outcome: "ok", value: { changes: EMPTY_CHANGES, done: [] } }),
   ...overrides,
 });
@@ -73,12 +73,12 @@ const addedFile = (path: AbsolutePath, text: string): ReturnType<ProofEffects["a
 const projectionWriting = (
   file: RepoPath,
   text: string,
-): Awaited<ReturnType<SmoothingCommands["project"]>> => ({
+): Awaited<ReturnType<RecordCommands["project"]>> => ({
   outcome: "ok",
   value: { write: [{ file, text }], remove: [] },
 });
 
-describe("runSmoothing", () => {
+describe("runRecordCommands", () => {
   it("projects, removes carried records that answer nothing, projects, records debt, projects, prunes debt and projects, each over the files written so far", async () => {
     const settings = repoPathOf("hone.config.json");
     const firstProjected = repoPathOf("a.mjs");
@@ -86,7 +86,7 @@ describe("runSmoothing", () => {
     const thirdProjected = repoPathOf("c.mjs");
     const commands = commandsWith({
       project: vi
-        .fn<SmoothingCommands["project"]>()
+        .fn<RecordCommands["project"]>()
         .mockResolvedValueOnce(projectionWriting(repoPathOf("a.mjs"), "a"))
         .mockResolvedValueOnce(projectionWriting(repoPathOf("b.mjs"), "b"))
         .mockResolvedValueOnce(projectionWriting(repoPathOf("c.mjs"), "c"))
@@ -105,7 +105,7 @@ describe("runSmoothing", () => {
       .mockReturnValueOnce("/repo/a.mjs")
       .mockReturnValueOnce("/repo/b.mjs")
       .mockReturnValueOnce("/repo/c.mjs");
-    await runSmoothing({
+    await runRecordCommands({
       queries: queryCreatedFiles({ join, parent: "/repo", kindOf }),
       effects: { apply, undo: vi.fn<ProofEffects["undo"]>() },
       commands,
@@ -141,7 +141,7 @@ describe("runSmoothing", () => {
       effect: "recorded",
     } as const;
     const commands = commandsWith({
-      recordDebt: vi.fn<SmoothingCommands["recordDebt"]>().mockResolvedValue({
+      recordDebt: vi.fn<RecordCommands["recordDebt"]>().mockResolvedValue({
         outcome: "ok",
         value: {
           changes: { write: [{ file: debtFile, text: "the debt" }], remove: [] },
@@ -154,7 +154,7 @@ describe("runSmoothing", () => {
       .mockReturnValueOnce(addedFile(debtPath, "the debt"));
     const settings = repoPathOf("hone.config.json");
 
-    const smoothed = await runSmoothing({
+    const commandsDone = await runRecordCommands({
       queries: queryCreatedFiles({
         join: vi.fn<PathPort["join"]>().mockReturnValue(debtPath),
         parent: "/repo/hone-records/debt",
@@ -168,15 +168,15 @@ describe("runSmoothing", () => {
     });
 
     expect({
-      smoothed,
+      commandsDone,
       prunedOver: vi.mocked(commands.pruneDebt).mock.calls,
     }).toEqual({
-      smoothed: {
+      commandsDone: {
         outcome: "ok",
         value: {
           writes: [{ kind: "file-created", path: debtPath }],
           written: [settings, debtFile],
-          smoothed: {
+          commandsDone: {
             removedCarried: [],
             recordedDebt: [recorded],
             prunedDebt: [],
@@ -204,7 +204,7 @@ describe("runSmoothing", () => {
     } as const;
     const commands = commandsWith({
       pruneDebt: vi
-        .fn<SmoothingCommands["pruneDebt"]>()
+        .fn<RecordCommands["pruneDebt"]>()
         .mockResolvedValue({ outcome: "failed", error: stale }),
     });
     const originalSettings = {
@@ -220,7 +220,7 @@ describe("runSmoothing", () => {
     ] as const;
     const undo = vi.fn<ProofEffects["undo"]>().mockReturnValueOnce(unrestored);
 
-    const smoothed = await runSmoothing({
+    const commandsDone = await runRecordCommands({
       queries: queryWith({}),
       effects: { apply: vi.fn<ProofEffects["apply"]>(), undo },
       commands,
@@ -230,15 +230,15 @@ describe("runSmoothing", () => {
     });
 
     expect({
-      smoothed,
+      commandsDone,
       projectedOver: vi.mocked(commands.project).mock.calls,
       undone: undo.mock.calls,
     }).toEqual({
-      smoothed: {
+      commandsDone: {
         outcome: "failed",
         error: {
-          kind: "smoothing-failed",
-          step: "prune-debt",
+          kind: "record-command-failed",
+          command: "prune-debt",
           failure: stale,
           unrestored,
           removedByVersionOne: [],
@@ -255,18 +255,18 @@ describe("runSmoothing", () => {
 
   it("names a command that throws as the step's failed run", async () => {
     const nothing = { write: [], remove: [] };
-    const commands: SmoothingCommands = {
+    const commands: RecordCommands = {
       project: vi
-        .fn<SmoothingCommands["project"]>()
+        .fn<RecordCommands["project"]>()
         .mockResolvedValue({ outcome: "ok", value: nothing }),
       removeCarried: vi
-        .fn<SmoothingCommands["removeCarried"]>()
+        .fn<RecordCommands["removeCarried"]>()
         .mockRejectedValue(new Error("the run threw")),
-      recordDebt: vi.fn<SmoothingCommands["recordDebt"]>(),
-      pruneDebt: vi.fn<SmoothingCommands["pruneDebt"]>(),
+      recordDebt: vi.fn<RecordCommands["recordDebt"]>(),
+      pruneDebt: vi.fn<RecordCommands["pruneDebt"]>(),
     };
 
-    const smoothed = await runSmoothing({
+    const commandsDone = await runRecordCommands({
       queries: {
         fileText: { read: vi.fn<FileTextPort["read"]>(), exists: vi.fn<FileTextPort["exists"]>() },
         entryKind: { kindOf: vi.fn<EntryKindPort["kindOf"]>() },
@@ -286,11 +286,11 @@ describe("runSmoothing", () => {
       written: [],
     });
 
-    expect(smoothed).toEqual({
+    expect(commandsDone).toEqual({
       outcome: "failed",
       error: {
-        kind: "smoothing-failed",
-        step: "remove-carried",
+        kind: "record-command-failed",
+        command: "remove-carried",
         failure: {
           kind: "run-failed",
           failure: { kind: "unexpected-error", detail: "the run threw" },
@@ -301,7 +301,7 @@ describe("runSmoothing", () => {
     });
   });
 
-  it("keeps a failed undo when a smoothing change cannot be placed", async () => {
+  it("keeps a failed undo when a record command's change cannot be placed", async () => {
     const file = repoPathOf("hone.eslint.mjs");
     const written = absoluteRootOf("/repo/hone.config.json");
     const unrestored = [
@@ -311,11 +311,11 @@ describe("runSmoothing", () => {
     const apply = vi.fn<ProofEffects["apply"]>();
     const commands = commandsWith({
       project: vi
-        .fn<SmoothingCommands["project"]>()
+        .fn<RecordCommands["project"]>()
         .mockResolvedValue(projectionWriting(file, "projection")),
     });
 
-    const smoothed = await runSmoothing({
+    const commandsDone = await runRecordCommands({
       queries: queryWith({ join: vi.fn<PathPort["join"]>().mockReturnValue(file) }),
       effects: { apply, undo },
       commands,
@@ -324,7 +324,7 @@ describe("runSmoothing", () => {
       written: [repoPathOf("hone.config.json")],
     });
 
-    expect(smoothed).toEqual({
+    expect(commandsDone).toEqual({
       outcome: "failed",
       error: { kind: "unplaceable-path", file, unrestored, removedByVersionOne: [] },
     });
@@ -335,14 +335,14 @@ describe("runSmoothing", () => {
     const debtPath = absoluteRootOf("/repo/hone-records/debt/loop-keyword.json");
     const commands = commandsWith({
       project: vi
-        .fn<SmoothingCommands["project"]>()
+        .fn<RecordCommands["project"]>()
         .mockResolvedValue(
           projectionWriting(repoPathOf("hone-records/debt/loop-keyword.json"), "new"),
         ),
     });
     const undo = vi.fn<ProofEffects["undo"]>().mockReturnValueOnce([]);
 
-    const smoothed = await runSmoothing({
+    const commandsDone = await runRecordCommands({
       queries: queryWith({
         read: vi.fn<FileTextPort["read"]>().mockReturnValueOnce({ outcome: "ok", value: "old" }),
         kindOf: vi.fn<EntryKindPort["kindOf"]>().mockReturnValueOnce("file"),
@@ -366,8 +366,8 @@ describe("runSmoothing", () => {
       written: [],
     });
 
-    expect({ smoothed, undone: undo.mock.calls }).toEqual({
-      smoothed: {
+    expect({ commandsDone, undone: undo.mock.calls }).toEqual({
+      commandsDone: {
         outcome: "failed",
         error: {
           kind: "write-refused",

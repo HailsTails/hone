@@ -25,7 +25,7 @@ import type {
   ProofRunsOf,
   ProofWritten,
 } from "../../application/ports/upgrade/proof-runs.ts";
-import type { SmoothingCommands } from "../../application/ports/upgrade/smoothing-commands.ts";
+import type { RecordCommands } from "../../application/ports/upgrade/record-commands.ts";
 import type { UpgradeCarriedOver } from "../../application/ports/upgrade/upgrade-carried-over.ts";
 import type { UpgradeStop } from "../../application/ports/upgrade/upgrade-stop.ts";
 import type { MeasureVersionOneProjection } from "../../application/ports/upgrade/version-one-measurement.ts";
@@ -84,10 +84,10 @@ import { assessmentInEffect } from "../../domain/settings/assessment.ts";
 import type { RuleSetCatalogue } from "../../domain/settings/check-choices.ts";
 import type { ConsumerSelectionFile } from "../../domain/settings/selection/selection-file.ts";
 import {
-  createSmoothingCommands,
+  createRecordCommands,
   type FoundTreeReach,
-  type SmoothingCommandsRequest,
-} from "./smoothing-commands.ts";
+  type RecordCommandsRequest,
+} from "./record-commands.ts";
 
 export type UpgradePorts = PlannedProjectionPorts & {
   readonly directory: DirectoryPort;
@@ -248,7 +248,7 @@ const projectionFilesFor = (request: UpgradeInput): ProjectionFilesOf =>
   });
 
 const versionTwoRunFor = async (request: {
-  readonly reach: SmoothingCommandsRequest["reach"];
+  readonly reach: RecordCommandsRequest["reach"];
   readonly proofWritten: ProofWritten;
 }): Promise<Result<VersionTwoRun, RunLoadFailure>> => {
   const { stages } = request.reach(request.proofWritten);
@@ -269,18 +269,18 @@ const createReachOverLayout =
     request: Pick<UpgradeInput, "foundTreeReach"> & {
       readonly layout: Pick<TeamLayoutPlan, "files" | "removed">;
     },
-  ): SmoothingCommandsRequest["reach"] =>
+  ): RecordCommandsRequest["reach"] =>
   ({ written }) =>
     request.foundTreeReach({
       written: [...request.layout.files.map(({ file }) => file), ...written],
       removed: request.layout.removed,
     });
 
-const createUpgradeSmoothing = (
+const createUpgradeRecordCommands = (
   request: Pick<UpgradeInput, "located" | "ports" | "pointers"> &
-    Pick<SmoothingCommandsRequest, "reach">,
-): SmoothingCommands =>
-  createSmoothingCommands({
+    Pick<RecordCommandsRequest, "reach">,
+): RecordCommands =>
+  createRecordCommands({
     reach: request.reach,
     repoRoot: request.located.repoRoot,
     recordsReader: request.ports.recordsReader,
@@ -368,7 +368,7 @@ const proofRequestOf = (
       versionTwo: (proofWritten) => versionTwoRunFor({ reach, proofWritten }),
       pointers: request.pointers,
     }),
-    smoothing: createUpgradeSmoothing({ ...request, reach }),
+    recordCommands: createUpgradeRecordCommands({ ...request, reach }),
     reading: prepared.read.reading,
     versionOneFiles: prepared.read.versionOneFiles,
     ruleSetLayout,

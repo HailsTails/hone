@@ -66,7 +66,7 @@ describe("upgradeSuccessOutcomeOf", () => {
             holding: "carried",
           },
         ],
-        smoothed: { removedCarried: [], recordedDebt: [], prunedDebt: [], projected: [] },
+        commandsDone: { removedCarried: [], recordedDebt: [], prunedDebt: [], projected: [] },
         mentions: [],
         unread: [],
       },
@@ -96,7 +96,7 @@ describe("upgradeSuccessOutcomeOf", () => {
             holding: "stated",
           },
         ],
-        smoothed: { removedCarried: [], recordedDebt: [], prunedDebt: [], projected: [] },
+        commandsDone: { removedCarried: [], recordedDebt: [], prunedDebt: [], projected: [] },
         mentions: [
           { file: repoPathOf(".github/workflows/ci.yml"), line: 12 },
           { file: repoPathOf("package.json"), line: 4 },
@@ -113,7 +113,7 @@ describe("upgradeSuccessOutcomeOf", () => {
     });
   });
 
-  it("lists each carried record the smoothing removed, after the mentions, and counts it", () => {
+  it("lists each carried record the record commands removed, after the mentions, and counts it", () => {
     const outcome = upgradeSuccessOutcomeOf({
       repoRoot: REPO,
       path: PATH,
@@ -122,7 +122,7 @@ describe("upgradeSuccessOutcomeOf", () => {
         replaced: [],
         removed: { files: [], folders: [] },
         records: [],
-        smoothed: {
+        commandsDone: {
           removedCarried: [
             {
               place: {
@@ -159,7 +159,7 @@ describe("upgradeSuccessOutcomeOf", () => {
     });
   });
 
-  it("lists the debt the smoothing recorded, after the mentions, and counts none that was already recorded", () => {
+  it("lists the debt the record commands recorded, after the mentions, and counts none that was already recorded", () => {
     const outcome = upgradeSuccessOutcomeOf({
       repoRoot: REPO,
       path: PATH,
@@ -168,7 +168,7 @@ describe("upgradeSuccessOutcomeOf", () => {
         replaced: [],
         removed: { files: [], folders: [] },
         records: [],
-        smoothed: {
+        commandsDone: {
           removedCarried: [],
           recordedDebt: [
             {
@@ -199,7 +199,7 @@ describe("upgradeSuccessOutcomeOf", () => {
     });
   });
 
-  it("lists the debt the smoothing pruned, after the mentions, and counts it, then each file it projected", () => {
+  it("lists the debt the record commands pruned, after the mentions, and counts it, then each file it projected", () => {
     const outcome = upgradeSuccessOutcomeOf({
       repoRoot: REPO,
       path: PATH,
@@ -208,7 +208,7 @@ describe("upgradeSuccessOutcomeOf", () => {
         replaced: [],
         removed: { files: [], folders: [] },
         records: [],
-        smoothed: {
+        commandsDone: {
           removedCarried: [],
           recordedDebt: [],
           prunedDebt: [
@@ -256,7 +256,7 @@ describe("upgradeSuccessOutcomeOf", () => {
             outsideParty: "uuid",
           },
         ],
-        smoothed: { removedCarried: [], recordedDebt: [], prunedDebt: [], projected: [] },
+        commandsDone: { removedCarried: [], recordedDebt: [], prunedDebt: [], projected: [] },
         mentions: [],
         unread: [],
       },
@@ -277,7 +277,7 @@ describe("upgradeSuccessOutcomeOf", () => {
         replaced: [],
         removed: { files: [], folders: [] },
         records: [],
-        smoothed: { removedCarried: [], recordedDebt: [], prunedDebt: [], projected: [] },
+        commandsDone: { removedCarried: [], recordedDebt: [], prunedDebt: [], projected: [] },
         mentions: [],
         unread: [],
       },
@@ -299,7 +299,7 @@ describe("upgradeSuccessOutcomeOf", () => {
           replaced: [],
           removed: { files: [absoluteRootOf("/repo/disciplines.json")], folders: [] },
           records: [],
-          smoothed: { removedCarried: [], recordedDebt: [], prunedDebt: [], projected: [] },
+          commandsDone: { removedCarried: [], recordedDebt: [], prunedDebt: [], projected: [] },
           mentions: [],
           unread: [],
         },
@@ -327,7 +327,7 @@ describe("upgradeSuccessOutcomeOf", () => {
             owner: "the\ntest team",
           },
         ],
-        smoothed: { removedCarried: [], recordedDebt: [], prunedDebt: [], projected: [] },
+        commandsDone: { removedCarried: [], recordedDebt: [], prunedDebt: [], projected: [] },
         mentions: [],
         unread: [],
       },
@@ -356,7 +356,7 @@ describe("upgradeSuccessOutcomeOf", () => {
               newKind: "not-carried",
             },
           ],
-          smoothed: { removedCarried: [], recordedDebt: [], prunedDebt: [], projected: [] },
+          commandsDone: { removedCarried: [], recordedDebt: [], prunedDebt: [], projected: [] },
           mentions: [],
           unread: [],
         },

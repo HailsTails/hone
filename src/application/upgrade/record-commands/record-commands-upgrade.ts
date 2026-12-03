@@ -3,22 +3,22 @@ import type { AbsolutePath } from "../../../domain/repository/absolute-path-type
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { EffectsApplied, ProofEffects } from "../../ports/upgrade/proof-effect.ts";
-import type { ProofRefusal, Smoothed } from "../../ports/upgrade/proof-outcome.ts";
+import type { ProofRefusal, RecordCommandsDone } from "../../ports/upgrade/proof-outcome.ts";
 import type {
-  SmoothingChanges,
-  SmoothingCommands,
-  SmoothingFailure,
-  SmoothingStep,
-} from "../../ports/upgrade/smoothing-commands.ts";
+  RecordCommandChanges,
+  RecordCommands,
+  CommandRunFailure,
+  RecordCommandName,
+} from "../../ports/upgrade/record-commands.ts";
 import {
   type ProofQueries,
   type ProofWrites,
   restoredAfterRefusal,
   proofWritesAppliedOf,
 } from "../proof-writes/proof-writes.ts";
-import { mapChangesToEffects, type SmoothingEffects } from "./smoothing-effects.ts";
+import { mapChangesToEffects, type RecordCommandEffects } from "./record-command-effects.ts";
 
-export const SMOOTHING_STEPS: readonly SmoothingStep[] = [
+export const RECORD_COMMAND_ORDER: readonly RecordCommandName[] = [
   "project",
   "remove-carried",
   "project",
@@ -28,40 +28,40 @@ export const SMOOTHING_STEPS: readonly SmoothingStep[] = [
   "project",
 ];
 
-export type SmoothingRequest = {
+export type RecordCommandsUpgradeRequest = {
   readonly queries: ProofQueries;
   readonly effects: ProofEffects;
-  readonly commands: SmoothingCommands;
+  readonly commands: RecordCommands;
   readonly repoRoot: AbsolutePath;
 };
 
-export type SmoothingState = {
+export type RecordCommandsState = {
   readonly writes: ProofWrites;
   readonly written: readonly RepoPath[];
-  readonly smoothed: Smoothed;
+  readonly commandsDone: RecordCommandsDone;
 };
 
-type StepRan =
-  | { readonly step: "project"; readonly changes: SmoothingChanges }
+type CommandRan =
+  | { readonly command: "project"; readonly changes: RecordCommandChanges }
   | {
-      readonly step: "remove-carried";
-      readonly changes: SmoothingChanges;
-      readonly done: Smoothed["removedCarried"];
+      readonly command: "remove-carried";
+      readonly changes: RecordCommandChanges;
+      readonly done: RecordCommandsDone["removedCarried"];
     }
   | {
-      readonly step: "record-debt";
-      readonly changes: SmoothingChanges;
-      readonly done: Smoothed["recordedDebt"];
+      readonly command: "record-debt";
+      readonly changes: RecordCommandChanges;
+      readonly done: RecordCommandsDone["recordedDebt"];
     }
   | {
-      readonly step: "prune-debt";
-      readonly changes: SmoothingChanges;
-      readonly done: Smoothed["prunedDebt"];
+      readonly command: "prune-debt";
+      readonly changes: RecordCommandChanges;
+      readonly done: RecordCommandsDone["prunedDebt"];
     };
 
 const NOTHING_APPLIED: EffectsApplied = { outcome: "all-applied", settled: [] };
 
-const NOTHING_SMOOTHED: Smoothed = {
+const NO_COMMANDS_DONE: RecordCommandsDone = {
   removedCarried: [],
   recordedDebt: [],
   prunedDebt: [],
@@ -69,38 +69,38 @@ const NOTHING_SMOOTHED: Smoothed = {
 };
 
 const runCommand = async (request: {
-  readonly commands: SmoothingCommands;
-  readonly step: SmoothingStep;
+  readonly commands: RecordCommands;
+  readonly command: RecordCommandName;
   readonly written: readonly RepoPath[];
-}): Promise<Result<StepRan, SmoothingFailure>> => {
-  const { commands, step, written } = request;
-  switch (step) {
+}): Promise<Result<CommandRan, CommandRunFailure>> => {
+  const { commands, command, written } = request;
+  switch (command) {
     case "project": {
       const ran = await commands.project({ written });
       return ran.outcome === "failed"
         ? ran
-        : { outcome: "ok", value: { step, changes: ran.value } };
+        : { outcome: "ok", value: { command, changes: ran.value } };
     }
     case "remove-carried": {
       const ran = await commands.removeCarried({ written });
-      return ran.outcome === "failed" ? ran : { outcome: "ok", value: { step, ...ran.value } };
+      return ran.outcome === "failed" ? ran : { outcome: "ok", value: { command, ...ran.value } };
     }
     case "record-debt": {
       const ran = await commands.recordDebt({ written });
-      return ran.outcome === "failed" ? ran : { outcome: "ok", value: { step, ...ran.value } };
+      return ran.outcome === "failed" ? ran : { outcome: "ok", value: { command, ...ran.value } };
     }
     case "prune-debt": {
       const ran = await commands.pruneDebt({ written });
-      return ran.outcome === "failed" ? ran : { outcome: "ok", value: { step, ...ran.value } };
+      return ran.outcome === "failed" ? ran : { outcome: "ok", value: { command, ...ran.value } };
     }
   }
 };
 
 const runStep = async (request: {
-  readonly commands: SmoothingCommands;
-  readonly step: SmoothingStep;
+  readonly commands: RecordCommands;
+  readonly command: RecordCommandName;
   readonly written: readonly RepoPath[];
-}): Promise<Result<StepRan, SmoothingFailure>> => {
+}): Promise<Result<CommandRan, CommandRunFailure>> => {
   try {
     return await runCommand(request);
   } catch (thrown: unknown) {
@@ -114,46 +114,46 @@ const runStep = async (request: {
   }
 };
 
-const mapStepToSmoothed = (request: {
-  readonly smoothed: Smoothed;
-  readonly ran: StepRan;
-  readonly planned: SmoothingEffects;
-}): Smoothed => {
-  const { smoothed, ran, planned } = request;
-  switch (ran.step) {
+const mapCommandRanToDone = (request: {
+  readonly commandsDone: RecordCommandsDone;
+  readonly ran: CommandRan;
+  readonly planned: RecordCommandEffects;
+}): RecordCommandsDone => {
+  const { commandsDone, ran, planned } = request;
+  switch (ran.command) {
     case "project":
       return {
-        ...smoothed,
-        projected: [...new Set([...smoothed.projected, ...planned.created, ...planned.changed])],
+        ...commandsDone,
+        projected: [
+          ...new Set([...commandsDone.projected, ...planned.created, ...planned.changed]),
+        ],
       };
     case "remove-carried":
-      return { ...smoothed, removedCarried: [...smoothed.removedCarried, ...ran.done] };
+      return { ...commandsDone, removedCarried: [...commandsDone.removedCarried, ...ran.done] };
     case "record-debt":
-      return { ...smoothed, recordedDebt: [...smoothed.recordedDebt, ...ran.done] };
+      return { ...commandsDone, recordedDebt: [...commandsDone.recordedDebt, ...ran.done] };
     case "prune-debt":
-      return { ...smoothed, prunedDebt: [...smoothed.prunedDebt, ...ran.done] };
+      return { ...commandsDone, prunedDebt: [...commandsDone.prunedDebt, ...ran.done] };
   }
 };
 
-const refusedAfter = (
-  request: SmoothingRequest & {
-    readonly writes: ProofWrites;
-    readonly refusal: ProofRefusal;
+const writeCommandChanges = (
+  request: RecordCommandsUpgradeRequest & {
+    readonly state: RecordCommandsState;
+    readonly ran: CommandRan;
   },
-): Result<never, ProofRefusal> => {
-  return { outcome: "failed", error: restoredAfterRefusal(request) };
-};
-
-const appliedStep = (
-  request: SmoothingRequest & {
-    readonly state: SmoothingState;
-    readonly ran: StepRan;
-  },
-): Result<SmoothingState, ProofRefusal> => {
+): Result<RecordCommandsState, ProofRefusal> => {
   const { state, ran } = request;
   const planned = mapChangesToEffects({ ...request, changes: ran.changes });
   if (planned.outcome === "failed") {
-    return refusedAfter({ ...request, writes: state.writes, refusal: planned.error });
+    return {
+      outcome: "failed",
+      error: restoredAfterRefusal({
+        effects: request.effects,
+        writes: state.writes,
+        refusal: planned.error,
+      }),
+    };
   }
   const applied = proofWritesAppliedOf({
     applied:
@@ -162,16 +162,19 @@ const appliedStep = (
         : request.effects.apply({ effects: planned.value.effects }),
   });
   if (applied.outcome === "stopped") {
-    return refusedAfter({
-      ...request,
-      writes: [...state.writes, ...applied.attempted],
-      refusal: {
-        kind: "write-refused",
-        failure: applied.failure,
-        unrestored: [],
-        removedByVersionOne: [],
-      },
-    });
+    return {
+      outcome: "failed",
+      error: restoredAfterRefusal({
+        effects: request.effects,
+        writes: [...state.writes, ...applied.attempted],
+        refusal: {
+          kind: "write-refused",
+          failure: applied.failure,
+          unrestored: [],
+          removedByVersionOne: [],
+        },
+      }),
+    };
   }
   return {
     outcome: "ok",
@@ -180,49 +183,60 @@ const appliedStep = (
       written: [...new Set([...state.written, ...planned.value.created])].filter(
         (file) => !planned.value.removed.includes(file),
       ),
-      smoothed: mapStepToSmoothed({ smoothed: state.smoothed, ran, planned: planned.value }),
+      commandsDone: mapCommandRanToDone({
+        commandsDone: state.commandsDone,
+        ran,
+        planned: planned.value,
+      }),
     },
   };
 };
 
-const smoothedFrom = async (
-  request: SmoothingRequest & {
-    readonly steps: readonly SmoothingStep[];
-    readonly state: SmoothingState;
+const runRemainingCommands = async (
+  request: RecordCommandsUpgradeRequest & {
+    readonly remaining: readonly RecordCommandName[];
+    readonly state: RecordCommandsState;
   },
-): Promise<Result<SmoothingState, ProofRefusal>> => {
-  const [step, ...rest] = request.steps;
-  if (step === undefined) {
+): Promise<Result<RecordCommandsState, ProofRefusal>> => {
+  const [command, ...rest] = request.remaining;
+  if (command === undefined) {
     return { outcome: "ok", value: request.state };
   }
-  const ran = await runStep({ commands: request.commands, step, written: request.state.written });
+  const ran = await runStep({
+    commands: request.commands,
+    command,
+    written: request.state.written,
+  });
   if (ran.outcome === "failed") {
-    return refusedAfter({
-      ...request,
-      writes: request.state.writes,
-      refusal: {
-        kind: "smoothing-failed",
-        step,
-        failure: ran.error,
-        unrestored: [],
-        removedByVersionOne: [],
-      },
-    });
+    return {
+      outcome: "failed",
+      error: restoredAfterRefusal({
+        effects: request.effects,
+        writes: request.state.writes,
+        refusal: {
+          kind: "record-command-failed",
+          command,
+          failure: ran.error,
+          unrestored: [],
+          removedByVersionOne: [],
+        },
+      }),
+    };
   }
-  const applied = appliedStep({ ...request, ran: ran.value });
+  const applied = writeCommandChanges({ ...request, ran: ran.value });
   return applied.outcome === "failed"
     ? applied
-    : smoothedFrom({ ...request, steps: rest, state: applied.value });
+    : runRemainingCommands({ ...request, remaining: rest, state: applied.value });
 };
 
-export const runSmoothing = (
-  request: SmoothingRequest & {
+export const runRecordCommands = (
+  request: RecordCommandsUpgradeRequest & {
     readonly writes: ProofWrites;
     readonly written: readonly RepoPath[];
   },
-): Promise<Result<SmoothingState, ProofRefusal>> =>
-  smoothedFrom({
+): Promise<Result<RecordCommandsState, ProofRefusal>> =>
+  runRemainingCommands({
     ...request,
-    steps: SMOOTHING_STEPS,
-    state: { writes: request.writes, written: request.written, smoothed: NOTHING_SMOOTHED },
+    remaining: RECORD_COMMAND_ORDER,
+    state: { writes: request.writes, written: request.written, commandsDone: NO_COMMANDS_DONE },
   });

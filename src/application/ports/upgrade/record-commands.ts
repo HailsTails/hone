@@ -6,30 +6,31 @@ import type { RunUnmeasured } from "../../../domain/report/run-report.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 
-export type SmoothingStep = "project" | "remove-carried" | "record-debt" | "prune-debt";
+export type RecordCommandName = "project" | "remove-carried" | "record-debt" | "prune-debt";
 
 export type ChangedFile = { readonly file: RepoPath; readonly text: string };
 
-export type SmoothingChanges = {
+export type RecordCommandChanges = {
   readonly write: readonly ChangedFile[];
   readonly remove: readonly RepoPath[];
 };
 
-export type SmoothingFailure =
+export type CommandRunFailure =
   | { readonly kind: "run-failed"; readonly failure: RunLoadFailure }
   | { readonly kind: "run-unmeasured"; readonly unmeasured: readonly RunUnmeasured[] };
 
-export type CommandSmoothed<Done> = { readonly changes: SmoothingChanges; readonly done: Done };
+export type RecordCommandDone<Done> = {
+  readonly changes: RecordCommandChanges;
+  readonly done: Done;
+};
 
-export type SmoothingWritten = { readonly written: readonly RepoPath[] };
+export type WrittenFiles = { readonly written: readonly RepoPath[] };
 
-type SmoothingCommand<Done> = (
-  request: SmoothingWritten,
-) => Promise<Result<Done, SmoothingFailure>>;
+type RecordCommand<Done> = (request: WrittenFiles) => Promise<Result<Done, CommandRunFailure>>;
 
-export type SmoothingCommands = {
-  readonly project: SmoothingCommand<SmoothingChanges>;
-  readonly removeCarried: SmoothingCommand<CommandSmoothed<readonly PlacedRecord[]>>;
-  readonly recordDebt: SmoothingCommand<CommandSmoothed<readonly DebtOutcome[]>>;
-  readonly pruneDebt: SmoothingCommand<CommandSmoothed<readonly PrunableDebt[]>>;
+export type RecordCommands = {
+  readonly project: RecordCommand<RecordCommandChanges>;
+  readonly removeCarried: RecordCommand<RecordCommandDone<readonly PlacedRecord[]>>;
+  readonly recordDebt: RecordCommand<RecordCommandDone<readonly DebtOutcome[]>>;
+  readonly pruneDebt: RecordCommand<RecordCommandDone<readonly PrunableDebt[]>>;
 };

@@ -14,7 +14,7 @@ import type { PlacedRecord } from "../../domain/records/hone-records/hone-record
 import { absoluteRootOf } from "../../domain/repository/absolute-root-of.ts";
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
 import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
-import { createSmoothingCommands, type FoundTreeReach } from "./smoothing-commands.ts";
+import { createRecordCommands, type FoundTreeReach } from "./record-commands.ts";
 
 const DEBT_KIND: RecordKind = {
   name: "debt",
@@ -123,7 +123,7 @@ const stagesHolding = (request: {
     .mockReturnValue({ measured: "yes", paths: new Set() }),
 });
 
-describe("createSmoothingCommands", () => {
+describe("createRecordCommands", () => {
   it("projects over the found tree of the files written, giving the projected files to write and remove", async () => {
     const stages = stagesHolding({ records: [], run: CURRENT_ESLINT_RUN });
     vi.mocked(stages.projections).mockResolvedValue({
@@ -137,7 +137,7 @@ describe("createSmoothingCommands", () => {
       .fn<(request: { readonly written: readonly string[] }) => FoundTreeReach>()
       .mockReturnValue({ stages, recordsSourceFor: vi.fn() });
     const written = { written: [repoPathOf("hone.config.json")] };
-    const commands = createSmoothingCommands({
+    const commands = createRecordCommands({
       reach,
       repoRoot: absoluteRootOf("/repo"),
       recordsReader: { recordsReadingOf: vi.fn() },
@@ -190,7 +190,7 @@ describe("createSmoothingCommands", () => {
       outcome: "ok",
       value: { write: [{ file: recordsFile, document: { version: 2, records: [] } }], remove: [] },
     });
-    const commands = createSmoothingCommands({
+    const commands = createRecordCommands({
       reach: () => ({
         stages: stagesHolding({ records: [carried], run: CURRENT_ESLINT_RUN }),
         recordsSourceFor: () => ({ read, readAt: vi.fn<RecordsSource["readAt"]>() }),
@@ -225,7 +225,7 @@ describe("createSmoothingCommands", () => {
 
   it("refuses to judge carried records when the run leaves something unmeasured, reading no records", async () => {
     const read = vi.fn<RecordsSource["read"]>();
-    const commands = createSmoothingCommands({
+    const commands = createRecordCommands({
       reach: () => ({
         stages: stagesHolding({
           records: [],
@@ -282,7 +282,7 @@ describe("createSmoothingCommands", () => {
       },
     };
     const documents = [{ file: recordsFile, document: { version: 2, records: [{}] } }];
-    const commands = createSmoothingCommands({
+    const commands = createRecordCommands({
       reach: () => ({
         stages: stagesHolding({ records: [debt], run: CURRENT_ESLINT_RUN }),
         recordsSourceFor: () => ({
@@ -315,7 +315,7 @@ describe("createSmoothingCommands", () => {
   });
 
   it("refuses to record debt over a stale projection, naming the project command", async () => {
-    const commands = createSmoothingCommands({
+    const commands = createRecordCommands({
       reach: () => ({
         stages: stagesHolding({
           records: [],

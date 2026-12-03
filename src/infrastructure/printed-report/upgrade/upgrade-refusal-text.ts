@@ -16,9 +16,9 @@ import type {
 } from "../../../application/ports/upgrade/proof-outcome.ts";
 import type { OracleFailure } from "../../../application/ports/upgrade/record-answer-oracle.ts";
 import type {
-  SmoothingFailure,
-  SmoothingStep,
-} from "../../../application/ports/upgrade/smoothing-commands.ts";
+  CommandRunFailure,
+  RecordCommandName,
+} from "../../../application/ports/upgrade/record-commands.ts";
 import type { UpgradeFailure } from "../../../application/ports/upgrade/upgrade-stop.ts";
 import type { TeamDefinitionKind } from "../../../application/ports/upgrade/version-one-team-layout.ts";
 import { checkAddressOfNames } from "../../../domain/language-layer/check-address-text.ts";
@@ -327,19 +327,19 @@ const directiveLinesOf = (request: {
 const uncoveredLineOf = (request: { readonly clauses: readonly ClauseAddress[] }): string =>
   `version 1 already reports ${request.clauses.map((address) => clauseAddressText({ address })).join(", ")} as uncovered. Select or mark each of them in disciplines.json, then run the upgrade again.`;
 
-const mapSmoothingFailureToLines = (request: {
-  readonly step: SmoothingStep;
-  readonly failure: SmoothingFailure;
+const mapCommandRunFailureToLines = (request: {
+  readonly command: RecordCommandName;
+  readonly failure: CommandRunFailure;
 }): readonly string[] => {
-  const { step, failure } = request;
+  const { command, failure } = request;
   switch (failure.kind) {
     case "run-failed":
       return [
-        `the upgrade's ${step} step failed (${runLoadFailureLine({ failure: failure.failure, upgradeCommand: undefined })}). Fix what it names, then run the upgrade again.`,
+        `the upgrade's ${command} step failed (${runLoadFailureLine({ failure: failure.failure, upgradeCommand: undefined })}). Fix what it names, then run the upgrade again.`,
       ];
     case "run-unmeasured":
       return [
-        `the upgrade's ${step} step could not judge which carried records answer nothing, because version 2 left this unmeasured:`,
+        `the upgrade's ${command} step could not judge which carried records answer nothing, because version 2 left this unmeasured:`,
         ...failure.unmeasured.map(
           (unmeasured) =>
             `  ${unmeasuredLine({ unmeasured, problems: [], projectCommand: PROJECT_COMMAND })}`,
@@ -361,7 +361,7 @@ type VersionTwoRefusal = Extract<
       | "team-layout-unreadable"
       | "version-two-run-failed"
       | "directives-name-no-check"
-      | "smoothing-failed"
+      | "record-command-failed"
       | "check-failed";
   }
 >;
@@ -410,8 +410,8 @@ const mapVersionTwoRefusalToLines = (request: {
       return [`version 2's run failed (${failure.failure.detail}). ${FAULT_IN_HONE}`];
     case "directives-name-no-check":
       return directiveLinesOf({ directives: failure.directives });
-    case "smoothing-failed":
-      return mapSmoothingFailureToLines({ step: failure.step, failure: failure.failure });
+    case "record-command-failed":
+      return mapCommandRunFailureToLines({ command: failure.command, failure: failure.failure });
     case "check-failed":
       return [
         "version 2's check fails on the upgraded repository:",
@@ -429,7 +429,7 @@ const mapRefusalReasonToLines = (request: {
     case "team-layout-unreadable":
     case "version-two-run-failed":
     case "directives-name-no-check":
-    case "smoothing-failed":
+    case "record-command-failed":
     case "check-failed":
       return mapVersionTwoRefusalToLines({ failure });
     case "oracle-failed":

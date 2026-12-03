@@ -412,10 +412,10 @@ Nothing was changed.
       },
     },
     {
-      name: "a smoothing step's run fails and a removed file cannot be put back",
+      name: "a record command's run fails and a removed file cannot be put back",
       failure: {
-        kind: "smoothing-failed",
-        step: "prune-debt",
+        kind: "record-command-failed",
+        command: "prune-debt",
         failure: {
           kind: "run-failed",
           failure: {
@@ -440,8 +440,8 @@ Nothing was changed.
     {
       name: "the measured run before removing carried records leaves something unmeasured",
       failure: {
-        kind: "smoothing-failed",
-        step: "remove-carried",
+        kind: "record-command-failed",
+        command: "remove-carried",
         failure: {
           kind: "run-unmeasured",
           unmeasured: [
@@ -473,7 +473,7 @@ Nothing was changed.
       },
     },
     {
-      name: "a records file a smoothing step removes cannot be read",
+      name: "a records file a record command removes cannot be read",
       failure: {
         kind: "write-refused",
         failure: { kind: "removed-file-unreadable", path: SETTINGS, detail: "EACCES" },
