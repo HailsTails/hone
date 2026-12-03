@@ -161,6 +161,7 @@ const CLASS_PROJECTED = {
 const CURRENT_PROJECTION_TEXT = checksProjectionText({
   kind: "mjs",
   pluginImport: "../../src/eslint-plugin.ts",
+  namespacePluginImport: "../../src/namespace-plugin.ts",
   checks: [CLASS_PROJECTED],
   answered: [],
 });
@@ -773,6 +774,7 @@ const PACKAGE_DECLARATION = {
 const PACKAGE_PROJECTION_TEXT = checksProjectionText({
   kind: "mjs",
   pluginImport: "../../../../src/eslint-plugin.ts",
+  namespacePluginImport: "../../../../src/namespace-plugin.ts",
   checks: [CLASS_PROJECTED],
   answered: [],
 });
@@ -1540,6 +1542,7 @@ describe("checksRunnerOver, giving the projection as project", () => {
           text: checksProjectionText({
             kind: "mjs",
             pluginImport: "../../src/eslint-plugin.ts",
+            namespacePluginImport: "../../src/namespace-plugin.ts",
             checks: [CLASS_PROJECTED],
             answered,
           }),
@@ -1595,6 +1598,7 @@ describe("checksRunnerOver, giving the projection as project", () => {
           text: checksProjectionText({
             kind: "mjs",
             pluginImport: "../../src/eslint-plugin.ts",
+            namespacePluginImport: "../../src/namespace-plugin.ts",
             checks: [CLASS_PROJECTED],
             answered,
           }),
@@ -1605,6 +1609,7 @@ describe("checksRunnerOver, giving the projection as project", () => {
           text: checksProjectionText({
             kind: "mjs",
             pluginImport: "../../../../src/eslint-plugin.ts",
+            namespacePluginImport: "../../../../src/namespace-plugin.ts",
             checks: [CLASS_PROJECTED],
             answered: rooted,
           }),
@@ -1632,7 +1637,7 @@ describe("checksRunnerOver, giving the projection as project", () => {
     });
   });
 
-  it("gives a team namespace drawn from two modules one plugin holding the rules of both", async () => {
+  it("gives a team namespace drawn from two modules the namespace plugin created from the rules of both", async () => {
     const acme = { name: ruleSetNameOf("acme") };
     const teamBinding = (check: string): NamedEslintRunRequest["bindings"][number] => ({
       address: `team-only#${check}`,
@@ -1662,7 +1667,7 @@ describe("checksRunnerOver, giving the projection as project", () => {
     expect(outcome.value[0]).toEqual({
       kind: "write",
       file: CHECKS_PROJECTION_PATH,
-      text: 'import hone from "../../src/eslint-plugin.ts";\nimport plugin0_0 from "./rules/first/first.ts";\nimport plugin0_1 from "./rules/second/second.ts";\nexport default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts"], plugins: { hone, "acme": { rules: { \"no-first\": plugin0_0.rules[\"no-first\"], \"no-second\": plugin0_1.rules[\"no-second\"] } } }, rules: { "acme/no-first": "error", "acme/no-second": "error" } }];\n',
+      text: 'import hone from "../../src/eslint-plugin.ts";\nimport plugin0_create from "../../src/namespace-plugin.ts";\nimport plugin0_0 from "./rules/first/first.ts";\nimport plugin0_1 from "./rules/second/second.ts";\nexport default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts"], plugins: { hone, "acme": plugin0_create({ namespace: \"acme\", rules: { \"no-first\": plugin0_0.rules[\"no-first\"], \"no-second\": plugin0_1.rules[\"no-second\"] } }) }, rules: { "acme/no-first": "error", "acme/no-second": "error" } }];\n',
     });
   });
 

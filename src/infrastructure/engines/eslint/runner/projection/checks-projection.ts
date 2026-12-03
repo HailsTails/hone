@@ -177,13 +177,20 @@ const exportedProjectionText = (request: {
 export const checksProjectionText = (request: {
   readonly kind: ProjectionKind;
   readonly pluginImport: string;
+  readonly namespacePluginImport: string;
   readonly plugins?: readonly ProjectedPlugin[];
   readonly checks: readonly ProjectedCheck[];
   readonly answered: readonly AnsweredFile[];
 }): string => {
   const plugins = (request.plugins ?? []).map(({ namespace, specifiers, rules }, index) => ({
     namespace,
-    text: createNamespacePluginText({ importName: `plugin${index}`, specifiers, rules }),
+    text: createNamespacePluginText({
+      namespace,
+      importName: `plugin${index}`,
+      namespacePluginSpecifier: request.namespacePluginImport,
+      specifiers,
+      rules,
+    }),
   }));
   const imports = plugins.flatMap(({ text }) => text.imports.map((line) => `${line}\n`));
   const blocks = [

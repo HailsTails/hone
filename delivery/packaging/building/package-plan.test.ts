@@ -174,6 +174,7 @@ describe("packagePlanOf", () => {
         entryPoints: [
           "src/hone.ts",
           "src/eslint-plugin.ts",
+          "src/namespace-plugin.ts",
           "src/reused-eslint-rules.ts",
           "src/reused-typescript-eslint-rules.ts",
           "src/rule-set.ts",
@@ -196,6 +197,7 @@ describe("packagePlanOf", () => {
       entryPoints: [
         "src/hone.ts",
         "src/eslint-plugin.ts",
+        "src/namespace-plugin.ts",
         "src/reused-eslint-rules.ts",
         "src/reused-typescript-eslint-rules.ts",
         "src/rule-set.ts",
@@ -210,6 +212,7 @@ describe("packagePlanOf", () => {
       entryPoints: [
         "src/hone.ts",
         "src/eslint-plugin.ts",
+        "src/namespace-plugin.ts",
         "src/reused-eslint-rules.ts",
         "src/reused-typescript-eslint-rules.ts",
         "src/rule-set.ts",
@@ -239,6 +242,7 @@ describe("packagePlanOf", () => {
         entryPoints: [
           "src/hone.ts",
           "src/eslint-plugin.ts",
+          "src/namespace-plugin.ts",
           "src/reused-eslint-rules.ts",
           "src/reused-typescript-eslint-rules.ts",
           "src/rule-set.ts",

@@ -16,6 +16,7 @@ import type { CoreInstall } from "../projection/core-install.ts";
 import { type ProjectionStates, projectionStateAt } from "../projection/projection-states.ts";
 import { type ProjectedPiece, projectionText } from "../projection/projection-text.ts";
 import {
+  createNamespacePluginImport,
   createReusedRulesImport,
   type ProjectionFiles,
   pluginImportOf,
@@ -108,6 +109,27 @@ const createNamespaceImport = (request: {
     : { outcome: "ok", value: [pluginImport.specifier] };
 };
 
+export const createNamespacePluginSpecifier = (request: {
+  readonly importingDirectory: AbsolutePath;
+  readonly origin: SliceOrigin;
+}): Outcome<string> => {
+  const namespacePluginImport = createNamespacePluginImport({
+    path: request.origin.path,
+    importingDirectory: request.importingDirectory,
+    installRoot: request.origin.installRoot,
+    install: request.origin.install,
+  });
+  return namespacePluginImport.placement === "importable"
+    ? { outcome: "ok", value: namespacePluginImport.specifier }
+    : {
+        outcome: "failed",
+        error: {
+          kind: "tool-failed",
+          detail: `the namespace plugin cannot be imported from ${request.importingDirectory}`,
+        },
+      };
+};
+
 const mapProjectionSourceToKey = (request: {
   readonly source: ProjectionSource;
   readonly path: PathPort;
@@ -187,13 +209,21 @@ const mapNamespaceToProjectedPiece = (request: {
 export const sliceTextOf = (
   request: SliceSource & { readonly root: ConfigRoot },
 ): Outcome<string> => {
+  const importingDirectory = importingDirectoryOf(request);
   const namespaces = createNamespaceImports({
     clauses: request.clauses,
-    importingDirectory: importingDirectoryOf(request),
+    importingDirectory,
     origin: request.origin,
   });
   if (namespaces.outcome === "failed") {
     return namespaces;
+  }
+  const namespacePluginSpecifier = createNamespacePluginSpecifier({
+    importingDirectory,
+    origin: request.origin,
+  });
+  if (namespacePluginSpecifier.outcome === "failed") {
+    return namespacePluginSpecifier;
   }
   return {
     outcome: "ok",
@@ -202,6 +232,7 @@ export const sliceTextOf = (
         mapNamespaceToProjectedPiece({ namespace, clauses: request.clauses }),
       ),
       records: sliceRecordsOf(request),
+      namespacePluginSpecifier: namespacePluginSpecifier.value,
     }),
   };
 };

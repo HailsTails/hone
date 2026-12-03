@@ -468,6 +468,7 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
         text: checksProjectionText({
           kind: "ts",
           pluginImport: "./plugin.mjs",
+          namespacePluginImport: "./namespace-plugin.mjs",
           checks: [
             {
               ruleSet: TOOL_RULE_SET,

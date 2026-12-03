@@ -133,11 +133,16 @@ const PACKAGE_PIECE: ProjectedPiece = {
 };
 
 const PACKAGE_A_SLICE = projectionText({
+  namespacePluginSpecifier: "../../node_modules/@hailstails/hone/src/namespace-plugin.ts",
   selectedPieces: [PACKAGE_PIECE],
   records: [{ ...carveOutInLegacy, file: repoPathOf("src/legacy.ts") }],
 });
 
-const EMPTY_PACKAGE_SLICE = projectionText({ selectedPieces: [PACKAGE_PIECE], records: [] });
+const EMPTY_PACKAGE_SLICE = projectionText({
+  namespacePluginSpecifier: "../../node_modules/@hailstails/hone/src/namespace-plugin.ts",
+  selectedPieces: [PACKAGE_PIECE],
+  records: [],
+});
 
 const ABSENT: CurrentProjection = { presence: "absent" };
 
@@ -173,7 +178,7 @@ describe("sliceTextOf", () => {
     ).toEqual({ outcome: "ok", value: PACKAGE_A_SLICE });
   });
 
-  it("imports each module a namespace draws on once, in the order its clauses name them", () => {
+  it("imports each module a namespace draws on once, in the order its clauses name them, with the namespace plugin from the install", () => {
     const loopsClause: ProjectionClause = {
       ...CLASS_CLAUSE,
       ruleId: "hone/no-for-of",
@@ -199,28 +204,19 @@ describe("sliceTextOf", () => {
 
     expect(slice).toEqual({
       outcome: "ok",
-      value: projectionText({
-        selectedPieces: [
-          {
-            pluginNamespace: "hone",
-            pluginImports: [
-              "./mechanisms/eslint/CD-14/cd14.eslint-plugin.ts",
-              "./mechanisms/eslint/CD-15/cd15.eslint-plugin.ts",
-            ],
-            pluginRules: [
-              { rule: "no-class-authoring", source: 0 },
-              { rule: "no-for-of", source: 1 },
-              { rule: "no-this", source: 0 },
-            ],
-            clauses: [
-              { address: classSyntax, ruleId: "hone/no-class-authoring", options: [] },
-              { address: classSyntax, ruleId: "hone/no-for-of", options: [] },
-              { address: classSyntax, ruleId: "hone/no-this", options: [] },
-            ],
-          },
-        ],
-        records: [],
-      }),
+      value: `import piece0_create from "./node_modules/@hailstails/hone/src/namespace-plugin.ts";
+import piece0_0 from "./mechanisms/eslint/CD-14/cd14.eslint-plugin.ts";
+import piece0_1 from "./mechanisms/eslint/CD-15/cd15.eslint-plugin.ts";
+
+export default [
+  {
+    name: "hone-core/piece/hone",
+    files: ["**/*.{ts,tsx,mts,cts}"],
+    plugins: { "hone": piece0_create({ namespace: "hone", rules: { "no-class-authoring": piece0_0.rules["no-class-authoring"], "no-for-of": piece0_1.rules["no-for-of"], "no-this": piece0_0.rules["no-this"] } }) },
+    rules: { "hone/no-class-authoring": "error", "hone/no-for-of": "error", "hone/no-this": "error" },
+  },
+];
+`,
     });
   });
 
@@ -235,6 +231,7 @@ describe("sliceTextOf", () => {
     ).toEqual({
       outcome: "ok",
       value: projectionText({
+        namespacePluginSpecifier: "./node_modules/@hailstails/hone/src/namespace-plugin.ts",
         selectedPieces: [
           {
             ...PACKAGE_PIECE,

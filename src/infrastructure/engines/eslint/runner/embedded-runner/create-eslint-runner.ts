@@ -52,6 +52,7 @@ import {
 } from "../config-roots/projection-slices.ts";
 import {
   createNamespaceImports,
+  createNamespacePluginSpecifier,
   packageSliceProblemsOf,
   type ProjectionClause,
   type SliceOrigin,
@@ -1054,9 +1055,21 @@ const mapVersionOneProjectionImports = (request: {
     importingDirectory,
     origin: plan.value.origin,
   });
-  return namespaces.outcome === "failed"
-    ? namespaces
-    : mapVersionOneImportsToVersionTwo({ text, imports, namespaces: namespaces.value });
+  if (namespaces.outcome === "failed") {
+    return namespaces;
+  }
+  const namespacePluginSpecifier = createNamespacePluginSpecifier({
+    importingDirectory,
+    origin: plan.value.origin,
+  });
+  return namespacePluginSpecifier.outcome === "failed"
+    ? namespacePluginSpecifier
+    : mapVersionOneImportsToVersionTwo({
+        text,
+        imports,
+        namespaces: namespaces.value,
+        namespacePluginSpecifier: namespacePluginSpecifier.value,
+      });
 };
 
 const ranClauses = (request: {

@@ -114,6 +114,7 @@ import {
 import { type ProjectionStates, projectionStateAt } from "../projection/projection-states.ts";
 import {
   type GeneratedProjectionState as GeneratedState,
+  createNamespacePluginImport,
   createReusedRulesImport,
   pluginImportOf,
   projectionState,
@@ -557,6 +558,17 @@ const expectedSliceOf = (
     }),
   });
   if (plugins.outcome === "failed") return plugins;
+  const namespacePluginImport = createNamespacePluginImport({
+    path: request.ports.path,
+    importingDirectory: importing.value,
+    installRoot: request.run.installRoot,
+    install: install.value,
+  });
+  if (namespacePluginImport.placement !== "importable") {
+    return toolFailed({
+      detail: `the namespace plugin cannot be imported from ${importing.value}`,
+    });
+  }
   return pluginImport.placement === "importable"
     ? {
         outcome: "ok",
@@ -566,6 +578,7 @@ const expectedSliceOf = (
           text: checksProjectionText({
             kind: request.run.projectionKind,
             pluginImport: pluginImport.specifier,
+            namespacePluginImport: namespacePluginImport.specifier,
             plugins: plugins.value,
             checks: request.projected,
             answered: answeredWithin({ answered: request.run.answered, slice: request.slice }),

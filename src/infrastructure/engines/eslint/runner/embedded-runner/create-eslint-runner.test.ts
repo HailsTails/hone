@@ -3503,6 +3503,49 @@ describe("versionOneProjectionOver mapping a version 1 projection's imports", ()
     });
   });
 
+  it("replaces a version 1 plugin import whose namespace draws on two modules with the namespace plugin created from both, imported relative to the projection's folder", async () => {
+    const projection = versionOneProjectionOver({
+      fileText: {
+        exists: () => "absent",
+        read: ({ path }) => ({
+          outcome: "failed",
+          error: { kind: "unreadable", path, detail: "absent" },
+        }),
+        write: vi.fn(),
+      },
+      fileRemoval: { remove: vi.fn() },
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
+      moduleExtension: ".ts",
+    });
+    const body = "export default [{ plugins: { hone: piece0 } }];\n";
+    const loopsInHone: RunnerClause = {
+      ...LOOPS_CLAUSE,
+      settings: {
+        pluginNamespace: "hone",
+        pluginModule: "loops/loops.eslint-plugin.ts",
+        rule: "no-for-of",
+      },
+    };
+
+    const mapped = await projection.mapImportsToVersionTwo({
+      projection: {
+        ...projectRequest({ trackedPaths: [], records: [] }),
+        clauses: [CLASS_CLAUSE, loopsInHone],
+      },
+      file: repoPathOf("packages/a/disciplines.eslint.mjs"),
+      text: `import piece0 from "@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.js";\n${body}`,
+    });
+
+    expect(mapped).toEqual({
+      outcome: "ok",
+      value: `import piece0_create from "../../node_modules/@hailstails/hone/src/namespace-plugin.ts";
+import piece0_0 from "../../node_modules/@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts";
+import piece0_1 from "../../node_modules/@hailstails/hone/mechanisms/eslint/CD-15/loops/loops.eslint-plugin.ts";
+const piece0 = piece0_create({ namespace: "hone", rules: { "no-class-authoring": piece0_0.rules["no-class-authoring"], "no-for-of": piece0_1.rules["no-for-of"] } });
+${body}`,
+    });
+  });
+
   it("refuses naming a version 1 namespace that no planned clause holds", async () => {
     const projection = versionOneProjectionOver({
       fileText: {

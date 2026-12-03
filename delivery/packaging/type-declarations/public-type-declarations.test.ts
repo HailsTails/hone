@@ -249,6 +249,7 @@ const publicTypeReachOf = (request: {
 
 const ENTRY_SOURCES = [
   "src/eslint-plugin.ts",
+  "src/namespace-plugin.ts",
   "src/reused-eslint-rules.ts",
   "src/reused-typescript-eslint-rules.ts",
   "src/rule-set.ts",
@@ -378,10 +379,11 @@ describe("the declarations the public type entries ship, emitted in memory by th
     expect(reach.problems).toEqual([]);
   });
 
-  it("import no package but typescript from the walker entry, and none at all from the eslint-plugin, reused-rules, rule-set and testing entries", () => {
+  it("import no package but typescript from the walker entry, and none at all from the eslint-plugin, namespace-plugin, reused-rules, rule-set and testing entries", () => {
     expect(reach.entries).toMatchObject({
       walker: { packageImports: ["typescript"] },
       "eslint-plugin": { packageImports: [] },
+      "namespace-plugin": { packageImports: [] },
       "reused-rules/eslint": { packageImports: [] },
       "reused-rules/typescript-eslint": { packageImports: [] },
       "rule-set": { packageImports: [] },
@@ -411,10 +413,11 @@ describe("the declarations the public type entries ship, emitted in memory by th
     expect(reach.valueDeclaring).toEqual([]);
   });
 
-  it("declare folderScope, editionReaches, isEdition, isRuleSetName and DEFAULT_TEST_FILES from the walker entry, the three testing functions from the testing entry, only the default export from the eslint-plugin and reused-rules entries, and no named value from the rule-set entry", () => {
+  it("declare folderScope, editionReaches, isEdition, isRuleSetName and DEFAULT_TEST_FILES from the walker entry, the three testing functions from the testing entry, only the default export from the eslint-plugin, namespace-plugin and reused-rules entries, and no named value from the rule-set entry", () => {
     expect(reach.entryValues).toEqual({
       walker: ["folderScope", "editionReaches", "isEdition", "isRuleSetName", "DEFAULT_TEST_FILES"],
       "eslint-plugin": ["export default plugin;"],
+      "namespace-plugin": ["export default createNamespacePlugin;"],
       "reused-rules/eslint": ["export default rules;"],
       "reused-rules/typescript-eslint": ["export default rules;"],
       "rule-set": [],

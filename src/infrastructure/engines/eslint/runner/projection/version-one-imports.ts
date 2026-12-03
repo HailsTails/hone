@@ -51,6 +51,7 @@ export const findVersionOneImports = (request: {
 const createVersionTwoStatements = (request: {
   readonly found: VersionOneImport;
   readonly namespaces: readonly NamespaceSources<string>[];
+  readonly namespacePluginSpecifier: string;
 }): Result<string, RunnerFailure> => {
   const { found } = request;
   const sources = request.namespaces.find(({ namespace }) => namespace === found.namespace);
@@ -64,7 +65,9 @@ const createVersionTwoStatements = (request: {
     };
   }
   const text = createNamespacePluginText({
+    namespace: found.namespace,
     importName: found.importName,
+    namespacePluginSpecifier: request.namespacePluginSpecifier,
     specifiers: sources.sources,
     rules: sources.rules,
   });
@@ -77,13 +80,18 @@ export const mapVersionOneImportsToVersionTwo = (request: {
   readonly text: string;
   readonly imports: readonly VersionOneImport[];
   readonly namespaces: readonly NamespaceSources<string>[];
+  readonly namespacePluginSpecifier: string;
 }): Result<string, RunnerFailure> =>
   request.imports.reduce<Result<string, RunnerFailure>>(
     (mapped, found) => {
       if (mapped.outcome === "failed") {
         return mapped;
       }
-      const statements = createVersionTwoStatements({ found, namespaces: request.namespaces });
+      const statements = createVersionTwoStatements({
+        found,
+        namespaces: request.namespaces,
+        namespacePluginSpecifier: request.namespacePluginSpecifier,
+      });
       return statements.outcome === "failed"
         ? statements
         : {

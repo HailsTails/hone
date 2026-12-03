@@ -39,6 +39,12 @@ const ENTRY_DECLARATIONS: readonly EmittedDeclaration[] = [
     refusals: [],
   },
   {
+    path: "src/namespace-plugin.d.ts",
+    text: "declare const _default: 1;\nexport default _default;\n",
+    specifiers: [],
+    refusals: [],
+  },
+  {
     path: "src/reused-eslint-rules.d.ts",
     text: "declare const _default: 1;\nexport default _default;\n",
     specifiers: [],
@@ -245,6 +251,7 @@ const SOURCE_WITHOUT_LOCK: Readonly<Record<string, string>> = {
   "/package/README.md": "# Discipline core\n",
   "/package/src/walker.ts": "export {};\n",
   "/package/src/eslint-plugin.ts": "export {};\n",
+  "/package/src/namespace-plugin.ts": "export {};\n",
   "/package/src/reused-eslint-rules.ts": "export {};\n",
   "/package/src/reused-typescript-eslint-rules.ts": "export {};\n",
   "/package/src/rule-set.ts": "export {};\n",
@@ -289,6 +296,11 @@ const API_OUTPUTS = [
   entryOutput({
     source: "src/eslint-plugin.ts",
     path: "src/eslint-plugin.js",
+    text: "export {};\n",
+  }),
+  entryOutput({
+    source: "src/namespace-plugin.ts",
+    path: "src/namespace-plugin.js",
     text: "export {};\n",
   }),
   entryOutput({
@@ -455,7 +467,7 @@ describe("runBuildPackage", () => {
       left: files.pathsUnder({ folder: "/tmp" }),
     }).toEqual({
       report: {
-        writes: [[{ text: "build package: wrote 24 files to /package/dist\n" }]],
+        writes: [[{ text: "build package: wrote 26 files to /package/dist\n" }]],
         exits: [[{ code: 0 }]],
       },
       runs: [],
@@ -527,7 +539,7 @@ describe("runPackageDeterminism", () => {
         writes: [
           [
             {
-              text: "package determinism: pass, 24 files and the packed tarball byte-identical across two builds\n",
+              text: "package determinism: pass, 26 files and the packed tarball byte-identical across two builds\n",
             },
           ],
         ],

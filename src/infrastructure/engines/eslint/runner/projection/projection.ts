@@ -112,6 +112,20 @@ export const createReusedRulesImport = (request: {
         pluginModule: `src/reused-${request.reuses}-rules.ts`,
       });
 
+export const createNamespacePluginImport = (request: {
+  readonly path: PathPort;
+  readonly importingDirectory: AbsolutePath;
+  readonly installRoot: string;
+  readonly install: CoreInstall;
+}): PluginImport =>
+  request.install.form === "package"
+    ? { placement: "importable", specifier: `${request.install.name}/namespace-plugin` }
+    : pluginImportOf({
+        ...request,
+        pieceRoot: request.installRoot,
+        pluginModule: "src/namespace-plugin.ts",
+      });
+
 export const projectionState = (request: {
   readonly current: CurrentProjection;
   readonly generated: string;

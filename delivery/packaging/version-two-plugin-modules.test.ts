@@ -5,7 +5,9 @@ import { isCatalogueName } from "../../src/domain/language-layer/catalogue-name.
 import { isAbsolutePath } from "../../src/domain/repository/absolute-path.ts";
 import {
   createNamespaceImports,
+  createNamespacePluginSpecifier,
   type ProjectionSource,
+  type SliceOrigin,
 } from "../../src/infrastructure/engines/eslint/runner/config-roots/sliced-projection.ts";
 import {
   findVersionOneImports,
@@ -173,21 +175,28 @@ describe("the imports the version 1 upgrade writes over a packaged install", () 
       const versionOneSpecifier = `${PACKAGE}/mechanisms/eslint/CD-${discipline}/cd${discipline}/cd${discipline}.eslint-plugin.js`;
       const text = `import piece0 from "${versionOneSpecifier}";\nexport default [];\n`;
 
+      const origin: SliceOrigin = {
+        path,
+        repoRoot: adopterFolder,
+        installRoot,
+        install: { form: "package", root: installRoot, name: PACKAGE },
+      };
       const namespaces = createNamespaceImports({
         clauses,
         importingDirectory: adopterFolder,
-        origin: {
-          path,
-          repoRoot: adopterFolder,
-          installRoot,
-          install: { form: "package", root: installRoot, name: PACKAGE },
-        },
+        origin,
       });
       assert(namespaces.outcome === "ok");
+      const namespacePluginSpecifier = createNamespacePluginSpecifier({
+        importingDirectory: adopterFolder,
+        origin,
+      });
+      assert(namespacePluginSpecifier.outcome === "ok");
       const mapped = mapVersionOneImportsToVersionTwo({
         text,
         imports: findVersionOneImports({ text }),
         namespaces: namespaces.value,
+        namespacePluginSpecifier: namespacePluginSpecifier.value,
       });
 
       const exported = new Set([
