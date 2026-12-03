@@ -56,7 +56,7 @@ const readyOf = (check: VersionOneCheckInput): Result<Ready, LoadFailure> => {
   });
   return tree.outcome === "failed"
     ? tree
-    : { outcome: "ok", value: { selected: read.value, tree: tree.value } };
+    : { outcome: "ok", value: { selected: read.value, tree: tree.value.tree } };
 };
 
 const projectRequestOf = (request: {

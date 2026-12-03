@@ -5,6 +5,11 @@ export type CheckedTree = {
   readonly declaredConfigRoots: readonly RepoPath[];
 };
 
+export type CheckedTreeReading = {
+  readonly tree: CheckedTree;
+  readonly unmatchedExcludes: readonly RepoPath[];
+};
+
 const TYPESCRIPT_FILE = /\.(?:ts|tsx|mts|cts)$/;
 
 export const typescriptFilesOf = (request: {

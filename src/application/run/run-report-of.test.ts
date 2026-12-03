@@ -445,6 +445,7 @@ const REQUEST: RunReportRequest = {
   touched: MEASURED_NOTHING_TOUCHED,
   runs: [],
   tracked: [FILE_A, FILE_B],
+  unmatchedExcludes: [],
   content: {
     symptoms: new Map([
       ["date-used-directly", DATE_USED_DIRECTLY],
@@ -712,6 +713,40 @@ describe("namedRunReportOf, findings and records", () => {
     });
   });
 
+  it("reports each exclude entry that matches no tracked file as stale, after the stale records", () => {
+    const debt = debtAt({ file: FILE_B, index: 0 });
+
+    const report = namedRunReportOf({
+      ...REQUEST,
+      selection: SELECTS_CAST,
+      records: { ...NO_RECORDS, records: [debt] },
+      unmatchedExcludes: [repoPathOf("dist"), repoPathOf("coverage")],
+      runs: [
+        {
+          ...eslintRunOf({ hits: [CAST_HIT], projection: "current" }),
+          measured: [
+            { check: CAST_HIT.check, file: FILE_A },
+            { check: CAST_HIT.check, file: FILE_B },
+          ],
+        },
+      ],
+    });
+
+    expect(report).toEqual({
+      outcome: "ok",
+      value: {
+        ...EMPTY_REPORT,
+        findings: [CAST_FINDING],
+        stale: [
+          { kind: "record", record: { placed: debt, reason: "credited-nothing" } },
+          { kind: "exclude", exclude: repoPathOf("dist") },
+          { kind: "exclude", exclude: repoPathOf("coverage") },
+        ],
+        symptoms: [CLAIMED_TYPE],
+      },
+    });
+  });
+
   it("reports a record that answers nothing as stale", () => {
     const debt = debtAt({ file: FILE_B, index: 0 });
     expect(
@@ -734,7 +769,7 @@ describe("namedRunReportOf, findings and records", () => {
       value: {
         ...EMPTY_REPORT,
         findings: [CAST_FINDING],
-        stale: [{ placed: debt, reason: "credited-nothing" }],
+        stale: [{ kind: "record", record: { placed: debt, reason: "credited-nothing" } }],
         symptoms: [CLAIMED_TYPE],
       },
     });
@@ -843,7 +878,10 @@ describe("namedRunReportOf, findings and records", () => {
       }),
     ).toEqual({
       outcome: "ok",
-      value: { ...EMPTY_REPORT, stale: [{ placed: debt, reason: "credited-nothing" }] },
+      value: {
+        ...EMPTY_REPORT,
+        stale: [{ kind: "record", record: { placed: debt, reason: "credited-nothing" } }],
+      },
     });
   });
 
@@ -864,7 +902,10 @@ describe("namedRunReportOf, findings and records", () => {
       }),
     ).toEqual({
       outcome: "ok",
-      value: { ...EMPTY_REPORT, stale: [{ placed: debt, reason: "file-gone" }] },
+      value: {
+        ...EMPTY_REPORT,
+        stale: [{ kind: "record", record: { placed: debt, reason: "file-gone" } }],
+      },
     });
   });
 
@@ -889,7 +930,7 @@ describe("namedRunReportOf, findings and records", () => {
       value: {
         ...EMPTY_REPORT,
         excluded: [FILE_A],
-        stale: [{ placed: debt, reason: "file-excluded" }],
+        stale: [{ kind: "record", record: { placed: debt, reason: "file-excluded" } }],
       },
     });
   });
@@ -1053,7 +1094,13 @@ describe("namedRunReportOf, what the run could not measure", () => {
       value: {
         ...EMPTY_REPORT,
         stale: [
-          { placed: carriedLocationAt({ file: FILE_A, index: 0 }), reason: "credited-nothing" },
+          {
+            kind: "record",
+            record: {
+              placed: carriedLocationAt({ file: FILE_A, index: 0 }),
+              reason: "credited-nothing",
+            },
+          },
         ],
         assessment: [
           { concern: "forfeiture", assessedBy: "elsewhere", debts: 0 },

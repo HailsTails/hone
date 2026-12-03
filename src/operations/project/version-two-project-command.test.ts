@@ -71,7 +71,10 @@ const loadProjectionStages = (catalogue: VersionTwoStages["catalogue"]): Version
       base: { measured: "yes", placements: [] },
     },
   }),
-  tree: () => ({ outcome: "ok", value: { tracked: [], declaredConfigRoots: [] } }),
+  tree: () => ({
+    outcome: "ok",
+    value: { tree: { tracked: [], declaredConfigRoots: [] }, unmatchedExcludes: [] },
+  }),
   projections: vi.fn<VersionTwoStages["projections"]>().mockResolvedValue({
     outcome: "ok",
     value: [{ kind: "remove", file: repoPathOf("hone.eslint.ts") }],

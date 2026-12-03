@@ -92,6 +92,10 @@ export type RunAssessment =
       readonly folders: readonly RepoPath[];
     };
 
+export type StaleEntry =
+  | { readonly kind: "record"; readonly record: StaleRecord }
+  | { readonly kind: "exclude"; readonly exclude: RepoPath };
+
 export type RunReportSections = {
   readonly excluded: readonly RepoPath[];
   readonly "not-adopted": readonly Check[];
@@ -101,7 +105,7 @@ export type RunReportSections = {
   readonly answered: readonly AnsweredFinding[];
   readonly held: readonly HeldException[];
   readonly available: readonly Check[];
-  readonly stale: readonly StaleRecord[];
+  readonly stale: readonly StaleEntry[];
   readonly forfeited: readonly PlacedRecord[];
   readonly unrecorded: readonly AttributedCheckException[];
   readonly misnamed: readonly MisnamedRuleId[];

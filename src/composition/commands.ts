@@ -9,7 +9,7 @@ import type {
 import type { RepositoryLocated } from "../application/ports/command/repository-located.ts";
 import type { RecordsSplit } from "../application/ports/records/exception-repository.ts";
 import type { DebtOutcome } from "../domain/records/debt/debt-effects.ts";
-import type { PrunableDebt } from "../domain/records/debt/prunable-debt.ts";
+import type { PruneOutcome } from "../domain/records/debt/prune-outcome.ts";
 import type { RecordRepointing } from "../domain/records/hone-records/records-edit.ts";
 import type { LoadFailure } from "../domain/report/load-failure.ts";
 import type { Result } from "../domain/result.ts";
@@ -31,6 +31,8 @@ import {
   projectCommandOutcome,
 } from "../infrastructure/command-line/outcomes/command-outcome.ts";
 import { splitRecordsCommandOutcome } from "../infrastructure/command-line/outcomes/record-command-outcomes.ts";
+import { excludeEntriesEditor } from "../infrastructure/hone-config-file/exclude-entries-editor.ts";
+import { createSettingsTextOf } from "../infrastructure/hone-config-file/settings-text.ts";
 import { createRecordsStore } from "../infrastructure/hone-records-folder/writing/records-store.ts";
 import { repoRootOf } from "../infrastructure/printed-report/check-locations.ts";
 import {
@@ -40,6 +42,7 @@ import {
   projectNextLine,
   prunedDebtLine,
 } from "../infrastructure/printed-report/records/record-command-lines.ts";
+import { mapRemovedExcludeToLine } from "../infrastructure/printed-report/settings/exclude-lines.ts";
 import { versionTwoProjectedOf } from "../operations/project/version-two-project-command.ts";
 import {
   type VersionTwoRecordInput,
@@ -279,7 +282,7 @@ export const VERSION_TWO_RECORD_DEBT: ToolCommand<
 
 export const VERSION_TWO_PRUNE_DEBT: ToolCommand<
   PruneDebtArguments,
-  readonly PrunableDebt[],
+  PruneOutcome,
   VersionTwoRecordPorts
 > = {
   parse: parsePruneDebtArguments,
@@ -300,6 +303,7 @@ export const VERSION_TWO_PRUNE_DEBT: ToolCommand<
     if (projectCommand.outcome === "failed") {
       return loadFailed({ failure: projectCommand.error });
     }
+    const settingsTextOf = createSettingsTextOf({ fileText: ports.fileText, path: ports.path });
     const pruned = await versionTwoPruneDebtOf({
       ...recordInputOf({
         ports,
@@ -309,13 +313,20 @@ export const VERSION_TWO_PRUNE_DEBT: ToolCommand<
       }),
       forfeiture: parsed.forfeiture,
       projectCommand: projectCommand.value,
+      settingsText: settingsTextOf({ repoRoot: located.value.repoRoot }),
+      excludeEntriesEditor,
     });
     return pruned.outcome === "failed"
       ? runFailed({ failure: pruned.error, repoRoot: located.value.repoRoot })
       : pruned;
   },
   print: ({ produced }) =>
-    linesOutcome({ lines: produced.map((debt) => prunedDebtLine({ pruned: debt })) }),
+    linesOutcome({
+      lines: [
+        ...produced.debts.map((debt) => prunedDebtLine({ pruned: debt })),
+        ...produced.excludes.map((exclude) => mapRemovedExcludeToLine({ exclude })),
+      ],
+    }),
 };
 
 export const AUTHORISE: ToolCommand<AuthoriseParsed, Authorising, VersionTwoRecordPorts> = {

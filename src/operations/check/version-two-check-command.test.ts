@@ -82,7 +82,10 @@ const createEmptyLedgerStages = (request: {
       base: { measured: "yes", placements: [] },
     },
   }),
-  tree: () => ({ outcome: "ok", value: { tracked: [], declaredConfigRoots: [] } }),
+  tree: () => ({
+    outcome: "ok",
+    value: { tree: { tracked: [], declaredConfigRoots: [] }, unmatchedExcludes: [] },
+  }),
   engines: async () => ({ outcome: "ok", value: [] }),
   touched: request.touched,
 });

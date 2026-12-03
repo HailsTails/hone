@@ -1,6 +1,8 @@
 import type { RecordsEditor } from "../../application/ports/records/records-editor.ts";
 import type { RecordsReader } from "../../application/ports/records/records-reader.ts";
 import type { RecordsStore } from "../../application/ports/records/records-store.ts";
+import type { ExcludeEntriesEditor } from "../../application/ports/settings/exclude-entries-editor.ts";
+import type { SettingsText } from "../../application/ports/settings/settings-text.ts";
 import type {
   RecordCommandChanges,
   RecordCommands,
@@ -17,7 +19,9 @@ import { type RecordsEdit, recordsTextOf } from "../../domain/records/hone-recor
 import { mapStaleRecordsToWrittenCarried } from "../../domain/records/upgrade/written-carried-stale.ts";
 import { runLoadFailureOf, type RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
+import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
 import type { Result } from "../../domain/result.ts";
+import { SETTINGS_FILE_NAME } from "../../domain/settings/settings-file.ts";
 import {
   type RecordsSourceFor,
   type VersionTwoRecordInput,
@@ -35,7 +39,28 @@ export type RecordCommandsRequest = {
   readonly repoRoot: AbsolutePath;
   readonly recordsReader: RecordsReader;
   readonly recordsEditor: RecordsEditor;
+  readonly settingsText: SettingsText;
+  readonly excludeEntriesEditor: ExcludeEntriesEditor;
   readonly projectCommand: string;
+};
+
+type CapturingSettingsText = {
+  readonly settingsText: SettingsText;
+  readonly written: () => readonly string[];
+};
+
+const createCapturingSettingsText = (settingsText: SettingsText): CapturingSettingsText => {
+  const written: string[] = [];
+  return {
+    settingsText: {
+      read: settingsText.read,
+      write: ({ text }) => {
+        written.push(text);
+        return { outcome: "ok", value: undefined };
+      },
+    },
+    written: () => written,
+  };
 };
 
 type CapturingStore = {
@@ -127,7 +152,7 @@ const runRemoveCarried = async (
     return { outcome: "failed", error: { kind: "run-unmeasured", unmeasured: report.unmeasured } };
   }
   const carried = mapStaleRecordsToWrittenCarried({
-    stale: report.stale,
+    stale: report.stale.flatMap((stale) => (stale.kind === "record" ? [stale.record] : [])),
     written: request.proofWritten.written,
   });
   if (carried.length === 0) {
@@ -177,17 +202,31 @@ const runPruneDebt = async (
   request: RecordCommandsRequest & { readonly proofWritten: WrittenFiles },
 ): ReturnType<RecordCommands["pruneDebt"]> => {
   const capturing = createCapturingStore();
+  const settings = createCapturingSettingsText(request.settingsText);
   const pruned = await versionTwoPruneDebtOf({
     ...createRecordInput({ ...request, store: capturing.store }),
     forfeiture: undefined,
     projectCommand: request.projectCommand,
+    settingsText: settings.settingsText,
+    excludeEntriesEditor: request.excludeEntriesEditor,
   });
-  return pruned.outcome === "failed"
-    ? runFailed({ failure: pruned.error })
-    : {
-        outcome: "ok",
-        value: { changes: mapEditsToChanges({ edits: capturing.edits() }), done: pruned.value },
-      };
+  if (pruned.outcome === "failed") {
+    return runFailed({ failure: pruned.error });
+  }
+  const changes = mapEditsToChanges({ edits: capturing.edits() });
+  return {
+    outcome: "ok",
+    value: {
+      changes: {
+        ...changes,
+        write: [
+          ...changes.write,
+          ...settings.written().map((text) => ({ file: repoPathOf(SETTINGS_FILE_NAME), text })),
+        ],
+      },
+      done: pruned.value,
+    },
+  };
 };
 
 export const createRecordCommands = (request: RecordCommandsRequest): RecordCommands => ({

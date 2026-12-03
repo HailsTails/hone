@@ -29,7 +29,7 @@ import type { RunFailureSource } from "../domain/report/run-failure.ts";
 import { runFailureOf } from "../domain/report/run-failure.ts";
 import type { RunLoadFailure } from "../domain/report/run-load-failure.ts";
 import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
-import type { CheckedTree } from "../domain/repository/checked-tree.ts";
+import type { CheckedTreeReading } from "../domain/repository/checked-tree.ts";
 import type { Result } from "../domain/result.ts";
 import { createBoundCatalogueOf } from "../infrastructure/content-files/symptom-catalogues/bound-catalogue.ts";
 import { SETTINGS_FILE_FORMAT } from "../infrastructure/hone-config-file/settings-file.ts";
@@ -112,7 +112,7 @@ const recordsStage = (
 
 const treeStage = (
   request: StagesRequest & { readonly settings: NamedSettingsReading },
-): Result<CheckedTree, RunLoadFailure> => {
+): Result<CheckedTreeReading, RunLoadFailure> => {
   const { git, fileText, path } = request.ports;
   const tree = checkedTreeOf({
     git,

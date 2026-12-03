@@ -5,6 +5,8 @@ import type { NamedEngineRun } from "../application/ports/engine/engine-run.ts";
 import type { RecordsEditor } from "../application/ports/records/records-editor.ts";
 import type { RecordsReader } from "../application/ports/records/records-reader.ts";
 import type { RecordsStoreOf } from "../application/ports/records/records-store.ts";
+import type { ExcludeEntriesEditor } from "../application/ports/settings/exclude-entries-editor.ts";
+import type { SettingsText } from "../application/ports/settings/settings-text.ts";
 import type { NamedSettingsReading } from "../application/run/settings/read-settings.ts";
 import type { VersionTwoStages } from "../application/run/version-two-run.ts";
 import type {
@@ -172,7 +174,7 @@ const inputWithOutOfDateProjection = (): VersionTwoRecordInput => ({
     }),
     tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
       outcome: "ok",
-      value: { tracked: [], declaredConfigRoots: [] },
+      value: { tree: { tracked: [], declaredConfigRoots: [] }, unmatchedExcludes: [] },
     }),
     engines: vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({
       outcome: "ok",
@@ -310,7 +312,10 @@ const inputAnsweringAcrossARename = (): VersionTwoRecordInput => {
       }),
       tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
         outcome: "ok",
-        value: { tracked: [MOVED_BASKET], declaredConfigRoots: [] },
+        value: {
+          tree: { tracked: [MOVED_BASKET], declaredConfigRoots: [] },
+          unmatchedExcludes: [],
+        },
       }),
       records: vi.fn<VersionTwoStages["records"]>().mockReturnValue({
         outcome: "ok",
@@ -411,6 +416,11 @@ describe("versionTwoPruneDebtOf", () => {
         ...input,
         forfeiture: undefined,
         projectCommand: PROJECT_COMMAND,
+        settingsText: {
+          read: vi.fn<SettingsText["read"]>(),
+          write: vi.fn<SettingsText["write"]>(),
+        },
+        excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
       }),
     ).toEqual({
       outcome: "failed",
@@ -428,6 +438,8 @@ describe("versionTwoPruneDebtOf, an out-of-date projection", () => {
       ...input,
       forfeiture: undefined,
       projectCommand: PROJECT_COMMAND,
+      settingsText: { read: vi.fn<SettingsText["read"]>(), write: vi.fn<SettingsText["write"]>() },
+      excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
     });
 
     expect({
@@ -451,6 +463,48 @@ describe("versionTwoPruneDebtOf, an out-of-date projection", () => {
       storesOpened: [],
       sourcesOpened: [],
     });
+  });
+});
+
+describe("versionTwoPruneDebtOf, an exclude entry matching no tracked file", () => {
+  it("removes the entry from the settings file and gives it back beside the pruned debt", async () => {
+    const input = inputWithOutOfDateProjection();
+    const settingsText: SettingsText = {
+      read: vi
+        .fn<SettingsText["read"]>()
+        .mockReturnValue({ outcome: "ok", value: '{ "exclude": ["dist"] }' }),
+      write: vi.fn<SettingsText["write"]>().mockReturnValue({ outcome: "ok", value: undefined }),
+    };
+
+    const pruned = await versionTwoPruneDebtOf({
+      ...input,
+      stages: {
+        ...input.stages,
+        tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
+          outcome: "ok",
+          value: {
+            tree: { tracked: [], declaredConfigRoots: [] },
+            unmatchedExcludes: [repoPathOf("dist")],
+          },
+        }),
+        engines: vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({
+          outcome: "ok",
+          value: [{ ...OUT_OF_DATE_ESLINT_RUN, projection: "current" }],
+        }),
+      },
+      forfeiture: undefined,
+      projectCommand: PROJECT_COMMAND,
+      settingsText,
+      excludeEntriesEditor: {
+        remove: vi.fn<ExcludeEntriesEditor["remove"]>().mockReturnValue('{ "exclude": [] }'),
+      },
+    });
+
+    expect(pruned).toEqual({
+      outcome: "ok",
+      value: { debts: [], excludes: [repoPathOf("dist")] },
+    });
+    expect(vi.mocked(settingsText.write).mock.calls).toEqual([[{ text: '{ "exclude": [] }' }]]);
   });
 });
 

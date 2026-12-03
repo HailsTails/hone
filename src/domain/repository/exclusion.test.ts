@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { type Exclusion, exclusionOf } from "./exclusion.ts";
+import { createUnmatchedExcludes, type Exclusion, exclusionOf } from "./exclusion.ts";
 import { repoPathOf } from "./repo-path-of.ts";
 import type { RepoPath } from "./repo-path-types.ts";
 
@@ -35,5 +35,21 @@ describe("exclusionOf", () => {
 
   it("checks every path when nothing is excluded", () => {
     expect(exclusionOf({ path: repoPathOf("src/basket.ts"), excluded: [] })).toBe("checked");
+  });
+});
+
+describe("createUnmatchedExcludes", () => {
+  it("keeps, in settings order, each entry that matches no tracked path", () => {
+    const unmatched = createUnmatchedExcludes({
+      excluded: [
+        repoPathOf("dist"),
+        repoPathOf("src/vendored"),
+        repoPathOf("src/vendored-copy"),
+        repoPathOf("src/basket.ts"),
+      ],
+      tracked: [repoPathOf("src/vendored/basket.ts"), repoPathOf("src/basket.ts")],
+    });
+
+    expect(unmatched).toEqual([repoPathOf("dist"), repoPathOf("src/vendored-copy")]);
   });
 });

@@ -96,7 +96,10 @@ const COMMAND_RUNS: { readonly [Command in RecordCommandName]: CommandRun } = {
     const ran = await commands.pruneDebt({ written });
     return ran.outcome === "failed"
       ? ran
-      : { outcome: "ok", value: { command: "prune-debt", ...ran.value } };
+      : {
+          outcome: "ok",
+          value: { command: "prune-debt", changes: ran.value.changes, done: ran.value.done.debts },
+        };
   },
 };
 

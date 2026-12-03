@@ -124,7 +124,7 @@ const treeOf = (
   });
   return tree.outcome === "failed"
     ? refusedBy({ failure: runFailureOf({ source: tree.error }) })
-    : tree;
+    : { outcome: "ok", value: tree.value.tree };
 };
 
 export const planProjectionEntries = (entries: readonly ProjectionEntry[]): PlannedProjection => ({

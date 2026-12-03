@@ -656,9 +656,10 @@ const stagesGiving = (request: Partial<VersionTwoStages>): VersionTwoStages => (
   records: vi
     .fn<VersionTwoStages["records"]>()
     .mockReturnValue({ outcome: "ok", value: NO_RECORDS }),
-  tree: vi
-    .fn<VersionTwoStages["tree"]>()
-    .mockReturnValue({ outcome: "ok", value: { tracked: [FILE_A], declaredConfigRoots: [] } }),
+  tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
+    outcome: "ok",
+    value: { tree: { tracked: [FILE_A], declaredConfigRoots: [] }, unmatchedExcludes: [] },
+  }),
   engines: vi
     .fn<VersionTwoStages["engines"]>()
     .mockResolvedValue({ outcome: "ok", value: [runOf({ hits: [CAST] })] }),
@@ -1192,9 +1193,10 @@ describe("versionTwoPruneDebtCommandOf", () => {
         records: vi
           .fn<VersionTwoStages["records"]>()
           .mockReturnValue({ outcome: "ok", value: { ...NO_RECORDS, records: [HELD_DEBT] } }),
-        tree: vi
-          .fn<VersionTwoStages["tree"]>()
-          .mockReturnValue({ outcome: "ok", value: { tracked: [], declaredConfigRoots: [] } }),
+        tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
+          outcome: "ok",
+          value: { tree: { tracked: [], declaredConfigRoots: [] }, unmatchedExcludes: [] },
+        }),
         engines: vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({
           outcome: "ok",
           value: [
@@ -1241,9 +1243,10 @@ describe("versionTwoPruneDebtCommandOf", () => {
         records: vi
           .fn<VersionTwoStages["records"]>()
           .mockReturnValue({ outcome: "ok", value: { ...NO_RECORDS, records: [HELD_DEBT] } }),
-        tree: vi
-          .fn<VersionTwoStages["tree"]>()
-          .mockReturnValue({ outcome: "ok", value: { tracked: [], declaredConfigRoots: [] } }),
+        tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
+          outcome: "ok",
+          value: { tree: { tracked: [], declaredConfigRoots: [] }, unmatchedExcludes: [] },
+        }),
         engines: vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({
           outcome: "ok",
           value: [

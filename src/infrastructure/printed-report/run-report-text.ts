@@ -29,6 +29,7 @@ import {
   settingsNoteLine,
   unmeasuredLine,
 } from "./run-state-lines.ts";
+import { mapStaleExcludeToLine } from "./settings/exclude-lines.ts";
 import { symptomLine } from "./symptoms/symptom-lines.ts";
 
 export type RunReportRequest = PruneCommand & {
@@ -69,7 +70,11 @@ const SECTION_LINES: Readonly<Record<RunSectionName, SectionLines>> = {
     request.report.held.map((held) => heldLine({ catalogue: request.catalogue, held })),
   available: (request) => request.report.available.map((check) => checkLine({ check })),
   stale: (request) =>
-    request.report.stale.map((stale) => staleLine({ stale, pruneCommand: request.pruneCommand })),
+    request.report.stale.map((stale) =>
+      stale.kind === "record"
+        ? staleLine({ stale: stale.record, pruneCommand: request.pruneCommand })
+        : mapStaleExcludeToLine({ exclude: stale.exclude, pruneCommand: request.pruneCommand }),
+    ),
   forfeited: (request) =>
     request.report.forfeited.map((placed) =>
       forfeitedLine({ placed, pruneCommand: request.pruneCommand }),

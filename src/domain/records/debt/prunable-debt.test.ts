@@ -254,7 +254,9 @@ describe("the records prune-debt removes: those the version 2 report says to run
       prunableDebtOf({
         report: {
           paid: [{ debt: DATE_DEBT, answeredBy: [AUTHORISED_LOCATION_PLACED] }],
-          stale: [{ placed: CLAIMED_TYPE_DEBT, reason: "credited-nothing" }],
+          stale: [
+            { kind: "record", record: { placed: CLAIMED_TYPE_DEBT, reason: "credited-nothing" } },
+          ],
           forfeited: [],
         },
       }),
@@ -280,10 +282,25 @@ describe("the records prune-debt removes: those the version 2 report says to run
         report: {
           paid: [],
           stale: [
-            { placed: AUTHORISED_LOCATION_PLACED, reason: "credited-nothing" },
-            { placed: DEPENDENCY_PLACED, reason: "credited-nothing" },
+            {
+              kind: "record",
+              record: { placed: AUTHORISED_LOCATION_PLACED, reason: "credited-nothing" },
+            },
+            { kind: "record", record: { placed: DEPENDENCY_PLACED, reason: "credited-nothing" } },
           ],
           forfeited: [AUTHORISED_LOCATION_PLACED],
+        },
+      }),
+    ).toEqual([]);
+  });
+
+  it("leaves a stale exclude entry, which is no record", () => {
+    expect(
+      prunableDebtOf({
+        report: {
+          paid: [],
+          stale: [{ kind: "exclude", exclude: repoPathOf("dist") }],
+          forfeited: [],
         },
       }),
     ).toEqual([]);

@@ -30,6 +30,7 @@ import type {
   AssessmentLeftElsewhere,
   RunAssessment,
   RunReport,
+  StaleEntry,
 } from "../../domain/report/run-report.ts";
 import { excludeProjectionOutputs } from "../../domain/repository/projection-outputs.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
@@ -54,6 +55,7 @@ type ReportInputs = {
   readonly records: RecordsReading;
   readonly touched: TouchedSet;
   readonly tracked: readonly RepoPath[];
+  readonly unmatchedExcludes: readonly RepoPath[];
   readonly available: readonly Check[];
 };
 
@@ -157,7 +159,10 @@ const reportAfterAnswering = (
     answered: answering.answered,
     held: answering.held,
     available: request.available,
-    stale: answering.stale,
+    stale: [
+      ...answering.stale.map((record): StaleEntry => ({ kind: "record", record })),
+      ...request.unmatchedExcludes.map((exclude): StaleEntry => ({ kind: "exclude", exclude })),
+    ],
     forfeited: answering.forfeited,
     unrecorded: answering.unrecorded,
     misnamed: runs.flatMap((run) => run.misnamedRuleIds),

@@ -14,5 +14,5 @@ export const versionTwoProjectionOver = async (request: {
   const tree = request.stages.tree({ settings });
   return tree.outcome === "failed"
     ? tree
-    : request.stages.projections({ settings, records, checks, tree: tree.value });
+    : request.stages.projections({ settings, records, checks, tree: tree.value.tree });
 };

@@ -17,8 +17,9 @@ import { recordsAtMovedPathsOf } from "../../domain/records/hone-records/records
 import { runFailureOf } from "../../domain/report/run-failure.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import type { RunReport } from "../../domain/report/run-report.ts";
-import type { CheckedTree } from "../../domain/repository/checked-tree.ts";
+import type { CheckedTree, CheckedTreeReading } from "../../domain/repository/checked-tree.ts";
 import type { RenamedSinceBase } from "../../domain/repository/renamed-path.ts";
+import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { TouchedSet } from "../../domain/repository/touched-set.ts";
 import type { Result } from "../../domain/result.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
@@ -63,7 +64,7 @@ export type VersionTwoStages = {
   }) => Result<RecordsReading, RunLoadFailure>;
   readonly tree: (request: {
     readonly settings: NamedSettingsReading;
-  }) => Result<CheckedTree, RunLoadFailure>;
+  }) => Result<CheckedTreeReading, RunLoadFailure>;
   readonly engines: (
     request: EngineStageRequest,
   ) => Promise<Result<readonly NamedEngineRun[], RunLoadFailure>>;
@@ -157,6 +158,7 @@ export const versionTwoInputsOf = (request: {
 
 type MeasuredEngines = Inputs & {
   readonly tree: CheckedTree;
+  readonly unmatchedExcludes: readonly RepoPath[];
   readonly runs: readonly NamedEngineRun[];
 };
 
@@ -171,14 +173,21 @@ export const measureEngines = async (request: {
   }
   const measuring: EngineStageRequest = {
     ...stageInputs,
-    tree: tree.value,
+    tree: tree.value.tree,
   };
   const runs = await request.stages.engines(measuring);
   return runs.outcome === "failed"
     ? runs
     : {
         outcome: "ok",
-        value: { ...stageInputs, tree: tree.value, catalogue, content, runs: runs.value },
+        value: {
+          ...stageInputs,
+          tree: tree.value.tree,
+          unmatchedExcludes: tree.value.unmatchedExcludes,
+          catalogue,
+          content,
+          runs: runs.value,
+        },
       };
 };
 
@@ -221,7 +230,7 @@ export const versionTwoRunOver = async (request: {
   if (measured.outcome === "failed") {
     return measured;
   }
-  const { catalogue, settings, records, content, tree, runs } = measured.value;
+  const { catalogue, settings, records, content, tree, unmatchedExcludes, runs } = measured.value;
   const { scope, answer } = selectForfeiture(request.plan);
   const { moved, followed, touched } = createRecordsAfterRenames({
     stages: request.stages,
@@ -238,6 +247,7 @@ export const versionTwoRunOver = async (request: {
     touched,
     runs,
     tracked: tree.tracked,
+    unmatchedExcludes,
     available: settings.available,
     answer,
   });

@@ -15,6 +15,8 @@ import type {
 } from "../../application/ports/records/version-one-reading.ts";
 import type { LoadFailureDetail } from "../../application/ports/report/load-failure-detail.ts";
 import type { RunSettingsOf } from "../../application/ports/selection/selection-repository.ts";
+import type { ExcludeEntriesEditor } from "../../application/ports/settings/exclude-entries-editor.ts";
+import type { SettingsTextOf } from "../../application/ports/settings/settings-text.ts";
 import type { ProofEffects } from "../../application/ports/upgrade/proof-effect.ts";
 import type {
   ProofCarriedOver,
@@ -121,6 +123,8 @@ export type UpgradeInput = {
     request: UpgradeProofRequest,
   ) => Promise<Result<ProofCarriedOver, ProofRefusal>>;
   readonly foundTreeReach: (request: FoundTreeChanges) => FoundTreeReach;
+  readonly settingsTextOf: SettingsTextOf;
+  readonly excludeEntriesEditor: ExcludeEntriesEditor;
   readonly pointers: CheckReportPointers;
 };
 
@@ -277,7 +281,10 @@ const createReachOverLayout =
     });
 
 const createUpgradeRecordCommands = (
-  request: Pick<UpgradeInput, "located" | "ports" | "pointers"> &
+  request: Pick<
+    UpgradeInput,
+    "located" | "ports" | "pointers" | "settingsTextOf" | "excludeEntriesEditor"
+  > &
     Pick<RecordCommandsRequest, "reach">,
 ): RecordCommands =>
   createRecordCommands({
@@ -285,6 +292,8 @@ const createUpgradeRecordCommands = (
     repoRoot: request.located.repoRoot,
     recordsReader: request.ports.recordsReader,
     recordsEditor: request.ports.recordsEditor,
+    settingsText: request.settingsTextOf({ repoRoot: request.located.repoRoot }),
+    excludeEntriesEditor: request.excludeEntriesEditor,
     projectCommand: request.pointers.projectCommand,
   });
 

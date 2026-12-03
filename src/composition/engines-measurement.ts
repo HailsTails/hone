@@ -29,7 +29,10 @@ const measureInProcess = async (request: {
   if (inputs.outcome === "failed") return inputs;
   const measured = await measureEngines({
     inputs: inputs.value,
-    stages: { engines: stages.engines, tree: () => ({ outcome: "ok", value: tree }) },
+    stages: {
+      engines: stages.engines,
+      tree: () => ({ outcome: "ok", value: { tree, unmatchedExcludes: [] } }),
+    },
   });
   return measured.outcome === "failed" ? measured : { outcome: "ok", value: measured.value.runs };
 };

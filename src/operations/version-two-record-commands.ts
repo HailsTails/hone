@@ -3,6 +3,8 @@ import type { RecordsEditor } from "../application/ports/records/records-editor.
 import type { RecordsReader } from "../application/ports/records/records-reader.ts";
 import type { RecordsSource } from "../application/ports/records/records-source.ts";
 import type { RecordsStoreOf } from "../application/ports/records/records-store.ts";
+import type { ExcludeEntriesEditor } from "../application/ports/settings/exclude-entries-editor.ts";
+import type { SettingsText } from "../application/ports/settings/settings-text.ts";
 import {
   authoriseOf,
   pruneDebtOf,
@@ -17,9 +19,10 @@ import {
   type VersionTwoStages,
   versionTwoRunOver,
 } from "../application/run/version-two-run.ts";
+import { removeExcludeEntries } from "../application/settings/remove-exclude-entries.ts";
 import type { SymptomCatalogue } from "../domain/language-layer/symptom-catalogue.ts";
 import type { DebtOutcome } from "../domain/records/debt/debt-effects.ts";
-import type { PrunableDebt } from "../domain/records/debt/prunable-debt.ts";
+import type { PruneOutcome } from "../domain/records/debt/prune-outcome.ts";
 import type { RecordRepointing } from "../domain/records/hone-records/records-edit.ts";
 import { type RunLoadFailure, runLoadFailureOf } from "../domain/report/run-load-failure.ts";
 import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
@@ -123,8 +126,12 @@ export const versionTwoRecordDebtOf = async (
 
 export const versionTwoPruneDebtOf = async (
   request: VersionTwoRecordInput &
-    ProjectCommand & { readonly forfeiture: ForfeitureAssessment | undefined },
-): Promise<Result<readonly PrunableDebt[], RunLoadFailure>> => {
+    ProjectCommand & {
+      readonly forfeiture: ForfeitureAssessment | undefined;
+      readonly settingsText: SettingsText;
+      readonly excludeEntriesEditor: ExcludeEntriesEditor;
+    },
+): Promise<Result<PruneOutcome, RunLoadFailure>> => {
   const inputs = versionTwoInputsOf(request);
   if (inputs.outcome === "failed") return inputs;
   const configured = inputs.value.settings.runSettings;
@@ -141,7 +148,7 @@ export const versionTwoPruneDebtOf = async (
   if (run.outcome === "failed") {
     return run;
   }
-  return recordFailureOf({
+  const debts = recordFailureOf({
     recorded: pruneDebtOf({
       ports: {
         source: request.recordsSourceFor({ catalogue: run.value.catalogue }),
@@ -151,6 +158,19 @@ export const versionTwoPruneDebtOf = async (
       report: run.value.report,
     }),
   });
+  if (debts.outcome === "failed") {
+    return debts;
+  }
+  const excludes = removeExcludeEntries({
+    settingsText: request.settingsText,
+    editor: request.excludeEntriesEditor,
+    entries: run.value.report.stale.flatMap((stale) =>
+      stale.kind === "exclude" ? [stale.exclude] : [],
+    ),
+  });
+  return excludes.outcome === "failed"
+    ? { outcome: "failed", error: runLoadFailureOf({ source: excludes.error }) }
+    : { outcome: "ok", value: { debts: debts.value, excludes: excludes.value } };
 };
 
 export const versionTwoAuthoriseOf = (

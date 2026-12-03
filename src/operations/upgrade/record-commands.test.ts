@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import type { NamedEngineRun } from "../../application/ports/engine/engine-run.ts";
 import type { RecordsEditor } from "../../application/ports/records/records-editor.ts";
 import type { RecordsSource } from "../../application/ports/records/records-source.ts";
+import type { ExcludeEntriesEditor } from "../../application/ports/settings/exclude-entries-editor.ts";
+import type { SettingsText } from "../../application/ports/settings/settings-text.ts";
 import type { NamedSettingsReading } from "../../application/run/settings/read-settings.ts";
 import type { VersionTwoStages } from "../../application/run/version-two-run.ts";
 import type {
@@ -105,9 +107,10 @@ const stagesHolding = (request: {
       base: { measured: "yes", placements: [] },
     },
   }),
-  tree: vi
-    .fn<VersionTwoStages["tree"]>()
-    .mockReturnValue({ outcome: "ok", value: { tracked: [], declaredConfigRoots: [] } }),
+  tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
+    outcome: "ok",
+    value: { tree: { tracked: [], declaredConfigRoots: [] }, unmatchedExcludes: [] },
+  }),
   engines: vi
     .fn<VersionTwoStages["engines"]>()
     .mockResolvedValue({ outcome: "ok", value: [request.run] }),
@@ -147,6 +150,8 @@ describe("createRecordCommands", () => {
         documentsWithRepointed: vi.fn<RecordsEditor["documentsWithRepointed"]>(),
         documentsWithRemoved: vi.fn<RecordsEditor["documentsWithRemoved"]>(),
       },
+      settingsText: { read: vi.fn<SettingsText["read"]>(), write: vi.fn<SettingsText["write"]>() },
+      excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
       projectCommand: PROJECT_COMMAND,
     });
 
@@ -203,6 +208,8 @@ describe("createRecordCommands", () => {
         documentsWithRepointed: vi.fn<RecordsEditor["documentsWithRepointed"]>(),
         documentsWithRemoved,
       },
+      settingsText: { read: vi.fn<SettingsText["read"]>(), write: vi.fn<SettingsText["write"]>() },
+      excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
       projectCommand: PROJECT_COMMAND,
     });
 
@@ -245,6 +252,8 @@ describe("createRecordCommands", () => {
         documentsWithRepointed: vi.fn<RecordsEditor["documentsWithRepointed"]>(),
         documentsWithRemoved: vi.fn<RecordsEditor["documentsWithRemoved"]>(),
       },
+      settingsText: { read: vi.fn<SettingsText["read"]>(), write: vi.fn<SettingsText["write"]>() },
+      excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
       projectCommand: PROJECT_COMMAND,
     });
 
@@ -300,6 +309,8 @@ describe("createRecordCommands", () => {
           .fn<RecordsEditor["documentsWithRemoved"]>()
           .mockReturnValue({ outcome: "ok", value: { write: [], remove: [recordsFile] } }),
       },
+      settingsText: { read: vi.fn<SettingsText["read"]>(), write: vi.fn<SettingsText["write"]>() },
+      excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
       projectCommand: PROJECT_COMMAND,
     });
 
@@ -309,9 +320,65 @@ describe("createRecordCommands", () => {
       outcome: "ok",
       value: {
         changes: { write: [], remove: [recordsFile] },
-        done: [{ place: debt.place, debt: debt.record, reason: "credited-nothing" }],
+        done: {
+          debts: [{ place: debt.place, debt: debt.record, reason: "credited-nothing" }],
+          excludes: [],
+        },
       },
     });
+  });
+
+  it("gives the settings edit prune-debt makes for an exclude entry matching no tracked file as a file to write, without writing it", async () => {
+    const stages = stagesHolding({ records: [], run: CURRENT_ESLINT_RUN });
+    vi.mocked(stages.tree).mockReturnValue({
+      outcome: "ok",
+      value: {
+        tree: { tracked: [], declaredConfigRoots: [] },
+        unmatchedExcludes: [repoPathOf("dist")],
+      },
+    });
+    const settingsText: SettingsText = {
+      read: vi
+        .fn<SettingsText["read"]>()
+        .mockReturnValue({ outcome: "ok", value: '{ "exclude": ["dist"] }' }),
+      write: vi.fn<SettingsText["write"]>(),
+    };
+    const commands = createRecordCommands({
+      reach: () => ({
+        stages,
+        recordsSourceFor: () => ({
+          read: vi.fn<RecordsSource["read"]>().mockReturnValue({ outcome: "ok", value: [] }),
+          readAt: vi.fn<RecordsSource["readAt"]>(),
+        }),
+      }),
+      repoRoot: absoluteRootOf("/repo"),
+      recordsReader: { recordsReadingOf: vi.fn() },
+      recordsEditor: {
+        documentsWithAdded: vi.fn<RecordsEditor["documentsWithAdded"]>(),
+        placeOfAddition: vi.fn<RecordsEditor["placeOfAddition"]>(),
+        documentsWithRepointed: vi.fn<RecordsEditor["documentsWithRepointed"]>(),
+        documentsWithRemoved: vi.fn<RecordsEditor["documentsWithRemoved"]>(),
+      },
+      settingsText,
+      excludeEntriesEditor: {
+        remove: vi.fn<ExcludeEntriesEditor["remove"]>().mockReturnValue('{ "exclude": [] }'),
+      },
+      projectCommand: PROJECT_COMMAND,
+    });
+
+    const pruned = await commands.pruneDebt({ written: [] });
+
+    expect(pruned).toEqual({
+      outcome: "ok",
+      value: {
+        changes: {
+          write: [{ file: repoPathOf("hone.config.json"), text: '{ "exclude": [] }' }],
+          remove: [],
+        },
+        done: { debts: [], excludes: [repoPathOf("dist")] },
+      },
+    });
+    expect(settingsText.write).not.toHaveBeenCalled();
   });
 
   it("refuses to record debt over a stale projection, naming the project command", async () => {
@@ -335,6 +402,8 @@ describe("createRecordCommands", () => {
         documentsWithRepointed: vi.fn<RecordsEditor["documentsWithRepointed"]>(),
         documentsWithRemoved: vi.fn<RecordsEditor["documentsWithRemoved"]>(),
       },
+      settingsText: { read: vi.fn<SettingsText["read"]>(), write: vi.fn<SettingsText["write"]>() },
+      excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
       projectCommand: PROJECT_COMMAND,
     });
 
