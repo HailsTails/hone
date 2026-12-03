@@ -23,7 +23,12 @@ const TEAM_PROJECTED = {
   check: "explicit-any",
   ruleId: "team/no-any",
   options: [],
-  plugin: { namespace: "team", module: "plugin.ts", pieceRoot: "/repo/tools/team" },
+  plugin: {
+    namespace: "team",
+    rule: "no-any",
+    module: "plugin.ts",
+    pieceRoot: "/repo/tools/team",
+  },
 };
 
 describe("selectedNamedChecksOf", () => {
@@ -100,7 +105,12 @@ describe("selectedNamedChecksOf", () => {
             check: "explicit-any",
             ruleId: "team/no-any",
             options: [],
-            plugin: { namespace: "team", module: "plugin.ts", pieceRoot: "/repo/tools/team" },
+            plugin: {
+              namespace: "team",
+              rule: "no-any",
+              module: "plugin.ts",
+              pieceRoot: "/repo/tools/team",
+            },
           },
         ],
       }),

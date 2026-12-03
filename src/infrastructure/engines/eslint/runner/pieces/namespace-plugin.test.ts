@@ -12,26 +12,60 @@ describe("mergeNamespacePlugins", () => {
       rules: { "no-class-authoring": { meta: { type: "problem" }, create: createsNoVisitor } },
     };
 
-    const merged = mergeNamespacePlugins({ plugins: [plugin] });
+    const merged = mergeNamespacePlugins({
+      plugins: [plugin],
+      rules: [{ rule: "no-class-authoring", source: 0 }],
+    });
 
     expect(merged).toBe(plugin);
   });
 
-  it("holds every rule of each plugin a namespace draws on", () => {
+  it("holds only each selected rule, taken from the plugin it is selected from", () => {
     const classPlugin: LoadedEslintPlugin = {
-      rules: { "no-class-authoring": { meta: { type: "problem" }, create: createsNoVisitor } },
+      rules: {
+        "no-class-authoring": { meta: { type: "problem" }, create: createsNoVisitor },
+        "no-for-of": { meta: { type: "layout" }, create: createsNoVisitor },
+      },
     };
     const loopsPlugin: LoadedEslintPlugin = {
-      rules: { "no-for-of": { meta: { type: "suggestion" }, create: createsNoVisitor } },
+      rules: {
+        "no-class-authoring": { meta: { type: "layout" }, create: createsNoVisitor },
+        "no-for-of": { meta: { type: "suggestion" }, create: createsNoVisitor },
+      },
     };
 
-    const merged = mergeNamespacePlugins({ plugins: [classPlugin, loopsPlugin] });
+    const merged = mergeNamespacePlugins({
+      plugins: [classPlugin, loopsPlugin],
+      rules: [
+        { rule: "no-class-authoring", source: 0 },
+        { rule: "no-for-of", source: 1 },
+      ],
+    });
 
     expect(merged).toEqual({
       rules: {
         "no-class-authoring": { meta: { type: "problem" }, create: createsNoVisitor },
         "no-for-of": { meta: { type: "suggestion" }, create: createsNoVisitor },
       },
+    });
+  });
+
+  it("leaves out a selected rule its plugin does not hold", () => {
+    const classPlugin: LoadedEslintPlugin = {
+      rules: { "no-class-authoring": { meta: { type: "problem" }, create: createsNoVisitor } },
+    };
+    const loopsPlugin: LoadedEslintPlugin = { rules: {} };
+
+    const merged = mergeNamespacePlugins({
+      plugins: [classPlugin, loopsPlugin],
+      rules: [
+        { rule: "no-class-authoring", source: 0 },
+        { rule: "no-for-of", source: 1 },
+      ],
+    });
+
+    expect(merged).toEqual({
+      rules: { "no-class-authoring": { meta: { type: "problem" }, create: createsNoVisitor } },
     });
   });
 });

@@ -105,6 +105,7 @@ export const projectedNamedChecksOf = (request: {
               ruleId: `${pluginNamespace}/${rule}`,
               plugin: {
                 namespace: pluginNamespace,
+                rule,
                 module: pluginModule,
                 pieceRoot: binding.pieceRoot,
               },
