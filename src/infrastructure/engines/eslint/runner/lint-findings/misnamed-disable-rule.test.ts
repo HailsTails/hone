@@ -1,6 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
-import { MISNAMED_DISABLE_RULE_ID, misnamedCommentsIn } from "./misnamed-disable-rule.ts";
+import type { RuleContext } from "../../../protocol/plugin-rules/rule-sites.ts";
+import {
+  MISNAMED_DISABLE_RULE_ID,
+  misnamedCommentsIn,
+  misnamedDisableRule,
+} from "./misnamed-disable-rule.ts";
 
 const CHECK_RULE_IDS = ["hone/untyped-value#explicit-any"];
 
@@ -64,5 +69,38 @@ describe("misnamedCommentsIn", () => {
 
   it("gives nothing when the file has no inline configuration nodes to ask for", () => {
     expect(misnamedCommentsIn({ nodes: undefined, checkRuleIds: CHECK_RULE_IDS })).toEqual([]);
+  });
+});
+
+describe("misnamedDisableRule", () => {
+  it("reports each misnamed comment of the file at the comment, with its text", () => {
+    const report = vi.fn();
+    const sourceCode = {
+      text: "",
+      visitorKeys: {},
+      getFirstToken: vi.fn(),
+      getTokenBefore: vi.fn(),
+      getTokenAfter: vi.fn(),
+      getTokens: vi.fn(),
+      getNodeByRangeIndex: vi.fn(),
+      getInlineConfigNodes: () => [V1_ID, OWN_CHECK],
+    };
+    const context: RuleContext = { filename: "value.ts", options: [], sourceCode, report };
+    const listenProgram = misnamedDisableRule({ checkRuleIds: CHECK_RULE_IDS }).create(context)[
+      "Program"
+    ];
+    assert(listenProgram !== undefined);
+
+    listenProgram({ type: "Program" });
+
+    expect(report.mock.calls).toEqual([
+      [
+        {
+          loc: LOC,
+          messageId: "misnamed",
+          data: { text: "// eslint-disable-next-line hone/no-class-authoring" },
+        },
+      ],
+    ]);
   });
 });

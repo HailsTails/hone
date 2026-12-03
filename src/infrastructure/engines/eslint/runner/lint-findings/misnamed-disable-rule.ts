@@ -1,8 +1,8 @@
 import { z } from "zod";
 
 import { TOOL_IDENTITY } from "../../../../../domain/rule-set/tool-identity.ts";
+import { siteRule } from "../../../protocol/plugin-rules/rule-sites.ts";
 import { parseInlineConfigComment } from "../native-exceptions/inline-config-parser.ts";
-import { siteRule } from "../pieces/rule-sites.ts";
 
 const positionSchema = z.object({ line: z.number(), column: z.number() });
 
@@ -79,7 +79,15 @@ export const misnamedCommentsIn = (request: {
 
 export const misnamedDisableRule = (request: { readonly checkRuleIds: readonly string[] }) =>
   siteRule({
-    meta: { type: "problem", schema: [], messages: { misnamed: "{{text}}" } },
+    meta: {
+      type: "problem",
+      docs: {
+        description:
+          "Reports a disable comment naming a rule of Hone's namespace that is no check.",
+      },
+      schema: [],
+      messages: { misnamed: "{{text}}" },
+    },
     observe: (context) => ({
       file: () => {
         misnamedCommentsIn({
