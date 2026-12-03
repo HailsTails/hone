@@ -98,7 +98,9 @@ describe("readTargetTree, through real git", () => {
     const entries = hostDirectories.list({ path: gitDirectory });
     expect(contents).toMatchObject({ outcome: "ok", value: { status: 0, stdout: "changed" } });
     expect(previous).toMatchObject({ outcome: "ok", value: { status: 0 } });
-    expect(hashIndex()).toEqual(previous);
+    const index = hashIndex();
+
+    expect(index).toEqual(previous);
     expect(snapshot.leftovers).toEqual([]);
     expect(entries.outcome).toBe("ok");
     expect(entries).not.toMatchObject({

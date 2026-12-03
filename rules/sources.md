@@ -31,6 +31,7 @@ A CONFLICTS source sits beside an item's main source, never in place of it. Stri
 |---|---|---|
 | [Written-out answers](rules.md#written-out-answers) | Meszaros, *xUnit Test Patterns* (2007), [Literal Value](http://xunitpatterns.com/Literal%20Value.html): "Use literal constants for object attributes and assertions." | SAME (conflict: Khorikov, below) |
 | [Straight-through tests](rules.md#straight-through-tests) | Meszaros, [Conditional Test Logic](http://xunitpatterns.com/Conditional%20Test%20Logic.html): branches and loops in a test are a smell. | SAME (conflict: Meszaros's Test Utility Method, below) |
+| [Arrange, act, assert apart](rules.md#arrange-act-assert-apart) | Wake, [3A: Arrange, Act, Assert (2011)](https://xp123.com/3a-arrange-act-assert/): a test arranges, acts, then asserts. Meszaros, [Four-Phase Test](http://xunitpatterns.com/Four%20Phase%20Test.html). | STRICTER: the act's result is bound to a name before it is asserted |
 | [Tested where it's owned](rules.md#tested-where-its-owned) | Fowler, [IntegrationTest](https://martinfowler.com/bliki/IntegrationTest.html): a narrow integration test exercises only our code that talks to a separate service. GOOS 2004 §4.5: do not use mocks to test boundary objects. | SAME |
 | [Doer or orchestrator](rules.md#doer-or-orchestrator) | Westphal, [Radical Object-Orientation #06](https://radicalobjectorientation.substack.com/p/radical-object-orientation-06-intelligent): "operation and integration must be strictly separated" (the IOSP). | SAME (conflict: Ousterhout, below) |
 | [Handed what it uses](rules.md#handed-what-it-uses) | Fowler, [Inversion of Control Containers and the DI pattern (2004)](https://martinfowler.com/articles/injection.html); Martin, DIP, *C++ Report* 1996: both sides depend on abstractions. | SAME |
@@ -59,6 +60,7 @@ A CONFLICTS source sits beside an item's main source, never in place of it. Stri
 | [Whole written-out expectation](typescript/recipes.md#whole-written-out-expectation) | Meszaros, Literal Value. | SAME |
 | [Failure asserted as a value](typescript/recipes.md#failure-asserted-as-a-value) | Follows from Failures are values. No test-pattern name found. | NO SOURCE |
 | [Runtime value asserted whole](typescript/recipes.md#runtime-value-asserted-whole) | Follows from Straight-through tests. No test-pattern name found. | NO SOURCE |
+| [Bound result asserted](typescript/recipes.md#bound-result-asserted) | Wake, 3A: Arrange, Act, Assert. Meszaros, Four-Phase Test. | SAME |
 | [Companion test file](typescript/recipes.md#companion-test-file) | Go [`testing`](https://pkg.go.dev/testing): test files are named with `_test.go` beside the package. | SAME (parallel) |
 | [Integration test suffix](typescript/recipes.md#integration-test-suffix) | Maven Failsafe [default includes](https://maven.apache.org/surefire/maven-failsafe-plugin/examples/inclusion-exclusion.html): `**/*IT.java`, `**/IT*.java`, `**/*ITCase.java`. | SAME (parallel) |
 | [Integration test owns its scratch](typescript/recipes.md#integration-test-owns-its-scratch) | Meszaros, [Fresh Fixture](http://xunitpatterns.com/Fresh%20Fixture.html): avoids Erratic Test. | SAME |

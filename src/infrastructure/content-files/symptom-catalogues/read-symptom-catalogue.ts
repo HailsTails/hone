@@ -19,7 +19,7 @@ import {
 } from "../../disciplines-file/version-one-names.ts";
 import { absolutePathSchema } from "../absolute-path.ts";
 import { createItemFolderCatalogueRepository } from "../item-folders/read-item-folder-catalogue.ts";
-import { catalogueClausesOf } from "../rule-sets/installed-pieces.ts";
+import { readPieceSights } from "../rule-sets/installed-pieces.ts";
 
 type CatalogueSource = {
   readonly fileText: FileTextPort;
@@ -106,16 +106,17 @@ const readSymptomCatalogue = (
   if (names.outcome === "failed") {
     return names;
   }
-  const clauses = catalogueClausesOf({
+  const sights = readPieceSights({
     ...request,
     installRoot: request.ruleSetRoot,
     names: names.value,
   });
-  if (clauses.outcome === "failed") {
-    return clauses;
+  if (sights.outcome === "failed") {
+    return sights;
   }
   const beside = {
-    clauses: clauses.value,
+    clauses: sights.value.clauses,
+    checkForms: sights.value.checkForms,
     clauseOfCheck: names.value.clauseOfCheck,
     formatsOfToday: names.value.formatsOfToday,
   };

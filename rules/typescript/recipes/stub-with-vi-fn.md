@@ -92,7 +92,9 @@ Write out what the collaborator gives back, then check what the unit returns and
 ```ts
 declare const settle: (order: { readonly amount: number; readonly priceOf: (amount: number) => number }) => number;
 const priceOf = vi.fn<(amount: number) => number>().mockReturnValue(4);
-expect(settle({ amount: 2, priceOf })).toBe(4);
+const total = settle({ amount: 2, priceOf });
+
+expect(total).toBe(4);
 expect(priceOf).toHaveBeenCalledWith(2);
 ```
 
@@ -108,7 +110,9 @@ Make it a `vi.fn` with a written-out return, and check the call:
 ```ts
 declare const isInstalled: (fileKind: { readonly kindOf: (path: string) => "file" | "missing" }) => "installed" | "missing";
 const kindOf = vi.fn<(path: string) => "file" | "missing">().mockReturnValue("file");
-expect(isInstalled({ kindOf })).toBe("installed");
+const installed = isInstalled({ kindOf });
+
+expect(installed).toBe("installed");
 expect(kindOf).toHaveBeenCalledExactlyOnceWith("bin/hone.js");
 ```
 

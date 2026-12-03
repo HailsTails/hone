@@ -88,6 +88,10 @@
       "symptom": "computed-value-in-a-test",
       "check": "test-body"
     },
+    "a-call-passed-to-expect": {
+      "symptom": "call-inside-an-assertion",
+      "check": "test-body"
+    },
     "logic-inside-a-function-the-test-passes-on": {
       "symptom": "double-with-a-body",
       "check": "logic-in-a-passed-function"

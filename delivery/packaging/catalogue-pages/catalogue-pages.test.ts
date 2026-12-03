@@ -27,7 +27,9 @@ const OUTSIDE_RULES = { path: "docs/principles/elsewhere.md", text: "Not an item
 
 const NO_ENGINES: EngineBindingsRepository = { read: () => ({ outcome: "ok", value: new Map() }) };
 
-const NO_CLAUSES: CatalogueClausesPort = { read: () => ({ outcome: "ok", value: [] }) };
+const NO_CLAUSES: CatalogueClausesPort = {
+  read: () => ({ outcome: "ok", value: { clauses: [], checkForms: new Map() } }),
+};
 
 const CASE = {
   path: "rules/cases/does-one-job.md",
@@ -46,14 +48,14 @@ const CHECK = {
 
 describe("cataloguePagesOf", () => {
   it("renders the six pages from the item files under rules and the version 1 names", () => {
-    expect(
-      cataloguePagesOf({
-        path: PATH,
-        engineBindings: NO_ENGINES,
-        clauses: NO_CLAUSES,
-        files: [NAMES, README, PRINCIPLE, OUTSIDE_RULES],
-      }),
-    ).toEqual({
+    const pages = cataloguePagesOf({
+      path: PATH,
+      engineBindings: NO_ENGINES,
+      clauses: NO_CLAUSES,
+      files: [NAMES, README, PRINCIPLE, OUTSIDE_RULES],
+    });
+
+    expect(pages).toEqual({
       outcome: "ok",
       value: [
         {
@@ -70,19 +72,19 @@ describe("cataloguePagesOf", () => {
   });
 
   it("lists on the checks page the engines the bindings give each check read from the items", () => {
-    expect(
-      cataloguePagesOf({
-        path: PATH,
-        clauses: NO_CLAUSES,
-        engineBindings: {
-          read: () => ({
-            outcome: "ok",
-            value: new Map([["ambient-randomness#random-call", [{ name: "walker" }]]]),
-          }),
-        },
-        files: [NAMES, PRINCIPLE, CASE, SYMPTOM, CHECK],
-      }),
-    ).toMatchObject({
+    const pages = cataloguePagesOf({
+      path: PATH,
+      clauses: NO_CLAUSES,
+      engineBindings: {
+        read: () => ({
+          outcome: "ok",
+          value: new Map([["ambient-randomness#random-call", [{ name: "walker" }]]]),
+        }),
+      },
+      files: [NAMES, PRINCIPLE, CASE, SYMPTOM, CHECK],
+    });
+
+    expect(pages).toMatchObject({
       outcome: "ok",
       value: [
         {},
@@ -99,23 +101,23 @@ describe("cataloguePagesOf", () => {
   });
 
   it("fails naming the piece when the engine bindings cannot be read", () => {
-    expect(
-      cataloguePagesOf({
-        path: PATH,
-        clauses: NO_CLAUSES,
-        engineBindings: {
-          read: () => ({
-            outcome: "failed",
-            error: {
-              kind: "file-malformed",
-              path: "/package/src/infrastructure/engines/walker/ambient-randomness/random-call/piece.json",
-              detail: "ambient-randomness#random-call: no anchor",
-            },
-          }),
-        },
-        files: [NAMES, PRINCIPLE, CASE, SYMPTOM, CHECK],
-      }),
-    ).toMatchObject({
+    const pages = cataloguePagesOf({
+      path: PATH,
+      clauses: NO_CLAUSES,
+      engineBindings: {
+        read: () => ({
+          outcome: "failed",
+          error: {
+            kind: "file-malformed",
+            path: "/package/src/infrastructure/engines/walker/ambient-randomness/random-call/piece.json",
+            detail: "ambient-randomness#random-call: no anchor",
+          },
+        }),
+      },
+      files: [NAMES, PRINCIPLE, CASE, SYMPTOM, CHECK],
+    });
+
+    expect(pages).toMatchObject({
       outcome: "failed",
       error: expect.stringContaining(
         "/package/src/infrastructure/engines/walker/ambient-randomness/random-call/piece.json",
@@ -123,7 +125,7 @@ describe("cataloguePagesOf", () => {
     });
   });
 
-  it("lists on the checks page the forms the clauses give each check, reading the clauses with the version 1 names", () => {
+  it("lists on the checks page the forms the pieces give each check, reading the pieces with the version 1 names", () => {
     const clause: ClauseAddress = {
       ruleSet: TOOL_RULE_SET,
       discipline: disciplineIdOf("CD-27"),
@@ -131,15 +133,18 @@ describe("cataloguePagesOf", () => {
     };
     const read = vi.fn<CatalogueClausesPort["read"]>().mockReturnValue({
       outcome: "ok",
-      value: [
-        {
-          clause,
-          sight: {
-            kind: "symptom-by-form",
-            forms: [{ form: "a-math-call", symptom: "ambient-randomness" }],
+      value: {
+        clauses: [
+          {
+            clause,
+            sight: {
+              kind: "symptom-by-form",
+              forms: [{ form: "a-math-call", symptom: "ambient-randomness" }],
+            },
           },
-        },
-      ],
+        ],
+        checkForms: new Map([["ambient-randomness#random-call", ["a-math-call"]]]),
+      },
     });
     const names = {
       path: NAMES.path,
@@ -214,34 +219,34 @@ describe("cataloguePagesOf", () => {
   });
 
   it("fails when the version 1 names are not among the files", () => {
-    expect(
-      cataloguePagesOf({
-        path: PATH,
-        engineBindings: NO_ENGINES,
-        clauses: NO_CLAUSES,
-        files: [PRINCIPLE],
-      }),
-    ).toEqual({
+    const pages = cataloguePagesOf({
+      path: PATH,
+      engineBindings: NO_ENGINES,
+      clauses: NO_CLAUSES,
+      files: [PRINCIPLE],
+    });
+
+    expect(pages).toEqual({
       outcome: "failed",
       error: "src/infrastructure/disciplines-file/version-one-names.json is not among the files",
     });
   });
 
   it("fails naming the file when an item has no facts", () => {
-    expect(
-      cataloguePagesOf({
-        path: PATH,
-        engineBindings: NO_ENGINES,
-        clauses: NO_CLAUSES,
-        files: [
-          NAMES,
-          {
-            path: "rules/principles/one-place-decides.md",
-            text: "# One place decides\n\nNo facts.\n",
-          },
-        ],
-      }),
-    ).toEqual({
+    const pages = cataloguePagesOf({
+      path: PATH,
+      engineBindings: NO_ENGINES,
+      clauses: NO_CLAUSES,
+      files: [
+        NAMES,
+        {
+          path: "rules/principles/one-place-decides.md",
+          text: "# One place decides\n\nNo facts.\n",
+        },
+      ],
+    });
+
+    expect(pages).toEqual({
       outcome: "failed",
       error: "rules/principles/one-place-decides.md holds no fenced json block of facts",
     });

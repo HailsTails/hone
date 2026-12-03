@@ -162,11 +162,11 @@ describe("a run whose adopter has not installed a toolchain peer the selected me
       location: unresolvedFirst({ notInstalled: ESLINT_NOT_INSTALLED }),
     }).run(EMBEDDED_RUN);
     assert(ran.outcome === "failed", "the run fails to load");
-    expect(
-      loadFailureText({
-        failure: { kind: "runner-failed", mechanism: ESLINT, failure: ran.error },
-      }),
-    ).toBe(
+    const text = loadFailureText({
+      failure: { kind: "runner-failed", mechanism: ESLINT, failure: ran.error },
+    });
+
+    expect(text).toBe(
       "load failure: runner-failed eslint toolchain-unavailable eslint found not installed, supported ^9.39.5 || ^10.15.0: add a supported version to the devDependencies of the repository root\n",
     );
   });
@@ -229,9 +229,11 @@ describe("a run whose adopter's install is missing the required peer typescript"
       testFiles: { suffixes: ["test", "spec"], folders: [] },
     });
     assert(ran.outcome === "failed", "the TypeScript toolchain fails to load");
-    expect(
-      loadFailureText({ failure: { kind: "runner-failed", mechanism: AUDIT, failure: ran.error } }),
-    ).toBe(
+    const text = loadFailureText({
+      failure: { kind: "runner-failed", mechanism: AUDIT, failure: ran.error },
+    });
+
+    expect(text).toBe(
       "load failure: runner-failed walker toolchain-unavailable typescript found not installed, supported >=4.8.4 <7.0.0: typescript is a required peer of @hailstails/hone, so this install is incomplete; add a supported version to the devDependencies of the repository root and reinstall\n",
     );
   });

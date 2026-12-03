@@ -10,6 +10,7 @@
     "boolean-in-a-signature#boolean-annotation": "walker",
     "branch-in-a-test#test-body": "walker",
     "built-unit-called-in-place#call-of-a-call": "walker",
+    "call-inside-an-assertion#test-body": "walker",
     "claimed-type#cast-to-any": "walker",
     "claimed-type#non-null-assertions": "eslint",
     "claimed-type#unlisted-cast-site": "walker",

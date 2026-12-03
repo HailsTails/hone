@@ -38,6 +38,7 @@ export type NamedPiece = PieceClause & {
   readonly settings: PieceSettings;
   readonly forms: Readonly<Record<string, CheckNames>>;
   readonly declarationPath: string;
+  readonly implementation: CheckNames;
   readonly exampleOwner: CheckNames;
   readonly examplesPath: string;
 };
@@ -250,6 +251,7 @@ export const readNamedPiece = (
       editions: piece.editions ?? owner.editions,
       forms: owner.forms,
       declarationPath,
+      implementation,
       exampleOwner,
       examplesPath: resolveExamplesPath({ ...request, exampleOwner }),
       pieceRoot: request.path.join({ segments: moduleFolder }),

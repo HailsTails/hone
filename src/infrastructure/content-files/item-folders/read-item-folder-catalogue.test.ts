@@ -26,12 +26,14 @@ const BESIDE: HeldBesideItems = {
     { clause: CLOCK_SOURCES, sight: { kind: "one-symptom", symptom: "date-used-directly" } },
   ],
   clauseOfCheck: new Map([["date-used-directly#clock-sources", CLOCK_SOURCES]]),
+  checkForms: new Map(),
   formatsOfToday: { "authorised-location": "authorised-location" },
 };
 
 const NOTHING_BESIDE: HeldBesideItems = {
   clauses: [],
   clauseOfCheck: new Map(),
+  checkForms: new Map(),
   formatsOfToday: {},
 };
 
@@ -166,18 +168,18 @@ describe("createItemFolderCatalogueRepository", () => {
       list: FULL_LISTING,
       create: vi.fn<DirectoryPort["create"]>(),
     };
-    expect(
-      createItemFolderCatalogueRepository({
-        inheritedRecordKinds: [],
-        ruleSet: { name: ruleSetNameOf("acme") },
-        fileText,
-        directory,
-        path: PATH,
-        root: ROOT,
-        beside: BESIDE,
-        symptomPages: "individual",
-      }).read({}),
-    ).toMatchObject({
+    const held = createItemFolderCatalogueRepository({
+      inheritedRecordKinds: [],
+      ruleSet: { name: ruleSetNameOf("acme") },
+      fileText,
+      directory,
+      path: PATH,
+      root: ROOT,
+      beside: BESIDE,
+      symptomPages: "individual",
+    }).read({});
+
+    expect(held).toMatchObject({
       outcome: "ok",
       value: {
         held: "catalogue",
@@ -199,18 +201,18 @@ describe("createItemFolderCatalogueRepository", () => {
         .mockReturnValueOnce({ outcome: "ok", value: [{ name: "SPIRIT.md", kind: "file" }] }),
       create: vi.fn<DirectoryPort["create"]>(),
     };
-    expect(
-      createItemFolderCatalogueRepository({
-        inheritedRecordKinds: [],
-        ruleSet: "hone",
-        symptomPages: "index",
-        fileText,
-        directory,
-        path: PATH,
-        root: ROOT,
-        beside: NOTHING_BESIDE,
-      }).read({}),
-    ).toEqual({
+    const held = createItemFolderCatalogueRepository({
+      inheritedRecordKinds: [],
+      ruleSet: "hone",
+      symptomPages: "index",
+      fileText,
+      directory,
+      path: PATH,
+      root: ROOT,
+      beside: NOTHING_BESIDE,
+    }).read({});
+
+    expect(held).toEqual({
       outcome: "ok",
       value: { held: "none" },
     });
@@ -225,18 +227,18 @@ describe("createItemFolderCatalogueRepository", () => {
       }),
       create: vi.fn<DirectoryPort["create"]>(),
     };
-    expect(
-      createItemFolderCatalogueRepository({
-        inheritedRecordKinds: [],
-        ruleSet: "hone",
-        symptomPages: "index",
-        fileText: fileTextReading(vi.fn<FileTextPort["read"]>()),
-        directory,
-        path: PATH,
-        root: ROOT,
-        beside: NOTHING_BESIDE,
-      }).read({}),
-    ).toEqual({
+    const held = createItemFolderCatalogueRepository({
+      inheritedRecordKinds: [],
+      ruleSet: "hone",
+      symptomPages: "index",
+      fileText: fileTextReading(vi.fn<FileTextPort["read"]>()),
+      directory,
+      path: PATH,
+      root: ROOT,
+      beside: NOTHING_BESIDE,
+    }).read({});
+
+    expect(held).toEqual({
       outcome: "failed",
       error: { kind: "file-unreadable", path: "/content", detail: "EACCES" },
     });
@@ -253,18 +255,18 @@ describe("createItemFolderCatalogueRepository", () => {
         .mockReturnValueOnce({ outcome: "ok", value: [{ name: "c.md", kind: "file" }] }),
       create: vi.fn<DirectoryPort["create"]>(),
     };
-    expect(
-      createItemFolderCatalogueRepository({
-        inheritedRecordKinds: [],
-        ruleSet: "hone",
-        symptomPages: "index",
-        fileText: fileTextReading(vi.fn<FileTextPort["read"]>()),
-        directory,
-        path: PATH,
-        root: ROOT,
-        beside: NOTHING_BESIDE,
-      }).read({}),
-    ).toEqual({
+    const held = createItemFolderCatalogueRepository({
+      inheritedRecordKinds: [],
+      ruleSet: "hone",
+      symptomPages: "index",
+      fileText: fileTextReading(vi.fn<FileTextPort["read"]>()),
+      directory,
+      path: PATH,
+      root: ROOT,
+      beside: NOTHING_BESIDE,
+    }).read({});
+
+    expect(held).toEqual({
       outcome: "failed",
       error: {
         kind: "file-malformed",
@@ -285,22 +287,22 @@ describe("createItemFolderCatalogueRepository", () => {
         }),
       create: vi.fn<DirectoryPort["create"]>(),
     };
-    expect(
-      createItemFolderCatalogueRepository({
-        inheritedRecordKinds: [],
-        ruleSet: "hone",
-        symptomPages: "index",
-        fileText: fileTextReading(
-          vi
-            .fn<FileTextPort["read"]>()
-            .mockReturnValueOnce({ outcome: "ok", value: "# Tests are ours\n\nOnly prose.\n" }),
-        ),
-        directory,
-        path: PATH,
-        root: ROOT,
-        beside: NOTHING_BESIDE,
-      }).read({}),
-    ).toEqual({
+    const held = createItemFolderCatalogueRepository({
+      inheritedRecordKinds: [],
+      ruleSet: "hone",
+      symptomPages: "index",
+      fileText: fileTextReading(
+        vi
+          .fn<FileTextPort["read"]>()
+          .mockReturnValueOnce({ outcome: "ok", value: "# Tests are ours\n\nOnly prose.\n" }),
+      ),
+      directory,
+      path: PATH,
+      root: ROOT,
+      beside: NOTHING_BESIDE,
+    }).read({});
+
+    expect(held).toEqual({
       outcome: "failed",
       error: {
         kind: "file-malformed",
@@ -331,18 +333,18 @@ describe("createItemFolderCatalogueRepository", () => {
         },
       }),
     );
-    expect(
-      createItemFolderCatalogueRepository({
-        inheritedRecordKinds: [],
-        ruleSet: "hone",
-        symptomPages: "index",
-        fileText,
-        directory,
-        path: PATH,
-        root: ROOT,
-        beside: NOTHING_BESIDE,
-      }).read({}),
-    ).toEqual({
+    const held = createItemFolderCatalogueRepository({
+      inheritedRecordKinds: [],
+      ruleSet: "hone",
+      symptomPages: "index",
+      fileText,
+      directory,
+      path: PATH,
+      root: ROOT,
+      beside: NOTHING_BESIDE,
+    }).read({});
+
+    expect(held).toEqual({
       outcome: "failed",
       error: {
         kind: "file-unreadable",
@@ -363,22 +365,22 @@ describe("createItemFolderCatalogueRepository", () => {
         }),
       create: vi.fn<DirectoryPort["create"]>(),
     };
-    expect(
-      createItemFolderCatalogueRepository({
-        inheritedRecordKinds: [],
-        ruleSet: "hone",
-        symptomPages: "index",
-        fileText: fileTextReading(
-          vi
-            .fn<FileTextPort["read"]>()
-            .mockReturnValueOnce({ outcome: "ok", value: WRITTEN_OUT_ANSWERS }),
-        ),
-        directory,
-        path: PATH,
-        root: ROOT,
-        beside: NOTHING_BESIDE,
-      }).read({}),
-    ).toEqual({
+    const held = createItemFolderCatalogueRepository({
+      inheritedRecordKinds: [],
+      ruleSet: "hone",
+      symptomPages: "index",
+      fileText: fileTextReading(
+        vi
+          .fn<FileTextPort["read"]>()
+          .mockReturnValueOnce({ outcome: "ok", value: WRITTEN_OUT_ANSWERS }),
+      ),
+      directory,
+      path: PATH,
+      root: ROOT,
+      beside: NOTHING_BESIDE,
+    }).read({});
+
+    expect(held).toEqual({
       outcome: "failed",
       error: {
         kind: "file-malformed",
