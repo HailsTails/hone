@@ -271,10 +271,13 @@ describe("the line hone record-debt prints after the debt it recorded", () => {
 });
 
 describe("the line hone prune-debt prints for a recounted debt", () => {
-  it("names the debt, its file and the count it now holds", () => {
-    const line = recountedDebtLine({ recounted: { place: PLACE, debt: DEBT, findings: 2 } });
+  it.each([
+    [1, "date-used-directly counted src/orders/charge-order.ts: 1 finding"],
+    [2, "date-used-directly counted src/orders/charge-order.ts: 2 findings"],
+  ])("names the debt, its file and the count of %s it now holds", (findings, expected) => {
+    const line = recountedDebtLine({ recounted: { place: PLACE, debt: DEBT, findings } });
 
-    expect(line).toBe("date-used-directly counted src/orders/charge-order.ts: 2 findings");
+    expect(line).toBe(expected);
   });
 });
 
