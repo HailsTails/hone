@@ -27,7 +27,7 @@ const failed = (): Result<readonly (typeof A)[], GitFailure> => ({
   error: FAILURE,
 });
 
-const fakeGit = (changedSince: GitPort["changedSince"]): GitPort => ({
+const createGitStub = (changedSince: GitPort["changedSince"]): GitPort => ({
   trackedPaths: () => ({ outcome: "ok", value: [] }),
   changedSince,
   contentInBase: vi.fn<GitPort["contentInBase"]>(),
@@ -41,7 +41,7 @@ describe("computeTouchedSet", () => {
       baseScope: "merge-base",
       repoRoot: REPO_ROOT,
       baseRevision: "abc123",
-      git: fakeGit(okPaths),
+      git: createGitStub(okPaths),
     });
 
     expect(touched).toEqual({ measured: "yes", paths: new Set([A, B]) });
@@ -54,7 +54,7 @@ describe("computeTouchedSet", () => {
       baseScope: "merge-base",
       repoRoot: REPO_ROOT,
       baseRevision: "abc123",
-      git: fakeGit(changedSince),
+      git: createGitStub(changedSince),
     });
 
     expect(changedSince).toHaveBeenCalledWith({
@@ -69,7 +69,7 @@ describe("computeTouchedSet", () => {
       baseScope: "merge-base",
       repoRoot: REPO_ROOT,
       baseRevision: undefined,
-      git: fakeGit(okPaths),
+      git: createGitStub(okPaths),
     });
 
     expect(touched).toEqual({ measured: "no", base: { state: "not-given" } });
@@ -82,7 +82,7 @@ describe("computeTouchedSet", () => {
       baseScope: "merge-base",
       repoRoot: REPO_ROOT,
       baseRevision: undefined,
-      git: fakeGit(changedSince),
+      git: createGitStub(changedSince),
     });
 
     expect(changedSince).not.toHaveBeenCalled();
@@ -93,7 +93,7 @@ describe("computeTouchedSet", () => {
       baseScope: "merge-base",
       repoRoot: REPO_ROOT,
       baseRevision: "abc123",
-      git: fakeGit(failed),
+      git: createGitStub(failed),
     });
 
     expect(touched).toEqual({
@@ -139,7 +139,7 @@ it("passes the pinned-ancestor requirement through to change measurement", () =>
     repoRoot: REPO_ROOT,
     baseRevision: "pinned",
     baseScope: "pinned-ancestor",
-    git: fakeGit(changedSince),
+    git: createGitStub(changedSince),
   });
 
   expect(changedSince).toHaveBeenCalledExactlyOnceWith({
