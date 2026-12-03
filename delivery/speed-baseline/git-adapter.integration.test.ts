@@ -157,10 +157,17 @@ describe("a failed baseline checkout, through real git", () => {
       arguments: ["rev-parse", "--path-format=absolute", "--git-common-dir"],
       cwd: repo,
     });
+    const prefixInCheckout = git.run({
+      arguments: ["rev-parse", "--show-prefix"],
+      cwd: place.value,
+    });
     assert(commonFromRepository.outcome === "ok");
-    expect(commonFromCheckout).toEqual({
-      outcome: "ok",
-      value: { status: 0, stdout: commonFromRepository.value.stdout, stderr: "" },
+    expect({ common: commonFromCheckout, prefix: prefixInCheckout }).toEqual({
+      common: {
+        outcome: "ok",
+        value: { status: 0, stdout: commonFromRepository.value.stdout, stderr: "" },
+      },
+      prefix: { outcome: "ok", value: { status: 0, stdout: "\n", stderr: "" } },
     });
     expect(report.exitCode).toBe(3);
     expect(report.error).toContain("proof checkout hook failed");

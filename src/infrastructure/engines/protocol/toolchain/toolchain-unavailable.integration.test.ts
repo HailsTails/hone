@@ -200,7 +200,7 @@ describe("a run whose adopter has not installed a toolchain peer the selected me
     });
   });
 
-  it("fails the ESLint mechanism as toolchain-shadowed when eslint resolves from inside the core install, and prints what to delete", async () => {
+  it("fails the ESLint mechanism as toolchain-shadowed when eslint resolves from inside the core install", async () => {
     const pieces = pieceLoads();
     const ran = await eslintRunnerLocatingBy({ pieces, location: shadowedEslint }).run(
       EMBEDDED_RUN,

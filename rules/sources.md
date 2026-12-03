@@ -58,6 +58,7 @@ A CONFLICTS source sits beside an item's main source, never in place of it. Stri
 | [Assert to narrow](typescript/recipes.md#assert-to-narrow) | Meszaros, [Guard Assertion](http://xunitpatterns.com/Guard%20Assertion.html): "Replace an if statement in a test with an assertion…" | SAME |
 | [Whole written-out expectation](typescript/recipes.md#whole-written-out-expectation) | Meszaros, Literal Value. | SAME |
 | [Failure asserted as a value](typescript/recipes.md#failure-asserted-as-a-value) | Follows from Failures are values. No test-pattern name found. | NO SOURCE |
+| [Runtime value asserted whole](typescript/recipes.md#runtime-value-asserted-whole) | Follows from Straight-through tests. No test-pattern name found. | NO SOURCE |
 | [Companion test file](typescript/recipes.md#companion-test-file) | Go [`testing`](https://pkg.go.dev/testing): test files are named with `_test.go` beside the package. | SAME (parallel) |
 | [Integration test suffix](typescript/recipes.md#integration-test-suffix) | Maven Failsafe [default includes](https://maven.apache.org/surefire/maven-failsafe-plugin/examples/inclusion-exclusion.html): `**/*IT.java`, `**/IT*.java`, `**/*ITCase.java`. | SAME (parallel) |
 | [Integration test owns its scratch](typescript/recipes.md#integration-test-owns-its-scratch) | Meszaros, [Fresh Fixture](http://xunitpatterns.com/Fresh%20Fixture.html): avoids Erratic Test. | SAME |

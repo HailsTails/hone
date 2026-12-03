@@ -664,27 +664,51 @@ type AssertionPart = "expect-chain" | "asymmetric-matcher" | "other";
 
 const EXPECT_CHAIN_STARTERS: readonly string[] = ["soft", "poll"];
 
-const COMPARING_ASSERTS: readonly string[] = [
+const COMPARING_ASSERTS: ReadonlySet<string> = new Set([
   "deepEqual",
   "deepInclude",
+  "deepNestedInclude",
+  "deepOwnInclude",
   "deepStrictEqual",
+  "doesNotMatch",
   "equal",
   "include",
+  "includeDeepMembers",
+  "includeDeepOrderedMembers",
   "includeMembers",
+  "includeOrderedMembers",
   "match",
+  "nestedInclude",
   "notDeepEqual",
   "notDeepInclude",
+  "notDeepNestedInclude",
+  "notDeepOwnInclude",
   "notDeepStrictEqual",
   "notEqual",
   "notInclude",
+  "notIncludeDeepMembers",
+  "notIncludeDeepOrderedMembers",
+  "notIncludeMembers",
+  "notIncludeOrderedMembers",
   "notMatch",
+  "notNestedInclude",
+  "notOwnInclude",
+  "notSameDeepMembers",
+  "notSameDeepOrderedMembers",
+  "notSameMembers",
+  "notSameOrderedMembers",
   "notStrictEqual",
+  "oneOf",
+  "ownInclude",
+  "partialDeepStrictEqual",
+  "rejects",
   "sameDeepMembers",
+  "sameDeepOrderedMembers",
   "sameMembers",
   "sameOrderedMembers",
   "strictEqual",
   "throws",
-];
+]);
 
 const mapNodeToAssertionPart = (request: FormRequest): AssertionPart => {
   const { syntaxApi, node } = request;
@@ -717,7 +741,7 @@ const expectedArgumentPosition = (request: FormRequest): "expected" | "elsewhere
   const comparesWithExpected =
     syntaxApi.isIdentifier(receiver) &&
     receiver.text === "assert" &&
-    COMPARING_ASSERTS.includes(call.expression.name.text);
+    COMPARING_ASSERTS.has(call.expression.name.text);
   return comparesWithExpected && position === 1 ? "expected" : "elsewhere";
 };
 

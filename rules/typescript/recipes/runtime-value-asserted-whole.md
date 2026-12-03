@@ -28,25 +28,34 @@
 
 - **Method:** Where an expected value holds something only the run knows, such as a temporary folder or a command's output, assert that value as itself: a bound name, or a field of a written-out structure. Assert the text built around it in the building unit's own test, with the input written out.
 - **You can tell because:** No expected value is a template with a substitution. The text around a runtime value is asserted once, where it is built.
-- **Industry name:** Delta Assertion is close (Meszaros); here the structure is asserted, not the text.
+- **Industry name:** none; it follows from Straight-through tests.
 
 ## Examples
 
 ### Building an expected value from a template
 ```ts
 declare const folder: string;
-declare const describeFailure: (root: string) => { readonly root: string; readonly text: string };
-const failure = describeFailure(folder);
-expect(failure.text).toBe(`cannot read ${folder}`);
+declare const readFailureText: (root: string) => string;
+const text = readFailureText(folder);
+expect(text).toBe(`cannot read ${folder}`);
 ```
 
-Assert the runtime value as a field, and the text where it is built, with a written-out root:
+Assert the runtime value as a field of a structure that carries no text:
 
 ```ts
 declare const folder: string;
-declare const describeFailure: (root: string) => { readonly root: string; readonly text: string };
-const failure = describeFailure(folder);
-expect(failure.root).toBe(folder);
-const written = describeFailure("/repository");
-expect(written).toEqual({ root: "/repository", text: "cannot read /repository" });
+declare const readFailure: (root: string) => { readonly kind: "unreadable"; readonly root: string };
+const failure = readFailure(folder);
+expect(failure).toEqual({ kind: "unreadable", root: folder });
+```
+
+Assert the text in the test of the unit that builds it, with the root written out:
+
+```ts
+declare const mapFailureToText: (failure: {
+  readonly kind: "unreadable";
+  readonly root: string;
+}) => string;
+const text = mapFailureToText({ kind: "unreadable", root: "/repository" });
+expect(text).toBe("cannot read /repository");
 ```
