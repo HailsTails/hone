@@ -1,0 +1,45 @@
+{
+  "version": 2,
+  "records": [
+    {
+      "answers": "throw-between-our-units#throw-statement",
+      "file": "src/eslint-plugin.ts"
+    },
+    {
+      "answers": "throw-between-our-units#throw-statement",
+      "file": "src/infrastructure/engines/oxlint/runner/projection/observe.ts"
+    },
+    {
+      "answers": "throw-between-our-units#throw-statement",
+      "file": "src/infrastructure/engines/oxlint/runner/projection/scopes.ts"
+    },
+    {
+      "answers": "throw-between-our-units#throw-statement",
+      "file": "src/infrastructure/engines/oxlint/runner/toolchain/configured-oxlint.ts"
+    },
+    {
+      "answers": "throw-between-our-units#throw-statement",
+      "file": "src/infrastructure/engines/oxlint/runner/toolchain/oxlint-command.ts"
+    },
+    {
+      "answers": "throw-between-our-units#throw-statement",
+      "file": "src/infrastructure/engines/oxlint/runner/toolchain/oxlint-diagnostics.ts"
+    },
+    {
+      "answers": "throw-between-our-units#throw-statement",
+      "file": "src/infrastructure/engines/oxlint/runner/toolchain/oxlint-directives.ts"
+    },
+    {
+      "answers": "throw-between-our-units#throw-statement",
+      "file": "src/infrastructure/engines/oxlint/runner/toolchain/oxlint-port.ts"
+    },
+    {
+      "answers": "throw-between-our-units#throw-statement",
+      "file": "src/infrastructure/engines/oxlint/runner/typescript-eslint-rule.ts"
+    },
+    {
+      "answers": "throw-between-our-units#throw-statement",
+      "file": "src/infrastructure/node/file-system/temporary-directory-port.ts"
+    }
+  ]
+}
