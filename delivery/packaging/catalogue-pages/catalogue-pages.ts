@@ -1,5 +1,5 @@
 import type { EngineBindingsRepository } from "../../../src/application/ports/engine-bindings-repository.ts";
-import type { EngineBindings } from "../../../src/domain/language-layer/catalogue-binding.ts";
+import type { EngineBindings } from "../../../src/domain/rule-set/engine-bindings.ts";
 import {
   catalogueFileOf,
   type PlacedItem,

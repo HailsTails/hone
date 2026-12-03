@@ -1,9 +1,9 @@
-import type { EngineBindings } from "../../../src/domain/language-layer/catalogue-binding.ts";
 import {
   type AddressedCheck,
   checkAddressTextOf,
 } from "../../../src/domain/language-layer/check-address-text.ts";
 import { sameClauseAddress } from "../../../src/domain/rule-set/clause-address.ts";
+import type { EngineBindings } from "../../../src/domain/rule-set/engine-bindings.ts";
 import type { CatalogueFile } from "../../../src/infrastructure/content-files/symptom-catalogues/symptom-catalogue-wire.ts";
 import {
   blocksOf,

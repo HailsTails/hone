@@ -16,7 +16,8 @@ import {
   type Symptom,
   type SymptomCatalogue,
   type SymptomReading,
-  indicatedNamesOf,
+  mapContentToCatalogue,
+  mapPointsToNames,
   mapCheckToPartyNaming,
   mapSpecificsToBinding,
   mapSymptomToAuthorisation,
@@ -282,23 +283,85 @@ describe("symptomReadingOf", () => {
   });
 });
 
-describe("indicatedNamesOf", () => {
-  it("names each rule and principle the symptom may indicate once, in the order its cases first point at them", () => {
-    expect(
-      indicatedNamesOf({
-        symptom: {
-          ...REBINDING,
-          mayIndicate: [
-            {
-              case: MAKES_A_NEW_VALUE,
-              points: [{ kind: "principle", principle: NO_HIDDEN_EFFECTS }],
-            },
-            { case: CHECKS_A_VALUE, points: [{ kind: "rule", rule: STRAIGHT_THROUGH_TESTS }] },
-            { case: SENDS_DATA_OUT, points: [{ kind: "principle", principle: NO_HIDDEN_EFFECTS }] },
-          ],
+describe("mapContentToCatalogue", () => {
+  it("holds no catalogue when no content is held", () => {
+    const catalogue = mapContentToCatalogue({ holding: { held: "none" }, checks: [] });
+
+    expect(catalogue).toEqual({ held: "none" });
+  });
+
+  it("holds the content with the bound checks given", () => {
+    const content = {
+      principles: [],
+      rules: [],
+      cases: [],
+      recipes: [],
+      recordKinds: [],
+      symptoms: [],
+      clauses: [],
+      checks: [
+        {
+          name: "clock-sources",
+          symptom: { ruleSet: TOOL_RULE_SET, name: "date-used-directly" },
+          page: "date-used-directly/clock-sources.md",
+          forms: [],
+          findingSpecifics: [],
         },
-      }),
-    ).toEqual(["no-hidden-effects", "straight-through-tests"]);
+      ],
+      namedBans: [],
+    };
+
+    const catalogue = mapContentToCatalogue({
+      holding: { held: "catalogue", content },
+      checks: [
+        {
+          name: "clock-sources",
+          symptom: { ruleSet: TOOL_RULE_SET, name: "date-used-directly" },
+          page: "date-used-directly/clock-sources.md",
+          forms: [],
+          findingSpecifics: [],
+          engines: [{ name: "walker" }],
+        },
+      ],
+    });
+
+    expect(catalogue).toEqual({
+      held: "catalogue",
+      catalogue: {
+        principles: [],
+        rules: [],
+        cases: [],
+        recipes: [],
+        recordKinds: [],
+        symptoms: [],
+        clauses: [],
+        checks: [
+          {
+            name: "clock-sources",
+            symptom: { ruleSet: TOOL_RULE_SET, name: "date-used-directly" },
+            page: "date-used-directly/clock-sources.md",
+            forms: [],
+            findingSpecifics: [],
+            engines: [{ name: "walker" }],
+          },
+        ],
+        namedBans: [],
+      },
+    });
+  });
+});
+
+describe("mapPointsToNames", () => {
+  it("names each rule and principle pointed at once, in the order they are first pointed at", () => {
+    const names = mapPointsToNames({
+      points: [
+        { kind: "principle", principle: NO_HIDDEN_EFFECTS },
+        { kind: "rule", rule: STRAIGHT_THROUGH_TESTS },
+        { kind: "principle", principle: NO_HIDDEN_EFFECTS },
+      ],
+    });
+
+    expect(names).toEqual(["no-hidden-effects", "straight-through-tests"]);
   });
 });
 

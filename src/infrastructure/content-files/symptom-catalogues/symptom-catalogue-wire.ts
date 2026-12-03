@@ -611,7 +611,10 @@ const symptomOf = (request: {
     recipes: recipes.value,
     correctUses: correctUses.value,
   };
-  const divergent = listDivergentBindings({ symptom });
+  const divergent = listDivergentBindings({
+    symptom: mapSymptomToAddress({ symptom }),
+    correctUses: symptom.correctUses,
+  });
   return divergent.length > 0
     ? { outcome: "failed", error: divergent.map((fault) => mapBindingFaultToText({ fault })) }
     : resolved(symptom);
@@ -812,12 +815,7 @@ const resolvedChecksOf = (
   const unchecked = request.clauses.flatMap((clause) =>
     uncheckedSightingsOf({ clause, checks: checks.value }),
   );
-  const unreported = listUnreportedBindings({
-    symptoms: request.symptoms,
-    checks: checks.value,
-  }).map((fault) => mapBindingFaultToText({ fault }));
-  const faults = [...unchecked, ...unreported];
-  return faults.length > 0 ? { outcome: "failed", error: faults } : checks;
+  return unchecked.length > 0 ? { outcome: "failed", error: unchecked } : checks;
 };
 
 const mapExampleFaultToText = (request: { readonly fault: ExampleFault }): string => {
@@ -848,20 +846,42 @@ const listRecipeFaults = (request: {
   readonly file: CatalogueFile;
   readonly pointable: Pointable;
   readonly symptoms: readonly Symptom[];
+  readonly content: Pick<RuleContent, "pointsOfSymptom">;
 }): readonly string[] => {
   const serving = listServingRecipes(request);
   return request.symptoms.flatMap((symptom) => {
+    const address = mapSymptomToAddress({ symptom });
+    const points = request.content.pointsOfSymptom(address);
+    if (points.outcome === "failed") {
+      return [notHeldRefusal({ listing: "symptoms", name: symptom.name })];
+    }
     const listed = symptom.recipes.map(({ name }) => name);
     const recipes = serving.filter(({ name }) => listed.includes(name));
-    return findRecipeFaults({ symptom, recipes }).map((fault) => mapRecipeFaultToText({ fault }));
+    return findRecipeFaults({ symptom: address, points: points.value, recipes }).map((fault) =>
+      mapRecipeFaultToText({ fault }),
+    );
   });
 };
+
+const listBindingFaults = (request: {
+  readonly content: Pick<
+    RuleContent<"ruleSet" | "name" | "correctUses">,
+    "symptoms" | "checksOfSymptom"
+  >;
+}): readonly string[] =>
+  [...request.content.symptoms.values()].flatMap((symptom) =>
+    listUnreportedBindings({
+      symptom: { ruleSet: symptom.ruleSet, name: symptom.name },
+      correctUses: symptom.correctUses,
+      content: request.content,
+    }).map((fault) => mapBindingFaultToText({ fault })),
+  );
 
 const listExampleFaults = (request: {
   readonly file: CatalogueFile;
   readonly ruleSet: RuleSetIdentity;
   readonly pointable: Pointable;
-  readonly content: Pick<RuleContent, "symptoms" | "check">;
+  readonly content: Pick<RuleContent, "check" | "pointsOfSymptom">;
 }): readonly string[] => {
   const { content, pointable, ruleSet } = request;
   return request.file.recipes.flatMap((wire) => {
@@ -869,7 +889,8 @@ const listExampleFaults = (request: {
     return serves.outcome === "failed"
       ? serves.error
       : findExampleFaults({
-          recipe: recipeOf({ wire, ruleSet }),
+          recipe: { ruleSet, name: wire.name },
+          examples: recipeOf({ wire, ruleSet }).examples ?? [],
           serves: serves.value,
           content,
         }).map((fault) => mapExampleFaultToText({ fault }));
@@ -926,7 +947,11 @@ const catalogueOf = (request: {
       ],
     }),
   };
-  const chainFaults = [...listRecipeFaults(chain), ...listExampleFaults(chain)];
+  const chainFaults = [
+    ...listBindingFaults(chain),
+    ...listRecipeFaults(chain),
+    ...listExampleFaults(chain),
+  ];
   return chainFaults.length > 0
     ? { outcome: "failed", error: chainFaults }
     : resolved({

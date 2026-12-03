@@ -1,6 +1,6 @@
-import { type Pointed, pointedNameOf, type Symptom } from "./symptom-catalogue.ts";
+import { type Pointed, pointedNameOf, type SymptomAddress } from "./symptom-catalogue.ts";
 
-export type Reach = "reached" | "not-reached";
+export type Indicated = "indicated" | "not-indicated";
 
 export type ServingRecipe = { readonly name: string; readonly serves: readonly Pointed[] };
 
@@ -11,37 +11,39 @@ export type RecipeFault = {
   readonly serves: readonly string[];
 };
 
-type IndicatingSymptom = Pick<Symptom, "name" | "mayIndicate">;
-
-const mapPointToReach = (request: { readonly point: Pointed; readonly serves: Pointed }): Reach => {
+const mapPointToIndicated = (request: {
+  readonly point: Pointed;
+  readonly serves: Pointed;
+}): Indicated => {
   const { point, serves } = request;
   if (point.kind === "rule") {
     return serves.kind === "rule" && serves.rule.name === point.rule.name
-      ? "reached"
-      : "not-reached";
+      ? "indicated"
+      : "not-indicated";
   }
   const principle = serves.kind === "rule" ? serves.rule.principle : serves.principle;
-  return principle.name === point.principle.name ? "reached" : "not-reached";
+  return principle.name === point.principle.name ? "indicated" : "not-indicated";
 };
 
-export const mapSymptomToReach = (request: {
-  readonly symptom: Pick<Symptom, "mayIndicate">;
+export const mapServesToIndicated = (request: {
+  readonly points: readonly Pointed[];
   readonly serves: readonly Pointed[];
-}): Reach => {
-  const points = request.symptom.mayIndicate.flatMap((indication) => indication.points);
-  return request.serves.some((serves) =>
-    points.some((point) => mapPointToReach({ point, serves }) === "reached"),
+}): Indicated =>
+  request.serves.some((serves) =>
+    request.points.some((point) => mapPointToIndicated({ point, serves }) === "indicated"),
   )
-    ? "reached"
-    : "not-reached";
-};
+    ? "indicated"
+    : "not-indicated";
 
 export const findRecipeFaults = (request: {
-  readonly symptom: IndicatingSymptom;
+  readonly symptom: SymptomAddress;
+  readonly points: readonly Pointed[];
   readonly recipes: readonly ServingRecipe[];
 }): readonly RecipeFault[] =>
   request.recipes
-    .filter(({ serves }) => mapSymptomToReach({ ...request, serves }) === "not-reached")
+    .filter(
+      ({ serves }) => mapServesToIndicated({ points: request.points, serves }) === "not-indicated",
+    )
     .map(({ name, serves }) => ({
       kind: "recipe-not-indicated",
       symptom: request.symptom.name,

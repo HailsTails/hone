@@ -51,7 +51,6 @@ const SECTION_LINES: Readonly<Record<RunSectionName, SectionLines>> = {
   findings: (request) =>
     request.report.findings.map((finding) =>
       findingLine({
-        catalogue: request.catalogue,
         content: request.content,
         finding,
         symptomPage: request.symptomPage,
@@ -61,7 +60,6 @@ const SECTION_LINES: Readonly<Record<RunSectionName, SectionLines>> = {
   answered: (request) =>
     request.report.answered.map((answered) =>
       answeredLine({
-        catalogue: request.catalogue,
         content: request.content,
         answered,
         showPage: request.showPage,

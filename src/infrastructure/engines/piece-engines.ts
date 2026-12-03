@@ -1,7 +1,6 @@
 import type { EngineBindingsRepository } from "../../application/ports/engine-bindings-repository.ts";
 import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../application/ports/host/path-port.ts";
-import type { EngineBindings } from "../../domain/language-layer/catalogue-binding.ts";
 import {
   type AddressedCheck,
   type CheckAddressText,
@@ -12,6 +11,7 @@ import type { Engine } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { VersionTwoLoadFailure } from "../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../domain/result.ts";
+import type { EngineBindings } from "../../domain/rule-set/engine-bindings.ts";
 import { ENGINE_REGISTRY } from "./engine-registry.ts";
 import { readNamedPiece } from "./named-piece.ts";
 

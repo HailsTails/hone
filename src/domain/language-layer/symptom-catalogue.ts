@@ -159,15 +159,17 @@ export type SymptomReading =
 export const pointedNameOf = (request: { readonly point: Pointed }): string =>
   request.point.kind === "rule" ? request.point.rule.name : request.point.principle.name;
 
-export const indicatedNamesOf = (request: {
-  readonly symptom: Pick<Symptom, "mayIndicate">;
-}): readonly string[] => [
-  ...new Set(
-    request.symptom.mayIndicate.flatMap((indication) =>
-      indication.points.map((point) => pointedNameOf({ point })),
-    ),
-  ),
-];
+export const mapPointsToNames = (request: {
+  readonly points: readonly Pointed[];
+}): readonly string[] => [...new Set(request.points.map((point) => pointedNameOf({ point })))];
+
+export const mapContentToCatalogue = (request: {
+  readonly holding: ContentHolding;
+  readonly checks: readonly Check[];
+}): CatalogueHolding =>
+  request.holding.held === "none"
+    ? request.holding
+    : { held: "catalogue", catalogue: { ...request.holding.content, checks: request.checks } };
 
 export const NOT_IN_CATALOGUE: SymptomReading = { reading: "not-in-catalogue" };
 

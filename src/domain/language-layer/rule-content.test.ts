@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { TOOL_RULE_SET } from "../rule-set/clause-address.ts";
 import { ruleSetNameOf } from "../rule-set/rule-set-name-of.ts";
 import { createCheckEngines, createRuleContent, mapAddressToSymptom } from "./rule-content.ts";
-import type { Check, Symptom } from "./symptom-catalogue.ts";
+import type { Case, Check, Symptom } from "./symptom-catalogue.ts";
 
 const ACME = { name: ruleSetNameOf("acme") };
 
@@ -312,6 +312,158 @@ describe("createRuleContent", () => {
         },
       },
     ]);
+  });
+});
+
+describe("pointsOfSymptom", () => {
+  it("gives every point the symptom's cases make, and names a symptom only another owner holds unheld", () => {
+    const noHiddenEffects = { name: "no-hidden-effects", title: "No hidden effects" };
+    const keepsState: Case = {
+      name: "keeps-state",
+      title: "Keeps state",
+      standing: "accepted",
+      owes: [],
+    };
+    const content = createRuleContent({
+      catalogues: [
+        {
+          ruleSet: TOOL_RULE_SET,
+          catalogue: {
+            ...NO_CONTENT,
+            symptoms: [
+              {
+                ...HONE_LOOP_KEYWORD,
+                mayIndicate: [
+                  {
+                    case: keepsState,
+                    points: [{ kind: "principle", principle: noHiddenEffects }],
+                  },
+                  {
+                    case: keepsState,
+                    points: [{ kind: "principle", principle: noHiddenEffects }],
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      ],
+    });
+
+    const held = content.pointsOfSymptom({ ruleSet: TOOL_RULE_SET, name: "loop-keyword" });
+    const unheld = content.pointsOfSymptom({ ruleSet: ACME, name: "loop-keyword" });
+
+    expect([held, unheld]).toEqual([
+      {
+        outcome: "ok",
+        value: [
+          { kind: "principle", principle: noHiddenEffects },
+          { kind: "principle", principle: noHiddenEffects },
+        ],
+      },
+      {
+        outcome: "failed",
+        error: { kind: "symptom-unheld", symptom: { ruleSet: ACME, name: "loop-keyword" } },
+      },
+    ]);
+  });
+});
+
+describe("checksOfSymptom", () => {
+  it("lists the checks of a symptom under its own owner, and none for a symptom without checks", () => {
+    const content = createRuleContent({
+      catalogues: [
+        { ruleSet: TOOL_RULE_SET, catalogue: { ...NO_CONTENT, checks: [HONE_LOOPS] } },
+        { ruleSet: ACME, catalogue: { ...NO_CONTENT, checks: [ACME_LOOPS] } },
+      ],
+    });
+
+    const team = content.checksOfSymptom({ ruleSet: ACME, name: "loop-keyword" });
+    const none = content.checksOfSymptom({ ruleSet: ACME, name: "rebinding" });
+
+    expect([team, none]).toEqual([[ACME_LOOPS], []]);
+  });
+});
+
+describe("examplesOfForm", () => {
+  it("lists once each example answering the check and the form, in recipe then example order", () => {
+    const check = { name: "loops", symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } };
+    const content = createRuleContent({
+      catalogues: [
+        {
+          ruleSet: TOOL_RULE_SET,
+          catalogue: {
+            ...NO_CONTENT,
+            recipes: [
+              {
+                ruleSet: TOOL_RULE_SET,
+                name: "map-over-rows",
+                title: "Map over rows",
+                standing: "accepted",
+                reason: { text: "It names the result.", standing: "accepted" },
+                examples: [
+                  {
+                    anchor: "a-for-of",
+                    answers: [
+                      { check, form: "a-for-of" },
+                      { check, form: "a-for-of" },
+                    ],
+                  },
+                  { anchor: "a-while", answers: [{ check, form: "a-while" }] },
+                ],
+              },
+              {
+                ruleSet: TOOL_RULE_SET,
+                name: "reduce-to-a-total",
+                title: "Reduce to a total",
+                standing: "accepted",
+                reason: { text: "It names the total.", standing: "accepted" },
+                examples: [{ anchor: "a-sum", answers: [{ check, form: "a-for-of" }] }],
+              },
+            ],
+          },
+        },
+      ],
+    });
+
+    const examples = content.examplesOfForm({ check, form: "a-for-of" });
+
+    expect(examples).toEqual([
+      { recipe: { ruleSet: TOOL_RULE_SET, name: "map-over-rows" }, anchor: "a-for-of" },
+      { recipe: { ruleSet: TOOL_RULE_SET, name: "reduce-to-a-total" }, anchor: "a-sum" },
+    ]);
+  });
+
+  it("lists no example for another form or another owner's check of the same name", () => {
+    const check = { name: "loops", symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } };
+    const content = createRuleContent({
+      catalogues: [
+        {
+          ruleSet: TOOL_RULE_SET,
+          catalogue: {
+            ...NO_CONTENT,
+            recipes: [
+              {
+                ruleSet: TOOL_RULE_SET,
+                name: "map-over-rows",
+                title: "Map over rows",
+                standing: "accepted",
+                reason: { text: "It names the result.", standing: "accepted" },
+                examples: [{ anchor: "a-for-of", answers: [{ check, form: "a-for-of" }] }],
+              },
+            ],
+          },
+        },
+      ],
+    });
+
+    const otherForm = content.examplesOfForm({ check, form: "a-while" });
+    const otherOwner = content.examplesOfForm({
+      check: { ...check, symptom: { ruleSet: ACME, name: "loop-keyword" } },
+      form: "a-for-of",
+    });
+
+    expect([otherForm, otherOwner]).toEqual([[], []]);
   });
 });
 
