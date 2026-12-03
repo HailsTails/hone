@@ -8,72 +8,81 @@ import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { editionOf } from "../../../domain/rule-set/edition-of.ts";
 import type { CheckBinding } from "../../../domain/runner/check-binding.ts";
 import type { ProjectedRun } from "../../engines/eslint/runner/checks-runner/checks-runner.ts";
+import type { NamedChecksRunReport } from "../../engines/protocol/checks/checks-runner-types.ts";
 import { createVersionOneEslintMeasurement } from "./version-one-eslint-measurement.ts";
+
+const ESLINT_BINDING: CheckBinding = {
+  address: "loop-keyword#loops",
+  ruleSet: TOOL_RULE_SET,
+  engine: "eslint",
+  anchor: { kind: "file" },
+  pieceRoot: "/install/eslint/loop-keyword/loops",
+  settings: {},
+  checkSettings: {},
+  edition: editionOf("1"),
+  checkOptions: { kind: "none" },
+};
+
+const WALKER_BINDING: CheckBinding = {
+  address: "held-value#named-check",
+  ruleSet: TOOL_RULE_SET,
+  engine: "walker",
+  anchor: { kind: "file" },
+  pieceRoot: "/install/held-value/named-check",
+  settings: { module: "named-check.ts" },
+  checkSettings: {},
+  edition: editionOf("1"),
+};
+
+const PROJECTION: CheckedVersionOneProjection = {
+  settingsFile: "disciplines.json",
+  projectionFile: repoPathOf("disciplines.eslint.mjs"),
+  packageFiles: [repoPathOf("packages/a/disciplines.eslint.mjs")],
+  rules: new Map([["loop-keyword#loops", "hone/no-loops"]]),
+};
+
+const EMPTY_RUN: NamedEngineRunRequest = {
+  repoRoot: absoluteRootOf("/repo"),
+  installRoot: absoluteRootOf("/install"),
+  files: [],
+  trackedPaths: [],
+  answered: [],
+  declaredConfigRoots: [],
+  declaredConfigLookup: undefined,
+  testFiles: { suffixes: ["test"], folders: [] },
+  bindings: [],
+};
+
+const CURRENT_REPORT: NamedChecksRunReport = {
+  hits: [],
+  nativeExceptions: [],
+  measured: [],
+  inapplicable: [],
+  projection: "current",
+  projectionFile: repoPathOf("disciplines.eslint.mjs"),
+  slices: [],
+  nestedConfigurations: [],
+  unprojectedFolders: [],
+  misnamedRuleIds: [],
+};
 
 describe("createVersionOneEslintMeasurement", () => {
   it("runs ESLint's bindings under the version 1 projection's names and reports the run with its unapplied slices", async () => {
-    const source = repoPathOf("src/a.ts");
-    const eslintBinding: CheckBinding = {
-      address: "loop-keyword#loops",
-      ruleSet: TOOL_RULE_SET,
-      engine: "eslint",
-      anchor: { kind: "file" },
-      pieceRoot: "/install/eslint/loop-keyword/loops",
-      settings: {},
-      checkSettings: {},
-      edition: editionOf("1"),
-      checkOptions: { kind: "none" },
-    };
-    const walkerBinding: CheckBinding = {
-      address: "held-value#named-check",
-      ruleSet: TOOL_RULE_SET,
-      engine: "walker",
-      anchor: { kind: "file" },
-      pieceRoot: "/install/held-value/named-check",
-      settings: { module: "named-check.ts" },
-      checkSettings: {},
-      edition: editionOf("1"),
-    };
     const run: NamedEngineRunRequest = {
-      repoRoot: absoluteRootOf("/repo"),
-      installRoot: absoluteRootOf("/install"),
-      files: [source],
-      trackedPaths: [source],
-      answered: [],
-      declaredConfigRoots: [],
-      declaredConfigLookup: undefined,
-      testFiles: { suffixes: ["test"], folders: [] },
-      bindings: [eslintBinding, walkerBinding],
-    };
-    const projection: CheckedVersionOneProjection = {
-      settingsFile: "disciplines.json",
-      projectionFile: repoPathOf("disciplines.eslint.mjs"),
-      packageFiles: [repoPathOf("packages/a/disciplines.eslint.mjs")],
-      rules: new Map([["loop-keyword#loops", "hone/no-loops"]]),
+      ...EMPTY_RUN,
+      files: [repoPathOf("src/a.ts")],
+      trackedPaths: [repoPathOf("src/a.ts")],
+      bindings: [ESLINT_BINDING, WALKER_BINDING],
     };
     const projectedRun = vi.fn<ProjectedRun>().mockResolvedValue({
       outcome: "ok",
-      value: {
-        report: {
-          hits: [],
-          nativeExceptions: [],
-          measured: [],
-          inapplicable: [],
-          projection: "current",
-          projectionFile: repoPathOf("disciplines.eslint.mjs"),
-          slices: [],
-          nestedConfigurations: [],
-          unprojectedFolders: [],
-          misnamedRuleIds: [],
-        },
-        unappliedSlices: [repoPathOf("packages/b")],
-      },
+      value: { report: CURRENT_REPORT, unappliedSlices: [repoPathOf("packages/b")] },
     });
     const measure = createVersionOneEslintMeasurement({
-      projectedRunOf: async () => ({ outcome: "ok", value: projectedRun }),
+      loadProjectedRun: async () => ({ outcome: "ok", value: projectedRun }),
     });
 
-    const measured = await measure({ run, projection });
+    const measured = await measure({ run, projection: PROJECTION });
 
     expect(measured).toStrictEqual({
       outcome: "ok",
@@ -97,7 +106,7 @@ describe("createVersionOneEslintMeasurement", () => {
       },
     });
     expect(projectedRun).toHaveBeenCalledExactlyOnceWith({
-      run: { ...run, bindings: [eslintBinding] },
+      run: { ...run, bindings: [ESLINT_BINDING] },
       names: {
         settingsFile: "disciplines.json",
         configuration: "disciplines.eslint.mjs",
@@ -110,31 +119,13 @@ describe("createVersionOneEslintMeasurement", () => {
 
   it("fails as ESLint's runner when the projected run cannot be loaded", async () => {
     const measure = createVersionOneEslintMeasurement({
-      projectedRunOf: async () => ({
+      loadProjectedRun: async () => ({
         outcome: "failed",
         error: { kind: "tool-failed", detail: "ESLint is not installed" },
       }),
     });
 
-    const measured = await measure({
-      run: {
-        repoRoot: absoluteRootOf("/repo"),
-        installRoot: absoluteRootOf("/install"),
-        files: [],
-        trackedPaths: [],
-        answered: [],
-        declaredConfigRoots: [],
-        declaredConfigLookup: undefined,
-        testFiles: { suffixes: ["test"], folders: [] },
-        bindings: [],
-      },
-      projection: {
-        settingsFile: "disciplines.json",
-        projectionFile: repoPathOf("disciplines.eslint.mjs"),
-        packageFiles: [],
-        rules: new Map(),
-      },
-    });
+    const measured = await measure({ run: EMPTY_RUN, projection: PROJECTION });
 
     expect(measured).toStrictEqual({
       outcome: "failed",
@@ -148,7 +139,7 @@ describe("createVersionOneEslintMeasurement", () => {
 
   it("fails as ESLint's runner when the run fails", async () => {
     const measure = createVersionOneEslintMeasurement({
-      projectedRunOf: async () => ({
+      loadProjectedRun: async () => ({
         outcome: "ok",
         value: vi.fn<ProjectedRun>().mockResolvedValue({
           outcome: "failed",
@@ -157,25 +148,7 @@ describe("createVersionOneEslintMeasurement", () => {
       }),
     });
 
-    const measured = await measure({
-      run: {
-        repoRoot: absoluteRootOf("/repo"),
-        installRoot: absoluteRootOf("/install"),
-        files: [],
-        trackedPaths: [],
-        answered: [],
-        declaredConfigRoots: [],
-        declaredConfigLookup: undefined,
-        testFiles: { suffixes: ["test"], folders: [] },
-        bindings: [],
-      },
-      projection: {
-        settingsFile: "disciplines.json",
-        projectionFile: repoPathOf("disciplines.eslint.mjs"),
-        packageFiles: [],
-        rules: new Map(),
-      },
-    });
+    const measured = await measure({ run: EMPTY_RUN, projection: PROJECTION });
 
     expect(measured).toStrictEqual({
       outcome: "failed",

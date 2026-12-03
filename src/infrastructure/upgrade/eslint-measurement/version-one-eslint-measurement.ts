@@ -22,10 +22,10 @@ const runnerFailed = (failure: RunnerFailure): Result<never, NamedEngineFailure>
 
 export const createVersionOneEslintMeasurement =
   (options: {
-    readonly projectedRunOf: () => Promise<Result<ProjectedRun, RunnerFailure>>;
+    readonly loadProjectedRun: () => Promise<Result<ProjectedRun, RunnerFailure>>;
   }): MeasureVersionOneProjection =>
   async ({ run, projection }) => {
-    const projectedRun = await options.projectedRunOf();
+    const projectedRun = await options.loadProjectedRun();
     if (projectedRun.outcome === "failed") return runnerFailed(projectedRun.error);
     const requested = {
       ...run,

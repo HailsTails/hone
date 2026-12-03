@@ -160,7 +160,7 @@ const UPGRADE_INPUT = {
   catalogues: CATALOGUES,
   loadFailureDetail,
   measureVersionOne: createVersionOneEslintMeasurement({
-    projectedRunOf: () =>
+    loadProjectedRun: () =>
       loadProjectedRun({
         peers: defaultEslintToolchainPeers({ installRoot: INSTALL_ROOT, installForm: "source" }),
         platform: {

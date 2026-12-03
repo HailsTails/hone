@@ -115,7 +115,7 @@ const createUpgradeMeasurement = (request: Placed): MeasureVersionOneProjection 
   const { ports, command, located } = request;
   const moduleExtension = moduleExtensionOf({ moduleUrl: command.moduleUrl });
   return createVersionOneEslintMeasurement({
-    projectedRunOf: () =>
+    loadProjectedRun: () =>
       loadProjectedRun({
         peers: defaultEslintToolchainPeers({
           installRoot: located.installRoot,

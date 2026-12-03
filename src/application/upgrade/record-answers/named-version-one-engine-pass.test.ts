@@ -17,6 +17,7 @@ import { ruleSetNameOf } from "../../../domain/rule-set/rule-set-name-of.ts";
 import type { CheckBinding } from "../../../domain/runner/check-binding.ts";
 import { DEFAULT_TEST_FILES } from "../../../domain/settings/test-files.ts";
 import type { LoadedEngine, NamedEnginePort } from "../../ports/engine/engine-port.ts";
+import type { NamedEngineRun, NamedEngineRunRequest } from "../../ports/engine/engine-run.ts";
 import type { RunnerLocation } from "../../ports/engine/runner-location.ts";
 import {
   createNamedVersionOneEnginePass,
@@ -173,6 +174,64 @@ const WALKER_LOCATION: RunnerLocation = {
   modules: INPUT.modules,
 };
 
+const ESLINT_LOOP: Check = { ...LOOP, engines: [{ name: "eslint" }] };
+
+const ESLINT_CATALOGUE: SymptomCatalogue = { ...CATALOGUE, checks: [ESLINT_LOOP] };
+
+const ESLINT_REPORT: NamedEngineRun = {
+  ...WALKER_MEASURED.report,
+  mechanism: "eslint",
+  projection: "current",
+};
+
+const ESLINT_INPUT: NamedVersionOnePassRequest = {
+  ...INPUT,
+  selected: [{ address: CLAUSE, mechanism: "eslint", exceptions: "allowed" }],
+  selection: { ...INPUT.selection, clauses: [[CLAUSE, { state: "run", mechanism: "eslint" }]] },
+  catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: ESLINT_CATALOGUE }],
+  sources: {
+    ...INPUT.sources,
+    ruleSetRoot: vi.fn().mockReturnValue({ outcome: "ok", value: INSTALL }),
+    catalogue: vi.fn().mockReturnValue({
+      outcome: "ok",
+      value: { held: "catalogue", catalogue: ESLINT_CATALOGUE },
+    }),
+  },
+  readPiece: vi.fn().mockReturnValue({ outcome: "ok", value: WALKER_PIECE }),
+};
+
+const ESLINT_JUDGED_RUN: NamedEngineRunRequest = {
+  repoRoot: REPO,
+  installRoot: INSTALL,
+  files: [],
+  trackedPaths: [],
+  bindings: [
+    {
+      address: "loop-keyword#loops",
+      ruleSet: TOOL_RULE_SET,
+      engine: "eslint",
+      anchor: { kind: "file" },
+      pieceRoot: "/install/walker/loop-keyword/loops",
+      settings: {},
+      forms: {},
+      checkSettings: {},
+      edition: FIRST,
+      checkOptions: { kind: "none" },
+    },
+  ],
+  checks: [
+    {
+      name: "loops",
+      symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword", title: "Loop keyword" },
+      engines: [{ name: "eslint" }],
+    },
+  ],
+  answered: [],
+  declaredConfigRoots: [],
+  declaredConfigLookup: undefined,
+  testFiles: DEFAULT_TEST_FILES,
+};
+
 describe("createNamedVersionOneEnginePass", () => {
   it("refuses a legacy selection whose clause cannot be matched to a named check", async () => {
     const pass = createNamedVersionOneEnginePass(INPUT);
@@ -226,9 +285,23 @@ describe("createNamedVersionOneEnginePass", () => {
       },
     });
     expect(load).toHaveBeenCalledExactlyOnceWith(WALKER_LOCATION);
-    expect(run).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ bindings: [expect.objectContaining({ engine: "walker" })] }),
-    );
+    expect(run).toHaveBeenCalledExactlyOnceWith({
+      repoRoot: REPO,
+      installRoot: INSTALL,
+      files: [],
+      trackedPaths: [],
+      bindings: [LOOP_BINDING],
+      checks: [
+        {
+          name: "loops",
+          symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword", title: "Loop keyword" },
+          engines: [{ name: "walker" }],
+        },
+      ],
+      answered: [],
+      declaredConfigRoots: [],
+      testFiles: DEFAULT_TEST_FILES,
+    });
     expect(measureVersionOne).not.toHaveBeenCalled();
   });
 
@@ -267,9 +340,23 @@ describe("createNamedVersionOneEnginePass", () => {
 
     await pass.findingsFor({ records: [] });
 
-    expect(run).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ files: [source], trackedPaths: [source] }),
-    );
+    expect(run).toHaveBeenCalledExactlyOnceWith({
+      repoRoot: REPO,
+      installRoot: INSTALL,
+      files: [source],
+      trackedPaths: [source],
+      bindings: [LOOP_BINDING],
+      checks: [
+        {
+          name: "loops",
+          symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword", title: "Loop keyword" },
+          engines: [{ name: "walker" }],
+        },
+      ],
+      answered: [],
+      declaredConfigRoots: [],
+      testFiles: DEFAULT_TEST_FILES,
+    });
   });
 
   it("runs a team rule set's checks with their own rule set", async () => {
@@ -338,6 +425,59 @@ describe("createNamedVersionOneEnginePass", () => {
       answered: [],
       declaredConfigRoots: [],
       testFiles: DEFAULT_TEST_FILES,
+    });
+  });
+
+  it.each([
+    {
+      projection: PROJECTION,
+      measuredBy: "the version 1 measurement",
+      measured: [[{ run: ESLINT_JUDGED_RUN, projection: PROJECTION }]],
+      ranLoaded: [],
+    },
+    {
+      projection: undefined,
+      measuredBy: "the loaded engine",
+      measured: [],
+      ranLoaded: [[ESLINT_JUDGED_RUN]],
+    },
+  ])("measures a selected ESLint check through $measuredBy", async (row) => {
+    const measureVersionOne = vi
+      .fn<NamedVersionOnePassRequest["measureVersionOne"]>()
+      .mockResolvedValue({ outcome: "ok", value: { report: ESLINT_REPORT, unappliedSlices: [] } });
+    const run = vi
+      .fn<LoadedEngine["run"]>()
+      .mockResolvedValue({ outcome: "ok", value: ESLINT_REPORT });
+    const load = vi.fn<NamedEnginePort["load"]>().mockResolvedValue({
+      outcome: "ok",
+      value: {
+        run,
+        project: vi.fn<LoadedEngine["project"]>().mockResolvedValue({ outcome: "ok", value: [] }),
+      },
+    });
+    const pass = createNamedVersionOneEnginePass({
+      ...ESLINT_INPUT,
+      checkProjection: vi.fn().mockResolvedValue({ outcome: "ok", value: row.projection }),
+      measureVersionOne,
+      engine: { load },
+    });
+
+    const found = await pass.findingsFor({ records: [] });
+
+    expect({
+      found,
+      measured: measureVersionOne.mock.calls,
+      ranLoaded: run.mock.calls,
+    }).toEqual({
+      found: {
+        outcome: "ok",
+        value: {
+          findings: [],
+          runs: [{ mechanism: "eslint", coverableKinds: [], nativeExceptions: [] }],
+        },
+      },
+      measured: row.measured,
+      ranLoaded: row.ranLoaded,
     });
   });
 
