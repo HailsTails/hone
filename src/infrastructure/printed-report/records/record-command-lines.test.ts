@@ -12,6 +12,7 @@ import {
   movedRecordLine,
   projectNextLine,
   prunedDebtLine,
+  recountedDebtLine,
 } from "./record-command-lines.ts";
 
 const WHOLE_SYMPTOM: SymptomReach = { reaches: "whole-symptom" };
@@ -266,6 +267,14 @@ describe("the line hone record-debt prints after the debt it recorded", () => {
     expect(projectNextLine({ projectCommand: "node hone.ts project --repo ." })).toBe(
       "run node hone.ts project --repo . to put the recorded debt into effect",
     );
+  });
+});
+
+describe("the line hone prune-debt prints for a recounted debt", () => {
+  it("names the debt, its file and the count it now holds", () => {
+    const line = recountedDebtLine({ recounted: { place: PLACE, debt: DEBT, findings: 2 } });
+
+    expect(line).toBe("date-used-directly counted src/orders/charge-order.ts: 2 findings");
   });
 });
 

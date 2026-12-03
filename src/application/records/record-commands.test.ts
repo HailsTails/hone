@@ -406,7 +406,11 @@ const editorAdding = (request: {
 
 const editorRemoving = (request: {
   readonly edit: RecordsEdit;
-}): Pick<RecordsEditor, "documentsWithRemoved"> => ({
+  readonly recounted?: readonly RecordsDocument[];
+}): Pick<RecordsEditor, "documentsWithRecounted" | "documentsWithRemoved"> => ({
+  documentsWithRecounted: vi
+    .fn<RecordsEditor["documentsWithRecounted"]>()
+    .mockReturnValue({ outcome: "ok", value: request.recounted ?? [] }),
   documentsWithRemoved: vi
     .fn<RecordsEditor["documentsWithRemoved"]>()
     .mockReturnValue({ outcome: "ok", value: request.edit }),
@@ -978,11 +982,18 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
     const recordsEditor = editorRemoving({ edit: { write: [], remove: [DEBT_FILE] } });
     const pruned = pruneDebtOf({
       ports: { recordsEditor, source: sourceOf({ documents: [DEBT_DOCUMENT] }), store },
-      report: { paid: [{ debt: PAID_DEBT, answeredBy: [] }], stale: [], forfeited: [] },
+      report: {
+        paid: [{ debt: PAID_DEBT, answeredBy: [] }],
+        stale: [],
+        forfeited: [],
+        answered: [],
+        held: [],
+      },
+      touched: NOTHING_CHANGED,
     });
     expect(pruned).toMatchObject({
       outcome: "ok",
-      value: [{ place: { file: DEBT_FILE, index: 0 }, reason: "paid" }],
+      value: { removed: [{ place: { file: DEBT_FILE, index: 0 }, reason: "paid" }], recounted: [] },
     });
     expect(recordsEditor.documentsWithRemoved).toHaveBeenCalledWith({
       documents: [DEBT_DOCUMENT],
@@ -997,11 +1008,60 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
     expect(
       pruneDebtOf({
         ports: { recordsEditor, source: sourceOf({ documents: [DEBT_DOCUMENT] }), store },
-        report: { paid: [], stale: [], forfeited: [] },
+        report: { paid: [], stale: [], forfeited: [], answered: [], held: [] },
+        touched: NOTHING_CHANGED,
       }),
-    ).toEqual({ outcome: "ok", value: [] });
+    ).toEqual({ outcome: "ok", value: { removed: [], recounted: [] } });
     expect(recordsEditor.documentsWithRemoved).not.toHaveBeenCalled();
     expect(apply).not.toHaveBeenCalled();
+  });
+
+  it("lowers the count of debt the run answers fewer findings with, writing the recounted document", () => {
+    const { apply, store } = storeOf();
+    const counted: PlacedRecord = {
+      place: { file: DEBT_FILE, index: 0 },
+      record: {
+        kind: "debt",
+        symptom: DATE_USED_DIRECTLY,
+        reach: WHOLE_SYMPTOM,
+        file: ORDER_FILE,
+        holding: { held: "stated" },
+        findings: 3,
+      },
+    };
+    const recountedDocument: RecordsDocument = {
+      file: DEBT_FILE,
+      document: { version: 2, records: [{ ...CLOCK_DEBT_ENTRY, findings: 1 }] },
+    };
+    const recordsEditor = editorRemoving({
+      edit: { write: [], remove: [] },
+      recounted: [recountedDocument],
+    });
+
+    const pruned = pruneDebtOf({
+      ports: { recordsEditor, source: sourceOf({ documents: [DEBT_DOCUMENT] }), store },
+      report: {
+        paid: [],
+        stale: [],
+        forfeited: [],
+        answered: [{ finding: CLOCK_FINDING, by: [counted] }],
+        held: [],
+      },
+      touched: NEW_AND_WEBHOOK_CHANGED,
+    });
+
+    expect(pruned).toEqual({
+      outcome: "ok",
+      value: {
+        removed: [],
+        recounted: [{ place: counted.place, debt: counted.record, findings: 1 }],
+      },
+    });
+    expect(recordsEditor.documentsWithRecounted).toHaveBeenCalledWith({
+      documents: [DEBT_DOCUMENT],
+      recounts: [{ place: counted.place, findings: 1 }],
+    });
+    expect(apply).toHaveBeenCalledWith({ edit: { write: [recountedDocument], remove: [] } });
   });
 });
 

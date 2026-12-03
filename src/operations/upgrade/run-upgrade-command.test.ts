@@ -96,6 +96,7 @@ const PORTS: UpgradePorts = {
     documentsWithAdded: vi.fn(),
     placeOfAddition: vi.fn(),
     documentsWithRepointed: vi.fn(),
+    documentsWithRecounted: vi.fn(),
     documentsWithRemoved: vi.fn(),
   },
 };

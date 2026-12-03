@@ -11,6 +11,7 @@ import type {
 import {
   createRecordsDocument,
   type RecordAddition,
+  type RecordRecount,
   type RecordRepointing,
   type RecordsEdit,
 } from "../../../domain/records/hone-records/records-edit.ts";
@@ -112,6 +113,42 @@ export const documentsWithRepointed = (request: {
     { outcome: "ok", value: [] },
   );
 
+const recountedEntryOf = (request: {
+  readonly entry: ReadonlyJsonValue;
+  readonly findings: number | undefined;
+}): ReadonlyJsonValue => {
+  const fields = entryFieldsSchema.safeParse(request.entry);
+  return request.findings === undefined || !fields.success
+    ? request.entry
+    : { ...fields.data, findings: request.findings };
+};
+
+export const documentsWithRecounted = (request: {
+  readonly documents: readonly RecordsDocument[];
+  readonly recounts: readonly RecordRecount[];
+}): Edited =>
+  [...new Set(request.recounts.map(({ place }) => place.file))].reduce<Edited>(
+    (sofar, file) => {
+      if (sofar.outcome === "failed") {
+        return sofar;
+      }
+      const held = entriesHeldBy({ documents: request.documents, file });
+      if (held.outcome === "failed") {
+        return held;
+      }
+      const recountedAt = new Map(
+        request.recounts
+          .filter(({ place }) => place.file === file)
+          .map(({ place, findings }) => [place.index, findings]),
+      );
+      const records = held.value.map((entry, index) =>
+        recountedEntryOf({ entry, findings: recountedAt.get(index) }),
+      );
+      return { outcome: "ok", value: [...sofar.value, createRecordsDocument({ file, records })] };
+    },
+    { outcome: "ok", value: [] },
+  );
+
 const placesIn = (request: {
   readonly places: readonly RecordPlace[];
   readonly file: RepoPath;
@@ -170,5 +207,6 @@ export const recordsEditor: RecordsEditor = {
   documentsWithAdded,
   placeOfAddition,
   documentsWithRepointed,
+  documentsWithRecounted,
   documentsWithRemoved,
 };

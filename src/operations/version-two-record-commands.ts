@@ -166,6 +166,7 @@ export const versionTwoPruneDebtOf = async (
         recordsEditor: request.recordsEditor,
       },
       report: run.value.report,
+      touched: run.value.touched,
     }),
   });
   if (debts.outcome === "failed") {
