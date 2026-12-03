@@ -106,12 +106,12 @@ export const createRuleContent = (request: {
   const { catalogues } = request;
   return {
     symptoms: createIndex({
-      contents: request.catalogues.flatMap(({ catalogue }) => catalogue.symptoms),
+      contents: catalogues.flatMap(({ catalogue }) => catalogue.symptoms),
       address: ownedNameText,
     }),
     check: mapIndexToAccessor({
       index: createIndex({
-        contents: request.catalogues.flatMap(({ catalogue }) => catalogue.checks),
+        contents: catalogues.flatMap(({ catalogue }) => catalogue.checks),
         address: (check) => qualifiedCheckAddressOf({ check }),
       }),
       address: (check: CheckAddress) => qualifiedCheckAddressOf({ check }),
@@ -119,7 +119,7 @@ export const createRuleContent = (request: {
     }),
     recipe: mapIndexToAccessor({
       index: createIndex({
-        contents: request.catalogues.flatMap(({ catalogue }) => catalogue.recipes),
+        contents: catalogues.flatMap(({ catalogue }) => catalogue.recipes),
         address: ownedNameText,
       }),
       address: (recipe: OwnedName) => ownedNameText(recipe),
