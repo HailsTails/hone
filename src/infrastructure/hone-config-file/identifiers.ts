@@ -10,6 +10,7 @@ import {
   type RuleSetName,
 } from "../../domain/rule-set/identifier-types.ts";
 import { isClauseId, isDisciplineId, isRuleSetName } from "../../domain/rule-set/identifiers.ts";
+import { createTeamRuleSet } from "../../domain/rule-set/rule-set-facts.ts";
 import { brandedTextSchema } from "../content-files/branded-schema.ts";
 import type { DeepReadonly, Equal } from "../engines/protocol/runner-module/type-equality.ts";
 
@@ -20,6 +21,16 @@ export const ruleSetNameSchema = brandedTextSchema({
   isBranded: isRuleSetName,
   refusal: NOT_AN_IDENTIFIER,
 });
+export const teamRuleSetSchema = z
+  .strictObject({ name: z.string() })
+  .transform((declared, context) => {
+    const team = createTeamRuleSet(declared);
+    if (team === undefined) {
+      context.addIssue({ code: "custom", message: NOT_AN_IDENTIFIER });
+      return z.NEVER;
+    }
+    return team;
+  });
 export const ruleSetIdentitySchema = z.union([
   z.literal(TOOL_RULE_SET),
   z.strictObject({ name: ruleSetNameSchema.refine((name) => name !== TOOL_RULE_SET) }),

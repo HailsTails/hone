@@ -15,6 +15,7 @@ import type {
 import type { RunSettingsOf } from "../../application/ports/selection/selection-repository.ts";
 import type { ExcludeEntriesEditor } from "../../application/ports/settings/exclude-entries-editor.ts";
 import type { SettingsText } from "../../application/ports/settings/settings-text.ts";
+import type { TeamNameMissing } from "../../application/ports/upgrade/plan-refusal.ts";
 import type { ProofCarriedOver } from "../../application/ports/upgrade/proof-outcome.ts";
 import type { ProofRunsOf } from "../../application/ports/upgrade/proof-runs.ts";
 import type {
@@ -22,6 +23,8 @@ import type {
   VersionOneTeamLayout,
 } from "../../application/ports/upgrade/version-one-team-layout.ts";
 import type { VersionOneCommandPorts } from "../../application/ports/version-one-command-request.ts";
+import { catalogueNameOf } from "../../domain/language-layer/catalogue-name.ts";
+import type { RecordKind } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { LoadFailure } from "../../domain/report/load-failure.ts";
 import { absoluteRootOf } from "../../domain/repository/absolute-root-of.ts";
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
@@ -29,6 +32,7 @@ import { clauseIdOf } from "../../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../domain/rule-set/discipline-id-of.ts";
 import { editionOf } from "../../domain/rule-set/edition-of.ts";
 import { ruleSetNameOf } from "../../domain/rule-set/rule-set-name-of.ts";
+import type { RuleSetCatalogue } from "../../domain/settings/check-choices.ts";
 import { type UpgradeInput, type UpgradePorts, upgradeOf } from "./run-upgrade-command.ts";
 
 const REPO_ROOT = absoluteRootOf("/repo");
@@ -753,4 +757,210 @@ describe("upgradeOf", () => {
       removed: ["acme/rules/ACME-1/discipline.json", "acme/version-two-names.json"],
     });
   });
+});
+
+describe("what the upgrade takes from Hone's own catalogue", () => {
+  it.each<{
+    readonly ruleSet: RuleSetCatalogue["ruleSet"];
+    readonly toolRecordKinds: readonly RecordKind[];
+  }>([
+    {
+      ruleSet: "hone",
+      toolRecordKinds: [{ name: "debt", title: "Debt", phrase: "debt", todaysFormat: "none-yet" }],
+    },
+    { ruleSet: { name: ruleSetNameOf("acme") }, toolRecordKinds: [] },
+  ])(
+    "hands the team layouts the record kinds only Hone's own catalogue gives",
+    async ({ ruleSet, toolRecordKinds }) => {
+      const versionOneTeamLayoutsOf = vi
+        .fn<UpgradeInput["versionOneTeamLayoutsOf"]>()
+        .mockReturnValue({ outcome: "failed", error: SELECTION_ABSENT });
+      const catalogue: RuleSetCatalogue = {
+        ruleSet,
+        catalogue: {
+          principles: [],
+          rules: [],
+          cases: [],
+          recipes: [],
+          recordKinds: [{ name: "debt", title: "Debt", phrase: "debt", todaysFormat: "none-yet" }],
+          symptoms: [],
+          clauses: [],
+          namedBans: [],
+          checks: [],
+        },
+      };
+
+      await upgradeOf(
+        inputWith({
+          git: gitListing({ tracked: TRACKED }),
+          catalogues: () => ({ outcome: "ok", value: [catalogue] }),
+          versionOneTeamLayoutsOf,
+        }),
+      );
+
+      expect(versionOneTeamLayoutsOf).toHaveBeenCalledExactlyOnceWith({
+        selection: {
+          version: 1,
+          ruleSets: [],
+          clauses: [],
+          exclude: [repoPathOf("vendor")],
+          eslintConfigRoots: [],
+          fileExceptionWhyChains: "required",
+          reportOutput: "full",
+          assessment: { forfeiture: "this-run" },
+          clauseSettings: [],
+          checkEditions: "pinned",
+        },
+        toolRecordKinds,
+      });
+    },
+  );
+
+  it.each<{
+    readonly catalogue: RuleSetCatalogue;
+    readonly missing: readonly TeamNameMissing[];
+  }>([
+    {
+      catalogue: {
+        ruleSet: "hone",
+        catalogue: {
+          principles: [],
+          rules: [],
+          cases: [],
+          recipes: [],
+          recordKinds: [],
+          symptoms: [],
+          clauses: [],
+          namedBans: [],
+          checks: [
+            {
+              symptom: { ruleSet: "hone", name: "direct-console" },
+              name: "console-calls",
+              page: "direct-console/console-calls.md",
+              forms: [],
+              findingSpecifics: [],
+              engines: [],
+            },
+          ],
+        },
+      },
+      missing: [
+        {
+          missing: "own-check-name",
+          clause: CONSOLE_CLAUSE,
+          check: {
+            symptom: catalogueNameOf("direct-console"),
+            check: catalogueNameOf("console-calls"),
+          },
+          namesFile: repoPathOf("acme/version-two-names.json"),
+        },
+        {
+          missing: "clause",
+          clause: { ...CONSOLE_CLAUSE, clause: clauseIdOf("draft-calls") },
+          namesFile: repoPathOf("acme/version-two-names.json"),
+        },
+        {
+          missing: "definition",
+          definition: { kind: "symptom", name: "direct-console" },
+          namesFile: repoPathOf("acme/version-two-names.json"),
+        },
+      ],
+    },
+    {
+      catalogue: {
+        ruleSet: { name: ruleSetNameOf("acme") },
+        catalogue: {
+          principles: [],
+          rules: [],
+          cases: [],
+          recipes: [],
+          recordKinds: [],
+          symptoms: [],
+          clauses: [],
+          namedBans: [],
+          checks: [
+            {
+              symptom: { ruleSet: { name: ruleSetNameOf("acme") }, name: "direct-console" },
+              name: "console-calls",
+              page: "direct-console/console-calls.md",
+              forms: [],
+              findingSpecifics: [],
+              engines: [],
+            },
+          ],
+        },
+      },
+      missing: [
+        {
+          missing: "clause",
+          clause: { ...CONSOLE_CLAUSE, clause: clauseIdOf("draft-calls") },
+          namesFile: repoPathOf("acme/version-two-names.json"),
+        },
+        {
+          missing: "definition",
+          definition: { kind: "symptom", name: "direct-console" },
+          namesFile: repoPathOf("acme/version-two-names.json"),
+        },
+      ],
+    },
+  ])(
+    "refuses a team check named as one of Hone's own checks only",
+    async ({ catalogue, missing }) => {
+      const layout: VersionOneTeamLayout = {
+        ruleSet: { name: ruleSetNameOf("acme") },
+        location: { location: "folder", path: repoPathOf("acme") },
+        namesFile: repoPathOf("acme/version-two-names.json"),
+        clauses: [
+          {
+            clause: CONSOLE_CLAUSE,
+            naming: {
+              naming: "named",
+              check: {
+                symptom: catalogueNameOf("direct-console"),
+                check: catalogueNameOf("console-calls"),
+              },
+              title: "Console calls",
+            },
+            summary: "no direct console output",
+            anchor: { kind: "file" },
+            exceptions: "allowed",
+            cases: { flag: [], allow: [] },
+            pieces: [],
+          },
+          {
+            clause: { ...CONSOLE_CLAUSE, clause: clauseIdOf("draft-calls") },
+            naming: { naming: "unnamed" },
+            summary: "no draft output",
+            anchor: { kind: "file" },
+            exceptions: "allowed",
+            cases: { flag: [], allow: [] },
+            pieces: [],
+          },
+        ],
+        definitions: [],
+        versionOneFiles: [],
+      };
+
+      const upgraded = await upgradeOf(
+        inputWith({
+          git: gitListing({ tracked: TRACKED }),
+          catalogues: () => ({ outcome: "ok", value: [catalogue] }),
+          versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [layout] }),
+        }),
+      );
+
+      expect(upgraded).toEqual({
+        outcome: "failed",
+        error: {
+          stopped: "refused",
+          failure: {
+            kind: "plan-refused",
+            refusal: { kind: "team-names-missing", missing },
+            unrestored: [],
+            removedByVersionOne: [],
+          },
+        },
+      });
+    },
+  );
 });

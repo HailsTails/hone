@@ -2,23 +2,17 @@ import { z } from "zod";
 
 import type { ClauseAddress, ToolRuleSet } from "../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET, clauseAddressPartsOf } from "../../domain/rule-set/clause-address.ts";
-import { createTeamRuleSet } from "../../domain/rule-set/rule-set-facts.ts";
 import type { DeepReadonly, Equal } from "../engines/protocol/runner-module/type-equality.ts";
 import {
   clauseIdSchema,
   disciplineIdSchema,
-  ruleSetNameSchema,
+  teamRuleSetSchema,
 } from "../hone-config-file/identifiers.ts";
 
 export const isToolRuleSetEqual: Equal<typeof TOOL_RULE_SET, ToolRuleSet> = true;
 
 export const clauseAddressObjectSchema = z.object({
-  ruleSet: z.union([
-    z.literal(TOOL_RULE_SET),
-    z.object({
-      name: ruleSetNameSchema.refine((name) => createTeamRuleSet({ name }) !== undefined),
-    }),
-  ]),
+  ruleSet: z.union([z.literal(TOOL_RULE_SET), teamRuleSetSchema]),
   discipline: disciplineIdSchema,
   clause: clauseIdSchema,
 });

@@ -113,7 +113,10 @@ export const placementOf = (request: { readonly entry: WritableEntry }): Placeme
     return { placed: "no", detail: z.prettifyError(clause.error) };
   }
   const ruleFile = `${clause.data.discipline.toLowerCase()}${RECORDS_FILE_EXTENSION}`;
-  const withinKind = `${createRuleSetFacts({ ruleSet: clause.data.ruleSet }).namePrefix}${ruleFile}`;
+  const withinKind = [
+    ...createRuleSetFacts({ ruleSet: clause.data.ruleSet }).recordsSegments,
+    ruleFile,
+  ].join("/");
   return {
     placed: "yes",
     file: repoPathSchema.parse(

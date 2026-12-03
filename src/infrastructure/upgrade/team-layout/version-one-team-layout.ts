@@ -397,7 +397,10 @@ export const readVersionOneTeamLayout = (
 
 export const usedTeamRuleSetsOf = (selection: ConsumerSelectionFile): readonly TeamRuleSet[] => {
   const used = new Set(
-    selection.clauses.flatMap(([{ ruleSet }]) => createRuleSetFacts({ ruleSet }).recordsSegments),
+    selection.clauses.flatMap(([{ ruleSet }]) => {
+      const facts = createRuleSetFacts({ ruleSet });
+      return facts.filesRoot === "declared-location" ? [facts.ruleSet.name] : [];
+    }),
   );
   return selection.ruleSets.flatMap(([name, location]) =>
     used.has(name) ? [{ name, location }] : [],
