@@ -19,10 +19,6 @@
     },
     {
       "answers": "unit-without-a-running-test#companion-test-file",
-      "file": "src/domain/rule-set/clause-address.ts"
-    },
-    {
-      "answers": "unit-without-a-running-test#companion-test-file",
       "file": "src/domain/settings/clause-settings/check-editions.ts"
     },
     {

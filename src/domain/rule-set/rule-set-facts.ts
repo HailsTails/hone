@@ -1,0 +1,67 @@
+import type { RuleSetIdentity, TeamRuleSet, ToolRuleSet } from "./clause-address-types.ts";
+import type { RuleSetName } from "./identifier-types.ts";
+import { isRuleSetName } from "./identifiers.ts";
+import { TOOL_IDENTITY } from "./tool-identity.ts";
+
+export type RuleSetSeparator = "/";
+
+export const RULE_SET_SEPARATOR: RuleSetSeparator = "/";
+
+export const RESERVED_RULE_SET_NAME: ToolRuleSet = TOOL_IDENTITY.ownRuleSet;
+
+type ToolRuleSetFacts = {
+  readonly ruleSet: ToolRuleSet;
+  readonly owner: ToolRuleSet;
+  readonly namePrefix: "";
+  readonly recordsSegments: readonly [];
+  readonly filesRoot: "install-root";
+  readonly sharedRecordKinds: "gives";
+  readonly checks: "built-in";
+};
+
+type TeamRuleSetFacts = {
+  readonly ruleSet: TeamRuleSet;
+  readonly owner: RuleSetName;
+  readonly namePrefix: `${RuleSetName}${RuleSetSeparator}`;
+  readonly recordsSegments: readonly [RuleSetName];
+  readonly filesRoot: "declared-location";
+  readonly sharedRecordKinds: "receives";
+  readonly checks: "pieces";
+};
+
+export type RuleSetFacts = ToolRuleSetFacts | TeamRuleSetFacts;
+
+const TOOL_RULE_SET_FACTS: ToolRuleSetFacts = {
+  ruleSet: TOOL_IDENTITY.ownRuleSet,
+  owner: TOOL_IDENTITY.ownRuleSet,
+  namePrefix: "",
+  recordsSegments: [],
+  filesRoot: "install-root",
+  sharedRecordKinds: "gives",
+  checks: "built-in",
+};
+
+export const createRuleSetFacts = (request: { readonly ruleSet: RuleSetIdentity }): RuleSetFacts =>
+  request.ruleSet === TOOL_RULE_SET_FACTS.ruleSet
+    ? TOOL_RULE_SET_FACTS
+    : {
+        ruleSet: request.ruleSet,
+        owner: request.ruleSet.name,
+        namePrefix: `${request.ruleSet.name}${RULE_SET_SEPARATOR}`,
+        recordsSegments: [request.ruleSet.name],
+        filesRoot: "declared-location",
+        sharedRecordKinds: "receives",
+        checks: "pieces",
+      };
+
+export const createTeamRuleSet = (request: { readonly name: string }): TeamRuleSet | undefined =>
+  isRuleSetName(request.name) && request.name !== RESERVED_RULE_SET_NAME
+    ? { name: request.name }
+    : undefined;
+
+export const mapOwnerToRuleSet = (request: {
+  readonly owner: string;
+}): RuleSetIdentity | undefined =>
+  request.owner === RESERVED_RULE_SET_NAME
+    ? TOOL_RULE_SET_FACTS.ruleSet
+    : createTeamRuleSet({ name: request.owner });

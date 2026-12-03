@@ -1,9 +1,9 @@
 import type { CheckAddressText } from "../language-layer/check-address-text.ts";
-import type { RuleSetIdentity, ToolRuleSet } from "./clause-address-types.ts";
-import { TOOL_RULE_SET } from "./clause-address.ts";
+import type { RuleSetIdentity, TeamRuleSet, ToolRuleSet } from "./clause-address-types.ts";
 import { editionOf } from "./edition-of.ts";
 import { editionReaches } from "./edition-reach.ts";
 import type { Edition } from "./edition-types.ts";
+import { createRuleSetFacts } from "./rule-set-facts.ts";
 
 type NamingPatterns = {
   readonly constant: string;
@@ -127,7 +127,7 @@ export type CheckOptionBinding =
       readonly checkOptions: HoneCheckOptions | { readonly kind: "none" };
     }
   | {
-      readonly ruleSet: Exclude<RuleSetIdentity, ToolRuleSet>;
+      readonly ruleSet: TeamRuleSet;
       readonly checkOptions: { readonly kind: "piece" };
     };
 
@@ -136,10 +136,11 @@ export const resolveCheckOptions = (request: {
   readonly address: CheckAddressText;
   readonly edition: Edition;
 }): CheckOptionBinding => {
-  const { ruleSet } = request;
-  if (ruleSet !== TOOL_RULE_SET) {
-    return { ruleSet, checkOptions: { kind: "piece" } };
+  const facts = createRuleSetFacts({ ruleSet: request.ruleSet });
+  if (facts.checks === "pieces") {
+    return { ruleSet: facts.ruleSet, checkOptions: { kind: "piece" } };
   }
+  const { ruleSet } = facts;
   if (request.address === "test-switched-off#skipped-tests") {
     const coverage =
       editionReaches({ edition: request.edition, introducedIn: editionOf("2") }) === "reached"
