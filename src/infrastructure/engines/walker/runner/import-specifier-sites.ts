@@ -1,0 +1,119 @@
+import type {
+  ImportSpecifierSite,
+  ReadImportSpecifierSites,
+} from "../../../../application/ports/syntax/import-specifier-sites.ts";
+import type {
+  SyntaxApi,
+  SyntaxNode,
+  SyntaxTree,
+  TypeScriptParsePort,
+} from "./toolchain/typescript-parse.ts";
+
+const SCRIPT_FILE = /\.[cm]?[jt]sx?$/;
+
+const MOCKING_RECEIVERS: ReadonlySet<string> = new Set(["vi", "jest"]);
+
+const MOCKING_METHODS: ReadonlySet<string> = new Set([
+  "mock",
+  "doMock",
+  "unmock",
+  "importActual",
+  "importMock",
+  "requireActual",
+]);
+
+const REQUIRE = "require";
+
+const QUOTE_LENGTH = 1;
+
+const importCallOf = (request: {
+  readonly syntaxApi: SyntaxApi;
+  readonly node: SyntaxNode;
+}): SyntaxNode | undefined =>
+  request.syntaxApi.isCallExpression(request.node) &&
+  request.node.expression.kind === request.syntaxApi.SyntaxKind.ImportKeyword
+    ? request.node
+    : undefined;
+
+const callSpecifierOf = (request: {
+  readonly syntaxApi: SyntaxApi;
+  readonly node: SyntaxNode;
+}): SyntaxNode | undefined => {
+  const { syntaxApi, node } = request;
+  if (!syntaxApi.isCallExpression(node)) return undefined;
+  const callee = node.expression;
+  const [first] = node.arguments;
+  if (first !== undefined && importCallOf({ syntaxApi, node: first }) !== undefined)
+    return undefined;
+  const named =
+    importCallOf(request) !== undefined ||
+    (syntaxApi.isIdentifier(callee) && callee.text === REQUIRE) ||
+    (syntaxApi.isPropertyAccessExpression(callee) &&
+      syntaxApi.isIdentifier(callee.expression) &&
+      MOCKING_RECEIVERS.has(callee.expression.text) &&
+      MOCKING_METHODS.has(callee.name.text));
+  return named ? (first ?? node) : undefined;
+};
+
+const specifierNodeOf = (request: {
+  readonly syntaxApi: SyntaxApi;
+  readonly node: SyntaxNode;
+}): SyntaxNode | undefined => {
+  const { syntaxApi, node } = request;
+  if (syntaxApi.isImportDeclaration(node)) return node.moduleSpecifier;
+  if (syntaxApi.isExportDeclaration(node)) return node.moduleSpecifier;
+  if (
+    syntaxApi.isImportEqualsDeclaration(node) &&
+    syntaxApi.isExternalModuleReference(node.moduleReference)
+  ) {
+    return node.moduleReference.expression;
+  }
+  if (syntaxApi.isImportTypeNode(node)) {
+    return syntaxApi.isLiteralTypeNode(node.argument) ? node.argument.literal : node.argument;
+  }
+  return callSpecifierOf(request);
+};
+
+const lineOf = (request: { readonly tree: SyntaxTree; readonly node: SyntaxNode }): number =>
+  request.tree.getLineAndCharacterOfPosition(request.node.getStart(request.tree)).line + 1;
+
+const mapNodeToSites = (request: {
+  readonly syntaxApi: SyntaxApi;
+  readonly tree: SyntaxTree;
+  readonly node: SyntaxNode;
+}): readonly ImportSpecifierSite[] => {
+  const { syntaxApi, tree } = request;
+  const specifier = specifierNodeOf(request);
+  if (specifier === undefined) return [];
+  const line = lineOf({ tree, node: specifier });
+  return syntaxApi.isStringLiteralLike(specifier)
+    ? [
+        {
+          site: "literal",
+          text: specifier.text,
+          start: specifier.getStart(tree) + QUOTE_LENGTH,
+          end: specifier.getEnd() - QUOTE_LENGTH,
+          line,
+        },
+      ]
+    : [{ site: "computed", line }];
+};
+
+const mapTreeToSites = (request: {
+  readonly parse: TypeScriptParsePort;
+  readonly tree: SyntaxTree;
+  readonly node: SyntaxNode;
+}): readonly ImportSpecifierSite[] => [
+  ...mapNodeToSites({ syntaxApi: request.parse.syntaxApi, tree: request.tree, node: request.node }),
+  ...request.parse
+    .children({ node: request.node })
+    .flatMap((child) => mapTreeToSites({ ...request, node: child })),
+];
+
+export const createImportSpecifierSites =
+  (options: { readonly parse: TypeScriptParsePort }): ReadImportSpecifierSites =>
+  ({ file, text }) => {
+    if (!SCRIPT_FILE.test(file)) return [];
+    const tree = options.parse.parse({ fileName: file, source: text });
+    return mapTreeToSites({ parse: options.parse, tree, node: tree });
+  };

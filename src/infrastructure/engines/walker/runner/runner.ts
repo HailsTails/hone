@@ -1,5 +1,5 @@
 import { moduleExtensionOf } from "../../../../application/ports/host/module-extension.ts";
-import type { ImportsRewrittenOf } from "../../../../application/ports/upgrade/version-one-team-layout.ts";
+import type { ReadImportSpecifierSites } from "../../../../application/ports/syntax/import-specifier-sites.ts";
 import type { Result } from "../../../../domain/result.ts";
 import type { RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
 import { createDefaultEntryKindPort } from "../../../node/file-system/file-system-port.ts";
@@ -7,10 +7,10 @@ import { createDefaultFileTextPort } from "../../../node/file-system/file-text-p
 import { installFormOf } from "../../../node/modules/install-layout.ts";
 import { createDefaultModuleLoaderPort } from "../../../node/modules/module-loader-port.ts";
 import { installRootOfRunnerEntry } from "../../../node/modules/package-location-port.ts";
-import { createDefaultPathPort, createPathPort } from "../../../node/path-port.ts";
+import { createDefaultPathPort } from "../../../node/path-port.ts";
 import { toolchainBoundNamedChecksRunner } from "../../protocol/toolchain/toolchain-bound-runner.ts";
 import { createWalkerRunner } from "./create-walker-runner.ts";
-import { createImportsRewrittenOf } from "./moved-imports.ts";
+import { createImportSpecifierSites } from "./import-specifier-sites.ts";
 import { defaultTypeScriptPeers, loadParsePort } from "./toolchain/typescript-toolchain.ts";
 
 const parsePort = loadParsePort({
@@ -36,15 +36,11 @@ export const namedChecksRunner = toolchainBoundNamedChecksRunner({
     }),
 });
 
-export const importsRewriterOf = (): Promise<Result<ImportsRewrittenOf, RunnerFailure>> =>
+export const loadImportSpecifierSites = (): Promise<
+  Result<ReadImportSpecifierSites, RunnerFailure>
+> =>
   parsePort.then((parse) =>
     parse.outcome === "failed"
       ? parse
-      : {
-          outcome: "ok",
-          value: createImportsRewrittenOf({
-            path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
-            parse: parse.value,
-          }),
-        },
+      : { outcome: "ok", value: createImportSpecifierSites({ parse: parse.value }) },
   );

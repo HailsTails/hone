@@ -1,0 +1,135 @@
+import { assert, describe, expect, it, vi } from "vitest";
+
+import type { ModuleLoaderPort } from "../../../../application/ports/host/module-loader-port.ts";
+import { absoluteRootOf } from "../../../../domain/repository/absolute-root-of.ts";
+import { repoPathOf } from "../../../../domain/repository/repo-path-of.ts";
+import { createPathPort } from "../../../node/path-port.ts";
+import { createImportSpecifierSitesLoader } from "./load-import-specifier-sites.ts";
+
+const SCRATCH = { file: repoPathOf("acme/scratch.ts"), text: 'import "./a.ts";\n' };
+
+describe("createImportSpecifierSitesLoader", () => {
+  it("loads the installed walker runner's sites reader and hands back the sites it reads", async () => {
+    const readSites = vi
+      .fn()
+      .mockReturnValue([{ site: "literal", text: "./a.ts", start: 8, end: 14, line: 1 }]);
+    const load = vi.fn<ModuleLoaderPort["load"]>().mockResolvedValue({
+      outcome: "ok",
+      value: {
+        loadImportSpecifierSites: vi.fn().mockResolvedValue({ outcome: "ok", value: readSites }),
+      },
+    });
+    const loadSites = createImportSpecifierSitesLoader({
+      modules: { load },
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
+      installRoot: absoluteRootOf("/install"),
+      moduleExtension: ".js",
+    });
+
+    const loaded = await loadSites();
+
+    assert(loaded.outcome === "ok");
+    expect({
+      sites: loaded.value(SCRATCH),
+      loadedFrom: load.mock.calls,
+    }).toStrictEqual({
+      sites: [{ site: "literal", text: "./a.ts", start: 8, end: 14, line: 1 }],
+      loadedFrom: [[{ path: "/install/src/infrastructure/engines/walker/runner/runner.js" }]],
+    });
+  });
+
+  it("refuses sites that do not have the site shape when they are read", async () => {
+    const load = vi.fn<ModuleLoaderPort["load"]>().mockResolvedValue({
+      outcome: "ok",
+      value: {
+        loadImportSpecifierSites: vi.fn().mockResolvedValue({
+          outcome: "ok",
+          value: vi.fn().mockReturnValue([{ site: "literal", text: "./a.ts", line: 0 }]),
+        }),
+      },
+    });
+    const loadSites = createImportSpecifierSitesLoader({
+      modules: { load },
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
+      installRoot: absoluteRootOf("/install"),
+      moduleExtension: ".js",
+    });
+
+    const loaded = await loadSites();
+
+    assert(loaded.outcome === "ok");
+    expect(() => loaded.value(SCRATCH)).toThrow();
+  });
+
+  it("gives the runner's failure to load TypeScript as the walker's load failure", async () => {
+    const failure = { kind: "runner-invalid-output", detail: "typescript could not be loaded" };
+    const load = vi.fn<ModuleLoaderPort["load"]>().mockResolvedValue({
+      outcome: "ok",
+      value: {
+        loadImportSpecifierSites: vi.fn().mockResolvedValue({ outcome: "failed", error: failure }),
+      },
+    });
+    const loadSites = createImportSpecifierSitesLoader({
+      modules: { load },
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
+      installRoot: absoluteRootOf("/install"),
+      moduleExtension: ".js",
+    });
+
+    const loaded = await loadSites();
+
+    expect(loaded).toStrictEqual({
+      outcome: "failed",
+      error: { kind: "runner-failed", mechanism: "walker", failure },
+    });
+  });
+
+  it("refuses a runner module that offers no sites reader as invalid runner output", async () => {
+    const load = vi.fn<ModuleLoaderPort["load"]>().mockResolvedValue({ outcome: "ok", value: {} });
+    const loadSites = createImportSpecifierSitesLoader({
+      modules: { load },
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
+      installRoot: absoluteRootOf("/install"),
+      moduleExtension: ".js",
+    });
+
+    const loaded = await loadSites();
+
+    expect(loaded).toStrictEqual({
+      outcome: "failed",
+      error: {
+        kind: "runner-failed",
+        mechanism: "walker",
+        failure: {
+          kind: "runner-invalid-output",
+          detail:
+            "✖ Invalid input: expected function, received undefined\n  → at loadImportSpecifierSites",
+        },
+      },
+    });
+  });
+
+  it("gives a rejected load as the walker's load failure", async () => {
+    const load = vi.fn<ModuleLoaderPort["load"]>().mockRejectedValue(new Error("gone"));
+    const loadSites = createImportSpecifierSitesLoader({
+      modules: { load },
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
+      installRoot: absoluteRootOf("/install"),
+      moduleExtension: ".js",
+    });
+
+    const loaded = await loadSites();
+
+    expect(loaded).toStrictEqual({
+      outcome: "failed",
+      error: {
+        kind: "runner-failed",
+        mechanism: "walker",
+        failure: {
+          kind: "runner-invalid-output",
+          detail: "the runner call threw or rejected: gone",
+        },
+      },
+    });
+  });
+});
