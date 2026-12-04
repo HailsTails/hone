@@ -15,6 +15,7 @@ import type {
   UnboundRecordKind,
 } from "../../domain/language-layer/symptom-catalogue.ts";
 import { answerCountedFindings, answerFindings } from "../../domain/records/answering/answering.ts";
+import { createFindingCounts } from "../../domain/records/answering/finding-counts.ts";
 import type {
   Debt,
   PlacedRecord,
@@ -473,6 +474,8 @@ const EMPTY_REPORT: RunReport = {
   unjudged: [],
   forfeited: [],
   unrecorded: [],
+  debtCounts: [],
+  debtFindingCounts: createFindingCounts({ findings: [] }),
   misnamed: [],
   paid: [],
   refused: [],
@@ -533,6 +536,7 @@ describe("namedRunReportOf, findings and records", () => {
       value: {
         ...EMPTY_REPORT,
         findings: [CAST_FINDING],
+        debtFindingCounts: createFindingCounts({ findings: [CAST_FINDING] }),
         symptoms: [CLAIMED_TYPE],
         assessment: [{ concern: "nested-projection", engine: { name: ESLINT }, folders: [nested] }],
       },
@@ -551,6 +555,7 @@ describe("namedRunReportOf, findings and records", () => {
       value: {
         ...EMPTY_REPORT,
         findings: [CAST_FINDING],
+        debtFindingCounts: createFindingCounts({ findings: [CAST_FINDING] }),
         symptoms: [CLAIMED_TYPE],
       },
     });
@@ -664,12 +669,13 @@ describe("namedRunReportOf, findings and records", () => {
       value: {
         ...EMPTY_REPORT,
         findings: [{ ...clockHit, mechanism: AUDIT, ruleSet: TOOL_RULE_SET }],
+        debtFindingCounts: createFindingCounts({ findings: [clockHit] }),
         symptoms: [DATE_USED_DIRECTLY],
       },
     });
   });
 
-  it("reports a finding a record answers as answered, and the record as not stale", () => {
+  it("reports a finding a record answers as answered, the record as not stale, and the findings the debt answers as its count", () => {
     const debt = debtAt({ file: FILE_A, index: 0 });
     expect(
       namedRunReportOf({
@@ -683,6 +689,8 @@ describe("namedRunReportOf, findings and records", () => {
       value: {
         ...EMPTY_REPORT,
         answered: [{ finding: CAST_FINDING, by: [debt] }],
+        debtCounts: [{ place: debt.place, debt: debt.record, answered: 1 }],
+        debtFindingCounts: createFindingCounts({ findings: [CAST_FINDING] }),
       },
     });
   });
@@ -750,6 +758,7 @@ describe("namedRunReportOf, findings and records", () => {
       value: {
         ...EMPTY_REPORT,
         findings: [CAST_FINDING],
+        debtFindingCounts: createFindingCounts({ findings: [CAST_FINDING] }),
         stale: [
           { kind: "record", record: { placed: debt, reason: "credited-nothing" } },
           { kind: "exclude", exclude: repoPathOf("dist") },
@@ -782,6 +791,7 @@ describe("namedRunReportOf, findings and records", () => {
       value: {
         ...EMPTY_REPORT,
         findings: [CAST_FINDING],
+        debtFindingCounts: createFindingCounts({ findings: [CAST_FINDING] }),
         stale: [{ kind: "record", record: { placed: debt, reason: "credited-nothing" } }],
         symptoms: [CLAIMED_TYPE],
       },
@@ -986,6 +996,7 @@ describe("namedRunReportOf, findings and records", () => {
       value: {
         ...EMPTY_REPORT,
         findings: [CAST_FINDING],
+        debtFindingCounts: createFindingCounts({ findings: [CAST_FINDING] }),
         forfeited: [debt],
         symptoms: [CLAIMED_TYPE],
       },

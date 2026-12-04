@@ -8,6 +8,8 @@ import type {
   StaleRecord,
   UnjudgedRecord,
 } from "../records/answering/answering.ts";
+import type { DebtCount } from "../records/answering/debt-counts.ts";
+import type { FindingCounts } from "../records/answering/finding-counts.ts";
 import type {
   CarriedListing,
   PlacedRecord,
@@ -122,4 +124,8 @@ export type RunReportSections = {
   readonly symptoms: readonly Symptom[];
 };
 
-export type RunReport = RunReportSections & ForfeitureJudgement;
+export type RunReport = RunReportSections &
+  ForfeitureJudgement & {
+    readonly debtCounts: readonly DebtCount[];
+    readonly debtFindingCounts: FindingCounts;
+  };

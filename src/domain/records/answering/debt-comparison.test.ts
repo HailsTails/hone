@@ -5,6 +5,7 @@ import { ruleSetNameOf } from "../../rule-set/rule-set-name-of.ts";
 import type { CheckMeasurement } from "../../runner/check-observations.ts";
 import type { Debt } from "../hone-records/hone-record.ts";
 import { compareDebt, type DebtComparisonIssue } from "./debt-comparison.ts";
+import { createFindingCounts } from "./finding-counts.ts";
 
 const ORDER = repoPathOf("src/order.ts");
 const RECEIPT = repoPathOf("src/receipt.ts");
@@ -22,9 +23,8 @@ const UNCOUNTED_DEBT: Debt = {
   holding: { held: "stated" },
 };
 const DEBT: Debt = { ...UNCOUNTED_DEBT, findings: 2 };
-const compareWithoutAllowances = (
-  request: Omit<Parameters<typeof compareDebt>[0], "debtFindings">,
-) => compareDebt({ ...request, debtFindings: request.findings });
+const compareWithoutAllowances = (request: Omit<Parameters<typeof compareDebt>[0], "answered">) =>
+  compareDebt({ ...request, answered: createFindingCounts({ findings: request.findings }) });
 
 const DEBT_PLACEMENT = { place: { file: LEDGER, index: 0 }, record: DEBT };
 const SCOPE = {
@@ -162,7 +162,7 @@ it.each<{
   expect(compared.issues).toEqual(issues);
 });
 
-it("charges a raised count that matches the findings against the landing total", () => {
+it("fails a head count raised above landing even when it equals the count the record answers, and charges the findings against the landing total", () => {
   const request = {
     ...MEASURED_INPUT,
     records: [{ place: { file: LEDGER, index: 0 }, record: { ...DEBT, findings: 3 } }],
@@ -173,6 +173,7 @@ it("charges a raised count that matches the findings against the landing total",
   const compared = compareWithoutAllowances(request);
 
   expect(compared.issues).toEqual([
+    { ...ORDER_LOOP, kind: "head-record-changed", recorded: 3, answered: 3 },
     { kind: "increased", check: ORDER_LOOP.check, files: [ORDER], ceiling: 2, observed: 3 },
   ]);
 });
@@ -262,7 +263,7 @@ it("takes an untouched file's head count as its baseline when it equals what the
   expect(compared).toEqual({ revision: "pinned", issues: [] });
 });
 
-it("fails an untouched file's head count that equals neither landing nor what the run answers", () => {
+it("fails an untouched file's head count that equals neither landing nor the count the record answers", () => {
   const request = {
     ...MEASURED_INPUT,
     records: [
@@ -435,4 +436,20 @@ it("refuses ambiguous duplicate landing counts", () => {
   const compared = compareWithoutAllowances(request);
 
   expect(compared.issues).toEqual([{ kind: "base-refused" }]);
+});
+
+it("passes a head count of 2 against a landing of 3 when the record answers 2 of the 3 findings, with the check's total of 3 held at its landing of 3", () => {
+  const landing = { place: { file: LEDGER, index: 0 }, record: { ...DEBT, findings: 3 } };
+  const head = { place: { file: LEDGER, index: 0 }, record: { ...DEBT, findings: 2 } };
+
+  const compared = compareDebt({
+    ...MEASURED_INPUT,
+    base: { measured: "yes", placements: [landing] },
+    records: [head],
+    findings: [ORDER_LOOP, ORDER_LOOP, ORDER_LOOP],
+    answered: createFindingCounts({ findings: [ORDER_LOOP, ORDER_LOOP] }),
+    totals: [{ check: ORDER_LOOP.check, landing: 3, observed: 3, files: [ORDER] }],
+  });
+
+  expect(compared).toEqual({ revision: "pinned", issues: [] });
 });

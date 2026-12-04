@@ -34,7 +34,14 @@ import {
   type DebtComparison,
   type DebtComparisonEvidence,
 } from "./debt-comparison.ts";
+import {
+  createDebtCounts,
+  type DebtCount,
+  mapDebtCountsToOverCounted,
+  type OverCountedDebt,
+} from "./debt-counts.ts";
 import { debtForfeitureAt } from "./debt-forfeiture.ts";
+import { createFindingCounts, type FindingCounts } from "./finding-counts.ts";
 import {
   createResolvedSite,
   holdsAt,
@@ -68,7 +75,9 @@ export type PaidDebt = {
 
 export type StaleReason = "credited-nothing" | "file-gone" | "file-excluded";
 
-export type StaleRecord = { readonly placed: PlacedRecord; readonly reason: StaleReason };
+export type UnansweringRecord = { readonly placed: PlacedRecord; readonly reason: StaleReason };
+
+export type StaleRecord = UnansweringRecord | OverCountedDebt;
 
 export type UnjudgedRecord = { readonly placed: PlacedRecord; readonly cause: UnjudgedCause };
 
@@ -102,6 +111,8 @@ type FindingAnswers = {
   readonly forfeited: readonly PlacedRecord[];
   readonly paid: readonly PaidDebt[];
   readonly unrecorded: readonly AttributedCheckException[];
+  readonly debtCounts: readonly DebtCount[];
+  readonly debtFindingCounts: FindingCounts;
 };
 
 type TouchedFileAnswering = FindingAnswers & {
@@ -338,7 +349,7 @@ const createStaleJudgement = (
 };
 
 type Staleness = {
-  readonly stale: readonly StaleRecord[];
+  readonly stale: readonly UnansweringRecord[];
   readonly unjudged: readonly UnjudgedRecord[];
 };
 
@@ -420,6 +431,16 @@ const findingHoldings = (
     }),
   });
 
+const mapAnsweringToDebtFindings = (request: {
+  readonly findings: readonly CheckFinding[];
+  readonly answered: readonly AnsweredFinding[];
+}): readonly CheckFinding[] => [
+  ...request.findings,
+  ...request.answered.flatMap(({ finding, by }) =>
+    answersInDebtsPlace({ records: by }).length === 0 ? [finding] : [],
+  ),
+];
+
 export const filterFindingsForDebtComparison = (
   request: Catalogued & {
     readonly findings: readonly RaisedFinding[];
@@ -458,6 +479,94 @@ const heldExceptions = (request: {
       : [],
   );
 
+type Credit = {
+  readonly judged: readonly AnsweredFinding[];
+  readonly natives: readonly NativeHolding[];
+  readonly holdings: readonly (readonly PlacedRecord[])[];
+  readonly credited: ReadonlySet<PlacedRecord>;
+};
+
+const createCredit = (
+  request: Catalogued & {
+    readonly findings: readonly RaisedFinding[];
+    readonly runs: readonly NamedGovernedRun[];
+    readonly byPlace: RecordsByPlace;
+  },
+): Result<Credit, SymptomUnheld> => {
+  const held = findingHoldings(request);
+  if (held.outcome === "failed") return held;
+  const natives = nativeHoldings(request);
+  if (natives.outcome === "failed") return natives;
+  const judged = held.value.map((entry) => ({
+    finding: entry.finding,
+    by: answerersOf({ holders: entry.holders }),
+  }));
+  return {
+    outcome: "ok",
+    value: {
+      judged,
+      natives: natives.value,
+      holdings: [...held.value, ...natives.value].map((holding) => holding.holders),
+      credited: new Set([
+        ...judged.flatMap((entry) => entry.by),
+        ...natives.value.flatMap((native) => answerersOf({ holders: native.holders })),
+      ]),
+    },
+  };
+};
+
+const createRecordStanding = (
+  request: Catalogued & {
+    readonly inForce: readonly PlacedRecord[];
+    readonly byPlace: RecordsByPlace;
+    readonly credit: Credit;
+    readonly measurements: RunMeasurements;
+    readonly findings: readonly CheckFinding[];
+    readonly answered: readonly AnsweredFinding[];
+  },
+): Result<
+  Pick<FindingAnswers, "paid" | "stale" | "unjudged" | "debtCounts" | "debtFindingCounts">,
+  SymptomUnheld
+> => {
+  const { catalogue, content, inForce } = request;
+  const { credited } = request.credit;
+  const paid = paidDebts({ ...request, holdings: request.credit.holdings, credited });
+  const measurements = measurementIndexOf({ measurements: request.measurements });
+  const staleness = createStaleness({
+    inForce,
+    credited,
+    paidDebt: new Set(paid.map((entry) => entry.debt)),
+    catalogue,
+    content,
+    measurements,
+  });
+  if (staleness.outcome === "failed") return staleness;
+  const debtFindingCounts = createFindingCounts({
+    findings: mapAnsweringToDebtFindings(request),
+  });
+  const debtCounts = createDebtCounts({
+    credited: inForce.filter((placed) => credited.has(placed)),
+    catalogue,
+    content,
+    measurements,
+    counts: debtFindingCounts,
+  });
+  if (debtCounts.outcome === "failed") return debtCounts;
+  return {
+    outcome: "ok",
+    value: {
+      paid,
+      stale: [
+        ...staleness.value.stale,
+        ...mapDebtCountsToOverCounted({ counts: debtCounts.value }),
+      ],
+      unjudged: [...createStandingUnjudged({ inForce }), ...staleness.value.unjudged],
+      debtCounts: debtCounts.value,
+      debtFindingCounts,
+    },
+  };
+};
+
 const judgeFindings = (
   request: AnsweringRequest & { readonly forfeited: readonly PlacedRecord[] },
 ): Result<FindingAnswers, SymptomUnheld> => {
@@ -465,45 +574,31 @@ const judgeFindings = (
   const forfeit = new Set(forfeited);
   const inForce = request.records.filter((placed) => !forfeit.has(placed));
   const byPlace = recordsByPlaceOf({ records: inForce });
-  const held = findingHoldings({ findings: request.findings, byPlace, catalogue, content });
-  if (held.outcome === "failed") return held;
-  const natives = nativeHoldings({ runs: request.runs, byPlace, catalogue, content });
-  if (natives.outcome === "failed") return natives;
-  const judged = held.value.map((entry) => ({
-    finding: entry.finding,
-    by: answerersOf({ holders: entry.holders }),
-  }));
-  const credited = new Set([
-    ...judged.flatMap((entry) => entry.by),
-    ...natives.value.flatMap((native) => answerersOf({ holders: native.holders })),
-  ]);
-  const paid = paidDebts({
-    inForce,
-    byPlace,
-    holdings: [...held.value, ...natives.value].map((holding) => holding.holders),
-    credited,
-  });
-  const staleness = createStaleness({
-    inForce,
-    credited,
-    paidDebt: new Set(paid.map((entry) => entry.debt)),
+  const credit = createCredit({ ...request, byPlace });
+  if (credit.outcome === "failed") return credit;
+  const { judged, natives } = credit.value;
+  const findings = judged.flatMap((entry) => (entry.by.length === 0 ? [entry.finding] : []));
+  const answered = judged.filter((entry) => entry.by.length > 0);
+  const standing = createRecordStanding({
     catalogue,
     content,
-    measurements: measurementIndexOf({ measurements: request.measurements }),
+    inForce,
+    byPlace,
+    credit: credit.value,
+    measurements: request.measurements,
+    findings,
+    answered,
   });
-  if (staleness.outcome === "failed") return staleness;
-  const answered = judged.filter((entry) => entry.by.length > 0);
+  if (standing.outcome === "failed") return standing;
   return {
     outcome: "ok",
     value: {
-      findings: judged.flatMap((entry) => (entry.by.length === 0 ? [entry.finding] : [])),
+      ...standing.value,
+      findings,
       answered,
-      held: heldExceptions({ natives: natives.value }),
-      stale: staleness.value.stale,
-      unjudged: [...createStandingUnjudged({ inForce }), ...staleness.value.unjudged],
+      held: heldExceptions({ natives }),
       forfeited,
-      paid,
-      unrecorded: natives.value.flatMap((native) =>
+      unrecorded: natives.flatMap((native) =>
         native.holders.length === 0 ? [native.exception] : [],
       ),
     },
@@ -561,7 +656,7 @@ export const answerCountedFindings = (
         records: request.records,
         touched: request.touched,
         findings: request.findings.map(({ finding }) => finding),
-        debtFindings: debtFindings.value,
+        answered: judged.value.debtFindingCounts,
         totals: checkTotals,
       }),
     },

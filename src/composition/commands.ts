@@ -14,6 +14,7 @@ import type { RepositoryLocated } from "../application/ports/command/repository-
 import type { RecordsSplit } from "../application/ports/records/exception-repository.ts";
 import type { DebtOutcome } from "../domain/records/debt/debt-effects.ts";
 import type { PruneOutcome } from "../domain/records/debt/prune-outcome.ts";
+import type { RecountedDebt } from "../domain/records/debt/recounted-debt.ts";
 import type { RecordRepointing } from "../domain/records/hone-records/records-edit.ts";
 import type { LoadFailure } from "../domain/report/load-failure.ts";
 import type { Result } from "../domain/result.ts";
@@ -78,6 +79,7 @@ type AuthoriseParsed = {
 type RecordedDebt = {
   readonly outcomes: readonly DebtOutcome[];
   readonly moved: readonly RecordRepointing[];
+  readonly recounted: readonly RecountedDebt[];
   readonly projectCommand: string | undefined;
 };
 
@@ -283,6 +285,7 @@ export const VERSION_TWO_RECORD_DEBT: ToolCommand<
       value: {
         outcomes: recorded.value.outcomes,
         moved: recorded.value.moved,
+        recounted: recorded.value.recounted,
         projectCommand:
           recorded.value.moved.length > 0 ||
           recorded.value.outcomes.some((outcome) => outcome.effect === "recorded")
@@ -295,6 +298,7 @@ export const VERSION_TWO_RECORD_DEBT: ToolCommand<
     const outcomeLines = [
       ...produced.moved.map((moved) => movedRecordLine({ moved })),
       ...produced.outcomes.map((outcome) => debtOutcomeLine({ outcome })),
+      ...produced.recounted.map((debt) => recountedDebtLine({ recounted: debt })),
     ];
     return linesOutcome({
       lines:

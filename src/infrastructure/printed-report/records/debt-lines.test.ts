@@ -4,6 +4,7 @@ import type { Recipe, Check, Symptom } from "../../../domain/language-layer/symp
 import type { StaleRecord } from "../../../domain/records/answering/answering.ts";
 import type {
   PlacedRecord,
+  StatedDebt,
   SymptomReach,
 } from "../../../domain/records/hone-records/hone-record.ts";
 import type { WhyChain } from "../../../domain/records/why-chain.ts";
@@ -224,6 +225,26 @@ describe("staleLine", () => {
     },
   ] as const)("says why debt is stale when $reason", ({ reason, line }) => {
     expect(staleLine({ stale: { placed: DEBT, reason }, pruneCommand: PRUNE_COMMAND })).toBe(line);
+  });
+
+  it("gives an over-counted debt its recorded and answered counts and the command that lowers it", () => {
+    const debt: StatedDebt = {
+      kind: "debt",
+      symptom: CLAIMED_TYPE,
+      reach: WHOLE_SYMPTOM,
+      file: WEBHOOK_FILE,
+      findings: 3,
+      holding: { held: "stated" },
+    };
+
+    const line = staleLine({
+      stale: { reason: "over-counted", place: DEBT.place, debt, recorded: 3, answered: 1 },
+      pruneCommand: PRUNE_COMMAND,
+    });
+
+    expect(line).toBe(
+      `claimed-type debt src/adapters/stripe-webhook.ts; it records 3 findings but answers 1: run ${PRUNE_COMMAND} to lower its count`,
+    );
   });
 
   it.each([

@@ -53,6 +53,8 @@ export type Debt = {
   readonly holding: Stated | Carried<never>;
 };
 
+export type StatedDebt = Debt & { readonly holding: Stated };
+
 export type AuthorisedLocationLack = "case" | "owes" | "whyChain";
 
 export type CatalogueNote =

@@ -25,6 +25,7 @@ import type {
   AuthorisedLocationKind,
   UnboundRecordKind,
 } from "../../src/domain/language-layer/symptom-catalogue.ts";
+import { createFindingCounts } from "../../src/domain/records/answering/finding-counts.ts";
 import type { RunReport } from "../../src/domain/report/run-report.ts";
 import { absoluteRootOf } from "../../src/domain/repository/absolute-root-of.ts";
 import { repoPathOf } from "../../src/domain/repository/repo-path-of.ts";
@@ -51,6 +52,8 @@ const EMPTY_RUN_REPORT: RunReport = {
   unjudged: [],
   forfeited: [],
   unrecorded: [],
+  debtCounts: [],
+  debtFindingCounts: createFindingCounts({ findings: [] }),
   misnamed: [],
   paid: [],
   refused: [],

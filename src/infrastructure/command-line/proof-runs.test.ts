@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { ProofRunSources } from "../../application/ports/upgrade/proof-runs.ts";
 import { createCheckEngines, createRuleContent } from "../../domain/language-layer/rule-content.ts";
 import type { SymptomCatalogue } from "../../domain/language-layer/symptom-catalogue.ts";
+import { createFindingCounts } from "../../domain/records/answering/finding-counts.ts";
 import type { CheckReport } from "../../domain/report/check-report.ts";
 import type { RunReport } from "../../domain/report/run-report.ts";
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
@@ -23,6 +24,8 @@ const AFTER: RunReport = {
   unjudged: [],
   forfeited: [],
   unrecorded: [],
+  debtCounts: [],
+  debtFindingCounts: createFindingCounts({ findings: [] }),
   misnamed: [],
   paid: [],
   refused: [],

@@ -3,7 +3,7 @@ import type {
   Authorising,
   EvidenceRepointing,
 } from "../../../application/ports/authorising.ts";
-import type { StaleRecord } from "../../../domain/records/answering/answering.ts";
+import type { UnansweringRecord } from "../../../domain/records/answering/answering.ts";
 import {
   type DebtEffect,
   type DebtOutcome,
@@ -112,7 +112,7 @@ const PRUNED_REASON_TEXT: Readonly<Record<PrunedReason, string>> = {
 export const prunedDebtLine = (request: { readonly pruned: PrunableDebt }): string =>
   `${debtAddressOf({ debt: request.pruned.debt })} removed ${request.pruned.debt.file}: ${PRUNED_REASON_TEXT[request.pruned.reason]}`;
 
-export const prunedRecordLine = (request: { readonly stale: StaleRecord }): string =>
+export const prunedRecordLine = (request: { readonly stale: UnansweringRecord }): string =>
   `${recordSubjectText(request.stale.placed)} removed: ${PRUNED_REASON_TEXT[request.stale.reason]}`;
 
 export const recountedDebtLine = (request: { readonly recounted: RecountedDebt }): string =>

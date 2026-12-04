@@ -11,6 +11,7 @@ import type {
   AuthorisedLocationKind,
   UnboundRecordKind,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
+import { createFindingCounts } from "../../../domain/records/answering/finding-counts.ts";
 import type { PrunableDebt } from "../../../domain/records/debt/prunable-debt.ts";
 import type { HeadRecord } from "../../../domain/records/upgrade/head-records.ts";
 import type { RunReport } from "../../../domain/report/run-report.ts";
@@ -225,6 +226,8 @@ const EMPTY_AFTER: RunReport = {
   unjudged: [],
   forfeited: [],
   unrecorded: [],
+  debtCounts: [],
+  debtFindingCounts: createFindingCounts({ findings: [] }),
   misnamed: [],
   paid: [],
   refused: [],
@@ -526,9 +529,10 @@ const VERSION_ONE_REPOSITORY: Pick<
     removeCarried: vi
       .fn<RecordCommands["removeCarried"]>()
       .mockResolvedValue({ outcome: "ok", value: { changes: NOTHING_CHANGED, done: [] } }),
-    recordDebt: vi
-      .fn<RecordCommands["recordDebt"]>()
-      .mockResolvedValue({ outcome: "ok", value: { changes: NOTHING_CHANGED, done: [] } }),
+    recordDebt: vi.fn<RecordCommands["recordDebt"]>().mockResolvedValue({
+      outcome: "ok",
+      value: { changes: NOTHING_CHANGED, done: { outcomes: [], recounted: [] } },
+    }),
     pruneDebt: vi.fn<RecordCommands["pruneDebt"]>().mockResolvedValue({
       outcome: "ok",
       value: {
@@ -630,6 +634,7 @@ const CARRIED_OVER = {
     recordedDebt: [],
     prunedDebt: [],
     prunedRecords: [],
+    recountedDebt: [],
     projected: [],
   },
 };
@@ -1212,6 +1217,7 @@ describe("upgradeProof", () => {
             recordedDebt: [],
             prunedDebt: [PRUNED_DEBT],
             prunedRecords: [],
+            recountedDebt: [],
             projected: [],
           },
         },

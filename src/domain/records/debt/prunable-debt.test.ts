@@ -12,6 +12,7 @@ import type {
   AuthorisedLocationKind,
 } from "../../language-layer/symptom-catalogue.ts";
 import { repoPathOf } from "../../repository/repo-path-of.ts";
+import type { StaleRecord } from "../answering/answering.ts";
 import type { PlacedRecord, SymptomReach } from "../hone-records/hone-record.ts";
 import type { WhyChain } from "../why-chain.ts";
 import { prunableDebtOf } from "./prunable-debt.ts";
@@ -304,6 +305,29 @@ describe("the records prune-debt removes: those the version 2 report says to run
         },
       }),
     ).toEqual([]);
+  });
+
+  it("removes no over-counted debt, which the commands lower instead", () => {
+    const stale: StaleRecord = {
+      reason: "over-counted",
+      place: { file: repoPathOf("hone-records/debt/claimed-type.json"), index: 0 },
+      debt: {
+        kind: "debt",
+        symptom: CLAIMED_TYPE,
+        reach: WHOLE_SYMPTOM,
+        file: ORDER_FILE,
+        findings: 3,
+        holding: { held: "stated" },
+      },
+      recorded: 3,
+      answered: 1,
+    };
+
+    const removed = prunableDebtOf({
+      report: { paid: [], stale: [{ kind: "record", record: stale }], forfeited: [] },
+    });
+
+    expect(removed).toEqual([]);
   });
 
   it("removes nothing when the report lists nothing", () => {

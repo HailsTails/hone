@@ -19,11 +19,12 @@ import type { Result } from "../../result.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
 import { clauseIdOf } from "../../rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../rule-set/discipline-id-of.ts";
-import type { BoundCheckException } from "../../runner/check-observations.ts";
+import type { BoundCheckException, CheckMeasurement } from "../../runner/check-observations.ts";
 import type {
   AuthorisedLocation,
   Debt,
   PlacedRecord,
+  StatedDebt,
   SymptomReach,
 } from "../hone-records/hone-record.ts";
 import type { RunMeasurement } from "../measurement/measured-at.ts";
@@ -38,6 +39,7 @@ import {
   type StaleRecord,
   type UnjudgedRecord,
 } from "./answering.ts";
+import { createFindingCounts } from "./finding-counts.ts";
 
 const CAUSAL_WHY_CHAIN: WhyChain = {
   whys: [
@@ -500,6 +502,8 @@ const NOTHING_ANSWERED = {
   forfeited: [],
   paid: [],
   unrecorded: [],
+  debtCounts: [],
+  debtFindingCounts: createFindingCounts({ findings: [] }),
 };
 
 describe("answerFindings with no records", () => {
@@ -521,6 +525,9 @@ describe("answerFindings with no records", () => {
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
+        debtFindingCounts: createFindingCounts({
+          findings: [{ check: "authored-class-or-this#class-syntax", file: FILE_A }],
+        }),
         findings: [NO_CLASS_IN_A],
       },
     });
@@ -550,16 +557,21 @@ describe("answerFindings, symptom not held", () => {
 });
 
 describe("answerFindings, answer", () => {
-  it.each<{ readonly placed: PlacedRecord; readonly unjudged: readonly UnjudgedRecord[] }>([
-    { placed: DEBT_ON_CLASS_IN_A, unjudged: [] },
-    { placed: LOCATED_CLASS_IN_A, unjudged: [] },
+  it.each<{
+    readonly placed: PlacedRecord;
+    readonly unjudged: readonly UnjudgedRecord[];
+    readonly debtFindings: readonly CheckFinding[];
+  }>([
+    { placed: DEBT_ON_CLASS_IN_A, unjudged: [], debtFindings: [NO_CLASS_IN_A] },
+    { placed: LOCATED_CLASS_IN_A, unjudged: [], debtFindings: [] },
     {
       placed: CARRIED_CLASS_IN_A,
       unjudged: [{ placed: CARRIED_CLASS_IN_A, cause: "base-not-measured" }],
+      debtFindings: [NO_CLASS_IN_A],
     },
   ])(
     "answers a finding whose symptom and file the $placed.record.kind at $placed.place.file names, and leaves it out of findings",
-    ({ placed, unjudged }) => {
+    ({ placed, unjudged, debtFindings }) => {
       expect(
         answerFindings({
           catalogue: CATALOGUE,
@@ -579,6 +591,7 @@ describe("answerFindings, answer", () => {
           ...NOTHING_ANSWERED,
           answered: [{ finding: NO_CLASS_IN_A, by: [placed] }],
           unjudged,
+          debtFindingCounts: createFindingCounts({ findings: debtFindings }),
         },
       });
     },
@@ -636,6 +649,9 @@ describe("answerFindings, answer", () => {
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
+        debtFindingCounts: createFindingCounts({
+          findings: [{ check: "outside-import-past-a-boundary#import-or-require", file: FILE_A }],
+        }),
         findings: [LODASH_IMPORT_IN_A],
         stale: [creditedNothing(ADAPTER_DEVIATION_IN_A)],
       },
@@ -664,6 +680,9 @@ describe("answerFindings, answer", () => {
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
+        debtFindingCounts: createFindingCounts({
+          findings: [{ check: "outside-import-past-a-boundary#import-or-require", file: FILE_A }],
+        }),
         findings: [LODASH_IMPORT_IN_A],
         stale: [creditedNothing(ADAPTER_DEVIATION_IN_A)],
       },
@@ -763,6 +782,11 @@ describe("answerFindings, answer", () => {
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
+        debtFindingCounts: createFindingCounts({
+          findings: [
+            { check: "outside-import-past-a-boundary#import-or-require", file: IDS_ADAPTER },
+          ],
+        }),
         findings: [lodashInIds],
         stale: [creditedNothing(uuidLocationInIds)],
       },
@@ -834,6 +858,9 @@ describe("answerFindings, answer", () => {
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
+        debtFindingCounts: createFindingCounts({
+          findings: [{ check: "authored-class-or-this#class-syntax", file: FILE_B }],
+        }),
         findings: [NO_CLASS_IN_B],
         stale: [creditedNothing(DEBT_ON_CLASS_IN_A)],
       },
@@ -862,6 +889,9 @@ describe("answerFindings, answer", () => {
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
+        debtFindingCounts: createFindingCounts({
+          findings: [{ check: "loop-keyword#for-of", file: FILE_A }],
+        }),
         findings: [FOR_OF_IN_A],
         stale: [creditedNothing(DEBT_ON_CLASS_IN_A)],
       },
@@ -886,6 +916,9 @@ describe("answerFindings, answer", () => {
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
+        debtFindingCounts: createFindingCounts({
+          findings: [{ check: "unknown-symptom#nowhere", file: FILE_A }],
+        }),
         findings: [UNCATALOGUED_IN_A],
         stale: [creditedNothing(DEBT_ON_CLASS_IN_A)],
       },
@@ -912,6 +945,9 @@ describe("answerFindings, forfeit", () => {
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
+        debtFindingCounts: createFindingCounts({
+          findings: [{ check: "authored-class-or-this#class-syntax", file: FILE_A }],
+        }),
         findings: [NO_CLASS_IN_A],
         forfeited: [DEBT_ON_CLASS_IN_A],
       },
@@ -936,6 +972,9 @@ describe("answerFindings, forfeit", () => {
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
+        debtFindingCounts: createFindingCounts({
+          findings: [{ check: "authored-class-or-this#class-syntax", file: FILE_A }],
+        }),
         answered: [{ finding: NO_CLASS_IN_A, by: [DEBT_ON_CLASS_IN_A] }],
       },
     });
@@ -992,6 +1031,7 @@ describe("answerFindings, forfeit", () => {
           ...NOTHING_ANSWERED,
           unmeasured,
           answered: [{ finding: NO_CLASS_IN_A, by: [DEBT_ON_CLASS_IN_A] }],
+          debtFindingCounts: createFindingCounts({ findings: [NO_CLASS_IN_A] }),
         },
       });
     },
@@ -1017,6 +1057,9 @@ describe("answerFindings, a record naming one check", () => {
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
+        debtFindingCounts: createFindingCounts({
+          findings: [{ check: "authored-class-or-this#this-keyword", file: FILE_A }],
+        }),
         answered: [
           { finding: NO_CLASS_IN_A, by: [LOCATED_CLASS_SYNTAX_IN_A] },
           { finding: NO_THIS_IN_A, by: [DEBT_ON_CLASS_IN_A] },
@@ -1043,6 +1086,9 @@ describe("answerFindings, a record naming one check", () => {
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
+        debtFindingCounts: createFindingCounts({
+          findings: [{ check: "authored-class-or-this#class-syntax", file: FILE_A }],
+        }),
         findings: [NO_CLASS_IN_A_BY_ESLINT],
         stale: [creditedNothing(LOCATED_CLASS_SYNTAX_IN_A), creditedNothing(DEBT_ON_CLASS_IN_A)],
       },
@@ -1144,6 +1190,9 @@ describe("answerFindings, paid debt", () => {
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
+        debtFindingCounts: createFindingCounts({
+          findings: [{ check: "loop-keyword#for-of", file: FILE_A }],
+        }),
         findings: [FOR_OF_IN_A],
         stale: [creditedNothing(DEBT_ON_CLASS_IN_A), creditedNothing(LOCATED_CLASS_IN_A)],
       },
@@ -1168,6 +1217,9 @@ describe("answerFindings, paid debt", () => {
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
+        debtFindingCounts: createFindingCounts({
+          findings: [{ check: "authored-class-or-this#class-syntax", file: FILE_A }],
+        }),
         answered: [{ finding: NO_CLASS_IN_A, by: [DEBT_ON_CLASS_IN_A] }],
         stale: [creditedNothing(LOCATED_UNKNOWN_CHECK_IN_A)],
       },
@@ -1218,6 +1270,9 @@ describe("answerFindings, paid debt", () => {
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
+        debtFindingCounts: createFindingCounts({
+          findings: [{ check: "authored-class-or-this#class-syntax", file: FILE_A }],
+        }),
         answered: [{ finding: NO_CLASS_IN_A, by: [CARRIED_CLASS_IN_A, DEBT_ON_CLASS_IN_A] }],
         unjudged: [{ placed: CARRIED_CLASS_IN_A, cause: "base-not-measured" }],
       },
@@ -1452,6 +1507,12 @@ describe("answerFindings, paid debt", () => {
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
+        debtFindingCounts: createFindingCounts({
+          findings: [
+            { check: "outside-import-past-a-boundary#import-or-require", file: IDS_ADAPTER },
+            { check: "outside-import-past-a-boundary#import-or-require", file: IDS_ADAPTER },
+          ],
+        }),
         answered: [
           { finding: UUID_IMPORT_IN_IDS, by: [uuidLocationInIds] },
           { finding: lodashInIds, by: [DEBT_ON_IMPORTS_IN_IDS] },
@@ -2016,6 +2077,9 @@ describe("answerFindings, a finding or exception that names its check", () => {
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
+        debtFindingCounts: createFindingCounts({
+          findings: [{ check: "authored-class-or-this#class-keyword", file: FILE_A }],
+        }),
         findings: [MISNAMED_FINDING_IN_A],
         stale: [creditedNothing(LOCATED_CLASS_IN_A)],
       },
@@ -2041,6 +2105,9 @@ describe("answerFindings, a finding or exception that names its check", () => {
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
+        debtFindingCounts: createFindingCounts({
+          findings: [{ check: "authored-class-or-this#class-heritage", file: FILE_A }],
+        }),
         findings: [heritageByEslint],
         stale: [creditedNothing(LOCATED_CLASS_HERITAGE_IN_A)],
       },
@@ -2458,6 +2525,55 @@ it("retains touched debt and totals each check across the changed files when a f
   });
 });
 
+it("holds a head debt count to what it answers when an outside-party location held only at head answers one of its three findings, with the check's total held at landing", () => {
+  const debt: Debt = {
+    kind: "debt",
+    symptom: OUTSIDE_IMPORT,
+    reach: { reaches: "one-check", check: IMPORT_OR_REQUIRE },
+    file: IDS_ADAPTER,
+    holding: { held: "stated" },
+    findings: 2,
+  };
+  const head: PlacedRecord = { place: { file: DEBT_FILE, index: 0 }, record: debt };
+  const landed: PlacedRecord = { ...head, record: { ...debt, findings: 3 } };
+  const pair = { check: UUID_IMPORT_IN_IDS.check, file: IDS_ADAPTER };
+
+  const answering = answerCountedFindings({
+    catalogue: CATALOGUE,
+    content: {
+      ...createCheckEngines({ catalogues: [CATALOGUE] }),
+      symptoms: new Map([["outside-import-past-a-boundary", { recipes: [] }]]),
+    },
+    records: [head, LOCATED_UUID_IN_IDS],
+    findings: [
+      importing({ finding: UUID_IMPORT_IN_IDS, specifier: "uuid" }),
+      importing({ finding: UUID_IMPORT_IN_IDS, specifier: "node:fs" }),
+      importing({ finding: UUID_IMPORT_IN_IDS, specifier: "node:path" }),
+    ],
+    touched: { measured: "pinned-ancestor", paths: new Set([IDS_ADAPTER]), landingRevision: "abc" },
+    runs: [],
+    measurements: { runs: [], tracked: TRACKED, excluded: [] },
+    readComparison: () => ({
+      base: { measured: "yes", placements: [landed] },
+      ruleSets: [TOOL_RULE_SET],
+      coverage: { kind: "scoped", pairs: [pair], inapplicable: [] },
+      measured: [pair],
+      exceptions: [],
+      projection: "current",
+      changed: new Set([IDS_ADAPTER]),
+      renamed: new Map(),
+    }),
+  });
+
+  expect(answering).toMatchObject({
+    outcome: "ok",
+    value: {
+      checkTotals: [{ check: pair.check, landing: 3, observed: 3, files: [IDS_ADAPTER] }],
+      debtComparison: { revision: "abc", issues: [] },
+    },
+  });
+});
+
 it("keeps findings reached only by a proposed broader outside-party location in the debt count", () => {
   const fs = { ...UUID_IMPORT_IN_IDS, importSpecifier: "node:fs" };
   const path = { ...UUID_IMPORT_IN_IDS, importSpecifier: "node:path" };
@@ -2539,4 +2655,454 @@ it.each([
   });
 
   expect(compared).toEqual({ outcome: "ok", value: [NO_CLASS_IN_A] });
+});
+
+describe("answerFindings, debt counts", () => {
+  const content = {
+    ...createCheckEngines({ catalogues: [MIXED_ENGINES] }),
+    symptoms: new Map([
+      ["authored-class-or-this", { recipes: [] }],
+      ["loop-keyword", { recipes: [] }],
+      ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
+    ]),
+  };
+
+  it("lists under stale a debt record whose count is above the findings it answers, with both counts, once every check it reaches was measured at its file", () => {
+    const debt: StatedDebt = {
+      kind: "debt",
+      symptom: AUTHORED_CLASS,
+      reach: { reaches: "one-check", check: CLASS_SYNTAX },
+      file: FILE_A,
+      findings: 3,
+      holding: { held: "stated" },
+    };
+    const counted: PlacedRecord = { place: { file: DEBT_FILE, index: 0 }, record: debt };
+
+    const answering = answerFindings({
+      catalogue: MIXED_ENGINES,
+      content,
+      records: [counted],
+      findings: [unreported(NO_CLASS_IN_A)],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: { runs: [walkerMeasured({ file: FILE_A })], tracked: TRACKED, excluded: [] },
+    });
+
+    expect(answering).toEqual({
+      outcome: "ok",
+      value: {
+        ...NOTHING_ANSWERED,
+        debtFindingCounts: createFindingCounts({
+          findings: [{ check: "authored-class-or-this#class-syntax", file: FILE_A }],
+        }),
+        answered: [{ finding: NO_CLASS_IN_A, by: [counted] }],
+        stale: [{ reason: "over-counted", place: counted.place, debt, recorded: 3, answered: 1 }],
+        debtCounts: [{ place: counted.place, debt, answered: 1 }],
+      },
+    });
+  });
+
+  it("judges the same over-count when the run compares counts against the landing", () => {
+    const debt: StatedDebt = {
+      kind: "debt",
+      symptom: AUTHORED_CLASS,
+      reach: { reaches: "one-check", check: CLASS_SYNTAX },
+      file: FILE_A,
+      findings: 2,
+      holding: { held: "stated" },
+    };
+    const counted: PlacedRecord = { place: { file: DEBT_FILE, index: 0 }, record: debt };
+
+    const answering = answerCountedFindings({
+      catalogue: MIXED_ENGINES,
+      content,
+      records: [counted],
+      findings: [],
+      touched: NOTHING_TOUCHED,
+      runs: [inlineRun({ nativeExceptions: [DISABLE_IN_A] })],
+      measurements: { runs: [walkerMeasured({ file: FILE_A })], tracked: TRACKED, excluded: [] },
+      readComparison: () => ({
+        base: { measured: "no", base: { state: "not-given" } },
+        ruleSets: [],
+        coverage: { kind: "scoped", pairs: [], inapplicable: [] },
+        measured: [],
+        exceptions: [],
+        projection: "current",
+        changed: new Set(),
+        renamed: new Map(),
+      }),
+    });
+
+    expect(answering).toEqual({
+      outcome: "ok",
+      value: {
+        ...NOTHING_ANSWERED,
+        judged: "counted-debt",
+        checkTotals: [],
+        held: [{ exception: { ...DISABLE_IN_A, mechanism: AUDIT }, by: [counted] }],
+        stale: [{ reason: "over-counted", place: counted.place, debt, recorded: 2, answered: 0 }],
+        debtCounts: [{ place: counted.place, debt, answered: 0 }],
+        debtComparison: { revision: undefined, issues: [{ kind: "base-unavailable" }] },
+      },
+    });
+  });
+
+  it("counts every finding a debt answers beside a carried authorised location, so a count of all of them is not over-counted", () => {
+    const debt: StatedDebt = {
+      kind: "debt",
+      symptom: AUTHORED_CLASS,
+      reach: { reaches: "one-check", check: CLASS_SYNTAX },
+      file: FILE_A,
+      findings: 2,
+      holding: { held: "stated" },
+    };
+    const counted: PlacedRecord = { place: { file: DEBT_FILE, index: 0 }, record: debt };
+    const secondClass: CheckFinding = { ...NO_CLASS_IN_A, anchor: { line: 12, column: 1 } };
+
+    const answering = answerFindings({
+      catalogue: MIXED_ENGINES,
+      content,
+      records: [CARRIED_CLASS_IN_A, counted],
+      findings: [unreported(NO_CLASS_IN_A), unreported(secondClass)],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: { runs: [walkerMeasured({ file: FILE_A })], tracked: TRACKED, excluded: [] },
+    });
+
+    expect(answering).toEqual({
+      outcome: "ok",
+      value: {
+        ...NOTHING_ANSWERED,
+        unjudged: [{ placed: CARRIED_CLASS_IN_A, cause: "base-not-measured" }],
+        debtFindingCounts: createFindingCounts({
+          findings: [
+            { check: "authored-class-or-this#class-syntax", file: FILE_A },
+            { check: "authored-class-or-this#class-syntax", file: FILE_A },
+          ],
+        }),
+        answered: [
+          { finding: NO_CLASS_IN_A, by: [CARRIED_CLASS_IN_A, counted] },
+          { finding: secondClass, by: [CARRIED_CLASS_IN_A, counted] },
+        ],
+        debtCounts: [{ place: counted.place, debt, answered: 2 }],
+      },
+    });
+  });
+
+  it("counts a debt that only a native exception other than an inline disable holds as answering no finding", () => {
+    const debt: StatedDebt = {
+      kind: "debt",
+      symptom: AUTHORED_CLASS,
+      reach: { reaches: "one-check", check: CLASS_SYNTAX },
+      file: FILE_A,
+      holding: { held: "stated" },
+    };
+    const uncounted: PlacedRecord = { place: { file: DEBT_FILE, index: 0 }, record: debt };
+
+    const answering = answerFindings({
+      catalogue: MIXED_ENGINES,
+      content,
+      records: [uncounted],
+      findings: [],
+      touched: NOTHING_TOUCHED,
+      runs: [
+        {
+          mechanism: AUDIT,
+          nativeExceptions: [
+            {
+              ruleSet: "hone",
+              kind: "suppression-entry",
+              check: "authored-class-or-this#class-syntax",
+              file: FILE_A,
+              location: repoPathOf("eslint-suppressions.json"),
+            },
+          ],
+          coverableKinds: ["suppression-entry"],
+          nestedConfigurations: [],
+          unprojectedFolders: [],
+        },
+      ],
+      measurements: { runs: [walkerMeasured({ file: FILE_A })], tracked: TRACKED, excluded: [] },
+    });
+
+    expect(answering).toEqual({
+      outcome: "ok",
+      value: {
+        ...NOTHING_ANSWERED,
+        debtCounts: [{ place: uncounted.place, debt, answered: 0 }],
+      },
+    });
+  });
+
+  it("judges no count on a debt whose reached checks were not all measured at its file, so a whole-symptom debt is not over-counted by the checks that ran", () => {
+    const debt: StatedDebt = { ...CLASS_DEBT_IN_A, holding: { held: "stated" }, findings: 3 };
+    const counted: PlacedRecord = { place: { file: DEBT_FILE, index: 0 }, record: debt };
+
+    const answering = answerFindings({
+      catalogue: MIXED_ENGINES,
+      content,
+      records: [counted],
+      findings: [unreported(NO_CLASS_IN_A)],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: {
+        runs: [walkerMeasured({ file: FILE_A }), ESLINT_SELECTED_MEASURING_NOTHING],
+        tracked: TRACKED,
+        excluded: [],
+      },
+    });
+
+    expect(answering).toEqual({
+      outcome: "ok",
+      value: {
+        ...NOTHING_ANSWERED,
+        debtFindingCounts: createFindingCounts({
+          findings: [{ check: "authored-class-or-this#class-syntax", file: FILE_A }],
+        }),
+        answered: [{ finding: NO_CLASS_IN_A, by: [counted] }],
+      },
+    });
+  });
+
+  it("judges no count on a forfeited debt", () => {
+    const debt: StatedDebt = {
+      kind: "debt",
+      symptom: AUTHORED_CLASS,
+      reach: { reaches: "one-check", check: CLASS_SYNTAX },
+      file: FILE_A,
+      findings: 3,
+      holding: { held: "stated" },
+    };
+    const counted: PlacedRecord = { place: { file: DEBT_FILE, index: 0 }, record: debt };
+
+    const answering = answerFindings({
+      catalogue: MIXED_ENGINES,
+      content,
+      records: [counted],
+      findings: [],
+      touched: FILE_A_TOUCHED,
+      runs: [],
+      measurements: { runs: [walkerMeasured({ file: FILE_A })], tracked: TRACKED, excluded: [] },
+    });
+
+    expect(answering).toEqual({
+      outcome: "ok",
+      value: { ...NOTHING_ANSWERED, forfeited: [counted] },
+    });
+  });
+
+  it("judges no count on debt carried from version 1", () => {
+    const counted: PlacedRecord = {
+      place: { file: DEBT_FILE, index: 0 },
+      record: {
+        kind: "debt",
+        symptom: AUTHORED_CLASS,
+        reach: { reaches: "one-check", check: CLASS_SYNTAX },
+        file: FILE_A,
+        findings: 3,
+        holding: { held: "carried", entry: {}, lacks: [], standing: { judgement: "established" } },
+      },
+    };
+
+    const answering = answerFindings({
+      catalogue: MIXED_ENGINES,
+      content,
+      records: [counted],
+      findings: [unreported(NO_CLASS_IN_A)],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: { runs: [walkerMeasured({ file: FILE_A })], tracked: TRACKED, excluded: [] },
+    });
+
+    expect(answering).toEqual({
+      outcome: "ok",
+      value: {
+        ...NOTHING_ANSWERED,
+        debtFindingCounts: createFindingCounts({
+          findings: [{ check: "authored-class-or-this#class-syntax", file: FILE_A }],
+        }),
+        answered: [{ finding: NO_CLASS_IN_A, by: [counted] }],
+      },
+    });
+  });
+});
+
+describe("answerCountedFindings, a count just written", () => {
+  it("finds a debt counted with every finding beside a carried authorised location neither over-counted nor increased, with nothing changed", () => {
+    const debt: StatedDebt = {
+      kind: "debt",
+      symptom: AUTHORED_CLASS,
+      reach: { reaches: "one-check", check: CLASS_SYNTAX },
+      file: FILE_A,
+      findings: 2,
+      holding: { held: "stated" },
+    };
+    const counted: PlacedRecord = { place: { file: DEBT_FILE, index: 0 }, record: debt };
+    const secondClass: CheckFinding = { ...NO_CLASS_IN_A, anchor: { line: 12, column: 1 } };
+    const pair: CheckMeasurement = { check: "authored-class-or-this#class-syntax", file: FILE_A };
+
+    const answering = answerCountedFindings({
+      catalogue: MIXED_ENGINES,
+      content: {
+        ...createCheckEngines({ catalogues: [MIXED_ENGINES] }),
+        symptoms: new Map([
+          ["authored-class-or-this", { recipes: [] }],
+          ["loop-keyword", { recipes: [] }],
+          ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
+        ]),
+      },
+      records: [CARRIED_CLASS_IN_A, counted],
+      findings: [unreported(NO_CLASS_IN_A), unreported(secondClass)],
+      touched: { measured: "pinned-ancestor", paths: new Set([FILE_A]), landingRevision: "abc" },
+      runs: [],
+      measurements: { runs: [walkerMeasured({ file: FILE_A })], tracked: TRACKED, excluded: [] },
+      readComparison: () => ({
+        base: { measured: "yes", placements: [CARRIED_CLASS_IN_A, counted] },
+        ruleSets: [TOOL_RULE_SET],
+        coverage: { kind: "scoped", pairs: [pair], inapplicable: [] },
+        measured: [pair],
+        exceptions: [],
+        projection: "current",
+        changed: new Set(),
+        renamed: new Map(),
+      }),
+    });
+
+    expect(answering).toEqual({
+      outcome: "ok",
+      value: {
+        ...NOTHING_ANSWERED,
+        unjudged: [{ placed: CARRIED_CLASS_IN_A, cause: "base-not-measured" }],
+        debtFindingCounts: createFindingCounts({
+          findings: [
+            { check: "authored-class-or-this#class-syntax", file: FILE_A },
+            { check: "authored-class-or-this#class-syntax", file: FILE_A },
+          ],
+        }),
+        judged: "counted-debt",
+        checkTotals: [],
+        answered: [
+          { finding: NO_CLASS_IN_A, by: [CARRIED_CLASS_IN_A, counted] },
+          { finding: secondClass, by: [CARRIED_CLASS_IN_A, counted] },
+        ],
+        debtCounts: [{ place: counted.place, debt, answered: 2 }],
+        debtComparison: { revision: "abc", issues: [] },
+      },
+    });
+  });
+
+  it("observes for the comparison the same count it answers for a debt recorded below it, with nothing changed", () => {
+    const debt: StatedDebt = {
+      kind: "debt",
+      symptom: AUTHORED_CLASS,
+      reach: { reaches: "one-check", check: CLASS_SYNTAX },
+      file: FILE_A,
+      findings: 1,
+      holding: { held: "stated" },
+    };
+    const counted: PlacedRecord = { place: { file: DEBT_FILE, index: 0 }, record: debt };
+    const secondClass: CheckFinding = { ...NO_CLASS_IN_A, anchor: { line: 12, column: 1 } };
+    const pair: CheckMeasurement = { check: "authored-class-or-this#class-syntax", file: FILE_A };
+
+    const answering = answerCountedFindings({
+      catalogue: MIXED_ENGINES,
+      content: {
+        ...createCheckEngines({ catalogues: [MIXED_ENGINES] }),
+        symptoms: new Map([
+          ["authored-class-or-this", { recipes: [] }],
+          ["loop-keyword", { recipes: [] }],
+          ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
+        ]),
+      },
+      records: [counted],
+      findings: [unreported(NO_CLASS_IN_A), unreported(secondClass)],
+      touched: { measured: "pinned-ancestor", paths: new Set([FILE_A]), landingRevision: "abc" },
+      runs: [],
+      measurements: { runs: [walkerMeasured({ file: FILE_A })], tracked: TRACKED, excluded: [] },
+      readComparison: () => ({
+        base: { measured: "yes", placements: [counted] },
+        ruleSets: [TOOL_RULE_SET],
+        coverage: { kind: "scoped", pairs: [pair], inapplicable: [] },
+        measured: [pair],
+        exceptions: [],
+        projection: "current",
+        changed: new Set([FILE_A]),
+        renamed: new Map(),
+      }),
+    });
+
+    expect(answering).toEqual({
+      outcome: "ok",
+      value: {
+        ...NOTHING_ANSWERED,
+        debtFindingCounts: createFindingCounts({ findings: [pair, pair] }),
+        judged: "counted-debt",
+        answered: [
+          { finding: NO_CLASS_IN_A, by: [counted] },
+          { finding: secondClass, by: [counted] },
+        ],
+        debtCounts: [{ place: counted.place, debt, answered: 2 }],
+        checkTotals: [{ check: pair.check, landing: 1, observed: 2, files: [FILE_A] }],
+        debtComparison: {
+          revision: "abc",
+          issues: [
+            { kind: "increased", check: pair.check, files: [FILE_A], ceiling: 1, observed: 2 },
+          ],
+        },
+      },
+    });
+  });
+
+  it("holds a head debt count to the count it answers at head, which a location added at head pays, not to the landing-filtered count", () => {
+    const debt: StatedDebt = {
+      kind: "debt",
+      symptom: AUTHORED_CLASS,
+      reach: { reaches: "one-check", check: CLASS_SYNTAX },
+      file: FILE_A,
+      findings: 0,
+      holding: { held: "stated" },
+    };
+    const counted: PlacedRecord = { place: { file: DEBT_FILE, index: 0 }, record: debt };
+    const landed: PlacedRecord = { ...counted, record: { ...debt, findings: 2 } };
+    const secondClass: CheckFinding = { ...NO_CLASS_IN_A, anchor: { line: 12, column: 1 } };
+    const pair: CheckMeasurement = { check: "authored-class-or-this#class-syntax", file: FILE_A };
+
+    const answering = answerCountedFindings({
+      catalogue: MIXED_ENGINES,
+      content: {
+        ...createCheckEngines({ catalogues: [MIXED_ENGINES] }),
+        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+      },
+      records: [counted, LOCATED_CLASS_IN_A],
+      findings: [unreported(NO_CLASS_IN_A), unreported(secondClass)],
+      touched: { measured: "pinned-ancestor", paths: new Set(), landingRevision: "abc" },
+      runs: [],
+      measurements: { runs: [walkerMeasured({ file: FILE_A })], tracked: TRACKED, excluded: [] },
+      readComparison: () => ({
+        base: { measured: "yes", placements: [landed] },
+        ruleSets: [TOOL_RULE_SET],
+        coverage: { kind: "scoped", pairs: [pair], inapplicable: [] },
+        measured: [pair],
+        exceptions: [],
+        projection: "current",
+        changed: new Set(),
+        renamed: new Map(),
+      }),
+    });
+
+    expect(answering).toEqual({
+      outcome: "ok",
+      value: {
+        ...NOTHING_ANSWERED,
+        judged: "counted-debt",
+        answered: [
+          { finding: NO_CLASS_IN_A, by: [LOCATED_CLASS_IN_A] },
+          { finding: secondClass, by: [LOCATED_CLASS_IN_A] },
+        ],
+        paid: [{ debt: counted, answeredBy: [LOCATED_CLASS_IN_A] }],
+        checkTotals: [],
+        debtComparison: { revision: "abc", issues: [] },
+      },
+    });
+  });
 });

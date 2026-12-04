@@ -21,6 +21,7 @@ import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
 import { clauseIdOf } from "../../rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../rule-set/discipline-id-of.ts";
 import { ruleSetNameOf } from "../../rule-set/rule-set-name-of.ts";
+import { createFindingCounts } from "../answering/finding-counts.ts";
 import { debtSitesOf, siteAddressText } from "./debt-sites.ts";
 
 const AUDIT = "walker" as const;
@@ -339,6 +340,7 @@ describe("the findings no debt can be written for", () => {
         engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
         findings: [UNCATALOGUED_FINDING, CLOCK_FINDING],
         runs: [WALKER_RUN, ESLINT_RUN],
+        counts: createFindingCounts({ findings: [UNCATALOGUED_FINDING, CLOCK_FINDING] }),
       }).unrecordable,
     ).toEqual([
       { address: "unknown-symptom#nowhere", file: ORDER_FILE, because: { kind: "no-check" } },
@@ -351,6 +353,9 @@ describe("the findings no debt can be written for", () => {
         engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
         findings: [{ ...CAST_FINDING, check: "claimed-type#no-such-check" }],
         runs: [WALKER_RUN, ESLINT_RUN],
+        counts: createFindingCounts({
+          findings: [{ ...CAST_FINDING, check: "claimed-type#no-such-check" }],
+        }),
       }).unrecordable,
     ).toEqual([
       { address: "claimed-type#no-such-check", file: WEBHOOK_FILE, because: { kind: "no-check" } },
@@ -365,6 +370,7 @@ describe("the findings no debt can be written for", () => {
           { ...CLOCK_FINDING, mechanism: ESLINT, check: "date-used-directly#clock-sources" },
         ],
         runs: [WALKER_RUN, ESLINT_RUN],
+        counts: createFindingCounts({ findings: [CLOCK_FINDING] }),
       }).unrecordable,
     ).toEqual([
       {
@@ -384,6 +390,12 @@ describe("the findings no debt can be written for", () => {
           { ...UNCATALOGUED_FINDING, anchor: { line: 9, column: 1 } },
         ],
         runs: [WALKER_RUN, ESLINT_RUN],
+        counts: createFindingCounts({
+          findings: [
+            UNCATALOGUED_FINDING,
+            { ...UNCATALOGUED_FINDING, anchor: { line: 9, column: 1 } },
+          ],
+        }),
       }).unrecordable,
     ).toEqual([
       { address: "unknown-symptom#nowhere", file: ORDER_FILE, because: { kind: "no-check" } },
@@ -398,6 +410,7 @@ describe("the debt a run's unanswered findings call for", () => {
         engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
         findings: [CLOCK_FINDING],
         runs: [ESLINT_RUN],
+        counts: createFindingCounts({ findings: [CLOCK_FINDING] }),
       }),
     ).toEqual({
       recordable: [],
@@ -417,6 +430,7 @@ describe("the debt a run's unanswered findings call for", () => {
         engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
         findings: [CLOCK_FINDING],
         runs: [WALKER_RUN],
+        counts: createFindingCounts({ findings: [CLOCK_FINDING] }),
       }).recordable,
     ).toEqual([
       {
@@ -439,6 +453,7 @@ describe("the debt a run's unanswered findings call for", () => {
         }),
         findings: [{ ...CLOCK_FINDING, ruleSet: acme }],
         runs: [WALKER_RUN],
+        counts: createFindingCounts({ findings: [CLOCK_FINDING] }),
       }).recordable,
     ).toEqual([
       {
@@ -466,6 +481,7 @@ describe("the debt a run's unanswered findings call for", () => {
           unprojectedFolders: [unprojected],
         },
       ],
+      counts: createFindingCounts({ findings: [CAST_FINDING, CLOCK_FINDING] }),
     });
     expect(sites.recordable).toEqual([
       {
@@ -502,6 +518,9 @@ describe("the debt a run's unanswered findings call for", () => {
         engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
         findings: [{ ...CLOCK_FINDING, check: "date-used-directly#clock-sources" }],
         runs: [WALKER_RUN, ESLINT_RUN],
+        counts: createFindingCounts({
+          findings: [{ ...CLOCK_FINDING, check: "date-used-directly#clock-sources" }],
+        }),
       }).recordable,
     ).toEqual([
       {
@@ -520,6 +539,7 @@ describe("the debt a run's unanswered findings call for", () => {
         engines: createCheckEngines({ catalogues: [{ checks: [] }] }),
         findings: [CLOCK_FINDING],
         runs: [WALKER_RUN, ESLINT_RUN],
+        counts: createFindingCounts({ findings: [CLOCK_FINDING] }),
       }).recordable,
     ).toEqual([]);
   });
@@ -534,6 +554,13 @@ describe("the debt a run's unanswered findings call for", () => {
           CAST_FINDING,
           { ...CLOCK_FINDING, anchor: { line: 20, column: 4 } },
         ],
+        counts: createFindingCounts({
+          findings: [
+            CLOCK_FINDING,
+            CAST_FINDING,
+            { ...CLOCK_FINDING, anchor: { line: 20, column: 4 } },
+          ],
+        }),
       }).recordable,
     ).toEqual([
       {
@@ -553,6 +580,32 @@ describe("the debt a run's unanswered findings call for", () => {
     ]);
   });
 
+  it("counts a site by the findings debt there would answer, among them findings another record answers beside debt", () => {
+    const findings: readonly CheckFinding[] = [CLOCK_FINDING];
+    const answeredBesideDebt: CheckFinding = { ...CLOCK_FINDING, anchor: { line: 30, column: 2 } };
+    const counts = createFindingCounts({ findings: [CLOCK_FINDING, answeredBesideDebt] });
+
+    const sites = debtSitesOf({
+      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+      findings,
+      runs: [WALKER_RUN],
+      counts,
+    });
+
+    expect(sites).toEqual({
+      recordable: [
+        {
+          ruleSet: TOOL_RULE_SET,
+          address: "date-used-directly#clock-sources",
+          file: ORDER_FILE,
+          origin: "finding",
+          findings: 2,
+        },
+      ],
+      unrecordable: [],
+    });
+  });
+
   it("skips findings whose checks are unregistered", () => {
     expect(
       debtSitesOf({
@@ -562,6 +615,12 @@ describe("the debt a run's unanswered findings call for", () => {
           UNCATALOGUED_FINDING,
           { ...CLOCK_FINDING, check: "branch-in-a-test#unregistered" },
         ],
+        counts: createFindingCounts({
+          findings: [
+            UNCATALOGUED_FINDING,
+            { ...CLOCK_FINDING, check: "branch-in-a-test#unregistered" },
+          ],
+        }),
       }).recordable,
     ).toEqual([]);
   });

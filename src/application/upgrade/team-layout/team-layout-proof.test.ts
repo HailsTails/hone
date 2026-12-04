@@ -32,6 +32,7 @@ const CARRIED: ProofCarriedOver = {
     recordedDebt: [],
     prunedDebt: [],
     prunedRecords: [],
+    recountedDebt: [],
     projected: [],
   },
 };
