@@ -1078,12 +1078,13 @@ describe("CD3 edition 2 over a tsconfig.json that compiles no files", () => {
 
 describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
   it("finds a weakened option in a referenced config, naming the root that reached it", () => {
+    assert(loadedParsePort.outcome === "ok");
+    const { syntaxApi } = loadedParsePort.value;
     const readReferences = vi
       .fn<CompilerOptionsResolution["readReferences"]>()
       .mockReturnValueOnce([{ kind: "repository", file: repoPathOf("tsconfig.app.json") }])
       .mockReturnValueOnce([]);
     const resolve = vi.fn<CompilerOptionsResolution["resolve"]>();
-    assert(loadedParsePort.outcome === "ok");
     const prepared = createCompilerOverridesCheck({
       jsonc: createDefaultJsoncParsePort({ trailingCommas: "refused" }),
       resolutionOf: vi
@@ -1097,7 +1098,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
         disk: EMPTY_DISK,
         testFiles: { suffixes: ["test", "spec"], folders: [] },
       },
-      syntaxApi: loadedParsePort.value.syntaxApi,
+      syntaxApi,
     });
     assert(prepared.outcome === "ok");
 
@@ -1127,6 +1128,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
 
   it("passes a referenced config whose base turns every option on", () => {
     assert(loadedParsePort.outcome === "ok");
+    const { syntaxApi } = loadedParsePort.value;
     const prepared = createCompilerOverridesCheck({
       jsonc: createDefaultJsoncParsePort({ trailingCommas: "refused" }),
       resolutionOf: vi.fn<CompilerOptionsResolutionOf>().mockReturnValue({
@@ -1146,7 +1148,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
         disk: EMPTY_DISK,
         testFiles: { suffixes: ["test", "spec"], folders: [] },
       },
-      syntaxApi: loadedParsePort.value.syntaxApi,
+      syntaxApi,
     });
     assert(prepared.outcome === "ok");
 
@@ -1158,8 +1160,9 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
     expect(judged).toEqual({ outcome: "ok", value: { kind: "complete", hits: [] } });
   });
 
-  it("flags each selected option as unknown on a config whose reference is missing or closes a cycle", () => {
+  it("flags each selected option as unknown on a config whose reference is missing", () => {
     assert(loadedParsePort.outcome === "ok");
+    const { syntaxApi } = loadedParsePort.value;
     const prepared = createCompilerOverridesCheck({
       jsonc: createDefaultJsoncParsePort({ trailingCommas: "refused" }),
       resolutionOf: vi.fn<CompilerOptionsResolutionOf>().mockReturnValue({
@@ -1168,11 +1171,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
           .mockReturnValue({ kind: "compiles-nothing" }),
         readReferences: vi
           .fn<CompilerOptionsResolution["readReferences"]>()
-          .mockReturnValueOnce([
-            { kind: "missing", path: "tsconfig.node.json" },
-            { kind: "repository", file: repoPathOf("tsconfig.app.json") },
-          ])
-          .mockReturnValueOnce([{ kind: "repository", file: repoPathOf("tsconfig.json") }]),
+          .mockReturnValueOnce([{ kind: "missing", path: "tsconfig.node.json" }]),
       }),
     }).prepare({
       bindings: [
@@ -1180,12 +1179,64 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
         { ...UNCHECKED_CLAUSE, edition: editionOf("3") },
       ],
       repository: {
+        files: [repoPathOf("tsconfig.json")],
+        exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: { suffixes: ["test", "spec"], folders: [] },
+      },
+      syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+
+    const root = prepared.value.prepareFile({
+      file: repoPathOf("tsconfig.json"),
+      readText: () => ({ outcome: "ok", value: '{ "files": [] }' }),
+    });
+
+    expect(root).toEqual({
+      outcome: "ok",
+      value: {
+        kind: "complete",
+        hits: [
+          {
+            check: STRICT,
+            anchor: { line: 1, column: 0 },
+            snippet: "compilerOptions.strict unknown: reference tsconfig.node.json is missing",
+          },
+          {
+            check: UNCHECKED,
+            anchor: { line: 1, column: 0 },
+            snippet:
+              "compilerOptions.noUncheckedIndexedAccess unknown: reference tsconfig.node.json is missing",
+          },
+        ],
+      },
+    });
+  });
+
+  it("flags a selected option as unknown on the config whose reference closes a cycle", () => {
+    assert(loadedParsePort.outcome === "ok");
+    const { syntaxApi } = loadedParsePort.value;
+    const prepared = createCompilerOverridesCheck({
+      jsonc: createDefaultJsoncParsePort({ trailingCommas: "refused" }),
+      resolutionOf: vi.fn<CompilerOptionsResolutionOf>().mockReturnValue({
+        resolve: vi
+          .fn<CompilerOptionsResolution["resolve"]>()
+          .mockReturnValue({ kind: "compiles-nothing" }),
+        readReferences: vi
+          .fn<CompilerOptionsResolution["readReferences"]>()
+          .mockReturnValueOnce([{ kind: "repository", file: repoPathOf("tsconfig.app.json") }])
+          .mockReturnValueOnce([{ kind: "repository", file: repoPathOf("tsconfig.json") }]),
+      }),
+    }).prepare({
+      bindings: [{ ...STRICT_CLAUSE, edition: editionOf("3") }],
+      repository: {
         files: [repoPathOf("tsconfig.json"), repoPathOf("tsconfig.app.json")],
         exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: { suffixes: ["test", "spec"], folders: [] },
       },
-      syntaxApi: loadedParsePort.value.syntaxApi,
+      syntaxApi,
     });
     assert(prepared.outcome === "ok");
 
@@ -1199,25 +1250,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
     });
 
     expect({ root, referenced }).toEqual({
-      root: {
-        outcome: "ok",
-        value: {
-          kind: "complete",
-          hits: [
-            {
-              check: STRICT,
-              anchor: { line: 1, column: 0 },
-              snippet: "compilerOptions.strict unknown: reference tsconfig.node.json is missing",
-            },
-            {
-              check: UNCHECKED,
-              anchor: { line: 1, column: 0 },
-              snippet:
-                "compilerOptions.noUncheckedIndexedAccess unknown: reference tsconfig.node.json is missing",
-            },
-          ],
-        },
-      },
+      root: { outcome: "ok", value: { kind: "complete", hits: [] } },
       referenced: {
         outcome: "ok",
         value: {
@@ -1229,12 +1262,6 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
               snippet:
                 "compilerOptions.strict unknown: reference tsconfig.json forms a cycle: tsconfig.json, tsconfig.app.json, tsconfig.json",
             },
-            {
-              check: UNCHECKED,
-              anchor: { line: 1, column: 0 },
-              snippet:
-                "compilerOptions.noUncheckedIndexedAccess unknown: reference tsconfig.json forms a cycle: tsconfig.json, tsconfig.app.json, tsconfig.json",
-            },
           ],
         },
       },
@@ -1242,12 +1269,13 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
   });
 
   it("skips a referenced config outside the checked set, without judging it or following it", () => {
+    assert(loadedParsePort.outcome === "ok");
+    const { syntaxApi } = loadedParsePort.value;
     const readReferences = vi
       .fn<CompilerOptionsResolution["readReferences"]>()
       .mockReturnValueOnce([
         { kind: "repository", file: repoPathOf("excluded/tsconfig.app.json") },
       ]);
-    assert(loadedParsePort.outcome === "ok");
     const prepared = createCompilerOverridesCheck({
       jsonc: createDefaultJsoncParsePort({ trailingCommas: "refused" }),
       resolutionOf: vi.fn<CompilerOptionsResolutionOf>().mockReturnValue({
@@ -1264,7 +1292,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
         disk: EMPTY_DISK,
         testFiles: { suffixes: ["test", "spec"], folders: [] },
       },
-      syntaxApi: loadedParsePort.value.syntaxApi,
+      syntaxApi,
     });
     assert(prepared.outcome === "ok");
 
@@ -1285,8 +1313,9 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
   });
 
   it("reads no references and leaves a referenced config unjudged under edition 2", () => {
-    const readReferences = vi.fn<CompilerOptionsResolution["readReferences"]>();
     assert(loadedParsePort.outcome === "ok");
+    const { syntaxApi } = loadedParsePort.value;
+    const readReferences = vi.fn<CompilerOptionsResolution["readReferences"]>();
     const prepared = createCompilerOverridesCheck({
       jsonc: createDefaultJsoncParsePort({ trailingCommas: "refused" }),
       resolutionOf: vi.fn<CompilerOptionsResolutionOf>().mockReturnValue({
@@ -1301,7 +1330,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
         disk: EMPTY_DISK,
         testFiles: { suffixes: ["test", "spec"], folders: [] },
       },
-      syntaxApi: loadedParsePort.value.syntaxApi,
+      syntaxApi,
     });
     assert(prepared.outcome === "ok");
 
