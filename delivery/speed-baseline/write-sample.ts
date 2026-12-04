@@ -11,21 +11,21 @@ import type { TargetTreePort } from "./target-tree-port.ts";
 import type { TemporaryFolderPort } from "./temporary-folder-port.ts";
 import type { SideInstall } from "./write-side-install.ts";
 
-export type PreparedSample =
+export type WrittenSample =
   | { readonly kind: "unplaced"; readonly refusal: PreparationRefusal }
   | {
-      readonly kind: "unprepared";
+      readonly kind: "unwritten";
       readonly copy: AbsolutePath;
       readonly refusal: PreparationRefusal;
     }
   | {
-      readonly kind: "prepared";
+      readonly kind: "written";
       readonly copy: AbsolutePath;
       readonly temporaryFolder: AbsolutePath;
       readonly setUpMilliseconds: number;
     };
 
-type PreparePorts = {
+type WriteSamplePorts = {
   readonly copies: Pick<TargetCopyPort, "read" | "write">;
   readonly trees: Pick<TargetTreePort, "write">;
   readonly resolutions: PackageManifestPort;
@@ -34,7 +34,7 @@ type PreparePorts = {
 };
 
 const writeSampleContents = (request: {
-  readonly ports: PreparePorts;
+  readonly ports: WriteSamplePorts;
   readonly copy: AbsolutePath;
   readonly install: SideInstall;
   readonly tree: string;
@@ -57,13 +57,13 @@ const writeSampleContents = (request: {
 };
 
 export const writeSample = (request: {
-  readonly ports: PreparePorts;
+  readonly ports: WriteSamplePorts;
   readonly repo: AbsolutePath;
   readonly side: SpeedSide;
   readonly sampleIndex: number;
   readonly install: SideInstall;
   readonly tree: string;
-}): PreparedSample => {
+}): WrittenSample => {
   const { side } = request;
   const copy = request.ports.copies.read({
     repo: request.repo,
@@ -80,9 +80,9 @@ export const writeSample = (request: {
   const temporaryFolder = writeSampleContents({ ...request, copy: copy.value });
   const setUpMilliseconds = request.ports.clock.read() - started;
   return temporaryFolder.outcome === "failed"
-    ? { kind: "unprepared", copy: copy.value, refusal: { side, failure: temporaryFolder.error } }
+    ? { kind: "unwritten", copy: copy.value, refusal: { side, failure: temporaryFolder.error } }
     : {
-        kind: "prepared",
+        kind: "written",
         copy: copy.value,
         temporaryFolder: temporaryFolder.value,
         setUpMilliseconds,

@@ -17,7 +17,7 @@ export type CleanUpPhase = (
   request: SpeedSidesMade & { readonly repo: AbsolutePath },
 ) => readonly Leftover[];
 
-export type PrepareStages = {
+export type WriteSpeedSidesStages = {
   readonly readTargetTree: (request: { readonly repo: AbsolutePath }) => TargetTree;
   readonly writeTarballs: (request: {
     readonly revision: string;
@@ -32,19 +32,19 @@ export type PrepareStages = {
   readonly cleanUp: CleanUpPhase;
 };
 
-export type PreparedSides = {
+export type WrittenSpeedSides = {
   readonly installs: Readonly<Record<SpeedSide, SideInstall>>;
   readonly tree: string;
   readonly made: SpeedSidesMade;
 };
 
-export type SpeedSidesPreparation = {
-  readonly prepared: Result<PreparedSides, PreparationRefusal>;
+export type SpeedSidesWrite = {
+  readonly written: Result<WrittenSpeedSides, PreparationRefusal>;
   readonly leftovers: readonly Leftover[];
 };
 
-type PrepareRequest = {
-  readonly stages: PrepareStages;
+type WriteSpeedSidesRequest = {
+  readonly stages: WriteSpeedSidesStages;
   readonly repo: AbsolutePath;
   readonly mode: SpeedBaselineMode;
   readonly revision: string;
@@ -52,8 +52,8 @@ type PrepareRequest = {
 };
 
 const writePackedSides = (
-  request: PrepareRequest & { readonly tree: string },
-): SpeedSidesPreparation => {
+  request: WriteSpeedSidesRequest & { readonly tree: string },
+): SpeedSidesWrite => {
   const { stages, repo } = request;
   const written = stages.writeTarballs({
     revision: request.revision,
@@ -62,7 +62,7 @@ const writePackedSides = (
   });
   if (written.tarballs.outcome === "failed") {
     const leftovers = stages.cleanUp({ repo, installs: [], checkouts: written.checkouts });
-    return { prepared: { outcome: "failed", error: written.tarballs.error }, leftovers };
+    return { written: { outcome: "failed", error: written.tarballs.error }, leftovers };
   }
   const installed = stages.writeSideInstalls({
     repo,
@@ -72,11 +72,11 @@ const writePackedSides = (
   const made = { installs: installed.directories, checkouts: written.checkouts };
   return installed.installs.outcome === "failed"
     ? {
-        prepared: { outcome: "failed", error: installed.installs.error },
+        written: { outcome: "failed", error: installed.installs.error },
         leftovers: stages.cleanUp({ repo, ...made }),
       }
     : {
-        prepared: {
+        written: {
           outcome: "ok",
           value: { installs: installed.installs.value, tree: request.tree, made },
         },
@@ -84,11 +84,11 @@ const writePackedSides = (
       };
 };
 
-export const writeSpeedSides = (request: PrepareRequest): SpeedSidesPreparation => {
+export const writeSpeedSides = (request: WriteSpeedSidesRequest): SpeedSidesWrite => {
   const { stages, repo } = request;
   const target = stages.readTargetTree({ repo });
   if (target.tree.outcome === "failed") {
-    return { prepared: target.tree, leftovers: target.leftovers };
+    return { written: target.tree, leftovers: target.leftovers };
   }
   const installed = writePackedSides({ ...request, tree: target.tree.value });
   return { ...installed, leftovers: [...target.leftovers, ...installed.leftovers] };

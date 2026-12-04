@@ -25,7 +25,7 @@ describe("writeSample", () => {
       .fn<TemporaryFolderPort["write"]>()
       .mockReturnValue({ outcome: "ok", value: absoluteRootOf("/work/head/samples/2/.tmp") });
 
-    const prepared = writeSample({
+    const sample = writeSample({
       ports: {
         copies: {
           read: copiesRead,
@@ -49,9 +49,9 @@ describe("writeSample", () => {
       tree: "4b825dc6",
     });
 
-    expect({ prepared, placed: copiesRead.mock.calls, written: treesWrite.mock.calls }).toEqual({
-      prepared: {
-        kind: "prepared",
+    expect({ sample, placed: copiesRead.mock.calls, written: treesWrite.mock.calls }).toEqual({
+      sample: {
+        kind: "written",
         copy: "/work/head/samples/2",
         temporaryFolder: "/work/head/samples/2/.tmp",
         setUpMilliseconds: 2_000,
@@ -77,7 +77,7 @@ describe("writeSample", () => {
       .fn<PackageManifestPort["read"]>()
       .mockReturnValue({ outcome: "ok", value: "/work/large-repo/node_modules/hone/package.json" });
 
-    const prepared = writeSample({
+    const sample = writeSample({
       ports: {
         copies: {
           read: vi
@@ -99,9 +99,9 @@ describe("writeSample", () => {
       tree: "4b825dc6",
     });
 
-    expect({ prepared, resolvedFrom: resolutionsRead.mock.calls }).toEqual({
-      prepared: {
-        kind: "unprepared",
+    expect({ sample, resolvedFrom: resolutionsRead.mock.calls }).toEqual({
+      sample: {
+        kind: "unwritten",
         copy: "/work/head/samples/0",
         refusal: {
           side: "head",
@@ -125,7 +125,7 @@ describe("writeSample", () => {
     };
     const copiesWrite = vi.fn<TargetCopyPort["write"]>();
 
-    const prepared = writeSample({
+    const sample = writeSample({
       ports: {
         copies: {
           read: vi.fn<TargetCopyPort["read"]>().mockReturnValue({
@@ -146,8 +146,8 @@ describe("writeSample", () => {
       tree: "4b825dc6",
     });
 
-    expect({ prepared, copied: copiesWrite.mock.calls }).toEqual({
-      prepared: {
+    expect({ sample, copied: copiesWrite.mock.calls }).toEqual({
+      sample: {
         kind: "unplaced",
         refusal: { side: "head", failure: { kind: "target-copy-unresolved", path: "samples/0" } },
       },
@@ -163,7 +163,7 @@ describe("writeSample", () => {
     };
     const treesWrite = vi.fn<TargetTreePort["write"]>();
 
-    const prepared = writeSample({
+    const sample = writeSample({
       ports: {
         copies: {
           read: vi
@@ -189,8 +189,8 @@ describe("writeSample", () => {
       tree: "4b825dc6",
     });
 
-    expect({ prepared, written: treesWrite.mock.calls }).toEqual({
-      prepared: {
+    expect({ sample, written: treesWrite.mock.calls }).toEqual({
+      sample: {
         kind: "unplaced",
         refusal: {
           side: "head",
