@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { defaultInstallProofRequestOf } from "./default-install-proof-request.ts";
+import { createDefaultInstallProofRequest } from "./default-install-proof-request.ts";
 import { PROOF_CASES } from "./install-proof-plan.ts";
 
-describe("defaultInstallProofRequestOf", () => {
+describe("createDefaultInstallProofRequest", () => {
   it("carries the module URL it is given and the plan's proof cases", () => {
-    const request = defaultInstallProofRequestOf({
+    const request = createDefaultInstallProofRequest({
       moduleUrl: "file:///package/delivery/install-proof/install-proof.ts",
     });
 
