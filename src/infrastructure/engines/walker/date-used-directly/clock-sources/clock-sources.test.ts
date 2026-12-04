@@ -5,6 +5,7 @@ import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
 import { editionOf } from "../../../../../domain/rule-set/edition-of.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
+import type { CodeLine } from "../../runner/pieces/code-text.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
 import type { WalkerFile } from "../../runner/pieces/walker-piece.ts";
 import { defaultTypeScriptModules } from "../../runner/toolchain/typescript-parse.ts";
@@ -37,7 +38,7 @@ const CLAUSE: CheckBinding = {
 };
 const EDITION_TWO_CLAUSE: CheckBinding = { ...CLAUSE, edition: editionOf("2") };
 
-const selectionFor = (request: {
+const createSelection = (request: {
   readonly file: WalkerFile["file"];
   readonly binding: CheckBinding;
 }) => {
@@ -57,28 +58,40 @@ const selectionFor = (request: {
   return { selected, readText };
 };
 
-const hitsFor = (request: { readonly source: string; readonly binding: CheckBinding }) => {
-  const { selected } = selectionFor({ file: FILE, binding: request.binding });
+const beginPiece = (request: {
+  readonly lines: readonly CodeLine[];
+  readonly binding: CheckBinding;
+}) => {
+  const { selected } = createSelection({ file: FILE, binding: request.binding });
   assert(selected.outcome === "ok");
   assert(selected.value.kind === "syntax");
-  return selected.value
-    .begin({
-      sourceFile: SYNTAX_API.createSourceFile(
-        FILE,
-        request.source,
-        SYNTAX_API.ScriptTarget.Latest,
-        true,
-      ),
-      anchorAt: vi.fn(),
-    })
-    .finish();
+  return selected.value.begin({
+    sourceFile: SYNTAX_API.createSourceFile(
+      FILE,
+      request.lines.map((line) => line.source).join("\n"),
+      SYNTAX_API.ScriptTarget.Latest,
+      true,
+    ),
+    anchorAt: vi.fn(),
+    readCodeLines: () => request.lines,
+  });
 };
 
 describe("CD-17 clock observations on code text", () => {
-  it("returns all CRLF line findings in order with one hit per line and full uncollapsed snippets", () => {
-    const source = `  const first = ${NEW_DATE}().getTime();\r\n  ${DATE_NOW}; ${NEW_DATE}();\r\n  const description = "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz";   ${DATE_NOW};  \r\n`;
+  it("returns all line findings in order with one hit per line and full uncollapsed snippets", () => {
+    const lines: readonly CodeLine[] = [
+      {
+        source: `  const first = ${NEW_DATE}().getTime();`,
+        code: `  const first = ${NEW_DATE}().getTime();`,
+      },
+      { source: `  ${DATE_NOW}; ${NEW_DATE}();`, code: `  ${DATE_NOW}; ${NEW_DATE}();` },
+      {
+        source: `  const description = "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz";   ${DATE_NOW};  `,
+        code: `  const description = "${" ".repeat(78)}";   ${DATE_NOW};  `,
+      },
+    ];
 
-    const hits = hitsFor({ source, binding: CLAUSE });
+    const hits = beginPiece({ lines, binding: CLAUSE }).finish();
 
     expect(hits).toEqual([
       {
@@ -100,9 +113,14 @@ describe("CD-17 clock observations on code text", () => {
   });
 
   it("reports construction without parentheses and does not read comment or string contents as code", () => {
-    const source = `${LINE_COMMENT} ${DATE_NOW}\nconst literal = "${NEW_DATE}";\nconst constructor = ${NEW_DATE};\n${BLOCK_OPEN} ${DATE_NOW} ${BLOCK_CLOSE}\n`;
+    const lines: readonly CodeLine[] = [
+      { source: `${LINE_COMMENT} ${DATE_NOW}`, code: "             " },
+      { source: `const literal = "${NEW_DATE}";`, code: `const literal = "        ";` },
+      { source: `const constructor = ${NEW_DATE};`, code: `const constructor = ${NEW_DATE};` },
+      { source: `${BLOCK_OPEN} ${DATE_NOW} ${BLOCK_CLOSE}`, code: "                " },
+    ];
 
-    const hits = hitsFor({ source, binding: CLAUSE });
+    const hits = beginPiece({ lines, binding: CLAUSE }).finish();
 
     expect(hits).toEqual([
       {
@@ -114,25 +132,39 @@ describe("CD-17 clock observations on code text", () => {
   });
 
   it("does not report a clock read written inside a plain string literal", () => {
-    const source = `const note = "${DATE_NOW}";\nconst quoted = '${NEW_DATE}()';\n`;
+    const lines: readonly CodeLine[] = [
+      { source: `const note = "${DATE_NOW}";`, code: `const note = "          ";` },
+      { source: `const quoted = '${NEW_DATE}()';`, code: `const quoted = '          ';` },
+    ];
 
-    const hits = hitsFor({ source, binding: CLAUSE });
+    const hits = beginPiece({ lines, binding: CLAUSE }).finish();
 
     expect(hits).toEqual([]);
   });
 
   it("does not report a clock read written inside template literal text", () => {
-    const source = `const plain = \`${DATE_NOW}\`;\nconst around = \`at \${label} ${NEW_DATE}() done\`;\n`;
+    const lines: readonly CodeLine[] = [
+      { source: `const plain = \`${DATE_NOW}\`;`, code: `const plain = \`          \`;` },
+      {
+        source: `const around = \`at \${label} ${NEW_DATE}() done\`;`,
+        code: `const around = \`   \${label}                \`;`,
+      },
+    ];
 
-    const hits = hitsFor({ source, binding: CLAUSE });
+    const hits = beginPiece({ lines, binding: CLAUSE }).finish();
 
     expect(hits).toEqual([]);
   });
 
   it("still reports a clock read inside a template substitution", () => {
-    const source = `const stamped = \`at \${${DATE_NOW}} done\`;\n`;
+    const lines: readonly CodeLine[] = [
+      {
+        source: `const stamped = \`at \${${DATE_NOW}} done\`;`,
+        code: `const stamped = \`   \${${DATE_NOW}}     \`;`,
+      },
+    ];
 
-    const hits = hitsFor({ source, binding: CLAUSE });
+    const hits = beginPiece({ lines, binding: CLAUSE }).finish();
 
     expect(hits).toEqual([
       {
@@ -144,17 +176,40 @@ describe("CD-17 clock observations on code text", () => {
   });
 
   it("keeps exact-spelling gaps and accepts an injected clock", () => {
-    const source = `Date.now ( );\nnew\tDate();\nDate();\n${PERFORMANCE_NOW};\nclock.now();\n`;
+    const lines: readonly CodeLine[] = [
+      { source: "Date.now ( );", code: "Date.now ( );" },
+      { source: "new\tDate();", code: "new\tDate();" },
+      { source: "Date();", code: "Date();" },
+      { source: `${PERFORMANCE_NOW};`, code: `${PERFORMANCE_NOW};` },
+      { source: "clock.now();", code: "clock.now();" },
+    ];
 
-    const hits = hitsFor({ source, binding: CLAUSE });
+    const hits = beginPiece({ lines, binding: CLAUSE }).finish();
 
     expect(hits).toEqual([]);
   });
 
   it("at edition 2 reports each line that reads or waits on the current time", () => {
-    const source = `const startedAt = ${PERFORMANCE_NOW};\nconst high = ${HRTIME}.bigint();\n${SET_TIMEOUT}(done, 10);\nconst ticker = ${SET_INTERVAL}(tick, 10);\n${SET_IMMEDIATE}(done);\nconst stampedAt = ${NEW_DATE}();\nconst bare = ${NEW_DATE};\n`;
+    const lines: readonly CodeLine[] = [
+      {
+        source: `const startedAt = ${PERFORMANCE_NOW};`,
+        code: `const startedAt = ${PERFORMANCE_NOW};`,
+      },
+      { source: `const high = ${HRTIME}.bigint();`, code: `const high = ${HRTIME}.bigint();` },
+      { source: `${SET_TIMEOUT}(done, 10);`, code: `${SET_TIMEOUT}(done, 10);` },
+      {
+        source: `const ticker = ${SET_INTERVAL}(tick, 10);`,
+        code: `const ticker = ${SET_INTERVAL}(tick, 10);`,
+      },
+      { source: `${SET_IMMEDIATE}(done);`, code: `${SET_IMMEDIATE}(done);` },
+      {
+        source: `const stampedAt = ${NEW_DATE}();`,
+        code: `const stampedAt = ${NEW_DATE}();`,
+      },
+      { source: `const bare = ${NEW_DATE};`, code: `const bare = ${NEW_DATE};` },
+    ];
 
-    const hits = hitsFor({ source, binding: EDITION_TWO_CLAUSE });
+    const hits = beginPiece({ lines, binding: EDITION_TWO_CLAUSE }).finish();
 
     expect(hits).toEqual([
       {
@@ -184,25 +239,70 @@ describe("CD-17 clock observations on code text", () => {
   });
 
   it("at edition 2 leaves a Date built from a value, a parsed date and a timer on a receiver", () => {
-    const source = `const parsed = ${NEW_DATE}(request.text);\nconst spaced = ${NEW_DATE}( stamp );\nconst read = Date.parse(request.text);\nsocket.${SET_TIMEOUT}(1000);\n`;
+    const lines: readonly CodeLine[] = [
+      {
+        source: `const parsed = ${NEW_DATE}(request.text);`,
+        code: `const parsed = ${NEW_DATE}(request.text);`,
+      },
+      {
+        source: `const spaced = ${NEW_DATE}( stamp );`,
+        code: `const spaced = ${NEW_DATE}( stamp );`,
+      },
+      {
+        source: "const read = Date.parse(request.text);",
+        code: "const read = Date.parse(request.text);",
+      },
+      { source: `socket.${SET_TIMEOUT}(1000);`, code: `socket.${SET_TIMEOUT}(1000);` },
+    ];
 
-    const hits = hitsFor({ source, binding: EDITION_TWO_CLAUSE });
+    const hits = beginPiece({ lines, binding: EDITION_TWO_CLAUSE }).finish();
 
     expect(hits).toEqual([]);
   });
 
   it("at edition 2 leaves a timer name written straight before a colon, as a member or a key", () => {
-    const source = `  readonly ${SET_TIMEOUT}: (run: () => void, wait: number) => void;\n  readonly ${SET_INTERVAL}?: (run: () => void, wait: number) => void;\n  ${SET_IMMEDIATE}: (run) => queue.push(run),\n`;
+    const lines: readonly CodeLine[] = [
+      {
+        source: `  readonly ${SET_TIMEOUT}: (run: () => void, wait: number) => void;`,
+        code: `  readonly ${SET_TIMEOUT}: (run: () => void, wait: number) => void;`,
+      },
+      {
+        source: `  readonly ${SET_INTERVAL}?: (run: () => void, wait: number) => void;`,
+        code: `  readonly ${SET_INTERVAL}?: (run: () => void, wait: number) => void;`,
+      },
+      {
+        source: `  ${SET_IMMEDIATE}: (run) => queue.push(run),`,
+        code: `  ${SET_IMMEDIATE}: (run) => queue.push(run),`,
+      },
+    ];
 
-    const hits = hitsFor({ source, binding: EDITION_TWO_CLAUSE });
+    const hits = beginPiece({ lines, binding: EDITION_TWO_CLAUSE }).finish();
 
     expect(hits).toEqual([]);
   });
 
   it("at edition 2 still reports a timer name used as a reference, a shorthand key, an import or a ternary branch", () => {
-    const source = `const later = ${SET_TIMEOUT};\nconst ports = { ${SET_INTERVAL} };\nimport { ${SET_IMMEDIATE} } from "node:timers";\nconst wait = ready ? ${SET_TIMEOUT} : skip;\nconst other = ready ? skip : ${SET_TIMEOUT};\n`;
+    const lines: readonly CodeLine[] = [
+      { source: `const later = ${SET_TIMEOUT};`, code: `const later = ${SET_TIMEOUT};` },
+      {
+        source: `const ports = { ${SET_INTERVAL} };`,
+        code: `const ports = { ${SET_INTERVAL} };`,
+      },
+      {
+        source: `import { ${SET_IMMEDIATE} } from "node:timers";`,
+        code: `import { ${SET_IMMEDIATE} } from "           ";`,
+      },
+      {
+        source: `const wait = ready ? ${SET_TIMEOUT} : skip;`,
+        code: `const wait = ready ? ${SET_TIMEOUT} : skip;`,
+      },
+      {
+        source: `const other = ready ? skip : ${SET_TIMEOUT};`,
+        code: `const other = ready ? skip : ${SET_TIMEOUT};`,
+      },
+    ];
 
-    const hits = hitsFor({ source, binding: EDITION_TWO_CLAUSE });
+    const hits = beginPiece({ lines, binding: EDITION_TWO_CLAUSE }).finish();
 
     expect(hits).toEqual([
       {
@@ -234,9 +334,19 @@ describe("CD-17 clock observations on code text", () => {
   });
 
   it("at edition 1 still reports a Date built from a value and leaves the other clock reads", () => {
-    const source = `const parsed = ${NEW_DATE}(request.text);\nconst startedAt = ${PERFORMANCE_NOW};\n${SET_TIMEOUT}(done, 10);\n`;
+    const lines: readonly CodeLine[] = [
+      {
+        source: `const parsed = ${NEW_DATE}(request.text);`,
+        code: `const parsed = ${NEW_DATE}(request.text);`,
+      },
+      {
+        source: `const startedAt = ${PERFORMANCE_NOW};`,
+        code: `const startedAt = ${PERFORMANCE_NOW};`,
+      },
+      { source: `${SET_TIMEOUT}(done, 10);`, code: `${SET_TIMEOUT}(done, 10);` },
+    ];
 
-    const hits = hitsFor({ source, binding: CLAUSE });
+    const hits = beginPiece({ lines, binding: CLAUSE }).finish();
 
     expect(hits).toEqual([
       {
@@ -250,7 +360,7 @@ describe("CD-17 clock observations on code text", () => {
   it("never reads the file text itself for an eligible file", () => {
     const binding = CLAUSE;
 
-    const { selected, readText } = selectionFor({ file: FILE, binding });
+    const { selected, readText } = createSelection({ file: FILE, binding });
 
     expect(selected).toEqual({
       outcome: "ok",
@@ -303,7 +413,7 @@ describe("CD-17 clock observations on code text", () => {
   ])("preserves exact source membership for $name", ({ fileName, expected }) => {
     const file = repoPathSchema.parse(fileName);
 
-    const { selected, readText } = selectionFor({ file, binding: CLAUSE });
+    const { selected, readText } = createSelection({ file, binding: CLAUSE });
 
     expect(selected).toEqual(expected);
     expect(readText).not.toHaveBeenCalled();

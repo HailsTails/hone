@@ -5,6 +5,7 @@ import { repoPathOf } from "../../../../domain/repository/repo-path-of.ts";
 import { editionOf } from "../../../../domain/rule-set/edition-of.ts";
 import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
 import { observeWalkerFile } from "./observe-walker-file.ts";
+import type { CodeLine } from "./pieces/code-text.ts";
 import type { PieceHit, SourceObservers, WalkerFile } from "./pieces/walker-piece.ts";
 import type { LoadedPreparedWalkerCheck, PreparedWalkerPiece } from "./prepare-walker-pieces.ts";
 import {
@@ -674,6 +675,54 @@ describe("observeWalkerFile", () => {
         detail: expect.any(String),
       },
     });
+  });
+
+  it("hands every syntax piece the same lazily built code lines of the file", () => {
+    const source = 'const a = "b";';
+    const tree = SYNTAX_API.createSourceFile(FILE, source, SYNTAX_API.ScriptTarget.Latest, true);
+    const parse: TypeScriptParsePort = {
+      syntaxApi: SYNTAX_API,
+      parse: () => tree,
+      children: () => [],
+    };
+    const readText = vi
+      .fn<WalkerFile["readText"]>()
+      .mockReturnValue({ outcome: "ok", value: source });
+    const received: (readonly CodeLine[])[] = [];
+    const createReadingPiece = (request: {
+      readonly modulePath: string;
+      readonly clause: CheckBinding;
+    }): PreparedWalkerPiece =>
+      preparedPiece({
+        modulePath: request.modulePath,
+        bindings: [request.clause],
+        prepareFile: () => ({
+          outcome: "ok",
+          value: {
+            kind: "syntax",
+            begin: ({ readCodeLines }: { readonly readCodeLines: () => readonly CodeLine[] }) => ({
+              finish: () => {
+                received.push(readCodeLines());
+                return [];
+              },
+            }),
+          },
+        }),
+      });
+    const first = createReadingPiece({ modulePath: "first.ts", clause: FIRST_CLAUSE });
+    const second = createReadingPiece({ modulePath: "second.ts", clause: SECOND_CLAUSE });
+
+    const observed = observeWalkerFile({
+      file: { file: FILE, readText },
+      pieces: [first, second],
+      parse,
+      escapes: [],
+    });
+
+    expect(observed.outcome).toBe("ok");
+    expect(received).toHaveLength(2);
+    expect(received[0]).toBe(received[1]);
+    expect(received[0]).toEqual([{ source: 'const a = "b";', code: 'const a = " ";' }]);
   });
 
   it("keeps JSDoc-only descendants outside semantic callbacks and supplies one-based anchors across CRLF", () => {

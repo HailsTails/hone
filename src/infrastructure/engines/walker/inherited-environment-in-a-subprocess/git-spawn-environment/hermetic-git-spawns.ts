@@ -1,5 +1,5 @@
 import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
-import { type CodeLine, createCodeLines } from "../../runner/pieces/code-text.ts";
+import type { CodeLine } from "../../runner/pieces/code-text.ts";
 import { fileRoleOf, folderScope } from "../../runner/pieces/source-scope.ts";
 import type { WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 
@@ -21,7 +21,9 @@ const HERMETIC_ENVIRONMENT_PATTERN =
   /\benv\s*:\s*[^,\n]*\b(?:hermeticGitEnvironment|withoutInheritedGitBindings|environment)\b/;
 const AMBIENT_ENVIRONMENT_PATTERN = /\benv\s*:\s*[^,\n]*\bprocess\.env\b/;
 
-const gitSpawnPlacement = (request: { readonly line: CodeLine }): "in-code" | "outside-code" =>
+const mapLineToSpawnPlacement = (request: {
+  readonly line: CodeLine;
+}): "in-code" | "outside-code" =>
   [...request.line.source.matchAll(GIT_SPAWN_PATTERN)].some(
     (spawn) => request.line.code[spawn.index] === request.line.source[spawn.index],
   )
@@ -29,7 +31,7 @@ const gitSpawnPlacement = (request: { readonly line: CodeLine }): "in-code" | "o
     : "outside-code";
 
 export const check: WalkerPiece = {
-  prepare: ({ bindings, repository, syntaxApi }) => ({
+  prepare: ({ bindings, repository }) => ({
     outcome: "ok",
     value: {
       prepareFile: ({ file }) => {
@@ -40,11 +42,11 @@ export const check: WalkerPiece = {
           outcome: "ok",
           value: {
             kind: "syntax",
-            begin: ({ sourceFile }) => ({
+            begin: ({ readCodeLines }) => ({
               finish: () => {
-                const lines = createCodeLines({ sourceFile, syntaxApi });
+                const lines = readCodeLines();
                 return lines.flatMap((line, index) => {
-                  if (gitSpawnPlacement({ line }) === "outside-code") return [];
+                  if (mapLineToSpawnPlacement({ line }) === "outside-code") return [];
                   const span = lines.slice(index, index + 8).map((nearby) => nearby.code);
                   if (
                     !span.some((nearby) => AMBIENT_ENVIRONMENT_PATTERN.test(nearby)) &&

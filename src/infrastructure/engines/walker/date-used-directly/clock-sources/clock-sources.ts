@@ -1,7 +1,7 @@
 import { editionOf } from "../../../../../domain/rule-set/edition-of.ts";
 import { editionReaches } from "../../../../../domain/rule-set/edition-reach.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
-import { type CodeLine, createCodeLines } from "../../runner/pieces/code-text.ts";
+import type { CodeLine } from "../../runner/pieces/code-text.ts";
 import { folderScope } from "../../runner/pieces/source-scope.ts";
 import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 
@@ -45,7 +45,7 @@ const mapLineToHits = (request: {
     }));
 
 export const check: WalkerPiece = {
-  prepare: ({ bindings, syntaxApi }) => ({
+  prepare: ({ bindings }) => ({
     outcome: "ok",
     value: {
       prepareFile: ({ file }) => {
@@ -55,11 +55,9 @@ export const check: WalkerPiece = {
           outcome: "ok",
           value: {
             kind: "syntax",
-            begin: ({ sourceFile }) => ({
+            begin: ({ readCodeLines }) => ({
               finish: () =>
-                createCodeLines({ sourceFile, syntaxApi }).flatMap((line, index) =>
-                  mapLineToHits({ bindings, line, index }),
-                ),
+                readCodeLines().flatMap((line, index) => mapLineToHits({ bindings, line, index })),
             }),
           },
         };

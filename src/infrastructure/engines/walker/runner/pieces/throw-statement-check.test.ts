@@ -92,6 +92,7 @@ describe("throwStatementCheck", () => {
       const observations = selected.value.begin({
         sourceFile: tree,
         anchorAt: () => ({ line: 1, column: 0 }),
+        readCodeLines: () => [],
       });
       observations.enter?.({ node });
       expect(observations.finish()).toEqual([

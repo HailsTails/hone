@@ -127,7 +127,7 @@ describe("CD-19 existing third-party and redirected stdlib import observations",
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
     const anchorAt = createAnchorAt();
-    const observers = file.value.begin({ sourceFile: tree, anchorAt });
+    const observers = file.value.begin({ sourceFile: tree, anchorAt, readCodeLines: () => [] });
 
     expect(observers.finish()).toEqual([
       bannedHit({ line: 1, specifier: "eslint" }),
@@ -210,7 +210,7 @@ describe("CD-19 existing third-party and redirected stdlib import observations",
       assert(file.value.kind === "syntax");
       const tree = parseSource(source);
       const anchorAt = createAnchorAt();
-      const observers = file.value.begin({ sourceFile: tree, anchorAt });
+      const observers = file.value.begin({ sourceFile: tree, anchorAt, readCodeLines: () => [] });
 
       expect(observers.finish()).toEqual(hits);
     },
@@ -242,7 +242,7 @@ describe("CD-19 existing third-party and redirected stdlib import observations",
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
     const anchorAt = createAnchorAt();
-    const observers = file.value.begin({ sourceFile: tree, anchorAt });
+    const observers = file.value.begin({ sourceFile: tree, anchorAt, readCodeLines: () => [] });
 
     expect(observers.finish()).toEqual([bannedHit({ line: 1, specifier })]);
   });
@@ -257,7 +257,7 @@ describe("CD-19 existing third-party and redirected stdlib import observations",
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
     const anchorAt = createAnchorAt();
-    const observers = file.value.begin({ sourceFile: tree, anchorAt });
+    const observers = file.value.begin({ sourceFile: tree, anchorAt, readCodeLines: () => [] });
     const { enter } = observers;
     assert.isDefined(enter);
     const imported = statementAt({ tree, index: 0 });
@@ -289,7 +289,7 @@ describe("CD-19 existing third-party and redirected stdlib import observations",
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
     const anchorAt = createAnchorAt();
-    const observers = file.value.begin({ sourceFile: tree, anchorAt });
+    const observers = file.value.begin({ sourceFile: tree, anchorAt, readCodeLines: () => [] });
     const { enter } = observers;
     assert.isDefined(enter);
     const importType = tree.getChildAt(0, tree).getChildAt(0, tree).getChildAt(3, tree);
@@ -331,7 +331,7 @@ describe("CD-19 existing third-party and redirected stdlib import observations",
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
     const anchorAt = createAnchorAt();
-    const observers = file.value.begin({ sourceFile: tree, anchorAt });
+    const observers = file.value.begin({ sourceFile: tree, anchorAt, readCodeLines: () => [] });
     const { enter } = observers;
     assert.isDefined(enter);
     const shadowedRequire = expressionAt({ tree, index: 1 });
@@ -390,7 +390,7 @@ describe("CD-19 confined packages come from the clause settings", () => {
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
     const anchorAt = createAnchorAt();
-    const observers = file.value.begin({ sourceFile: tree, anchorAt });
+    const observers = file.value.begin({ sourceFile: tree, anchorAt, readCodeLines: () => [] });
     const { enter } = observers;
     assert.isDefined(enter);
     const nodeImport = statementAt({ tree, index: 2 });
@@ -415,7 +415,7 @@ describe("CD-19 confined packages come from the clause settings", () => {
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
     const anchorAt = createAnchorAt();
-    const observers = file.value.begin({ sourceFile: tree, anchorAt });
+    const observers = file.value.begin({ sourceFile: tree, anchorAt, readCodeLines: () => [] });
 
     expect(observers.finish()).toEqual([bannedHit({ line: 1, specifier: "@acme/payments" })]);
   });
@@ -436,7 +436,7 @@ describe("CD-19 names, as data on each hit, the import that raised it", () => {
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
     const anchorAt = createAnchorAt();
-    const observers = file.value.begin({ sourceFile: tree, anchorAt });
+    const observers = file.value.begin({ sourceFile: tree, anchorAt, readCodeLines: () => [] });
 
     expect(observers.finish()).toEqual([
       bannedHit({ line: 1, specifier: "lodash/fp" }),
@@ -472,7 +472,7 @@ describe("CD-19 package matching", () => {
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
     const anchorAt = createAnchorAt();
-    const observers = file.value.begin({ sourceFile: tree, anchorAt });
+    const observers = file.value.begin({ sourceFile: tree, anchorAt, readCodeLines: () => [] });
 
     expect(observers.finish()).toEqual([bannedHit({ line: 1, specifier })]);
   });
@@ -512,7 +512,7 @@ describe("CD-19 package matching", () => {
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
     const anchorAt = createAnchorAt();
-    const observers = file.value.begin({ sourceFile: tree, anchorAt });
+    const observers = file.value.begin({ sourceFile: tree, anchorAt, readCodeLines: () => [] });
 
     expect(observers.finish()).toEqual([]);
   });
@@ -531,7 +531,7 @@ describe("CD-19 confined package settings", () => {
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
     const anchorAt = createAnchorAt();
-    const observers = file.value.begin({ sourceFile: tree, anchorAt });
+    const observers = file.value.begin({ sourceFile: tree, anchorAt, readCodeLines: () => [] });
 
     expect(observers.finish()).toEqual([bannedHit({ line: 1, specifier: "lib(x)+" })]);
   });

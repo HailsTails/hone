@@ -5,12 +5,9 @@ import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
 import { editionOf } from "../../../../../domain/rule-set/edition-of.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
+import type { CodeLine } from "../../runner/pieces/code-text.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
-import type {
-  PieceHit,
-  PreparedWalkerCheck,
-  WalkerFile,
-} from "../../runner/pieces/walker-piece.ts";
+import type { PreparedWalkerCheck, WalkerFile } from "../../runner/pieces/walker-piece.ts";
 import {
   defaultTypeScriptPeers,
   loadParsePort,
@@ -61,31 +58,38 @@ const preparedFor = (request: { readonly file: WalkerFile["file"] }): PreparedWa
   return prepared.value;
 };
 
-const observeHits = (request: { readonly source: string }): readonly PieceHit[] => {
-  const selected = preparedFor({ file: FILE }).prepareFile({
-    file: FILE,
-    readText: vi.fn<WalkerFile["readText"]>(),
-  });
+const beginPiece = (request: {
+  readonly lines: readonly CodeLine[];
+  readonly prepared?: PreparedWalkerCheck;
+  readonly readText?: WalkerFile["readText"];
+}) => {
+  const { prepared = preparedFor({ file: FILE }), readText = vi.fn<WalkerFile["readText"]>() } =
+    request;
+  const selected = prepared.prepareFile({ file: FILE, readText });
   assert(selected.outcome === "ok");
   assert(selected.value.kind === "syntax");
-  return selected.value
-    .begin({
-      sourceFile: SYNTAX_API.createSourceFile(
-        FILE,
-        request.source,
-        SYNTAX_API.ScriptTarget.Latest,
-        true,
-      ),
-      anchorAt: vi.fn(),
-    })
-    .finish();
+  return selected.value.begin({
+    sourceFile: SYNTAX_API.createSourceFile(
+      FILE,
+      request.lines.map((line) => line.source).join("\n"),
+      SYNTAX_API.ScriptTarget.Latest,
+      true,
+    ),
+    anchorAt: vi.fn(),
+    readCodeLines: () => request.lines,
+  });
 };
 
 describe("CD-7a factory-type query check on code text", () => {
   it("compacts and caps a long finding snippet", () => {
-    const source = `  type Result =  ${TYPE_QUERY}<typeof customerReconciliationEntriesWaitingForTheNextScheduledBillingCycleAndManualReview>;`;
+    const lines: readonly CodeLine[] = [
+      {
+        source: `  type Result =  ${TYPE_QUERY}<typeof customerReconciliationEntriesWaitingForTheNextScheduledBillingCycleAndManualReview>;`,
+        code: `  type Result =  ${TYPE_QUERY}<typeof customerReconciliationEntriesWaitingForTheNextScheduledBillingCycleAndManualReview>;`,
+      },
+    ];
 
-    const hits = observeHits({ source });
+    const hits = beginPiece({ lines }).finish();
 
     expect(hits).toEqual([
       {
@@ -96,20 +100,22 @@ describe("CD-7a factory-type query check on code text", () => {
     ]);
   });
 
-  it("reports ordered CRLF line findings without reading text", () => {
+  it("reports ordered line findings without reading text", () => {
     const prepared = preparedFor({ file: FILE });
     const readText = vi.fn<WalkerFile["readText"]>();
-    const source = `type First = ${TYPE_QUERY}<typeof createFirst>;\r\ntype Second = OwnedSecond;\r\ntype Third = ${TYPE_QUERY}<typeof createThird>;\r\n`;
+    const lines: readonly CodeLine[] = [
+      {
+        source: `type First = ${TYPE_QUERY}<typeof createFirst>;`,
+        code: `type First = ${TYPE_QUERY}<typeof createFirst>;`,
+      },
+      { source: "type Second = OwnedSecond;", code: "type Second = OwnedSecond;" },
+      {
+        source: `type Third = ${TYPE_QUERY}<typeof createThird>;`,
+        code: `type Third = ${TYPE_QUERY}<typeof createThird>;`,
+      },
+    ];
 
-    const selected = prepared.prepareFile({ file: FILE, readText });
-    assert(selected.outcome === "ok");
-    assert(selected.value.kind === "syntax");
-    const hits = selected.value
-      .begin({
-        sourceFile: SYNTAX_API.createSourceFile(FILE, source, SYNTAX_API.ScriptTarget.Latest, true),
-        anchorAt: vi.fn(),
-      })
-      .finish();
+    const hits = beginPiece({ lines, prepared, readText }).finish();
 
     expect(hits).toEqual([
       {
@@ -128,9 +134,39 @@ describe("CD-7a factory-type query check on code text", () => {
   });
 
   it("reports one hit per line and ignores partial matches, comments, strings and owned types", () => {
-    const source = `const literal = '${TYPE_QUERY}<typeof create>';\nconst stable = 1; // ${TYPE_QUERY}<typeof create>\ntype Twice = [${TYPE_QUERY}<typeof first>, ${TYPE_QUERY}<typeof second>];\ntype Unclosed = ${TYPE_QUERY}<typeof factory;\ntype Split = ${TYPE_QUERY}<\ntypeof factory>;\n// ${TYPE_QUERY}<typeof ignored>\n/* ${TYPE_QUERY}<typeof ignored> */\n/*\n * ${TYPE_QUERY}<typeof ignored>\n */\ntype Owned = FactoryResult;\ntype Indexed = FactoryOutput['member'];\ntype Runtime = typeof factory;\n`;
+    const lines: readonly CodeLine[] = [
+      {
+        source: `const literal = '${TYPE_QUERY}<typeof create>';`,
+        code: `const literal = '${" ".repeat(25)}';`,
+      },
+      {
+        source: `const stable = 1; // ${TYPE_QUERY}<typeof create>`,
+        code: `const stable = 1; ${" ".repeat(28)}`,
+      },
+      {
+        source: `type Twice = [${TYPE_QUERY}<typeof first>, ${TYPE_QUERY}<typeof second>];`,
+        code: `type Twice = [${TYPE_QUERY}<typeof first>, ${TYPE_QUERY}<typeof second>];`,
+      },
+      {
+        source: `type Unclosed = ${TYPE_QUERY}<typeof factory;`,
+        code: `type Unclosed = ${TYPE_QUERY}<typeof factory;`,
+      },
+      { source: `type Split = ${TYPE_QUERY}<`, code: `type Split = ${TYPE_QUERY}<` },
+      { source: "typeof factory>;", code: "typeof factory>;" },
+      { source: `// ${TYPE_QUERY}<typeof ignored>`, code: " ".repeat(29) },
+      { source: `/* ${TYPE_QUERY}<typeof ignored> */`, code: " ".repeat(32) },
+      { source: "/*", code: "  " },
+      { source: ` * ${TYPE_QUERY}<typeof ignored>`, code: " ".repeat(29) },
+      { source: " */", code: "   " },
+      { source: "type Owned = FactoryResult;", code: "type Owned = FactoryResult;" },
+      {
+        source: "type Indexed = FactoryOutput['member'];",
+        code: `type Indexed = FactoryOutput['${" ".repeat(6)}'];`,
+      },
+      { source: "type Runtime = typeof factory;", code: "type Runtime = typeof factory;" },
+    ];
 
-    const hits = observeHits({ source });
+    const hits = beginPiece({ lines }).finish();
 
     expect(hits).toEqual([
       {
@@ -147,9 +183,14 @@ describe("CD-7a factory-type query check on code text", () => {
   });
 
   it("reports a real query followed by a comment on the same line", () => {
-    const source = `type Stable = ${TYPE_QUERY}<typeof create>; // ${TYPE_QUERY}<typeof create>\n`;
+    const lines: readonly CodeLine[] = [
+      {
+        source: `type Stable = ${TYPE_QUERY}<typeof create>; // ${TYPE_QUERY}<typeof create>`,
+        code: `type Stable = ${TYPE_QUERY}<typeof create>; ${" ".repeat(28)}`,
+      },
+    ];
 
-    const hits = observeHits({ source });
+    const hits = beginPiece({ lines }).finish();
 
     expect(hits).toEqual([
       {
@@ -161,25 +202,44 @@ describe("CD-7a factory-type query check on code text", () => {
   });
 
   it("reports no query written inside a plain string literal", () => {
-    const source = `const text = '${TYPE_QUERY}<typeof create>';\n`;
+    const lines: readonly CodeLine[] = [
+      {
+        source: `const text = '${TYPE_QUERY}<typeof create>';`,
+        code: `const text = '${" ".repeat(25)}';`,
+      },
+    ];
 
-    const hits = observeHits({ source });
+    const hits = beginPiece({ lines }).finish();
 
     expect(hits).toEqual([]);
   });
 
   it("reports no query written inside a template literal", () => {
-    const source = `const text = \`${TYPE_QUERY}<typeof create>\`;\n`;
+    const lines: readonly CodeLine[] = [
+      {
+        source: `const text = \`${TYPE_QUERY}<typeof create>\`;`,
+        code: `const text = \`${" ".repeat(25)}\`;`,
+      },
+    ];
 
-    const hits = observeHits({ source });
+    const hits = beginPiece({ lines }).finish();
 
     expect(hits).toEqual([]);
   });
 
   it("collapses line whitespace and adds ellipsis only above eighty characters", () => {
-    const source = `  type\t  Profile = ${TYPE_QUERY}<typeof factory>;  //   abcdefghijklmnopqrstuvwxyzabcdefgh   \r\n  type\t  Profile = ${TYPE_QUERY}<typeof factory>;  //   abcdefghijklmnopqrstuvwxyzabcdefghz   \r\n`;
+    const lines: readonly CodeLine[] = [
+      {
+        source: `  type\t  Profile = ${TYPE_QUERY}<typeof factory>;  //   abcdefghijklmnopqrstuvwxyzabcdefgh   `,
+        code: `  type\t  Profile = ${TYPE_QUERY}<typeof factory>;  ${" ".repeat(42)}`,
+      },
+      {
+        source: `  type\t  Profile = ${TYPE_QUERY}<typeof factory>;  //   abcdefghijklmnopqrstuvwxyzabcdefghz   `,
+        code: `  type\t  Profile = ${TYPE_QUERY}<typeof factory>;  ${" ".repeat(43)}`,
+      },
+    ];
 
-    const hits = observeHits({ source });
+    const hits = beginPiece({ lines }).finish();
 
     expect(hits).toEqual([
       {

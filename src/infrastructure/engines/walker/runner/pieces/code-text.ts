@@ -1,6 +1,6 @@
 import type { SyntaxApi, SyntaxNode, SyntaxTree } from "../toolchain/typescript-parse.ts";
 
-type CodeSpan = { readonly start: number; readonly end: number };
+type TextSpan = { readonly start: number; readonly end: number };
 
 type LiteralDelimiters = { readonly open: number; readonly close: number };
 
@@ -12,7 +12,9 @@ type WalkContext = {
   readonly literalKinds: LiteralKinds;
 };
 
-type TokenRequest = WalkContext & { readonly token: SyntaxNode };
+export type CodeLine = { readonly source: string; readonly code: string };
+
+const NON_SPACE = /\S/;
 
 const createLiteralKinds = (syntaxApi: SyntaxApi): LiteralKinds =>
   new Map([
@@ -23,61 +25,65 @@ const createLiteralKinds = (syntaxApi: SyntaxApi): LiteralKinds =>
     [syntaxApi.SyntaxKind.TemplateTail, { open: 1, close: 1 }],
   ]);
 
-const mapTokenToDelimiters = (request: TokenRequest): LiteralDelimiters | undefined => {
+const mapTokenToDelimiters = (
+  request: WalkContext & { readonly token: SyntaxNode },
+): LiteralDelimiters | undefined => {
   if (request.token.kind !== request.syntaxApi.SyntaxKind.RegularExpressionLiteral)
     return request.literalKinds.get(request.token.kind);
   const text = request.token.getText(request.tree);
   return { open: 1, close: text.length - text.lastIndexOf("/") };
 };
 
-const createTokenSpans = (request: TokenRequest): readonly CodeSpan[] => {
-  const start = request.token.getStart(request.tree);
-  const end = request.token.end;
-  const delimiters = mapTokenToDelimiters(request);
-  if (delimiters === undefined) return [{ start, end }];
-  return [
-    { start, end: start + delimiters.open },
-    { start: end - delimiters.close, end },
-  ];
-};
-
-const createCodeSpans = (
-  request: WalkContext & { readonly node: SyntaxNode },
-): readonly CodeSpan[] => {
-  const { node, ...context } = request;
+const createBlankSpans = (context: WalkContext): readonly TextSpan[] => {
   const { tree, syntaxApi } = context;
-  if (
-    node.kind >= syntaxApi.SyntaxKind.FirstJSDocNode &&
-    node.kind <= syntaxApi.SyntaxKind.LastJSDocNode
-  )
-    return [];
-  const children = node.getChildren(tree);
-  if (children.length === 0) return createTokenSpans({ ...context, token: node });
-  return children.flatMap((child) => createCodeSpans({ ...context, node: child }));
+  const text = tree.text;
+  const spans: TextSpan[] = [];
+  const reached = { end: 0 };
+  const blankGapBefore = (start: number): void => {
+    if (NON_SPACE.test(text.slice(reached.end, start)))
+      spans.push({ start: reached.end, end: start });
+  };
+  const visit = (node: SyntaxNode): void => {
+    if (
+      node.kind >= syntaxApi.SyntaxKind.FirstJSDocNode &&
+      node.kind <= syntaxApi.SyntaxKind.LastJSDocNode
+    )
+      return;
+    const children = node.getChildren(tree);
+    if (children.length > 0) {
+      children.forEach(visit);
+      return;
+    }
+    const start = node.getStart(tree);
+    blankGapBefore(start);
+    const delimiters = mapTokenToDelimiters({ ...context, token: node });
+    if (delimiters !== undefined)
+      spans.push({ start: start + delimiters.open, end: node.end - delimiters.close });
+    reached.end = node.end;
+  };
+  visit(tree);
+  blankGapBefore(text.length);
+  return spans;
 };
 
 const mapTextToBlank = (text: string): string => text.replace(/\S/g, " ");
-
-export type CodeLine = { readonly source: string; readonly code: string };
 
 const createCodeText = (request: {
   readonly sourceFile: SyntaxTree;
   readonly syntaxApi: SyntaxApi;
 }): string => {
   const text = request.sourceFile.text;
-  const spans = createCodeSpans({
-    node: request.sourceFile,
+  const spans = createBlankSpans({
     tree: request.sourceFile,
     syntaxApi: request.syntaxApi,
     literalKinds: createLiteralKinds(request.syntaxApi),
   });
-  const lastEnd = spans.at(-1)?.end ?? 0;
   return [
     ...spans.flatMap((span, index) => [
-      mapTextToBlank(text.slice(spans[index - 1]?.end ?? 0, span.start)),
-      text.slice(span.start, span.end),
+      text.slice(spans[index - 1]?.end ?? 0, span.start),
+      mapTextToBlank(text.slice(span.start, span.end)),
     ]),
-    mapTextToBlank(text.slice(lastEnd)),
+    text.slice(spans.at(-1)?.end ?? 0),
   ].join("");
 };
 

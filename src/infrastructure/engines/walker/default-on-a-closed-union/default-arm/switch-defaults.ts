@@ -1,4 +1,3 @@
-import { createCodeLines } from "../../runner/pieces/code-text.ts";
 import { folderScope } from "../../runner/pieces/source-scope.ts";
 import { compactSourceSnippetOf } from "../../runner/pieces/source-snippet.ts";
 import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
@@ -19,7 +18,7 @@ type SwitchState = {
 };
 
 export const check: WalkerPiece = {
-  prepare: ({ bindings, syntaxApi }) => ({
+  prepare: ({ bindings }) => ({
     outcome: "ok",
     value: {
       prepareFile: ({ file }) => {
@@ -30,9 +29,9 @@ export const check: WalkerPiece = {
           outcome: "ok",
           value: {
             kind: "syntax",
-            begin: ({ sourceFile }) => ({
+            begin: ({ readCodeLines }) => ({
               finish: () =>
-                createCodeLines({ sourceFile, syntaxApi }).reduce<SwitchState>(
+                readCodeLines().reduce<SwitchState>(
                   (state, line, index) => {
                     const opens = (line.code.match(SWITCH_OPEN) ?? []).length;
                     const closes = (line.code.match(CLOSING_BRACE) ?? []).length;

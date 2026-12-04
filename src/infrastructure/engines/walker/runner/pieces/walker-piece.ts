@@ -11,6 +11,7 @@ import type {
   SyntaxNode,
   SyntaxTree,
 } from "../toolchain/typescript-parse.ts";
+import type { CodeLine } from "./code-text.ts";
 
 export type PieceHit = Omit<CheckHit, "file">;
 
@@ -34,6 +35,7 @@ export type PreparedFileCheck =
       readonly begin: (request: {
         readonly sourceFile: SyntaxTree;
         readonly anchorAt: (request: { readonly position: number }) => Anchor;
+        readonly readCodeLines: () => readonly CodeLine[];
       }) => SourceObservers;
     };
 

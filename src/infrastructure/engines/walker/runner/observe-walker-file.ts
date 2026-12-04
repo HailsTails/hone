@@ -11,6 +11,7 @@ import type { PieceFailure } from "../../../../domain/runner/piece-failure-types
 import type { RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
 import { checkHitSchema } from "../../protocol/checks/check-wire.ts";
 import { runnerResultSchema } from "../../protocol/runner-module/runner-result-schema.ts";
+import { type CodeLine, createCodeLines } from "./pieces/code-text.ts";
 import { type DirectiveEscape, directiveEscapesIn, escapesOf } from "./pieces/type-directives.ts";
 import type { PieceHit, WalkerFile } from "./pieces/walker-piece.ts";
 import type { PreparedWalkerPiece } from "./prepare-walker-pieces.ts";
@@ -170,9 +171,21 @@ const anchorAt = (request: { readonly tree: SyntaxTree; readonly position: numbe
   return { line: location.line + 1, column: location.character };
 };
 
+const createCodeLinesReader = (request: {
+  readonly tree: SyntaxTree;
+  readonly parse: TypeScriptParsePort;
+}): (() => readonly CodeLine[]) => {
+  let lines: readonly CodeLine[] | undefined;
+  return () => {
+    lines ??= createCodeLines({ sourceFile: request.tree, syntaxApi: request.parse.syntaxApi });
+    return lines;
+  };
+};
+
 const beginFile = (request: {
   readonly selected: FilePiece;
   readonly tree: SyntaxTree;
+  readonly readCodeLines: () => readonly CodeLine[];
 }): Outcome<ActiveFilePiece> => {
   const { piece, check } = request.selected;
   if (check.kind === "complete") return { outcome: "ok", value: { piece, completion: check } };
@@ -184,6 +197,7 @@ const beginFile = (request: {
         sourceFile: request.tree,
         anchorAt: (position: { readonly position: number }) =>
           anchorAt({ tree: request.tree, ...position }),
+        readCodeLines: request.readCodeLines,
       }),
     );
     if (!parsed.success) return pieceInvalid({ piece, detail: parsed.error.message });
@@ -381,8 +395,11 @@ export const observeWalkerFile = (request: ObserveWalkerFileRequest): ObserveWal
   }
   const parsed = parsedSource({ file, parse: request.parse });
   if (parsed.outcome === "failed") return parsed;
+  const readCodeLines = createCodeLinesReader({ tree: parsed.value, parse: request.parse });
   const active = collect({
-    outcomes: applicable.map((selected) => beginFile({ selected, tree: parsed.value })),
+    outcomes: applicable.map((selected) =>
+      beginFile({ selected, tree: parsed.value, readCodeLines }),
+    ),
   });
   if (active.outcome === "failed") return active;
   const observed = observeSource({

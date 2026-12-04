@@ -32,7 +32,7 @@ The runner offers the piece every tracked path in the repository, and the piece 
 
 - `skipped`: the file is outside the piece's scope. Every piece filters its own files, for example to `.ts` and `.tsx` sources, test files, or `tsconfig.json`.
 - `complete` with hits: the piece decided from the path, or from `readText()`, alone.
-- `syntax` with `begin`: the runner parses the file once for all pieces and calls `begin` with the tree and `anchorAt`, which turns a source position into a 1-based line and 0-based column. The returned observers receive `enter` and `leave` for every node, `comment` for every comment, and `finish` returns the file's hits.
+- `syntax` with `begin`: the runner parses the file once for all pieces and calls `begin` with the tree, `anchorAt`, which turns a source position into a 1-based line and 0-based column, and `readCodeLines`, which returns the file's lines, each beside its code with string and template text, regular expression bodies and comments blanked; it is built once per file. The returned observers receive `enter` and `leave` for every node, `comment` for every comment, and `finish` returns the file's hits.
 
 After every file, the prepared check's `finish` may return repository-wide hits, each naming its file. Every hit names one of the piece's selected clauses and carries a snippet the piece chooses.
 

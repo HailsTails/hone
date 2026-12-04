@@ -1,4 +1,3 @@
-import { createCodeLines } from "../../runner/pieces/code-text.ts";
 import { folderScope } from "../../runner/pieces/source-scope.ts";
 import { compactSourceSnippetOf } from "../../runner/pieces/source-snippet.ts";
 import type { WalkerPiece } from "../../runner/pieces/walker-piece.ts";
@@ -14,7 +13,7 @@ const COUNTED_FOR = /\bfor\s*\([^)]*;[^)]*;[^)]*\)/;
 const WHILE_LOOP = /\bwhile\s*\(/;
 
 export const check: WalkerPiece = {
-  prepare: ({ bindings, syntaxApi }) => ({
+  prepare: ({ bindings }) => ({
     outcome: "ok",
     value: {
       prepareFile: ({ file }) => {
@@ -25,9 +24,9 @@ export const check: WalkerPiece = {
           outcome: "ok",
           value: {
             kind: "syntax",
-            begin: ({ sourceFile }) => ({
+            begin: ({ readCodeLines }) => ({
               finish: () =>
-                createCodeLines({ sourceFile, syntaxApi }).flatMap((line, index) => {
+                readCodeLines().flatMap((line, index) => {
                   const snippet = compactSourceSnippetOf(line.source.trim());
                   return [FOR_OF, COUNTED_FOR, WHILE_LOOP].flatMap((pattern) =>
                     pattern.test(line.code)

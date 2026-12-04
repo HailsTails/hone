@@ -5,12 +5,9 @@ import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
 import { editionOf } from "../../../../../domain/rule-set/edition-of.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
+import type { CodeLine } from "../../runner/pieces/code-text.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
-import type {
-  PieceHit,
-  PreparedWalkerCheck,
-  WalkerFile,
-} from "../../runner/pieces/walker-piece.ts";
+import type { PreparedWalkerCheck, WalkerFile } from "../../runner/pieces/walker-piece.ts";
 import {
   defaultTypeScriptPeers,
   loadParsePort,
@@ -62,32 +59,41 @@ const preparedFor = (request: { readonly file: WalkerFile["file"] }): PreparedWa
   return prepared.value;
 };
 
-const observeHits = (request: { readonly source: string }): readonly PieceHit[] => {
-  const selected = preparedFor({ file: FILE }).prepareFile({
-    file: FILE,
-    readText: vi.fn<WalkerFile["readText"]>(),
-  });
+const beginPiece = (request: {
+  readonly lines: readonly CodeLine[];
+  readonly prepared?: PreparedWalkerCheck;
+  readonly readText?: WalkerFile["readText"];
+}) => {
+  const { prepared = preparedFor({ file: FILE }), readText = vi.fn<WalkerFile["readText"]>() } =
+    request;
+  const selected = prepared.prepareFile({ file: FILE, readText });
   assert(selected.outcome === "ok");
   assert(selected.value.kind === "syntax");
-  return selected.value
-    .begin({
-      sourceFile: SYNTAX_API.createSourceFile(
-        FILE,
-        request.source,
-        SYNTAX_API.ScriptTarget.Latest,
-        true,
-      ),
-      anchorAt: vi.fn(),
-    })
-    .finish();
+  return selected.value.begin({
+    sourceFile: SYNTAX_API.createSourceFile(
+      FILE,
+      request.lines.map((line) => line.source).join("\n"),
+      SYNTAX_API.ScriptTarget.Latest,
+      true,
+    ),
+    anchorAt: vi.fn(),
+    readCodeLines: () => request.lines,
+  });
 };
 
 describe("CD-8 switch default arms on code text", () => {
   it("compacts and caps a long finding snippet", () => {
-    const source =
-      "switch (selection) {\n  default:  process(customerReconciliationEntriesWaitingForTheNextScheduledBillingCycleAndManualReview);\n}";
+    const lines: readonly CodeLine[] = [
+      { source: "switch (selection) {", code: "switch (selection) {" },
+      {
+        source:
+          "  default:  process(customerReconciliationEntriesWaitingForTheNextScheduledBillingCycleAndManualReview);",
+        code: "  default:  process(customerReconciliationEntriesWaitingForTheNextScheduledBillingCycleAndManualReview);",
+      },
+      { source: "}", code: "}" },
+    ];
 
-    const hits = observeHits({ source });
+    const hits = beginPiece({ lines }).finish();
 
     expect(hits).toEqual([
       {
@@ -99,20 +105,21 @@ describe("CD-8 switch default arms on code text", () => {
     ]);
   });
 
-  it("reports ordered CRLF findings without reading text", () => {
+  it("reports ordered findings without reading text", () => {
     const prepared = preparedFor({ file: FILE });
     const readText = vi.fn<WalkerFile["readText"]>();
-    const source = `${SWITCH} (first) {\r\ncase 'a': return 1;\r\n  ${DEFAULT}: first;\r\n}\r\n${SWITCH} (second) { ${DEFAULT}: second; }\r\n`;
+    const lines: readonly CodeLine[] = [
+      { source: `${SWITCH} (first) {`, code: `${SWITCH} (first) {` },
+      { source: "case 'a': return 1;", code: "case ' ': return 1;" },
+      { source: `  ${DEFAULT}: first;`, code: `  ${DEFAULT}: first;` },
+      { source: "}", code: "}" },
+      {
+        source: `${SWITCH} (second) { ${DEFAULT}: second; }`,
+        code: `${SWITCH} (second) { ${DEFAULT}: second; }`,
+      },
+    ];
 
-    const selected = prepared.prepareFile({ file: FILE, readText });
-    assert(selected.outcome === "ok");
-    assert(selected.value.kind === "syntax");
-    const hits = selected.value
-      .begin({
-        sourceFile: SYNTAX_API.createSourceFile(FILE, source, SYNTAX_API.ScriptTarget.Latest, true),
-        anchorAt: vi.fn(),
-      })
-      .finish();
+    const hits = beginPiece({ lines, prepared, readText }).finish();
 
     expect(hits).toEqual([
       { check: ADDRESS, anchor: { line: 3, column: 0 }, snippet: `${DEFAULT}: first;` },
@@ -127,9 +134,24 @@ describe("CD-8 switch default arms on code text", () => {
   });
 
   it("preserves same-line opener ordering, one hit per line, numeric close depth and arm boundaries", () => {
-    const source = `${DEFAULT}: before; ${SWITCH} (value) { ${DEFAULT}: twice; }\n${DEFAULT}: outside;\n${SWITCH} (outer) {\n{ }\n${DEFAULT}: premature miss;\n${SWITCH} (next) {\nobject.${DEFAULT}: ignore; my${DEFAULT}: ignore;\n${DEFAULT}: final; }\n`;
+    const lines: readonly CodeLine[] = [
+      {
+        source: `${DEFAULT}: before; ${SWITCH} (value) { ${DEFAULT}: twice; }`,
+        code: `${DEFAULT}: before; ${SWITCH} (value) { ${DEFAULT}: twice; }`,
+      },
+      { source: `${DEFAULT}: outside;`, code: `${DEFAULT}: outside;` },
+      { source: `${SWITCH} (outer) {`, code: `${SWITCH} (outer) {` },
+      { source: "{ }", code: "{ }" },
+      { source: `${DEFAULT}: premature miss;`, code: `${DEFAULT}: premature miss;` },
+      { source: `${SWITCH} (next) {`, code: `${SWITCH} (next) {` },
+      {
+        source: `object.${DEFAULT}: ignore; my${DEFAULT}: ignore;`,
+        code: `object.${DEFAULT}: ignore; my${DEFAULT}: ignore;`,
+      },
+      { source: `${DEFAULT}: final; }`, code: `${DEFAULT}: final; }` },
+    ];
 
-    const hits = observeHits({ source });
+    const hits = beginPiece({ lines }).finish();
 
     expect(hits).toEqual([
       {
@@ -142,9 +164,18 @@ describe("CD-8 switch default arms on code text", () => {
   });
 
   it("ignores switch and default text inside comments without changing depth", () => {
-    const source = `// ${SWITCH} (ignored) { ${DEFAULT}: ignored; }\n/* ${SWITCH} (ignored) { ${DEFAULT}: ignored; } */\n/*\n * ${SWITCH} (ignored) { ${DEFAULT}: ignored; }\n */\n${SWITCH} (retained) {\n// }\n${DEFAULT}: still observed; }\n`;
+    const lines: readonly CodeLine[] = [
+      { source: `// ${SWITCH} (ignored) { ${DEFAULT}: ignored; }`, code: " ".repeat(41) },
+      { source: `/* ${SWITCH} (ignored) { ${DEFAULT}: ignored; } */`, code: " ".repeat(44) },
+      { source: "/*", code: "  " },
+      { source: ` * ${SWITCH} (ignored) { ${DEFAULT}: ignored; }`, code: " ".repeat(41) },
+      { source: " */", code: "   " },
+      { source: `${SWITCH} (retained) {`, code: `${SWITCH} (retained) {` },
+      { source: "// }", code: "    " },
+      { source: `${DEFAULT}: still observed; }`, code: `${DEFAULT}: still observed; }` },
+    ];
 
-    const hits = observeHits({ source });
+    const hits = beginPiece({ lines }).finish();
 
     expect(hits).toEqual([
       {
@@ -156,9 +187,14 @@ describe("CD-8 switch default arms on code text", () => {
   });
 
   it("reports a real switch default followed by a comment on the same line", () => {
-    const source = `${SWITCH} (value) { ${DEFAULT}: real; } // ${SWITCH} (other) { ${DEFAULT}: comment; }\n`;
+    const lines: readonly CodeLine[] = [
+      {
+        source: `${SWITCH} (value) { ${DEFAULT}: real; } // ${SWITCH} (other) { ${DEFAULT}: comment; }`,
+        code: `${SWITCH} (value) { ${DEFAULT}: real; } ${" ".repeat(39)}`,
+      },
+    ];
 
-    const hits = observeHits({ source });
+    const hits = beginPiece({ lines }).finish();
 
     expect(hits).toEqual([
       {
@@ -170,41 +206,78 @@ describe("CD-8 switch default arms on code text", () => {
   });
 
   it("does not track a switch keyword split from its parenthesis across lines", () => {
-    const source = `${SWITCH}\n(value) {\n${DEFAULT}: split miss;\n}\n`;
+    const lines: readonly CodeLine[] = [
+      { source: SWITCH, code: SWITCH },
+      { source: "(value) {", code: "(value) {" },
+      { source: `${DEFAULT}: split miss;`, code: `${DEFAULT}: split miss;` },
+      { source: "}", code: "}" },
+    ];
 
-    const hits = observeHits({ source });
+    const hits = beginPiece({ lines }).finish();
 
     expect(hits).toEqual([]);
   });
 
   it("reports no default arm for a switch and default inside a string literal", () => {
-    const source = `const text = '${SWITCH} (value) { ${DEFAULT}: ignored; }';\n`;
+    const lines: readonly CodeLine[] = [
+      {
+        source: `const text = '${SWITCH} (value) { ${DEFAULT}: ignored; }';`,
+        code: `const text = '${" ".repeat(36)}';`,
+      },
+    ];
 
-    const hits = observeHits({ source });
+    const hits = beginPiece({ lines }).finish();
 
     expect(hits).toEqual([]);
   });
 
   it("reports no default arm for a switch and default inside a template literal", () => {
-    const source = `const text = \`${SWITCH} (value) { ${DEFAULT}: ignored; }\`;\n`;
+    const lines: readonly CodeLine[] = [
+      {
+        source: `const text = \`${SWITCH} (value) { ${DEFAULT}: ignored; }\`;`,
+        code: `const text = \`${" ".repeat(36)}\`;`,
+      },
+    ];
 
-    const hits = observeHits({ source });
+    const hits = beginPiece({ lines }).finish();
 
     expect(hits).toEqual([]);
   });
 
   it("reports no default arm for default text held in string and template case labels of a real switch", () => {
-    const source = `${SWITCH} (value) {\ncase '${DEFAULT}: first': return 1;\ncase \`${DEFAULT}: second\`: return 2;\n}\n`;
+    const lines: readonly CodeLine[] = [
+      { source: `${SWITCH} (value) {`, code: `${SWITCH} (value) {` },
+      {
+        source: `case '${DEFAULT}: first': return 1;`,
+        code: `case '${" ".repeat(14)}': return 1;`,
+      },
+      {
+        source: `case \`${DEFAULT}: second\`: return 2;`,
+        code: `case \`${" ".repeat(15)}\`: return 2;`,
+      },
+      { source: "}", code: "}" },
+    ];
 
-    const hits = observeHits({ source });
+    const hits = beginPiece({ lines }).finish();
 
     expect(hits).toEqual([]);
   });
 
   it("collapses whole-line whitespace and truncates only above eighty characters", () => {
-    const source = `${SWITCH} (value) {\r\n  ${DEFAULT}:\t  abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrs  \r\n  ${DEFAULT}:\t  abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrst  \r\n}\r\n`;
+    const lines: readonly CodeLine[] = [
+      { source: `${SWITCH} (value) {`, code: `${SWITCH} (value) {` },
+      {
+        source: `  ${DEFAULT}:\t  abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrs  `,
+        code: `  ${DEFAULT}:\t  abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrs  `,
+      },
+      {
+        source: `  ${DEFAULT}:\t  abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrst  `,
+        code: `  ${DEFAULT}:\t  abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrst  `,
+      },
+      { source: "}", code: "}" },
+    ];
 
-    const hits = observeHits({ source });
+    const hits = beginPiece({ lines }).finish();
 
     expect(hits).toEqual([
       {
@@ -221,9 +294,14 @@ describe("CD-8 switch default arms on code text", () => {
   });
 
   it("returns no findings for an explicit-case source", () => {
-    const source = `${SWITCH} (value) {\ncase 'a': return first;\ncase 'b': return second;\n}\n`;
+    const lines: readonly CodeLine[] = [
+      { source: `${SWITCH} (value) {`, code: `${SWITCH} (value) {` },
+      { source: "case 'a': return first;", code: "case ' ': return first;" },
+      { source: "case 'b': return second;", code: "case ' ': return second;" },
+      { source: "}", code: "}" },
+    ];
 
-    const hits = observeHits({ source });
+    const hits = beginPiece({ lines }).finish();
 
     expect(hits).toEqual([]);
   });

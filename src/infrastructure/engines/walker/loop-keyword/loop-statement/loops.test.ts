@@ -5,6 +5,7 @@ import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
 import { editionOf } from "../../../../../domain/rule-set/edition-of.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
+import type { CodeLine } from "../../runner/pieces/code-text.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
 import type { WalkerFile } from "../../runner/pieces/walker-piece.ts";
 import {
@@ -48,7 +49,10 @@ const CLAUSE: CheckBinding = {
   settings: { module: "loops.ts" },
 };
 
-const selectionFor = (request: { readonly file: WalkerFile["file"] }) => {
+const createSelection = (request: {
+  readonly file: WalkerFile["file"];
+  readonly readText?: WalkerFile["readText"];
+}) => {
   const prepared = check.prepare({
     bindings: [CLAUSE],
     repository: {
@@ -60,34 +64,41 @@ const selectionFor = (request: { readonly file: WalkerFile["file"] }) => {
     syntaxApi: SYNTAX_API,
   });
   assert(prepared.outcome === "ok");
-  const readText = vi.fn<WalkerFile["readText"]>();
+  const { readText = vi.fn<WalkerFile["readText"]>() } = request;
   const selected = prepared.value.prepareFile({ file: request.file, readText });
   return { selected, readText };
 };
 
-const hitsFor = (request: { readonly source: string }) => {
-  const { selected } = selectionFor({ file: FILE });
+const beginPiece = (request: {
+  readonly lines: readonly CodeLine[];
+  readonly readText?: WalkerFile["readText"];
+}) => {
+  const { selected } = createSelection({ file: FILE, readText: request.readText });
   assert(selected.outcome === "ok");
   assert(selected.value.kind === "syntax");
-  return selected.value
-    .begin({
-      sourceFile: SYNTAX_API.createSourceFile(
-        FILE,
-        request.source,
-        SYNTAX_API.ScriptTarget.Latest,
-        true,
-      ),
-      anchorAt: vi.fn(),
-    })
-    .finish();
+  return selected.value.begin({
+    sourceFile: SYNTAX_API.createSourceFile(
+      FILE,
+      request.lines.map((line) => line.source).join("\n"),
+      SYNTAX_API.ScriptTarget.Latest,
+      true,
+    ),
+    anchorAt: vi.fn(),
+    readCodeLines: () => request.lines,
+  });
 };
 
 describe("CD-15 loop observations on code text and counted-for redirect", () => {
   it("compacts and caps a long finding snippet", () => {
-    const source =
-      "  for  (const entry of customerReconciliationEntriesWaitingForTheNextScheduledBillingCycleAndManualReview) visit(entry);";
+    const lines: readonly CodeLine[] = [
+      {
+        source:
+          "  for  (const entry of customerReconciliationEntriesWaitingForTheNextScheduledBillingCycleAndManualReview) visit(entry);",
+        code: "  for  (const entry of customerReconciliationEntriesWaitingForTheNextScheduledBillingCycleAndManualReview) visit(entry);",
+      },
+    ];
 
-    const hits = hitsFor({ source });
+    const hits = beginPiece({ lines }).finish();
 
     expect(hits).toEqual([
       {
@@ -99,11 +110,26 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
     ]);
   });
 
-  it("reports all ordered CRLF findings under selected CD15 without reading the file text", () => {
-    const source = `${FOR} (const item of items) consume(item);\r\n${FOR} await (const chunk of stream) consume(chunk);\r\n${FOR} (let index = 0; index < size; index++) consume(index);\r\n${WHILE} (ready) consume();\r\ndo consume(); ${WHILE} (ready);\r\n`;
-    const { readText } = selectionFor({ file: FILE });
+  it("reports all ordered findings under selected CD15 without reading the file text", () => {
+    const lines: readonly CodeLine[] = [
+      {
+        source: `${FOR} (const item of items) consume(item);`,
+        code: `${FOR} (const item of items) consume(item);`,
+      },
+      {
+        source: `${FOR} await (const chunk of stream) consume(chunk);`,
+        code: `${FOR} await (const chunk of stream) consume(chunk);`,
+      },
+      {
+        source: `${FOR} (let index = 0; index < size; index++) consume(index);`,
+        code: `${FOR} (let index = 0; index < size; index++) consume(index);`,
+      },
+      { source: `${WHILE} (ready) consume();`, code: `${WHILE} (ready) consume();` },
+      { source: `do consume(); ${WHILE} (ready);`, code: `do consume(); ${WHILE} (ready);` },
+    ];
+    const readText = vi.fn<WalkerFile["readText"]>();
 
-    const hits = hitsFor({ source });
+    const hits = beginPiece({ lines, readText }).finish();
 
     expect(hits).toEqual([
       {
@@ -136,9 +162,18 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
   });
 
   it("retains every matching kind on one line and one finding for repeated instances of the same kind", () => {
-    const source = `${FOR} (x of xs); ${FOR} (i=0;i<n;i++); ${WHILE} (ready);\n${FOR} (x of xs); ${FOR} (y of ys);\n`;
+    const lines: readonly CodeLine[] = [
+      {
+        source: `${FOR} (x of xs); ${FOR} (i=0;i<n;i++); ${WHILE} (ready);`,
+        code: `${FOR} (x of xs); ${FOR} (i=0;i<n;i++); ${WHILE} (ready);`,
+      },
+      {
+        source: `${FOR} (x of xs); ${FOR} (y of ys);`,
+        code: `${FOR} (x of xs); ${FOR} (y of ys);`,
+      },
+    ];
 
-    const hits = hitsFor({ source });
+    const hits = beginPiece({ lines }).finish();
 
     expect(hits).toEqual([
       {
@@ -165,33 +200,92 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
   });
 
   it("does not read literal or comment contents as code and ignores unsupported header gaps without cross-rule findings", () => {
-    const source = `const literal = '${WHILE} (ready)';\nconst stable = 1; ${LINE_COMMENT} ${FOR} (i=0;i<n;i++);\n  ${LINE_COMMENT} ${WHILE} (ignored)\n ${BLOCK_OPEN} ${FOR} (item of ignored)\n * ${FOR} (i=0;i<n;i++);\n ${BLOCK_CLOSE}\n${FOR} (const key in record) consume(key);\n${FOR} (const item\nof items) consume(item);\n${FOR} (const [item = load()] of items) consume(item);\n${FOR} (let index = 0; ready(index); index++) consume(index);\n${FOR} await (i=0;i<n;i++);\n${SWITCH} (value) { ${DEFAULT}: otherRule; }\n`;
+    const lines: readonly CodeLine[] = [
+      {
+        source: `const literal = '${WHILE} (ready)';`,
+        code: `const literal = '${" ".repeat(13)}';`,
+      },
+      {
+        source: `const stable = 1; ${LINE_COMMENT} ${FOR} (i=0;i<n;i++);`,
+        code: `const stable = 1; ${" ".repeat(21)}`,
+      },
+      { source: `  ${LINE_COMMENT} ${WHILE} (ignored)`, code: " ".repeat(20) },
+      { source: ` ${BLOCK_OPEN} ${FOR} (item of ignored)`, code: " ".repeat(25) },
+      { source: ` * ${FOR} (i=0;i<n;i++);`, code: " ".repeat(21) },
+      { source: ` ${BLOCK_CLOSE}`, code: "   " },
+      {
+        source: `${FOR} (const key in record) consume(key);`,
+        code: `${FOR} (const key in record) consume(key);`,
+      },
+      { source: `${FOR} (const item`, code: `${FOR} (const item` },
+      { source: "of items) consume(item);", code: "of items) consume(item);" },
+      {
+        source: `${FOR} (const [item = load()] of items) consume(item);`,
+        code: `${FOR} (const [item = load()] of items) consume(item);`,
+      },
+      {
+        source: `${FOR} (let index = 0; ready(index); index++) consume(index);`,
+        code: `${FOR} (let index = 0; ready(index); index++) consume(index);`,
+      },
+      { source: `${FOR} await (i=0;i<n;i++);`, code: `${FOR} await (i=0;i<n;i++);` },
+      {
+        source: `${SWITCH} (value) { ${DEFAULT}: otherRule; }`,
+        code: `${SWITCH} (value) { ${DEFAULT}: otherRule; }`,
+      },
+    ];
 
-    const hits = hitsFor({ source });
+    const hits = beginPiece({ lines }).finish();
 
     expect(hits).toEqual([]);
   });
 
   it("does not report a loop written inside a plain string literal", () => {
-    const source = `const text = "${WHILE} (ready) consume();";\nconst other = '${FOR} (const item of items) consume(item);';\n`;
+    const lines: readonly CodeLine[] = [
+      {
+        source: `const text = "${WHILE} (ready) consume();";`,
+        code: `const text = "${" ".repeat(24)}";`,
+      },
+      {
+        source: `const other = '${FOR} (const item of items) consume(item);';`,
+        code: `const other = '${" ".repeat(40)}';`,
+      },
+    ];
 
-    const hits = hitsFor({ source });
+    const hits = beginPiece({ lines }).finish();
 
     expect(hits).toEqual([]);
   });
 
   it("does not report a loop written inside template literal text", () => {
-    const source = `const plain = \`${WHILE} (ready) consume();\`;\nconst around = \`run \${label} ${FOR} (const item of items) consume(item); end\`;\n`;
+    const lines: readonly CodeLine[] = [
+      {
+        source: `const plain = \`${WHILE} (ready) consume();\`;`,
+        code: `const plain = \`${" ".repeat(24)}\`;`,
+      },
+      {
+        source: `const around = \`run \${label} ${FOR} (const item of items) consume(item); end\`;`,
+        code: `const around = \`    \${label}${" ".repeat(45)}\`;`,
+      },
+    ];
 
-    const hits = hitsFor({ source });
+    const hits = beginPiece({ lines }).finish();
 
     expect(hits).toEqual([]);
   });
 
   it("collapses whole-line whitespace and truncates only above eighty characters", () => {
-    const source = `  ${WHILE}\t (ready)   { }   abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghij  \r\n  ${WHILE}\t (ready)   { }   abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijk  \r\n`;
+    const lines: readonly CodeLine[] = [
+      {
+        source: `  ${WHILE}\t (ready)   { }   abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghij  `,
+        code: `  ${WHILE}\t (ready)   { }   abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghij  `,
+      },
+      {
+        source: `  ${WHILE}\t (ready)   { }   abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijk  `,
+        code: `  ${WHILE}\t (ready)   { }   abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijk  `,
+      },
+    ];
 
-    const hits = hitsFor({ source });
+    const hits = beginPiece({ lines }).finish();
 
     expect(hits).toEqual([
       {
@@ -208,9 +302,14 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
   });
 
   it("returns no findings for an observed clean transformation", () => {
-    const source = "const doubled = items.map(item => item * 2);";
+    const lines: readonly CodeLine[] = [
+      {
+        source: "const doubled = items.map(item => item * 2);",
+        code: "const doubled = items.map(item => item * 2);",
+      },
+    ];
 
-    const hits = hitsFor({ source });
+    const hits = beginPiece({ lines }).finish();
 
     expect(hits).toEqual([]);
   });
@@ -218,7 +317,7 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
   it("never reads the file text itself for an eligible file", () => {
     const file = FILE;
 
-    const { selected, readText } = selectionFor({ file });
+    const { selected, readText } = createSelection({ file });
 
     expect(selected).toEqual({
       outcome: "ok",
@@ -271,7 +370,7 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
   ])("preserves composed source-family eligibility for $name", ({ fileName, expected }) => {
     const file = repoPathSchema.parse(fileName);
 
-    const { selected, readText } = selectionFor({ file });
+    const { selected, readText } = createSelection({ file });
 
     expect(selected).toEqual(expected);
     expect(readText).not.toHaveBeenCalled();
