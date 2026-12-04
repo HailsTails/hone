@@ -72,6 +72,58 @@ describe("createReusedRuleSourcesPort", () => {
     });
   });
 
+  it("leaves the plugin's rules that no piece reads unloaded", async () => {
+    const loadMaxParams = vi
+      .fn<() => unknown>()
+      .mockReturnValue({ meta: { type: "suggestion" }, create: () => ({}) });
+    const loadNoShadow = vi.fn<() => unknown>();
+    const port = createReusedRuleSourcesPort({
+      location: {
+        installRoot: "/repo/tools/hone",
+        installForm: "package",
+        locate: () => ({
+          outcome: "ok",
+          value: "/repo/node_modules/@typescript-eslint/eslint-plugin/dist/index.js",
+        }),
+      },
+      modules: {
+        eslintRules: vi.fn<ReusedRuleModules["eslintRules"]>(),
+        typescriptEslintPlugin: vi
+          .fn<ReusedRuleModules["typescriptEslintPlugin"]>()
+          .mockResolvedValue({
+            default: {
+              meta: { version: "8.73.0" },
+              rules: Object.defineProperties(
+                {},
+                {
+                  "max-params": { enumerable: true, get: loadMaxParams },
+                  "no-shadow": { enumerable: true, get: loadNoShadow },
+                },
+              ),
+            },
+          }),
+      },
+    });
+
+    const read = await port.read({ sources: ["typescript-eslint"] });
+
+    assert(read.outcome === "ok", "the sources are read");
+    const rule = read.value.read({ reuses: "typescript-eslint", rule: "max-params" });
+
+    expect({
+      rule,
+      maxParams: loadMaxParams.mock.calls,
+      noShadow: loadNoShadow.mock.calls,
+    }).toEqual({
+      rule: {
+        outcome: "ok",
+        value: { meta: { type: "suggestion" }, create: expect.any(Function) },
+      },
+      maxParams: [[]],
+      noShadow: [],
+    });
+  });
+
   it("reads ESLint's core rules from Hone's own module when they are asked for", async () => {
     const noParamReassign = { meta: { type: "suggestion" }, create: () => ({}) };
     const port = createReusedRuleSourcesPort({

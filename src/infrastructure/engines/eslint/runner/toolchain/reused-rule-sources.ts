@@ -39,7 +39,7 @@ const UNREAD: ReusedRuleSourceState = { state: "unread" };
 
 const createReadState = (request: {
   readonly rules: Readonly<Record<string, unknown>>;
-}): ReusedRuleSourceState => ({ state: "read", rules: new Map(Object.entries(request.rules)) });
+}): ReusedRuleSourceState => ({ state: "read", rules: request.rules });
 
 const SOURCE_READERS: Readonly<
   Record<ReusedRuleSource, (peers: PeerToolchain<ReusedRuleModules>) => SourceRead>
