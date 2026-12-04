@@ -6,7 +6,7 @@
   },
   "settings": {
     "pluginNamespace": "hone-cd40",
-    "pluginModule": "eslint-plugin.ts",
+    "reuses": "typescript-eslint",
     "rule": "max-params"
   }
 }

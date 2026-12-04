@@ -50,6 +50,7 @@ const CHECKS = [
 const ROOT_PROJECTION = checksProjectionText({
   kind: "mjs",
   pluginImport: PLUGIN_SPECIFIER,
+  namespacePluginImport: "@hailstails/hone/namespace-plugin",
   checks: CHECKS,
   answered: [
     { ruleSet: TOOL_RULE_SET, symptom: "S-1", check: "C-1", file: repoPathOf("src/old.ts") },
@@ -59,6 +60,7 @@ const ROOT_PROJECTION = checksProjectionText({
 const PACKAGE_PROJECTION = checksProjectionText({
   kind: "mjs",
   pluginImport: PLUGIN_SPECIFIER,
+  namespacePluginImport: "@hailstails/hone/namespace-plugin",
   checks: CHECKS,
   answered: [],
 });
@@ -471,6 +473,7 @@ export default defineConfig([...hone, { files: ["**/*.ts"], rules: {} }]);
 const TS_ROOT_PROJECTION = checksProjectionText({
   kind: "ts",
   pluginImport: PLUGIN_SPECIFIER,
+  namespacePluginImport: "@hailstails/hone/namespace-plugin",
   checks: CHECKS,
   answered: [
     { ruleSet: TOOL_RULE_SET, symptom: "S-1", check: "C-1", file: repoPathOf("src/old.ts") },

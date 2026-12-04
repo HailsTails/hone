@@ -104,7 +104,7 @@ const NON_NULL_ASSERTIONS_PIECE = {
   pieceRoot: path.join({ segments: [ESLINT_ROOT, "claimed-type", "non-null-assertions"] }),
   settings: {
     pluginNamespace: "hone-cd2",
-    pluginModule: "eslint-plugin.ts",
+    reuses: "eslint",
     rule: "no-restricted-syntax",
   },
   edition: "1",

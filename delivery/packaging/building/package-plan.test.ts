@@ -53,7 +53,9 @@ const ESLINT_PIECE = {
 
 describe("piecePathsIn", () => {
   it("lists the shipped pieces' piece.json files, never a runner folder, a test fixture or the probe rule set", () => {
-    expect(piecePathsIn({ sourcePaths: SOURCE_PATHS })).toEqual([
+    const piecePaths = piecePathsIn({ sourcePaths: SOURCE_PATHS });
+
+    expect(piecePaths).toEqual([
       "src/infrastructure/engines/typescript-compiler/CD-23/piece.json",
       "src/infrastructure/engines/eslint/CD-14/piece.json",
     ]);
@@ -78,11 +80,15 @@ describe("packagePlanOf", () => {
         text: '{"version":2,"settings":{"rule":"skipped-tests"},"implementation":{"symptom":"test-switched-off","check":"focused-tests"}}',
       },
     ];
-    expect(piecePathsIn({ sourcePaths })).toEqual([
+    const piecePaths = piecePathsIn({ sourcePaths });
+
+    expect(piecePaths).toEqual([
       "src/infrastructure/engines/eslint/test-switched-off/focused-tests/piece.json",
       "src/infrastructure/engines/eslint/test-switched-off/skipped-tests/piece.json",
     ]);
-    expect(packagePlanOf({ sourcePaths, pieces })).toMatchObject({
+    const packagePlan = packagePlanOf({ sourcePaths, pieces });
+
+    expect(packagePlan).toMatchObject({
       outcome: "ok",
       value: {
         entryPoints: expect.arrayContaining([
@@ -146,17 +152,17 @@ describe("packagePlanOf", () => {
     const declaration = "src/infrastructure/engines/oxlint/naming/name-format/piece.json";
     const module = "src/infrastructure/engines/oxlint/naming/name-format/plugin.ts";
 
-    expect(
-      packagePlanOf({
-        sourcePaths: [declaration, module],
-        pieces: [
-          {
-            path: declaration,
-            text: '{"version":2,"settings":{"rule":"naming-convention","pluginNamespace":"hone-naming","module":"plugin.ts"}}',
-          },
-        ],
-      }),
-    ).toMatchObject({
+    const packagePlan = packagePlanOf({
+      sourcePaths: [declaration, module],
+      pieces: [
+        {
+          path: declaration,
+          text: '{"version":2,"settings":{"rule":"naming-convention","pluginNamespace":"hone-naming","module":"plugin.ts"}}',
+        },
+      ],
+    });
+
+    expect(packagePlan).toMatchObject({
       outcome: "ok",
       value: {
         entryPoints: expect.arrayContaining([module]),
@@ -174,6 +180,9 @@ describe("packagePlanOf", () => {
         entryPoints: [
           "src/hone.ts",
           "src/eslint-plugin.ts",
+          "src/namespace-plugin.ts",
+          "src/reused-eslint-rules.ts",
+          "src/reused-typescript-eslint-rules.ts",
           "src/rule-set.ts",
           "src/testing.ts",
           "src/walker.ts",
@@ -194,6 +203,9 @@ describe("packagePlanOf", () => {
       entryPoints: [
         "src/hone.ts",
         "src/eslint-plugin.ts",
+        "src/namespace-plugin.ts",
+        "src/reused-eslint-rules.ts",
+        "src/reused-typescript-eslint-rules.ts",
         "src/rule-set.ts",
         "src/testing.ts",
         "src/walker.ts",
@@ -206,6 +218,9 @@ describe("packagePlanOf", () => {
       entryPoints: [
         "src/hone.ts",
         "src/eslint-plugin.ts",
+        "src/namespace-plugin.ts",
+        "src/reused-eslint-rules.ts",
+        "src/reused-typescript-eslint-rules.ts",
         "src/rule-set.ts",
         "src/testing.ts",
         "src/walker.ts",
@@ -233,6 +248,9 @@ describe("packagePlanOf", () => {
         entryPoints: [
           "src/hone.ts",
           "src/eslint-plugin.ts",
+          "src/namespace-plugin.ts",
+          "src/reused-eslint-rules.ts",
+          "src/reused-typescript-eslint-rules.ts",
           "src/rule-set.ts",
           "src/testing.ts",
           "src/walker.ts",
@@ -315,7 +333,9 @@ describe("packagePlanOf", () => {
       path: "src/infrastructure/engines/eslint/CD-14/piece.json",
       text: '{ "version": 1, "module": "top.ts", "clauses": [ { "clause": "class-syntax", "module": "clause.ts", "settings": { "pluginNamespace": "hone", "pluginModule": "cd14/cd14.eslint-plugin.ts", "rule": "no-class", "options": [ { "module": "option.ts" } ] } } ] }',
     };
-    expect(packagePlanOf({ sourcePaths: SOURCE_PATHS, pieces: [piece] })).toMatchObject({
+    const packagePlan = packagePlanOf({ sourcePaths: SOURCE_PATHS, pieces: [piece] });
+
+    expect(packagePlan).toMatchObject({
       outcome: "ok",
       value: {
         pieces: [
@@ -349,24 +369,24 @@ describe("packagePlanOf", () => {
   });
 
   it("is piece-invalid naming the piece when a piece.json is not JSON", () => {
-    expect(
-      packagePlanOf({
-        sourcePaths: SOURCE_PATHS,
-        pieces: [{ path: AUDIT_PIECE.path, text: "{ clauses" }],
-      }),
-    ).toMatchObject({
+    const packagePlan = packagePlanOf({
+      sourcePaths: SOURCE_PATHS,
+      pieces: [{ path: AUDIT_PIECE.path, text: "{ clauses" }],
+    });
+
+    expect(packagePlan).toMatchObject({
       outcome: "failed",
       error: { kind: "piece-invalid", path: AUDIT_PIECE.path },
     });
   });
 
   it("is piece-invalid naming the piece when a piece.json has no clauses", () => {
-    expect(
-      packagePlanOf({
-        sourcePaths: SOURCE_PATHS,
-        pieces: [{ path: AUDIT_PIECE.path, text: "{}" }],
-      }),
-    ).toMatchObject({
+    const packagePlan = packagePlanOf({
+      sourcePaths: SOURCE_PATHS,
+      pieces: [{ path: AUDIT_PIECE.path, text: "{}" }],
+    });
+
+    expect(packagePlan).toMatchObject({
       outcome: "failed",
       error: { kind: "piece-invalid", path: AUDIT_PIECE.path },
     });
@@ -375,21 +395,25 @@ describe("packagePlanOf", () => {
 
 describe("builtModulePath", () => {
   it("swaps a source module's .ts for the built .js", () => {
-    expect(builtModulePath({ path: "cd1/cd1.eslint-plugin.ts" })).toBe("cd1/cd1.eslint-plugin.js");
+    const path = builtModulePath({ path: "cd1/cd1.eslint-plugin.ts" });
+
+    expect(path).toBe("cd1/cd1.eslint-plugin.js");
   });
 
   it("keeps a path that names no source module", () => {
-    expect(builtModulePath({ path: "rules/CD-1/discipline.json" })).toBe(
-      "rules/CD-1/discipline.json",
-    );
+    const path = builtModulePath({ path: "rules/CD-1/discipline.json" });
+
+    expect(path).toBe("rules/CD-1/discipline.json");
   });
 });
 
 describe("externalPackagesOf", () => {
   it("keeps each declared package and every subpath of it outside the bundle", () => {
-    expect(
-      externalPackagesOf({ packages: ["eslint", "@typescript-eslint/parser", "zod"] }),
-    ).toEqual([
+    const externalPackages = externalPackagesOf({
+      packages: ["eslint", "@typescript-eslint/parser", "zod"],
+    });
+
+    expect(externalPackages).toEqual([
       "eslint",
       "eslint/*",
       "@typescript-eslint/parser",
@@ -406,6 +430,8 @@ describe("documentAuthorOf", () => {
     { path: "README.md", author: "maintainer" },
     { path: "rules/CHANGELOG.md", author: "maintainer" },
   ])("says $path is written by the $author", ({ path, author }) => {
-    expect(documentAuthorOf({ path })).toBe(author);
+    const documentAuthor = documentAuthorOf({ path });
+
+    expect(documentAuthor).toBe(author);
   });
 });

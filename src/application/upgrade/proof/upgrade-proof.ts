@@ -23,6 +23,7 @@ import type {
 import {
   patchedProjectionsOf,
   restoredOriginalProjections,
+  type VersionOneImportsMapping,
 } from "../patching/projection-patching.ts";
 import {
   type PlannedFile,
@@ -68,6 +69,7 @@ export type UpgradeProofRequest = {
   readonly projectionFilesOf: ProjectionFilesOf;
   readonly settingsFormat: Pick<SettingsFileFormat, "textOf">;
   readonly versionOneProjectionsOf: VersionOneProjectionsOf;
+  readonly mapVersionOneImports: VersionOneImportsMapping;
   readonly ruleSetLayout: RuleSetLayoutRemoval;
 };
 
@@ -552,7 +554,13 @@ export const upgradeProof = async (
   request: UpgradeProofRequest,
 ): Promise<Result<ProofCarriedOver, ProofRefusal>> => {
   const { queries, effects, repoRoot, trackedPaths } = request;
-  const patches = patchedProjectionsOf({ queries, effects, repoRoot, trackedPaths });
+  const patches = await patchedProjectionsOf({
+    mapImports: request.mapVersionOneImports,
+    queries,
+    effects,
+    repoRoot,
+    trackedPaths,
+  });
   if (patches.outcome === "failed") {
     return patches;
   }

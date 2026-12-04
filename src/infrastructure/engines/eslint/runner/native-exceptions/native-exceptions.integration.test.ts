@@ -20,10 +20,7 @@ import {
   createEslintRunner,
   ESLINT_PROJECTED_KINDS,
 } from "../embedded-runner/create-eslint-runner.ts";
-import {
-  eslint9PieceModules,
-  eslint9ToolchainModules,
-} from "../toolchain/eslint-9/eslint-9-engine.ts";
+import { eslint9ToolchainModules } from "../toolchain/eslint-9/eslint-9-engine.ts";
 import { createEslintPort } from "../toolchain/eslint-instance.ts";
 import { defaultEslintToolchainPeers, loadEslintToolchain } from "../toolchain/eslint-toolchain.ts";
 
@@ -49,8 +46,6 @@ const ESLINT_10_TOOLCHAIN = loadEslintToolchain({ peers: DEVELOPMENT_PEERS });
 const ESLINT_9_TOOLCHAIN = loadEslintToolchain({
   peers: { location: DEVELOPMENT_PEERS.location, modules: eslint9ToolchainModules },
 });
-
-const ESLINT_9_PIECE_MODULES = eslint9PieceModules({ base: modules });
 
 const LINES = [
   {
@@ -86,7 +81,7 @@ const LINES = [
         createEslintRunner({
           fileText,
           fileRemoval,
-          modules: ESLINT_9_PIECE_MODULES,
+          modules,
           path,
           eslint: createEslintPort({ toolchain }),
           moduleExtension: ".ts",
@@ -118,12 +113,12 @@ const CLASS_SYNTAX = { ruleSet: TOOL_RULE_SET, discipline: "CD-14", clause: "cla
 const ESLINT_CLAUSE: RunnerClause = {
   address: CLAUSE,
   anchor: { kind: "keyword", keyword: "class" },
-  pieceRoot: `${INSTALL_ROOT}/src/infrastructure/engines/eslint/authored-class-or-this/class-keyword`,
+  pieceRoot: `${INSTALL_ROOT}/src/infrastructure/engines/protocol/plugin-rules`,
   clauseSettings: {},
   edition: FIRST_EDITION,
   settings: {
     pluginNamespace: "hone",
-    pluginModule: "eslint-plugin.ts",
+    pluginModule: "class-authoring.ts",
     rule: "no-class-authoring",
   },
 };
@@ -214,7 +209,7 @@ const SETTINGS = `{
 }
 `;
 
-const PROJECTION = `import piece0 from "../../../src/infrastructure/engines/eslint/authored-class-or-this/class-keyword/eslint-plugin.ts";
+const PROJECTION = `import piece0 from "../../../src/infrastructure/engines/protocol/plugin-rules/class-authoring.ts";
 
 export default [
   {
@@ -226,7 +221,7 @@ export default [
 ];
 `;
 
-const HAND_EDITED_PROJECTION = `import piece0 from "../../../src/infrastructure/engines/eslint/authored-class-or-this/class-keyword/eslint-plugin.ts";
+const HAND_EDITED_PROJECTION = `import piece0 from "../../../src/infrastructure/engines/protocol/plugin-rules/class-authoring.ts";
 
 export default [
   {
@@ -238,7 +233,7 @@ export default [
 ];
 `;
 
-const OWNED_PROJECTION = `import piece0 from "../../../src/infrastructure/engines/eslint/authored-class-or-this/class-keyword/eslint-plugin.ts";
+const OWNED_PROJECTION = `import piece0 from "../../../src/infrastructure/engines/protocol/plugin-rules/class-authoring.ts";
 
 export default [
   {
@@ -257,7 +252,7 @@ export default [
 ];
 `;
 
-const ROUTE_PROJECTION = `import piece0 from "../../../src/infrastructure/engines/eslint/authored-class-or-this/class-keyword/eslint-plugin.ts";
+const ROUTE_PROJECTION = `import piece0 from "../../../src/infrastructure/engines/protocol/plugin-rules/class-authoring.ts";
 
 export default [
   {
@@ -276,7 +271,7 @@ export default [
 ];
 `;
 
-const PACKAGE_LEGACY_ROOT_PROJECTION = `import piece0 from "../../../src/infrastructure/engines/eslint/authored-class-or-this/class-keyword/eslint-plugin.ts";
+const PACKAGE_LEGACY_ROOT_PROJECTION = `import piece0 from "../../../src/infrastructure/engines/protocol/plugin-rules/class-authoring.ts";
 
 export default [
   {
@@ -295,7 +290,7 @@ export default [
 ];
 `;
 
-const PACKAGE_LEGACY_SLICE = `import piece0 from "../../../../../src/infrastructure/engines/eslint/authored-class-or-this/class-keyword/eslint-plugin.ts";
+const PACKAGE_LEGACY_SLICE = `import piece0 from "../../../../../src/infrastructure/engines/protocol/plugin-rules/class-authoring.ts";
 
 export default [
   {
@@ -358,7 +353,7 @@ export default [
 ];
 `;
 
-const FRAGMENT_CONFIG = `import plugin from "../../../src/infrastructure/engines/eslint/authored-class-or-this/class-keyword/eslint-plugin.ts";
+const FRAGMENT_CONFIG = `import plugin from "../../../src/infrastructure/engines/protocol/plugin-rules/class-authoring.ts";
 
 export default [
   { files: ["**/*.{ts,tsx,mts,cts}"] },
@@ -539,17 +534,17 @@ describe.each(LINES)(
         fileText.write({ path: `${repo}/disciplines.json`, text: SETTINGS }),
         fileText.write({ path: `${repo}/x.ts`, text: KEPT_CLASS }),
       ]).toEqual([DONE, DONE, DONE, DONE, DONE, DONE]);
-      await expect(
-        line.embeddedRunner.run({
-          repoRoot: repo,
-          installRoot: INSTALL_ROOT,
-          declaredConfigRoots: [],
-          files: [repoPathOf("x.ts")],
-          trackedPaths: [repoPathOf("x.ts")],
-          clauses: [ESLINT_CLAUSE],
-          records: [],
-        }),
-      ).resolves.toEqual(OVERRIDE_AFTER_RUN);
+      const run = line.embeddedRunner.run({
+        repoRoot: repo,
+        installRoot: INSTALL_ROOT,
+        declaredConfigRoots: [],
+        files: [repoPathOf("x.ts")],
+        trackedPaths: [repoPathOf("x.ts")],
+        clauses: [ESLINT_CLAUSE],
+        records: [],
+      });
+
+      await expect(run).resolves.toEqual(OVERRIDE_AFTER_RUN);
     });
 
     it("reports an unrecorded global ignore over a file holding a class, and core still finds the class", async () => {
@@ -564,17 +559,17 @@ describe.each(LINES)(
         fileText.write({ path: `${repo}/gen/g.ts`, text: KEPT_CLASS }),
         fileText.write({ path: `${repo}/src/clean.ts`, text: PLAIN }),
       ]).toEqual([DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE]);
-      await expect(
-        line.embeddedRunner.run({
-          repoRoot: repo,
-          installRoot: INSTALL_ROOT,
-          declaredConfigRoots: [],
-          files: [repoPathOf("gen/g.ts"), repoPathOf("src/clean.ts")],
-          trackedPaths: [repoPathOf("gen/g.ts"), repoPathOf("src/clean.ts")],
-          clauses: [ESLINT_CLAUSE],
-          records: [],
-        }),
-      ).resolves.toEqual(GLOBAL_IGNORE_RUN);
+      const run = line.embeddedRunner.run({
+        repoRoot: repo,
+        installRoot: INSTALL_ROOT,
+        declaredConfigRoots: [],
+        files: [repoPathOf("gen/g.ts"), repoPathOf("src/clean.ts")],
+        trackedPaths: [repoPathOf("gen/g.ts"), repoPathOf("src/clean.ts")],
+        clauses: [ESLINT_CLAUSE],
+        records: [],
+      });
+
+      await expect(run).resolves.toEqual(GLOBAL_IGNORE_RUN);
     });
 
     it("reports a rule the team sets to severity 0 everywhere with no records as config-overrides, the projection still in effect", async () => {
@@ -587,17 +582,17 @@ describe.each(LINES)(
         fileText.write({ path: `${repo}/disciplines.json`, text: SETTINGS }),
         fileText.write({ path: `${repo}/x.ts`, text: KEPT_CLASS }),
       ]).toEqual([DONE, DONE, DONE, DONE, DONE, DONE]);
-      await expect(
-        line.embeddedRunner.run({
-          repoRoot: repo,
-          installRoot: INSTALL_ROOT,
-          declaredConfigRoots: [],
-          files: [repoPathOf("x.ts")],
-          trackedPaths: [repoPathOf("x.ts")],
-          clauses: [ESLINT_CLAUSE],
-          records: [],
-        }),
-      ).resolves.toEqual(SEVERITY_ZERO_RUN);
+      const run = line.embeddedRunner.run({
+        repoRoot: repo,
+        installRoot: INSTALL_ROOT,
+        declaredConfigRoots: [],
+        files: [repoPathOf("x.ts")],
+        trackedPaths: [repoPathOf("x.ts")],
+        clauses: [ESLINT_CLAUSE],
+        records: [],
+      });
+
+      await expect(run).resolves.toEqual(SEVERITY_ZERO_RUN);
     });
 
     it("finds no projection in effect when a later team block sets a recorded file back to error", async () => {
@@ -610,17 +605,17 @@ describe.each(LINES)(
         fileText.write({ path: `${repo}/disciplines.json`, text: SETTINGS }),
         fileText.write({ path: `${repo}/src/owned.ts`, text: KEPT_CLASS }),
       ]).toEqual([DONE, DONE, DONE, DONE, DONE, DONE]);
-      await expect(
-        line.embeddedRunner.run({
-          repoRoot: repo,
-          installRoot: INSTALL_ROOT,
-          declaredConfigRoots: [],
-          files: [repoPathOf("src/owned.ts")],
-          trackedPaths: [repoPathOf("src/owned.ts")],
-          clauses: [ESLINT_CLAUSE],
-          records: [OWNED_AUTHORISED_LOCATION],
-        }),
-      ).resolves.toEqual(RE_ENABLED_RECORD_RUN);
+      const run = line.embeddedRunner.run({
+        repoRoot: repo,
+        installRoot: INSTALL_ROOT,
+        declaredConfigRoots: [],
+        files: [repoPathOf("src/owned.ts")],
+        trackedPaths: [repoPathOf("src/owned.ts")],
+        clauses: [ESLINT_CLAUSE],
+        records: [OWNED_AUTHORISED_LOCATION],
+      });
+
+      await expect(run).resolves.toEqual(RE_ENABLED_RECORD_RUN);
     });
   },
 );
@@ -779,17 +774,17 @@ describe.each(LINES)(
         fileText.write({ path: `${repo}/eslint-suppressions.json`, text: DEFAULT_SUPPRESSIONS }),
         fileText.write({ path: `${repo}/supp/a.ts`, text: KEPT_CLASS }),
       ]).toEqual([DONE, DONE, DONE, DONE, DONE, DONE, DONE]);
-      await expect(
-        line.embeddedRunner.run({
-          repoRoot: repo,
-          installRoot: INSTALL_ROOT,
-          declaredConfigRoots: [],
-          files: [repoPathOf("supp/a.ts")],
-          trackedPaths: [repoPathOf("supp/a.ts"), repoPathOf("eslint-suppressions.json")],
-          clauses: [ESLINT_CLAUSE],
-          records: [],
-        }),
-      ).resolves.toEqual(SUPPRESSION_DEFAULT_RUN);
+      const run = line.embeddedRunner.run({
+        repoRoot: repo,
+        installRoot: INSTALL_ROOT,
+        declaredConfigRoots: [],
+        files: [repoPathOf("supp/a.ts")],
+        trackedPaths: [repoPathOf("supp/a.ts"), repoPathOf("eslint-suppressions.json")],
+        clauses: [ESLINT_CLAUSE],
+        records: [],
+      });
+
+      await expect(run).resolves.toEqual(SUPPRESSION_DEFAULT_RUN);
     });
 
     it("reports entries in suppressions files a package.json script names in space and equals form, a dormant one included", async () => {
@@ -807,23 +802,23 @@ describe.each(LINES)(
         fileText.write({ path: `${repo}/supp/b.ts`, text: KEPT_CLASS }),
         fileText.write({ path: `${repo}/supp/clean.ts`, text: PLAIN }),
       ]).toEqual([DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE]);
-      await expect(
-        line.embeddedRunner.run({
-          repoRoot: repo,
-          installRoot: INSTALL_ROOT,
-          declaredConfigRoots: [],
-          files: [repoPathOf("supp/b.ts"), repoPathOf("supp/clean.ts")],
-          trackedPaths: [
-            repoPathOf("supp/b.ts"),
-            repoPathOf("supp/clean.ts"),
-            repoPathOf("package.json"),
-            repoPathOf("custom/supp.json"),
-            repoPathOf("custom/supp2.json"),
-          ],
-          clauses: [ESLINT_CLAUSE],
-          records: [],
-        }),
-      ).resolves.toEqual(SUPPRESSION_SCRIPTED_RUN);
+      const run = line.embeddedRunner.run({
+        repoRoot: repo,
+        installRoot: INSTALL_ROOT,
+        declaredConfigRoots: [],
+        files: [repoPathOf("supp/b.ts"), repoPathOf("supp/clean.ts")],
+        trackedPaths: [
+          repoPathOf("supp/b.ts"),
+          repoPathOf("supp/clean.ts"),
+          repoPathOf("package.json"),
+          repoPathOf("custom/supp.json"),
+          repoPathOf("custom/supp2.json"),
+        ],
+        clauses: [ESLINT_CLAUSE],
+        records: [],
+      });
+
+      await expect(run).resolves.toEqual(SUPPRESSION_SCRIPTED_RUN);
     });
 
     it("reports an entry in a nested tracked eslint-suppressions.json against its own directory", async () => {
@@ -840,20 +835,20 @@ describe.each(LINES)(
         }),
         fileText.write({ path: `${repo}/packages/a/src/n.ts`, text: KEPT_CLASS }),
       ]).toEqual([DONE, DONE, DONE, DONE, DONE, DONE, DONE]);
-      await expect(
-        line.embeddedRunner.run({
-          repoRoot: repo,
-          installRoot: INSTALL_ROOT,
-          declaredConfigRoots: [],
-          files: [repoPathOf("packages/a/src/n.ts")],
-          trackedPaths: [
-            repoPathOf("packages/a/src/n.ts"),
-            repoPathOf("packages/a/eslint-suppressions.json"),
-          ],
-          clauses: [ESLINT_CLAUSE],
-          records: [],
-        }),
-      ).resolves.toEqual(SUPPRESSION_NESTED_RUN);
+      const run = line.embeddedRunner.run({
+        repoRoot: repo,
+        installRoot: INSTALL_ROOT,
+        declaredConfigRoots: [],
+        files: [repoPathOf("packages/a/src/n.ts")],
+        trackedPaths: [
+          repoPathOf("packages/a/src/n.ts"),
+          repoPathOf("packages/a/eslint-suppressions.json"),
+        ],
+        clauses: [ESLINT_CLAUSE],
+        records: [],
+      });
+
+      await expect(run).resolves.toEqual(SUPPRESSION_NESTED_RUN);
     });
 
     it("reports each command-line option that weakens the run, and neither one that changes nothing ESLint already does nor a rule id that merely extends the selected one", async () => {
@@ -867,17 +862,17 @@ describe.each(LINES)(
         fileText.write({ path: `${repo}/package.json`, text: OPTION_SCRIPTS }),
         fileText.write({ path: `${repo}/src/plain.ts`, text: PLAIN }),
       ]).toEqual([DONE, DONE, DONE, DONE, DONE, DONE, DONE]);
-      await expect(
-        line.embeddedRunner.run({
-          repoRoot: repo,
-          installRoot: INSTALL_ROOT,
-          declaredConfigRoots: [],
-          files: [repoPathOf("src/plain.ts")],
-          trackedPaths: [repoPathOf("src/plain.ts"), repoPathOf("package.json")],
-          clauses: [ESLINT_CLAUSE],
-          records: [],
-        }),
-      ).resolves.toEqual(COMMAND_LINE_OPTIONS_RUN);
+      const run = line.embeddedRunner.run({
+        repoRoot: repo,
+        installRoot: INSTALL_ROOT,
+        declaredConfigRoots: [],
+        files: [repoPathOf("src/plain.ts")],
+        trackedPaths: [repoPathOf("src/plain.ts"), repoPathOf("package.json")],
+        clauses: [ESLINT_CLAUSE],
+        records: [],
+      });
+
+      await expect(run).resolves.toEqual(COMMAND_LINE_OPTIONS_RUN);
     });
   },
 );
@@ -1151,17 +1146,17 @@ describe.each(LINES)(
         fileText.write({ path: `${repo}/i/enable.ts`, text: ENABLE }),
         fileText.write({ path: `${repo}/i/global.ts`, text: GLOBAL }),
       ]).toEqual([DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE]);
-      await expect(
-        line.embeddedRunner.run({
-          repoRoot: repo,
-          installRoot: INSTALL_ROOT,
-          declaredConfigRoots: [],
-          files: INLINE_FORM_FILES,
-          trackedPaths: INLINE_FORM_FILES,
-          clauses: [ESLINT_CLAUSE],
-          records: [],
-        }),
-      ).resolves.toEqual(INLINE_FORMS_REPORTED_RUN);
+      const run = line.embeddedRunner.run({
+        repoRoot: repo,
+        installRoot: INSTALL_ROOT,
+        declaredConfigRoots: [],
+        files: INLINE_FORM_FILES,
+        trackedPaths: INLINE_FORM_FILES,
+        clauses: [ESLINT_CLAUSE],
+        records: [],
+      });
+
+      await expect(run).resolves.toEqual(INLINE_FORMS_REPORTED_RUN);
     });
 
     it("still finds the class in every file whatever its inline comment says", async () => {
@@ -1181,17 +1176,17 @@ describe.each(LINES)(
         fileText.write({ path: `${repo}/i/enable.ts`, text: ENABLE }),
         fileText.write({ path: `${repo}/i/global.ts`, text: GLOBAL }),
       ]).toEqual([DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE]);
-      await expect(
-        line.embeddedRunner.run({
-          repoRoot: repo,
-          installRoot: INSTALL_ROOT,
-          declaredConfigRoots: [],
-          files: INLINE_FORM_FILES,
-          trackedPaths: INLINE_FORM_FILES,
-          clauses: [ESLINT_CLAUSE],
-          records: [],
-        }),
-      ).resolves.toEqual(INLINE_FORMS_FOUND_RUN);
+      const run = line.embeddedRunner.run({
+        repoRoot: repo,
+        installRoot: INSTALL_ROOT,
+        declaredConfigRoots: [],
+        files: INLINE_FORM_FILES,
+        trackedPaths: INLINE_FORM_FILES,
+        clauses: [ESLINT_CLAUSE],
+        records: [],
+      });
+
+      await expect(run).resolves.toEqual(INLINE_FORMS_FOUND_RUN);
     });
   },
 );
@@ -1238,17 +1233,17 @@ describe.each(LINES)(
         fileText.write({ path: `${repo}/route/[id].ts`, text: KEPT_CLASS }),
         fileText.write({ path: `${repo}/route/i.ts`, text: KEPT_CLASS }),
       ]).toEqual([DONE, DONE, DONE, DONE, DONE, DONE, DONE]);
-      await expect(
-        line.embeddedRunner.run({
-          repoRoot: repo,
-          installRoot: INSTALL_ROOT,
-          declaredConfigRoots: [],
-          files: [repoPathOf("route/[id].ts"), repoPathOf("route/i.ts")],
-          trackedPaths: [repoPathOf("route/[id].ts"), repoPathOf("route/i.ts")],
-          clauses: [ESLINT_CLAUSE],
-          records: [ROUTE_AUTHORISED_LOCATION],
-        }),
-      ).resolves.toEqual(ROUTE_BRACKETS_RUN);
+      const run = line.embeddedRunner.run({
+        repoRoot: repo,
+        installRoot: INSTALL_ROOT,
+        declaredConfigRoots: [],
+        files: [repoPathOf("route/[id].ts"), repoPathOf("route/i.ts")],
+        trackedPaths: [repoPathOf("route/[id].ts"), repoPathOf("route/i.ts")],
+        clauses: [ESLINT_CLAUSE],
+        records: [ROUTE_AUTHORISED_LOCATION],
+      });
+
+      await expect(run).resolves.toEqual(ROUTE_BRACKETS_RUN);
     });
   },
 );
@@ -1313,17 +1308,17 @@ describe.each(LINES)(
         fileText.write({ path: `${repo}/disciplines.json`, text: SETTINGS }),
         fileText.write({ path: `${repo}/x.ts`, text: KEPT_CLASS }),
       ]).toEqual([DONE, DONE, DONE, DONE, DONE]);
-      await expect(
-        line.embeddedRunner.run({
-          repoRoot: repo,
-          installRoot: INSTALL_ROOT,
-          declaredConfigRoots: [],
-          files: [repoPathOf("x.ts")],
-          trackedPaths: [repoPathOf("x.ts")],
-          clauses: [ESLINT_CLAUSE],
-          records: [],
-        }),
-      ).resolves.toEqual(PROJECTION_MISSING_RUN);
+      const run = line.embeddedRunner.run({
+        repoRoot: repo,
+        installRoot: INSTALL_ROOT,
+        declaredConfigRoots: [],
+        files: [repoPathOf("x.ts")],
+        trackedPaths: [repoPathOf("x.ts")],
+        clauses: [ESLINT_CLAUSE],
+        records: [],
+      });
+
+      await expect(run).resolves.toEqual(PROJECTION_MISSING_RUN);
     });
 
     it("reports the projection out-of-date when it was hand-edited", async () => {
@@ -1336,17 +1331,17 @@ describe.each(LINES)(
         fileText.write({ path: `${repo}/disciplines.json`, text: SETTINGS }),
         fileText.write({ path: `${repo}/x.ts`, text: KEPT_CLASS }),
       ]).toEqual([DONE, DONE, DONE, DONE, DONE, DONE]);
-      await expect(
-        line.embeddedRunner.run({
-          repoRoot: repo,
-          installRoot: INSTALL_ROOT,
-          declaredConfigRoots: [],
-          files: [repoPathOf("x.ts")],
-          trackedPaths: [repoPathOf("x.ts")],
-          clauses: [ESLINT_CLAUSE],
-          records: [],
-        }),
-      ).resolves.toEqual(PROJECTION_HAND_EDITED_RUN);
+      const run = line.embeddedRunner.run({
+        repoRoot: repo,
+        installRoot: INSTALL_ROOT,
+        declaredConfigRoots: [],
+        files: [repoPathOf("x.ts")],
+        trackedPaths: [repoPathOf("x.ts")],
+        clauses: [ESLINT_CLAUSE],
+        records: [],
+      });
+
+      await expect(run).resolves.toEqual(PROJECTION_HAND_EDITED_RUN);
     });
 
     it("reports no projection in effect when the team config does not import the projection", async () => {
@@ -1359,17 +1354,17 @@ describe.each(LINES)(
         fileText.write({ path: `${repo}/disciplines.json`, text: SETTINGS }),
         fileText.write({ path: `${repo}/x.ts`, text: KEPT_CLASS }),
       ]).toEqual([DONE, DONE, DONE, DONE, DONE, DONE]);
-      await expect(
-        line.embeddedRunner.run({
-          repoRoot: repo,
-          installRoot: INSTALL_ROOT,
-          declaredConfigRoots: [],
-          files: [repoPathOf("x.ts")],
-          trackedPaths: [repoPathOf("x.ts")],
-          clauses: [ESLINT_CLAUSE],
-          records: [],
-        }),
-      ).resolves.toEqual(PROJECTION_NOT_IMPORTED_RUN);
+      const run = line.embeddedRunner.run({
+        repoRoot: repo,
+        installRoot: INSTALL_ROOT,
+        declaredConfigRoots: [],
+        files: [repoPathOf("x.ts")],
+        trackedPaths: [repoPathOf("x.ts")],
+        clauses: [ESLINT_CLAUSE],
+        records: [],
+      });
+
+      await expect(run).resolves.toEqual(PROJECTION_NOT_IMPORTED_RUN);
     });
 
     it("reports no projection in effect when the piece's fragment is imported instead of the projection beside an authorised location", async () => {
@@ -1383,17 +1378,17 @@ describe.each(LINES)(
         fileText.write({ path: `${repo}/src/owned.ts`, text: KEPT_CLASS }),
         fileText.write({ path: `${repo}/src/clean.ts`, text: PLAIN }),
       ]).toEqual([DONE, DONE, DONE, DONE, DONE, DONE, DONE]);
-      await expect(
-        line.embeddedRunner.run({
-          repoRoot: repo,
-          installRoot: INSTALL_ROOT,
-          declaredConfigRoots: [],
-          files: [repoPathOf("src/owned.ts"), repoPathOf("src/clean.ts")],
-          trackedPaths: [repoPathOf("src/owned.ts"), repoPathOf("src/clean.ts")],
-          clauses: [ESLINT_CLAUSE],
-          records: [OWNED_AUTHORISED_LOCATION],
-        }),
-      ).resolves.toEqual(FRAGMENT_NOT_PROJECTION_RUN);
+      const run = line.embeddedRunner.run({
+        repoRoot: repo,
+        installRoot: INSTALL_ROOT,
+        declaredConfigRoots: [],
+        files: [repoPathOf("src/owned.ts"), repoPathOf("src/clean.ts")],
+        trackedPaths: [repoPathOf("src/owned.ts"), repoPathOf("src/clean.ts")],
+        clauses: [ESLINT_CLAUSE],
+        records: [OWNED_AUTHORISED_LOCATION],
+      });
+
+      await expect(run).resolves.toEqual(FRAGMENT_NOT_PROJECTION_RUN);
     });
   },
 );
@@ -1529,17 +1524,17 @@ describe.each(LINES)(
           }),
           fileText.write({ path: `${repo}/package.json`, text: team.lintScript }),
         ]).toEqual([DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE]);
-        await expect(
-          line.embeddedRunner.run({
-            repoRoot: repo,
-            installRoot: INSTALL_ROOT,
-            declaredConfigRoots: [],
-            files: MONOREPO_FILES,
-            trackedPaths: MONOREPO_TRACKED,
-            clauses: [ESLINT_CLAUSE],
-            records: [PACKAGE_LEGACY_CARVE_OUT],
-          }),
-        ).resolves.toEqual(PACKAGE_CONFIG_APPLIED_RUN);
+        const run = line.embeddedRunner.run({
+          repoRoot: repo,
+          installRoot: INSTALL_ROOT,
+          declaredConfigRoots: [],
+          files: MONOREPO_FILES,
+          trackedPaths: MONOREPO_TRACKED,
+          clauses: [ESLINT_CLAUSE],
+          records: [PACKAGE_LEGACY_CARVE_OUT],
+        });
+
+        await expect(run).resolves.toEqual(PACKAGE_CONFIG_APPLIED_RUN);
       },
     );
 
@@ -1567,17 +1562,17 @@ describe.each(LINES)(
         }),
         fileText.write({ path: `${repo}/package.json`, text: ROOT_LINT_SCRIPT }),
       ]).toEqual([DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE]);
-      await expect(
-        line.embeddedRunner.run({
-          repoRoot: repo,
-          installRoot: INSTALL_ROOT,
-          declaredConfigRoots: [],
-          files: MONOREPO_FILES,
-          trackedPaths: MONOREPO_TRACKED,
-          clauses: [ESLINT_CLAUSE],
-          records: [PACKAGE_LEGACY_CARVE_OUT],
-        }),
-      ).resolves.toEqual(PACKAGE_CONFIG_FROM_THE_ROOT_RUN);
+      const run = line.embeddedRunner.run({
+        repoRoot: repo,
+        installRoot: INSTALL_ROOT,
+        declaredConfigRoots: [],
+        files: MONOREPO_FILES,
+        trackedPaths: MONOREPO_TRACKED,
+        clauses: [ESLINT_CLAUSE],
+        records: [PACKAGE_LEGACY_CARVE_OUT],
+      });
+
+      await expect(run).resolves.toEqual(PACKAGE_CONFIG_FROM_THE_ROOT_RUN);
     });
 
     it.each(NEAREST_LOOKUP_TEAMS)(
@@ -1601,17 +1596,17 @@ describe.each(LINES)(
           }),
           fileText.write({ path: `${repo}/package.json`, text: team.lintScript }),
         ]).toEqual([DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE]);
-        await expect(
-          line.embeddedRunner.run({
-            repoRoot: repo,
-            installRoot: INSTALL_ROOT,
-            declaredConfigRoots: [],
-            files: MONOREPO_FILES,
-            trackedPaths: MONOREPO_TRACKED,
-            clauses: [ESLINT_CLAUSE],
-            records: [],
-          }),
-        ).resolves.toEqual(ROOT_CONFIG_DROPPED_RUN);
+        const run = line.embeddedRunner.run({
+          repoRoot: repo,
+          installRoot: INSTALL_ROOT,
+          declaredConfigRoots: [],
+          files: MONOREPO_FILES,
+          trackedPaths: MONOREPO_TRACKED,
+          clauses: [ESLINT_CLAUSE],
+          records: [],
+        });
+
+        await expect(run).resolves.toEqual(ROOT_CONFIG_DROPPED_RUN);
       },
     );
 
@@ -1632,17 +1627,17 @@ describe.each(LINES)(
         }),
         fileText.write({ path: `${repo}/package.json`, text: ROOT_LINT_SCRIPT }),
       ]).toEqual([DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE]);
-      await expect(
-        line.embeddedRunner.run({
-          repoRoot: repo,
-          installRoot: INSTALL_ROOT,
-          declaredConfigRoots: [],
-          files: MONOREPO_FILES,
-          trackedPaths: MONOREPO_TRACKED,
-          clauses: [ESLINT_CLAUSE],
-          records: [],
-        }),
-      ).resolves.toEqual(ROOT_CONFIG_FROM_THE_ROOT_RUN);
+      const run = line.embeddedRunner.run({
+        repoRoot: repo,
+        installRoot: INSTALL_ROOT,
+        declaredConfigRoots: [],
+        files: MONOREPO_FILES,
+        trackedPaths: MONOREPO_TRACKED,
+        clauses: [ESLINT_CLAUSE],
+        records: [],
+      });
+
+      await expect(run).resolves.toEqual(ROOT_CONFIG_FROM_THE_ROOT_RUN);
     });
   },
 );
@@ -1715,11 +1710,14 @@ describe.each(LINES)("a package that spreads its own projection slice, on real $
     ]).toEqual([DONE, DONE, DONE, DONE, DONE]);
     const linted = path.join({ segments: [repo, "packages", "a", "legacy.ts"] });
     const { ESLint } = await line.eslintModule();
-    await expect(
-      new ESLint({ cwd: `${repo}/packages/a` }).lintText("export class Inherited {}\n", {
+    const results = new ESLint({ cwd: `${repo}/packages/a` }).lintText(
+      "export class Inherited {}\n",
+      {
         filePath: linted,
-      }),
-    ).resolves.toEqual([
+      },
+    );
+
+    await expect(results).resolves.toEqual([
       {
         filePath: linted,
         messages: [],
@@ -1748,11 +1746,14 @@ describe.each(LINES)("a package that spreads its own projection slice, on real $
     ]).toEqual([DONE, DONE, DONE, DONE, DONE]);
     const linted = path.join({ segments: [repo, "packages", "a", "fresh.ts"] });
     const { ESLint } = await line.eslintModule();
-    await expect(
-      new ESLint({ cwd: `${repo}/packages/a` }).lintText("export class Inherited {}\n", {
+    const results = new ESLint({ cwd: `${repo}/packages/a` }).lintText(
+      "export class Inherited {}\n",
+      {
         filePath: linted,
-      }),
-    ).resolves.toEqual([
+      },
+    );
+
+    await expect(results).resolves.toEqual([
       {
         filePath: linted,
         messages: [
@@ -1806,17 +1807,17 @@ describe.each(LINES)("a package that spreads its own projection slice, on real $
         }),
         fileText.write({ path: `${repo}/package.json`, text: team.lintScript }),
       ]).toEqual([DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE]);
-      await expect(
-        line.embeddedRunner.run({
-          repoRoot: repo,
-          installRoot: INSTALL_ROOT,
-          declaredConfigRoots: [],
-          files: MONOREPO_FILES,
-          trackedPaths: MONOREPO_TRACKED,
-          clauses: [ESLINT_CLAUSE],
-          records: [PACKAGE_LEGACY_CARVE_OUT],
-        }),
-      ).resolves.toEqual(SLICE_JUDGED_RUN);
+      const run = line.embeddedRunner.run({
+        repoRoot: repo,
+        installRoot: INSTALL_ROOT,
+        declaredConfigRoots: [],
+        files: MONOREPO_FILES,
+        trackedPaths: MONOREPO_TRACKED,
+        clauses: [ESLINT_CLAUSE],
+        records: [PACKAGE_LEGACY_CARVE_OUT],
+      });
+
+      await expect(run).resolves.toEqual(SLICE_JUDGED_RUN);
     },
   );
 
@@ -1841,17 +1842,17 @@ describe.each(LINES)("a package that spreads its own projection slice, on real $
         }),
         fileText.write({ path: `${repo}/package.json`, text: team.lintScript }),
       ]).toEqual([DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE]);
-      await expect(
-        line.embeddedRunner.run({
-          repoRoot: repo,
-          installRoot: INSTALL_ROOT,
-          declaredConfigRoots: [],
-          files: MONOREPO_FILES,
-          trackedPaths: MONOREPO_TRACKED,
-          clauses: [ESLINT_CLAUSE],
-          records: [],
-        }),
-      ).resolves.toEqual(SLICE_MISSING_RUN);
+      const run = line.embeddedRunner.run({
+        repoRoot: repo,
+        installRoot: INSTALL_ROOT,
+        declaredConfigRoots: [],
+        files: MONOREPO_FILES,
+        trackedPaths: MONOREPO_TRACKED,
+        clauses: [ESLINT_CLAUSE],
+        records: [],
+      });
+
+      await expect(run).resolves.toEqual(SLICE_MISSING_RUN);
     },
   );
 
@@ -1869,16 +1870,16 @@ describe.each(LINES)("a package that spreads its own projection slice, on real $
       fileText.write({ path: `${repo}/node_modules/eslint/package.json`, text: ESLINT_9_PACKAGE }),
       fileText.write({ path: `${repo}/package.json`, text: ROOT_LINT_SCRIPT }),
     ]).toEqual([DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE]);
-    await expect(
-      line.embeddedRunner.run({
-        repoRoot: repo,
-        installRoot: INSTALL_ROOT,
-        declaredConfigRoots: [],
-        files: MONOREPO_FILES,
-        trackedPaths: MONOREPO_TRACKED,
-        clauses: [ESLINT_CLAUSE],
-        records: [],
-      }),
-    ).resolves.toEqual(SLICE_NEVER_LOADED_RUN);
+    const run = line.embeddedRunner.run({
+      repoRoot: repo,
+      installRoot: INSTALL_ROOT,
+      declaredConfigRoots: [],
+      files: MONOREPO_FILES,
+      trackedPaths: MONOREPO_TRACKED,
+      clauses: [ESLINT_CLAUSE],
+      records: [],
+    });
+
+    await expect(run).resolves.toEqual(SLICE_NEVER_LOADED_RUN);
   });
 });

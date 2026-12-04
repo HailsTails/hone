@@ -16,6 +16,7 @@ import {
   inlineConfigNodesSchema,
   type LoadedEslintPlugin,
 } from "../pieces/eslint-plugin-schema.ts";
+import type { ReusedRulePort } from "../pieces/reused-rule-port.ts";
 import { type RuleState, resolvedConfigSchema, ruleStateOf } from "./eslint-config-schema.ts";
 import type { EslintMajorBoundary, NearestLookupOptions } from "./eslint-major-boundary.ts";
 
@@ -127,6 +128,7 @@ export type EslintToolchain = {
   readonly createEslint: CreateEslint;
   readonly boundary: EslintMajorBoundary;
   readonly typescriptParser: TypescriptParser;
+  readonly reusedRules: ReusedRulePort;
 };
 
 export type IgnoredState = "ignored" | "checked";
@@ -168,6 +170,7 @@ export type GovernanceInstance = {
 
 export type EslintPort = {
   readonly boundary: EslintMajorBoundary;
+  readonly reusedRules: ReusedRulePort;
   readonly createQueryInstance: (request: {
     readonly repoRoot: AbsolutePath;
     readonly configFile?: string;
@@ -565,6 +568,7 @@ const sourceCaseVerdicts = (request: {
 
 export const createEslintPort = (options: { readonly toolchain: EslintToolchain }): EslintPort => ({
   boundary: options.toolchain.boundary,
+  reusedRules: options.toolchain.reusedRules,
   createQueryInstance: (request) =>
     queryInstanceOf({
       surface: builtSurface({

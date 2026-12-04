@@ -52,6 +52,7 @@ import {
 import { versionOneProjectionsOfRepository } from "../../application/upgrade/command/version-one-projections.ts";
 import type { FoundTreeChanges } from "../../application/upgrade/found-tree/found-tree-git.ts";
 import { versionOneMentionsOf } from "../../application/upgrade/mentions/version-one-mentions.ts";
+import type { VersionOneImportsMapping } from "../../application/upgrade/patching/projection-patching.ts";
 import { proofEffectsOver } from "../../application/upgrade/proof-writes/applied-effects.ts";
 import type { ProofQueries } from "../../application/upgrade/proof-writes/proof-writes.ts";
 import {
@@ -347,6 +348,21 @@ const createVersionOneProjections = (
   });
 };
 
+const createVersionOneImportsMapping = (
+  request: PreparedInput & { readonly before: Pick<UpgradeBefore, "mapProjectionImports"> },
+): VersionOneImportsMapping => {
+  const records = request.prepared.read.reading.heads.map(({ record }) => record);
+  return async ({ file, text }) => {
+    const mapped = await request.before.mapProjectionImports({ records, file, text });
+    return mapped.outcome === "failed"
+      ? {
+          outcome: "failed",
+          error: { detail: request.ports.loadFailureDetail({ failure: mapped.error }) },
+        }
+      : mapped;
+  };
+};
+
 const proofRequestOf = (
   request: UpgradeInput & {
     readonly prepared: Prepared;
@@ -387,6 +403,7 @@ const proofRequestOf = (
       before,
       writes: recorded.writes,
     }),
+    mapVersionOneImports: createVersionOneImportsMapping({ ...request, before }),
   };
 };
 

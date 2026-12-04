@@ -439,6 +439,10 @@ const mapRefusalReasonToLines = (request: {
       return mapVersionOneRunRefusalToLines({ failure });
     case "unplaceable-path":
       return [`${failure.file} cannot be placed in the repository. ${FAULT_IN_HONE}`];
+    case "version-one-imports-unmapped":
+      return [
+        `the version 1 projection ${failure.file} cannot be moved onto version 2's plugins (${failure.detail}). Fix what it names, then run the upgrade again.`,
+      ];
     case "removal-refused":
       return [
         `the version 1 records file ${failure.failure.path} is outside ${failure.failure.root}. ${FAULT_IN_HONE}`,

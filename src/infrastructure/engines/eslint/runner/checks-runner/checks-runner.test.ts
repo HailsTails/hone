@@ -18,6 +18,7 @@ import { createDefaultFileTextPort } from "../../../../node/file-system/file-tex
 import { createDefaultModuleLoaderPort } from "../../../../node/modules/module-loader-port.ts";
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
 import ESLINT_CD_14_PIECE from "../../authored-class-or-this/class-keyword/piece.json" with { type: "json" };
+import type { PieceRule, ReusedRulePort } from "../pieces/reused-rule-port.ts";
 import { checksProjectionText } from "../projection/checks-projection.ts";
 import type { CurrentProjection, ProjectionFiles } from "../projection/projection.ts";
 import type { RuleState } from "../toolchain/eslint-config-schema.ts";
@@ -46,6 +47,7 @@ const SILENT_BOUNDARY: EslintMajorBoundary = {
 
 const eslint: EslintPort = {
   boundary: SILENT_BOUNDARY,
+  reusedRules: { read: vi.fn<ReusedRulePort["read"]>() },
   createQueryInstance: vi.fn<EslintPort["createQueryInstance"]>(),
   createGovernanceInstance: vi.fn<EslintPort["createGovernanceInstance"]>(),
   ignoredByConfig: vi.fn<EslintPort["ignoredByConfig"]>(),
@@ -96,17 +98,22 @@ const NESTED_ESLINT = repoPathOf("vendor/lib/eslint.config.mjs");
 
 describe("checksRunnerOver", () => {
   it("continues when a nested repository holds files and no checks are selected", async () => {
-    await expect(
-      runner.run({
-        ...REQUEST,
-        files: [NESTED_SOURCE],
-        trackedPaths: [NESTED_SETTINGS, NESTED_SOURCE],
-      }),
-    ).resolves.toMatchObject({ outcome: "ok", value: { projection: "current", slices: [] } });
+    const run = runner.run({
+      ...REQUEST,
+      files: [NESTED_SOURCE],
+      trackedPaths: [NESTED_SETTINGS, NESTED_SOURCE],
+    });
+
+    await expect(run).resolves.toMatchObject({
+      outcome: "ok",
+      value: { projection: "current", slices: [] },
+    });
   });
 
   it("reports a current projection and no findings when no check runs on ESLint", async () => {
-    expect(await runner.run(REQUEST)).toEqual({
+    const run = await runner.run(REQUEST);
+
+    expect(run).toEqual({
       outcome: "ok",
       value: {
         hits: [],
@@ -159,6 +166,7 @@ const CLASS_PROJECTED = {
 const CURRENT_PROJECTION_TEXT = checksProjectionText({
   kind: "mjs",
   pluginImport: "../../src/eslint-plugin.ts",
+  namespacePluginImport: "../../src/namespace-plugin.ts",
   checks: [CLASS_PROJECTED],
   answered: [],
 });
@@ -260,6 +268,7 @@ const requestOverQuery = (stubs: {
   const realModules = createDefaultModuleLoaderPort({});
   const stubbedEslint: EslintPort = {
     boundary: SILENT_BOUNDARY,
+    reusedRules: { read: vi.fn<ReusedRulePort["read"]>() },
     createQueryInstance: vi.fn<EslintPort["createQueryInstance"]>().mockReturnValue(stubs.query),
     createGovernanceInstance: vi
       .fn<EslintPort["createGovernanceInstance"]>()
@@ -784,6 +793,7 @@ const PACKAGE_DECLARATION = {
 const PACKAGE_PROJECTION_TEXT = checksProjectionText({
   kind: "mjs",
   pluginImport: "../../../../src/eslint-plugin.ts",
+  namespacePluginImport: "../../../../src/namespace-plugin.ts",
   checks: [CLASS_PROJECTED],
   answered: [],
 });
@@ -821,12 +831,12 @@ const runOverSlices = (request: {
 
 describe("checksRunnerOver, over a repository holding a package eslint.config.*", () => {
   it("reports the projection current, and no slice problem, when the root file and the package's file both hold what project writes", async () => {
-    expect(
-      await runOverSlices({
-        root: PROJECTION_WRITTEN_AS_PROJECT_WOULD,
-        web: PACKAGE_PROJECTION_PRESENT,
-      }),
-    ).toEqual({
+    const slicedRun = await runOverSlices({
+      root: PROJECTION_WRITTEN_AS_PROJECT_WOULD,
+      web: PACKAGE_PROJECTION_PRESENT,
+    });
+
+    expect(slicedRun).toEqual({
       outcome: "ok",
       value: {
         hits: [],
@@ -843,12 +853,12 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
   });
 
   it("names the package's file out of date, beside a current root file, when only the package's file differs", async () => {
-    expect(
-      await runOverSlices({
-        root: PROJECTION_WRITTEN_AS_PROJECT_WOULD,
-        web: PROJECTION_THAT_DIFFERS,
-      }),
-    ).toEqual({
+    const slicedRun = await runOverSlices({
+      root: PROJECTION_WRITTEN_AS_PROJECT_WOULD,
+      web: PROJECTION_THAT_DIFFERS,
+    });
+
+    expect(slicedRun).toEqual({
       outcome: "ok",
       value: {
         hits: [],
@@ -894,9 +904,12 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
   });
 
   it("names the package's file missing, beside an out-of-date root file, when the package's file is not written and the root file differs", async () => {
-    expect(
-      await runOverSlices({ root: PROJECTION_THAT_DIFFERS, web: PROJECTION_NOT_WRITTEN }),
-    ).toEqual({
+    const slicedRun = await runOverSlices({
+      root: PROJECTION_THAT_DIFFERS,
+      web: PROJECTION_NOT_WRITTEN,
+    });
+
+    expect(slicedRun).toEqual({
       outcome: "ok",
       value: {
         hits: [],
@@ -914,9 +927,12 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
   });
 
   it("reports the root file out of date, and no slice problem, when the root file differs and the package's file is current", async () => {
-    expect(
-      await runOverSlices({ root: PROJECTION_THAT_DIFFERS, web: PACKAGE_PROJECTION_PRESENT }),
-    ).toEqual({
+    const slicedRun = await runOverSlices({
+      root: PROJECTION_THAT_DIFFERS,
+      web: PACKAGE_PROJECTION_PRESENT,
+    });
+
+    expect(slicedRun).toEqual({
       outcome: "ok",
       value: {
         hits: [],
@@ -934,9 +950,12 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
   });
 
   it("reports the root file missing, and the package's file current, when only the root file is not written", async () => {
-    expect(
-      await runOverSlices({ root: PROJECTION_NOT_WRITTEN, web: PACKAGE_PROJECTION_PRESENT }),
-    ).toEqual({
+    const slicedRun = await runOverSlices({
+      root: PROJECTION_NOT_WRITTEN,
+      web: PACKAGE_PROJECTION_PRESENT,
+    });
+
+    expect(slicedRun).toEqual({
       outcome: "ok",
       value: {
         hits: [],
@@ -1542,7 +1561,9 @@ describe("checksRunnerOver, giving the projection as project", () => {
         file: repoPathOf("kept.ts"),
       },
     ];
-    expect(await runnerOver.project({ ...SELECTING_THE_CLASS_CHECK, answered })).toEqual({
+    const projection = await runnerOver.project({ ...SELECTING_THE_CLASS_CHECK, answered });
+
+    expect(projection).toEqual({
       outcome: "ok",
       value: [
         {
@@ -1551,6 +1572,7 @@ describe("checksRunnerOver, giving the projection as project", () => {
           text: checksProjectionText({
             kind: "mjs",
             pluginImport: "../../src/eslint-plugin.ts",
+            namespacePluginImport: "../../src/namespace-plugin.ts",
             checks: [CLASS_PROJECTED],
             answered,
           }),
@@ -1561,7 +1583,9 @@ describe("checksRunnerOver, giving the projection as project", () => {
   });
 
   it("gives a file beside each package eslint.config.*, importing the plugin from its own folder, and the declaration of each file's type", async () => {
-    expect(await projectingRunner().runnerOver.project(WITH_A_PACKAGE_CONFIG)).toEqual({
+    const projection = await projectingRunner().runnerOver.project(WITH_A_PACKAGE_CONFIG);
+
+    expect(projection).toEqual({
       outcome: "ok",
       value: [
         { kind: "write", file: CHECKS_PROJECTION_PATH, text: CURRENT_PROJECTION_TEXT },
@@ -1595,9 +1619,12 @@ describe("checksRunnerOver, giving the projection as project", () => {
         file: repoPathOf("src/a.ts"),
       },
     ];
-    expect(
-      await projectingRunner().runnerOver.project({ ...WITH_A_PACKAGE_CONFIG, answered }),
-    ).toEqual({
+    const projection = await projectingRunner().runnerOver.project({
+      ...WITH_A_PACKAGE_CONFIG,
+      answered,
+    });
+
+    expect(projection).toEqual({
       outcome: "ok",
       value: [
         {
@@ -1606,6 +1633,7 @@ describe("checksRunnerOver, giving the projection as project", () => {
           text: checksProjectionText({
             kind: "mjs",
             pluginImport: "../../src/eslint-plugin.ts",
+            namespacePluginImport: "../../src/namespace-plugin.ts",
             checks: [CLASS_PROJECTED],
             answered,
           }),
@@ -1616,6 +1644,7 @@ describe("checksRunnerOver, giving the projection as project", () => {
           text: checksProjectionText({
             kind: "mjs",
             pluginImport: "../../../../src/eslint-plugin.ts",
+            namespacePluginImport: "../../../../src/namespace-plugin.ts",
             checks: [CLASS_PROJECTED],
             answered: rooted,
           }),
@@ -1627,14 +1656,14 @@ describe("checksRunnerOver, giving the projection as project", () => {
   });
 
   it("gives only the root file for a package config under a repository-root lookup", async () => {
-    expect(
-      await projectingRunner().runnerOver.project({
-        ...WITH_A_PACKAGE_CONFIG,
-        declaredConfigLookup: "repository-root",
-        projectionKind: "mjs",
-        testFiles: { suffixes: ["test", "spec"], folders: [] },
-      }),
-    ).toEqual({
+    const projection = await projectingRunner().runnerOver.project({
+      ...WITH_A_PACKAGE_CONFIG,
+      declaredConfigLookup: "repository-root",
+      projectionKind: "mjs",
+      testFiles: { suffixes: ["test", "spec"], folders: [] },
+    });
+
+    expect(projection).toEqual({
       outcome: "ok",
       value: [
         { kind: "write", file: CHECKS_PROJECTION_PATH, text: CURRENT_PROJECTION_TEXT },
@@ -1643,7 +1672,7 @@ describe("checksRunnerOver, giving the projection as project", () => {
     });
   });
 
-  it("gives a team namespace drawn from two modules one plugin holding the rules of both", async () => {
+  it("gives a team namespace drawn from two modules the namespace plugin created from the rules of both", async () => {
     const acme = { name: ruleSetNameOf("acme") };
     const teamBinding = (check: string): NamedEslintRunRequest["bindings"][number] => ({
       address: `team-only#${check}`,
@@ -1673,24 +1702,26 @@ describe("checksRunnerOver, giving the projection as project", () => {
     expect(outcome.value[0]).toEqual({
       kind: "write",
       file: CHECKS_PROJECTION_PATH,
-      text: 'import hone from "../../src/eslint-plugin.ts";\nimport plugin0_0 from "./rules/first/first.ts";\nimport plugin0_1 from "./rules/second/second.ts";\nexport default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts"], plugins: { hone, "acme": { rules: { \"no-first\": plugin0_0.rules[\"no-first\"], \"no-second\": plugin0_1.rules[\"no-second\"] } } }, rules: { "acme/no-first": "error", "acme/no-second": "error" } }];\n',
+      text: 'import hone from "../../src/eslint-plugin.ts";\nimport plugin0_create from "../../src/namespace-plugin.ts";\nimport plugin0_0 from "./rules/first/first.ts";\nimport plugin0_1 from "./rules/second/second.ts";\nexport default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts"], plugins: { hone, "acme": plugin0_create({ namespace: \"acme\", rules: { \"no-first\": plugin0_0.rules[\"no-first\"], \"no-second\": plugin0_1.rules[\"no-second\"] } }) }, rules: { "acme/no-first": "error", "acme/no-second": "error" } }];\n',
     });
   });
 
   it("gives no files when no check runs on ESLint", async () => {
-    expect(await projectingRunner().runnerOver.project(REQUEST)).toEqual({
+    const projection = await projectingRunner().runnerOver.project(REQUEST);
+
+    expect(projection).toEqual({
       outcome: "ok",
       value: [],
     });
   });
 
   it("gives a file in a declared folder that holds no eslint.config.*, beside the root file", async () => {
-    expect(
-      await projectingRunner().runnerOver.project({
-        ...SELECTING_THE_CLASS_CHECK,
-        declaredConfigRoots: [repoPathOf("packages/web")],
-      }),
-    ).toEqual({
+    const projection = await projectingRunner().runnerOver.project({
+      ...SELECTING_THE_CLASS_CHECK,
+      declaredConfigRoots: [repoPathOf("packages/web")],
+    });
+
+    expect(projection).toEqual({
       outcome: "ok",
       value: [
         { kind: "write", file: CHECKS_PROJECTION_PATH, text: CURRENT_PROJECTION_TEXT },
@@ -1702,12 +1733,12 @@ describe("checksRunnerOver, giving the projection as project", () => {
   });
 
   it("gives one file for a folder that is both declared and holds an eslint.config.*", async () => {
-    expect(
-      await projectingRunner().runnerOver.project({
-        ...WITH_A_PACKAGE_CONFIG,
-        declaredConfigRoots: [repoPathOf("packages/web")],
-      }),
-    ).toEqual({
+    const projection = await projectingRunner().runnerOver.project({
+      ...WITH_A_PACKAGE_CONFIG,
+      declaredConfigRoots: [repoPathOf("packages/web")],
+    });
+
+    expect(projection).toEqual({
       outcome: "ok",
       value: [
         { kind: "write", file: CHECKS_PROJECTION_PATH, text: CURRENT_PROJECTION_TEXT },
@@ -1719,14 +1750,14 @@ describe("checksRunnerOver, giving the projection as project", () => {
   });
 
   it("gives no file for a declared folder that is a nested repository", async () => {
-    expect(
-      await projectingRunner().runnerOver.project({
-        ...SELECTING_THE_CLASS_CHECK,
-        declaredConfigRoots: [NESTED_FOLDER],
-        files: [NESTED_SOURCE],
-        trackedPaths: [NESTED_SETTINGS, NESTED_ESLINT, NESTED_SOURCE],
-      }),
-    ).toEqual({
+    const projection = await projectingRunner().runnerOver.project({
+      ...SELECTING_THE_CLASS_CHECK,
+      declaredConfigRoots: [NESTED_FOLDER],
+      files: [NESTED_SOURCE],
+      trackedPaths: [NESTED_SETTINGS, NESTED_ESLINT, NESTED_SOURCE],
+    });
+
+    expect(projection).toEqual({
       outcome: "ok",
       value: [
         { kind: "write", file: CHECKS_PROJECTION_PATH, text: CURRENT_PROJECTION_TEXT },
@@ -1766,6 +1797,172 @@ describe("checksRunnerOver, giving the projection as project", () => {
         projection: "current",
         slices: [],
       },
+    });
+  });
+});
+
+describe("checksRunnerOver, over a team's check whose piece reuses an outside rule", () => {
+  const acme = { name: ruleSetNameOf("acme") };
+
+  const reusingCheck: EngineCheck = {
+    name: "no-reassign",
+    symptom: { ruleSet: acme, name: "team-only", title: "Team only" },
+    engines: [{ name: "eslint" }],
+  };
+
+  const reusingBinding: NamedEslintRunRequest["bindings"][number] = {
+    address: "team-only#no-reassign",
+    ruleSet: acme,
+    engine: "eslint",
+    checkOptions: { kind: "piece" },
+    pieceRoot: `${SCRATCH_REPO_ROOT}/rules/no-reassign`,
+    settings: { pluginNamespace: "acme", reuses: "eslint", rule: "no-param-reassign" },
+    anchor: { kind: "file" },
+    checkSettings: {},
+    edition: editionOf("1"),
+  };
+
+  const reusingRequest: NamedEslintRunRequest = {
+    ...SELECTING_THE_CLASS_CHECK,
+    checks: [reusingCheck],
+    bindings: [reusingBinding],
+  };
+
+  it("lints with the rule the reused rules port gives, under the team's namespace", async () => {
+    const reusedRule: PieceRule = { meta: { type: "suggestion" }, create: () => ({}) };
+    const read = vi
+      .fn<ReusedRulePort["read"]>()
+      .mockReturnValue({ outcome: "ok", value: reusedRule });
+    const createGovernanceInstance = vi
+      .fn<EslintPort["createGovernanceInstance"]>()
+      .mockReturnValue(lintingNothing());
+    const reusingEslint: EslintPort = {
+      ...eslint,
+      reusedRules: { read },
+      createQueryInstance: vi
+        .fn<EslintPort["createQueryInstance"]>()
+        .mockReturnValue(queryInstanceOver(CONFIGURED_ON)),
+      createGovernanceInstance,
+    };
+    const load = vi.fn<ModuleLoaderPort["load"]>();
+    const reusingModules: ModuleLoaderPort = { load };
+    const reusingRunner = checksRunnerOver({
+      ports: {
+        repositoryAt: vi
+          .fn<ChecksRunnerPorts["repositoryAt"]>()
+          .mockReturnValue(repositoryHolding(rootOnly(PROJECTION_THAT_DIFFERS))),
+        coreInstall: vi
+          .fn<ChecksRunnerPorts["coreInstall"]>()
+          .mockReturnValue({ outcome: "ok", value: { form: "source" } }),
+        modules: reusingModules,
+        path,
+        eslint: reusingEslint,
+      },
+      platform: {
+        fileText: createDefaultFileTextPort({}),
+        fileRemoval: createDefaultFileRemovalPort({}),
+        modules: reusingModules,
+        path,
+        eslint: reusingEslint,
+        moduleExtension: ".ts",
+      },
+    });
+
+    const outcome = await reusingRunner.run(reusingRequest);
+
+    expect(outcome).toMatchObject({ outcome: "ok", value: { projection: "out-of-date" } });
+    expect(read.mock.calls).toEqual([[{ reuses: "eslint", rule: "no-param-reassign" }]]);
+    expect(load).not.toHaveBeenCalled();
+    expect(createGovernanceInstance.mock.calls).toEqual([
+      [
+        expect.objectContaining({
+          plugins: expect.objectContaining({
+            acme: { rules: { "no-param-reassign": reusedRule } },
+          }),
+        }),
+      ],
+    ]);
+  });
+
+  it("fails naming the rule and its source when the reused rules port does not hold the rule", async () => {
+    const read = vi.fn<ReusedRulePort["read"]>().mockReturnValue({
+      outcome: "failed",
+      error: { kind: "rule-missing", reuses: "eslint", rule: "no-param-reassign" },
+    });
+    const createGovernanceInstance = vi.fn<EslintPort["createGovernanceInstance"]>();
+    const reusingEslint: EslintPort = {
+      ...eslint,
+      reusedRules: { read },
+      createQueryInstance: vi
+        .fn<EslintPort["createQueryInstance"]>()
+        .mockReturnValue(queryInstanceOver(CONFIGURED_ON)),
+      createGovernanceInstance,
+    };
+    const reusingModules: ModuleLoaderPort = { load: vi.fn<ModuleLoaderPort["load"]>() };
+    const reusingRunner = checksRunnerOver({
+      ports: {
+        repositoryAt: vi
+          .fn<ChecksRunnerPorts["repositoryAt"]>()
+          .mockReturnValue(repositoryHolding(rootOnly(PROJECTION_THAT_DIFFERS))),
+        coreInstall: vi
+          .fn<ChecksRunnerPorts["coreInstall"]>()
+          .mockReturnValue({ outcome: "ok", value: { form: "source" } }),
+        modules: reusingModules,
+        path,
+        eslint: reusingEslint,
+      },
+      platform: {
+        fileText: createDefaultFileTextPort({}),
+        fileRemoval: createDefaultFileRemovalPort({}),
+        modules: reusingModules,
+        path,
+        eslint: reusingEslint,
+        moduleExtension: ".ts",
+      },
+    });
+
+    const outcome = await reusingRunner.run(reusingRequest);
+
+    expect(outcome).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "tool-failed",
+        detail: "the acme plugin reuses the rule no-param-reassign, which eslint does not hold",
+      },
+    });
+    expect(createGovernanceInstance).not.toHaveBeenCalled();
+  });
+
+  it("projects an import of the reused rules export of a package install", async () => {
+    const realModules = createDefaultModuleLoaderPort({});
+    const projecting = checksRunnerOver({
+      ports: {
+        repositoryAt: vi.fn<ChecksRunnerPorts["repositoryAt"]>(),
+        coreInstall: vi.fn<ChecksRunnerPorts["coreInstall"]>().mockReturnValue({
+          outcome: "ok",
+          value: { form: "package", root: "/install", name: "@hailstails/hone" },
+        }),
+        modules: realModules,
+        path,
+        eslint,
+      },
+      platform: {
+        fileText: createDefaultFileTextPort({}),
+        fileRemoval: createDefaultFileRemovalPort({}),
+        modules: realModules,
+        path,
+        eslint,
+        moduleExtension: ".ts",
+      },
+    });
+
+    const outcome = await projecting.project(reusingRequest);
+
+    assert(outcome.outcome === "ok");
+    expect(outcome.value[0]).toEqual({
+      kind: "write",
+      file: CHECKS_PROJECTION_PATH,
+      text: 'import hone from "@hailstails/hone/eslint-plugin";\nimport plugin0 from "@hailstails/hone/reused-rules/eslint";\nexport default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts"], plugins: { hone, "acme": plugin0 }, rules: { "acme/no-param-reassign": "error" } }];\n',
     });
   });
 });

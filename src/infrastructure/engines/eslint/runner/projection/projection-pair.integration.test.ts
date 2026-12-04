@@ -253,6 +253,7 @@ describe.each(ESLINT_LINES)("the version 2 projection on %s", (line) => {
       text: checksProjectionText({
         kind: "mjs",
         pluginImport: import.meta.resolve("../../../../../eslint-plugin.ts"),
+        namespacePluginImport: import.meta.resolve("../../../../../namespace-plugin.ts"),
         checks: projected.value,
         answered: VERSION_TWO_ANSWERED,
       }),

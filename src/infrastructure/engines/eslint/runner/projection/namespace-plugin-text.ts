@@ -12,7 +12,9 @@ const createRuleEntry = (request: { readonly rule: string; readonly name: string
   `${JSON.stringify(request.rule)}: ${request.name}.rules[${JSON.stringify(request.rule)}]`;
 
 export const createNamespacePluginText = (request: {
+  readonly namespace: string;
   readonly importName: string;
+  readonly namespacePluginSpecifier: string;
   readonly specifiers: readonly string[];
   readonly rules: readonly NamespaceRule[];
 }): NamespacePluginText => {
@@ -31,8 +33,12 @@ export const createNamespacePluginText = (request: {
     const imported = named[source];
     return imported === undefined ? [] : [createRuleEntry({ rule, name: imported.name })];
   });
+  const create = `${importName}_create`;
   return {
-    imports: named.map(createImportLine),
-    plugin: `{ rules: { ${entries.join(", ")} } }`,
+    imports: [
+      createImportLine({ name: create, specifier: request.namespacePluginSpecifier }),
+      ...named.map(createImportLine),
+    ],
+    plugin: `${create}({ namespace: ${JSON.stringify(request.namespace)}, rules: { ${entries.join(", ")} } })`,
   };
 };

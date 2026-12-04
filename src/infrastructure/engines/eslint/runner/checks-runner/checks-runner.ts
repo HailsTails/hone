@@ -30,6 +30,7 @@ import type {
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import type { NativeException } from "../../../../../domain/runner/runner-result-types.ts";
 import type { EslintConfigLookup } from "../../../../../domain/settings/eslint-config-lookup.ts";
+import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import type {
   NamedChecksRunner,
   ChecksRunProjection,
@@ -93,12 +94,13 @@ import {
   mapRulesToNamespaceSources,
   type NamespaceSources,
 } from "../pieces/namespace-sources.ts";
+import type { PieceRule, ReusedRulePort } from "../pieces/reused-rule-port.ts";
 import {
   checksProjectionText,
   type ProjectedCheck,
   type ProjectedPlugin,
 } from "../projection/checks-projection.ts";
-import { coreInstallOf } from "../projection/core-install.ts";
+import { type CoreInstall, coreInstallOf } from "../projection/core-install.ts";
 import {
   checksPluginImportOf,
   type ProjectionFailure,
@@ -111,6 +113,9 @@ import {
 import { type ProjectionStates, projectionStateAt } from "../projection/projection-states.ts";
 import {
   type GeneratedProjectionState as GeneratedState,
+  createNamespacePluginImport,
+  createReusedRulesImport,
+  type PluginImport,
   pluginImportOf,
   projectionState,
 } from "../projection/projection.ts";
@@ -312,6 +317,7 @@ const builtPlugin = async (request: {
     path: request.platform.path,
     modules: request.platform.modules,
     boundary: request.ports.eslint.boundary,
+    reusedRules: request.ports.eslint.reusedRules,
   });
   return plugin.outcome === "failed"
     ? toolFailed({ detail: honePluginFailureText({ failure: plugin.error }) })
@@ -319,6 +325,10 @@ const builtPlugin = async (request: {
 };
 
 type PluginSource = NonNullable<ProjectedCheck["plugin"]>;
+
+type ModuleSource = Extract<PluginSource, { readonly module: string }>;
+
+type ReusedSource = Extract<PluginSource, { readonly reuses: unknown }>;
 
 const pluginSourcesOf = (request: {
   readonly projected: readonly ProjectedCheck[];
@@ -339,23 +349,62 @@ const pluginSourcesOf = (request: {
     outcome: "ok",
     value: mapRulesToNamespaceSources({
       rules,
-      mapSourceToKey: (plugin) => modulePathOf({ ...request, plugin }),
+      mapSourceToKey: (plugin) => pluginOriginOf({ ...request, plugin }),
     }).toSorted((left, right) => left.namespace.localeCompare(right.namespace, "en")),
   };
 };
 
 const modulePathOf = (request: {
   readonly ports: Pick<ChecksRunnerPorts, "path">;
-  readonly plugin: PluginSource;
+  readonly plugin: ModuleSource;
 }): string =>
   request.ports.path.join({ segments: [request.plugin.pieceRoot, request.plugin.module] });
 
+const pluginOriginOf = (request: {
+  readonly ports: Pick<ChecksRunnerPorts, "path">;
+  readonly plugin: PluginSource;
+}): string => {
+  const { plugin } = request;
+  return "reuses" in plugin ? plugin.reuses : modulePathOf({ ...request, plugin });
+};
+
+const createReusedPlugin = (request: {
+  readonly plugin: ReusedSource;
+  readonly rules: readonly string[];
+  readonly reusedRules: ReusedRulePort;
+}): Result<readonly LoadedEslintPlugin[], RunnerFailure> => {
+  const { plugin } = request;
+  const rules = everyOk({
+    entries: request.rules,
+    resolve: (rule): Result<readonly [string, PieceRule], RunnerFailure> => {
+      const reused = request.reusedRules.read({ reuses: plugin.reuses, rule });
+      return reused.outcome === "failed"
+        ? toolFailed({
+            detail: `the ${plugin.namespace} plugin reuses the rule ${rule}, which ${plugin.reuses} does not hold`,
+          })
+        : { outcome: "ok", value: [rule, reused.value] };
+    },
+  });
+  return rules.outcome === "failed"
+    ? rules
+    : { outcome: "ok", value: [{ rules: Object.fromEntries(rules.value) }] };
+};
+
 const loadPluginSource = async (request: {
   readonly plugin: PluginSource;
+  readonly rules: readonly string[];
   readonly platform: EslintPlatformPorts;
-  readonly ports: Pick<ChecksRunnerPorts, "path">;
+  readonly ports: ChecksRunnerPorts;
 }): Promise<Result<readonly LoadedEslintPlugin[], RunnerFailure>> => {
-  const path = modulePathOf(request);
+  const { plugin } = request;
+  if ("reuses" in plugin) {
+    return createReusedPlugin({
+      plugin,
+      rules: request.rules,
+      reusedRules: request.ports.eslint.reusedRules,
+    });
+  }
+  const path = modulePathOf({ ...request, plugin });
   const parsed = parsedPluginOf({ loaded: await request.platform.modules.load({ path }) });
   return parsed.outcome === "failed"
     ? toolFailed({
@@ -381,7 +430,13 @@ const externalPluginsOf = async (request: {
         }): Promise<Result<readonly (readonly [string, LoadedEslintPlugin])[], RunnerFailure>> => {
           const loaded = gatheredOutcomes({
             outcomes: await Promise.all(
-              plugins.map((plugin) => loadPluginSource({ ...request, plugin })),
+              plugins.map((plugin, index) =>
+                loadPluginSource({
+                  ...request,
+                  plugin,
+                  rules: rules.flatMap(({ rule, source }) => (source === index ? [rule] : [])),
+                }),
+              ),
             ),
           });
           return loaded.outcome === "failed"
@@ -450,65 +505,104 @@ const importingDirectoryOf = (request: {
       });
 };
 
+type SliceImporting = {
+  readonly ports: Pick<ChecksRunnerPorts, "path">;
+  readonly installRoot: AbsolutePath;
+  readonly install: CoreInstall;
+  readonly importingDirectory: AbsolutePath;
+};
+
+const createSourceImport = (
+  request: SliceImporting & { readonly source: PluginSource },
+): PluginImport => {
+  const { source } = request;
+  if ("reuses" in source) {
+    return createReusedRulesImport({ ...request, path: request.ports.path, reuses: source.reuses });
+  }
+  return pluginImportOf({
+    ...request,
+    path: request.ports.path,
+    pieceRoot: source.pieceRoot,
+    pluginModule: source.module,
+  });
+};
+
+const createSourceSpecifier = (
+  request: SliceImporting & { readonly namespace: string; readonly source: PluginSource },
+): Result<readonly string[], RunnerFailure> => {
+  const imported = createSourceImport(request);
+  if (imported.placement === "importable") return { outcome: "ok", value: [imported.specifier] };
+  return toolFailed({
+    detail: `the ${request.namespace} plugin source ${pluginOriginOf({ ports: request.ports, plugin: request.source })} cannot be imported from ${request.importingDirectory}`,
+  });
+};
+
+const createProjectedPlugin = (
+  request: SliceImporting & { readonly plugin: NamespaceSources<PluginSource> },
+): Result<readonly ProjectedPlugin[], RunnerFailure> => {
+  const { namespace, sources, rules } = request.plugin;
+  const specifiers = gatheredOutcomes({
+    outcomes: sources.map((source) => createSourceSpecifier({ ...request, namespace, source })),
+  });
+  if (specifiers.outcome === "failed") return specifiers;
+  return { outcome: "ok", value: [{ namespace, specifiers: specifiers.value, rules }] };
+};
+
+const createProjectedPlugins = (
+  request: SliceImporting & { readonly projected: readonly ProjectedCheck[] },
+): Result<readonly ProjectedPlugin[], RunnerFailure> => {
+  const sources = pluginSourcesOf(request);
+  if (sources.outcome === "failed") return sources;
+  return gatheredOutcomes({
+    outcomes: sources.value.map((plugin) => createProjectedPlugin({ ...request, plugin })),
+  });
+};
+
 const expectedSliceOf = (
   request: Omit<SliceRequest, "slices"> & { readonly slice: ChecksSlice },
 ): Result<ProjectedFile, RunnerFailure> => {
-  const install = request.ports.coreInstall({ installRoot: request.run.installRoot });
-  if (install.outcome === "failed") {
-    return install;
-  }
+  const { installRoot } = request.run;
+  const install = request.ports.coreInstall({ installRoot });
+  if (install.outcome === "failed") return install;
   const importing = importingDirectoryOf(request);
-  if (importing.outcome === "failed") {
-    return importing;
-  }
-  const pluginImport = checksPluginImportOf({
+  if (importing.outcome === "failed") return importing;
+  const importingRequest = {
     path: request.ports.path,
     importingDirectory: importing.value,
-    installRoot: request.run.installRoot,
+    installRoot,
     install: install.value,
-  });
-  const sources = pluginSourcesOf(request);
-  if (sources.outcome === "failed") return sources;
-  const plugins = gatheredOutcomes({
-    outcomes: sources.value.map(({ namespace, sources: modules, rules }) => {
-      const specifiers = gatheredOutcomes({
-        outcomes: modules.map((source): Result<readonly string[], RunnerFailure> => {
-          const imported = pluginImportOf({
-            path: request.ports.path,
-            importingDirectory: importing.value,
-            install: install.value,
-            pieceRoot: source.pieceRoot,
-            pluginModule: source.module,
-          });
-          return imported.placement === "importable"
-            ? { outcome: "ok", value: [imported.specifier] }
-            : toolFailed({
-                detail: `the ${namespace} plugin module ${modulePathOf({ ports: request.ports, plugin: source })} cannot be imported from ${importing.value}`,
-              });
-        }),
-      });
-      return specifiers.outcome === "failed"
-        ? specifiers
-        : { outcome: "ok", value: [{ namespace, specifiers: specifiers.value, rules }] };
-    }),
+  };
+  const plugins = createProjectedPlugins({
+    ...importingRequest,
+    ports: request.ports,
+    projected: request.projected,
   });
   if (plugins.outcome === "failed") return plugins;
-  return pluginImport.placement === "importable"
-    ? {
-        outcome: "ok",
-        value: {
-          kind: "write",
-          file: request.slice.file,
-          text: checksProjectionText({
-            kind: request.run.projectionKind,
-            pluginImport: pluginImport.specifier,
-            plugins: plugins.value,
-            checks: request.projected,
-            answered: answeredWithin({ answered: request.run.answered, slice: request.slice }),
-          }),
-        },
-      }
-    : toolFailed({ detail: `the Hone plugin cannot be imported from ${importing.value}` });
+  const pluginImport = checksPluginImportOf(importingRequest);
+  if (pluginImport.placement !== "importable") {
+    return toolFailed({ detail: `the Hone plugin cannot be imported from ${importing.value}` });
+  }
+  const namespacePluginImport = createNamespacePluginImport(importingRequest);
+  if (namespacePluginImport.placement !== "importable") {
+    return toolFailed({
+      detail: `the namespace plugin cannot be imported from ${importing.value}`,
+    });
+  }
+  return {
+    outcome: "ok",
+    value: {
+      kind: "write",
+      file: request.slice.file,
+      text: checksProjectionText({
+        kind: request.run.projectionKind,
+        pluginImport: pluginImport.specifier,
+        namespacePluginImport: namespacePluginImport.specifier,
+        plugins: plugins.value,
+        checks: request.projected,
+        answered: answeredWithin({ answered: request.run.answered, slice: request.slice }),
+      }),
+    },
+  };
 };
 
 const buildExpectedDeclarations = (request: {

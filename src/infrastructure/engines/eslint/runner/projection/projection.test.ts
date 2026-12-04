@@ -7,6 +7,8 @@ import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
 import type { CoreInstall } from "./core-install.ts";
 import {
+  createNamespacePluginImport,
+  createReusedRulesImport,
   escapedGlobPath,
   currentProjection,
   pluginImportOf,
@@ -43,13 +45,15 @@ export default [
 
 describe("escapedGlobPath", () => {
   it("backslash-escapes each of \\ * ? [ ] { } ( ) ! + @ so the path matches only itself", () => {
-    expect(escapedGlobPath({ path: String.raw`a\b*c?d[e]f{g}h(i)j!k+l@m.ts` })).toBe(
-      String.raw`a\\b\*c\?d\[e\]f\{g\}h\(i\)j\!k\+l\@m.ts`,
-    );
+    const path = escapedGlobPath({ path: String.raw`a\b*c?d[e]f{g}h(i)j!k+l@m.ts` });
+
+    expect(path).toBe(String.raw`a\\b\*c\?d\[e\]f\{g\}h\(i\)j\!k\+l\@m.ts`);
   });
 
   it("escapes the brackets of route/[id].ts", () => {
-    expect(escapedGlobPath({ path: "route/[id].ts" })).toBe(String.raw`route/\[id\].ts`);
+    const path = escapedGlobPath({ path: "route/[id].ts" });
+
+    expect(path).toBe(String.raw`route/\[id\].ts`);
   });
 });
 
@@ -107,15 +111,15 @@ describe("pluginImportOf", () => {
       fromFileUrl: vi.fn(),
     };
 
-    expect(
-      pluginImportOf({
-        path,
-        importingDirectory: repoRoot,
-        install: SOURCE_INSTALL,
-        pieceRoot: "/repo/node_modules/dc/mechanisms/eslint/CD-14",
-        pluginModule: "cd14/cd14.eslint-plugin.ts",
-      }),
-    ).toEqual({
+    const pluginImport = pluginImportOf({
+      path,
+      importingDirectory: repoRoot,
+      install: SOURCE_INSTALL,
+      pieceRoot: "/repo/node_modules/dc/mechanisms/eslint/CD-14",
+      pluginModule: "cd14/cd14.eslint-plugin.ts",
+    });
+
+    expect(pluginImport).toEqual({
       placement: "importable",
       specifier: "./node_modules/dc/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts",
     });
@@ -135,163 +139,236 @@ describe("pluginImportOf", () => {
       fromFileUrl: vi.fn(),
     };
 
-    expect(
-      pluginImportOf({
-        path,
-        importingDirectory: repoRoot,
-        install: SOURCE_INSTALL,
-        pieceRoot: "/team-rules/mechanisms/eslint/PD-1",
-        pluginModule: "plugin.ts",
-      }),
-    ).toEqual({
+    const pluginImport = pluginImportOf({
+      path,
+      importingDirectory: repoRoot,
+      install: SOURCE_INSTALL,
+      pieceRoot: "/team-rules/mechanisms/eslint/PD-1",
+      pluginModule: "plugin.ts",
+    });
+
+    expect(pluginImport).toEqual({
       placement: "importable",
       specifier: "../team-rules/mechanisms/eslint/PD-1/plugin.ts",
     });
   });
 
   it("imports a Windows piece inside the repository by a ./ specifier in forward slashes", () => {
-    expect(
-      pluginImportOf({
-        path: windowsPath,
-        importingDirectory: windowsRepoRoot,
-        install: SOURCE_INSTALL,
-        pieceRoot: "C:\\repo\\tools\\discipline\\mechanisms\\eslint\\CD-14",
-        pluginModule: "cd14/cd14.eslint-plugin.ts",
-      }),
-    ).toEqual({
+    const pluginImport = pluginImportOf({
+      path: windowsPath,
+      importingDirectory: windowsRepoRoot,
+      install: SOURCE_INSTALL,
+      pieceRoot: "C:\\repo\\tools\\discipline\\mechanisms\\eslint\\CD-14",
+      pluginModule: "cd14/cd14.eslint-plugin.ts",
+    });
+
+    expect(pluginImport).toEqual({
       placement: "importable",
       specifier: "./tools/discipline/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts",
     });
   });
 
   it("reports a piece on another drive from the repository as piece-on-another-root", () => {
-    expect(
-      pluginImportOf({
-        path: windowsPath,
-        importingDirectory: windowsRepoRoot,
-        install: SOURCE_INSTALL,
-        pieceRoot: "D:\\dc\\mechanisms\\eslint\\CD-14",
-        pluginModule: "cd14/cd14.eslint-plugin.ts",
-      }),
-    ).toEqual({ placement: "piece-on-another-root" });
+    const pluginImport = pluginImportOf({
+      path: windowsPath,
+      importingDirectory: windowsRepoRoot,
+      install: SOURCE_INSTALL,
+      pieceRoot: "D:\\dc\\mechanisms\\eslint\\CD-14",
+      pluginModule: "cd14/cd14.eslint-plugin.ts",
+    });
+
+    expect(pluginImport).toEqual({ placement: "piece-on-another-root" });
   });
 
   it("imports a shipped piece of a packaged core install by the package name and its path inside the package", () => {
-    expect(
-      pluginImportOf({
-        path: posixPath,
-        importingDirectory: repoRoot,
-        install: PACKAGED_INSTALL,
-        pieceRoot: "/repo/node_modules/@hailstails/hone/mechanisms/eslint/CD-14",
-        pluginModule: "cd14/cd14.eslint-plugin.js",
-      }),
-    ).toEqual({
+    const pluginImport = pluginImportOf({
+      path: posixPath,
+      importingDirectory: repoRoot,
+      install: PACKAGED_INSTALL,
+      pieceRoot: "/repo/node_modules/@hailstails/hone/mechanisms/eslint/CD-14",
+      pluginModule: "cd14/cd14.eslint-plugin.js",
+    });
+
+    expect(pluginImport).toEqual({
       placement: "importable",
       specifier: "@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.js",
     });
   });
 
   it("imports a shipped piece of a scoped package installed through a package store by the package name", () => {
-    expect(
-      pluginImportOf({
-        path: posixPath,
-        importingDirectory: repoRoot,
-        install: {
-          form: "package",
-          root: "/repo/node_modules/.pnpm/node_modules/@team/hone",
-          name: "@team/hone",
-        },
-        pieceRoot: "/repo/node_modules/.pnpm/node_modules/@team/hone/mechanisms/eslint/CD-1",
-        pluginModule: "cd1/cd1.eslint-plugin.js",
-      }),
-    ).toEqual({
+    const pluginImport = pluginImportOf({
+      path: posixPath,
+      importingDirectory: repoRoot,
+      install: {
+        form: "package",
+        root: "/repo/node_modules/.pnpm/node_modules/@team/hone",
+        name: "@team/hone",
+      },
+      pieceRoot: "/repo/node_modules/.pnpm/node_modules/@team/hone/mechanisms/eslint/CD-1",
+      pluginModule: "cd1/cd1.eslint-plugin.js",
+    });
+
+    expect(pluginImport).toEqual({
       placement: "importable",
       specifier: "@team/hone/mechanisms/eslint/CD-1/cd1/cd1.eslint-plugin.js",
     });
   });
 
   it("imports a shipped piece of a packaged install on Windows by the package name in forward slashes", () => {
-    expect(
-      pluginImportOf({
-        path: windowsPath,
-        importingDirectory: windowsRepoRoot,
-        install: { form: "package", root: "C:\\repo\\node_modules\\team-hone", name: "team-hone" },
-        pieceRoot: "C:\\repo\\node_modules\\team-hone\\mechanisms\\eslint\\CD-14",
-        pluginModule: "cd14/cd14.eslint-plugin.js",
-      }),
-    ).toEqual({
+    const pluginImport = pluginImportOf({
+      path: windowsPath,
+      importingDirectory: windowsRepoRoot,
+      install: { form: "package", root: "C:\\repo\\node_modules\\team-hone", name: "team-hone" },
+      pieceRoot: "C:\\repo\\node_modules\\team-hone\\mechanisms\\eslint\\CD-14",
+      pluginModule: "cd14/cd14.eslint-plugin.js",
+    });
+
+    expect(pluginImport).toEqual({
       placement: "importable",
       specifier: "team-hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.js",
     });
   });
 
   it("imports a shipped piece of a scoped package installed on Windows under a two-segment root by the package name in forward slashes", () => {
-    expect(
-      pluginImportOf({
-        path: windowsPath,
-        importingDirectory: windowsRepoRoot,
-        install: {
-          form: "package",
-          root: "C:\\repo\\node_modules\\@hailstails\\hone",
-          name: "@hailstails/hone",
-        },
-        pieceRoot: "C:\\repo\\node_modules\\@hailstails\\hone\\mechanisms\\eslint\\CD-14",
-        pluginModule: "cd14/cd14.eslint-plugin.js",
-      }),
-    ).toEqual({
+    const pluginImport = pluginImportOf({
+      path: windowsPath,
+      importingDirectory: windowsRepoRoot,
+      install: {
+        form: "package",
+        root: "C:\\repo\\node_modules\\@hailstails\\hone",
+        name: "@hailstails/hone",
+      },
+      pieceRoot: "C:\\repo\\node_modules\\@hailstails\\hone\\mechanisms\\eslint\\CD-14",
+      pluginModule: "cd14/cd14.eslint-plugin.js",
+    });
+
+    expect(pluginImport).toEqual({
       placement: "importable",
       specifier: "@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.js",
     });
   });
 
   it("keeps the repository's own piece, outside a packaged core install, as its relative path", () => {
-    expect(
-      pluginImportOf({
-        path: posixPath,
-        importingDirectory: repoRoot,
-        install: PACKAGED_INSTALL,
-        pieceRoot: "/repo/tools/team-rules/mechanisms/eslint/PD-1",
-        pluginModule: "plugin.ts",
-      }),
-    ).toEqual({
+    const pluginImport = pluginImportOf({
+      path: posixPath,
+      importingDirectory: repoRoot,
+      install: PACKAGED_INSTALL,
+      pieceRoot: "/repo/tools/team-rules/mechanisms/eslint/PD-1",
+      pluginModule: "plugin.ts",
+    });
+
+    expect(pluginImport).toEqual({
       placement: "importable",
       specifier: "./tools/team-rules/mechanisms/eslint/PD-1/plugin.ts",
     });
   });
 });
 
+describe("createReusedRulesImport", () => {
+  it("imports a packaged install's reused rules through the package's reused-rules export", () => {
+    const install: CoreInstall = PACKAGED_INSTALL;
+
+    const imported = createReusedRulesImport({
+      path: posixPath,
+      importingDirectory: repoRoot,
+      installRoot: "/repo/node_modules/@hailstails/hone",
+      install,
+      reuses: "typescript-eslint",
+    });
+
+    expect(imported).toEqual({
+      placement: "importable",
+      specifier: "@hailstails/hone/reused-rules/typescript-eslint",
+    });
+  });
+
+  it("imports a source install's reused rules from the entry file at the top of its source", () => {
+    const install: CoreInstall = SOURCE_INSTALL;
+
+    const imported = createReusedRulesImport({
+      path: posixPath,
+      importingDirectory: repoRoot,
+      installRoot: "/repo/tools/hone",
+      install,
+      reuses: "eslint",
+    });
+
+    expect(imported).toEqual({
+      placement: "importable",
+      specifier: "./tools/hone/src/reused-eslint-rules.ts",
+    });
+  });
+});
+
+describe("createNamespacePluginImport", () => {
+  it("imports a packaged install's namespace plugin through the package's namespace-plugin export", () => {
+    const install: CoreInstall = PACKAGED_INSTALL;
+
+    const imported = createNamespacePluginImport({
+      path: posixPath,
+      importingDirectory: repoRoot,
+      installRoot: "/repo/node_modules/@hailstails/hone",
+      install,
+    });
+
+    expect(imported).toEqual({
+      placement: "importable",
+      specifier: "@hailstails/hone/namespace-plugin",
+    });
+  });
+
+  it("imports a source install's namespace plugin from the entry file at the top of its source", () => {
+    const install: CoreInstall = SOURCE_INSTALL;
+
+    const imported = createNamespacePluginImport({
+      path: posixPath,
+      importingDirectory: absoluteRootOf("/repo/packages/app"),
+      installRoot: "/repo/tools/hone",
+      install,
+    });
+
+    expect(imported).toEqual({
+      placement: "importable",
+      specifier: "../../tools/hone/src/namespace-plugin.ts",
+    });
+  });
+});
+
 describe("projectionState", () => {
   it("is missing when there is no projection file", () => {
-    expect(
-      projectionState({ current: { presence: "absent" }, generated: enablingOnlyProjection }),
-    ).toBe("missing");
+    const state = projectionState({
+      current: { presence: "absent" },
+      generated: enablingOnlyProjection,
+    });
+
+    expect(state).toBe("missing");
   });
 
   it("is current when the file's bytes equal the generation", () => {
-    expect(
-      projectionState({
-        current: { presence: "present", text: enablingOnlyProjection },
-        generated: enablingOnlyProjection,
-      }),
-    ).toBe("current");
+    const state = projectionState({
+      current: { presence: "present", text: enablingOnlyProjection },
+      generated: enablingOnlyProjection,
+    });
+
+    expect(state).toBe("current");
   });
 
   it("is out-of-date when the file differs only by its trailing newline", () => {
-    expect(
-      projectionState({
-        current: { presence: "present", text: "export default [];" },
-        generated: "export default [];\n",
-      }),
-    ).toBe("out-of-date");
+    const state = projectionState({
+      current: { presence: "present", text: "export default [];" },
+      generated: "export default [];\n",
+    });
+
+    expect(state).toBe("out-of-date");
   });
 
   it("is out-of-date when the file is hand-edited", () => {
-    expect(
-      projectionState({
-        current: { presence: "present", text: "export default [];\n" },
-        generated: enablingOnlyProjection,
-      }),
-    ).toBe("out-of-date");
+    const state = projectionState({
+      current: { presence: "present", text: "export default [];\n" },
+      generated: enablingOnlyProjection,
+    });
+
+    expect(state).toBe("out-of-date");
   });
 });
 
@@ -303,9 +380,14 @@ describe("currentProjection", () => {
       write: vi.fn(),
     };
 
-    expect(
-      currentProjection({ fileText, path: posixPath, repoRoot, file: PROJECTION_PATH }),
-    ).toEqual({
+    const projection = currentProjection({
+      fileText,
+      path: posixPath,
+      repoRoot,
+      file: PROJECTION_PATH,
+    });
+
+    expect(projection).toEqual({
       outcome: "ok",
       value: { presence: "present", text: "export default [\n];\n" },
     });
@@ -344,15 +426,15 @@ describe("writeProjection", () => {
       write,
     };
 
-    expect(
-      writeProjection({
-        fileText,
-        path: posixPath,
-        repoRoot,
-        file: PROJECTION_PATH,
-        text: enablingOnlyProjection,
-      }),
-    ).toEqual({
+    const written = writeProjection({
+      fileText,
+      path: posixPath,
+      repoRoot,
+      file: PROJECTION_PATH,
+      text: enablingOnlyProjection,
+    });
+
+    expect(written).toEqual({
       outcome: "ok",
       value: { path: "disciplines.eslint.mjs", effect: "written" },
     });
@@ -370,15 +452,15 @@ describe("writeProjection", () => {
       write,
     };
 
-    expect(
-      writeProjection({
-        fileText,
-        path: posixPath,
-        repoRoot,
-        file: PROJECTION_PATH,
-        text: enablingOnlyProjection,
-      }),
-    ).toEqual({
+    const written = writeProjection({
+      fileText,
+      path: posixPath,
+      repoRoot,
+      file: PROJECTION_PATH,
+      text: enablingOnlyProjection,
+    });
+
+    expect(written).toEqual({
       outcome: "ok",
       value: { path: "disciplines.eslint.mjs", effect: "written" },
     });
@@ -396,15 +478,15 @@ describe("writeProjection", () => {
       write,
     };
 
-    expect(
-      writeProjection({
-        fileText,
-        path: posixPath,
-        repoRoot,
-        file: PROJECTION_PATH,
-        text: enablingOnlyProjection,
-      }),
-    ).toEqual({
+    const written = writeProjection({
+      fileText,
+      path: posixPath,
+      repoRoot,
+      file: PROJECTION_PATH,
+      text: enablingOnlyProjection,
+    });
+
+    expect(written).toEqual({
       outcome: "ok",
       value: { path: "disciplines.eslint.mjs", effect: "unchanged" },
     });
@@ -421,15 +503,15 @@ describe("writeProjection", () => {
       write: vi.fn(),
     };
 
-    expect(
-      writeProjection({
-        fileText,
-        path: posixPath,
-        repoRoot,
-        file: PROJECTION_PATH,
-        text: enablingOnlyProjection,
-      }),
-    ).toEqual({
+    const written = writeProjection({
+      fileText,
+      path: posixPath,
+      repoRoot,
+      file: PROJECTION_PATH,
+      text: enablingOnlyProjection,
+    });
+
+    expect(written).toEqual({
       outcome: "failed",
       error: { kind: "file-unreadable", file: "disciplines.eslint.mjs", detail: "EACCES" },
     });
@@ -445,15 +527,15 @@ describe("writeProjection", () => {
       }),
     };
 
-    expect(
-      writeProjection({
-        fileText,
-        path: posixPath,
-        repoRoot,
-        file: PROJECTION_PATH,
-        text: enablingOnlyProjection,
-      }),
-    ).toEqual({
+    const written = writeProjection({
+      fileText,
+      path: posixPath,
+      repoRoot,
+      file: PROJECTION_PATH,
+      text: enablingOnlyProjection,
+    });
+
+    expect(written).toEqual({
       outcome: "failed",
       error: { kind: "tool-failed", detail: "EROFS" },
     });
