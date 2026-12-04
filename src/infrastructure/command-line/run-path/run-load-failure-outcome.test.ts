@@ -6,7 +6,7 @@ describe("runLoadFailureOutcomeOf", () => {
   it("prints the load failure as one line and exits 2, whatever the failure", () => {
     expect(
       runLoadFailureOutcomeOf({
-        failure: { kind: "config-absent", repo: "/repo" },
+        failure: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
         upgradeCommand: undefined,
       }),
     ).toEqual({
@@ -18,7 +18,10 @@ describe("runLoadFailureOutcomeOf", () => {
   it("names the upgrade command it is given on the line it prints for a version 1 file", () => {
     expect(
       runLoadFailureOutcomeOf({
-        failure: { kind: "upgrade-needed", path: "disciplines.json" },
+        failure: {
+          context: "shared",
+          failure: { kind: "upgrade-needed", path: "disciplines.json" },
+        },
         upgradeCommand: "node /tool/tool-command.js upgrade --repo /repo",
       }),
     ).toEqual({

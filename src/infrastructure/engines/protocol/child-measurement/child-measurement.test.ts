@@ -14,7 +14,8 @@ describe("createChildEnginesStage", () => {
         value: {
           status: 0,
           stderr: "",
-          reply: '{"outcome":"not-loaded","failure":{"kind":"config-absent","repo":"/repo"}}',
+          reply:
+            '{"outcome":"not-loaded","failure":{"context":"shared","failure":{"kind":"config-absent","repo":"/repo"}}}',
         },
       }),
     };
@@ -34,7 +35,10 @@ describe("createChildEnginesStage", () => {
       },
     });
 
-    expect(runs).toEqual({ outcome: "failed", error: { kind: "config-absent", repo: "/repo" } });
+    expect(runs).toEqual({
+      outcome: "failed",
+      error: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
+    });
     expect(execution.run).toHaveBeenCalledExactlyOnceWith({
       arguments: ["/install/src/measure-engines.process.js", "/install", "/repo", "origin/main"],
       input: '{"tracked":["src/a.ts","hone.eslint.d.mts"],"declaredConfigRoots":["packages/a"]}',
@@ -69,8 +73,11 @@ describe("createChildEnginesStage", () => {
     expect(runs).toEqual({
       outcome: "failed",
       error: {
-        kind: "unexpected-error",
-        detail: "the measurement process did not finish: spawn ENOENT",
+        context: "shared",
+        failure: {
+          kind: "unexpected-error",
+          detail: "the measurement process did not finish: spawn ENOENT",
+        },
       },
     });
   });

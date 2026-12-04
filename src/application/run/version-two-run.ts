@@ -14,7 +14,7 @@ import {
 import type { RecordsReading } from "../../domain/records/hone-records/hone-record.ts";
 import type { RecordRepointing } from "../../domain/records/hone-records/records-edit.ts";
 import { recordsAtMovedPathsOf } from "../../domain/records/hone-records/records-following-renames.ts";
-import { runFailureOf } from "../../domain/report/run-failure.ts";
+import { createRunFailure } from "../../domain/report/run-failure.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import type { RunReport } from "../../domain/report/run-report.ts";
 import { createChangedPaths } from "../../domain/repository/changed-paths.ts";
@@ -153,7 +153,7 @@ export const versionTwoInputsOf = (request: {
   };
   const checks = mapChecksToEngineChecks({ checks: catalogue.checks, content });
   return checks.outcome === "failed"
-    ? checks
+    ? { outcome: "failed", error: { context: "shared", failure: checks.error } }
     : {
         outcome: "ok",
         value: { ...settled.value, records: records.value, content, checks: checks.value },
@@ -264,7 +264,7 @@ export const versionTwoRunOver = async (request: {
   if (report.outcome === "failed") {
     return {
       outcome: "failed",
-      error: runFailureOf({ source: report.error }),
+      error: createRunFailure({ source: report.error }),
     };
   }
   return {

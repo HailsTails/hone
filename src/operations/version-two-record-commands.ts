@@ -29,7 +29,7 @@ import type { SymptomCatalogue } from "../domain/language-layer/symptom-catalogu
 import type { DebtOutcome } from "../domain/records/debt/debt-effects.ts";
 import type { PruneOutcome } from "../domain/records/debt/prune-outcome.ts";
 import type { RecordRepointing } from "../domain/records/hone-records/records-edit.ts";
-import { type RunLoadFailure, runLoadFailureOf } from "../domain/report/run-load-failure.ts";
+import { type RunLoadFailure, createRunLoadFailure } from "../domain/report/run-load-failure.ts";
 import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
 import type { RepoPath } from "../domain/repository/repo-path-types.ts";
 import type { Result } from "../domain/result.ts";
@@ -58,7 +58,7 @@ const recordFailureOf = <Value>(request: {
   request.recorded.outcome === "failed"
     ? {
         outcome: "failed",
-        error: runLoadFailureOf({ source: request.recorded.error }),
+        error: createRunLoadFailure({ source: request.recorded.error }),
       }
     : request.recorded;
 
@@ -81,9 +81,12 @@ const runOverCurrentProjection = async (
     : {
         outcome: "failed",
         error: {
-          kind: "projection-stale",
-          problem: stale,
-          projectCommand: request.projectCommand,
+          context: "shared",
+          failure: {
+            kind: "projection-stale",
+            problem: stale,
+            projectCommand: request.projectCommand,
+          },
         },
       };
 };
@@ -186,7 +189,7 @@ export const versionTwoPruneDebtOf = async (
     ),
   });
   return excludes.outcome === "failed"
-    ? { outcome: "failed", error: runLoadFailureOf({ source: excludes.error }) }
+    ? { outcome: "failed", error: createRunLoadFailure({ source: excludes.error }) }
     : { outcome: "ok", value: { ...pruned.value, excludes: excludes.value } };
 };
 

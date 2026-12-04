@@ -83,6 +83,23 @@ const projectionWriting = (
   value: { write: [{ file, text }], remove: [] },
 });
 
+const STALE_PROJECTION_RUN = {
+  kind: "run-failed",
+  failure: {
+    context: "shared",
+    failure: {
+      kind: "projection-stale",
+      problem: {
+        scope: "projection",
+        engine: { name: "eslint" },
+        state: "out-of-date",
+        file: repoPathOf("hone.eslint.mjs"),
+      },
+      projectCommand: "hone project --repo /repo",
+    },
+  },
+} as const;
+
 describe("runRecordCommands", () => {
   it("projects, removes carried records that answer nothing, projects, records debt, projects, prunes debt and projects, each over the files written so far", async () => {
     const settings = repoPathOf("hone.config.json");
@@ -260,23 +277,10 @@ describe("runRecordCommands", () => {
   });
 
   it("stops at a prune-debt that finds the projection stale, runs no later record command, and undoes what was written", async () => {
-    const stale = {
-      kind: "run-failed",
-      failure: {
-        kind: "projection-stale",
-        problem: {
-          scope: "projection",
-          engine: { name: "eslint" },
-          state: "out-of-date",
-          file: repoPathOf("hone.eslint.mjs"),
-        },
-        projectCommand: "hone project --repo /repo",
-      },
-    } as const;
     const commands = commandsWith({
       pruneDebt: vi
         .fn<RecordCommands["pruneDebt"]>()
-        .mockResolvedValue({ outcome: "failed", error: stale }),
+        .mockResolvedValue({ outcome: "failed", error: STALE_PROJECTION_RUN }),
     });
     const originalSettings = {
       kind: "file-created",
@@ -310,7 +314,7 @@ describe("runRecordCommands", () => {
         error: {
           kind: "record-command-failed",
           command: "prune-debt",
-          failure: stale,
+          failure: STALE_PROJECTION_RUN,
           unrestored,
           removedByVersionOne: [],
         },
@@ -364,7 +368,10 @@ describe("runRecordCommands", () => {
         command: "remove-carried",
         failure: {
           kind: "run-failed",
-          failure: { kind: "unexpected-error", detail: "the run threw" },
+          failure: {
+            context: "shared",
+            failure: { kind: "unexpected-error", detail: "the run threw" },
+          },
         },
         unrestored: [],
         removedByVersionOne: [],

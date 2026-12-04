@@ -37,9 +37,12 @@ export const toolCatalogueOf = (request: {
     return {
       outcome: "failed",
       error: {
-        kind: "catalogue-not-read",
-        path,
-        reason: { reason: "unreadable", detail: unreadDetailOf({ error: held.error }) },
+        context: "shared",
+        failure: {
+          kind: "catalogue-not-read",
+          path,
+          reason: { reason: "unreadable", detail: unreadDetailOf({ error: held.error }) },
+        },
       },
     };
   }
@@ -47,6 +50,9 @@ export const toolCatalogueOf = (request: {
     ? { outcome: "ok", value: held.value.catalogue }
     : {
         outcome: "failed",
-        error: { kind: "catalogue-not-read", path, reason: { reason: "absent" } },
+        error: {
+          context: "shared",
+          failure: { kind: "catalogue-not-read", path, reason: { reason: "absent" } },
+        },
       };
 };

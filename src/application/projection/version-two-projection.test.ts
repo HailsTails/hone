@@ -76,12 +76,18 @@ const WRITTEN: ProjectedFile = {
 };
 
 const CATALOGUE_UNREAD: RunLoadFailure = {
-  kind: "catalogue-not-read",
-  path: "/install/rules/typescript/symptoms.json",
-  reason: { reason: "absent" },
+  context: "shared",
+  failure: {
+    kind: "catalogue-not-read",
+    path: "/install/rules/typescript/symptoms.json",
+    reason: { reason: "absent" },
+  },
 };
 
-const SETTINGS_ABSENT: RunLoadFailure = { kind: "config-absent", repo: "/repo" };
+const SETTINGS_ABSENT: RunLoadFailure = {
+  context: "shared",
+  failure: { kind: "config-absent", repo: "/repo" },
+};
 
 const stagesGiving = (request: Partial<VersionTwoStages>): VersionTwoStages => ({
   catalogue: vi
@@ -159,8 +165,11 @@ describe("versionTwoProjectionOver", () => {
 
   it("fails with the records' failure and projects nothing when the records cannot be read", async () => {
     const refused: RunLoadFailure = {
-      kind: "records-refused",
-      refusals: [{ kind: "not-a-records-file", file: repoPathOf("hone-records/notes.txt") }],
+      context: "records",
+      failure: {
+        kind: "records-documents",
+        refusals: [{ kind: "not-a-records-file", file: repoPathOf("hone-records/notes.txt") }],
+      },
     };
     const stages = stagesGiving({
       records: vi
@@ -176,8 +185,8 @@ describe("versionTwoProjectionOver", () => {
 
   it("fails with the tree's failure and projects nothing when a declared config root holds no tracked file", async () => {
     const untracked: RunLoadFailure = {
-      kind: "config-root-untracked",
-      root: repoPathOf("packages/web"),
+      context: "shared",
+      failure: { kind: "config-root-untracked", root: repoPathOf("packages/web") },
     };
     const stages = stagesGiving({
       tree: vi
@@ -193,9 +202,12 @@ describe("versionTwoProjectionOver", () => {
 
   it("fails with the projection stage's failure", async () => {
     const failure: RunLoadFailure = {
-      kind: "engine-failed",
-      engine: { named: "mechanism", mechanism: "eslint" },
-      failure: { kind: "tool-failed", detail: "ESLint could not produce a projection" },
+      context: "engines",
+      failure: {
+        kind: "engine-failed",
+        engine: "eslint",
+        failure: { kind: "tool-failed", detail: "ESLint could not produce a projection" },
+      },
     };
     const stages = stagesGiving({
       projections: vi

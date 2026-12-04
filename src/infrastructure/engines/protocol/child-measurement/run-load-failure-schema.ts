@@ -1,32 +1,22 @@
 import { z } from "zod";
 
-import type { RecordsDocumentRefusal } from "../../../../domain/records/hone-records/hone-record.ts";
-import type { EngineNaming, RunLoadFailure } from "../../../../domain/report/run-load-failure.ts";
+import type {
+  RunLoadFailure,
+  SharedLoadFailure,
+} from "../../../../domain/report/run-load-failure.ts";
 import type {
   MissingProjection,
   RunProjectionProblem,
 } from "../../../../domain/report/run-report.ts";
-import {
-  engineIdSchema,
-  ruleSetIdentitySchema,
-  ruleSetNameSchema,
-} from "../../../hone-config-file/identifiers.ts";
+import { engineIdSchema, ruleSetIdentitySchema } from "../../../hone-config-file/identifiers.ts";
 import { repoPathSchema } from "../../../hone-records-folder/repo-path.ts";
 import { createChecksSliceProblemSchema } from "../checks/checks-runner-module-schema.ts";
-import { runnerFailureSchema } from "../runner-module/runner-failure-schema.ts";
+import { engineFailureSchema } from "../runner-module/engine-failure-schema.ts";
 import type { DeepReadonlyKeepingTuples, Equal } from "../runner-module/type-equality.ts";
+import { checkChoiceRefusalSchema } from "./check-choice-refusal-schema.ts";
+import { recordsFailureSchema } from "./records-failure-schema.ts";
 
 const engineSchema = z.strictObject({ name: engineIdSchema });
-
-const engineNamingSchema = z.discriminatedUnion("named", [
-  z.strictObject({ named: z.literal("engine"), engine: engineSchema }),
-  z.strictObject({ named: z.literal("mechanism"), mechanism: engineIdSchema }),
-]);
-
-const allowedEnginesSchema = z.discriminatedUnion("stated", [
-  z.strictObject({ stated: z.literal("by-catalogue"), engines: z.array(z.string()).readonly() }),
-  z.strictObject({ stated: z.literal("by-rule-set") }),
-]);
 
 const projectionProblemSchema = z.union([
   z.strictObject({
@@ -50,28 +40,7 @@ const projectionProblemSchema = z.union([
   }),
 ]);
 
-const recordsRefusalSchema = z.discriminatedUnion("kind", [
-  z.strictObject({ kind: z.literal("not-a-records-file"), file: repoPathSchema }),
-  z.strictObject({
-    kind: z.literal("unknown-rule-set"),
-    file: repoPathSchema,
-    ruleSet: ruleSetNameSchema,
-  }),
-  z.strictObject({
-    kind: z.literal("document-refused"),
-    file: repoPathSchema,
-    issues: z
-      .array(
-        z.strictObject({
-          path: z.array(z.union([z.string(), z.number()])).readonly(),
-          message: z.string(),
-        }),
-      )
-      .readonly(),
-  }),
-]);
-
-export const runLoadFailureSchema = z.discriminatedUnion("kind", [
+const sharedLoadFailureSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("arguments-invalid"), detail: z.string() }),
   z.strictObject({
     kind: z.literal("install-root-unresolvable"),
@@ -102,6 +71,16 @@ export const runLoadFailureSchema = z.discriminatedUnion("kind", [
     path: z.string(),
     files: z.array(z.string()).readonly(),
   }),
+  z.strictObject({
+    kind: z.literal("mechanism-not-allowed"),
+    address: z.string(),
+    mechanism: engineIdSchema,
+  }),
+  z.strictObject({
+    kind: z.literal("piece-missing"),
+    address: z.string(),
+    mechanism: engineIdSchema,
+  }),
   z.strictObject({ kind: z.literal("git-failed"), detail: z.string() }),
   z.strictObject({ kind: z.literal("config-root-untracked"), root: repoPathSchema }),
   z.strictObject({ kind: z.literal("unexpected-error"), detail: z.string() }),
@@ -112,80 +91,10 @@ export const runLoadFailureSchema = z.discriminatedUnion("kind", [
     what: z.strictObject({ thing: z.literal("command"), command: z.string() }),
   }),
   z.strictObject({ kind: z.literal("landing-revision-required") }),
-  z.strictObject({ kind: z.literal("unknown-check"), check: z.string() }),
-  z.strictObject({ kind: z.literal("review-only-listed"), check: z.string() }),
-  z.strictObject({
-    kind: z.literal("duplicate-check"),
-    key: z.enum(["checks", "checkSettings"]),
-    check: z.string(),
-    prefixedCheck: z.string(),
-  }),
-  z.strictObject({
-    kind: z.literal("engine-not-allowed"),
-    check: z.string(),
-    engine: z.string(),
-    allowed: allowedEnginesSchema,
-  }),
-  z.strictObject({ kind: z.literal("engine-missing"), engine: engineNamingSchema }),
-  z.strictObject({
-    kind: z.literal("engine-invalid"),
-    engine: engineNamingSchema,
-    detail: z.string(),
-  }),
-  z.strictObject({
-    kind: z.literal("engine-failed"),
-    engine: engineNamingSchema,
-    failure: runnerFailureSchema,
-  }),
-  z.strictObject({
-    kind: z.literal("check-missing"),
-    check: z.string(),
-    engine: engineNamingSchema,
-  }),
-  z.strictObject({
-    kind: z.literal("checks-run-together"),
-    check: z.string(),
-    others: z.array(z.string()).readonly(),
-  }),
-  z.strictObject({
-    kind: z.literal("check-settings-refused"),
-    check: z.string(),
-    listing: z.enum(["unlisted", "not-run", "not-adopted"]),
-  }),
-  z.strictObject({
-    kind: z.literal("check-settings-differ"),
-    check: z.string(),
-    other: z.string(),
-  }),
   z.strictObject({
     kind: z.literal("projection-stale"),
     problem: projectionProblemSchema,
     projectCommand: z.string(),
-  }),
-  z.strictObject({
-    kind: z.literal("records-folder-unreadable"),
-    folder: repoPathSchema,
-    detail: z.string(),
-  }),
-  z.strictObject({
-    kind: z.literal("records-file-unreadable"),
-    file: repoPathSchema,
-    detail: z.string(),
-  }),
-  z.strictObject({
-    kind: z.literal("records-file-not-json"),
-    file: repoPathSchema,
-    detail: z.string(),
-  }),
-  z.strictObject({ kind: z.literal("not-a-records-file"), file: repoPathSchema }),
-  z.strictObject({
-    kind: z.literal("not-a-records-name"),
-    folder: repoPathSchema,
-    name: z.string(),
-  }),
-  z.strictObject({
-    kind: z.literal("records-refused"),
-    refusals: z.array(recordsRefusalSchema).readonly(),
   }),
   z.strictObject({
     kind: z.literal("catalogue-not-read"),
@@ -202,19 +111,21 @@ export const runLoadFailureSchema = z.discriminatedUnion("kind", [
   }),
 ]);
 
-export const isEngineNamingSchemaEqual: Equal<
-  DeepReadonlyKeepingTuples<z.output<typeof engineNamingSchema>>,
-  EngineNaming
-> = true;
+export const runLoadFailureSchema = z.discriminatedUnion("context", [
+  z.strictObject({ context: z.literal("records"), failure: recordsFailureSchema }),
+  z.strictObject({ context: z.literal("settings"), failure: checkChoiceRefusalSchema }),
+  z.strictObject({ context: z.literal("engines"), failure: engineFailureSchema }),
+  z.strictObject({ context: z.literal("shared"), failure: sharedLoadFailureSchema }),
+]);
 
 export const isProjectionProblemSchemaEqual: Equal<
   DeepReadonlyKeepingTuples<z.output<typeof projectionProblemSchema>>,
   RunProjectionProblem | MissingProjection
 > = true;
 
-export const isRecordsRefusalSchemaEqual: Equal<
-  DeepReadonlyKeepingTuples<z.output<typeof recordsRefusalSchema>>,
-  RecordsDocumentRefusal
+export const isSharedLoadFailureSchemaEqual: Equal<
+  DeepReadonlyKeepingTuples<z.output<typeof sharedLoadFailureSchema>>,
+  SharedLoadFailure
 > = true;
 
 export const isRunLoadFailureSchemaEqual: Equal<

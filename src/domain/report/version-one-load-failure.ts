@@ -1,7 +1,4 @@
-import type { EngineId } from "../rule-set/identifier-types.ts";
-import type { EngineNaming, RunLoadFailure, RunLoadFailureSource } from "./run-load-failure.ts";
-
-const nameEngine = (name: EngineId): EngineNaming => ({ named: "engine", engine: { name } });
+import type { RunLoadFailure, RunLoadFailureSource } from "./run-load-failure.ts";
 
 export type VersionOneFailureSource = Extract<
   RunLoadFailureSource,
@@ -13,11 +10,9 @@ export type VersionOneFailureSource = Extract<
       | "judgement-clause-selected"
       | "judgement-clause-listed"
       | "duplicate-clause"
-      | "mechanism-not-allowed"
       | "runner-missing"
       | "runner-invalid"
-      | "runner-failed"
-      | "piece-missing";
+      | "runner-failed";
   }
 >;
 
@@ -27,49 +22,37 @@ export const mapVersionOneSourceToFailure = (request: {
   const { source } = request;
   switch (source.kind) {
     case "selection-absent":
-      return { kind: "config-absent", repo: source.repo };
+      return { context: "shared", failure: { kind: "config-absent", repo: source.repo } };
     case "unknown-discipline":
     case "unknown-clause":
-      return { kind: "unknown-check", check: source.address };
+      return { context: "settings", failure: { kind: "unknown-check", address: source.address } };
     case "judgement-clause-selected":
     case "judgement-clause-listed":
-      return { kind: "review-only-listed", check: source.address };
+      return {
+        context: "settings",
+        failure: { kind: "review-only-listed", address: source.address },
+      };
     case "duplicate-clause":
       return {
-        kind: "duplicate-check",
-        key: "checks",
-        check: source.address,
-        prefixedCheck: source.prefixedAddress,
-      };
-    case "mechanism-not-allowed":
-      return {
-        kind: "engine-not-allowed",
-        check: source.address,
-        engine: source.mechanism,
-        allowed: { stated: "by-rule-set" },
+        context: "settings",
+        failure: {
+          kind: "duplicate-check",
+          key: "checks",
+          address: source.address,
+          prefixedAddress: source.prefixedAddress,
+        },
       };
     case "runner-missing":
-      return {
-        kind: "engine-missing",
-        engine: nameEngine(source.mechanism),
-      };
+      return { context: "engines", failure: { kind: "engine-missing", engine: source.mechanism } };
     case "runner-invalid":
       return {
-        kind: "engine-invalid",
-        engine: nameEngine(source.mechanism),
-        detail: source.detail,
+        context: "engines",
+        failure: { kind: "engine-invalid", engine: source.mechanism, detail: source.detail },
       };
     case "runner-failed":
       return {
-        kind: "engine-failed",
-        engine: nameEngine(source.mechanism),
-        failure: source.failure,
-      };
-    case "piece-missing":
-      return {
-        kind: "check-missing",
-        check: source.address,
-        engine: nameEngine(source.mechanism),
+        context: "engines",
+        failure: { kind: "engine-failed", engine: source.mechanism, failure: source.failure },
       };
   }
 };

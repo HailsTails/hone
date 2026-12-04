@@ -546,7 +546,10 @@ const FAILING_STAGES = stagesGiving({
     .mockResolvedValue({ outcome: "ok", value: [FAILING_RUN] }),
 });
 
-const SETTINGS_ABSENT: RunLoadFailure = { kind: "config-absent", repo: "/repo" };
+const SETTINGS_ABSENT: RunLoadFailure = {
+  context: "shared",
+  failure: { kind: "config-absent", repo: "/repo" },
+};
 
 describe("versionTwoCheckCommandOf", () => {
   it("prints a deletion-only pass without building the check stages", async () => {
@@ -674,7 +677,10 @@ verdict: fail
   });
 
   it("prints the upgrade-needed line naming the upgrade command for this repository", async () => {
-    const upgrade: RunLoadFailure = { kind: "upgrade-needed", path: "disciplines.json" };
+    const upgrade: RunLoadFailure = {
+      context: "shared",
+      failure: { kind: "upgrade-needed", path: "disciplines.json" },
+    };
     const stages = stagesGiving({
       records: vi
         .fn<VersionTwoStages["records"]>()

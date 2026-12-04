@@ -52,7 +52,10 @@ describe("runPathOf", () => {
 
   it("is settings-in-both-versions for a folder that holds both", () => {
     expect(runPathWith({ versionOne: "present", versionTwo: "present" })).toEqual({
-      result: { outcome: "failed", error: { kind: "settings-in-both-versions", repo: "/repo" } },
+      result: {
+        outcome: "failed",
+        error: { context: "shared", failure: { kind: "settings-in-both-versions", repo: "/repo" } },
+      },
       asked: [[VERSION_ONE_FILE], [VERSION_TWO_FILE]],
     });
   });

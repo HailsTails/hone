@@ -9,9 +9,13 @@ export const mapToolCatalogueToEngineChecks = (
   request: Parameters<typeof toolCatalogueOf>[0],
 ): Result<readonly EngineCheck[], RunLoadFailure> => {
   const catalogue = toolCatalogueOf(request);
-  return catalogue.outcome === "failed"
-    ? catalogue
-    : mapCataloguesToEngineChecks({
-        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: catalogue.value }],
-      });
+  if (catalogue.outcome === "failed") {
+    return catalogue;
+  }
+  const checks = mapCataloguesToEngineChecks({
+    catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: catalogue.value }],
+  });
+  return checks.outcome === "failed"
+    ? { outcome: "failed", error: { context: "shared", failure: checks.error } }
+    : checks;
 };

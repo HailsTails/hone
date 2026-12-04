@@ -122,9 +122,12 @@ describe("plannedProjectionOf", () => {
       error: {
         kind: "projection-failed",
         failure: {
-          kind: "catalogue-not-read",
-          path: "/install/rules",
-          reason: { reason: "absent" },
+          context: "shared",
+          failure: {
+            kind: "catalogue-not-read",
+            path: "/install/rules",
+            reason: { reason: "absent" },
+          },
         },
       },
     });
@@ -182,8 +185,11 @@ describe("plannedProjectionOf", () => {
       error: {
         kind: "projection-failed",
         failure: {
-          kind: "symptom-unheld",
-          symptom: { ruleSet: "hone", name: "loop-keyword" },
+          context: "shared",
+          failure: {
+            kind: "symptom-unheld",
+            symptom: { ruleSet: "hone", name: "loop-keyword" },
+          },
         },
       },
     });

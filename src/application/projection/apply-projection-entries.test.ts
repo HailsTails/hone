@@ -83,7 +83,10 @@ describe("applyProjectionEntries", () => {
 
     expect(written).toEqual({
       outcome: "failed",
-      error: { kind: "file-unremovable", file: "hone.eslint.ts", detail: "EACCES" },
+      error: {
+        context: "shared",
+        failure: { kind: "file-unremovable", file: "hone.eslint.ts", detail: "EACCES" },
+      },
     });
   });
 
@@ -107,7 +110,10 @@ describe("applyProjectionEntries", () => {
 
     expect(written).toEqual({
       outcome: "failed",
-      error: { kind: "file-unwritable", path: "/repo/hone.eslint.mjs", detail: "ENOSPC" },
+      error: {
+        context: "shared",
+        failure: { kind: "file-unwritable", path: "/repo/hone.eslint.mjs", detail: "ENOSPC" },
+      },
     });
     expect(remove).not.toHaveBeenCalled();
   });
@@ -171,7 +177,10 @@ describe("applyProjectionEntries", () => {
     };
     expect(writtenOver({ fileText, files: [FILE] })).toEqual({
       outcome: "failed",
-      error: { kind: "file-unreadable", path: "/repo/hone.eslint.mjs", detail: "EACCES" },
+      error: {
+        context: "shared",
+        failure: { kind: "file-unreadable", path: "/repo/hone.eslint.mjs", detail: "EACCES" },
+      },
     });
   });
 
@@ -185,7 +194,10 @@ describe("applyProjectionEntries", () => {
     };
     expect(writtenOver({ fileText, files: [FILE] })).toEqual({
       outcome: "failed",
-      error: { kind: "file-unwritable", path: "/repo/hone.eslint.mjs", detail: "ENOSPC" },
+      error: {
+        context: "shared",
+        failure: { kind: "file-unwritable", path: "/repo/hone.eslint.mjs", detail: "ENOSPC" },
+      },
     });
   });
 });

@@ -48,7 +48,10 @@ const AUTHORISING: AuthoriseRequest = {
 
 const PROJECT_COMMAND = "node /tool/hone.js project --repo /repo";
 
-const SETTINGS_ABSENT: RunLoadFailure = { kind: "config-absent", repo: "/repo" };
+const SETTINGS_ABSENT: RunLoadFailure = {
+  context: "shared",
+  failure: { kind: "config-absent", repo: "/repo" },
+};
 
 const inputFailingCatalogue = (): VersionTwoRecordInput => ({
   stages: {
@@ -464,14 +467,17 @@ describe("versionTwoRecordDebtOf, an out-of-date projection", () => {
     ).toEqual({
       outcome: "failed",
       error: {
-        kind: "projection-stale",
-        problem: {
-          scope: "projection",
-          engine: { name: "eslint" },
-          state: "out-of-date",
-          file: repoPathOf("hone.eslint.ts"),
+        context: "shared",
+        failure: {
+          kind: "projection-stale",
+          problem: {
+            scope: "projection",
+            engine: { name: "eslint" },
+            state: "out-of-date",
+            file: repoPathOf("hone.eslint.ts"),
+          },
+          projectCommand: PROJECT_COMMAND,
         },
-        projectCommand: PROJECT_COMMAND,
       },
     });
     expect(input.recordsStoreOf).not.toHaveBeenCalled();
@@ -521,14 +527,17 @@ describe("versionTwoPruneDebtOf, an out-of-date projection", () => {
       pruned: {
         outcome: "failed",
         error: {
-          kind: "projection-stale",
-          problem: {
-            scope: "projection",
-            engine: { name: "eslint" },
-            state: "out-of-date",
-            file: repoPathOf("hone.eslint.ts"),
+          context: "shared",
+          failure: {
+            kind: "projection-stale",
+            problem: {
+              scope: "projection",
+              engine: { name: "eslint" },
+              state: "out-of-date",
+              file: repoPathOf("hone.eslint.ts"),
+            },
+            projectCommand: PROJECT_COMMAND,
           },
-          projectCommand: PROJECT_COMMAND,
         },
       },
       storesOpened: [],
@@ -591,7 +600,10 @@ describe("versionTwoPruneDebtOf, no-new-findings without a landing commit", () =
       excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
     });
 
-    expect(pruned).toEqual({ outcome: "failed", error: { kind: "landing-revision-required" } });
+    expect(pruned).toEqual({
+      outcome: "failed",
+      error: { context: "shared", failure: { kind: "landing-revision-required" } },
+    });
     expect(input.stages.engines).not.toHaveBeenCalled();
   });
 });
@@ -615,7 +627,10 @@ describe("versionTwoRecordDebtOf, no-new-findings in the config file", () => {
       projectCommand: PROJECT_COMMAND,
     });
 
-    expect(recorded).toEqual({ outcome: "failed", error: { kind: "landing-revision-required" } });
+    expect(recorded).toEqual({
+      outcome: "failed",
+      error: { context: "shared", failure: { kind: "landing-revision-required" } },
+    });
     expect(input.stages.engines).not.toHaveBeenCalled();
   });
 });

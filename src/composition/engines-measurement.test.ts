@@ -21,7 +21,7 @@ describe("runMeasurementProcess", () => {
     expect(vi.mocked(reply.write).mock.calls).toEqual([
       [
         {
-          text: '{"outcome":"not-loaded","failure":{"kind":"config-absent","repo":"/absent-repository"}}',
+          text: '{"outcome":"not-loaded","failure":{"context":"shared","failure":{"kind":"config-absent","repo":"/absent-repository"}}}',
         },
       ],
     ]);

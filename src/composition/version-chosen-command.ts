@@ -88,7 +88,10 @@ export const namedSettingsCommandOf = (request: {
       printedFailure({
         ports: request.ports,
         command,
-        failure: { kind: "upgrade-needed", path: VERSION_ONE_SETTINGS_FILE_NAME },
+        failure: {
+          context: "shared",
+          failure: { kind: "upgrade-needed", path: VERSION_ONE_SETTINGS_FILE_NAME },
+        },
         repoRoot,
       }),
   });
@@ -103,7 +106,7 @@ export const settingsRequiringCommandOf = (request: VersionChoice): CommandHandl
       printedFailure({
         ports: request.ports,
         command,
-        failure: { kind: "config-absent", repo: repoRoot },
+        failure: { context: "shared", failure: { kind: "config-absent", repo: repoRoot } },
         repoRoot,
       }),
   });
@@ -114,6 +117,9 @@ export const notReadyCommandOf =
     printedFailure({
       ports: request.ports,
       command,
-      failure: { kind: "not-ready-yet", what: { thing: "command", command: request.command } },
+      failure: {
+        context: "shared",
+        failure: { kind: "not-ready-yet", what: { thing: "command", command: request.command } },
+      },
       repoRoot: undefined,
     });

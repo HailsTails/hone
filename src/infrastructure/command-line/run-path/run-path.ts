@@ -28,7 +28,10 @@ export const runPathOf = (request: RunPathRequest): Result<RunPath, RunLoadFailu
   if (versionOne === "present" && versionTwo === "present") {
     return {
       outcome: "failed",
-      error: { kind: "settings-in-both-versions", repo: request.repoRoot },
+      error: {
+        context: "shared",
+        failure: { kind: "settings-in-both-versions", repo: request.repoRoot },
+      },
     };
   }
   if (versionOne === "present") {

@@ -1275,7 +1275,10 @@ describe("upgradeProof", () => {
     const versionTwo = vi.fn<ProofRuns["versionTwo"]>();
     const recordDebt = vi.fn<RecordCommands["recordDebt"]>().mockResolvedValue({
       outcome: "failed",
-      error: { kind: "run-failed", failure: { kind: "config-absent", repo: "/repo" } },
+      error: {
+        kind: "run-failed",
+        failure: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
+      },
     });
 
     const proven = await upgradeProof({
@@ -1313,7 +1316,10 @@ describe("upgradeProof", () => {
         error: {
           kind: "record-command-failed",
           command: "record-debt",
-          failure: { kind: "run-failed", failure: { kind: "config-absent", repo: "/repo" } },
+          failure: {
+            kind: "run-failed",
+            failure: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
+          },
           unrestored: [],
           removedByVersionOne: [],
         },

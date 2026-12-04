@@ -171,7 +171,7 @@ describe("proofRunsOf", () => {
       versionOne: vi.fn<ProofRunSources["versionOne"]>(),
       versionTwo: vi.fn<ProofRunSources["versionTwo"]>().mockResolvedValue({
         outcome: "failed",
-        error: { kind: "config-absent", repo: "/repo" },
+        error: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
       }),
       pointers: POINTERS,
     });

@@ -548,9 +548,12 @@ describe("versionTwoProjectCommandOf", () => {
 
   it("prints the failure of the engine's runner and exits 2", async () => {
     const failed: RunLoadFailure = {
-      kind: "engine-failed",
-      engine: { named: "engine", engine: ESLINT_ENGINE },
-      failure: { kind: "tool-failed", detail: "disk full" },
+      context: "engines",
+      failure: {
+        kind: "engine-failed",
+        engine: "eslint",
+        failure: { kind: "tool-failed", detail: "disk full" },
+      },
     };
     const ran = await ranWith({
       moduleUrl: ENTRY_URL,

@@ -1,0 +1,31 @@
+import { describe, expect, it } from "vitest";
+
+import type { EngineFailure } from "../../../domain/runner/engine-failure.ts";
+import { type FailureFieldsTable, mapFailureToFields } from "./failure-fields-table.ts";
+
+const ENGINE_FIELDS: FailureFieldsTable<EngineFailure, { readonly lead: string }> = {
+  "engine-missing": ({ failure, lead }) => [lead, failure.kind, failure.engine],
+  "engine-invalid": ({ failure, lead }) => [lead, failure.kind, failure.detail],
+  "engine-failed": ({ failure, lead }) => [lead, failure.kind, failure.failure.kind],
+};
+
+describe("mapFailureToFields", () => {
+  it("words a failure with the entry for its kind and the wording it is given", () => {
+    const failure: EngineFailure = { kind: "engine-missing", engine: "eslint" };
+
+    const fields = mapFailureToFields({
+      table: ENGINE_FIELDS,
+      wording: { failure, lead: "first" },
+    });
+
+    expect(fields).toEqual(["first", "engine-missing", "eslint"]);
+  });
+
+  it("words another kind with its own entry", () => {
+    const failure: EngineFailure = { kind: "engine-invalid", engine: "walker", detail: "no run" };
+
+    const fields = mapFailureToFields({ table: ENGINE_FIELDS, wording: { failure, lead: "next" } });
+
+    expect(fields).toEqual(["next", "engine-invalid", "no run"]);
+  });
+});

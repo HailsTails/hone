@@ -506,9 +506,12 @@ describe("versionTwoStagesOver", () => {
     expect(outcome).toEqual({
       outcome: "failed",
       error: {
-        kind: "engine-failed",
-        engine: { named: "engine", engine: { name: "walker" } },
-        failure: { kind: "tool-failed", detail: "stopped" },
+        context: "engines",
+        failure: {
+          kind: "engine-failed",
+          engine: "walker",
+          failure: { kind: "tool-failed", detail: "stopped" },
+        },
       },
     });
     expect(run.mock.calls).toMatchObject([
@@ -520,9 +523,12 @@ describe("versionTwoStagesOver", () => {
     expect(stagesOver({ git: GIT_LISTING_NOTHING, baseRevision: undefined }).catalogue()).toEqual({
       outcome: "failed",
       error: {
-        kind: "catalogue-not-read",
-        path: "/install/rules",
-        reason: { reason: "absent" },
+        context: "shared",
+        failure: {
+          kind: "catalogue-not-read",
+          path: "/install/rules",
+          reason: { reason: "absent" },
+        },
       },
     });
   });
@@ -534,7 +540,7 @@ describe("versionTwoStagesOver", () => {
       }),
     ).toEqual({
       outcome: "failed",
-      error: { kind: "config-absent", repo: "/repo" },
+      error: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
     });
   });
 
@@ -559,7 +565,7 @@ describe("versionTwoStagesOver", () => {
     });
     expect(stages.settings({ catalogue: REPORT_CATALOGUE })).toEqual({
       outcome: "failed",
-      error: { kind: "config-absent", repo: "/repo" },
+      error: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
     });
     expect(settingsSourcesOf).toHaveBeenCalledExactlyOnceWith({
       fileText: ports.fileText,
@@ -599,7 +605,10 @@ describe("versionTwoStagesOver", () => {
       stagesOver({ git: failing, baseRevision: undefined }).tree({ settings: SETTINGS }),
     ).toEqual({
       outcome: "failed",
-      error: { kind: "git-failed", detail: "git ls-files: not a repository" },
+      error: {
+        context: "shared",
+        failure: { kind: "git-failed", detail: "git ls-files: not a repository" },
+      },
     });
   });
 
@@ -684,7 +693,7 @@ describe("createChildMeasuredStagesOver", () => {
   it("builds the engines stage over the run's locations", async () => {
     const engines = vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({
       outcome: "failed",
-      error: { kind: "config-absent", repo: REPO },
+      error: { context: "shared", failure: { kind: "config-absent", repo: REPO } },
     });
     const createEngines = vi
       .fn<
@@ -712,7 +721,10 @@ describe("createChildMeasuredStagesOver", () => {
       checks: [],
     });
 
-    expect(runs).toEqual({ outcome: "failed", error: { kind: "config-absent", repo: REPO } });
+    expect(runs).toEqual({
+      outcome: "failed",
+      error: { context: "shared", failure: { kind: "config-absent", repo: REPO } },
+    });
     expect(createEngines).toHaveBeenCalledExactlyOnceWith({
       path: ports.path,
       installRoot: INSTALL,

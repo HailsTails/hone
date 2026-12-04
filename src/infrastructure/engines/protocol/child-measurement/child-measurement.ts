@@ -57,8 +57,11 @@ const measureInChild = (
     ? {
         outcome: "failed",
         error: {
-          kind: "unexpected-error",
-          detail: `the measurement process did not finish: ${executed.error.detail}`,
+          context: "shared",
+          failure: {
+            kind: "unexpected-error",
+            detail: `the measurement process did not finish: ${executed.error.detail}`,
+          },
         },
       }
     : decodeMeasuredRuns(executed.value);

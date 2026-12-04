@@ -18,11 +18,6 @@
     },
     {
       "answers": "double-with-a-body#logic-in-a-passed-function",
-      "file": "src/composition/composed-command.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "double-with-a-body#logic-in-a-passed-function",
       "file": "src/infrastructure/discipline-exceptions-folder/exception-layout.test.ts",
       "findings": 13
     },

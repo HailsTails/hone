@@ -17,7 +17,7 @@ import {
 } from "../../application/run/version-two-run.ts";
 import { type RecordsEdit, recordsTextOf } from "../../domain/records/hone-records/records-edit.ts";
 import { mapStaleRecordsToWrittenCarried } from "../../domain/records/upgrade/written-carried-stale.ts";
-import { runLoadFailureOf, type RunLoadFailure } from "../../domain/report/run-load-failure.ts";
+import { createRunLoadFailure, type RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
 import type { Result } from "../../domain/result.ts";
@@ -162,7 +162,7 @@ const runRemoveCarried = async (
   const documents = reach.recordsSourceFor({ catalogue }).read();
   if (documents.outcome === "failed") {
     return runFailed({
-      failure: runLoadFailureOf({
+      failure: createRunLoadFailure({
         source: { kind: "records-folder", failure: documents.error },
       }),
     });
@@ -172,7 +172,7 @@ const runRemoveCarried = async (
     places: carried.map(({ place }) => place),
   });
   return edit.outcome === "failed"
-    ? runFailed({ failure: runLoadFailureOf({ source: edit.error }) })
+    ? runFailed({ failure: createRunLoadFailure({ source: edit.error }) })
     : {
         outcome: "ok",
         value: { changes: mapEditsToChanges({ edits: [edit.value] }), done: carried },

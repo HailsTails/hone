@@ -90,7 +90,14 @@ describe("mapToolCatalogueToEngineChecks", () => {
 
     expect(checks).toEqual({
       outcome: "failed",
-      error: { kind: "catalogue-not-read", path: "/install/rules", reason: { reason: "absent" } },
+      error: {
+        context: "shared",
+        failure: {
+          kind: "catalogue-not-read",
+          path: "/install/rules",
+          reason: { reason: "absent" },
+        },
+      },
     });
   });
 
@@ -109,7 +116,10 @@ describe("mapToolCatalogueToEngineChecks", () => {
 
     expect(checks).toEqual({
       outcome: "failed",
-      error: { kind: "symptom-unheld", symptom: { ruleSet: "hone", name: "loop-keyword" } },
+      error: {
+        context: "shared",
+        failure: { kind: "symptom-unheld", symptom: { ruleSet: "hone", name: "loop-keyword" } },
+      },
     });
   });
 });

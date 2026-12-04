@@ -6,7 +6,10 @@ import type { ForfeitureAssessment } from "../../domain/settings/assessment.ts";
 import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
 import { versionTwoCheckOf } from "./version-two-check-command.ts";
 
-const SETTINGS_ABSENT: RunLoadFailure = { kind: "config-absent", repo: "/repo" };
+const SETTINGS_ABSENT: RunLoadFailure = {
+  context: "shared",
+  failure: { kind: "config-absent", repo: "/repo" },
+};
 
 const stagesFailingCatalogue = (): VersionTwoStages => ({
   catalogue: vi
@@ -151,7 +154,10 @@ it.each<{
       arguments: { baseRevision, forfeiture, reportOutput: undefined },
     });
 
-    expect(run).toEqual({ outcome: "failed", error: { kind: "landing-revision-required" } });
+    expect(run).toEqual({
+      outcome: "failed",
+      error: { context: "shared", failure: { kind: "landing-revision-required" } },
+    });
     expect(touched).not.toHaveBeenCalled();
   },
 );
