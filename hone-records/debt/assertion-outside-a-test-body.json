@@ -13,16 +13,6 @@
     },
     {
       "answers": "assertion-outside-a-test-body#assertion-site",
-      "file": "delivery/shipped-content/cd14-class-syntax-cases.test.ts",
-      "findings": 6
-    },
-    {
-      "answers": "assertion-outside-a-test-body#assertion-site",
-      "file": "delivery/shipped-content/eslint-conformance.test.ts",
-      "findings": 7
-    },
-    {
-      "answers": "assertion-outside-a-test-body#assertion-site",
       "file": "src/application/upgrade/patching/version-one-plugin-specifiers.test.ts",
       "findings": 1
     },
@@ -70,11 +60,6 @@
       "answers": "assertion-outside-a-test-body#assertion-site",
       "file": "src/infrastructure/engines/eslint/rebinding/parameter-reassignment/eslint-plugin.test.ts",
       "findings": 2
-    },
-    {
-      "answers": "assertion-outside-a-test-body#assertion-site",
-      "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-9-compatibility.test.ts",
-      "findings": 7
     },
     {
       "answers": "assertion-outside-a-test-body#assertion-site",
