@@ -294,7 +294,11 @@ describe("the repository's declared test files", () => {
         files: [file],
         exists: () => "present",
         disk: EMPTY_DISK,
-        testFiles: { suffixes: ["spec"], folders: ["__tests__"] },
+        testFiles: {
+          suffixes: ["spec"],
+          folders: ["__tests__"],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi: SYNTAX_API,
     });

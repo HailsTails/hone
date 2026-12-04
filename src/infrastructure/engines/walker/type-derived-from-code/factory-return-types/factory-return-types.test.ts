@@ -18,7 +18,11 @@ import {
 import { check } from "./factory-return-types.ts";
 
 const EMPTY_DISK = textsDisk({ root: "/repo", texts: {} });
-const TEST_FILES: TestFiles = { suffixes: ["test", "spec"], folders: [] };
+const TEST_FILES: TestFiles = {
+  suffixes: ["test", "spec"],
+  folders: [],
+  integrationSuffixes: ["integration"],
+};
 const loadedParsePort = await loadParsePort({
   peers: defaultTypeScriptPeers({
     installRoot: `${import.meta.dirname}/../../../../../..`,

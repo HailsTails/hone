@@ -29,7 +29,7 @@ const REPOSITORY: WalkerRepository = {
   files: [FILE],
   exists: () => "present",
   disk: textsDisk({ root: "/repo", texts: {} }),
-  testFiles: { suffixes: ["test", "spec"], folders: [] },
+  testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
 };
 
 const CLAUSE_WITH_NO_SETTINGS: CheckBinding = {
