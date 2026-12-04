@@ -427,16 +427,37 @@ const shippedFilesReading = (readme: string): PublishedPackagePorts["readShipped
 
 const POSIX_PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/" });
 
-const DECLARATIONS: DeclarationPort = {
+const BUNDLE_REQUESTS = [
+  [
+    {
+      sourceRoot: "/tmp/hailstails-hone-package-stage-1/source",
+      entryPoints: [
+        "src/hone.ts",
+        "src/eslint-plugin.ts",
+        "src/namespace-plugin.ts",
+        "src/reused-eslint-rules.ts",
+        "src/reused-typescript-eslint-rules.ts",
+        "src/rule-set.ts",
+        "src/testing.ts",
+        "src/walker.ts",
+        "src/infrastructure/engines/typescript-compiler/runner/runner.ts",
+        "src/infrastructure/engines/typescript-compiler/CD-15/loops.ts",
+      ],
+      external: ["eslint", "eslint/*", "typescript", "typescript/*", "zod", "zod/*"],
+      target: "node22.18",
+    },
+  ],
+];
+
+const createDeclarationPort = (): DeclarationPort => ({
   emit: vi.fn<DeclarationPort["emit"]>().mockResolvedValue({
     outcome: "ok",
     value: { declarations: ENTRY_DECLARATIONS, diagnostics: [] },
   }),
-};
+});
 
-const CATALOGUE_SOURCES: PublishedPackagePorts["createCatalogueSources"] = vi
-  .fn<PublishedPackagePorts["createCatalogueSources"]>()
-  .mockReturnValue({
+const createCatalogueSourcesStub = (): PublishedPackagePorts["createCatalogueSources"] =>
+  vi.fn<PublishedPackagePorts["createCatalogueSources"]>().mockReturnValue({
     engineBindings: {
       read: vi
         .fn<EngineBindingsRepository["read"]>()
@@ -493,8 +514,8 @@ const createPorts = (overrides: Partial<PublishedPackagePorts>): PublishedPackag
     .fn<PublishedPackagePorts["writeOutput"]>()
     .mockReturnValue({ outcome: "ok", value: undefined }),
   bundler: bundlerReturning({ outcome: "ok", value: BUNDLE }),
-  declarations: DECLARATIONS,
-  createCatalogueSources: CATALOGUE_SOURCES,
+  declarations: createDeclarationPort(),
+  createCatalogueSources: createCatalogueSourcesStub(),
   ...overrides,
 });
 
@@ -502,14 +523,20 @@ describe("writePublishedPackage", () => {
   it("stages core's code and the files the bundler reads, bundles the command, the public entries, the runners and the shipped piece modules with each peer and dependency external, then removes the stage", async () => {
     const ports = createPorts({});
 
-    await writePublishedPackage({ ports, packageRoot: "/package", outputRoot: "/out" });
+    const packaged = await writePublishedPackage({
+      ports,
+      packageRoot: "/package",
+      outputRoot: "/out",
+    });
 
     expect({
+      packaged,
       staged: vi.mocked(ports.stageTree).mock.calls,
       written: vi.mocked(ports.writeStagedSource).mock.calls,
       bundled: vi.mocked(ports.bundler.bundle).mock.calls,
       removed: vi.mocked(ports.removeStage).mock.calls,
     }).toEqual({
+      packaged: { outcome: "ok", value: { outputRoot: "/out", files: SHIPPED_FILES } },
       staged: [
         [
           {
@@ -531,27 +558,7 @@ describe("writePublishedPackage", () => {
         [{ path: "/tmp/hailstails-hone-package-stage-1/source/tsconfig.json", text: "{}" }],
         [{ path: "/tmp/hailstails-hone-package-stage-1/source/tsconfig.base.json", text: "{}" }],
       ],
-      bundled: [
-        [
-          {
-            sourceRoot: "/tmp/hailstails-hone-package-stage-1/source",
-            entryPoints: [
-              "src/hone.ts",
-              "src/eslint-plugin.ts",
-              "src/namespace-plugin.ts",
-              "src/reused-eslint-rules.ts",
-              "src/reused-typescript-eslint-rules.ts",
-              "src/rule-set.ts",
-              "src/testing.ts",
-              "src/walker.ts",
-              "src/infrastructure/engines/typescript-compiler/runner/runner.ts",
-              "src/infrastructure/engines/typescript-compiler/CD-15/loops.ts",
-            ],
-            external: ["eslint", "eslint/*", "typescript", "typescript/*", "zod", "zod/*"],
-            target: "node22.18",
-          },
-        ],
-      ],
+      bundled: BUNDLE_REQUESTS,
       removed: [[{ path: STAGE }]],
     });
   });
@@ -579,21 +586,35 @@ describe("writePublishedPackage", () => {
   it("clears the output root before it writes the first file", async () => {
     const ports = createPorts({});
 
-    await writePublishedPackage({ ports, packageRoot: "/package", outputRoot: "/out" });
+    const packaged = await writePublishedPackage({
+      ports,
+      packageRoot: "/package",
+      outputRoot: "/out",
+    });
 
+    expect(packaged).toEqual({
+      outcome: "ok",
+      value: { outputRoot: "/out", files: SHIPPED_FILES },
+    });
     expect(ports.clearOutput).toHaveBeenCalledBefore(vi.mocked(ports.writeOutput));
   });
 
   it("lists each source folder, looks for each root file and reads each shipped piece under the package root", async () => {
     const ports = createPorts({});
 
-    await writePublishedPackage({ ports, packageRoot: "/package", outputRoot: "/out" });
+    const packaged = await writePublishedPackage({
+      ports,
+      packageRoot: "/package",
+      outputRoot: "/out",
+    });
 
     expect({
+      packaged,
       listed: vi.mocked(ports.listSourceFolder).mock.calls,
       found: vi.mocked(ports.findRootFile).mock.calls,
       pieces: vi.mocked(ports.readPiece).mock.calls,
     }).toEqual({
+      packaged: { outcome: "ok", value: { outputRoot: "/out", files: SHIPPED_FILES } },
       listed: [
         [{ path: "/package/src" }],
         [{ path: "/package/rules" }],
@@ -616,14 +637,20 @@ describe("writePublishedPackage", () => {
   it("reads the manifest, the lock, the files staged for the bundler and the shipped files under the package root", async () => {
     const ports = createPorts({});
 
-    await writePublishedPackage({ ports, packageRoot: "/package", outputRoot: "/out" });
+    const packaged = await writePublishedPackage({
+      ports,
+      packageRoot: "/package",
+      outputRoot: "/out",
+    });
 
     expect({
+      packaged,
       manifest: vi.mocked(ports.readManifest).mock.calls,
       lock: vi.mocked(ports.readLock).mock.calls,
       staged: vi.mocked(ports.readStagedSource).mock.calls,
       shipped: vi.mocked(ports.readShippedFile).mock.calls,
     }).toEqual({
+      packaged: { outcome: "ok", value: { outputRoot: "/out", files: SHIPPED_FILES } },
       manifest: [[{ path: "/package/package.json" }]],
       lock: [[{ path: "/package/pnpm-lock.yaml" }]],
       staged: [
@@ -657,8 +684,16 @@ describe("writePublishedPackage", () => {
         .mockReturnValueOnce({ outcome: "ok", value: WHY_CHAIN }),
     });
 
-    await writePublishedPackage({ ports, packageRoot: "/package", outputRoot: "/out" });
+    const packaged = await writePublishedPackage({
+      ports,
+      packageRoot: "/package",
+      outputRoot: "/out",
+    });
 
+    expect(packaged).toEqual({
+      outcome: "ok",
+      value: { outputRoot: "/out", files: ["CHANGELOG.md", ...SHIPPED_FILES] },
+    });
     expect(ports.writeOutput).toHaveBeenCalledWith({ path: "/out/CHANGELOG.md", text: changelog });
   });
 
