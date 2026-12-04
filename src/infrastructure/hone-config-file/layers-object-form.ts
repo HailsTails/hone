@@ -1,18 +1,16 @@
 import { z } from "zod";
 
 import type { LayersObjectFormPort } from "../../application/ports/upgrade/layers-object-form.ts";
-
-const objectFormFoldersSchema = z.array(z.string()).optional();
+import { OBJECT_FORM_ROLES } from "../../domain/records/upgrade/layers-mapping.ts";
 
 const objectFormDocumentSchema = z.looseObject({
   layers: z.record(z.string(), z.unknown()),
 });
 
-const objectFormLayersSchema = z.strictObject({
-  domain: objectFormFoldersSchema,
-  application: objectFormFoldersSchema,
-  adapters: objectFormFoldersSchema,
-});
+export const objectFormLayersSchema = z.partialRecord(
+  z.enum(OBJECT_FORM_ROLES),
+  z.array(z.string()),
+);
 
 export const LAYERS_OBJECT_FORM: LayersObjectFormPort = {
   read: (document) => {

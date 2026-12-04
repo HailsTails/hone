@@ -83,12 +83,6 @@ export const layersWireSchema = z
     ),
   );
 
-export const objectFormLayersSchema = z.strictObject({
-  domain: z.unknown().optional(),
-  application: z.unknown().optional(),
-  adapters: z.unknown().optional(),
-});
-
 export type LayerWireEntry = {
   readonly name: string;
   readonly role: Layer["role"];

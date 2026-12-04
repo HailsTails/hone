@@ -174,6 +174,20 @@ describe("conventionsOf", () => {
     expect(reading).toEqual({ outcome: "failed", error: { kind: "layers-object-form" } });
   });
 
+  it("refuses a layer given one folder as text as malformed, not as needing the upgrade", () => {
+    const document = { layers: { domain: "src/domain" } };
+
+    const reading = conventionsOf({ document });
+
+    expect(reading).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "malformed",
+        detail: "✖ Invalid input: expected array, received object\n  → at layers",
+      },
+    });
+  });
+
   it.each([
     {
       name: "a generated entry with no outside party",

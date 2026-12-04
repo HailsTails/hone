@@ -27,6 +27,14 @@ describe("mapLayerFoldersToLayers", () => {
     expect(layers).toEqual([{ name: "adapters", role: "adapters", folders: ["src/adapters"] }]);
   });
 
+  it("leaves out a layer the object form declared with no folders", () => {
+    const objectForm = { domain: [], adapters: ["src/adapters"] };
+
+    const layers = mapLayerFoldersToLayers(objectForm);
+
+    expect(layers).toEqual([{ name: "adapters", role: "adapters", folders: ["src/adapters"] }]);
+  });
+
   it("lists no layers for an empty object form", () => {
     const objectForm = {};
 

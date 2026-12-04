@@ -8,12 +8,8 @@ import {
   type GeneratedFiles,
 } from "../../domain/settings/conventions.ts";
 import type { TestFiles } from "../../domain/settings/test-files.ts";
-import {
-  type LayerWireEntry,
-  layersWireSchema,
-  mapLayersToWire,
-  objectFormLayersSchema,
-} from "./layers.ts";
+import { objectFormLayersSchema } from "./layers-object-form.ts";
+import { type LayerWireEntry, layersWireSchema, mapLayersToWire } from "./layers.ts";
 
 const CONVENTION_KEYS: readonly ConventionKey[] = ["generated", "layers", "testFiles"];
 

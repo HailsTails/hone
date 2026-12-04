@@ -1,6 +1,21 @@
 import { describe, expect, it } from "vitest";
 
-import { LAYERS_OBJECT_FORM } from "./layers-object-form.ts";
+import { LAYERS_OBJECT_FORM, objectFormLayersSchema } from "./layers-object-form.ts";
+
+describe("objectFormLayersSchema", () => {
+  it.each([
+    { name: "the earlier object form", layers: { domain: ["src/domain"] }, objectForm: true },
+    { name: "a layer declared with no folders", layers: { domain: [] }, objectForm: true },
+    { name: "an empty object", layers: {}, objectForm: true },
+    { name: "the ordered list", layers: [], objectForm: false },
+    { name: "an object naming another layer", layers: { domian: ["src"] }, objectForm: false },
+    { name: "a layer given one folder as text", layers: { domain: "src" }, objectForm: false },
+  ])("reads $name as object form: $objectForm", ({ layers, objectForm }) => {
+    const parsed = objectFormLayersSchema.safeParse(layers);
+
+    expect(parsed.success).toBe(objectForm);
+  });
+});
 
 describe("LAYERS_OBJECT_FORM.read", () => {
   it("reads layers in their earlier object form, keeping the rest of the document", () => {

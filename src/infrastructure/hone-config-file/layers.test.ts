@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
 import type { Layer } from "../../domain/settings/conventions.ts";
-import { layersWireSchema, mapLayersToWire, objectFormLayersSchema } from "./layers.ts";
+import { layersWireSchema, mapLayersToWire } from "./layers.ts";
 
 describe("layersWireSchema", () => {
   it("gives a layer with no reaches every earlier layer, and keeps a declared reaches as written", () => {
@@ -128,19 +128,6 @@ describe("layersWireSchema refusals", () => {
     const parsed = layersWireSchema.safeParse(wire);
 
     expect(parsed).toMatchObject({ success: false, error: { issues: [issue] } });
-  });
-});
-
-describe("objectFormLayersSchema", () => {
-  it.each([
-    { name: "the earlier object form", layers: { domain: ["src/domain"] }, objectForm: true },
-    { name: "an empty object", layers: {}, objectForm: true },
-    { name: "the ordered list", layers: [], objectForm: false },
-    { name: "an object naming another layer", layers: { domian: ["src"] }, objectForm: false },
-  ])("reads $name as object form: $objectForm", ({ layers, objectForm }) => {
-    const parsed = objectFormLayersSchema.safeParse(layers);
-
-    expect(parsed.success).toBe(objectForm);
   });
 });
 

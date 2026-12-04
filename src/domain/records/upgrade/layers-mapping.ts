@@ -1,6 +1,6 @@
 import type { LayerRole } from "../../settings/conventions.ts";
 
-const OBJECT_FORM_ROLES = ["domain", "application", "adapters"] as const;
+export const OBJECT_FORM_ROLES = ["domain", "application", "adapters"] as const;
 
 type ObjectFormRole = (typeof OBJECT_FORM_ROLES)[number];
 
@@ -15,5 +15,5 @@ export type LayerListEntry = {
 export const mapLayerFoldersToLayers = (layers: LayersObjectForm): readonly LayerListEntry[] =>
   OBJECT_FORM_ROLES.flatMap((role): readonly LayerListEntry[] => {
     const folders = layers[role];
-    return folders === undefined ? [] : [{ name: role, role, folders }];
+    return folders === undefined || folders.length === 0 ? [] : [{ name: role, role, folders }];
   });
