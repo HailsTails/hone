@@ -444,6 +444,8 @@ const REQUEST: RunReportRequest = {
   notes: [],
   records: NO_RECORDS,
   touched: MEASURED_NOTHING_TOUCHED,
+  changed: new Set(),
+  renamed: new Map(),
   runs: [],
   tracked: [FILE_A, FILE_B],
   unmatchedExcludes: [],
@@ -1282,62 +1284,74 @@ it("reports unavailable landing records in the no-new-findings assessment", () =
   });
 });
 
-it("counts a finding held only by the proposal and accepts one answered by landing", () => {
-  const carried = carriedLocationAt({ file: FILE_A, index: 0 });
-  const location: PlacedRecord = {
-    ...carried,
-    record: {
-      ...carried.record,
-      kind: "authorised-location",
-      symptom: CAST_CHECK.symptom,
-      reach: { reaches: "one-check", check: CAST_CHECK },
-      file: FILE_A,
-      holding: {
-        held: "carried",
-        entry: { reason: "A cast at the handoff" },
-        lacks: [],
-        standing: { judgement: "established" },
-        binding: { binds: "check-and-file" },
-      },
+const CARRIED_IN_A = carriedLocationAt({ file: FILE_A, index: 0 });
+
+const CAST_LOCATION_IN_A: PlacedRecord = {
+  ...CARRIED_IN_A,
+  record: {
+    ...CARRIED_IN_A.record,
+    kind: "authorised-location",
+    symptom: CAST_CHECK.symptom,
+    reach: { reaches: "one-check", check: CAST_CHECK },
+    file: FILE_A,
+    holding: {
+      held: "carried",
+      entry: { reason: "A cast at the handoff" },
+      lacks: [],
+      standing: { judgement: "established" },
+      binding: { binds: "check-and-file" },
     },
-  };
-  const run = { ...eslintRunOf({ hits: [CAST_HIT], projection: "current" }), measured: [CAST_HIT] };
+  },
+};
+
+const COUNTED_CAST_IN_A: RunReportRequest = {
+  ...REQUEST,
+  answer: answerCountedFindings,
+  touched: { measured: "pinned-ancestor", paths: new Set([FILE_A]), landingRevision: "pinned" },
+  changed: new Set([FILE_A]),
+  tracked: [FILE_A],
+  selection: SELECTS_CAST,
+  runs: [{ ...eslintRunOf({ hits: [CAST_HIT], projection: "current" }), measured: [CAST_HIT] }],
+};
+
+it("totals a changed file's finding held only by the proposal against a landing total of zero", () => {
   const request: RunReportRequest = {
-    ...REQUEST,
-    answer: answerCountedFindings,
-    touched: { measured: "pinned-ancestor", paths: new Set(), landingRevision: "pinned" },
-    tracked: [FILE_A],
-    selection: SELECTS_CAST,
-    runs: [run],
+    ...COUNTED_CAST_IN_A,
+    records: { ...NO_RECORDS, records: [CAST_LOCATION_IN_A] },
   };
 
-  const fromHead = namedRunReportOf({
-    ...request,
-    records: { ...NO_RECORDS, records: [location] },
-  });
-  const fromLanding = namedRunReportOf({
-    ...request,
-    records: {
-      ...NO_RECORDS,
-      records: [location],
-      base: {
-        measured: "yes",
-        placements: [location],
-      },
-    },
-  });
+  const report = namedRunReportOf(request);
 
-  expect(fromHead).toMatchObject({
+  expect(report).toMatchObject({
     outcome: "ok",
     value: {
       findings: [],
       judged: "counted-debt",
-      debtComparison: { issues: [{ kind: "uncovered", observed: 1 }] },
+      checkTotals: [{ check: CAST_HIT.check, landing: 0, observed: 1, files: [FILE_A] }],
+      debtComparison: {
+        issues: [
+          { kind: "increased", check: CAST_HIT.check, files: [FILE_A], ceiling: 0, observed: 1 },
+        ],
+      },
     },
   });
-  expect(fromLanding).toMatchObject({
+});
+
+it("leaves out of the totals a finding answered by a landing location", () => {
+  const request: RunReportRequest = {
+    ...COUNTED_CAST_IN_A,
+    records: {
+      ...NO_RECORDS,
+      records: [CAST_LOCATION_IN_A],
+      base: { measured: "yes", placements: [CAST_LOCATION_IN_A] },
+    },
+  };
+
+  const report = namedRunReportOf(request);
+
+  expect(report).toMatchObject({
     outcome: "ok",
-    value: { judged: "counted-debt", debtComparison: { issues: [] } },
+    value: { judged: "counted-debt", checkTotals: [], debtComparison: { issues: [] } },
   });
 });
 
@@ -1358,6 +1372,7 @@ it("refuses unmeasured files in the engine's verified scope and stale projection
     ...REQUEST,
     answer: answerCountedFindings,
     touched: { measured: "pinned-ancestor", paths: new Set(), landingRevision: "pinned" },
+    changed: new Set([FILE_A, FILE_B, config, output]),
     tracked: [FILE_A, FILE_B, config, output],
     selection: SELECTS_CAST,
   };

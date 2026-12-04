@@ -240,6 +240,14 @@ const REQUEST: DebtEffectsRequest = {
   records: [],
   leave: [],
   touched: { measured: "yes", paths: new Set([TOUCHED_FILE, NEW_FILE]) },
+  changed: new Set([TOUCHED_FILE, NEW_FILE]),
+  totals: [],
+};
+
+const PINNED_TOUCHED: DebtEffectsRequest["touched"] = {
+  measured: "pinned-ancestor",
+  paths: new Set([TOUCHED_FILE, NEW_FILE]),
+  landingRevision: "1234567890abcdef1234567890abcdef12345678",
 };
 
 describe("what record-debt does with each symptom and file the check finds", () => {
@@ -503,7 +511,7 @@ describe("what record-debt does with each symptom and file the check finds", () 
     ]);
   });
 
-  it("does not record new debt on a file this change changed under no-new-findings, since it would raise the landing ceiling", () => {
+  it("refuses every new site of a check under no-new-findings when its total across the changed files would rise above landing", () => {
     const request: DebtEffectsRequest = {
       ...REQUEST,
       sites: [
@@ -514,12 +522,16 @@ describe("what record-debt does with each symptom and file the check finds", () 
           origin: "finding",
           findings: 2,
         },
+        {
+          ruleSet: TOOL_RULE_SET,
+          address: CLOCK_ADDRESS,
+          file: NEW_FILE,
+          origin: "finding",
+          findings: 1,
+        },
       ],
-      touched: {
-        measured: "pinned-ancestor",
-        paths: new Set([TOUCHED_FILE]),
-        landingRevision: "1234567890abcdef1234567890abcdef12345678",
-      },
+      touched: PINNED_TOUCHED,
+      totals: [{ check: CLOCK_ADDRESS, landing: 2, observed: 3, files: [TOUCHED_FILE, NEW_FILE] }],
     };
 
     const outcomes = debtOutcomesOf(request);
@@ -531,6 +543,115 @@ describe("what record-debt does with each symptom and file the check finds", () 
         file: TOUCHED_FILE,
         effect: "touched",
         of: "finding",
+      },
+      {
+        ruleSet: TOOL_RULE_SET,
+        address: CLOCK_ADDRESS,
+        file: NEW_FILE,
+        effect: "touched",
+        of: "finding",
+      },
+    ]);
+  });
+
+  it("writes the sites of a split under no-new-findings when the check's total across the changed files stays at landing", () => {
+    const request: DebtEffectsRequest = {
+      ...REQUEST,
+      sites: [
+        {
+          ruleSet: TOOL_RULE_SET,
+          address: CLOCK_ADDRESS,
+          file: TOUCHED_FILE,
+          origin: "finding",
+          findings: 2,
+        },
+        {
+          ruleSet: TOOL_RULE_SET,
+          address: CLOCK_ADDRESS,
+          file: NEW_FILE,
+          origin: "finding",
+          findings: 1,
+        },
+      ],
+      touched: PINNED_TOUCHED,
+      totals: [{ check: CLOCK_ADDRESS, landing: 3, observed: 3, files: [TOUCHED_FILE, NEW_FILE] }],
+    };
+
+    const outcomes = debtOutcomesOf(request);
+
+    expect(outcomes).toEqual([
+      {
+        ruleSet: TOOL_RULE_SET,
+        address: CLOCK_ADDRESS,
+        file: TOUCHED_FILE,
+        effect: "recorded",
+        findings: 2,
+      },
+      {
+        ruleSet: TOOL_RULE_SET,
+        address: CLOCK_ADDRESS,
+        file: NEW_FILE,
+        effect: "recorded",
+        findings: 1,
+      },
+    ]);
+  });
+
+  it("refuses a changed file's site under no-new-findings when the check's landing total is unknown or the site holds a whole symptom", () => {
+    const request: DebtEffectsRequest = {
+      ...REQUEST,
+      sites: [
+        {
+          ruleSet: TOOL_RULE_SET,
+          address: CLOCK_ADDRESS,
+          file: TOUCHED_FILE,
+          origin: "finding",
+          findings: 1,
+        },
+        {
+          ruleSet: TOOL_RULE_SET,
+          address: "date-used-directly",
+          file: TOUCHED_FILE,
+          origin: "finding",
+          findings: 1,
+        },
+      ],
+      touched: PINNED_TOUCHED,
+      totals: [{ check: CLOCK_ADDRESS, landing: undefined, observed: 1, files: [TOUCHED_FILE] }],
+    };
+
+    const outcomes = debtOutcomesOf(request);
+
+    expect(outcomes).toEqual([
+      {
+        ruleSet: TOOL_RULE_SET,
+        address: "date-used-directly",
+        file: TOUCHED_FILE,
+        effect: "touched",
+        of: "finding",
+      },
+      {
+        ruleSet: TOOL_RULE_SET,
+        address: CLOCK_ADDRESS,
+        file: TOUCHED_FILE,
+        effect: "touched",
+        of: "finding",
+      },
+    ]);
+  });
+
+  it("records a new check's site on a file the change left alone under no-new-findings", () => {
+    const request: DebtEffectsRequest = { ...REQUEST, touched: PINNED_TOUCHED };
+
+    const outcomes = debtOutcomesOf(request);
+
+    expect(outcomes).toEqual([
+      {
+        ruleSet: TOOL_RULE_SET,
+        address: CLOCK_ADDRESS,
+        file: ORDER_FILE,
+        effect: "recorded",
+        findings: 2,
       },
     ]);
   });

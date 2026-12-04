@@ -6,6 +6,7 @@ import type {
 import type { CheckEngines } from "../../domain/language-layer/rule-content.ts";
 import type { SymptomCatalogue } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { StaleRecord } from "../../domain/records/answering/answering.ts";
+import type { CheckTotal } from "../../domain/records/answering/check-totals.ts";
 import { type DebtOutcome, debtOutcomesOf } from "../../domain/records/debt/debt-effects.ts";
 import { debtSitesOf, inSiteOrder } from "../../domain/records/debt/debt-sites.ts";
 import { nativeDebtSitesOf } from "../../domain/records/debt/native-debt-sites.ts";
@@ -61,6 +62,8 @@ export type RecordDebtRequest = {
   readonly unrecorded: readonly AttributedCheckException[];
   readonly runs: readonly NamedGovernedRun[];
   readonly touched: TouchedSet;
+  readonly changed: ReadonlySet<RepoPath>;
+  readonly totals: readonly CheckTotal[];
   readonly moved: readonly RecordRepointing[];
   readonly leave: readonly RepoPath[];
 };
@@ -232,6 +235,8 @@ const outcomesOf = (request: {
       records: held.value.records,
       leave: request.run.leave,
       touched,
+      changed: request.run.changed,
+      totals: request.run.totals,
     }),
   };
 };

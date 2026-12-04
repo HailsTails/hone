@@ -137,6 +137,7 @@ const producedOf = (request: {
     output: request.output,
     runs: [],
     moved: [],
+    changed: new Set(),
   },
 });
 
@@ -339,6 +340,7 @@ it("names the comparison section when it is the only refusal", () => {
   const report: RunReport = {
     ...EMPTY_RUN_REPORT,
     judged: "counted-debt",
+    checkTotals: [],
     debtComparison: { revision: "pinned", issues: [{ kind: "base-refused" }] },
   };
   const produced = producedOf({ report, output: "actionable" });

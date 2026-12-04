@@ -449,6 +449,8 @@ describe("hone record-debt over a run's unanswered findings", () => {
     unrecorded: [],
     runs: [walkerRun, { ...walkerRun, mechanism: ESLINT }],
     touched: NOTHING_CHANGED,
+    changed: new Set(),
+    totals: [],
     moved: [],
     leave: [],
   };
@@ -767,6 +769,63 @@ describe("hone record-debt over a run's unanswered findings", () => {
     expect(apply).not.toHaveBeenCalled();
   });
 
+  it("writes a changed file's debt under no-new-findings only while its check's total across the changed files stays at landing", () => {
+    const { apply, store } = storeOf();
+    const recordsEditor = editorAdding({ added: [WEBHOOK_DEBT_DOCUMENT] });
+    const pinned: TouchedSet = {
+      measured: "pinned-ancestor",
+      paths: new Set([TOUCHED_FILE, NEW_FILE]),
+      landingRevision: "1234567890abcdef1234567890abcdef12345678",
+    };
+    const run: RecordDebtRequest = {
+      ...request,
+      findings: [NEW_FILE_FINDING, TOUCHED_FINDING],
+      touched: pinned,
+      changed: new Set([TOUCHED_FILE, NEW_FILE]),
+      totals: [
+        { check: TOUCHED_FINDING.check, landing: 1, observed: 1, files: [TOUCHED_FILE] },
+        { check: NEW_FILE_FINDING.check, landing: 0, observed: 1, files: [NEW_FILE] },
+      ],
+    };
+
+    const recorded = recordDebtOf({
+      ports: {
+        catalogue: REPORT_CATALOGUE,
+        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+        recordsReader: READER_HOLDING_NOTHING,
+        recordsEditor,
+        source: sourceOf({ documents: [] }),
+        store,
+      },
+      run,
+    });
+
+    expect(recorded).toEqual({
+      outcome: "ok",
+      value: [
+        {
+          ruleSet: TOOL_RULE_SET,
+          address: "claimed-type#cast-expressions",
+          file: TOUCHED_FILE,
+          effect: "recorded",
+          findings: 1,
+        },
+        {
+          ruleSet: TOOL_RULE_SET,
+          address: "date-used-directly#clock-sources",
+          file: NEW_FILE,
+          effect: "touched",
+          of: "finding",
+        },
+      ],
+    });
+    expect(recordsEditor.documentsWithAdded).toHaveBeenCalledWith(
+      expect.objectContaining({
+        additions: [{ file: WEBHOOK_DEBT_FILE, entry: WEBHOOK_DEBT_ENTRY }],
+      }),
+    );
+    expect(apply).toHaveBeenCalledWith({ edit: { write: [WEBHOOK_DEBT_DOCUMENT], remove: [] } });
+  });
   it("writes debt on a file the change changed when another run assesses forfeiture, as the check answers the finding by it", () => {
     const { apply, store } = storeOf();
     const recordsEditor = editorAdding({ added: [WEBHOOK_DEBT_DOCUMENT] });

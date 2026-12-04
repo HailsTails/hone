@@ -34,6 +34,7 @@ import type {
   StaleEntry,
 } from "../../domain/report/run-report.ts";
 import { excludeProjectionOutputs } from "../../domain/repository/projection-outputs.ts";
+import type { RenamedPaths } from "../../domain/repository/renamed-path.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { baseJudgementOf, type TouchedSet } from "../../domain/repository/touched-set.ts";
 import type { Result } from "../../domain/result.ts";
@@ -55,6 +56,8 @@ type ReportInputs = {
   readonly notes: readonly SettingsNote[];
   readonly records: RecordsReading;
   readonly touched: TouchedSet;
+  readonly changed: ReadonlySet<RepoPath>;
+  readonly renamed: RenamedPaths;
   readonly tracked: readonly RepoPath[];
   readonly unmatchedExcludes: readonly RepoPath[];
   readonly available: readonly Check[];
@@ -171,7 +174,11 @@ const reportAfterAnswering = (
     refused: records.refused,
     unmeasured: [...answering.unmeasured, ...request.unmeasured],
     ...(answering.judged === "counted-debt"
-      ? { judged: answering.judged, debtComparison: answering.debtComparison }
+      ? {
+          judged: answering.judged,
+          debtComparison: answering.debtComparison,
+          checkTotals: answering.checkTotals,
+        }
       : { judged: answering.judged }),
     assessment: assessmentOf(request),
     "settings-notes": request.notes,
@@ -232,6 +239,8 @@ const createComparisonEvidence = (
     return measured.filter(({ check }) => chosen.has(check));
   }),
   exceptions: request.runs.flatMap(({ nativeExceptions }) => nativeExceptions),
+  changed: request.changed,
+  renamed: request.renamed,
   projection:
     request.status["projection-problems"].length === 0 && request.unmeasured.length === 0
       ? "current"

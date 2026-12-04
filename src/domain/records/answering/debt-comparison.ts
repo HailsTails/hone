@@ -1,5 +1,5 @@
 import type { CheckAddressText } from "../../language-layer/check-address-text.ts";
-import { checkAddressOf } from "../../language-layer/check-address.ts";
+import { basePathOf, type RenamedPaths } from "../../repository/renamed-path.ts";
 import { repoPathOf } from "../../repository/repo-path-of.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { TouchedSet } from "../../repository/touched-set.ts";
@@ -8,6 +8,12 @@ import type { OwnedName } from "../../rule-set/rule-set-identity.ts";
 import type { CheckMeasurement, CheckNativeException } from "../../runner/check-observations.ts";
 import { SETTINGS_FILE_NAME } from "../../settings/settings-file.ts";
 import type { Debt, RecordsReading } from "../hone-records/hone-record.ts";
+import {
+  type CheckTotal,
+  type CountedPlace,
+  mapDebtToCountedPlace,
+  mapTotalToStanding,
+} from "./check-totals.ts";
 
 type ComparisonScope =
   | "base-unavailable"
@@ -17,19 +23,25 @@ type ComparisonScope =
   | "no-checks"
   | "external-checks";
 
-type PairProblem = "base-count-missing" | "head-record-changed" | "unmeasured" | "suppressed";
+type PairProblem = "base-count-missing" | "unmeasured" | "suppressed";
 
 export type DebtComparisonIssue =
   | { readonly kind: ComparisonScope }
   | { readonly kind: "coverage-unavailable"; readonly engines: readonly EngineId[] }
   | { readonly kind: "whole-symptom"; readonly file: RepoPath; readonly symptom: string }
   | (CheckMeasurement & { readonly kind: PairProblem })
-  | (CheckMeasurement & { readonly kind: "uncovered"; readonly observed: number })
   | (CheckMeasurement & {
+      readonly kind: "head-record-changed";
+      readonly recorded: number | undefined;
+      readonly answered: number;
+    })
+  | {
       readonly kind: "increased";
+      readonly check: CheckAddressText;
+      readonly files: readonly RepoPath[];
       readonly ceiling: number;
       readonly observed: number;
-    });
+    };
 
 export type DebtComparison = {
   readonly revision: string | undefined;
@@ -52,6 +64,8 @@ export type DebtComparisonEvidence = Pick<RecordsReading, "base"> & {
   readonly measured: readonly CheckMeasurement[];
   readonly exceptions: readonly CheckNativeException[];
   readonly projection: "current" | "unmeasured";
+  readonly changed: ReadonlySet<RepoPath>;
+  readonly renamed: RenamedPaths;
 };
 
 type Comparing = DebtComparisonEvidence &
@@ -59,31 +73,40 @@ type Comparing = DebtComparisonEvidence &
     readonly touched: TouchedSet;
     readonly findings: readonly CheckMeasurement[];
     readonly debtFindings: readonly CheckMeasurement[];
+    readonly totals: readonly CheckTotal[];
   };
 
-type CountedPlace = CheckMeasurement & { readonly findings: number | undefined };
+type PairCoverage = "suppressed" | "unmeasured" | "inapplicable" | "measured";
+
+type PairReading = {
+  readonly counted: ReadonlyMap<string, CountedPlace>;
+  readonly answered: ReadonlyMap<string, number>;
+  readonly measured: ReadonlySet<string>;
+  readonly inapplicable: ReadonlySet<string>;
+  readonly found: ReadonlySet<string>;
+  readonly suppressed: ReadonlySet<string>;
+  readonly suppressedChecks: ReadonlySet<CheckAddressText>;
+  readonly changed: ReadonlySet<RepoPath>;
+  readonly renamed: RenamedPaths;
+};
 
 const mapPairToKey = ({ check, file }: CheckMeasurement): string => `${check}:${file}`;
 
-const mapDebtToCountedPlace = (debt: Debt): readonly CountedPlace[] =>
-  debt.reach.reaches === "one-check"
-    ? [
-        {
-          check: checkAddressOf({ check: debt.reach.check }),
-          file: debt.file,
-          findings: debt.findings,
-        },
-      ]
-    : [];
-
-const mapCountsToCeiling = (request: {
-  readonly base: CountedPlace | undefined;
-  readonly findings: number | undefined;
-}): "raised" | "held" => {
-  const { base, findings } = request;
-  if (base === undefined) return "raised";
-  if (findings === undefined) return "held";
-  return base.findings === undefined || findings > base.findings ? "raised" : "held";
+const mapPairToCoverage = (request: {
+  readonly pair: CheckMeasurement;
+  readonly reading: PairReading;
+}): PairCoverage => {
+  const { pair, reading } = request;
+  const address = mapPairToKey(pair);
+  if (reading.suppressed.has(address) || reading.suppressedChecks.has(pair.check)) {
+    return "suppressed";
+  }
+  if (reading.inapplicable.has(address)) {
+    return reading.found.has(address) || reading.measured.has(address)
+      ? "unmeasured"
+      : "inapplicable";
+  }
+  return reading.measured.has(address) ? "measured" : "unmeasured";
 };
 
 const listWholeSymptomDebt = (debt: Debt): readonly DebtComparisonIssue[] =>
@@ -91,46 +114,108 @@ const listWholeSymptomDebt = (debt: Debt): readonly DebtComparisonIssue[] =>
     ? [{ kind: "whole-symptom", file: debt.file, symptom: debt.symptom.name }]
     : [];
 
-const compareMeasuredCount = (request: {
+const compareChangedPair = (request: {
   readonly pair: CheckMeasurement;
-  readonly counted: ReadonlyMap<string, CountedPlace>;
-  readonly observed: ReadonlyMap<string, readonly CheckMeasurement[]>;
-  readonly measured: ReadonlySet<string>;
-  readonly inapplicable: ReadonlySet<string>;
-  readonly found: ReadonlySet<string>;
-  readonly suppressed: ReadonlySet<string>;
-  readonly suppressedChecks: ReadonlySet<CheckAddressText>;
+  readonly reading: PairReading;
 }): readonly DebtComparisonIssue[] => {
-  const { pair } = request;
-  const address = mapPairToKey(pair);
-  const recorded = request.counted.get(address);
-  if (request.suppressed.has(address) || request.suppressedChecks.has(pair.check)) {
-    return [{ ...pair, kind: "suppressed" }];
-  }
-  if (request.inapplicable.has(address)) {
-    return request.found.has(address) || request.measured.has(address)
-      ? [{ ...pair, kind: "unmeasured" }]
-      : [];
-  }
+  const { pair, reading } = request;
+  const coverage = mapPairToCoverage(request);
+  if (coverage === "suppressed") return [{ ...pair, kind: "suppressed" }];
+  const recorded = reading.counted.get(mapPairToKey(pair));
   if (recorded !== undefined && recorded.findings === undefined) {
     return [{ ...pair, kind: "base-count-missing" }];
   }
-  if (!request.measured.has(address)) {
-    return [{ ...pair, kind: "unmeasured" }];
-  }
-  const ceiling = recorded?.findings;
-  const observed = request.observed.get(address)?.length ?? 0;
-  if (ceiling === undefined)
-    return observed === 0 ? [] : [{ ...pair, kind: "uncovered", observed }];
-  return observed > ceiling ? [{ ...pair, kind: "increased", ceiling, observed }] : [];
+  return coverage === "unmeasured" ? [{ ...pair, kind: "unmeasured" }] : [];
 };
 
-const compareMeasuredDebt = (
-  request: Comparing & {
-    readonly base: Extract<Comparing["base"], { readonly measured: "yes" }>;
-    readonly coverage: ScopedComparison;
-  },
-): readonly DebtComparisonIssue[] => {
+const compareHeadCount = (request: {
+  readonly place: CountedPlace;
+  readonly reading: PairReading;
+}): readonly DebtComparisonIssue[] => {
+  const { place, reading } = request;
+  const pair = { check: place.check, file: place.file };
+  const address = mapPairToKey(pair);
+  const landing = reading.counted.get(
+    mapPairToKey({
+      check: place.check,
+      file: basePathOf({ file: place.file, basePathOfRenamed: reading.renamed }),
+    }),
+  );
+  if (landing !== undefined && landing.findings === place.findings) return [];
+  const coverage = mapPairToCoverage({ pair, reading });
+  if (coverage === "suppressed" || coverage === "unmeasured") {
+    return reading.changed.has(pair.file) ? [] : [{ ...pair, kind: coverage }];
+  }
+  const answered = reading.answered.get(address) ?? 0;
+  return place.findings === answered
+    ? []
+    : [{ ...pair, kind: "head-record-changed", recorded: place.findings, answered }];
+};
+
+const compareCheckTotal = (total: CheckTotal): readonly DebtComparisonIssue[] => {
+  const judged = mapTotalToStanding(total);
+  return judged.standing === "increased"
+    ? [
+        {
+          kind: "increased",
+          check: total.check,
+          files: total.files,
+          ceiling: judged.landing,
+          observed: total.observed,
+        },
+      ]
+    : [];
+};
+
+type MeasuredComparing = Comparing & {
+  readonly base: Extract<Comparing["base"], { readonly measured: "yes" }>;
+  readonly coverage: ScopedComparison;
+};
+
+const createPairReading = (
+  request: MeasuredComparing & { readonly counted: PairReading["counted"] },
+): PairReading => ({
+  counted: request.counted,
+  answered: new Map(
+    [...Map.groupBy(request.debtFindings, mapPairToKey)].map(([address, found]) => [
+      address,
+      found.length,
+    ]),
+  ),
+  measured: new Set(request.measured.map(mapPairToKey)),
+  inapplicable: new Set(request.coverage.inapplicable.map(mapPairToKey)),
+  found: new Set(request.findings.map(mapPairToKey)),
+  suppressed: new Set(
+    request.exceptions
+      .flatMap((exception) => ("file" in exception ? [exception] : []))
+      .map(mapPairToKey),
+  ),
+  suppressedChecks: new Set(
+    request.exceptions.flatMap((exception) => ("file" in exception ? [] : [exception.check])),
+  ),
+  changed: request.changed,
+  renamed: request.renamed,
+});
+
+const listChangedPairs = (
+  request: MeasuredComparing & { readonly places: readonly CheckMeasurement[] },
+): readonly CheckMeasurement[] => [
+  ...new Map(
+    [
+      ...request.places,
+      ...request.findings,
+      ...request.coverage.pairs,
+      ...request.exceptions.flatMap((exception) => ("file" in exception ? [exception] : [])),
+    ]
+      .filter(({ file }) => request.changed.has(file))
+      .map(({ check, file }) => {
+        const pair = { check, file };
+        return [mapPairToKey(pair), pair];
+      }),
+  ).values(),
+];
+
+const compareMeasuredDebt = (request: MeasuredComparing): readonly DebtComparisonIssue[] => {
   const baseDebts = request.base.placements.flatMap(({ record }) =>
     record.kind === "debt" ? [record] : [],
   );
@@ -140,48 +225,16 @@ const compareMeasuredDebt = (
   const basePlaces = baseDebts.flatMap(mapDebtToCountedPlace);
   const counted = new Map(basePlaces.map((pair) => [mapPairToKey(pair), pair]));
   if (counted.size !== basePlaces.length) return [{ kind: "base-refused" }];
-  const exceptionPlaces = request.exceptions.flatMap((exception) =>
-    "file" in exception ? [exception] : [],
-  );
-  const compared = new Map(
-    [...basePlaces, ...request.findings, ...request.coverage.pairs, ...exceptionPlaces].map(
-      ({ check, file }) => {
-        const pair = { check, file };
-        return [mapPairToKey(pair), pair];
-      },
-    ),
-  );
-  const measured = new Set(request.measured.map(mapPairToKey));
-  const inapplicable = new Set(request.coverage.inapplicable.map(mapPairToKey));
-  const found = new Set(request.findings.map(mapPairToKey));
-  const observed = Map.groupBy(request.debtFindings, mapPairToKey);
-  const suppressed = new Set(exceptionPlaces.map(mapPairToKey));
-  const suppressedChecks = new Set(
-    request.exceptions.flatMap((exception) => ("file" in exception ? [] : [exception.check])),
-  );
+  const headPlaces = currentDebts.flatMap(mapDebtToCountedPlace);
+  const reading = createPairReading({ ...request, counted });
   return [
     ...baseDebts.flatMap(listWholeSymptomDebt),
     ...currentDebts.flatMap(listWholeSymptomDebt),
-    ...currentDebts
-      .flatMap(mapDebtToCountedPlace)
-      .flatMap(({ check, file, findings }): readonly DebtComparisonIssue[] =>
-        mapCountsToCeiling({ base: counted.get(mapPairToKey({ check, file })), findings }) ===
-        "raised"
-          ? [{ check, file, kind: "head-record-changed" }]
-          : [],
-      ),
-    ...[...compared.values()].flatMap((pair) =>
-      compareMeasuredCount({
-        pair,
-        counted,
-        observed,
-        measured,
-        inapplicable,
-        found,
-        suppressed,
-        suppressedChecks,
-      }),
+    ...headPlaces.flatMap((place) => compareHeadCount({ place, reading })),
+    ...listChangedPairs({ ...request, places: [...basePlaces, ...headPlaces] }).flatMap((pair) =>
+      compareChangedPair({ pair, reading }),
     ),
+    ...request.totals.flatMap(compareCheckTotal),
   ];
 };
 

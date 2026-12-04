@@ -770,19 +770,20 @@ describe("assessmentScopeOf", () => {
   });
 });
 
-it("prints the landing ceiling and the observed count before the verdict", () => {
+it("names the check, the changed files holding its findings, both totals and the amount to remove", () => {
   const report: RunReport = {
     ...EMPTY_REPORT,
     judged: "counted-debt",
+    checkTotals: [],
     debtComparison: {
       revision: "pinned",
       issues: [
         {
           kind: "increased",
           check: "claimed-type#cast-expressions",
-          file: repoPathOf("src/cart.ts"),
+          files: [repoPathOf("src/cart.ts"), repoPathOf("src/basket.ts")],
           ceiling: 2,
-          observed: 3,
+          observed: 5,
         },
       ],
     },
@@ -790,15 +791,41 @@ it("prints the landing ceiling and the observed count before the verdict", () =>
 
   const text = rendered({ report, output: "actionable" });
 
-  expect(text).toContain("src/cart.ts claimed-type#cast-expressions");
-  expect(text).toContain("landing 2, observed 3");
+  expect(text).toContain("claimed-type#cast-expressions");
+  expect(text).toContain("src/cart.ts, src/basket.ts");
+  expect(text).toContain("landing 2, observed 5; remove 3");
   expect(text).toMatch(/verdict: fail\s*$/);
 });
 
+it("names a changed debt count beside the findings the run answers with it", () => {
+  const report: RunReport = {
+    ...EMPTY_REPORT,
+    judged: "counted-debt",
+    checkTotals: [],
+    debtComparison: {
+      revision: "pinned",
+      issues: [
+        {
+          kind: "head-record-changed",
+          check: "claimed-type#cast-expressions",
+          file: repoPathOf("src/cart.ts"),
+          recorded: 3,
+          answered: 2,
+        },
+      ],
+    },
+  };
+
+  const text = rendered({ report, output: "actionable" });
+
+  expect(text).toContain("src/cart.ts claimed-type#cast-expressions: debt count 3");
+  expect(text).toContain("the 2 findings this run answers");
+});
 it("includes the comparison count or just the verdict at the requested detail", () => {
   const report: RunReport = {
     ...EMPTY_REPORT,
     judged: "counted-debt",
+    checkTotals: [],
     debtComparison: { revision: "pinned", issues: [{ kind: "base-refused" }] },
   };
 
@@ -813,6 +840,7 @@ it("explains how to restore the landing history when the preview cannot use the 
   const report: RunReport = {
     ...EMPTY_REPORT,
     judged: "counted-debt",
+    checkTotals: [],
     debtComparison: { revision: undefined, issues: [{ kind: "base-unavailable" }] },
   };
 

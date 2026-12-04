@@ -190,15 +190,13 @@ const mapDebtIssueToLine = (issue: DebtComparisonIssue): string => {
     case "base-count-missing":
       return `${issue.file} ${issue.check}: landing count is missing`;
     case "head-record-changed":
-      return `${issue.file} ${issue.check}: the proposed debt differs from recorded landing debt`;
+      return `${issue.file} ${issue.check}: debt count ${issue.recorded ?? "missing"} differs from the landing count and from the ${issue.answered} findings this run answers with it`;
     case "unmeasured":
       return `${issue.file} ${issue.check}: no verified measurement`;
     case "suppressed":
       return `${issue.file} ${issue.check}: suppressed coverage`;
-    case "uncovered":
-      return `${issue.file} ${issue.check}: no landing debt allowance, observed ${issue.observed}`;
     case "increased":
-      return `${issue.file} ${issue.check}: landing ${issue.ceiling}, observed ${issue.observed}; reduce by ${issue.observed - issue.ceiling}`;
+      return `${issue.check} in ${issue.files.join(", ")}: landing ${issue.ceiling}, observed ${issue.observed}; remove ${issue.observed - issue.ceiling}`;
   }
 };
 
