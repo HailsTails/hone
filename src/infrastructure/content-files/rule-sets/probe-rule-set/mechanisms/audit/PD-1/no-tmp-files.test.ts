@@ -16,12 +16,6 @@ const loadedParsePort = await loadParsePort({
     installForm: "source",
   }),
 });
-assert(loadedParsePort.outcome === "ok", "the typescript line loads from the development install");
-assert(
-  /^6\./.test(loadedParsePort.value.syntaxApi.version),
-  `the typescript line runs TypeScript ${loadedParsePort.value.syntaxApi.version}`,
-);
-const SYNTAX_API = loadedParsePort.value.syntaxApi;
 
 const EMPTY_DISK = textsDisk({ root: "/repo", texts: {} });
 
@@ -37,25 +31,38 @@ const CLAUSE: CheckBinding = {
   settings: { module: "no-tmp-files.ts" },
 };
 
-const fileCheckOf = (request: { readonly file: string }) => {
-  const file = repoPathSchema.parse(request.file);
-  const prepared = check.prepare({
-    bindings: [CLAUSE],
-    repository: {
-      files: [file],
-      exists: vi.fn().mockReturnValue("present"),
-      disk: EMPTY_DISK,
-      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
-    },
-    syntaxApi: SYNTAX_API,
-  });
-  assert(prepared.outcome === "ok");
-  return prepared.value.prepareFile({ file, readText: vi.fn() });
-};
-
 describe("probe PD-1 no-tmp-files path check", () => {
+  it("loads the typescript line from the development install", () => {
+    assert(
+      loadedParsePort.outcome === "ok",
+      "the typescript line loads from the development install",
+    );
+
+    expect(loadedParsePort.value.syntaxApi.version).toMatch(/^6\./);
+  });
+
   it("flags a file whose name ends .tmp.ts at line 1", () => {
-    expect(fileCheckOf({ file: "src/scratch.tmp.ts" })).toEqual({
+    const file = repoPathSchema.parse("src/scratch.tmp.ts");
+    assert(loadedParsePort.outcome === "ok");
+    const prepared = check.prepare({
+      bindings: [CLAUSE],
+      repository: {
+        files: [file],
+        exists: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
+      },
+      syntaxApi: loadedParsePort.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+
+    const prepareFile = prepared.value.prepareFile({ file, readText: vi.fn() });
+
+    expect(prepareFile).toEqual({
       outcome: "ok",
       value: {
         kind: "complete",
@@ -65,7 +72,27 @@ describe("probe PD-1 no-tmp-files path check", () => {
   });
 
   it("passes an ordinary TypeScript file", () => {
-    expect(fileCheckOf({ file: "src/kept.ts" })).toEqual({
+    const file = repoPathSchema.parse("src/kept.ts");
+    assert(loadedParsePort.outcome === "ok");
+    const prepared = check.prepare({
+      bindings: [CLAUSE],
+      repository: {
+        files: [file],
+        exists: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
+      },
+      syntaxApi: loadedParsePort.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+
+    const prepareFile = prepared.value.prepareFile({ file, readText: vi.fn() });
+
+    expect(prepareFile).toEqual({
       outcome: "ok",
       value: { kind: "complete", hits: [] },
     });

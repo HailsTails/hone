@@ -6,7 +6,7 @@ import { editionOf } from "../../../../../domain/rule-set/edition-of.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
-import type { PreparedWalkerCheck, WalkerFile } from "../../runner/pieces/walker-piece.ts";
+import type { WalkerFile } from "../../runner/pieces/walker-piece.ts";
 import {
   defaultTypeScriptPeers,
   loadParsePort,
@@ -20,15 +20,8 @@ const loadedParsePort = await loadParsePort({
     installForm: "source",
   }),
 });
-assert(loadedParsePort.outcome === "ok", "the typescript line loads from the development install");
-assert(
-  /^6\./.test(loadedParsePort.value.syntaxApi.version),
-  `the typescript line runs TypeScript ${loadedParsePort.value.syntaxApi.version}`,
-);
-const defaultParsePort = loadedParsePort.value;
 
 const ADDRESS: CheckAddressText = "drawer-path#drawer-names";
-const SYNTAX_API = defaultParsePort.syntaxApi;
 const CLAUSE: CheckBinding = {
   address: ADDRESS,
   ruleSet: "hone",
@@ -40,31 +33,40 @@ const CLAUSE: CheckBinding = {
   settings: { module: "categorical-paths.ts" },
 };
 
-const preparedFor = (request: { readonly file: WalkerFile["file"] }): PreparedWalkerCheck => {
-  const prepared = check.prepare({
-    bindings: [CLAUSE],
-    repository: {
-      files: [request.file],
-      exists: vi.fn().mockReturnValue("present"),
-      disk: EMPTY_DISK,
-      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
-    },
-    syntaxApi: SYNTAX_API,
-  });
-  assert(prepared.outcome === "ok");
-  return prepared.value;
-};
-
 describe("CD-7 existing categorical path checks", () => {
+  it("loads the typescript line from the development install", () => {
+    assert(
+      loadedParsePort.outcome === "ok",
+      "the typescript line loads from the development install",
+    );
+
+    expect(loadedParsePort.value.syntaxApi.version).toMatch(/^6\./);
+  });
+
   it("completes both filename and first-folder findings in order without reading content", () => {
     const file = repoPathOf("src/common/helpers/types.ts");
-    const prepared = preparedFor({ file });
+    assert(loadedParsePort.outcome === "ok");
+    const prepared = check.prepare({
+      bindings: [CLAUSE],
+      repository: {
+        files: [file],
+        exists: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
+      },
+      syntaxApi: loadedParsePort.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
     const readText = vi.fn<WalkerFile["readText"]>().mockReturnValue({
       outcome: "failed",
       error: { kind: "file-unreadable", file, detail: "unexpected read" },
     });
 
-    const observation = prepared.prepareFile({ file, readText });
+    const observation = prepared.value.prepareFile({ file, readText });
 
     expect(observation).toEqual({
       outcome: "ok",
@@ -85,7 +87,7 @@ describe("CD-7 existing categorical path checks", () => {
       },
     });
     expect(readText).not.toHaveBeenCalled();
-    expect(prepared.finish()).toEqual({ outcome: "ok", value: [] });
+    expect(prepared.value.finish()).toEqual({ outcome: "ok", value: [] });
   });
 
   it.each(["src/account-types.ts", "src/Types.ts", "src/types.tsx"])(
@@ -97,7 +99,26 @@ describe("CD-7 existing categorical path checks", () => {
         error: { kind: "file-unreadable", file, detail: "unexpected read" },
       });
 
-      expect(preparedFor({ file }).prepareFile({ file, readText })).toEqual({
+      assert(loadedParsePort.outcome === "ok");
+      const prepared = check.prepare({
+        bindings: [CLAUSE],
+        repository: {
+          files: [file],
+          exists: vi.fn().mockReturnValue("present"),
+          disk: EMPTY_DISK,
+          testFiles: {
+            suffixes: ["test", "spec"],
+            folders: [],
+            integrationSuffixes: ["integration"],
+          },
+        },
+        syntaxApi: loadedParsePort.value.syntaxApi,
+      });
+      assert(prepared.outcome === "ok");
+
+      const prepareFile = prepared.value.prepareFile({ file, readText });
+
+      expect(prepareFile).toEqual({
         outcome: "ok",
         value: { kind: "complete", hits: [] },
       });
@@ -262,7 +283,26 @@ describe("CD-7 existing categorical path checks", () => {
       error: { kind: "file-unreadable", file, detail: "unexpected read" },
     });
 
-    expect(preparedFor({ file }).prepareFile({ file, readText })).toEqual(expected);
+    assert(loadedParsePort.outcome === "ok");
+    const prepared = check.prepare({
+      bindings: [CLAUSE],
+      repository: {
+        files: [file],
+        exists: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
+      },
+      syntaxApi: loadedParsePort.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+
+    const prepareFile = prepared.value.prepareFile({ file, readText });
+
+    expect(prepareFile).toEqual(expected);
     expect(readText).not.toHaveBeenCalled();
   });
 });

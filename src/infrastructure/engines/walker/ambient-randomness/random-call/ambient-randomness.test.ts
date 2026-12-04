@@ -1,6 +1,7 @@
 import { assert, describe, expect, it } from "vitest";
 
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
+import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { FIRST_EDITION } from "../../../../content-files/edition.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import { observeWalkerFile } from "../../runner/observe-walker-file.ts";
@@ -40,11 +41,7 @@ describe("ambient randomness", () => {
         files: [SOURCE_FILE],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: {
-          suffixes: ["test", "spec"],
-          folders: [],
-          integrationSuffixes: ["integration"],
-        },
+        testFiles: DEFAULT_TEST_FILES,
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -94,11 +91,7 @@ describe("ambient randomness", () => {
         files: [SOURCE_FILE],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: {
-          suffixes: ["test", "spec"],
-          folders: [],
-          integrationSuffixes: ["integration"],
-        },
+        testFiles: DEFAULT_TEST_FILES,
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -128,11 +121,7 @@ describe("ambient randomness", () => {
         files: [SOURCE_FILE],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: {
-          suffixes: ["test", "spec"],
-          folders: [],
-          integrationSuffixes: ["integration"],
-        },
+        testFiles: DEFAULT_TEST_FILES,
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -163,11 +152,7 @@ describe("ambient randomness", () => {
         files: [SOURCE_FILE],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: {
-          suffixes: ["test", "spec"],
-          folders: [],
-          integrationSuffixes: ["integration"],
-        },
+        testFiles: DEFAULT_TEST_FILES,
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -229,11 +214,7 @@ describe("ambient randomness", () => {
         files: [SOURCE_FILE],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: {
-          suffixes: ["test", "spec"],
-          folders: [],
-          integrationSuffixes: ["integration"],
-        },
+        testFiles: DEFAULT_TEST_FILES,
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -264,11 +245,7 @@ describe("ambient randomness", () => {
         files: [SOURCE_FILE],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: {
-          suffixes: ["test", "spec"],
-          folders: [],
-          integrationSuffixes: ["integration"],
-        },
+        testFiles: DEFAULT_TEST_FILES,
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -336,11 +313,7 @@ describe("ambient randomness", () => {
         files: [file],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: {
-          suffixes: ["test", "spec"],
-          folders: [],
-          integrationSuffixes: ["integration"],
-        },
+        testFiles: DEFAULT_TEST_FILES,
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -377,11 +350,7 @@ describe("ambient randomness", () => {
         files: [SOURCE_FILE],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: {
-          suffixes: ["test", "spec"],
-          folders: [],
-          integrationSuffixes: ["integration"],
-        },
+        testFiles: DEFAULT_TEST_FILES,
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -419,11 +388,7 @@ describe("ambient randomness", () => {
         files: [SOURCE_FILE],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: {
-          suffixes: ["test", "spec"],
-          folders: [],
-          integrationSuffixes: ["integration"],
-        },
+        testFiles: DEFAULT_TEST_FILES,
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -453,11 +418,7 @@ describe("ambient randomness", () => {
         files: [SOURCE_FILE],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: {
-          suffixes: ["test", "spec"],
-          folders: [],
-          integrationSuffixes: ["integration"],
-        },
+        testFiles: DEFAULT_TEST_FILES,
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -488,11 +449,7 @@ describe("ambient randomness", () => {
         files: [SOURCE_FILE],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: {
-          suffixes: ["test", "spec"],
-          folders: [],
-          integrationSuffixes: ["integration"],
-        },
+        testFiles: DEFAULT_TEST_FILES,
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -529,11 +486,7 @@ describe("ambient randomness", () => {
         files: [SOURCE_FILE],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: {
-          suffixes: ["test", "spec"],
-          folders: [],
-          integrationSuffixes: ["integration"],
-        },
+        testFiles: DEFAULT_TEST_FILES,
       },
       syntaxApi: parsed.value.syntaxApi,
     });

@@ -9,17 +9,14 @@ const loadedParse = await loadParsePort({
     installForm: "source",
   }),
 });
-assert(loadedParse.outcome === "ok");
-const { syntaxApi } = loadedParse.value;
 
 describe("mapNodeToModuleMock", () => {
   it.each([
     { text: 'vi.mock("node:fs");', mocked: 'vi.mock("node:fs")' },
     { text: 'vi.mock("./order.ts", () => ({}));', mocked: 'vi.mock("./order.ts", () => ({}))' },
-    { text: 'vi.spyOn(files, "read");', mocked: undefined },
-    { text: 'jest.mock("node:fs");', mocked: undefined },
-    { text: "mock();", mocked: undefined },
   ])("reads $text as mocking $mocked", ({ text, mocked }) => {
+    assert(loadedParse.outcome === "ok");
+    const { syntaxApi } = loadedParse.value;
     const source = syntaxApi.createSourceFile(
       "input.test.ts",
       text,
@@ -27,10 +24,34 @@ describe("mapNodeToModuleMock", () => {
       true,
     );
     const [statement] = source.statements;
-    assert(statement !== undefined && syntaxApi.isExpressionStatement(statement));
+    assert.isDefined(statement);
+    assert(syntaxApi.isExpressionStatement(statement));
 
     const mock = mapNodeToModuleMock({ syntaxApi, node: statement.expression });
 
-    expect(mock?.getText(source)).toBe(mocked);
+    assert.isDefined(mock);
+    expect(mock.getText(source)).toBe(mocked);
+  });
+
+  it.each([
+    { text: 'vi.spyOn(files, "read");' },
+    { text: 'jest.mock("node:fs");' },
+    { text: "mock();" },
+  ])("reads $text as mocking no module", ({ text }) => {
+    assert(loadedParse.outcome === "ok");
+    const { syntaxApi } = loadedParse.value;
+    const source = syntaxApi.createSourceFile(
+      "input.test.ts",
+      text,
+      syntaxApi.ScriptTarget.Latest,
+      true,
+    );
+    const [statement] = source.statements;
+    assert.isDefined(statement);
+    assert(syntaxApi.isExpressionStatement(statement));
+
+    const mock = mapNodeToModuleMock({ syntaxApi, node: statement.expression });
+
+    expect(mock).toBeUndefined();
   });
 });

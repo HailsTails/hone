@@ -6,36 +6,37 @@ import { clauseIdOf } from "../../rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../rule-set/discipline-id-of.ts";
 import { mapSelectionToVersionTwo, mapSelectionToConfinedPackages } from "./selection-mapping.ts";
 
+const IMPORT_BOUNDARIES = {
+  ruleSet: TOOL_RULE_SET,
+  discipline: disciplineIdOf("CD-19"),
+  clause: clauseIdOf("import-boundaries"),
+};
+
+const IMPORT_OR_REQUIRE: Check = {
+  name: "import-or-require",
+  symptom: { ruleSet: TOOL_RULE_SET, name: "outside-import-past-a-boundary" },
+  page: "outside-import-past-a-boundary/import-or-require.md",
+  engines: [{ name: "walker" }],
+  forms: [],
+  findingSpecifics: [],
+};
+
 describe("mapSelectionToVersionTwo", () => {
   it("maps a version 1 selection to its version 2 settings", () => {
-    const importBoundaries = {
-      ruleSet: TOOL_RULE_SET,
-      discipline: disciplineIdOf("CD-19"),
-      clause: clauseIdOf("import-boundaries"),
-    };
-    const importOrRequire: Check = {
-      name: "import-or-require",
-      symptom: { ruleSet: TOOL_RULE_SET, name: "outside-import-past-a-boundary" },
-      page: "outside-import-past-a-boundary/import-or-require.md",
-      engines: [{ name: "walker" }],
-      forms: [],
-      findingSpecifics: [],
-    };
-
     const mapped = mapSelectionToVersionTwo({
       selection: {
         version: 1,
         ruleSets: [],
-        clauses: [[importBoundaries, { state: "run", mechanism: "walker" }]],
+        clauses: [[IMPORT_BOUNDARIES, { state: "run", mechanism: "walker" }]],
         exclude: [],
         eslintConfigRoots: [],
         fileExceptionWhyChains: "required",
         reportOutput: "full",
         assessment: { forfeiture: "this-run" },
-        clauseSettings: [[importBoundaries, { confinedPackages: ["uuid"] }]],
+        clauseSettings: [[IMPORT_BOUNDARIES, { confinedPackages: ["uuid"] }]],
         checkEditions: "pinned",
       },
-      clauseChecks: new Map([["CD-19#import-boundaries", [importOrRequire]]]),
+      clauseChecks: new Map([["CD-19#import-boundaries", [IMPORT_OR_REQUIRE]]]),
     });
 
     expect(mapped).toEqual({

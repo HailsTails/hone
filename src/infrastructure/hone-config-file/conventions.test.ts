@@ -128,9 +128,7 @@ describe("conventionsOf", () => {
     });
   });
 
-  type RefusalRow = { readonly name: string; readonly document: unknown; readonly refusal: string };
-
-  it.each<RefusalRow>([
+  it.each([
     {
       name: "a generated entry with no outside party",
       document: { generated: [{ files: ["src/generated/**"], outsideParty: "" }], layers: {} },

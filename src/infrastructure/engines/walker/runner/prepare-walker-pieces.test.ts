@@ -22,12 +22,6 @@ const loadedParsePort = await loadParsePort({
     installForm: "source",
   }),
 });
-assert(loadedParsePort.outcome === "ok", "the typescript line loads from the development install");
-assert(
-  /^6\./.test(loadedParsePort.value.syntaxApi.version),
-  `the typescript line runs TypeScript ${loadedParsePort.value.syntaxApi.version}`,
-);
-const SYNTAX_API = loadedParsePort.value.syntaxApi;
 
 const REPOSITORY: WalkerRepository = {
   files: [ALPHA, BETA],
@@ -81,7 +75,17 @@ const preparedCheck = (): PreparedWalkerCheck => ({
 });
 
 describe("prepareWalkerPieces", () => {
-  it("loads and prepares each distinct module once with its ordered bindings and returns every prepared piece in first-module encounter order", async () => {
+  it("loads the typescript line from the development install", () => {
+    assert(
+      loadedParsePort.outcome === "ok",
+      "the typescript line loads from the development install",
+    );
+
+    expect(loadedParsePort.value.syntaxApi.version).toMatch(/^6\./);
+  });
+
+  it("returns every prepared piece in first-module encounter order", async () => {
+    assert(loadedParsePort.outcome === "ok");
     const firstCheck = preparedCheck();
     const secondCheck = preparedCheck();
     const firstPreparation = vi.fn<WalkerPiece["prepare"]>().mockReturnValue({
@@ -110,7 +114,7 @@ describe("prepareWalkerPieces", () => {
         { modulePath: FIRST_MODULE, binding: THIRD_CLAUSE },
       ],
       repository: REPOSITORY,
-      syntaxApi: SYNTAX_API,
+      syntaxApi: loadedParsePort.value.syntaxApi,
       modules: { load },
     });
 
@@ -135,15 +139,89 @@ describe("prepareWalkerPieces", () => {
         },
       ],
     });
+  });
+
+  it("loads each distinct module once", async () => {
+    assert(loadedParsePort.outcome === "ok");
+    const firstCheck = preparedCheck();
+    const secondCheck = preparedCheck();
+    const firstPreparation = vi.fn<WalkerPiece["prepare"]>().mockReturnValue({
+      outcome: "ok",
+      value: firstCheck,
+    });
+    const secondPreparation = vi.fn<WalkerPiece["prepare"]>().mockReturnValue({
+      outcome: "ok",
+      value: secondCheck,
+    });
+    const load = vi
+      .fn<ModuleLoaderPort["load"]>()
+      .mockResolvedValueOnce({
+        outcome: "ok",
+        value: { check: { prepare: firstPreparation } },
+      })
+      .mockResolvedValueOnce({
+        outcome: "ok",
+        value: { check: { prepare: secondPreparation } },
+      });
+
+    const preparation = await prepareWalkerPieces({
+      selected: [
+        { modulePath: FIRST_MODULE, binding: FIRST_CLAUSE },
+        { modulePath: SECOND_MODULE, binding: SECOND_CLAUSE },
+        { modulePath: FIRST_MODULE, binding: THIRD_CLAUSE },
+      ],
+      repository: REPOSITORY,
+      syntaxApi: loadedParsePort.value.syntaxApi,
+      modules: { load },
+    });
+
+    expect(preparation.outcome).toBe("ok");
     expect(load).toHaveBeenCalledTimes(2);
     expect(load).toHaveBeenCalledWith({ path: FIRST_MODULE });
     expect(load).toHaveBeenCalledWith({ path: SECOND_MODULE });
+  });
+
+  it("prepares each distinct module once with its ordered bindings", async () => {
+    assert(loadedParsePort.outcome === "ok");
+    const firstCheck = preparedCheck();
+    const secondCheck = preparedCheck();
+    const firstPreparation = vi.fn<WalkerPiece["prepare"]>().mockReturnValue({
+      outcome: "ok",
+      value: firstCheck,
+    });
+    const secondPreparation = vi.fn<WalkerPiece["prepare"]>().mockReturnValue({
+      outcome: "ok",
+      value: secondCheck,
+    });
+    const load = vi
+      .fn<ModuleLoaderPort["load"]>()
+      .mockResolvedValueOnce({
+        outcome: "ok",
+        value: { check: { prepare: firstPreparation } },
+      })
+      .mockResolvedValueOnce({
+        outcome: "ok",
+        value: { check: { prepare: secondPreparation } },
+      });
+
+    const preparation = await prepareWalkerPieces({
+      selected: [
+        { modulePath: FIRST_MODULE, binding: FIRST_CLAUSE },
+        { modulePath: SECOND_MODULE, binding: SECOND_CLAUSE },
+        { modulePath: FIRST_MODULE, binding: THIRD_CLAUSE },
+      ],
+      repository: REPOSITORY,
+      syntaxApi: loadedParsePort.value.syntaxApi,
+      modules: { load },
+    });
+
+    expect(preparation.outcome).toBe("ok");
     expect(firstPreparation.mock.calls).toEqual([
       [
         {
           bindings: [FIRST_CLAUSE, THIRD_CLAUSE],
           repository: REPOSITORY,
-          syntaxApi: SYNTAX_API,
+          syntaxApi: loadedParsePort.value.syntaxApi,
         },
       ],
     ]);
@@ -152,13 +230,14 @@ describe("prepareWalkerPieces", () => {
         {
           bindings: [SECOND_CLAUSE],
           repository: REPOSITORY,
-          syntaxApi: SYNTAX_API,
+          syntaxApi: loadedParsePort.value.syntaxApi,
         },
       ],
     ]);
   });
 
   it("reports an unloadable module as piece-invalid with its piece root and loader detail", async () => {
+    assert(loadedParsePort.outcome === "ok");
     const load = vi.fn<ModuleLoaderPort["load"]>().mockResolvedValue({
       outcome: "failed",
       error: {
@@ -171,7 +250,7 @@ describe("prepareWalkerPieces", () => {
     const preparation = await prepareWalkerPieces({
       selected: [{ modulePath: FIRST_MODULE, binding: FIRST_CLAUSE }],
       repository: REPOSITORY,
-      syntaxApi: SYNTAX_API,
+      syntaxApi: loadedParsePort.value.syntaxApi,
       modules: { load },
     });
 
@@ -192,6 +271,7 @@ describe("prepareWalkerPieces", () => {
       namespace: { check: { prepare: "prepare" } },
     },
   ])("reports a module with $name as piece-invalid", async ({ namespace }) => {
+    assert(loadedParsePort.outcome === "ok");
     const load = vi.fn<ModuleLoaderPort["load"]>().mockResolvedValue({
       outcome: "ok",
       value: namespace,
@@ -200,7 +280,7 @@ describe("prepareWalkerPieces", () => {
     const preparation = await prepareWalkerPieces({
       selected: [{ modulePath: FIRST_MODULE, binding: FIRST_CLAUSE }],
       repository: REPOSITORY,
-      syntaxApi: SYNTAX_API,
+      syntaxApi: loadedParsePort.value.syntaxApi,
       modules: { load },
     });
 
@@ -215,6 +295,7 @@ describe("prepareWalkerPieces", () => {
   });
 
   it("propagates a failed preparation Result without replacing its affected-input failure", async () => {
+    assert(loadedParsePort.outcome === "ok");
     const failedPreparation: Result<PreparedWalkerCheck, PieceFailure> = {
       outcome: "failed",
       error: {
@@ -232,7 +313,7 @@ describe("prepareWalkerPieces", () => {
     const preparation = await prepareWalkerPieces({
       selected: [{ modulePath: FIRST_MODULE, binding: FIRST_CLAUSE }],
       repository: REPOSITORY,
-      syntaxApi: SYNTAX_API,
+      syntaxApi: loadedParsePort.value.syntaxApi,
       modules: { load },
     });
 
@@ -247,6 +328,7 @@ describe("prepareWalkerPieces", () => {
   });
 
   it("refuses a malformed prepared check returned by an otherwise callable piece", async () => {
+    assert(loadedParsePort.outcome === "ok");
     const load = vi.fn<ModuleLoaderPort["load"]>().mockResolvedValue({
       outcome: "ok",
       value: {
@@ -262,7 +344,7 @@ describe("prepareWalkerPieces", () => {
     const preparation = await prepareWalkerPieces({
       selected: [{ modulePath: FIRST_MODULE, binding: FIRST_CLAUSE }],
       repository: REPOSITORY,
-      syntaxApi: SYNTAX_API,
+      syntaxApi: loadedParsePort.value.syntaxApi,
       modules: { load },
     });
 
@@ -273,6 +355,7 @@ describe("prepareWalkerPieces", () => {
   });
 
   it("attributes a thrown piece preparation to that piece", async () => {
+    assert(loadedParsePort.outcome === "ok");
     const load = vi.fn<ModuleLoaderPort["load"]>().mockResolvedValue({
       outcome: "ok",
       value: { check: { prepare: () => assert.fail("preparation failed") } },
@@ -281,7 +364,7 @@ describe("prepareWalkerPieces", () => {
     const preparation = await prepareWalkerPieces({
       selected: [{ modulePath: FIRST_MODULE, binding: FIRST_CLAUSE }],
       repository: REPOSITORY,
-      syntaxApi: SYNTAX_API,
+      syntaxApi: loadedParsePort.value.syntaxApi,
       modules: { load },
     });
 

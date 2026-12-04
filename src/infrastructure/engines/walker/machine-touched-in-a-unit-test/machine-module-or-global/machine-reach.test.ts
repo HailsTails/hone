@@ -17,11 +17,10 @@ const parsed = await loadParsePort({
     installForm: "source",
   }),
 });
-assert(parsed.outcome === "ok");
-const { syntaxApi } = parsed.value;
 
 describe("machine reach in a unit test", () => {
   it("reports an outside package the settings add to the machine, and its subpaths", () => {
+    assert(parsed.outcome === "ok");
     const file = repoPathSchema.parse("src/store.test.ts");
     const binding: CheckBinding = {
       address: "machine-touched-in-a-unit-test#machine-module-or-global",
@@ -43,7 +42,7 @@ describe("machine reach in a unit test", () => {
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
       },
-      syntaxApi,
+      syntaxApi: parsed.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
 
@@ -85,6 +84,7 @@ describe("machine reach in a unit test", () => {
   });
 
   it("skips a test named by a declared integration suffix", () => {
+    assert(parsed.outcome === "ok");
     const file = repoPathSchema.parse("src/store.slow.test.ts");
     const binding: CheckBinding = {
       address: "machine-touched-in-a-unit-test#machine-module-or-global",
@@ -104,7 +104,7 @@ describe("machine reach in a unit test", () => {
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["slow"] },
       },
-      syntaxApi,
+      syntaxApi: parsed.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
 
@@ -117,6 +117,7 @@ describe("machine reach in a unit test", () => {
   });
 
   it("refuses to prepare with a malformed machine package list, naming the check", () => {
+    assert(parsed.outcome === "ok");
     const binding: CheckBinding = {
       address: "machine-touched-in-a-unit-test#machine-module-or-global",
       ruleSet: "hone",
@@ -136,7 +137,7 @@ describe("machine reach in a unit test", () => {
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
       },
-      syntaxApi,
+      syntaxApi: parsed.value.syntaxApi,
     });
 
     expect(prepared).toEqual({

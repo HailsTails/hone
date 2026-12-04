@@ -46,35 +46,29 @@ type MachineSite =
   | { readonly kind: "global"; readonly node: SyntaxNode };
 type MachineCheck = { readonly binding: CheckBinding; readonly packages: readonly string[] };
 
-const isTypeOnlyImport = (request: {
+const mapImportToLoadKind = (request: {
   readonly syntaxApi: SyntaxApi;
   readonly node: SyntaxNode;
-}): boolean => {
+}): "type-only" | "loaded" => {
   const { syntaxApi, node } = request;
-  if (!syntaxApi.isImportDeclaration(node)) return false;
+  if (!syntaxApi.isImportDeclaration(node)) return "loaded";
   const clause = node.importClause;
-  if (clause === undefined) return false;
-  if (clause.isTypeOnly) return true;
+  if (clause === undefined) return "loaded";
+  if (clause.isTypeOnly) return "type-only";
   const named = clause.namedBindings;
-  return (
-    clause.name === undefined &&
+  return clause.name === undefined &&
     named !== undefined &&
     syntaxApi.isNamedImports(named) &&
     named.elements.length > 0 &&
     named.elements.every((element) => element.isTypeOnly)
-  );
+    ? "type-only"
+    : "loaded";
 };
-
-const isModuleMockArgument = (request: {
-  readonly syntaxApi: SyntaxApi;
-  readonly node: SyntaxNode;
-}): boolean =>
-  mapNodeToModuleMock({ syntaxApi: request.syntaxApi, node: request.node.parent }) !== undefined;
 
 const mapNodeToLoadedSpecifier = (request: SiteRequest): SyntaxNode | undefined => {
   const { syntaxApi, node, readDeclarations } = request;
   if (syntaxApi.isImportDeclaration(node))
-    return isTypeOnlyImport(request) ? undefined : node.moduleSpecifier;
+    return mapImportToLoadKind(request) === "type-only" ? undefined : node.moduleSpecifier;
   if (syntaxApi.isImportEqualsDeclaration(node))
     return !node.isTypeOnly && syntaxApi.isExternalModuleReference(node.moduleReference)
       ? node.moduleReference.expression
@@ -83,7 +77,7 @@ const mapNodeToLoadedSpecifier = (request: SiteRequest): SyntaxNode | undefined 
   const callee = node.expression;
   const loads =
     (callee.kind === syntaxApi.SyntaxKind.ImportKeyword &&
-      !isModuleMockArgument({ syntaxApi, node })) ||
+      mapNodeToModuleMock({ syntaxApi, node: node.parent }) === undefined) ||
     (syntaxApi.isIdentifier(callee) &&
       callee.text === "require" &&
       readDeclarations(callee).length === 0);
@@ -121,22 +115,13 @@ const mapNodeToMachineSite = (request: SiteRequest): MachineSite | undefined => 
 const mapSpecifierToModuleName = (specifier: string): string =>
   specifier.startsWith(NODE_SCHEME) ? specifier.slice(NODE_SCHEME.length) : specifier;
 
-const isMachineBuiltIn = (specifier: string): boolean => {
-  if (specifier.startsWith(NODE_SCHEME)) {
-    const name = specifier.slice(NODE_SCHEME.length);
-    return MACHINE_BUILT_INS.has(name) || MACHINE_SCHEME_ONLY_BUILT_INS.has(name);
-  }
-  return MACHINE_BUILT_INS.has(specifier);
+const mapSpecifierToBuiltInReach = (specifier: string): "machine" | "elsewhere" => {
+  const reaches = specifier.startsWith(NODE_SCHEME)
+    ? MACHINE_BUILT_INS.has(mapSpecifierToModuleName(specifier)) ||
+      MACHINE_SCHEME_ONLY_BUILT_INS.has(mapSpecifierToModuleName(specifier))
+    : MACHINE_BUILT_INS.has(specifier);
+  return reaches ? "machine" : "elsewhere";
 };
-
-const isMachinePackage = (request: {
-  readonly specifier: string;
-  readonly packages: readonly string[];
-}): boolean =>
-  request.packages.some(
-    (packageName) =>
-      request.specifier === packageName || request.specifier.startsWith(`${packageName}/`),
-  );
 
 const mapSiteToReachingChecks = (request: {
   readonly site: MachineSite;
@@ -146,9 +131,12 @@ const mapSiteToReachingChecks = (request: {
   const { site } = request;
   if (site.kind === "global") return request.checks;
   if (request.mocked.has(mapSpecifierToModuleName(site.specifier))) return [];
-  if (isMachineBuiltIn(site.specifier)) return request.checks;
+  if (mapSpecifierToBuiltInReach(site.specifier) === "machine") return request.checks;
   return request.checks.filter(({ packages }) =>
-    isMachinePackage({ specifier: site.specifier, packages }),
+    packages.some(
+      (packageName) =>
+        site.specifier === packageName || site.specifier.startsWith(`${packageName}/`),
+    ),
   );
 };
 

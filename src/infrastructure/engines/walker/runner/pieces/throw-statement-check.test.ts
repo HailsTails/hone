@@ -14,8 +14,6 @@ const loadedParse = await loadParsePort({
     installForm: "source",
   }),
 });
-assert(loadedParse.outcome === "ok");
-const { syntaxApi } = loadedParse.value;
 
 const BINDING: CheckBinding = {
   address: "throw-or-catch-in-a-test#throw-statement",
@@ -36,6 +34,8 @@ describe("throwStatementCheck", () => {
     { scope: "production", path: "src/orders.spec.mts" },
   ])("skips $path when checking $scope scope", ({ scope, path }) => {
     const file = repoPathSchema.parse(path);
+    assert(loadedParse.outcome === "ok");
+    const { syntaxApi } = loadedParse.value;
     const piece = throwStatementCheck(scope);
     const prepared = piece.prepare({
       bindings: [BINDING],
@@ -69,6 +69,8 @@ describe("throwStatementCheck", () => {
       const file = repoPathSchema.parse(path);
       const source =
         'throw new Error(\r\n  "1234567890123456789012345678901234567890123456789012345678901234567890",\r\n);';
+      assert(loadedParse.outcome === "ok");
+      const { syntaxApi } = loadedParse.value;
       const piece = throwStatementCheck(scope);
       const prepared = piece.prepare({
         bindings: [BINDING],
@@ -85,7 +87,8 @@ describe("throwStatementCheck", () => {
         file,
         readText: () => ({ outcome: "ok", value: source }),
       });
-      assert(selected.outcome === "ok" && selected.value.kind === "syntax");
+      assert(selected.outcome === "ok");
+      assert(selected.value.kind === "syntax");
       const tree = syntaxApi.createSourceFile(file, source, syntaxApi.ScriptTarget.Latest, true);
       const [node] = tree.statements;
       assert(node !== undefined);
@@ -93,7 +96,8 @@ describe("throwStatementCheck", () => {
         sourceFile: tree,
         anchorAt: () => ({ line: 1, column: 0 }),
       });
-      observations.enter?.({ node });
+      assert.isDefined(observations.enter);
+      observations.enter({ node });
       expect(observations.finish()).toEqual([
         {
           check: BINDING.address,
@@ -116,6 +120,8 @@ describe("throwStatementCheck", () => {
     "prepares $path as $kind in $scope scope under the declared test files",
     ({ scope, path, kind }) => {
       const file = repoPathSchema.parse(path);
+      assert(loadedParse.outcome === "ok");
+      const { syntaxApi } = loadedParse.value;
       const prepared = throwStatementCheck(scope).prepare({
         bindings: [BINDING],
         repository: {
