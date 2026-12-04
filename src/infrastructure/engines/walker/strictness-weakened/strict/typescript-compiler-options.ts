@@ -1,6 +1,6 @@
 import type typescript from "typescript";
 
-import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
+import { isRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import type { WalkerDisk } from "../../runner/pieces/walker-piece.ts";
 import type { SyntaxApi } from "../../runner/toolchain/typescript-parse.ts";
 import type {
@@ -243,8 +243,7 @@ const readConfigReferences = (
     const path = request.syntaxApi.resolveProjectReferencePath(reference);
     const shown = shownPath({ root: request.root, path });
     if (request.disk.kindAt({ path }) !== "file") return { kind: "missing", path: shown };
-    const file = repoPathSchema.safeParse(shown);
-    return file.success ? { kind: "repository", file: file.data } : { kind: "outside" };
+    return isRepoPath(shown) ? { kind: "repository", file: shown } : { kind: "outside" };
   });
 };
 
