@@ -4,6 +4,7 @@ import type {
   RecordsEditFailure,
   RecordsEditor,
 } from "../../../application/ports/records/records-editor.ts";
+import { gatheredOutcomes, listedOutcome } from "../../../domain/gathered-outcomes.ts";
 import type {
   RecordPlace,
   RecordsDocument,
@@ -19,6 +20,7 @@ import {
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ReadonlyJsonValue } from "../../../domain/settings/json-values/json-value.ts";
+import { mapZodIssuesToRecordIssues } from "../reading/record-issues.ts";
 import { readEntries } from "../reading/records-entries.ts";
 
 type Edited = Result<readonly RecordsDocument[], RecordsEditFailure>;
@@ -116,12 +118,31 @@ export const documentsWithRepointed = (request: {
 
 const mapEntryToRecounted = (request: {
   readonly entry: ReadonlyJsonValue;
+  readonly file: RepoPath;
+  readonly index: number;
   readonly findings: number | undefined;
-}): ReadonlyJsonValue => {
+}): Result<ReadonlyJsonValue, RecordsEditFailure> => {
+  const { findings } = request;
+  if (findings === undefined) return { outcome: "ok", value: request.entry };
   const fields = entryFieldsSchema.safeParse(request.entry);
-  return request.findings === undefined || !fields.success
-    ? request.entry
-    : { ...fields.data, findings: request.findings };
+  return fields.success
+    ? { outcome: "ok", value: { ...fields.data, findings } }
+    : {
+        outcome: "failed",
+        error: {
+          kind: "records-documents",
+          refusals: [
+            {
+              kind: "document-refused",
+              file: request.file,
+              issues: mapZodIssuesToRecordIssues({ issues: fields.error.issues }).map((issue) => ({
+                ...issue,
+                path: ["records", request.index, ...issue.path],
+              })),
+            },
+          ],
+        },
+      };
 };
 
 export const documentsWithRecounted = (request: {
@@ -142,10 +163,19 @@ export const documentsWithRecounted = (request: {
           .filter(({ place }) => place.file === file)
           .map(({ place, findings }) => [place.index, findings]),
       );
-      const records = held.value.map((entry, index) =>
-        mapEntryToRecounted({ entry, findings: recountedAt.get(index) }),
-      );
-      return { outcome: "ok", value: [...sofar.value, createRecordsDocument({ file, records })] };
+      const records = gatheredOutcomes({
+        outcomes: held.value.map((entry, index) =>
+          listedOutcome({
+            outcome: mapEntryToRecounted({ entry, file, index, findings: recountedAt.get(index) }),
+          }),
+        ),
+      });
+      return records.outcome === "failed"
+        ? records
+        : {
+            outcome: "ok",
+            value: [...sofar.value, createRecordsDocument({ file, records: records.value })],
+          };
     },
     { outcome: "ok", value: [] },
   );

@@ -7,8 +7,11 @@ import type {
 import type { Symptom } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { StaleRecord } from "../../../domain/records/answering/answering.ts";
 import type { DebtOutcome } from "../../../domain/records/debt/debt-effects.ts";
-import type { StatedDebt } from "../../../domain/records/debt/recounted-debt.ts";
-import type { Debt, SymptomReach } from "../../../domain/records/hone-records/hone-record.ts";
+import type {
+  Debt,
+  StatedDebt,
+  SymptomReach,
+} from "../../../domain/records/hone-records/hone-record.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import { ruleSetNameOf } from "../../../domain/rule-set/rule-set-name-of.ts";
 import {

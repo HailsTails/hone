@@ -8,6 +8,7 @@ import type { EngineId } from "../../rule-set/identifier-types.ts";
 import { ownedNameText } from "../../rule-set/rule-set-identity.ts";
 import type { UnprojectedFolderReport } from "../../runner/mechanism-run.ts";
 import { findingSitesOf, type RaisedFinding } from "../answering/answering.ts";
+import { type FindingCounts, mapPlacesToFindingCount } from "../answering/finding-counts.ts";
 import type { Site } from "../answering/record-reach.ts";
 import { codePointOrder } from "../code-point-order.ts";
 import type { UnrecordableSite } from "./unrecordable-site.ts";
@@ -66,10 +67,23 @@ export const inSiteOrder = <Placed extends SitePlace>(request: {
   );
 };
 
+const mapSiteToFindingCount = (request: {
+  readonly site: Site;
+  readonly counts: FindingCounts;
+}): number => {
+  const { site } = request;
+  return site.check.found === "check"
+    ? mapPlacesToFindingCount({
+        counts: request.counts,
+        places: [{ check: checkAddressOf({ check: site.check.check }), file: site.file }],
+      })
+    : 0;
+};
+
 export const debtSiteOf = (request: {
   readonly site: Site;
   readonly origin: DebtOrigin;
-  readonly findings: number;
+  readonly counts: FindingCounts;
   readonly run: NamedGovernedRun;
 }): DebtSite => {
   const { site, run } = request;
@@ -81,7 +95,7 @@ export const debtSiteOf = (request: {
     address: addressOf(request),
     file: site.file,
     origin: request.origin,
-    findings: request.findings,
+    findings: mapSiteToFindingCount(request),
     ...(outside === undefined ? {} : { unprojected: { ...outside, mechanism: run.mechanism } }),
   };
 };
@@ -99,6 +113,7 @@ const classifyFinding = (request: {
   readonly engines: CheckEngines;
   readonly finding: CheckFinding;
   readonly runs: readonly NamedGovernedRun[];
+  readonly counts: FindingCounts;
 }): FindingDebtSites => {
   const { finding, runs } = request;
   const sites = sitesOfFinding(request);
@@ -111,7 +126,9 @@ const classifyFinding = (request: {
     return { recordable: [], unrecordable: [{ ...place, because: { kind: "no-run" } }] };
   }
   return {
-    recordable: sites.map((site) => debtSiteOf({ site, origin: "finding", findings: 1, run })),
+    recordable: sites.map((site) =>
+      debtSiteOf({ site, origin: "finding", counts: request.counts, run }),
+    ),
     unrecordable: [],
   };
 };
@@ -120,17 +137,11 @@ export const debtSitesOf = (request: {
   readonly engines: CheckEngines;
   readonly findings: readonly CheckFinding[];
   readonly runs: readonly NamedGovernedRun[];
+  readonly counts: FindingCounts;
 }): FindingDebtSites => {
   const classified = request.findings.map((finding) => classifyFinding({ ...request, finding }));
-  const recordable = classified.flatMap((entry) => entry.recordable);
-  const bySite = Map.groupBy(recordable, (site) => siteKey({ site }));
   return {
-    recordable: inSiteOrder({
-      sites: recordable.map((site) => ({
-        ...site,
-        findings: bySite.get(siteKey({ site }))?.length ?? 0,
-      })),
-    }),
+    recordable: inSiteOrder({ sites: classified.flatMap((entry) => entry.recordable) }),
     unrecordable: inSiteOrder({ sites: classified.flatMap(({ unrecordable }) => unrecordable) }),
   };
 };

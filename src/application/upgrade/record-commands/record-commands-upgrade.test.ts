@@ -1,6 +1,7 @@
 import { describe, expect, it, type Mock, vi } from "vitest";
 
-import type { StaleRecord } from "../../../domain/records/answering/answering.ts";
+import type { UnansweringRecord } from "../../../domain/records/answering/answering.ts";
+import type { RecountedDebt } from "../../../domain/records/debt/recounted-debt.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
@@ -24,9 +25,10 @@ const commandsWith = (overrides: Partial<RecordCommands>): RecordCommands => ({
   removeCarried: vi
     .fn<RecordCommands["removeCarried"]>()
     .mockResolvedValue({ outcome: "ok", value: { changes: EMPTY_CHANGES, done: [] } }),
-  recordDebt: vi
-    .fn<RecordCommands["recordDebt"]>()
-    .mockResolvedValue({ outcome: "ok", value: { changes: EMPTY_CHANGES, done: [] } }),
+  recordDebt: vi.fn<RecordCommands["recordDebt"]>().mockResolvedValue({
+    outcome: "ok",
+    value: { changes: EMPTY_CHANGES, done: { outcomes: [], recounted: [] } },
+  }),
   pruneDebt: vi.fn<RecordCommands["pruneDebt"]>().mockResolvedValue({
     outcome: "ok",
     value: {
@@ -168,7 +170,7 @@ describe("runRecordCommands", () => {
         outcome: "ok",
         value: {
           changes: { write: [{ file: debtFile, text: "the debt" }], remove: [] },
-          done: [recorded],
+          done: { outcomes: [recorded], recounted: [] },
         },
       }),
     });
@@ -204,6 +206,7 @@ describe("runRecordCommands", () => {
             recordedDebt: [recorded],
             prunedDebt: [],
             prunedRecords: [],
+            recountedDebt: [],
             projected: [],
           },
         },
@@ -214,7 +217,7 @@ describe("runRecordCommands", () => {
 
   it("keeps each stale record prune-debt removed that is not debt", async () => {
     const symptom = { ruleSet: TOOL_RULE_SET, name: "loop-keyword" };
-    const staleLocation: StaleRecord = {
+    const staleLocation: UnansweringRecord = {
       placed: {
         place: {
           file: repoPathOf("hone-records/authorised-locations/loop-keyword.json"),
@@ -270,6 +273,72 @@ describe("runRecordCommands", () => {
           recordedDebt: [],
           prunedDebt: [],
           prunedRecords: [staleLocation],
+          recountedDebt: [],
+          projected: [],
+        },
+      },
+    });
+  });
+
+  it("keeps the counts both debt commands lowered, in command order", async () => {
+    const debtFile = repoPathOf("hone-records/debt/loop-keyword.json");
+    const loopKeyword = { ruleSet: TOOL_RULE_SET, name: "loop-keyword" };
+    const loweredByRecording: RecountedDebt = {
+      place: { file: debtFile, index: 0 },
+      debt: {
+        kind: "debt",
+        symptom: loopKeyword,
+        reach: { reaches: "one-check", check: { name: "loops", symptom: loopKeyword } },
+        file: repoPathOf("src/a.ts"),
+        findings: 3,
+        holding: { held: "stated" },
+      },
+      findings: 2,
+    };
+    const loweredByPruning: RecountedDebt = {
+      ...loweredByRecording,
+      place: { file: debtFile, index: 1 },
+      findings: 0,
+    };
+    const commands = commandsWith({
+      recordDebt: vi.fn<RecordCommands["recordDebt"]>().mockResolvedValue({
+        outcome: "ok",
+        value: { changes: EMPTY_CHANGES, done: { outcomes: [], recounted: [loweredByRecording] } },
+      }),
+      pruneDebt: vi.fn<RecordCommands["pruneDebt"]>().mockResolvedValue({
+        outcome: "ok",
+        value: {
+          changes: EMPTY_CHANGES,
+          done: {
+            debts: { removed: [], recounted: [loweredByPruning] },
+            records: [],
+            excludes: [],
+          },
+        },
+      }),
+    });
+    const settings = repoPathOf("hone.config.json");
+
+    const ran = await runRecordCommands({
+      queries: queryWith({}),
+      effects: { apply: vi.fn<ProofEffects["apply"]>(), undo: vi.fn<ProofEffects["undo"]>() },
+      commands,
+      repoRoot: absoluteRootOf("/repo"),
+      writes: [],
+      written: [settings],
+    });
+
+    expect(ran).toEqual({
+      outcome: "ok",
+      value: {
+        writes: [],
+        written: [settings],
+        commandsDone: {
+          removedCarried: [],
+          recordedDebt: [],
+          prunedDebt: [],
+          prunedRecords: [],
+          recountedDebt: [loweredByRecording, loweredByPruning],
           projected: [],
         },
       },

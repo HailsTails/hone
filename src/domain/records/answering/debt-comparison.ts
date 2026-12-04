@@ -14,6 +14,7 @@ import {
   mapDebtToCountedPlace,
   mapTotalToStanding,
 } from "./check-totals.ts";
+import { type FindingCounts, mapPairToKey, mapPlacesToFindingCount } from "./finding-counts.ts";
 
 type ComparisonScope =
   | "base-unavailable"
@@ -72,7 +73,7 @@ type Comparing = DebtComparisonEvidence &
   Pick<RecordsReading, "records"> & {
     readonly touched: TouchedSet;
     readonly findings: readonly CheckMeasurement[];
-    readonly debtFindings: readonly CheckMeasurement[];
+    readonly answered: FindingCounts;
     readonly totals: readonly CheckTotal[];
   };
 
@@ -80,7 +81,7 @@ type PairCoverage = "suppressed" | "unmeasured" | "inapplicable" | "measured";
 
 type PairReading = {
   readonly counted: ReadonlyMap<string, CountedPlace>;
-  readonly answered: ReadonlyMap<string, number>;
+  readonly answered: FindingCounts;
   readonly measured: ReadonlySet<string>;
   readonly inapplicable: ReadonlySet<string>;
   readonly found: ReadonlySet<string>;
@@ -89,8 +90,6 @@ type PairReading = {
   readonly changed: ReadonlySet<RepoPath>;
   readonly renamed: RenamedPaths;
 };
-
-const mapPairToKey = ({ check, file }: CheckMeasurement): string => `${check}:${file}`;
 
 const mapPairToCoverage = (request: {
   readonly pair: CheckMeasurement;
@@ -134,7 +133,6 @@ const compareHeadCount = (request: {
 }): readonly DebtComparisonIssue[] => {
   const { place, reading } = request;
   const pair = { check: place.check, file: place.file };
-  const address = mapPairToKey(pair);
   const landing = reading.counted.get(
     mapPairToKey({
       check: place.check,
@@ -146,8 +144,11 @@ const compareHeadCount = (request: {
   if (coverage === "suppressed" || coverage === "unmeasured") {
     return reading.changed.has(pair.file) ? [] : [{ ...pair, kind: coverage }];
   }
-  const answered = reading.answered.get(address) ?? 0;
-  return place.findings === answered
+  const answered = mapPlacesToFindingCount({ counts: reading.answered, places: [pair] });
+  const withinLanding =
+    landing?.findings === undefined ||
+    (place.findings !== undefined && place.findings <= landing.findings);
+  return place.findings === answered && withinLanding
     ? []
     : [{ ...pair, kind: "head-record-changed", recorded: place.findings, answered }];
 };
@@ -176,12 +177,7 @@ const createPairReading = (
   request: MeasuredComparing & { readonly counted: PairReading["counted"] },
 ): PairReading => ({
   counted: request.counted,
-  answered: new Map(
-    [...Map.groupBy(request.debtFindings, mapPairToKey)].map(([address, found]) => [
-      address,
-      found.length,
-    ]),
-  ),
+  answered: request.answered,
   measured: new Set(request.measured.map(mapPairToKey)),
   inapplicable: new Set(request.coverage.inapplicable.map(mapPairToKey)),
   found: new Set(request.findings.map(mapPairToKey)),

@@ -241,6 +241,7 @@ const EMPTY_PROOF: ProofCarriedOver = {
     recordedDebt: [],
     prunedDebt: [],
     prunedRecords: [],
+    recountedDebt: [],
     projected: [],
   },
 };

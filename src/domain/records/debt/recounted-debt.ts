@@ -1,8 +1,7 @@
+import type { RunReport } from "../../report/run-report.ts";
 import type { TouchedSet } from "../../repository/touched-set.ts";
-import type { AnsweredFinding, HeldException } from "../answering/answering.ts";
-import type { Debt, PlacedRecord, RecordPlace, Stated } from "../hone-records/hone-record.ts";
-
-export type StatedDebt = Debt & { readonly holding: Stated };
+import type { DebtCount } from "../answering/debt-counts.ts";
+import type { RecordPlace, StatedDebt } from "../hone-records/hone-record.ts";
 
 export type RecountedDebt = {
   readonly place: RecordPlace;
@@ -10,56 +9,36 @@ export type RecountedDebt = {
   readonly findings: number;
 };
 
-type CreditedDebt = { readonly place: RecordPlace; readonly debt: StatedDebt };
-
-const mapPlaceToKey = (place: RecordPlace): string => `${place.file}\n${place.index}`;
-
-const mapPlacedToCreditedDebt = ({ place, record }: PlacedRecord): readonly CreditedDebt[] => {
-  if (record.kind !== "debt") return [];
-  const { holding } = record;
-  return holding.held === "stated" ? [{ place, debt: { ...record, holding } }] : [];
-};
-
 const mapDebtToTouch = (request: {
   readonly touched: TouchedSet;
-  readonly debt: Debt;
+  readonly debt: StatedDebt;
 }): "touched" | "untouched" | "unmeasured" => {
   const { touched } = request;
   if (touched.measured === "no" || touched.measured === "elsewhere") return "unmeasured";
   return touched.paths.has(request.debt.file) ? "touched" : "untouched";
 };
 
-const createRecount = (request: {
-  readonly credited: CreditedDebt;
-  readonly findings: number;
+const mapCountToFill = (request: {
+  readonly count: DebtCount;
   readonly touched: TouchedSet;
 }): readonly RecountedDebt[] => {
-  const { credited, findings } = request;
-  const recorded = credited.debt.findings;
-  if (recorded === undefined) {
-    return mapDebtToTouch({ touched: request.touched, debt: credited.debt }) === "untouched"
-      ? [{ ...credited, findings }]
-      : [];
-  }
-  return findings < recorded ? [{ ...credited, findings }] : [];
+  const { place, debt, answered } = request.count;
+  return debt.findings === undefined &&
+    mapDebtToTouch({ touched: request.touched, debt }) === "untouched"
+    ? [{ place, debt, findings: answered }]
+    : [];
 };
 
 export const createRecountedDebt = (request: {
-  readonly answered: readonly AnsweredFinding[];
-  readonly held: readonly HeldException[];
+  readonly report: Pick<RunReport, "stale" | "debtCounts">;
   readonly touched: TouchedSet;
-}): readonly RecountedDebt[] => {
-  const answering = request.answered.flatMap(({ by }) => by.flatMap(mapPlacedToCreditedDebt));
-  const holding = request.held.flatMap(({ by }) => by.flatMap(mapPlacedToCreditedDebt));
-  const counted = Map.groupBy(answering, ({ place }) => mapPlaceToKey(place));
-  const credited = new Map(
-    [...answering, ...holding].map((entry) => [mapPlaceToKey(entry.place), entry]),
-  );
-  return [...credited.entries()].flatMap(([key, entry]) =>
-    createRecount({
-      credited: entry,
-      findings: counted.get(key)?.length ?? 0,
-      touched: request.touched,
-    }),
-  );
-};
+}): readonly RecountedDebt[] => [
+  ...request.report.stale.flatMap((stale): readonly RecountedDebt[] =>
+    stale.kind === "record" && stale.record.reason === "over-counted"
+      ? [{ place: stale.record.place, debt: stale.record.debt, findings: stale.record.answered }]
+      : [],
+  ),
+  ...request.report.debtCounts.flatMap((count) =>
+    mapCountToFill({ count, touched: request.touched }),
+  ),
+];

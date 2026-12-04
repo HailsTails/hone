@@ -169,6 +169,8 @@ const reportAfterAnswering = (
     unjudged: answering.unjudged,
     forfeited: answering.forfeited,
     unrecorded: answering.unrecorded,
+    debtCounts: answering.debtCounts,
+    debtFindingCounts: answering.debtFindingCounts,
     misnamed: runs.flatMap((run) => run.misnamedRuleIds),
     paid: answering.paid,
     refused: records.refused,

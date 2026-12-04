@@ -1,4 +1,6 @@
 import { failureDetailOf } from "../../../domain/failure-detail.ts";
+import type { PruneOutcome } from "../../../domain/records/debt/prune-outcome.ts";
+import type { RecordedDebtEffects } from "../../../domain/records/debt/recorded-debt-effects.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
@@ -51,12 +53,12 @@ type CommandRan =
   | {
       readonly command: "record-debt";
       readonly changes: RecordCommandChanges;
-      readonly done: RecordCommandsDone["recordedDebt"];
+      readonly done: RecordedDebtEffects;
     }
   | {
       readonly command: "prune-debt";
       readonly changes: RecordCommandChanges;
-      readonly done: Pick<RecordCommandsDone, "prunedDebt" | "prunedRecords">;
+      readonly done: PruneOutcome;
     };
 
 const NOTHING_APPLIED: EffectsApplied = { outcome: "all-applied", settled: [] };
@@ -66,6 +68,7 @@ const NO_COMMANDS_DONE: RecordCommandsDone = {
   recordedDebt: [],
   prunedDebt: [],
   prunedRecords: [],
+  recountedDebt: [],
   projected: [],
 };
 
@@ -97,17 +100,7 @@ const COMMAND_RUNS: { readonly [Command in RecordCommandName]: CommandRun } = {
     const ran = await commands.pruneDebt({ written });
     return ran.outcome === "failed"
       ? ran
-      : {
-          outcome: "ok",
-          value: {
-            command: "prune-debt",
-            changes: ran.value.changes,
-            done: {
-              prunedDebt: ran.value.done.debts.removed,
-              prunedRecords: ran.value.done.records,
-            },
-          },
-        };
+      : { outcome: "ok", value: { command: "prune-debt", ...ran.value } };
   },
 };
 
@@ -149,12 +142,17 @@ const mapCommandRanToDone = (request: {
     case "remove-carried":
       return { ...commandsDone, removedCarried: [...commandsDone.removedCarried, ...ran.done] };
     case "record-debt":
-      return { ...commandsDone, recordedDebt: [...commandsDone.recordedDebt, ...ran.done] };
+      return {
+        ...commandsDone,
+        recordedDebt: [...commandsDone.recordedDebt, ...ran.done.outcomes],
+        recountedDebt: [...commandsDone.recountedDebt, ...ran.done.recounted],
+      };
     case "prune-debt":
       return {
         ...commandsDone,
-        prunedDebt: [...commandsDone.prunedDebt, ...ran.done.prunedDebt],
-        prunedRecords: [...commandsDone.prunedRecords, ...ran.done.prunedRecords],
+        prunedDebt: [...commandsDone.prunedDebt, ...ran.done.debts.removed],
+        prunedRecords: [...commandsDone.prunedRecords, ...ran.done.records],
+        recountedDebt: [...commandsDone.recountedDebt, ...ran.done.debts.recounted],
       };
   }
 };

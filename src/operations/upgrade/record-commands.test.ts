@@ -288,7 +288,7 @@ describe("createRecordCommands", () => {
     });
   });
 
-  it("gives the records edit prune-debt makes as files to write, without writing them", async () => {
+  it("gives the records edit prune-debt makes as files to write, without writing them, with both the debt it removed and the counts it lowered", async () => {
     const recordsFile = repoPathOf("hone-records/debt/loop-keyword.json");
     const debt: PlacedRecord = {
       place: { file: recordsFile, index: 0 },

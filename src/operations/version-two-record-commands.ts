@@ -28,6 +28,7 @@ import { removeExcludeEntries } from "../application/settings/remove-exclude-ent
 import type { SymptomCatalogue } from "../domain/language-layer/symptom-catalogue.ts";
 import type { DebtOutcome } from "../domain/records/debt/debt-effects.ts";
 import type { PruneOutcome } from "../domain/records/debt/prune-outcome.ts";
+import type { RecountedDebt } from "../domain/records/debt/recounted-debt.ts";
 import type { RecordRepointing } from "../domain/records/hone-records/records-edit.ts";
 import { type RunLoadFailure, createRunLoadFailure } from "../domain/report/run-load-failure.ts";
 import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
@@ -40,6 +41,7 @@ export type RecordsSourceFor = (request: { readonly catalogue: SymptomCatalogue 
 export type RecordedDebt = {
   readonly outcomes: readonly DebtOutcome[];
   readonly moved: readonly RecordRepointing[];
+  readonly recounted: readonly RecountedDebt[];
 };
 
 export type VersionTwoRecordInput = {
@@ -126,8 +128,7 @@ export const versionTwoRecordDebtOf = async (
         recordsEditor: request.recordsEditor,
       },
       run: {
-        findings: report.findings,
-        unrecorded: report.unrecorded,
+        report,
         runs,
         touched,
         changed,
@@ -139,7 +140,7 @@ export const versionTwoRecordDebtOf = async (
   });
   return recorded.outcome === "failed"
     ? recorded
-    : { outcome: "ok", value: { outcomes: recorded.value, moved } };
+    : { outcome: "ok", value: { ...recorded.value, moved } };
 };
 
 export const versionTwoPruneDebtOf = async (

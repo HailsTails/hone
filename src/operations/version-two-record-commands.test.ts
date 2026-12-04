@@ -367,12 +367,15 @@ const inputAnsweringAcrossARename = (): VersionTwoRecordInput => {
         .fn<RecordsEditor["documentsWithRepointed"]>()
         .mockReturnValue({ outcome: "ok", value: HELD_DOCUMENTS }),
       documentsWithAdded: vi.fn().mockReturnValue({ outcome: "ok", value: [] }),
+      documentsWithRecounted: vi
+        .fn<RecordsEditor["documentsWithRecounted"]>()
+        .mockReturnValue({ outcome: "ok", value: [] }),
     },
   };
 };
 
 describe("versionTwoRecordDebtOf, debt the run answers across a rename", () => {
-  it("repoints the debt held at the file's path in the base to the path git sees it renamed to, recording nothing", async () => {
+  it("repoints the debt held at the file's path in the base to the path git sees it renamed to, recording nothing and writing the count it was missing", async () => {
     const input = inputAnsweringAcrossARename();
     const recorded = await versionTwoRecordDebtOf({
       ...input,
@@ -385,7 +388,23 @@ describe("versionTwoRecordDebtOf, debt the run answers across a rename", () => {
     }).toEqual({
       recorded: {
         outcome: "ok",
-        value: { outcomes: [], moved: [{ place: DEBT_ON_BASKET.place, file: MOVED_BASKET }] },
+        value: {
+          outcomes: [],
+          moved: [{ place: DEBT_ON_BASKET.place, file: MOVED_BASKET }],
+          recounted: [
+            {
+              place: DEBT_ON_BASKET.place,
+              debt: {
+                kind: "debt",
+                symptom: CLAIMED_TYPE,
+                reach: { reaches: "one-check", check: CAST_CHECK },
+                file: MOVED_BASKET,
+                holding: { held: "stated" },
+              },
+              findings: 1,
+            },
+          ],
+        },
       },
       repointed: [
         [
@@ -394,6 +413,67 @@ describe("versionTwoRecordDebtOf, debt the run answers across a rename", () => {
             repointings: [{ place: DEBT_ON_BASKET.place, file: MOVED_BASKET }],
           },
         ],
+      ],
+    });
+  });
+});
+
+describe("versionTwoRecordDebtOf, debt the run answers fewer findings with", () => {
+  it("lowers the over-counted debt with no new finding to record, recording nothing", async () => {
+    const input = inputAnsweringAcrossARename();
+    const counted: PlacedRecord = {
+      place: DEBT_ON_BASKET.place,
+      record: {
+        kind: "debt",
+        symptom: CLAIMED_TYPE,
+        reach: { reaches: "one-check", check: CAST_CHECK },
+        file: MOVED_BASKET,
+        holding: { held: "stated" },
+        findings: 3,
+      },
+    };
+    const records: RecordsReading = {
+      records: [counted],
+      refused: [],
+      notes: [],
+      base: { measured: "yes", placements: [counted] },
+    };
+    const documentsWithRecounted = vi
+      .fn<RecordsEditor["documentsWithRecounted"]>()
+      .mockReturnValue({ outcome: "ok", value: HELD_DOCUMENTS });
+
+    const recorded = await versionTwoRecordDebtOf({
+      ...input,
+      stages: {
+        ...input.stages,
+        records: vi
+          .fn<VersionTwoStages["records"]>()
+          .mockReturnValue({ outcome: "ok", value: records }),
+        renamed: vi
+          .fn<VersionTwoStages["renamed"]>()
+          .mockReturnValue({ measured: "yes", renamed: new Map() }),
+      },
+      recordsReader: {
+        recordsReadingOf: vi
+          .fn<RecordsReader["recordsReadingOf"]>()
+          .mockReturnValue({ outcome: "ok", value: records }),
+      },
+      recordsEditor: { ...input.recordsEditor, documentsWithRecounted },
+      leave: [],
+      projectCommand: PROJECT_COMMAND,
+    });
+
+    expect({ recorded, recounts: documentsWithRecounted.mock.calls }).toEqual({
+      recorded: {
+        outcome: "ok",
+        value: {
+          outcomes: [],
+          moved: [],
+          recounted: [{ place: counted.place, debt: counted.record, findings: 1 }],
+        },
+      },
+      recounts: [
+        [{ documents: HELD_DOCUMENTS, recounts: [{ place: counted.place, findings: 1 }] }],
       ],
     });
   });

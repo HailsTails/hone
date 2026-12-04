@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import type { AttributedCheckException, NamedGovernedRun } from "../../finding/governance.ts";
+import type {
+  AttributedCheckException,
+  CheckFinding,
+  NamedGovernedRun,
+} from "../../finding/governance.ts";
 import { createCheckEngines } from "../../language-layer/rule-content.ts";
 import type {
   Case,
@@ -20,6 +24,7 @@ import { repoPathOf } from "../../repository/repo-path-of.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
 import { clauseIdOf } from "../../rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../rule-set/discipline-id-of.ts";
+import { createFindingCounts } from "../answering/finding-counts.ts";
 import { nativeDebtSitesOf } from "./native-debt-sites.ts";
 
 const AUDIT = "walker" as const;
@@ -358,6 +363,7 @@ describe("nativeDebtSitesOf", () => {
         engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
         unrecorded: [INLINE_DISABLE, INLINE_DISABLE],
         runs: [ESLINT_RUN],
+        counts: createFindingCounts({ findings: [] }),
       }),
     ).toEqual({
       recordable: [
@@ -373,6 +379,39 @@ describe("nativeDebtSitesOf", () => {
     });
   });
 
+  it("counts an exception's debt by the findings debt there would answer, the same count a finding on that check and file gets", () => {
+    const unrecorded: readonly AttributedCheckException[] = [INLINE_DISABLE];
+    const castLeftInTheFile: CheckFinding = {
+      ruleSet: "hone",
+      check: "claimed-type#cast-expressions",
+      mechanism: ESLINT,
+      file: FILE,
+      anchor: { line: 9, column: 2 },
+      snippet: "body as Event",
+    };
+    const counts = createFindingCounts({ findings: [castLeftInTheFile] });
+
+    const sites = nativeDebtSitesOf({
+      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+      unrecorded,
+      runs: [ESLINT_RUN],
+      counts,
+    });
+
+    expect(sites).toEqual({
+      recordable: [
+        {
+          ruleSet: TOOL_RULE_SET,
+          address: "claimed-type#cast-expressions",
+          file: FILE,
+          origin: "native-exception",
+          findings: 1,
+        },
+      ],
+      unrecordable: [],
+    });
+  });
+
   it("retains the projection boundary for a native exception in the nested folder", () => {
     const folder = repoPathOf("src");
     expect(
@@ -380,6 +419,7 @@ describe("nativeDebtSitesOf", () => {
         engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
         unrecorded: [INLINE_DISABLE],
         runs: [{ ...ESLINT_RUN, unprojectedFolders: [{ folder, selectionFolder: folder }] }],
+        counts: createFindingCounts({ findings: [] }),
       }),
     ).toEqual({
       recordable: [
@@ -402,6 +442,7 @@ describe("nativeDebtSitesOf", () => {
         engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
         unrecorded: [CONFIG_OVERRIDE],
         runs: [ESLINT_RUN],
+        counts: createFindingCounts({ findings: [] }),
       }),
     ).toEqual({
       recordable: [],
@@ -425,6 +466,7 @@ describe("nativeDebtSitesOf", () => {
         engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
         unrecorded: [OPTION, wrapped],
         runs: [ESLINT_RUN],
+        counts: createFindingCounts({ findings: [] }),
       }).unrecordable,
     ).toEqual([
       {
@@ -449,6 +491,7 @@ describe("nativeDebtSitesOf", () => {
         engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
         unrecorded: [OPTION, NAMED_IGNORE, IGNORE],
         runs: [ESLINT_RUN],
+        counts: createFindingCounts({ findings: [] }),
       }),
     ).toEqual({
       recordable: [],
@@ -470,6 +513,7 @@ describe("nativeDebtSitesOf", () => {
         engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
         unrecorded: [INLINE_DISABLE],
         runs: [{ ...ESLINT_RUN, coverableKinds: [] }],
+        counts: createFindingCounts({ findings: [] }),
       }),
     ).toEqual({
       recordable: [],
@@ -489,6 +533,7 @@ describe("nativeDebtSitesOf", () => {
         engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
         unrecorded: [UNRUN_MECHANISM_EXCEPTION],
         runs: [ESLINT_RUN],
+        counts: createFindingCounts({ findings: [] }),
       }),
     ).toEqual({
       recordable: [],
@@ -508,6 +553,7 @@ describe("nativeDebtSitesOf", () => {
         engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
         unrecorded: [],
         runs: [ESLINT_RUN],
+        counts: createFindingCounts({ findings: [] }),
       }),
     ).toEqual({ recordable: [], unrecordable: [] });
   });

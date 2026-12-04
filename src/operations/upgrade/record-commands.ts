@@ -194,7 +194,7 @@ const runRecordDebt = async (
         outcome: "ok",
         value: {
           changes: mapEditsToChanges({ edits: capturing.edits() }),
-          done: recorded.value.outcomes,
+          done: { outcomes: recorded.value.outcomes, recounted: recorded.value.recounted },
         },
       };
 };

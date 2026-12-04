@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { CheckFinding } from "../finding/governance.ts";
 import type { Check, Symptom } from "../language-layer/symptom-catalogue.ts";
+import { createFindingCounts } from "../records/answering/finding-counts.ts";
 import type { PlacedRecord } from "../records/hone-records/hone-record.ts";
 import { repoPathOf } from "../repository/repo-path-of.ts";
 import { TOOL_RULE_SET } from "../rule-set/clause-address.ts";
@@ -86,6 +87,8 @@ const EMPTY_REPORT: RunReport = {
   unjudged: [],
   forfeited: [],
   unrecorded: [],
+  debtCounts: [],
+  debtFindingCounts: createFindingCounts({ findings: [] }),
   misnamed: [],
   paid: [],
   refused: [],

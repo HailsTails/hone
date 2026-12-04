@@ -27,6 +27,7 @@ import type {
   AuthorisedLocationKind,
   UnboundRecordKind,
 } from "../domain/language-layer/symptom-catalogue.ts";
+import { createFindingCounts } from "../domain/records/answering/finding-counts.ts";
 import type { RecordsReading } from "../domain/records/hone-records/hone-record.ts";
 import type { RunLoadFailure } from "../domain/report/run-load-failure.ts";
 import type { RunReport } from "../domain/report/run-report.ts";
@@ -756,6 +757,8 @@ const EMPTY_RUN_REPORT: RunReport = {
   unjudged: [],
   forfeited: [],
   unrecorded: [],
+  debtCounts: [],
+  debtFindingCounts: createFindingCounts({ findings: [] }),
   misnamed: [],
   paid: [],
   refused: [],

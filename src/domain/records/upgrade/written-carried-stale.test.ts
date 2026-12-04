@@ -130,4 +130,28 @@ describe("mapStaleRecordsToWrittenCarried", () => {
 
     expect(carried).toEqual([carriedDebt]);
   });
+
+  it("takes no over-counted debt, which lowering keeps rather than removes", () => {
+    const written = repoPathOf("hone-records/debt/loop-keyword.json");
+    const stale: readonly StaleRecord[] = [
+      {
+        reason: "over-counted",
+        place: { file: written, index: 0 },
+        debt: {
+          kind: "debt",
+          symptom: { ruleSet: "hone", name: "loop-keyword" },
+          reach: { reaches: "whole-symptom" },
+          file: repoPathOf("src/a.ts"),
+          findings: 2,
+          holding: { held: "stated" },
+        },
+        recorded: 2,
+        answered: 1,
+      },
+    ];
+
+    const carried = mapStaleRecordsToWrittenCarried({ stale, written: [written] });
+
+    expect(carried).toEqual([]);
+  });
 });

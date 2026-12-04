@@ -1091,6 +1091,50 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
     });
   });
 
+  it("lowers the count of debt its file now holds fewer findings for, with no finding to record, printing the new count and no project step", async () => {
+    const counted: PlacedRecord = {
+      place: HELD_DEBT.place,
+      record: {
+        kind: "debt",
+        symptom: CLAIMED_TYPE,
+        reach: WHOLE_SYMPTOM,
+        file: FILE_A,
+        holding: { held: "stated" },
+        findings: 3,
+      },
+    };
+    const stages = stagesGiving({
+      records: vi
+        .fn<VersionTwoStages["records"]>()
+        .mockReturnValue({ outcome: "ok", value: { ...NO_RECORDS, records: [counted] } }),
+      engines: vi
+        .fn<VersionTwoStages["engines"]>()
+        .mockResolvedValue({ outcome: "ok", value: [runOf({ hits: [CAST] })] }),
+    });
+
+    const ran = await ranWith({
+      handler: versionTwoRecordDebtCommandOf,
+      arguments: RECORD_ARGUMENTS,
+      stages,
+      held: debtHeld({
+        text: '{\n  "version": 2,\n  "records": [\n    {\n      "answers": "claimed-type",\n      "file": "src/a.ts",\n      "findings": 3\n    }\n  ]\n}\n',
+      }),
+    });
+
+    expect({ writes: ran.writes, exits: ran.exits, written: ran.written }).toEqual({
+      writes: [[{ text: "claimed-type counted src/a.ts: 1 finding\n" }]],
+      exits: [[{ code: 0 }]],
+      written: [
+        [
+          {
+            path: "/repo/hone-records/debt/claimed-type.json",
+            text: '{\n  "version": 2,\n  "records": [\n    {\n      "answers": "claimed-type",\n      "file": "src/a.ts",\n      "findings": 1\n    }\n  ]\n}\n',
+          },
+        ],
+      ],
+    });
+  });
+
   it("prints an arguments-invalid line and builds no stages when the arguments are not readable", async () => {
     const ran = await ranWith({
       handler: versionTwoRecordDebtCommandOf,

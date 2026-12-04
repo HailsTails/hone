@@ -33,7 +33,7 @@ export const prunableDebtOf = (request: {
   [
     ...reasoned({ placed: request.report.paid.map((paid) => paid.debt), reason: "paid" }),
     ...request.report.stale.flatMap((stale) =>
-      stale.kind === "record"
+      stale.kind === "record" && stale.record.reason !== "over-counted"
         ? reasoned({ placed: [stale.record.placed], reason: stale.record.reason })
         : [],
     ),

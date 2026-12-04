@@ -11,6 +11,7 @@ import {
   debtOutcomeLine,
   prunedDebtLine,
   prunedRecordLine,
+  recountedDebtLine,
 } from "../records/record-command-lines.ts";
 import { recordSubjectText } from "../records/record-lines.ts";
 
@@ -71,8 +72,9 @@ const mapCommandsDoneToLines = (request: {
     ...recordedDebt.map((outcome) => debtOutcomeLine({ outcome })),
     ...commandsDone.prunedDebt.map((pruned) => prunedDebtLine({ pruned })),
     ...commandsDone.prunedRecords.map((stale) => prunedRecordLine({ stale })),
+    ...commandsDone.recountedDebt.map((recounted) => recountedDebtLine({ recounted })),
     ...commandsDone.projected.map((file) => `projected ${file}`),
-    `upgrade: records written ${countWrittenRecords({ records })}, carried records removed ${commandsDone.removedCarried.length}, debt recorded ${recordedDebt.length}, debt pruned ${commandsDone.prunedDebt.length}; version 2's check passes`,
+    `upgrade: records written ${countWrittenRecords({ records })}, carried records removed ${commandsDone.removedCarried.length}, debt recorded ${recordedDebt.length}, debt pruned ${commandsDone.prunedDebt.length}, debt recounted ${commandsDone.recountedDebt.length}; version 2's check passes`,
   ];
 };
 

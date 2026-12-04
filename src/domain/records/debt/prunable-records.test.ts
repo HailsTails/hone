@@ -68,4 +68,32 @@ describe("mapReportToPrunableRecords", () => {
 
     expect(staleRecords).toEqual([{ placed: HELD_LOCATION, reason: "credited-nothing" }]);
   });
+
+  it("leaves an over-counted debt record out, which prune-debt lowers instead", () => {
+    const report: Pick<RunReport, "stale"> = {
+      stale: [
+        {
+          kind: "record",
+          record: {
+            reason: "over-counted",
+            place: HELD_DEBT.place,
+            debt: {
+              kind: "debt",
+              symptom: CLAIMED_TYPE,
+              reach: { reaches: "whole-symptom" },
+              file: repoPathOf("src/orders/order.ts"),
+              findings: 3,
+              holding: { held: "stated" },
+            },
+            recorded: 3,
+            answered: 1,
+          },
+        },
+      ],
+    };
+
+    const records = mapReportToPrunableRecords({ report });
+
+    expect(records).toEqual([]);
+  });
 });

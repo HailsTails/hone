@@ -261,4 +261,27 @@ describe("recounting debt in the documents hone-records holds", () => {
       ],
     });
   });
+
+  it("refuses to recount an entry it cannot read as fields, naming its place, rather than leave it as it was", () => {
+    const documents = [{ file: DEBT_FILE, document: { version: 2, records: [FIRST, "debt"] } }];
+
+    const recounted = documentsWithRecounted({
+      documents,
+      recounts: [{ place: { file: DEBT_FILE, index: 1 }, findings: 1 }],
+    });
+
+    expect(recounted).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "records-documents",
+        refusals: [
+          {
+            kind: "document-refused",
+            file: DEBT_FILE,
+            issues: [{ path: ["records", 1], message: expect.any(String) }],
+          },
+        ],
+      },
+    });
+  });
 });
