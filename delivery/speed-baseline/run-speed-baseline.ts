@@ -12,14 +12,14 @@ import {
 import type { SpeedSide } from "./speed-samples.ts";
 import { createSpeedVerdict } from "./speed-verdict.ts";
 import type { SideInstall } from "./write-side-install.ts";
-import type { CleanUpPhase, SpeedSidesPreparation } from "./write-speed-sides.ts";
+import type { CleanUpPhase, SpeedSidesWrite } from "./write-speed-sides.ts";
 
 export type SpeedBaselinePhases = {
   readonly prepare: (request: {
     readonly repo: AbsolutePath;
     readonly mode: SpeedBaselineMode;
     readonly revision: string;
-  }) => SpeedSidesPreparation;
+  }) => SpeedSidesWrite;
   readonly measure: (request: {
     readonly repo: AbsolutePath;
     readonly installs: Readonly<Record<SpeedSide, SideInstall>>;
@@ -39,15 +39,15 @@ export const runSpeedBaseline = (request: {
   if (read.outcome === "failed") return { kind: "usage-refused", refusal: read.error };
   const { repo, mode, targetBaseRevision } = read.value;
   const { phases, configuration } = request;
-  const preparation = phases.prepare({ repo, mode, revision: configuration.baselineRevision });
-  if (preparation.prepared.outcome === "failed") {
+  const sides = phases.prepare({ repo, mode, revision: configuration.baselineRevision });
+  if (sides.written.outcome === "failed") {
     return {
       kind: "unprepared",
-      refusal: preparation.prepared.error,
-      leftovers: preparation.leftovers,
+      refusal: sides.written.error,
+      leftovers: sides.leftovers,
     };
   }
-  const { installs, tree, made } = preparation.prepared.value;
+  const { installs, tree, made } = sides.written.value;
   const pairs = phases.measure({
     repo,
     installs,
@@ -62,7 +62,7 @@ export const runSpeedBaseline = (request: {
     run: pairs.run,
     allowancePercents: configuration.allowancePercents,
     setUpMilliseconds: pairs.setUpMilliseconds,
-    leftovers: [...preparation.leftovers, ...pairs.leftovers, ...removed],
+    leftovers: [...sides.leftovers, ...pairs.leftovers, ...removed],
     createVerdict: createSpeedVerdict,
   });
 };

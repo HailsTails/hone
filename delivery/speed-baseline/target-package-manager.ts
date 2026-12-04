@@ -2,19 +2,22 @@ import type { Result } from "../../src/domain/result.ts";
 
 export type TargetPackageManager = "pnpm" | "bun";
 
-type TargetLockfile = "pnpm-lock.yaml" | "bun.lock" | "bun.lockb";
-
 type UnsupportedLockfile = "package-lock.json" | "npm-shrinkwrap.json" | "yarn.lock";
 
 export type TargetPackageManagerFailure =
   | { readonly kind: "lockfile-unsupported"; readonly lockfile: UnsupportedLockfile }
   | { readonly kind: "lockfile-missing" };
 
-const TARGET_LOCKFILES = {
-  "pnpm-lock.yaml": "pnpm",
-  "bun.lock": "bun",
-  "bun.lockb": "bun",
-} satisfies Readonly<Record<TargetLockfile, TargetPackageManager>>;
+const TARGET_LOCKFILES = [
+  { lockfile: "pnpm-lock.yaml", manager: "pnpm" },
+  { lockfile: "bun.lock", manager: "bun" },
+  { lockfile: "bun.lockb", manager: "bun" },
+] as const satisfies readonly {
+  readonly lockfile: string;
+  readonly manager: TargetPackageManager;
+}[];
+
+type TargetLockfile = (typeof TARGET_LOCKFILES)[number]["lockfile"];
 
 const UNSUPPORTED_LOCKFILES: readonly UnsupportedLockfile[] = [
   "package-lock.json",
@@ -22,17 +25,15 @@ const UNSUPPORTED_LOCKFILES: readonly UnsupportedLockfile[] = [
   "yarn.lock",
 ];
 
-export const SUPPORTED_LOCKFILES: readonly TargetLockfile[] = [
-  "pnpm-lock.yaml",
-  "bun.lock",
-  "bun.lockb",
-];
+export const SUPPORTED_LOCKFILES: readonly TargetLockfile[] = TARGET_LOCKFILES.map(
+  (entry) => entry.lockfile,
+);
 
 export const mapFilesToTargetPackageManager = (request: {
   readonly files: readonly string[];
 }): Result<TargetPackageManager, TargetPackageManagerFailure> => {
-  const lockfile = SUPPORTED_LOCKFILES.find((candidate) => request.files.includes(candidate));
-  if (lockfile !== undefined) return { outcome: "ok", value: TARGET_LOCKFILES[lockfile] };
+  const target = TARGET_LOCKFILES.find((entry) => request.files.includes(entry.lockfile));
+  if (target !== undefined) return { outcome: "ok", value: target.manager };
   const unsupported = UNSUPPORTED_LOCKFILES.find((candidate) => request.files.includes(candidate));
   return unsupported === undefined
     ? { outcome: "failed", error: { kind: "lockfile-missing" } }

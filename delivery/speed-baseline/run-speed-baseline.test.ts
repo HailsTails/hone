@@ -15,7 +15,7 @@ describe("runSpeedBaseline", () => {
     };
     const installs = { baseline: install, head: install };
     const prepare = vi.fn<SpeedBaselinePhases["prepare"]>().mockReturnValue({
-      prepared: {
+      written: {
         outcome: "ok",
         value: { installs, tree: "4b825dc6", made: { installs: [], checkouts: [] } },
       },
@@ -85,7 +85,7 @@ describe("runSpeedBaseline", () => {
       },
       phases: {
         prepare: vi.fn<SpeedBaselinePhases["prepare"]>().mockReturnValue({
-          prepared: {
+          written: {
             outcome: "ok",
             value: {
               installs: { baseline: install, head: install },
@@ -142,7 +142,7 @@ describe("runSpeedBaseline", () => {
       },
       phases: {
         prepare: vi.fn<SpeedBaselinePhases["prepare"]>().mockReturnValue({
-          prepared: {
+          written: {
             outcome: "ok",
             value: {
               installs: { baseline: install, head: install },
@@ -190,7 +190,7 @@ describe("runSpeedBaseline", () => {
   it("measures nothing and reports the preparation's refusal when the sides cannot be prepared", () => {
     const measure = vi.fn<SpeedBaselinePhases["measure"]>();
     const prepare = vi.fn<SpeedBaselinePhases["prepare"]>().mockReturnValue({
-      prepared: {
+      written: {
         outcome: "failed",
         error: { side: "baseline", failure: { kind: "lockfile-missing" } },
       },
