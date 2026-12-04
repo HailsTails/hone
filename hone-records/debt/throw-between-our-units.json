@@ -3,11 +3,6 @@
   "records": [
     {
       "answers": "throw-between-our-units#throw-statement",
-      "file": "src/infrastructure/engines/oxlint/runner/projection/observe.ts",
-      "findings": 1
-    },
-    {
-      "answers": "throw-between-our-units#throw-statement",
       "file": "src/infrastructure/engines/oxlint/runner/projection/scopes.ts",
       "findings": 2
     },

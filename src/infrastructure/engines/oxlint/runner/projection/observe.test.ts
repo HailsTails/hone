@@ -102,4 +102,44 @@ describe("observeProjection", () => {
       },
     });
   });
+  it("fails as the tool's failure when Oxlint reports a disable in a file it was not asked to lint", () => {
+    const projection = repoPathOf("hone.oxlint.json");
+    const file = repoPathOf("src/value.ts");
+    const configured = vi.fn<typeof runConfiguredOxlint>().mockReturnValue({
+      outcome: "ok",
+      value: {
+        state: "included",
+        linted: ["src/value.ts"],
+        sites: [],
+        disables: [{ fileName: "src/other.ts", line: 1, text: "eslint-disable" }],
+      },
+    });
+
+    const observation = observeProjection({
+      scope: {
+        folder: "",
+        file: projection,
+        config: repoPathOf(".oxlintrc.json"),
+        files: [file],
+        generated: { kind: "write", file: projection, text: "{}\n" },
+      },
+      repoRoot: absoluteRootOf("/repo"),
+      rules: [],
+      fileText: {
+        read: vi.fn<FileTextPort["read"]>().mockReturnValue({ outcome: "ok", value: "{}\n" }),
+        exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
+      },
+      resolveCli: vi.fn().mockReturnValue({ outcome: "ok", value: "/oxlint" }),
+      disableConfiguration: "/install/disable-inspection.json",
+      configured,
+    });
+
+    expect(observation).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "tool-failed",
+        detail: "Oxlint reported a disable in an unrequested file: src/other.ts",
+      },
+    });
+  });
 });

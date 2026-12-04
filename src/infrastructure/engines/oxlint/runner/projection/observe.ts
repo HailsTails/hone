@@ -92,7 +92,7 @@ const mapScopeObservations = (
     readonly location: RepoPath;
     readonly suppressions: SuppressionCounts;
   },
-): ScopeObservation => {
+): Result<ScopeObservation, RunnerFailure> => {
   const { scope, rules, sources, observed } = request;
   const linted = new Set(observed.linted);
   const checks = rules.map(({ binding, rule }) => ({
@@ -101,6 +101,16 @@ const mapScopeObservations = (
   }));
   const byRule = Map.groupBy(rules, ({ rule }) => rule.id);
   const byFileName = new Map(sources.map((source) => [source.fileName, source.file]));
+  const unrequested = observed.disables.filter(({ fileName }) => !byFileName.has(fileName));
+  if (unrequested.length > 0) {
+    return {
+      outcome: "failed",
+      error: {
+        kind: "tool-failed",
+        detail: `Oxlint reported a disable in an unrequested file: ${unrequested.map(({ fileName }) => fileName).join(", ")}`,
+      },
+    };
+  }
   const measured: CheckMeasurement[] = [];
   const exceptions: CheckNativeException[] = [];
   sources.forEach(({ file, fileName }) => {
@@ -114,28 +124,29 @@ const mapScopeObservations = (
     });
   });
   return {
-    state: "current",
-    file: scope.file,
-    hits: observed.sites.flatMap(({ rule, index, line, column }) => {
-      const { file, source } = sources[index];
-      const snippet = source.split(/\r\n|[\n\r\u2028\u2029]/u)[line - 1]?.trim() ?? "";
-      return (byRule.get(rule) ?? []).map(({ binding }) => ({
-        check: binding.address,
-        file,
-        anchor: { line, column },
-        snippet,
-      }));
-    }),
-    measured,
-    nativeExceptions: [
-      ...observed.disables.flatMap(({ fileName, line, text }) => {
-        const file = byFileName.get(fileName);
-        if (file === undefined)
-          throw new Error(`Oxlint reported a disable in an unrequested file: ${fileName}`);
-        return mapDisabledChecks({ file, line, text, rules });
+    outcome: "ok",
+    value: {
+      state: "current",
+      file: scope.file,
+      hits: observed.sites.flatMap(({ rule, index, line, column }) => {
+        const { file, source } = sources[index];
+        const snippet = source.split(/\r\n|[\n\r\u2028\u2029]/u)[line - 1]?.trim() ?? "";
+        return (byRule.get(rule) ?? []).map(({ binding }) => ({
+          check: binding.address,
+          file,
+          anchor: { line, column },
+          snippet,
+        }));
       }),
-      ...exceptions,
-    ],
+      measured,
+      nativeExceptions: [
+        ...observed.disables.flatMap(({ fileName, line, text }) => {
+          const file = byFileName.get(fileName);
+          return file === undefined ? [] : mapDisabledChecks({ file, line, text, rules });
+        }),
+        ...exceptions,
+      ],
+    },
   };
 };
 
@@ -173,16 +184,13 @@ const observeIncluded = (
   const location = createScopeFilePath(scope.folder, OXLINT_SUPPRESSIONS);
   const suppressions = readSuppressions({ ...request, location, linted: observed.value.linted });
   if (suppressions.outcome === "failed") return suppressions;
-  return {
-    outcome: "ok",
-    value: mapScopeObservations({
-      ...request,
-      sources: read.value,
-      observed: observed.value,
-      location,
-      suppressions: suppressions.value,
-    }),
-  };
+  return mapScopeObservations({
+    ...request,
+    sources: read.value,
+    observed: observed.value,
+    location,
+    suppressions: suppressions.value,
+  });
 };
 
 export const observeProjection = (
