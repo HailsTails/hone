@@ -1,6 +1,7 @@
 import { editionOf } from "../../../../../domain/rule-set/edition-of.ts";
 import { editionReaches } from "../../../../../domain/rule-set/edition-reach.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
+import type { CodeLine } from "../../runner/pieces/code-text.ts";
 import { folderScope } from "../../runner/pieces/source-scope.ts";
 import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 
@@ -30,32 +31,34 @@ const mapBindingToClockReads = (request: { readonly binding: CheckBinding }): re
 
 const mapLineToHits = (request: {
   readonly bindings: readonly CheckBinding[];
-  readonly line: string;
+  readonly line: CodeLine;
   readonly index: number;
 }): readonly PieceHit[] =>
   request.bindings
     .filter((binding) =>
-      mapBindingToClockReads({ binding }).some((clockRead) => clockRead.test(request.line)),
+      mapBindingToClockReads({ binding }).some((clockRead) => clockRead.test(request.line.code)),
     )
     .map((binding) => ({
       check: binding.address,
       anchor: { line: request.index + 1, column: 0 },
-      snippet: request.line.trim(),
+      snippet: request.line.source.trim(),
     }));
 
 export const check: WalkerPiece = {
   prepare: ({ bindings }) => ({
     outcome: "ok",
     value: {
-      prepareFile: ({ file, readText }) => {
+      prepareFile: ({ file }) => {
         if (sourceEligibility({ file }) === "excluded")
           return { outcome: "ok", value: { kind: "skipped" } };
-        const text = readText();
-        if (text.outcome === "failed") return text;
-        const hits = text.value
-          .split("\n")
-          .flatMap((line, index) => mapLineToHits({ bindings, line, index }));
-        return { outcome: "ok", value: { kind: "complete", hits } };
+        return {
+          outcome: "ok",
+          value: {
+            kind: "code-lines",
+            finish: ({ codeLines }) =>
+              codeLines.flatMap((line, index) => mapLineToHits({ bindings, line, index })),
+          },
+        };
       },
       finish: () => ({ outcome: "ok", value: [] }),
     },

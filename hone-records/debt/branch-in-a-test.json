@@ -83,11 +83,6 @@
     },
     {
       "answers": "branch-in-a-test#test-body",
-      "file": "src/infrastructure/engines/walker/untracked-escape/directive-pointers/comments-directives.test.ts",
-      "findings": 7
-    },
-    {
-      "answers": "branch-in-a-test#test-body",
       "file": "src/infrastructure/engines/walker/write-into-a-parameter/parameter-mutation/parameter-mutation.test.ts",
       "findings": 89
     },

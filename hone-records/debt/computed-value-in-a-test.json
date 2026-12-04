@@ -148,26 +148,6 @@
     },
     {
       "answers": "computed-value-in-a-test#test-body",
-      "file": "src/infrastructure/engines/walker/date-used-directly/clock-sources/clock-sources.test.ts",
-      "findings": 5
-    },
-    {
-      "answers": "computed-value-in-a-test#test-body",
-      "file": "src/infrastructure/engines/walker/default-on-a-closed-union/default-arm/switch-defaults.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "computed-value-in-a-test#test-body",
-      "file": "src/infrastructure/engines/walker/inherited-environment-in-a-subprocess/git-spawn-environment/hermetic-git-spawns.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "computed-value-in-a-test#test-body",
-      "file": "src/infrastructure/engines/walker/loop-keyword/loop-statement/loops.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "computed-value-in-a-test#test-body",
       "file": "src/infrastructure/engines/walker/runner/create-walker-runner.test.ts",
       "findings": 1
     },
@@ -175,16 +155,6 @@
       "answers": "computed-value-in-a-test#test-body",
       "file": "src/infrastructure/engines/walker/strictness-weakened/strict/cd3-extends.integration.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "computed-value-in-a-test#test-body",
-      "file": "src/infrastructure/engines/walker/type-derived-from-code/factory-return-types/factory-return-types.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "computed-value-in-a-test#test-body",
-      "file": "src/infrastructure/engines/walker/untracked-escape/directive-pointers/comments-directives.test.ts",
-      "findings": 7
     },
     {
       "answers": "computed-value-in-a-test#test-body",

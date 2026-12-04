@@ -21,36 +21,37 @@ export const check: WalkerPiece = {
   prepare: ({ bindings }) => ({
     outcome: "ok",
     value: {
-      prepareFile: ({ file, readText }) => {
+      prepareFile: ({ file }) => {
         if (sourceEligibility({ file }) === "excluded") {
           return { outcome: "ok", value: { kind: "skipped" } };
         }
-        const text = readText();
-        if (text.outcome === "failed") return text;
-        const observed = [...text.value.split(/\r?\n/).entries()].reduce<SwitchState>(
-          (state, [index, line]) => {
-            const trimmed = line.trim();
-            if (trimmed.startsWith("//") || trimmed.startsWith("*") || trimmed.startsWith("/*"))
-              return state;
-            const opens = (line.match(SWITCH_OPEN) ?? []).length;
-            const closes = (line.match(CLOSING_BRACE) ?? []).length;
-            const snippet = compactSourceSnippetOf(trimmed);
-            const hits =
-              state.depth + opens > 0 && DEFAULT_ARM.test(line)
-                ? bindings.map((binding) => ({
-                    check: binding.address,
-                    anchor: { line: index + 1, column: 0 },
-                    snippet,
-                  }))
-                : [];
-            return {
-              depth: Math.max(0, state.depth + opens - closes),
-              hits: [...state.hits, ...hits],
-            };
+        return {
+          outcome: "ok",
+          value: {
+            kind: "code-lines",
+            finish: ({ codeLines }) =>
+              [...codeLines.entries()].reduce<SwitchState>(
+                (state, [index, line]) => {
+                  const opens = (line.code.match(SWITCH_OPEN) ?? []).length;
+                  const closes = (line.code.match(CLOSING_BRACE) ?? []).length;
+                  const snippet = compactSourceSnippetOf(line.source.trim());
+                  const hits =
+                    state.depth + opens > 0 && DEFAULT_ARM.test(line.code)
+                      ? bindings.map((binding) => ({
+                          check: binding.address,
+                          anchor: { line: index + 1, column: 0 },
+                          snippet,
+                        }))
+                      : [];
+                  return {
+                    depth: Math.max(0, state.depth + opens - closes),
+                    hits: [...state.hits, ...hits],
+                  };
+                },
+                { depth: 0, hits: [] },
+              ).hits,
           },
-          { depth: 0, hits: [] },
-        );
-        return { outcome: "ok", value: { kind: "complete", hits: observed.hits } };
+        };
       },
       finish: () => ({ outcome: "ok", value: [] }),
     },
