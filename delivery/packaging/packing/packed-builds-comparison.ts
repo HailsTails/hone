@@ -1,7 +1,7 @@
 import type { FileTextPort } from "../../../src/application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../src/application/ports/host/path-port.ts";
 import type { ScratchFilesPort } from "../../install-proof/install-proof-ports.ts";
-import type { BuiltPackage } from "../building/package-build.ts";
+import type { BuiltPackage } from "../building/built-package.ts";
 import type { PackedBuildsComparisonPort } from "./packed-builds-comparison-port.ts";
 
 type ComparisonPorts = {

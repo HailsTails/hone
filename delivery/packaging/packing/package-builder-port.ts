@@ -1,5 +1,5 @@
 import type { Result } from "../../../src/domain/result.ts";
-import type { BuiltPackage } from "../building/package-build.ts";
+import type { BuiltPackage } from "../building/built-package.ts";
 
 export type PackageBuilderPort = {
   readonly run: (request: {
