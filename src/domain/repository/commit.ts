@@ -38,7 +38,7 @@ export const NOT_A_COMMIT = "not a complete lowercase commit name";
 
 export const isCommit = (text: string): text is Commit => COMMIT_NAME.test(text);
 
-export function createCommit<Text extends string>(text: StaticCommit<Text>): Commit;
-export function createCommit(text: string): string {
-  return text;
-}
+export const createCommit = <Text extends string>(text: StaticCommit<Text>): Commit => {
+  const plain: string = text;
+  return plain as Commit;
+};
