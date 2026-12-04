@@ -184,6 +184,12 @@ describe("runPackPackage", () => {
 
 describe("runPackageDeterminism", () => {
   it("hands the two packed builds to the comparison", async () => {
+    const processPort: ProcessPort = {
+      arguments: [],
+      writeOut: vi.fn<ProcessPort["writeOut"]>(),
+      writeError: vi.fn<ProcessPort["writeError"]>(),
+      exitWith: vi.fn<ProcessPort["exitWith"]>(),
+    };
     const pack = vi
       .fn<PackagePackerPort["pack"]>()
       .mockResolvedValueOnce({
@@ -199,12 +205,7 @@ describe("runPackageDeterminism", () => {
       .mockReturnValue({ outcome: "ok", value: "package determinism: pass" });
 
     await runPackageDeterminism({
-      process: {
-        arguments: [],
-        writeOut: vi.fn<ProcessPort["writeOut"]>(),
-        writeError: vi.fn<ProcessPort["writeError"]>(),
-        exitWith: vi.fn<ProcessPort["exitWith"]>(),
-      },
+      process: processPort,
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
       scratch: {
         createTemporaryDirectory: vi
@@ -219,32 +220,41 @@ describe("runPackageDeterminism", () => {
       moduleUrl: "file:///package/delivery/packaging/packing/check-package-determinism.ts",
     });
 
-    expect(compare.mock.calls).toEqual([
-      [
-        {
-          first: { built: { outputRoot: "/tmp/d/first/package", files: [] }, tarball: "/1.tgz" },
-          second: {
-            built: { outputRoot: "/tmp/d/second/package", files: [] },
-            tarball: "/2.tgz",
+    expect({
+      compared: compare.mock.calls,
+      writes: vi.mocked(processPort.writeOut).mock.calls,
+      exits: vi.mocked(processPort.exitWith).mock.calls,
+    }).toEqual({
+      compared: [
+        [
+          {
+            first: { built: { outputRoot: "/tmp/d/first/package", files: [] }, tarball: "/1.tgz" },
+            second: {
+              built: { outputRoot: "/tmp/d/second/package", files: [] },
+              tarball: "/2.tgz",
+            },
           },
-        },
+        ],
       ],
-    ]);
+      writes: [[{ text: "package determinism: pass\n" }]],
+      exits: [[{ code: 0 }]],
+    });
   });
 
   it("packs the first and second builds into their own folders of the temporary root", async () => {
+    const processPort: ProcessPort = {
+      arguments: [],
+      writeOut: vi.fn<ProcessPort["writeOut"]>(),
+      writeError: vi.fn<ProcessPort["writeError"]>(),
+      exitWith: vi.fn<ProcessPort["exitWith"]>(),
+    };
     const pack = vi.fn<PackagePackerPort["pack"]>().mockResolvedValue({
       outcome: "ok",
       value: { built: { outputRoot: "/tmp/d/package", files: [] }, tarball: "/d.tgz" },
     });
 
     await runPackageDeterminism({
-      process: {
-        arguments: [],
-        writeOut: vi.fn<ProcessPort["writeOut"]>(),
-        writeError: vi.fn<ProcessPort["writeError"]>(),
-        exitWith: vi.fn<ProcessPort["exitWith"]>(),
-      },
+      process: processPort,
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
       scratch: {
         createTemporaryDirectory: vi
@@ -263,22 +273,28 @@ describe("runPackageDeterminism", () => {
       moduleUrl: "file:///package/delivery/packaging/packing/check-package-determinism.ts",
     });
 
-    expect(pack.mock.calls).toEqual([
-      [
-        {
-          packageRoot: "/package",
-          outputRoot: "/tmp/d/first/package",
-          packDestination: "/tmp/d/first/tarball",
-        },
+    expect({
+      packed: pack.mock.calls,
+      exits: vi.mocked(processPort.exitWith).mock.calls,
+    }).toEqual({
+      packed: [
+        [
+          {
+            packageRoot: "/package",
+            outputRoot: "/tmp/d/first/package",
+            packDestination: "/tmp/d/first/tarball",
+          },
+        ],
+        [
+          {
+            packageRoot: "/package",
+            outputRoot: "/tmp/d/second/package",
+            packDestination: "/tmp/d/second/tarball",
+          },
+        ],
       ],
-      [
-        {
-          packageRoot: "/package",
-          outputRoot: "/tmp/d/second/package",
-          packDestination: "/tmp/d/second/tarball",
-        },
-      ],
-    ]);
+      exits: [[{ code: 0 }]],
+    });
   });
 
   it("prints a passing comparison, exits 0 and removes the temporary root", async () => {
@@ -474,6 +490,7 @@ describe("runPackageDeterminism", () => {
       exitWith: vi.fn<ProcessPort["exitWith"]>(),
     };
     const pack = vi.fn<PackagePackerPort["pack"]>();
+    const removeTree = vi.fn<ScratchFilesPort["removeTree"]>();
 
     await runPackageDeterminism({
       process: processPort,
@@ -485,7 +502,7 @@ describe("runPackageDeterminism", () => {
             outcome: "failed",
             error: { kind: "effect-failed", detail: "ENOSPC" },
           }),
-        removeTree: vi.fn<ScratchFilesPort["removeTree"]>(),
+        removeTree,
       },
       packer: { pack },
       compare: { run: vi.fn<PackedBuildsComparisonPort["run"]>() },
@@ -496,10 +513,12 @@ describe("runPackageDeterminism", () => {
       writes: vi.mocked(processPort.writeOut).mock.calls,
       exits: vi.mocked(processPort.exitWith).mock.calls,
       packed: pack.mock.calls,
+      removed: removeTree.mock.calls,
     }).toEqual({
       writes: [[{ text: "FAIL: create a temporary root: ENOSPC\n" }]],
       exits: [[{ code: 1 }]],
       packed: [],
+      removed: [],
     });
   });
 });

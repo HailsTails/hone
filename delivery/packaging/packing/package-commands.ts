@@ -112,7 +112,7 @@ const packInto = (request: {
     packDestination: request.path.join({ segments: [request.root, "tarball"] }),
   });
 
-const checkDeterminismInto = async (
+const packAndCompare = async (
   request: DeterminismRequest & {
     readonly packageRoot: string;
     readonly temporaryRoot: string;
@@ -146,7 +146,7 @@ const checkDeterminism = async (request: DeterminismRequest): Promise<Done<strin
       error: `FAIL: create a temporary root: ${temporaryRoot.error.detail}`,
     };
   }
-  const compared = await checkDeterminismInto({
+  const compared = await packAndCompare({
     ...request,
     packageRoot: packageRoot.value,
     temporaryRoot: temporaryRoot.value,
