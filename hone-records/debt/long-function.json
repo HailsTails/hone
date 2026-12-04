@@ -3,11 +3,6 @@
   "records": [
     {
       "answers": "long-function#function-length",
-      "file": "src/infrastructure/engines/eslint/name-off-its-casing/naming-convention/eslint-plugin.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "long-function#function-length",
       "file": "src/infrastructure/engines/walker/runner/prepare-walker-pieces.test.ts",
       "findings": 1
     },
