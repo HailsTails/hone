@@ -143,21 +143,6 @@
     },
     {
       "answers": "computed-value-in-a-test#test-body",
-      "file": "src/infrastructure/engines/walker/claimed-type/unlisted-cast-site/cast-expressions.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "computed-value-in-a-test#test-body",
-      "file": "src/infrastructure/engines/walker/runner/create-walker-runner.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "computed-value-in-a-test#test-body",
-      "file": "src/infrastructure/engines/walker/strictness-weakened/strict/cd3-extends.integration.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "computed-value-in-a-test#test-body",
       "file": "src/infrastructure/git/git-port.test.ts",
       "findings": 1
     },
