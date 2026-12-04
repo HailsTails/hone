@@ -1,11 +1,8 @@
 import { assert, describe, expect, it } from "vitest";
 
-import type { FileTextPort } from "../../../../../application/ports/file-system/file-text-port.ts";
-import type { ModuleLoaderPort } from "../../../../../application/ports/host/module-loader-port.ts";
 import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
 import { editionOf } from "../../../../../domain/rule-set/edition-of.ts";
 import type { SourceCase } from "../../../../../domain/rule-set/rule-set-types.ts";
-import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
 import { check } from "../../../walker/authored-class-or-this/class-keyword/class-syntax.ts";
@@ -22,8 +19,6 @@ import {
 } from "../../runner/toolchain/eslint-toolchain.ts";
 import classAuthoringPlugin from "./eslint-plugin.ts";
 
-const PIECE_ROOT = absolutePathSchema.parse(import.meta.dirname);
-
 const keywordAfterNodeStartCases: readonly SourceCase[] = [
   {
     name: "decorator on the line before the class keyword",
@@ -39,87 +34,85 @@ const keywordAfterNodeStartCases: readonly SourceCase[] = [
   },
 ];
 
-const loadedPlugin = eslintPluginModuleSchema.parse({ default: classAuthoringPlugin }).default;
-
-const DEVELOPMENT_INSTALL_ROOT = `${import.meta.dirname}/../../../../..`;
-
-const loadedToolchain = await loadEslintToolchain({
-  peers: defaultEslintToolchainPeers({
-    installRoot: DEVELOPMENT_INSTALL_ROOT,
-    installForm: "source",
-  }),
-});
-assert(
-  loadedToolchain.outcome === "ok",
-  "the eslint-10 toolchain loads from the development install",
-);
-assert(
-  /^10\./.test(loadedToolchain.value.eslintVersion),
-  `the eslint-10 toolchain runs ESLint ${loadedToolchain.value.eslintVersion}`,
-);
-
-const eslint = createEslintPort({ toolchain: loadedToolchain.value });
-
-const loadedParsePort = await loadParsePort({
-  peers: defaultTypeScriptPeers({ installRoot: DEVELOPMENT_INSTALL_ROOT, installForm: "source" }),
-});
-assert(loadedParsePort.outcome === "ok", "the typescript line loads from the development install");
-assert(
-  /^6\./.test(loadedParsePort.value.syntaxApi.version),
-  `the typescript line runs TypeScript ${loadedParsePort.value.syntaxApi.version}`,
-);
-
-const noFileText: FileTextPort = {
-  read: ({ path }) => ({
-    outcome: "failed",
-    error: { kind: "unreadable", path, detail: "not used" },
-  }),
-  exists: () => "absent",
-  write: () => ({ outcome: "ok", value: undefined }),
-};
-
-const loadingWalkerPiece: ModuleLoaderPort = {
-  load: () => Promise.resolve({ outcome: "ok", value: { check } }),
-};
-
-const walkerRunner = createWalkerRunner({
-  fileText: noFileText,
-  modules: loadingWalkerPiece,
-  path: createPathPort({ flavour: "posix", workingDirectory: () => "/install" }),
-  parse: loadedParsePort.value,
-  entryKind: { kindOf: () => "absent" },
-});
-
-const WALKER_BINDING: CheckBinding = {
-  address: "authored-class-or-this#class-keyword",
-  ruleSet: "hone",
-  engine: "walker",
-  anchor: { kind: "keyword", keyword: "class" },
-  pieceRoot: "/install/mechanisms/audit/CD-14",
-  checkSettings: {},
-  edition: editionOf("1"),
-  settings: { module: "class-syntax.ts" },
-};
-
-describe("CD-14 class-syntax anchors in the audit and the ESLint piece", () => {
+describe("the class keyword check anchors at the class keyword's line in both the audit and the ESLint piece", () => {
   it.each(keywordAfterNodeStartCases)(
-    "anchors at the class keyword on the same line in both mechanisms for the case $name",
+    "the audit flags the class keyword's line for the case $name",
     async (anchorCase) => {
-      expect({
-        audit: await walkerRunner.conform({ binding: WALKER_BINDING, cases: [anchorCase] }),
+      const loadedParsePort = await loadParsePort({
+        peers: defaultTypeScriptPeers({
+          installRoot: `${import.meta.dirname}/../../../../..`,
+          installForm: "source",
+        }),
+      });
+      assert(loadedParsePort.outcome === "ok");
+      const walkerRunner = createWalkerRunner({
+        fileText: {
+          read: () => ({
+            outcome: "failed",
+            error: { kind: "unreadable", path: "/install/unused.ts", detail: "not used" },
+          }),
+          exists: () => "absent",
+          write: () => ({ outcome: "ok", value: undefined }),
+        },
+        modules: { load: () => Promise.resolve({ outcome: "ok", value: { check } }) },
+        path: createPathPort({ flavour: "posix", workingDirectory: () => "/install" }),
+        parse: loadedParsePort.value,
+        entryKind: { kindOf: () => "absent" },
+      });
+
+      const anchored = {
+        typescriptVersion: loadedParsePort.value.syntaxApi.version,
+        audit: await walkerRunner.conform({
+          binding: {
+            address: "authored-class-or-this#class-keyword",
+            ruleSet: "hone",
+            engine: "walker",
+            anchor: { kind: "keyword", keyword: "class" },
+            pieceRoot: "/install/authored-class-or-this/class-keyword",
+            checkSettings: {},
+            edition: editionOf("1"),
+            settings: { module: "class-syntax.ts" },
+          },
+          cases: [anchorCase],
+        }),
+      };
+
+      expect(anchored).toEqual({
+        typescriptVersion: expect.stringMatching(/^6\./),
+        audit: {
+          outcome: "ok",
+          value: [{ caseName: anchorCase.name, flaggedLines: anchorCase.expectedLines }],
+        },
+      });
+    },
+  );
+
+  it.each(keywordAfterNodeStartCases)(
+    "the ESLint piece flags the class keyword's line for the case $name",
+    async (anchorCase) => {
+      const loadedToolchain = await loadEslintToolchain({
+        peers: defaultEslintToolchainPeers({
+          installRoot: `${import.meta.dirname}/../../../../..`,
+          installForm: "source",
+        }),
+      });
+      assert(loadedToolchain.outcome === "ok");
+      const eslint = createEslintPort({ toolchain: loadedToolchain.value });
+
+      const anchored = {
+        eslintVersion: loadedToolchain.value.eslintVersion,
         eslint: await eslint.lintSourceCases({
-          cwd: PIECE_ROOT,
-          plugin: loadedPlugin,
+          cwd: absolutePathSchema.parse(import.meta.dirname),
+          plugin: eslintPluginModuleSchema.parse({ default: classAuthoringPlugin }).default,
           pluginNamespace: "hone",
           rule: "no-class-authoring",
           options: [],
           cases: [anchorCase],
         }),
-      }).toEqual({
-        audit: {
-          outcome: "ok",
-          value: [{ caseName: anchorCase.name, flaggedLines: anchorCase.expectedLines }],
-        },
+      };
+
+      expect(anchored).toEqual({
+        eslintVersion: expect.stringMatching(/^10\./),
         eslint: {
           outcome: "ok",
           value: [{ caseName: anchorCase.name, flaggedLines: anchorCase.expectedLines }],
