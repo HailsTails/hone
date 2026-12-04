@@ -57,11 +57,17 @@ export type RuleSetContent = {
   >;
 };
 
-export type ObservedCheck = {
+export type QualifiedCheckAddress = {
   readonly ruleSet: RuleSetIdentity;
   readonly check: CheckAddressText;
-  readonly engine: EngineId;
 };
+
+export type QualifiedCheckUnheld = {
+  readonly kind: "check-unheld";
+  readonly address: QualifiedCheckAddress;
+};
+
+export type ObservedCheck = QualifiedCheckAddress & { readonly engine: EngineId };
 
 export type ObservedCheckMiss = {
   readonly kind: "check-unheld" | "engine-unbound";
@@ -69,6 +75,9 @@ export type ObservedCheckMiss = {
 };
 
 export type CheckEngines = {
+  readonly checkWithEngines: (
+    address: QualifiedCheckAddress,
+  ) => Result<Check, QualifiedCheckUnheld>;
   readonly checkOnEngine: (observed: ObservedCheck) => Result<Check, ObservedCheckMiss>;
 };
 
@@ -246,16 +255,25 @@ export const createCheckEngines = (request: {
     contents: request.catalogues.flatMap(({ checks }) => checks),
     address: (check) => qualifiedCheckAddressOf({ check }),
   });
+  const checkWithEngines = (
+    address: QualifiedCheckAddress,
+  ): Result<Check, QualifiedCheckUnheld> => {
+    const check = index.get(
+      qualifiedAddressOf({ ruleSet: address.ruleSet, address: address.check }),
+    );
+    return check === undefined
+      ? { outcome: "failed", error: { kind: "check-unheld", address } }
+      : { outcome: "ok", value: check };
+  };
   return {
+    checkWithEngines,
     checkOnEngine: (observed) => {
-      const check = index.get(
-        qualifiedAddressOf({ ruleSet: observed.ruleSet, address: observed.check }),
-      );
-      if (check === undefined) {
+      const check = checkWithEngines(observed);
+      if (check.outcome === "failed") {
         return { outcome: "failed", error: { kind: "check-unheld", observed } };
       }
-      return check.engines.some(({ name }) => name === observed.engine)
-        ? { outcome: "ok", value: check }
+      return check.value.engines.some(({ name }) => name === observed.engine)
+        ? check
         : { outcome: "failed", error: { kind: "engine-unbound", observed } };
     },
   };

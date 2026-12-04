@@ -3,10 +3,6 @@
   "records": [
     {
       "answers": "loop-keyword#loop-statement",
-      "file": "src/application/upgrade/record-answers/version-one-observations.ts"
-    },
-    {
-      "answers": "loop-keyword#loop-statement",
       "file": "src/application/upgrade/record-answers/version-one-proof-report.test.ts"
     },
     {

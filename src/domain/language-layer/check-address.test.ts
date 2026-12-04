@@ -7,7 +7,6 @@ import { disciplineIdOf } from "../rule-set/discipline-id-of.ts";
 import { ruleSetNameOf } from "../rule-set/rule-set-name-of.ts";
 import {
   checkAddressOf,
-  checkAt,
   checkNamedAt,
   checksOf,
   qualifiedCheckAddressOf,
@@ -204,25 +203,6 @@ describe("checkAddressOf", () => {
     },
   ])("addresses $name by its symptom and its name", ({ check, address }) => {
     expect(checkAddressOf({ check })).toBe(address);
-  });
-});
-
-describe("checkAt", () => {
-  it.each<AddressedRow>([
-    { address: "loop-keyword#loops", check: LOOP_KEYWORD_LOOPS },
-    { address: "loop-keyword#test-body", check: LOOP_KEYWORD_TEST_BODY },
-    { address: "rebinding#test-body", check: REBINDING_TEST_BODY },
-  ])("finds the check at $address", ({ address, check }) => {
-    expect(checkAt({ catalogue: CATALOGUE, address })).toEqual({ found: "check", check });
-  });
-
-  it.each<{ readonly name: string; readonly address: string }>([
-    { name: "a check name under a symptom that has no such check", address: "rebinding#loops" },
-    { name: "a symptom the catalogue does not hold", address: "untyped-value#loops" },
-    { name: "a clause id in place of a check address", address: "CD-15#loops" },
-    { name: "an address without a check name", address: "loop-keyword" },
-  ])("finds nothing at $name", ({ address }) => {
-    expect(checkAt({ catalogue: CATALOGUE, address })).toEqual({ found: "none" });
   });
 });
 

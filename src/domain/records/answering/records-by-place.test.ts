@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import type { FoundCheck } from "../../language-layer/check-address.ts";
 import type { Check, Recipe, SymptomAddress } from "../../language-layer/symptom-catalogue.ts";
 import { repoPathOf } from "../../repository/repo-path-of.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
@@ -10,7 +9,7 @@ import { clauseIdOf } from "../../rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../rule-set/discipline-id-of.ts";
 import { ruleSetNameOf } from "../../rule-set/rule-set-name-of.ts";
 import type { HoneRecord, PlacedRecord, SymptomReach } from "../hone-records/hone-record.ts";
-import type { Holding, ResolvedSite } from "./record-reach.ts";
+import type { FoundCheck, Holding, ResolvedSite } from "./record-reach.ts";
 import {
   answeredAt,
   answeredByPlaceOf,

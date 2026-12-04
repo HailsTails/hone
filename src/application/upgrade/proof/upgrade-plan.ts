@@ -121,10 +121,11 @@ export const upgradePlanOf = async (
   if (inputs.outcome === "failed") {
     return inputs;
   }
+  const content = createRuleContent({ catalogues: request.catalogues });
   const mapped = mapInputsToVersionTwo({
     selection: request.reading.selection,
     clauseChecks: createClauseChecks({ catalogues: request.catalogues }),
-    content: createRuleContent({ catalogues: request.catalogues }),
+    content,
     inputs: inputs.value,
   });
   if (mapped.outcome === "failed") {
@@ -135,7 +136,7 @@ export const upgradePlanOf = async (
   const beyond = reachBeyondEntriesOf({
     written: documents.flatMap(({ records: written }) => written),
     inputs: inputs.value,
-    catalogues: request.catalogues,
+    content,
   });
   if (beyond.length > 0) {
     return { outcome: "failed", error: { kind: "reach-beyond-entries", records: beyond } };

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { createCheckEngines } from "../language-layer/rule-content.ts";
 import type {
   Check,
   Engine,
@@ -170,6 +171,7 @@ describe("namedCheckChoicesOf", () => {
     expect(
       namedCheckChoicesOf({
         catalogues: CATALOGUES,
+        engines: createCheckEngines({ catalogues: [SETTINGS_CATALOGUE] }),
         checks: LISTED_TEST_BODY,
         checkSettings: [first, second],
       }),
@@ -197,6 +199,7 @@ describe("namedCheckChoicesOf", () => {
     expect(
       namedCheckChoicesOf({
         catalogues: CATALOGUES,
+        engines: createCheckEngines({ catalogues: [SETTINGS_CATALOGUE] }),
         checks: [
           {
             address: { ruleSet: "hone", check: "loop-keyword#test-body" },
@@ -222,7 +225,12 @@ describe("namedCheckChoicesOf", () => {
   it("runs one check while its sibling on the same piece is unlisted", () => {
     const [listed] = LISTED_TEST_BODY;
     expect(
-      namedCheckChoicesOf({ catalogues: CATALOGUES, checks: [listed], checkSettings: [] }),
+      namedCheckChoicesOf({
+        catalogues: CATALOGUES,
+        engines: createCheckEngines({ catalogues: [SETTINGS_CATALOGUE] }),
+        checks: [listed],
+        checkSettings: [],
+      }),
     ).toEqual({
       outcome: "ok",
       value: {
@@ -246,6 +254,7 @@ describe("namedCheckChoicesOf", () => {
     expect(
       namedCheckChoicesOf({
         catalogues: CATALOGUES,
+        engines: createCheckEngines({ catalogues: [SETTINGS_CATALOGUE] }),
         checks: LISTED_TEST_BODY,
         checkSettings: [settings],
       }),
@@ -262,7 +271,12 @@ describe("namedCheckChoicesOf", () => {
 
   it("offers as available every check of a listed symptom that is listed nowhere", () => {
     expect(
-      namedCheckChoicesOf({ catalogues: CATALOGUES, checks: LISTED_TEST_BODY, checkSettings: [] }),
+      namedCheckChoicesOf({
+        catalogues: CATALOGUES,
+        engines: createCheckEngines({ catalogues: [SETTINGS_CATALOGUE] }),
+        checks: LISTED_TEST_BODY,
+        checkSettings: [],
+      }),
     ).toMatchObject({
       outcome: "ok",
       value: { available: [LOOP_KEYWORD_LOOPS] },
@@ -291,6 +305,9 @@ describe("namedCheckChoicesOf", () => {
             },
           },
         ],
+        engines: createCheckEngines({
+          catalogues: [SETTINGS_CATALOGUE, { checks: [teamLoops] }],
+        }),
         checks: LISTED_TEST_BODY,
         checkSettings: [],
       }),
@@ -319,6 +336,9 @@ describe("namedCheckChoicesOf", () => {
     expect(
       namedCheckChoicesOf({
         catalogues: grown,
+        engines: createCheckEngines({
+          catalogues: [{ checks: [...SETTINGS_CATALOGUE.checks, rebindingLayering] }],
+        }),
         checks: [...LISTED_TEST_BODY, LISTED_LOOPS],
         checkSettings: [],
       }),
@@ -455,7 +475,14 @@ describe("namedCheckChoicesOf", () => {
       },
     },
   ])("refuses $name", ({ checks, checkSettings, refusal }) => {
-    expect(namedCheckChoicesOf({ catalogues: CATALOGUES, checks, checkSettings })).toEqual({
+    expect(
+      namedCheckChoicesOf({
+        catalogues: CATALOGUES,
+        engines: createCheckEngines({ catalogues: [SETTINGS_CATALOGUE] }),
+        checks,
+        checkSettings,
+      }),
+    ).toEqual({
       outcome: "failed",
       error: refusal,
     });

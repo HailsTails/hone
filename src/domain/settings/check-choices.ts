@@ -1,4 +1,5 @@
-import { checkAddressOf, checkAt, checksOf } from "../language-layer/check-address.ts";
+import { checkAddressOf, checksOf } from "../language-layer/check-address.ts";
+import type { CheckEngines } from "../language-layer/rule-content.ts";
 import type {
   CataloguedClause,
   Check,
@@ -68,11 +69,17 @@ export type CheckChoiceRefusal =
     }
   | { readonly kind: "check-settings-differ"; readonly address: string; readonly other: string };
 
-type FoundCheck = { readonly check: Check; readonly catalogue: SymptomCatalogue };
-
-type ResolvedCheck = FoundCheck & { readonly listed: ListedCheck; readonly choice: ClauseChoice };
+type ResolvedCheck = {
+  readonly check: Check;
+  readonly listed: ListedCheck;
+  readonly choice: ClauseChoice;
+};
 
 type CatalogueRequest = { readonly catalogues: readonly RuleSetCatalogue[] };
+
+type EnginesRequest = CatalogueRequest & {
+  readonly engines: Pick<CheckEngines, "checkWithEngines">;
+};
 
 export const sameRuleSet = (request: {
   readonly left: ClauseAddress["ruleSet"];
@@ -116,24 +123,22 @@ const listingOfClause = (request: {
     : "other";
 
 const checkOf = (
-  request: CatalogueRequest & { readonly address: ListedAddress },
-): Result<FoundCheck, CheckChoiceRefusal> => {
+  request: EnginesRequest & { readonly address: ListedAddress },
+): Result<Check, CheckChoiceRefusal> => {
+  const found = request.engines.checkWithEngines(request.address);
+  if (found.outcome === "ok") {
+    return found;
+  }
   const address = listedAddressText({ address: request.address });
   const catalogue = catalogueOf({
     catalogues: request.catalogues,
     ruleSet: request.address.ruleSet,
   });
-  if (catalogue === undefined) {
-    return { outcome: "failed", error: { kind: "unknown-check", address } };
-  }
-  const found = checkAt({ catalogue, address: request.address.check });
-  if (found.found === "check") {
-    return { outcome: "ok", value: { check: found.check, catalogue } };
-  }
-  return catalogue.clauses.some(
-    (entry) =>
-      listingOfClause({ catalogue, entry, check: request.address.check }) === "review-only",
-  )
+  return catalogue !== undefined &&
+    catalogue.clauses.some(
+      (entry) =>
+        listingOfClause({ catalogue, entry, check: request.address.check }) === "review-only",
+    )
     ? { outcome: "failed", error: { kind: "review-only-listed", address } }
     : { outcome: "failed", error: { kind: "unknown-check", address } };
 };
@@ -161,16 +166,19 @@ const choiceOf = (request: {
 };
 
 const resolvedCheckOf = (
-  request: CatalogueRequest & { readonly listed: ListedCheck },
+  request: EnginesRequest & { readonly listed: ListedCheck },
 ): Result<ResolvedCheck, CheckChoiceRefusal> => {
-  const found = checkOf({ catalogues: request.catalogues, address: request.listed.address });
+  const found = checkOf({ ...request, address: request.listed.address });
   if (found.outcome === "failed") {
     return found;
   }
-  const choice = choiceOf({ listed: request.listed, check: found.value.check });
+  const choice = choiceOf({ listed: request.listed, check: found.value });
   return choice.outcome === "failed"
     ? choice
-    : { outcome: "ok", value: { ...found.value, listed: request.listed, choice: choice.value } };
+    : {
+        outcome: "ok",
+        value: { check: found.value, listed: request.listed, choice: choice.value },
+      };
 };
 
 const duplicateRefusalOf = (request: {
@@ -213,7 +221,7 @@ const failedWith = (
   error: refusal,
 });
 
-type ChoicesRequest = CatalogueRequest & {
+type ChoicesRequest = EnginesRequest & {
   readonly checks: readonly ListedCheck[];
   readonly checkSettings: readonly GivenCheckSettings[];
 };
@@ -235,17 +243,17 @@ const resolvedChecksOf = (
   }
   return everyOk({
     entries: request.checks,
-    resolve: (listed) => resolvedCheckOf({ catalogues: request.catalogues, listed }),
+    resolve: (listed) => resolvedCheckOf({ ...request, listed }),
   });
 };
 
 const validGivenSettingsOf = (
-  request: CatalogueRequest & {
+  request: EnginesRequest & {
     readonly given: GivenCheckSettings;
     readonly resolved: readonly ResolvedCheck[];
   },
 ): Result<GivenCheckSettings, CheckChoiceRefusal> => {
-  const found = checkOf({ catalogues: request.catalogues, address: request.given.address });
+  const found = checkOf({ ...request, address: request.given.address });
   if (found.outcome === "failed") return found;
   const chosen = request.resolved.find(
     ({ listed }) =>

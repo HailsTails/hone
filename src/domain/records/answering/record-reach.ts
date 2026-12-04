@@ -1,5 +1,4 @@
 import { gatheredOutcomes } from "../../gathered-outcomes.ts";
-import type { FoundCheck } from "../../language-layer/check-address.ts";
 import {
   mapAddressToSymptom,
   type RuleContent,
@@ -23,6 +22,10 @@ import type {
   RecordReach,
 } from "../hone-records/hone-record.ts";
 import { banStandingOf, dependencyOf } from "./outside-dependency.ts";
+
+export type FoundCheck =
+  | { readonly found: "check"; readonly check: Check }
+  | { readonly found: "none" };
 
 export type PartyReport =
   | { readonly reported: "specifier"; readonly specifier: string }
