@@ -391,15 +391,7 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/finding/finding-check.test.ts"
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/gathered-outcomes.test.ts"
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/language-layer/catalogue-binding.test.ts"
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -596,14 +588,6 @@
     {
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/rule-set/identifiers.test.ts"
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/rule-set/piece-folder.test.ts"
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/rule-set/rule-set-identity.test.ts"
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -804,10 +788,6 @@
     {
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/discipline-exceptions-folder/base-standing-records-source.test.ts"
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/discipline-exceptions-folder/carried-debt-at-base.test.ts"
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -1039,10 +1019,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/pieces/rule-sites.test.ts"
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/eslint/runner/projection/checks-projection.test.ts"
     },
     {
@@ -1179,10 +1155,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/protocol/upgrade/load-imports-rewriter.test.ts"
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/protocol/upgrade/load-version-one-projection.test.ts"
     },
     {
@@ -1275,19 +1247,11 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/runner/moved-imports.test.ts"
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/walker/runner/pieces/cast-shape.test.ts"
     },
     {
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/walker/runner/pieces/dependency-files.test.ts"
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/runner/pieces/jsonc-parse.test.ts"
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -1440,10 +1404,6 @@
     {
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/hone-records-folder/folder-layout/records-folder.test.ts"
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/hone-records-folder/reading/carried-standing.test.ts"
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -1628,6 +1588,14 @@
     {
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/walker.test.ts"
+    },
+    {
+      "answers": "call-inside-an-assertion#test-body",
+      "file": "src/infrastructure/content-files/jsonc-parse.test.ts"
+    },
+    {
+      "answers": "call-inside-an-assertion#test-body",
+      "file": "src/infrastructure/upgrade/team-layout/imports-rewriter.test.ts"
     }
   ]
 }
