@@ -45,7 +45,13 @@ describe("readPiecePlugin", () => {
         },
       },
     });
-    expect(load.mock.calls).toEqual([[{ path: `${PIECE_ROOT}/implicit-any-let.ts` }]]);
+    expect(load.mock.calls).toEqual([
+      [
+        {
+          path: "/install/src/infrastructure/engines/eslint/untyped-value/explicit-any/implicit-any-let.ts",
+        },
+      ],
+    ]);
     expect(reusedRead).not.toHaveBeenCalled();
   });
 
@@ -98,7 +104,11 @@ describe("readPiecePlugin", () => {
   it("fails naming a plugin module that cannot be loaded", async () => {
     const load = vi.fn<ModuleLoaderPort["load"]>().mockResolvedValue({
       outcome: "failed",
-      error: { kind: "module-unloadable", path: `${PIECE_ROOT}/plugin.ts`, detail: "SyntaxError" },
+      error: {
+        kind: "module-unloadable",
+        path: "/install/src/infrastructure/engines/eslint/untyped-value/explicit-any/plugin.ts",
+        detail: "SyntaxError",
+      },
     });
 
     const read = await readPiecePlugin({
@@ -115,7 +125,11 @@ describe("readPiecePlugin", () => {
 
     expect(read).toEqual({
       outcome: "failed",
-      error: { kind: "plugin-unloadable", path: `${PIECE_ROOT}/plugin.ts`, detail: "SyntaxError" },
+      error: {
+        kind: "plugin-unloadable",
+        path: "/install/src/infrastructure/engines/eslint/untyped-value/explicit-any/plugin.ts",
+        detail: "SyntaxError",
+      },
     });
   });
 

@@ -170,7 +170,9 @@ describe("versionOneProjectionPortOver", () => {
       },
       fileRemoval: { remove: vi.fn<FileRemovalPort["remove"]>() },
     });
-    await expect(adapter.inspect(REQUEST)).resolves.toEqual({
+    const inspection = adapter.inspect(REQUEST);
+
+    await expect(inspection).resolves.toEqual({
       outcome: "failed",
       error: { kind: "runner-invalid-output", detail: expect.stringContaining("ruleIds") },
     });

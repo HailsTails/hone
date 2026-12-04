@@ -53,17 +53,7 @@
     },
     {
       "answers": "computed-value-in-a-test#test-body",
-      "file": "delivery/packaging/type-declarations/package-declarations.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "computed-value-in-a-test#test-body",
       "file": "delivery/packaging/type-declarations/typescript-declaration-port.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "computed-value-in-a-test#test-body",
-      "file": "delivery/packaging/version-two-plugin-modules.test.ts",
       "findings": 4
     },
     {
@@ -98,11 +88,6 @@
     },
     {
       "answers": "computed-value-in-a-test#test-body",
-      "file": "src/application/upgrade/patching/projection-patching.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "computed-value-in-a-test#test-body",
       "file": "src/composition/commands.test.ts",
       "findings": 7
     },
@@ -128,11 +113,6 @@
     },
     {
       "answers": "computed-value-in-a-test#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/embedded-runner/create-eslint-runner.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "computed-value-in-a-test#test-body",
       "file": "src/infrastructure/engines/eslint/runner/hone-plugin/check-rule-id.test.ts",
       "findings": 1
     },
@@ -150,11 +130,6 @@
       "answers": "computed-value-in-a-test#test-body",
       "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-major-boundary.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "computed-value-in-a-test#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.test.ts",
-      "findings": 2
     },
     {
       "answers": "computed-value-in-a-test#test-body",

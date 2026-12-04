@@ -15,16 +15,13 @@ import {
 
 const REPO = absoluteRootOf("/repo");
 
-const VERSION_ONE_IMPORT =
-  'import piece0 from "@hailstails/hone/mechanisms/eslint/CD-2/cd2/cd2.eslint-plugin.js";\n';
-
-const VERSION_TWO_IMPORT = 'import piece0 from "@hailstails/hone/reused-rules/eslint";\n';
-
 const BODY = 'export default [{ rules: { "hone-cd2/no-restricted-syntax": "error" } }];\n';
 
-const ORIGINAL = `${VERSION_ONE_IMPORT}${BODY}`;
+const ORIGINAL =
+  'import piece0 from "@hailstails/hone/mechanisms/eslint/CD-2/cd2/cd2.eslint-plugin.js";\nexport default [{ rules: { "hone-cd2/no-restricted-syntax": "error" } }];\n';
 
-const PATCHED = `${VERSION_TWO_IMPORT}${BODY}`;
+const PATCHED =
+  'import piece0 from "@hailstails/hone/reused-rules/eslint";\nexport default [{ rules: { "hone-cd2/no-restricted-syntax": "error" } }];\n';
 
 const PROJECTION = repoPathOf("disciplines.eslint.mjs");
 

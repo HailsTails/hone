@@ -98,17 +98,22 @@ const NESTED_ESLINT = repoPathOf("vendor/lib/eslint.config.mjs");
 
 describe("checksRunnerOver", () => {
   it("continues when a nested repository holds files and no checks are selected", async () => {
-    await expect(
-      runner.run({
-        ...REQUEST,
-        files: [NESTED_SOURCE],
-        trackedPaths: [NESTED_SETTINGS, NESTED_SOURCE],
-      }),
-    ).resolves.toMatchObject({ outcome: "ok", value: { projection: "current", slices: [] } });
+    const run = runner.run({
+      ...REQUEST,
+      files: [NESTED_SOURCE],
+      trackedPaths: [NESTED_SETTINGS, NESTED_SOURCE],
+    });
+
+    await expect(run).resolves.toMatchObject({
+      outcome: "ok",
+      value: { projection: "current", slices: [] },
+    });
   });
 
   it("reports a current projection and no findings when no check runs on ESLint", async () => {
-    expect(await runner.run(REQUEST)).toEqual({
+    const run = await runner.run(REQUEST);
+
+    expect(run).toEqual({
       outcome: "ok",
       value: {
         hits: [],
@@ -826,12 +831,12 @@ const runOverSlices = (request: {
 
 describe("checksRunnerOver, over a repository holding a package eslint.config.*", () => {
   it("reports the projection current, and no slice problem, when the root file and the package's file both hold what project writes", async () => {
-    expect(
-      await runOverSlices({
-        root: PROJECTION_WRITTEN_AS_PROJECT_WOULD,
-        web: PACKAGE_PROJECTION_PRESENT,
-      }),
-    ).toEqual({
+    const slicedRun = await runOverSlices({
+      root: PROJECTION_WRITTEN_AS_PROJECT_WOULD,
+      web: PACKAGE_PROJECTION_PRESENT,
+    });
+
+    expect(slicedRun).toEqual({
       outcome: "ok",
       value: {
         hits: [],
@@ -848,12 +853,12 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
   });
 
   it("names the package's file out of date, beside a current root file, when only the package's file differs", async () => {
-    expect(
-      await runOverSlices({
-        root: PROJECTION_WRITTEN_AS_PROJECT_WOULD,
-        web: PROJECTION_THAT_DIFFERS,
-      }),
-    ).toEqual({
+    const slicedRun = await runOverSlices({
+      root: PROJECTION_WRITTEN_AS_PROJECT_WOULD,
+      web: PROJECTION_THAT_DIFFERS,
+    });
+
+    expect(slicedRun).toEqual({
       outcome: "ok",
       value: {
         hits: [],
@@ -899,9 +904,12 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
   });
 
   it("names the package's file missing, beside an out-of-date root file, when the package's file is not written and the root file differs", async () => {
-    expect(
-      await runOverSlices({ root: PROJECTION_THAT_DIFFERS, web: PROJECTION_NOT_WRITTEN }),
-    ).toEqual({
+    const slicedRun = await runOverSlices({
+      root: PROJECTION_THAT_DIFFERS,
+      web: PROJECTION_NOT_WRITTEN,
+    });
+
+    expect(slicedRun).toEqual({
       outcome: "ok",
       value: {
         hits: [],
@@ -919,9 +927,12 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
   });
 
   it("reports the root file out of date, and no slice problem, when the root file differs and the package's file is current", async () => {
-    expect(
-      await runOverSlices({ root: PROJECTION_THAT_DIFFERS, web: PACKAGE_PROJECTION_PRESENT }),
-    ).toEqual({
+    const slicedRun = await runOverSlices({
+      root: PROJECTION_THAT_DIFFERS,
+      web: PACKAGE_PROJECTION_PRESENT,
+    });
+
+    expect(slicedRun).toEqual({
       outcome: "ok",
       value: {
         hits: [],
@@ -939,9 +950,12 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
   });
 
   it("reports the root file missing, and the package's file current, when only the root file is not written", async () => {
-    expect(
-      await runOverSlices({ root: PROJECTION_NOT_WRITTEN, web: PACKAGE_PROJECTION_PRESENT }),
-    ).toEqual({
+    const slicedRun = await runOverSlices({
+      root: PROJECTION_NOT_WRITTEN,
+      web: PACKAGE_PROJECTION_PRESENT,
+    });
+
+    expect(slicedRun).toEqual({
       outcome: "ok",
       value: {
         hits: [],
@@ -1547,7 +1561,9 @@ describe("checksRunnerOver, giving the projection as project", () => {
         file: repoPathOf("kept.ts"),
       },
     ];
-    expect(await runnerOver.project({ ...SELECTING_THE_CLASS_CHECK, answered })).toEqual({
+    const projection = await runnerOver.project({ ...SELECTING_THE_CLASS_CHECK, answered });
+
+    expect(projection).toEqual({
       outcome: "ok",
       value: [
         {
@@ -1567,7 +1583,9 @@ describe("checksRunnerOver, giving the projection as project", () => {
   });
 
   it("gives a file beside each package eslint.config.*, importing the plugin from its own folder, and the declaration of each file's type", async () => {
-    expect(await projectingRunner().runnerOver.project(WITH_A_PACKAGE_CONFIG)).toEqual({
+    const projection = await projectingRunner().runnerOver.project(WITH_A_PACKAGE_CONFIG);
+
+    expect(projection).toEqual({
       outcome: "ok",
       value: [
         { kind: "write", file: CHECKS_PROJECTION_PATH, text: CURRENT_PROJECTION_TEXT },
@@ -1601,9 +1619,12 @@ describe("checksRunnerOver, giving the projection as project", () => {
         file: repoPathOf("src/a.ts"),
       },
     ];
-    expect(
-      await projectingRunner().runnerOver.project({ ...WITH_A_PACKAGE_CONFIG, answered }),
-    ).toEqual({
+    const projection = await projectingRunner().runnerOver.project({
+      ...WITH_A_PACKAGE_CONFIG,
+      answered,
+    });
+
+    expect(projection).toEqual({
       outcome: "ok",
       value: [
         {
@@ -1635,14 +1656,14 @@ describe("checksRunnerOver, giving the projection as project", () => {
   });
 
   it("gives only the root file for a package config under a repository-root lookup", async () => {
-    expect(
-      await projectingRunner().runnerOver.project({
-        ...WITH_A_PACKAGE_CONFIG,
-        declaredConfigLookup: "repository-root",
-        projectionKind: "mjs",
-        testFiles: { suffixes: ["test", "spec"], folders: [] },
-      }),
-    ).toEqual({
+    const projection = await projectingRunner().runnerOver.project({
+      ...WITH_A_PACKAGE_CONFIG,
+      declaredConfigLookup: "repository-root",
+      projectionKind: "mjs",
+      testFiles: { suffixes: ["test", "spec"], folders: [] },
+    });
+
+    expect(projection).toEqual({
       outcome: "ok",
       value: [
         { kind: "write", file: CHECKS_PROJECTION_PATH, text: CURRENT_PROJECTION_TEXT },
@@ -1686,19 +1707,21 @@ describe("checksRunnerOver, giving the projection as project", () => {
   });
 
   it("gives no files when no check runs on ESLint", async () => {
-    expect(await projectingRunner().runnerOver.project(REQUEST)).toEqual({
+    const projection = await projectingRunner().runnerOver.project(REQUEST);
+
+    expect(projection).toEqual({
       outcome: "ok",
       value: [],
     });
   });
 
   it("gives a file in a declared folder that holds no eslint.config.*, beside the root file", async () => {
-    expect(
-      await projectingRunner().runnerOver.project({
-        ...SELECTING_THE_CLASS_CHECK,
-        declaredConfigRoots: [repoPathOf("packages/web")],
-      }),
-    ).toEqual({
+    const projection = await projectingRunner().runnerOver.project({
+      ...SELECTING_THE_CLASS_CHECK,
+      declaredConfigRoots: [repoPathOf("packages/web")],
+    });
+
+    expect(projection).toEqual({
       outcome: "ok",
       value: [
         { kind: "write", file: CHECKS_PROJECTION_PATH, text: CURRENT_PROJECTION_TEXT },
@@ -1710,12 +1733,12 @@ describe("checksRunnerOver, giving the projection as project", () => {
   });
 
   it("gives one file for a folder that is both declared and holds an eslint.config.*", async () => {
-    expect(
-      await projectingRunner().runnerOver.project({
-        ...WITH_A_PACKAGE_CONFIG,
-        declaredConfigRoots: [repoPathOf("packages/web")],
-      }),
-    ).toEqual({
+    const projection = await projectingRunner().runnerOver.project({
+      ...WITH_A_PACKAGE_CONFIG,
+      declaredConfigRoots: [repoPathOf("packages/web")],
+    });
+
+    expect(projection).toEqual({
       outcome: "ok",
       value: [
         { kind: "write", file: CHECKS_PROJECTION_PATH, text: CURRENT_PROJECTION_TEXT },
@@ -1727,14 +1750,14 @@ describe("checksRunnerOver, giving the projection as project", () => {
   });
 
   it("gives no file for a declared folder that is a nested repository", async () => {
-    expect(
-      await projectingRunner().runnerOver.project({
-        ...SELECTING_THE_CLASS_CHECK,
-        declaredConfigRoots: [NESTED_FOLDER],
-        files: [NESTED_SOURCE],
-        trackedPaths: [NESTED_SETTINGS, NESTED_ESLINT, NESTED_SOURCE],
-      }),
-    ).toEqual({
+    const projection = await projectingRunner().runnerOver.project({
+      ...SELECTING_THE_CLASS_CHECK,
+      declaredConfigRoots: [NESTED_FOLDER],
+      files: [NESTED_SOURCE],
+      trackedPaths: [NESTED_SETTINGS, NESTED_ESLINT, NESTED_SOURCE],
+    });
+
+    expect(projection).toEqual({
       outcome: "ok",
       value: [
         { kind: "write", file: CHECKS_PROJECTION_PATH, text: CURRENT_PROJECTION_TEXT },

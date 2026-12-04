@@ -281,6 +281,8 @@ describe("honePluginFailureText", () => {
       text: "the check hone/test-switched-off#skipped-tests runs on ESLint, but no piece of this install holds its rule",
     },
   ])("says $failure.kind as $text", ({ failure, text }) => {
-    expect(honePluginFailureText({ failure })).toBe(text);
+    const failureText = honePluginFailureText({ failure });
+
+    expect(failureText).toBe(text);
   });
 });

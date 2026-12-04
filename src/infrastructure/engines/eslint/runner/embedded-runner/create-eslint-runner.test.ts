@@ -718,30 +718,34 @@ describe("the governance run, step 1: selected pieces", () => {
   });
 
   it("is piece-invalid naming the piece root when the plugin module cannot be loaded", async () => {
-    await expect(runnerOver({ modules: UNLOADABLE_MODULES }).run(CLASS_RUN)).resolves.toEqual({
+    const run = runnerOver({ modules: UNLOADABLE_MODULES }).run(CLASS_RUN);
+
+    await expect(run).resolves.toEqual({
       outcome: "failed",
       error: { kind: "piece-invalid", pieceRoot: PIECE_ROOT, detail: expect.any(String) },
     });
   });
 
   it("is piece-invalid when the plugin module has no default export of rules", async () => {
-    await expect(
-      runnerOver({ modules: modulesOver({ [PLUGIN_MODULE_PATH]: { rules: {} } }) }).run(CLASS_RUN),
-    ).resolves.toEqual({
+    const run = runnerOver({ modules: modulesOver({ [PLUGIN_MODULE_PATH]: { rules: {} } }) }).run(
+      CLASS_RUN,
+    );
+
+    await expect(run).resolves.toEqual({
       outcome: "failed",
       error: { kind: "piece-invalid", pieceRoot: PIECE_ROOT, detail: expect.any(String) },
     });
   });
 
   it("is piece-invalid when the clause's rule is not a key of the plugin's rules", async () => {
-    await expect(
-      runnerOver({}).run(
-        runRequest({
-          clauses: [{ ...CLASS_CLAUSE, settings: { ...CLASS_SETTINGS, rule: "no-classes" } }],
-          records: [],
-        }),
-      ),
-    ).resolves.toEqual({
+    const run = runnerOver({}).run(
+      runRequest({
+        clauses: [{ ...CLASS_CLAUSE, settings: { ...CLASS_SETTINGS, rule: "no-classes" } }],
+        records: [],
+      }),
+    );
+
+    await expect(run).resolves.toEqual({
       outcome: "failed",
       error: { kind: "piece-invalid", pieceRoot: PIECE_ROOT, detail: expect.any(String) },
     });
@@ -779,11 +783,11 @@ describe("the governance run, step 1: selected pieces", () => {
   });
 
   it("is piece-invalid naming the piece root of the clause whose rule a shared plugin module lacks", async () => {
-    await expect(
-      runnerOver({ modules: modulesOver({ [PLUGIN_MODULE_PATH]: CLASS_PLUGIN_MODULE }) }).run(
-        SHARED_MODULE_RUN,
-      ),
-    ).resolves.toEqual({
+    const run = runnerOver({
+      modules: modulesOver({ [PLUGIN_MODULE_PATH]: CLASS_PLUGIN_MODULE }),
+    }).run(SHARED_MODULE_RUN);
+
+    await expect(run).resolves.toEqual({
       outcome: "failed",
       error: {
         kind: "piece-invalid",
@@ -803,7 +807,9 @@ const FILE_IGNORED_WARNING: LintedMessage = {
 
 describe("the governance run, the clauses it measured on each file", () => {
   it("names each selected clause as measured on each file the governance lint returned", async () => {
-    await expect(runnerOver({}).run(CLASS_RUN)).resolves.toEqual({
+    const run = runnerOver({}).run(CLASS_RUN);
+
+    await expect(run).resolves.toEqual({
       outcome: "ok",
       value: {
         hits: [],
@@ -817,16 +823,16 @@ describe("the governance run, the clauses it measured on each file", () => {
   });
 
   it("names no clause measured on a file the governance lint returned with a message from no rule, as ESLint's file-ignored warning is", async () => {
-    await expect(
-      runnerOver({
-        eslint: eslintOver({
-          lintFiles: lintResolving({
-            outcome: "ok",
-            value: linted({ messagesInA: [FILE_IGNORED_WARNING] }),
-          }),
+    const run = runnerOver({
+      eslint: eslintOver({
+        lintFiles: lintResolving({
+          outcome: "ok",
+          value: linted({ messagesInA: [FILE_IGNORED_WARNING] }),
         }),
-      }).run(CLASS_RUN),
-    ).resolves.toEqual({
+      }),
+    }).run(CLASS_RUN);
+
+    await expect(run).resolves.toEqual({
       outcome: "ok",
       value: {
         hits: [],
@@ -840,16 +846,16 @@ describe("the governance run, the clauses it measured on each file", () => {
   });
 
   it("names no clause measured on a file the governance lint did not return", async () => {
-    await expect(
-      runnerOver({
-        eslint: eslintOver({
-          lintFiles: lintResolving({
-            outcome: "ok",
-            value: [{ filePath: "/repo/src/factory.ts", messages: [] }],
-          }),
+    const run = runnerOver({
+      eslint: eslintOver({
+        lintFiles: lintResolving({
+          outcome: "ok",
+          value: [{ filePath: "/repo/src/factory.ts", messages: [] }],
         }),
-      }).run(CLASS_RUN),
-    ).resolves.toEqual({
+      }),
+    }).run(CLASS_RUN);
+
+    await expect(run).resolves.toEqual({
       outcome: "ok",
       value: {
         hits: [],
@@ -887,17 +893,30 @@ describe("the governance run, step 2: the projection's presence and bytes", () =
   });
 
   it("is out-of-date for a hand-edited projection and still reports the run's hits", async () => {
-    await expect(
-      runnerOver({
-        repository: projectionHolding({ text: `// hand edited\n${ENABLING_PROJECTION}` }),
-        eslint: eslintOver({
-          lintFiles: lintResolving({
-            outcome: "ok",
-            value: linted({ messagesInA: [CLASS_MESSAGE] }),
-          }),
+    const run = runnerOver({
+      repository: projectionHolding({
+        text: `// hand edited
+import piece0 from "./node_modules/@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts";
+
+export default [
+  {
+    name: "hone-core/piece/hone",
+    files: ["**/*.{ts,tsx,mts,cts}"],
+    plugins: { "hone": piece0 },
+    rules: { "hone/no-class-authoring": "error" },
+  },
+];
+`,
+      }),
+      eslint: eslintOver({
+        lintFiles: lintResolving({
+          outcome: "ok",
+          value: linted({ messagesInA: [CLASS_MESSAGE] }),
         }),
-      }).run(CLASS_RUN),
-    ).resolves.toEqual({
+      }),
+    }).run(CLASS_RUN);
+
+    await expect(run).resolves.toEqual({
       outcome: "ok",
       value: {
         hits: [HIT_IN_A],
@@ -911,16 +930,22 @@ describe("the governance run, step 2: the projection's presence and bytes", () =
   });
 
   it("is out-of-date when the projection lacks the block of a record the run was given", async () => {
-    await expect(
-      runnerOver({
-        eslint: eslintOver({
-          query: queryOver({
-            ignored: CHECKED,
-            states: { [`src/a.ts ${RULE_ID}`]: ERROR, [`src/factory.ts ${RULE_ID}`]: OFF },
-          }),
+    const run = runnerOver({
+      eslint: eslintOver({
+        query: queryOver({
+          ignored: CHECKED,
+          states: {
+            ["src/a.ts hone/no-class-authoring"]: ERROR,
+            ["src/factory.ts hone/no-class-authoring"]: OFF,
+          },
         }),
-      }).run(runRequest({ clauses: [CLASS_CLAUSE], records: [FACTORY_LOCATION] })),
-    ).resolves.toMatchObject({ outcome: "ok", value: { projection: "out-of-date" } });
+      }),
+    }).run(runRequest({ clauses: [CLASS_CLAUSE], records: [FACTORY_LOCATION] }));
+
+    await expect(run).resolves.toMatchObject({
+      outcome: "ok",
+      value: { projection: "out-of-date" },
+    });
   });
 
   it("reads the projection at disciplines.eslint.mjs, passing on that it cannot be read", async () => {
@@ -1041,11 +1066,11 @@ describe("the governance run, step 3: a broken nested ESLint config in a folder 
 describe("the governance run, step 3: a broken ESLint config the team's ESLint does load", () => {
   it("stays team-config-unloadable, asking for the fix first, when the root config does not ignore the folder", async () => {
     const ignoredByConfig = vi.fn<EslintPort["ignoredByConfig"]>().mockResolvedValue(FILE_CHECKED);
-    await expect(
-      runnerOver({
-        eslint: eslintAsking({ query: TEAM_WITH_BROKEN_FIXTURE, ignoredByConfig }),
-      }).run(FIXTURE_RUN),
-    ).resolves.toEqual({
+    const run = runnerOver({
+      eslint: eslintAsking({ query: TEAM_WITH_BROKEN_FIXTURE, ignoredByConfig }),
+    }).run(FIXTURE_RUN);
+
+    await expect(run).resolves.toEqual({
       outcome: "failed",
       error: {
         kind: "team-config-unloadable",
@@ -1082,13 +1107,13 @@ describe("the governance run, step 3: the projection in effect", () => {
   });
 
   it("names the file whose ESLint config failed to load when ESLint cannot say which config it was", async () => {
-    await expect(
-      runnerOver({
-        eslint: eslintOver({
-          query: configFailingQuery({ search: CONFIG_UNKNOWN, detail: UNEXPECTED_TOKEN }),
-        }),
-      }).run(CLASS_RUN),
-    ).resolves.toEqual({
+    const run = runnerOver({
+      eslint: eslintOver({
+        query: configFailingQuery({ search: CONFIG_UNKNOWN, detail: UNEXPECTED_TOKEN }),
+      }),
+    }).run(CLASS_RUN);
+
+    await expect(run).resolves.toEqual({
       outcome: "failed",
       error: {
         kind: "team-config-unloadable",
@@ -1103,7 +1128,9 @@ describe("the governance run, step 3: the projection in effect", () => {
       search: { kind: "found", path: "/repo/fixtures/broken/eslint.config.mjs" },
       detail: UNEXPECTED_TOKEN,
     });
-    await expect(runnerOver({ eslint: eslintOver({ query }) }).run(CLASS_RUN)).resolves.toEqual({
+    const run = runnerOver({ eslint: eslintOver({ query }) }).run(CLASS_RUN);
+
+    await expect(run).resolves.toEqual({
       outcome: "failed",
       error: {
         kind: "team-config-unloadable",
@@ -1115,16 +1142,16 @@ describe("the governance run, step 3: the projection in effect", () => {
   });
 
   it("asks only for a fix when the config that failed to load is the repository root's", async () => {
-    await expect(
-      runnerOver({
-        eslint: eslintOver({
-          query: configFailingQuery({
-            search: { kind: "found", path: "/repo/eslint.config.mjs" },
-            detail: UNEXPECTED_TOKEN,
-          }),
+    const run = runnerOver({
+      eslint: eslintOver({
+        query: configFailingQuery({
+          search: { kind: "found", path: "/repo/eslint.config.mjs" },
+          detail: UNEXPECTED_TOKEN,
         }),
-      }).run(CLASS_RUN),
-    ).resolves.toEqual({
+      }),
+    }).run(CLASS_RUN);
+
+    await expect(run).resolves.toEqual({
       outcome: "failed",
       error: {
         kind: "team-config-unloadable",
@@ -1135,16 +1162,16 @@ describe("the governance run, step 3: the projection in effect", () => {
   });
 
   it("does not repeat the full stop of an ESLint message that ends in one", async () => {
-    await expect(
-      runnerOver({
-        eslint: eslintOver({
-          query: configFailingQuery({
-            search: { kind: "found", path: "/repo/eslint.config.mjs" },
-            detail: "Config file is not an array.",
-          }),
+    const run = runnerOver({
+      eslint: eslintOver({
+        query: configFailingQuery({
+          search: { kind: "found", path: "/repo/eslint.config.mjs" },
+          detail: "Config file is not an array.",
         }),
-      }).run(CLASS_RUN),
-    ).resolves.toEqual({
+      }),
+    }).run(CLASS_RUN);
+
+    await expect(run).resolves.toEqual({
       outcome: "failed",
       error: {
         kind: "team-config-unloadable",
@@ -1155,16 +1182,16 @@ describe("the governance run, step 3: the projection in effect", () => {
   });
 
   it("asks for a config that spreads the projection when no ESLint config applies to the file at all", async () => {
-    await expect(
-      runnerOver({
-        eslint: eslintOver({
-          query: configFailingQuery({
-            search: { kind: "none" },
-            detail: "Could not find config file.",
-          }),
+    const run = runnerOver({
+      eslint: eslintOver({
+        query: configFailingQuery({
+          search: { kind: "none" },
+          detail: "Could not find config file.",
         }),
-      }).run(CLASS_RUN),
-    ).resolves.toEqual({
+      }),
+    }).run(CLASS_RUN);
+
+    await expect(run).resolves.toEqual({
       outcome: "failed",
       error: {
         kind: "team-config-unloadable",
@@ -1174,155 +1201,178 @@ describe("the governance run, step 3: the projection in effect", () => {
     });
   });
   it("passes plugin-conflict through from the query instance", async () => {
-    await expect(
-      runnerOver({
-        eslint: eslintOver({
-          query: failingQuery({ kind: "plugin-conflict", detail: 'Cannot redefine plugin "hone"' }),
-        }),
-      }).run(CLASS_RUN),
-    ).resolves.toEqual({
+    const run = runnerOver({
+      eslint: eslintOver({
+        query: failingQuery({ kind: "plugin-conflict", detail: 'Cannot redefine plugin "hone"' }),
+      }),
+    }).run(CLASS_RUN);
+
+    await expect(run).resolves.toEqual({
       outcome: "failed",
       error: { kind: "plugin-conflict", detail: 'Cannot redefine plugin "hone"' },
     });
   });
 
   it("passes runner-invalid-output through for a resolved configuration the query refuses", async () => {
-    await expect(
-      runnerOver({
-        eslint: eslintOver({
-          query: failingQuery({ kind: "runner-invalid-output", detail: "rules: expected array" }),
-        }),
-      }).run(CLASS_RUN),
-    ).resolves.toEqual({
+    const run = runnerOver({
+      eslint: eslintOver({
+        query: failingQuery({ kind: "runner-invalid-output", detail: "rules: expected array" }),
+      }),
+    }).run(CLASS_RUN);
+
+    await expect(run).resolves.toEqual({
       outcome: "failed",
       error: { kind: "runner-invalid-output", detail: "rules: expected array" },
     });
   });
 
   it("is not-included with no hits and no native exceptions when the selected rule is absent on every checked file", async () => {
-    await expect(
-      runnerOver({
-        eslint: eslintOver({
-          query: queryOver({
-            ignored: CHECKED,
-            states: { [`src/a.ts ${RULE_ID}`]: ABSENT, [`src/factory.ts ${RULE_ID}`]: ABSENT },
-          }),
-          lintFiles: lintResolving({
-            outcome: "ok",
-            value: linted({ messagesInA: [CLASS_MESSAGE] }),
-          }),
+    const run = runnerOver({
+      eslint: eslintOver({
+        query: queryOver({
+          ignored: CHECKED,
+          states: {
+            ["src/a.ts hone/no-class-authoring"]: ABSENT,
+            ["src/factory.ts hone/no-class-authoring"]: ABSENT,
+          },
         }),
-      }).run(CLASS_RUN),
-    ).resolves.toEqual(NOT_INCLUDED);
+        lintFiles: lintResolving({
+          outcome: "ok",
+          value: linted({ messagesInA: [CLASS_MESSAGE] }),
+        }),
+      }),
+    }).run(CLASS_RUN);
+
+    await expect(run).resolves.toEqual(NOT_INCLUDED);
   });
 
   it("holds direction one with the selected rule at severity 0 everywhere and no records", async () => {
-    await expect(
-      runnerOver({
-        eslint: eslintOver({
-          query: queryOver({
-            ignored: CHECKED,
-            states: { [`src/a.ts ${RULE_ID}`]: OFF, [`src/factory.ts ${RULE_ID}`]: OFF },
-          }),
+    const run = runnerOver({
+      eslint: eslintOver({
+        query: queryOver({
+          ignored: CHECKED,
+          states: {
+            ["src/a.ts hone/no-class-authoring"]: OFF,
+            ["src/factory.ts hone/no-class-authoring"]: OFF,
+          },
         }),
-      }).run(CLASS_RUN),
-    ).resolves.toMatchObject({ outcome: "ok", value: { projection: "current" } });
+      }),
+    }).run(CLASS_RUN);
+
+    await expect(run).resolves.toMatchObject({ outcome: "ok", value: { projection: "current" } });
   });
 
   it("holds direction one when the selected rule is configured on one checked file only", async () => {
-    await expect(
-      runnerOver({
-        eslint: eslintOver({
-          query: queryOver({
-            ignored: CHECKED,
-            states: { [`src/a.ts ${RULE_ID}`]: ERROR, [`src/factory.ts ${RULE_ID}`]: ABSENT },
-          }),
+    const run = runnerOver({
+      eslint: eslintOver({
+        query: queryOver({
+          ignored: CHECKED,
+          states: {
+            ["src/a.ts hone/no-class-authoring"]: ERROR,
+            ["src/factory.ts hone/no-class-authoring"]: ABSENT,
+          },
         }),
-      }).run(CLASS_RUN),
-    ).resolves.toMatchObject({ outcome: "ok", value: { projection: "current" } });
+      }),
+    }).run(CLASS_RUN);
+
+    await expect(run).resolves.toMatchObject({ outcome: "ok", value: { projection: "current" } });
   });
 
   it("is not-included when the selected rule is configured only where every file is ignored or the rule absent", async () => {
-    await expect(
-      runnerOver({
-        eslint: eslintOver({
-          query: queryOver({
-            ignored: { "src/a.ts": "ignored", "src/factory.ts": "checked" },
-            states: { [`src/a.ts ${RULE_ID}`]: IGNORED, [`src/factory.ts ${RULE_ID}`]: ABSENT },
-          }),
+    const run = runnerOver({
+      eslint: eslintOver({
+        query: queryOver({
+          ignored: { "src/a.ts": "ignored", "src/factory.ts": "checked" },
+          states: {
+            ["src/a.ts hone/no-class-authoring"]: IGNORED,
+            ["src/factory.ts hone/no-class-authoring"]: ABSENT,
+          },
         }),
-      }).run(CLASS_RUN),
-    ).resolves.toEqual(NOT_INCLUDED);
+      }),
+    }).run(CLASS_RUN);
+
+    await expect(run).resolves.toEqual(NOT_INCLUDED);
   });
 
   it("is not-included when a later team block sets an authorised location's file back to error", async () => {
-    await expect(
-      runnerOver({
-        repository: projectionHolding({ text: FACTORY_LOCATION_PROJECTION }),
-        eslint: eslintOver({
-          lintFiles: lintResolving({
-            outcome: "ok",
-            value: linted({ messagesInA: [CLASS_MESSAGE] }),
-          }),
+    const run = runnerOver({
+      repository: projectionHolding({ text: FACTORY_LOCATION_PROJECTION }),
+      eslint: eslintOver({
+        lintFiles: lintResolving({
+          outcome: "ok",
+          value: linted({ messagesInA: [CLASS_MESSAGE] }),
         }),
-      }).run(runRequest({ clauses: [CLASS_CLAUSE], records: [FACTORY_LOCATION] })),
-    ).resolves.toEqual(NOT_INCLUDED);
+      }),
+    }).run(runRequest({ clauses: [CLASS_CLAUSE], records: [FACTORY_LOCATION] }));
+
+    await expect(run).resolves.toEqual(NOT_INCLUDED);
   });
 
   it("holds direction two when the authorised location's file is at severity 0", async () => {
-    await expect(
-      runnerOver({
-        repository: projectionHolding({ text: FACTORY_LOCATION_PROJECTION }),
-        eslint: eslintOver({
-          query: queryOver({
-            ignored: CHECKED,
-            states: { [`src/a.ts ${RULE_ID}`]: ERROR, [`src/factory.ts ${RULE_ID}`]: OFF },
-          }),
+    const run = runnerOver({
+      repository: projectionHolding({ text: FACTORY_LOCATION_PROJECTION }),
+      eslint: eslintOver({
+        query: queryOver({
+          ignored: CHECKED,
+          states: {
+            ["src/a.ts hone/no-class-authoring"]: ERROR,
+            ["src/factory.ts hone/no-class-authoring"]: OFF,
+          },
         }),
-      }).run(runRequest({ clauses: [CLASS_CLAUSE], records: [FACTORY_LOCATION] })),
-    ).resolves.toMatchObject({ outcome: "ok", value: { projection: "current" } });
+      }),
+    }).run(runRequest({ clauses: [CLASS_CLAUSE], records: [FACTORY_LOCATION] }));
+
+    await expect(run).resolves.toMatchObject({ outcome: "ok", value: { projection: "current" } });
   });
 
   it("is not-included when a file carve-out's file is not at severity 0", async () => {
-    await expect(
-      runnerOver({}).run(runRequest({ clauses: [CLASS_CLAUSE], records: [FACTORY_CARVE_OUT] })),
-    ).resolves.toEqual(NOT_INCLUDED);
+    const run = runnerOver({}).run(
+      runRequest({ clauses: [CLASS_CLAUSE], records: [FACTORY_CARVE_OUT] }),
+    );
+
+    await expect(run).resolves.toEqual(NOT_INCLUDED);
   });
 
   it("holds direction two for a clause-wide carve-out at severity 0 on every checked file", async () => {
-    await expect(
-      runnerOver({
-        repository: projectionHolding({ text: CLAUSE_WIDE_PROJECTION }),
-        eslint: eslintOver({
-          query: queryOver({
-            ignored: CHECKED,
-            states: { [`src/a.ts ${RULE_ID}`]: OFF, [`src/factory.ts ${RULE_ID}`]: OFF },
-          }),
+    const run = runnerOver({
+      repository: projectionHolding({ text: CLAUSE_WIDE_PROJECTION }),
+      eslint: eslintOver({
+        query: queryOver({
+          ignored: CHECKED,
+          states: {
+            ["src/a.ts hone/no-class-authoring"]: OFF,
+            ["src/factory.ts hone/no-class-authoring"]: OFF,
+          },
         }),
-      }).run(runRequest({ clauses: [CLASS_CLAUSE], records: [CLAUSE_WIDE] })),
-    ).resolves.toMatchObject({ outcome: "ok", value: { projection: "current" } });
+      }),
+    }).run(runRequest({ clauses: [CLASS_CLAUSE], records: [CLAUSE_WIDE] }));
+
+    await expect(run).resolves.toMatchObject({ outcome: "ok", value: { projection: "current" } });
   });
 
   it("is not-included for a clause-wide carve-out when one checked file is at severity 2", async () => {
-    await expect(
-      runnerOver({
-        repository: projectionHolding({ text: CLAUSE_WIDE_PROJECTION }),
-        eslint: eslintOver({
-          query: queryOver({
-            ignored: CHECKED,
-            states: { [`src/a.ts ${RULE_ID}`]: OFF, [`src/factory.ts ${RULE_ID}`]: ERROR },
-          }),
+    const run = runnerOver({
+      repository: projectionHolding({ text: CLAUSE_WIDE_PROJECTION }),
+      eslint: eslintOver({
+        query: queryOver({
+          ignored: CHECKED,
+          states: {
+            ["src/a.ts hone/no-class-authoring"]: OFF,
+            ["src/factory.ts hone/no-class-authoring"]: ERROR,
+          },
         }),
-      }).run(runRequest({ clauses: [CLASS_CLAUSE], records: [CLAUSE_WIDE] })),
-    ).resolves.toEqual(NOT_INCLUDED);
+      }),
+    }).run(runRequest({ clauses: [CLASS_CLAUSE], records: [CLAUSE_WIDE] }));
+
+    await expect(run).resolves.toEqual(NOT_INCLUDED);
   });
 
   it("does not check a record whose file is not among the files under check", async () => {
-    await expect(
-      runnerOver({ repository: projectionHolding({ text: GONE_LOCATION_PROJECTION }) }).run(
-        runRequest({ clauses: [CLASS_CLAUSE], records: [GONE_LOCATION] }),
-      ),
-    ).resolves.toMatchObject({ outcome: "ok", value: { projection: "current" } });
+    const run = runnerOver({
+      repository: projectionHolding({ text: GONE_LOCATION_PROJECTION }),
+    }).run(runRequest({ clauses: [CLASS_CLAUSE], records: [GONE_LOCATION] }));
+
+    await expect(run).resolves.toMatchObject({ outcome: "ok", value: { projection: "current" } });
   });
 });
 
@@ -1365,16 +1415,16 @@ describe("the governance run, step 4: the governance instance", () => {
   });
 
   it("passes tool-failed through from the lint", async () => {
-    await expect(
-      runnerOver({
-        eslint: eslintOver({
-          lintFiles: lintResolving({
-            outcome: "failed",
-            error: { kind: "tool-failed", detail: "visitor is not a function" },
-          }),
+    const run = runnerOver({
+      eslint: eslintOver({
+        lintFiles: lintResolving({
+          outcome: "failed",
+          error: { kind: "tool-failed", detail: "visitor is not a function" },
         }),
-      }).run(CLASS_RUN),
-    ).resolves.toEqual({
+      }),
+    }).run(CLASS_RUN);
+
+    await expect(run).resolves.toEqual({
       outcome: "failed",
       error: { kind: "tool-failed", detail: "visitor is not a function" },
     });
@@ -1383,16 +1433,16 @@ describe("the governance run, step 4: the governance instance", () => {
 
 describe("the governance run, step 5: messages", () => {
   it("reports a selected rule's message as a hit on the file's repo path at its line and column minus one", async () => {
-    await expect(
-      runnerOver({
-        eslint: eslintOver({
-          lintFiles: lintResolving({
-            outcome: "ok",
-            value: linted({ messagesInA: [CLASS_MESSAGE] }),
-          }),
+    const run = runnerOver({
+      eslint: eslintOver({
+        lintFiles: lintResolving({
+          outcome: "ok",
+          value: linted({ messagesInA: [CLASS_MESSAGE] }),
         }),
-      }).run(CLASS_RUN),
-    ).resolves.toEqual({
+      }),
+    }).run(CLASS_RUN);
+
+    await expect(run).resolves.toEqual({
       outcome: "ok",
       value: {
         hits: [HIT_IN_A],
@@ -1406,37 +1456,35 @@ describe("the governance run, step 5: messages", () => {
   });
 
   it("maps each message back to its clause by rule id across two pieces", async () => {
-    await expect(
-      runnerOver({
-        repository: repositoryHolding({
-          projectionFiles: rootHolding(present("export default [];\n")),
-          sourceLines: vi
-            .fn<EslintRepository["sourceLines"]>()
-            .mockReturnValue(LINES_OF_BOTH_PIECES),
+    const run = runnerOver({
+      repository: repositoryHolding({
+        projectionFiles: rootHolding(present("export default [];\n")),
+        sourceLines: vi.fn<EslintRepository["sourceLines"]>().mockReturnValue(LINES_OF_BOTH_PIECES),
+      }),
+      eslint: eslintOver({
+        query: queryOver({
+          ignored: CHECKED,
+          states: {
+            ["src/a.ts hone/no-class-authoring"]: ERROR,
+            ["src/factory.ts hone/no-class-authoring"]: ERROR,
+            ["src/a.ts loops/no-for-of"]: ERROR,
+            ["src/factory.ts loops/no-for-of"]: ERROR,
+          },
         }),
-        eslint: eslintOver({
-          query: queryOver({
-            ignored: CHECKED,
-            states: {
-              [`src/a.ts ${RULE_ID}`]: ERROR,
-              [`src/factory.ts ${RULE_ID}`]: ERROR,
-              [`src/a.ts ${LOOPS_RULE_ID}`]: ERROR,
-              [`src/factory.ts ${LOOPS_RULE_ID}`]: ERROR,
+        lintFiles: lintResolving({
+          outcome: "ok",
+          value: [
+            { filePath: "/repo/src/a.ts", messages: [CLASS_MESSAGE] },
+            {
+              filePath: "/repo/src/factory.ts",
+              messages: [{ ruleId: LOOPS_RULE_ID, line: 5, column: 1, message: "for-of loop" }],
             },
-          }),
-          lintFiles: lintResolving({
-            outcome: "ok",
-            value: [
-              { filePath: "/repo/src/a.ts", messages: [CLASS_MESSAGE] },
-              {
-                filePath: "/repo/src/factory.ts",
-                messages: [{ ruleId: LOOPS_RULE_ID, line: 5, column: 1, message: "for-of loop" }],
-              },
-            ],
-          }),
+          ],
         }),
-      }).run(runRequest({ clauses: [CLASS_CLAUSE, LOOPS_CLAUSE], records: [] })),
-    ).resolves.toEqual({
+      }),
+    }).run(runRequest({ clauses: [CLASS_CLAUSE, LOOPS_CLAUSE], records: [] }));
+
+    await expect(run).resolves.toEqual({
       outcome: "ok",
       value: {
         hits: [
@@ -1458,18 +1506,18 @@ describe("the governance run, step 5: messages", () => {
   });
 
   it("reports no hit for a message of a rule no clause selected", async () => {
-    await expect(
-      runnerOver({
-        eslint: eslintOver({
-          lintFiles: lintResolving({
-            outcome: "ok",
-            value: linted({
-              messagesInA: [{ ruleId: "no-console", line: 2, column: 1, message: "console" }],
-            }),
+    const run = runnerOver({
+      eslint: eslintOver({
+        lintFiles: lintResolving({
+          outcome: "ok",
+          value: linted({
+            messagesInA: [{ ruleId: "no-console", line: 2, column: 1, message: "console" }],
           }),
         }),
-      }).run(CLASS_RUN),
-    ).resolves.toEqual({
+      }),
+    }).run(CLASS_RUN);
+
+    await expect(run).resolves.toEqual({
       outcome: "ok",
       value: {
         hits: [],
@@ -1483,26 +1531,26 @@ describe("the governance run, step 5: messages", () => {
   });
 
   it("is file-unparseable for a file ESLint could not parse", async () => {
-    await expect(
-      runnerOver({
-        eslint: eslintOver({
-          lintFiles: lintResolving({
-            outcome: "ok",
-            value: linted({
-              messagesInA: [
-                {
-                  ruleId: null,
-                  line: 1,
-                  column: 7,
-                  message: "Parsing error: '{' expected.",
-                  fatal: true,
-                },
-              ],
-            }),
+    const run = runnerOver({
+      eslint: eslintOver({
+        lintFiles: lintResolving({
+          outcome: "ok",
+          value: linted({
+            messagesInA: [
+              {
+                ruleId: null,
+                line: 1,
+                column: 7,
+                message: "Parsing error: '{' expected.",
+                fatal: true,
+              },
+            ],
           }),
         }),
-      }).run(CLASS_RUN),
-    ).resolves.toEqual({
+      }),
+    }).run(CLASS_RUN);
+
+    await expect(run).resolves.toEqual({
       outcome: "failed",
       error: {
         kind: "file-unparseable",
@@ -1554,9 +1602,13 @@ describe("the governance run, step 5: messages", () => {
   it("starts the snippet of a line longer than the snippet limit at the finding's column, so a bundled line shows the flagged code, marked as cut at its start", async () => {
     const report = await runnerOver({
       repository: repositoryHolding({
-        sourceLines: vi
-          .fn<EslintRepository["sourceLines"]>()
-          .mockReturnValue({ outcome: "ok", value: [`  ${LIMIT_LONG_LINE}class Flagged {}`, ""] }),
+        sourceLines: vi.fn<EslintRepository["sourceLines"]>().mockReturnValue({
+          outcome: "ok",
+          value: [
+            "  var a=1;var b=2;var c=3;var d=4;var e=5;var a=1;var b=2;var c=3;var d=4;var e=5;var a=1;var b=2;var c=3;var d=4;var e=5;var a=1;var b=2;var c=3;var d=4;var e=5;var a=1;var b=2;var c=3;var d=4;var e=5;class Flagged {}",
+            "",
+          ],
+        }),
       }),
       eslint: eslintOver({
         lintFiles: lintResolving({
@@ -1579,48 +1631,48 @@ describe("the governance run, step 5: messages", () => {
   });
 
   it("passes on that a linted source file with a hit cannot be read", async () => {
-    await expect(
-      runnerOver({
-        repository: repositoryHolding({
-          sourceLines: vi.fn<EslintRepository["sourceLines"]>().mockReturnValue({
-            outcome: "failed",
-            error: { kind: "file-unreadable", file: FILE_A, detail: "EACCES" },
-          }),
+    const run = runnerOver({
+      repository: repositoryHolding({
+        sourceLines: vi.fn<EslintRepository["sourceLines"]>().mockReturnValue({
+          outcome: "failed",
+          error: { kind: "file-unreadable", file: FILE_A, detail: "EACCES" },
         }),
-        eslint: eslintOver({
-          lintFiles: lintResolving({
-            outcome: "ok",
-            value: linted({ messagesInA: [CLASS_MESSAGE, CLASS_MESSAGE] }),
-          }),
+      }),
+      eslint: eslintOver({
+        lintFiles: lintResolving({
+          outcome: "ok",
+          value: linted({ messagesInA: [CLASS_MESSAGE, CLASS_MESSAGE] }),
         }),
-      }).run(CLASS_RUN),
-    ).resolves.toEqual({
+      }),
+    }).run(CLASS_RUN);
+
+    await expect(run).resolves.toEqual({
       outcome: "failed",
       error: { kind: "file-unreadable", file: "src/a.ts", detail: "EACCES" },
     });
   });
 
   it("reports an inline-disable message as an inline-disable native exception for the clause", async () => {
-    await expect(
-      runnerOver({
-        eslint: eslintOver({
-          lintFiles: lintResolving({
-            outcome: "ok",
-            value: linted({
-              messagesInA: [
-                {
-                  ruleId: "hone-core/inline-config",
-                  messageId: "inline-disable",
-                  line: 4,
-                  column: 1,
-                  message: "// eslint-disable-next-line hone/no-class-authoring",
-                },
-              ],
-            }),
+    const run = runnerOver({
+      eslint: eslintOver({
+        lintFiles: lintResolving({
+          outcome: "ok",
+          value: linted({
+            messagesInA: [
+              {
+                ruleId: "hone-core/inline-config",
+                messageId: "inline-disable",
+                line: 4,
+                column: 1,
+                message: "// eslint-disable-next-line hone/no-class-authoring",
+              },
+            ],
           }),
         }),
-      }).run(CLASS_RUN),
-    ).resolves.toEqual({
+      }),
+    }).run(CLASS_RUN);
+
+    await expect(run).resolves.toEqual({
       outcome: "ok",
       value: {
         hits: [],
@@ -1643,26 +1695,26 @@ describe("the governance run, step 5: messages", () => {
   });
 
   it("reports an inline-rule-config message as an inline-rule-config native exception for the clause", async () => {
-    await expect(
-      runnerOver({
-        eslint: eslintOver({
-          lintFiles: lintResolving({
-            outcome: "ok",
-            value: linted({
-              messagesInA: [
-                {
-                  ruleId: "hone-core/inline-config",
-                  messageId: "inline-rule-config",
-                  line: 1,
-                  column: 1,
-                  message: '/* eslint hone/no-class-authoring: "off" */',
-                },
-              ],
-            }),
+    const run = runnerOver({
+      eslint: eslintOver({
+        lintFiles: lintResolving({
+          outcome: "ok",
+          value: linted({
+            messagesInA: [
+              {
+                ruleId: "hone-core/inline-config",
+                messageId: "inline-rule-config",
+                line: 1,
+                column: 1,
+                message: '/* eslint hone/no-class-authoring: "off" */',
+              },
+            ],
           }),
         }),
-      }).run(CLASS_RUN),
-    ).resolves.toEqual({
+      }),
+    }).run(CLASS_RUN);
+
+    await expect(run).resolves.toEqual({
       outcome: "ok",
       value: {
         hits: [],
@@ -1684,26 +1736,26 @@ describe("the governance run, step 5: messages", () => {
   });
 
   it("is tool-failed naming the file for an inline-config-unreadable message", async () => {
-    await expect(
-      runnerOver({
-        eslint: eslintOver({
-          lintFiles: lintResolving({
-            outcome: "ok",
-            value: linted({
-              messagesInA: [
-                {
-                  ruleId: "hone-core/inline-config",
-                  messageId: "inline-config-unreadable",
-                  line: 1,
-                  column: 1,
-                  message: "inline configuration comments could not be read",
-                },
-              ],
-            }),
+    const run = runnerOver({
+      eslint: eslintOver({
+        lintFiles: lintResolving({
+          outcome: "ok",
+          value: linted({
+            messagesInA: [
+              {
+                ruleId: "hone-core/inline-config",
+                messageId: "inline-config-unreadable",
+                line: 1,
+                column: 1,
+                message: "inline configuration comments could not be read",
+              },
+            ],
           }),
         }),
-      }).run(CLASS_RUN),
-    ).resolves.toEqual({
+      }),
+    }).run(CLASS_RUN);
+
+    await expect(run).resolves.toEqual({
       outcome: "failed",
       error: { kind: "tool-failed", detail: expect.stringContaining("src/a.ts") },
     });
@@ -1755,13 +1807,13 @@ describe("conform", () => {
       outcome: "failed",
       error: { kind: "runner-invalid-output", detail: "case class: Parsing error: '{' expected." },
     };
-    await expect(
-      runnerOver({
-        eslint: eslintOver({
-          lintSourceCases: vi.fn<EslintPort["lintSourceCases"]>().mockResolvedValue(failure),
-        }),
-      }).conform({ clause: CLASS_CLAUSE, cases: [CLASS_CASE] }),
-    ).resolves.toEqual(failure);
+    const conform = runnerOver({
+      eslint: eslintOver({
+        lintSourceCases: vi.fn<EslintPort["lintSourceCases"]>().mockResolvedValue(failure),
+      }),
+    }).conform({ clause: CLASS_CLAUSE, cases: [CLASS_CASE] });
+
+    await expect(conform).resolves.toEqual(failure);
   });
 
   it("is piece-invalid without linting when the plugin module cannot be loaded", async () => {
@@ -1838,20 +1890,22 @@ export default [
 `;
     const projectionFiles = rootHolding(ABSENT_PROJECTION);
     const eslint = eslintOver({});
-    await expect(
-      runnerOver({ repository: projectionHolding({ text: projection }), eslint }).run(
-        runRequest({ clauses: [clause], records: [] }),
-      ),
-    ).resolves.toMatchObject({ outcome: "ok", value: { projection: "current" } });
+    const run = runnerOver({ repository: projectionHolding({ text: projection }), eslint }).run(
+      runRequest({ clauses: [clause], records: [] }),
+    );
+
+    await expect(run).resolves.toMatchObject({ outcome: "ok", value: { projection: "current" } });
     expect(vi.mocked(eslint.createGovernanceInstance).mock.calls).toEqual([
       [expect.objectContaining({ rules: [{ ruleId: RULE_ID, options: [{ max: 2 }] }] })],
     ]);
-    await expect(
-      runnerOver({ repository: repositoryHolding({ projectionFiles }) }).project({
-        ...projectRequest({ trackedPaths: [], records: [] }),
-        clauses: [clause],
-      }),
-    ).resolves.toEqual({
+    const reprojected = runnerOver({
+      repository: repositoryHolding({ projectionFiles }),
+    }).project({
+      ...projectRequest({ trackedPaths: [], records: [] }),
+      clauses: [clause],
+    });
+
+    await expect(reprojected).resolves.toEqual({
       outcome: "ok",
       value: [{ path: "disciplines.eslint.mjs", effect: "written" }],
     });
@@ -1912,22 +1966,22 @@ export default [
 
 describe("native exceptions: ignores and configuration overrides over files", () => {
   it("reports an ignored file as one ignore per selected clause", async () => {
-    await expect(
-      runnerOver({
-        repository: projectionHolding({ text: "export default [];\n" }),
-        eslint: eslintOver({
-          query: queryOver({
-            ignored: { "src/a.ts": "checked", "src/factory.ts": "ignored" },
-            states: {
-              [`src/a.ts ${RULE_ID}`]: ERROR,
-              [`src/factory.ts ${RULE_ID}`]: IGNORED,
-              [`src/a.ts ${LOOPS_RULE_ID}`]: ERROR,
-              [`src/factory.ts ${LOOPS_RULE_ID}`]: IGNORED,
-            },
-          }),
+    const run = runnerOver({
+      repository: projectionHolding({ text: "export default [];\n" }),
+      eslint: eslintOver({
+        query: queryOver({
+          ignored: { "src/a.ts": "checked", "src/factory.ts": "ignored" },
+          states: {
+            ["src/a.ts hone/no-class-authoring"]: ERROR,
+            ["src/factory.ts hone/no-class-authoring"]: IGNORED,
+            ["src/a.ts loops/no-for-of"]: ERROR,
+            ["src/factory.ts loops/no-for-of"]: IGNORED,
+          },
         }),
-      }).run(TWO_CLAUSE_RUN),
-    ).resolves.toEqual({
+      }),
+    }).run(TWO_CLAUSE_RUN);
+
+    await expect(run).resolves.toEqual({
       outcome: "ok",
       value: {
         hits: [],
@@ -1944,16 +1998,19 @@ describe("native exceptions: ignores and configuration overrides over files", ()
   });
 
   it("reports a checked file where the selected rule is absent as a config-override", async () => {
-    await expect(
-      runnerOver({
-        eslint: eslintOver({
-          query: queryOver({
-            ignored: CHECKED,
-            states: { [`src/a.ts ${RULE_ID}`]: ERROR, [`src/factory.ts ${RULE_ID}`]: ABSENT },
-          }),
+    const run = runnerOver({
+      eslint: eslintOver({
+        query: queryOver({
+          ignored: CHECKED,
+          states: {
+            ["src/a.ts hone/no-class-authoring"]: ERROR,
+            ["src/factory.ts hone/no-class-authoring"]: ABSENT,
+          },
         }),
-      }).run(CLASS_RUN),
-    ).resolves.toEqual({
+      }),
+    }).run(CLASS_RUN);
+
+    await expect(run).resolves.toEqual({
       outcome: "ok",
       value: {
         hits: [],
@@ -1969,19 +2026,23 @@ describe("native exceptions: ignores and configuration overrides over files", ()
   });
 
   it("reports a checked file where the selected rule is a warning as a config-override", async () => {
-    await expect(
-      runnerOver({
-        eslint: eslintOver({
-          query: queryOver({
-            ignored: CHECKED,
-            states: {
-              [`src/a.ts ${RULE_ID}`]: ERROR,
-              [`src/factory.ts ${RULE_ID}`]: { state: "configured", severity: 1, options: [] },
+    const run = runnerOver({
+      eslint: eslintOver({
+        query: queryOver({
+          ignored: CHECKED,
+          states: {
+            ["src/a.ts hone/no-class-authoring"]: ERROR,
+            ["src/factory.ts hone/no-class-authoring"]: {
+              state: "configured",
+              severity: 1,
+              options: [],
             },
-          }),
+          },
         }),
-      }).run(CLASS_RUN),
-    ).resolves.toEqual({
+      }),
+    }).run(CLASS_RUN);
+
+    await expect(run).resolves.toEqual({
       outcome: "ok",
       value: {
         hits: [],
@@ -1997,17 +2058,20 @@ describe("native exceptions: ignores and configuration overrides over files", ()
   });
 
   it("reports no config-override on a file a record projects off, since that off is the projection's own", async () => {
-    await expect(
-      runnerOver({
-        repository: projectionHolding({ text: FACTORY_LOCATION_PROJECTION }),
-        eslint: eslintOver({
-          query: queryOver({
-            ignored: CHECKED,
-            states: { [`src/a.ts ${RULE_ID}`]: ERROR, [`src/factory.ts ${RULE_ID}`]: OFF },
-          }),
+    const run = runnerOver({
+      repository: projectionHolding({ text: FACTORY_LOCATION_PROJECTION }),
+      eslint: eslintOver({
+        query: queryOver({
+          ignored: CHECKED,
+          states: {
+            ["src/a.ts hone/no-class-authoring"]: ERROR,
+            ["src/factory.ts hone/no-class-authoring"]: OFF,
+          },
         }),
-      }).run(runRequest({ clauses: [CLASS_CLAUSE], records: [FACTORY_LOCATION] })),
-    ).resolves.toEqual({
+      }),
+    }).run(runRequest({ clauses: [CLASS_CLAUSE], records: [FACTORY_LOCATION] }));
+
+    await expect(run).resolves.toEqual({
       outcome: "ok",
       value: {
         hits: [],
@@ -2021,20 +2085,20 @@ describe("native exceptions: ignores and configuration overrides over files", ()
   });
 
   it("reports a config-override on a file no record holds, beside a file a record projects off", async () => {
-    await expect(
-      runnerOver({
-        repository: projectionHolding({ text: FACTORY_LOCATION_PROJECTION }),
-        eslint: eslintOver({
-          query: queryOver({
-            ignored: CHECKED,
-            states: {
-              [`src/a.ts ${RULE_ID}`]: { state: "configured", severity: 1, options: [] },
-              [`src/factory.ts ${RULE_ID}`]: OFF,
-            },
-          }),
+    const run = runnerOver({
+      repository: projectionHolding({ text: FACTORY_LOCATION_PROJECTION }),
+      eslint: eslintOver({
+        query: queryOver({
+          ignored: CHECKED,
+          states: {
+            ["src/a.ts hone/no-class-authoring"]: { state: "configured", severity: 1, options: [] },
+            ["src/factory.ts hone/no-class-authoring"]: OFF,
+          },
         }),
-      }).run(runRequest({ clauses: [CLASS_CLAUSE], records: [FACTORY_LOCATION] })),
-    ).resolves.toEqual({
+      }),
+    }).run(runRequest({ clauses: [CLASS_CLAUSE], records: [FACTORY_LOCATION] }));
+
+    await expect(run).resolves.toEqual({
       outcome: "ok",
       value: {
         hits: [],
@@ -2082,15 +2146,15 @@ describe("native exceptions: suppression files over tracked paths", () => {
   });
 
   it("resolves a nested eslint-suppressions.json's keys against its own directory", async () => {
-    await expect(
-      runnerOver({
-        repository: repositoryHolding({
-          suppressionsAt: suppressionsAnswering({
-            "src/x.ts": { "hone/no-class-authoring": { count: 2 } },
-          }),
+    const run = runnerOver({
+      repository: repositoryHolding({
+        suppressionsAt: suppressionsAnswering({
+          "src/x.ts": { "hone/no-class-authoring": { count: 2 } },
         }),
-      }).run(trackedRun({ tracked: "packages/a/eslint-suppressions.json" })),
-    ).resolves.toEqual({
+      }),
+    }).run(trackedRun({ tracked: "packages/a/eslint-suppressions.json" }));
+
+    await expect(run).resolves.toEqual({
       outcome: "ok",
       value: {
         hits: [],
@@ -2118,27 +2182,27 @@ describe("native exceptions: suppression files over tracked paths", () => {
         detail: "eslint-suppressions.json: Unexpected end of JSON input",
       },
     };
-    await expect(
-      runnerOver({
-        repository: repositoryHolding({
-          suppressionsAt: vi.fn<EslintRepository["suppressionsAt"]>().mockReturnValue(failure),
-        }),
-      }).run(trackedRun({ tracked: "eslint-suppressions.json" })),
-    ).resolves.toEqual(failure);
+    const run = runnerOver({
+      repository: repositoryHolding({
+        suppressionsAt: vi.fn<EslintRepository["suppressionsAt"]>().mockReturnValue(failure),
+      }),
+    }).run(trackedRun({ tracked: "eslint-suppressions.json" }));
+
+    await expect(run).resolves.toEqual(failure);
   });
 });
 
 describe("native exceptions: package.json scripts over tracked paths", () => {
   it("reports a dormant --rule in a lint script as a command-line-option at the declaring package.json", async () => {
-    await expect(
-      runnerOver({
-        repository: repositoryHolding({
-          packageScriptsAt: scriptsAnswering({
-            lint: "eslint --rule 'hone/no-class-authoring: off' src",
-          }),
+    const run = runnerOver({
+      repository: repositoryHolding({
+        packageScriptsAt: scriptsAnswering({
+          lint: "eslint --rule 'hone/no-class-authoring: off' src",
         }),
-      }).run(trackedRun({ tracked: "package.json" })),
-    ).resolves.toEqual({
+      }),
+    }).run(trackedRun({ tracked: "package.json" }));
+
+    await expect(run).resolves.toEqual({
       outcome: "ok",
       value: {
         hits: [],
@@ -2234,13 +2298,13 @@ describe("native exceptions: package.json scripts over tracked paths", () => {
   });
 
   it("reports a script naming eslint whose quotes do not pair as an unreadable command-line-option, and passes over one that names no eslint", async () => {
-    await expect(
-      runnerOver({
-        repository: repositoryHolding({
-          packageScriptsAt: scriptsAnswering({ say: "echo don't stop", lint: "eslint 'src" }),
-        }),
-      }).run(trackedRun({ tracked: "package.json" })),
-    ).resolves.toEqual({
+    const run = runnerOver({
+      repository: repositoryHolding({
+        packageScriptsAt: scriptsAnswering({ say: "echo don't stop", lint: "eslint 'src" }),
+      }),
+    }).run(trackedRun({ tracked: "package.json" }));
+
+    await expect(run).resolves.toEqual({
       outcome: "ok",
       value: {
         hits: [],
@@ -2267,13 +2331,13 @@ describe("native exceptions: package.json scripts over tracked paths", () => {
       outcome: "failed",
       error: { kind: "file-unreadable", file: repoPathOf("package.json"), detail: "EACCES" },
     };
-    await expect(
-      runnerOver({
-        repository: repositoryHolding({
-          packageScriptsAt: vi.fn<EslintRepository["packageScriptsAt"]>().mockReturnValue(failure),
-        }),
-      }).run(trackedRun({ tracked: "package.json" })),
-    ).resolves.toEqual(failure);
+    const run = runnerOver({
+      repository: repositoryHolding({
+        packageScriptsAt: vi.fn<EslintRepository["packageScriptsAt"]>().mockReturnValue(failure),
+      }),
+    }).run(trackedRun({ tracked: "package.json" }));
+
+    await expect(run).resolves.toEqual(failure);
   });
 
   it("reads no tracked path whose name only ends in package.json", async () => {
@@ -2340,12 +2404,12 @@ describe("native exceptions: lint-script options whose effect the script's own f
   ])(
     "reports $option in $location's script $script as weakening the run",
     async ({ location, script, option }) => {
-      await expect(
-        runnerOver({
-          eslint: ESLINT_IGNORING_NOTHING,
-          repository: repositoryHolding({ packageScriptsAt: scriptsAnswering({ lint: script }) }),
-        }).run(trackedRun({ tracked: location })),
-      ).resolves.toMatchObject({
+      const run = runnerOver({
+        eslint: ESLINT_IGNORING_NOTHING,
+        repository: repositoryHolding({ packageScriptsAt: scriptsAnswering({ lint: script }) }),
+      }).run(trackedRun({ tracked: location }));
+
+      await expect(run).resolves.toMatchObject({
         outcome: "ok",
         value: {
           nativeExceptions: [
@@ -2392,12 +2456,12 @@ describe("native exceptions: why a lint-script option is reported", () => {
   ])(
     "reports $option in $script with the cause the report names",
     async ({ script, option, cause }) => {
-      await expect(
-        runnerOver({
-          eslint: ESLINT_IGNORING_NOTHING,
-          repository: repositoryHolding({ packageScriptsAt: scriptsAnswering({ lint: script }) }),
-        }).run(trackedRun({ tracked: "package.json" })),
-      ).resolves.toMatchObject({
+      const run = runnerOver({
+        eslint: ESLINT_IGNORING_NOTHING,
+        repository: repositoryHolding({ packageScriptsAt: scriptsAnswering({ lint: script }) }),
+      }).run(trackedRun({ tracked: "package.json" }));
+
+      await expect(run).resolves.toMatchObject({
         outcome: "ok",
         value: {
           nativeExceptions: [
@@ -2422,29 +2486,29 @@ describe("native exceptions: lint-script options a plain invocation settles", ()
     "npx eslint --ignore-pattern dist --cache .",
     "cross-env NODE_OPTIONS=--max-old-space-size=4096 eslint --ignore-pattern dist --cache .",
   ])("reports nothing for %s when the pattern ignores no checked file", async (script) => {
-    await expect(
-      runnerOver({
-        eslint: ESLINT_IGNORING_NOTHING,
-        repository: repositoryHolding({ packageScriptsAt: scriptsAnswering({ lint: script }) }),
-      }).run(trackedRun({ tracked: "package.json" })),
-    ).resolves.toMatchObject({ outcome: "ok", value: { nativeExceptions: [] } });
+    const run = runnerOver({
+      eslint: ESLINT_IGNORING_NOTHING,
+      repository: repositoryHolding({ packageScriptsAt: scriptsAnswering({ lint: script }) }),
+    }).run(trackedRun({ tracked: "package.json" }));
+
+    await expect(run).resolves.toMatchObject({ outcome: "ok", value: { nativeExceptions: [] } });
   });
 });
 
 describe("native exceptions: inline directives with several selected clauses", () => {
   it("reports a disable naming one selected rule for that rule's clause only", async () => {
-    await expect(
-      runnerOver({
-        repository: projectionHolding({ text: "export default [];\n" }),
-        eslint: eslintOver({
-          query: TWO_RULES_IN_EFFECT,
-          lintFiles: inlineMessageInA({
-            messageId: "inline-disable",
-            text: "// eslint-disable-next-line hone/no-class-authoring",
-          }),
+    const run = runnerOver({
+      repository: projectionHolding({ text: "export default [];\n" }),
+      eslint: eslintOver({
+        query: TWO_RULES_IN_EFFECT,
+        lintFiles: inlineMessageInA({
+          messageId: "inline-disable",
+          text: "// eslint-disable-next-line hone/no-class-authoring",
         }),
-      }).run(TWO_CLAUSE_RUN),
-    ).resolves.toEqual({
+      }),
+    }).run(TWO_CLAUSE_RUN);
+
+    await expect(run).resolves.toEqual({
       outcome: "ok",
       value: {
         hits: [],
@@ -2467,18 +2531,18 @@ describe("native exceptions: inline directives with several selected clauses", (
   });
 
   it("reports a disable naming both selected rules once for each clause", async () => {
-    await expect(
-      runnerOver({
-        repository: projectionHolding({ text: "export default [];\n" }),
-        eslint: eslintOver({
-          query: TWO_RULES_IN_EFFECT,
-          lintFiles: inlineMessageInA({
-            messageId: "inline-disable",
-            text: "/* eslint-disable hone/no-class-authoring, loops/no-for-of */",
-          }),
+    const run = runnerOver({
+      repository: projectionHolding({ text: "export default [];\n" }),
+      eslint: eslintOver({
+        query: TWO_RULES_IN_EFFECT,
+        lintFiles: inlineMessageInA({
+          messageId: "inline-disable",
+          text: "/* eslint-disable hone/no-class-authoring, loops/no-for-of */",
         }),
-      }).run(TWO_CLAUSE_RUN),
-    ).resolves.toEqual({
+      }),
+    }).run(TWO_CLAUSE_RUN);
+
+    await expect(run).resolves.toEqual({
       outcome: "ok",
       value: {
         hits: [],
@@ -2509,18 +2573,18 @@ describe("native exceptions: inline directives with several selected clauses", (
   });
 
   it("reports a disable naming no rule once for every selected clause", async () => {
-    await expect(
-      runnerOver({
-        repository: projectionHolding({ text: "export default [];\n" }),
-        eslint: eslintOver({
-          query: TWO_RULES_IN_EFFECT,
-          lintFiles: inlineMessageInA({
-            messageId: "inline-disable",
-            text: "/* eslint-disable */",
-          }),
+    const run = runnerOver({
+      repository: projectionHolding({ text: "export default [];\n" }),
+      eslint: eslintOver({
+        query: TWO_RULES_IN_EFFECT,
+        lintFiles: inlineMessageInA({
+          messageId: "inline-disable",
+          text: "/* eslint-disable */",
         }),
-      }).run(TWO_CLAUSE_RUN),
-    ).resolves.toEqual({
+      }),
+    }).run(TWO_CLAUSE_RUN);
+
+    await expect(run).resolves.toEqual({
       outcome: "ok",
       value: {
         hits: [],
@@ -2551,18 +2615,18 @@ describe("native exceptions: inline directives with several selected clauses", (
   });
 
   it("reports a rule configuration naming one selected rule for that rule's clause only", async () => {
-    await expect(
-      runnerOver({
-        repository: projectionHolding({ text: "export default [];\n" }),
-        eslint: eslintOver({
-          query: TWO_RULES_IN_EFFECT,
-          lintFiles: inlineMessageInA({
-            messageId: "inline-rule-config",
-            text: '/* eslint loops/no-for-of: "off" */',
-          }),
+    const run = runnerOver({
+      repository: projectionHolding({ text: "export default [];\n" }),
+      eslint: eslintOver({
+        query: TWO_RULES_IN_EFFECT,
+        lintFiles: inlineMessageInA({
+          messageId: "inline-rule-config",
+          text: '/* eslint loops/no-for-of: "off" */',
         }),
-      }).run(TWO_CLAUSE_RUN),
-    ).resolves.toEqual({
+      }),
+    }).run(TWO_CLAUSE_RUN);
+
+    await expect(run).resolves.toEqual({
       outcome: "ok",
       value: {
         hits: [],
@@ -2586,39 +2650,39 @@ describe("native exceptions: inline directives with several selected clauses", (
 
 describe("the governance run, settled message handling", () => {
   it("orders native exceptions as ignores, overrides, inline directives, suppression entries, then script options", async () => {
-    await expect(
-      runnerOver({
-        repository: repositoryHolding({
-          packageScriptsAt: scriptsAnswering({
-            lint: "eslint --rule 'hone/no-class-authoring: off' src",
-          }),
-          suppressionsAt: suppressionsAnswering({
-            "src/a.ts": { "hone/no-class-authoring": { count: 1 } },
-          }),
+    const run = runnerOver({
+      repository: repositoryHolding({
+        packageScriptsAt: scriptsAnswering({
+          lint: "eslint --rule 'hone/no-class-authoring: off' src",
         }),
-        eslint: eslintOver({
-          query: queryOver({
-            ignored: { "src/a.ts": "checked", "src/factory.ts": "ignored" },
-            states: {
-              [`src/a.ts ${RULE_ID}`]: { state: "configured", severity: 1, options: [] },
-              [`src/factory.ts ${RULE_ID}`]: IGNORED,
-            },
-          }),
-          lintFiles: inlineMessageInA({
-            messageId: "inline-disable",
-            text: "/* eslint-disable */",
-          }),
+        suppressionsAt: suppressionsAnswering({
+          "src/a.ts": { "hone/no-class-authoring": { count: 1 } },
         }),
-      }).run({
-        ...CLASS_RUN,
-        trackedPaths: [
-          repoPathOf("package.json"),
-          repoPathOf("eslint-suppressions.json"),
-          FILE_A,
-          FACTORY,
-        ],
       }),
-    ).resolves.toEqual({
+      eslint: eslintOver({
+        query: queryOver({
+          ignored: { "src/a.ts": "checked", "src/factory.ts": "ignored" },
+          states: {
+            ["src/a.ts hone/no-class-authoring"]: { state: "configured", severity: 1, options: [] },
+            ["src/factory.ts hone/no-class-authoring"]: IGNORED,
+          },
+        }),
+        lintFiles: inlineMessageInA({
+          messageId: "inline-disable",
+          text: "/* eslint-disable */",
+        }),
+      }),
+    }).run({
+      ...CLASS_RUN,
+      trackedPaths: [
+        repoPathOf("package.json"),
+        repoPathOf("eslint-suppressions.json"),
+        FILE_A,
+        FACTORY,
+      ],
+    });
+
+    await expect(run).resolves.toEqual({
       outcome: "ok",
       value: {
         hits: [],
@@ -2748,19 +2812,19 @@ describe("the governance run on Windows paths", () => {
   });
 
   it("reports a hit in a linted file within the repository at its POSIX repository path", async () => {
-    await expect(
-      runnerOver({
-        path: WINDOWS_PATH,
-        repository: PROJECTION_HOLDING_SOURCE_A,
-        modules: modulesOver({ [WINDOWS_PLUGIN_MODULE_PATH]: CLASS_PLUGIN_MODULE }),
-        eslint: eslintOver({
-          lintFiles: lintResolving({
-            outcome: "ok",
-            value: [{ filePath: "C:\\repo\\src\\a.ts", messages: [CLASS_MESSAGE] }],
-          }),
+    const run = runnerOver({
+      path: WINDOWS_PATH,
+      repository: PROJECTION_HOLDING_SOURCE_A,
+      modules: modulesOver({ [WINDOWS_PLUGIN_MODULE_PATH]: CLASS_PLUGIN_MODULE }),
+      eslint: eslintOver({
+        lintFiles: lintResolving({
+          outcome: "ok",
+          value: [{ filePath: "C:\\repo\\src\\a.ts", messages: [CLASS_MESSAGE] }],
         }),
-      }).run(windowsRun({ pieceRoot: WINDOWS_PIECE_ROOT })),
-    ).resolves.toEqual({
+      }),
+    }).run(windowsRun({ pieceRoot: WINDOWS_PIECE_ROOT }));
+
+    await expect(run).resolves.toEqual({
       outcome: "ok",
       value: {
         hits: [HIT_IN_A],
@@ -2830,29 +2894,74 @@ describe("plugin namespace ownership", () => {
       }),
     );
 
-  it.each(["hone", "hone-x", "hone-core", "hone-acme"])(
-    "refuses the namespace %s for a team piece as belonging to the tool",
-    async (pluginNamespace) => {
-      await expect(refusedRun({ ruleSet: "acme", pluginNamespace })).resolves.toEqual({
+  it.each([
+    {
+      pluginNamespace: "hone",
+      detail:
+        "the plugin namespace hone belongs to Hone; the rule set acme must use acme or acme-<name>",
+    },
+    {
+      pluginNamespace: "hone-x",
+      detail:
+        "the plugin namespace hone-x belongs to Hone; the rule set acme must use acme or acme-<name>",
+    },
+    {
+      pluginNamespace: "hone-core",
+      detail:
+        "the plugin namespace hone-core belongs to Hone; the rule set acme must use acme or acme-<name>",
+    },
+    {
+      pluginNamespace: "hone-acme",
+      detail:
+        "the plugin namespace hone-acme belongs to Hone; the rule set acme must use acme or acme-<name>",
+    },
+  ])(
+    "refuses the namespace $pluginNamespace for a team piece as belonging to the tool",
+    async ({ pluginNamespace, detail }) => {
+      const run = refusedRun({ ruleSet: "acme", pluginNamespace });
+
+      await expect(run).resolves.toEqual({
         outcome: "failed",
         error: {
           kind: "piece-invalid",
           pieceRoot: PIECE_ROOT,
-          detail: `the plugin namespace ${pluginNamespace} belongs to Hone; the rule set acme must use acme or acme-<name>`,
+          detail,
         },
       });
     },
   );
 
-  it.each(["loops", "acmeish", "acm", "honeycomb"])(
-    "refuses the namespace %s for a team piece as not owned by its rule set",
-    async (pluginNamespace) => {
-      await expect(refusedRun({ ruleSet: "acme", pluginNamespace })).resolves.toEqual({
+  it.each([
+    {
+      pluginNamespace: "loops",
+      detail:
+        "the plugin namespace loops is not owned by the rule set acme; use acme or acme-<name>",
+    },
+    {
+      pluginNamespace: "acmeish",
+      detail:
+        "the plugin namespace acmeish is not owned by the rule set acme; use acme or acme-<name>",
+    },
+    {
+      pluginNamespace: "acm",
+      detail: "the plugin namespace acm is not owned by the rule set acme; use acme or acme-<name>",
+    },
+    {
+      pluginNamespace: "honeycomb",
+      detail:
+        "the plugin namespace honeycomb is not owned by the rule set acme; use acme or acme-<name>",
+    },
+  ])(
+    "refuses the namespace $pluginNamespace for a team piece as not owned by its rule set",
+    async ({ pluginNamespace, detail }) => {
+      const run = refusedRun({ ruleSet: "acme", pluginNamespace });
+
+      await expect(run).resolves.toEqual({
         outcome: "failed",
         error: {
           kind: "piece-invalid",
           pieceRoot: PIECE_ROOT,
-          detail: `the plugin namespace ${pluginNamespace} is not owned by the rule set acme; use acme or acme-<name>`,
+          detail,
         },
       });
     },
@@ -2861,23 +2970,25 @@ describe("plugin namespace ownership", () => {
   it.each(["honeycomb", "honeycomb-x"])(
     "accepts the namespace %s for the team rule set honeycomb",
     async (pluginNamespace) => {
-      await expect(refusedRun({ ruleSet: "honeycomb", pluginNamespace })).resolves.toMatchObject({
+      const run = refusedRun({ ruleSet: "honeycomb", pluginNamespace });
+
+      await expect(run).resolves.toMatchObject({
         outcome: "ok",
       });
     },
   );
 
   it("keeps the plain reserved message for hone-core on Hone's own rule set", async () => {
-    await expect(
-      runnerOver({}).run(
-        runRequest({
-          clauses: [
-            { ...CLASS_CLAUSE, settings: { ...CLASS_SETTINGS, pluginNamespace: "hone-core" } },
-          ],
-          records: [],
-        }),
-      ),
-    ).resolves.toMatchObject({
+    const run = runnerOver({}).run(
+      runRequest({
+        clauses: [
+          { ...CLASS_CLAUSE, settings: { ...CLASS_SETTINGS, pluginNamespace: "hone-core" } },
+        ],
+        records: [],
+      }),
+    );
+
+    await expect(run).resolves.toMatchObject({
       outcome: "failed",
       error: {
         kind: "piece-invalid",
@@ -2889,7 +3000,9 @@ describe("plugin namespace ownership", () => {
   it.each(["", "acme-", "Acme", "acme--x", "-acme"])(
     "rejects the malformed namespace %j",
     async (pluginNamespace) => {
-      await expect(refusedRun({ ruleSet: "acme", pluginNamespace })).resolves.toMatchObject({
+      const run = refusedRun({ ruleSet: "acme", pluginNamespace });
+
+      await expect(run).resolves.toMatchObject({
         outcome: "failed",
         error: { kind: "piece-invalid" },
       });
@@ -2899,14 +3012,18 @@ describe("plugin namespace ownership", () => {
   it.each(["acme", "acme-x", "acme-cd14"])(
     "accepts the namespace %s for a team piece",
     async (pluginNamespace) => {
-      await expect(runnerOver({}).run(teamRun({ pluginNamespace }))).resolves.toMatchObject({
+      const run = runnerOver({}).run(teamRun({ pluginNamespace }));
+
+      await expect(run).resolves.toMatchObject({
         outcome: "ok",
       });
     },
   );
 
   it("still accepts Hone's own namespaces for the shared rule set", async () => {
-    await expect(runnerOver({}).run(CLASS_RUN)).resolves.toMatchObject({ outcome: "ok" });
+    const run = runnerOver({}).run(CLASS_RUN);
+
+    await expect(run).resolves.toMatchObject({ outcome: "ok" });
   });
 });
 
@@ -3013,20 +3130,20 @@ describe("package projection slices, their bytes", () => {
   });
 
   it("names a package slice that is out of date for the records under its folder", async () => {
-    await expect(
-      runnerOver({
-        repository: packageRepository({ slice: present(ENABLING_PROJECTION) }),
-        eslint: eslintOver({
-          query: queryOver({
-            ignored: { "packages/a/src/a.ts": "checked", "packages/a/src/factory.ts": "checked" },
-            states: {
-              [`packages/a/src/a.ts ${RULE_ID}`]: ERROR,
-              [`packages/a/src/factory.ts ${RULE_ID}`]: OFF,
-            },
-          }),
+    const run = runnerOver({
+      repository: packageRepository({ slice: present(ENABLING_PROJECTION) }),
+      eslint: eslintOver({
+        query: queryOver({
+          ignored: { "packages/a/src/a.ts": "checked", "packages/a/src/factory.ts": "checked" },
+          states: {
+            ["packages/a/src/a.ts hone/no-class-authoring"]: ERROR,
+            ["packages/a/src/factory.ts hone/no-class-authoring"]: OFF,
+          },
         }),
-      }).run(PACKAGE_RUN),
-    ).resolves.toMatchObject({
+      }),
+    }).run(PACKAGE_RUN);
+
+    await expect(run).resolves.toMatchObject({
       outcome: "ok",
       value: {
         projection: "current",
@@ -3038,12 +3155,12 @@ describe("package projection slices, their bytes", () => {
 
 describe("package projection slices, applied by the team's config", () => {
   it("names the package slice as not applied when ESLint resolves per file and the package's carve-outs are not in effect", async () => {
-    await expect(
-      runnerOver({
-        repository: packageRepository({ slice: present(PACKAGE_A_SLICE) }),
-        eslint: eslintOver({ query: PACKAGE_LOCATION_LOST }),
-      }).run(PACKAGE_RUN),
-    ).resolves.toEqual({
+    const run = runnerOver({
+      repository: packageRepository({ slice: present(PACKAGE_A_SLICE) }),
+      eslint: eslintOver({ query: PACKAGE_LOCATION_LOST }),
+    }).run(PACKAGE_RUN);
+
+    await expect(run).resolves.toEqual({
       ...NOT_INCLUDED,
       value: {
         ...NOT_INCLUDED.value,
@@ -3053,14 +3170,14 @@ describe("package projection slices, applied by the team's config", () => {
   });
 
   it("names no slice as not applied when ESLint resolves every file from the repository root config", async () => {
-    await expect(
-      runnerOver({
-        repository: resolvingFromRoot({
-          projectionFiles: rootHolding(present(ROOT_PROJECTION_WITH_PACKAGE_LOCATION)),
-        }),
-        eslint: eslintOver({ query: PACKAGE_LOCATION_LOST }),
-      }).run(PACKAGE_RUN),
-    ).resolves.toEqual(NOT_INCLUDED);
+    const run = runnerOver({
+      repository: resolvingFromRoot({
+        projectionFiles: rootHolding(present(ROOT_PROJECTION_WITH_PACKAGE_LOCATION)),
+      }),
+      eslint: eslintOver({ query: PACKAGE_LOCATION_LOST }),
+    }).run(PACKAGE_RUN);
+
+    await expect(run).resolves.toEqual(NOT_INCLUDED);
   });
 });
 
@@ -3098,31 +3215,31 @@ const TWO_PACKAGE_RUN = {
 
 describe("package projection slices, not applied in one package of several", () => {
   it("names only the package whose carve-out is lost, leaving a sibling whose carve-out holds", async () => {
-    await expect(
-      runnerOver({
-        repository: repositoryHolding({
-          projectionFiles: projectionFilesHolding(
-            new Map([
-              [PROJECTION_FILE, present(ROOT_PROJECTION_WITH_TWO_PACKAGE_LOCATIONS)],
-              [PACKAGE_A_SLICE_FILE, present(PACKAGE_A_SLICE)],
-              [repoPathOf("packages/b/disciplines.eslint.mjs"), present(PACKAGE_A_SLICE)],
-            ]),
-          ),
+    const run = runnerOver({
+      repository: repositoryHolding({
+        projectionFiles: projectionFilesHolding(
+          new Map([
+            [PROJECTION_FILE, present(ROOT_PROJECTION_WITH_TWO_PACKAGE_LOCATIONS)],
+            [PACKAGE_A_SLICE_FILE, present(PACKAGE_A_SLICE)],
+            [repoPathOf("packages/b/disciplines.eslint.mjs"), present(PACKAGE_A_SLICE)],
+          ]),
+        ),
+      }),
+      eslint: eslintOver({
+        query: queryOver({
+          ignored: {
+            "packages/a/src/factory.ts": "checked",
+            "packages/b/src/factory.ts": "checked",
+          },
+          states: {
+            ["packages/a/src/factory.ts hone/no-class-authoring"]: ERROR,
+            ["packages/b/src/factory.ts hone/no-class-authoring"]: OFF,
+          },
         }),
-        eslint: eslintOver({
-          query: queryOver({
-            ignored: {
-              "packages/a/src/factory.ts": "checked",
-              "packages/b/src/factory.ts": "checked",
-            },
-            states: {
-              [`packages/a/src/factory.ts ${RULE_ID}`]: ERROR,
-              [`packages/b/src/factory.ts ${RULE_ID}`]: OFF,
-            },
-          }),
-        }),
-      }).run(TWO_PACKAGE_RUN),
-    ).resolves.toMatchObject({
+      }),
+    }).run(TWO_PACKAGE_RUN);
+
+    await expect(run).resolves.toMatchObject({
       outcome: "ok",
       value: { slices: [{ slice: "packages/a/disciplines.eslint.mjs", state: "not-applied" }] },
     });
@@ -3168,30 +3285,30 @@ const PACKAGE_WEB_SLICE_FILE = repoPathOf("packages/web/disciplines.eslint.mjs")
 
 describe("package projection slices, which roots they cover", () => {
   it("requires no slice for a folder with a tracked config when ESLint resolves every file from the root config", async () => {
-    await expect(
-      runnerOver({ repository: resolvingFromRoot({}) }).run({
-        ...CLASS_RUN,
-        trackedPaths: [...FILES, PACKAGE_A_CONFIG],
-      }),
-    ).resolves.toMatchObject({
+    const run = runnerOver({ repository: resolvingFromRoot({}) }).run({
+      ...CLASS_RUN,
+      trackedPaths: [...FILES, PACKAGE_A_CONFIG],
+    });
+
+    await expect(run).resolves.toMatchObject({
       outcome: "ok",
       value: { projection: "current", slices: [], unprojectedFolders: [] },
     });
   });
 
   it("still requires the slice of a root disciplines.json declares when ESLint resolves every file from the root config", async () => {
-    await expect(
-      runnerOver({
-        repository: resolvingFromRoot({
-          projectionFiles: projectionFilesHolding(
-            new Map([
-              [PROJECTION_FILE, present(ENABLING_PROJECTION)],
-              [PACKAGE_WEB_SLICE_FILE, ABSENT_PROJECTION],
-            ]),
-          ),
-        }),
-      }).run({ ...CLASS_RUN, declaredConfigRoots: [PACKAGE_WEB] }),
-    ).resolves.toMatchObject({
+    const run = runnerOver({
+      repository: resolvingFromRoot({
+        projectionFiles: projectionFilesHolding(
+          new Map([
+            [PROJECTION_FILE, present(ENABLING_PROJECTION)],
+            [PACKAGE_WEB_SLICE_FILE, ABSENT_PROJECTION],
+          ]),
+        ),
+      }),
+    }).run({ ...CLASS_RUN, declaredConfigRoots: [PACKAGE_WEB] });
+
+    await expect(run).resolves.toMatchObject({
       outcome: "ok",
       value: { slices: [{ slice: "packages/web/disciplines.eslint.mjs", state: "missing" }] },
     });
@@ -3279,36 +3396,36 @@ const projectedUnderIgnoringRoot = async (request: {
 
 describe("package projection slices, under a folder the repository root config ignores", () => {
   it("still names the missing slice, since linting from that folder loads its config without the root's ignores", async () => {
-    await expect(
-      runnerOver({
-        repository: packageRepository({ slice: ABSENT_PROJECTION }),
-        eslint: rootIgnoringEslint({ factory: OFF }),
-      }).run(PACKAGE_RUN),
-    ).resolves.toMatchObject({
+    const run = runnerOver({
+      repository: packageRepository({ slice: ABSENT_PROJECTION }),
+      eslint: rootIgnoringEslint({ factory: OFF }),
+    }).run(PACKAGE_RUN);
+
+    await expect(run).resolves.toMatchObject({
       outcome: "ok",
       value: { slices: [{ slice: "packages/a/disciplines.eslint.mjs", state: "missing" }] },
     });
   });
 
   it("still names the slice out of date after an exception is added there", async () => {
-    await expect(
-      runnerOver({
-        repository: packageRepository({ slice: present(ENABLING_PROJECTION) }),
-        eslint: rootIgnoringEslint({ factory: OFF }),
-      }).run(PACKAGE_RUN),
-    ).resolves.toMatchObject({
+    const run = runnerOver({
+      repository: packageRepository({ slice: present(ENABLING_PROJECTION) }),
+      eslint: rootIgnoringEslint({ factory: OFF }),
+    }).run(PACKAGE_RUN);
+
+    await expect(run).resolves.toMatchObject({
       outcome: "ok",
       value: { slices: [{ slice: "packages/a/disciplines.eslint.mjs", state: "out-of-date" }] },
     });
   });
 
   it("names the slice not applied when the package's own config, the one its lint loads, does not carry its carve-out", async () => {
-    await expect(
-      runnerOver({
-        repository: packageRepository({ slice: present(PACKAGE_A_SLICE) }),
-        eslint: rootIgnoringEslint({ factory: ERROR }),
-      }).run(PACKAGE_RUN),
-    ).resolves.toMatchObject({
+    const run = runnerOver({
+      repository: packageRepository({ slice: present(PACKAGE_A_SLICE) }),
+      eslint: rootIgnoringEslint({ factory: ERROR }),
+    }).run(PACKAGE_RUN);
+
+    await expect(run).resolves.toMatchObject({
       outcome: "ok",
       value: { slices: [{ slice: "packages/a/disciplines.eslint.mjs", state: "not-applied" }] },
     });
@@ -3317,11 +3434,11 @@ describe("package projection slices, under a folder the repository root config i
 
 describe("package projection slices, projected under a folder the repository root config ignores", () => {
   it("hands the package slice there its own text, beside the root projection, asking no config about any folder", async () => {
-    await expect(
-      projectedUnderIgnoringRoot({
-        rootProjection: present(ROOT_PROJECTION_WITH_PACKAGE_LOCATION),
-      }),
-    ).resolves.toEqual({
+    const projected = projectedUnderIgnoringRoot({
+      rootProjection: present(ROOT_PROJECTION_WITH_PACKAGE_LOCATION),
+    });
+
+    await expect(projected).resolves.toEqual({
       write: expect.anything(),
       fileWrites: [
         [{ file: PROJECTION_FILE, text: ROOT_PROJECTION_WITH_PACKAGE_LOCATION }],
@@ -3377,9 +3494,11 @@ const nestedQuery = (request: { readonly old: RuleState }) =>
 
 describe("package projection slices, a folder holding its own disciplines.json", () => {
   it("names the folder beside a not-included projection when its own config loses the carve-out this repository records there", async () => {
-    await expect(
-      runnerOver({ eslint: eslintOver({ query: nestedQuery({ old: ERROR }) }) }).run(NESTED_RUN),
-    ).resolves.toEqual({
+    const run = runnerOver({ eslint: eslintOver({ query: nestedQuery({ old: ERROR }) }) }).run(
+      NESTED_RUN,
+    );
+
+    await expect(run).resolves.toEqual({
       ...NOT_INCLUDED,
       value: {
         ...NOT_INCLUDED.value,
@@ -3390,28 +3509,32 @@ describe("package projection slices, a folder holding its own disciplines.json",
   });
 
   it("names no slice when the projection is in effect there, yet still names the folder as one whose files load its own config", async () => {
-    await expect(
-      runnerOver({ eslint: eslintOver({ query: nestedQuery({ old: OFF }) }) }).run(NESTED_RUN),
-    ).resolves.toMatchObject({
+    const run = runnerOver({ eslint: eslintOver({ query: nestedQuery({ old: OFF }) }) }).run(
+      NESTED_RUN,
+    );
+
+    await expect(run).resolves.toMatchObject({
       outcome: "ok",
       value: { slices: [], unprojectedFolders: [NESTED_FOLDER] },
     });
   });
 
   it("names nothing for a folder with no file under check", async () => {
-    await expect(runnerOver({}).run({ ...NESTED_RUN, files: FILES })).resolves.toMatchObject({
+    const run = runnerOver({}).run({ ...NESTED_RUN, files: FILES });
+
+    await expect(run).resolves.toMatchObject({
       outcome: "ok",
       value: { slices: [], unprojectedFolders: [] },
     });
   });
 
   it("names nothing when ESLint resolves every file from the repository root config, which never loads the folder's own config", async () => {
-    await expect(
-      runnerOver({
-        repository: resolvingFromRoot({}),
-        eslint: eslintOver({ query: nestedQuery({ old: ERROR }) }),
-      }).run(NESTED_RUN),
-    ).resolves.toEqual(NOT_INCLUDED);
+    const run = runnerOver({
+      repository: resolvingFromRoot({}),
+      eslint: eslintOver({ query: nestedQuery({ old: ERROR }) }),
+    }).run(NESTED_RUN);
+
+    await expect(run).resolves.toEqual(NOT_INCLUDED);
   });
 });
 
@@ -3460,9 +3583,9 @@ describe("versionOneProjectionOver", () => {
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
       moduleExtension: ".ts",
     });
-    await expect(
-      projection.inspect(projectRequest({ trackedPaths: [], records: [] })),
-    ).resolves.toEqual({
+    const inspection = projection.inspect(projectRequest({ trackedPaths: [], records: [] }));
+
+    await expect(inspection).resolves.toEqual({
       outcome: "ok",
       value: {
         files: [PROJECTION_FILE],
@@ -3499,7 +3622,8 @@ describe("versionOneProjectionOver mapping a version 1 projection's imports", ()
 
     expect(mapped).toEqual({
       outcome: "ok",
-      value: `import piece0 from "../../node_modules/@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts";\n${defaultExport}`,
+      value:
+        'import piece0 from "../../node_modules/@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts";\nexport default [{ plugins: { hone: piece0 } }];\n',
     });
   });
 
@@ -3542,7 +3666,8 @@ describe("versionOneProjectionOver mapping a version 1 projection's imports", ()
 import piece0_0 from "../../node_modules/@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts";
 import piece0_1 from "../../node_modules/@hailstails/hone/mechanisms/eslint/CD-15/loops/loops.eslint-plugin.ts";
 const piece0 = piece0_create({ namespace: "hone", rules: { "no-class-authoring": piece0_0.rules["no-class-authoring"], "no-for-of": piece0_1.rules["no-for-of"] } });
-${defaultExport}`,
+export default [{ plugins: { hone: piece0 } }];
+`,
     });
   });
 

@@ -601,7 +601,8 @@ describe.each(ESLINT_LINES)(
           checks: checks.value,
           answered: VERSION_TWO_ANSWERED,
         });
-        expect(fileText.write({ path: `${scratch}/hone.eslint.mjs`, text })).toEqual(DONE);
+        const written = fileText.write({ path: `${scratch}/hone.eslint.mjs`, text });
+        assert(written.outcome === "ok", "the pair's version 2 projection is written");
         const { ESLint } = await modules.eslint();
         const eslint = new ESLint({ cwd: scratch, overrideConfigFile: "hone.eslint.mjs" });
         const config = resolvedConfigSchema.parse(

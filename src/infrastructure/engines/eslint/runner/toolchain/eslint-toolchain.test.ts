@@ -71,9 +71,11 @@ describe("loadEslintToolchain over the development install", () => {
     { line: "eslint-10", modules: DEVELOPMENT_PEERS.modules },
     { line: "eslint-9", modules: eslint9ToolchainModules },
   ])("loads the $line toolchain and names the ESLint version it loaded", async ({ modules }) => {
-    await expect(
-      loadEslintToolchain({ peers: { location: DEVELOPMENT_PEERS.location, modules } }),
-    ).resolves.toMatchObject({
+    const eslintToolchain = loadEslintToolchain({
+      peers: { location: DEVELOPMENT_PEERS.location, modules },
+    });
+
+    await expect(eslintToolchain).resolves.toMatchObject({
       outcome: "ok",
       value: {
         eslintVersion: expect.stringMatching(/^(9|10)\./),
@@ -100,7 +102,9 @@ describe("loadEslintToolchain when a peer is missing, unsupported or shadowed", 
       .fn<PackageLocationPort["locate"]>()
       .mockThrowOnce(ESLINT_UNRESOLVED)
       .mockReturnValue(REPOSITORY_LOCATION);
-    await expect(loadEslintToolchain({ peers: locatedBy(locate) })).resolves.toEqual({
+    const eslintToolchain = loadEslintToolchain({ peers: locatedBy(locate) });
+
+    await expect(eslintToolchain).resolves.toEqual({
       outcome: "failed",
       error: { kind: "toolchain-unavailable", peers: [ESLINT_NOT_INSTALLED] },
     });
@@ -116,7 +120,9 @@ describe("loadEslintToolchain when a peer is missing, unsupported or shadowed", 
       vi.spyOn((await DEVELOPMENT_PEERS.modules.eslint()).ESLint, "version", "get").mockReturnValue(
         version,
       );
-      await expect(loadEslintToolchain({ peers: DEVELOPMENT_PEERS })).resolves.toEqual({
+      const eslintToolchain = loadEslintToolchain({ peers: DEVELOPMENT_PEERS });
+
+      await expect(eslintToolchain).resolves.toEqual({
         outcome: "failed",
         error: {
           kind: "toolchain-unavailable",
@@ -132,7 +138,9 @@ describe("loadEslintToolchain when a peer is missing, unsupported or shadowed", 
       .mockReturnValueOnce(REPOSITORY_LOCATION)
       .mockThrowOnce(PARSER_UNRESOLVED)
       .mockReturnValue(REPOSITORY_LOCATION);
-    await expect(loadEslintToolchain({ peers: locatedBy(locate) })).resolves.toEqual({
+    const eslintToolchain = loadEslintToolchain({ peers: locatedBy(locate) });
+
+    await expect(eslintToolchain).resolves.toEqual({
       outcome: "failed",
       error: { kind: "toolchain-unavailable", peers: [PARSER_NOT_INSTALLED] },
     });
@@ -144,7 +152,9 @@ describe("loadEslintToolchain when a peer is missing, unsupported or shadowed", 
       .mockReturnValueOnce(REPOSITORY_LOCATION)
       .mockReturnValueOnce(REPOSITORY_LOCATION)
       .mockThrow(PLUGIN_UNRESOLVED);
-    await expect(loadEslintToolchain({ peers: locatedBy(locate) })).resolves.toEqual({
+    const eslintToolchain = loadEslintToolchain({ peers: locatedBy(locate) });
+
+    await expect(eslintToolchain).resolves.toEqual({
       outcome: "failed",
       error: { kind: "toolchain-unavailable", peers: [PLUGIN_NOT_INSTALLED] },
     });
@@ -152,26 +162,26 @@ describe("loadEslintToolchain when a peer is missing, unsupported or shadowed", 
 
   it("names eslint as shadowed when it resolves from inside the core install, and never loads it", async () => {
     const eslint = vi.fn<EslintToolchainModules["eslint"]>();
-    await expect(
-      loadEslintToolchain({
-        peers: {
-          location: {
-            installRoot: INSTALL_ROOT,
-            installForm: "package",
-            locate: () => ({
-              outcome: "ok",
-              value: `${INSTALL_ROOT}/node_modules/eslint/lib/api.js`,
-            }),
-          },
-          modules: { ...DEVELOPMENT_PEERS.modules, eslint },
+    const eslintToolchain = loadEslintToolchain({
+      peers: {
+        location: {
+          installRoot: INSTALL_ROOT,
+          installForm: "package",
+          locate: () => ({
+            outcome: "ok",
+            value: "/repo/tools/hone/node_modules/eslint/lib/api.js",
+          }),
         },
-      }),
-    ).resolves.toEqual({
+        modules: { ...DEVELOPMENT_PEERS.modules, eslint },
+      },
+    });
+
+    await expect(eslintToolchain).resolves.toEqual({
       outcome: "failed",
       error: {
         kind: "toolchain-shadowed",
         packageName: "eslint",
-        location: `${INSTALL_ROOT}/node_modules/eslint/lib/api.js`,
+        location: "/repo/tools/hone/node_modules/eslint/lib/api.js",
         installRoot: INSTALL_ROOT,
       },
     });
@@ -186,7 +196,9 @@ describe("loadEslintToolchain when more than one peer is unavailable", () => {
       .mockReturnValueOnce(REPOSITORY_LOCATION)
       .mockThrowOnce(PARSER_UNRESOLVED)
       .mockThrowOnce(PLUGIN_UNRESOLVED);
-    await expect(loadEslintToolchain({ peers: locatedBy(locate) })).resolves.toEqual({
+    const eslintToolchain = loadEslintToolchain({ peers: locatedBy(locate) });
+
+    await expect(eslintToolchain).resolves.toEqual({
       outcome: "failed",
       error: { kind: "toolchain-unavailable", peers: [PARSER_NOT_INSTALLED, PLUGIN_NOT_INSTALLED] },
     });
@@ -198,15 +210,17 @@ describe("loadEslintToolchain when more than one peer is unavailable", () => {
       .mockThrowOnce(ESLINT_UNRESOLVED)
       .mockReturnValueOnce({
         outcome: "ok",
-        value: `${INSTALL_ROOT}/node_modules/@typescript-eslint/parser/dist/index.js`,
+        value: "/repo/tools/hone/node_modules/@typescript-eslint/parser/dist/index.js",
       })
       .mockThrowOnce(PLUGIN_UNRESOLVED);
-    await expect(loadEslintToolchain({ peers: locatedBy(locate) })).resolves.toEqual({
+    const eslintToolchain = loadEslintToolchain({ peers: locatedBy(locate) });
+
+    await expect(eslintToolchain).resolves.toEqual({
       outcome: "failed",
       error: {
         kind: "toolchain-shadowed",
         packageName: "@typescript-eslint/parser",
-        location: `${INSTALL_ROOT}/node_modules/@typescript-eslint/parser/dist/index.js`,
+        location: "/repo/tools/hone/node_modules/@typescript-eslint/parser/dist/index.js",
         installRoot: INSTALL_ROOT,
       },
     });
@@ -224,14 +238,14 @@ describe("loadEslintToolchain when more than one peer is unavailable", () => {
       .fn<PackageLocationPort["locate"]>()
       .mockThrowOnce(ESLINT_UNRESOLVED)
       .mockReturnValue(REPOSITORY_LOCATION);
-    await expect(
-      loadEslintToolchain({
-        peers: {
-          ...locatedBy(locate),
-          modules: { ...DEVELOPMENT_PEERS.modules, typescriptEslintPlugin },
-        },
-      }),
-    ).resolves.toEqual({
+    const eslintToolchain = loadEslintToolchain({
+      peers: {
+        ...locatedBy(locate),
+        modules: { ...DEVELOPMENT_PEERS.modules, typescriptEslintPlugin },
+      },
+    });
+
+    await expect(eslintToolchain).resolves.toEqual({
       outcome: "failed",
       error: { kind: "toolchain-unavailable", peers: [ESLINT_NOT_INSTALLED] },
     });
@@ -244,7 +258,9 @@ describe("loadEslintToolchain when more than one peer is unavailable", () => {
       .mockThrowOnce(ESLINT_UNRESOLVED)
       .mockReturnValueOnce(REPOSITORY_LOCATION)
       .mockThrowOnce(PLUGIN_UNRESOLVED);
-    await expect(loadEslintToolchain({ peers: locatedBy(locate) })).resolves.toEqual({
+    const eslintToolchain = loadEslintToolchain({ peers: locatedBy(locate) });
+
+    await expect(eslintToolchain).resolves.toEqual({
       outcome: "failed",
       error: { kind: "toolchain-unavailable", peers: [ESLINT_NOT_INSTALLED, PLUGIN_NOT_INSTALLED] },
     });
@@ -252,21 +268,27 @@ describe("loadEslintToolchain when more than one peer is unavailable", () => {
 });
 describe("eslintBoundaryFor", () => {
   it("chooses the ESLint 9 boundary for an ESLint 9 release", async () => {
-    await expect(eslintBoundaryFor({ version: "9.39.5" })).resolves.toMatchObject({
+    const eslintBoundary = eslintBoundaryFor({ version: "9.39.5" });
+
+    await expect(eslintBoundary).resolves.toMatchObject({
       outcome: "ok",
       value: { nearestLookup: { flags: ["v10_config_lookup_from_file"] } },
     });
   });
 
   it("chooses the ESLint 10 boundary for an ESLint 10 release", async () => {
-    await expect(eslintBoundaryFor({ version: "10.15.0" })).resolves.toMatchObject({
+    const eslintBoundary = eslintBoundaryFor({ version: "10.15.0" });
+
+    await expect(eslintBoundary).resolves.toMatchObject({
       outcome: "ok",
       value: { nearestLookup: { flags: [] } },
     });
   });
 
   it("fails naming the release of an ESLint major that has no boundary", async () => {
-    await expect(eslintBoundaryFor({ version: "8.57.0" })).resolves.toEqual({
+    const eslintBoundary = eslintBoundaryFor({ version: "8.57.0" });
+
+    await expect(eslintBoundary).resolves.toEqual({
       outcome: "failed",
       error: "no ESLint boundary exists for ESLint 8.57.0",
     });

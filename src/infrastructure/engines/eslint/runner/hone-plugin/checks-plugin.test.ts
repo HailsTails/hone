@@ -129,12 +129,12 @@ describe("checksPluginOf", () => {
   });
 
   it("fails naming the piece file and rule a piece's plugin module does not hold", () => {
-    expect(
-      checksPluginOf({
-        sources: [{ ...CD_27_SOURCE, plugin: cd40Plugin }],
-        boundary: SILENT_BOUNDARY,
-      }),
-    ).toEqual({
+    const checksPlugin = checksPluginOf({
+      sources: [{ ...CD_27_SOURCE, plugin: cd40Plugin }],
+      boundary: SILENT_BOUNDARY,
+    });
+
+    expect(checksPlugin).toEqual({
       outcome: "failed",
       error: {
         kind: "piece-rule-missing",
@@ -147,19 +147,19 @@ describe("checksPluginOf", () => {
 
 describe("reportInSymptomWords", () => {
   it("drops the numbered lead from each text the report passes its message", () => {
-    expect(
-      reportInSymptomWords({
-        descriptor: {
-          loc: { line: 1, column: 0 },
-          messageId: "restrictedSyntax",
-          data: {
-            message:
-              "CD-2: a non-null assertion claims a value the compiler cannot see; narrow it with a check instead.",
-          },
+    const words = reportInSymptomWords({
+      descriptor: {
+        loc: { line: 1, column: 0 },
+        messageId: "restrictedSyntax",
+        data: {
+          message:
+            "CD-2: a non-null assertion claims a value the compiler cannot see; narrow it with a check instead.",
         },
-        boundary: NON_NULL_REPORTING_BOUNDARY,
-      }),
-    ).toEqual({
+      },
+      boundary: NON_NULL_REPORTING_BOUNDARY,
+    });
+
+    expect(words).toEqual({
       loc: { line: 1, column: 0 },
       messageId: "restrictedSyntax",
       data: {
@@ -170,12 +170,12 @@ describe("reportInSymptomWords", () => {
   });
 
   it("passes a report that carries no data on unchanged", () => {
-    expect(
-      reportInSymptomWords({
-        descriptor: { loc: { line: 1, column: 0 }, messageId: "modifiedTest" },
-        boundary: SILENT_BOUNDARY,
-      }),
-    ).toEqual({
+    const words = reportInSymptomWords({
+      descriptor: { loc: { line: 1, column: 0 }, messageId: "modifiedTest" },
+      boundary: SILENT_BOUNDARY,
+    });
+
+    expect(words).toEqual({
       loc: { line: 1, column: 0 },
       messageId: "modifiedTest",
     });
@@ -200,6 +200,8 @@ describe("inSymptomWords", () => {
       worded: "Test switched off: see CD-27: later",
     },
   ])("words $name under the symptom's title", ({ message, worded }) => {
-    expect(inSymptomWords({ message, title: "Test switched off" })).toBe(worded);
+    const words = inSymptomWords({ message, title: "Test switched off" });
+
+    expect(words).toBe(worded);
   });
 });

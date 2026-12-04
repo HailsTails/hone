@@ -61,7 +61,9 @@ describe("PUBLIC_TYPE_ENTRIES", () => {
 
 describe("typedExportOf", () => {
   it("pairs an entry's subpath with the declaration and the module built from its source", () => {
-    expect(typedExportOf({ entry: ENTRY })).toEqual({
+    const typedExport = typedExportOf({ entry: ENTRY });
+
+    expect(typedExport).toEqual({
       subpath: "audit",
       declaration: "api/audit.d.ts",
       module: "api/audit.js",
@@ -71,23 +73,29 @@ describe("typedExportOf", () => {
 
 describe("declarationReachedBy", () => {
   it("resolves a relative .js specifier to the declaration beside it, from the importing declaration's folder", () => {
-    expect(
-      declarationReachedBy({ from: "api/audit.d.ts", specifier: "../core/values/result.js" }),
-    ).toBe("core/values/result.d.ts");
+    const reachedBy = declarationReachedBy({
+      from: "api/audit.d.ts",
+      specifier: "../core/values/result.js",
+    });
+
+    expect(reachedBy).toBe("core/values/result.d.ts");
   });
 
   it("is undefined for a package specifier", () => {
-    expect(
-      declarationReachedBy({ from: "api/audit.d.ts", specifier: "typescript" }),
-    ).toBeUndefined();
+    const reachedBy = declarationReachedBy({ from: "api/audit.d.ts", specifier: "typescript" });
+
+    expect(reachedBy).toBeUndefined();
   });
 });
 
 describe("reachableDeclarations", () => {
   it("follows relative specifiers from the roots and leaves out what nothing reaches", () => {
-    expect(
-      reachableDeclarations({ declarations: EMITTED.declarations, roots: ["api/audit.d.ts"] }),
-    ).toEqual([
+    const declarations = reachableDeclarations({
+      declarations: EMITTED.declarations,
+      roots: ["api/audit.d.ts"],
+    });
+
+    expect(declarations).toEqual([
       "api/audit.d.ts",
       "core/values/result.d.ts",
       "mechanisms/audit/runner/typescript-parse.d.ts",
@@ -97,9 +105,13 @@ describe("reachableDeclarations", () => {
 
 describe("publishedDeclarationsOf", () => {
   it("ships the declarations the entries reach, leaving each entry's module to the bundle", () => {
-    expect(
-      publishedDeclarationsOf({ emit: EMITTED, entries: [ENTRY], requiredPeers: ["typescript"] }),
-    ).toEqual({
+    const publishedDeclarations = publishedDeclarationsOf({
+      emit: EMITTED,
+      entries: [ENTRY],
+      requiredPeers: ["typescript"],
+    });
+
+    expect(publishedDeclarations).toEqual({
       outcome: "ok",
       value: [
         { path: "api/audit.d.ts", text: "api/audit.d.ts\n" },
@@ -113,94 +125,109 @@ describe("publishedDeclarationsOf", () => {
   });
 
   it("refuses a reached declaration that imports a package the consumer is not sure to have", () => {
-    expect(publishedDeclarationsOf({ emit: EMITTED, entries: [ENTRY], requiredPeers: [] })).toEqual(
-      {
-        outcome: "failed",
-        error: [
-          "mechanisms/audit/runner/typescript-parse.d.ts imports typescript, which is neither shipped nor a required peer",
-        ],
-      },
-    );
+    const publishedDeclarations = publishedDeclarationsOf({
+      emit: EMITTED,
+      entries: [ENTRY],
+      requiredPeers: [],
+    });
+
+    expect(publishedDeclarations).toEqual({
+      outcome: "failed",
+      error: [
+        "mechanisms/audit/runner/typescript-parse.d.ts imports typescript, which is neither shipped nor a required peer",
+      ],
+    });
   });
 });
 
 describe("publishedDeclarationsOf, judging what each declaration's emit refused", () => {
   it("refuses a reached declaration holding what a shipped declaration may not", () => {
-    expect(
-      publishedDeclarationsOf({
-        emit: {
-          diagnostics: [],
-          declarations: [
-            declaration({ path: "api/audit.d.ts", specifiers: ["../core/check/run-check.js"] }),
-            {
-              ...declaration({ path: "core/check/run-check.d.ts", specifiers: [] }),
-              refusals: [REFUSAL],
-            },
-          ],
-        },
-        entries: [ENTRY],
-        requiredPeers: [],
-      }),
-    ).toEqual({ outcome: "failed", error: [`declaration emit reported: ${REFUSAL}`] });
+    const publishedDeclarations = publishedDeclarationsOf({
+      emit: {
+        diagnostics: [],
+        declarations: [
+          declaration({ path: "api/audit.d.ts", specifiers: ["../core/check/run-check.js"] }),
+          {
+            ...declaration({ path: "core/check/run-check.d.ts", specifiers: [] }),
+            refusals: [REFUSAL],
+          },
+        ],
+      },
+      entries: [ENTRY],
+      requiredPeers: [],
+    });
+
+    expect(publishedDeclarations).toEqual({
+      outcome: "failed",
+      error: [
+        "declaration emit reported: core/check/run-check.d.ts: a value import from zod; a shipped declaration may hold only type declarations, type-only imports and type-only exports",
+      ],
+    });
   });
 
   it("ignores what a declaration nothing reaches would have been refused for, since it is not shipped", () => {
-    expect(
-      publishedDeclarationsOf({
-        emit: {
-          diagnostics: [],
-          declarations: [
-            declaration({ path: "api/audit.d.ts", specifiers: [] }),
-            {
-              ...declaration({ path: "core/check/run-check.d.ts", specifiers: [] }),
-              refusals: [REFUSAL],
-            },
-          ],
-        },
-        entries: [ENTRY],
-        requiredPeers: [],
-      }),
-    ).toEqual({ outcome: "ok", value: [{ path: "api/audit.d.ts", text: "api/audit.d.ts\n" }] });
+    const publishedDeclarations = publishedDeclarationsOf({
+      emit: {
+        diagnostics: [],
+        declarations: [
+          declaration({ path: "api/audit.d.ts", specifiers: [] }),
+          {
+            ...declaration({ path: "core/check/run-check.d.ts", specifiers: [] }),
+            refusals: [REFUSAL],
+          },
+        ],
+      },
+      entries: [ENTRY],
+      requiredPeers: [],
+    });
+
+    expect(publishedDeclarations).toEqual({
+      outcome: "ok",
+      value: [{ path: "api/audit.d.ts", text: "api/audit.d.ts\n" }],
+    });
   });
 });
 
 describe("publishedDeclarationsOf, refusing an incomplete emit", () => {
   it("refuses an emit that reported diagnostics", () => {
-    expect(
-      publishedDeclarationsOf({
-        emit: { ...EMITTED, diagnostics: ["api/audit.ts: Cannot find module"] },
-        entries: [ENTRY],
-        requiredPeers: ["typescript"],
-      }),
-    ).toEqual({
+    const publishedDeclarations = publishedDeclarationsOf({
+      emit: { ...EMITTED, diagnostics: ["api/audit.ts: Cannot find module"] },
+      entries: [ENTRY],
+      requiredPeers: ["typescript"],
+    });
+
+    expect(publishedDeclarations).toEqual({
       outcome: "failed",
       error: ["declaration emit reported: api/audit.ts: Cannot find module"],
     });
   });
 
   it("refuses an entry whose declaration was not emitted", () => {
-    expect(
-      publishedDeclarationsOf({
-        emit: EMITTED,
-        entries: [{ subpath: "rule-set", source: "api/rule-set.ts" }],
-        requiredPeers: ["typescript"],
-      }),
-    ).toEqual({ outcome: "failed", error: ["api/rule-set.d.ts is reached but was not emitted"] });
+    const publishedDeclarations = publishedDeclarationsOf({
+      emit: EMITTED,
+      entries: [{ subpath: "rule-set", source: "api/rule-set.ts" }],
+      requiredPeers: ["typescript"],
+    });
+
+    expect(publishedDeclarations).toEqual({
+      outcome: "failed",
+      error: ["api/rule-set.d.ts is reached but was not emitted"],
+    });
   });
 
   it("refuses a reached specifier that names no emitted declaration", () => {
-    expect(
-      publishedDeclarationsOf({
-        emit: {
-          diagnostics: [],
-          declarations: [
-            declaration({ path: "api/audit.d.ts", specifiers: ["../core/values/result.ts"] }),
-          ],
-        },
-        entries: [ENTRY],
-        requiredPeers: [],
-      }),
-    ).toEqual({
+    const publishedDeclarations = publishedDeclarationsOf({
+      emit: {
+        diagnostics: [],
+        declarations: [
+          declaration({ path: "api/audit.d.ts", specifiers: ["../core/values/result.ts"] }),
+        ],
+      },
+      entries: [ENTRY],
+      requiredPeers: [],
+    });
+
+    expect(publishedDeclarations).toEqual({
       outcome: "failed",
       error: ["core/values/result.ts is reached but was not emitted"],
     });
@@ -215,44 +242,47 @@ const portEmitting = (request: {
 
 describe("declarationFilesOf", () => {
   it("publishes what the port emitted for the entries", async () => {
-    await expect(
-      declarationFilesOf({
-        port: portEmitting({ emitted: { outcome: "ok", value: EMITTED } }),
-        sourceRoot: "/repo",
-        entries: [ENTRY],
-        requiredPeers: ["typescript"],
-      }),
-    ).resolves.toMatchObject({
+    const declarationFiles = declarationFilesOf({
+      port: portEmitting({ emitted: { outcome: "ok", value: EMITTED } }),
+      sourceRoot: "/repo",
+      entries: [ENTRY],
+      requiredPeers: ["typescript"],
+    });
+
+    await expect(declarationFiles).resolves.toMatchObject({
       outcome: "ok",
       value: expect.arrayContaining([{ path: "api/audit.d.ts", text: "api/audit.d.ts\n" }]),
     });
   });
 
   it("names the port's failure", async () => {
-    await expect(
-      declarationFilesOf({
-        port: portEmitting({
-          emitted: {
-            outcome: "failed",
-            error: { kind: "declarations-failed", detail: "no tsconfig.json" },
-          },
-        }),
-        sourceRoot: "/repo",
-        entries: [ENTRY],
-        requiredPeers: ["typescript"],
+    const declarationFiles = declarationFilesOf({
+      port: portEmitting({
+        emitted: {
+          outcome: "failed",
+          error: { kind: "declarations-failed", detail: "no tsconfig.json" },
+        },
       }),
-    ).resolves.toEqual({ outcome: "failed", error: "FAIL: emit declarations: no tsconfig.json" });
+      sourceRoot: "/repo",
+      entries: [ENTRY],
+      requiredPeers: ["typescript"],
+    });
+
+    await expect(declarationFiles).resolves.toEqual({
+      outcome: "failed",
+      error: "FAIL: emit declarations: no tsconfig.json",
+    });
   });
 
   it("names every publication problem in one failure", async () => {
-    await expect(
-      declarationFilesOf({
-        port: portEmitting({ emitted: { outcome: "ok", value: EMITTED } }),
-        sourceRoot: "/repo",
-        entries: [ENTRY],
-        requiredPeers: [],
-      }),
-    ).resolves.toEqual({
+    const declarationFiles = declarationFilesOf({
+      port: portEmitting({ emitted: { outcome: "ok", value: EMITTED } }),
+      sourceRoot: "/repo",
+      entries: [ENTRY],
+      requiredPeers: [],
+    });
+
+    await expect(declarationFiles).resolves.toEqual({
       outcome: "failed",
       error:
         "FAIL: publish declarations: mechanisms/audit/runner/typescript-parse.d.ts imports typescript, which is neither shipped nor a required peer",

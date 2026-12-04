@@ -225,24 +225,24 @@ describe("mapOutputToPackagePages", () => {
 
 describe("toolchainPinsOf, over this package's own package.json read as a build-time raw module", () => {
   it("pins only typescript, at its floor, for a TypeScript floor consumer", () => {
-    expect(
-      toolchainPinsOf({
-        developmentManifest: packageFiles["../../package.json"],
-        toolchain: "typescript-floor",
-      }),
-    ).toEqual({
+    const toolchainPins = toolchainPinsOf({
+      developmentManifest: packageFiles["../../package.json"],
+      toolchain: "typescript-floor",
+    });
+
+    expect(toolchainPins).toEqual({
       outcome: "ok",
       value: { typescript: "4.8.4" },
     });
   });
 
   it("pins every peer at the development version this package is built with for a current consumer", () => {
-    expect(
-      toolchainPinsOf({
-        developmentManifest: packageFiles["../../package.json"],
-        toolchain: "current",
-      }),
-    ).toEqual({
+    const toolchainPins = toolchainPinsOf({
+      developmentManifest: packageFiles["../../package.json"],
+      toolchain: "current",
+    });
+
+    expect(toolchainPins).toEqual({
       outcome: "ok",
       value: {
         typescript: "6.0.3",
@@ -254,12 +254,12 @@ describe("toolchainPinsOf, over this package's own package.json read as a build-
   });
 
   it("pins TypeScript at its floor and the rest at the development versions, ESLint at the latest 9, for an ESLint 9 consumer", () => {
-    expect(
-      toolchainPinsOf({
-        developmentManifest: packageFiles["../../package.json"],
-        toolchain: "eslint-9",
-      }),
-    ).toEqual({
+    const toolchainPins = toolchainPinsOf({
+      developmentManifest: packageFiles["../../package.json"],
+      toolchain: "eslint-9",
+    });
+
+    expect(toolchainPins).toEqual({
       outcome: "ok",
       value: {
         typescript: "4.8.4",
@@ -311,13 +311,13 @@ describe("toolchainPinsOf, over this package's own package.json read as a build-
   });
 
   it("fails naming a peer whose floor has no development pin", () => {
-    expect(
-      toolchainPinsOf({
-        developmentManifest:
-          '{ "peerDependencies": { "typescript": ">=4.8.4 <7.0.0" }, "devDependencies": {} }',
-        toolchain: "typescript-floor",
-      }),
-    ).toEqual({
+    const toolchainPins = toolchainPinsOf({
+      developmentManifest:
+        '{ "peerDependencies": { "typescript": ">=4.8.4 <7.0.0" }, "devDependencies": {} }',
+      toolchain: "typescript-floor",
+    });
+
+    expect(toolchainPins).toEqual({
       outcome: "failed",
       error: {
         kind: "manifest-invalid",
@@ -327,13 +327,13 @@ describe("toolchainPinsOf, over this package's own package.json read as a build-
   });
 
   it("fails when a floor pin aliases a different package than the peer it stands for", () => {
-    expect(
-      toolchainPinsOf({
-        developmentManifest:
-          '{ "peerDependencies": { "typescript": ">=4.8.4 <7.0.0" }, "devDependencies": { "typescript-floor": "npm:typescript-legacy@4.8.4" } }',
-        toolchain: "typescript-floor",
-      }),
-    ).toEqual({
+    const toolchainPins = toolchainPinsOf({
+      developmentManifest:
+        '{ "peerDependencies": { "typescript": ">=4.8.4 <7.0.0" }, "devDependencies": { "typescript-floor": "npm:typescript-legacy@4.8.4" } }',
+      toolchain: "typescript-floor",
+    });
+
+    expect(toolchainPins).toEqual({
       outcome: "failed",
       error: {
         kind: "manifest-invalid",
@@ -344,13 +344,13 @@ describe("toolchainPinsOf, over this package's own package.json read as a build-
   });
 
   it("fails when a pinned package is not a declared peer", () => {
-    expect(
-      toolchainPinsOf({
-        developmentManifest:
-          '{ "peerDependencies": {}, "devDependencies": { "typescript-floor": "npm:typescript@4.8.4" } }',
-        toolchain: "typescript-floor",
-      }),
-    ).toEqual({
+    const toolchainPins = toolchainPinsOf({
+      developmentManifest:
+        '{ "peerDependencies": {}, "devDependencies": { "typescript-floor": "npm:typescript@4.8.4" } }',
+      toolchain: "typescript-floor",
+    });
+
+    expect(toolchainPins).toEqual({
       outcome: "failed",
       error: { kind: "manifest-invalid", detail: "typescript is not a declared peer" },
     });
@@ -960,42 +960,42 @@ describe("the proof cases", () => {
   });
 
   it("name a packaged consumer's scripts after the command and its subcommands", () => {
-    expect(
-      packagedScriptsOf({
-        identity: {
-          name: "Core",
-          packageName: "core-package",
-          command: "core",
-          ownRuleSet: "core",
-          reservedEslintNamespace: "core-package",
-          description: "Core.",
-          repository: "https://github.com/example/core",
-          unrelatedNpmPackage: "core",
-        },
-      }),
-    ).toEqual({
+    const packagedScripts = packagedScriptsOf({
+      identity: {
+        name: "Core",
+        packageName: "core-package",
+        command: "core",
+        ownRuleSet: "core",
+        reservedEslintNamespace: "core-package",
+        description: "Core.",
+        repository: "https://github.com/example/core",
+        unrelatedNpmPackage: "core",
+      },
+    });
+
+    expect(packagedScripts).toEqual({
       check: "core:check",
       project: "core:project",
       upgrade: "core:upgrade",
     });
   });
   it("give a packaged consumer the pnpm release it installs with, scripts for check, project and upgrade on the repository root, and its development dependencies at the given pins", () => {
-    expect(
-      packagedConsumerManifest({
-        identity: {
-          name: "Core",
-          packageName: "core-package",
-          command: "core",
-          ownRuleSet: "core",
-          reservedEslintNamespace: "core-package",
-          description: "Core.",
-          repository: "https://github.com/example/core",
-          unrelatedNpmPackage: "core",
-        },
-        devDependencies: { typescript: "4.8.4" },
-        packageManager: "pnpm@10.34.9",
-      }),
-    ).toBe(
+    const manifest = packagedConsumerManifest({
+      identity: {
+        name: "Core",
+        packageName: "core-package",
+        command: "core",
+        ownRuleSet: "core",
+        reservedEslintNamespace: "core-package",
+        description: "Core.",
+        repository: "https://github.com/example/core",
+        unrelatedNpmPackage: "core",
+      },
+      devDependencies: { typescript: "4.8.4" },
+      packageManager: "pnpm@10.34.9",
+    });
+
+    expect(manifest).toBe(
       '{\n  "private": true,\n  "type": "commonjs",\n  "packageManager": "pnpm@10.34.9",\n  "scripts": {\n    "core:check": "core check --repo .",\n    "core:project": "core project --repo .",\n    "core:upgrade": "core upgrade --repo ."\n  },\n  "devDependencies": {\n    "typescript": "4.8.4"\n  }\n}\n',
     );
   });
@@ -1003,9 +1003,11 @@ describe("the proof cases", () => {
 
 describe("the pnpm a consumer installs with", () => {
   it("is the exact pnpm release this package pins", () => {
-    expect(
-      packageManagerPinOf({ developmentManifest: packageFiles["../../package.json"] }),
-    ).toEqual({
+    const packageManagerPin = packageManagerPinOf({
+      developmentManifest: packageFiles["../../package.json"],
+    });
+
+    expect(packageManagerPin).toEqual({
       outcome: "ok",
       value:
         "pnpm@10.34.9+sha512.f49b5a8ea0fdedb44bb3c0c1d6575092a53c2950d95b7ad15df11f17974877a2de3a01c07e934e9b28ce716e51c09a94962c7306d09be2e1e4b18a8c8762fd32",
@@ -1013,7 +1015,9 @@ describe("the pnpm a consumer installs with", () => {
   });
 
   it("fails naming a manifest that pins no package manager", () => {
-    expect(packageManagerPinOf({ developmentManifest: "{}" })).toEqual({
+    const packageManagerPin = packageManagerPinOf({ developmentManifest: "{}" });
+
+    expect(packageManagerPin).toEqual({
       outcome: "failed",
       error: {
         kind: "manifest-invalid",
@@ -1023,15 +1027,19 @@ describe("the pnpm a consumer installs with", () => {
   });
 
   it("waits the release age this repository's own pnpm settings set", () => {
-    expect(
-      minimumReleaseAgeOf({ workspaceSettings: packageFiles["../../pnpm-workspace.yaml"] }),
-    ).toEqual({ outcome: "ok", value: 4320 });
+    const minimumReleaseAge = minimumReleaseAgeOf({
+      workspaceSettings: packageFiles["../../pnpm-workspace.yaml"],
+    });
+
+    expect(minimumReleaseAge).toEqual({ outcome: "ok", value: 4320 });
   });
 
   it("fails naming pnpm settings that set no release age", () => {
-    expect(
-      minimumReleaseAgeOf({ workspaceSettings: "ignoredBuiltDependencies:\n  - esbuild\n" }),
-    ).toEqual({
+    const minimumReleaseAge = minimumReleaseAgeOf({
+      workspaceSettings: "ignoredBuiltDependencies:\n  - esbuild\n",
+    });
+
+    expect(minimumReleaseAge).toEqual({
       outcome: "failed",
       error: {
         kind: "manifest-invalid",
@@ -1053,7 +1061,11 @@ describe("the pnpm a consumer installs with", () => {
 
 describe("installedVersionOf", () => {
   it("reads the version an installed package's manifest names", () => {
-    expect(installedVersionOf({ manifestText: '{ "name": "zod", "version": "4.4.3" }' })).toEqual({
+    const installedVersion = installedVersionOf({
+      manifestText: '{ "name": "zod", "version": "4.4.3" }',
+    });
+
+    expect(installedVersion).toEqual({
       outcome: "ok",
       value: "4.4.3",
     });

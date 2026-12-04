@@ -34,7 +34,9 @@ describe("authored class ESLint declarations", () => {
       check: catalogueNameOf("static-members-only"),
     });
     assert(piece.outcome === "ok");
-    expect(eslintPieceSettingsSchema.safeParse(piece.value.settings)).toEqual({
+    const parsed = eslintPieceSettingsSchema.safeParse(piece.value.settings);
+
+    expect(parsed).toEqual({
       success: true,
       data: {
         pluginNamespace: "hone",

@@ -168,14 +168,14 @@ const projectionFilesHolding = (states: ProjectionStates) => ({
 
 describe("sliceTextOf", () => {
   it("imports the plugin relative to the package folder and keeps only that package's records, re-pathed to it", () => {
-    expect(
-      sliceTextOf({
-        clauses: [CLASS_CLAUSE],
-        records: [carveOutInLegacy, authorisedInRootSource],
-        origin: ORIGIN,
-        root: PACKAGE_A,
-      }),
-    ).toEqual({ outcome: "ok", value: PACKAGE_A_SLICE });
+    const sliceText = sliceTextOf({
+      clauses: [CLASS_CLAUSE],
+      records: [carveOutInLegacy, authorisedInRootSource],
+      origin: ORIGIN,
+      root: PACKAGE_A,
+    });
+
+    expect(sliceText).toEqual({ outcome: "ok", value: PACKAGE_A_SLICE });
   });
 
   it("imports each module a namespace draws on once, in the order its clauses name them, with the namespace plugin from the install", () => {
@@ -221,14 +221,14 @@ export default [
   });
 
   it("gives the repository root every record with root-relative paths and a root-relative import", () => {
-    expect(
-      sliceTextOf({
-        clauses: [CLASS_CLAUSE],
-        records: [carveOutInLegacy, authorisedInRootSource],
-        origin: ORIGIN,
-        root: REPOSITORY,
-      }),
-    ).toEqual({
+    const sliceText = sliceTextOf({
+      clauses: [CLASS_CLAUSE],
+      records: [carveOutInLegacy, authorisedInRootSource],
+      origin: ORIGIN,
+      root: REPOSITORY,
+    });
+
+    expect(sliceText).toEqual({
       outcome: "ok",
       value: projectionText({
         namespacePluginSpecifier: "./node_modules/@hailstails/hone/src/namespace-plugin.ts",
@@ -244,19 +244,19 @@ export default [
   });
 
   it("is piece-invalid when the piece is on another drive from the package it would be imported into", () => {
-    expect(
-      sliceTextOf({
-        clauses: [
-          {
-            ...CLASS_CLAUSE,
-            source: { ...CLASS_MODULE, pieceRoot: "D:\\pieces\\CD-14" },
-          },
-        ],
-        records: [],
-        origin: WINDOWS_ORIGIN,
-        root: PACKAGE_A,
-      }),
-    ).toMatchObject({
+    const sliceText = sliceTextOf({
+      clauses: [
+        {
+          ...CLASS_CLAUSE,
+          source: { ...CLASS_MODULE, pieceRoot: "D:\\pieces\\CD-14" },
+        },
+      ],
+      records: [],
+      origin: WINDOWS_ORIGIN,
+      root: PACKAGE_A,
+    });
+
+    expect(sliceText).toMatchObject({
       outcome: "failed",
       error: { kind: "piece-invalid", pieceRoot: "D:\\pieces\\CD-14" },
     });
@@ -319,36 +319,36 @@ describe("createNamespaceImports", () => {
 
 describe("packageSliceProblemsOf", () => {
   it("names a package slice that is absent as missing", () => {
-    expect(
-      packageSliceProblemsOf({
-        clauses: [CLASS_CLAUSE],
-        records: [carveOutInLegacy],
-        origin: ORIGIN,
-        projectionFiles: projectionFilesHolding(new Map([[PACKAGE_A_SLICE_FILE, ABSENT]])),
-        roots: [REPOSITORY, PACKAGE_A],
-      }),
-    ).toEqual({
+    const packageSliceProblems = packageSliceProblemsOf({
+      clauses: [CLASS_CLAUSE],
+      records: [carveOutInLegacy],
+      origin: ORIGIN,
+      projectionFiles: projectionFilesHolding(new Map([[PACKAGE_A_SLICE_FILE, ABSENT]])),
+      roots: [REPOSITORY, PACKAGE_A],
+    });
+
+    expect(packageSliceProblems).toEqual({
       outcome: "ok",
       value: [{ slice: "packages/a/disciplines.eslint.mjs", state: "missing" }],
     });
   });
 
   it("fails as the projection files fail when the package slices cannot be read", () => {
-    expect(
-      packageSliceProblemsOf({
-        clauses: [CLASS_CLAUSE],
-        records: [carveOutInLegacy],
-        origin: ORIGIN,
-        projectionFiles: {
-          ...projectionFilesHolding(new Map()),
-          currentOf: vi.fn<ProjectionFiles["currentOf"]>().mockReturnValue({
-            outcome: "failed",
-            error: { kind: "file-unreadable", file: PACKAGE_A_SLICE_FILE, detail: "EACCES" },
-          }),
-        },
-        roots: [REPOSITORY, PACKAGE_A],
-      }),
-    ).toEqual({
+    const packageSliceProblems = packageSliceProblemsOf({
+      clauses: [CLASS_CLAUSE],
+      records: [carveOutInLegacy],
+      origin: ORIGIN,
+      projectionFiles: {
+        ...projectionFilesHolding(new Map()),
+        currentOf: vi.fn<ProjectionFiles["currentOf"]>().mockReturnValue({
+          outcome: "failed",
+          error: { kind: "file-unreadable", file: PACKAGE_A_SLICE_FILE, detail: "EACCES" },
+        }),
+      },
+      roots: [REPOSITORY, PACKAGE_A],
+    });
+
+    expect(packageSliceProblems).toEqual({
       outcome: "failed",
       error: {
         kind: "file-unreadable",
@@ -359,20 +359,20 @@ describe("packageSliceProblemsOf", () => {
   });
 
   it("names a package slice whose bytes differ from its generation as out-of-date", () => {
-    expect(
-      packageSliceProblemsOf({
-        clauses: [CLASS_CLAUSE],
-        records: [carveOutInLegacy],
-        origin: ORIGIN,
-        projectionFiles: projectionFilesHolding(
-          new Map([
-            [REPOSITORY_PROJECTION, ABSENT],
-            [PACKAGE_A_SLICE_FILE, present(EMPTY_PACKAGE_SLICE)],
-          ]),
-        ),
-        roots: [REPOSITORY, PACKAGE_A],
-      }),
-    ).toEqual({
+    const packageSliceProblems = packageSliceProblemsOf({
+      clauses: [CLASS_CLAUSE],
+      records: [carveOutInLegacy],
+      origin: ORIGIN,
+      projectionFiles: projectionFilesHolding(
+        new Map([
+          [REPOSITORY_PROJECTION, ABSENT],
+          [PACKAGE_A_SLICE_FILE, present(EMPTY_PACKAGE_SLICE)],
+        ]),
+      ),
+      roots: [REPOSITORY, PACKAGE_A],
+    });
+
+    expect(packageSliceProblems).toEqual({
       outcome: "ok",
       value: [{ slice: "packages/a/disciplines.eslint.mjs", state: "out-of-date" }],
     });
@@ -380,15 +380,15 @@ describe("packageSliceProblemsOf", () => {
 
   it("names nothing and asks for no slice when no config root is a package", () => {
     const projectionFiles = projectionFilesHolding(new Map());
-    expect(
-      packageSliceProblemsOf({
-        clauses: [CLASS_CLAUSE],
-        records: [],
-        origin: ORIGIN,
-        projectionFiles,
-        roots: [REPOSITORY],
-      }),
-    ).toEqual({ outcome: "ok", value: [] });
+    const packageSliceProblems = packageSliceProblemsOf({
+      clauses: [CLASS_CLAUSE],
+      records: [],
+      origin: ORIGIN,
+      projectionFiles,
+      roots: [REPOSITORY],
+    });
+
+    expect(packageSliceProblems).toEqual({ outcome: "ok", value: [] });
     expect(projectionFiles.currentOf).not.toHaveBeenCalled();
   });
 
@@ -396,15 +396,15 @@ describe("packageSliceProblemsOf", () => {
     const projectionFiles = projectionFilesHolding(
       new Map([[PACKAGE_A_SLICE_FILE, present(PACKAGE_A_SLICE)]]),
     );
-    expect(
-      packageSliceProblemsOf({
-        clauses: [CLASS_CLAUSE],
-        records: [carveOutInLegacy],
-        origin: ORIGIN,
-        projectionFiles,
-        roots: [REPOSITORY, PACKAGE_A],
-      }),
-    ).toEqual({ outcome: "ok", value: [] });
+    const packageSliceProblems = packageSliceProblemsOf({
+      clauses: [CLASS_CLAUSE],
+      records: [carveOutInLegacy],
+      origin: ORIGIN,
+      projectionFiles,
+      roots: [REPOSITORY, PACKAGE_A],
+    });
+
+    expect(packageSliceProblems).toEqual({ outcome: "ok", value: [] });
     expect(projectionFiles.currentOf).toHaveBeenCalledExactlyOnceWith({
       files: [PACKAGE_A_SLICE_FILE],
     });
@@ -528,22 +528,22 @@ describe("slicedProjectionWrites over tracked slices outside every config root",
 
 describe("slicedProjectionWrites when a stale slice cannot be removed", () => {
   it("fails as the projection files fail when a stale slice cannot be removed", () => {
-    expect(
-      slicedProjectionWrites({
-        clauses: [CLASS_CLAUSE],
-        records: [],
-        origin: ORIGIN,
-        projectionFiles: {
-          ...projectionFilesHolding(new Map([[OLD_SLICE_FILE, present(EMPTY_PACKAGE_SLICE)]])),
-          removeAt: vi.fn<ProjectionFiles["removeAt"]>().mockReturnValue({
-            outcome: "failed",
-            error: { kind: "tool-failed", detail: "EPERM" },
-          }),
-        },
-        roots: [REPOSITORY],
-        trackedPaths: [OLD_SLICE_FILE],
-      }),
-    ).toEqual({ outcome: "failed", error: { kind: "tool-failed", detail: "EPERM" } });
+    const writes = slicedProjectionWrites({
+      clauses: [CLASS_CLAUSE],
+      records: [],
+      origin: ORIGIN,
+      projectionFiles: {
+        ...projectionFilesHolding(new Map([[OLD_SLICE_FILE, present(EMPTY_PACKAGE_SLICE)]])),
+        removeAt: vi.fn<ProjectionFiles["removeAt"]>().mockReturnValue({
+          outcome: "failed",
+          error: { kind: "tool-failed", detail: "EPERM" },
+        }),
+      },
+      roots: [REPOSITORY],
+      trackedPaths: [OLD_SLICE_FILE],
+    });
+
+    expect(writes).toEqual({ outcome: "failed", error: { kind: "tool-failed", detail: "EPERM" } });
   });
 });
 

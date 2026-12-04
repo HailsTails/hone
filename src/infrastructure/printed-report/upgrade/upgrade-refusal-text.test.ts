@@ -820,6 +820,8 @@ Nothing was changed.
       },
     },
   ])("says what to do when $name", ({ failure, outcome }) => {
-    expect(upgradeFailureOutcomeOf({ failure, placement: PLACEMENT })).toEqual(outcome);
+    const upgradeFailureOutcome = upgradeFailureOutcomeOf({ failure, placement: PLACEMENT });
+
+    expect(upgradeFailureOutcome).toEqual(outcome);
   });
 });
