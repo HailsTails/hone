@@ -11,10 +11,6 @@
     },
     {
       "answers": "double-with-a-body#logic-in-a-passed-function",
-      "file": "delivery/packaging/building/package-build.test.ts"
-    },
-    {
-      "answers": "double-with-a-body#logic-in-a-passed-function",
       "file": "src/composition/commands.split-records.test.ts"
     },
     {

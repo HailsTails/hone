@@ -7,13 +7,7 @@ import { CHANGELOG_FILE } from "../../release/changelog.ts";
 import { createPackageFailure } from "./package-failure.ts";
 import type { PackageFile } from "./package-file.ts";
 import { type PackagePlan, packagePlanOf, piecePathsIn } from "./package-plan.ts";
-
-export type PackageSource = {
-  readonly plan: PackagePlan;
-  readonly developmentManifest: string;
-  readonly lock: PackageFile;
-  readonly copied: readonly PackageFile[];
-};
+import type { PackageSource } from "./package-source-port.ts";
 
 type SourcePorts = {
   readonly path: Pick<PathPort, "join">;

@@ -6,8 +6,9 @@ import {
   createDefaultScratchFilesPort,
 } from "../../install-proof/install-proof-ports.ts";
 import { createEsbuildBundlerPort } from "../building/esbuild-bundler-port.ts";
-import { buildPackage } from "../building/package-build.ts";
+import { PUBLIC_TYPE_ENTRIES } from "../type-declarations/package-declarations.ts";
 import { createDefaultTypeScriptDeclarationPort } from "../type-declarations/typescript-declaration-port.ts";
+import { createPackageBuilder } from "./package-builder.ts";
 import { runPackageDeterminism } from "./package-commands.ts";
 import { createPackagePacker } from "./package-packer.ts";
 import { createPackedBuildsComparison } from "./packed-builds-comparison.ts";
@@ -26,14 +27,10 @@ await runPackageDeterminism({
     path,
     scratch,
     commands: createDefaultCommandRunPort({}),
-    build: {
-      run: ({ packageRoot, outputRoot }) =>
-        buildPackage({
-          ports: { path, fileText, scratch, bundler, declarations },
-          packageRoot,
-          outputRoot,
-        }),
-    },
+    build: createPackageBuilder({
+      ports: { path, fileText, scratch, bundler, declarations },
+      publicEntries: PUBLIC_TYPE_ENTRIES,
+    }),
   }),
   compare: createPackedBuildsComparison({ path, fileText, scratch }),
   moduleUrl: import.meta.url,

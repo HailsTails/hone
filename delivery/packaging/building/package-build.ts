@@ -1,75 +1,49 @@
-import type { FileTextPort } from "../../../src/application/ports/file-system/file-text-port.ts";
-import type { PathPort } from "../../../src/application/ports/host/path-port.ts";
 import type { Result } from "../../../src/domain/result.ts";
-import type { ScratchFilesPort } from "../../install-proof/install-proof-ports.ts";
 import {
-  type DependencyRanges,
   dependencyRangesOf,
   packageVersionOf,
   peerKindsOf,
   peerNamesOf,
 } from "../published-manifest/published-manifest.ts";
-import {
-  type DeclarationPort,
-  declarationFilesOf,
-  PUBLIC_TYPE_ENTRIES,
-} from "../type-declarations/package-declarations.ts";
+import type { PublicTypeEntry } from "../type-declarations/package-declarations.ts";
 import type { BuiltPackage } from "./built-package.ts";
-import { bundleInStage } from "./bundle-in-stage.ts";
-import type { BundlerPort } from "./esbuild-bundler-port.ts";
+import type { CataloguePagesPort } from "./catalogue-pages-port.ts";
+import type { DeclarationFilesPort } from "./declaration-files-port.ts";
 import { createPackageContents } from "./package-contents.ts";
 import { createPackageFailure } from "./package-failure.ts";
 import type { PackageFile } from "./package-file.ts";
 import { checkBundle, checkLockedRanges } from "./package-guards.ts";
 import { externalPackagesOf } from "./package-plan.ts";
-import { MANIFEST_PATH, readPackageSource } from "./read-package-source.ts";
-import { renderCataloguePages } from "./render-catalogue-pages.ts";
-import { writePackage } from "./write-package.ts";
+import type { PackageSourcePort } from "./package-source-port.ts";
+import type { PackageWriterPort } from "./package-writer-port.ts";
+import { MANIFEST_PATH } from "./read-package-source.ts";
+import type { StagedBundlePort } from "./staged-bundle-port.ts";
 
-export type PackageBuildPorts = {
-  readonly path: PathPort;
-  readonly fileText: FileTextPort;
-  readonly scratch: ScratchFilesPort;
-  readonly bundler: BundlerPort;
-  readonly declarations: DeclarationPort;
-};
-
-type BuildContext = PackageBuildPorts & {
-  readonly packageRoot: string;
-  readonly outputRoot: string;
+export type PackageDoers = {
+  readonly source: PackageSourcePort;
+  readonly bundler: StagedBundlePort;
+  readonly pages: CataloguePagesPort;
+  readonly declarations: DeclarationFilesPort;
+  readonly writer: PackageWriterPort;
 };
 
 type Built<Value> = Result<Value, string>;
 
-type Declared = { readonly peers: readonly string[]; readonly ranges: DependencyRanges };
-
-const declaredPackagesOf = (request: Declared): readonly string[] => [
-  ...request.peers,
-  ...Object.keys(request.ranges),
-];
-
-const publishedDeclarationsIn = (request: {
-  readonly context: BuildContext;
-  readonly developmentManifest: string;
-}): Promise<Built<readonly PackageFile[]>> => {
-  const peers = peerKindsOf({ developmentManifest: request.developmentManifest });
-  return peers.outcome === "failed"
-    ? Promise.resolve(createPackageFailure({ label: MANIFEST_PATH, detail: peers.error.detail }))
-    : declarationFilesOf({
-        port: request.context.declarations,
-        sourceRoot: request.context.packageRoot,
-        entries: PUBLIC_TYPE_ENTRIES,
-        requiredPeers: Object.keys(peers.value).filter((peer) => peers.value[peer] === "required"),
-      });
+type ManifestFacts = {
+  readonly declared: readonly string[];
+  readonly requiredPeers: readonly string[];
+  readonly version: string;
 };
 
-type ManifestDeclarations = { readonly declared: readonly string[]; readonly version: string };
-
-const createManifestDeclarations = (request: {
+const createManifestFacts = (request: {
   readonly developmentManifest: string;
   readonly lock: PackageFile;
-}): Built<ManifestDeclarations> => {
-  const peers = peerNamesOf({ developmentManifest: request.developmentManifest });
+}): Built<ManifestFacts> => {
+  const peerNames = peerNamesOf({ developmentManifest: request.developmentManifest });
+  if (peerNames.outcome === "failed") {
+    return createPackageFailure({ label: MANIFEST_PATH, detail: peerNames.error.detail });
+  }
+  const peers = peerKindsOf({ developmentManifest: request.developmentManifest });
   if (peers.outcome === "failed") {
     return createPackageFailure({ label: MANIFEST_PATH, detail: peers.error.detail });
   }
@@ -87,84 +61,76 @@ const createManifestDeclarations = (request: {
     : {
         outcome: "ok",
         value: {
-          declared: declaredPackagesOf({ peers: peers.value, ranges: locked.value }),
+          declared: [...peerNames.value, ...Object.keys(locked.value)],
+          requiredPeers: Object.keys(peers.value).filter(
+            (peer) => peers.value[peer] === "required",
+          ),
           version: version.value,
         },
       };
 };
 
-const packageFilesOf = async (request: {
-  readonly context: BuildContext;
+const createPackageFiles = async (request: {
+  readonly doers: PackageDoers;
+  readonly publicEntries: readonly PublicTypeEntry[];
+  readonly packageRoot: string;
 }): Promise<Built<readonly PackageFile[]>> => {
-  const source = readPackageSource({
-    ports: request.context,
-    packageRoot: request.context.packageRoot,
-  });
+  const source = request.doers.source.read({ packageRoot: request.packageRoot });
   if (source.outcome === "failed") {
     return source;
   }
-  const developmentManifest = source.value.developmentManifest;
-  const manifest = createManifestDeclarations({ developmentManifest, lock: source.value.lock });
+  const { plan, developmentManifest, lock, copied } = source.value;
+  const manifest = createManifestFacts({ developmentManifest, lock });
   if (manifest.outcome === "failed") {
     return manifest;
   }
-  const { declared, version } = manifest.value;
-  const bundled = await bundleInStage({
-    ports: request.context,
-    packageRoot: request.context.packageRoot,
-    entryPoints: source.value.plan.entryPoints,
-    external: externalPackagesOf({ packages: declared }),
+  const bundled = await request.doers.bundler.bundle({
+    packageRoot: request.packageRoot,
+    entryPoints: plan.entryPoints,
+    external: externalPackagesOf({ packages: manifest.value.declared }),
   });
   if (bundled.outcome === "failed") {
     return bundled;
   }
   const bundle = checkBundle({
-    entryPoints: source.value.plan.entryPoints,
-    declared,
+    entryPoints: plan.entryPoints,
+    declared: manifest.value.declared,
     bundle: bundled.value,
   });
   if (bundle.outcome === "failed") {
     return bundle;
   }
-  const pages = renderCataloguePages({
-    ports: request.context,
-    packageRoot: request.context.packageRoot,
-    copied: source.value.copied,
-  });
+  const pages = request.doers.pages.render({ packageRoot: request.packageRoot, copied });
   if (pages.outcome === "failed") {
     return pages;
   }
-  const declarations = await publishedDeclarationsIn({
-    context: request.context,
-    developmentManifest,
+  const declarations = await request.doers.declarations.emit({
+    packageRoot: request.packageRoot,
+    entries: request.publicEntries,
+    requiredPeers: manifest.value.requiredPeers,
   });
-  if (declarations.outcome === "failed") {
-    return declarations;
-  }
-  return createPackageContents({
-    plan: source.value.plan,
-    bundle: bundle.value,
-    copied: source.value.copied,
-    pages: pages.value,
-    declarations: declarations.value,
-    developmentManifest,
-    version,
-    typedEntries: PUBLIC_TYPE_ENTRIES,
-  });
+  return declarations.outcome === "failed"
+    ? declarations
+    : createPackageContents({
+        plan,
+        bundle: bundle.value,
+        copied,
+        pages: pages.value,
+        declarations: declarations.value,
+        developmentManifest,
+        version: manifest.value.version,
+        typedEntries: request.publicEntries,
+      });
 };
 
 export const buildPackage = async (request: {
-  readonly ports: PackageBuildPorts;
+  readonly doers: PackageDoers;
+  readonly publicEntries: readonly PublicTypeEntry[];
   readonly packageRoot: string;
   readonly outputRoot: string;
 }): Promise<Built<BuiltPackage>> => {
-  const context: BuildContext = {
-    ...request.ports,
-    packageRoot: request.packageRoot,
-    outputRoot: request.outputRoot,
-  };
-  const files = await packageFilesOf({ context });
+  const files = await createPackageFiles(request);
   return files.outcome === "failed"
     ? files
-    : writePackage({ ports: context, outputRoot: context.outputRoot, files: files.value });
+    : request.doers.writer.write({ outputRoot: request.outputRoot, files: files.value });
 };
