@@ -21,6 +21,7 @@ import {
   defaultEslintToolchainPeers,
   loadEslintToolchain,
 } from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.ts";
+import { createReusedRuleSourcesPort } from "../../src/infrastructure/engines/eslint/runner/toolchain/reused-rule-sources.ts";
 import { createDefaultGitPort } from "../../src/infrastructure/git/git-port.ts";
 import { createDefaultFileRemovalPort } from "../../src/infrastructure/node/file-system/file-removal-port.ts";
 import { createDefaultFileTextPort } from "../../src/infrastructure/node/file-system/file-text-port.ts";
@@ -236,6 +237,7 @@ const ESLINT_LINES = [
     declared: ESLINT_10_DECLARED,
     runnerModule: eslintRunnerModuleOver({
       toolchain: loadEslintToolchain({ peers: DEVELOPMENT_PEERS }),
+      reusedRuleSources: createReusedRuleSourcesPort(DEVELOPMENT_PEERS),
       platform: {
         fileText,
         fileRemoval: createDefaultFileRemovalPort({}),
@@ -252,6 +254,10 @@ const ESLINT_LINES = [
     runnerModule: eslintRunnerModuleOver({
       toolchain: loadEslintToolchain({
         peers: { location: DEVELOPMENT_PEERS.location, modules: eslint9ToolchainModules },
+      }),
+      reusedRuleSources: createReusedRuleSourcesPort({
+        location: DEVELOPMENT_PEERS.location,
+        modules: eslint9ToolchainModules,
       }),
       platform: {
         fileText,

@@ -17,6 +17,7 @@ import {
   defaultEslintToolchainPeers,
   loadEslintToolchain,
 } from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.ts";
+import { createReusedRuleSourcesPort } from "../../src/infrastructure/engines/eslint/runner/toolchain/reused-rule-sources.ts";
 import { checkConformance } from "../../src/infrastructure/engines/protocol/conformance.ts";
 import { runnerModuleSchema } from "../../src/infrastructure/engines/protocol/runner-module/runner-module-schema.ts";
 import { toolchainBoundEmbeddedRunner } from "../../src/infrastructure/engines/protocol/toolchain/toolchain-bound-runner.ts";
@@ -226,7 +227,13 @@ describe.each([
                 fileRemoval: createDefaultFileRemovalPort({}),
                 modules: createDefaultModuleLoaderPort({}),
                 path: createDefaultPathPort({}),
-                eslint: createEslintPort({ toolchain }),
+                eslint: createEslintPort({
+                  toolchain,
+                  reusedRuleSources: createReusedRuleSourcesPort({
+                    location: DEVELOPMENT_PEERS.location,
+                    modules,
+                  }),
+                }),
                 moduleExtension: ".ts",
               }),
           }),

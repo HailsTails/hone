@@ -5,7 +5,7 @@ import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
-import type { ReusedRulePort } from "../pieces/reused-rule-port.ts";
+import type { ReusedRuleSourcesPort } from "../pieces/reused-rule-sources-port.ts";
 import type {
   ConfigFileSearch,
   EslintPort,
@@ -64,7 +64,10 @@ const teamQuery = (configs: Readonly<Record<string, ConfigFileSearch>>): QueryIn
 
 const portOver = (ignoredByConfig: EslintPort["ignoredByConfig"]): EslintPort => ({
   boundary: SILENT_BOUNDARY,
-  reusedRules: { read: vi.fn<ReusedRulePort["read"]>() },
+  reusedRuleSources: {
+    readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
+    read: vi.fn<ReusedRuleSourcesPort["read"]>(),
+  },
   createQueryInstance: vi.fn<EslintPort["createQueryInstance"]>(),
   createGovernanceInstance: vi.fn<EslintPort["createGovernanceInstance"]>(),
   lintSourceCases: vi.fn<EslintPort["lintSourceCases"]>(),

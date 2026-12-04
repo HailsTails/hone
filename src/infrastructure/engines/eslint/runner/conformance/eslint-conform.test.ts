@@ -14,6 +14,7 @@ import type { RunnerClause } from "../../../../../domain/runner/runner-module-ty
 import type { CaseVerdict } from "../../../../../domain/runner/runner-result-types.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
 import type { PieceRule, ReusedRulePort } from "../pieces/reused-rule-port.ts";
+import type { ReusedRuleSourcesPort } from "../pieces/reused-rule-sources-port.ts";
 import type { EslintPort } from "../toolchain/eslint-instance.ts";
 import {
   type ConfiguredClause,
@@ -414,7 +415,17 @@ describe("conformedNamedCases", () => {
       cases: [CLASS_CASE],
       path: POSIX_PATH,
       modules: { load },
-      eslint: { lintSourceCases, reusedRules: { read: vi.fn<ReusedRulePort["read"]>() } },
+      eslint: {
+        lintSourceCases,
+        reusedRuleSources: {
+          readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
+
+          read: vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
+            outcome: "ok",
+            value: { read: vi.fn<ReusedRulePort["read"]>() },
+          }),
+        },
+      },
     });
 
     await expect(verdicts).resolves.toEqual(CLASS_VERDICTS);
@@ -438,6 +449,9 @@ describe("conformedNamedCases", () => {
     const read = vi
       .fn<ReusedRulePort["read"]>()
       .mockReturnValue({ outcome: "ok", value: reusedRule });
+    const readSources = vi
+      .fn<ReusedRuleSourcesPort["read"]>()
+      .mockResolvedValue({ outcome: "ok", value: { read } });
     const load = vi.fn<ModuleLoaderPort["load"]>();
     const lintSourceCases = vi
       .fn<EslintPort["lintSourceCases"]>()
@@ -462,10 +476,17 @@ describe("conformedNamedCases", () => {
       cases: [CLASS_CASE],
       path: POSIX_PATH,
       modules: { load },
-      eslint: { lintSourceCases, reusedRules: { read } },
+      eslint: {
+        lintSourceCases,
+        reusedRuleSources: {
+          readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
+          read: readSources,
+        },
+      },
     });
 
     expect(verdicts).toEqual(CLASS_VERDICTS);
+    expect(readSources.mock.calls).toEqual([[{ sources: ["typescript-eslint"] }]]);
     expect(load).not.toHaveBeenCalled();
     expect(lintSourceCases.mock.calls).toEqual([
       [
@@ -479,5 +500,67 @@ describe("conformedNamedCases", () => {
         },
       ],
     ]);
+  });
+
+  it("lints no case and fails when the package a piece reuses is unavailable", async () => {
+    const readSources = vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
+      outcome: "failed",
+      error: {
+        kind: "toolchain-unavailable",
+        peers: [
+          {
+            packageName: "@typescript-eslint/eslint-plugin",
+            peer: "optional",
+            supported: "^8.73.0",
+            found: "not installed",
+          },
+        ],
+      },
+    });
+    const lintSourceCases = vi.fn<EslintPort["lintSourceCases"]>();
+
+    const verdicts = await conformedNamedCases({
+      binding: {
+        address: "authored-class-or-this#static-members-only",
+        ruleSet: { name: ruleSetNameOf("acme") },
+        engine: "eslint",
+        checkOptions: { kind: "piece" },
+        anchor: CLASS_CLAUSE.anchor,
+        pieceRoot: PIECE_ROOT,
+        checkSettings: {},
+        edition: editionOf("2"),
+        settings: {
+          pluginNamespace: "acme",
+          reuses: "typescript-eslint",
+          rule: "no-extraneous-class",
+        },
+      },
+      cases: [CLASS_CASE],
+      path: POSIX_PATH,
+      modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
+      eslint: {
+        lintSourceCases,
+        reusedRuleSources: {
+          readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
+          read: readSources,
+        },
+      },
+    });
+
+    expect(verdicts).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "toolchain-unavailable",
+        peers: [
+          {
+            packageName: "@typescript-eslint/eslint-plugin",
+            peer: "optional",
+            supported: "^8.73.0",
+            found: "not installed",
+          },
+        ],
+      },
+    });
+    expect(lintSourceCases).not.toHaveBeenCalled();
   });
 });

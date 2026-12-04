@@ -18,6 +18,7 @@ import {
   defaultEslintToolchainPeers,
   loadEslintToolchain,
 } from "../../runner/toolchain/eslint-toolchain.ts";
+import { createReusedRuleSourcesPort } from "../../runner/toolchain/reused-rule-sources.ts";
 
 const keywordAfterNodeStartCases: readonly SourceCase[] = [
   {
@@ -90,14 +91,16 @@ describe("the class keyword check anchors at the class keyword's line in both th
   it.each(keywordAfterNodeStartCases)(
     "the ESLint piece flags the class keyword's line for the case $name",
     async (anchorCase) => {
-      const loadedToolchain = await loadEslintToolchain({
-        peers: defaultEslintToolchainPeers({
-          installRoot: `${import.meta.dirname}/../../../../..`,
-          installForm: "source",
-        }),
+      const peers = defaultEslintToolchainPeers({
+        installRoot: `${import.meta.dirname}/../../../../..`,
+        installForm: "source",
       });
+      const loadedToolchain = await loadEslintToolchain({ peers });
       assert(loadedToolchain.outcome === "ok");
-      const eslint = createEslintPort({ toolchain: loadedToolchain.value });
+      const eslint = createEslintPort({
+        toolchain: loadedToolchain.value,
+        reusedRuleSources: createReusedRuleSourcesPort(peers),
+      });
 
       const anchored = {
         eslintVersion: loadedToolchain.value.eslintVersion,

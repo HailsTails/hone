@@ -4,7 +4,7 @@ import { absoluteRootOf } from "../../../../../domain/repository/absolute-root-o
 import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
 import { eslintPluginModuleSchema } from "../pieces/eslint-plugin-schema.ts";
-import type { ReusedRulePort } from "../pieces/reused-rule-port.ts";
+import type { ReusedRuleSourcesPort } from "../pieces/reused-rule-sources-port.ts";
 import { eslint9ToolchainModules } from "./eslint-9/eslint-9-engine.ts";
 import {
   type CreateEslint,
@@ -100,13 +100,19 @@ const portWith = (request: { readonly createEslint: CreateEslint }): EslintPort 
       },
       typescriptParser: PARSER,
       createEslint: request.createEslint,
-      reusedRules: { read: vi.fn<ReusedRulePort["read"]>() },
+    },
+    reusedRuleSources: {
+      readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
+      read: vi.fn<ReusedRuleSourcesPort["read"]>(),
     },
   });
 
 describe("createEslintPort", () => {
-  it("hands on the rules its loaded toolchain gives pieces to reuse", () => {
-    const reusedRules: ReusedRulePort = { read: vi.fn<ReusedRulePort["read"]>() };
+  it("hands on the reused rule sources it is given for pieces", () => {
+    const reusedRuleSources: ReusedRuleSourcesPort = {
+      readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
+      read: vi.fn<ReusedRuleSourcesPort["read"]>(),
+    };
 
     const port = createEslintPort({
       toolchain: {
@@ -118,11 +124,11 @@ describe("createEslintPort", () => {
         },
         typescriptParser: PARSER,
         createEslint: vi.fn<CreateEslint>(),
-        reusedRules,
       },
+      reusedRuleSources,
     });
 
-    expect(port.reusedRules).toBe(reusedRules);
+    expect(port.reusedRuleSources).toBe(reusedRuleSources);
   });
 });
 

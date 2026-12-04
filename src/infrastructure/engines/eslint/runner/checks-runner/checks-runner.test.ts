@@ -12,6 +12,7 @@ import type { RepoPath } from "../../../../../domain/repository/repo-path-types.
 import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
 import { editionOf } from "../../../../../domain/rule-set/edition-of.ts";
 import { ruleSetNameOf } from "../../../../../domain/rule-set/rule-set-name-of.ts";
+import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
 import { createDefaultFileRemovalPort } from "../../../../node/file-system/file-removal-port.ts";
 import { createDefaultFileTextPort } from "../../../../node/file-system/file-text-port.ts";
@@ -19,6 +20,8 @@ import { createDefaultModuleLoaderPort } from "../../../../node/modules/module-l
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
 import ESLINT_CD_14_PIECE from "../../authored-class-or-this/class-keyword/piece.json" with { type: "json" };
 import type { PieceRule, ReusedRulePort } from "../pieces/reused-rule-port.ts";
+import type { ReusedRuleSourcesPort } from "../pieces/reused-rule-sources-port.ts";
+import { RULE_WITHOUT_SOURCE } from "../pieces/rule-without-source.ts";
 import { checksProjectionText } from "../projection/checks-projection.ts";
 import type { CurrentProjection, ProjectionFiles } from "../projection/projection.ts";
 import type { RuleState } from "../toolchain/eslint-config-schema.ts";
@@ -47,7 +50,14 @@ const SILENT_BOUNDARY: EslintMajorBoundary = {
 
 const eslint: EslintPort = {
   boundary: SILENT_BOUNDARY,
-  reusedRules: { read: vi.fn<ReusedRulePort["read"]>() },
+  reusedRuleSources: {
+    readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
+
+    read: vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
+      outcome: "ok",
+      value: { read: vi.fn<ReusedRulePort["read"]>() },
+    }),
+  },
   createQueryInstance: vi.fn<EslintPort["createQueryInstance"]>(),
   createGovernanceInstance: vi.fn<EslintPort["createGovernanceInstance"]>(),
   ignoredByConfig: vi.fn<EslintPort["ignoredByConfig"]>(),
@@ -268,7 +278,14 @@ const requestOverQuery = (stubs: {
   const realModules = createDefaultModuleLoaderPort({});
   const stubbedEslint: EslintPort = {
     boundary: SILENT_BOUNDARY,
-    reusedRules: { read: vi.fn<ReusedRulePort["read"]>() },
+    reusedRuleSources: {
+      readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
+
+      read: vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
+        outcome: "ok",
+        value: { read: vi.fn<ReusedRulePort["read"]>() },
+      }),
+    },
     createQueryInstance: vi.fn<EslintPort["createQueryInstance"]>().mockReturnValue(stubs.query),
     createGovernanceInstance: vi
       .fn<EslintPort["createGovernanceInstance"]>()
@@ -1822,6 +1839,18 @@ describe("checksRunnerOver, over a team's check whose piece reuses an outside ru
     edition: editionOf("1"),
   };
 
+  const PLUGIN_NOT_INSTALLED: RunnerFailure = {
+    kind: "toolchain-unavailable",
+    peers: [
+      {
+        packageName: "@typescript-eslint/eslint-plugin",
+        peer: "optional",
+        supported: "^8.73.0",
+        found: "not installed",
+      },
+    ],
+  };
+
   const reusingRequest: NamedEslintRunRequest = {
     ...SELECTING_THE_CLASS_CHECK,
     checks: [reusingCheck],
@@ -1833,19 +1862,24 @@ describe("checksRunnerOver, over a team's check whose piece reuses an outside ru
     const read = vi
       .fn<ReusedRulePort["read"]>()
       .mockReturnValue({ outcome: "ok", value: reusedRule });
+    const readSources = vi
+      .fn<ReusedRuleSourcesPort["read"]>()
+      .mockResolvedValue({ outcome: "ok", value: { read } });
     const createGovernanceInstance = vi
       .fn<EslintPort["createGovernanceInstance"]>()
       .mockReturnValue(lintingNothing());
     const reusingEslint: EslintPort = {
       ...eslint,
-      reusedRules: { read },
+      reusedRuleSources: {
+        readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
+        read: readSources,
+      },
       createQueryInstance: vi
         .fn<EslintPort["createQueryInstance"]>()
         .mockReturnValue(queryInstanceOver(CONFIGURED_ON)),
       createGovernanceInstance,
     };
     const load = vi.fn<ModuleLoaderPort["load"]>();
-    const reusingModules: ModuleLoaderPort = { load };
     const reusingRunner = checksRunnerOver({
       ports: {
         repositoryAt: vi
@@ -1854,14 +1888,14 @@ describe("checksRunnerOver, over a team's check whose piece reuses an outside ru
         coreInstall: vi
           .fn<ChecksRunnerPorts["coreInstall"]>()
           .mockReturnValue({ outcome: "ok", value: { form: "source" } }),
-        modules: reusingModules,
+        modules: { load },
         path,
         eslint: reusingEslint,
       },
       platform: {
         fileText: createDefaultFileTextPort({}),
         fileRemoval: createDefaultFileRemovalPort({}),
-        modules: reusingModules,
+        modules: { load },
         path,
         eslint: reusingEslint,
         moduleExtension: ".ts",
@@ -1871,17 +1905,14 @@ describe("checksRunnerOver, over a team's check whose piece reuses an outside ru
     const outcome = await reusingRunner.run(reusingRequest);
 
     expect(outcome).toMatchObject({ outcome: "ok", value: { projection: "out-of-date" } });
+    expect(readSources.mock.calls).toEqual([[{ sources: ["eslint"] }]]);
     expect(read.mock.calls).toEqual([[{ reuses: "eslint", rule: "no-param-reassign" }]]);
     expect(load).not.toHaveBeenCalled();
-    expect(createGovernanceInstance.mock.calls).toEqual([
-      [
-        expect.objectContaining({
-          plugins: expect.objectContaining({
-            acme: { rules: { "no-param-reassign": reusedRule } },
-          }),
-        }),
-      ],
-    ]);
+    expect(createGovernanceInstance).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        plugins: expect.objectContaining({ acme: { rules: { "no-param-reassign": reusedRule } } }),
+      }),
+    );
   });
 
   it("fails naming the rule and its source when the reused rules port does not hold the rule", async () => {
@@ -1892,7 +1923,13 @@ describe("checksRunnerOver, over a team's check whose piece reuses an outside ru
     const createGovernanceInstance = vi.fn<EslintPort["createGovernanceInstance"]>();
     const reusingEslint: EslintPort = {
       ...eslint,
-      reusedRules: { read },
+      reusedRuleSources: {
+        readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
+
+        read: vi
+          .fn<ReusedRuleSourcesPort["read"]>()
+          .mockResolvedValue({ outcome: "ok", value: { read } }),
+      },
       createQueryInstance: vi
         .fn<EslintPort["createQueryInstance"]>()
         .mockReturnValue(queryInstanceOver(CONFIGURED_ON)),
@@ -1931,6 +1968,113 @@ describe("checksRunnerOver, over a team's check whose piece reuses an outside ru
       },
     });
     expect(createGovernanceInstance).not.toHaveBeenCalled();
+  });
+
+  it("asks only for the package its selected checks reuse, and fails the run as that package is unavailable", async () => {
+    const typescriptReusingBinding: NamedEslintRunRequest["bindings"][number] = {
+      ...reusingBinding,
+      settings: { pluginNamespace: "acme", reuses: "typescript-eslint", rule: "max-params" },
+    };
+    const readSources = vi
+      .fn<ReusedRuleSourcesPort["read"]>()
+      .mockResolvedValue({ outcome: "failed", error: PLUGIN_NOT_INSTALLED });
+    const createGovernanceInstance = vi.fn<EslintPort["createGovernanceInstance"]>();
+    const reusingEslint: EslintPort = {
+      ...eslint,
+      reusedRuleSources: {
+        readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
+        read: readSources,
+      },
+      createQueryInstance: vi
+        .fn<EslintPort["createQueryInstance"]>()
+        .mockReturnValue(queryInstanceOver(CONFIGURED_ON)),
+      createGovernanceInstance,
+    };
+    const reusingModules: ModuleLoaderPort = { load: vi.fn<ModuleLoaderPort["load"]>() };
+    const reusingRunner = checksRunnerOver({
+      ports: {
+        repositoryAt: vi
+          .fn<ChecksRunnerPorts["repositoryAt"]>()
+          .mockReturnValue(repositoryHolding(rootOnly(PROJECTION_THAT_DIFFERS))),
+        coreInstall: vi
+          .fn<ChecksRunnerPorts["coreInstall"]>()
+          .mockReturnValue({ outcome: "ok", value: { form: "source" } }),
+        modules: reusingModules,
+        path,
+        eslint: reusingEslint,
+      },
+      platform: {
+        fileText: createDefaultFileTextPort({}),
+        fileRemoval: createDefaultFileRemovalPort({}),
+        modules: reusingModules,
+        path,
+        eslint: reusingEslint,
+        moduleExtension: ".ts",
+      },
+    });
+
+    const outcome = await reusingRunner.run({
+      ...SELECTING_THE_CLASS_CHECK,
+      checks: [CLASS_KEYWORD_CHECK, reusingCheck],
+      bindings: [...CLASS_BINDINGS, typescriptReusingBinding],
+    });
+
+    expect({
+      outcome,
+      asked: readSources.mock.calls,
+      linted: createGovernanceInstance.mock.calls,
+    }).toEqual({
+      outcome: { outcome: "failed", error: PLUGIN_NOT_INSTALLED },
+      asked: [[{ sources: ["typescript-eslint"] }]],
+      linted: [],
+    });
+  });
+
+  it("asks for no reused package when no selected check reuses a rule", async () => {
+    const readSources = vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
+      outcome: "ok",
+      value: { read: () => ({ outcome: "ok", value: RULE_WITHOUT_SOURCE }) },
+    });
+    const classEslint: EslintPort = {
+      ...eslint,
+      reusedRuleSources: {
+        readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
+        read: readSources,
+      },
+      createQueryInstance: vi
+        .fn<EslintPort["createQueryInstance"]>()
+        .mockReturnValue(queryInstanceOver(CONFIGURED_ON)),
+      createGovernanceInstance: vi
+        .fn<EslintPort["createGovernanceInstance"]>()
+        .mockReturnValue(lintingNothing()),
+    };
+    const classModules = createDefaultModuleLoaderPort({});
+    const classRunner = checksRunnerOver({
+      ports: {
+        repositoryAt: vi
+          .fn<ChecksRunnerPorts["repositoryAt"]>()
+          .mockReturnValue(repositoryHolding(rootOnly(PROJECTION_THAT_DIFFERS))),
+        coreInstall: vi
+          .fn<ChecksRunnerPorts["coreInstall"]>()
+          .mockReturnValue({ outcome: "ok", value: { form: "source" } }),
+        modules: classModules,
+        path,
+        eslint: classEslint,
+      },
+      platform: {
+        fileText: createDefaultFileTextPort({}),
+        fileRemoval: createDefaultFileRemovalPort({}),
+        modules: classModules,
+        path,
+        eslint: classEslint,
+        moduleExtension: ".ts",
+      },
+    });
+
+    const outcome = await classRunner.run(SELECTING_THE_CLASS_CHECK);
+
+    expect(outcome).toMatchObject({ outcome: "ok", value: { projection: "out-of-date" } });
+    expect(readSources.mock.calls).toEqual([[{ sources: [] }]]);
   });
 
   it("projects an import of the reused rules export of a package install", async () => {

@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PackageLocationPort } from "../../../../node/modules/package-location-port.ts";
 import { eslint9ToolchainModules } from "./eslint-9/eslint-9-engine.ts";
 import {
-  createReusedRules,
   defaultEslintToolchainModules,
   defaultEslintToolchainPeers,
   type EslintToolchainModules,
@@ -35,11 +34,6 @@ const PARSER_UNRESOLVED: Error & { code?: string } = new Error(
 );
 PARSER_UNRESOLVED.code = "ERR_MODULE_NOT_FOUND";
 
-const PLUGIN_UNRESOLVED: Error & { code?: string } = new Error(
-  `Cannot find package '@typescript-eslint/eslint-plugin' imported from ${INSTALL_ROOT}/x.ts`,
-);
-PLUGIN_UNRESOLVED.code = "ERR_MODULE_NOT_FOUND";
-
 const ESLINT_NOT_INSTALLED = {
   packageName: "eslint",
   peer: "optional",
@@ -49,13 +43,6 @@ const ESLINT_NOT_INSTALLED = {
 
 const PARSER_NOT_INSTALLED = {
   packageName: "@typescript-eslint/parser",
-  peer: "optional",
-  supported: "^8.73.0",
-  found: "not installed",
-};
-
-const PLUGIN_NOT_INSTALLED = {
-  packageName: "@typescript-eslint/eslint-plugin",
   peer: "optional",
   supported: "^8.73.0",
   found: "not installed",
@@ -85,14 +72,31 @@ describe("loadEslintToolchain over the development install", () => {
     });
   });
 
-  it("asks where eslint, the parser and the plugin resolve, and never typescript, which the parser bounds", async () => {
+  it("asks where eslint and the parser resolve, and never typescript, which the parser bounds, nor the plugin, which only reusing checks need", async () => {
     const locate = vi.fn<PackageLocationPort["locate"]>().mockReturnValue(REPOSITORY_LOCATION);
     await loadEslintToolchain({ peers: locatedBy(locate) });
     expect(locate.mock.calls).toEqual([
       [{ packageName: "eslint" }],
       [{ packageName: "@typescript-eslint/parser" }],
-      [{ packageName: "@typescript-eslint/eslint-plugin" }],
     ]);
+  });
+
+  it("loads the toolchain without importing typescript-eslint's plugin", async () => {
+    const typescriptEslintPlugin = vi
+      .fn<EslintToolchainModules["typescriptEslintPlugin"]>()
+      .mockRejectedValue(new Error("Cannot find package '@typescript-eslint/eslint-plugin'"));
+
+    const loaded = await loadEslintToolchain({
+      peers: {
+        ...DEVELOPMENT_PEERS,
+        modules: { ...DEVELOPMENT_PEERS.modules, typescriptEslintPlugin },
+      },
+    });
+
+    expect({ loaded: loaded.outcome, imported: typescriptEslintPlugin.mock.calls }).toEqual({
+      loaded: "ok",
+      imported: [],
+    });
   });
 });
 
@@ -146,20 +150,6 @@ describe("loadEslintToolchain when a peer is missing, unsupported or shadowed", 
     });
   });
 
-  it("names @typescript-eslint/eslint-plugin as not installed when it does not resolve", async () => {
-    const locate = vi
-      .fn<PackageLocationPort["locate"]>()
-      .mockReturnValueOnce(REPOSITORY_LOCATION)
-      .mockReturnValueOnce(REPOSITORY_LOCATION)
-      .mockThrow(PLUGIN_UNRESOLVED);
-    const eslintToolchain = loadEslintToolchain({ peers: locatedBy(locate) });
-
-    await expect(eslintToolchain).resolves.toEqual({
-      outcome: "failed",
-      error: { kind: "toolchain-unavailable", peers: [PLUGIN_NOT_INSTALLED] },
-    });
-  });
-
   it("names eslint as shadowed when it resolves from inside the core install, and never loads it", async () => {
     const eslint = vi.fn<EslintToolchainModules["eslint"]>();
     const eslintToolchain = loadEslintToolchain({
@@ -193,14 +183,13 @@ describe("loadEslintToolchain when more than one peer is unavailable", () => {
   it("names every ESLint peer that does not resolve in one failure, so one install fixes them all", async () => {
     const locate = vi
       .fn<PackageLocationPort["locate"]>()
-      .mockReturnValueOnce(REPOSITORY_LOCATION)
-      .mockThrowOnce(PARSER_UNRESOLVED)
-      .mockThrowOnce(PLUGIN_UNRESOLVED);
+      .mockThrowOnce(ESLINT_UNRESOLVED)
+      .mockThrowOnce(PARSER_UNRESOLVED);
     const eslintToolchain = loadEslintToolchain({ peers: locatedBy(locate) });
 
     await expect(eslintToolchain).resolves.toEqual({
       outcome: "failed",
-      error: { kind: "toolchain-unavailable", peers: [PARSER_NOT_INSTALLED, PLUGIN_NOT_INSTALLED] },
+      error: { kind: "toolchain-unavailable", peers: [ESLINT_NOT_INSTALLED, PARSER_NOT_INSTALLED] },
     });
   });
 
@@ -211,8 +200,7 @@ describe("loadEslintToolchain when more than one peer is unavailable", () => {
       .mockReturnValueOnce({
         outcome: "ok",
         value: "/repo/tools/hone/node_modules/@typescript-eslint/parser/dist/index.js",
-      })
-      .mockThrowOnce(PLUGIN_UNRESOLVED);
+      });
     const eslintToolchain = loadEslintToolchain({ peers: locatedBy(locate) });
 
     await expect(eslintToolchain).resolves.toEqual({
@@ -225,47 +213,8 @@ describe("loadEslintToolchain when more than one peer is unavailable", () => {
       },
     });
   });
-
-  it("names only eslint, never importing the plugin, when eslint is missing and the installed plugin would fail on it", async () => {
-    const typescriptEslintPlugin = vi
-      .fn<EslintToolchainModules["typescriptEslintPlugin"]>()
-      .mockRejectedValue(
-        new Error(
-          "Cannot find module 'eslint'\nRequire stack:\n- /repo/node_modules/@typescript-eslint/eslint-plugin/dist/index.js",
-        ),
-      );
-    const locate = vi
-      .fn<PackageLocationPort["locate"]>()
-      .mockThrowOnce(ESLINT_UNRESOLVED)
-      .mockReturnValue(REPOSITORY_LOCATION);
-    const eslintToolchain = loadEslintToolchain({
-      peers: {
-        ...locatedBy(locate),
-        modules: { ...DEVELOPMENT_PEERS.modules, typescriptEslintPlugin },
-      },
-    });
-
-    await expect(eslintToolchain).resolves.toEqual({
-      outcome: "failed",
-      error: { kind: "toolchain-unavailable", peers: [ESLINT_NOT_INSTALLED] },
-    });
-    expect(typescriptEslintPlugin).not.toHaveBeenCalled();
-  });
-
-  it("still names a plugin that is not installed when eslint is missing too", async () => {
-    const locate = vi
-      .fn<PackageLocationPort["locate"]>()
-      .mockThrowOnce(ESLINT_UNRESOLVED)
-      .mockReturnValueOnce(REPOSITORY_LOCATION)
-      .mockThrowOnce(PLUGIN_UNRESOLVED);
-    const eslintToolchain = loadEslintToolchain({ peers: locatedBy(locate) });
-
-    await expect(eslintToolchain).resolves.toEqual({
-      outcome: "failed",
-      error: { kind: "toolchain-unavailable", peers: [ESLINT_NOT_INSTALLED, PLUGIN_NOT_INSTALLED] },
-    });
-  });
 });
+
 describe("eslintBoundaryFor", () => {
   it("chooses the ESLint 9 boundary for an ESLint 9 release", async () => {
     const eslintBoundary = eslintBoundaryFor({ version: "9.39.5" });
@@ -300,32 +249,5 @@ describe("defaultEslintToolchainModules", () => {
     const rules = await defaultEslintToolchainModules.eslintRules();
 
     expect(rules).toBe(reusedEslintRules);
-  });
-});
-
-describe("createReusedRules", () => {
-  it("reads a core rule from the ESLint rules and a typescript-eslint rule from the plugin", () => {
-    const createsNoVisitor = () => ({});
-    const reusedRules = createReusedRules({
-      eslintRules: {
-        rules: { "no-param-reassign": { meta: { type: "suggestion" }, create: createsNoVisitor } },
-      },
-      typescriptEslintPlugin: {
-        default: {
-          meta: { name: "@typescript-eslint/eslint-plugin", version: "8.73.0" },
-          rules: { "max-params": { meta: { type: "problem" }, create: createsNoVisitor } },
-        },
-      },
-    });
-
-    const read = [
-      reusedRules.read({ reuses: "eslint", rule: "no-param-reassign" }),
-      reusedRules.read({ reuses: "typescript-eslint", rule: "max-params" }),
-    ];
-
-    expect(read).toEqual([
-      { outcome: "ok", value: { meta: { type: "suggestion" }, create: expect.any(Function) } },
-      { outcome: "ok", value: { meta: { type: "problem" }, create: expect.any(Function) } },
-    ]);
   });
 });

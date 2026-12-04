@@ -7,6 +7,7 @@ import type {
   NamedChecksRunner,
   NamedConfigurationRun,
 } from "../../protocol/checks/checks-runner-types.ts";
+import { gatheredPeerFailure } from "../../protocol/toolchain/toolchain-requirement.ts";
 import type { EslintPlatformPorts } from "./checks-runner/checks-ports.ts";
 import {
   bindEslintChecksModule,
@@ -18,6 +19,8 @@ import {
   ESLINT_PROJECTED_KINDS,
   versionOneProjectionOver,
 } from "./embedded-runner/create-eslint-runner.ts";
+import { mapPieceSettingsToReusedSources } from "./pieces/requested-sources.ts";
+import type { ReusedRuleSourcesPort } from "./pieces/reused-rule-sources-port.ts";
 import { createEslintPort, type EslintToolchain } from "./toolchain/eslint-instance.ts";
 
 export type EslintRunnerModule = {
@@ -31,15 +34,44 @@ export type EslintRunnerModule = {
 
 type ChecksRunnerRequest = Parameters<typeof checksRunnerOver>[0];
 
-const mapToolchainToRequest = (request: {
+type EslintRunnerModuleRequest = {
   readonly toolchain: Promise<Result<EslintToolchain, RunnerFailure>>;
+  readonly reusedRuleSources: ReusedRuleSourcesPort;
   readonly platform: Omit<EslintPlatformPorts, "eslint">;
-}): Promise<Result<ChecksRunnerRequest, RunnerFailure>> =>
+};
+
+const mapToolchainToRequest = (
+  request: EslintRunnerModuleRequest,
+): Promise<Result<ChecksRunnerRequest, RunnerFailure>> =>
   request.toolchain.then((loaded) => {
     if (loaded.outcome === "failed") return loaded;
-    const platform = { ...request.platform, eslint: createEslintPort({ toolchain: loaded.value }) };
+    const platform = {
+      ...request.platform,
+      eslint: createEslintPort({
+        toolchain: loaded.value,
+        reusedRuleSources: request.reusedRuleSources,
+      }),
+    };
     return { outcome: "ok", value: { platform, ports: createChecksRunnerPorts(platform) } };
   });
+
+const mapToolchainFailureToRunFailure = async (request: {
+  readonly failure: RunnerFailure;
+  readonly run: NamedEslintRunRequest;
+  readonly reusedRuleSources: ReusedRuleSourcesPort;
+}): Promise<Result<never, RunnerFailure>> => {
+  const peers = await request.reusedRuleSources.readPeers({
+    sources: mapPieceSettingsToReusedSources({
+      settings: request.run.bindings.map(({ settings }) => settings),
+    }),
+  });
+  return {
+    outcome: "failed",
+    error: gatheredPeerFailure({
+      failures: [request.failure, ...(peers.outcome === "failed" ? [peers.error] : [])],
+    }),
+  };
+};
 
 const createNamedConfigurationRun =
   (runner: Promise<Result<ChecksRunnerRequest, RunnerFailure>>): NamedConfigurationRun =>
@@ -56,20 +88,38 @@ const createNamedConfigurationRun =
     });
   };
 
-export const eslintRunnerModuleOver = (request: {
-  readonly toolchain: Promise<Result<EslintToolchain, RunnerFailure>>;
-  readonly platform: Omit<EslintPlatformPorts, "eslint">;
-}): EslintRunnerModule => {
+const runOnToolchain = <Value>(
+  request: EslintRunnerModuleRequest & {
+    readonly run: NamedEslintRunRequest;
+    readonly act: (run: NamedEslintRunRequest) => Promise<Result<Value, RunnerFailure>>;
+  },
+): Promise<Result<Value, RunnerFailure>> =>
+  request.toolchain.then((loaded) =>
+    loaded.outcome === "failed"
+      ? mapToolchainFailureToRunFailure({
+          failure: loaded.error,
+          run: request.run,
+          reusedRuleSources: request.reusedRuleSources,
+        })
+      : request.act(request.run),
+  );
+
+export const eslintRunnerModuleOver = (request: EslintRunnerModuleRequest): EslintRunnerModule => {
   const runner = mapToolchainToRequest(request);
+  const { namedChecksRunner } = bindEslintChecksModule({
+    runner: runner.then((loaded) =>
+      loaded.outcome === "failed"
+        ? loaded
+        : { outcome: "ok", value: checksRunnerOver(loaded.value) },
+    ),
+    projectedKinds: ESLINT_PROJECTED_KINDS,
+  });
   return {
-    ...bindEslintChecksModule({
-      runner: runner.then((loaded) =>
-        loaded.outcome === "failed"
-          ? loaded
-          : { outcome: "ok", value: checksRunnerOver(loaded.value) },
-      ),
-      projectedKinds: ESLINT_PROJECTED_KINDS,
-    }),
+    namedChecksRunner: {
+      ...namedChecksRunner,
+      run: (run) => runOnToolchain({ ...request, run, act: namedChecksRunner.run }),
+      project: (run) => runOnToolchain({ ...request, run, act: namedChecksRunner.project }),
+    },
     namedConfigurationRun: createNamedConfigurationRun(runner),
     versionOneProjectionOver,
   };
