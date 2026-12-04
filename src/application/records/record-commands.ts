@@ -34,12 +34,13 @@ import type { BaseRevisionAvailability } from "../../domain/repository/base-revi
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { TouchedSet } from "../../domain/repository/touched-set.ts";
 import type { Result } from "../../domain/result.ts";
-import type { AuthoriseRequest, Authorising } from "../ports/authorising.ts";
+import type { AuthoriseIntent, AuthoriseOutcome, AuthoriseRequest } from "../ports/authorising.ts";
 import type { RecordsEditor } from "../ports/records/records-editor.ts";
 import type { RecordsReader } from "../ports/records/records-reader.ts";
 import type { RecordsSource } from "../ports/records/records-source.ts";
 import type { RecordsStore, RecordsUnwritable } from "../ports/records/records-store.ts";
 import { type AuthorisingPorts, authorisingOf } from "./authorising.ts";
+import { createEvidenceRepointing, type EvidenceRepointingPorts } from "./evidence-repointing.ts";
 
 export type RecordCommandFailure =
   | HoneRecordsFailure
@@ -70,10 +71,16 @@ export type PruneDebtPorts = {
   readonly recordsEditor: Pick<RecordsEditor, "documentsWithRecounted" | "documentsWithRemoved">;
 };
 
-export type AuthorisePorts = AuthorisingPorts & {
-  readonly catalogue: SymptomCatalogue;
-  readonly source: Pick<RecordsSource, "read">;
-  readonly store: RecordsStore;
+export type AuthorisePorts = AuthorisingPorts &
+  EvidenceRepointingPorts & {
+    readonly catalogue: SymptomCatalogue;
+    readonly source: Pick<RecordsSource, "read">;
+    readonly store: RecordsStore;
+  };
+
+type Documented = {
+  readonly ports: AuthorisePorts;
+  readonly documents: readonly RecordsDocument[];
 };
 
 type Commanded<Value> = Result<Value, RecordCommandFailure>;
@@ -336,25 +343,64 @@ export const pruneDebtOf = (request: {
   return stored.outcome === "failed" ? stored : { outcome: "ok", value: pruned };
 };
 
-export const authoriseOf = (command: {
-  readonly ports: AuthorisePorts;
-  readonly request: AuthoriseRequest;
-}): Commanded<Authorising> => {
-  const { ports, request } = command;
-  const documents = documentsOf(ports);
-  if (documents.outcome === "failed") {
-    return documents;
-  }
+const addLocation = (
+  command: Documented & { readonly request: AuthoriseRequest },
+): Commanded<AuthoriseOutcome> => {
+  const { ports } = command;
   const authorising = authorisingOf({
     recordsReader: ports.recordsReader,
     recordsEditor: ports.recordsEditor,
-    request,
-    documents: documents.value,
+    request: command.request,
+    documents: command.documents,
     catalogue: ports.catalogue,
   });
-  if (authorising.outcome === "failed" || authorising.value.judged !== "accepted") {
+  if (authorising.outcome === "failed") {
     return authorising;
   }
+  const outcome: AuthoriseOutcome = { intent: "add", authorising: authorising.value };
+  if (authorising.value.judged !== "accepted") {
+    return { outcome: "ok", value: outcome };
+  }
   const stored = ports.store.apply({ edit: authorising.value.edit });
-  return stored.outcome === "failed" ? stored : authorising;
+  return stored.outcome === "failed" ? stored : { outcome: "ok", value: outcome };
+};
+
+const repointLocation = (
+  command: Documented & { readonly request: AuthoriseRequest },
+): Commanded<AuthoriseOutcome> => {
+  const { ports } = command;
+  const repointing = createEvidenceRepointing({
+    recordsReader: ports.recordsReader,
+    recordsEditor: ports.recordsEditor,
+    request: command.request,
+    documents: command.documents,
+    catalogue: ports.catalogue,
+  });
+  if (repointing.outcome === "failed") {
+    return repointing;
+  }
+  const outcome: AuthoriseOutcome = { intent: "repoint", repointing: repointing.value };
+  if (repointing.value.judged !== "repointed") {
+    return { outcome: "ok", value: outcome };
+  }
+  const stored = ports.store.apply({ edit: repointing.value.edit });
+  return stored.outcome === "failed" ? stored : { outcome: "ok", value: outcome };
+};
+
+export const authoriseOf = (command: {
+  readonly ports: AuthorisePorts;
+  readonly intent: AuthoriseIntent;
+  readonly request: AuthoriseRequest;
+}): Commanded<AuthoriseOutcome> => {
+  const documents = documentsOf(command.ports);
+  if (documents.outcome === "failed") {
+    return documents;
+  }
+  const documented = { ...command, documents: documents.value };
+  switch (command.intent) {
+    case "add":
+      return addLocation(documented);
+    case "repoint":
+      return repointLocation(documented);
+  }
 };

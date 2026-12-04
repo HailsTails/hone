@@ -20,6 +20,7 @@ import {
   FORFEITURE_OPTION,
   LEAVE_OPTION,
   REPO_OPTION,
+  REPOINT_OPTION,
   REPORT_OUTPUT_OPTION,
   VERSION_ONE_REPO_OPTION,
 } from "./command-line.ts";
@@ -64,6 +65,10 @@ describe("parseInvocation", () => {
     {
       given: ["check", "--repo", "/work/repo", "--", "-h"],
       expected: { kind: "help", topic: "check" },
+    },
+    {
+      given: ["authorise", "--repoint", "--help"],
+      expected: { kind: "help", topic: "authorise" },
     },
   ])("reads $given", ({ given, expected }) => {
     expect(parseInvocation({ arguments: given })).toEqual({ outcome: "ok", value: expected });
@@ -419,8 +424,56 @@ describe("parseAuthoriseArguments", () => {
           ["--repo", ["/work/repo"]],
           ["--root-evidence", ["src/a.ts:1 still holds today"]],
         ]),
+        intent: "add",
       },
     });
+  });
+
+  it("reads --repoint, which takes no value, as the intent to repoint before a value option", () => {
+    const given = ["--repo", "/work/repo", "--repoint", "--owner", "capture 01a0b421"];
+
+    const parsed = parseAuthoriseArguments({ arguments: given });
+
+    expect(parsed).toEqual({
+      outcome: "ok",
+      value: {
+        repo: "/work/repo",
+        values: new Map([
+          ["--repo", ["/work/repo"]],
+          ["--owner", ["capture 01a0b421"]],
+        ]),
+        intent: "repoint",
+      },
+    });
+  });
+
+  it("reads --repoint after the end of options marker", () => {
+    const given = ["--repo", "/work/repo", "--", "--repoint"];
+
+    const parsed = parseAuthoriseArguments({ arguments: given });
+
+    expect(parsed).toEqual({
+      outcome: "ok",
+      value: {
+        repo: "/work/repo",
+        values: new Map([["--repo", ["/work/repo"]]]),
+        intent: "repoint",
+      },
+    });
+  });
+
+  it("refuses --repoint given twice", () => {
+    const given = ["--repo", "/work/repo", "--repoint", "--repoint"];
+
+    const parsed = parseAuthoriseArguments({ arguments: given });
+
+    expect(parsed).toEqual(
+      invalid({
+        detail: argumentProblemText({
+          problem: { kind: "option-repeated", option: REPOINT_OPTION },
+        }),
+      }),
+    );
   });
 
   it("refuses a missing --repo", () => {

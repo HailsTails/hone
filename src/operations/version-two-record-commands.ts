@@ -1,4 +1,8 @@
-import type { AuthoriseRequest, Authorising } from "../application/ports/authorising.ts";
+import type {
+  AuthoriseIntent,
+  AuthoriseOutcome,
+  AuthoriseRequest,
+} from "../application/ports/authorising.ts";
 import type { RecordsEditor } from "../application/ports/records/records-editor.ts";
 import type { RecordsReader } from "../application/ports/records/records-reader.ts";
 import type { RecordsSource } from "../application/ports/records/records-source.ts";
@@ -185,8 +189,11 @@ export const versionTwoPruneDebtOf = async (
 };
 
 export const versionTwoAuthoriseOf = (
-  request: VersionTwoRecordInput & { readonly authorising: AuthoriseRequest },
-): Result<Authorising, RunLoadFailure> => {
+  request: VersionTwoRecordInput & {
+    readonly intent: AuthoriseIntent;
+    readonly authorising: AuthoriseRequest;
+  },
+): Result<AuthoriseOutcome, RunLoadFailure> => {
   const settled = settledCatalogueOf(request);
   if (settled.outcome === "failed") {
     return settled;
@@ -201,6 +208,7 @@ export const versionTwoAuthoriseOf = (
         recordsReader: request.recordsReader,
         recordsEditor: request.recordsEditor,
       },
+      intent: request.intent,
       request: request.authorising,
     }),
   });

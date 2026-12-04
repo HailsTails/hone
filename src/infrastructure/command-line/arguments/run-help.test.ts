@@ -20,7 +20,7 @@ describe("the version 2 commands", () => {
 hone project --repo <dir>
 hone record-debt --repo <dir> --base-revision <revision> [--leave <path>]...
 hone prune-debt --repo <dir> [--base-revision <revision>] [--forfeiture <this-run|elsewhere|no-new-findings>]
-hone authorise --repo <dir> --answers <address> --file <path> [--outside-party <party>] --case <case> --owes <principle> --why <question>... --because <answer>... --evidence <evidence>... --root-cause <text> --root-evidence <text> --readback <text> --owner <owner>
+hone authorise --repo <dir> --answers <address> --file <path> [--outside-party <party>] --case <case> --owes <principle> --why <question>... --because <answer>... --evidence <evidence>... --root-cause <text> --root-evidence <text> --readback <text> --owner <owner> [--repoint]
 hone upgrade --repo <dir>
 hone --help
 hone --version
@@ -39,7 +39,7 @@ commands:
   project      write the native configuration, hone.<engine>.mjs, and any file that types it beside it, for each engine that runs a listed check through one, printing each file as written or unchanged
   record-debt  add debt to hone-records for each symptom and file the check finds, printing each and what was done
   prune-debt   remove from hone-records the debt a run shows is paid or forfeited and every record it shows is stale, printing each record removed
-  authorise    write one authorised location to hone-records from the arguments given, with the why chain given, printing what was done
+  authorise    write one authorised location to hone-records from the arguments given, with the why chain given, or with --repoint replace the held location's evidence, printing what was done
   upgrade      move a version 1 repository to version 2: write hone.config.json, the hone-records folder and the projection, check that version 2 reports what version 1 reported, then remove the version 1 files
 
 options:
@@ -94,6 +94,14 @@ exit codes:
   2  a load failure: an input could not be loaded, or Hone failed unexpectedly
   3  version 2 is in place, but some version 1 files could not be removed; delete the files printed, then commit
 `);
+  });
+
+  it("lists --repoint in authorise's help with no value", () => {
+    const help = runHelpText({ topic: "authorise" });
+
+    expect(help).toContain(
+      "\n  --repoint\n      replace the held location with the same answers, file, outside party, case, owes and why chain, changing only --evidence and --root-evidence\n",
+    );
   });
 
   it("prints prune-debt's help with its exit code 0 agreeing with its summary", () => {

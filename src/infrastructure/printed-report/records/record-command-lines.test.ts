@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import type { Authorising } from "../../../application/ports/authorising.ts";
+import type {
+  AuthoriseOutcome,
+  EvidenceRepointing,
+} from "../../../application/ports/authorising.ts";
 import type { Symptom } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { StaleRecord } from "../../../domain/records/answering/answering.ts";
 import type { DebtOutcome } from "../../../domain/records/debt/debt-effects.ts";
@@ -9,7 +12,7 @@ import type { Debt, SymptomReach } from "../../../domain/records/hone-records/ho
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import { ruleSetNameOf } from "../../../domain/rule-set/rule-set-name-of.ts";
 import {
-  authorisingLines,
+  mapAuthoriseOutcomeToLines,
   debtOutcomeLine,
   movedRecordLine,
   projectNextLine,
@@ -355,42 +358,90 @@ describe("the lines hone authorise prints", () => {
   const AUTHORISE = { address: "claimed-type#cast-expressions", file: FILE };
 
   it("prints one line for a record it wrote", () => {
-    const accepted: Authorising = { judged: "accepted", edit: { write: [], remove: [] } };
-    expect(authorisingLines({ ...AUTHORISE, authorising: accepted })).toEqual([
-      "claimed-type#cast-expressions authorised src/orders/charge-order.ts",
-    ]);
+    const outcome: AuthoriseOutcome = {
+      intent: "add",
+      authorising: { judged: "accepted", edit: { write: [], remove: [] } },
+    };
+
+    const lines = mapAuthoriseOutcomeToLines({ ...AUTHORISE, outcome });
+
+    expect(lines).toEqual(["claimed-type#cast-expressions authorised src/orders/charge-order.ts"]);
   });
 
   it("prints one line for a record already held, and where", () => {
-    expect(
-      authorisingLines({
-        ...AUTHORISE,
-        authorising: { judged: "already-held", heldIn: RECORDS_FILE },
-      }),
-    ).toEqual([
+    const outcome: AuthoriseOutcome = {
+      intent: "add",
+      authorising: { judged: "already-held", heldIn: RECORDS_FILE },
+    };
+
+    const lines = mapAuthoriseOutcomeToLines({ ...AUTHORISE, outcome });
+
+    expect(lines).toEqual([
       "claimed-type#cast-expressions already-authorised src/orders/charge-order.ts: hone-records/debt/date-used-directly.json already holds this record",
     ]);
   });
 
   it("prints one line for each reason it refused", () => {
-    expect(
-      authorisingLines({
-        ...AUTHORISE,
-        authorising: {
-          judged: "refused",
-          refusals: [
-            { kind: "unknown-symptom", symptom: "no-such-symptom" },
-            {
-              kind: "not-a-records-name",
-              folder: repoPathOf("hone-records/authorised-locations"),
-              name: "Not A Name",
-            },
-          ],
-        },
-      }),
-    ).toEqual([
+    const outcome: AuthoriseOutcome = {
+      intent: "add",
+      authorising: {
+        judged: "refused",
+        refusals: [
+          { kind: "unknown-symptom", symptom: "no-such-symptom" },
+          {
+            kind: "not-a-records-name",
+            folder: repoPathOf("hone-records/authorised-locations"),
+            name: "Not A Name",
+          },
+        ],
+      },
+    };
+
+    const lines = mapAuthoriseOutcomeToLines({ ...AUTHORISE, outcome });
+
+    expect(lines).toEqual([
       'claimed-type#cast-expressions refused src/orders/charge-order.ts: unknown-symptom "no-such-symptom"',
       'claimed-type#cast-expressions refused src/orders/charge-order.ts: not-a-records-name hone-records/authorised-locations "Not A Name"',
     ]);
+  });
+
+  it.each<[EvidenceRepointing, readonly string[]]>([
+    [
+      {
+        judged: "repointed",
+        edit: { write: [], remove: [] },
+        place: { file: RECORDS_FILE, index: 0 },
+      },
+      ["claimed-type#cast-expressions repointed src/orders/charge-order.ts"],
+    ],
+    [
+      { judged: "already-held", heldIn: RECORDS_FILE },
+      [
+        "claimed-type#cast-expressions already-authorised src/orders/charge-order.ts: hone-records/debt/date-used-directly.json already holds this record",
+      ],
+    ],
+    [{ judged: "not-held" }, ["claimed-type#cast-expressions not-held src/orders/charge-order.ts"]],
+    [
+      {
+        judged: "not-repointable",
+        differing: [["case"], ["whyChain", "whys", 2, "because"]],
+      },
+      [
+        "claimed-type#cast-expressions refused src/orders/charge-order.ts: case differs",
+        "claimed-type#cast-expressions refused src/orders/charge-order.ts: whyChain.whys.2.because differs",
+      ],
+    ],
+    [
+      { judged: "refused", refusals: [{ kind: "unknown-symptom", symptom: "no-such-symptom" }] },
+      [
+        'claimed-type#cast-expressions refused src/orders/charge-order.ts: unknown-symptom "no-such-symptom"',
+      ],
+    ],
+  ])("prints a --repoint outcome %o", (repointing, expected) => {
+    const outcome: AuthoriseOutcome = { intent: "repoint", repointing };
+
+    const lines = mapAuthoriseOutcomeToLines({ ...AUTHORISE, outcome });
+
+    expect(lines).toEqual(expected);
   });
 });

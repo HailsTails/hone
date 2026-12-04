@@ -7,6 +7,7 @@ import {
   REPO_OPTION,
   SUBCOMMANDS,
   type Subcommand,
+  type ValueOption,
 } from "./command-line.ts";
 
 export type ArgumentProblem =
@@ -19,23 +20,23 @@ export type ArgumentProblem =
       readonly given: string;
     }
   | { readonly kind: "option-unknown"; readonly subcommand: Subcommand; readonly given: string }
-  | { readonly kind: "option-joined"; readonly option: CommandOption; readonly given: string }
-  | { readonly kind: "value-missing"; readonly option: CommandOption }
+  | { readonly kind: "option-joined"; readonly option: ValueOption; readonly given: string }
+  | { readonly kind: "value-missing"; readonly option: ValueOption }
   | { readonly kind: "option-repeated"; readonly option: CommandOption }
   | {
       readonly kind: "option-required";
       readonly subcommand: Subcommand;
-      readonly option: CommandOption;
+      readonly option: ValueOption;
     }
   | {
       readonly kind: "choice-invalid";
-      readonly option: CommandOption;
+      readonly option: ValueOption;
       readonly choices: readonly string[];
       readonly given: string;
     }
   | { readonly kind: "option-removed"; readonly given: string; readonly instead: string }
   | { readonly kind: "repo-unresolvable"; readonly given: string }
-  | { readonly kind: "path-invalid"; readonly option: CommandOption; readonly given: string };
+  | { readonly kind: "path-invalid"; readonly option: ValueOption; readonly given: string };
 
 const COMMAND = TOOL_IDENTITY.command;
 
@@ -57,11 +58,13 @@ const commandProblemText = (request: { readonly given: string | undefined }): st
     ? `${COMMAND} needs a command, ${listed({ items: SUBCOMMANDS })}; ${TOOL_HELP_POINTER}`
     : `${COMMAND} has no command ${JSON.stringify(request.given)}; its commands are ${conjoined({ items: SUBCOMMANDS })}; ${TOOL_HELP_POINTER}`;
 
-const optionUsage = (request: { readonly option: CommandOption }): string =>
+const optionUsage = (request: { readonly option: ValueOption }): string =>
   `${request.option.name} ${request.option.value}`;
 
-const exampleOption = (request: { readonly subcommand: Subcommand }): CommandOption =>
-  COMMANDS[request.subcommand].options.find((option) => option.need === "required") ?? REPO_OPTION;
+const exampleOption = (request: { readonly subcommand: Subcommand }): ValueOption =>
+  COMMANDS[request.subcommand].options.flatMap((option) =>
+    option.takes === "value" && option.need === "required" ? [option] : [],
+  )[0] ?? REPO_OPTION;
 
 export const argumentProblemText = (request: { readonly problem: ArgumentProblem }): string => {
   const { problem } = request;

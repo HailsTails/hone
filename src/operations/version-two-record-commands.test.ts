@@ -75,6 +75,7 @@ const inputFailingCatalogue = (): VersionTwoRecordInput => ({
     placeOfAddition: vi.fn(),
     documentsWithRecounted: vi.fn(),
     documentsWithRemoved: vi.fn(),
+    replaceRecord: vi.fn(),
   },
 });
 
@@ -625,6 +626,7 @@ describe("versionTwoAuthoriseOf", () => {
     expect(
       versionTwoAuthoriseOf({
         ...input,
+        intent: "add",
         authorising: AUTHORISING,
       }),
     ).toEqual({ outcome: "failed", error: SETTINGS_ABSENT });
@@ -668,6 +670,7 @@ describe("versionTwoAuthoriseOf", () => {
         }),
       },
       recordsSourceFor,
+      intent: "add",
       authorising: { ...AUTHORISING, answers: { ruleSet: acme, name: "team-cast" } },
     });
     expect(recordsSourceFor).toHaveBeenCalledExactlyOnceWith({

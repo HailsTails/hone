@@ -25,13 +25,17 @@ import {
   HELP_FLAGS,
   type HelpTopic,
   LEAVE_OPTION,
-  type OptionName,
   PRE_PUSH_OPTION,
   REPO_OPTION,
   VERSION_ONE_REPO_OPTION,
+  REPOINT_OPTION,
   REPORT_OUTPUT_OPTION,
   type Subcommand,
   subcommandOf,
+  type SwitchOption,
+  type SwitchOptionName,
+  type ValueOption,
+  type ValueOptionName,
   VERSION_FLAG,
 } from "./command-line.ts";
 
@@ -40,7 +44,7 @@ export type Invocation =
   | { readonly kind: "help"; readonly topic: HelpTopic }
   | { readonly kind: "version" };
 
-type OptionValues = ReadonlyMap<OptionName, readonly string[]>;
+type OptionValues = ReadonlyMap<ValueOptionName, readonly string[]>;
 
 const FLAG_MARKER = "-";
 
@@ -73,9 +77,9 @@ const unknownArgumentProblem = (request: {
     subcommand: request.subcommand,
     given: request.given.split(JOINED_VALUE_MARKER)[0],
   });
-  return joined === undefined
-    ? { kind: "option-unknown", ...request }
-    : { kind: "option-joined", option: joined, given: request.given };
+  return joined?.takes === "value"
+    ? { kind: "option-joined", option: joined, given: request.given }
+    : { kind: "option-unknown", ...request };
 };
 
 const removedOptionProblem = (request: {
@@ -88,74 +92,121 @@ const removedOptionProblem = (request: {
     : { kind: "option-removed", given: removed, instead };
 };
 
-const optionValuesFrom = (request: {
-  readonly subcommand: Subcommand;
-  readonly remaining: readonly string[];
-  readonly given: OptionValues;
-}): Result<OptionValues, LoadFailure> => {
-  const [name, given, ...rest] = request.remaining;
-  if (name === undefined) {
-    return { outcome: "ok", value: request.given };
-  }
-  const option = optionNamed({ subcommand: request.subcommand, given: name });
-  if (option === undefined) {
-    return failedWith({
-      problem: unknownArgumentProblem({ subcommand: request.subcommand, given: name }),
-    });
-  }
-  if (given === undefined || given.startsWith(FLAG_MARKER)) {
-    return failedWith({ problem: { kind: "value-missing", option } });
-  }
-  const earlier = request.given.get(option.name) ?? [];
-  if (earlier.length > 0 && option.occurrence === "once") {
-    return failedWith({ problem: { kind: "option-repeated", option } });
-  }
-  return optionValuesFrom({
-    ...request,
-    remaining: rest,
-    given: new Map([...request.given, [option.name, [...earlier, given]]]),
-  });
+type GivenOption = { readonly name: string; readonly given: string | undefined };
+
+type GivenOptions = {
+  readonly values: OptionValues;
+  readonly switches: ReadonlySet<SwitchOptionName>;
 };
 
-const withoutEndOfOptions = (request: {
+const NO_OPTIONS: GivenOptions = { values: new Map(), switches: new Set() };
+
+const readGivenOptions = (request: {
+  readonly subcommand: Subcommand;
   readonly remaining: readonly string[];
-}): readonly string[] => {
+}): readonly GivenOption[] => {
   const [name, ...rest] = request.remaining;
   if (name === undefined) {
     return [];
   }
   if (name === END_OF_OPTIONS) {
-    return withoutEndOfOptions({ remaining: rest });
+    return readGivenOptions({ ...request, remaining: rest });
+  }
+  if (optionNamed({ subcommand: request.subcommand, given: name })?.takes === "nothing") {
+    return [{ name, given: undefined }, ...readGivenOptions({ ...request, remaining: rest })];
   }
   const [given, ...beyond] = rest;
-  return given === undefined
-    ? [name]
-    : [name, given, ...withoutEndOfOptions({ remaining: beyond })];
+  return [{ name, given }, ...readGivenOptions({ ...request, remaining: beyond })];
+};
+
+const readSwitch = (request: {
+  readonly option: SwitchOption;
+  readonly read: GivenOptions;
+}): Result<GivenOptions, LoadFailure> =>
+  request.read.switches.has(request.option.name)
+    ? failedWith({ problem: { kind: "option-repeated", option: request.option } })
+    : {
+        outcome: "ok",
+        value: {
+          ...request.read,
+          switches: new Set([...request.read.switches, request.option.name]),
+        },
+      };
+
+const readValue = (request: {
+  readonly option: ValueOption;
+  readonly given: string | undefined;
+  readonly read: GivenOptions;
+}): Result<GivenOptions, LoadFailure> => {
+  const { option, given, read } = request;
+  if (given === undefined || given.startsWith(FLAG_MARKER)) {
+    return failedWith({ problem: { kind: "value-missing", option } });
+  }
+  const earlier = read.values.get(option.name) ?? [];
+  if (earlier.length > 0 && option.occurrence === "once") {
+    return failedWith({ problem: { kind: "option-repeated", option } });
+  }
+  return {
+    outcome: "ok",
+    value: { ...read, values: new Map([...read.values, [option.name, [...earlier, given]]]) },
+  };
+};
+
+const readOptions = (request: {
+  readonly subcommand: Subcommand;
+  readonly remaining: readonly GivenOption[];
+  readonly read: GivenOptions;
+}): Result<GivenOptions, LoadFailure> => {
+  const [first, ...rest] = request.remaining;
+  if (first === undefined) {
+    return { outcome: "ok", value: request.read };
+  }
+  const option = optionNamed({ subcommand: request.subcommand, given: first.name });
+  if (option === undefined) {
+    return failedWith({
+      problem: unknownArgumentProblem({ subcommand: request.subcommand, given: first.name }),
+    });
+  }
+  const read =
+    option.takes === "nothing"
+      ? readSwitch({ option, read: request.read })
+      : readValue({ option, given: first.given, read: request.read });
+  return read.outcome === "failed"
+    ? read
+    : readOptions({ ...request, remaining: rest, read: read.value });
+};
+
+const givenOptions = (request: {
+  readonly subcommand: Subcommand;
+  readonly arguments: readonly string[];
+}): Result<GivenOptions, LoadFailure> => {
+  const removed = removedOptionProblem(request);
+  if (removed !== undefined) {
+    return failedWith({ problem: removed });
+  }
+  return readOptions({
+    subcommand: request.subcommand,
+    remaining: readGivenOptions({ subcommand: request.subcommand, remaining: request.arguments }),
+    read: NO_OPTIONS,
+  });
 };
 
 const givenOptionValues = (request: {
   readonly subcommand: Subcommand;
   readonly arguments: readonly string[];
 }): Result<OptionValues, LoadFailure> => {
-  const removed = removedOptionProblem(request);
-  if (removed !== undefined) {
-    return failedWith({ problem: removed });
-  }
-  return optionValuesFrom({
-    subcommand: request.subcommand,
-    remaining: withoutEndOfOptions({ remaining: request.arguments }),
-    given: new Map(),
-  });
+  const given = givenOptions(request);
+  return given.outcome === "failed" ? given : { outcome: "ok", value: given.value.values };
 };
 
 const singleValue = (request: {
-  readonly option: CommandOption;
+  readonly option: ValueOption;
   readonly values: OptionValues;
 }): string | undefined => request.values.get(request.option.name)?.[0];
 
 const requiredValue = (request: {
   readonly subcommand: Subcommand;
-  readonly option: CommandOption;
+  readonly option: ValueOption;
   readonly values: OptionValues;
 }): Result<string, LoadFailure> => {
   const given = singleValue(request);
@@ -171,7 +222,7 @@ const requiredValue = (request: {
 };
 
 const chosenValue = <Choice extends string>(request: {
-  readonly option: CommandOption;
+  readonly option: ValueOption;
   readonly choices: readonly Choice[];
   readonly values: OptionValues;
 }): Result<Choice | undefined, LoadFailure> => {
@@ -338,18 +389,25 @@ export const parseUpgradeArguments = (request: {
 export const parseAuthoriseArguments = (request: {
   readonly arguments: readonly string[];
 }): Result<AuthoriseArguments, LoadFailure> => {
-  const values = givenOptionValues({ subcommand: "authorise", arguments: request.arguments });
-  if (values.outcome === "failed") {
-    return values;
+  const given = givenOptions({ subcommand: "authorise", arguments: request.arguments });
+  if (given.outcome === "failed") {
+    return given;
   }
   const repo = requiredValue({
     subcommand: "authorise",
-    values: values.value,
+    values: given.value.values,
     option: REPO_OPTION,
   });
   return repo.outcome === "failed"
     ? repo
-    : { outcome: "ok", value: { repo: repo.value, values: values.value } };
+    : {
+        outcome: "ok",
+        value: {
+          repo: repo.value,
+          values: given.value.values,
+          intent: given.value.switches.has(REPOINT_OPTION.name) ? "repoint" : "add",
+        },
+      };
 };
 
 const GLOB_MARKER = "*";
@@ -406,13 +464,13 @@ export const parseRecordDebtArguments = (request: {
   return values.outcome === "failed" ? values : recordDebtArgumentsOf({ values: values.value });
 };
 
-const optionNamePositions = (request: {
+const asksForHelp = (request: {
+  readonly subcommand: Subcommand;
   readonly arguments: readonly string[];
-}): readonly string[] =>
-  withoutEndOfOptions({ remaining: request.arguments }).filter((_, position) => position % 2 === 0);
-
-const asksForHelp = (request: { readonly arguments: readonly string[] }): "help" | "no-help" =>
-  optionNamePositions(request).some((argument) => HELP_FLAGS.includes(argument))
+}): "help" | "no-help" =>
+  readGivenOptions({ subcommand: request.subcommand, remaining: request.arguments }).some(
+    (option) => HELP_FLAGS.includes(option.name),
+  )
     ? "help"
     : "no-help";
 
@@ -462,7 +520,7 @@ export const parseInvocation = (request: {
   return {
     outcome: "ok",
     value:
-      asksForHelp({ arguments: rest }) === "help"
+      asksForHelp({ subcommand, arguments: rest }) === "help"
         ? { kind: "help", topic: subcommand }
         : { kind: "run", subcommand, arguments: rest },
   };

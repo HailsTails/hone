@@ -2,6 +2,7 @@ import type { AbsolutePath } from "../../../domain/repository/absolute-path-type
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { ForfeitureAssessment } from "../../../domain/settings/assessment.ts";
 import type { ReportOutput } from "../../../domain/settings/report-output.ts";
+import type { AuthoriseIntent } from "../authorising.ts";
 
 export type CheckArguments<Output extends string> = {
   readonly repo: string;
@@ -37,6 +38,7 @@ export type UpgradeArguments = {
 export type AuthoriseArguments = {
   readonly repo: string;
   readonly values: ReadonlyMap<string, readonly string[]>;
+  readonly intent: AuthoriseIntent;
 };
 
 export type CheckLocations = {

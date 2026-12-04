@@ -39,6 +39,7 @@ const PORTS = {
     documentsWithRepointed: vi.fn(),
     documentsWithRecounted: vi.fn(),
     documentsWithRemoved: vi.fn(),
+    replaceRecord: vi.fn(),
   },
   boundCatalogueOf: vi.fn(),
   settingsFormat: { fileOf: vi.fn(), documentOf: vi.fn(), textOf: vi.fn() },
