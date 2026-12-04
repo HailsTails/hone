@@ -1096,7 +1096,11 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
         files: [repoPathOf("tsconfig.json"), repoPathOf("tsconfig.app.json")],
         exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: { suffixes: ["test", "spec"], folders: [] },
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi,
     });
@@ -1146,7 +1150,11 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
         files: [repoPathOf("tsconfig.json"), repoPathOf("tsconfig.app.json")],
         exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: { suffixes: ["test", "spec"], folders: [] },
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi,
     });
@@ -1182,7 +1190,11 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
         files: [repoPathOf("tsconfig.json")],
         exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: { suffixes: ["test", "spec"], folders: [] },
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi,
     });
@@ -1234,7 +1246,11 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
         files: [repoPathOf("tsconfig.json"), repoPathOf("tsconfig.app.json")],
         exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: { suffixes: ["test", "spec"], folders: [] },
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi,
     });
@@ -1290,7 +1306,11 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
         files: [repoPathOf("tsconfig.json")],
         exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: { suffixes: ["test", "spec"], folders: [] },
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi,
     });
@@ -1328,7 +1348,11 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
         files: [repoPathOf("tsconfig.json"), repoPathOf("tsconfig.app.json")],
         exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: { suffixes: ["test", "spec"], folders: [] },
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi,
     });

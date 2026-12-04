@@ -3,11 +3,6 @@
   "records": [
     {
       "answers": "shorthand-name#identifier-names",
-      "file": "src/infrastructure/engines/walker/answer-set-in-a-hook/hook-answer/hook-answers.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "shorthand-name#identifier-names",
       "file": "src/infrastructure/engines/walker/assertion-outside-a-test-body/assertion-site/assertion-site.ts",
       "findings": 1
     },
@@ -19,11 +14,6 @@
     {
       "answers": "shorthand-name#identifier-names",
       "file": "src/infrastructure/engines/walker/no-lock-file/committed-lock-file/committed-lock-file.ts",
-      "findings": 1
-    },
-    {
-      "answers": "shorthand-name#identifier-names",
-      "file": "src/infrastructure/engines/walker/prose-in-code/comment-prose/prose-in-code.test.ts",
       "findings": 1
     },
     {
