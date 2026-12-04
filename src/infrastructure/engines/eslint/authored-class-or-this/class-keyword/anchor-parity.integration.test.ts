@@ -34,7 +34,7 @@ const keywordAfterNodeStartCases: readonly SourceCase[] = [
   },
 ];
 
-describe("CD-14 class-syntax anchors at the class keyword's line in both the audit and the ESLint piece", () => {
+describe("the class keyword check anchors at the class keyword's line in both the audit and the ESLint piece", () => {
   it.each(keywordAfterNodeStartCases)(
     "the audit flags the class keyword's line for the case $name",
     async (anchorCase) => {
@@ -68,7 +68,7 @@ describe("CD-14 class-syntax anchors at the class keyword's line in both the aud
             ruleSet: "hone",
             engine: "walker",
             anchor: { kind: "keyword", keyword: "class" },
-            pieceRoot: "/install/mechanisms/audit/CD-14",
+            pieceRoot: "/install/authored-class-or-this/class-keyword",
             checkSettings: {},
             edition: editionOf("1"),
             settings: { module: "class-syntax.ts" },
@@ -79,7 +79,10 @@ describe("CD-14 class-syntax anchors at the class keyword's line in both the aud
 
       expect(anchored).toEqual({
         typescriptVersion: expect.stringMatching(/^6\./),
-        audit: { outcome: "ok", value: [{ caseName: anchorCase.name, flaggedLines: [2] }] },
+        audit: {
+          outcome: "ok",
+          value: [{ caseName: anchorCase.name, flaggedLines: anchorCase.expectedLines }],
+        },
       });
     },
   );
@@ -110,7 +113,10 @@ describe("CD-14 class-syntax anchors at the class keyword's line in both the aud
 
       expect(anchored).toEqual({
         eslintVersion: expect.stringMatching(/^10\./),
-        eslint: { outcome: "ok", value: [{ caseName: anchorCase.name, flaggedLines: [2] }] },
+        eslint: {
+          outcome: "ok",
+          value: [{ caseName: anchorCase.name, flaggedLines: anchorCase.expectedLines }],
+        },
       });
     },
   );
