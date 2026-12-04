@@ -88,7 +88,7 @@ const REQUEST: NamedEslintRunRequest = {
   declaredConfigRoots: [],
   declaredConfigLookup: undefined,
   projectionKind: "mjs",
-  testFiles: { suffixes: ["test", "spec"], folders: [] },
+  testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
 };
 
 const NESTED_FOLDER = repoPathOf("vendor/lib");
@@ -196,7 +196,7 @@ const SELECTING_THE_CLASS_CHECK: NamedEslintRunRequest = {
   declaredConfigRoots: [],
   declaredConfigLookup: "nearest-to-file",
   projectionKind: "mjs",
-  testFiles: { suffixes: ["test", "spec"], folders: [] },
+  testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
 };
 
 const CONFIGURED_ON: RuleState = { state: "configured", severity: 2, options: [] };
@@ -1350,13 +1350,13 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
       ...WITH_A_PACKAGE_CONFIG,
       declaredConfigLookup: "nearest-to-file",
       projectionKind: "mjs",
-      testFiles: { suffixes: ["test", "spec"], folders: [] },
+      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
     });
     await runnerOverProjectionReading({ ...stubs, fileText: detecting }).run({
       ...WITH_A_PACKAGE_CONFIG,
       declaredConfigLookup: undefined,
       projectionKind: "mjs",
-      testFiles: { suffixes: ["test", "spec"], folders: [] },
+      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
     });
     expect({
       declared: declaringRead.mock.calls,
@@ -1660,7 +1660,7 @@ describe("checksRunnerOver, giving the projection as project", () => {
       ...WITH_A_PACKAGE_CONFIG,
       declaredConfigLookup: "repository-root",
       projectionKind: "mjs",
-      testFiles: { suffixes: ["test", "spec"], folders: [] },
+      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
     });
 
     expect(projection).toEqual({

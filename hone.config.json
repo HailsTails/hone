@@ -27,6 +27,7 @@
     "inherited-environment-in-a-subprocess#git-spawn-environment": "walker",
     "long-function#function-length": "eslint",
     "loop-keyword#loop-statement": "walker",
+    "machine-touched-in-a-unit-test#machine-module-or-global": "walker",
     "many-spellings-of-one-concept#test-call-aliases": "walker",
     "module-or-global-patched#module-mock-call": "walker",
     "name-off-its-casing#filename-case": "eslint",

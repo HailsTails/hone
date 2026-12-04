@@ -7,7 +7,7 @@ describe("DEFAULT_CONVENTIONS", () => {
     expect(DEFAULT_CONVENTIONS).toEqual({
       generated: [],
       layers: [],
-      testFiles: { suffixes: ["test", "spec"], folders: [] },
+      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
     });
   });
 });

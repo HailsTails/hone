@@ -68,7 +68,11 @@ const TEAM_SECOND_EDITION_CLAUSE: CheckBinding = {
   forms: { "a-short-circuit": TEAM_ADDRESS },
 };
 
-const TEST_FILES: TestFiles = { suffixes: ["test", "spec"], folders: [] };
+const TEST_FILES: TestFiles = {
+  suffixes: ["test", "spec"],
+  folders: [],
+  integrationSuffixes: ["integration"],
+};
 
 describe("the TypeScript line", () => {
   it("loads TypeScript 6 from the development install", async () => {
@@ -111,7 +115,11 @@ describe("CD-27 existing whole-test-file logic observations", () => {
           files: [file],
           exists: vi.fn().mockReturnValue("present"),
           disk: EMPTY_DISK,
-          testFiles: { suffixes: ["test", "spec"], folders: [] },
+          testFiles: {
+            suffixes: ["test", "spec"],
+            folders: [],
+            integrationSuffixes: ["integration"],
+          },
         },
         syntaxApi,
       });
@@ -1247,7 +1255,11 @@ describe("the repository's declared test files", () => {
         files: [file],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: { suffixes: ["spec"], folders: ["__tests__"] },
+        testFiles: {
+          suffixes: ["spec"],
+          folders: ["__tests__"],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi,
     });

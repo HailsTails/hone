@@ -24,7 +24,7 @@ const RUN: NamedEngineRunRequest = {
   answered: [],
   declaredConfigRoots: [],
   declaredConfigLookup: undefined,
-  testFiles: { suffixes: ["test"], folders: [] },
+  testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
   bindings: [],
 };
 

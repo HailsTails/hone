@@ -45,11 +45,6 @@
       "answers": "unit-without-a-running-test#companion-test-file",
       "file": "src/composition/shown-command-paths.ts",
       "findings": 1
-    },
-    {
-      "answers": "unit-without-a-running-test#companion-test-file",
-      "file": "src/domain/settings/test-files.ts",
-      "findings": 1
     }
   ]
 }

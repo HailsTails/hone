@@ -6,31 +6,33 @@ import { conventionsOf, conventionsWireOf } from "./conventions.ts";
 
 describe("conventionsOf", () => {
   it("gives the defaults, and names no key as declared, when the file declares none", () => {
-    expect(conventionsOf({ document: { layers: {} } })).toEqual({
+    const conventions = conventionsOf({ document: { layers: {} } });
+
+    expect(conventions).toEqual({
       outcome: "ok",
       value: { conventions: DEFAULT_CONVENTIONS, declared: [] },
     });
   });
 
   it("reads every declared key into typed values, in place of its default, and names each one declared", () => {
-    expect(
-      conventionsOf({
-        document: {
-          generated: [
-            {
-              files: ["src/graphql/generated/**", "src/api/*.gen.ts"],
-              outsideParty: "@graphql-codegen/cli",
-            },
-          ],
-          layers: {
-            domain: ["src/domain"],
-            application: ["src/application"],
-            adapters: ["src/adapters", "web/adapters"],
+    const conventions = conventionsOf({
+      document: {
+        generated: [
+          {
+            files: ["src/graphql/generated/**", "src/api/*.gen.ts"],
+            outsideParty: "@graphql-codegen/cli",
           },
-          testFiles: { suffixes: ["spec"], folders: ["__tests__"] },
+        ],
+        layers: {
+          domain: ["src/domain"],
+          application: ["src/application"],
+          adapters: ["src/adapters", "web/adapters"],
         },
-      }),
-    ).toEqual<{ readonly outcome: "ok"; readonly value: ConventionsReading }>({
+        testFiles: { suffixes: ["spec"], folders: ["__tests__"], integrationSuffixes: ["slow"] },
+      },
+    });
+
+    expect(conventions).toEqual<{ readonly outcome: "ok"; readonly value: ConventionsReading }>({
       outcome: "ok",
       value: {
         conventions: {
@@ -48,19 +50,73 @@ describe("conventionsOf", () => {
               folders: [repoPathOf("src/adapters"), repoPathOf("web/adapters")],
             },
           ],
-          testFiles: { suffixes: ["spec"], folders: ["__tests__"] },
+          testFiles: { suffixes: ["spec"], folders: ["__tests__"], integrationSuffixes: ["slow"] },
         },
         declared: ["generated", "layers", "testFiles"],
       },
     });
   });
 
+  it("reads declared test files with no integration suffixes as naming the integration suffix", () => {
+    const document = { layers: {}, testFiles: { suffixes: ["spec"], folders: [] } };
+
+    const reading = conventionsOf({ document });
+
+    expect(reading).toEqual({
+      outcome: "ok",
+      value: {
+        conventions: {
+          ...DEFAULT_CONVENTIONS,
+          testFiles: { suffixes: ["spec"], folders: [], integrationSuffixes: ["integration"] },
+        },
+        declared: ["testFiles"],
+      },
+    });
+  });
+
+  it("leaves out the default integration suffix when the test suffixes already name it", () => {
+    const document = { layers: {}, testFiles: { suffixes: ["test", "integration"], folders: [] } };
+
+    const reading = conventionsOf({ document });
+
+    expect(reading).toEqual({
+      outcome: "ok",
+      value: {
+        conventions: {
+          ...DEFAULT_CONVENTIONS,
+          testFiles: { suffixes: ["test", "integration"], folders: [], integrationSuffixes: [] },
+        },
+        declared: ["testFiles"],
+      },
+    });
+  });
+
+  it("reads an empty integration suffix list as every test being a unit test", () => {
+    const document = {
+      layers: {},
+      testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: [] },
+    };
+
+    const reading = conventionsOf({ document });
+
+    expect(reading).toEqual({
+      outcome: "ok",
+      value: {
+        conventions: {
+          ...DEFAULT_CONVENTIONS,
+          testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: [] },
+        },
+        declared: ["testFiles"],
+      },
+    });
+  });
+
   it("keeps layers inner to outer and only those declared", () => {
-    expect(
-      conventionsOf({
-        document: { layers: { adapters: ["src/adapters"], domain: ["src/domain"] } },
-      }),
-    ).toMatchObject({
+    const conventions = conventionsOf({
+      document: { layers: { adapters: ["src/adapters"], domain: ["src/domain"] } },
+    });
+
+    expect(conventions).toMatchObject({
       outcome: "ok",
       value: {
         conventions: {
@@ -74,9 +130,7 @@ describe("conventionsOf", () => {
     });
   });
 
-  type RefusalRow = { readonly name: string; readonly document: unknown; readonly refusal: string };
-
-  it.each<RefusalRow>([
+  it.each([
     {
       name: "a generated entry with no outside party",
       document: { generated: [{ files: ["src/generated/**"], outsideParty: "" }], layers: {} },
@@ -161,38 +215,66 @@ describe("conventionsOf", () => {
       refusal: "✖ Invalid input: expected array, received undefined\n  → at testFiles.folders",
     },
     {
+      name: "an integration suffix written with its dot",
+      document: {
+        layers: {},
+        testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: [".integration"] },
+      },
+      refusal:
+        "✖ a test-file suffix is the name part before the extension\n  → at testFiles.integrationSuffixes[0]",
+    },
+    {
+      name: "a name part that is both a test suffix and an integration suffix",
+      document: {
+        layers: {},
+        testFiles: { suffixes: ["test", "it"], folders: [], integrationSuffixes: ["it"] },
+      },
+      refusal:
+        "✖ it is both a test suffix and an integration suffix; a name part holds one role\n  → at testFiles.integrationSuffixes",
+    },
+    {
       name: "a conventions key, which is not a category in version 2",
       document: { conventions: { generated: [] }, layers: {} },
       refusal: '✖ Unrecognized key: "conventions"',
     },
   ])("refuses $name", ({ document, refusal }) => {
-    expect(conventionsOf({ document })).toEqual({ outcome: "failed", error: refusal });
+    const conventions = conventionsOf({ document });
+
+    expect(conventions).toEqual({ outcome: "failed", error: refusal });
   });
 });
 
 describe("conventionsWireOf", () => {
   it("writes nothing for conventions that were not declared", () => {
-    expect(
-      conventionsWireOf({ reading: { conventions: DEFAULT_CONVENTIONS, declared: [] } }),
-    ).toEqual({});
+    const wire = conventionsWireOf({ reading: { conventions: DEFAULT_CONVENTIONS, declared: [] } });
+
+    expect(wire).toEqual({});
   });
 
   it("writes the generated files, the layers and the test files that were declared, each under its own key", () => {
-    expect(
-      conventionsWireOf({
-        reading: {
-          conventions: {
-            generated: [{ files: ["generated/*.ts"], outsideParty: "codegen" }],
-            layers: [{ layer: "domain", folders: [repoPathOf("src/domain")] }],
-            testFiles: { suffixes: ["spec"], folders: ["__tests__"] },
+    const wire = conventionsWireOf({
+      reading: {
+        conventions: {
+          generated: [{ files: ["generated/*.ts"], outsideParty: "codegen" }],
+          layers: [{ layer: "domain", folders: [repoPathOf("src/domain")] }],
+          testFiles: {
+            suffixes: ["spec"],
+            folders: ["__tests__"],
+            integrationSuffixes: ["integration"],
           },
-          declared: ["generated", "layers", "testFiles"],
         },
-      }),
-    ).toEqual({
+        declared: ["generated", "layers", "testFiles"],
+      },
+    });
+
+    expect(wire).toEqual({
       generated: [{ files: ["generated/*.ts"], outsideParty: "codegen" }],
       layers: { domain: ["src/domain"] },
-      testFiles: { suffixes: ["spec"], folders: ["__tests__"] },
+      testFiles: {
+        suffixes: ["spec"],
+        folders: ["__tests__"],
+        integrationSuffixes: ["integration"],
+      },
     });
   });
 });

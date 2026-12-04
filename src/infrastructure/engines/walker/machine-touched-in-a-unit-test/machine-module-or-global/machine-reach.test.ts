@@ -1,0 +1,154 @@
+import { assert, describe, expect, it } from "vitest";
+
+import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
+import { FIRST_EDITION } from "../../../../content-files/edition.ts";
+import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
+import { observeWalkerFile } from "../../runner/observe-walker-file.ts";
+import { textsDisk } from "../../runner/pieces/walker-disk.ts";
+import {
+  defaultTypeScriptPeers,
+  loadParsePort,
+} from "../../runner/toolchain/typescript-toolchain.ts";
+import { check } from "./machine-reach.ts";
+
+const parsed = await loadParsePort({
+  peers: defaultTypeScriptPeers({
+    installRoot: `${import.meta.dirname}/../../../../../..`,
+    installForm: "source",
+  }),
+});
+
+describe("machine reach in a unit test", () => {
+  it("reports an outside package the settings add to the machine, and its subpaths", () => {
+    assert(parsed.outcome === "ok");
+    const file = repoPathSchema.parse("src/store.test.ts");
+    const binding: CheckBinding = {
+      address: "machine-touched-in-a-unit-test#machine-module-or-global",
+      ruleSet: "hone",
+      engine: "walker",
+      anchor: { kind: "file" },
+      pieceRoot: "/install/walker/machine-touched-in-a-unit-test/machine-module-or-global",
+      checkSettings: { machinePackages: ["pg"] },
+      edition: FIRST_EDITION,
+      settings: { module: "machine-reach.ts" },
+    };
+    const source =
+      'import { Client } from "pg";\nimport { Pool } from "pg/lib";\nimport { pgTable } from "pgx";';
+    const prepared = check.prepare({
+      bindings: [binding],
+      repository: {
+        files: [file],
+        exists: () => "present",
+        disk: textsDisk({ root: "/repo", texts: {} }),
+        testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
+      },
+      syntaxApi: parsed.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+
+    const observed = observeWalkerFile({
+      file: { file, readText: () => ({ outcome: "ok", value: source }) },
+      pieces: [
+        {
+          modulePath: "/install/walker/machine-touched-in-a-unit-test/machine-reach.ts",
+          bindings: [binding],
+          check: prepared.value,
+        },
+      ],
+      parse: parsed.value,
+      escapes: [],
+    });
+
+    expect(observed).toEqual({
+      outcome: "ok",
+      value: {
+        applicable: [binding.address],
+        inapplicable: [],
+        nativeExceptions: [],
+        hits: [
+          {
+            file,
+            check: binding.address,
+            anchor: { line: 1, column: 0 },
+            snippet: 'import { Client } from "pg";',
+          },
+          {
+            file,
+            check: binding.address,
+            anchor: { line: 2, column: 0 },
+            snippet: 'import { Pool } from "pg/lib";',
+          },
+        ],
+      },
+    });
+  });
+
+  it("skips a test named by a declared integration suffix", () => {
+    assert(parsed.outcome === "ok");
+    const file = repoPathSchema.parse("src/store.slow.test.ts");
+    const binding: CheckBinding = {
+      address: "machine-touched-in-a-unit-test#machine-module-or-global",
+      ruleSet: "hone",
+      engine: "walker",
+      anchor: { kind: "file" },
+      pieceRoot: "/install/walker/machine-touched-in-a-unit-test/machine-module-or-global",
+      checkSettings: { machinePackages: [] },
+      edition: FIRST_EDITION,
+      settings: { module: "machine-reach.ts" },
+    };
+    const prepared = check.prepare({
+      bindings: [binding],
+      repository: {
+        files: [file],
+        exists: () => "present",
+        disk: textsDisk({ root: "/repo", texts: {} }),
+        testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["slow"] },
+      },
+      syntaxApi: parsed.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+
+    const prepareFile = prepared.value.prepareFile({
+      file,
+      readText: () => ({ outcome: "ok", value: 'import { readFileSync } from "node:fs";' }),
+    });
+
+    expect(prepareFile).toEqual({ outcome: "ok", value: { kind: "skipped" } });
+  });
+
+  it("refuses to prepare with a malformed machine package list, naming the check", () => {
+    assert(parsed.outcome === "ok");
+    const binding: CheckBinding = {
+      address: "machine-touched-in-a-unit-test#machine-module-or-global",
+      ruleSet: "hone",
+      engine: "walker",
+      anchor: { kind: "file" },
+      pieceRoot: "/install/walker/machine-touched-in-a-unit-test/machine-module-or-global",
+      checkSettings: { machinePackages: "pg" },
+      edition: FIRST_EDITION,
+      settings: { module: "machine-reach.ts" },
+    };
+
+    const prepared = check.prepare({
+      bindings: [binding],
+      repository: {
+        files: [],
+        exists: () => "present",
+        disk: textsDisk({ root: "/repo", texts: {} }),
+        testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
+      },
+      syntaxApi: parsed.value.syntaxApi,
+    });
+
+    expect(prepared).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "piece-invalid",
+        pieceRoot: "/install/walker/machine-touched-in-a-unit-test/machine-module-or-global",
+        detail: expect.stringContaining(
+          "the checkSettings of machine-touched-in-a-unit-test#machine-module-or-global are malformed",
+        ),
+      },
+    });
+  });
+});

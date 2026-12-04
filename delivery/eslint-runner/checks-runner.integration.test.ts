@@ -435,7 +435,7 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
       declaredConfigRoots: [],
       declaredConfigLookup: undefined,
       projectionKind: "mjs",
-      testFiles: { suffixes: ["test", "spec"], folders: [] },
+      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
     });
 
     expect(outcome).toEqual({ outcome: "ok", value: report });
@@ -529,7 +529,7 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
       declaredConfigRoots: [],
       declaredConfigLookup: undefined,
       projectionKind: "mjs",
-      testFiles: { suffixes: ["test", "spec"], folders: [] },
+      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
     });
 
     expect({ written, outcome }).toEqual({
@@ -680,7 +680,7 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
       declaredConfigRoots: [],
       declaredConfigLookup: subfolder.lookup,
       projectionKind: "mjs",
-      testFiles: { suffixes: ["test", "spec"], folders: [] },
+      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
     });
 
     expect(outcome).toEqual({ outcome: "ok", value: subfolder.report });

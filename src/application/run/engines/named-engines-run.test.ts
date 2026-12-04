@@ -67,7 +67,9 @@ describe("mapEnginesRequestToRunRequest", () => {
       settings: {
         selection: { selected: [] },
         eslintConfigLookup: { lookup: "detected" },
-        conventions: { testFiles: { suffixes: ["test"], folders: [] } },
+        conventions: {
+          testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
+        },
       },
       checks: [CHECK],
       answered: [],
@@ -83,7 +85,7 @@ describe("mapEnginesRequestToRunRequest", () => {
       answered: [],
       declaredConfigRoots: [],
       declaredConfigLookup: undefined,
-      testFiles: { suffixes: ["test"], folders: [] },
+      testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
     });
   });
 
@@ -95,7 +97,9 @@ describe("mapEnginesRequestToRunRequest", () => {
       settings: {
         selection: { selected: [] },
         eslintConfigLookup: { lookup: "declared", value: "nearest-to-file" },
-        conventions: { testFiles: { suffixes: ["test"], folders: [] } },
+        conventions: {
+          testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
+        },
       },
       checks: [],
       answered: [],
@@ -111,7 +115,7 @@ describe("mapEnginesRequestToRunRequest", () => {
       answered: [],
       declaredConfigRoots: [],
       declaredConfigLookup: "nearest-to-file",
-      testFiles: { suffixes: ["test"], folders: [] },
+      testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
     });
   });
 
@@ -123,7 +127,13 @@ describe("mapEnginesRequestToRunRequest", () => {
       settings: {
         selection: { selected: [{ binding: BINDING }] },
         eslintConfigLookup: { lookup: "detected" },
-        conventions: { testFiles: { suffixes: ["spec"], folders: ["__tests__"] } },
+        conventions: {
+          testFiles: {
+            suffixes: ["spec"],
+            folders: ["__tests__"],
+            integrationSuffixes: ["integration"],
+          },
+        },
       },
       checks: [],
       answered: [],
@@ -139,7 +149,11 @@ describe("mapEnginesRequestToRunRequest", () => {
       answered: [],
       declaredConfigRoots: [repoPathOf("packages/app")],
       declaredConfigLookup: undefined,
-      testFiles: { suffixes: ["spec"], folders: ["__tests__"] },
+      testFiles: {
+        suffixes: ["spec"],
+        folders: ["__tests__"],
+        integrationSuffixes: ["integration"],
+      },
     });
   });
 });
@@ -168,7 +182,13 @@ describe("runNamedEngines", () => {
         selection: { selected: [{ binding }] },
         eslintConfigLookup: { lookup: "detected" },
         eslintProjectionKind: "mjs",
-        conventions: { testFiles: { suffixes: ["spec"], folders: ["__tests__"] } },
+        conventions: {
+          testFiles: {
+            suffixes: ["spec"],
+            folders: ["__tests__"],
+            integrationSuffixes: ["integration"],
+          },
+        },
       },
       repoRoot: REPO,
       installRoot: INSTALL,
@@ -233,7 +253,9 @@ describe("runNamedEngines", () => {
         },
         eslintConfigLookup: { lookup: "detected" },
         eslintProjectionKind: "mjs",
-        conventions: { testFiles: { suffixes: ["spec"], folders: [] } },
+        conventions: {
+          testFiles: { suffixes: ["spec"], folders: [], integrationSuffixes: ["integration"] },
+        },
       },
       repoRoot: REPO,
       installRoot: INSTALL,
@@ -272,7 +294,9 @@ describe("runNamedEngines", () => {
         selection: { selected: [{ binding: BINDING }] },
         eslintConfigLookup: { lookup: "detected" },
         eslintProjectionKind: "mjs",
-        conventions: { testFiles: { suffixes: ["spec"], folders: [] } },
+        conventions: {
+          testFiles: { suffixes: ["spec"], folders: [], integrationSuffixes: ["integration"] },
+        },
       },
       repoRoot: REPO,
       installRoot: INSTALL,
@@ -317,7 +341,13 @@ describe("runNamedEngines", () => {
         selection: { selected: [{ binding: BINDING }] },
         eslintConfigLookup: { lookup: "detected" },
         eslintProjectionKind: "mjs",
-        conventions: { testFiles: { suffixes: ["spec"], folders: ["__tests__"] } },
+        conventions: {
+          testFiles: {
+            suffixes: ["spec"],
+            folders: ["__tests__"],
+            integrationSuffixes: ["integration"],
+          },
+        },
       },
       repoRoot: REPO,
       installRoot: INSTALL,
@@ -355,7 +385,9 @@ describe("runProjectedEngines", () => {
         selection: { selected: [{ binding: ESLINT_BINDING }] },
         eslintConfigLookup: { lookup: "detected" },
         eslintProjectionKind: "mjs",
-        conventions: { testFiles: { suffixes: ["test"], folders: [] } },
+        conventions: {
+          testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
+        },
       },
       repoRoot: REPO,
       installRoot: INSTALL,
@@ -393,7 +425,7 @@ describe("runProjectedEngines", () => {
         answered: [],
         declaredConfigRoots: [],
         declaredConfigLookup: undefined,
-        testFiles: { suffixes: ["test"], folders: [] },
+        testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
       },
     });
   });
@@ -412,7 +444,9 @@ describe("runLoadedEngine", () => {
       settings: {
         selection: { selected: [] },
         eslintConfigLookup: { lookup: "detected" },
-        conventions: { testFiles: { suffixes: ["test"], folders: [] } },
+        conventions: {
+          testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
+        },
       },
       checks: [],
       answered: [],

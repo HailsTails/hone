@@ -1,4 +1,4 @@
-import { assert, describe, expect, it, type Mock, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { Anchor } from "../../../../../domain/finding/anchor.ts";
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
@@ -7,35 +7,23 @@ import { editionOf } from "../../../../../domain/rule-set/edition-of.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
-import type {
-  PreparedWalkerCheck,
-  SourceObservers,
-  WalkerRepository,
-} from "../../runner/pieces/walker-piece.ts";
-import type { SyntaxTree } from "../../runner/toolchain/typescript-parse.ts";
 import {
   defaultTypeScriptPeers,
   loadParsePort,
 } from "../../runner/toolchain/typescript-toolchain.ts";
 import { check } from "./any-cast.ts";
 
-const loadedParsePort = await loadParsePort({
+const parsed = await loadParsePort({
   peers: defaultTypeScriptPeers({
     installRoot: `${import.meta.dirname}/../../../../../..`,
     installForm: "source",
   }),
 });
-assert(loadedParsePort.outcome === "ok", "the typescript line loads from the development install");
-assert(
-  /^6\./.test(loadedParsePort.value.syntaxApi.version),
-  `the typescript line runs TypeScript ${loadedParsePort.value.syntaxApi.version}`,
-);
 
 const EMPTY_DISK = textsDisk({ root: "/repo", texts: {} });
 
 const FILE = repoPathOf("src/casts.ts");
 const ADDRESS: CheckAddressText = "claimed-type#cast-to-any";
-const SYNTAX_API = loadedParsePort.value.syntaxApi;
 const CLAUSE: CheckBinding = {
   address: ADDRESS,
   ruleSet: "hone",
@@ -47,46 +35,15 @@ const CLAUSE: CheckBinding = {
   settings: { module: "any-cast.ts" },
 };
 
-type ObservationFixture = {
-  readonly tree: SyntaxTree;
-  readonly observers: SourceObservers;
-  readonly anchorAt: Mock<(request: { readonly position: number }) => Anchor>;
-  readonly finish: PreparedWalkerCheck["finish"];
-};
-
-const sourceObservations = (request: { readonly source: string }): ObservationFixture => {
-  const repository: WalkerRepository = {
-    files: [FILE],
-    exists: vi.fn().mockReturnValue("present"),
-    disk: EMPTY_DISK,
-    testFiles: { suffixes: ["test", "spec"], folders: [] },
-  };
-  const prepared = check.prepare({ bindings: [CLAUSE], repository, syntaxApi: SYNTAX_API });
-  assert(prepared.outcome === "ok");
-  const file = prepared.value.prepareFile({
-    file: FILE,
-    readText: vi.fn().mockReturnValue({ outcome: "ok", value: request.source }),
-  });
-  assert(file.outcome === "ok");
-  assert(file.value.kind === "syntax");
-  const tree = SYNTAX_API.createSourceFile(
-    FILE,
-    request.source,
-    SYNTAX_API.ScriptTarget.Latest,
-    true,
-  );
-  const anchorAt = vi
-    .fn<(request: { readonly position: number }) => Anchor>()
-    .mockReturnValue({ line: 3, column: 2 });
-  return {
-    tree,
-    observers: file.value.begin({ sourceFile: tree, anchorAt }),
-    anchorAt,
-    finish: prepared.value.finish,
-  };
-};
-
 describe("CD-1 existing any-cast capability", () => {
+  it("runs TypeScript 6 from the development install", () => {
+    assert(parsed.outcome === "ok");
+
+    const { version } = parsed.value.syntaxApi;
+
+    expect(version).toMatch(/^6\./);
+  });
+
   it.each([
     {
       name: "all-depth excluded directory",
@@ -102,15 +59,20 @@ describe("CD-1 existing any-cast capability", () => {
     { name: "non-TypeScript union candidate", fileName: "src/example.test.js", kind: "skipped" },
   ])("preserves source-family eligibility for $name", ({ fileName, kind }) => {
     const file = repoPathSchema.parse(fileName);
+    assert(parsed.outcome === "ok");
     const prepared = check.prepare({
       bindings: [CLAUSE],
       repository: {
         files: [file],
         exists: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: { suffixes: ["test", "spec"], folders: [] },
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
-      syntaxApi: SYNTAX_API,
+      syntaxApi: parsed.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
     const readText = vi.fn().mockReturnValue({
@@ -125,18 +87,44 @@ describe("CD-1 existing any-cast capability", () => {
   });
 
   it("emits an any-cast using the supplied anchor and the existing eighty-character snippet", () => {
-    const observed = sourceObservations({
-      source:
-        "candidate as any;\nconst description = 'abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz';\n",
+    const source =
+      "candidate as any;\nconst description = 'abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz';\n";
+    assert(parsed.outcome === "ok");
+    const { syntaxApi } = parsed.value;
+    const prepared = check.prepare({
+      bindings: [CLAUSE],
+      repository: {
+        files: [FILE],
+        exists: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
+      },
+      syntaxApi,
     });
-    const cast = observed.tree
-      .getChildAt(0, observed.tree)
-      .getChildAt(0, observed.tree)
-      .getChildAt(0, observed.tree);
+    assert(prepared.outcome === "ok");
+    const file = prepared.value.prepareFile({
+      file: FILE,
+      readText: vi.fn().mockReturnValue({ outcome: "ok", value: source }),
+    });
+    assert(file.outcome === "ok");
+    assert(file.value.kind === "syntax");
+    const tree = syntaxApi.createSourceFile(FILE, source, syntaxApi.ScriptTarget.Latest, true);
+    const anchorAt = vi
+      .fn<(request: { readonly position: number }) => Anchor>()
+      .mockReturnValue({ line: 3, column: 2 });
+    const observers = file.value.begin({ sourceFile: tree, anchorAt });
+    assert.isDefined(observers.enter);
+    const cast = tree.getChildAt(0, tree).getChildAt(0, tree).getChildAt(0, tree);
 
-    observed.observers.enter?.({ node: cast });
+    observers.enter({ node: cast });
 
-    expect(observed.observers.finish()).toEqual([
+    const finishedObservations = observers.finish();
+
+    expect(finishedObservations).toEqual([
       {
         check: ADDRESS,
         anchor: { line: 3, column: 2 },
@@ -144,93 +132,196 @@ describe("CD-1 existing any-cast capability", () => {
           "candidate as any; const description = 'abcdefghijklmnopqrstuvwxyzabcdefghijklmno…",
       },
     ]);
-    expect(observed.anchorAt).toHaveBeenCalledExactlyOnceWith({ position: 0 });
-    expect(observed.finish()).toEqual({ outcome: "ok", value: [] });
+    expect(anchorAt).toHaveBeenCalledExactlyOnceWith({ position: 0 });
+
+    const finished = prepared.value.finish();
+
+    expect(finished).toEqual({ outcome: "ok", value: [] });
   });
 
   it("returns every violating observation in order including an angle-bracket any assertion", () => {
-    const observed = sourceObservations({ source: "candidate as any;\n<any>other;\n" });
-    const first = observed.tree
-      .getChildAt(0, observed.tree)
-      .getChildAt(0, observed.tree)
-      .getChildAt(0, observed.tree);
-    const second = observed.tree
-      .getChildAt(0, observed.tree)
-      .getChildAt(1, observed.tree)
-      .getChildAt(0, observed.tree);
-    observed.anchorAt
+    const source = "candidate as any;\n<any>other;\n";
+    assert(parsed.outcome === "ok");
+    const { syntaxApi } = parsed.value;
+    const prepared = check.prepare({
+      bindings: [CLAUSE],
+      repository: {
+        files: [FILE],
+        exists: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
+      },
+      syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+    const file = prepared.value.prepareFile({
+      file: FILE,
+      readText: vi.fn().mockReturnValue({ outcome: "ok", value: source }),
+    });
+    assert(file.outcome === "ok");
+    assert(file.value.kind === "syntax");
+    const tree = syntaxApi.createSourceFile(FILE, source, syntaxApi.ScriptTarget.Latest, true);
+    const anchorAt = vi
+      .fn<(request: { readonly position: number }) => Anchor>()
       .mockReturnValueOnce({ line: 1, column: 0 })
       .mockReturnValueOnce({ line: 2, column: 0 });
+    const observers = file.value.begin({ sourceFile: tree, anchorAt });
+    assert.isDefined(observers.enter);
+    const first = tree.getChildAt(0, tree).getChildAt(0, tree).getChildAt(0, tree);
+    const second = tree.getChildAt(0, tree).getChildAt(1, tree).getChildAt(0, tree);
 
-    observed.observers.enter?.({ node: first });
-    observed.observers.enter?.({ node: second });
+    observers.enter({ node: first });
+    observers.enter({ node: second });
 
-    expect(observed.observers.finish()).toEqual([
+    const finishedObservations = observers.finish();
+
+    expect(finishedObservations).toEqual([
       { check: ADDRESS, anchor: { line: 1, column: 0 }, snippet: "candidate as any; <any>other; " },
       { check: ADDRESS, anchor: { line: 2, column: 0 }, snippet: "<any>other; " },
     ]);
-    expect(observed.anchorAt.mock.calls).toEqual([[{ position: 0 }], [{ position: 18 }]]);
+    expect(anchorAt.mock.calls).toEqual([[{ position: 0 }], [{ position: 18 }]]);
   });
 
   it("leaves an any-free unknown widening to CD-2 and flags an any nested in a multi-argument generic", () => {
-    const observed = sourceObservations({
-      source: "candidate as unknown;\ncandidate as Map<string, any>;\n",
+    const source = "candidate as unknown;\ncandidate as Map<string, any>;\n";
+    assert(parsed.outcome === "ok");
+    const { syntaxApi } = parsed.value;
+    const prepared = check.prepare({
+      bindings: [CLAUSE],
+      repository: {
+        files: [FILE],
+        exists: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
+      },
+      syntaxApi,
     });
-    const unknownCast = observed.tree
-      .getChildAt(0, observed.tree)
-      .getChildAt(0, observed.tree)
-      .getChildAt(0, observed.tree);
-    const genericCast = observed.tree
-      .getChildAt(0, observed.tree)
-      .getChildAt(1, observed.tree)
-      .getChildAt(0, observed.tree);
+    assert(prepared.outcome === "ok");
+    const file = prepared.value.prepareFile({
+      file: FILE,
+      readText: vi.fn().mockReturnValue({ outcome: "ok", value: source }),
+    });
+    assert(file.outcome === "ok");
+    assert(file.value.kind === "syntax");
+    const tree = syntaxApi.createSourceFile(FILE, source, syntaxApi.ScriptTarget.Latest, true);
+    const anchorAt = vi
+      .fn<(request: { readonly position: number }) => Anchor>()
+      .mockReturnValue({ line: 3, column: 2 });
+    const observers = file.value.begin({ sourceFile: tree, anchorAt });
+    assert.isDefined(observers.enter);
+    const unknownCast = tree.getChildAt(0, tree).getChildAt(0, tree).getChildAt(0, tree);
+    const genericCast = tree.getChildAt(0, tree).getChildAt(1, tree).getChildAt(0, tree);
 
-    observed.observers.enter?.({ node: unknownCast });
-    observed.observers.enter?.({ node: genericCast });
+    observers.enter({ node: unknownCast });
+    observers.enter({ node: genericCast });
 
-    expect(observed.observers.finish()).toEqual([
+    const finishedObservations = observers.finish();
+
+    expect(finishedObservations).toEqual([
       {
         check: ADDRESS,
         anchor: { line: 3, column: 2 },
         snippet: "candidate as Map<string, any>; ",
       },
     ]);
-    expect(observed.anchorAt).toHaveBeenCalledExactlyOnceWith({ position: 22 });
+    expect(anchorAt).toHaveBeenCalledExactlyOnceWith({ position: 22 });
   });
 
   it("does not expand the cast-derived capability to a bare any keyword", () => {
-    const observed = sourceObservations({ source: "let value: any;\n" });
-    const keyword = observed.tree
-      .getChildAt(0, observed.tree)
-      .getChildAt(0, observed.tree)
-      .getChildAt(0, observed.tree)
-      .getChildAt(1, observed.tree)
-      .getChildAt(0, observed.tree)
-      .getChildAt(2, observed.tree);
+    const source = "let value: any;\n";
+    assert(parsed.outcome === "ok");
+    const { syntaxApi } = parsed.value;
+    const prepared = check.prepare({
+      bindings: [CLAUSE],
+      repository: {
+        files: [FILE],
+        exists: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
+      },
+      syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+    const file = prepared.value.prepareFile({
+      file: FILE,
+      readText: vi.fn().mockReturnValue({ outcome: "ok", value: source }),
+    });
+    assert(file.outcome === "ok");
+    assert(file.value.kind === "syntax");
+    const tree = syntaxApi.createSourceFile(FILE, source, syntaxApi.ScriptTarget.Latest, true);
+    const anchorAt = vi
+      .fn<(request: { readonly position: number }) => Anchor>()
+      .mockReturnValue({ line: 3, column: 2 });
+    const observers = file.value.begin({ sourceFile: tree, anchorAt });
+    assert.isDefined(observers.enter);
+    const keyword = tree
+      .getChildAt(0, tree)
+      .getChildAt(0, tree)
+      .getChildAt(0, tree)
+      .getChildAt(1, tree)
+      .getChildAt(0, tree)
+      .getChildAt(2, tree);
 
-    observed.observers.enter?.({ node: keyword });
+    observers.enter({ node: keyword });
 
-    expect(observed.observers.finish()).toEqual([]);
-    expect(observed.anchorAt).not.toHaveBeenCalled();
+    const finishedObservations = observers.finish();
+
+    expect(finishedObservations).toEqual([]);
+    expect(anchorAt).not.toHaveBeenCalled();
   });
 
   it("does not attribute a later any annotation to an earlier any-free cast", () => {
-    const observed = sourceObservations({
-      source: "candidate as Profile;\nconst value: any = candidate;\nMODES as const;\n",
+    const source = "candidate as Profile;\nconst value: any = candidate;\nMODES as const;\n";
+    assert(parsed.outcome === "ok");
+    const { syntaxApi } = parsed.value;
+    const prepared = check.prepare({
+      bindings: [CLAUSE],
+      repository: {
+        files: [FILE],
+        exists: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
+      },
+      syntaxApi,
     });
-    const profileCast = observed.tree
-      .getChildAt(0, observed.tree)
-      .getChildAt(0, observed.tree)
-      .getChildAt(0, observed.tree);
-    const constCast = observed.tree
-      .getChildAt(0, observed.tree)
-      .getChildAt(2, observed.tree)
-      .getChildAt(0, observed.tree);
+    assert(prepared.outcome === "ok");
+    const file = prepared.value.prepareFile({
+      file: FILE,
+      readText: vi.fn().mockReturnValue({ outcome: "ok", value: source }),
+    });
+    assert(file.outcome === "ok");
+    assert(file.value.kind === "syntax");
+    const tree = syntaxApi.createSourceFile(FILE, source, syntaxApi.ScriptTarget.Latest, true);
+    const anchorAt = vi
+      .fn<(request: { readonly position: number }) => Anchor>()
+      .mockReturnValue({ line: 3, column: 2 });
+    const observers = file.value.begin({ sourceFile: tree, anchorAt });
+    assert.isDefined(observers.enter);
+    const profileCast = tree.getChildAt(0, tree).getChildAt(0, tree).getChildAt(0, tree);
+    const constCast = tree.getChildAt(0, tree).getChildAt(2, tree).getChildAt(0, tree);
 
-    observed.observers.enter?.({ node: profileCast });
-    observed.observers.enter?.({ node: constCast });
+    observers.enter({ node: profileCast });
+    observers.enter({ node: constCast });
 
-    expect(observed.observers.finish()).toEqual([]);
+    const finishedObservations = observers.finish();
+
+    expect(finishedObservations).toEqual([]);
   });
 
   it.each([
@@ -255,15 +346,42 @@ describe("CD-1 existing any-cast capability", () => {
       snippet: "raw as { readonly rows: ReadonlyArray<any> }; ",
     },
   ])("flags $name, whatever CD-2 permits", ({ source, snippet }) => {
-    const observed = sourceObservations({ source });
-    const cast = observed.tree
-      .getChildAt(0, observed.tree)
-      .getChildAt(0, observed.tree)
-      .getChildAt(0, observed.tree);
+    assert(parsed.outcome === "ok");
+    const { syntaxApi } = parsed.value;
+    const prepared = check.prepare({
+      bindings: [CLAUSE],
+      repository: {
+        files: [FILE],
+        exists: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
+      },
+      syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+    const file = prepared.value.prepareFile({
+      file: FILE,
+      readText: vi.fn().mockReturnValue({ outcome: "ok", value: source }),
+    });
+    assert(file.outcome === "ok");
+    assert(file.value.kind === "syntax");
+    const tree = syntaxApi.createSourceFile(FILE, source, syntaxApi.ScriptTarget.Latest, true);
+    const anchorAt = vi
+      .fn<(request: { readonly position: number }) => Anchor>()
+      .mockReturnValue({ line: 3, column: 2 });
+    const observers = file.value.begin({ sourceFile: tree, anchorAt });
+    assert.isDefined(observers.enter);
+    const cast = tree.getChildAt(0, tree).getChildAt(0, tree).getChildAt(0, tree);
 
-    observed.observers.enter?.({ node: cast });
+    observers.enter({ node: cast });
 
-    expect(observed.observers.finish()).toEqual([
+    const finishedObservations = observers.finish();
+
+    expect(finishedObservations).toEqual([
       { check: ADDRESS, anchor: { line: 3, column: 2 }, snippet },
     ]);
   });

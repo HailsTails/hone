@@ -234,7 +234,7 @@ const LOOPS_SETTINGS = {
     conventions: {
       generated: [],
       layers: [],
-      testFiles: { suffixes: ["test", "spec"], folders: [] },
+      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
     },
     declared: [],
   },
@@ -565,11 +565,11 @@ describe("upgradePlanOf", () => {
   });
 
   it("plans no projection file when the engines project none", async () => {
-    await expect(
-      upgradePlanOf(
-        requestOver({ projectionFilesOf: projecting({ entries: [], projections: [] }) }),
-      ),
-    ).resolves.toEqual({
+    const plan = upgradePlanOf(
+      requestOver({ projectionFilesOf: projecting({ entries: [], projections: [] }) }),
+    );
+
+    await expect(plan).resolves.toEqual({
       outcome: "ok",
       value: {
         inputs: [CARVE_OUT_INPUT],
@@ -592,7 +592,10 @@ describe("upgradePlanOf", () => {
         },
       },
     });
-    await expect(upgradePlanOf(requestOver({ projectionFilesOf: failed }))).resolves.toEqual({
+
+    const plan = upgradePlanOf(requestOver({ projectionFilesOf: failed }));
+
+    await expect(plan).resolves.toEqual({
       outcome: "failed",
       error: {
         kind: "projection-failed",
@@ -605,7 +608,9 @@ describe("upgradePlanOf", () => {
   });
 
   it("refuses a file carve-out the oracle gave no answer for", async () => {
-    await expect(upgradePlanOf(requestOver({ answered: [] }))).resolves.toEqual({
+    const plan = upgradePlanOf(requestOver({ answered: [] }));
+
+    await expect(plan).resolves.toEqual({
       outcome: "failed",
       error: { kind: "carve-out-unanswered", clause: "CD-15#loops", file: "src/a.ts" },
     });
@@ -629,9 +634,12 @@ describe("upgradePlanOf", () => {
         reason: "kept",
       },
     };
-    await expect(
-      upgradePlanOf(requestOver({ reading: { ...READING, heads: [head] }, answered: [] })),
-    ).resolves.toEqual({
+
+    const plan = upgradePlanOf(
+      requestOver({ reading: { ...READING, heads: [head] }, answered: [] }),
+    );
+
+    await expect(plan).resolves.toEqual({
       outcome: "failed",
       error: { kind: "location-unanswered", clause: "CD-15#loops", file: "src/a.ts" },
     });

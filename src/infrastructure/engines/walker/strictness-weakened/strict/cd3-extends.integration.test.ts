@@ -223,7 +223,8 @@ describe("CD-3 edition 2 over a real extends chain on disk, through the shipped 
       line: "typescript",
       version: /^6\./,
       peers: defaultTypeScriptPeers({ installRoot: DEVELOPMENT_ROOT, installForm: "source" }),
-      layeredHits: [
+      hits: [
+        ...SHARED_HITS,
         {
           check: OVERRIDE,
           file: LAYERED,
@@ -241,7 +242,8 @@ describe("CD-3 edition 2 over a real extends chain on disk, through the shipped 
         installForm: "source",
         packageName: "typescript-floor",
       }),
-      layeredHits: [
+      hits: [
+        ...SHARED_HITS,
         {
           check: STRICT,
           file: LAYERED,
@@ -288,7 +290,7 @@ describe("CD-3 edition 2 over a real extends chain on disk, through the shipped 
     },
   ] as const)(
     "judges each tsconfig.json by the options it resolves to on the $line line",
-    async ({ line, version, peers, layeredHits }) => {
+    async ({ line, version, peers, hits }) => {
       const parsing = loadParsePort({ peers });
       const loaded = await parsing;
       assert(loaded.outcome === "ok", `the ${line} line loads from the development install`);
@@ -309,13 +311,17 @@ describe("CD-3 edition 2 over a real extends chain on disk, through the shipped 
         answered: [],
         declaredConfigRoots: [],
         declaredConfigLookup: undefined,
-        testFiles: { suffixes: ["test", "spec"], folders: [] },
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       });
 
       expect(report).toEqual({
         outcome: "ok",
         value: {
-          hits: [...SHARED_HITS, ...layeredHits],
+          hits,
           nativeExceptions: [],
           measured: EVERY_CLAUSE_ON_EVERY_TSCONFIG,
           inapplicable: [],
