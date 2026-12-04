@@ -1,5 +1,5 @@
 import type { LockedPackage } from "../published-manifest/pnpm-lock.ts";
-import type { DependencyRanges } from "../published-manifest/published-manifest.ts";
+import type { DependencyPins } from "../published-manifest/published-manifest.ts";
 import type { BundledOutput } from "./esbuild-bundler-port.ts";
 import { builtModulePath } from "./package-plan.ts";
 
@@ -95,7 +95,7 @@ const mapPinToLockProblems = (request: {
 };
 
 export const mapPinsToLockProblems = (request: {
-  readonly pins: DependencyRanges;
+  readonly pins: DependencyPins;
   readonly locked: readonly LockedPackage[];
 }): readonly string[] =>
   Object.entries(request.pins).flatMap(([name, pin]) =>
