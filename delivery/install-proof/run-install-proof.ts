@@ -7,7 +7,7 @@ import type { TarballPackerPort } from "../packaging/packing/tarball-packer-port
 import { caretFitOf, caretRangeOf } from "../packaging/published-manifest/caret-range.ts";
 import {
   type DependencyRanges,
-  dependencyRangesOf,
+  mapManifestToDependencyPins,
   mapPinsToPublishedRanges,
 } from "../packaging/published-manifest/published-manifest.ts";
 import {
@@ -958,18 +958,18 @@ const installSettingsOf = (request: {
   if (minimumReleaseAge.outcome === "failed") {
     return minimumReleaseAge;
   }
-  const dependencyRanges = labelled({
+  const dependencyPins = labelled({
     label: "package.json",
-    result: dependencyRangesOf({ developmentManifest: request.packageManifest }),
+    result: mapManifestToDependencyPins({ developmentManifest: request.packageManifest }),
   });
-  return dependencyRanges.outcome === "failed"
-    ? dependencyRanges
+  return dependencyPins.outcome === "failed"
+    ? dependencyPins
     : {
         outcome: "ok",
         value: {
           packageManager: packageManager.value,
           minimumReleaseAge: minimumReleaseAge.value,
-          dependencyRanges: mapPinsToPublishedRanges({ pins: dependencyRanges.value }),
+          dependencyRanges: mapPinsToPublishedRanges({ pins: dependencyPins.value }),
         },
       };
 };
