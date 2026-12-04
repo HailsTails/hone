@@ -31,10 +31,6 @@
     },
     {
       "answers": "computed-value-in-a-test#test-body",
-      "file": "delivery/packaging/type-declarations/public-type-declarations.test.ts"
-    },
-    {
-      "answers": "computed-value-in-a-test#test-body",
       "file": "src/composition/commands.split-records.test.ts"
     },
     {
