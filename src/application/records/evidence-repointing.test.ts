@@ -95,6 +95,16 @@ const HELD: AuthorisedLocation = {
   },
 };
 
+const REPOINTED: AuthorisedLocation = {
+  ...HELD,
+  holding: {
+    binding: { binds: "check-and-file" },
+    held: "stated",
+    owing: { matches: "the-catalogue", case: GIVES_A_VALUE_ITS_TYPE, owes: OWES },
+    whyChain: { ...WHY_CHAIN, rootEvidence: "`git grep root` shows src/root.ts:12" },
+  },
+};
+
 const REQUEST: AuthoriseRequest = {
   answers: CLAIMED_TYPE,
   file: repoPathOf("src/adapters/webhook.ts"),
@@ -138,23 +148,7 @@ describe("hone authorise --repoint over a held location", () => {
           outcome: "ok",
           value: {
             ...HELD_AND_DUPLICATED,
-            records: [
-              {
-                place: HELD_PLACE,
-                record: {
-                  ...HELD,
-                  holding: {
-                    binding: { binds: "check-and-file" },
-                    held: "stated",
-                    owing: { matches: "the-catalogue", case: GIVES_A_VALUE_ITS_TYPE, owes: OWES },
-                    whyChain: {
-                      ...WHY_CHAIN,
-                      rootEvidence: "`git grep root` shows src/root.ts:12",
-                    },
-                  },
-                },
-              },
-            ],
+            records: [{ place: HELD_PLACE, record: REPOINTED }],
             refused: [],
           },
         }),
@@ -358,5 +352,28 @@ describe("hone authorise --repoint over a held location", () => {
         ],
       },
     });
+  });
+
+  it("says the location is not held when the replaced record reads as no location", () => {
+    const recordsEditor = editorFor();
+    const recordsReader: Pick<RecordsReader, "recordsReadingOf"> = {
+      recordsReadingOf: vi
+        .fn<RecordsReader["recordsReadingOf"]>()
+        .mockReturnValueOnce({ outcome: "ok", value: HELD_AND_DUPLICATED })
+        .mockReturnValueOnce({
+          outcome: "ok",
+          value: { ...HELD_AND_DUPLICATED, records: [], refused: [] },
+        }),
+    };
+
+    const repointing = createEvidenceRepointing({
+      recordsReader,
+      recordsEditor,
+      request: REQUEST,
+      documents: [HELD_DOCUMENT],
+      catalogue: CATALOGUE,
+    });
+
+    expect(repointing).toEqual({ outcome: "ok", value: { judged: "not-held" } });
   });
 });

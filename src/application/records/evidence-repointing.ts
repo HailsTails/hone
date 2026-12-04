@@ -3,7 +3,6 @@ import { mapLocationsToChangedFields } from "../../domain/records/hone-records/e
 import type {
   AuthorisedLocation,
   RecordPlace,
-  RecordsAtBase,
   RecordsDocument,
   RecordsReading,
 } from "../../domain/records/hone-records/hone-record.ts";
@@ -12,15 +11,14 @@ import { mapRefusedToRefusalsAt } from "../../domain/records/hone-records/refusa
 import type { Result } from "../../domain/result.ts";
 import type { AuthoriseRequest, EvidenceRepointing } from "../ports/authorising.ts";
 import type { RecordsEditFailure, RecordsEditor } from "../ports/records/records-editor.ts";
-import type { RecordsReader } from "../ports/records/records-reader.ts";
-import { createAuthorisedAddition } from "./authorised-addition.ts";
+import {
+  type AdditionJudgingPorts,
+  createAdditionJudgement,
+  readEditedRecords,
+} from "./addition-judgement.ts";
 
-export type EvidenceRepointingPorts = {
-  readonly recordsReader: Pick<RecordsReader, "recordsReadingOf">;
-  readonly recordsEditor: Pick<
-    RecordsEditor,
-    "documentsWithAdded" | "placeOfAddition" | "replaceRecord"
-  >;
+export type EvidenceRepointingPorts = AdditionJudgingPorts & {
+  readonly recordsEditor: Pick<RecordsEditor, "replaceRecord">;
 };
 
 type Repointing = EvidenceRepointingPorts & {
@@ -30,28 +28,9 @@ type Repointing = EvidenceRepointingPorts & {
 
 type Repointed = Result<EvidenceRepointing, RecordsEditFailure>;
 
-const UNMEASURED_BASE: RecordsAtBase = { measured: "no", base: { state: "not-given" } };
+const NOT_HELD: EvidenceRepointing = { judged: "not-held" };
 
-const NOT_HELD: Repointed = { outcome: "ok", value: { judged: "not-held" } };
-
-const readEdited = (
-  request: Repointing & { readonly edited: readonly RecordsDocument[] },
-): Result<RecordsReading, RecordsEditFailure> => {
-  const editedFiles = new Set(request.edited.map((document) => document.file));
-  const reading = request.recordsReader.recordsReadingOf({
-    documents: [
-      ...request.documents.filter((document) => !editedFiles.has(document.file)),
-      ...request.edited,
-    ],
-    catalogue: request.catalogue,
-    base: UNMEASURED_BASE,
-  });
-  return reading.outcome === "failed"
-    ? { outcome: "failed", error: { kind: "records-documents", refusals: reading.error } }
-    : reading;
-};
-
-const readLocationAt = (request: {
+const mapReadingToLocationAt = (request: {
   readonly reading: RecordsReading;
   readonly place: RecordPlace;
 }): AuthorisedLocation | undefined =>
@@ -63,84 +42,72 @@ const readLocationAt = (request: {
       : [],
   )[0];
 
+const mapLocationsToRepointing = (request: {
+  readonly held: AuthorisedLocation;
+  readonly given: AuthorisedLocation;
+  readonly place: RecordPlace;
+  readonly replaced: readonly RecordsDocument[];
+}): EvidenceRepointing => {
+  const changed = mapLocationsToChangedFields(request);
+  const kept = changed.filter((field) => field.role === "kept");
+  if (kept.length > 0) {
+    return { judged: "not-repointable", differing: kept.map((field) => field.path) };
+  }
+  return changed.length === 0
+    ? { judged: "already-held", heldIn: request.place.file }
+    : { judged: "repointed", edit: { write: request.replaced, remove: [] }, place: request.place };
+};
+
 const repointHeld = (
   request: Repointing & {
     readonly held: AuthorisedLocation;
     readonly place: RecordPlace;
-    readonly entry: RecordAddition["entry"];
+    readonly addition: RecordAddition;
   },
 ): Repointed => {
   const replaced = request.recordsEditor.replaceRecord({
     documents: request.documents,
-    replacement: { place: request.place, entry: request.entry },
+    replacement: { place: request.place, entry: request.addition.entry },
   });
   if (replaced.outcome === "failed") {
     return replaced;
   }
-  const reading = readEdited({ ...request, edited: replaced.value });
+  const reading = readEditedRecords({ ...request, edited: replaced.value });
   if (reading.outcome === "failed") {
     return reading;
   }
   const refusals = mapRefusedToRefusalsAt({ refused: reading.value.refused, place: request.place });
-  const given = readLocationAt({ reading: reading.value, place: request.place });
-  if (refusals.length > 0 || given === undefined) {
+  if (refusals.length > 0) {
     return { outcome: "ok", value: { judged: "refused", refusals } };
   }
-  const changed = mapLocationsToChangedFields({ held: request.held, given });
-  const kept = changed.filter((field) => field.role === "kept");
-  if (kept.length > 0) {
-    return {
-      outcome: "ok",
-      value: { judged: "not-repointable", differing: kept.map((field) => field.path) },
-    };
-  }
+  const given = mapReadingToLocationAt({ reading: reading.value, place: request.place });
   return {
     outcome: "ok",
     value:
-      changed.length === 0
-        ? { judged: "already-held", heldIn: request.place.file }
-        : {
-            judged: "repointed",
-            edit: { write: replaced.value, remove: [] },
-            place: request.place,
-          },
+      given === undefined
+        ? NOT_HELD
+        : mapLocationsToRepointing({ ...request, given, replaced: replaced.value }),
   };
 };
 
 export const createEvidenceRepointing = (
   request: Repointing & { readonly request: AuthoriseRequest },
 ): Repointed => {
-  const addition = createAuthorisedAddition({ request: request.request });
-  if (addition.outcome === "failed") {
-    return { outcome: "ok", value: { judged: "refused", refusals: [addition.error] } };
+  const judgement = createAdditionJudgement(request);
+  if (judgement.outcome === "failed") {
+    return judgement;
   }
-  const added = request.recordsEditor.documentsWithAdded({
-    documents: request.documents,
-    additions: [addition.value],
-  });
-  if (added.outcome === "failed") {
-    return added;
+  switch (judgement.value.judged) {
+    case "new":
+      return { outcome: "ok", value: NOT_HELD };
+    case "refused":
+      return { outcome: "ok", value: judgement.value };
+    case "held": {
+      const { place, reading, addition } = judgement.value;
+      const held = mapReadingToLocationAt({ reading, place });
+      return held === undefined
+        ? { outcome: "ok", value: NOT_HELD }
+        : repointHeld({ ...request, held, place, addition });
+    }
   }
-  const reading = readEdited({ ...request, edited: added.value });
-  if (reading.outcome === "failed") {
-    return reading;
-  }
-  const refusals = mapRefusedToRefusalsAt({
-    refused: reading.value.refused,
-    place: request.recordsEditor.placeOfAddition({
-      documents: request.documents,
-      addition: addition.value,
-    }),
-  });
-  const [first] = refusals;
-  if (first === undefined) {
-    return NOT_HELD;
-  }
-  if (refusals.length > 1 || first.kind !== "duplicate") {
-    return { outcome: "ok", value: { judged: "refused", refusals } };
-  }
-  const held = readLocationAt({ reading: reading.value, place: first.of });
-  return held === undefined
-    ? NOT_HELD
-    : repointHeld({ ...request, held, place: first.of, entry: addition.value.entry });
 };

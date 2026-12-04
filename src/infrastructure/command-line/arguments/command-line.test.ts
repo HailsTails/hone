@@ -48,6 +48,17 @@ describe("COMMANDS", () => {
     );
   });
 
+  it("gives authorise --repoint, taking no value", () => {
+    const options = COMMANDS.authorise.options;
+
+    expect(options).toContainEqual({
+      takes: "nothing",
+      name: "--repoint",
+      summary:
+        "replace the held location with the same answers, file, outside party, case, owes and why chain, changing only --evidence and --root-evidence",
+    });
+  });
+
   it("gives project only --repo", () => {
     expect(COMMANDS.project.options).toMatchObject([{ name: "--repo", need: "required" }]);
   });
