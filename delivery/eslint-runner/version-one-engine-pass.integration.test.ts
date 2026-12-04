@@ -19,13 +19,13 @@ import type { RuleSetCatalogue } from "../../src/domain/settings/check-choices.t
 import type { ConsumerSelectionFile } from "../../src/domain/settings/selection/selection-file.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
 import { exceptionEntryParser } from "../../src/infrastructure/discipline-exceptions-folder/exception-records.ts";
+import { DEFAULT_ASSESSMENT } from "../../src/infrastructure/disciplines-file/assessment.ts";
 import {
   defaultEslintToolchainPeers,
   loadEslintToolchain,
 } from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.ts";
 import { createNamedConfigurationRunLoader } from "../../src/infrastructure/engines/protocol/checks/load-named-configuration-run.ts";
 import { runnerModuleAt } from "../../src/infrastructure/engines/protocol/runner-module/runner-module-at.ts";
-import { DEFAULT_ASSESSMENT } from "../../src/infrastructure/hone-config-file/assessment.ts";
 import {
   createCheckPieceSource,
   createSettingsSources,
