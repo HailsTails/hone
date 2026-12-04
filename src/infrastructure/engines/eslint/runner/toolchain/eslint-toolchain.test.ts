@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { PackageLocationPort } from "../../../../node/modules/package-location-port.ts";
 import { eslint9ToolchainModules } from "./eslint-9/eslint-9-engine.ts";
-import type { EslintClass } from "./eslint-instance.ts";
 import {
   createReusedRules,
   defaultEslintToolchainModules,
@@ -18,21 +17,6 @@ const DEVELOPMENT_PEERS: EslintToolchainPeers = defaultEslintToolchainPeers({
   installRoot: `${import.meta.dirname}/../../../../../..`,
   installForm: "source",
 });
-
-const ESLINT_LINES: readonly { readonly line: string; readonly modules: EslintToolchainModules }[] =
-  [
-    { line: "eslint-10", modules: DEVELOPMENT_PEERS.modules },
-    { line: "eslint-9", modules: eslint9ToolchainModules },
-  ];
-
-const ESLINT_10_CLASS: Promise<EslintClass> = DEVELOPMENT_PEERS.modules
-  .eslint()
-  .then((eslintModule) => eslintModule.ESLint);
-
-const REAL_10: EslintToolchainPeers = {
-  location: DEVELOPMENT_PEERS.location,
-  modules: DEVELOPMENT_PEERS.modules,
-};
 
 const INSTALL_ROOT = "/repo/tools/hone";
 
@@ -78,26 +62,26 @@ const PLUGIN_NOT_INSTALLED = {
 };
 
 const locatedBy = (locate: PackageLocationPort["locate"]): EslintToolchainPeers => ({
-  ...REAL_10,
+  ...DEVELOPMENT_PEERS,
   location: { installRoot: INSTALL_ROOT, installForm: "package", locate },
 });
 
 describe("loadEslintToolchain over the development install", () => {
-  it.each(ESLINT_LINES)(
-    "loads the $line toolchain and names the ESLint version it loaded",
-    async ({ modules }) => {
-      await expect(
-        loadEslintToolchain({ peers: { location: DEVELOPMENT_PEERS.location, modules } }),
-      ).resolves.toMatchObject({
-        outcome: "ok",
-        value: {
-          eslintVersion: expect.stringMatching(/^(9|10)\./),
-          createEslint: expect.any(Function),
-          typescriptParser: expect.objectContaining({ parseForESLint: expect.any(Function) }),
-        },
-      });
-    },
-  );
+  it.each([
+    { line: "eslint-10", modules: DEVELOPMENT_PEERS.modules },
+    { line: "eslint-9", modules: eslint9ToolchainModules },
+  ])("loads the $line toolchain and names the ESLint version it loaded", async ({ modules }) => {
+    await expect(
+      loadEslintToolchain({ peers: { location: DEVELOPMENT_PEERS.location, modules } }),
+    ).resolves.toMatchObject({
+      outcome: "ok",
+      value: {
+        eslintVersion: expect.stringMatching(/^(9|10)\./),
+        createEslint: expect.any(Function),
+        typescriptParser: expect.objectContaining({ parseForESLint: expect.any(Function) }),
+      },
+    });
+  });
 
   it("asks where eslint, the parser and the plugin resolve, and never typescript, which the parser bounds", async () => {
     const locate = vi.fn<PackageLocationPort["locate"]>().mockReturnValue(REPOSITORY_LOCATION);
@@ -129,8 +113,10 @@ describe("loadEslintToolchain when a peer is missing, unsupported or shadowed", 
   it.each(["8.57.1", "9.11.1", "11.0.0"])(
     "names the installed eslint %s as outside the supported range",
     async (version) => {
-      vi.spyOn(await ESLINT_10_CLASS, "version", "get").mockReturnValue(version);
-      await expect(loadEslintToolchain({ peers: REAL_10 })).resolves.toEqual({
+      vi.spyOn((await DEVELOPMENT_PEERS.modules.eslint()).ESLint, "version", "get").mockReturnValue(
+        version,
+      );
+      await expect(loadEslintToolchain({ peers: DEVELOPMENT_PEERS })).resolves.toEqual({
         outcome: "failed",
         error: {
           kind: "toolchain-unavailable",
@@ -177,7 +163,7 @@ describe("loadEslintToolchain when a peer is missing, unsupported or shadowed", 
               value: `${INSTALL_ROOT}/node_modules/eslint/lib/api.js`,
             }),
           },
-          modules: { ...REAL_10.modules, eslint },
+          modules: { ...DEVELOPMENT_PEERS.modules, eslint },
         },
       }),
     ).resolves.toEqual({
@@ -240,7 +226,10 @@ describe("loadEslintToolchain when more than one peer is unavailable", () => {
       .mockReturnValue(REPOSITORY_LOCATION);
     await expect(
       loadEslintToolchain({
-        peers: { ...locatedBy(locate), modules: { ...REAL_10.modules, typescriptEslintPlugin } },
+        peers: {
+          ...locatedBy(locate),
+          modules: { ...DEVELOPMENT_PEERS.modules, typescriptEslintPlugin },
+        },
       }),
     ).resolves.toEqual({
       outcome: "failed",

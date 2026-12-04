@@ -50,7 +50,7 @@ describe.each([
       readonly cases: readonly SourceCase[];
     }>([
       {
-        name: "a rule the piece's own plugin module authors",
+        name: "the class-authoring rule from its shared plugin module",
         clause: {
           address: {
             ruleSet: TOOL_RULE_SET,
