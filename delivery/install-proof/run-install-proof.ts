@@ -8,6 +8,7 @@ import { caretFitOf, caretRangeOf } from "../packaging/published-manifest/caret-
 import {
   type DependencyRanges,
   dependencyRangesOf,
+  mapPinsToPublishedRanges,
 } from "../packaging/published-manifest/published-manifest.ts";
 import {
   type CommandScript,
@@ -968,7 +969,7 @@ const installSettingsOf = (request: {
         value: {
           packageManager: packageManager.value,
           minimumReleaseAge: minimumReleaseAge.value,
-          dependencyRanges: dependencyRanges.value,
+          dependencyRanges: mapPinsToPublishedRanges({ pins: dependencyRanges.value }),
         },
       };
 };

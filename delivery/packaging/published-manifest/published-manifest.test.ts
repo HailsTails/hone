@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   dependencyRangesOf,
+  mapPinsToPublishedRanges,
   packageVersionOf,
   peerKindsOf,
   peerNamesOf,
@@ -26,7 +27,7 @@ const DEVELOPMENT_MANIFEST = `{
     "test": "vitest run"
   },
   "dependencies": {
-    "zod": "^4.4.3"
+    "zod": "4.4.3"
   },
   "peerDependencies": {
     "eslint": "^9.28.0 || ^10.0.0",
@@ -69,7 +70,7 @@ const published = (developmentManifest: string) =>
   });
 
 describe("publishManifestOf", () => {
-  it("names, describes, tags and credits the package for consumers, links its repository, home page and issues so npm trusted publishing can match the repository, publishes publicly so a scoped name is not restricted, names its one command, exposes only its manifest, each typed entry with its declaration under the types condition and its module as the default, and the modules a projection imports by bare path, carries the optional peers, and declares its dependencies at the ranges the development manifest declares", () => {
+  it("names, describes, tags and credits the package for consumers, links its repository, home page and issues so npm trusted publishing can match the repository, publishes publicly so a scoped name is not restricted, names its one command, exposes only its manifest, each typed entry with its declaration under the types condition and its module as the default, and the modules a projection imports by bare path, carries the optional peers, and declares each dependency as a caret range from the version the development manifest pins", () => {
     const publication = published(DEVELOPMENT_MANIFEST);
 
     expect(publication).toEqual({
@@ -133,6 +134,87 @@ describe("publishManifestOf", () => {
       "optional": true
     }
   }
+}
+`,
+    });
+  });
+
+  it("publishes the dependencies block 2.3.0 published when the development manifest pins the versions 2.3.0 locked", () => {
+    const developmentManifest = `{
+  "version": "2.3.0",
+  "keywords": ["code-quality"],
+  "author": "Example Author",
+  "license": "MIT-0",
+  "dependencies": {
+    "@eslint/plugin-kit": "0.7.3",
+    "jsonc-parser": "3.3.1",
+    "zod": "4.6.6"
+  },
+  "peerDependencies": {
+    "typescript": ">=4.8.4 <7.0.0"
+  },
+  "peerDependenciesMeta": {}
+}`;
+
+    const publication = published(developmentManifest);
+
+    expect(publication).toEqual({
+      outcome: "ok",
+      value: `{
+  "name": "provisional-core",
+  "version": "2.3.0",
+  "description": "Checks a repository against its disciplines.",
+  "keywords": [
+    "code-quality"
+  ],
+  "license": "MIT-0",
+  "author": "Example Author",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/example/provisional.git"
+  },
+  "homepage": "https://github.com/example/provisional#readme",
+  "bugs": {
+    "url": "https://github.com/example/provisional/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "bin": {
+    "provisional": "src/hone.js"
+  },
+  "exports": {
+    "./package.json": "./package.json",
+    "./audit": {
+      "types": "./api/audit.d.ts",
+      "default": "./api/audit.mjs"
+    },
+    "./rule-set": {
+      "types": "./api/rule-set.d.ts",
+      "default": "./api/rule-set.mjs"
+    },
+    "./mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.js": "./mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.js",
+    "./src/old-plugin.js": "./src/shared-plugin.js"
+  },
+  "files": [
+    "LICENSE",
+    "chunks",
+    "core",
+    "mechanisms"
+  ],
+  "engines": {
+    "node": "^22.18.0 || >=24"
+  },
+  "dependencies": {
+    "@eslint/plugin-kit": "^0.7.3",
+    "jsonc-parser": "^3.3.1",
+    "zod": "^4.6.6"
+  },
+  "peerDependencies": {
+    "typescript": ">=4.8.4 <7.0.0"
+  },
+  "peerDependenciesMeta": {}
 }
 `,
     });
@@ -279,11 +361,10 @@ describe("peerKindsOf", () => {
 });
 
 describe("dependencyRangesOf", () => {
-  it("reads each runtime dependency at the range the development manifest declares, leaving out development ones", () => {
-    expect(dependencyRangesOf({ developmentManifest: DEVELOPMENT_MANIFEST })).toEqual({
-      outcome: "ok",
-      value: { zod: "^4.4.3" },
-    });
+  it("reads each runtime dependency at the version the development manifest pins, leaving out development ones", () => {
+    const pins = dependencyRangesOf({ developmentManifest: DEVELOPMENT_MANIFEST });
+
+    expect(pins).toEqual({ outcome: "ok", value: { zod: "4.4.3" } });
   });
 
   it("names the development manifest invalid when it declares no dependencies", () => {
@@ -291,6 +372,16 @@ describe("dependencyRangesOf", () => {
       outcome: "failed",
       error: { kind: "manifest-invalid" },
     });
+  });
+});
+
+describe("mapPinsToPublishedRanges", () => {
+  it("publishes each pinned version as a caret range starting at that version", () => {
+    const pins = { "@eslint/plugin-kit": "0.7.3", zod: "4.6.6" };
+
+    const ranges = mapPinsToPublishedRanges({ pins });
+
+    expect(ranges).toEqual({ "@eslint/plugin-kit": "^0.7.3", zod: "^4.6.6" });
   });
 });
 

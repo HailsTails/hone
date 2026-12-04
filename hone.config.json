@@ -22,6 +22,7 @@
     "drawer-path#drawer-names": "walker",
     "export-from-a-test#test-file-export": "walker",
     "failure-shaped-as-success#empty-catch": "walker",
+    "floating-version#version-selector": "walker",
     "inherited-environment-in-a-subprocess#git-spawn-environment": "walker",
     "long-function#function-length": "eslint",
     "loop-keyword#loop-statement": "walker",

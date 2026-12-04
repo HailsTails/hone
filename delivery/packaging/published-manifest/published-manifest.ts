@@ -138,6 +138,11 @@ export const dependencyRangesOf = (request: {
     : { outcome: "ok", value: sections.value.dependencies };
 };
 
+export const mapPinsToPublishedRanges = (request: {
+  readonly pins: DependencyRanges;
+}): DependencyRanges =>
+  Object.fromEntries(Object.entries(request.pins).map(([name, pin]) => [name, `^${pin}`]));
+
 export const packageVersionOf = (request: {
   readonly developmentManifest: string;
 }): Result<string, ManifestFailure> => {
@@ -187,7 +192,7 @@ export const publishManifestOf = (request: {
         ]),
         files: request.files,
         engines: { node: request.nodeRange },
-        dependencies: published.value.dependencies,
+        dependencies: mapPinsToPublishedRanges({ pins: published.value.dependencies }),
         peerDependencies: published.value.peerDependencies,
         peerDependenciesMeta: published.value.peerDependenciesMeta,
       },
