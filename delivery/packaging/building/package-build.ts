@@ -2,12 +2,8 @@ import type { FileTextPort } from "../../../src/application/ports/file-system/fi
 import type { PathPort } from "../../../src/application/ports/host/path-port.ts";
 import type { Result } from "../../../src/domain/result.ts";
 import { packageFileStemOf, TOOL_IDENTITY } from "../../../src/domain/rule-set/tool-identity.ts";
-import { catalogueClausesOf } from "../../../src/infrastructure/content-files/rule-sets/installed-pieces.ts";
-import { createEngineBindingsRepository } from "../../../src/infrastructure/engines/piece-engines.ts";
 import type { EntryDisposition } from "../../install-proof/install-proof-plan.ts";
 import type { CopiedEntry, ScratchFilesPort } from "../../install-proof/install-proof-ports.ts";
-import { CHANGELOG_FILE } from "../../release/changelog.ts";
-import { cataloguePagesOf } from "../catalogue-pages/catalogue-pages.ts";
 import { lockedDependenciesOf } from "../published-manifest/pnpm-lock.ts";
 import {
   type DependencyRanges,
@@ -24,6 +20,8 @@ import {
   typedExportOf,
 } from "../type-declarations/package-declarations.ts";
 import type { Bundle, BundlerPort } from "./esbuild-bundler-port.ts";
+import { createPackageFailure, createProblemsFailure } from "./package-failure.ts";
+import type { PackageFile } from "./package-file.ts";
 import {
   bundledPackageCodeOf,
   deadLinksOf,
@@ -36,13 +34,12 @@ import {
   documentAuthorOf,
   externalPackagesOf,
   type PackagePlan,
-  type PieceText,
-  packagePlanOf,
-  piecePathsIn,
   SHIPPED_NODE_RANGE,
   SHIPPED_NODE_TARGET,
   TEST_FOLDERS,
 } from "./package-plan.ts";
+import { type PackageSource, readPackageSource } from "./read-package-source.ts";
+import { renderCataloguePages } from "./render-catalogue-pages.ts";
 
 export type PackageBuildPorts = {
   readonly path: PathPort;
@@ -61,10 +58,6 @@ type BuildContext = PackageBuildPorts & {
 
 type Built<Value> = Result<Value, string>;
 
-type OutputFile = { readonly path: string; readonly text: string };
-
-export const SOURCE_FOLDERS: readonly string[] = ["src", "rules", "methods", "docs"];
-
 const BUNDLED_SOURCE_FOLDERS: readonly string[] = ["src", "rules"];
 
 const BUNDLED_SOURCE_FILES: readonly string[] = [
@@ -73,21 +66,13 @@ const BUNDLED_SOURCE_FILES: readonly string[] = [
   "tsconfig.base.json",
 ];
 
-export const LEFT_OUT_FOLDERS: ReadonlySet<string> = new Set([...TEST_FOLDERS, "node_modules"]);
+const LEFT_OUT_FOLDERS: ReadonlySet<string> = new Set([...TEST_FOLDERS, "node_modules"]);
 
 const LEFT_OUT_FILE_SUFFIX = ".test.ts";
 
-export const ROOT_FILES: readonly string[] = [
-  "README.md",
-  "ADOPTING.md",
-  "MIGRATING.md",
-  CHANGELOG_FILE,
-  "LICENSE",
-];
-
 const MANIFEST = "package.json";
 
-const INSTALL_LOCK: readonly string[] = ["pnpm-lock.yaml"];
+const INSTALL_LOCK = "pnpm-lock.yaml";
 
 const PACKAGE_FILE_STEM = packageFileStemOf({ packageName: TOOL_IDENTITY.packageName });
 
@@ -95,52 +80,15 @@ const STAGE_PREFIX = `${PACKAGE_FILE_STEM}-package-stage-`;
 
 const STAGED_SOURCE = "source";
 
-const failedWith = (request: {
-  readonly label: string;
-  readonly detail: string;
-}): Built<never> => ({
-  outcome: "failed",
-  error: `FAIL: ${request.label}: ${request.detail}`,
-});
-
-const repositoryForm = (request: { readonly path: string }): string =>
-  request.path.replaceAll("\\", "/");
-
 const readText = (request: {
   readonly context: BuildContext;
   readonly path: string;
 }): Built<string> => {
   const read = request.context.fileText.read({ path: request.path });
   return read.outcome === "failed"
-    ? failedWith({ label: `read ${request.path}`, detail: read.error.detail })
+    ? createPackageFailure({ label: `read ${request.path}`, detail: read.error.detail })
     : read;
 };
-
-const sourceFilesUnder = (request: {
-  readonly context: BuildContext;
-  readonly folder: string;
-}): Built<readonly string[]> => {
-  const listed = request.context.scratch.listTree({
-    path: request.context.path.join({ segments: [request.context.packageRoot, request.folder] }),
-  });
-  if (listed.outcome === "failed") {
-    return failedWith({ label: `list ${request.folder}`, detail: listed.error.detail });
-  }
-  return {
-    outcome: "ok",
-    value: listed.value
-      .filter((entry) => entry.entryKind === "file")
-      .map((entry) => `${request.folder}/${repositoryForm({ path: entry.path })}`),
-  };
-};
-
-const presentRootFiles = (request: { readonly context: BuildContext }): readonly string[] =>
-  ROOT_FILES.filter(
-    (name) =>
-      request.context.fileText.exists({
-        path: request.context.path.join({ segments: [request.context.packageRoot, name] }),
-      }) === "present",
-  );
 
 const allOk = <Value>(request: {
   readonly results: readonly Built<Value>[];
@@ -157,50 +105,10 @@ const allOk = <Value>(request: {
     { outcome: "ok", value: [] },
   );
 
-const sourcePathsOf = (request: { readonly context: BuildContext }): Built<readonly string[]> => {
-  const listed = allOk({
-    results: SOURCE_FOLDERS.map((folder) => sourceFilesUnder({ context: request.context, folder })),
-  });
-  return listed.outcome === "failed"
-    ? listed
-    : { outcome: "ok", value: [...presentRootFiles(request), ...listed.value.flat()] };
-};
-
 const sourceFile = (request: { readonly context: BuildContext; readonly path: string }): string =>
   request.context.path.join({
     segments: [request.context.packageRoot, ...request.path.split("/")],
   });
-
-const pieceTextsOf = (request: {
-  readonly context: BuildContext;
-  readonly sourcePaths: readonly string[];
-}): Built<readonly PieceText[]> =>
-  allOk({
-    results: piecePathsIn({ sourcePaths: request.sourcePaths }).map((path) => {
-      const text = readText({
-        context: request.context,
-        path: sourceFile({ context: request.context, path }),
-      });
-      return text.outcome === "failed"
-        ? text
-        : { outcome: "ok", value: { path, text: text.value } };
-    }),
-  });
-
-const planOf = (request: { readonly context: BuildContext }): Built<PackagePlan> => {
-  const sourcePaths = sourcePathsOf(request);
-  if (sourcePaths.outcome === "failed") {
-    return sourcePaths;
-  }
-  const pieces = pieceTextsOf({ context: request.context, sourcePaths: sourcePaths.value });
-  if (pieces.outcome === "failed") {
-    return pieces;
-  }
-  const plan = packagePlanOf({ sourcePaths: sourcePaths.value, pieces: pieces.value });
-  return plan.outcome === "failed"
-    ? failedWith({ label: `plan ${plan.error.path}`, detail: plan.error.detail })
-    : plan;
-};
 
 const stagedDisposition = (entry: CopiedEntry): EntryDisposition => {
   if (entry.entryKind === "folder") {
@@ -221,7 +129,7 @@ const stagedTree = (request: {
     disposition: request.disposition,
   });
   return copied.outcome === "failed"
-    ? failedWith({ label: `stage ${request.from}`, detail: copied.error.detail })
+    ? createPackageFailure({ label: `stage ${request.from}`, detail: copied.error.detail })
     : copied;
 };
 
@@ -242,7 +150,7 @@ const stagedFile = (request: {
     text: text.value,
   });
   return written.outcome === "failed"
-    ? failedWith({ label: `stage ${request.name}`, detail: written.error.detail })
+    ? createPackageFailure({ label: `stage ${request.name}`, detail: written.error.detail })
     : { outcome: "ok", value: null };
 };
 
@@ -266,14 +174,6 @@ const stagedSource = (request: {
     ],
   });
 
-const failedOnProblems = (request: {
-  readonly label: string;
-  readonly problems: readonly string[];
-}): Built<null> =>
-  request.problems.length === 0
-    ? { outcome: "ok", value: null }
-    : failedWith({ label: request.label, detail: request.problems.join("; ") });
-
 type Declared = { readonly peers: readonly string[]; readonly ranges: DependencyRanges };
 
 const declaredPackagesOf = (request: Declared): readonly string[] => [
@@ -286,7 +186,7 @@ const checkedBundle = (request: {
   readonly declared: readonly string[];
   readonly bundle: Bundle;
 }): Built<Bundle> => {
-  const undeclared = failedOnProblems({
+  const undeclared = createProblemsFailure({
     label:
       "bundle: an output imports what is neither a node: builtin, a declared peer nor a declared dependency",
     problems: undeclaredImportsOf({ outputs: request.bundle.outputs, declared: request.declared }),
@@ -294,7 +194,7 @@ const checkedBundle = (request: {
   if (undeclared.outcome === "failed") {
     return undeclared;
   }
-  const carried = failedOnProblems({
+  const carried = createProblemsFailure({
     label:
       "bundle: an output carries an installed package's code, which the package imports by name instead",
     problems: bundledPackageCodeOf({ packageRoots: request.bundle.packageRoots }),
@@ -302,7 +202,7 @@ const checkedBundle = (request: {
   if (carried.outcome === "failed") {
     return carried;
   }
-  const misplaced = failedOnProblems({
+  const misplaced = createProblemsFailure({
     label: "bundle: an entry would not find the install root from its own module",
     problems: misplacedEntriesOf({
       entryPoints: request.plan.entryPoints,
@@ -327,28 +227,23 @@ const bundleOf = (request: {
     })
     .then((bundle): Built<Bundle> =>
       bundle.outcome === "failed"
-        ? failedWith({ label: "bundle", detail: bundle.error.detail })
+        ? createPackageFailure({ label: "bundle", detail: bundle.error.detail })
         : checkedBundle({ plan: request.plan, declared: request.declared, bundle: bundle.value }),
     );
 
 const lockedRangesOf = (request: {
-  readonly context: BuildContext;
+  readonly lock: PackageFile;
   readonly ranges: DependencyRanges;
 }): Built<DependencyRanges> => {
-  const lockPath = sourceFile({ context: request.context, path: INSTALL_LOCK.join("/") });
-  const lockText = readText({ context: request.context, path: lockPath });
-  if (lockText.outcome === "failed") {
-    return lockText;
-  }
   const locked = lockedDependenciesOf({
-    lockText: lockText.value,
+    lockText: request.lock.text,
     dependencies: Object.keys(request.ranges),
   });
   if (locked.outcome === "failed") {
-    return failedWith({ label: `read ${lockPath}`, detail: locked.error });
+    return createPackageFailure({ label: `read ${request.lock.path}`, detail: locked.error });
   }
-  const checked = failedOnProblems({
-    label: `the published dependency ranges do not start at the versions ${INSTALL_LOCK.join("/")} locks`,
+  const checked = createProblemsFailure({
+    label: `the published dependency ranges do not start at the versions ${INSTALL_LOCK} locks`,
     problems: unlockedRangesOf({ ranges: request.ranges, locked: locked.value }),
   });
   return checked.outcome === "failed" ? checked : { outcome: "ok", value: request.ranges };
@@ -371,7 +266,7 @@ const stagedBundleOf = async (request: {
 }): Promise<Built<Bundle>> => {
   const stage = request.context.scratch.createTemporaryDirectory({ prefix: STAGE_PREFIX });
   if (stage.outcome === "failed") {
-    return failedWith({ label: "create the bundling stage", detail: stage.error.detail });
+    return createPackageFailure({ label: "create the bundling stage", detail: stage.error.detail });
   }
   const bundled = await bundledInStage({
     ...request,
@@ -379,71 +274,33 @@ const stagedBundleOf = async (request: {
   });
   const removed = request.context.scratch.removeTree({ path: stage.value });
   return bundled.outcome === "ok" && removed.outcome === "failed"
-    ? failedWith({ label: `remove ${stage.value}`, detail: removed.error.detail })
+    ? createPackageFailure({ label: `remove ${stage.value}`, detail: removed.error.detail })
     : bundled;
 };
 
-const copiedFilesOf = (request: {
-  readonly context: BuildContext;
-  readonly plan: PackagePlan;
-}): Built<readonly OutputFile[]> =>
-  allOk({
-    results: request.plan.copied.map((path) => {
-      const text = readText({
-        context: request.context,
-        path: sourceFile({ context: request.context, path }),
-      });
-      return text.outcome === "failed"
-        ? text
-        : { outcome: "ok", value: { path, text: text.value } };
-    }),
-  });
-
-const topLevelNames = (request: { readonly files: readonly OutputFile[] }): readonly string[] =>
+const topLevelNames = (request: { readonly files: readonly PackageFile[] }): readonly string[] =>
   [...new Set(request.files.map((file) => file.path.split("/")[0]))].sort();
 
 const contentFilesOf = (request: {
   readonly context: BuildContext;
-  readonly plan: PackagePlan;
+  readonly source: PackageSource;
   readonly bundle: Bundle;
-}): Built<readonly OutputFile[]> => {
-  const copied = copiedFilesOf(request);
-  if (copied.outcome === "failed") {
-    return copied;
-  }
-  const sourceRoot = request.context.path.resolve({ path: request.context.packageRoot });
-  if (sourceRoot.outcome === "failed") {
-    return failedWith({ label: "resolve the package root", detail: sourceRoot.error.path });
-  }
-  const pages = cataloguePagesOf({
-    files: copied.value,
-    engineBindings: createEngineBindingsRepository({
-      fileText: request.context.fileText,
-      path: request.context.path,
-      ruleSetRoot: sourceRoot.value,
-      installRoot: sourceRoot.value,
-    }),
-    clauses: {
-      read: ({ names }) =>
-        catalogueClausesOf({
-          fileText: request.context.fileText,
-          path: request.context.path,
-          installRoot: sourceRoot.value,
-          names,
-        }),
-    },
-    path: request.context.path,
+}): Built<readonly PackageFile[]> => {
+  const pages = renderCataloguePages({
+    ports: request.context,
+    packageRoot: request.context.packageRoot,
+    copied: request.source.copied,
   });
   if (pages.outcome === "failed") {
-    return failedWith({ label: "render the catalogue pages", detail: pages.error });
+    return pages;
   }
   return {
     outcome: "ok",
     value: [
       ...request.bundle.outputs.map(({ path, text }) => ({ path, text })),
-      ...copied.value,
+      ...request.source.copied,
       ...pages.value,
-      ...request.plan.pieces,
+      ...request.source.plan.pieces,
     ],
   };
 };
@@ -451,8 +308,8 @@ const contentFilesOf = (request: {
 const withManifest = (request: {
   readonly plan: PackagePlan;
   readonly developmentManifest: string;
-  readonly files: readonly OutputFile[];
-}): Built<readonly OutputFile[]> => {
+  readonly files: readonly PackageFile[];
+}): Built<readonly PackageFile[]> => {
   const manifest = publishManifestOf({
     developmentManifest: request.developmentManifest,
     identity: TOOL_IDENTITY,
@@ -463,22 +320,22 @@ const withManifest = (request: {
     nodeRange: SHIPPED_NODE_RANGE,
   });
   return manifest.outcome === "failed"
-    ? failedWith({ label: "publish manifest", detail: manifest.error.detail })
+    ? createPackageFailure({ label: "publish manifest", detail: manifest.error.detail })
     : { outcome: "ok", value: [{ path: MANIFEST, text: manifest.value }, ...request.files] };
 };
 
 const linkedFiles = (request: {
-  readonly files: readonly OutputFile[];
+  readonly files: readonly PackageFile[];
   readonly version: string;
-}): Built<readonly OutputFile[]> => {
-  const linked = failedOnProblems({
+}): Built<readonly PackageFile[]> => {
+  const linked = createProblemsFailure({
     label: "a shipped page links to a file the package does not ship",
     problems: deadLinksOf({ files: request.files }),
   });
   if (linked.outcome === "failed") {
     return linked;
   }
-  const versioned = failedOnProblems({
+  const versioned = createProblemsFailure({
     label: "a shipped page names a Hone version, which goes stale on the next release",
     problems: versionMentionsOf({
       files: request.files.filter((file) => documentAuthorOf(file) === "maintainer"),
@@ -491,7 +348,7 @@ const linkedFiles = (request: {
 
 const writtenFile = (request: {
   readonly context: BuildContext;
-  readonly file: OutputFile;
+  readonly file: PackageFile;
 }): Built<string> => {
   const target = request.context.path.join({
     segments: [request.context.outputRoot, ...request.file.path.split("/")],
@@ -500,24 +357,24 @@ const writtenFile = (request: {
     path: request.context.path.directoryOf({ path: target }),
   });
   if (directory.outcome === "failed") {
-    return failedWith({
+    return createPackageFailure({
       label: `create the folder of ${request.file.path}`,
       detail: directory.error.detail,
     });
   }
   const written = request.context.fileText.write({ path: target, text: request.file.text });
   return written.outcome === "failed"
-    ? failedWith({ label: `write ${request.file.path}`, detail: written.error.detail })
+    ? createPackageFailure({ label: `write ${request.file.path}`, detail: written.error.detail })
     : { outcome: "ok", value: request.file.path };
 };
 
 const writtenPackage = (request: {
   readonly context: BuildContext;
-  readonly files: readonly OutputFile[];
+  readonly files: readonly PackageFile[];
 }): Built<BuiltPackage> => {
   const cleared = request.context.scratch.removeTree({ path: request.context.outputRoot });
   if (cleared.outcome === "failed") {
-    return failedWith({
+    return createPackageFailure({
       label: `clear ${request.context.outputRoot}`,
       detail: cleared.error.detail,
     });
@@ -536,10 +393,10 @@ const writtenPackage = (request: {
 const publishedDeclarationsIn = (request: {
   readonly context: BuildContext;
   readonly developmentManifest: string;
-}): Promise<Built<readonly OutputFile[]>> => {
+}): Promise<Built<readonly PackageFile[]>> => {
   const peers = peerKindsOf({ developmentManifest: request.developmentManifest });
   return peers.outcome === "failed"
-    ? Promise.resolve(failedWith({ label: MANIFEST, detail: peers.error.detail }))
+    ? Promise.resolve(createPackageFailure({ label: MANIFEST, detail: peers.error.detail }))
     : declarationFilesOf({
         port: request.context.declarations,
         sourceRoot: request.context.packageRoot,
@@ -550,37 +407,34 @@ const publishedDeclarationsIn = (request: {
 
 const packageFilesOf = async (request: {
   readonly context: BuildContext;
-}): Promise<Built<readonly OutputFile[]>> => {
-  const plan = planOf(request);
-  if (plan.outcome === "failed") {
-    return plan;
-  }
-  const developmentManifest = readText({
-    context: request.context,
-    path: sourceFile({ context: request.context, path: MANIFEST }),
+}): Promise<Built<readonly PackageFile[]>> => {
+  const source = readPackageSource({
+    ports: request.context,
+    packageRoot: request.context.packageRoot,
   });
-  if (developmentManifest.outcome === "failed") {
-    return developmentManifest;
+  if (source.outcome === "failed") {
+    return source;
   }
-  const peers = peerNamesOf({ developmentManifest: developmentManifest.value });
+  const developmentManifest = source.value.developmentManifest;
+  const peers = peerNamesOf({ developmentManifest });
   if (peers.outcome === "failed") {
-    return failedWith({ label: MANIFEST, detail: peers.error.detail });
+    return createPackageFailure({ label: MANIFEST, detail: peers.error.detail });
   }
-  const ranges = dependencyRangesOf({ developmentManifest: developmentManifest.value });
+  const ranges = dependencyRangesOf({ developmentManifest });
   if (ranges.outcome === "failed") {
-    return failedWith({ label: MANIFEST, detail: ranges.error.detail });
+    return createPackageFailure({ label: MANIFEST, detail: ranges.error.detail });
   }
-  const locked = lockedRangesOf({ context: request.context, ranges: ranges.value });
+  const locked = lockedRangesOf({ lock: source.value.lock, ranges: ranges.value });
   if (locked.outcome === "failed") {
     return locked;
   }
-  const version = packageVersionOf({ developmentManifest: developmentManifest.value });
+  const version = packageVersionOf({ developmentManifest });
   if (version.outcome === "failed") {
-    return failedWith({ label: MANIFEST, detail: version.error.detail });
+    return createPackageFailure({ label: MANIFEST, detail: version.error.detail });
   }
   const bundle = await stagedBundleOf({
     context: request.context,
-    plan: plan.value,
+    plan: source.value.plan,
     declared: declaredPackagesOf({ peers: peers.value, ranges: locked.value }),
   });
   if (bundle.outcome === "failed") {
@@ -588,7 +442,7 @@ const packageFilesOf = async (request: {
   }
   const files = contentFilesOf({
     context: request.context,
-    plan: plan.value,
+    source: source.value,
     bundle: bundle.value,
   });
   if (files.outcome === "failed") {
@@ -596,14 +450,14 @@ const packageFilesOf = async (request: {
   }
   const declarations = await publishedDeclarationsIn({
     context: request.context,
-    developmentManifest: developmentManifest.value,
+    developmentManifest,
   });
   if (declarations.outcome === "failed") {
     return declarations;
   }
   const manifested = withManifest({
-    plan: plan.value,
-    developmentManifest: developmentManifest.value,
+    plan: source.value.plan,
+    developmentManifest,
     files: [...files.value, ...declarations.value],
   });
   return manifested.outcome === "failed"
