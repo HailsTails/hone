@@ -280,7 +280,7 @@ describe("conformedCases", () => {
         plugin: PLUGIN,
       },
     });
-    const cases = conformedCases({
+    const verdicts = conformedCases({
       clause,
       cases: [CLASS_CASE],
       path: POSIX_PATH,
@@ -288,7 +288,7 @@ describe("conformedCases", () => {
       loadedPlugin,
     });
 
-    await expect(cases).resolves.toEqual(CLASS_VERDICTS);
+    await expect(verdicts).resolves.toEqual(CLASS_VERDICTS);
     expect(lintSourceCases.mock.calls).toEqual([
       [
         {
@@ -308,7 +308,7 @@ describe("conformedCases", () => {
       .fn<EslintPort["lintSourceCases"]>()
       .mockResolvedValue(CLASS_VERDICTS);
     const loadedPlugin = vi.fn<LoadConfiguredPlugin>().mockResolvedValue(LOADED);
-    const cases = conformedCases({
+    const verdicts = conformedCases({
       clause: CLASS_CLAUSE,
       cases: [CLASS_CASE],
       path: POSIX_PATH,
@@ -316,7 +316,7 @@ describe("conformedCases", () => {
       loadedPlugin,
     });
 
-    await expect(cases).resolves.toEqual(CLASS_VERDICTS);
+    await expect(verdicts).resolves.toEqual(CLASS_VERDICTS);
     expect({ loads: loadedPlugin.mock.calls, lints: lintSourceCases.mock.calls }).toEqual({
       loads: [[{ configured: CONFIGURED }]],
       lints: [
@@ -340,7 +340,7 @@ describe("conformedCases", () => {
       error: { kind: "piece-invalid", pieceRoot: PIECE_ROOT, detail: "Cannot find module" },
     };
     const lintSourceCases = vi.fn<EslintPort["lintSourceCases"]>();
-    const cases = conformedCases({
+    const verdicts = conformedCases({
       clause: CLASS_CLAUSE,
       cases: [CLASS_CASE],
       path: POSIX_PATH,
@@ -348,13 +348,13 @@ describe("conformedCases", () => {
       loadedPlugin: vi.fn<LoadConfiguredPlugin>().mockResolvedValue(failure),
     });
 
-    await expect(cases).resolves.toEqual(failure);
+    await expect(verdicts).resolves.toEqual(failure);
     expect(lintSourceCases).not.toHaveBeenCalled();
   });
 
   it("is piece-invalid, loading nothing, for settings outside the schema", async () => {
     const loadedPlugin = vi.fn<LoadConfiguredPlugin>();
-    const cases = conformedCases({
+    const verdicts = conformedCases({
       clause: { ...CLASS_CLAUSE, settings: {} },
       cases: [CLASS_CASE],
       path: POSIX_PATH,
@@ -362,7 +362,7 @@ describe("conformedCases", () => {
       loadedPlugin,
     });
 
-    await expect(cases).resolves.toMatchObject({
+    await expect(verdicts).resolves.toMatchObject({
       outcome: "failed",
       error: { kind: "piece-invalid" },
     });
@@ -370,7 +370,7 @@ describe("conformedCases", () => {
   });
 
   it("is piece-invalid when the piece root is not an absolute path", async () => {
-    const cases = conformedCases({
+    const verdicts = conformedCases({
       clause: { ...CLASS_CLAUSE, pieceRoot: "relative/CD-14" },
       cases: [CLASS_CASE],
       path: POSIX_PATH,
@@ -378,7 +378,7 @@ describe("conformedCases", () => {
       loadedPlugin: vi.fn<LoadConfiguredPlugin>().mockResolvedValue(LOADED),
     });
 
-    await expect(cases).resolves.toMatchObject({
+    await expect(verdicts).resolves.toMatchObject({
       outcome: "failed",
       error: { kind: "piece-invalid", pieceRoot: "relative/CD-14" },
     });
@@ -394,7 +394,7 @@ describe("conformedNamedCases", () => {
     const lintSourceCases = vi
       .fn<EslintPort["lintSourceCases"]>()
       .mockResolvedValue(CLASS_VERDICTS);
-    const cases = conformedNamedCases({
+    const verdicts = conformedNamedCases({
       binding: {
         address: "authored-class-or-this#class-keyword",
         ruleSet: { name: ruleSetNameOf("acme") },
@@ -417,7 +417,7 @@ describe("conformedNamedCases", () => {
       eslint: { lintSourceCases, reusedRules: { read: vi.fn<ReusedRulePort["read"]>() } },
     });
 
-    await expect(cases).resolves.toEqual(CLASS_VERDICTS);
+    await expect(verdicts).resolves.toEqual(CLASS_VERDICTS);
     expect(load).toHaveBeenCalledExactlyOnceWith({ path: CLASS_MODULE_PATH });
     expect(lintSourceCases).toHaveBeenCalledExactlyOnceWith({
       cwd: PIECE_ROOT,

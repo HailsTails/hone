@@ -426,7 +426,7 @@ describe("writeProjection", () => {
       write,
     };
 
-    const projection = writeProjection({
+    const written = writeProjection({
       fileText,
       path: posixPath,
       repoRoot,
@@ -434,7 +434,7 @@ describe("writeProjection", () => {
       text: enablingOnlyProjection,
     });
 
-    expect(projection).toEqual({
+    expect(written).toEqual({
       outcome: "ok",
       value: { path: "disciplines.eslint.mjs", effect: "written" },
     });
@@ -452,7 +452,7 @@ describe("writeProjection", () => {
       write,
     };
 
-    const projection = writeProjection({
+    const written = writeProjection({
       fileText,
       path: posixPath,
       repoRoot,
@@ -460,7 +460,7 @@ describe("writeProjection", () => {
       text: enablingOnlyProjection,
     });
 
-    expect(projection).toEqual({
+    expect(written).toEqual({
       outcome: "ok",
       value: { path: "disciplines.eslint.mjs", effect: "written" },
     });
@@ -478,7 +478,7 @@ describe("writeProjection", () => {
       write,
     };
 
-    const projection = writeProjection({
+    const written = writeProjection({
       fileText,
       path: posixPath,
       repoRoot,
@@ -486,7 +486,7 @@ describe("writeProjection", () => {
       text: enablingOnlyProjection,
     });
 
-    expect(projection).toEqual({
+    expect(written).toEqual({
       outcome: "ok",
       value: { path: "disciplines.eslint.mjs", effect: "unchanged" },
     });
@@ -503,7 +503,7 @@ describe("writeProjection", () => {
       write: vi.fn(),
     };
 
-    const projection = writeProjection({
+    const written = writeProjection({
       fileText,
       path: posixPath,
       repoRoot,
@@ -511,7 +511,7 @@ describe("writeProjection", () => {
       text: enablingOnlyProjection,
     });
 
-    expect(projection).toEqual({
+    expect(written).toEqual({
       outcome: "failed",
       error: { kind: "file-unreadable", file: "disciplines.eslint.mjs", detail: "EACCES" },
     });
@@ -527,7 +527,7 @@ describe("writeProjection", () => {
       }),
     };
 
-    const projection = writeProjection({
+    const written = writeProjection({
       fileText,
       path: posixPath,
       repoRoot,
@@ -535,7 +535,7 @@ describe("writeProjection", () => {
       text: enablingOnlyProjection,
     });
 
-    expect(projection).toEqual({
+    expect(written).toEqual({
       outcome: "failed",
       error: { kind: "tool-failed", detail: "EROFS" },
     });

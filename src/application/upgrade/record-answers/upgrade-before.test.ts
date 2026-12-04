@@ -222,29 +222,24 @@ describe("createUpgradeBefore", () => {
     const before = createUpgradeBefore(input);
     expect(read).not.toHaveBeenCalled();
 
-    const report = before.report();
-
-    await expect(report).resolves.toEqual({ outcome: "failed", error: ABSENT });
-    const findings = before.enginePass.findingsFor({ records: [] });
-
-    await expect(findings).resolves.toEqual({
-      outcome: "failed",
-      error: { kind: "version-one-run-failed", detail: "selection is absent" },
-    });
-    const projections = before.prepareProjections([]);
-
-    await expect(projections).resolves.toEqual({
-      outcome: "failed",
-      error: ABSENT,
-    });
-    const projectionImports = before.mapProjectionImports({
+    const report = await before.report();
+    const findings = await before.enginePass.findingsFor({ records: [] });
+    const projections = await before.prepareProjections([]);
+    const projectionImports = await before.mapProjectionImports({
       records: [],
       file: PROJECTION,
       text: VERSION_ONE_TEXT,
     });
 
-    await expect(projectionImports).resolves.toEqual({ outcome: "failed", error: ABSENT });
-
+    expect({ report, findings, projections, projectionImports }).toEqual({
+      report: { outcome: "failed", error: ABSENT },
+      findings: {
+        outcome: "failed",
+        error: { kind: "version-one-run-failed", detail: "selection is absent" },
+      },
+      projections: { outcome: "failed", error: ABSENT },
+      projectionImports: { outcome: "failed", error: ABSENT },
+    });
     expect(read).toHaveBeenCalledExactlyOnceWith();
     expect(input.check.git.trackedPaths).not.toHaveBeenCalled();
     expect(input.projection.inspect).not.toHaveBeenCalled();

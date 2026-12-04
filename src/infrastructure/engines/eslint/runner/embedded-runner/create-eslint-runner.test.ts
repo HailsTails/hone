@@ -1807,13 +1807,13 @@ describe("conform", () => {
       outcome: "failed",
       error: { kind: "runner-invalid-output", detail: "case class: Parsing error: '{' expected." },
     };
-    const conform = runnerOver({
+    const verdicts = runnerOver({
       eslint: eslintOver({
         lintSourceCases: vi.fn<EslintPort["lintSourceCases"]>().mockResolvedValue(failure),
       }),
     }).conform({ clause: CLASS_CLAUSE, cases: [CLASS_CASE] });
 
-    await expect(conform).resolves.toEqual(failure);
+    await expect(verdicts).resolves.toEqual(failure);
   });
 
   it("is piece-invalid without linting when the plugin module cannot be loaded", async () => {

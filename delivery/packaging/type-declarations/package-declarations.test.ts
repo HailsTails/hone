@@ -73,18 +73,18 @@ describe("typedExportOf", () => {
 
 describe("declarationReachedBy", () => {
   it("resolves a relative .js specifier to the declaration beside it, from the importing declaration's folder", () => {
-    const reachedBy = declarationReachedBy({
+    const reached = declarationReachedBy({
       from: "api/audit.d.ts",
       specifier: "../core/values/result.js",
     });
 
-    expect(reachedBy).toBe("core/values/result.d.ts");
+    expect(reached).toBe("core/values/result.d.ts");
   });
 
   it("is undefined for a package specifier", () => {
-    const reachedBy = declarationReachedBy({ from: "api/audit.d.ts", specifier: "typescript" });
+    const reached = declarationReachedBy({ from: "api/audit.d.ts", specifier: "typescript" });
 
-    expect(reachedBy).toBeUndefined();
+    expect(reached).toBeUndefined();
   });
 });
 

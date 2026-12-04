@@ -1710,11 +1710,14 @@ describe.each(LINES)("a package that spreads its own projection slice, on real $
     ]).toEqual([DONE, DONE, DONE, DONE, DONE]);
     const linted = path.join({ segments: [repo, "packages", "a", "legacy.ts"] });
     const { ESLint } = await line.eslintModule();
-    const text = new ESLint({ cwd: `${repo}/packages/a` }).lintText("export class Inherited {}\n", {
-      filePath: linted,
-    });
+    const results = new ESLint({ cwd: `${repo}/packages/a` }).lintText(
+      "export class Inherited {}\n",
+      {
+        filePath: linted,
+      },
+    );
 
-    await expect(text).resolves.toEqual([
+    await expect(results).resolves.toEqual([
       {
         filePath: linted,
         messages: [],
@@ -1743,11 +1746,14 @@ describe.each(LINES)("a package that spreads its own projection slice, on real $
     ]).toEqual([DONE, DONE, DONE, DONE, DONE]);
     const linted = path.join({ segments: [repo, "packages", "a", "fresh.ts"] });
     const { ESLint } = await line.eslintModule();
-    const text = new ESLint({ cwd: `${repo}/packages/a` }).lintText("export class Inherited {}\n", {
-      filePath: linted,
-    });
+    const results = new ESLint({ cwd: `${repo}/packages/a` }).lintText(
+      "export class Inherited {}\n",
+      {
+        filePath: linted,
+      },
+    );
 
-    await expect(text).resolves.toEqual([
+    await expect(results).resolves.toEqual([
       {
         filePath: linted,
         messages: [

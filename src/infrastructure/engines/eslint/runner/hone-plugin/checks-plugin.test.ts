@@ -147,7 +147,7 @@ describe("checksPluginOf", () => {
 
 describe("reportInSymptomWords", () => {
   it("drops the numbered lead from each text the report passes its message", () => {
-    const words = reportInSymptomWords({
+    const worded = reportInSymptomWords({
       descriptor: {
         loc: { line: 1, column: 0 },
         messageId: "restrictedSyntax",
@@ -159,7 +159,7 @@ describe("reportInSymptomWords", () => {
       boundary: NON_NULL_REPORTING_BOUNDARY,
     });
 
-    expect(words).toEqual({
+    expect(worded).toEqual({
       loc: { line: 1, column: 0 },
       messageId: "restrictedSyntax",
       data: {
@@ -170,12 +170,12 @@ describe("reportInSymptomWords", () => {
   });
 
   it("passes a report that carries no data on unchanged", () => {
-    const words = reportInSymptomWords({
+    const worded = reportInSymptomWords({
       descriptor: { loc: { line: 1, column: 0 }, messageId: "modifiedTest" },
       boundary: SILENT_BOUNDARY,
     });
 
-    expect(words).toEqual({
+    expect(worded).toEqual({
       loc: { line: 1, column: 0 },
       messageId: "modifiedTest",
     });
