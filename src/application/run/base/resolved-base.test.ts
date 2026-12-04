@@ -21,7 +21,7 @@ describe("createResolvedBase", () => {
       readCommit: readCommit.mock.calls,
       readMergeBase: readMergeBase.mock.calls,
     }).toEqual({
-      resolved: { measured: "no", base: { state: "not-given" } },
+      resolved: { outcome: "ok", value: { measured: "no", base: { state: "not-given" } } },
       readCommit: [],
       readMergeBase: [],
     });
@@ -49,10 +49,13 @@ describe("createResolvedBase", () => {
       readMergeBase: readMergeBase.mock.calls,
     }).toEqual({
       resolved: {
-        measured: "yes",
-        changesSince: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
-        recordsAt: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
-        provenance: "in-history",
+        outcome: "ok",
+        value: {
+          measured: "yes",
+          changesSince: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
+          recordsAt: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
+          provenance: "in-history",
+        },
       },
       readCommit: [[{ repoRoot: "/work/shop", revision: "origin/main" }]],
       readMergeBase: [
@@ -78,10 +81,13 @@ describe("createResolvedBase", () => {
     });
 
     expect(resolved).toEqual({
-      measured: "yes",
-      changesSince: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
-      recordsAt: "1234567890abcdef1234567890abcdef12345678",
-      provenance: "outside-history",
+      outcome: "ok",
+      value: {
+        measured: "yes",
+        changesSince: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
+        recordsAt: "1234567890abcdef1234567890abcdef12345678",
+        provenance: "outside-history",
+      },
     });
   });
 
@@ -103,11 +109,14 @@ describe("createResolvedBase", () => {
     });
 
     expect(resolved).toEqual({
-      measured: "no",
-      base: {
-        state: "git-failed",
-        revision: "origin/gone",
-        gitMessage: "fatal: Needed a single revision",
+      outcome: "ok",
+      value: {
+        measured: "no",
+        base: {
+          state: "git-failed",
+          revision: "origin/gone",
+          gitMessage: "fatal: Needed a single revision",
+        },
       },
     });
   });
@@ -129,21 +138,22 @@ describe("createResolvedBase", () => {
     });
 
     expect(resolved).toEqual({
-      measured: "no",
-      base: { state: "git-failed", revision: "origin/main", gitMessage: "exit 1" },
+      outcome: "ok",
+      value: {
+        measured: "no",
+        base: { state: "git-failed", revision: "origin/main", gitMessage: "exit 1" },
+      },
     });
   });
-});
 
-describe("createBranchPoint", () => {
-  it("measures a target from its branch point with HEAD for both changes and records", () => {
+  it("resolves a target to its branch point with HEAD for both changes and records", () => {
     const readCommit = vi.fn<GitCommitPort["readCommit"]>().mockReturnValue({
       outcome: "ok",
       value: createCommit("1234567890abcdef1234567890abcdef12345678"),
     });
 
-    const resolved = createBranchPoint({
-      target: "refs/remotes/origin/HEAD",
+    const resolved = createResolvedBase({
+      request: { kind: "target", target: "refs/remotes/origin/HEAD" },
       git: {
         readCommit,
         readMergeBase: () => ({
@@ -167,7 +177,9 @@ describe("createBranchPoint", () => {
       readCommit: [[{ repoRoot: "/work/shop", revision: "refs/remotes/origin/HEAD" }]],
     });
   });
+});
 
+describe("createBranchPoint", () => {
   it("refuses a target git cannot read as a commit", () => {
     const resolved = createBranchPoint({
       target: "refs/remotes/origin/HEAD",

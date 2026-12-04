@@ -21,7 +21,7 @@ const stagesFailingCatalogue = (): VersionTwoStages => ({
   settings: vi.fn<VersionTwoStages["settings"]>(),
   base: vi
     .fn<VersionTwoStages["base"]>()
-    .mockReturnValue({ measured: "no", base: { state: "not-given" } }),
+    .mockReturnValue({ outcome: "ok", value: { measured: "no", base: { state: "not-given" } } }),
   reads: vi.fn<VersionTwoStages["reads"]>().mockReturnValue({
     records: vi.fn<BaseReads["records"]>(),
     renamed: vi.fn<BaseReads["renamed"]>(),

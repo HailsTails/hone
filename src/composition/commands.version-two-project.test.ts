@@ -358,7 +358,7 @@ const stagesProjecting = (request: {
     .mockReturnValue({ outcome: "ok", value: SETTINGS }),
   base: vi
     .fn<VersionTwoStages["base"]>()
-    .mockReturnValue({ measured: "no", base: { state: "not-given" } }),
+    .mockReturnValue({ outcome: "ok", value: { measured: "no", base: { state: "not-given" } } }),
   reads: vi.fn<VersionTwoStages["reads"]>().mockReturnValue({
     records: vi.fn<BaseReads["records"]>(),
     renamed: vi.fn<BaseReads["renamed"]>(),

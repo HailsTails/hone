@@ -105,7 +105,7 @@ const stagesGiving = (request: Partial<VersionTwoStages>): VersionTwoStages => (
     .mockReturnValue({ outcome: "ok", value: SETTINGS }),
   base: vi
     .fn<VersionTwoStages["base"]>()
-    .mockReturnValue({ measured: "no", base: { state: "not-given" } }),
+    .mockReturnValue({ outcome: "ok", value: { measured: "no", base: { state: "not-given" } } }),
   reads: vi.fn<VersionTwoStages["reads"]>().mockReturnValue(BASE_READS),
   records: vi.fn<VersionTwoStages["records"]>().mockReturnValue({ outcome: "ok", value: RECORDS }),
   tree: vi

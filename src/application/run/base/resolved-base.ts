@@ -63,12 +63,14 @@ export const createBranchPoint = (
 
 export const createResolvedBase = (
   request: Resolving & { readonly request: BaseRequest },
-): ResolvedBase => {
+): Result<ResolvedBase, TargetRefusal> => {
   const base = request.request;
   switch (base.kind) {
     case "none":
-      return { measured: "no", base: { state: "not-given" } };
+      return { outcome: "ok", value: { measured: "no", base: { state: "not-given" } } };
     case "commit":
-      return createCommitBase({ ...request, revision: base.revision });
+      return { outcome: "ok", value: createCommitBase({ ...request, revision: base.revision }) };
+    case "target":
+      return createBranchPoint({ ...request, target: base.target });
   }
 };

@@ -751,10 +751,13 @@ describe("createBaseStage", () => {
       readMergeBase: readMergeBase.mock.calls,
     }).toEqual({
       base: {
-        measured: "yes",
-        changesSince: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
-        recordsAt: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
-        provenance: "in-history",
+        outcome: "ok",
+        value: {
+          measured: "yes",
+          changesSince: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
+          recordsAt: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
+          provenance: "in-history",
+        },
       },
       readCommit: [[{ repoRoot: REPO, revision: "origin/main" }]],
       readMergeBase: [[{ repoRoot: REPO, commit: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e" }]],

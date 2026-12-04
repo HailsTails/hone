@@ -23,6 +23,7 @@ import type { CheckedTree, CheckedTreeReading } from "../../domain/repository/ch
 import type { RenamedPaths, RenamedSinceBase } from "../../domain/repository/renamed-path.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { ResolvedBase } from "../../domain/repository/resolved-base.ts";
+import type { TargetRefusal } from "../../domain/repository/target-refusal.ts";
 import type { TouchedSet } from "../../domain/repository/touched-set.ts";
 import type { Result } from "../../domain/result.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
@@ -64,7 +65,9 @@ export type VersionTwoStages = {
   readonly settings: (request: {
     readonly catalogue: SymptomCatalogue;
   }) => Result<NamedSettingsReading, RunLoadFailure>;
-  readonly base: (request: { readonly request: BaseRequest }) => ResolvedBase;
+  readonly base: (request: {
+    readonly request: BaseRequest;
+  }) => Result<ResolvedBase, TargetRefusal>;
   readonly reads: (request: { readonly base: ResolvedBase }) => BaseReads;
   readonly records: (request: {
     readonly catalogue: SymptomCatalogue;
@@ -155,7 +158,10 @@ export const versionTwoInputsOf = (request: {
     return settled;
   }
   const base = request.stages.base({ request: request.request });
-  const reads = request.stages.reads({ base });
+  if (base.outcome === "failed") {
+    return { outcome: "failed", error: { context: "shared", failure: base.error } };
+  }
+  const reads = request.stages.reads({ base: base.value });
   const records = request.stages.records({
     catalogue: settled.value.catalogue,
     recordsAtBase: reads.records,
@@ -175,7 +181,7 @@ export const versionTwoInputsOf = (request: {
         outcome: "ok",
         value: {
           ...settled.value,
-          base,
+          base: base.value,
           reads,
           records: records.value,
           content,

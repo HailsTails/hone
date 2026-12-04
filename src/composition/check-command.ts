@@ -243,7 +243,7 @@ const runPrePushCheck = async (
   const checked = await runGivenBaseCheck({
     ...request,
     parsed: { ...parsed, baseRevision },
-    stages: { ...createRepositoryStages(request), base: () => branchPoint.value },
+    stages: { ...createRepositoryStages(request), base: () => branchPoint },
   });
   return checked.outcome === "failed"
     ? checked
