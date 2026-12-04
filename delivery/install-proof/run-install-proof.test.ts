@@ -264,10 +264,11 @@ describe("runInstallProof, finding where pnpm put the package", () => {
     await runInstallProof(
       proofRequest({ process: proofProcess, scratch: scratchPort({ realPathOf }) }),
     );
+    const report = reportOf({ process: proofProcess });
 
     expect({
       asked: vi.mocked(realPathOf).mock.calls,
-      located: reportOf({ process: proofProcess }).writes[1],
+      located: report.writes[1],
     }).toEqual({
       asked: [[{ path: CONSUMER }], [{ path: "/scratch/audit/node_modules/@hailstails/hone" }]],
       located: [
@@ -292,8 +293,10 @@ describe("runInstallProof, finding where pnpm put the package", () => {
       }),
     );
 
+    const report = reportOf({ process: proofProcess });
+
     expect({
-      report: reportOf({ process: proofProcess }),
+      report,
       runs: vi.mocked(commands.run).mock.calls.length,
     }).toEqual({
       report: {
@@ -978,8 +981,10 @@ describe("runInstallProof", () => {
 
     await runInstallProof(proofRequest({ process: proofProcess, commands }));
 
+    const report = reportOf({ process: proofProcess });
+
     expect({
-      report: reportOf({ process: proofProcess }),
+      report,
       runs: vi.mocked(commands.run).mock.calls.length,
     }).toEqual({
       report: {
@@ -1010,8 +1015,10 @@ describe("runInstallProof", () => {
       }),
     );
 
+    const report = reportOf({ process: proofProcess });
+
     expect({
-      report: reportOf({ process: proofProcess }),
+      report,
       runs: vi.mocked(commands.run).mock.calls,
       removed: vi.mocked(scratch.removeTree).mock.calls,
     }).toEqual({
@@ -1053,8 +1060,10 @@ describe("runInstallProof", () => {
       }),
     );
 
+    const report = reportOf({ process: proofProcess });
+
     expect({
-      report: reportOf({ process: proofProcess }),
+      report,
       runs: vi.mocked(commands.run).mock.calls,
     }).toEqual({
       report: {
@@ -1137,8 +1146,10 @@ describe("runInstallProof, failing to take the given tarball", () => {
       }),
     );
 
+    const report = reportOf({ process: proofProcess });
+
     expect({
-      report: reportOf({ process: proofProcess }),
+      report,
       created: vi.mocked(scratch.createTemporaryDirectory).mock.calls,
     }).toEqual({
       report: {
@@ -1164,8 +1175,10 @@ describe("runInstallProof, failing to take the given tarball", () => {
 
     await runInstallProof(proofRequest({ process: proofProcess, commands, scratch }));
 
+    const report = reportOf({ process: proofProcess });
+
     expect({
-      report: reportOf({ process: proofProcess }),
+      report,
       runs: vi.mocked(commands.run).mock.calls,
       removed: vi.mocked(scratch.removeTree).mock.calls,
     }).toEqual({
@@ -1214,8 +1227,10 @@ describe("runInstallProof, taking its arguments", () => {
 
       await runInstallProof(proofRequest({ process: proofProcess, scratch }));
 
+      const report = reportOf({ process: proofProcess });
+
       expect({
-        report: reportOf({ process: proofProcess }),
+        report,
         created: vi.mocked(scratch.createTemporaryDirectory).mock.calls,
       }).toEqual({
         report: {
