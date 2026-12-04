@@ -22,6 +22,7 @@
     "test:managed-agent-auth": "bash delivery/managed-agent/anthropic-request.test.sh",
     "check": "pnpm run typecheck && oxfmt --check && vitest run --config vitest.config.ts",
     "self-check": "node delivery/self-check/self-check.ts check --repo .",
+    "prune-debt": "node src/hone.ts prune-debt --repo .",
     "install-proof": "node delivery/install-proof/install-proof.ts",
     "speed-baseline": "node delivery/speed-baseline/speed-baseline.ts",
     "build-package": "node delivery/packaging/building/build-package.ts",
