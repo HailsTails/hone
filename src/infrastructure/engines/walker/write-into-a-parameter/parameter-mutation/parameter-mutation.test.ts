@@ -149,7 +149,10 @@ describe("CD44 existing parameter mutation capability", () => {
       },
       { file: FILE, check: ADDRESS, anchor: { line: 1, column: 47 }, snippet: "later.y = 2; }" },
     ]);
-    expect(prepared.value.finish()).toEqual({ outcome: "ok", value: [] });
+
+    const finished = prepared.value.finish();
+
+    expect(finished).toEqual({ outcome: "ok", value: [] });
   });
 
   it("retains outer names inside an arrow and removes its inner names on leave", () => {

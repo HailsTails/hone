@@ -83,7 +83,9 @@ describe("Existing literal module-mock observations", () => {
       error: { kind: "file-unreadable", file, detail: "unexpected read" },
     });
 
-    expect(prepared.value.prepareFile({ file, readText })).toMatchObject({
+    const preparedFile = prepared.value.prepareFile({ file, readText });
+
+    expect(preparedFile).toMatchObject({
       outcome: "ok",
       value: { kind },
     });
@@ -138,7 +140,10 @@ describe("Existing literal module-mock observations", () => {
       },
     ]);
     expect(anchorAt.mock.calls).toEqual([[{ position: 0 }], [{ position: 19 }]]);
-    expect(prepared.value.finish()).toEqual({ outcome: "ok", value: [] });
+
+    const finished = prepared.value.finish();
+
+    expect(finished).toEqual({ outcome: "ok", value: [] });
   });
 
   it("retains the literal receiver match even when vi is locally shadowed", () => {
@@ -371,8 +376,11 @@ describe("the repository's declared test files", () => {
     });
     assert(prepared.outcome === "ok");
 
-    expect(
-      prepared.value.prepareFile({ file, readText: () => ({ outcome: "ok", value: "" }) }),
-    ).toMatchObject({ outcome: "ok", value: { kind } });
+    const preparedFile = prepared.value.prepareFile({
+      file,
+      readText: () => ({ outcome: "ok", value: "" }),
+    });
+
+    expect(preparedFile).toMatchObject({ outcome: "ok", value: { kind } });
   });
 });

@@ -51,12 +51,13 @@ describe("throwStatementCheck", () => {
       syntaxApi,
     });
     assert(prepared.outcome === "ok");
-    expect(
-      prepared.value.prepareFile({
-        file,
-        readText: () => ({ outcome: "ok", value: "throw new Error('missing');" }),
-      }),
-    ).toEqual({
+
+    const preparedFile = prepared.value.prepareFile({
+      file,
+      readText: () => ({ outcome: "ok", value: "throw new Error('missing');" }),
+    });
+
+    expect(preparedFile).toEqual({
       outcome: "ok",
       value: { kind: "skipped" },
     });
@@ -105,7 +106,10 @@ describe("throwStatementCheck", () => {
       });
       assert.isDefined(observations.enter);
       observations.enter({ node });
-      expect(observations.finish()).toEqual([
+
+      const finishedObservations = observations.finish();
+
+      expect(finishedObservations).toEqual([
         {
           check: BINDING.address,
           anchor: { line: 1, column: 0 },
@@ -145,9 +149,12 @@ describe("throwStatementCheck", () => {
       });
       assert(prepared.outcome === "ok");
 
-      expect(
-        prepared.value.prepareFile({ file, readText: () => ({ outcome: "ok", value: "" }) }),
-      ).toMatchObject({ outcome: "ok", value: { kind } });
+      const preparedFile = prepared.value.prepareFile({
+        file,
+        readText: () => ({ outcome: "ok", value: "" }),
+      });
+
+      expect(preparedFile).toMatchObject({ outcome: "ok", value: { kind } });
     },
   );
 });

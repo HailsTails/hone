@@ -30,7 +30,10 @@ describe("mapNodeToModuleMock", () => {
     const mock = mapNodeToModuleMock({ syntaxApi, node: statement.expression });
 
     assert.isDefined(mock);
-    expect(mock.getText(source)).toBe(mocked);
+
+    const textAgain = mock.getText(source);
+
+    expect(textAgain).toBe(mocked);
   });
 
   it.each([

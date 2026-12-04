@@ -30,7 +30,6 @@ const CLAUSE: CheckBinding = {
   edition: editionOf("1"),
   settings: { module: "cast-expressions.ts" },
 };
-const THROUGH_UNKNOWN_MESSAGE = "cast through unknown — check the value's shape at runtime instead";
 
 const statementCast = (request: {
   readonly tree: SyntaxTree;
@@ -126,7 +125,9 @@ describe("CD-2 existing cast capability", () => {
 
     enter({ node: cast });
 
-    expect(finish()).toEqual([
+    const observations = finish();
+
+    expect(observations).toEqual([
       {
         check: ADDRESS,
         anchor: { line: 3, column: 2 },
@@ -157,7 +158,9 @@ describe("CD-2 existing cast capability", () => {
     enter({ node: first });
     enter({ node: second });
 
-    expect(finish()).toEqual([
+    const observations = finish();
+
+    expect(observations).toEqual([
       {
         check: ADDRESS,
         anchor: { line: 1, column: 0 },
@@ -183,7 +186,9 @@ describe("CD-2 existing cast capability", () => {
 
     enter({ node: cast });
 
-    expect(finish()).toEqual([
+    const observations = finish();
+
+    expect(observations).toEqual([
       { check: ADDRESS, anchor: { line: 3, column: 2 }, snippet: "<Category>rawText; " },
     ]);
   });
@@ -207,7 +212,9 @@ describe("CD-2 existing cast capability", () => {
     enter({ node: statementCast({ tree, index: 3 }) });
     enter({ node: statementCast({ tree, index: 4 }) });
 
-    expect(finish()).toHaveLength(4);
+    const observations = finish();
+
+    expect(observations).toHaveLength(4);
     expect(anchorAt.mock.calls).toEqual([
       [{ position: 0 }],
       [{ position: 44 }],
@@ -232,7 +239,9 @@ describe("CD-2 existing cast capability", () => {
 
     enter({ node: statementCast({ tree, index: 0 }) });
 
-    expect(finish()).toEqual([]);
+    const observations = finish();
+
+    expect(observations).toEqual([]);
   });
 
   it.each([
@@ -259,7 +268,9 @@ describe("CD-2 existing cast capability", () => {
 
     enter({ node: statementCast({ tree, index: 0 }) });
 
-    expect(finish()).toEqual([{ check: ADDRESS, anchor: { line: 3, column: 2 }, snippet }]);
+    const observations = finish();
+
+    expect(observations).toEqual([{ check: ADDRESS, anchor: { line: 3, column: 2 }, snippet }]);
   });
 
   it("flags a double cast through unknown with its own message, and its unknown half", () => {
@@ -278,11 +289,14 @@ describe("CD-2 existing cast capability", () => {
     enter({ node: outer });
     enter({ node: outer.getChildAt(0, tree) });
 
-    expect(finish()).toEqual([
+    const observations = finish();
+
+    expect(observations).toEqual([
       {
         check: ADDRESS,
         anchor: { line: 3, column: 2 },
-        snippet: `${THROUGH_UNKNOWN_MESSAGE}: rows as unknown as ReadonlyArray<RowShape>; `,
+        snippet:
+          "cast through unknown — check the value's shape at runtime instead: rows as unknown as ReadonlyArray<RowShape>; ",
       },
       {
         check: ADDRESS,
@@ -309,7 +323,9 @@ describe("CD-2 existing cast capability", () => {
     enter({ node: anyCast });
     enter({ node: genericCast });
 
-    expect(finish()).toEqual([]);
+    const observations = finish();
+
+    expect(observations).toEqual([]);
     expect(anchorAt).not.toHaveBeenCalled();
   });
 });
@@ -331,7 +347,9 @@ describe("unlisted-cast-site edition 2", () => {
 
     enter({ node: statementCast({ tree, index: 0 }) });
 
-    expect(finish()).toEqual([
+    const observations = finish();
+
+    expect(observations).toEqual([
       {
         check: ADDRESS,
         anchor: { line: 3, column: 2 },
@@ -359,11 +377,14 @@ describe("unlisted-cast-site edition 2", () => {
     enter({ node: outer });
     enter({ node: outer.getChildAt(0, tree) });
 
-    expect(finish()).toEqual([
+    const observations = finish();
+
+    expect(observations).toEqual([
       {
         check: ADDRESS,
         anchor: { line: 3, column: 2 },
-        snippet: `${THROUGH_UNKNOWN_MESSAGE}: rows as unknown as ReadonlyArray<RowShape>; `,
+        snippet:
+          "cast through unknown — check the value's shape at runtime instead: rows as unknown as ReadonlyArray<RowShape>; ",
         specifics: { "target-type": "ReadonlyArray<RowShape>" },
       },
     ]);
@@ -387,7 +408,9 @@ describe("unlisted-cast-site edition 2", () => {
     enter({ node: outer });
     enter({ node: outer.getChildAt(0, tree) });
 
-    expect(finish()).toEqual([]);
+    const observations = finish();
+
+    expect(observations).toEqual([]);
   });
   it("reports a plain widening to unknown with the target unknown", () => {
     const source = "candidate as unknown;\n";
@@ -405,7 +428,9 @@ describe("unlisted-cast-site edition 2", () => {
 
     enter({ node: statementCast({ tree, index: 0 }) });
 
-    expect(finish()).toEqual([
+    const observations = finish();
+
+    expect(observations).toEqual([
       {
         check: ADDRESS,
         anchor: { line: 3, column: 2 },
@@ -431,7 +456,9 @@ describe("unlisted-cast-site edition 2", () => {
 
     enter({ node: statementCast({ tree, index: 0 }) });
 
-    expect(finish()).toEqual([
+    const observations = finish();
+
+    expect(observations).toEqual([
       { check: ADDRESS, anchor: { line: 3, column: 2 }, snippet: "rawText as Category; " },
       {
         check: ADDRESS,

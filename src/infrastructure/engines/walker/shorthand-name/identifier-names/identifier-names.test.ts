@@ -82,7 +82,9 @@ describe("CD-6 existing binding-name capability", () => {
       error: { kind: "file-unreadable", file, detail: "unexpected read" },
     });
 
-    expect(prepared.value.prepareFile({ file, readText })).toMatchObject({
+    const preparedFile = prepared.value.prepareFile({ file, readText });
+
+    expect(preparedFile).toMatchObject({
       outcome: "ok",
       value: { kind },
     });

@@ -87,7 +87,10 @@ describe("CD-7 existing categorical path checks", () => {
       },
     });
     expect(readText).not.toHaveBeenCalled();
-    expect(prepared.value.finish()).toEqual({ outcome: "ok", value: [] });
+
+    const finished = prepared.value.finish();
+
+    expect(finished).toEqual({ outcome: "ok", value: [] });
   });
 
   it.each(["src/account-types.ts", "src/Types.ts", "src/types.tsx"])(

@@ -124,7 +124,9 @@ describe("CD-25 existing dependency-isolation observations", () => {
     observers.enter({ node: statements.getChildAt(0, tree).getChildAt(0, tree) });
     observers.enter({ node: statements.getChildAt(1, tree).getChildAt(0, tree) });
 
-    expect(observers.finish()).toEqual([
+    const finishedObservations = observers.finish();
+
+    expect(finishedObservations).toEqual([
       {
         check: ADDRESS,
         anchor: { line: 1, column: 0 },
@@ -139,7 +141,10 @@ describe("CD-25 existing dependency-isolation observations", () => {
       },
     ]);
     expect(anchorAt.mock.calls).toEqual([[{ position: 0 }], [{ position: 16 }]]);
-    expect(prepared.value.finish()).toEqual({ outcome: "ok", value: [] });
+
+    const finished = prepared.value.finish();
+
+    expect(finished).toEqual({ outcome: "ok", value: [] });
   });
 
   it("preserves non-function arguments and any receiver's zero-argument replacement quirk", () => {
@@ -178,7 +183,9 @@ describe("CD-25 existing dependency-isolation observations", () => {
     observers.enter({ node: statements.getChildAt(0, tree).getChildAt(0, tree) });
     observers.enter({ node: statements.getChildAt(1, tree).getChildAt(0, tree) });
 
-    expect(observers.finish()).toEqual([
+    const finishedObservations = observers.finish();
+
+    expect(finishedObservations).toEqual([
       {
         check: ADDRESS,
         anchor: { line: 5, column: 2 },
@@ -235,7 +242,9 @@ describe("CD-25 existing dependency-isolation observations", () => {
     observers.enter({ node: statements.getChildAt(9, tree) });
     observers.enter({ node: statements.getChildAt(10, tree).getChildAt(0, tree) });
 
-    expect(observers.finish()).toEqual([]);
+    const finishedObservations = observers.finish();
+
+    expect(finishedObservations).toEqual([]);
     expect(anchorAt).not.toHaveBeenCalled();
   });
 });
@@ -264,8 +273,11 @@ describe("the repository's declared test files", () => {
     });
     assert(prepared.outcome === "ok");
 
-    expect(
-      prepared.value.prepareFile({ file, readText: () => ({ outcome: "ok", value: "" }) }),
-    ).toMatchObject({ outcome: "ok", value: { kind } });
+    const preparedFile = prepared.value.prepareFile({
+      file,
+      readText: () => ({ outcome: "ok", value: "" }),
+    });
+
+    expect(preparedFile).toMatchObject({ outcome: "ok", value: { kind } });
   });
 });

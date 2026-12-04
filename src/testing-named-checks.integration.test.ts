@@ -74,13 +74,18 @@ const requests: readonly CheckRequest[] = [
 
 describe("installed named check examples", () => {
   it.each(requests)("$engine $check conforms to its named examples", async (request) => {
-    expect(checkUnderTestOf(request)).toMatchObject({
+    const check = checkUnderTestOf(request);
+
+    expect(check).toMatchObject({
       outcome: "ok",
       value: {
         ...request,
         examples: expect.arrayContaining([expect.objectContaining({ source: expect.any(String) })]),
       },
     });
-    await expect(checkConformanceOf(request)).resolves.toEqual({ outcome: "ok", value: [] });
+
+    const conformance = checkConformanceOf(request);
+
+    await expect(conformance).resolves.toEqual({ outcome: "ok", value: [] });
   });
 });

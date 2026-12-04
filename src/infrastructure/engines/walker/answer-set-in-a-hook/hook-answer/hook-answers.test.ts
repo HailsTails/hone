@@ -165,8 +165,11 @@ describe("the repository's declared test files", () => {
     });
     assert(prepared.outcome === "ok");
 
-    expect(
-      prepared.value.prepareFile({ file, readText: () => ({ outcome: "ok", value: "" }) }),
-    ).toMatchObject({ outcome: "ok", value: { kind } });
+    const preparedFile = prepared.value.prepareFile({
+      file,
+      readText: () => ({ outcome: "ok", value: "" }),
+    });
+
+    expect(preparedFile).toMatchObject({ outcome: "ok", value: { kind } });
   });
 });

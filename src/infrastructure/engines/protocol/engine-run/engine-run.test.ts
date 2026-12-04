@@ -41,7 +41,10 @@ describe("createRunnerLoader", () => {
       .fn<RunnerModuleOf>()
       .mockResolvedValue({ outcome: "ok", value: { namedChecksRunner: namedRunner() } });
     const loadedNamedRunnerOf = createRunnerLoader({ runnerModuleOf });
-    await expect(loadedNamedRunnerOf(LOCATION)).resolves.toMatchObject({
+
+    const loadedRunner = loadedNamedRunnerOf(LOCATION);
+
+    await expect(loadedRunner).resolves.toMatchObject({
       outcome: "ok",
       value: { fileScope: "tracked", projectedKinds: [] },
     });
@@ -61,7 +64,10 @@ describe("createRunnerLoader", () => {
       .fn<RunnerModuleOf>()
       .mockResolvedValue({ outcome: "ok", value: exported });
     const loadedNamedRunnerOf = createRunnerLoader({ runnerModuleOf });
-    await expect(loadedNamedRunnerOf(LOCATION)).resolves.toMatchObject({
+
+    const loadedRunner = loadedNamedRunnerOf(LOCATION);
+
+    await expect(loadedRunner).resolves.toMatchObject({
       outcome: "failed",
       error: {
         kind: "runner-invalid",
@@ -77,7 +83,10 @@ describe("createRunnerLoader", () => {
       error: { kind: "module-unloadable", path: "/install/runner.ts", detail: "install missing" },
     });
     const loadedNamedRunnerOf = createRunnerLoader({ runnerModuleOf });
-    await expect(loadedNamedRunnerOf(LOCATION)).resolves.toEqual({
+
+    const loadedRunner = loadedNamedRunnerOf(LOCATION);
+
+    await expect(loadedRunner).resolves.toEqual({
       outcome: "failed",
       error: { kind: "runner-invalid", mechanism: "walker", detail: "install missing" },
     });

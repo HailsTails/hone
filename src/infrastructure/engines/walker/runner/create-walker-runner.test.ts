@@ -218,7 +218,9 @@ describe("createWalkerRunner run", () => {
       modules: modulesOf({ check: letKeywordPiece }),
     });
 
-    expect(await runner.run(RUN)).toEqual({
+    const runOutcome = await runner.run(RUN);
+
+    expect(runOutcome).toEqual({
       outcome: "ok",
       value: {
         projection: "none",
@@ -252,12 +254,12 @@ describe("createWalkerRunner run", () => {
   });
 
   it("names skipped pairs separately from completed measurements", async () => {
-    expect(
-      await runnerWith({
-        fileText: fileTextOf({ read: vi.fn() }),
-        modules: modulesOf({ check: { prepare: skippingPrepare() } }),
-      }).run(RUN),
-    ).toEqual({
+    const runOutcome = await runnerWith({
+      fileText: fileTextOf({ read: vi.fn() }),
+      modules: modulesOf({ check: { prepare: skippingPrepare() } }),
+    }).run(RUN);
+
+    expect(runOutcome).toEqual({
       outcome: "ok",
       value: {
         hits: [],
@@ -305,7 +307,9 @@ describe("createWalkerRunner run", () => {
 
     await runnerWith({ fileText: fileTextOf({ read: vi.fn() }), modules }).run(RUN);
 
-    expect(modules.load).toHaveBeenCalledExactlyOnceWith({ path: `${PIECE_ROOT}/shared.ts` });
+    expect(modules.load).toHaveBeenCalledExactlyOnceWith({
+      path: "/install/mechanisms/audit/XX-1/shared.ts",
+    });
     expect(prepare).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         bindings: [FIRST_CLAUSE, SECOND_CLAUSE],
@@ -385,12 +389,12 @@ describe("createWalkerRunner run", () => {
       error: { kind: "unreadable", path: "/repo/src/alpha.ts", detail: "denied" },
     });
 
-    expect(
-      await runnerWith({
-        fileText: fileTextOf({ read }),
-        modules: modulesOf({ check: letKeywordPiece }),
-      }).run(RUN),
-    ).toEqual({
+    const runOutcome = await runnerWith({
+      fileText: fileTextOf({ read }),
+      modules: modulesOf({ check: letKeywordPiece }),
+    }).run(RUN);
+
+    expect(runOutcome).toEqual({
       outcome: "failed",
       error: { kind: "file-unreadable", file: ALPHA, detail: "denied" },
     });
@@ -407,12 +411,12 @@ describe("createWalkerRunner run", () => {
       }),
     };
 
-    expect(
-      await runnerWith({
-        fileText: fileTextOf({ read: vi.fn() }),
-        modules: modulesOf({ check: throwingPiece }),
-      }).run(RUN),
-    ).toEqual({
+    const runOutcome = await runnerWith({
+      fileText: fileTextOf({ read: vi.fn() }),
+      modules: modulesOf({ check: throwingPiece }),
+    }).run(RUN);
+
+    expect(runOutcome).toEqual({
       outcome: "failed",
       error: { kind: "piece-invalid", pieceRoot: PIECE_ROOT, detail: "finish broke" },
     });
@@ -500,13 +504,13 @@ const BOTH_CLAUSES_ON_SKIPPED_PATHS = [
 
 describe("createWalkerRunner run, type directives a clause declares as its escapes", () => {
   it("reports each declared directive, tracked reference or not, as an inline disable of that clause in every file its piece reads", async () => {
-    expect(
-      await directiveRun({
-        bindings: [
-          escapingClause({ address: FIRST, escapingDirectives: [EXPECTATION, IGNORE, NOCHECK] }),
-        ],
-      }),
-    ).toEqual({
+    const directiveOutcome = await directiveRun({
+      bindings: [
+        escapingClause({ address: FIRST, escapingDirectives: [EXPECTATION, IGNORE, NOCHECK] }),
+      ],
+    });
+
+    expect(directiveOutcome).toEqual({
       outcome: "ok",
       value: {
         projection: "none",
@@ -536,14 +540,14 @@ describe("createWalkerRunner run, type directives a clause declares as its escap
   });
 
   it("reports only the directives each clause declares, and none for a clause that declares none", async () => {
-    expect(
-      await directiveRun({
-        bindings: [
-          escapingClause({ address: FIRST, escapingDirectives: [IGNORE] }),
-          clauseFor({ address: SECOND, module: "shared.ts" }),
-        ],
-      }),
-    ).toEqual({
+    const directiveOutcome = await directiveRun({
+      bindings: [
+        escapingClause({ address: FIRST, escapingDirectives: [IGNORE] }),
+        clauseFor({ address: SECOND, module: "shared.ts" }),
+      ],
+    });
+
+    expect(directiveOutcome).toEqual({
       outcome: "ok",
       value: {
         projection: "none",
@@ -565,14 +569,14 @@ describe("createWalkerRunner run, type directives a clause declares as its escap
 
 describe("createWalkerRunner run, type directives several bindings or conform meet", () => {
   it("reports one inline disable per declaring clause, in clause order, for a directive two bindings declare", async () => {
-    expect(
-      await directiveRun({
-        bindings: [
-          escapingClause({ address: FIRST, escapingDirectives: [EXPECTATION] }),
-          escapingClause({ address: SECOND, escapingDirectives: [EXPECTATION] }),
-        ],
-      }),
-    ).toEqual({
+    const directiveOutcome = await directiveRun({
+      bindings: [
+        escapingClause({ address: FIRST, escapingDirectives: [EXPECTATION] }),
+        escapingClause({ address: SECOND, escapingDirectives: [EXPECTATION] }),
+      ],
+    });
+
+    expect(directiveOutcome).toEqual({
       outcome: "ok",
       value: {
         projection: "none",
@@ -599,22 +603,25 @@ describe("createWalkerRunner run, type directives several bindings or conform me
       modules: modulesOf({ check: pieceReadingAlphaThenBeta() }),
     });
 
-    expect(
-      await runner.conform({
-        binding: escapingClause({ address: FIRST, escapingDirectives: [IGNORE] }),
-        cases: [
-          { name: "a directive", fileName: ALPHA, source: DIRECTIVE_SOURCE, expectedLines: [] },
-        ],
-      }),
-    ).toEqual({ outcome: "ok", value: [{ caseName: "a directive", flaggedLines: [] }] });
+    const conformance = await runner.conform({
+      binding: escapingClause({ address: FIRST, escapingDirectives: [IGNORE] }),
+      cases: [
+        { name: "a directive", fileName: ALPHA, source: DIRECTIVE_SOURCE, expectedLines: [] },
+      ],
+    });
+
+    expect(conformance).toEqual({
+      outcome: "ok",
+      value: [{ caseName: "a directive", flaggedLines: [] }],
+    });
   });
 
   it("is piece-invalid when a clause declares an escape the compiler does not honour", async () => {
-    expect(
-      await directiveRun({
-        bindings: [escapingClause({ address: FIRST, escapingDirectives: ["@ts-check"] })],
-      }),
-    ).toEqual({
+    const directiveOutcome = await directiveRun({
+      bindings: [escapingClause({ address: FIRST, escapingDirectives: ["@ts-check"] })],
+    });
+
+    expect(directiveOutcome).toEqual({
       outcome: "failed",
       error: { kind: "piece-invalid", pieceRoot: PIECE_ROOT, detail: expect.any(String) },
     });
@@ -629,15 +636,15 @@ describe("createWalkerRunner conform", () => {
       modules: modulesOf({ check: firstClauseLetKeywordPiece }),
     });
 
-    expect(
-      await runner.conform({
-        binding: FIRST_CLAUSE,
-        cases: [
-          { name: "let on line two", fileName: ALPHA, source: SOURCE, expectedLines: [1, 2] },
-          { name: "let on line one", fileName: ALPHA, source: "let b = 2;", expectedLines: [1] },
-        ],
-      }),
-    ).toEqual({
+    const conformance = await runner.conform({
+      binding: FIRST_CLAUSE,
+      cases: [
+        { name: "let on line two", fileName: ALPHA, source: SOURCE, expectedLines: [1, 2] },
+        { name: "let on line one", fileName: ALPHA, source: "let b = 2;", expectedLines: [1] },
+      ],
+    });
+
+    expect(conformance).toEqual({
       outcome: "ok",
       value: [
         { caseName: "let on line two", flaggedLines: [1, 2] },

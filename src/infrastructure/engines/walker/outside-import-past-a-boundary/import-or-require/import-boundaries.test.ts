@@ -129,7 +129,9 @@ describe("CD-19 existing third-party and redirected stdlib import observations",
     const anchorAt = createAnchorAt();
     const observers = file.value.begin({ sourceFile: tree, anchorAt });
 
-    expect(observers.finish()).toEqual([
+    const finishedObservations = observers.finish();
+
+    expect(finishedObservations).toEqual([
       bannedHit({ line: 1, specifier: "eslint" }),
       bannedHit({ line: 2, specifier: "winston" }),
       bannedHit({ line: 2, specifier: "hono" }),
@@ -212,7 +214,9 @@ describe("CD-19 existing third-party and redirected stdlib import observations",
       const anchorAt = createAnchorAt();
       const observers = file.value.begin({ sourceFile: tree, anchorAt });
 
-      expect(observers.finish()).toEqual(hits);
+      const finishedObservations = observers.finish();
+
+      expect(finishedObservations).toEqual(hits);
     },
   );
 
@@ -244,7 +248,9 @@ describe("CD-19 existing third-party and redirected stdlib import observations",
     const anchorAt = createAnchorAt();
     const observers = file.value.begin({ sourceFile: tree, anchorAt });
 
-    expect(observers.finish()).toEqual([bannedHit({ line: 1, specifier })]);
+    const finishedObservations = observers.finish();
+
+    expect(finishedObservations).toEqual([bannedHit({ line: 1, specifier })]);
   });
 
   it("returns every raw hit before earlier and later observed stdlib imports under the CD19 clause", () => {
@@ -269,14 +275,19 @@ describe("CD-19 existing third-party and redirected stdlib import observations",
     enter({ node: imported });
     enter({ node: exported });
 
-    expect(observers.finish()).toEqual([
+    const finishedObservations = observers.finish();
+
+    expect(finishedObservations).toEqual([
       bannedHit({ line: 2, specifier: "winston" }),
       confinedStdlibHit({ line: 1, column: 15, specifier: "node:fs" }),
       confinedStdlibHit({ line: 3, column: 14, specifier: "node:path" }),
     ]);
     expect(anchorAt.mock.calls).toEqual([[{ position: 15 }], [{ position: 72 }]]);
     expect(readText).not.toHaveBeenCalled();
-    expect(prepared.value.finish()).toEqual({ outcome: "ok", value: [] });
+
+    const finished = prepared.value.finish();
+
+    expect(finished).toEqual({ outcome: "ok", value: [] });
   });
 
   it("retains import-type, external import-equals, dynamic import and literal require observations in supplied order", () => {
@@ -307,7 +318,9 @@ describe("CD-19 existing third-party and redirected stdlib import observations",
     enter({ node: dynamicImport });
     enter({ node: required });
 
-    expect(observers.finish()).toEqual([
+    const finishedObservations = observers.finish();
+
+    expect(finishedObservations).toEqual([
       confinedStdlibHit({ line: 1, column: 20, specifier: "node:fs" }),
       confinedStdlibHit({ line: 2, column: 22, specifier: "node:path" }),
       confinedStdlibHit({ line: 3, column: 7, specifier: "node:url" }),
@@ -347,7 +360,9 @@ describe("CD-19 existing third-party and redirected stdlib import observations",
     enter({ node: unprefixedRequire });
     enter({ node: templateImport });
 
-    expect(observers.finish()).toEqual([
+    const finishedObservations = observers.finish();
+
+    expect(finishedObservations).toEqual([
       confinedStdlibHit({ line: 2, column: 8, specifier: "node:fs" }),
     ]);
     expect(anchorAt).toHaveBeenCalledExactlyOnceWith({ position: 32 });
@@ -398,7 +413,9 @@ describe("CD-19 confined packages come from the clause settings", () => {
 
     enter({ node: nodeImport });
 
-    expect(observers.finish()).toEqual([
+    const finishedObservations = observers.finish();
+
+    expect(finishedObservations).toEqual([
       confinedStdlibHit({ line: 3, column: 15, specifier: "node:fs" }),
     ]);
   });
@@ -417,7 +434,9 @@ describe("CD-19 confined packages come from the clause settings", () => {
     const anchorAt = createAnchorAt();
     const observers = file.value.begin({ sourceFile: tree, anchorAt });
 
-    expect(observers.finish()).toEqual([bannedHit({ line: 1, specifier: "@acme/payments" })]);
+    const finishedObservations = observers.finish();
+
+    expect(finishedObservations).toEqual([bannedHit({ line: 1, specifier: "@acme/payments" })]);
   });
 });
 
@@ -438,7 +457,9 @@ describe("CD-19 names, as data on each hit, the import that raised it", () => {
     const anchorAt = createAnchorAt();
     const observers = file.value.begin({ sourceFile: tree, anchorAt });
 
-    expect(observers.finish()).toEqual([
+    const finishedObservations = observers.finish();
+
+    expect(finishedObservations).toEqual([
       bannedHit({ line: 1, specifier: "lodash/fp" }),
       bannedHit({ line: 2, specifier: "@scope/pkg/sub" }),
     ]);
@@ -474,7 +495,9 @@ describe("CD-19 package matching", () => {
     const anchorAt = createAnchorAt();
     const observers = file.value.begin({ sourceFile: tree, anchorAt });
 
-    expect(observers.finish()).toEqual([bannedHit({ line: 1, specifier })]);
+    const finishedObservations = observers.finish();
+
+    expect(finishedObservations).toEqual([bannedHit({ line: 1, specifier })]);
   });
 
   it.each([
@@ -514,7 +537,9 @@ describe("CD-19 package matching", () => {
     const anchorAt = createAnchorAt();
     const observers = file.value.begin({ sourceFile: tree, anchorAt });
 
-    expect(observers.finish()).toEqual([]);
+    const finishedObservations = observers.finish();
+
+    expect(finishedObservations).toEqual([]);
   });
 });
 
@@ -533,7 +558,9 @@ describe("CD-19 confined package settings", () => {
     const anchorAt = createAnchorAt();
     const observers = file.value.begin({ sourceFile: tree, anchorAt });
 
-    expect(observers.finish()).toEqual([bannedHit({ line: 1, specifier: "lib(x)+" })]);
+    const finishedObservations = observers.finish();
+
+    expect(finishedObservations).toEqual([bannedHit({ line: 1, specifier: "lib(x)+" })]);
   });
 
   it.each<{ readonly name: string; readonly clause: CheckBinding }>([

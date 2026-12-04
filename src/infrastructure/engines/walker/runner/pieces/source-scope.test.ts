@@ -29,7 +29,9 @@ describe("folderScope", () => {
     { name: "root file", file: "a.ts", expected: "authored" },
     { name: "file named like a generated folder", file: "src/dist.ts", expected: "authored" },
   ])("scopes $name as $expected", ({ file, expected }) => {
-    expect(folderScope({ file })).toBe(expected);
+    const scope = folderScope({ file });
+
+    expect(scope).toBe(expected);
   });
 });
 
@@ -94,7 +96,9 @@ describe("fileRoleOf", () => {
       role: "source",
     },
   ])("names $file a $role file under $testFiles", ({ file, testFiles, role }) => {
-    expect(fileRoleOf({ file, testFiles })).toBe(role);
+    const roleAgain = fileRoleOf({ file, testFiles });
+
+    expect(roleAgain).toBe(role);
   });
 });
 
@@ -126,7 +130,9 @@ describe("mapTestFileToKind", () => {
       kind: "unit",
     },
   ])("names $file a $kind test", ({ file, testFiles, kind }) => {
-    expect(mapTestFileToKind({ file, testFiles })).toBe(kind);
+    const kindAgain = mapTestFileToKind({ file, testFiles });
+
+    expect(kindAgain).toBe(kind);
   });
 });
 
@@ -144,7 +150,9 @@ describe("testFileEligibility", () => {
     { file: "src/__tests__/order.ts", expected: "skipped" },
     { file: "node_modules/order.test.ts", expected: "skipped" },
   ])("scopes $file as $expected under the default test files", ({ file, expected }) => {
-    expect(testFileEligibility({ file, testFiles: DEFAULT_TEST_FILES })).toBe(expected);
+    const eligibility = testFileEligibility({ file, testFiles: DEFAULT_TEST_FILES });
+
+    expect(eligibility).toBe(expected);
   });
 
   it.each([
@@ -154,16 +162,16 @@ describe("testFileEligibility", () => {
     { file: "src/__tests__/order.mts", expected: "skipped" },
     { file: "src/order.test.ts", expected: "skipped" },
   ])("scopes $file as $expected under declared test files", ({ file, expected }) => {
-    expect(
-      testFileEligibility({
-        file,
-        testFiles: {
-          suffixes: ["spec"],
-          folders: ["__tests__"],
-          integrationSuffixes: ["integration"],
-        },
-      }),
-    ).toBe(expected);
+    const eligibility = testFileEligibility({
+      file,
+      testFiles: {
+        suffixes: ["spec"],
+        folders: ["__tests__"],
+        integrationSuffixes: ["integration"],
+      },
+    });
+
+    expect(eligibility).toBe(expected);
   });
 });
 
@@ -181,7 +189,12 @@ describe("TypeScript source eligibility", () => {
     { file: "dist/route.spec.ts", kind: "skipped", eligibility: "skipped" },
     { file: "src/route.js", kind: "skipped", eligibility: "skipped" },
   ])("classifies $file as $kind", ({ file, kind, eligibility }) => {
-    expect(typeScriptSourceKindOf({ file, testFiles: DEFAULT_TEST_FILES })).toBe(kind);
-    expect(typeScriptSourceEligibility({ file })).toBe(eligibility);
+    const sourceKind = typeScriptSourceKindOf({ file, testFiles: DEFAULT_TEST_FILES });
+
+    expect(sourceKind).toBe(kind);
+
+    const sourceEligibility = typeScriptSourceEligibility({ file });
+
+    expect(sourceEligibility).toBe(eligibility);
   });
 });

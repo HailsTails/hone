@@ -321,15 +321,16 @@ describe("runNamedEngines", () => {
   it("fails as an invalid runner, naming the mechanism whose runner cannot be loaded", async () => {
     const engine = engineFake();
     engine.load.mockResolvedValueOnce(RUNNER_INVALID);
-    expect(
-      await runNamedEngines(
-        enginesRequestOf({
-          selected: [selectedOn(ESLINT_BINDING)],
-          lookup: DETECTED,
-          engine: engine.port,
-        }),
-      ),
-    ).toEqual({
+
+    const engineRun = await runNamedEngines(
+      enginesRequestOf({
+        selected: [selectedOn(ESLINT_BINDING)],
+        lookup: DETECTED,
+        engine: engine.port,
+      }),
+    );
+
+    expect(engineRun).toEqual({
       outcome: "failed",
       error: {
         kind: "runner-invalid",
@@ -350,15 +351,16 @@ describe("runNamedEngines", () => {
         failure: { kind: "tool-failed", detail: "ESLint stopped" },
       },
     });
-    expect(
-      await runNamedEngines(
-        enginesRequestOf({
-          selected: [selectedOn(ESLINT_BINDING)],
-          lookup: DETECTED,
-          engine: engine.port,
-        }),
-      ),
-    ).toEqual({
+
+    const engineRun = await runNamedEngines(
+      enginesRequestOf({
+        selected: [selectedOn(ESLINT_BINDING)],
+        lookup: DETECTED,
+        engine: engine.port,
+      }),
+    );
+
+    expect(engineRun).toEqual({
       outcome: "failed",
       error: {
         kind: "runner-failed",
@@ -390,15 +392,16 @@ describe("projectNamedEngines", () => {
     const engine = engineFake();
     engine.load.mockResolvedValueOnce({ outcome: "ok", value: engine.loaded });
     engine.projectChecks.mockResolvedValueOnce({ outcome: "ok", value: [WRITTEN_PROJECTION] });
-    expect(
-      await projectNamedEngines(
-        enginesRequestOf({
-          selected: [selectedOn(ESLINT_BINDING)],
-          lookup: DETECTED,
-          engine: engine.port,
-        }),
-      ),
-    ).toEqual({
+
+    const projection = await projectNamedEngines(
+      enginesRequestOf({
+        selected: [selectedOn(ESLINT_BINDING)],
+        lookup: DETECTED,
+        engine: engine.port,
+      }),
+    );
+
+    expect(projection).toEqual({
       outcome: "ok",
       value: [WRITTEN_PROJECTION],
     });
@@ -408,15 +411,16 @@ describe("projectNamedEngines", () => {
     const engine = engineFake();
     engine.load.mockResolvedValueOnce({ outcome: "ok", value: engine.loaded });
     engine.projectChecks.mockResolvedValueOnce({ outcome: "ok", value: [] });
-    expect(
-      await projectNamedEngines(
-        enginesRequestOf({
-          selected: [selectedOn(WALKER_BINDING)],
-          lookup: DETECTED,
-          engine: engine.port,
-        }),
-      ),
-    ).toEqual({
+
+    const projection = await projectNamedEngines(
+      enginesRequestOf({
+        selected: [selectedOn(WALKER_BINDING)],
+        lookup: DETECTED,
+        engine: engine.port,
+      }),
+    );
+
+    expect(projection).toEqual({
       outcome: "ok",
       value: [],
     });
@@ -435,15 +439,16 @@ describe("projectNamedEngines", () => {
   it("fails as an invalid runner, naming the mechanism whose runner cannot be loaded", async () => {
     const engine = engineFake();
     engine.load.mockResolvedValueOnce(RUNNER_INVALID);
-    expect(
-      await projectNamedEngines(
-        enginesRequestOf({
-          selected: [selectedOn(ESLINT_BINDING)],
-          lookup: DETECTED,
-          engine: engine.port,
-        }),
-      ),
-    ).toEqual({
+
+    const projection = await projectNamedEngines(
+      enginesRequestOf({
+        selected: [selectedOn(ESLINT_BINDING)],
+        lookup: DETECTED,
+        engine: engine.port,
+      }),
+    );
+
+    expect(projection).toEqual({
       outcome: "failed",
       error: {
         kind: "runner-invalid",
@@ -464,15 +469,16 @@ describe("projectNamedEngines", () => {
         failure: { kind: "tool-failed", detail: "disk full" },
       },
     });
-    expect(
-      await projectNamedEngines(
-        enginesRequestOf({
-          selected: [selectedOn(ESLINT_BINDING)],
-          lookup: DETECTED,
-          engine: engine.port,
-        }),
-      ),
-    ).toEqual({
+
+    const projection = await projectNamedEngines(
+      enginesRequestOf({
+        selected: [selectedOn(ESLINT_BINDING)],
+        lookup: DETECTED,
+        engine: engine.port,
+      }),
+    );
+
+    expect(projection).toEqual({
       outcome: "failed",
       error: {
         kind: "runner-failed",

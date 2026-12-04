@@ -33,7 +33,10 @@ describe("eslintRunnerModuleOver", () => {
       toolchain: Promise.resolve(UNLOADED),
       platform: PLATFORM,
     });
-    expect(namedChecksRunnerModuleSchema.safeParse(runnerModule.namedChecksRunner)).toMatchObject({
+
+    const parsed = namedChecksRunnerModuleSchema.safeParse(runnerModule.namedChecksRunner);
+
+    expect(parsed).toMatchObject({
       success: true,
       data: { fileScope: "typescript", projectedKinds: ["config-override", "inline-disable"] },
     });

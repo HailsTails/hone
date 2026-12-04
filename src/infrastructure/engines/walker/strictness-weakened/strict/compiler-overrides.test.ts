@@ -262,7 +262,9 @@ describe("CD3 existing explicit compiler overrides", () => {
     });
     assert(prepared.outcome === "ok");
 
-    expect(prepared.value.prepareFile({ file: FILE, readText })).toEqual({
+    const preparedFile = prepared.value.prepareFile({ file: FILE, readText });
+
+    expect(preparedFile).toEqual({
       outcome: "ok",
       value: {
         kind: "complete",
@@ -305,7 +307,9 @@ describe("CD3 existing explicit compiler overrides", () => {
     });
     assert(prepared.outcome === "ok");
 
-    expect(prepared.value.prepareFile({ file: FILE, readText })).toEqual({
+    const preparedFile = prepared.value.prepareFile({ file: FILE, readText });
+
+    expect(preparedFile).toEqual({
       outcome: "ok",
       value: {
         kind: "complete",
@@ -365,7 +369,9 @@ describe("CD3 existing explicit compiler overrides", () => {
     });
     assert(prepared.outcome === "ok");
 
-    expect(prepared.value.prepareFile({ file: FILE, readText })).toEqual({
+    const preparedFile = prepared.value.prepareFile({ file: FILE, readText });
+
+    expect(preparedFile).toEqual({
       outcome: "ok",
       value: { kind: "complete", hits: [] },
     });
@@ -393,7 +399,9 @@ describe("CD3 existing explicit compiler overrides", () => {
     });
     assert(prepared.outcome === "ok");
 
-    expect(prepared.value.prepareFile({ file: FILE, readText })).toEqual(failure);
+    const preparedFile = prepared.value.prepareFile({ file: FILE, readText });
+
+    expect(preparedFile).toEqual(failure);
     expect(readText).toHaveBeenCalledExactlyOnceWith();
     expect(parse).not.toHaveBeenCalled();
   });
@@ -416,7 +424,9 @@ describe("CD3 existing explicit compiler overrides", () => {
     });
     assert(prepared.outcome === "ok");
 
-    expect(prepared.value.prepareFile({ file: FILE, readText })).toEqual({
+    const preparedFile = prepared.value.prepareFile({ file: FILE, readText });
+
+    expect(preparedFile).toEqual({
       outcome: "failed",
       error: {
         kind: "file-unparseable",
@@ -451,7 +461,9 @@ describe("CD3 existing explicit compiler overrides", () => {
     });
     assert(prepared.outcome === "ok");
 
-    expect(prepared.value.prepareFile({ file: FILE, readText })).toEqual({
+    const preparedFile = prepared.value.prepareFile({ file: FILE, readText });
+
+    expect(preparedFile).toEqual({
       outcome: "failed",
       error: { kind: "file-unparseable", file: FILE, detail: expect.stringMatching(/\S/) },
     });
@@ -481,7 +493,9 @@ describe("CD3 existing explicit compiler overrides", () => {
     });
     assert(prepared.outcome === "ok");
 
-    expect(prepared.value.prepareFile({ file, readText })).toEqual({
+    const preparedFile = prepared.value.prepareFile({ file, readText });
+
+    expect(preparedFile).toEqual({
       outcome: "ok",
       value: { kind: "complete", hits: [] },
     });
@@ -509,7 +523,9 @@ describe("CD3 existing explicit compiler overrides", () => {
     });
     assert(prepared.outcome === "ok");
 
-    expect(prepared.value.prepareFile({ file, readText })).toEqual({
+    const preparedFile = prepared.value.prepareFile({ file, readText });
+
+    expect(preparedFile).toEqual({
       outcome: "ok",
       value: { kind: "skipped" },
     });
@@ -604,7 +620,9 @@ describe("CD3 in either edition", () => {
       });
       assert(prepared.outcome === "ok");
 
-      expect(prepared.value.prepareFile(fileWith({ source: EVERY_OPTION_SOURCE }))).toEqual({
+      const preparedFile = prepared.value.prepareFile(fileWith({ source: EVERY_OPTION_SOURCE }));
+
+      expect(preparedFile).toEqual({
         outcome: "ok",
         value: {
           kind: "complete",
@@ -668,9 +686,12 @@ describe("CD3 in either edition", () => {
       });
       assert(prepared.outcome === "ok");
 
-      expect(
-        prepared.value.prepareFile({ file, readText: () => ({ outcome: "ok", value: "{}" }) }),
-      ).toEqual({ outcome: "ok", value: { kind: "skipped" } });
+      const preparedFile = prepared.value.prepareFile({
+        file,
+        readText: () => ({ outcome: "ok", value: "{}" }),
+      });
+
+      expect(preparedFile).toEqual({ outcome: "ok", value: { kind: "skipped" } });
       expect(resolve).not.toHaveBeenCalled();
     },
   );
@@ -695,7 +716,9 @@ describe("CD3 edition 1", () => {
     });
     assert(prepared.outcome === "ok");
 
-    expect(prepared.value.prepareFile(fileWith({ source: EXTENDING_SOURCE }))).toEqual({
+    const preparedFile = prepared.value.prepareFile(fileWith({ source: EXTENDING_SOURCE }));
+
+    expect(preparedFile).toEqual({
       outcome: "ok",
       value: { kind: "complete", hits: [] },
     });
@@ -722,7 +745,9 @@ describe("CD3 edition 2 judging the options a tsconfig.json resolves to", () => 
     });
     assert(prepared.outcome === "ok");
 
-    expect(prepared.value.prepareFile(fileWith({ source: EXTENDING_SOURCE }))).toEqual({
+    const preparedFile = prepared.value.prepareFile(fileWith({ source: EXTENDING_SOURCE }));
+
+    expect(preparedFile).toEqual({
       outcome: "ok",
       value: { kind: "complete", hits: [] },
     });
@@ -772,7 +797,9 @@ describe("CD3 edition 2 judging the options a tsconfig.json resolves to", () => 
     });
     assert(prepared.outcome === "ok");
 
-    expect(prepared.value.prepareFile(fileWith({ source: EXTENDING_SOURCE }))).toEqual({
+    const preparedFile = prepared.value.prepareFile(fileWith({ source: EXTENDING_SOURCE }));
+
+    expect(preparedFile).toEqual({
       outcome: "ok",
       value: {
         kind: "complete",
@@ -809,7 +836,9 @@ describe("CD3 edition 2 judging the options a tsconfig.json resolves to", () => 
     });
     assert(prepared.outcome === "ok");
 
-    expect(prepared.value.prepareFile(fileWith({ source: EXTENDING_SOURCE }))).toEqual({
+    const preparedFile = prepared.value.prepareFile(fileWith({ source: EXTENDING_SOURCE }));
+
+    expect(preparedFile).toEqual({
       outcome: "ok",
       value: {
         kind: "complete",
@@ -845,11 +874,11 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
     });
     assert(prepared.outcome === "ok");
 
-    expect(
-      prepared.value.prepareFile(
-        fileWith({ source: '{ "compilerOptions": { "outDir": "dist" } }' }),
-      ),
-    ).toEqual({
+    const preparedFile = prepared.value.prepareFile(
+      fileWith({ source: '{ "compilerOptions": { "outDir": "dist" } }' }),
+    );
+
+    expect(preparedFile).toEqual({
       outcome: "ok",
       value: {
         kind: "complete",
@@ -882,7 +911,9 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
     });
     assert(prepared.outcome === "ok");
 
-    expect(prepared.value.prepareFile(fileWith({ source: EXTENDING_SOURCE }))).toEqual({
+    const preparedFile = prepared.value.prepareFile(fileWith({ source: EXTENDING_SOURCE }));
+
+    expect(preparedFile).toEqual({
       outcome: "ok",
       value: {
         kind: "complete",
@@ -919,13 +950,13 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
     });
     assert(prepared.outcome === "ok");
 
-    expect(
-      prepared.value.prepareFile(
-        fileWith({
-          source: '{ "extends": "./tsconfig.base.json", "compilerOptions": { "strict": false } }',
-        }),
-      ),
-    ).toEqual({
+    const preparedFile = prepared.value.prepareFile(
+      fileWith({
+        source: '{ "extends": "./tsconfig.base.json", "compilerOptions": { "strict": false } }',
+      }),
+    );
+
+    expect(preparedFile).toEqual({
       outcome: "ok",
       value: {
         kind: "complete",
@@ -963,13 +994,13 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
     });
     assert(prepared.outcome === "ok");
 
-    expect(
-      prepared.value.prepareFile(
-        fileWith({
-          source: '{ "extends": "./missing.json", "compilerOptions": { "strict": true } }',
-        }),
-      ),
-    ).toEqual({
+    const preparedFile = prepared.value.prepareFile(
+      fileWith({
+        source: '{ "extends": "./missing.json", "compilerOptions": { "strict": true } }',
+      }),
+    );
+
+    expect(preparedFile).toEqual({
       outcome: "ok",
       value: {
         kind: "complete",
@@ -1004,7 +1035,11 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
     });
     assert(prepared.outcome === "ok");
 
-    expect(prepared.value.prepareFile(fileWith({ source: '{ "compilerOptions": {} }' }))).toEqual({
+    const preparedFile = prepared.value.prepareFile(
+      fileWith({ source: '{ "compilerOptions": {} }' }),
+    );
+
+    expect(preparedFile).toEqual({
       outcome: "ok",
       value: {
         kind: "complete",
@@ -1034,11 +1069,11 @@ describe("CD3 edition 2 over a tsconfig.json that compiles no files", () => {
     });
     assert(prepared.outcome === "ok");
 
-    expect(
-      prepared.value.prepareFile(
-        fileWith({ source: '{ "files": [], "references": [{ "path": "./tsconfig.app.json" }] }' }),
-      ),
-    ).toEqual({
+    const preparedFile = prepared.value.prepareFile(
+      fileWith({ source: '{ "files": [], "references": [{ "path": "./tsconfig.app.json" }] }' }),
+    );
+
+    expect(preparedFile).toEqual({
       outcome: "ok",
       value: { kind: "complete", hits: [] },
     });
@@ -1056,11 +1091,11 @@ describe("CD3 edition 2 over a tsconfig.json that compiles no files", () => {
     });
     assert(prepared.outcome === "ok");
 
-    expect(
-      prepared.value.prepareFile(
-        fileWith({ source: '{ "files": [], "compilerOptions": { "strict": false } }' }),
-      ),
-    ).toEqual({
+    const preparedFile = prepared.value.prepareFile(
+      fileWith({ source: '{ "files": [], "compilerOptions": { "strict": false } }' }),
+    );
+
+    expect(preparedFile).toEqual({
       outcome: "ok",
       value: {
         kind: "complete",

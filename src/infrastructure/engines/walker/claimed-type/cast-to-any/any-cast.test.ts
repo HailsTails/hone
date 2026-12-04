@@ -122,7 +122,9 @@ describe("CD-1 existing any-cast capability", () => {
 
     observers.enter({ node: cast });
 
-    expect(observers.finish()).toEqual([
+    const finishedObservations = observers.finish();
+
+    expect(finishedObservations).toEqual([
       {
         check: ADDRESS,
         anchor: { line: 3, column: 2 },
@@ -131,7 +133,10 @@ describe("CD-1 existing any-cast capability", () => {
       },
     ]);
     expect(anchorAt).toHaveBeenCalledExactlyOnceWith({ position: 0 });
-    expect(prepared.value.finish()).toEqual({ outcome: "ok", value: [] });
+
+    const finished = prepared.value.finish();
+
+    expect(finished).toEqual({ outcome: "ok", value: [] });
   });
 
   it("returns every violating observation in order including an angle-bracket any assertion", () => {
@@ -172,7 +177,9 @@ describe("CD-1 existing any-cast capability", () => {
     observers.enter({ node: first });
     observers.enter({ node: second });
 
-    expect(observers.finish()).toEqual([
+    const finishedObservations = observers.finish();
+
+    expect(finishedObservations).toEqual([
       { check: ADDRESS, anchor: { line: 1, column: 0 }, snippet: "candidate as any; <any>other; " },
       { check: ADDRESS, anchor: { line: 2, column: 0 }, snippet: "<any>other; " },
     ]);
@@ -216,7 +223,9 @@ describe("CD-1 existing any-cast capability", () => {
     observers.enter({ node: unknownCast });
     observers.enter({ node: genericCast });
 
-    expect(observers.finish()).toEqual([
+    const finishedObservations = observers.finish();
+
+    expect(finishedObservations).toEqual([
       {
         check: ADDRESS,
         anchor: { line: 3, column: 2 },
@@ -267,7 +276,9 @@ describe("CD-1 existing any-cast capability", () => {
 
     observers.enter({ node: keyword });
 
-    expect(observers.finish()).toEqual([]);
+    const finishedObservations = observers.finish();
+
+    expect(finishedObservations).toEqual([]);
     expect(anchorAt).not.toHaveBeenCalled();
   });
 
@@ -308,7 +319,9 @@ describe("CD-1 existing any-cast capability", () => {
     observers.enter({ node: profileCast });
     observers.enter({ node: constCast });
 
-    expect(observers.finish()).toEqual([]);
+    const finishedObservations = observers.finish();
+
+    expect(finishedObservations).toEqual([]);
   });
 
   it.each([
@@ -366,7 +379,9 @@ describe("CD-1 existing any-cast capability", () => {
 
     observers.enter({ node: cast });
 
-    expect(observers.finish()).toEqual([
+    const finishedObservations = observers.finish();
+
+    expect(finishedObservations).toEqual([
       { check: ADDRESS, anchor: { line: 3, column: 2 }, snippet },
     ]);
   });

@@ -72,7 +72,9 @@ describe("CD43 existing authored boolean signatures", () => {
     assert(prepared.outcome === "ok");
     const readText = vi.fn<WalkerFile["readText"]>();
 
-    expect(prepared.value.prepareFile({ file, readText })).toMatchObject({
+    const preparedFile = prepared.value.prepareFile({ file, readText });
+
+    expect(preparedFile).toMatchObject({
       outcome: "ok",
       value: { kind: "syntax" },
     });
@@ -103,7 +105,9 @@ describe("CD43 existing authored boolean signatures", () => {
     assert(prepared.outcome === "ok");
     const readText = vi.fn<WalkerFile["readText"]>();
 
-    expect(prepared.value.prepareFile({ file, readText })).toEqual({
+    const preparedFile = prepared.value.prepareFile({ file, readText });
+
+    expect(preparedFile).toEqual({
       outcome: "ok",
       value: { kind: "skipped" },
     });
@@ -156,7 +160,10 @@ describe("CD43 existing authored boolean signatures", () => {
       { check: ADDRESS, anchor: { line: 1, column: 11 }, snippet: "flag: boolean): boolean {} " },
     ]);
     expect(anchorAt.mock.calls).toEqual([[{ position: 0 }], [{ position: 11 }]]);
-    expect(prepared.value.finish()).toEqual({ outcome: "ok", value: [] });
+
+    const finished = prepared.value.finish();
+
+    expect(finished).toEqual({ outcome: "ok", value: [] });
   });
 
   it("retains a boolean with both nullish members on an authored property signature", () => {

@@ -215,18 +215,18 @@ const sourcesHolding = (request: { readonly document: unknown }): SettingsSource
 
 describe("readNamedSettings and the settings document", () => {
   it("gives the check choices, binding, edition, reporting settings and ESLint projection kind from the document", () => {
-    expect(
-      readNamedSettings({
-        settingsFormat: SETTINGS_FORMAT,
-        sources: sourcesHolding({
-          document: DOCUMENT,
-        }),
-        readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
-          outcome: "ok",
-          value: { ...LOOPS_PIECE, forms: {} },
-        }),
+    const settingsRead = readNamedSettings({
+      settingsFormat: SETTINGS_FORMAT,
+      sources: sourcesHolding({
+        document: DOCUMENT,
       }),
-    ).toEqual<{ readonly outcome: "ok"; readonly value: NamedSettingsReading }>({
+      readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
+        outcome: "ok",
+        value: { ...LOOPS_PIECE, forms: {} },
+      }),
+    });
+
+    expect(settingsRead).toEqual<{ readonly outcome: "ok"; readonly value: NamedSettingsReading }>({
       outcome: "ok",
       value: {
         available: [],
@@ -305,35 +305,35 @@ describe("readNamedSettings and the settings document", () => {
   });
 
   it("notes each declared convention no check reads yet, and not the test files the walker reads", () => {
-    expect(
-      readNamedSettings({
-        settingsFormat: formatGiving({
-          outcome: "ok",
-          value: {
-            ...SETTINGS_FILE,
+    const settingsRead = readNamedSettings({
+      settingsFormat: formatGiving({
+        outcome: "ok",
+        value: {
+          ...SETTINGS_FILE,
+          conventions: {
             conventions: {
-              conventions: {
-                generated: [{ files: ["src/generated/**"], outsideParty: "@graphql-codegen/cli" }],
-                layers: [{ layer: "domain", folders: [repoPathOf("src/domain")] }],
-                testFiles: {
-                  suffixes: ["spec"],
-                  folders: ["__tests__"],
-                  integrationSuffixes: ["integration"],
-                },
+              generated: [{ files: ["src/generated/**"], outsideParty: "@graphql-codegen/cli" }],
+              layers: [{ layer: "domain", folders: [repoPathOf("src/domain")] }],
+              testFiles: {
+                suffixes: ["spec"],
+                folders: ["__tests__"],
+                integrationSuffixes: ["integration"],
               },
-              declared: ["generated", "layers", "testFiles"],
             },
+            declared: ["generated", "layers", "testFiles"],
           },
-        }),
-        sources: sourcesHolding({
-          document: DOCUMENT,
-        }),
-        readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
-          outcome: "ok",
-          value: { ...LOOPS_PIECE, forms: {} },
-        }),
+        },
       }),
-    ).toMatchObject({
+      sources: sourcesHolding({
+        document: DOCUMENT,
+      }),
+      readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
+        outcome: "ok",
+        value: { ...LOOPS_PIECE, forms: {} },
+      }),
+    });
+
+    expect(settingsRead).toMatchObject({
       outcome: "ok",
       value: {
         conventions: {
@@ -352,25 +352,25 @@ describe("readNamedSettings and the settings document", () => {
   });
 
   it("refuses a file its wire refuses, naming the file", () => {
-    expect(
-      readNamedSettings({
-        settingsFormat: formatGiving({
-          outcome: "failed",
-          error: {
-            kind: "malformed",
-            detail:
-              '✖ removed: "fileExceptionWhyChains"; every record shows its why-chain in version 2\n  → at fileExceptionWhyChains',
-          },
-        }),
-        sources: sourcesHolding({
-          document: DOCUMENT,
-        }),
-        readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
-          outcome: "ok",
-          value: { ...LOOPS_PIECE, forms: {} },
-        }),
+    const settingsRead = readNamedSettings({
+      settingsFormat: formatGiving({
+        outcome: "failed",
+        error: {
+          kind: "malformed",
+          detail:
+            '✖ removed: "fileExceptionWhyChains"; every record shows its why-chain in version 2\n  → at fileExceptionWhyChains',
+        },
       }),
-    ).toEqual({
+      sources: sourcesHolding({
+        document: DOCUMENT,
+      }),
+      readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
+        outcome: "ok",
+        value: { ...LOOPS_PIECE, forms: {} },
+      }),
+    });
+
+    expect(settingsRead).toEqual({
       outcome: "failed",
       error: {
         kind: "file-malformed",
@@ -382,54 +382,54 @@ describe("readNamedSettings and the settings document", () => {
   });
 
   it("refuses a check the catalogue does not hold, in the new words", () => {
-    expect(
-      readNamedSettings({
-        settingsFormat: formatGiving({
-          outcome: "ok",
-          value: {
-            ...SETTINGS_FILE,
-            checks: [
-              {
-                address: { ruleSet: TOOL_RULE_SET, check: "loop-keyword#nowhere" },
-                state: { state: "run", engine: "walker" },
-              },
-            ],
-            checkSettings: [],
-          },
-        }),
-        sources: sourcesHolding({
-          document: DOCUMENT,
-        }),
-        readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
-          outcome: "ok",
-          value: { ...LOOPS_PIECE, forms: {} },
-        }),
+    const settingsRead = readNamedSettings({
+      settingsFormat: formatGiving({
+        outcome: "ok",
+        value: {
+          ...SETTINGS_FILE,
+          checks: [
+            {
+              address: { ruleSet: TOOL_RULE_SET, check: "loop-keyword#nowhere" },
+              state: { state: "run", engine: "walker" },
+            },
+          ],
+          checkSettings: [],
+        },
       }),
-    ).toEqual({
+      sources: sourcesHolding({
+        document: DOCUMENT,
+      }),
+      readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
+        outcome: "ok",
+        value: { ...LOOPS_PIECE, forms: {} },
+      }),
+    });
+
+    expect(settingsRead).toEqual({
       outcome: "failed",
       error: { kind: "unknown-check", address: "loop-keyword#nowhere" },
     });
   });
 
   it("refuses an edition the piece does not declare, naming the check it was given on", () => {
-    expect(
-      readNamedSettings({
-        settingsFormat: formatGiving({
-          outcome: "ok",
-          value: {
-            ...SETTINGS_FILE,
-            checkSettings: [{ address: LOOPS_ADDRESS, values: { edition: "3" } }],
-          },
-        }),
-        sources: sourcesHolding({
-          document: DOCUMENT,
-        }),
-        readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
-          outcome: "ok",
-          value: { ...LOOPS_PIECE, forms: {} },
-        }),
+    const settingsRead = readNamedSettings({
+      settingsFormat: formatGiving({
+        outcome: "ok",
+        value: {
+          ...SETTINGS_FILE,
+          checkSettings: [{ address: LOOPS_ADDRESS, values: { edition: "3" } }],
+        },
       }),
-    ).toEqual({
+      sources: sourcesHolding({
+        document: DOCUMENT,
+      }),
+      readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
+        outcome: "ok",
+        value: { ...LOOPS_PIECE, forms: {} },
+      }),
+    });
+
+    expect(settingsRead).toEqual({
       outcome: "failed",
       error: {
         kind: "file-malformed",
@@ -440,18 +440,18 @@ describe("readNamedSettings and the settings document", () => {
   });
 
   it("passes on the failure of a piece it cannot read", () => {
-    expect(
-      readNamedSettings({
-        settingsFormat: SETTINGS_FORMAT,
-        sources: sourcesHolding({
-          document: DOCUMENT,
-        }),
-        readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
-          outcome: "failed",
-          error: { kind: "piece-missing", address: "loop-keyword#loops", mechanism: "walker" },
-        }),
+    const settingsRead = readNamedSettings({
+      settingsFormat: SETTINGS_FORMAT,
+      sources: sourcesHolding({
+        document: DOCUMENT,
       }),
-    ).toEqual({
+      readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
+        outcome: "failed",
+        error: { kind: "piece-missing", address: "loop-keyword#loops", mechanism: "walker" },
+      }),
+    });
+
+    expect(settingsRead).toEqual({
       outcome: "failed",
       error: { kind: "piece-missing", address: "loop-keyword#loops", mechanism: "walker" },
     });
@@ -514,16 +514,17 @@ describe("readNamedSettings", () => {
         checkSettings: [],
       },
     });
-    expect(
-      readNamedSettings({
-        sources,
-        settingsFormat,
-        readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
-          outcome: "ok",
-          value: { ...LOOPS_PIECE, forms: {} },
-        }),
+
+    const settingsRead = readNamedSettings({
+      sources,
+      settingsFormat,
+      readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
+        outcome: "ok",
+        value: { ...LOOPS_PIECE, forms: {} },
       }),
-    ).toMatchObject({
+    });
+
+    expect(settingsRead).toMatchObject({
       outcome: "ok",
       value: {
         selection: {
@@ -673,16 +674,17 @@ describe("readNamedSettings", () => {
         checkSettings: [],
       },
     });
-    expect(
-      readNamedSettings({
-        sources,
-        settingsFormat,
-        readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
-          outcome: "ok",
-          value: { ...LOOPS_PIECE, forms: {} },
-        }),
+
+    const settingsRead = readNamedSettings({
+      sources,
+      settingsFormat,
+      readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
+        outcome: "ok",
+        value: { ...LOOPS_PIECE, forms: {} },
       }),
-    ).toMatchObject({
+    });
+
+    expect(settingsRead).toMatchObject({
       outcome: "ok",
       value: {
         selection: {
@@ -746,16 +748,17 @@ describe("readNamedSettings", () => {
         checkSettings: [],
       },
     });
-    expect(
-      readNamedSettings({
-        sources,
-        settingsFormat,
-        readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
-          outcome: "ok",
-          value: { ...LOOPS_PIECE, forms: {} },
-        }),
+
+    const settingsRead = readNamedSettings({
+      sources,
+      settingsFormat,
+      readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
+        outcome: "ok",
+        value: { ...LOOPS_PIECE, forms: {} },
       }),
-    ).toEqual({
+    });
+
+    expect(settingsRead).toEqual({
       outcome: "failed",
       error: {
         kind: "rule-sets-share-a-check",
@@ -797,7 +800,10 @@ describe("readNamedSettings", () => {
         checkSettings: [],
       },
     });
-    expect(readNamedSettings({ sources, readPiece, settingsFormat })).toMatchObject({
+
+    const settingsRead = readNamedSettings({ sources, readPiece, settingsFormat });
+
+    expect(settingsRead).toMatchObject({
       outcome: "ok",
       value: {
         selection: {
