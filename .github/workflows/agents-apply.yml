@@ -27,6 +27,7 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+      id-token: write
     defaults:
       run:
         shell: bash
@@ -56,8 +57,15 @@ jobs:
       - name: Apply
         working-directory: .anthropic
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-        run: ant apply --yes agents environments
+          ANTHROPIC_FEDERATION_RULE_ID: fdrl_011Acyb9NaZQ1aXZMKSszWY2
+          ANTHROPIC_ORGANIZATION_ID: 6273dd14-3343-4014-bdb2-e4c1435f2215
+          ANTHROPIC_SERVICE_ACCOUNT_ID: svac_01Qwv8Z44uiXuAEuUDVY6dBY
+          ANTHROPIC_WORKSPACE_ID: wrkspc_01RrXstUv9L81ncYgjURbDnB
+        run: |
+          set -euo pipefail
+          source ../delivery/managed-agent/anthropic-request.sh
+          anthropic_exchange
+          ANTHROPIC_AUTH_TOKEN=$anthropic_token ant apply --yes agents environments
 
       - name: Mint the lock file token
         id: lock-token
