@@ -1,12 +1,12 @@
 import { RECORDS_FOLDER } from "../../../domain/records/hone-records/records-layout.ts";
 import { TOOL_IDENTITY } from "../../../domain/rule-set/tool-identity.ts";
-import { FORFEITURE_ASSESSMENTS } from "../../../domain/settings/assessment.ts";
 import { VERSION_TWO_REPORT_OUTPUTS } from "../../../domain/settings/report-output.ts";
 import { SETTINGS_FILE_NAME } from "../../../domain/settings/settings-file.ts";
 import {
   AUTHORISE_COMMAND_OPTIONS,
   COMMANDS,
   type CommandOption,
+  FORFEITURE_OPTION,
   type CommandSpec,
   HELP_FLAGS,
   type HelpTopic,
@@ -82,15 +82,6 @@ const REPORT_OUTPUT_OPTION: ValueOption = {
   need: "optional",
   occurrence: "once",
   summary: `how much of the report to print, over reportOutput in ${SETTINGS_FILE_NAME}; full when neither is set`,
-};
-
-const FORFEITURE_OPTION: ValueOption = {
-  takes: "value",
-  name: "--forfeiture",
-  value: choiceValue({ choices: FORFEITURE_ASSESSMENTS }),
-  need: "optional",
-  occurrence: "once",
-  summary: `check debt for forfeiture in this run, leave it to another, or hold debt to its count at the branch point of --target or target in ${SETTINGS_FILE_NAME}, over forfeiture in ${SETTINGS_FILE_NAME}; this-run when neither is set`,
 };
 
 const ADOPTION_BASE_REVISION_OPTION: ValueOption = {
