@@ -1,16 +1,17 @@
 import { describe, expect, it } from "vitest";
 
 import { repoPathOf } from "../../repository/repo-path-of.ts";
+import type { CheckMeasurement } from "../../runner/check-observations.ts";
 import { createFindingCounts, mapPairToKey, mapPlacesToFindingCount } from "./finding-counts.ts";
 
 describe("createFindingCounts", () => {
   it("counts the findings at each check and file", () => {
     const order = repoPathOf("src/order.ts");
-    const findings = [
+    const findings: readonly CheckMeasurement[] = [
       { check: "loop-keyword#for-of", file: order },
       { check: "loop-keyword#for-of", file: order },
       { check: "loop-keyword#while", file: order },
-    ] as const;
+    ];
 
     const counts = createFindingCounts({ findings });
 

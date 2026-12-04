@@ -438,7 +438,7 @@ it("refuses ambiguous duplicate landing counts", () => {
   expect(compared.issues).toEqual([{ kind: "base-refused" }]);
 });
 
-it("passes a head count lowered to the two findings the record answers when a deviation added at head answers the third, with the check's total of 3 held at its landing of 3", () => {
+it("passes a head count of 2 against a landing of 3 when the record answers 2 of the 3 findings, with the check's total of 3 held at its landing of 3", () => {
   const landing = { place: { file: LEDGER, index: 0 }, record: { ...DEBT, findings: 3 } };
   const head = { place: { file: LEDGER, index: 0 }, record: { ...DEBT, findings: 2 } };
 

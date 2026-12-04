@@ -19,7 +19,7 @@ import type { Result } from "../../result.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
 import { clauseIdOf } from "../../rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../rule-set/discipline-id-of.ts";
-import type { BoundCheckException } from "../../runner/check-observations.ts";
+import type { BoundCheckException, CheckMeasurement } from "../../runner/check-observations.ts";
 import type {
   AuthorisedLocation,
   Debt,
@@ -2525,7 +2525,7 @@ it("retains touched debt and totals each check across the changed files when a f
   });
 });
 
-it("holds a head debt count to what it answers when an outside-party location added at head answers one of its three findings, with the check's total held at landing", () => {
+it("holds a head debt count to what it answers when an outside-party location held only at head answers one of its three findings, with the check's total held at landing", () => {
   const debt: Debt = {
     kind: "debt",
     symptom: OUTSIDE_IMPORT,
@@ -2939,7 +2939,7 @@ describe("answerCountedFindings, a count just written", () => {
     };
     const counted: PlacedRecord = { place: { file: DEBT_FILE, index: 0 }, record: debt };
     const secondClass: CheckFinding = { ...NO_CLASS_IN_A, anchor: { line: 12, column: 1 } };
-    const pair = { check: "authored-class-or-this#class-syntax", file: FILE_A } as const;
+    const pair: CheckMeasurement = { check: "authored-class-or-this#class-syntax", file: FILE_A };
 
     const answering = answerCountedFindings({
       catalogue: MIXED_ENGINES,
@@ -3002,7 +3002,7 @@ describe("answerCountedFindings, a count just written", () => {
     };
     const counted: PlacedRecord = { place: { file: DEBT_FILE, index: 0 }, record: debt };
     const secondClass: CheckFinding = { ...NO_CLASS_IN_A, anchor: { line: 12, column: 1 } };
-    const pair = { check: "authored-class-or-this#class-syntax", file: FILE_A } as const;
+    const pair: CheckMeasurement = { check: "authored-class-or-this#class-syntax", file: FILE_A };
 
     const answering = answerCountedFindings({
       catalogue: MIXED_ENGINES,
@@ -3065,7 +3065,7 @@ describe("answerCountedFindings, a count just written", () => {
     const counted: PlacedRecord = { place: { file: DEBT_FILE, index: 0 }, record: debt };
     const landed: PlacedRecord = { ...counted, record: { ...debt, findings: 2 } };
     const secondClass: CheckFinding = { ...NO_CLASS_IN_A, anchor: { line: 12, column: 1 } };
-    const pair = { check: "authored-class-or-this#class-syntax", file: FILE_A } as const;
+    const pair: CheckMeasurement = { check: "authored-class-or-this#class-syntax", file: FILE_A };
 
     const answering = answerCountedFindings({
       catalogue: MIXED_ENGINES,
