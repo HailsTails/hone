@@ -38,16 +38,6 @@
     },
     {
       "answers": "computed-value-in-a-test#test-body",
-      "file": "src/composition/commands.split-records.test.ts",
-      "findings": 13
-    },
-    {
-      "answers": "computed-value-in-a-test#test-body",
-      "file": "src/composition/commands.version-two-needed.test.ts",
-      "findings": 5
-    },
-    {
-      "answers": "computed-value-in-a-test#test-body",
       "file": "src/infrastructure/discipline-exceptions-folder/exception-layout.test.ts",
       "findings": 13
     },
