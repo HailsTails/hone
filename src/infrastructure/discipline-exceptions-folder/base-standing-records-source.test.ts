@@ -1,7 +1,10 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type { GitPort } from "../../application/ports/git-port.ts";
-import type { ExceptionRepository } from "../../application/ports/records/exception-repository.ts";
+import type {
+  CreateExceptionBaseReader,
+  ExceptionBaseReader,
+} from "../../application/ports/records/exception-repository.ts";
 import type { RecordsSource } from "../../application/ports/records/records-source.ts";
 import type {
   Check,
@@ -15,6 +18,7 @@ import type {
 } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { RecordsDocument } from "../../domain/records/hone-records/hone-record.ts";
 import { absoluteRootOf } from "../../domain/repository/absolute-root-of.ts";
+import { createCommit } from "../../domain/repository/commit.ts";
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { ClauseAddress } from "../../domain/rule-set/clause-address-types.ts";
@@ -25,7 +29,7 @@ import { ruleSetNameOf } from "../../domain/rule-set/rule-set-name-of.ts";
 import type { ReadonlyJsonValue } from "../../domain/settings/json-values/json-value.ts";
 import { createCarriedStanding } from "../hone-records-folder/reading/carried-standing.ts";
 import {
-  baseStandingRecordsSource,
+  createBaseStandingDocuments,
   versionOneAwareRecordsSourceOf,
 } from "./base-standing-records-source.ts";
 import type { VersionOneEntries } from "./version-one-entries.ts";
@@ -184,16 +188,16 @@ const readAtBaseHolding = (request: {
   readonly entries: ReturnType<VersionOneEntries["atBase"]>;
   readonly base: ReturnType<RecordsSource["readAt"]>;
 }) =>
-  baseStandingRecordsSource({
-    source: sourceReadingBase({ base: request.base }),
+  createBaseStandingDocuments({
+    base: request.base,
     entries: entriesAtBase({ read: request.entries }),
     catalogue: SETTINGS_CATALOGUE,
-  }).readAt({ revision: "origin/main" });
+  });
 
 const readAtBaseWith = (request: { readonly entries: ReturnType<VersionOneEntries["atBase"]> }) =>
   readAtBaseHolding({ entries: request.entries, base: NO_DOCUMENTS });
 
-describe("baseStandingRecordsSource writing the records the base's version 1 entries would have become", () => {
+describe("createBaseStandingDocuments writing the records the base's version 1 entries would have become", () => {
   it("writes an authorised location as a record at the one check of its clause, carrying the entry word for word", () => {
     const read = readAtBaseWith({
       entries: { outcome: "ok", value: [{ entry: LOOPS_ENTRY, carried: LOOPS_ENTRY }] },
@@ -409,15 +413,13 @@ describe("baseStandingRecordsSource writing the records the base's version 1 ent
       symptoms: [REBINDING],
       checks: [LOOP_KEYWORD_LOOPS],
     };
-    const source = baseStandingRecordsSource({
-      source: sourceReadingBase({ base: NO_DOCUMENTS }),
+    const read = createBaseStandingDocuments({
+      base: NO_DOCUMENTS,
       entries: entriesAtBase({
         read: { outcome: "ok", value: [{ entry: LOOPS_ENTRY, carried: LOOPS_ENTRY }] },
       }),
       catalogue: symptomUnheldCatalogue,
     });
-
-    const read = source.readAt({ revision: "origin/main" });
 
     expect(read).toEqual({ outcome: "ok", value: { documents: [], unmapped: [LOOPS_ENTRY] } });
   });
@@ -480,7 +482,7 @@ describe("baseStandingRecordsSource writing the records the base's version 1 ent
   });
 });
 
-describe("baseStandingRecordsSource beside the records the base already holds", () => {
+describe("createBaseStandingDocuments beside the records the base already holds", () => {
   it("leaves a file the base already holds as a version 2 document as the base holds it", () => {
     const held: RecordsDocument = {
       file: LOOP_KEYWORD_AUTHORISED,
@@ -550,20 +552,9 @@ describe("baseStandingRecordsSource beside the records the base already holds", 
       error: { kind: "git-failed", command: "git show", detail: "bad object" },
     });
   });
-
-  it("reads the head as the source does", () => {
-    const source = sourceReadingBase({ base: NO_DOCUMENTS });
-    expect(
-      baseStandingRecordsSource({
-        source,
-        entries: entriesAtBase({ read: { outcome: "ok", value: [] } }),
-        catalogue: SETTINGS_CATALOGUE,
-      }).read,
-    ).toBe(source.read);
-  });
 });
 
-describe("baseStandingRecordsSource and what a carried record stands on", () => {
+describe("createBaseStandingDocuments and what a carried record stands on", () => {
   const stands = (request: {
     readonly entry: {
       readonly answers: string;
@@ -637,7 +628,7 @@ describe("baseStandingRecordsSource and what a carried record stands on", () => 
   });
 });
 
-describe("baseStandingRecordsSource establishing the carried debt of the base's file carve-outs", () => {
+describe("createBaseStandingDocuments establishing the carried debt of the base's file carve-outs", () => {
   const CARVE_OUT = {
     kind: "file-carve-out",
     clause: "CD-15#loops",
@@ -731,49 +722,62 @@ describe("baseStandingRecordsSource establishing the carried debt of the base's 
 });
 
 describe("versionOneAwareRecordsSourceOf", () => {
-  it("builds the source for a repository from the factory it wraps, the version 1 repository of the same root and the catalogue given", () => {
+  it("reads the base at the commit asked for, from the source it wraps, the version 1 repository of the same root and git, keeping the source's own read", () => {
     const repoRoot = absoluteRootOf("/repo");
-    const repository: Pick<ExceptionRepository, "readAt"> = {
+    const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    const baseReader: ExceptionBaseReader = {
       readAt: vi
-        .fn<ExceptionRepository["readAt"]>()
+        .fn<ExceptionBaseReader["readAt"]>()
         .mockReturnValue({ outcome: "ok", value: [LOOPS_ENTRY] }),
     };
-    const exceptionRepositoryOf = vi
-      .fn<
-        (request: { readonly repoRoot: typeof repoRoot }) => Pick<ExceptionRepository, "readAt">
-      >()
-      .mockReturnValue(repository);
+    const createExceptionBaseReader = vi
+      .fn<CreateExceptionBaseReader>()
+      .mockReturnValue(baseReader);
+    const wrapped = sourceReadingBase({ base: NO_DOCUMENTS });
+    const textInBase = vi
+      .fn<GitPort["textInBase"]>()
+      .mockReturnValue({ outcome: "ok", value: { presence: "absent-from-base" } });
     const createSource = versionOneAwareRecordsSourceOf({
-      recordsSourceOf: () => sourceReadingBase({ base: NO_DOCUMENTS }),
-      exceptionRepositoryOf,
+      recordsSourceOf: () => wrapped,
+      createExceptionBaseReader,
     });
     const source = createSource({
       fileText: { exists: vi.fn(), read: vi.fn() },
       directory: { list: vi.fn() },
-      git: {
-        textInBase: vi
-          .fn<GitPort["textInBase"]>()
-          .mockReturnValue({ outcome: "ok", value: { presence: "absent-from-base" } }),
-      },
+      git: { textInBase },
       gitTree: { pathsAt: vi.fn() },
       repoRoot,
       catalogue: SETTINGS_CATALOGUE,
     });
-    expect(source.readAt({ revision: "origin/main" })).toEqual({
-      outcome: "ok",
-      value: { documents: [LOOPS_DOCUMENT], unmapped: [] },
+
+    const read = source.readAt({ commit });
+
+    expect({
+      read,
+      head: source.read,
+      asked: {
+        baseReaderFor: createExceptionBaseReader.mock.calls,
+        source: vi.mocked(wrapped.readAt).mock.calls,
+        baseReader: vi.mocked(baseReader.readAt).mock.calls,
+        git: textInBase.mock.calls,
+      },
+    }).toEqual({
+      read: { outcome: "ok", value: { documents: [LOOPS_DOCUMENT], unmapped: [] } },
+      head: wrapped.read,
+      asked: {
+        baseReaderFor: [[{ repoRoot }]],
+        source: [[{ commit }]],
+        baseReader: [[{ commit }]],
+        git: [[{ repoRoot, commit, file: "disciplines.json" }]],
+      },
     });
-    expect(exceptionRepositoryOf).toHaveBeenCalledWith({ repoRoot });
   });
 });
 
-describe("baseStandingRecordsSource carrying the outside parties the base's version 1 settings confined", () => {
+describe("createBaseStandingDocuments carrying the outside parties the base's version 1 settings confined", () => {
   it("still writes the base's entries when its selection holds a clause the head removed", () => {
-    const source = baseStandingRecordsSource({
-      source: {
-        read: vi.fn<RecordsSource["read"]>(),
-        readAt: vi.fn<RecordsSource["readAt"]>().mockReturnValue(NO_DOCUMENTS),
-      },
+    const read = createBaseStandingDocuments({
+      base: NO_DOCUMENTS,
       entries: {
         atBase: vi.fn<VersionOneEntries["atBase"]>().mockReturnValue({
           outcome: "ok",
@@ -810,8 +814,6 @@ describe("baseStandingRecordsSource carrying the outside parties the base's vers
       },
       catalogue: SETTINGS_CATALOGUE,
     });
-
-    const read = source.readAt({ revision: "origin/main" });
 
     expect(read).toEqual({ outcome: "ok", value: { documents: [LOOPS_DOCUMENT], unmapped: [] } });
   });
@@ -889,11 +891,8 @@ describe("baseStandingRecordsSource carrying the outside parties the base's vers
       file: "src/ids.ts",
       reason: "wraps uuid",
     } as const;
-    const source = baseStandingRecordsSource({
-      source: {
-        read: vi.fn<RecordsSource["read"]>(),
-        readAt: vi.fn<RecordsSource["readAt"]>().mockReturnValue(NO_DOCUMENTS),
-      },
+    const read = createBaseStandingDocuments({
+      base: NO_DOCUMENTS,
       entries: {
         atBase: vi
           .fn<VersionOneEntries["atBase"]>()
@@ -922,13 +921,11 @@ describe("baseStandingRecordsSource carrying the outside parties the base's vers
       },
     });
 
-    const read = source.readAt({ revision: "origin/main" });
-
     expect(read).toEqual({ outcome: "ok", value: { documents: [], unmapped: [entry] } });
   });
 });
 
-describe("baseStandingRecordsSource over a catalogue that holds a team's clauses beside Hone's", () => {
+describe("createBaseStandingDocuments over a catalogue that holds a team's clauses beside Hone's", () => {
   const acme = { name: ruleSetNameOf("acme") };
 
   const directConsole: Symptom = {
@@ -984,8 +981,8 @@ describe("baseStandingRecordsSource over a catalogue that holds a team's clauses
   const locationFile = repoPathOf("hone-records/acme/authorised-locations/direct-console.json");
 
   it("holds a team's location and carve-out at the team's check, in the team's records folder, and Hone's location where it was", () => {
-    const source = baseStandingRecordsSource({
-      source: sourceReadingBase({ base: NO_DOCUMENTS }),
+    const read = createBaseStandingDocuments({
+      base: NO_DOCUMENTS,
       entries: entriesAtBase({
         read: {
           outcome: "ok",
@@ -998,8 +995,6 @@ describe("baseStandingRecordsSource over a catalogue that holds a team's clauses
       }),
       catalogue: named,
     });
-
-    const read = source.readAt({ revision: "origin/main" });
 
     expect(read).toEqual({
       outcome: "ok",
@@ -1039,8 +1034,8 @@ describe("baseStandingRecordsSource over a catalogue that holds a team's clauses
       forms: [],
       findingSpecifics: [],
     };
-    const source = baseStandingRecordsSource({
-      source: sourceReadingBase({ base: NO_DOCUMENTS }),
+    const read = createBaseStandingDocuments({
+      base: NO_DOCUMENTS,
       entries: entriesAtBase({
         read: {
           outcome: "ok",
@@ -1052,8 +1047,6 @@ describe("baseStandingRecordsSource over a catalogue that holds a team's clauses
       }),
       catalogue: { ...SETTINGS_CATALOGUE, symptoms: [directConsole], checks: [unnamed] },
     });
-
-    const read = source.readAt({ revision: "origin/main" });
 
     expect(read).toEqual({
       outcome: "ok",
@@ -1097,8 +1090,8 @@ describe("baseStandingRecordsSource over a catalogue that holds a team's clauses
       entry: { answers: "direct-console#console-calls", file: "src/a.ts", carried: location },
     },
   ])("refuses a team's carried record $name", ({ file, entry }) => {
-    const source = baseStandingRecordsSource({
-      source: sourceReadingBase({ base: NO_DOCUMENTS }),
+    const base = createBaseStandingDocuments({
+      base: NO_DOCUMENTS,
       entries: entriesAtBase({
         read: {
           outcome: "ok",
@@ -1110,7 +1103,6 @@ describe("baseStandingRecordsSource over a catalogue that holds a team's clauses
       }),
       catalogue: named,
     });
-    const base = source.readAt({ revision: "origin/main" });
     assert(base.outcome === "ok");
 
     const standing = createCarriedStanding({

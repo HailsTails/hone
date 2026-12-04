@@ -1,22 +1,17 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { GitPort } from "../../application/ports/git-port.ts";
-import type { ExceptionRepository } from "../../application/ports/records/exception-repository.ts";
-import { absoluteRootOf } from "../../domain/repository/absolute-root-of.ts";
-import { versionOneEntriesOf } from "./version-one-entries.ts";
+import { type VersionOneReads, versionOneEntriesOf } from "./version-one-entries.ts";
 
-const repositoryReading = (request: {
-  readonly read: ReturnType<ExceptionRepository["readAt"]>;
-}): Pick<ExceptionRepository, "readAt"> => ({
-  readAt: vi.fn<ExceptionRepository["readAt"]>().mockReturnValue(request.read),
-});
+const entriesReading = (request: {
+  readonly read: ReturnType<VersionOneReads["readEntries"]>;
+}): VersionOneReads["readEntries"] =>
+  vi.fn<VersionOneReads["readEntries"]>().mockReturnValue(request.read);
 
 describe("versionOneEntriesOf", () => {
-  it("gives the entries the version 1 repository reads at a revision, with each as the JSON value it carries", () => {
-    const repoRoot = absoluteRootOf("/repo");
+  it("gives the entries the version 1 repository reads at the base, with each as the JSON value it carries", () => {
     expect(
       versionOneEntriesOf({
-        repository: repositoryReading({
+        readEntries: entriesReading({
           read: {
             outcome: "ok",
             value: [
@@ -36,9 +31,8 @@ describe("versionOneEntriesOf", () => {
             ],
           },
         }),
-        git: { textInBase: vi.fn<GitPort["textInBase"]>() },
-        repoRoot,
-      }).atBase({ revision: "origin/main" }),
+        readText: vi.fn<VersionOneReads["readText"]>(),
+      }).atBase(),
     ).toEqual({
       outcome: "ok",
       value: [
@@ -76,24 +70,10 @@ describe("versionOneEntriesOf", () => {
     });
   });
 
-  it("asks the repository for the revision it was given", () => {
-    const repoRoot = absoluteRootOf("/repo");
-    const repository = repositoryReading({ read: { outcome: "ok", value: [] } });
-    versionOneEntriesOf({
-      repository,
-      git: { textInBase: vi.fn<GitPort["textInBase"]>() },
-      repoRoot,
-    }).atBase({
-      revision: "origin/main",
-    });
-    expect(repository.readAt).toHaveBeenCalledWith({ revision: "origin/main" });
-  });
-
   it("gives no entry that is not a JSON value", () => {
-    const repoRoot = absoluteRootOf("/repo");
     expect(
       versionOneEntriesOf({
-        repository: repositoryReading({
+        readEntries: entriesReading({
           read: {
             outcome: "ok",
             value: [
@@ -106,25 +86,22 @@ describe("versionOneEntriesOf", () => {
             ],
           },
         }),
-        git: { textInBase: vi.fn<GitPort["textInBase"]>() },
-        repoRoot,
-      }).atBase({ revision: "origin/main" }),
+        readText: vi.fn<VersionOneReads["readText"]>(),
+      }).atBase(),
     ).toEqual({ outcome: "ok", value: [] });
   });
 
-  it("passes on the git failure that stopped the repository reading the revision", () => {
-    const repoRoot = absoluteRootOf("/repo");
+  it("passes on the git failure that stopped the repository reading the base", () => {
     expect(
       versionOneEntriesOf({
-        repository: repositoryReading({
+        readEntries: entriesReading({
           read: {
             outcome: "failed",
             error: { kind: "git-failed", command: "git ls-tree", detail: "unknown revision" },
           },
         }),
-        git: { textInBase: vi.fn<GitPort["textInBase"]>() },
-        repoRoot,
-      }).atBase({ revision: "origin/main" }),
+        readText: vi.fn<VersionOneReads["readText"]>(),
+      }).atBase(),
     ).toEqual({
       outcome: "failed",
       error: { kind: "git-failed", command: "git ls-tree", detail: "unknown revision" },
@@ -134,25 +111,21 @@ describe("versionOneEntriesOf", () => {
 
 describe("versionOneEntriesOf reading the selection at the base", () => {
   it("reads the selection the base's disciplines.json holds", () => {
-    const repoRoot = absoluteRootOf("/repo");
-    const git: Pick<GitPort, "textInBase"> = {
-      textInBase: vi.fn<GitPort["textInBase"]>().mockReturnValue({
-        outcome: "ok",
-        value: {
-          presence: "present-in-base",
-          text: '{ "version": 1, "ruleSets": {}, "clauses": { "CD-19#import-boundaries": "walker" }, "clauseSettings": { "CD-19#import-boundaries": { "confinedPackages": ["uuid"] } } }',
-        },
-      }),
-    };
+    const readText = vi.fn<VersionOneReads["readText"]>().mockReturnValue({
+      outcome: "ok",
+      value: {
+        presence: "present-in-base",
+        text: '{ "version": 1, "ruleSets": {}, "clauses": { "CD-19#import-boundaries": "walker" }, "clauseSettings": { "CD-19#import-boundaries": { "confinedPackages": ["uuid"] } } }',
+      },
+    });
     const entries = versionOneEntriesOf({
-      repository: { readAt: vi.fn<ExceptionRepository["readAt"]>() },
-      git,
-      repoRoot,
+      readEntries: vi.fn<VersionOneReads["readEntries"]>(),
+      readText,
     });
 
-    const selection = entries.selectionAtBase({ revision: "origin/main" });
+    const selection = entries.selectionAtBase();
 
-    expect({ selection, asked: vi.mocked(git.textInBase).mock.calls }).toEqual({
+    expect({ selection, asked: readText.mock.calls }).toEqual({
       selection: {
         outcome: "ok",
         value: {
@@ -181,80 +154,64 @@ describe("versionOneEntriesOf reading the selection at the base", () => {
           },
         },
       },
-      asked: [[{ repoRoot, baseRevision: "origin/main", file: "disciplines.json" }]],
+      asked: [[{ file: "disciplines.json" }]],
     });
   });
 
   it("reads no selection when the base holds no disciplines.json", () => {
-    const repoRoot = absoluteRootOf("/repo");
     const entries = versionOneEntriesOf({
-      repository: { readAt: vi.fn<ExceptionRepository["readAt"]>() },
-      git: {
-        textInBase: vi
-          .fn<GitPort["textInBase"]>()
-          .mockReturnValue({ outcome: "ok", value: { presence: "absent-from-base" } }),
-      },
-      repoRoot,
+      readEntries: vi.fn<VersionOneReads["readEntries"]>(),
+      readText: vi
+        .fn<VersionOneReads["readText"]>()
+        .mockReturnValue({ outcome: "ok", value: { presence: "absent-from-base" } }),
     });
 
-    const selection = entries.selectionAtBase({ revision: "origin/main" });
+    const selection = entries.selectionAtBase();
 
     expect(selection).toEqual({ outcome: "ok", value: { presence: "absent-from-base" } });
   });
 
   it("reads the base's disciplines.json that is not JSON as unreadable, never failing", () => {
-    const repoRoot = absoluteRootOf("/repo");
-    const git: Pick<GitPort, "textInBase"> = {
-      textInBase: vi.fn<GitPort["textInBase"]>().mockReturnValue({
-        outcome: "ok",
-        value: { presence: "present-in-base", text: "{" },
-      }),
-    };
+    const readText = vi.fn<VersionOneReads["readText"]>().mockReturnValue({
+      outcome: "ok",
+      value: { presence: "present-in-base", text: "{" },
+    });
     const entries = versionOneEntriesOf({
-      repository: { readAt: vi.fn<ExceptionRepository["readAt"]>() },
-      git,
-      repoRoot,
+      readEntries: vi.fn<VersionOneReads["readEntries"]>(),
+      readText,
     });
 
-    const selection = entries.selectionAtBase({ revision: "origin/main" });
+    const selection = entries.selectionAtBase();
 
     expect(selection).toEqual({ outcome: "ok", value: { presence: "unreadable-in-base" } });
   });
 
   it("reads the base's disciplines.json that is no version 1 selection as unreadable, never failing", () => {
-    const repoRoot = absoluteRootOf("/repo");
-    const git: Pick<GitPort, "textInBase"> = {
-      textInBase: vi.fn<GitPort["textInBase"]>().mockReturnValue({
-        outcome: "ok",
-        value: { presence: "present-in-base", text: '{ "version": 2 }' },
-      }),
-    };
+    const readText = vi.fn<VersionOneReads["readText"]>().mockReturnValue({
+      outcome: "ok",
+      value: { presence: "present-in-base", text: '{ "version": 2 }' },
+    });
     const entries = versionOneEntriesOf({
-      repository: { readAt: vi.fn<ExceptionRepository["readAt"]>() },
-      git,
-      repoRoot,
+      readEntries: vi.fn<VersionOneReads["readEntries"]>(),
+      readText,
     });
 
-    const selection = entries.selectionAtBase({ revision: "origin/main" });
+    const selection = entries.selectionAtBase();
 
     expect(selection).toEqual({ outcome: "ok", value: { presence: "unreadable-in-base" } });
   });
 
   it("passes on the git failure that stopped it reading the base's disciplines.json", () => {
-    const repoRoot = absoluteRootOf("/repo");
-    const git: Pick<GitPort, "textInBase"> = {
-      textInBase: vi.fn<GitPort["textInBase"]>().mockReturnValue({
-        outcome: "failed",
-        error: { kind: "git-failed", command: "git show", detail: "unknown revision" },
-      }),
-    };
+    const readText = vi.fn<VersionOneReads["readText"]>().mockReturnValue({
+      outcome: "failed",
+      error: { kind: "git-failed", command: "git show", detail: "unknown revision" },
+    });
     const entries = versionOneEntriesOf({
-      repository: { readAt: vi.fn<ExceptionRepository["readAt"]>() },
-      git,
-      repoRoot,
+      readEntries: vi.fn<VersionOneReads["readEntries"]>(),
+      readText,
     });
 
-    const selection = entries.selectionAtBase({ revision: "origin/main" });
+    const selection = entries.selectionAtBase();
 
     expect(selection).toEqual({
       outcome: "failed",

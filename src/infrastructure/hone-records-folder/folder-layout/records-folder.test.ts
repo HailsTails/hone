@@ -5,6 +5,7 @@ import type { FileTextPort } from "../../../application/ports/file-system/file-t
 import type { GitPort, GitTreePort } from "../../../application/ports/git-port.ts";
 import type { RecordsFolderPorts } from "../../../application/ports/records/records-source-of.ts";
 import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
+import { createCommit } from "../../../domain/repository/commit.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import { createRecordsFolder } from "./records-folder.ts";
 
@@ -309,7 +310,7 @@ describe("createRecordsFolder, readAt", () => {
       repoRoot: REPO,
     });
     expect({
-      read: folder.readAt({ revision: "origin/main" }),
+      read: folder.readAt({ commit: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e") }),
       asked: textInBase.mock.calls,
     }).toEqual({
       read: {
@@ -332,14 +333,14 @@ describe("createRecordsFolder, readAt", () => {
         [
           {
             repoRoot: REPO,
-            baseRevision: "origin/main",
+            commit: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
             file: "hone-records/acme/debt/console-output.json",
           },
         ],
         [
           {
             repoRoot: REPO,
-            baseRevision: "origin/main",
+            commit: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
             file: "hone-records/debt/claimed-type.json",
           },
         ],
@@ -361,7 +362,9 @@ describe("createRecordsFolder, readAt", () => {
       }),
       repoRoot: REPO,
     });
-    expect(folder.readAt({ revision: "nowhere" })).toEqual({
+    expect(
+      folder.readAt({ commit: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e") }),
+    ).toEqual({
       outcome: "failed",
       error: { kind: "git-failed", command: "git ls-tree", detail: "bad revision" },
     });
@@ -383,7 +386,9 @@ describe("createRecordsFolder, readAt", () => {
       }),
       repoRoot: REPO,
     });
-    expect(folder.readAt({ revision: "origin/main" })).toEqual({
+    expect(
+      folder.readAt({ commit: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e") }),
+    ).toEqual({
       outcome: "failed",
       error: {
         kind: "records-file-not-json",

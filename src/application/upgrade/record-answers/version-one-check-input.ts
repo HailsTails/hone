@@ -16,13 +16,12 @@ export type VersionOneCheckInput = {
   readonly repoRoot: AbsolutePath;
   readonly installRoot: AbsolutePath;
   readonly moduleExtension: ModuleExtension;
-  readonly baseRevision: string | undefined;
   readonly assessment: Assessment<UnpinnedForfeitureAssessment>;
   readonly fileText: Pick<FileTextPort, "read" | "exists">;
   readonly modules: ModuleLoaderPort;
   readonly path: PathPort;
   readonly git: GitPort;
   readonly selectionRepository: SelectionRepository;
-  readonly exceptionRepository: Pick<ExceptionRepository, "read" | "readAt">;
+  readonly exceptionRepository: Pick<ExceptionRepository, "read">;
   readonly exceptionEntryParser: ExceptionEntryParser;
 };

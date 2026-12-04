@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 
+import { createCommit } from "../../repository/commit.ts";
 import { repoPathOf } from "../../repository/repo-path-of.ts";
 import { ruleSetNameOf } from "../../rule-set/rule-set-name-of.ts";
 import type { CheckMeasurement } from "../../runner/check-observations.ts";
@@ -36,7 +37,11 @@ const SCOPE = {
 const MEASURED_INPUT: Parameters<typeof compareWithoutAllowances>[0] = {
   base: { measured: "yes", placements: [DEBT_PLACEMENT] },
   records: [DEBT_PLACEMENT],
-  touched: { measured: "pinned-ancestor", paths: new Set([ORDER]), landingRevision: "pinned" },
+  touched: {
+    measured: "pinned-ancestor",
+    paths: new Set([ORDER]),
+    landingRevision: createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0"),
+  },
   changed: new Set([ORDER]),
   renamed: new Map(),
   ruleSets: ["hone"],
@@ -54,7 +59,7 @@ it("holds the same number of findings with no anchor identity", () => {
 
   const compared = compareWithoutAllowances(request);
 
-  expect(compared).toEqual({ revision: "pinned", issues: [] });
+  expect(compared).toEqual({ revision: "5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0", issues: [] });
 });
 
 it("fails a check whose total across the changed files rises above its landing total", () => {
@@ -92,14 +97,18 @@ it("passes a split that keeps the check's total across the changed files at land
 
   const compared = compareWithoutAllowances(request);
 
-  expect(compared).toEqual({ revision: "pinned", issues: [] });
+  expect(compared).toEqual({ revision: "5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0", issues: [] });
 });
 
 it("passes a pure move whose debt follows the file to its new path", () => {
   const request = {
     ...MEASURED_INPUT,
     records: [{ place: { file: LEDGER, index: 0 }, record: { ...DEBT, file: RECEIPT } }],
-    touched: { measured: "pinned-ancestor", paths: new Set(), landingRevision: "pinned" },
+    touched: {
+      measured: "pinned-ancestor",
+      paths: new Set(),
+      landingRevision: createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0"),
+    },
     changed: new Set([ORDER, RECEIPT]),
     findings: [RECEIPT_LOOP, RECEIPT_LOOP],
     totals: [{ check: ORDER_LOOP.check, landing: 2, observed: 2, files: [RECEIPT] }],
@@ -107,14 +116,18 @@ it("passes a pure move whose debt follows the file to its new path", () => {
 
   const compared = compareWithoutAllowances(request);
 
-  expect(compared).toEqual({ revision: "pinned", issues: [] });
+  expect(compared).toEqual({ revision: "5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0", issues: [] });
 });
 
 it("passes an edited move that keeps its count while it answers fewer findings at the new path", () => {
   const request = {
     ...MEASURED_INPUT,
     records: [{ place: { file: LEDGER, index: 0 }, record: { ...DEBT, file: RECEIPT } }],
-    touched: { measured: "pinned-ancestor", paths: new Set([RECEIPT]), landingRevision: "pinned" },
+    touched: {
+      measured: "pinned-ancestor",
+      paths: new Set([RECEIPT]),
+      landingRevision: createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0"),
+    },
     changed: new Set([ORDER, RECEIPT]),
     renamed: new Map([[RECEIPT, { basePath: ORDER, content: "edited" }]]),
     findings: [RECEIPT_LOOP],
@@ -123,7 +136,7 @@ it("passes an edited move that keeps its count while it answers fewer findings a
 
   const compared = compareWithoutAllowances(request);
 
-  expect(compared).toEqual({ revision: "pinned", issues: [] });
+  expect(compared).toEqual({ revision: "5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0", issues: [] });
 });
 
 it.each<{
@@ -203,7 +216,7 @@ it.each([1, 2])(
 
     const compared = compareWithoutAllowances(request);
 
-    expect(compared).toEqual({ revision: "pinned", issues: [] });
+    expect(compared).toEqual({ revision: "5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0", issues: [] });
   },
 );
 
@@ -260,7 +273,7 @@ it("takes an untouched file's head count as its baseline when it equals what the
 
   const compared = compareWithoutAllowances(request);
 
-  expect(compared).toEqual({ revision: "pinned", issues: [] });
+  expect(compared).toEqual({ revision: "5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0", issues: [] });
 });
 
 it("fails an untouched file's head count that equals neither landing nor the count the record answers", () => {
@@ -398,7 +411,7 @@ it("refuses an external rule set or changed settings", () => {
     touched: {
       measured: "pinned-ancestor",
       paths: new Set([repoPathOf("hone.config.json")]),
-      landingRevision: "pinned",
+      landingRevision: createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0"),
     },
     ruleSets: [{ name: ruleSetNameOf("acme") }],
   });

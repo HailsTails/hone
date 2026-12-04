@@ -6,8 +6,7 @@ import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { FileTextPort } from "../../ports/file-system/file-text-port.ts";
 import type { GitPort } from "../../ports/git-port.ts";
 import type { PathPort } from "../../ports/host/path-port.ts";
-import { foundTreeGitOf } from "./found-tree-git.ts";
-import { FOUND_TREE_REVISION } from "./found-tree-reach.ts";
+import { createFoundTreeText, createFoundTreeGit } from "./found-tree-git.ts";
 
 const REPO_ROOT = absoluteRootOf("/repo");
 
@@ -25,12 +24,8 @@ const PATH: PathPort = {
   fromFileUrl: vi.fn<PathPort["fromFileUrl"]>(),
 };
 
-const underlyingGit = (): GitPort => ({
+const underlyingGit = (): Pick<GitPort, "trackedPaths"> => ({
   trackedPaths: vi.fn<GitPort["trackedPaths"]>().mockReturnValue({ outcome: "ok", value: [FILE] }),
-  changedSince: vi.fn<GitPort["changedSince"]>(),
-  contentInBase: vi.fn<GitPort["contentInBase"]>(),
-  textInBase: vi.fn<GitPort["textInBase"]>(),
-  renamedSince: vi.fn<GitPort["renamedSince"]>(),
 });
 
 const treeHolding = (request: { readonly text: string }) => ({
@@ -52,104 +47,62 @@ const treeUnreadable = () => ({
 });
 
 const foundTreeOver = (request: {
-  readonly fileText: Parameters<typeof foundTreeGitOf>[0]["fileText"];
   readonly written: readonly RepoPath[];
   readonly removed: readonly RepoPath[];
 }) => {
   const git = underlyingGit();
   return {
     git,
-    found: foundTreeGitOf({
-      git,
-      fileText: request.fileText,
-      path: PATH,
-      written: request.written,
-      removed: request.removed,
-    }),
+    found: createFoundTreeGit({ git, written: request.written, removed: request.removed }),
   };
 };
 
-const QUERY = { repoRoot: REPO_ROOT, baseRevision: FOUND_TREE_REVISION, file: FILE };
+const QUERY = { repoRoot: REPO_ROOT, file: FILE };
 
-describe("foundTreeGitOf, git with the tree the upgrade found as its base", () => {
-  it("reports nothing changed since the base, which is the tree itself, and never asks git", () => {
-    const { found, git } = foundTreeOver({ fileText: treeLacking(), written: [], removed: [] });
-    expect({
-      changed: found.changedSince({
-        baseScope: "merge-base",
-        repoRoot: REPO_ROOT,
-        baseRevision: FOUND_TREE_REVISION,
-      }),
-      asked: vi.mocked(git.changedSince).mock.calls,
-    }).toEqual({
-      changed: { outcome: "ok", value: [] },
-      asked: [],
-    });
-  });
-
-  it("reports nothing renamed since the base, which is the tree itself, and never asks git", () => {
-    const { found, git } = foundTreeOver({ fileText: treeLacking(), written: [], removed: [] });
-    expect({
-      renamed: found.renamedSince({ repoRoot: REPO_ROOT, baseRevision: FOUND_TREE_REVISION }),
-      asked: vi.mocked(git.renamedSince).mock.calls,
-    }).toEqual({
-      renamed: { outcome: "ok", value: new Map() },
-      asked: [],
-    });
-  });
-
-  it("reads a file's text in the base from the working tree, at the file's place in the repository", () => {
+describe("createFoundTreeText, the text of a file in the tree the upgrade found", () => {
+  it("reads a file's text from the working tree, at the file's place in the repository", () => {
     const fileText = treeHolding({ text: "export const a = 1;\n" });
-    const { found } = foundTreeOver({ fileText, written: [], removed: [] });
-    expect({ text: found.textInBase(QUERY), read: vi.mocked(fileText.read).mock.calls }).toEqual({
+    const found = createFoundTreeText({ fileText, path: PATH });
+
+    const text = found.readText(QUERY);
+
+    expect({ text, read: vi.mocked(fileText.read).mock.calls }).toEqual({
       text: {
         outcome: "ok",
-        value: { presence: "present-in-base", text: "export const a = 1;\n" },
+        value: { presence: "present-in-tree", text: "export const a = 1;\n" },
       },
       read: [[{ path: "/repo/src/a.ts" }]],
     });
   });
 
-  it("reports a file the working tree lacks as absent from the base", () => {
-    const { found } = foundTreeOver({ fileText: treeLacking(), written: [], removed: [] });
-    expect(found.textInBase(QUERY)).toEqual({
-      outcome: "ok",
-      value: { presence: "absent-from-base" },
-    });
+  it("reports a file the working tree lacks as absent", () => {
+    const found = createFoundTreeText({ fileText: treeLacking(), path: PATH });
+
+    const text = found.readText(QUERY);
+
+    expect(text).toEqual({ outcome: "ok", value: { presence: "absent-from-tree" } });
   });
 
   it("fails, naming the tree, when a file the working tree holds cannot be read, rather than calling it absent", () => {
-    const { found } = foundTreeOver({ fileText: treeUnreadable(), written: [], removed: [] });
-    expect(found.textInBase(QUERY)).toEqual({
+    const found = createFoundTreeText({ fileText: treeUnreadable(), path: PATH });
+
+    const text = found.readText(QUERY);
+
+    expect(text).toEqual({
       outcome: "failed",
       error: { kind: "git-failed", command: "read the tree the upgrade found", detail: "EACCES" },
     });
   });
+});
 
-  it("reports a file's membership in the base from the working tree", () => {
-    const present = foundTreeOver({
-      fileText: treeHolding({ text: "x" }),
-      written: [],
-      removed: [],
-    });
-    const absent = foundTreeOver({ fileText: treeLacking(), written: [], removed: [] });
-    expect({
-      present: present.found.contentInBase(QUERY),
-      absent: absent.found.contentInBase(QUERY),
-    }).toEqual({
-      present: { outcome: "ok", value: "present-in-base" },
-      absent: { outcome: "ok", value: "absent-from-base" },
-    });
-  });
-
+describe("createFoundTreeGit, the files tracked once the upgrade is committed", () => {
   it("leaves the tracked paths to the git it wraps when the upgrade has written nothing", () => {
-    const { found } = foundTreeOver({ fileText: treeLacking(), written: [], removed: [] });
+    const { found } = foundTreeOver({ written: [], removed: [] });
     expect(found.trackedPaths({ repoRoot: REPO_ROOT })).toEqual({ outcome: "ok", value: [FILE] });
   });
 
   it("counts each file the upgrade wrote as tracked, once, as committing the upgrade will", () => {
     const { found } = foundTreeOver({
-      fileText: treeLacking(),
       written: [WRITTEN, FILE],
       removed: [],
     });
@@ -162,7 +115,6 @@ describe("foundTreeGitOf, git with the tree the upgrade found as its base", () =
   it("leaves out what the upgrade removes, then adds what it writes, so a file in both stays", () => {
     const moved = repoPathOf("rules/acme/old.ts");
     const { found, git } = foundTreeOver({
-      fileText: treeLacking(),
       written: [WRITTEN, FILE],
       removed: [moved, FILE],
     });
@@ -175,7 +127,6 @@ describe("foundTreeGitOf, git with the tree the upgrade found as its base", () =
 
   it("hands back the wrapped git's failure to list tracked paths, adding nothing", () => {
     const { found, git } = foundTreeOver({
-      fileText: treeLacking(),
       written: [WRITTEN],
       removed: [],
     });

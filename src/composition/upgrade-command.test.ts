@@ -4,8 +4,13 @@ import type { FileTextPort } from "../application/ports/file-system/file-text-po
 import type { GitPort } from "../application/ports/git-port.ts";
 import type { ModuleLoaderPort } from "../application/ports/host/module-loader-port.ts";
 import type { ProcessPort } from "../application/ports/host/process-port.ts";
+import type { RecordsReader } from "../application/ports/records/records-reader.ts";
+import type { FoundTreeRecordsSourceFor } from "../application/ports/records/records-source-of.ts";
+import type { FoundTreeRecordsSource } from "../application/ports/records/records-source.ts";
 import type { VersionOneCommandRequest } from "../application/ports/version-one-command-request.ts";
+import type { BaseReads } from "../application/run/base/base-reads.ts";
 import type { SymptomCatalogue } from "../domain/language-layer/symptom-catalogue.ts";
+import type { RecordsReading } from "../domain/records/hone-records/hone-record.ts";
 import { absoluteRootOf } from "../domain/repository/absolute-root-of.ts";
 import { repoPathOf } from "../domain/repository/repo-path-of.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
@@ -22,6 +27,7 @@ const SELECTION = '{ "version": 1, "ruleSets": {}, "clauses": { "CD-15#loops": "
 
 const PORTS = {
   gitTree: { pathsAt: vi.fn() },
+  gitCommit: { readCommit: vi.fn(), readMergeBase: vi.fn() },
   directory: { list: vi.fn(), create: vi.fn() },
   recordsSourceOf: vi.fn(),
   stagesOver: vi.fn(),
@@ -61,6 +67,20 @@ const CATALOGUE: SymptomCatalogue = {
   checks: [],
 };
 
+const FOUND_TREE_NOTHING: FoundTreeRecordsSource = {
+  read: vi.fn<FoundTreeRecordsSource["read"]>().mockReturnValue({ outcome: "ok", value: [] }),
+  readAt: vi
+    .fn<FoundTreeRecordsSource["readAt"]>()
+    .mockReturnValue({ outcome: "ok", value: { documents: [], unmapped: [] } }),
+};
+
+const NOTHING_READ: RecordsReading = {
+  records: [],
+  refused: [],
+  notes: [],
+  base: { measured: "yes", placements: [] },
+};
+
 const GIT_FAILED = {
   outcome: "failed",
   error: { kind: "git-failed", command: "git ls-files", detail: "not a git repository" },
@@ -98,7 +118,6 @@ const commandWith = (request: {
 const gitListing = (listed: ReturnType<GitPort["trackedPaths"]>): GitPort => ({
   trackedPaths: vi.fn<GitPort["trackedPaths"]>().mockReturnValue(listed),
   changedSince: vi.fn<GitPort["changedSince"]>(),
-  contentInBase: vi.fn<GitPort["contentInBase"]>(),
   textInBase: vi.fn<GitPort["textInBase"]>(),
   renamedSince: vi.fn<GitPort["renamedSince"]>(),
 });
@@ -185,38 +204,60 @@ describe("createFoundTreeReach", () => {
     });
   });
 
-  it("reads records through the found tree's records source, over git that reads the base from the tree the upgrade found", () => {
+  it("reads records through the found tree's records source, with the found tree's entries as the base and nothing renamed", () => {
     const command = commandWith({
       arguments: [],
       git: gitListing({ outcome: "ok", value: [repoPathOf("src/a.ts")] }),
     });
-    const foundSource = vi.fn<UpgradeCommandPorts["recordsSourceOf"]>();
+    const foundSource = vi.fn<FoundTreeRecordsSourceFor>().mockReturnValue(FOUND_TREE_NOTHING);
     const foundTreeRecordsSourceOf = vi
       .fn<UpgradeCommandPorts["foundTreeRecordsSourceOf"]>()
       .mockReturnValue(foundSource);
+    const recordsReadingOf = vi
+      .fn<RecordsReader["recordsReadingOf"]>()
+      .mockReturnValue({ outcome: "ok", value: NOTHING_READ });
     const reach = createFoundTreeReach({
-      ports: { ...command, ...PORTS, foundTreeRecordsSourceOf },
+      ports: {
+        ...command,
+        ...PORTS,
+        foundTreeRecordsSourceOf,
+        recordsReader: { recordsReadingOf },
+      },
       command,
       located: { repoRoot: absoluteRootOf("/repo"), installRoot: absoluteRootOf("/install") },
       written: [repoPathOf("hone-records/debt/loop-keyword.json")],
       removed: [],
     });
 
-    reach.recordsSourceFor({ catalogue: CATALOGUE });
+    const records = reach.stages.records({
+      catalogue: CATALOGUE,
+      recordsAtBase: vi.fn<BaseReads["records"]>(),
+    });
+    const renamed = reach.stages.renamed({ renamedSinceBase: vi.fn<BaseReads["renamed"]>() });
 
     const [[handed]] = foundSource.mock.calls;
     expect({
+      records,
+      renamed,
       repoRoot: handed.repoRoot,
       catalogue: handed.catalogue,
-      textInBase: handed.git.textInBase({
-        repoRoot: absoluteRootOf("/repo"),
-        baseRevision: "the tree the upgrade found",
-        file: repoPathOf("hone-records/debt/loop-keyword.json"),
-      }),
+      judgedAgainst: recordsReadingOf.mock.calls,
+      askedGitForRenames: vi.mocked(command.git.renamedSince).mock.calls,
     }).toEqual({
+      records: { outcome: "ok", value: NOTHING_READ },
+      renamed: { measured: "yes", renamed: new Map() },
       repoRoot: absoluteRootOf("/repo"),
       catalogue: CATALOGUE,
-      textInBase: { outcome: "ok", value: { presence: "absent-from-base" } },
+      judgedAgainst: [
+        [
+          {
+            documents: [],
+            catalogue: CATALOGUE,
+            base: { measured: "yes", documents: [], unmapped: [] },
+          },
+        ],
+      ],
+      askedGitForRenames: [],
     });
   });
 });

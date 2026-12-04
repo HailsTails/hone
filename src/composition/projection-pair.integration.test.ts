@@ -1,5 +1,6 @@
 import { afterAll, assert, describe, expect, it, vi } from "vitest";
 
+import type { GitCommitPort } from "../application/ports/git-commit-port.ts";
 import type { GitPort, GitTreePort } from "../application/ports/git-port.ts";
 import type { ModuleLoaderPort } from "../application/ports/host/module-loader-port.ts";
 import type { RecordsSourceOf } from "../application/ports/records/records-source-of.ts";
@@ -67,7 +68,6 @@ const VERSION_TWO_LOCATIONS: VersionTwoLocations = {
   repoRoot: AFTER_ROOT,
   installRoot: INSTALL_ROOT,
   moduleExtension: ".ts",
-  baseRevision: undefined,
 };
 
 const VERSION_TWO_HOST = {
@@ -567,9 +567,12 @@ describe.each(ESLINT_LINES)(
             git: {
               trackedPaths: vi.fn<GitPort["trackedPaths"]>(),
               changedSince: vi.fn<GitPort["changedSince"]>(),
-              contentInBase: vi.fn<GitPort["contentInBase"]>(),
               textInBase: vi.fn<GitPort["textInBase"]>(),
               renamedSince: vi.fn<GitPort["renamedSince"]>(),
+            },
+            gitCommit: {
+              readCommit: vi.fn<GitCommitPort["readCommit"]>(),
+              readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>(),
             },
             gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
             recordsSourceOf: vi.fn<RecordsSourceOf>(),

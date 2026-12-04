@@ -27,6 +27,7 @@ import type {
 } from "../../domain/records/hone-records/hone-record.ts";
 import type { RecordsEdit } from "../../domain/records/hone-records/records-edit.ts";
 import type { WhyChain } from "../../domain/records/why-chain.ts";
+import { createCommit } from "../../domain/repository/commit.ts";
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
 import type { TouchedSet } from "../../domain/repository/touched-set.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
@@ -944,7 +945,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
     const pinned: TouchedSet = {
       measured: "pinned-ancestor",
       paths: new Set([TOUCHED_FILE, NEW_FILE]),
-      landingRevision: "1234567890abcdef1234567890abcdef12345678",
+      landingRevision: createCommit("1234567890abcdef1234567890abcdef12345678"),
     };
     const run: RecordDebtRequest = {
       ...request,

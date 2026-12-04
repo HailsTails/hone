@@ -7,6 +7,7 @@ import {
   versionTwoRunOver,
 } from "../../application/run/version-two-run.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
+import type { BaseRequest } from "../../domain/repository/base-request.ts";
 import type { Result } from "../../domain/result.ts";
 import { assessmentInEffect } from "../../domain/settings/assessment.ts";
 import {
@@ -16,31 +17,30 @@ import {
 
 export type VersionTwoCheckInput = {
   readonly stages: VersionTwoStages;
-  readonly arguments: Pick<
-    CheckArguments<VersionTwoReportOutput>,
-    "baseRevision" | "forfeiture" | "reportOutput"
-  >;
+  readonly base: BaseRequest;
+  readonly arguments: Pick<CheckArguments<VersionTwoReportOutput>, "forfeiture" | "reportOutput">;
 };
 
 export const versionTwoCheckOf = async (
   request: VersionTwoCheckInput,
 ): Promise<Result<VersionTwoRun, RunLoadFailure>> => {
-  const inputs = versionTwoInputsOf(request);
+  const inputs = versionTwoInputsOf({ stages: request.stages, request: request.base });
   if (inputs.outcome === "failed") return inputs;
   const configured = inputs.value.settings.runSettings;
-  const assessment = createPlannedAssessment({
+  const planned = createPlannedAssessment({
     assessment: assessmentInEffect({
       requested: request.arguments,
       configured: configured.assessment,
     }),
-    baseRevision: request.arguments.baseRevision,
+    request: request.base,
+    base: inputs.value.base,
   });
-  if (assessment.outcome === "failed") return assessment;
+  if (planned.outcome === "failed") return planned;
   return versionTwoRunOver({
     stages: request.stages,
     inputs: inputs.value,
     plan: {
-      assessment: assessment.value,
+      assessment: planned.value,
       reportOutput: reportOutputInEffect({
         requested: request.arguments.reportOutput,
         configured: configured.reportOutput,

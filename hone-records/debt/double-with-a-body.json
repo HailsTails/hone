@@ -18,11 +18,6 @@
     },
     {
       "answers": "double-with-a-body#logic-in-a-passed-function",
-      "file": "src/infrastructure/discipline-exceptions-folder/exception-layout.test.ts",
-      "findings": 13
-    },
-    {
-      "answers": "double-with-a-body#logic-in-a-passed-function",
       "file": "src/infrastructure/engines/eslint/runner/config-roots/config-lookup.test.ts",
       "findings": 2
     },

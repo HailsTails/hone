@@ -4,11 +4,13 @@ import type { CommandRequest } from "../application/ports/command-request.ts";
 import type { DirectoryPort } from "../application/ports/file-system/directory-port.ts";
 import type { FileRemovalPort } from "../application/ports/file-system/file-removal-port.ts";
 import type { FileTextPort } from "../application/ports/file-system/file-text-port.ts";
+import type { GitCommitPort } from "../application/ports/git-commit-port.ts";
 import type { GitPort, GitTreePort } from "../application/ports/git-port.ts";
 import type { ModuleLoaderPort } from "../application/ports/host/module-loader-port.ts";
 import type { ProcessPort } from "../application/ports/host/process-port.ts";
 import type { RecordsSourceOf } from "../application/ports/records/records-source-of.ts";
 import type { SettingsSourcesOf } from "../application/ports/settings-sources.ts";
+import type { BaseReads } from "../application/run/base/base-reads.ts";
 import type { NamedSettingsReading } from "../application/run/settings/read-settings.ts";
 import type { VersionTwoStages } from "../application/run/version-two-run.ts";
 import type {
@@ -354,6 +356,14 @@ const stagesProjecting = (request: {
   settings: vi
     .fn<VersionTwoStages["settings"]>()
     .mockReturnValue({ outcome: "ok", value: SETTINGS }),
+  base: vi
+    .fn<VersionTwoStages["base"]>()
+    .mockReturnValue({ outcome: "ok", value: { measured: "no", base: { state: "not-given" } } }),
+  reads: vi.fn<VersionTwoStages["reads"]>().mockReturnValue({
+    records: vi.fn<BaseReads["records"]>(),
+    renamed: vi.fn<BaseReads["renamed"]>(),
+    changes: vi.fn<BaseReads["changes"]>(),
+  }),
   records: vi.fn<VersionTwoStages["records"]>().mockReturnValue({ outcome: "ok", value: RECORDS }),
   tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
     outcome: "ok",
@@ -400,7 +410,6 @@ const commandWith = (request: {
   git: {
     trackedPaths: vi.fn<GitPort["trackedPaths"]>(),
     changedSince: vi.fn<GitPort["changedSince"]>(),
-    contentInBase: vi.fn<GitPort["contentInBase"]>(),
     textInBase: vi.fn<GitPort["textInBase"]>(),
     renamedSince: vi.fn<GitPort["renamedSince"]>(),
   },
@@ -423,6 +432,10 @@ const ranWith = async ({
     ports: {
       fileRemoval,
       namedEngine: { load: vi.fn() },
+      gitCommit: {
+        readCommit: vi.fn<GitCommitPort["readCommit"]>(),
+        readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>(),
+      },
       gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
       directory: {
         list: vi.fn<DirectoryPort["list"]>(),

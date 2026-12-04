@@ -33,11 +33,6 @@
     },
     {
       "answers": "computed-value-in-a-test#test-body",
-      "file": "src/infrastructure/discipline-exceptions-folder/exception-layout.test.ts",
-      "findings": 13
-    },
-    {
-      "answers": "computed-value-in-a-test#test-body",
       "file": "src/infrastructure/engines/eslint/runner/config-roots/config-lookup.test.ts",
       "findings": 3
     },

@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { GitPort } from "../../application/ports/git-port.ts";
 import type { FoundTreeExceptions } from "../../application/ports/records/exception-repository.ts";
 import type { RecordsSource } from "../../application/ports/records/records-source.ts";
+import type { FoundTreeTextPort } from "../../application/ports/upgrade/found-tree-text.ts";
 import type {
   Check,
   Engine,
@@ -145,8 +145,6 @@ const ENTRY = {
   reason: "kept",
 } as const;
 
-const FOUND_TREE = "the tree the upgrade found";
-
 const AUTHORISED_DOCUMENT: RecordsDocument = {
   file: repoPathOf("hone-records/authorised-locations/loop-keyword.json"),
   document: {
@@ -236,10 +234,10 @@ describe("foundTreeRecordsSourceOver", () => {
     const source = foundTreeRecordsSourceOver({
       source: sourceReading(),
       exceptions: entriesAtFoundTree(),
-      git: {
-        textInBase: vi
-          .fn<GitPort["textInBase"]>()
-          .mockReturnValue({ outcome: "ok", value: { presence: "absent-from-base" } }),
+      foundTree: {
+        readText: vi
+          .fn<FoundTreeTextPort["readText"]>()
+          .mockReturnValue({ outcome: "ok", value: { presence: "absent-from-tree" } }),
       },
       repoRoot: absoluteRootOf("/repo"),
       catalogue: SETTINGS_CATALOGUE,
@@ -250,29 +248,29 @@ describe("foundTreeRecordsSourceOver", () => {
   it("holds at the base the records the version 1 entries at the found tree become, and asks the records folder for nothing at the base", () => {
     const underlying = sourceReading();
     const exceptions = entriesAtFoundTree();
-    const git: Pick<GitPort, "textInBase"> = {
-      textInBase: vi
-        .fn<GitPort["textInBase"]>()
-        .mockReturnValue({ outcome: "ok", value: { presence: "absent-from-base" } }),
+    const foundTree: FoundTreeTextPort = {
+      readText: vi
+        .fn<FoundTreeTextPort["readText"]>()
+        .mockReturnValue({ outcome: "ok", value: { presence: "absent-from-tree" } }),
     };
     const repoRoot = absoluteRootOf("/repo");
     const source = foundTreeRecordsSourceOver({
       source: underlying,
       exceptions,
-      git,
+      foundTree,
       repoRoot,
       catalogue: SETTINGS_CATALOGUE,
     });
     expect({
-      atBase: source.readAt({ revision: FOUND_TREE }),
+      atBase: source.readAt(),
       askedRecords: vi.mocked(underlying.readAt).mock.calls,
       askedEntries: vi.mocked(exceptions.readAt).mock.calls,
-      askedSelection: vi.mocked(git.textInBase).mock.calls,
+      askedSelection: vi.mocked(foundTree.readText).mock.calls,
     }).toEqual({
       atBase: { outcome: "ok", value: { documents: [AUTHORISED_DOCUMENT], unmapped: [] } },
       askedRecords: [],
-      askedEntries: [[{ revision: FOUND_TREE }]],
-      askedSelection: [[{ repoRoot, baseRevision: FOUND_TREE, file: "disciplines.json" }]],
+      askedEntries: [[]],
+      askedSelection: [[{ repoRoot, file: "disciplines.json" }]],
     });
   });
 
@@ -295,16 +293,16 @@ describe("foundTreeRecordsSourceOver", () => {
           .fn<FoundTreeExceptions["readAt"]>()
           .mockReturnValue({ outcome: "ok", value: [location, carveOut] }),
       },
-      git: {
-        textInBase: vi
-          .fn<GitPort["textInBase"]>()
-          .mockReturnValue({ outcome: "ok", value: { presence: "absent-from-base" } }),
+      foundTree: {
+        readText: vi
+          .fn<FoundTreeTextPort["readText"]>()
+          .mockReturnValue({ outcome: "ok", value: { presence: "absent-from-tree" } }),
       },
       repoRoot: absoluteRootOf("/repo"),
       catalogue: TEAM_CONSOLE_CATALOGUE,
     });
 
-    const atBase = source.readAt({ revision: FOUND_TREE });
+    const atBase = source.readAt();
 
     expect(atBase).toEqual({
       outcome: "ok",
@@ -348,11 +346,11 @@ describe("foundTreeRecordsSourceOver", () => {
           .fn<FoundTreeExceptions["readAt"]>()
           .mockReturnValue({ outcome: "ok", value: [entry] }),
       },
-      git: {
-        textInBase: vi.fn<GitPort["textInBase"]>().mockReturnValue({
+      foundTree: {
+        readText: vi.fn<FoundTreeTextPort["readText"]>().mockReturnValue({
           outcome: "ok",
           value: {
-            presence: "present-in-base",
+            presence: "present-in-tree",
             text: '{ "version": 1, "ruleSets": {}, "clauses": { "CD-19#import-boundaries": "walker" }, "clauseSettings": { "CD-19#import-boundaries": { "confinedPackages": ["uuid"] } } }',
           },
         }),
@@ -361,7 +359,7 @@ describe("foundTreeRecordsSourceOver", () => {
       catalogue: IMPORT_BOUNDARY_CATALOGUE,
     });
 
-    const atBase = source.readAt({ revision: FOUND_TREE });
+    const atBase = source.readAt();
 
     expect(atBase).toEqual({
       outcome: "ok",

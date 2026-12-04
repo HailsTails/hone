@@ -12,6 +12,7 @@ import type { CheckedTree } from "../../domain/repository/checked-tree.ts";
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
 import type { ProjectedFile } from "../../domain/runner/checks-run-report.ts";
 import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
+import type { BaseReads } from "../run/base/base-reads.ts";
 import type { NamedSettingsReading } from "../run/settings/read-settings.ts";
 import type { VersionTwoStages } from "../run/version-two-run.ts";
 import { versionTwoProjectionOver } from "./version-two-projection.ts";
@@ -89,6 +90,12 @@ const SETTINGS_ABSENT: RunLoadFailure = {
   failure: { kind: "config-absent", repo: "/repo" },
 };
 
+const BASE_READS: BaseReads = {
+  records: vi.fn<BaseReads["records"]>(),
+  renamed: vi.fn<BaseReads["renamed"]>(),
+  changes: vi.fn<BaseReads["changes"]>(),
+};
+
 const stagesGiving = (request: Partial<VersionTwoStages>): VersionTwoStages => ({
   catalogue: vi
     .fn<VersionTwoStages["catalogue"]>()
@@ -96,6 +103,10 @@ const stagesGiving = (request: Partial<VersionTwoStages>): VersionTwoStages => (
   settings: vi
     .fn<VersionTwoStages["settings"]>()
     .mockReturnValue({ outcome: "ok", value: SETTINGS }),
+  base: vi
+    .fn<VersionTwoStages["base"]>()
+    .mockReturnValue({ outcome: "ok", value: { measured: "no", base: { state: "not-given" } } }),
+  reads: vi.fn<VersionTwoStages["reads"]>().mockReturnValue(BASE_READS),
   records: vi.fn<VersionTwoStages["records"]>().mockReturnValue({ outcome: "ok", value: RECORDS }),
   tree: vi
     .fn<VersionTwoStages["tree"]>()
@@ -125,6 +136,22 @@ describe("versionTwoProjectionOver", () => {
         },
       ],
     ]);
+  });
+
+  it("asks for no base and reads the records with the base left unmeasured", async () => {
+    const stages = stagesGiving({});
+
+    await versionTwoProjectionOver({ stages });
+
+    expect({
+      base: vi.mocked(stages.base).mock.calls,
+      reads: vi.mocked(stages.reads).mock.calls,
+      records: vi.mocked(stages.records).mock.calls,
+    }).toEqual({
+      base: [[{ request: { kind: "none" } }]],
+      reads: [[{ base: { measured: "no", base: { state: "not-given" } } }]],
+      records: [[{ catalogue: REPORT_CATALOGUE, recordsAtBase: BASE_READS.records }]],
+    });
   });
 
   it("runs no engine and measures nothing", async () => {

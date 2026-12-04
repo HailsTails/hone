@@ -1,12 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
+import { createCommit } from "../../../domain/repository/commit.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import type { GitPort } from "../../ports/git-port.ts";
-import { renamedSinceBaseOf } from "./renamed-since-base.ts";
+import { readRenamedSinceBase } from "./renamed-since-base.ts";
 
-describe("renamedSinceBaseOf", () => {
-  it("gives the renames git saw since the base revision", () => {
+describe("readRenamedSinceBase", () => {
+  it("gives the renames git saw since the commit given", () => {
     const renamedSince = vi.fn<GitPort["renamedSince"]>().mockReturnValue({
       outcome: "ok",
       value: new Map([
@@ -16,54 +17,53 @@ describe("renamedSinceBaseOf", () => {
         ],
       ]),
     });
-    expect(
-      renamedSinceBaseOf({
-        repoRoot: absoluteRootOf("/repo"),
-        baseRevision: "origin/main",
-        git: { renamedSince },
-      }),
-    ).toEqual({
-      measured: "yes",
-      renamed: new Map([
-        [
-          repoPathOf("src/cart.ts"),
-          { basePath: repoPathOf("src/basket.ts"), content: "unchanged" },
-        ],
-      ]),
-    });
-    expect(renamedSince).toHaveBeenCalledExactlyOnceWith({
+
+    const renamed = readRenamedSinceBase({
       repoRoot: absoluteRootOf("/repo"),
-      baseRevision: "origin/main",
+      since: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
+      git: { renamedSince },
+    });
+
+    expect({ renamed, asked: renamedSince.mock.calls }).toEqual({
+      renamed: {
+        measured: "yes",
+        renamed: new Map([
+          [
+            repoPathOf("src/cart.ts"),
+            { basePath: repoPathOf("src/basket.ts"), content: "unchanged" },
+          ],
+        ]),
+      },
+      asked: [
+        [
+          {
+            repoRoot: absoluteRootOf("/repo"),
+            since: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
+          },
+        ],
+      ],
     });
   });
 
-  it("leaves the base unmeasured, carrying git's message, when git cannot list the renames", () => {
-    expect(
-      renamedSinceBaseOf({
-        repoRoot: absoluteRootOf("/repo"),
-        baseRevision: "origin/main",
-        git: {
-          renamedSince: vi.fn<GitPort["renamedSince"]>().mockReturnValue({
-            outcome: "failed",
-            error: { kind: "git-failed", command: "git diff", detail: "fatal: bad revision" },
-          }),
-        },
-      }),
-    ).toEqual({
+  it("leaves the base unmeasured, naming the commit and carrying git's message, when git cannot list the renames", () => {
+    const renamed = readRenamedSinceBase({
+      repoRoot: absoluteRootOf("/repo"),
+      since: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
+      git: {
+        renamedSince: vi.fn<GitPort["renamedSince"]>().mockReturnValue({
+          outcome: "failed",
+          error: { kind: "git-failed", command: "git diff", detail: "fatal: bad object" },
+        }),
+      },
+    });
+
+    expect(renamed).toEqual({
       measured: "no",
-      base: { state: "git-failed", revision: "origin/main", gitMessage: "fatal: bad revision" },
+      base: {
+        state: "git-failed",
+        revision: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
+        gitMessage: "fatal: bad object",
+      },
     });
-  });
-
-  it("asks git nothing and leaves the base unmeasured when no base revision is given", () => {
-    const renamedSince = vi.fn<GitPort["renamedSince"]>();
-    expect(
-      renamedSinceBaseOf({
-        repoRoot: absoluteRootOf("/repo"),
-        baseRevision: undefined,
-        git: { renamedSince },
-      }),
-    ).toEqual({ measured: "no", base: { state: "not-given" } });
-    expect(renamedSince).not.toHaveBeenCalled();
   });
 });

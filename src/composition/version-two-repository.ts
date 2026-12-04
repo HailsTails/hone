@@ -8,7 +8,7 @@ import type { Result } from "../domain/result.ts";
 import { argumentsInvalid } from "../infrastructure/command-line/arguments/argument-problem.ts";
 import { mapEntryToInstallRoot } from "../infrastructure/command-line/installation/install-root.ts";
 import type { ToolPorts } from "./tool-ports.ts";
-import type { VersionTwoPorts } from "./version-two-stages.ts";
+import { createBaseStage, type VersionTwoPorts } from "./version-two-stages.ts";
 
 export type VersionTwoRepositoryPorts = VersionTwoPorts & Pick<ToolPorts, "stagesOver">;
 
@@ -45,14 +45,14 @@ export const stagesOverRepository = (request: {
   readonly ports: VersionTwoRepositoryPorts;
   readonly moduleUrl: string;
   readonly located: RepositoryLocated;
-  readonly baseRevision: string | undefined;
-}): VersionTwoStages =>
-  request.ports.stagesOver({
+}): VersionTwoStages => ({
+  ...request.ports.stagesOver({
     ports: request.ports,
     locations: {
       repoRoot: request.located.repoRoot,
       installRoot: request.located.installRoot,
       moduleExtension: moduleExtensionOf({ moduleUrl: request.moduleUrl }),
-      baseRevision: request.baseRevision,
     },
-  });
+  }),
+  base: createBaseStage({ git: request.ports.gitCommit, repoRoot: request.located.repoRoot }),
+});

@@ -8,9 +8,11 @@ import type {
 } from "../application/ports/file-system/directory-port.ts";
 import type { FileRemovalPort } from "../application/ports/file-system/file-removal-port.ts";
 import type { FileTextPort } from "../application/ports/file-system/file-text-port.ts";
+import type { GitCommitPort } from "../application/ports/git-commit-port.ts";
 import type { GitPort, GitTreePort } from "../application/ports/git-port.ts";
 import type { ProcessPort } from "../application/ports/host/process-port.ts";
 import type { VersionOneCommandRequest } from "../application/ports/version-one-command-request.ts";
+import type { BaseReads } from "../application/run/base/base-reads.ts";
 import type { NamedSettingsReading } from "../application/run/settings/read-settings.ts";
 import type { VersionTwoStages } from "../application/run/version-two-run.ts";
 import type {
@@ -56,7 +58,7 @@ import {
   type VersionTwoRecordPorts,
 } from "./commands.ts";
 import { commandOf } from "./composed-command.ts";
-import type { StagesOver } from "./version-two-stages.ts";
+import type { RepositoryStages, StagesOver } from "./version-two-stages.ts";
 
 const versionTwoRecordDebtCommandOf =
   (ports: Omit<VersionTwoRecordPorts, keyof CommandRequest>) => (command: CommandRequest) => {
@@ -139,7 +141,6 @@ const commandOver = (request: {
   git: {
     trackedPaths: vi.fn(),
     changedSince: vi.fn(),
-    contentInBase: vi.fn(),
     textInBase: vi.fn(),
     renamedSince: vi
       .fn<GitPort["renamedSince"]>()
@@ -631,7 +632,7 @@ const runHoldingNatives = (request: {
 
 const stagesHoldingNatives = (request: {
   readonly nativeExceptions: readonly BoundCheckException[];
-}): VersionTwoStages =>
+}): RepositoryStages =>
   stagesGiving({
     engines: vi
       .fn<VersionTwoStages["engines"]>()
@@ -650,11 +651,18 @@ const FILE_A_CHANGED: TouchedSet = { measured: "yes", paths: new Set([FILE_A]) }
 
 const LEFT_TO_ANOTHER_RUN: TouchedSet = { measured: "elsewhere" };
 
-const stagesGiving = (request: Partial<VersionTwoStages>): VersionTwoStages => ({
+const BASE_READS: BaseReads = {
+  records: vi.fn<BaseReads["records"]>(),
+  renamed: vi.fn<BaseReads["renamed"]>(),
+  changes: vi.fn<BaseReads["changes"]>(),
+};
+
+const stagesGiving = (request: Partial<RepositoryStages>): RepositoryStages => ({
   catalogue: vi
     .fn<VersionTwoStages["catalogue"]>()
     .mockReturnValue({ outcome: "ok", value: REPORT_CATALOGUE }),
   settings: settingsStageFor({ forfeiture: "this-run" }),
+  reads: vi.fn<VersionTwoStages["reads"]>().mockReturnValue(BASE_READS),
   records: vi
     .fn<VersionTwoStages["records"]>()
     .mockReturnValue({ outcome: "ok", value: NO_RECORDS }),
@@ -678,7 +686,7 @@ const stagesGiving = (request: Partial<VersionTwoStages>): VersionTwoStages => (
 const ranWith = async (request: {
   readonly handler: typeof versionTwoRecordDebtCommandOf;
   readonly arguments: readonly string[];
-  readonly stages: VersionTwoStages;
+  readonly stages: RepositoryStages;
   readonly held: {
     readonly fileText: FileTextPort;
     readonly directory: DirectoryPort;
@@ -687,6 +695,10 @@ const ranWith = async (request: {
 }) => {
   const { held } = request;
   const stagesOver = vi.fn<StagesOver>().mockReturnValue(request.stages);
+  const readCommit = vi.fn<GitCommitPort["readCommit"]>().mockReturnValue({
+    outcome: "failed",
+    error: { kind: "git-failed", command: "git rev-parse", detail: "fatal: bad revision" },
+  });
   const process = {
     arguments: request.arguments,
     writeOut: vi.fn<ProcessPort["writeOut"]>(),
@@ -695,6 +707,7 @@ const ranWith = async (request: {
   };
   const command = request.handler({
     namedEngine: { load: vi.fn() },
+    gitCommit: { readCommit, readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>() },
     gitTree: gitTreeStub(),
     directory: held.directory,
     fileRemoval: held.fileRemoval,
@@ -711,6 +724,7 @@ const ranWith = async (request: {
     written: vi.mocked(held.fileText.write).mock.calls,
     removed: vi.mocked(held.fileRemoval.remove).mock.calls,
     stagesOver,
+    readCommit,
   };
 };
 
@@ -752,16 +766,12 @@ describe("versionTwoRecordDebtCommandOf", () => {
     });
     expect(ran.stagesOver).toHaveBeenCalledWith(
       expect.objectContaining({
-        locations: {
-          repoRoot: "/repo",
-          installRoot: "/install",
-          moduleExtension: ".ts",
-          baseRevision: "origin/main",
-        },
+        locations: { repoRoot: "/repo", installRoot: "/install", moduleExtension: ".ts" },
       }),
     );
+    expect(ran.readCommit.mock.calls).toEqual([[{ repoRoot: "/repo", revision: "origin/main" }]]);
     expect(stages.touched).toHaveBeenCalledWith(
-      expect.objectContaining({ scope: { baseScope: "merge-base", measuring: "always" } }),
+      expect.objectContaining({ scope: { forfeiture: "this-run", measuring: "always" } }),
     );
   });
 
@@ -844,9 +854,16 @@ describe("versionTwoRecordDebtCommandOf", () => {
       held: nothingHeld(),
     });
     expect(touched).toHaveBeenCalledWith({
-      scope: { baseScope: "merge-base", measuring: "always" },
+      scope: { forfeiture: "this-run", measuring: "always" },
       records: NO_RECORDS,
       renamed: { measured: "yes", renamed: new Map() },
+      changes: BASE_READS.changes,
+    });
+    expect(stages.reads).toHaveBeenCalledExactlyOnceWith({
+      base: {
+        measured: "no",
+        base: { state: "git-failed", revision: "origin/main", gitMessage: "fatal: bad revision" },
+      },
     });
     expect(ran.writes).toEqual([
       [
@@ -871,9 +888,16 @@ describe("versionTwoRecordDebtCommandOf", () => {
       held: nothingHeld(),
     });
     expect(touched).toHaveBeenCalledWith({
-      scope: { baseScope: "elsewhere" },
+      scope: { forfeiture: "elsewhere" },
       records: NO_RECORDS,
       renamed: { measured: "yes", renamed: new Map() },
+      changes: BASE_READS.changes,
+    });
+    expect(stages.reads).toHaveBeenCalledExactlyOnceWith({
+      base: {
+        measured: "no",
+        base: { state: "git-failed", revision: "origin/main", gitMessage: "fatal: bad revision" },
+      },
     });
     expect(ran.writes).toEqual([
       [{ text: `claimed-type#cast-expressions recorded src/a.ts\n${PROJECT_LINE}` }],
@@ -1466,7 +1490,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
       exits: [[{ code: 0 }]],
     });
     expect(stages.touched).toHaveBeenCalledWith(
-      expect.objectContaining({ scope: { baseScope: "merge-base", measuring: "when-debt-held" } }),
+      expect.objectContaining({ scope: { forfeiture: "this-run", measuring: "when-debt-held" } }),
     );
   });
 
@@ -1520,7 +1544,9 @@ describe("versionTwoPruneDebtCommandOf", () => {
       exits: [[{ code: 0 }]],
     });
     expect(stages.touched).toHaveBeenCalledWith(
-      expect.objectContaining({ scope: { baseScope: "pinned-ancestor" } }),
+      expect.objectContaining({
+        scope: { forfeiture: "no-new-findings", landing: { kind: "unmeasured" } },
+      }),
     );
   });
 

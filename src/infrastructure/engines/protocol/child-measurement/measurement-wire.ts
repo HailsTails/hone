@@ -23,7 +23,6 @@ import { runLoadFailureSchema } from "./run-load-failure-schema.ts";
 export type MeasurementArguments = {
   readonly installRoot: AbsolutePath;
   readonly repoRoot: AbsolutePath;
-  readonly baseRevision: string | undefined;
 };
 
 export type Measuring = MeasurementArguments & { readonly tree: CheckedTree };
@@ -33,8 +32,8 @@ type MeasuredRuns = Result<readonly NamedEngineRun[], RunLoadFailure>;
 export type MeasureEngines = (measuring: Measuring) => Promise<MeasuredRuns>;
 
 const measurementArgumentsSchema = z
-  .tuple([absolutePathSchema, absolutePathSchema, z.string().min(1).optional()])
-  .transform(([installRoot, repoRoot, baseRevision]) => ({ installRoot, repoRoot, baseRevision }));
+  .tuple([absolutePathSchema, absolutePathSchema])
+  .transform(([installRoot, repoRoot]) => ({ installRoot, repoRoot }));
 
 export const isMeasurementArgumentsSchemaEqual: Equal<
   DeepReadonly<z.output<typeof measurementArgumentsSchema>>,
@@ -65,10 +64,10 @@ const measurementReplySchema = z.discriminatedUnion("outcome", [
 
 type MeasurementReply = z.output<typeof measurementReplySchema>;
 
-export const createMeasurementArguments = (request: MeasurementArguments): readonly string[] =>
-  request.baseRevision === undefined
-    ? [request.installRoot, request.repoRoot]
-    : [request.installRoot, request.repoRoot, request.baseRevision];
+export const createMeasurementArguments = (request: MeasurementArguments): readonly string[] => [
+  request.installRoot,
+  request.repoRoot,
+];
 
 export const createMeasurementInput = (request: { readonly tree: CheckedTree }): string =>
   JSON.stringify(request.tree);

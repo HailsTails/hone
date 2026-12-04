@@ -107,6 +107,8 @@ const SHARED_LOAD_FAILURE_FIELDS: FailureFieldsTable<SharedLoadFailure, UpgradeW
     failure.kind,
     "no-new-findings holds debt to its count at the landing commit; give --base-revision the full SHA of the commit this change lands on, such as git merge-base HEAD origin/main",
   ],
+  "target-unreadable": ({ failure }) => [failure.kind, failure.target],
+  "target-without-merge-base": ({ failure }) => [failure.kind, failure.target],
   "projection-stale": ({ failure }) => [
     failure.kind,
     "scope" in failure.problem

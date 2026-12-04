@@ -181,7 +181,6 @@ const CHECK_PLATFORM: Omit<
   fileText,
   path,
   modules,
-  baseRevision: undefined,
   assessment: DEFAULT_ASSESSMENT,
   exceptionEntryParser,
 };
@@ -269,14 +268,12 @@ describe("the version 1 engine pass over a real ESLint run of a repository that 
         selectionRepository: createDiskSelectionRepository({ ...REPO_PLATFORM, repoRoot }),
         exceptionRepository: {
           read: vi.fn<ExceptionRepository["read"]>(),
-          readAt: vi.fn<ExceptionRepository["readAt"]>(),
         },
         git: {
           trackedPaths: vi
             .fn<GitPort["trackedPaths"]>()
             .mockReturnValue({ outcome: "ok", value: CARVED_TRACKED }),
           changedSince: vi.fn<GitPort["changedSince"]>(),
-          contentInBase: vi.fn<GitPort["contentInBase"]>(),
           textInBase: vi.fn<GitPort["textInBase"]>(),
           renamedSince: vi.fn<GitPort["renamedSince"]>(),
         },
@@ -317,14 +314,12 @@ describe("the version 1 engine pass over a real ESLint run of a repository that 
         selectionRepository: createDiskSelectionRepository({ ...REPO_PLATFORM, repoRoot }),
         exceptionRepository: {
           read: vi.fn<ExceptionRepository["read"]>(),
-          readAt: vi.fn<ExceptionRepository["readAt"]>(),
         },
         git: {
           trackedPaths: vi
             .fn<GitPort["trackedPaths"]>()
             .mockReturnValue({ outcome: "ok", value: CARVED_TRACKED }),
           changedSince: vi.fn<GitPort["changedSince"]>(),
-          contentInBase: vi.fn<GitPort["contentInBase"]>(),
           textInBase: vi.fn<GitPort["textInBase"]>(),
           renamedSince: vi.fn<GitPort["renamedSince"]>(),
         },
@@ -365,14 +360,12 @@ describe("the version 1 engine pass over a real ESLint run of a repository whose
         selectionRepository: createDiskSelectionRepository({ ...REPO_PLATFORM, repoRoot }),
         exceptionRepository: {
           read: vi.fn<ExceptionRepository["read"]>(),
-          readAt: vi.fn<ExceptionRepository["readAt"]>(),
         },
         git: {
           trackedPaths: vi
             .fn<GitPort["trackedPaths"]>()
             .mockReturnValue({ outcome: "ok", value: UNPROJECTED_TRACKED }),
           changedSince: vi.fn<GitPort["changedSince"]>(),
-          contentInBase: vi.fn<GitPort["contentInBase"]>(),
           textInBase: vi.fn<GitPort["textInBase"]>(),
           renamedSince: vi.fn<GitPort["renamedSince"]>(),
         },

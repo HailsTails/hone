@@ -49,7 +49,6 @@ const gitListing = (request: {
 }): GitPort => ({
   trackedPaths: vi.fn<GitPort["trackedPaths"]>().mockReturnValue(request.tracked),
   changedSince: vi.fn(),
-  contentInBase: vi.fn(),
   textInBase: vi.fn(),
   renamedSince: vi.fn(),
 });
@@ -229,6 +228,25 @@ const PIECED_LAYOUT: VersionOneTeamLayout = {
       ],
     },
   ],
+};
+
+const FOUND_TREE_WITHOUT_SETTINGS: ReturnType<UpgradeInput["foundTreeReach"]> = {
+  stages: {
+    catalogue: () => ({
+      outcome: "failed",
+      error: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
+    }),
+    settings: vi.fn(),
+    base: vi.fn(),
+    reads: vi.fn(),
+    records: vi.fn(),
+    tree: vi.fn(),
+    engines: vi.fn(),
+    projections: vi.fn(),
+    renamed: vi.fn(),
+    touched: vi.fn(),
+  },
+  recordsSourceFor: vi.fn(),
 };
 
 const EMPTY_PROOF: ProofCarriedOver = {
@@ -642,22 +660,9 @@ describe("upgradeOf", () => {
 
   it("passes the team layout and proof writes to the version 2 run", async () => {
     const proofRunsOf = vi.fn<ProofRunsOf>();
-    const foundTreeReach = vi.fn<UpgradeInput["foundTreeReach"]>().mockReturnValue({
-      stages: {
-        catalogue: () => ({
-          outcome: "failed",
-          error: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
-        }),
-        settings: vi.fn(),
-        records: vi.fn(),
-        tree: vi.fn(),
-        engines: vi.fn(),
-        projections: vi.fn(),
-        renamed: vi.fn(),
-        touched: vi.fn(),
-      },
-      recordsSourceFor: vi.fn(),
-    });
+    const foundTreeReach = vi
+      .fn<UpgradeInput["foundTreeReach"]>()
+      .mockReturnValue(FOUND_TREE_WITHOUT_SETTINGS);
     const kindOf = vi.fn<EntryKindPort["kindOf"]>().mockReturnValue("directory");
     kindOf.mockReturnValueOnce("absent").mockReturnValueOnce("absent");
     const join = vi.fn<PathPort["join"]>();
@@ -702,22 +707,9 @@ describe("upgradeOf", () => {
     const proofOf = vi
       .fn<UpgradeInput["proofOf"]>()
       .mockResolvedValue({ outcome: "ok", value: EMPTY_PROOF });
-    const foundTreeReach = vi.fn<UpgradeInput["foundTreeReach"]>().mockReturnValue({
-      stages: {
-        catalogue: () => ({
-          outcome: "failed",
-          error: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
-        }),
-        settings: vi.fn(),
-        records: vi.fn(),
-        tree: vi.fn(),
-        engines: vi.fn(),
-        projections: vi.fn(),
-        renamed: vi.fn(),
-        touched: vi.fn(),
-      },
-      recordsSourceFor: vi.fn(),
-    });
+    const foundTreeReach = vi
+      .fn<UpgradeInput["foundTreeReach"]>()
+      .mockReturnValue(FOUND_TREE_WITHOUT_SETTINGS);
     const kindOf = vi.fn<EntryKindPort["kindOf"]>().mockReturnValue("directory");
     kindOf.mockReturnValueOnce("absent").mockReturnValueOnce("absent");
     const join = vi.fn<PathPort["join"]>();

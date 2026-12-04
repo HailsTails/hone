@@ -1,32 +1,41 @@
 import type { FileTextPort } from "../../ports/file-system/file-text-port.ts";
+import type { GitPort } from "../../ports/git-port.ts";
 import type {
+  ExceptionRepository,
+  FoundTreeExceptions,
+} from "../../ports/records/exception-repository.ts";
+import type {
+  FoundTreeRecordsSourceFor,
   FoundTreeRecordsSourceOf,
   RecordsSourceOf,
 } from "../../ports/records/records-source-of.ts";
 import type { LoadFailureDetail } from "../../ports/report/load-failure-detail.ts";
+import type { FoundTreeTextPort } from "../../ports/upgrade/found-tree-text.ts";
 import type { VersionOneCommandRequest } from "../../ports/version-one-command-request.ts";
 import type { VersionOneCheckInput } from "../record-answers/version-one-check-input.ts";
 import { foundTreeExceptionsOf } from "./found-tree-exceptions.ts";
-import { type FoundTreeChanges, foundTreeGitOf } from "./found-tree-git.ts";
+import {
+  createFoundTreeText,
+  type FoundTreeChanges,
+  createFoundTreeGit,
+} from "./found-tree-git.ts";
 
 export const FOUND_TREE_REVISION = "the tree the upgrade found";
 
-export const foundTreeCheckReachOf = (request: {
-  readonly check: Pick<VersionOneCheckInput, "git" | "fileText" | "path" | "exceptionRepository">;
+export type FoundTreeCheckReach = {
+  readonly exceptions: Pick<ExceptionRepository, "read"> & FoundTreeExceptions;
+  readonly foundTree: FoundTreeTextPort;
+};
+
+export const createFoundTreeCheckReach = (request: {
+  readonly check: Pick<VersionOneCheckInput, "fileText" | "path" | "exceptionRepository">;
   readonly loadFailureDetail: LoadFailureDetail;
-}): Pick<VersionOneCheckInput, "baseRevision" | "git" | "exceptionRepository"> => ({
-  baseRevision: FOUND_TREE_REVISION,
-  git: foundTreeGitOf({
-    git: request.check.git,
-    fileText: request.check.fileText,
-    path: request.check.path,
-    written: [],
-    removed: [],
-  }),
-  exceptionRepository: foundTreeExceptionsOf({
+}): FoundTreeCheckReach => ({
+  exceptions: foundTreeExceptionsOf({
     repository: request.check.exceptionRepository,
     loadFailureDetail: request.loadFailureDetail,
   }),
+  foundTree: createFoundTreeText({ fileText: request.check.fileText, path: request.check.path }),
 });
 
 export const foundTreeRunReachOf = (
@@ -39,15 +48,11 @@ export const foundTreeRunReachOf = (
     };
   },
 ): {
-  readonly baseRevision: string;
-  readonly git: VersionOneCommandRequest["git"];
-  readonly recordsSourceOf: RecordsSourceOf;
+  readonly git: Pick<GitPort, "trackedPaths">;
+  readonly recordsSourceOf: FoundTreeRecordsSourceFor;
 } => ({
-  baseRevision: FOUND_TREE_REVISION,
-  git: foundTreeGitOf({
+  git: createFoundTreeGit({
     git: request.command.git,
-    fileText: request.command.fileText,
-    path: request.command.path,
     written: request.written,
     removed: request.removed,
   }),
@@ -58,5 +63,9 @@ export const foundTreeRunReachOf = (
         repository: request.command.exceptionRepositoryOf(located),
         loadFailureDetail: request.loadFailureDetail,
       }),
+    foundTree: createFoundTreeText({
+      fileText: request.command.fileText,
+      path: request.command.path,
+    }),
   }),
 });

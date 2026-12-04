@@ -12,6 +12,7 @@ import type {
   Symptom,
   AuthorisedLocationKind,
 } from "../../language-layer/symptom-catalogue.ts";
+import { createCommit } from "../../repository/commit.ts";
 import { repoPathOf } from "../../repository/repo-path-of.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
 import { clauseIdOf } from "../../rule-set/clause-id-of.ts";
@@ -247,7 +248,7 @@ const REQUEST: DebtEffectsRequest = {
 const PINNED_TOUCHED: DebtEffectsRequest["touched"] = {
   measured: "pinned-ancestor",
   paths: new Set([TOUCHED_FILE, NEW_FILE]),
-  landingRevision: "1234567890abcdef1234567890abcdef12345678",
+  landingRevision: createCommit("1234567890abcdef1234567890abcdef12345678"),
 };
 
 describe("what record-debt does with each symptom and file the check finds", () => {

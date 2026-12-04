@@ -6,6 +6,7 @@ import type { EntryKindPort } from "../application/ports/file-system/entry-kind-
 import type { FileCreationPort } from "../application/ports/file-system/file-creation-port.ts";
 import type { FileRemovalPort } from "../application/ports/file-system/file-removal-port.ts";
 import type { FileTextPort } from "../application/ports/file-system/file-text-port.ts";
+import type { GitCommitPort } from "../application/ports/git-commit-port.ts";
 import type { GitPort, GitTreePort } from "../application/ports/git-port.ts";
 import type { ModuleLoad } from "../application/ports/host/module-loader-port.ts";
 import type { SettingsSourcesOf } from "../application/ports/settings-sources.ts";
@@ -38,7 +39,7 @@ import type { ExecutionPort } from "../infrastructure/node/process/execution-por
 import { versionTwoCheckOf } from "../operations/check/version-two-check-command.ts";
 import { installedPortsOver } from "./installed-ports.ts";
 import { runnerEnginesOver } from "./runner-engines.ts";
-import { versionTwoStagesOver } from "./version-two-stages.ts";
+import { createBaseStage, versionTwoStagesOver } from "./version-two-stages.ts";
 
 const ABSENT_ENTRY_KIND: EntryKindPort = { kindOf: () => "absent" };
 
@@ -124,7 +125,6 @@ const git: GitPort = {
     value: TRACKED,
   }),
   changedSince: vi.fn<GitPort["changedSince"]>(),
-  contentInBase: vi.fn<GitPort["contentInBase"]>(),
   textInBase: vi.fn<GitPort["textInBase"]>(),
   renamedSince: vi.fn<GitPort["renamedSince"]>(),
 };
@@ -218,6 +218,10 @@ const fixturePorts = installedPortsOver({
   gitTree: {
     pathsAt: vi.fn<GitTreePort["pathsAt"]>().mockReturnValue({ outcome: "ok", value: [] }),
   },
+  gitCommit: {
+    readCommit: vi.fn<GitCommitPort["readCommit"]>(),
+    readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>(),
+  },
   directory: createDefaultDirectoryPort({}),
   fileCreation: { createNew: vi.fn<FileCreationPort["createNew"]>() },
   fileRemoval: { remove: vi.fn<FileRemovalPort["remove"]>() },
@@ -237,18 +241,19 @@ const checkOf = (request: { readonly eslint: ModuleLoad; readonly settings: stri
       repoRoot: REPO_ROOT,
       installRoot: INSTALL_ROOT,
       moduleExtension: ".ts",
-      baseRevision: undefined,
     },
   });
   return versionTwoCheckOf({
     stages: {
       ...stages,
+      base: createBaseStage({ git: fixturePorts.gitCommit, repoRoot: REPO_ROOT }),
       tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
         outcome: "ok",
         value: { tree: { tracked: TRACKED, declaredConfigRoots: [] }, unmatchedExcludes: [] },
       }),
     },
-    arguments: { baseRevision: undefined, reportOutput: undefined, forfeiture: undefined },
+    base: { kind: "none" },
+    arguments: { reportOutput: undefined, forfeiture: undefined },
   });
 };
 

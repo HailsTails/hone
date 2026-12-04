@@ -40,11 +40,7 @@ import type {
   VersionOneTeamLayoutsOf,
 } from "../../application/ports/upgrade/version-one-team-layout.ts";
 import type { VersionOneCommandPorts } from "../../application/ports/version-one-command-request.ts";
-import {
-  versionTwoInputsOf,
-  type VersionTwoRun,
-  versionTwoRunOver,
-} from "../../application/run/version-two-run.ts";
+import type { VersionTwoRun } from "../../application/run/version-two-run.ts";
 import {
   type PlannedProjectionPorts,
   plannedProjectionOf,
@@ -87,6 +83,7 @@ import {
   createRecordCommands,
   type FoundTreeReach,
   type RecordCommandsRequest,
+  runOverFoundTree,
 } from "./record-commands.ts";
 
 export type UpgradePorts = PlannedProjectionPorts & {
@@ -158,7 +155,6 @@ const checkRequestOf = (request: UpgradeInput): Result<VersionOneCheckInput, Loa
       repoRoot,
       installRoot,
       moduleExtension,
-      baseRevision: undefined,
       assessment: configured.value.assessment,
       fileText,
       modules: command.modules,
@@ -251,16 +247,7 @@ const versionTwoRunFor = async (request: {
   readonly proofWritten: ProofWritten;
 }): Promise<Result<VersionTwoRun, RunLoadFailure>> => {
   const { stages } = request.reach(request.proofWritten);
-  const inputs = versionTwoInputsOf({ stages });
-  if (inputs.outcome === "failed") return inputs;
-  return versionTwoRunOver({
-    stages,
-    inputs: inputs.value,
-    plan: {
-      ...inputs.value.settings.runSettings,
-      measuring: "when-debt-held",
-    },
-  });
+  return runOverFoundTree({ stages, measuring: "when-debt-held" });
 };
 
 const createReachOverLayout =

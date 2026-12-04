@@ -17,26 +17,30 @@ import { recordsAtMovedPathsOf } from "../../domain/records/hone-records/records
 import { createRunFailure } from "../../domain/report/run-failure.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import type { RunReport } from "../../domain/report/run-report.ts";
+import type { BaseRequest } from "../../domain/repository/base-request.ts";
 import { createChangedPaths } from "../../domain/repository/changed-paths.ts";
 import type { CheckedTree, CheckedTreeReading } from "../../domain/repository/checked-tree.ts";
 import type { RenamedPaths, RenamedSinceBase } from "../../domain/repository/renamed-path.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
+import type { ResolvedBase } from "../../domain/repository/resolved-base.ts";
+import type { TargetRefusal } from "../../domain/repository/target-refusal.ts";
 import type { TouchedSet } from "../../domain/repository/touched-set.ts";
 import type { Result } from "../../domain/result.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import type { ProjectionEntry } from "../../domain/runner/checks-run-report.ts";
-import type { Assessment } from "../../domain/settings/assessment.ts";
 import type { VersionTwoReportOutput } from "../../domain/settings/report-output.ts";
 import type { EngineCheck, NamedEngineRun } from "../ports/engine/engine-run.ts";
 import { readingFollowingRenames } from "../records/read-hone-records.ts";
+import type { BaseReads } from "./base/base-reads.ts";
 import { mapChecksToEngineChecks } from "./engines/engine-checks.ts";
 import type { NamedEnginesRequest } from "./engines/named-engines-run.ts";
+import type { PlannedAssessment } from "./planned-assessment.ts";
 import { namedRunReportOf } from "./run-report-of.ts";
 import {
   catalogueWithExternalChecks,
   type NamedSettingsReading,
 } from "./settings/read-settings.ts";
-import type { TouchedMeasuring, TouchedScope } from "./touched-set/touched-set-of.ts";
+import type { TouchedMeasuring, TouchedScope } from "./touched-set/touched-scope.ts";
 
 export type VersionTwoRun = {
   readonly report: RunReport;
@@ -61,8 +65,13 @@ export type VersionTwoStages = {
   readonly settings: (request: {
     readonly catalogue: SymptomCatalogue;
   }) => Result<NamedSettingsReading, RunLoadFailure>;
+  readonly base: (request: {
+    readonly request: BaseRequest;
+  }) => Result<ResolvedBase, TargetRefusal>;
+  readonly reads: (request: { readonly base: ResolvedBase }) => BaseReads;
   readonly records: (request: {
     readonly catalogue: SymptomCatalogue;
+    readonly recordsAtBase: BaseReads["records"];
   }) => Result<RecordsReading, RunLoadFailure>;
   readonly tree: (request: {
     readonly settings: NamedSettingsReading;
@@ -73,40 +82,45 @@ export type VersionTwoStages = {
   readonly projections: (
     request: EngineStageRequest,
   ) => Promise<Result<readonly ProjectionEntry[], RunLoadFailure>>;
-  readonly renamed: () => RenamedSinceBase;
+  readonly renamed: (request: {
+    readonly renamedSinceBase: BaseReads["renamed"];
+  }) => RenamedSinceBase;
   readonly touched: (request: {
     readonly scope: TouchedScope;
     readonly records: RecordsReading;
     readonly renamed: RenamedSinceBase;
+    readonly changes: BaseReads["changes"];
   }) => TouchedSet;
 };
 
 export type VersionTwoPlan = {
-  readonly assessment: Assessment;
+  readonly assessment: PlannedAssessment;
   readonly reportOutput: VersionTwoReportOutput;
   readonly measuring: TouchedMeasuring;
 };
 
-const selectForfeiture = (
-  request: VersionTwoPlan,
-): {
+type SelectedForfeiture = {
   readonly scope: TouchedScope;
   readonly answer: FindingAssessment;
-} => {
-  const { measuring } = request;
-  switch (request.assessment.forfeiture) {
+};
+
+const selectForfeiture = (plan: VersionTwoPlan): SelectedForfeiture => {
+  const { measuring, assessment } = plan;
+  switch (assessment.forfeiture) {
     case "this-run":
-      return { scope: { baseScope: "merge-base", measuring }, answer: answerFindings };
+      return { scope: { forfeiture: "this-run", measuring }, answer: answerFindings };
     case "elsewhere":
-      return { scope: { baseScope: "elsewhere" }, answer: answerFindings };
+      return { scope: { forfeiture: "elsewhere" }, answer: answerFindings };
     case "no-new-findings":
-      return { scope: { baseScope: "pinned-ancestor" }, answer: answerCountedFindings };
+      return { scope: assessment, answer: answerCountedFindings };
   }
 };
 
 type ReadStageInputs = {
   readonly catalogue: SymptomCatalogue;
   readonly settings: NamedSettingsReading;
+  readonly base: ResolvedBase;
+  readonly reads: BaseReads;
   readonly records: RecordsReading;
 };
 
@@ -136,13 +150,22 @@ export const settledCatalogueOf = (request: {
 };
 
 export const versionTwoInputsOf = (request: {
-  readonly stages: VersionTwoStages;
+  readonly stages: Pick<VersionTwoStages, "catalogue" | "settings" | "base" | "reads" | "records">;
+  readonly request: BaseRequest;
 }): Result<Inputs, RunLoadFailure> => {
   const settled = settledCatalogueOf(request);
   if (settled.outcome === "failed") {
     return settled;
   }
-  const records = request.stages.records({ catalogue: settled.value.catalogue });
+  const base = request.stages.base({ request: request.request });
+  if (base.outcome === "failed") {
+    return { outcome: "failed", error: { context: "shared", failure: base.error } };
+  }
+  const reads = request.stages.reads({ base: base.value });
+  const records = request.stages.records({
+    catalogue: settled.value.catalogue,
+    recordsAtBase: reads.records,
+  });
   if (records.outcome === "failed") {
     return records;
   }
@@ -156,7 +179,14 @@ export const versionTwoInputsOf = (request: {
     ? { outcome: "failed", error: { context: "shared", failure: checks.error } }
     : {
         outcome: "ok",
-        value: { ...settled.value, records: records.value, content, checks: checks.value },
+        value: {
+          ...settled.value,
+          base: base.value,
+          reads,
+          records: records.value,
+          content,
+          checks: checks.value,
+        },
       };
 };
 
@@ -170,7 +200,7 @@ export const measureEngines = async (request: {
   readonly stages: Pick<VersionTwoStages, "tree" | "engines">;
   readonly inputs: Inputs;
 }): Promise<Result<MeasuredEngines, RunLoadFailure>> => {
-  const { catalogue, content, ...stageInputs } = request.inputs;
+  const { catalogue, content, base, reads, ...stageInputs } = request.inputs;
   const tree = request.stages.tree({ settings: stageInputs.settings });
   if (tree.outcome === "failed") {
     return tree;
@@ -190,6 +220,8 @@ export const measureEngines = async (request: {
           unmatchedExcludes: tree.value.unmatchedExcludes,
           catalogue,
           content,
+          base,
+          reads,
           runs: runs.value,
         },
       };
@@ -207,9 +239,10 @@ const createRecordsAfterRenames = (request: {
   readonly stages: Pick<VersionTwoStages, "renamed" | "touched">;
   readonly scope: TouchedScope;
   readonly records: RecordsReading;
+  readonly reads: BaseReads;
 }): RecordsAfterRenames => {
-  const { records } = request;
-  const renamed = request.stages.renamed();
+  const { records, reads } = request;
+  const renamed = request.stages.renamed({ renamedSinceBase: reads.renamed });
   const moved =
     renamed.measured === "yes" && records.base.measured !== "no"
       ? recordsAtMovedPathsOf({
@@ -223,6 +256,7 @@ const createRecordsAfterRenames = (request: {
     scope: request.scope,
     records: followed,
     renamed,
+    changes: reads.changes,
   });
   const renamedPaths: RenamedPaths = renamed.measured === "yes" ? renamed.renamed : new Map();
   const changed = createChangedPaths({ touched, renamed: renamedPaths });
@@ -230,7 +264,7 @@ const createRecordsAfterRenames = (request: {
 };
 
 export const versionTwoRunOver = async (request: {
-  readonly stages: VersionTwoStages;
+  readonly stages: Omit<VersionTwoStages, "base" | "reads">;
   readonly inputs: Inputs;
   readonly plan: VersionTwoPlan;
 }): Promise<Result<VersionTwoRun, RunLoadFailure>> => {
@@ -238,12 +272,14 @@ export const versionTwoRunOver = async (request: {
   if (measured.outcome === "failed") {
     return measured;
   }
-  const { catalogue, settings, records, content, tree, unmatchedExcludes, runs } = measured.value;
+  const { catalogue, settings, reads, records, content, tree, unmatchedExcludes, runs } =
+    measured.value;
   const { scope, answer } = selectForfeiture(request.plan);
   const { moved, followed, touched, changed, renamed } = createRecordsAfterRenames({
     stages: request.stages,
     scope,
     records,
+    reads,
   });
   const report = namedRunReportOf({
     catalogue,

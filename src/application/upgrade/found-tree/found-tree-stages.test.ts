@@ -1,0 +1,206 @@
+import { describe, expect, it, vi } from "vitest";
+
+import type { SymptomCatalogue } from "../../../domain/language-layer/symptom-catalogue.ts";
+import type { RecordsReading } from "../../../domain/records/hone-records/hone-record.ts";
+import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import type { RecordsReader } from "../../ports/records/records-reader.ts";
+import type { FoundTreeRecordsSource } from "../../ports/records/records-source.ts";
+import type { BaseReads } from "../../run/base/base-reads.ts";
+import { createFoundTreeStages } from "./found-tree-stages.ts";
+
+const CATALOGUE: SymptomCatalogue = {
+  principles: [],
+  rules: [],
+  cases: [],
+  recipes: [],
+  recordKinds: [],
+  symptoms: [],
+  clauses: [],
+  checks: [],
+  namedBans: [],
+};
+
+const READING: RecordsReading = {
+  records: [],
+  refused: [],
+  notes: [],
+  base: { measured: "yes", placements: [] },
+};
+
+describe("createFoundTreeStages", () => {
+  it("judges the working records against the records the found tree's version 1 entries become", () => {
+    const source: FoundTreeRecordsSource = {
+      read: vi.fn<FoundTreeRecordsSource["read"]>().mockReturnValue({ outcome: "ok", value: [] }),
+      readAt: vi
+        .fn<FoundTreeRecordsSource["readAt"]>()
+        .mockReturnValue({ outcome: "ok", value: { documents: [], unmapped: [] } }),
+    };
+    const recordsReadingOf = vi
+      .fn<RecordsReader["recordsReadingOf"]>()
+      .mockReturnValue({ outcome: "ok", value: READING });
+    const sourceFor = vi
+      .fn<(request: { readonly catalogue: SymptomCatalogue }) => FoundTreeRecordsSource>()
+      .mockReturnValue(source);
+    const stages = createFoundTreeStages({ sourceFor, recordsReader: { recordsReadingOf } });
+
+    const records = stages.records({
+      catalogue: CATALOGUE,
+      recordsAtBase: vi.fn<BaseReads["records"]>(),
+    });
+
+    expect({
+      records,
+      sourceFor: sourceFor.mock.calls,
+      judged: recordsReadingOf.mock.calls,
+    }).toEqual({
+      records: { outcome: "ok", value: READING },
+      sourceFor: [[{ catalogue: CATALOGUE }]],
+      judged: [
+        [
+          {
+            documents: [],
+            catalogue: CATALOGUE,
+            base: { measured: "yes", documents: [], unmapped: [] },
+          },
+        ],
+      ],
+    });
+  });
+
+  it("leaves the records at the base unmeasured, naming the found tree, when its entries cannot be read", () => {
+    const recordsReadingOf = vi
+      .fn<RecordsReader["recordsReadingOf"]>()
+      .mockReturnValue({ outcome: "ok", value: READING });
+    const stages = createFoundTreeStages({
+      sourceFor: () => ({
+        read: vi.fn<FoundTreeRecordsSource["read"]>().mockReturnValue({ outcome: "ok", value: [] }),
+        readAt: vi.fn<FoundTreeRecordsSource["readAt"]>().mockReturnValue({
+          outcome: "failed",
+          error: {
+            kind: "git-failed",
+            command: "read the tree the upgrade found",
+            detail: "EACCES",
+          },
+        }),
+      }),
+      recordsReader: { recordsReadingOf },
+    });
+
+    const records = stages.records({
+      catalogue: CATALOGUE,
+      recordsAtBase: vi.fn<BaseReads["records"]>(),
+    });
+
+    expect({ records, judged: recordsReadingOf.mock.calls }).toEqual({
+      records: { outcome: "ok", value: READING },
+      judged: [
+        [
+          {
+            documents: [],
+            catalogue: CATALOGUE,
+            base: {
+              measured: "no",
+              base: {
+                state: "git-failed",
+                revision: "the tree the upgrade found",
+                gitMessage: "EACCES",
+              },
+            },
+          },
+        ],
+      ],
+    });
+  });
+
+  it("fails as a run fails when a working records file cannot be read", () => {
+    const stages = createFoundTreeStages({
+      sourceFor: () => ({
+        read: vi.fn<FoundTreeRecordsSource["read"]>().mockReturnValue({
+          outcome: "failed",
+          error: { kind: "not-a-records-file", file: repoPathOf("hone-records/notes.md") },
+        }),
+        readAt: vi.fn<FoundTreeRecordsSource["readAt"]>(),
+      }),
+      recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
+    });
+
+    const records = stages.records({
+      catalogue: CATALOGUE,
+      recordsAtBase: vi.fn<BaseReads["records"]>(),
+    });
+
+    expect(records).toEqual({
+      outcome: "failed",
+      error: {
+        context: "records",
+        failure: {
+          kind: "records-folder",
+          failure: { kind: "not-a-records-file", file: "hone-records/notes.md" },
+        },
+      },
+    });
+  });
+
+  it("finds nothing renamed in the tree the upgrade found", () => {
+    const stages = createFoundTreeStages({
+      sourceFor:
+        vi.fn<(request: { readonly catalogue: SymptomCatalogue }) => FoundTreeRecordsSource>(),
+      recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
+    });
+
+    const renamed = stages.renamed({ renamedSinceBase: vi.fn<BaseReads["renamed"]>() });
+
+    expect(renamed).toEqual({ measured: "yes", renamed: new Map() });
+  });
+
+  it("finds nothing touched in the tree the upgrade found when this run forfeits", () => {
+    const stages = createFoundTreeStages({
+      sourceFor:
+        vi.fn<(request: { readonly catalogue: SymptomCatalogue }) => FoundTreeRecordsSource>(),
+      recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
+    });
+
+    const touched = stages.touched({
+      scope: { forfeiture: "this-run", measuring: "always" },
+      records: READING,
+      renamed: { measured: "yes", renamed: new Map() },
+      changes: vi.fn<BaseReads["changes"]>(),
+    });
+
+    expect(touched).toEqual({ measured: "yes", paths: new Set() });
+  });
+
+  it("leaves forfeiture elsewhere when the settings put it elsewhere", () => {
+    const stages = createFoundTreeStages({
+      sourceFor:
+        vi.fn<(request: { readonly catalogue: SymptomCatalogue }) => FoundTreeRecordsSource>(),
+      recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
+    });
+
+    const touched = stages.touched({
+      scope: { forfeiture: "elsewhere" },
+      records: READING,
+      renamed: { measured: "yes", renamed: new Map() },
+      changes: vi.fn<BaseReads["changes"]>(),
+    });
+
+    expect(touched).toEqual({ measured: "elsewhere" });
+  });
+
+  it("leaves the touched set unmeasured, with no base given, when the settings ask for no new findings", () => {
+    const stages = createFoundTreeStages({
+      sourceFor:
+        vi.fn<(request: { readonly catalogue: SymptomCatalogue }) => FoundTreeRecordsSource>(),
+      recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
+    });
+
+    const touched = stages.touched({
+      scope: { forfeiture: "no-new-findings", landing: { kind: "unmeasured" } },
+      records: READING,
+      renamed: { measured: "yes", renamed: new Map() },
+      changes: vi.fn<BaseReads["changes"]>(),
+    });
+
+    expect(touched).toEqual({ measured: "no", base: { state: "not-given" } });
+  });
+});

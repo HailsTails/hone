@@ -7,17 +7,26 @@ import type {
   AuthorisedLocationKind,
   UnboundRecordKind,
 } from "../../domain/language-layer/symptom-catalogue.ts";
+import type { HoneRecordsFailure } from "../../domain/records/hone-records-failure.ts";
 import type {
   PlacedRecord,
+  RecordsAtBase,
   RecordsDocument,
   RecordsReading,
 } from "../../domain/records/hone-records/hone-record.ts";
 import { absoluteRootOf } from "../../domain/repository/absolute-root-of.ts";
+import { createCommit } from "../../domain/repository/commit.ts";
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
+import type { Result } from "../../domain/result.ts";
 import type { GitPort } from "../ports/git-port.ts";
 import type { RecordsReader } from "../ports/records/records-reader.ts";
 import type { RecordsSource } from "../ports/records/records-source.ts";
-import { readHoneRecords, readingFollowingRenames } from "./read-hone-records.ts";
+import {
+  createRecordsAtBase,
+  readHoneRecords,
+  readingFollowingRenames,
+  readRecordsAtBase,
+} from "./read-hone-records.ts";
 
 const AUTHORISED_LOCATION_KIND: AuthorisedLocationKind = {
   name: "authorised-location",
@@ -73,11 +82,6 @@ const DOCUMENTS: readonly RecordsDocument[] = [
   { file: FILE, document: { version: 2, records: [CARRIED] } },
 ];
 
-const sourceOf = (request: {
-  readonly read: RecordsSource["read"];
-  readonly readAt: RecordsSource["readAt"];
-}): RecordsSource => request;
-
 const READING: RecordsReading = {
   records: [],
   refused: [],
@@ -92,59 +96,24 @@ const readerGiving = (
 });
 
 describe("readHoneRecords", () => {
-  it("judges carried records unjudged when no base revision is given, and reads nothing at a base", () => {
-    const readAt = vi.fn<RecordsSource["readAt"]>();
-    const recordsReader = readerGiving({ outcome: "ok", value: READING });
-    const reading = readHoneRecords({
-      recordsReader,
-      source: sourceOf({
-        read: vi.fn<RecordsSource["read"]>().mockReturnValue({ outcome: "ok", value: DOCUMENTS }),
-        readAt,
-      }),
-      catalogue: CATALOGUE,
-      baseRevision: undefined,
-    });
-    expect({
-      reading,
-      readAt: readAt.mock.calls,
-      judged: recordsReader.recordsReadingOf.mock.calls,
-    }).toEqual({
-      reading: { outcome: "ok", value: READING },
-      readAt: [],
-      judged: [
-        [
-          {
-            documents: DOCUMENTS,
-            catalogue: CATALOGUE,
-            base: { measured: "no", base: { state: "not-given" } },
-          },
-        ],
-      ],
-    });
-  });
-
-  it("judges carried records against the records the base revision holds and the entries it could not map", () => {
+  it("judges the working records against the reading at the base it is given, with the entries it could not map", () => {
     const unmapped = [{ kind: "file-carve-out", clause: "CD-99#unknown", file: "src/a.ts" }];
-    const readAt = vi
-      .fn<RecordsSource["readAt"]>()
-      .mockReturnValue({ outcome: "ok", value: { documents: DOCUMENTS, unmapped } });
     const recordsReader = readerGiving({ outcome: "ok", value: READING });
+
     const reading = readHoneRecords({
       recordsReader,
-      source: sourceOf({
+      source: {
         read: vi.fn<RecordsSource["read"]>().mockReturnValue({ outcome: "ok", value: DOCUMENTS }),
-        readAt,
+      },
+      readAtBase: () => ({
+        outcome: "ok",
+        value: { measured: "yes", documents: DOCUMENTS, unmapped },
       }),
       catalogue: CATALOGUE,
-      baseRevision: "origin/main",
     });
-    expect({
-      reading,
-      readAt: readAt.mock.calls,
-      judged: recordsReader.recordsReadingOf.mock.calls,
-    }).toEqual({
+
+    expect({ reading, judged: recordsReader.recordsReadingOf.mock.calls }).toEqual({
       reading: { outcome: "ok", value: READING },
-      readAt: [[{ revision: "origin/main" }]],
       judged: [
         [
           {
@@ -157,79 +126,50 @@ describe("readHoneRecords", () => {
     });
   });
 
-  it("judges carried records unjudged when git cannot read the base revision", () => {
-    const recordsReader = readerGiving({ outcome: "ok", value: READING });
+  it("fails with the folder's failure when the working records cannot be read, reading nothing at the base", () => {
+    const readAtBase = vi.fn<() => Result<RecordsAtBase, HoneRecordsFailure>>();
+
     const reading = readHoneRecords({
-      recordsReader,
-      source: sourceOf({
-        read: vi.fn<RecordsSource["read"]>().mockReturnValue({ outcome: "ok", value: DOCUMENTS }),
-        readAt: vi.fn<RecordsSource["readAt"]>().mockReturnValue({
+      recordsReader: readerGiving({ outcome: "ok", value: READING }),
+      source: {
+        read: vi.fn<RecordsSource["read"]>().mockReturnValue({
           outcome: "failed",
-          error: {
-            kind: "git-failed",
-            command: "git ls-tree",
-            detail: "fatal: bad revision\nmore",
-          },
+          error: { kind: "not-a-records-file", file: repoPathOf("hone-records/notes.md") },
         }),
+      },
+      readAtBase,
+      catalogue: CATALOGUE,
+    });
+
+    expect({ reading, readAtBase: readAtBase.mock.calls }).toEqual({
+      reading: {
+        outcome: "failed",
+        error: {
+          kind: "records-folder",
+          failure: { kind: "not-a-records-file", file: "hone-records/notes.md" },
+        },
+      },
+      readAtBase: [],
+    });
+  });
+
+  it("fails with the failure reading at the base gave", () => {
+    const reading = readHoneRecords({
+      recordsReader: readerGiving({ outcome: "ok", value: READING }),
+      source: {
+        read: vi.fn<RecordsSource["read"]>().mockReturnValue({ outcome: "ok", value: DOCUMENTS }),
+      },
+      readAtBase: () => ({
+        outcome: "failed",
+        error: {
+          kind: "records-folder",
+          failure: { kind: "records-file-not-json", file: FILE, detail: "Unexpected end" },
+        },
       }),
       catalogue: CATALOGUE,
-      baseRevision: "nowhere",
     });
-    expect({ reading, judged: recordsReader.recordsReadingOf.mock.calls }).toEqual({
-      reading: { outcome: "ok", value: READING },
-      judged: [
-        [
-          {
-            documents: DOCUMENTS,
-            catalogue: CATALOGUE,
-            base: {
-              measured: "no",
-              base: { state: "git-failed", revision: "nowhere", gitMessage: "fatal: bad revision" },
-            },
-          },
-        ],
-      ],
-    });
-  });
 
-  it("fails with the folder's failure when the working records cannot be read", () => {
-    expect(
-      readHoneRecords({
-        recordsReader: readerGiving({ outcome: "ok", value: READING }),
-        source: sourceOf({
-          read: vi.fn<RecordsSource["read"]>().mockReturnValue({
-            outcome: "failed",
-            error: { kind: "not-a-records-file", file: repoPathOf("hone-records/notes.md") },
-          }),
-          readAt: vi.fn<RecordsSource["readAt"]>(),
-        }),
-        catalogue: CATALOGUE,
-        baseRevision: undefined,
-      }),
-    ).toEqual({
-      outcome: "failed",
-      error: {
-        kind: "records-folder",
-        failure: { kind: "not-a-records-file", file: "hone-records/notes.md" },
-      },
-    });
-  });
-
-  it("fails with the folder's failure when a base records file cannot be read", () => {
-    expect(
-      readHoneRecords({
-        recordsReader: readerGiving({ outcome: "ok", value: READING }),
-        source: sourceOf({
-          read: vi.fn<RecordsSource["read"]>().mockReturnValue({ outcome: "ok", value: DOCUMENTS }),
-          readAt: vi.fn<RecordsSource["readAt"]>().mockReturnValue({
-            outcome: "failed",
-            error: { kind: "records-file-not-json", file: FILE, detail: "Unexpected end" },
-          }),
-        }),
-        catalogue: CATALOGUE,
-        baseRevision: "origin/main",
-      }),
-    ).toEqual({
+    expect(reading).toEqual({
       outcome: "failed",
       error: {
         kind: "records-folder",
@@ -239,26 +179,113 @@ describe("readHoneRecords", () => {
   });
 
   it("fails with each document refused", () => {
-    expect(
-      readHoneRecords({
-        recordsReader: readerGiving({
-          outcome: "failed",
-          error: [{ kind: "document-refused", file: FILE, issues: [] }],
-        }),
-        source: sourceOf({
-          read: vi
-            .fn<RecordsSource["read"]>()
-            .mockReturnValue({ outcome: "ok", value: [{ file: FILE, document: [] }] }),
-          readAt: vi.fn<RecordsSource["readAt"]>(),
-        }),
-        catalogue: CATALOGUE,
-        baseRevision: undefined,
+    const reading = readHoneRecords({
+      recordsReader: readerGiving({
+        outcome: "failed",
+        error: [{ kind: "document-refused", file: FILE, issues: [] }],
       }),
-    ).toEqual({
+      source: {
+        read: vi
+          .fn<RecordsSource["read"]>()
+          .mockReturnValue({ outcome: "ok", value: [{ file: FILE, document: [] }] }),
+      },
+      readAtBase: () => ({
+        outcome: "ok",
+        value: { measured: "no", base: { state: "not-given" } },
+      }),
+      catalogue: CATALOGUE,
+    });
+
+    expect(reading).toEqual({
       outcome: "failed",
       error: {
         kind: "records-documents",
         refusals: [{ kind: "document-refused", file: FILE, issues: [] }],
+      },
+    });
+  });
+});
+
+describe("readRecordsAtBase", () => {
+  it("reads the records and unmapped entries at the commit given", () => {
+    const unmapped = [{ kind: "file-carve-out", clause: "CD-99#unknown", file: "src/a.ts" }];
+    const readAt = vi
+      .fn<RecordsSource["readAt"]>()
+      .mockReturnValue({ outcome: "ok", value: { documents: DOCUMENTS, unmapped } });
+
+    const atBase = readRecordsAtBase({
+      source: { readAt },
+      recordsAt: createCommit("0123456789abcdef0123456789abcdef01234567"),
+    });
+
+    expect({ atBase, readAt: readAt.mock.calls }).toEqual({
+      atBase: { outcome: "ok", value: { measured: "yes", documents: DOCUMENTS, unmapped } },
+      readAt: [[{ commit: "0123456789abcdef0123456789abcdef01234567" }]],
+    });
+  });
+
+  it("leaves the base unmeasured, naming the commit, when git cannot read the records there", () => {
+    const atBase = readRecordsAtBase({
+      source: {
+        readAt: vi.fn<RecordsSource["readAt"]>().mockReturnValue({
+          outcome: "failed",
+          error: { kind: "git-failed", command: "git ls-tree", detail: "fatal: bad object\nmore" },
+        }),
+      },
+      recordsAt: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
+    });
+
+    expect(atBase).toEqual({
+      outcome: "ok",
+      value: {
+        measured: "no",
+        base: {
+          state: "git-failed",
+          revision: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
+          gitMessage: "fatal: bad object",
+        },
+      },
+    });
+  });
+});
+
+describe("createRecordsAtBase", () => {
+  it("fails with the folder's failure when a base records file cannot be read", () => {
+    const atBase = createRecordsAtBase({
+      read: {
+        outcome: "failed",
+        error: { kind: "records-file-not-json", file: FILE, detail: "Unexpected end" },
+      },
+      revision: "the tree the upgrade found",
+    });
+
+    expect(atBase).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "records-folder",
+        failure: { kind: "records-file-not-json", file: FILE, detail: "Unexpected end" },
+      },
+    });
+  });
+
+  it("leaves the base unmeasured, naming the revision it is given, when git fails", () => {
+    const atBase = createRecordsAtBase({
+      read: {
+        outcome: "failed",
+        error: { kind: "git-failed", command: "read", detail: "EACCES" },
+      },
+      revision: "the tree the upgrade found",
+    });
+
+    expect(atBase).toEqual({
+      outcome: "ok",
+      value: {
+        measured: "no",
+        base: {
+          state: "git-failed",
+          revision: "the tree the upgrade found",
+          gitMessage: "EACCES",
+        },
       },
     });
   });

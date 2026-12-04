@@ -18,7 +18,7 @@ import type { EnginePass, EnginePassFailure } from "../../ports/upgrade/engine-p
 import type { CheckedVersionOneProjection } from "../../ports/upgrade/version-one-measurement.ts";
 import type { VersionOneProjectionPort } from "../../ports/upgrade/version-one-projection-port.ts";
 import { checkedTreeOf } from "../../run/checked-tree-of.ts";
-import { foundTreeCheckReachOf } from "../found-tree/found-tree-reach.ts";
+import { createFoundTreeCheckReach } from "../found-tree/found-tree-reach.ts";
 import {
   exceptionBaselineOf,
   partialAssessmentsOf,
@@ -168,12 +168,14 @@ export const createUpgradeBefore = (request: BeforeInput): UpgradeBefore => {
       const ready = readReady();
       if (ready.outcome === "failed") return ready;
       const pass = namedPassOf({ ...request, ready: ready.value });
-      const check = { ...request.check, ...foundTreeCheckReachOf(request) };
-      const entries = check.exceptionRepository.read();
+      const { check } = request;
+      const reach = createFoundTreeCheckReach(request);
+      const entries = reach.exceptions.read();
       if (entries.outcome === "failed") return entries;
       const selection = ready.value.selected;
       const exceptionBaseline = exceptionBaselineOf({
-        check,
+        reach: { ...reach, repoRoot: check.repoRoot },
+        exceptionEntryParser: check.exceptionEntryParser,
         entries: entries.value.map(({ entry }) => entry),
       });
       const exceptions = check.exceptionEntryParser.parseExceptionEntries({
@@ -183,7 +185,7 @@ export const createUpgradeBefore = (request: BeforeInput): UpgradeBefore => {
         fileExceptionWhyChains: selection.fileExceptionWhyChains,
       });
       const records = exceptions.records;
-      const touched = touchedSetFor({ check, records });
+      const touched = touchedSetFor({ assessment: check.assessment });
       return versionOneProofReportOf({
         selection,
         exceptions,

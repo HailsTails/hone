@@ -10,6 +10,7 @@ import {
 import type { RecordsFolderFailure } from "../../../domain/records/records-folder-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { absoluteWithin } from "../../../domain/repository/absolute-within.ts";
+import type { Commit } from "../../../domain/repository/commit-types.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
@@ -208,11 +209,11 @@ const workingDocuments = (request: FolderRequest): Documents => {
 };
 
 const baseDocumentsAt = (
-  request: FolderRequest & { readonly revision: string; readonly file: RepoPath },
+  request: FolderRequest & { readonly commit: Commit; readonly file: RepoPath },
 ): Documents => {
   const text = request.git.textInBase({
     repoRoot: request.repoRoot,
-    baseRevision: request.revision,
+    commit: request.commit,
     file: request.file,
   });
   if (text.outcome === "failed") {
@@ -223,8 +224,8 @@ const baseDocumentsAt = (
     : { outcome: "ok", value: [] };
 };
 
-const baseDocuments = (request: FolderRequest & { readonly revision: string }): Documents => {
-  const paths = request.gitTree.pathsAt({ repoRoot: request.repoRoot, revision: request.revision });
+const baseDocuments = (request: FolderRequest & { readonly commit: Commit }): Documents => {
+  const paths = request.gitTree.pathsAt({ repoRoot: request.repoRoot, commit: request.commit });
   if (paths.outcome === "failed") {
     return paths;
   }
@@ -240,7 +241,7 @@ const baseDocuments = (request: FolderRequest & { readonly revision: string }): 
 export const createRecordsFolder = (request: FolderRequest): RecordsSource => ({
   read: () => workingDocuments(request),
   readAt: (at) => {
-    const documents = baseDocuments({ ...request, revision: at.revision });
+    const documents = baseDocuments({ ...request, commit: at.commit });
     return documents.outcome === "failed"
       ? documents
       : { outcome: "ok", value: { documents: documents.value, unmapped: [] } };

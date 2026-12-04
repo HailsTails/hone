@@ -2,6 +2,7 @@ import type { SymptomCatalogue } from "../../domain/language-layer/symptom-catal
 import type { HoneRecordsFailure } from "../../domain/records/hone-records-failure.ts";
 import type {
   RecordsAtBase,
+  RecordsAtRevision,
   RecordsReading,
 } from "../../domain/records/hone-records/hone-record.ts";
 import type { RecordRepointing } from "../../domain/records/hone-records/records-edit.ts";
@@ -9,50 +10,53 @@ import {
   movedPathRefusalsOf,
   recordsFollowingRenames,
 } from "../../domain/records/hone-records/records-following-renames.ts";
-import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
+import type { RecordsFolderFailure } from "../../domain/records/records-folder-failure.ts";
+import type { Commit } from "../../domain/repository/commit-types.ts";
+import { createGitFailedAvailability } from "../../domain/repository/git-failed-availability.ts";
 import type { RenamedSinceBase } from "../../domain/repository/renamed-path.ts";
 import type { Result } from "../../domain/result.ts";
-import type { GitPort } from "../ports/git-port.ts";
 import type { RecordsReader } from "../ports/records/records-reader.ts";
 import type { RecordsSource } from "../ports/records/records-source.ts";
-import { baseRevisionAvailabilityOf } from "../run/touched-set/touched-set.ts";
 
-const recordsAtBaseOf = (request: {
-  readonly source: RecordsSource;
-  readonly baseRevision: string | undefined;
+export const createRecordsAtBase = (request: {
+  readonly read: Result<RecordsAtRevision, RecordsFolderFailure>;
+  readonly revision: string;
 }): Result<RecordsAtBase, HoneRecordsFailure> => {
-  if (request.baseRevision === undefined) {
-    return { outcome: "ok", value: { measured: "no", base: { state: "not-given" } } };
+  const { read } = request;
+  if (read.outcome === "ok") {
+    return { outcome: "ok", value: { measured: "yes", ...read.value } };
   }
-  const atBase = request.source.readAt({ revision: request.baseRevision });
-  if (atBase.outcome === "ok") {
-    return { outcome: "ok", value: { measured: "yes", ...atBase.value } };
-  }
-  return atBase.error.kind === "git-failed"
+  return read.error.kind === "git-failed"
     ? {
         outcome: "ok",
         value: {
           measured: "no",
-          base: baseRevisionAvailabilityOf({
-            revision: request.baseRevision,
-            failure: atBase.error,
-          }),
+          base: createGitFailedAvailability({ revision: request.revision, failure: read.error }),
         },
       }
-    : { outcome: "failed", error: { kind: "records-folder", failure: atBase.error } };
+    : { outcome: "failed", error: { kind: "records-folder", failure: read.error } };
 };
 
+export const readRecordsAtBase = (request: {
+  readonly source: Pick<RecordsSource, "readAt">;
+  readonly recordsAt: Commit;
+}): Result<RecordsAtBase, HoneRecordsFailure> =>
+  createRecordsAtBase({
+    read: request.source.readAt({ commit: request.recordsAt }),
+    revision: request.recordsAt,
+  });
+
 export const readHoneRecords = (request: {
-  readonly source: RecordsSource;
+  readonly source: Pick<RecordsSource, "read">;
+  readonly readAtBase: () => Result<RecordsAtBase, HoneRecordsFailure>;
   readonly recordsReader: Pick<RecordsReader, "recordsReadingOf">;
   readonly catalogue: SymptomCatalogue;
-  readonly baseRevision: string | undefined;
 }): Result<RecordsReading, HoneRecordsFailure> => {
   const working = request.source.read();
   if (working.outcome === "failed") {
     return { outcome: "failed", error: { kind: "records-folder", failure: working.error } };
   }
-  const base = recordsAtBaseOf(request);
+  const base = request.readAtBase();
   if (base.outcome === "failed") {
     return base;
   }

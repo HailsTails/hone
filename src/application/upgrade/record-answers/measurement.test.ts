@@ -15,13 +15,12 @@ import type { TouchedSet } from "../../../domain/repository/touched-set.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
-import type { GitPort } from "../../ports/git-port.ts";
 import type { ExceptionEntryParser } from "../../ports/records/exception-entries.ts";
-import type { ExceptionRepository } from "../../ports/records/exception-repository.ts";
+import type { FoundTreeExceptions } from "../../ports/records/exception-repository.ts";
+import type { FoundTreeTextPort } from "../../ports/upgrade/found-tree-text.ts";
 import {
   baselineAtBase,
   baselineNeedOf,
-  changeSetNeedOf,
   exceptionBaselineOf,
   partialAssessmentsOf,
   touchedSetFor,
@@ -221,40 +220,21 @@ const MEASURED_BASELINE: ExceptionBaseline = {
   basePathOfRenamed: new Map(),
 };
 
-const changedSinceAnswering = (
-  answer: ReturnType<GitPort["changedSince"]>,
-): Pick<GitPort, "changedSince"> => ({
-  changedSince: vi.fn<GitPort["changedSince"]>().mockReturnValue(answer),
+const foundTreeAnswering = (
+  answer: ReturnType<FoundTreeTextPort["readText"]>,
+): FoundTreeTextPort => ({
+  readText: vi.fn<FoundTreeTextPort["readText"]>().mockReturnValue(answer),
 });
 
-const UNASKED_CHANGE_SET: Pick<GitPort, "changedSince"> = {
-  changedSince: vi.fn<GitPort["changedSince"]>(),
-};
+const UNASKED_FOUND_TREE: FoundTreeTextPort = { readText: vi.fn<FoundTreeTextPort["readText"]>() };
 
-const NO_RENAMES: ReturnType<GitPort["renamedSince"]> = { outcome: "ok", value: new Map() };
-
-const baseGitAnswering = (answers: {
-  readonly text: ReturnType<GitPort["textInBase"]>;
-  readonly renames: ReturnType<GitPort["renamedSince"]>;
-}): Pick<GitPort, "textInBase" | "renamedSince"> => ({
-  textInBase: vi.fn<GitPort["textInBase"]>().mockReturnValue(answers.text),
-  renamedSince: vi.fn<GitPort["renamedSince"]>().mockReturnValue(answers.renames),
+const exceptionsAnswering = (
+  answer: ReturnType<FoundTreeExceptions["readAt"]>,
+): FoundTreeExceptions => ({
+  readAt: vi.fn<FoundTreeExceptions["readAt"]>().mockReturnValue(answer),
 });
 
-const UNASKED_BASE_GIT: Pick<GitPort, "textInBase" | "renamedSince"> = {
-  textInBase: vi.fn<GitPort["textInBase"]>(),
-  renamedSince: vi.fn<GitPort["renamedSince"]>(),
-};
-
-const exceptionRepositoryAnswering = (
-  answer: ReturnType<ExceptionRepository["readAt"]>,
-): Pick<ExceptionRepository, "readAt"> => ({
-  readAt: vi.fn<ExceptionRepository["readAt"]>().mockReturnValue(answer),
-});
-
-const UNASKED_REPOSITORY: Pick<ExceptionRepository, "readAt"> = {
-  readAt: vi.fn<ExceptionRepository["readAt"]>(),
-};
+const UNASKED_EXCEPTIONS: FoundTreeExceptions = { readAt: vi.fn<FoundTreeExceptions["readAt"]>() };
 
 describe("unmeasuredOf", () => {
   it("lists forfeiture-unmeasured when no base revision is given and a file carve-out exists", () => {
@@ -391,78 +371,17 @@ describe("unmeasuredOf", () => {
   });
 });
 
-describe("changeSetNeedOf", () => {
-  it("needs the change set since the base when a file carve-out exists and forfeiture is assessed in this run", () => {
-    expect(
-      changeSetNeedOf({ assessment: { forfeiture: "this-run" }, records: [FILE_CARVE_OUT] }),
-    ).toEqual({ kind: "measure-since-base" });
-  });
-
-  it("settles on nothing touched when no file carve-out exists", () => {
-    expect(
-      changeSetNeedOf({
-        assessment: { forfeiture: "this-run" },
-        records: [AUTHORISED_LOCATION, CLAUSE_WIDE_CARVE_OUT],
-      }),
-    ).toEqual({ kind: "settled", touched: { measured: "yes", paths: new Set() } });
-  });
-
-  it("settles on elsewhere when forfeiture is assessed elsewhere, even with a file carve-out", () => {
-    expect(
-      changeSetNeedOf({ assessment: { forfeiture: "elsewhere" }, records: [FILE_CARVE_OUT] }),
-    ).toEqual({
-      kind: "settled",
-      touched: { measured: "elsewhere" },
-    });
-  });
-});
-
 describe("touchedSetFor", () => {
-  it("asks git for the change set since the check's base revision under its root when it is needed", () => {
-    const git = changedSinceAnswering({ outcome: "ok", value: [LEGACY_FILE] });
-    expect({
-      touched: touchedSetFor({
-        check: {
-          assessment: { forfeiture: "this-run" },
-          repoRoot: REPO_ROOT,
-          baseRevision: "main",
-          git,
-        },
-        records: [FILE_CARVE_OUT],
-      }),
-      changedSince: vi.mocked(git.changedSince).mock.calls,
-    }).toEqual({
-      touched: { measured: "yes", paths: new Set([LEGACY_FILE]) },
-      changedSince: [[{ repoRoot: REPO_ROOT, baseRevision: "main", baseScope: "merge-base" }]],
-    });
+  it("finds nothing touched in the tree the upgrade found when forfeiture is assessed in this run", () => {
+    const touched = touchedSetFor({ assessment: { forfeiture: "this-run" } });
+
+    expect(touched).toEqual({ measured: "yes", paths: new Set() });
   });
 
-  it("is unmeasured when the change set is needed and no base revision is given", () => {
-    expect(
-      touchedSetFor({
-        check: {
-          assessment: { forfeiture: "this-run" },
-          repoRoot: REPO_ROOT,
-          baseRevision: undefined,
-          git: UNASKED_CHANGE_SET,
-        },
-        records: [FILE_CARVE_OUT],
-      }),
-    ).toEqual({ measured: "no", base: { state: "not-given" } });
-  });
+  it("is elsewhere when forfeiture is assessed elsewhere", () => {
+    const touched = touchedSetFor({ assessment: { forfeiture: "elsewhere" } });
 
-  it("is the settled answer when the change set is not needed", () => {
-    expect(
-      touchedSetFor({
-        check: {
-          assessment: { forfeiture: "elsewhere" },
-          repoRoot: REPO_ROOT,
-          baseRevision: "main",
-          git: UNASKED_CHANGE_SET,
-        },
-        records: [FILE_CARVE_OUT],
-      }),
-    ).toEqual({ measured: "elsewhere" });
+    expect(touched).toEqual({ measured: "elsewhere" });
   });
 });
 
@@ -512,27 +431,10 @@ const entriesReaderFinding = (request: {
 const NOTHING_IMPORTED = entriesReaderFinding({ imported: "absent", sources: [] });
 
 describe("baselineNeedOf", () => {
-  it("settles on unmeasured when no base revision is given", () => {
-    expect(
-      baselineNeedOf({
-        exceptionEntryParser: entriesReaderFinding({
-          imported: "present",
-          sources: [LEGACY_SOURCE_FILE],
-        }),
-        baseRevision: undefined,
-        entries: [IMPORTED_LOCATION_ENTRY, LEGACY_CHAIN_ENTRY],
-      }),
-    ).toEqual({
-      kind: "settled",
-      baseline: UNMEASURED_NOT_GIVEN,
-    });
-  });
-
   it("settles on unmeasured when no entry is imported or holds a legacy chain", () => {
     expect(
       baselineNeedOf({
         exceptionEntryParser: NOTHING_IMPORTED,
-        baseRevision: "main",
         entries: [CARVE_OUT_ENTRY, REASON_ONLY_LOCATION_ENTRY],
       }),
     ).toEqual({
@@ -549,12 +451,11 @@ describe("baselineNeedOf", () => {
     expect({
       need: baselineNeedOf({
         exceptionEntryParser,
-        baseRevision: "main",
         entries: [IMPORTED_LOCATION_ENTRY, CARVE_OUT_ENTRY],
       }),
       sourcesAskedOf: vi.mocked(exceptionEntryParser.importSourcesOf).mock.calls,
     }).toEqual({
-      need: { kind: "read-at-base", baseRevision: "main", sources: [LEGACY_SOURCE_FILE] },
+      need: { kind: "read-at-base", sources: [LEGACY_SOURCE_FILE] },
       sourcesAskedOf: [[{ entries: [IMPORTED_LOCATION_ENTRY, CARVE_OUT_ENTRY] }]],
     });
   });
@@ -563,71 +464,52 @@ describe("baselineNeedOf", () => {
     expect(
       baselineNeedOf({
         exceptionEntryParser: NOTHING_IMPORTED,
-        baseRevision: "main",
         entries: [LEGACY_CHAIN_ENTRY],
       }),
-    ).toEqual({
-      kind: "read-at-base",
-      baseRevision: "main",
-      sources: [],
-    });
+    ).toEqual({ kind: "read-at-base", sources: [] });
   });
 });
 
 describe("baselineAtBase", () => {
-  it("reads the records, each source and the renames since the base revision, keeping the sources present there", () => {
-    const git = baseGitAnswering({
-      text: { outcome: "ok", value: { presence: "present-in-base", text: "[]" } },
-      renames: {
-        outcome: "ok",
-        value: new Map([
-          [repoPathOf("src/moved/legacy.ts"), { basePath: LEGACY_FILE, content: "edited" }],
-        ]),
-      },
-    });
-    const exceptionRepository = exceptionRepositoryAnswering({
+  it("reads the entries and each source in the tree the upgrade found, keeping the sources present there", () => {
+    const foundTree = foundTreeAnswering({
       outcome: "ok",
-      value: [CARVE_OUT_ENTRY],
+      value: { presence: "present-in-tree", text: "[]" },
     });
+    const exceptions = exceptionsAnswering({ outcome: "ok", value: [CARVE_OUT_ENTRY] });
+
+    const baseline = baselineAtBase({
+      reach: { repoRoot: REPO_ROOT, foundTree, exceptions },
+      sources: [LEGACY_SOURCE_FILE],
+    });
+
     expect({
-      baseline: baselineAtBase({
-        reach: { repoRoot: REPO_ROOT, git, exceptionRepository },
-        baseRevision: "main",
-        sources: [LEGACY_SOURCE_FILE],
-      }),
-      readAt: vi.mocked(exceptionRepository.readAt).mock.calls,
-      textInBase: vi.mocked(git.textInBase).mock.calls,
-      renamedSince: vi.mocked(git.renamedSince).mock.calls,
+      baseline,
+      readAt: vi.mocked(exceptions.readAt).mock.calls,
+      readText: vi.mocked(foundTree.readText).mock.calls,
     }).toEqual({
       baseline: {
         measured: "yes",
         entriesAtBase: [CARVE_OUT_ENTRY],
         sourceTextsAtBase: new Map([[LEGACY_SOURCE_FILE, "[]"]]),
-        basePathOfRenamed: new Map([
-          ["src/moved/legacy.ts", { basePath: "src/legacy.ts", content: "edited" }],
-        ]),
+        basePathOfRenamed: new Map(),
       },
-      readAt: [[{ revision: "main" }]],
-      textInBase: [[{ repoRoot: REPO_ROOT, baseRevision: "main", file: LEGACY_SOURCE_FILE }]],
-      renamedSince: [[{ repoRoot: REPO_ROOT, baseRevision: "main" }]],
+      readAt: [[]],
+      readText: [[{ repoRoot: REPO_ROOT, file: LEGACY_SOURCE_FILE }]],
     });
   });
 
-  it("leaves out a source the base does not hold", () => {
-    expect(
-      baselineAtBase({
-        reach: {
-          repoRoot: REPO_ROOT,
-          git: baseGitAnswering({
-            text: { outcome: "ok", value: { presence: "absent-from-base" } },
-            renames: NO_RENAMES,
-          }),
-          exceptionRepository: exceptionRepositoryAnswering({ outcome: "ok", value: [] }),
-        },
-        baseRevision: "main",
-        sources: [LEGACY_SOURCE_FILE],
-      }),
-    ).toEqual({
+  it("leaves out a source the tree does not hold", () => {
+    const baseline = baselineAtBase({
+      reach: {
+        repoRoot: REPO_ROOT,
+        foundTree: foundTreeAnswering({ outcome: "ok", value: { presence: "absent-from-tree" } }),
+        exceptions: exceptionsAnswering({ outcome: "ok", value: [] }),
+      },
+      sources: [LEGACY_SOURCE_FILE],
+    });
+
+    expect(baseline).toEqual({
       measured: "yes",
       entriesAtBase: [],
       sourceTextsAtBase: new Map(),
@@ -635,148 +517,109 @@ describe("baselineAtBase", () => {
     });
   });
 
-  it("is measured from the records and renames alone when there is no source to read", () => {
-    const git: Pick<GitPort, "textInBase" | "renamedSince"> = {
-      textInBase: vi.fn<GitPort["textInBase"]>(),
-      renamedSince: vi.fn<GitPort["renamedSince"]>().mockReturnValue(NO_RENAMES),
-    };
-    expect({
-      baseline: baselineAtBase({
-        reach: {
-          repoRoot: REPO_ROOT,
-          git,
-          exceptionRepository: exceptionRepositoryAnswering({
-            outcome: "ok",
-            value: [LEGACY_CHAIN_ENTRY],
-          }),
-        },
-        baseRevision: "main",
-        sources: [],
-      }),
-      textInBase: vi.mocked(git.textInBase).mock.calls,
-    }).toEqual({
+  it("is measured from the entries alone when there is no source to read", () => {
+    const foundTree: FoundTreeTextPort = { readText: vi.fn<FoundTreeTextPort["readText"]>() };
+
+    const baseline = baselineAtBase({
+      reach: {
+        repoRoot: REPO_ROOT,
+        foundTree,
+        exceptions: exceptionsAnswering({ outcome: "ok", value: [LEGACY_CHAIN_ENTRY] }),
+      },
+      sources: [],
+    });
+
+    expect({ baseline, readText: vi.mocked(foundTree.readText).mock.calls }).toEqual({
       baseline: {
         measured: "yes",
         entriesAtBase: [LEGACY_CHAIN_ENTRY],
         sourceTextsAtBase: new Map(),
         basePathOfRenamed: new Map(),
       },
-      textInBase: [],
+      readText: [],
     });
   });
 
-  it("is unmeasured with git's message when the records at the base cannot be read", () => {
-    expect(
-      baselineAtBase({
-        reach: {
-          repoRoot: REPO_ROOT,
-          git: baseGitAnswering({
-            text: { outcome: "ok", value: { presence: "absent-from-base" } },
-            renames: NO_RENAMES,
-          }),
-          exceptionRepository: exceptionRepositoryAnswering({
-            outcome: "failed",
-            error: GIT_FAILURE,
-          }),
-        },
-        baseRevision: "main",
-        sources: [LEGACY_SOURCE_FILE],
-      }),
-    ).toEqual(UNMEASURED_GIT_FAILED);
-  });
+  it("is unmeasured with the failure's message, naming the found tree, when the entries cannot be read", () => {
+    const baseline = baselineAtBase({
+      reach: {
+        repoRoot: REPO_ROOT,
+        foundTree: foundTreeAnswering({ outcome: "ok", value: { presence: "absent-from-tree" } }),
+        exceptions: exceptionsAnswering({ outcome: "failed", error: GIT_FAILURE }),
+      },
+      sources: [LEGACY_SOURCE_FILE],
+    });
 
-  it("is unmeasured with git's message when a source cannot be read at the base", () => {
-    expect(
-      baselineAtBase({
-        reach: {
-          repoRoot: REPO_ROOT,
-          git: baseGitAnswering({
-            text: { outcome: "failed", error: SOURCE_FAILURE },
-            renames: NO_RENAMES,
-          }),
-          exceptionRepository: exceptionRepositoryAnswering({ outcome: "ok", value: [] }),
-        },
-        baseRevision: "main",
-        sources: [LEGACY_SOURCE_FILE],
-      }),
-    ).toEqual({
+    expect(baseline).toEqual({
       measured: "no",
       base: {
         state: "git-failed",
-        revision: "main",
+        revision: "the tree the upgrade found",
+        gitMessage: "fatal: not a tree object",
+      },
+    });
+  });
+
+  it("is unmeasured with the failure's message, naming the found tree, when a source cannot be read", () => {
+    const baseline = baselineAtBase({
+      reach: {
+        repoRoot: REPO_ROOT,
+        foundTree: foundTreeAnswering({ outcome: "failed", error: SOURCE_FAILURE }),
+        exceptions: exceptionsAnswering({ outcome: "ok", value: [] }),
+      },
+      sources: [LEGACY_SOURCE_FILE],
+    });
+
+    expect(baseline).toEqual({
+      measured: "no",
+      base: {
+        state: "git-failed",
+        revision: "the tree the upgrade found",
         gitMessage: "fatal: bad object main:cd-14.json",
       },
     });
   });
 
-  it("is unmeasured with git's message when the renames since the base cannot be read", () => {
-    expect(
-      baselineAtBase({
-        reach: {
-          repoRoot: REPO_ROOT,
-          git: baseGitAnswering({
-            text: { outcome: "ok", value: { presence: "present-in-base", text: "[]" } },
-            renames: {
-              outcome: "failed",
-              error: {
-                kind: "git-failed",
-                command: "git diff",
-                detail: "fatal: bad revision 'main'",
-              },
-            },
-          }),
-          exceptionRepository: exceptionRepositoryAnswering({ outcome: "ok", value: [] }),
-        },
-        baseRevision: "main",
-        sources: [LEGACY_SOURCE_FILE],
-      }),
-    ).toEqual({
-      measured: "no",
-      base: { state: "git-failed", revision: "main", gitMessage: "fatal: bad revision 'main'" },
+  it("reports the entries' failure, not a source's, when both cannot be read", () => {
+    const baseline = baselineAtBase({
+      reach: {
+        repoRoot: REPO_ROOT,
+        foundTree: foundTreeAnswering({ outcome: "failed", error: SOURCE_FAILURE }),
+        exceptions: exceptionsAnswering({ outcome: "failed", error: GIT_FAILURE }),
+      },
+      sources: [LEGACY_SOURCE_FILE],
     });
-  });
 
-  it("reports the records' failure, not a source's, when both cannot be read at the base", () => {
-    expect(
-      baselineAtBase({
-        reach: {
-          repoRoot: REPO_ROOT,
-          git: baseGitAnswering({
-            text: { outcome: "failed", error: SOURCE_FAILURE },
-            renames: NO_RENAMES,
-          }),
-          exceptionRepository: exceptionRepositoryAnswering({
-            outcome: "failed",
-            error: GIT_FAILURE,
-          }),
-        },
-        baseRevision: "main",
-        sources: [LEGACY_SOURCE_FILE],
-      }),
-    ).toEqual(UNMEASURED_GIT_FAILED);
+    expect(baseline).toEqual({
+      measured: "no",
+      base: {
+        state: "git-failed",
+        revision: "the tree the upgrade found",
+        gitMessage: "fatal: not a tree object",
+      },
+    });
   });
 });
 
 describe("exceptionBaselineOf", () => {
-  it("is the baseline read at the base revision when one is needed", () => {
-    expect(
-      exceptionBaselineOf({
-        check: {
-          repoRoot: REPO_ROOT,
-          baseRevision: "main",
-          git: baseGitAnswering({
-            text: { outcome: "ok", value: { presence: "present-in-base", text: "[]" } },
-            renames: NO_RENAMES,
-          }),
-          exceptionRepository: exceptionRepositoryAnswering({ outcome: "ok", value: [] }),
-          exceptionEntryParser: entriesReaderFinding({
-            imported: "present",
-            sources: [LEGACY_SOURCE_FILE],
-          }),
-        },
-        entries: [IMPORTED_LOCATION_ENTRY],
+  it("is the baseline read in the tree the upgrade found when one is needed", () => {
+    const baseline = exceptionBaselineOf({
+      reach: {
+        repoRoot: REPO_ROOT,
+        foundTree: foundTreeAnswering({
+          outcome: "ok",
+          value: { presence: "present-in-tree", text: "[]" },
+        }),
+        exceptions: exceptionsAnswering({ outcome: "ok", value: [] }),
+      },
+      exceptionEntryParser: entriesReaderFinding({
+        imported: "present",
+        sources: [LEGACY_SOURCE_FILE],
       }),
-    ).toEqual({
+      entries: [IMPORTED_LOCATION_ENTRY],
+    });
+
+    expect(baseline).toEqual({
       measured: "yes",
       entriesAtBase: [],
       sourceTextsAtBase: new Map([[LEGACY_SOURCE_FILE, "[]"]]),
@@ -784,18 +627,13 @@ describe("exceptionBaselineOf", () => {
     });
   });
 
-  it("is the settled baseline when none is needed", () => {
-    expect(
-      exceptionBaselineOf({
-        check: {
-          repoRoot: REPO_ROOT,
-          baseRevision: undefined,
-          git: UNASKED_BASE_GIT,
-          exceptionRepository: UNASKED_REPOSITORY,
-          exceptionEntryParser: NOTHING_IMPORTED,
-        },
-        entries: [IMPORTED_LOCATION_ENTRY, LEGACY_CHAIN_ENTRY],
-      }),
-    ).toEqual(UNMEASURED_NOT_GIVEN);
+  it("is the settled baseline, reading nothing, when none is needed", () => {
+    const baseline = exceptionBaselineOf({
+      reach: { repoRoot: REPO_ROOT, foundTree: UNASKED_FOUND_TREE, exceptions: UNASKED_EXCEPTIONS },
+      exceptionEntryParser: NOTHING_IMPORTED,
+      entries: [CARVE_OUT_ENTRY],
+    });
+
+    expect(baseline).toEqual(UNMEASURED_NOT_GIVEN);
   });
 });

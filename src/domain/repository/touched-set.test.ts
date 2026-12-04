@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { createCommit } from "./commit.ts";
 import { repoPathOf } from "./repo-path-of.ts";
 import { baseJudgementOf, type TouchedSet, withoutPureMoves } from "./touched-set.ts";
 
@@ -42,7 +43,7 @@ describe("withoutPureMoves", () => {
         touched: {
           measured: "pinned-ancestor",
           paths: new Set([A, MOVED, EDITED]),
-          landingRevision: "pinned",
+          landingRevision: createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0"),
         },
         renamed: new Map([
           [MOVED, { basePath: repoPathOf("src/b.ts"), content: "unchanged" }],
@@ -52,7 +53,7 @@ describe("withoutPureMoves", () => {
     ).toEqual({
       measured: "pinned-ancestor",
       paths: new Set([A, EDITED]),
-      landingRevision: "pinned",
+      landingRevision: createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0"),
     });
   });
 

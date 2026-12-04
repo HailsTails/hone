@@ -24,6 +24,7 @@ import type {
   SymptomReach,
 } from "../../domain/records/hone-records/hone-record.ts";
 import type { RunReport } from "../../domain/report/run-report.ts";
+import { createCommit } from "../../domain/repository/commit.ts";
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
 import type { TouchedSet } from "../../domain/repository/touched-set.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
@@ -1283,7 +1284,11 @@ it("reports unavailable landing records in the no-new-findings assessment", () =
   const request: RunReportRequest = {
     ...REQUEST,
     answer: answerCountedFindings,
-    touched: { measured: "pinned-ancestor", paths: new Set(), landingRevision: "pinned" },
+    touched: {
+      measured: "pinned-ancestor",
+      paths: new Set(),
+      landingRevision: createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0"),
+    },
     records: { ...REQUEST.records, base: { measured: "no", base: { state: "not-given" } } },
   };
 
@@ -1291,7 +1296,12 @@ it("reports unavailable landing records in the no-new-findings assessment", () =
 
   expect(report).toMatchObject({
     outcome: "ok",
-    value: { debtComparison: { revision: "pinned", issues: [{ kind: "base-unavailable" }] } },
+    value: {
+      debtComparison: {
+        revision: "5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0",
+        issues: [{ kind: "base-unavailable" }],
+      },
+    },
   });
 });
 
@@ -1318,7 +1328,11 @@ const CAST_LOCATION_IN_A: PlacedRecord = {
 const COUNTED_CAST_IN_A: RunReportRequest = {
   ...REQUEST,
   answer: answerCountedFindings,
-  touched: { measured: "pinned-ancestor", paths: new Set([FILE_A]), landingRevision: "pinned" },
+  touched: {
+    measured: "pinned-ancestor",
+    paths: new Set([FILE_A]),
+    landingRevision: createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0"),
+  },
   changed: new Set([FILE_A]),
   tracked: [FILE_A],
   selection: SELECTS_CAST,
@@ -1382,7 +1396,11 @@ it("refuses unmeasured files in the engine's verified scope and stale projection
   const request: RunReportRequest = {
     ...REQUEST,
     answer: answerCountedFindings,
-    touched: { measured: "pinned-ancestor", paths: new Set(), landingRevision: "pinned" },
+    touched: {
+      measured: "pinned-ancestor",
+      paths: new Set(),
+      landingRevision: createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0"),
+    },
     changed: new Set([FILE_A, FILE_B, config, output]),
     tracked: [FILE_A, FILE_B, config, output],
     selection: SELECTS_CAST,
@@ -1408,7 +1426,11 @@ it("refuses a counted report when a child run did not report candidate scope", (
   const report = namedRunReportOf({
     ...REQUEST,
     answer: answerCountedFindings,
-    touched: { measured: "pinned-ancestor", paths: new Set(), landingRevision: "pinned" },
+    touched: {
+      measured: "pinned-ancestor",
+      paths: new Set(),
+      landingRevision: createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0"),
+    },
     tracked: [FILE_A],
     selection: SELECTS_CAST,
     runs: [

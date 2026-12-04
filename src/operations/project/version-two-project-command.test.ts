@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { FileRemovalPort } from "../../application/ports/file-system/file-removal-port.ts";
+import type { BaseReads } from "../../application/run/base/base-reads.ts";
 import type { VersionTwoStages } from "../../application/run/version-two-run.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import { absoluteRootOf } from "../../domain/repository/absolute-root-of.ts";
@@ -18,6 +19,14 @@ const stagesFailingCatalogue = (): VersionTwoStages => ({
     .fn<VersionTwoStages["catalogue"]>()
     .mockReturnValue({ outcome: "failed", error: SETTINGS_ABSENT }),
   settings: vi.fn<VersionTwoStages["settings"]>(),
+  base: vi
+    .fn<VersionTwoStages["base"]>()
+    .mockReturnValue({ outcome: "ok", value: { measured: "no", base: { state: "not-given" } } }),
+  reads: vi.fn<VersionTwoStages["reads"]>().mockReturnValue({
+    records: vi.fn<BaseReads["records"]>(),
+    renamed: vi.fn<BaseReads["renamed"]>(),
+    changes: vi.fn<BaseReads["changes"]>(),
+  }),
   records: vi.fn<VersionTwoStages["records"]>(),
   tree: vi.fn<VersionTwoStages["tree"]>(),
   engines: vi.fn<VersionTwoStages["engines"]>(),

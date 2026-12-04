@@ -11,21 +11,24 @@ import {
   runEnginesMeasurement,
 } from "../infrastructure/engines/protocol/child-measurement/measurement-wire.ts";
 import { INSTALLED_PORTS } from "./run-tool-command.ts";
-import { versionTwoStagesOver } from "./version-two-stages.ts";
+import { createBaseStage, versionTwoStagesOver } from "./version-two-stages.ts";
 
 const measureInProcess = async (request: {
   readonly moduleUrl: string;
   readonly measuring: Measuring;
 }): Promise<Result<readonly NamedEngineRun[], RunLoadFailure>> => {
   const { tree, ...locations } = request.measuring;
-  const stages = versionTwoStagesOver({
-    ports: INSTALLED_PORTS,
-    locations: {
-      ...locations,
-      moduleExtension: moduleExtensionOf({ moduleUrl: request.moduleUrl }),
-    },
-  });
-  const inputs = versionTwoInputsOf({ stages });
+  const stages = {
+    ...versionTwoStagesOver({
+      ports: INSTALLED_PORTS,
+      locations: {
+        ...locations,
+        moduleExtension: moduleExtensionOf({ moduleUrl: request.moduleUrl }),
+      },
+    }),
+    base: createBaseStage({ git: INSTALLED_PORTS.gitCommit, repoRoot: locations.repoRoot }),
+  };
+  const inputs = versionTwoInputsOf({ stages, request: { kind: "none" } });
   if (inputs.outcome === "failed") return inputs;
   const measured = await measureEngines({
     inputs: inputs.value,
