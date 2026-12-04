@@ -1873,7 +1873,6 @@ describe("checksRunnerOver, over a team's check whose piece reuses an outside ru
       createGovernanceInstance,
     };
     const load = vi.fn<ModuleLoaderPort["load"]>();
-    const reusingModules: ModuleLoaderPort = { load };
     const reusingRunner = checksRunnerOver({
       ports: {
         repositoryAt: vi
@@ -1882,14 +1881,14 @@ describe("checksRunnerOver, over a team's check whose piece reuses an outside ru
         coreInstall: vi
           .fn<ChecksRunnerPorts["coreInstall"]>()
           .mockReturnValue({ outcome: "ok", value: { form: "source" } }),
-        modules: reusingModules,
+        modules: { load },
         path,
         eslint: reusingEslint,
       },
       platform: {
         fileText: createDefaultFileTextPort({}),
         fileRemoval: createDefaultFileRemovalPort({}),
-        modules: reusingModules,
+        modules: { load },
         path,
         eslint: reusingEslint,
         moduleExtension: ".ts",
@@ -1902,15 +1901,11 @@ describe("checksRunnerOver, over a team's check whose piece reuses an outside ru
     expect(readSources.mock.calls).toEqual([[{ sources: ["eslint"] }]]);
     expect(read.mock.calls).toEqual([[{ reuses: "eslint", rule: "no-param-reassign" }]]);
     expect(load).not.toHaveBeenCalled();
-    expect(createGovernanceInstance.mock.calls).toEqual([
-      [
-        expect.objectContaining({
-          plugins: expect.objectContaining({
-            acme: { rules: { "no-param-reassign": reusedRule } },
-          }),
-        }),
-      ],
-    ]);
+    expect(createGovernanceInstance).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        plugins: expect.objectContaining({ acme: { rules: { "no-param-reassign": reusedRule } } }),
+      }),
+    );
   });
 
   it("fails naming the rule and its source when the reused rules port does not hold the rule", async () => {

@@ -54,7 +54,9 @@ describe("createReusedRuleSourcesPort", () => {
     const read = await port.read({ sources: ["typescript-eslint"] });
 
     assert(read.outcome === "ok", "the sources are read");
-    expect(read.value.read({ reuses: "typescript-eslint", rule: "max-params" })).toEqual({
+    const rule = read.value.read({ reuses: "typescript-eslint", rule: "max-params" });
+
+    expect(rule).toEqual({
       outcome: "ok",
       value: { meta: { type: "suggestion" }, create: expect.any(Function) },
     });
@@ -79,7 +81,9 @@ describe("createReusedRuleSourcesPort", () => {
     const read = await port.read({ sources: ["eslint"] });
 
     assert(read.outcome === "ok", "the sources are read");
-    expect(read.value.read({ reuses: "eslint", rule: "no-param-reassign" })).toEqual({
+    const rule = read.value.read({ reuses: "eslint", rule: "no-param-reassign" });
+
+    expect(rule).toEqual({
       outcome: "ok",
       value: { meta: { type: "suggestion" }, create: expect.any(Function) },
     });

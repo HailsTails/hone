@@ -343,11 +343,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/composition/single-mechanism.integration.test.ts",
-      "findings": 5
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/composition/version-two-repository.test.ts",
       "findings": 4
     },
