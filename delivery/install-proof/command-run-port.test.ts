@@ -4,14 +4,9 @@ import type { ExecutionPort } from "../../src/infrastructure/node/process/execut
 import { createCommandRunPort, createProofCommandPolicy } from "./command-run-port.ts";
 
 describe("createProofCommandPolicy", () => {
-  it.each([
-    { command: "git", launch: "direct" },
-    { command: "node", launch: "direct" },
-    { command: "npm", launch: "command-shim" },
-    { command: "pnpm", launch: "command-shim" },
-  ] as const)(
-    "runs $command by name as a $launch launch, captured, up to a mebibyte, with no time-out, less every GIT_ variable",
-    ({ command, launch }) => {
+  it.each(["git", "node", "npm", "pnpm"] as const)(
+    "runs %s by name, captured, up to a mebibyte, with no time-out, less every GIT_ variable",
+    (command) => {
       const policy = createProofCommandPolicy(command);
 
       const environment = policy.environment({
@@ -25,7 +20,6 @@ describe("createProofCommandPolicy", () => {
 
       expect({ ...policy, environment }).toEqual({
         executable: command,
-        launch,
         environment: { PATH: "/usr/bin", HOME: "/home/someone" },
         timeoutMilliseconds: undefined,
         maximumOutputBytes: 1048576,
