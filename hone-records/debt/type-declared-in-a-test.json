@@ -28,11 +28,6 @@
     },
     {
       "answers": "type-declared-in-a-test#test-type-declaration",
-      "file": "delivery/shipped-content/eslint-conformance.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "type-declared-in-a-test#test-type-declaration",
       "file": "src/domain/gathered-outcomes.test.ts",
       "findings": 1
     },
@@ -64,11 +59,6 @@
     {
       "answers": "type-declared-in-a-test#test-type-declaration",
       "file": "src/infrastructure/engines/eslint/runner/embedded-runner/eslint-repository.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "type-declared-in-a-test#test-type-declaration",
-      "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-9-compatibility.test.ts",
       "findings": 1
     },
     {
