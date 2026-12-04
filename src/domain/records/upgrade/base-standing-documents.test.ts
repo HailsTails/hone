@@ -54,7 +54,9 @@ describe("createBaseEntryStanding", () => {
       },
       clauseChecks: new Map([["CD-15#loops", [loopKeywordLoops]]]),
       content: createRuleContent({
-        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: { ...NO_CONTENT, symptoms: [loopKeyword] } }],
+        catalogues: [
+          { ruleSet: TOOL_RULE_SET, catalogue: { ...NO_CONTENT, symptoms: [loopKeyword] } },
+        ],
       }),
     });
 
