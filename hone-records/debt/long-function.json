@@ -15,10 +15,6 @@
     },
     {
       "answers": "long-function#function-length",
-      "file": "delivery/packaging/building/package-build.test.ts"
-    },
-    {
-      "answers": "long-function#function-length",
       "file": "src/infrastructure/discipline-exceptions-folder/exception-layout.test.ts"
     },
     {

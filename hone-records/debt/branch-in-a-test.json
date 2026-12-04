@@ -27,10 +27,6 @@
     },
     {
       "answers": "branch-in-a-test#test-body",
-      "file": "delivery/packaging/building/package-build.test.ts"
-    },
-    {
-      "answers": "branch-in-a-test#test-body",
       "file": "delivery/packaging/packing/package-commands.test.ts"
     },
     {
