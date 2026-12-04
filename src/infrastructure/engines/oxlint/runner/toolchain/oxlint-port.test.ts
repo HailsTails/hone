@@ -147,4 +147,20 @@ describe("runOxlint", () => {
       error: { kind: "tool-failed", detail: expect.stringContaining("absent-folder") },
     });
   });
+
+  it("fails as the tool when resolveFrom is not an absolute path", async () => {
+    const resolveFrom = "relative-folder";
+
+    const sites = await runOxlint({
+      cli,
+      resolveFrom,
+      rules: [{ kind: "native", id: "typescript/no-explicit-any", options: [] }],
+      sources: [{ fileName: "src/value.ts", source: "const value = 1;" }],
+    });
+
+    expect(sites).toEqual({
+      outcome: "failed",
+      error: { kind: "tool-failed", detail: "Expected an absolute path: relative-folder" },
+    });
+  });
 });

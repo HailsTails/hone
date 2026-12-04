@@ -104,14 +104,6 @@ const directory = createDefaultDirectoryPort({});
 
 const directoryTree = createDefaultDirectoryTreePort({});
 
-const createScratchPath = (): AbsolutePath => {
-  const artefacts = absolutePathSchema.parse(path.join({ segments: [INSTALL_ROOT, "artefacts"] }));
-  assert(directory.create({ path: artefacts }).outcome === "ok", "the artefacts folder is made");
-  const scratch = createFreshDirectory({ parent: artefacts, prefix: "projection-pair-" });
-  assert(scratch.outcome === "ok", "the scratch folder is made");
-  return scratch.value;
-};
-
 const writeConfigurations = (request: {
   readonly scratch: AbsolutePath;
   readonly text: string;
@@ -221,7 +213,13 @@ describe.each(ESLINT_LINES)("the version 2 projection on %s", (line) => {
       ],
     },
   ])("$name", async ({ file, act, expected }) => {
-    const scratch = createScratchPath();
+    const artefacts = absolutePathSchema.parse(
+      path.join({ segments: [INSTALL_ROOT, "artefacts"] }),
+    );
+    assert(directory.create({ path: artefacts }).outcome === "ok", "the artefacts folder is made");
+    const created = createFreshDirectory({ parent: artefacts, prefix: "projection-pair-" });
+    assert(created.outcome === "ok", "the scratch folder is made");
+    const scratch = created.value;
     onTestFinished(() => {
       expect(directoryTree.remove({ path: scratch })).toEqual({ outcome: "ok", value: undefined });
     });
