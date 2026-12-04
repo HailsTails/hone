@@ -279,7 +279,9 @@ describe("createFoundTreeReach", () => {
     });
 
     const [[handed]] = childMeasuredStagesOver.mock.calls;
-    expect(handed.ports.git.trackedPaths({ repoRoot: absoluteRootOf("/repo") })).toEqual({
+    const trackedPaths = handed.ports.git.trackedPaths({ repoRoot: absoluteRootOf("/repo") });
+
+    expect(trackedPaths).toEqual({
       outcome: "ok",
       value: [repoPathOf("hone.eslint.d.mts")],
     });

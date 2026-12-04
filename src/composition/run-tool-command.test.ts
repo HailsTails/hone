@@ -293,7 +293,9 @@ describe("toolCommandOf refusing an invocation it cannot read", () => {
 
       await dispatchedOver({ subcommands, command: commandRequest({ process: processPort }) });
 
-      expect(outputOf({ process: processPort })).toEqual({
+      const output = outputOf({ process: processPort });
+
+      expect(output).toEqual({
         writes: [[{ text: line }]],
         exits: [[{ code: 2 }]],
       });
@@ -337,7 +339,9 @@ describe("toolCommandOf printing help", () => {
         }),
       });
 
-      expect(outputOf({ process: processPort })).toEqual({
+      const output = outputOf({ process: processPort });
+
+      expect(output).toEqual({
         writes: [[{ text: runHelpText({ topic }) }]],
         exits: [[{ code: 0 }]],
       });
@@ -371,7 +375,9 @@ describe("toolCommandOf printing help", () => {
         }),
       });
 
-      expect(outputOf({ process: processPort })).toEqual({
+      const output = outputOf({ process: processPort });
+
+      expect(output).toEqual({
         writes: [[{ text: runHelpText({ topic }) }]],
         exits: [[{ code: 0 }]],
       });
@@ -393,7 +399,9 @@ describe("toolCommandOf printing help", () => {
       }),
     });
 
-    expect(outputOf({ process: processPort })).toEqual({
+    const output = outputOf({ process: processPort });
+
+    expect(output).toEqual({
       writes: [[{ text: runHelpText({ topic: "check" }) }]],
       exits: [[{ code: 0 }]],
     });
@@ -413,7 +421,9 @@ describe("toolCommandOf printing help", () => {
       }),
     });
 
-    expect(outputOf({ process: processPort })).toEqual({
+    const output = outputOf({ process: processPort });
+
+    expect(output).toEqual({
       writes: [[{ text: runHelpText({ topic: "split-records" }) }]],
       exits: [[{ code: 0 }]],
     });
@@ -447,7 +457,9 @@ describe("toolCommandOf printing the version", () => {
       }),
     });
 
-    expect(outputOf({ process: processPort })).toEqual({
+    const output = outputOf({ process: processPort });
+
+    expect(output).toEqual({
       writes: [[{ text: "1.2.3\n" }]],
       exits: [[{ code: 0 }]],
     });
@@ -471,7 +483,9 @@ describe("toolCommandOf printing the version", () => {
       }),
     });
 
-    expect(outputOf({ process: processPort })).toEqual({
+    const output = outputOf({ process: processPort });
+
+    expect(output).toEqual({
       writes: [[{ text: "load failure: file-unreadable /install/package.json EACCES\n" }]],
       exits: [[{ code: 2 }]],
     });
@@ -508,7 +522,9 @@ describe("toolCommandOf when a command fails unexpectedly", () => {
         command: commandRequest({ process: processPort }),
       });
 
-      expect(outputOf({ process: processPort })).toEqual({
+      const output = outputOf({ process: processPort });
+
+      expect(output).toEqual({
         writes: [[{ text: line }]],
         exits: [[{ code: 2 }]],
       });
@@ -584,7 +600,9 @@ describe("TOOL_SUBCOMMANDS authorise, which has no version 1 form", () => {
         },
       });
 
-      expect(outputOf({ process: processPort })).toEqual({
+      const output = outputOf({ process: processPort });
+
+      expect(output).toEqual({
         writes: [[{ text: line }]],
         exits: [[{ code: 2 }]],
       });
@@ -660,7 +678,9 @@ describe("TOOL_SUBCOMMANDS on a folder holding neither settings file", () => {
 
       await subcommandRanOverDirectory({ subcommand, command, directory });
 
-      expect(outputOf({ process: processPort })).toEqual({
+      const output = outputOf({ process: processPort });
+
+      expect(output).toEqual({
         writes: [[{ text: CONFIG_ABSENT_LINE }]],
         exits: [[{ code: 2 }]],
       });
@@ -718,11 +738,13 @@ describe("TOOL_SUBCOMMANDS on a repository holding hone.config.json", () => {
 
       await subcommandRan({ subcommand, command: request });
 
-      expect(outputOf({ process: processPort })).toEqual({
+      const output = outputOf({ process: processPort });
+
+      expect(output).toEqual({
         writes: [
           [
             {
-              text: `load failure: not-ready-yet ${subcommand}: this release runs ${subcommand} on version 1 files only, and this repository holds hone.config.json
+              text: `load failure: not-ready-yet split-records: this release runs split-records on version 1 files only, and this repository holds hone.config.json
 `,
             },
           ],

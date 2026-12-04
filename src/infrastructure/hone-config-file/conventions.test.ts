@@ -6,36 +6,38 @@ import { conventionsOf, conventionsWireOf } from "./conventions.ts";
 
 describe("conventionsOf", () => {
   it("gives the defaults, and names no key as declared, when the file declares none", () => {
-    expect(conventionsOf({ document: {} })).toEqual({
+    const read = conventionsOf({ document: {} });
+
+    expect(read).toEqual({
       outcome: "ok",
       value: { conventions: DEFAULT_CONVENTIONS, declared: [] },
     });
   });
 
   it("reads every declared key into typed values, in place of its default, and names each one declared", () => {
-    expect(
-      conventionsOf({
-        document: {
-          generated: [
-            {
-              files: ["src/graphql/generated/**", "src/api/*.gen.ts"],
-              outsideParty: "@graphql-codegen/cli",
-            },
-          ],
-          layers: [
-            { name: "domain", role: "domain", folders: ["src/domain"] },
-            { name: "application", role: "application", folders: ["src/application"] },
-            {
-              name: "adapters",
-              role: "adapters",
-              folders: ["src/adapters", "web/adapters"],
-              reaches: ["domain"],
-            },
-          ],
-          testFiles: { suffixes: ["spec"], folders: ["__tests__"], integrationSuffixes: ["slow"] },
-        },
-      }),
-    ).toEqual<{ readonly outcome: "ok"; readonly value: ConventionsReading }>({
+    const read = conventionsOf({
+      document: {
+        generated: [
+          {
+            files: ["src/graphql/generated/**", "src/api/*.gen.ts"],
+            outsideParty: "@graphql-codegen/cli",
+          },
+        ],
+        layers: [
+          { name: "domain", role: "domain", folders: ["src/domain"] },
+          { name: "application", role: "application", folders: ["src/application"] },
+          {
+            name: "adapters",
+            role: "adapters",
+            folders: ["src/adapters", "web/adapters"],
+            reaches: ["domain"],
+          },
+        ],
+        testFiles: { suffixes: ["spec"], folders: ["__tests__"], integrationSuffixes: ["slow"] },
+      },
+    });
+
+    expect(read).toEqual<{ readonly outcome: "ok"; readonly value: ConventionsReading }>({
       outcome: "ok",
       value: {
         conventions: {
@@ -253,7 +255,9 @@ describe("conventionsOf", () => {
       refusal: '✖ Unrecognized key: "conventions"',
     },
   ])("refuses $name", ({ document, refusal }) => {
-    expect(conventionsOf({ document })).toEqual({
+    const read = conventionsOf({ document });
+
+    expect(read).toEqual({
       outcome: "failed",
       error: { kind: "malformed", detail: refusal },
     });
@@ -262,36 +266,36 @@ describe("conventionsOf", () => {
 
 describe("conventionsWireOf", () => {
   it("writes nothing for conventions that were not declared", () => {
-    expect(
-      conventionsWireOf({ reading: { conventions: DEFAULT_CONVENTIONS, declared: [] } }),
-    ).toEqual({});
+    const wire = conventionsWireOf({ reading: { conventions: DEFAULT_CONVENTIONS, declared: [] } });
+
+    expect(wire).toEqual({});
   });
 
   it("writes the generated files, the layers and the test files that were declared, each under its own key", () => {
-    expect(
-      conventionsWireOf({
-        reading: {
-          conventions: {
-            generated: [{ files: ["generated/*.ts"], outsideParty: "codegen" }],
-            layers: [
-              { name: "domain", role: "domain", folders: [repoPathOf("src/domain")], reaches: [] },
-              {
-                name: "adapters",
-                role: "adapters",
-                folders: [repoPathOf("src/adapters")],
-                reaches: [],
-              },
-            ],
-            testFiles: {
-              suffixes: ["spec"],
-              folders: ["__tests__"],
-              integrationSuffixes: ["integration"],
+    const wire = conventionsWireOf({
+      reading: {
+        conventions: {
+          generated: [{ files: ["generated/*.ts"], outsideParty: "codegen" }],
+          layers: [
+            { name: "domain", role: "domain", folders: [repoPathOf("src/domain")], reaches: [] },
+            {
+              name: "adapters",
+              role: "adapters",
+              folders: [repoPathOf("src/adapters")],
+              reaches: [],
             },
+          ],
+          testFiles: {
+            suffixes: ["spec"],
+            folders: ["__tests__"],
+            integrationSuffixes: ["integration"],
           },
-          declared: ["generated", "layers", "testFiles"],
         },
-      }),
-    ).toEqual({
+        declared: ["generated", "layers", "testFiles"],
+      },
+    });
+
+    expect(wire).toEqual({
       generated: [{ files: ["generated/*.ts"], outsideParty: "codegen" }],
       layers: [
         { name: "domain", role: "domain", folders: ["src/domain"] },
