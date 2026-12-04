@@ -6,7 +6,10 @@ import type { FileTextPort } from "../../application/ports/file-system/file-text
 import type { RecordsOnDisk } from "../../application/ports/records/version-one-reading.ts";
 import type { LoadFailure } from "../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
-import { absoluteWithin } from "../../domain/repository/absolute-within.ts";
+import {
+  createAbsolutePath,
+  NOT_AN_ABSOLUTE_PATH,
+} from "../../domain/repository/absolute-within.ts";
 import type { FilePresence } from "../../domain/repository/file-presence.ts";
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
@@ -74,10 +77,13 @@ const entryTreeOf = (
 const folderTreeOf = (
   request: RecordsOnDiskRequest & { readonly folder: RepoPath },
 ): Result<Tree, LoadFailure> => {
-  const absolute = absoluteWithin({ root: request.repoRoot, file: request.folder });
-  const listed = request.directory.list({ path: absolute });
+  const absolute = createAbsolutePath({ root: request.repoRoot, file: request.folder });
+  if (absolute.outcome === "failed") {
+    return unreadable({ path: request.folder, detail: NOT_AN_ABSOLUTE_PATH });
+  }
+  const listed = request.directory.list({ path: absolute.value });
   if (listed.outcome === "failed") {
-    return unreadable({ path: absolute, detail: listed.error.detail });
+    return unreadable({ path: absolute.value, detail: listed.error.detail });
   }
   const below = allOk({ results: listed.value.map((entry) => entryTreeOf({ ...request, entry })) });
   return below.outcome === "failed"
@@ -88,18 +94,31 @@ const folderTreeOf = (
       };
 };
 
-const presenceOf = (request: RecordsOnDiskRequest & { readonly shown: RepoPath }): FilePresence => {
-  return request.fileText.exists({
-    path: absoluteWithin({ root: request.repoRoot, file: request.shown }),
-  });
+const readPresence = (
+  request: RecordsOnDiskRequest & { readonly shown: RepoPath },
+): Result<FilePresence, LoadFailure> => {
+  const absolute = createAbsolutePath({ root: request.repoRoot, file: request.shown });
+  return absolute.outcome === "failed"
+    ? unreadable({ path: request.shown, detail: NOT_AN_ABSOLUTE_PATH })
+    : { outcome: "ok", value: request.fileText.exists({ path: absolute.value }) };
 };
 
 export const recordsOnDiskOf = (
   request: RecordsOnDiskRequest,
 ): Result<RecordsOnDisk, LoadFailure> => {
-  const single = presenceOf({ ...request, shown: SINGLE_RECORDS_FILE }) === "present";
-  const split = presenceOf({ ...request, shown: SPLIT_RECORDS_FOLDER }) === "present";
-  const tree = split ? folderTreeOf({ ...request, folder: SPLIT_RECORDS_FOLDER }) : NO_TREE;
+  const singlePresence = readPresence({ ...request, shown: SINGLE_RECORDS_FILE });
+  if (singlePresence.outcome === "failed") {
+    return singlePresence;
+  }
+  const splitPresence = readPresence({ ...request, shown: SPLIT_RECORDS_FOLDER });
+  if (splitPresence.outcome === "failed") {
+    return splitPresence;
+  }
+  const single = singlePresence.value === "present";
+  const tree =
+    splitPresence.value === "present"
+      ? folderTreeOf({ ...request, folder: SPLIT_RECORDS_FOLDER })
+      : NO_TREE;
   if (tree.outcome === "failed") {
     return tree;
   }

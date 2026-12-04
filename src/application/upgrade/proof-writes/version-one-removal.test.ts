@@ -1,8 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
-import { absoluteWithin } from "../../../domain/repository/absolute-within.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import type { FileTextPort } from "../../ports/file-system/file-text-port.ts";
 import type { PathPort, RelativeLocation } from "../../ports/host/path-port.ts";
 import type { ProofEffects } from "../../ports/upgrade/proof-effect.ts";
@@ -184,14 +182,10 @@ describe("removalEffectsOf", () => {
 
   it("removes a records file given with backslashes under a Windows records folder, and tries its folder", () => {
     const windowsRoot = absoluteRootOf("C:\\repo\\discipline-exceptions");
-    const windowsFolder = absoluteWithin({
-      root: windowsRoot,
-      file: repoPathOf("file-carve-outs"),
-    });
-    const windowsFile = absoluteWithin({
-      root: windowsRoot,
-      file: repoPathOf("file-carve-outs/cd-15.json"),
-    });
+    const windowsFolder = absoluteRootOf("C:\\repo\\discipline-exceptions\\file-carve-outs");
+    const windowsFile = absoluteRootOf(
+      "C:\\repo\\discipline-exceptions\\file-carve-outs\\cd-15.json",
+    );
     const path = {
       join: vi.fn<PathPort["join"]>().mockReturnValueOnce(windowsFolder),
       relative: vi
@@ -241,45 +235,45 @@ describe("removalEffectsOf", () => {
 
 describe("removalOutcomeOf", () => {
   it("names each file and folder it removed, leaving out a folder it kept", () => {
-    expect(
-      removalOutcomeOf({
-        applied: {
-          outcome: "all-applied",
-          settled: [
-            {
-              effect: { kind: "remove-file", path: CARVE_OUT_FILE },
-              outcome: "applied",
-            },
-            {
-              effect: { kind: "remove-directory-if-empty", path: CARVE_OUT_FOLDER },
-              outcome: "kept",
-            },
-            { effect: { kind: "remove-directory-if-empty", path: ROOT }, outcome: "applied" },
-          ],
-        },
-      }),
-    ).toEqual({ outcome: "ok", value: { files: [CARVE_OUT_FILE], folders: [ROOT] } });
+    const outcome = removalOutcomeOf({
+      applied: {
+        outcome: "all-applied",
+        settled: [
+          {
+            effect: { kind: "remove-file", path: CARVE_OUT_FILE },
+            outcome: "applied",
+          },
+          {
+            effect: { kind: "remove-directory-if-empty", path: CARVE_OUT_FOLDER },
+            outcome: "kept",
+          },
+          { effect: { kind: "remove-directory-if-empty", path: ROOT }, outcome: "applied" },
+        ],
+      },
+    });
+
+    expect(outcome).toEqual({ outcome: "ok", value: { files: [CARVE_OUT_FILE], folders: [ROOT] } });
   });
 
   it("names the effect it stopped at, with its own detail, and what it had removed before it", () => {
-    expect(
-      removalOutcomeOf({
-        applied: {
-          outcome: "stopped",
-          settled: [
-            {
-              effect: { kind: "remove-file", path: CARVE_OUT_FILE },
-              outcome: "applied",
-            },
-          ],
-          stopped: {
-            effect: { kind: "remove-directory-if-empty", path: AUTHORISED_FOLDER },
-            outcome: "failed",
-            detail: "EACCES",
+    const outcome = removalOutcomeOf({
+      applied: {
+        outcome: "stopped",
+        settled: [
+          {
+            effect: { kind: "remove-file", path: CARVE_OUT_FILE },
+            outcome: "applied",
           },
+        ],
+        stopped: {
+          effect: { kind: "remove-directory-if-empty", path: AUTHORISED_FOLDER },
+          outcome: "failed",
+          detail: "EACCES",
         },
-      }),
-    ).toEqual({
+      },
+    });
+
+    expect(outcome).toEqual({
       outcome: "failed",
       error: {
         kind: "unremovable",
@@ -407,51 +401,54 @@ describe("projectionDeclarationsOf", () => {
       .mockReturnValueOnce("present")
       .mockReturnValueOnce("absent");
 
-    expect(
-      projectionDeclarationsOf({ projections: [PROJECTION, SLICE], fileText: { exists } }),
-    ).toEqual([DECLARATION]);
+    const declarations = projectionDeclarationsOf({
+      projections: [PROJECTION, SLICE],
+      fileText: { exists },
+    });
+
+    expect(declarations).toEqual([DECLARATION]);
     expect(exists.mock.calls).toEqual([[{ path: DECLARATION }], [{ path: SLICE_DECLARATION }]]);
   });
 
   it("looks for no declaration beside a projection that is not an .mjs module", () => {
     const exists = vi.fn<FileTextPort["exists"]>().mockReturnValue("present");
 
-    expect(
-      projectionDeclarationsOf({
-        projections: [absoluteRootOf("/repo/disciplines.eslint.js")],
-        fileText: { exists },
-      }),
-    ).toEqual([]);
+    const declarations = projectionDeclarationsOf({
+      projections: [absoluteRootOf("/repo/disciplines.eslint.js")],
+      fileText: { exists },
+    });
+
+    expect(declarations).toEqual([]);
     expect(exists).not.toHaveBeenCalled();
   });
 });
 
 describe("filesStillPresentOf", () => {
   it("names a declaration file the removal stopped before", () => {
-    expect(
-      filesStillPresentOf({
-        removal: { ...REMOVAL, recordsFiles: [], declarations: [DECLARATION] },
-        failure: {
-          kind: "unremovable",
-          path: DECLARATION,
-          detail: "EBUSY",
-          removed: { files: [PROJECTION], folders: [] },
-        },
-      }),
-    ).toEqual([DECLARATION, SETTINGS]);
+    const stillPresent = filesStillPresentOf({
+      removal: { ...REMOVAL, recordsFiles: [], declarations: [DECLARATION] },
+      failure: {
+        kind: "unremovable",
+        path: DECLARATION,
+        detail: "EBUSY",
+        removed: { files: [PROJECTION], folders: [] },
+      },
+    });
+
+    expect(stillPresent).toEqual([DECLARATION, SETTINGS]);
   });
 
   it("names a team rule set file the removal stopped before", () => {
-    expect(
-      filesStillPresentOf({
-        removal: { ...REMOVAL, recordsFiles: [], ruleSetFiles: [TEAM_RULE, TEAM_MODULE] },
-        failure: {
-          kind: "unremovable",
-          path: TEAM_MODULE,
-          detail: "EBUSY",
-          removed: { files: [PROJECTION, SETTINGS, TEAM_RULE], folders: [] },
-        },
-      }),
-    ).toEqual([TEAM_MODULE]);
+    const stillPresent = filesStillPresentOf({
+      removal: { ...REMOVAL, recordsFiles: [], ruleSetFiles: [TEAM_RULE, TEAM_MODULE] },
+      failure: {
+        kind: "unremovable",
+        path: TEAM_MODULE,
+        detail: "EBUSY",
+        removed: { files: [PROJECTION, SETTINGS, TEAM_RULE], folders: [] },
+      },
+    });
+
+    expect(stillPresent).toEqual([TEAM_MODULE]);
   });
 });

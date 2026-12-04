@@ -2,7 +2,10 @@ import type { PathPort } from "../../../../../application/ports/host/path-port.t
 import { gatheredOutcomes, listedOutcome } from "../../../../../domain/gathered-outcomes.ts";
 import type { ExceptionRecord } from "../../../../../domain/records/discipline-exceptions/exception-record.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
-import { absoluteWithin } from "../../../../../domain/repository/absolute-within.ts";
+import {
+  createAbsolutePath,
+  NOT_AN_ABSOLUTE_PATH,
+} from "../../../../../domain/repository/absolute-within.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import type { ClauseAddress } from "../../../../../domain/rule-set/clause-address-types.ts";
@@ -57,13 +60,27 @@ type SliceSource = {
   readonly origin: SliceOrigin;
 };
 
-const importingDirectoryOf = (request: {
+const createImportingDirectory = (request: {
   readonly origin: SliceOrigin;
   readonly root: ConfigRoot;
-}): AbsolutePath =>
-  request.root.placement === "repository"
-    ? request.origin.repoRoot
-    : absoluteWithin({ root: request.origin.repoRoot, file: request.root.directory });
+}): Outcome<AbsolutePath> => {
+  if (request.root.placement === "repository") {
+    return { outcome: "ok", value: request.origin.repoRoot };
+  }
+  const directory = createAbsolutePath({
+    root: request.origin.repoRoot,
+    file: request.root.directory,
+  });
+  return directory.outcome === "failed"
+    ? {
+        outcome: "failed",
+        error: {
+          kind: "tool-failed",
+          detail: `${request.root.directory}: ${NOT_AN_ABSOLUTE_PATH}`,
+        },
+      }
+    : directory;
+};
 
 const createNamespaceImport = (request: {
   readonly source: ProjectionSource;
@@ -209,7 +226,11 @@ const mapNamespaceToProjectedPiece = (request: {
 export const sliceTextOf = (
   request: SliceSource & { readonly root: ConfigRoot },
 ): Outcome<string> => {
-  const importingDirectory = importingDirectoryOf(request);
+  const directory = createImportingDirectory(request);
+  if (directory.outcome === "failed") {
+    return directory;
+  }
+  const importingDirectory = directory.value;
   const namespaces = createNamespaceImports({
     clauses: request.clauses,
     importingDirectory,

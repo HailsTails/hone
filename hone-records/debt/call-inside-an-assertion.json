@@ -253,11 +253,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/proof-writes/version-one-removal.test.ts",
-      "findings": 6
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/application/upgrade/proof/projection-replacements.test.ts",
       "findings": 10
     },
@@ -520,11 +515,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/repository/absolute-root-of.test.ts",
       "findings": 2
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/repository/absolute-within.test.ts",
-      "findings": 7
     },
     {
       "answers": "call-inside-an-assertion#test-body",

@@ -11,7 +11,10 @@ import { gatheredOutcomes, listedOutcome } from "../../../../../domain/gathered-
 import type { ExceptionRecord } from "../../../../../domain/records/discipline-exceptions/exception-record.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import { isAbsolutePath } from "../../../../../domain/repository/absolute-path.ts";
-import { absoluteWithin } from "../../../../../domain/repository/absolute-within.ts";
+import {
+  createAbsolutePath,
+  NOT_AN_ABSOLUTE_PATH,
+} from "../../../../../domain/repository/absolute-within.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import {
@@ -1042,9 +1045,14 @@ const mapVersionOneProjectionImports = (request: {
   if (plan.outcome === "failed") {
     return plan;
   }
-  const importingDirectory = request.ports.path.directoryOf({
-    path: absoluteWithin({ root: projection.repoRoot, file }),
-  });
+  const projectionPath = createAbsolutePath({ root: projection.repoRoot, file });
+  if (projectionPath.outcome === "failed") {
+    return {
+      outcome: "failed",
+      error: { kind: "tool-failed", detail: `${file}: ${NOT_AN_ABSOLUTE_PATH}` },
+    };
+  }
+  const importingDirectory = request.ports.path.directoryOf({ path: projectionPath.value });
   if (!isAbsolutePath(importingDirectory)) {
     return {
       outcome: "failed",
