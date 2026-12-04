@@ -146,7 +146,7 @@ const AUDIT_RUN: NamedEngineRun = {
 
 const ESLINT_RUN: NamedEngineRun = { ...AUDIT_RUN, mechanism: ESLINT };
 
-const engineFake = () => {
+const createEngineStub = () => {
   const load = vi.fn<NamedEnginePort["load"]>();
   const runChecks = vi.fn<LoadedEngine["run"]>();
   const projectChecks = vi
@@ -163,7 +163,7 @@ const engineFake = () => {
 
 const DETECTED: NamedSettingsReading["eslintConfigLookup"] = { lookup: "detected" };
 
-const enginesRequestOf = (request: {
+const createEnginesRequest = (request: {
   readonly selected: NamedSettingsReading["selection"]["selected"];
   readonly lookup: NamedSettingsReading["eslintConfigLookup"];
   readonly engine: NamedEnginePort;
@@ -218,7 +218,7 @@ describe("runNamedEngines", () => {
       });
 
     const run = await runNamedEngines(
-      enginesRequestOf({
+      createEnginesRequest({
         selected: [
           selectedOn(WALKER_BINDING),
           selectedOn(ESLINT_BINDING),
@@ -257,11 +257,11 @@ describe("runNamedEngines", () => {
   });
 
   it("asks the engine to run its checks with the TypeScript files, the tracked paths, the catalogue's checks, the bindings and the files records answer", async () => {
-    const engine = engineFake();
+    const engine = createEngineStub();
     engine.load.mockResolvedValueOnce({ outcome: "ok", value: engine.loaded });
     engine.runChecks.mockResolvedValueOnce({ outcome: "ok", value: ESLINT_RUN });
     await runNamedEngines(
-      enginesRequestOf({
+      createEnginesRequest({
         selected: [selectedOn(ESLINT_BINDING)],
         lookup: DETECTED,
         engine: engine.port,
@@ -272,14 +272,14 @@ describe("runNamedEngines", () => {
 
   it("projects the full request and runs the engine with projected paths removed", async () => {
     const file = repoPathOf("hone.eslint.d.mts");
-    const engine = engineFake();
+    const engine = createEngineStub();
     engine.load.mockResolvedValueOnce({ outcome: "ok", value: engine.loaded });
     engine.projectChecks.mockResolvedValueOnce({
       outcome: "ok",
       value: [{ kind: "write", file, text: "export {};" }],
     });
     engine.runChecks.mockResolvedValueOnce({ outcome: "ok", value: ESLINT_RUN });
-    const request = enginesRequestOf({
+    const request = createEnginesRequest({
       selected: [selectedOn(ESLINT_BINDING)],
       lookup: DETECTED,
       engine: engine.port,
@@ -303,11 +303,11 @@ describe("runNamedEngines", () => {
   });
 
   it("passes the ESLint config lookup the settings declare, and none when the settings leave it to be detected", async () => {
-    const engine = engineFake();
+    const engine = createEngineStub();
     engine.load.mockResolvedValueOnce({ outcome: "ok", value: engine.loaded });
     engine.runChecks.mockResolvedValueOnce({ outcome: "ok", value: ESLINT_RUN });
     await runNamedEngines(
-      enginesRequestOf({
+      createEnginesRequest({
         selected: [selectedOn(ESLINT_BINDING)],
         lookup: { lookup: "declared", value: "repository-root" },
         engine: engine.port,
@@ -319,11 +319,11 @@ describe("runNamedEngines", () => {
   });
 
   it("fails as an invalid runner, naming the mechanism whose runner cannot be loaded", async () => {
-    const engine = engineFake();
+    const engine = createEngineStub();
     engine.load.mockResolvedValueOnce(RUNNER_INVALID);
 
     const engineRun = await runNamedEngines(
-      enginesRequestOf({
+      createEnginesRequest({
         selected: [selectedOn(ESLINT_BINDING)],
         lookup: DETECTED,
         engine: engine.port,
@@ -341,7 +341,7 @@ describe("runNamedEngines", () => {
   });
 
   it("fails as an engine that failed, naming the engine, when its runner fails", async () => {
-    const engine = engineFake();
+    const engine = createEngineStub();
     engine.load.mockResolvedValueOnce({ outcome: "ok", value: engine.loaded });
     engine.runChecks.mockResolvedValueOnce({
       outcome: "failed",
@@ -353,7 +353,7 @@ describe("runNamedEngines", () => {
     });
 
     const engineRun = await runNamedEngines(
-      enginesRequestOf({
+      createEnginesRequest({
         selected: [selectedOn(ESLINT_BINDING)],
         lookup: DETECTED,
         engine: engine.port,
@@ -371,10 +371,10 @@ describe("runNamedEngines", () => {
   });
 
   it("runs nothing when the selection binds no mechanism", async () => {
-    const engine = engineFake();
+    const engine = createEngineStub();
     expect({
       run: await runNamedEngines(
-        enginesRequestOf({ selected: [], lookup: DETECTED, engine: engine.port }),
+        createEnginesRequest({ selected: [], lookup: DETECTED, engine: engine.port }),
       ),
       loaded: engine.load.mock.calls,
     }).toEqual({ run: { outcome: "ok", value: [] }, loaded: [] });
@@ -389,12 +389,12 @@ const WRITTEN_PROJECTION: ProjectedFile = {
 
 describe("projectNamedEngines", () => {
   it("gives the files the checks runner wrote", async () => {
-    const engine = engineFake();
+    const engine = createEngineStub();
     engine.load.mockResolvedValueOnce({ outcome: "ok", value: engine.loaded });
     engine.projectChecks.mockResolvedValueOnce({ outcome: "ok", value: [WRITTEN_PROJECTION] });
 
     const projection = await projectNamedEngines(
-      enginesRequestOf({
+      createEnginesRequest({
         selected: [selectedOn(ESLINT_BINDING)],
         lookup: DETECTED,
         engine: engine.port,
@@ -408,12 +408,12 @@ describe("projectNamedEngines", () => {
   });
 
   it("writes nothing for an engine that projects no file", async () => {
-    const engine = engineFake();
+    const engine = createEngineStub();
     engine.load.mockResolvedValueOnce({ outcome: "ok", value: engine.loaded });
     engine.projectChecks.mockResolvedValueOnce({ outcome: "ok", value: [] });
 
     const projection = await projectNamedEngines(
-      enginesRequestOf({
+      createEnginesRequest({
         selected: [selectedOn(WALKER_BINDING)],
         lookup: DETECTED,
         engine: engine.port,
@@ -427,21 +427,21 @@ describe("projectNamedEngines", () => {
   });
 
   it("writes nothing when the selection binds no mechanism", async () => {
-    const engine = engineFake();
+    const engine = createEngineStub();
     expect({
       projected: await projectNamedEngines(
-        enginesRequestOf({ selected: [], lookup: DETECTED, engine: engine.port }),
+        createEnginesRequest({ selected: [], lookup: DETECTED, engine: engine.port }),
       ),
       loaded: engine.load.mock.calls,
     }).toEqual({ projected: { outcome: "ok", value: [] }, loaded: [] });
   });
 
   it("fails as an invalid runner, naming the mechanism whose runner cannot be loaded", async () => {
-    const engine = engineFake();
+    const engine = createEngineStub();
     engine.load.mockResolvedValueOnce(RUNNER_INVALID);
 
     const projection = await projectNamedEngines(
-      enginesRequestOf({
+      createEnginesRequest({
         selected: [selectedOn(ESLINT_BINDING)],
         lookup: DETECTED,
         engine: engine.port,
@@ -459,7 +459,7 @@ describe("projectNamedEngines", () => {
   });
 
   it("fails as an engine that failed, naming the engine, when the checks runner fails", async () => {
-    const engine = engineFake();
+    const engine = createEngineStub();
     engine.load.mockResolvedValueOnce({ outcome: "ok", value: engine.loaded });
     engine.projectChecks.mockResolvedValueOnce({
       outcome: "failed",
@@ -471,7 +471,7 @@ describe("projectNamedEngines", () => {
     });
 
     const projection = await projectNamedEngines(
-      enginesRequestOf({
+      createEnginesRequest({
         selected: [selectedOn(ESLINT_BINDING)],
         lookup: DETECTED,
         engine: engine.port,
