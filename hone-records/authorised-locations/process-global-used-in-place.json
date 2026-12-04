@@ -39,6 +39,45 @@
         "readback": "Node gives every module the current process as the global process object; therefore its CPU time, exit and environment are read through it; therefore the measured check reports its own CPU time and running pnpm reads npm_execpath; therefore three narrow ports need filling; therefore process-adapter.ts uses the process global in place.",
         "owner": "HailsTails"
       }
+    },
+    {
+      "answers": "process-global-used-in-place#direct-global-use",
+      "file": "src/infrastructure/node/process/execution-port.ts",
+      "case": "reads-data-from-outside",
+      "owes": "no-leak-across-a-boundary",
+      "whyChain": {
+        "whys": [
+          {
+            "why": "Why does execution-port.ts use the process global in place?",
+            "because": "Its default port hands each port the program's own environment variables as the ambient environment.",
+            "evidence": "src/infrastructure/node/process/execution-port.ts:378"
+          },
+          {
+            "why": "Why does each port need the ambient environment?",
+            "because": "Each policy works out its child's environment from it.",
+            "evidence": "src/infrastructure/node/process/execution-port.ts:71-73 and :319"
+          },
+          {
+            "why": "Why work it out from the ambient environment rather than build one from nothing?",
+            "because": "Children need what the machine sets, such as PATH and HOME, and the git port and the proof drop only the GIT_ variables that would point git at another repository.",
+            "evidence": "src/infrastructure/git/git-port.ts:64-83 and :87, delivery/install-proof/command-run-port.test.ts:18-29"
+          },
+          {
+            "why": "Why read what the machine sets through Node's process object?",
+            "because": "Node gives the user environment as process.env.",
+            "evidence": "https://nodejs.org/api/process.html#processenv"
+          },
+          {
+            "why": "Why reach the object Node gives the env on through the global?",
+            "because": "Node makes process available in all modules as a global.",
+            "evidence": "https://nodejs.org/api/globals.html#process"
+          }
+        ],
+        "rootCause": "Node gives every module the current environment as process.env on the global process object.",
+        "rootEvidence": "Read 4 Dec 2026 at f29382ef: execution-port.ts:378 is the file's only process.env, inside createDefaultExecutionPort.",
+        "readback": "Node gives every module the environment as process.env; therefore children inherit what the machine sets; therefore each policy trims the ambient environment; therefore each port needs it; therefore execution-port.ts uses the process global in place.",
+        "owner": "HailsTails"
+      }
     }
   ]
 }
