@@ -12,6 +12,7 @@ import type { RepoPath } from "../../../../../domain/repository/repo-path-types.
 import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
 import { editionOf } from "../../../../../domain/rule-set/edition-of.ts";
 import { ruleSetNameOf } from "../../../../../domain/rule-set/rule-set-name-of.ts";
+import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
 import { createDefaultFileRemovalPort } from "../../../../node/file-system/file-removal-port.ts";
 import { createDefaultFileTextPort } from "../../../../node/file-system/file-text-port.ts";
@@ -1834,6 +1835,18 @@ describe("checksRunnerOver, over a team's check whose piece reuses an outside ru
     edition: editionOf("1"),
   };
 
+  const PLUGIN_NOT_INSTALLED: RunnerFailure = {
+    kind: "toolchain-unavailable",
+    peers: [
+      {
+        packageName: "@typescript-eslint/eslint-plugin",
+        peer: "optional",
+        supported: "^8.73.0",
+        found: "not installed",
+      },
+    ],
+  };
+
   const reusingRequest: NamedEslintRunRequest = {
     ...SELECTING_THE_CLASS_CHECK,
     checks: [reusingCheck],
@@ -1958,20 +1971,9 @@ describe("checksRunnerOver, over a team's check whose piece reuses an outside ru
       ...reusingBinding,
       settings: { pluginNamespace: "acme", reuses: "typescript-eslint", rule: "max-params" },
     };
-    const readSources = vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
-      outcome: "failed",
-      error: {
-        kind: "toolchain-unavailable",
-        peers: [
-          {
-            packageName: "@typescript-eslint/eslint-plugin",
-            peer: "optional",
-            supported: "^8.73.0",
-            found: "not installed",
-          },
-        ],
-      },
-    });
+    const readSources = vi
+      .fn<ReusedRuleSourcesPort["read"]>()
+      .mockResolvedValue({ outcome: "failed", error: PLUGIN_NOT_INSTALLED });
     const createGovernanceInstance = vi.fn<EslintPort["createGovernanceInstance"]>();
     const reusingEslint: EslintPort = {
       ...eslint,
@@ -2010,22 +2012,15 @@ describe("checksRunnerOver, over a team's check whose piece reuses an outside ru
       bindings: [...CLASS_BINDINGS, typescriptReusingBinding],
     });
 
-    expect(outcome).toEqual({
-      outcome: "failed",
-      error: {
-        kind: "toolchain-unavailable",
-        peers: [
-          {
-            packageName: "@typescript-eslint/eslint-plugin",
-            peer: "optional",
-            supported: "^8.73.0",
-            found: "not installed",
-          },
-        ],
-      },
+    expect({
+      outcome,
+      asked: readSources.mock.calls,
+      linted: createGovernanceInstance.mock.calls,
+    }).toEqual({
+      outcome: { outcome: "failed", error: PLUGIN_NOT_INSTALLED },
+      asked: [[{ sources: ["typescript-eslint"] }]],
+      linted: [],
     });
-    expect(readSources.mock.calls).toEqual([[{ sources: ["typescript-eslint"] }]]);
-    expect(createGovernanceInstance).not.toHaveBeenCalled();
   });
 
   it("asks for no reused package when no selected check reuses a rule", async () => {
