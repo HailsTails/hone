@@ -6,8 +6,10 @@ import { ownedNameText } from "../../../../../domain/rule-set/rule-set-identity.
 import type { AnsweredFile } from "../../../../../domain/runner/checks-run-report.ts";
 import type { RuleOptions } from "../../../protocol/plugin-settings/eslint-piece-settings-types.ts";
 import { CHECKS_PLUGIN_NAMESPACE } from "../hone-plugin/check-rule-id.ts";
+import type { NamespaceRule } from "../pieces/namespace-sources.ts";
 import { enabledRuleEntry } from "../toolchain/eslint-instance.ts";
 import { PROJECTION_TYPE_TEXT } from "../toolchain/eslint-major-boundary.ts";
+import { createNamespacePluginText, type NamespacePluginText } from "./namespace-plugin-text.ts";
 import { type ChecksProjectionOutputs, createChecksProjectionOutputs } from "./projection-kinds.ts";
 import { escapedGlobPath } from "./projection.ts";
 
@@ -19,12 +21,19 @@ export type ProjectedCheck = {
   readonly options: RuleOptions;
   readonly plugin?: {
     readonly namespace: string;
+    readonly rule: string;
     readonly module: string;
     readonly pieceRoot: string;
   };
 };
 
-export type ProjectedPlugin = { readonly namespace: string; readonly specifier: string };
+export type ProjectedPlugin = {
+  readonly namespace: string;
+  readonly specifiers: readonly string[];
+  readonly rules: readonly NamespaceRule[];
+};
+
+type PluginText = { readonly namespace: string; readonly text: NamespacePluginText };
 
 type AnsweredGroup = { readonly reaches: readonly string[]; readonly files: readonly RepoPath[] };
 
@@ -76,10 +85,10 @@ const codeUnitOrder = (request: { readonly left: string; readonly right: string 
 const checksBlock = (request: {
   readonly kind: ProjectionKind;
   readonly checks: readonly ProjectedCheck[];
-  readonly plugins: readonly ProjectedPlugin[];
+  readonly plugins: readonly PluginText[];
 }): string => {
   const entries = request.plugins.map(
-    ({ namespace }, index) => `${quoted({ text: namespace })}: plugin${index}`,
+    ({ namespace, text }) => `${quoted({ text: namespace })}: ${text.plugin}`,
   );
   const typedFile = mapChecksProjectionOutputsToTypedFile({
     outputs: createChecksProjectionOutputs({ kind: request.kind }),
@@ -165,10 +174,11 @@ export const checksProjectionText = (request: {
   readonly checks: readonly ProjectedCheck[];
   readonly answered: readonly AnsweredFile[];
 }): string => {
-  const plugins = request.plugins ?? [];
-  const imports = plugins.map(
-    ({ specifier }, index) => `import plugin${index} from ${quoted({ text: specifier })};\n`,
-  );
+  const plugins = (request.plugins ?? []).map(({ namespace, specifiers, rules }, index) => ({
+    namespace,
+    text: createNamespacePluginText({ importName: `plugin${index}`, specifiers, rules }),
+  }));
+  const imports = plugins.flatMap(({ text }) => text.imports.map((line) => `${line}\n`));
   const blocks = [
     checksBlock({ kind: request.kind, checks: request.checks, plugins }),
     ...answeredGroupsOf(request).map((group) => answeredBlock({ group, checks: request.checks })),

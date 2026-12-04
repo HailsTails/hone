@@ -7,7 +7,9 @@ import {
   sameClauseAddress,
 } from "../../../../../domain/rule-set/clause-address.ts";
 import type { RuleOptions } from "../../../protocol/plugin-settings/eslint-piece-settings-types.ts";
+import type { NamespaceRule } from "../pieces/namespace-sources.ts";
 import { enabledRuleEntry, reservedNamespace } from "../toolchain/eslint-instance.ts";
+import { createNamespacePluginText, type NamespacePluginText } from "./namespace-plugin-text.ts";
 import { escapedGlobPath } from "./projection.ts";
 
 export type ProjectedClause = {
@@ -18,7 +20,8 @@ export type ProjectedClause = {
 
 export type ProjectedPiece = {
   readonly pluginNamespace: string;
-  readonly pluginImport: string;
+  readonly pluginImports: readonly string[];
+  readonly pluginRules: readonly NamespaceRule[];
   readonly clauses: readonly ProjectedClause[];
 };
 
@@ -74,15 +77,12 @@ const offLines = (request: { readonly ruleIds: readonly string[] }): readonly Ru
 const blockText = (request: { readonly lines: readonly string[] }): string =>
   ["  {", ...request.lines, "  },"].join("\n");
 
-const pieceBlock = (request: {
-  readonly piece: ProjectedPiece;
-  readonly importName: string;
-}): string =>
+const pieceBlock = (request: { readonly piece: ProjectedPiece; readonly plugin: string }): string =>
   blockText({
     lines: [
       `    name: ${quoted({ text: `${reservedNamespace}/piece/${request.piece.pluginNamespace}` })},`,
       `    files: [${quoted({ text: SOURCE_FILES })}],`,
-      `    plugins: { ${quoted({ text: request.piece.pluginNamespace })}: ${request.importName} },`,
+      `    plugins: { ${quoted({ text: request.piece.pluginNamespace })}: ${request.plugin} },`,
       rulesLine({ rules: request.piece.clauses.map((clause) => enabledLine({ clause })) }),
     ],
   });
@@ -211,16 +211,26 @@ const sortedPieces = (request: {
     codeUnitOrder({ left: left.pluginNamespace, right: right.pluginNamespace }),
   );
 
-const importLines = (request: { readonly pieces: readonly ProjectedPiece[] }): readonly string[] =>
-  request.pieces.map(
-    (piece, index) => `import piece${index} from ${quoted({ text: piece.pluginImport })};`,
-  );
+type PieceText = { readonly piece: ProjectedPiece; readonly text: NamespacePluginText };
+
+const mapPiecesToTexts = (request: {
+  readonly pieces: readonly ProjectedPiece[];
+}): readonly PieceText[] =>
+  request.pieces.map((piece, index) => ({
+    piece,
+    text: createNamespacePluginText({
+      importName: `piece${index}`,
+      specifiers: piece.pluginImports,
+      rules: piece.pluginRules,
+    }),
+  }));
 
 const configBlocks = (request: {
   readonly pieces: readonly ProjectedPiece[];
+  readonly texts: readonly PieceText[];
   readonly records: readonly ExceptionRecord[];
 }): readonly string[] => [
-  ...request.pieces.map((piece, index) => pieceBlock({ piece, importName: `piece${index}` })),
+  ...request.texts.map(({ piece, text }) => pieceBlock({ piece, plugin: text.plugin })),
   ...fileRecordGroups({ records: request.records }).map((group) =>
     fileRecordGroupBlock({ group, pieces: request.pieces }),
   ),
@@ -234,7 +244,8 @@ export const projectionText = (request: {
   readonly records: readonly ExceptionRecord[];
 }): string => {
   const pieces = sortedPieces({ pieces: request.selectedPieces });
-  const imports = importLines({ pieces });
-  const blocks = configBlocks({ pieces, records: request.records });
+  const texts = mapPiecesToTexts({ pieces });
+  const imports = texts.flatMap(({ text }) => text.imports);
+  const blocks = configBlocks({ pieces, texts, records: request.records });
   return `${imports.join("\n")}\n\nexport default [\n${blocks.join("\n")}\n];\n`;
 };

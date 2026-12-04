@@ -10,6 +10,7 @@ import type { SliceProblem } from "../../../../../domain/runner/mechanism-run.ts
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import type { ProjectionWrite } from "../../../../../domain/runner/runner-result-types.ts";
 import type { RuleOptions } from "../../../protocol/plugin-settings/eslint-piece-settings-types.ts";
+import { mapRulesToNamespaceSources, type NamespaceSources } from "../pieces/namespace-sources.ts";
 import type { CoreInstall } from "../projection/core-install.ts";
 import { type ProjectionStates, projectionStateAt } from "../projection/projection-states.ts";
 import { type ProjectedPiece, projectionText } from "../projection/projection-text.ts";
@@ -26,6 +27,7 @@ export type ProjectionClause = {
   readonly ruleId: string;
   readonly options: RuleOptions;
   readonly pluginNamespace: string;
+  readonly rule: string;
   readonly pieceRoot: string;
   readonly pluginModule: string;
 };
@@ -52,69 +54,90 @@ const importingDirectoryOf = (request: {
     ? request.origin.repoRoot
     : absoluteWithin({ root: request.origin.repoRoot, file: request.root.directory });
 
-const namespaceLeaders = (request: {
-  readonly clauses: readonly ProjectionClause[];
-}): readonly ProjectionClause[] =>
-  request.clauses.filter(
-    (entry, index) =>
-      request.clauses.findIndex((other) => other.pluginNamespace === entry.pluginNamespace) ===
-      index,
-  );
+type PieceModule = { readonly pieceRoot: string; readonly pluginModule: string };
 
-const projectedPieceOf = (request: {
-  readonly leader: ProjectionClause;
-  readonly clauses: readonly ProjectionClause[];
+const createModuleImport = (request: {
+  readonly module: PieceModule;
   readonly importingDirectory: AbsolutePath;
   readonly origin: SliceOrigin;
-}): Outcome<readonly ProjectedPiece[]> => {
+}): Outcome<readonly string[]> => {
   const pluginImport = pluginImportOf({
     path: request.origin.path,
     importingDirectory: request.importingDirectory,
     install: request.origin.install,
-    pieceRoot: request.leader.pieceRoot,
-    pluginModule: request.leader.pluginModule,
+    pieceRoot: request.module.pieceRoot,
+    pluginModule: request.module.pluginModule,
   });
-  if (pluginImport.placement === "piece-on-another-root") {
-    return {
-      outcome: "failed",
-      error: {
-        kind: "piece-invalid",
-        pieceRoot: request.leader.pieceRoot,
-        detail:
-          "the piece is on a different root from the repository, so the committed projection cannot import it by a relative path",
-      },
-    };
-  }
-  return {
-    outcome: "ok",
-    value: [
-      {
-        pluginNamespace: request.leader.pluginNamespace,
-        pluginImport: pluginImport.specifier,
-        clauses: request.clauses
-          .filter((entry) => entry.pluginNamespace === request.leader.pluginNamespace)
-          .map((entry) => ({
-            address: entry.address,
-            ruleId: entry.ruleId,
-            options: entry.options,
-          })),
-      },
-    ],
-  };
+  return pluginImport.placement === "piece-on-another-root"
+    ? {
+        outcome: "failed",
+        error: {
+          kind: "piece-invalid",
+          pieceRoot: request.module.pieceRoot,
+          detail:
+            "the piece is on a different root from the repository, so the committed projection cannot import it by a relative path",
+        },
+      }
+    : { outcome: "ok", value: [pluginImport.specifier] };
 };
+
+const projectedPieceOf = (request: {
+  readonly namespace: NamespaceSources<PieceModule>;
+  readonly clauses: readonly ProjectionClause[];
+  readonly importingDirectory: AbsolutePath;
+  readonly origin: SliceOrigin;
+}): Outcome<readonly ProjectedPiece[]> => {
+  const pluginImports = gatheredOutcomes({
+    outcomes: request.namespace.sources.map((module) => createModuleImport({ ...request, module })),
+  });
+  return pluginImports.outcome === "failed"
+    ? pluginImports
+    : {
+        outcome: "ok",
+        value: [
+          {
+            pluginNamespace: request.namespace.namespace,
+            pluginImports: pluginImports.value,
+            pluginRules: request.namespace.rules,
+            clauses: request.clauses
+              .filter((entry) => entry.pluginNamespace === request.namespace.namespace)
+              .map((entry) => ({
+                address: entry.address,
+                ruleId: entry.ruleId,
+                options: entry.options,
+              })),
+          },
+        ],
+      };
+};
+
+const mapClausesToNamespaces = (request: {
+  readonly clauses: readonly ProjectionClause[];
+  readonly path: PathPort;
+}): readonly NamespaceSources<PieceModule>[] =>
+  mapRulesToNamespaceSources({
+    rules: request.clauses.map((clause) => ({
+      namespace: clause.pluginNamespace,
+      rule: clause.rule,
+      source: clause,
+    })),
+    mapSourceToKey: (module) =>
+      request.path.join({ segments: [module.pieceRoot, module.pluginModule] }),
+  });
 
 export const sliceTextOf = (
   request: SliceSource & { readonly root: ConfigRoot },
 ): Outcome<string> => {
   const importingDirectory = importingDirectoryOf(request);
   const pieces = gatheredOutcomes({
-    outcomes: namespaceLeaders(request).map((leader) =>
-      projectedPieceOf({
-        leader,
-        clauses: request.clauses,
-        importingDirectory,
-        origin: request.origin,
-      }),
+    outcomes: mapClausesToNamespaces({ clauses: request.clauses, path: request.origin.path }).map(
+      (namespace) =>
+        projectedPieceOf({
+          namespace,
+          clauses: request.clauses,
+          importingDirectory,
+          origin: request.origin,
+        }),
     ),
   });
   if (pieces.outcome === "failed") {

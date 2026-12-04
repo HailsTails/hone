@@ -1629,6 +1629,40 @@ describe("checksRunnerOver, giving the projection as project", () => {
     });
   });
 
+  it("gives a team namespace drawn from two modules one plugin holding the rules of both", async () => {
+    const acme = { name: ruleSetNameOf("acme") };
+    const teamBinding = (check: string): NamedEslintRunRequest["bindings"][number] => ({
+      address: `team-only#${check}`,
+      ruleSet: acme,
+      engine: "eslint",
+      checkOptions: { kind: "piece" },
+      pieceRoot: `${SCRATCH_REPO_ROOT}/rules/${check}`,
+      settings: { pluginNamespace: "acme", pluginModule: `${check}.ts`, rule: `no-${check}` },
+      anchor: { kind: "file" },
+      checkSettings: {},
+      edition: editionOf("1"),
+    });
+    const teamCheck = (check: string): EngineCheck => ({
+      name: check,
+      symptom: { ruleSet: acme, name: "team-only", title: "Team only" },
+      engines: [{ name: "eslint" }],
+    });
+    const request: NamedEslintRunRequest = {
+      ...SELECTING_THE_CLASS_CHECK,
+      checks: [teamCheck("first"), teamCheck("second")],
+      bindings: [teamBinding("first"), teamBinding("second")],
+    };
+
+    const outcome = await projectingRunner().runnerOver.project(request);
+
+    assert(outcome.outcome === "ok");
+    expect(outcome.value[0]).toEqual({
+      kind: "write",
+      file: CHECKS_PROJECTION_PATH,
+      text: 'import hone from "../../src/eslint-plugin.ts";\nimport plugin0_0 from "./rules/first/first.ts";\nimport plugin0_1 from "./rules/second/second.ts";\nexport default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts"], plugins: { hone, "acme": { rules: { \"no-first\": plugin0_0.rules[\"no-first\"], \"no-second\": plugin0_1.rules[\"no-second\"] } } }, rules: { "acme/no-first": "error", "acme/no-second": "error" } }];\n',
+    });
+  });
+
   it("gives no files when no check runs on ESLint", async () => {
     expect(await projectingRunner().runnerOver.project(REQUEST)).toEqual({
       outcome: "ok",
