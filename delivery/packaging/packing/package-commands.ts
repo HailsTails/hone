@@ -2,11 +2,10 @@ import type { ProcessPort } from "../../../src/application/ports/host/process-po
 import type { Result } from "../../../src/domain/result.ts";
 import { packageFileStemOf, TOOL_IDENTITY } from "../../../src/domain/rule-set/tool-identity.ts";
 import type { CommandRunPort } from "../../install-proof/install-proof-ports.ts";
-import {
-  type BuiltPackage,
-  buildPackage,
-  type PackageBuildPorts,
-} from "../building/package-build.ts";
+import { buildPackage, type PackageBuildPorts } from "../building/package-build.ts";
+import type { PackagePackerPort, PackedPackage } from "./package-packer-port.ts";
+import { createPackagePacker } from "./package-packer.ts";
+import { createPackedBuildsComparison } from "./packed-builds-comparison.ts";
 
 export type PackageCommandRequest = PackageBuildPorts & {
   readonly process: ProcessPort;
@@ -24,19 +23,15 @@ const BUILD_FOLDER = "dist";
 
 const ARTEFACTS_FOLDER = "artefacts";
 
-const TARBALL_SUFFIX = ".tgz";
-
-const PACKED_BUILD_FOLDER = "package-build";
-
-const PACKED_TARBALL_FOLDER = "package-tarball";
-
 const DETERMINISM_PREFIX = `${packageFileStemOf({ packageName: TOOL_IDENTITY.packageName })}-package-determinism-`;
-
-const NPM_PACK = ["pack", "--ignore-scripts", "--pack-destination"];
 
 const FIRST_BUILD = "first";
 
 const SECOND_BUILD = "second";
+
+const PACKED_BUILD_FOLDER = "package-build";
+
+const PACKED_TARBALL_FOLDER = "package-tarball";
 
 const packageRootOf = (request: PackageCommandRequest): Done<string> => {
   const script = request.path.fromFileUrl({ url: request.moduleUrl });
@@ -61,66 +56,16 @@ const finished = (request: {
   request.process.exitWith({ code: request.outcome.outcome === "failed" ? 1 : 0 });
 };
 
-const succeeded = (request: {
-  readonly label: string;
-  readonly run: ReturnType<CommandRunPort["run"]>;
-}): Done<null> =>
-  request.run.outcome === "not-exited" || request.run.exitCode !== 0
-    ? { outcome: "failed", error: `FAIL: ${request.label}: ${JSON.stringify(request.run)}` }
-    : { outcome: "ok", value: null };
-
-const packedBuild = (
-  request: CommandPorts & {
-    readonly packageRoot: string;
-    readonly outputRoot: string;
-    readonly packDestination: string;
-  },
-): Done<string> => {
-  const destination = request.ports.scratch.makeDirectory({ path: request.packDestination });
-  if (destination.outcome === "failed") {
-    return {
-      outcome: "failed",
-      error: `FAIL: create ${request.packDestination}: ${destination.error.detail}`,
-    };
-  }
-  const packed = succeeded({
-    label: `npm pack ${request.outputRoot}`,
-    run: request.commands.run({
-      command: "npm",
-      arguments: [...NPM_PACK, request.packDestination, request.outputRoot],
-      directory: request.packageRoot,
-    }),
+const createPacker = (request: CommandPorts): PackagePackerPort =>
+  createPackagePacker({
+    path: request.ports.path,
+    scratch: request.ports.scratch,
+    commands: request.commands,
+    build: {
+      run: ({ packageRoot, outputRoot }) =>
+        buildPackage({ ports: request.ports, packageRoot, outputRoot }),
+    },
   });
-  if (packed.outcome === "failed") {
-    return packed;
-  }
-  const listed = request.ports.scratch.listTree({ path: request.packDestination });
-  const tarballs =
-    listed.outcome === "failed"
-      ? []
-      : listed.value.filter((entry) => entry.name.endsWith(TARBALL_SUFFIX));
-  const [tarball] = tarballs;
-  return tarballs.length === 1 && tarball !== undefined
-    ? {
-        outcome: "ok",
-        value: request.ports.path.join({ segments: [request.packDestination, tarball.path] }),
-      }
-    : {
-        outcome: "failed",
-        error: `FAIL: npm pack left ${tarballs.length} tarballs in ${request.packDestination}, not one`,
-      };
-};
-
-export const packedTarball = async (
-  request: CommandPorts & {
-    readonly packageRoot: string;
-    readonly outputRoot: string;
-    readonly packDestination: string;
-  },
-): Promise<Done<string>> => {
-  const built = await buildPackage(request);
-  return built.outcome === "failed" ? built : packedBuild(request);
-};
 
 const buildOutcome = async (request: PackageCommandRequest): Promise<Done<string>> => {
   const packageRoot = packageRootOf(request);
@@ -151,111 +96,29 @@ const packOutcome = async (request: PackageCommandRequest): Promise<Done<string>
   if (cleared.outcome === "failed") {
     return { outcome: "failed", error: `FAIL: clear ${packDestination}: ${cleared.error.detail}` };
   }
-  const tarball = await packedTarball({
-    ports: request,
-    commands: request.commands,
+  const packer = createPacker({ ports: request, commands: request.commands });
+  const packed = await packer.pack({
     packageRoot: packageRoot.value,
     outputRoot: request.path.join({ segments: [packageRoot.value, BUILD_FOLDER] }),
     packDestination,
   });
-  return tarball.outcome === "failed"
-    ? tarball
-    : { outcome: "ok", value: `pack package: wrote ${tarball.value}` };
+  return packed.outcome === "failed"
+    ? packed
+    : { outcome: "ok", value: `pack package: wrote ${packed.value.tarball}` };
 };
 
-type PackedBuild = { readonly built: BuiltPackage; readonly tarball: string };
-
-const packedBuildIn = async (
+const packedBuildIn = (
   request: CommandPorts & {
     readonly packageRoot: string;
     readonly root: string;
   },
-): Promise<Done<PackedBuild>> => {
-  const outputRoot = request.ports.path.join({ segments: [request.root, "package"] });
-  const built = await buildPackage({ ...request, outputRoot });
-  if (built.outcome === "failed") {
-    return built;
-  }
-  const tarball = packedBuild({
-    ...request,
-    outputRoot,
+): Promise<Done<PackedPackage>> => {
+  const packer = createPacker(request);
+  return packer.pack({
+    packageRoot: request.packageRoot,
+    outputRoot: request.ports.path.join({ segments: [request.root, "package"] }),
     packDestination: request.ports.path.join({ segments: [request.root, "tarball"] }),
   });
-  return tarball.outcome === "failed"
-    ? tarball
-    : { outcome: "ok", value: { built: built.value, tarball: tarball.value } };
-};
-
-const builtText = (request: {
-  readonly ports: PackageBuildPorts;
-  readonly built: BuiltPackage;
-  readonly file: string;
-}): string | undefined => {
-  const read = request.ports.fileText.read({
-    path: request.ports.path.join({
-      segments: [request.built.outputRoot, ...request.file.split("/")],
-    }),
-  });
-  return read.outcome === "ok" ? read.value : undefined;
-};
-
-const sameInBoth = (request: {
-  readonly ports: PackageBuildPorts;
-  readonly first: BuiltPackage;
-  readonly second: BuiltPackage;
-  readonly file: string;
-}): "same" | "different" => {
-  const first = builtText({ ports: request.ports, built: request.first, file: request.file });
-  return first !== undefined &&
-    first === builtText({ ports: request.ports, built: request.second, file: request.file })
-    ? "same"
-    : "different";
-};
-
-const differingFiles = (request: {
-  readonly ports: PackageBuildPorts;
-  readonly first: BuiltPackage;
-  readonly second: BuiltPackage;
-}): readonly string[] =>
-  [...new Set([...request.first.files, ...request.second.files])]
-    .sort()
-    .filter((file) => sameInBoth({ ...request, file }) === "different");
-
-const digestOf = (request: {
-  readonly ports: PackageBuildPorts;
-  readonly tarball: string;
-}): string | undefined => {
-  const digest = request.ports.scratch.digestOf({ path: request.tarball });
-  return digest.outcome === "ok" ? digest.value : undefined;
-};
-
-const comparedBuilds = (request: {
-  readonly ports: PackageBuildPorts;
-  readonly first: PackedBuild;
-  readonly second: PackedBuild;
-}): Done<string> => {
-  const differing = differingFiles({
-    ports: request.ports,
-    first: request.first.built,
-    second: request.second.built,
-  });
-  if (differing.length > 0) {
-    return {
-      outcome: "failed",
-      error: `FAIL: package determinism: two builds differ in ${differing.join(", ")}`,
-    };
-  }
-  const firstDigest = digestOf({ ports: request.ports, tarball: request.first.tarball });
-  return firstDigest !== undefined &&
-    firstDigest === digestOf({ ports: request.ports, tarball: request.second.tarball })
-    ? {
-        outcome: "ok",
-        value: `package determinism: pass, ${request.first.built.files.length} files and the packed tarball byte-identical across two builds`,
-      }
-    : {
-        outcome: "failed",
-        error: "FAIL: package determinism: the two builds' packed tarballs differ",
-      };
 };
 
 const determinismIn = async (
@@ -275,9 +138,10 @@ const determinismIn = async (
     ...request,
     root: request.ports.path.join({ segments: [request.temporaryRoot, SECOND_BUILD] }),
   });
+  const comparison = createPackedBuildsComparison(request.ports);
   return second.outcome === "failed"
     ? second
-    : comparedBuilds({ ports: request.ports, first: first.value, second: second.value });
+    : comparison.run({ first: first.value, second: second.value });
 };
 
 const determinismOutcome = async (request: PackageCommandRequest): Promise<Done<string>> => {
@@ -321,14 +185,15 @@ export type TarballPackerPort = {
 };
 
 export const createTarballPacker = (options: CommandPorts): TarballPackerPort => ({
-  pack: (request) =>
-    packedTarball({
-      ports: options.ports,
-      commands: options.commands,
+  pack: async (request) => {
+    const packer = createPacker(options);
+    const packed = await packer.pack({
       packageRoot: request.packageRoot,
       outputRoot: options.ports.path.join({ segments: [request.workRoot, PACKED_BUILD_FOLDER] }),
       packDestination: options.ports.path.join({
         segments: [request.workRoot, PACKED_TARBALL_FOLDER],
       }),
-    }),
+    });
+    return packed.outcome === "failed" ? packed : { outcome: "ok", value: packed.value.tarball };
+  },
 });
