@@ -38,11 +38,6 @@
     },
     {
       "answers": "branch-in-a-test#test-body",
-      "file": "delivery/packaging/type-declarations/public-type-declarations.test.ts",
-      "findings": 46
-    },
-    {
-      "answers": "branch-in-a-test#test-body",
       "file": "src/infrastructure/discipline-exceptions-folder/exception-layout.test.ts",
       "findings": 2
     },
