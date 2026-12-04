@@ -9,7 +9,7 @@ import type {
 } from "../../../domain/records/hone-records/hone-record.ts";
 import type { WhyChain } from "../../../domain/records/why-chain.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
-import { forfeitedLine, paidLine, staleLine } from "./debt-lines.ts";
+import { forfeitedLine, lackingBindingLine, paidLine, staleLine } from "./debt-lines.ts";
 
 const WHOLE_SYMPTOM: SymptomReach = { reaches: "whole-symptom" };
 
@@ -61,7 +61,7 @@ const CLAIMED_TYPE: Symptom = {
         phrase: "an authorised location",
         todaysFormat: "authorised-location",
       },
-      binding: "check-and-file",
+      binds: [],
     },
   ],
 };
@@ -160,7 +160,7 @@ const LOCATION: PlacedRecord = {
     reach: { reaches: "one-check", check: CAST_CHECK },
     file: WEBHOOK_FILE,
     holding: {
-      binding: { binds: "check-and-file" },
+      binding: {},
       held: "stated",
       owing: {
         matches: "not-the-catalogue",
@@ -273,6 +273,16 @@ describe("staleLine", () => {
 
     expect(printed).toBe(
       `claimed-type#cast-expressions authorised-location src/adapters/stripe-webhook.ts note: the catalogue has no case "parses a webhook", owing "declared-not-asserted"; its file is no longer in the repository: run ${PRUNE_COMMAND} to remove it`,
+    );
+  });
+});
+
+describe("lackingBindingLine", () => {
+  it("says what an authorised location lacks when its findings report a specific it does not bind", () => {
+    const line = lackingBindingLine({ lacking: { placed: LOCATION, lacking: ["target-type"] } });
+
+    expect(line).toBe(
+      'claimed-type#cast-expressions authorised-location src/adapters/stripe-webhook.ts note: the catalogue has no case "parses a webhook", owing "declared-not-asserted"; its findings report target-type, which it does not bind: authorise each one it should answer',
     );
   });
 });

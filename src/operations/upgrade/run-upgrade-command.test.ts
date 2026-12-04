@@ -249,16 +249,16 @@ describe("upgradeOf", () => {
   it("stops on the run settings' load failure and lists no tracked files", async () => {
     const git = gitListing({ tracked: TRACKED });
 
-    expect(
-      await upgradeOf(
-        inputWith({
-          git,
-          runSettingsOf: vi
-            .fn<RunSettingsOf>()
-            .mockReturnValue({ outcome: "failed", error: SELECTION_ABSENT }),
-        }),
-      ),
-    ).toEqual({
+    const upgrade = await upgradeOf(
+      inputWith({
+        git,
+        runSettingsOf: vi
+          .fn<RunSettingsOf>()
+          .mockReturnValue({ outcome: "failed", error: SELECTION_ABSENT }),
+      }),
+    );
+
+    expect(upgrade).toEqual({
       outcome: "failed",
       error: { stopped: "load-failed", failure: SELECTION_ABSENT },
     });
@@ -273,7 +273,9 @@ describe("upgradeOf", () => {
       },
     });
 
-    expect(await upgradeOf(inputWith({ git }))).toEqual({
+    const upgrade = await upgradeOf(inputWith({ git }));
+
+    expect(upgrade).toEqual({
       outcome: "failed",
       error: {
         stopped: "load-failed",
@@ -285,15 +287,15 @@ describe("upgradeOf", () => {
   it("stops on the shipped catalogues' load failure and reads no records", async () => {
     const recordsOnDiskOf = vi.fn<RecordsOnDiskOf>();
 
-    expect(
-      await upgradeOf(
-        inputWith({
-          git: gitListing({ tracked: TRACKED }),
-          catalogues: () => ({ outcome: "failed", error: SELECTION_ABSENT }),
-          recordsOnDiskOf,
-        }),
-      ),
-    ).toEqual({
+    const upgrade = await upgradeOf(
+      inputWith({
+        git: gitListing({ tracked: TRACKED }),
+        catalogues: () => ({ outcome: "failed", error: SELECTION_ABSENT }),
+        recordsOnDiskOf,
+      }),
+    );
+
+    expect(upgrade).toEqual({
       outcome: "failed",
       error: { stopped: "load-failed", failure: SELECTION_ABSENT },
     });
@@ -310,11 +312,11 @@ describe("upgradeOf", () => {
       error: { kind: "version-one-unreadable", failure: SELECTION_ABSENT },
     });
 
-    expect(
-      await upgradeOf(
-        inputWith({ git: gitListing({ tracked: TRACKED }), recordsOnDiskOf, versionOneReadOf }),
-      ),
-    ).toEqual({
+    const upgrade = await upgradeOf(
+      inputWith({ git: gitListing({ tracked: TRACKED }), recordsOnDiskOf, versionOneReadOf }),
+    );
+
+    expect(upgrade).toEqual({
       outcome: "failed",
       error: {
         stopped: "refused",
@@ -326,33 +328,39 @@ describe("upgradeOf", () => {
   it("stops on a team rule set's load failure before the proof", async () => {
     const proofOf = vi.fn<UpgradeInput["proofOf"]>();
 
-    expect(
-      await upgradeOf(
-        inputWith({
-          git: gitListing({ tracked: TRACKED }),
-          versionOneTeamLayoutsOf: () => ({ outcome: "failed", error: SELECTION_ABSENT }),
-          proofOf,
-        }),
-      ),
-    ).toEqual({ outcome: "failed", error: { stopped: "load-failed", failure: SELECTION_ABSENT } });
+    const upgrade = await upgradeOf(
+      inputWith({
+        git: gitListing({ tracked: TRACKED }),
+        versionOneTeamLayoutsOf: () => ({ outcome: "failed", error: SELECTION_ABSENT }),
+        proofOf,
+      }),
+    );
+
+    expect(upgrade).toEqual({
+      outcome: "failed",
+      error: { stopped: "load-failed", failure: SELECTION_ABSENT },
+    });
     expect(proofOf).not.toHaveBeenCalled();
   });
 
   it("stops on the load failure of the TypeScript that rewrites a team's moved imports, before the proof", async () => {
     const proofOf = vi.fn<UpgradeInput["proofOf"]>();
 
-    expect(
-      await upgradeOf(
-        inputWith({
-          git: gitListing({ tracked: TRACKED }),
-          versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [PIECED_LAYOUT] }),
-          importsRewriterOf: vi
-            .fn<UpgradeInput["importsRewriterOf"]>()
-            .mockResolvedValue({ outcome: "failed", error: SELECTION_ABSENT }),
-          proofOf,
-        }),
-      ),
-    ).toEqual({ outcome: "failed", error: { stopped: "load-failed", failure: SELECTION_ABSENT } });
+    const upgrade = await upgradeOf(
+      inputWith({
+        git: gitListing({ tracked: TRACKED }),
+        versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [PIECED_LAYOUT] }),
+        importsRewriterOf: vi
+          .fn<UpgradeInput["importsRewriterOf"]>()
+          .mockResolvedValue({ outcome: "failed", error: SELECTION_ABSENT }),
+        proofOf,
+      }),
+    );
+
+    expect(upgrade).toEqual({
+      outcome: "failed",
+      error: { stopped: "load-failed", failure: SELECTION_ABSENT },
+    });
     expect(proofOf).not.toHaveBeenCalled();
   });
 
@@ -360,19 +368,19 @@ describe("upgradeOf", () => {
     const proofOf = vi.fn<UpgradeInput["proofOf"]>();
     const importsRewriterOf = vi.fn<UpgradeInput["importsRewriterOf"]>();
 
-    expect(
-      await upgradeOf(
-        inputWith({
-          git: gitListing({ tracked: TRACKED }),
-          versionOneTeamLayoutsOf: () => ({
-            outcome: "ok",
-            value: [UNPIECED_LAYOUT],
-          }),
-          importsRewriterOf,
-          proofOf,
+    const upgrade = await upgradeOf(
+      inputWith({
+        git: gitListing({ tracked: TRACKED }),
+        versionOneTeamLayoutsOf: () => ({
+          outcome: "ok",
+          value: [UNPIECED_LAYOUT],
         }),
-      ),
-    ).toEqual({
+        importsRewriterOf,
+        proofOf,
+      }),
+    );
+
+    expect(upgrade).toEqual({
       outcome: "failed",
       error: {
         stopped: "refused",
@@ -416,15 +424,15 @@ describe("upgradeOf", () => {
       const proofOf = vi.fn().mockResolvedValue({ outcome: "ok", value: EMPTY_PROOF });
       const command = commandOver({ git, path: { join } });
 
-      expect(
-        await upgradeOf(
-          inputWith({
-            git,
-            command: { ...command, fileText: { ...command.fileText, read } },
-            proofOf,
-          }),
-        ),
-      ).toEqual({
+      const upgrade = await upgradeOf(
+        inputWith({
+          git,
+          command: { ...command, fileText: { ...command.fileText, read } },
+          proofOf,
+        }),
+      );
+
+      expect(upgrade).toEqual({
         outcome: "ok",
         value: {
           ...EMPTY_PROOF,
@@ -457,15 +465,15 @@ describe("upgradeOf", () => {
       });
       const command = commandOver({ git });
 
-      expect(
-        await upgradeOf(
-          inputWith({
-            git,
-            command: { ...command, fileText: { ...command.fileText, read } },
-            proofOf,
-          }),
-        ),
-      ).toEqual({
+      const upgrade = await upgradeOf(
+        inputWith({
+          git,
+          command: { ...command, fileText: { ...command.fileText, read } },
+          proofOf,
+        }),
+      );
+
+      expect(upgrade).toEqual({
         outcome: "failed",
         error: {
           stopped: "refused",
@@ -568,15 +576,15 @@ describe("upgradeOf", () => {
       );
       const [[proofRequest]] = proofOf.mock.calls;
 
-      expect(
-        proofRequest.effects.undo({
-          writes: [
-            { kind: "file-replaced", path: FILE, original: "old" },
-            { kind: "file-created", path: FILE },
-            { kind: "directory-created", path: FOLDER },
-          ],
-        }),
-      ).toEqual([]);
+      const undo = proofRequest.effects.undo({
+        writes: [
+          { kind: "file-replaced", path: FILE, original: "old" },
+          { kind: "file-created", path: FILE },
+          { kind: "directory-created", path: FOLDER },
+        ],
+      });
+
+      expect(undo).toEqual([]);
       expect([write.mock.calls, remove.mock.calls, removeEmpty.mock.calls]).toEqual([
         [[{ path: FILE, text: "old" }]],
         [[{ path: FILE }]],
@@ -594,7 +602,7 @@ describe("upgradeOf", () => {
       .mockReturnValue({ outcome: "ok", value: undefined });
     const versionOneProjectionOf = vi
       .fn<UpgradePorts["versionOneProjectionOf"]>()
-      .mockReturnValue({ inspect: vi.fn(), prepare: vi.fn() });
+      .mockReturnValue({ inspect: vi.fn(), prepare: vi.fn(), mapImportsToVersionTwo: vi.fn() });
     const proofOf = vi.fn<UpgradeInput["proofOf"]>().mockResolvedValue({
       outcome: "failed",
       error: {
@@ -637,6 +645,53 @@ describe("upgradeOf", () => {
       },
     });
     expect(write.mock.calls).toEqual([[{ path: projection, text: "projected" }]]);
+  });
+
+  it("hands the proof a mapping of version 1 projection imports that names version 1's load failure", async () => {
+    const git = gitListing({ tracked: TRACKED });
+    const command = commandOver({ git });
+    const mapImportsToVersionTwo = vi.fn();
+    const proofOf = vi.fn<UpgradeInput["proofOf"]>().mockResolvedValue({
+      outcome: "failed",
+      error: {
+        kind: "unplaceable-path",
+        file: repoPathOf("a"),
+        unrestored: [],
+        removedByVersionOne: [],
+      },
+    });
+    await upgradeOf(
+      inputWith({
+        git,
+        command: {
+          ...command,
+          selectionRepositoryOf: () => ({
+            read: () => ({ outcome: "failed", error: SELECTION_ABSENT }),
+          }),
+        },
+        ports: {
+          ...PORTS,
+          versionOneProjectionOf: vi
+            .fn<UpgradePorts["versionOneProjectionOf"]>()
+            .mockReturnValue({ inspect: vi.fn(), prepare: vi.fn(), mapImportsToVersionTwo }),
+          loadFailureDetail: () => "selection is absent",
+        },
+        recordsOnDiskOf: vi.fn<RecordsOnDiskOf>().mockReturnValue(RECORDS_ON_DISK),
+        versionOneReadOf: vi
+          .fn<VersionOneReadOf>()
+          .mockReturnValue(VERSION_ONE_READ_EXCLUDING_VENDOR),
+        proofOf,
+      }),
+    );
+    const [[proofRequest]] = proofOf.mock.calls;
+
+    const mapped = await proofRequest.mapVersionOneImports({
+      file: repoPathOf("disciplines.eslint.mjs"),
+      text: "export default [];\n",
+    });
+
+    expect(mapped).toEqual({ outcome: "failed", error: { detail: "selection is absent" } });
+    expect(mapImportsToVersionTwo).not.toHaveBeenCalled();
   });
 
   it("fails the version 2 run with the found tree's own load failure", async () => {

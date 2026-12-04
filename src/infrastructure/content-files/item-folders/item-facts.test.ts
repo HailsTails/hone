@@ -79,7 +79,9 @@ describe("itemFactsOf", () => {
     },
     { kind: "principle", facts: { lenses: ["zod-boundary"] } },
   ])("accepts the facts of a $kind as they are written", ({ kind, facts }) => {
-    expect(itemFactsOf({ kind, facts })).toEqual({ outcome: "ok", value: { kind, facts } });
+    const itemFacts = itemFactsOf({ kind, facts });
+
+    expect(itemFacts).toEqual({ outcome: "ok", value: { kind, facts } });
   });
 
   it("reads each check a recipe's example answers into its symptom and its name", () => {
@@ -142,6 +144,11 @@ describe("itemFactsOf", () => {
       facts: { clause: "CD-17#clock-sources" },
     },
     {
+      name: "forms, which the pieces give",
+      kind: "check",
+      facts: { forms: ["a-let"] },
+    },
+    {
       name: "a named ban list that is empty",
       kind: "rule",
       facts: { principle: "p", standing: "accepted", namedBans: [] },
@@ -163,6 +170,8 @@ describe("itemFactsOf", () => {
       facts: { principle: "p", standing: "accepted", lens: "naming" },
     },
   ])("refuses $name", ({ kind, facts }) => {
-    expect(itemFactsOf({ kind, facts })).toEqual({ outcome: "failed", error: expect.any(String) });
+    const itemFacts = itemFactsOf({ kind, facts });
+
+    expect(itemFacts).toEqual({ outcome: "failed", error: expect.any(String) });
   });
 });

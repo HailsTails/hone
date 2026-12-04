@@ -208,7 +208,7 @@ const OUTSIDE_IMPORT: Symptom = {
     {
       situation: "the adapter for that outside party",
       kind: AUTHORISED_LOCATION_KIND,
-      binding: "check-file-and-outside-party",
+      binds: ["outside-party"],
     },
   ],
 };

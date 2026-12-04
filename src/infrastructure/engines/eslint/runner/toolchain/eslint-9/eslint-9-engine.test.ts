@@ -1,18 +1,17 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import type { ModuleLoaderPort } from "../../../../../../application/ports/host/module-loader-port.ts";
-import { eslint9PieceModules } from "./eslint-9-engine.ts";
+import { defaultEslintToolchainModules } from "../eslint-toolchain.ts";
+import { eslint9ToolchainModules } from "./eslint-9-engine.ts";
 
-describe("eslint9PieceModules", () => {
-  it("preserves a module that does not supply a native rule factory", async () => {
-    const loadedPlugin = { default: { rules: {} } };
-    const load = vi
-      .fn<ModuleLoaderPort["load"]>()
-      .mockResolvedValue({ outcome: "ok", value: loadedPlugin });
-    const modules = eslint9PieceModules({ base: { load } });
+describe("eslint9ToolchainModules", () => {
+  it("gives ESLint 9's own core rules for a piece to reuse, not the default line's", async () => {
+    const defaultRules = await defaultEslintToolchainModules.eslintRules();
 
-    const loaded = await modules.load({ path: "/install/module.js" });
+    const reused = await eslint9ToolchainModules.eslintRules();
 
-    expect(loaded).toEqual({ outcome: "ok", value: loadedPlugin });
+    expect(reused.rules["no-param-reassign"]).toEqual(
+      expect.objectContaining({ meta: expect.any(Object), create: expect.any(Function) }),
+    );
+    expect(reused.rules["no-param-reassign"]).not.toBe(defaultRules.rules["no-param-reassign"]);
   });
 });

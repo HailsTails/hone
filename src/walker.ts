@@ -22,6 +22,7 @@ export type {
   SyntaxNode,
   SyntaxTree,
 } from "./infrastructure/engines/walker/runner/toolchain/typescript-parse.ts";
+export type { CodeLine } from "./infrastructure/engines/walker/runner/pieces/code-text.ts";
 export type {
   PieceHit,
   PreparedFileCheck,

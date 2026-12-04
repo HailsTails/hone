@@ -21,6 +21,7 @@ import {
   defaultEslintToolchainPeers,
   loadEslintToolchain,
 } from "../infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.ts";
+import { createReusedRuleSourcesPort } from "../infrastructure/engines/eslint/runner/toolchain/reused-rule-sources.ts";
 import { toolchainBoundNamedChecksRunner } from "../infrastructure/engines/protocol/toolchain/toolchain-bound-runner.ts";
 import { createWalkerRunner } from "../infrastructure/engines/walker/runner/create-walker-runner.ts";
 import {
@@ -138,16 +139,16 @@ const eslintNotInstalled: PackageLocationPort = {
   }),
 };
 
+const ESLINT_PEERS_NOT_INSTALLED = {
+  modules: defaultEslintToolchainPeers({ installRoot: INSTALL_ROOT, installForm: "source" })
+    .modules,
+  location: eslintNotInstalled,
+};
+
 const createEslintRunnerWithoutPeers = () =>
   toolchainBoundNamedChecksRunner({
     fileScope: "tracked",
-    toolchain: loadEslintToolchain({
-      peers: {
-        modules: defaultEslintToolchainPeers({ installRoot: INSTALL_ROOT, installForm: "source" })
-          .modules,
-        location: eslintNotInstalled,
-      },
-    }),
+    toolchain: loadEslintToolchain({ peers: ESLINT_PEERS_NOT_INSTALLED }),
     projectedKinds: ESLINT_PROJECTED_KINDS,
     runnerOf: (toolchain) =>
       createChecksRunner({
@@ -155,7 +156,10 @@ const createEslintRunnerWithoutPeers = () =>
         fileRemoval: createDefaultFileRemovalPort({}),
         modules: createDefaultModuleLoaderPort({}),
         path,
-        eslint: createEslintPort({ toolchain }),
+        eslint: createEslintPort({
+          toolchain,
+          reusedRuleSources: createReusedRuleSourcesPort(ESLINT_PEERS_NOT_INSTALLED),
+        }),
         moduleExtension: ".ts",
       }),
   });
@@ -267,12 +271,12 @@ const WHOLE_WALKER_ONLY_REPORT = {
 
 describe("adopting named checks with an ESLint check adopted but not run, and no ESLint installed", () => {
   it("passes as a whole assessment with no ESLint peer resolvable, listing the check as not run", async () => {
-    expect(
-      await checkOf({
-        eslint: ESLINT_WITHOUT_PEERS,
-        settings: NOT_RUNNING_NAMING_CONVENTION,
-      }),
-    ).toEqual({
+    const checked = await checkOf({
+      eslint: ESLINT_WITHOUT_PEERS,
+      settings: NOT_RUNNING_NAMING_CONVENTION,
+    });
+
+    expect(checked).toEqual({
       outcome: "ok",
       value: expect.objectContaining({
         report: expect.objectContaining({
@@ -285,12 +289,12 @@ describe("adopting named checks with an ESLint check adopted but not run, and no
   });
 
   it("never loads the ESLint mechanism's module", async () => {
-    expect(
-      await checkOf({
-        eslint: ESLINT_UNLOADABLE,
-        settings: NOT_RUNNING_NAMING_CONVENTION,
-      }),
-    ).toEqual({
+    const checked = await checkOf({
+      eslint: ESLINT_UNLOADABLE,
+      settings: NOT_RUNNING_NAMING_CONVENTION,
+    });
+
+    expect(checked).toEqual({
       outcome: "ok",
       value: expect.objectContaining({
         report: expect.objectContaining({
@@ -304,12 +308,12 @@ describe("adopting named checks with an ESLint check adopted but not run, and no
 
 describe("adopting named checks with an ESLint check not adopted, and no ESLint installed", () => {
   it("passes as a whole assessment with no ESLint peer, listing the check as not adopted", async () => {
-    expect(
-      await checkOf({
-        eslint: ESLINT_UNLOADABLE,
-        settings: NOT_ADOPTING_NAMING_CONVENTION,
-      }),
-    ).toEqual({
+    const checked = await checkOf({
+      eslint: ESLINT_UNLOADABLE,
+      settings: NOT_ADOPTING_NAMING_CONVENTION,
+    });
+
+    expect(checked).toEqual({
       outcome: "ok",
       value: expect.objectContaining({
         report: expect.objectContaining({
@@ -324,12 +328,12 @@ describe("adopting named checks with an ESLint check not adopted, and no ESLint 
 
 describe("an ESLint check in named settings, and no ESLint installed", () => {
   it("fails when the ESLint check runs, because the ESLint mechanism needs its peers", async () => {
-    expect(
-      await checkOf({
-        eslint: ESLINT_WITHOUT_PEERS,
-        settings: RUNNING_NAMING_CONVENTION,
-      }),
-    ).toMatchObject({
+    const checked = await checkOf({
+      eslint: ESLINT_WITHOUT_PEERS,
+      settings: RUNNING_NAMING_CONVENTION,
+    });
+
+    expect(checked).toMatchObject({
       outcome: "failed",
       error: {
         context: "engines",
@@ -338,11 +342,7 @@ describe("an ESLint check in named settings, and no ESLint installed", () => {
           engine: "eslint",
           failure: {
             kind: "toolchain-unavailable",
-            peers: [
-              { packageName: "eslint" },
-              { packageName: "@typescript-eslint/parser" },
-              { packageName: "@typescript-eslint/eslint-plugin" },
-            ],
+            peers: [{ packageName: "eslint" }, { packageName: "@typescript-eslint/parser" }],
           },
         },
       },
@@ -350,12 +350,12 @@ describe("an ESLint check in named settings, and no ESLint installed", () => {
   });
 
   it("lists an omitted sibling check as available without loading ESLint", async () => {
-    expect(
-      await checkOf({
-        eslint: ESLINT_UNLOADABLE,
-        settings: WALKER_ONLY,
-      }),
-    ).toMatchObject({
+    const checked = await checkOf({
+      eslint: ESLINT_UNLOADABLE,
+      settings: WALKER_ONLY,
+    });
+
+    expect(checked).toMatchObject({
       outcome: "ok",
       value: { report: { findings: [], available: [expect.objectContaining(NAMING_CONVENTION)] } },
     });

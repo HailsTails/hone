@@ -187,6 +187,56 @@
       "source": "runWith(() => { if (ready) action(); });\n",
       "expectedLines": [1],
       "check": "double-with-a-body#logic-in-a-passed-function"
+    },
+    {
+      "name": "expected value built from a template",
+      "fileName": "template.test.ts",
+      "source": "declare const line: string;\nconst count = 1;\nexpect(line).toBe(`row ${count}`);\n",
+      "expectedLines": [3],
+      "edition": "3",
+      "check": "computed-value-in-a-test#test-body"
+    },
+    {
+      "name": "unit called inside expect",
+      "fileName": "one-line.test.ts",
+      "source": "declare const unit: (input: { readonly id: string }) => { readonly id: string };\nexpect(unit({ id: \"a\" })).toEqual({ id: \"a\" });\n",
+      "expectedLines": [2],
+      "check": "call-inside-an-assertion#test-body"
+    },
+    {
+      "name": "awaited act inside expect",
+      "fileName": "awaited.test.ts",
+      "source": "declare const act: (input: string) => Promise<string>;\nexpect(await act(\"a\")).toBe(\"b\");\n",
+      "expectedLines": [2],
+      "check": "call-inside-an-assertion#test-body"
+    },
+    {
+      "name": "query inside expect",
+      "fileName": "query.test.ts",
+      "source": "declare const screen: { readonly getByRole: (role: string) => HTMLElement };\nexpect(screen.getByRole(\"button\")).toBeVisible();\n",
+      "expectedLines": [2],
+      "check": "call-inside-an-assertion#test-body"
+    },
+    {
+      "name": "query inside expect in a waitFor callback",
+      "fileName": "wait-for.test.ts",
+      "source": "declare const screen: { readonly getByText: (text: string) => HTMLElement };\ndeclare const waitFor: (check: () => void) => Promise<void>;\nawait waitFor(() => expect(screen.getByText(\"x\")).toBeVisible());\n",
+      "expectedLines": [3],
+      "check": "call-inside-an-assertion#test-body"
+    },
+    {
+      "name": "call inside expect in a vi.fn body",
+      "fileName": "vi-fn.test.ts",
+      "source": "declare const read: () => number;\nconst onSave = vi.fn(() => expect(read()).toBe(1));\n",
+      "expectedLines": [2],
+      "check": "call-inside-an-assertion#test-body"
+    },
+    {
+      "name": "call inside expect in an object-literal method",
+      "fileName": "method.test.ts",
+      "source": "declare const read: () => number;\nconst port = {\n  save() {\n    expect(read()).toBe(1);\n  },\n};\n",
+      "expectedLines": [4],
+      "check": "call-inside-an-assertion#test-body"
     }
   ],
   "allow": [
@@ -275,6 +325,50 @@
       "source": "runWith(vi.fn().mockReturnValue(2));\n",
       "expectedLines": [],
       "check": "double-with-a-body#logic-in-a-passed-function"
+    },
+    {
+      "name": "expected text written out",
+      "fileName": "template.test.ts",
+      "source": "declare const line: string;\nconst count = 1;\nexpect(line).toBe(\"row 1\");\nexpect(`row ${count}`).toBe(\"row 1\");\n",
+      "expectedLines": [],
+      "edition": "3",
+      "check": "computed-value-in-a-test#test-body"
+    },
+    {
+      "name": "call passed to expect inside a waitFor callback",
+      "fileName": "wait-for-shape.test.ts",
+      "source": "declare const screen: { readonly getByText: (text: string) => HTMLElement };\ndeclare const waitFor: (check: () => void) => Promise<void>;\nawait waitFor(() => expect(screen.getByText(\"x\")).toBeVisible());\n",
+      "expectedLines": [],
+      "edition": "3",
+      "check": "double-with-a-body#logic-in-a-passed-function"
+    },
+    {
+      "name": "result bound, then asserted",
+      "fileName": "bound.test.ts",
+      "source": "declare const unit: (input: { readonly id: string }) => { readonly id: string };\nconst result = unit({ id: \"a\" });\nexpect(result).toEqual({ id: \"a\" });\n",
+      "expectedLines": [],
+      "check": "call-inside-an-assertion#test-body"
+    },
+    {
+      "name": "function passed for a throw",
+      "fileName": "throws.test.ts",
+      "source": "declare const act: () => void;\nexpect(() => act()).toThrow();\n",
+      "expectedLines": [],
+      "check": "call-inside-an-assertion#test-body"
+    },
+    {
+      "name": "mock calls read as a property",
+      "fileName": "calls.test.ts",
+      "source": "const spy = vi.fn();\nexpect(spy.mock.calls).toEqual([]);\n",
+      "expectedLines": [],
+      "check": "call-inside-an-assertion#test-body"
+    },
+    {
+      "name": "query bound inside a waitFor callback",
+      "fileName": "wait-for.test.ts",
+      "source": "declare const screen: { readonly getByText: (text: string) => HTMLElement };\ndeclare const waitFor: (check: () => void) => Promise<void>;\nawait waitFor(() => {\n  const text = screen.getByText(\"x\");\n  expect(text).toBeVisible();\n});\n",
+      "expectedLines": [],
+      "check": "call-inside-an-assertion#test-body"
     }
   ]
 }

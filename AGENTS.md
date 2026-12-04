@@ -27,7 +27,7 @@ Hone's customer is a tech lead and their engineers, and the AI agents working fo
 - A test with a real outside tool (ESLint, TypeScript, git, a package install) proves only the complexity or risk that tool itself brings, such as ESLint's rule protocol, config loading, ignores, disable directives and majors. Testing a capability end to end because it is used end to end is not owed.
 - Don't test the type system. No `@ts-expect-error` cases, no type-equality assertions.
 - No shared test helpers, harnesses or fixtures folders. What a test needs is written out in the test.
-- Arrange, act and assert are visibly apart: the input written out, the result bound, then asserted.
+- Arrange, act and assert are visibly apart: the input written out, the result bound, then asserted ([arrange-act-assert-apart](rules/rules/arrange-act-assert-apart.md)).
 - A new on-disk fixture needs Helen's explicit OK.
 
 ## Content

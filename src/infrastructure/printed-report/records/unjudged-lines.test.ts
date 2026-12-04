@@ -24,7 +24,7 @@ describe("mapUnjudgedToLines", () => {
         file: repoPathOf("src/adapters/stripe-webhook.ts"),
         holding: {
           held: "carried",
-          binding: { binds: "check-and-file" },
+          binding: {},
           entry: { kind: "authorised-location" },
           lacks: ["case", "owes", "whyChain"],
           standing: { judgement: "unjudged", cause: "base-not-measured" },

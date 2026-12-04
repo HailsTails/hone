@@ -91,7 +91,7 @@ describe("answeredFilesOf", () => {
               reach: { reaches: "one-check", check: CAST_CHECK },
               file: FILE_A,
               holding: {
-                binding: { binds: "check-and-file" },
+                binding: {},
                 held: "carried",
                 entry: {},
                 lacks: [],
@@ -117,10 +117,7 @@ describe("answeredFilesOf", () => {
             reach: { reaches: "one-check", check: CAST_CHECK },
             file: FILE_A,
             holding: {
-              binding: {
-                binds: "check-file-and-outside-party",
-                outsideParty: { kind: "package", dependency: "zod" },
-              },
+              binding: { "outside-party": { kind: "package", dependency: "zod" } },
               held: "carried",
               entry: {},
               lacks: [],
@@ -134,6 +131,30 @@ describe("answeredFilesOf", () => {
     expect(answered).toEqual([]);
   });
 
+  it("names nothing for an authorised location bound to a target type, since the check must still run on the file's other casts", () => {
+    const answered = answeredFilesOf({
+      records: [
+        placed({
+          index: 0,
+          record: {
+            kind: "authorised-location",
+            symptom: CLAIMED_TYPE,
+            reach: { reaches: "one-check", check: CAST_CHECK },
+            file: FILE_A,
+            holding: {
+              binding: { "target-type": "RowShape" },
+              held: "carried",
+              entry: {},
+              lacks: [],
+              standing: { judgement: "unjudged", cause: "base-not-measured" },
+            },
+          },
+        }),
+      ],
+    });
+
+    expect(answered).toEqual([]);
+  });
   it("names a team symptom's file with the team's rule set", () => {
     const acme = { name: ruleSetNameOf("acme") };
     expect(
@@ -166,7 +187,7 @@ describe("answeredFilesOf", () => {
               reach: { reaches: "unknown-check", check: "no-such-check" },
               file: FILE_A,
               holding: {
-                binding: { binds: "check-and-file" },
+                binding: {},
                 held: "carried",
                 entry: {},
                 lacks: [],

@@ -13,14 +13,15 @@ import type { SymptomCatalogue } from "../domain/language-layer/symptom-catalogu
 import type { RecordsReading } from "../domain/records/hone-records/hone-record.ts";
 import { absoluteRootOf } from "../domain/repository/absolute-root-of.ts";
 import { repoPathOf } from "../domain/repository/repo-path-of.ts";
+import { SETTINGS_FILE_FORMAT } from "../infrastructure/hone-config-file/settings-file.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
 import { commandOf } from "./composed-command.ts";
 import {
-  alreadyUpgradedCommand,
   createFoundTreeReach,
   createUpgradeReportPointers,
   UPGRADE,
   type UpgradeCommandPorts,
+  VERSION_TWO_UPGRADE,
 } from "./upgrade-command.ts";
 
 const SELECTION = '{ "version": 1, "ruleSets": {}, "clauses": { "CD-15#loops": "walker" } }';
@@ -148,18 +149,117 @@ describe("the upgrade command", () => {
   });
 });
 
-describe("alreadyUpgradedCommand", () => {
-  it("says the repository is already on version 2 and exits 0", async () => {
-    const command = commandWith({ arguments: ["--repo", "/repo"], git: gitListing(GIT_FAILED) });
+describe("the upgrade command on a version 2 repository", () => {
+  it("says the repository is already on version 2, writing nothing, when layers are not in the object form", async () => {
+    const write = vi.fn<FileTextPort["write"]>();
+    const command = {
+      ...commandWith({ arguments: ["--repo", "/repo"], git: gitListing(GIT_FAILED) }),
+      fileText: {
+        read: vi.fn<FileTextPort["read"]>().mockReturnValue({
+          outcome: "ok",
+          value: '{ "version": 2, "ruleSets": {}, "checks": {} }',
+        }),
+        exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+        write,
+      },
+    };
+    const upgrade = commandOf({
+      tool: VERSION_TWO_UPGRADE,
+      ports: { ...command, settingsFormat: SETTINGS_FILE_FORMAT },
+    });
 
-    await alreadyUpgradedCommand(command);
+    await upgrade(command);
+
+    expect({
+      writes: vi.mocked(command.process.writeOut).mock.calls,
+      exits: vi.mocked(command.process.exitWith).mock.calls,
+      written: write.mock.calls,
+    }).toEqual({
+      writes: [[{ text: "already on version 2; nothing to upgrade\n" }]],
+      exits: [[{ code: 0 }]],
+      written: [],
+    });
+  });
+
+  it("rewrites layers in the object form as the ordered list, each layer named by its role", async () => {
+    const write = vi
+      .fn<FileTextPort["write"]>()
+      .mockReturnValue({ outcome: "ok", value: undefined });
+    const command = {
+      ...commandWith({ arguments: ["--repo", "/repo"], git: gitListing(GIT_FAILED) }),
+      fileText: {
+        read: vi.fn<FileTextPort["read"]>().mockReturnValue({
+          outcome: "ok",
+          value:
+            '{ "version": 2, "ruleSets": {}, "checks": {}, "layers": { "adapters": ["src/adapters"], "domain": ["src/domain"] } }',
+        }),
+        exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+        write,
+      },
+    };
+    const upgrade = commandOf({
+      tool: VERSION_TWO_UPGRADE,
+      ports: { ...command, settingsFormat: SETTINGS_FILE_FORMAT },
+    });
+
+    await upgrade(command);
+
+    expect({
+      writes: vi.mocked(command.process.writeOut).mock.calls,
+      exits: vi.mocked(command.process.exitWith).mock.calls,
+      written: write.mock.calls,
+    }).toEqual({
+      writes: [
+        [
+          {
+            text: "rewrote layers in hone.config.json from the earlier object form, with no change in meaning; commit what it wrote\n",
+          },
+        ],
+      ],
+      exits: [[{ code: 0 }]],
+      written: [
+        [
+          {
+            path: "/repo/hone.config.json",
+            text: '{\n  "version": 2,\n  "ruleSets": {},\n  "checks": {},\n  "layers": [\n    {\n      "name": "domain",\n      "role": "domain",\n      "folders": [\n        "src/domain"\n      ]\n    },\n    {\n      "name": "adapters",\n      "role": "adapters",\n      "folders": [\n        "src/adapters"\n      ]\n    }\n  ]\n}\n',
+          },
+        ],
+      ],
+    });
+  });
+
+  it("exits 2 naming the file when the object form holds a layer it never had", async () => {
+    const command = {
+      ...commandWith({ arguments: ["--repo", "/repo"], git: gitListing(GIT_FAILED) }),
+      fileText: {
+        read: vi.fn<FileTextPort["read"]>().mockReturnValue({
+          outcome: "ok",
+          value:
+            '{ "version": 2, "ruleSets": {}, "checks": {}, "layers": { "ports": ["src/ports"] } }',
+        }),
+        exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+        write: vi.fn<FileTextPort["write"]>(),
+      },
+    };
+    const upgrade = commandOf({
+      tool: VERSION_TWO_UPGRADE,
+      ports: { ...command, settingsFormat: SETTINGS_FILE_FORMAT },
+    });
+
+    await upgrade(command);
 
     expect({
       writes: vi.mocked(command.process.writeOut).mock.calls,
       exits: vi.mocked(command.process.exitWith).mock.calls,
     }).toEqual({
-      writes: [[{ text: "already on version 2; nothing to upgrade\n" }]],
-      exits: [[{ code: 0 }]],
+      writes: [
+        [
+          {
+            text: 'load failure: file-malformed /repo/hone.config.json ✖ Unrecognized key: "ports"\n',
+          },
+        ],
+      ],
+      exits: [[{ code: 2 }]],
     });
   });
 });
@@ -198,7 +298,9 @@ describe("createFoundTreeReach", () => {
     });
 
     const [[handed]] = childMeasuredStagesOver.mock.calls;
-    expect(handed.ports.git.trackedPaths({ repoRoot: absoluteRootOf("/repo") })).toEqual({
+    const trackedPaths = handed.ports.git.trackedPaths({ repoRoot: absoluteRootOf("/repo") });
+
+    expect(trackedPaths).toEqual({
       outcome: "ok",
       value: [repoPathOf("hone.eslint.d.mts")],
     });

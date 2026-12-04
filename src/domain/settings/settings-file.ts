@@ -50,7 +50,8 @@ export type SettingsFile = {
 export type SettingsFileFault =
   | { readonly kind: "malformed"; readonly detail: string }
   | { readonly kind: "reserved-rule-set-name"; readonly name: string }
-  | { readonly kind: "rule-set-name-collision"; readonly name: string; readonly other: string };
+  | { readonly kind: "rule-set-name-collision"; readonly name: string; readonly other: string }
+  | { readonly kind: "layers-object-form" };
 
 export const RENAMED_SETTINGS = [
   { name: "confinedOutsideDependencies", pieceName: "confinedPackages" },

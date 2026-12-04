@@ -15,6 +15,12 @@ export type VersionOneProjectionInspection = {
   readonly ruleIds: ReadonlyMap<string, string>;
 };
 
+export type VersionOneProjectionFile = {
+  readonly projection: ProjectionRequest;
+  readonly file: RepoPath;
+  readonly text: string;
+};
+
 export type VersionOneProjectionPort = {
   readonly inspect: (
     request: ProjectionRequest,
@@ -22,6 +28,9 @@ export type VersionOneProjectionPort = {
   readonly prepare: (
     request: ProjectionRequest,
   ) => Promise<Result<readonly ProjectionWrite[], RunnerFailure>>;
+  readonly mapImportsToVersionTwo: (
+    request: VersionOneProjectionFile,
+  ) => Promise<Result<string, RunnerFailure>>;
 };
 
 export type VersionOneProjectionPlatform = {

@@ -13,11 +13,6 @@
     },
     {
       "answers": "code-or-prose-read-as-text-in-a-test#raw-read",
-      "file": "src/infrastructure/engines/walker/runner/toolchain/typescript-floor-syntax.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "code-or-prose-read-as-text-in-a-test#raw-read",
       "file": "src/tool-command.test.ts",
       "findings": 1
     }

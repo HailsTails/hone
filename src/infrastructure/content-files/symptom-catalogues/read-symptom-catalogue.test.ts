@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { DirectoryPort } from "../../../application/ports/file-system/directory-port.ts";
+import type {
+  DirectoryEntry,
+  DirectoryPort,
+} from "../../../application/ports/file-system/directory-port.ts";
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type {
   Case,
@@ -146,19 +149,87 @@ const ITEM_FOLDER_DIRECTORY: DirectoryPort = {
   create: vi.fn<DirectoryPort["create"]>(),
 };
 
+const PIECE_FORMS_NAMES_TEXT =
+  '{ "version": 1, "clauses": [{ "clause": "CD-27#test-body-logic", "sight": "piece-forms", "checks": ["rebinding#test-body"], "anchor": { "kind": "file" } }], "recordKinds": { "authorised-location": "authorised-location", "debt": "file-carve-out" } }';
+
+const TEST_BODY_PIECE_TEXT =
+  '{"version":2,"anchor":{"kind":"file"},"settings":{},"forms":{"a-let":{"symptom":"rebinding","check":"test-body"}}}';
+
+const TEST_BODY_PAGE_TEXT = "# test-body\n\n```json\n{}\n```\n";
+
+const RULES_FOLDER_ENTRIES: readonly DirectoryEntry[] = [
+  { name: "cases", kind: "directory" },
+  { name: "principles", kind: "directory" },
+  { name: "record-kinds", kind: "directory" },
+  { name: "typescript", kind: "directory" },
+];
+
+const CASES_FOLDER_ENTRIES: readonly DirectoryEntry[] = [
+  { name: "makes-a-new-value-from-what-it-has.md", kind: "file" },
+];
+
+const PRINCIPLES_FOLDER_ENTRIES: readonly DirectoryEntry[] = [
+  { name: "no-hidden-effects.md", kind: "file" },
+];
+
+const RECORD_KINDS_FOLDER_ENTRIES: readonly DirectoryEntry[] = [
+  { name: "authorised-location.md", kind: "file" },
+  { name: "debt.md", kind: "file" },
+];
+
+const SYMPTOMS_FOLDER_ENTRIES: readonly DirectoryEntry[] = [
+  { name: "rebinding", kind: "directory" },
+  { name: "rebinding.md", kind: "file" },
+];
+
+const TEST_BODY_LOGIC = {
+  ruleSet: TOOL_RULE_SET,
+  discipline: disciplineIdOf("CD-27"),
+  clause: clauseIdOf("test-body-logic"),
+};
+
+const CONTENT_WITH_PIECE_FORMS: CatalogueContent = {
+  principles: [NO_HIDDEN_EFFECTS],
+  rules: [],
+  cases: [MAKES_A_NEW_VALUE],
+  recipes: [],
+  recordKinds: [AUTHORISED_LOCATION, DEBT],
+  symptoms: [REBINDING],
+  clauses: [
+    {
+      clause: TEST_BODY_LOGIC,
+      sight: {
+        kind: "symptom-by-form",
+        forms: [{ form: "a-let", symptom: { ruleSet: "hone", name: "rebinding" } }],
+      },
+    },
+  ],
+  checks: [
+    {
+      name: "test-body",
+      symptom: { ruleSet: "hone", name: "rebinding" },
+      page: "/install/rules/typescript/symptoms/rebinding/test-body.md",
+      clause: TEST_BODY_LOGIC,
+      forms: ["a-let"],
+      findingSpecifics: [],
+    },
+  ],
+  namedBans: [],
+};
+
 describe("createSymptomCatalogueRepository", () => {
   it("reads the items under the rule set's rules folder, with the clauses and record formats supplied by the version 1 names", () => {
-    expect(
-      createSymptomCatalogueRepository({
-        fileText: ITEM_FOLDER_FILE_TEXT,
-        directory: ITEM_FOLDER_DIRECTORY,
-        path: PATH,
-        ruleSetRoot: INSTALL_ROOT,
-        ruleSet: "hone",
-        installRoot: INSTALL_ROOT,
-        inheritedRecordKinds: [],
-      }).read({}),
-    ).toEqual({
+    const held = createSymptomCatalogueRepository({
+      fileText: ITEM_FOLDER_FILE_TEXT,
+      directory: ITEM_FOLDER_DIRECTORY,
+      path: PATH,
+      ruleSetRoot: INSTALL_ROOT,
+      ruleSet: "hone",
+      installRoot: INSTALL_ROOT,
+      inheritedRecordKinds: [],
+    }).read({});
+
+    expect(held).toEqual({
       outcome: "ok",
       value: {
         held: "catalogue",
@@ -192,6 +263,50 @@ describe("createSymptomCatalogueRepository", () => {
     expect(ITEM_FOLDER_FILE_TEXT.read).toHaveBeenNthCalledWith(1, { path: NAMES_PATH });
     expect(ITEM_FOLDER_DIRECTORY.list).toHaveBeenNthCalledWith(1, { path: "/install/rules" });
     expect(ITEM_FOLDER_FILE_TEXT.write).not.toHaveBeenCalled();
+  });
+
+  it("gives each check the forms its walker piece names it for", () => {
+    const fileText: FileTextPort = {
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+      read: vi
+        .fn<FileTextPort["read"]>()
+        .mockReturnValueOnce({ outcome: "ok", value: PIECE_FORMS_NAMES_TEXT })
+        .mockReturnValueOnce({ outcome: "ok", value: TEST_BODY_PIECE_TEXT })
+        .mockReturnValueOnce({ outcome: "ok", value: MAKES_A_NEW_VALUE_TEXT })
+        .mockReturnValueOnce({ outcome: "ok", value: NO_HIDDEN_EFFECTS_TEXT })
+        .mockReturnValueOnce({ outcome: "ok", value: AUTHORISED_LOCATION_TEXT })
+        .mockReturnValueOnce({ outcome: "ok", value: DEBT_TEXT })
+        .mockReturnValueOnce({ outcome: "ok", value: REBINDING_TEXT })
+        .mockReturnValueOnce({ outcome: "ok", value: TEST_BODY_PAGE_TEXT }),
+      write: vi.fn<FileTextPort["write"]>(),
+    };
+    const directory: DirectoryPort = {
+      list: vi
+        .fn<DirectoryPort["list"]>()
+        .mockReturnValueOnce({ outcome: "ok", value: RULES_FOLDER_ENTRIES })
+        .mockReturnValueOnce({ outcome: "ok", value: CASES_FOLDER_ENTRIES })
+        .mockReturnValueOnce({ outcome: "ok", value: PRINCIPLES_FOLDER_ENTRIES })
+        .mockReturnValueOnce({ outcome: "ok", value: RECORD_KINDS_FOLDER_ENTRIES })
+        .mockReturnValueOnce({ outcome: "ok", value: [{ name: "symptoms", kind: "directory" }] })
+        .mockReturnValueOnce({ outcome: "ok", value: SYMPTOMS_FOLDER_ENTRIES })
+        .mockReturnValueOnce({ outcome: "ok", value: [{ name: "test-body.md", kind: "file" }] }),
+      create: vi.fn<DirectoryPort["create"]>(),
+    };
+
+    const held = createSymptomCatalogueRepository({
+      fileText,
+      directory,
+      path: PATH,
+      ruleSetRoot: INSTALL_ROOT,
+      ruleSet: "hone",
+      installRoot: INSTALL_ROOT,
+      inheritedRecordKinds: [],
+    }).read({});
+
+    expect(held).toEqual({
+      outcome: "ok",
+      value: { held: "catalogue", content: CONTENT_WITH_PIECE_FORMS },
+    });
   });
 });
 
@@ -272,22 +387,10 @@ describe("createSymptomCatalogueRepository over a team's rule set", () => {
             { name: "sql", kind: "directory" },
           ],
         })
-        .mockReturnValueOnce({
-          outcome: "ok",
-          value: [{ name: "makes-a-new-value-from-what-it-has.md", kind: "file" }],
-        })
-        .mockReturnValueOnce({
-          outcome: "ok",
-          value: [{ name: "no-hidden-effects.md", kind: "file" }],
-        })
+        .mockReturnValueOnce({ outcome: "ok", value: CASES_FOLDER_ENTRIES })
+        .mockReturnValueOnce({ outcome: "ok", value: PRINCIPLES_FOLDER_ENTRIES })
         .mockReturnValueOnce({ outcome: "ok", value: [{ name: "symptoms", kind: "directory" }] })
-        .mockReturnValueOnce({
-          outcome: "ok",
-          value: [
-            { name: "rebinding", kind: "directory" },
-            { name: "rebinding.md", kind: "file" },
-          ],
-        })
+        .mockReturnValueOnce({ outcome: "ok", value: SYMPTOMS_FOLDER_ENTRIES })
         .mockReturnValueOnce({
           outcome: "ok",
           value: [{ name: "parameter-reassignment.md", kind: "file" }],
@@ -295,7 +398,9 @@ describe("createSymptomCatalogueRepository over a team's rule set", () => {
       create: vi.fn<DirectoryPort["create"]>(),
     };
 
-    expect(teamCatalogueOf({ fileText, directory })).toMatchObject({
+    const held = teamCatalogueOf({ fileText, directory });
+
+    expect(held).toMatchObject({
       outcome: "ok",
       value: {
         held: "catalogue",
@@ -413,7 +518,9 @@ describe("createSymptomCatalogueRepository over a team's rule set", () => {
       create: vi.fn<DirectoryPort["create"]>(),
     };
 
-    expect(teamCatalogueOf({ fileText, directory })).toEqual({
+    const held = teamCatalogueOf({ fileText, directory });
+
+    expect(held).toEqual({
       outcome: "failed",
       error: { kind: "rule-set-not-upgraded", path: TEAM_ROOT },
     });
@@ -440,7 +547,9 @@ describe("createSymptomCatalogueRepository over a team's rule set", () => {
       create: vi.fn<DirectoryPort["create"]>(),
     };
 
-    expect(teamCatalogueOf({ fileText, directory })).toEqual({
+    const held = teamCatalogueOf({ fileText, directory });
+
+    expect(held).toEqual({
       outcome: "ok",
       value: { held: "none" },
     });
@@ -473,7 +582,9 @@ describe("createSymptomCatalogueRepository over a team's rule set", () => {
       create: vi.fn<DirectoryPort["create"]>(),
     };
 
-    expect(teamCatalogueOf({ fileText, directory })).toEqual({
+    const held = teamCatalogueOf({ fileText, directory });
+
+    expect(held).toEqual({
       outcome: "failed",
       error: { kind: "file-unreadable", path: "/repo/team-rules/rules", detail: "EACCES" },
     });

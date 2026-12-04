@@ -180,7 +180,7 @@ const DATE_USED_DIRECTLY: Symptom = {
       situation: "correct use",
       kind: AUTHORISED_LOCATION,
       at: "on the clock adapter",
-      binding: "check-and-file",
+      binds: [],
     },
   ],
 };
@@ -219,9 +219,7 @@ const CLAIMED_TYPE: Symptom = {
   ],
   breachUsuallySits: "at the producer",
   recipes: [],
-  correctUses: [
-    { situation: "a schema proves the type", kind: AUTHORISED_LOCATION, binding: "check-and-file" },
-  ],
+  correctUses: [{ situation: "a schema proves the type", kind: AUTHORISED_LOCATION, binds: [] }],
 };
 
 const CLOCK_SOURCES = {

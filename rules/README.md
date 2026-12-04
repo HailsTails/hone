@@ -243,13 +243,13 @@ Until a check can name the breach, a finding names the rules the symptom points 
 
 ## Checks: The test-body checks
 
-Select each test-body check independently under `checks` in `hone.config.json`. The six checks are [branch-in-a-test#test-body](typescript/symptoms/branch-in-a-test/test-body.md), [throw-or-catch-in-a-test#try-block](typescript/symptoms/throw-or-catch-in-a-test/try-block.md), [rebinding#test-body](typescript/symptoms/rebinding/test-body.md), [computed-value-in-a-test#test-body](typescript/symptoms/computed-value-in-a-test/test-body.md), [text-past-its-reader#test-body](typescript/symptoms/text-past-its-reader/test-body.md) and [double-with-a-body#logic-in-a-passed-function](typescript/symptoms/double-with-a-body/logic-in-a-passed-function.md). Each check's page lists what it flags.
+Select each test-body check independently under `checks` in `hone.config.json`. The seven checks are [branch-in-a-test#test-body](typescript/symptoms/branch-in-a-test/test-body.md), [throw-or-catch-in-a-test#try-block](typescript/symptoms/throw-or-catch-in-a-test/try-block.md), [rebinding#test-body](typescript/symptoms/rebinding/test-body.md), [computed-value-in-a-test#test-body](typescript/symptoms/computed-value-in-a-test/test-body.md), [text-past-its-reader#test-body](typescript/symptoms/text-past-its-reader/test-body.md), [call-inside-an-assertion#test-body](typescript/symptoms/call-inside-an-assertion/test-body.md) and [double-with-a-body#logic-in-a-passed-function](typescript/symptoms/double-with-a-body/logic-in-a-passed-function.md). Each check's page lists what it flags.
 
 - They read test files only: `.ts` and `.tsx` files that `testFiles` in `hone.config.json` names. Generated folders such as `node_modules`, `dist`, `build` and `coverage` are skipped. Helper files that tests import are not checked.
 - None flags loops, which [loop-statement](typescript/symptoms/loop-keyword/loop-statement.md) covers, or `throw`, which [throw-statement](typescript/symptoms/throw-or-catch-in-a-test/throw-statement.md) covers.
-- None flags element access such as `calls[0]`, calls to free functions, text built with a template literal, or a call spelt through a computed key, `.call` or `globalThis` (`rows["map"](f)`, `Array.prototype.map.call(rows, f)`, `globalThis.JSON.parse(text)`).
+- None flags element access such as `calls[0]`, calls to free functions, or a call spelt through a computed key, `.call` or `globalThis` (`rows["map"](f)`, `Array.prototype.map.call(rows, f)`, `globalThis.JSON.parse(text)`).
 
-The checks have two editions. Edition 1 runs by default. Edition 2 adds what each check lists on its page. In `hone.config.json`, use `checkSettings` to pin an edition for each check you want to change. Setting `checkEditions` to `"latest"` runs the latest edition of every listed check without its own pin.
+The checks have three editions. Edition 1 runs by default. Editions 2 and 3 add what each check lists on its page. In `hone.config.json`, use `checkSettings` to pin an edition for each check you want to change. Setting `checkEditions` to `"latest"` runs the latest edition of every listed check without its own pin.
 
 ```jsonc
 "checkSettings": {

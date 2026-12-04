@@ -54,18 +54,22 @@ const BESIDE: HeldBesideItems = {
     { clause: CLOCK_SOURCES, sight: { kind: "one-symptom", symptom: "date-used-directly" } },
   ],
   clauseOfCheck: new Map([["date-used-directly#clock-sources", CLOCK_SOURCES]]),
+  checkForms: new Map(),
   formatsOfToday: { debt: "file-carve-out" },
 };
 
 const NOTHING_BESIDE: HeldBesideItems = {
   clauses: [],
   clauseOfCheck: new Map(),
+  checkForms: new Map(),
   formatsOfToday: {},
 };
 
 describe("catalogueFileOf", () => {
   it("gathers each kind into its list, naming each item from its place and titling it from its heading, beside what no item holds", () => {
-    expect(catalogueFileOf({ items: [CHECK, DEBT, RULE, PRINCIPLE], beside: BESIDE })).toEqual({
+    const assembled = catalogueFileOf({ items: [CHECK, DEBT, RULE, PRINCIPLE], beside: BESIDE });
+
+    expect(assembled).toEqual({
       outcome: "ok",
       value: {
         version: 1,
@@ -94,7 +98,9 @@ describe("catalogueFileOf", () => {
   });
 
   it("gives the named bans the rules hold, and keeps them off the rules", () => {
-    expect(catalogueFileOf({ items: [BANNING_RULE], beside: NOTHING_BESIDE })).toMatchObject({
+    const assembled = catalogueFileOf({ items: [BANNING_RULE], beside: NOTHING_BESIDE });
+
+    expect(assembled).toMatchObject({
       outcome: "ok",
       value: {
         rules: [
@@ -122,7 +128,9 @@ describe("catalogueFileOf", () => {
         facts: { principle: "tests-are-ours", standing: "accepted", lenses: ["test-discipline"] },
       },
     };
-    expect(catalogueFileOf({ items: [principle, rule], beside: NOTHING_BESIDE })).toEqual({
+    const assembled = catalogueFileOf({ items: [principle, rule], beside: NOTHING_BESIDE });
+
+    expect(assembled).toEqual({
       outcome: "ok",
       value: expect.objectContaining({
         principles: [{ name: "tests-are-ours", title: "Tests are ours" }],
@@ -144,14 +152,18 @@ describe("catalogueFileOf", () => {
       name: "one-place-decides",
       title: "One place decides",
     };
-    expect(catalogueFileOf({ items: [second, PRINCIPLE], beside: NOTHING_BESIDE })).toMatchObject({
+    const assembled = catalogueFileOf({ items: [second, PRINCIPLE], beside: NOTHING_BESIDE });
+
+    expect(assembled).toMatchObject({
       outcome: "ok",
       value: { principles: [{ name: "one-place-decides" }, { name: "tests-are-ours" }] },
     });
   });
 
   it("gives a record kind the version 1 names leave out no format of today", () => {
-    expect(catalogueFileOf({ items: [DEBT], beside: NOTHING_BESIDE })).toMatchObject({
+    const assembled = catalogueFileOf({ items: [DEBT], beside: NOTHING_BESIDE });
+
+    expect(assembled).toMatchObject({
       outcome: "ok",
       value: {
         recordKinds: [{ name: "debt", title: "Debt", phrase: "debt", todaysFormat: "none-yet" }],
@@ -160,9 +172,15 @@ describe("catalogueFileOf", () => {
   });
 
   it("refuses a record kind whose name is no record kind", () => {
-    expect(catalogueFileOf({ items: [{ ...DEBT, name: "lien" }], beside: NOTHING_BESIDE })).toEqual(
-      { outcome: "failed", error: "lien is not the name of a record kind" },
-    );
+    const assembled = catalogueFileOf({
+      items: [{ ...DEBT, name: "lien" }],
+      beside: NOTHING_BESIDE,
+    });
+
+    expect(assembled).toEqual({
+      outcome: "failed",
+      error: "lien is not the name of a record kind",
+    });
   });
 
   it("registers a named check without a version one clause", () => {
@@ -176,8 +194,50 @@ describe("catalogueFileOf", () => {
     expect(assembled.value.checks[0]).not.toHaveProperty("clause");
   });
 
+  it("gives a check the forms its piece names it for, with or without a version one clause", () => {
+    const pointed: PlacedItem = {
+      name: "test-body",
+      within: "call-inside-an-assertion",
+      title: "test-body",
+      item: { kind: "check", facts: {} },
+    };
+    const beside: HeldBesideItems = {
+      clauses: [],
+      clauseOfCheck: new Map(),
+      checkForms: new Map([["call-inside-an-assertion#test-body", ["a-call-passed-to-expect"]]]),
+      formatsOfToday: {},
+    };
+
+    const assembled = catalogueFileOf({ items: [pointed, CHECK], beside });
+
+    expect(assembled).toEqual({
+      outcome: "ok",
+      value: {
+        version: 1,
+        principles: [],
+        rules: [],
+        cases: [],
+        recipes: [],
+        recordKinds: [],
+        symptoms: [],
+        clauses: [],
+        checks: [
+          {
+            symptom: "call-inside-an-assertion",
+            name: "test-body",
+            forms: ["a-call-passed-to-expect"],
+          },
+          { symptom: "date-used-directly", name: "clock-sources" },
+        ],
+        namedBans: [],
+      },
+    });
+  });
+
   it("refuses version 1 names that give a check no item holds", () => {
-    expect(catalogueFileOf({ items: [], beside: BESIDE })).toEqual({
+    const assembled = catalogueFileOf({ items: [], beside: BESIDE });
+
+    expect(assembled).toEqual({
       outcome: "failed",
       error: "the version 1 names give date-used-directly#clock-sources, which no item holds",
     });

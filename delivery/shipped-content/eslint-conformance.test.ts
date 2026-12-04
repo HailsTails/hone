@@ -1,265 +1,247 @@
-import { assert, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import type { FileTextPort } from "../../src/application/ports/file-system/file-text-port.ts";
-import type { ModuleLoaderPort } from "../../src/application/ports/host/module-loader-port.ts";
-import type { Result } from "../../src/domain/result.ts";
-import type { EngineId } from "../../src/domain/rule-set/identifier-types.ts";
-import type { DisciplineFile, SourceCase } from "../../src/domain/rule-set/rule-set-types.ts";
-import { casesByEdition } from "../../src/domain/runner/edition-runs.ts";
-import type { RunnerFailure } from "../../src/domain/runner/runner-failure.ts";
+import { repoPathOf } from "../../src/domain/repository/repo-path-of.ts";
+import { TOOL_RULE_SET } from "../../src/domain/rule-set/clause-address.ts";
+import { clauseIdOf } from "../../src/domain/rule-set/clause-id-of.ts";
+import { disciplineIdOf } from "../../src/domain/rule-set/discipline-id-of.ts";
+import { editionOf } from "../../src/domain/rule-set/edition-of.ts";
+import type { SourceCase } from "../../src/domain/rule-set/rule-set-types.ts";
 import type { RunnerClause } from "../../src/domain/runner/runner-module-types.ts";
-import { defaultClauseSettings } from "../../src/domain/settings/clause-settings/default-clause-settings.ts";
-import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
-import { readInstalledNames } from "../../src/infrastructure/content-files/rule-sets/installed-pieces.ts";
-import { clauseAddressSchema } from "../../src/infrastructure/discipline-exceptions-folder/clause-address.ts";
 import {
   createEslintRunner,
   ESLINT_PROJECTED_KINDS,
 } from "../../src/infrastructure/engines/eslint/runner/embedded-runner/create-eslint-runner.ts";
-import {
-  eslint9PieceModules,
-  eslint9ToolchainModules,
-} from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-9/eslint-9-engine.ts";
-import {
-  createEslintPort,
-  type EslintToolchain,
-} from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-instance.ts";
+import { eslint9ToolchainModules } from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-9/eslint-9-engine.ts";
+import { createEslintPort } from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-instance.ts";
 import {
   defaultEslintToolchainPeers,
-  type EslintToolchainModules,
-  type EslintToolchainPeers,
   loadEslintToolchain,
 } from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.ts";
+import { createReusedRuleSourcesPort } from "../../src/infrastructure/engines/eslint/runner/toolchain/reused-rule-sources.ts";
 import { checkConformance } from "../../src/infrastructure/engines/protocol/conformance.ts";
-import type { EmbeddedRunner } from "../../src/infrastructure/engines/protocol/embedded/embedded-runner-module-schema.ts";
 import { runnerModuleSchema } from "../../src/infrastructure/engines/protocol/runner-module/runner-module-schema.ts";
 import { toolchainBoundEmbeddedRunner } from "../../src/infrastructure/engines/protocol/toolchain/toolchain-bound-runner.ts";
-import { disciplineIdSchema } from "../../src/infrastructure/hone-config-file/identifiers.ts";
 import { createDefaultFileRemovalPort } from "../../src/infrastructure/node/file-system/file-removal-port.ts";
 import { createDefaultFileTextPort } from "../../src/infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultModuleLoaderPort } from "../../src/infrastructure/node/modules/module-loader-port.ts";
 import { createDefaultPathPort } from "../../src/infrastructure/node/path-port.ts";
-import { readHeldDiscipline } from "../../src/infrastructure/upgrade/version-one-rule-sets/held-discipline.ts";
-import { readLocatedPieceFile } from "../../src/infrastructure/upgrade/version-one-rule-sets/located-piece-file.ts";
 
-type EslintLine = "eslint-10" | "eslint-9";
+const INSTALL_ROOT = `${import.meta.dirname}/../..`;
 
-const ESLINT_LINES: readonly EslintLine[] = ["eslint-10", "eslint-9"];
-
-type LineDefinition = {
-  readonly eslintVersion: RegExp;
-  readonly modules: EslintToolchainModules;
-  readonly pieceModules: (request: { readonly base: ModuleLoaderPort }) => ModuleLoaderPort;
-};
-
-const DEVELOPMENT_PEERS: EslintToolchainPeers = defaultEslintToolchainPeers({
-  installRoot: `${import.meta.dirname}/../..`,
+const DEVELOPMENT_PEERS = defaultEslintToolchainPeers({
+  installRoot: INSTALL_ROOT,
   installForm: "source",
 });
 
-const LINES: Readonly<Record<EslintLine, LineDefinition>> = {
-  "eslint-10": {
-    eslintVersion: /^10\./,
+describe.each([
+  {
+    line: "eslint-10",
     modules: DEVELOPMENT_PEERS.modules,
-    pieceModules: (request) => request.base,
   },
-  "eslint-9": {
-    eslintVersion: /^9\./,
+  {
+    line: "eslint-9",
     modules: eslint9ToolchainModules,
-    pieceModules: eslint9PieceModules,
   },
-};
-
-const loadedEslintToolchain = async (request: {
-  readonly line: EslintLine;
-}): Promise<EslintToolchain> => {
-  const loaded = await loadEslintToolchain({
-    peers: { location: DEVELOPMENT_PEERS.location, modules: LINES[request.line].modules },
-  });
-  assert(
-    loaded.outcome === "ok",
-    `the ${request.line} toolchain loads from the development install`,
-  );
-  assert(
-    LINES[request.line].eslintVersion.test(loaded.value.eslintVersion),
-    `the ${request.line} toolchain runs ESLint ${loaded.value.eslintVersion}`,
-  );
-  return loaded.value;
-};
-
-const pieceModulesOn = (request: {
-  readonly line: EslintLine;
-  readonly base: ModuleLoaderPort;
-}): ModuleLoaderPort => LINES[request.line].pieceModules({ base: request.base });
-
-const eslintRunnerOn = (request: { readonly line: EslintLine }): EmbeddedRunner =>
-  toolchainBoundEmbeddedRunner({
-    toolchain: loadedEslintToolchain(request).then(
-      (toolchain): Result<EslintToolchain, RunnerFailure> => ({ outcome: "ok", value: toolchain }),
-    ),
-    projectedKinds: ESLINT_PROJECTED_KINDS,
-    runnerOf: (toolchain) =>
-      createEslintRunner({
-        fileText: createDefaultFileTextPort({}),
-        fileRemoval: createDefaultFileRemovalPort({}),
-        modules: pieceModulesOn({ line: request.line, base: createDefaultModuleLoaderPort({}) }),
-        path: createDefaultPathPort({}),
-        eslint: createEslintPort({ toolchain }),
-        moduleExtension: ".ts",
-      }),
-  });
-
-type ConformanceRow = {
-  readonly name: string;
-  readonly clause: RunnerClause;
-  readonly cases: readonly SourceCase[];
-};
-
-const RULE_SET_ROOT = absolutePathSchema.parse(`${import.meta.dirname}/../..`);
-
-const disciplineOf = (request: {
-  readonly fileText: FileTextPort;
-  readonly discipline: string;
-}): DisciplineFile => {
-  const held = readHeldDiscipline({
-    fileText: request.fileText,
-    path: createDefaultPathPort({}),
-    ruleSetRoot: RULE_SET_ROOT,
-    installRoot: RULE_SET_ROOT,
-    discipline: disciplineIdSchema.parse(request.discipline),
-  });
-  assert(
-    held.outcome === "ok",
-    `${request.discipline} reads through the install's discipline reader`,
-  );
-  const discipline = held.value;
-  assert(discipline.held === "present", `the install holds ${request.discipline}`);
-  return discipline.file;
-};
-
-const rowsOf = (request: {
-  readonly fileText: FileTextPort;
-  readonly discipline: string;
-  readonly mechanism: EngineId;
-}): readonly ConformanceRow[] => {
-  const discipline = disciplineOf(request);
-  const piece = readLocatedPieceFile({
-    fileText: request.fileText,
-    path: createDefaultPathPort({}),
-    ruleSetRoot: RULE_SET_ROOT,
-    installRoot: RULE_SET_ROOT,
-    mechanism: request.mechanism,
-    discipline,
-  });
-  assert(
-    piece.outcome === "ok",
-    `${request.discipline} ${request.mechanism} piece.json reads through the rule-set reader`,
-  );
-  return piece.value.clauses.flatMap((entry) => {
-    const definition = discipline.clauses.find((clause) => clause.id === entry.clause);
-    assert(
-      definition?.kind === "mechanical",
-      `${request.discipline}#${entry.clause} is a mechanical clause`,
-    );
-    const clause: RunnerClause = {
-      address: clauseAddressSchema.parse(`${request.discipline}#${entry.clause}`),
-      anchor: definition.anchor,
-      pieceRoot: entry.pieceRoot,
-      settings: entry.settings,
-      clauseSettings: defaultClauseSettings({ declarations: entry.clauseSettings }),
-      edition: entry.editions.default,
-    };
-    return casesByEdition({
-      defaultEdition: clause.edition,
-      cases: [...definition.cases.flag, ...definition.cases.allow],
-    }).map(({ edition, cases }) => ({
-      name:
-        edition === entry.editions.default
-          ? `${request.discipline}#${entry.clause}`
-          : `${request.discipline}#${entry.clause} edition ${edition}`,
-      clause: { ...clause, edition },
-      cases,
-    }));
-  });
-};
-
-const conformanceRows = (request: {
-  readonly disciplines: readonly string[];
-  readonly mechanism: EngineId;
-}): readonly ConformanceRow[] => {
-  const fileText = createDefaultFileTextPort({});
-  return request.disciplines.flatMap((discipline) =>
-    rowsOf({ fileText, discipline, mechanism: request.mechanism }),
-  );
-};
-
-declare global {
-  interface ImportMeta {
-    readonly glob: (
-      patterns: readonly string[],
-      options: {
-        readonly base: string;
-        readonly query: "?raw";
-        readonly import: "default";
-        readonly eager: true;
+])(
+  "the version 1 ESLint runner on $line conforms over each kind of piece it loads",
+  ({ modules }) => {
+    it.each<{
+      readonly name: string;
+      readonly clause: RunnerClause;
+      readonly cases: readonly SourceCase[];
+    }>([
+      {
+        name: "the class-authoring rule from its shared plugin module",
+        clause: {
+          address: {
+            ruleSet: TOOL_RULE_SET,
+            discipline: disciplineIdOf("CD-14"),
+            clause: clauseIdOf("class-syntax"),
+          },
+          anchor: { kind: "keyword", keyword: "class" },
+          pieceRoot: `${INSTALL_ROOT}/src/infrastructure/engines/protocol/plugin-rules`,
+          settings: {
+            pluginNamespace: "hone",
+            pluginModule: "class-authoring.ts",
+            rule: "no-class-authoring",
+            authoredCheck: "authored-class-or-this#class-keyword",
+          },
+          clauseSettings: {},
+          edition: editionOf("1"),
+        },
+        cases: [
+          {
+            name: "class declaration",
+            fileName: repoPathOf("decl.ts"),
+            source: "export class Alpha {}\n",
+            expectedLines: [1],
+          },
+          {
+            name: "factory function",
+            fileName: repoPathOf("factory.ts"),
+            source: "export const createAlpha = () => ({});\n",
+            expectedLines: [],
+          },
+        ],
       },
-    ) => Readonly<Record<string, string>>;
-  }
-}
-
-const heldNames = readInstalledNames({
-  fileText: createDefaultFileTextPort({}),
-  path: createDefaultPathPort({}),
-  installRoot: RULE_SET_ROOT,
-});
-
-assert(heldNames.outcome === "ok", "the install's version 1 names read");
-
-const legacyDisciplines = [
-  ...new Set(
-    heldNames.value.namedClauses
-      .filter((clause) => clause.kind === "mechanical")
-      .map(({ clause }) => clause.discipline),
-  ),
-].sort();
-
-const eslintDisciplines = legacyDisciplines;
-
-const CONFORMANCE_ROWS = conformanceRows({
-  disciplines: eslintDisciplines,
-  mechanism: "eslint",
-});
-
-const eslintRunner = runnerModuleSchema.parse(eslintRunnerOn({ line: "eslint-10" }));
-
-describe("the version 1 ESLint adapter conforms to the old clause cases on real ESLint (CD-47: the shipped runner and its pieces are the assertion's subject; nothing is spawned or written)", () => {
-  it.each(CONFORMANCE_ROWS)(
-    "$name has no conformance failure over its flag and allow cases",
-    async (row) => {
-      expect(
-        await checkConformance({ clause: row.clause, cases: row.cases, runner: eslintRunner }),
-      ).toEqual({
-        outcome: "ok",
-        value: [],
-      });
-    },
-  );
-});
-
-describe.each(ESLINT_LINES)(
-  "the ESLint runner on %s, its floor lines with the oldest supported typescript-eslint, conforms to every registered ESLint clause's shared cases (CD-47: the shipped runner and its pieces are the assertion's subject; nothing is spawned or written)",
-  (line) => {
-    const lineRunner = runnerModuleSchema.parse(eslintRunnerOn({ line }));
-
-    it.each(CONFORMANCE_ROWS)(
+      {
+        name: "a typescript-eslint rule the piece reuses",
+        clause: {
+          address: {
+            ruleSet: TOOL_RULE_SET,
+            discipline: disciplineIdOf("CD-14"),
+            clause: clauseIdOf("static-only-class"),
+          },
+          anchor: { kind: "keyword", keyword: "class" },
+          pieceRoot: `${INSTALL_ROOT}/src/infrastructure/engines/eslint/authored-class-or-this/static-members-only`,
+          settings: {
+            pluginNamespace: "hone",
+            reuses: "typescript-eslint",
+            rule: "no-extraneous-class",
+            authoredCheck: "authored-class-or-this#static-members-only",
+          },
+          clauseSettings: {},
+          edition: editionOf("1"),
+        },
+        cases: [
+          {
+            name: "class with only static members",
+            fileName: repoPathOf("src/paths.ts"),
+            source: 'export class Paths {\n  static root = "/";\n}\n',
+            expectedLines: [1],
+          },
+          {
+            name: "class with an instance member",
+            fileName: repoPathOf("src/store.ts"),
+            source: "export class Store {\n  value = 1;\n}\n",
+            expectedLines: [],
+          },
+        ],
+      },
+      {
+        name: "an ESLint core rule the piece reuses",
+        clause: {
+          address: {
+            ruleSet: TOOL_RULE_SET,
+            discipline: disciplineIdOf("CD-44"),
+            clause: clauseIdOf("parameter-reassignment"),
+          },
+          anchor: { kind: "keyword", keyword: "=" },
+          pieceRoot: `${INSTALL_ROOT}/src/infrastructure/engines/eslint/rebinding/parameter-reassignment`,
+          settings: {
+            pluginNamespace: "hone-cd44",
+            reuses: "eslint",
+            rule: "no-param-reassign",
+            authoredCheck: "rebinding#parameter-reassignment",
+          },
+          clauseSettings: {},
+          edition: editionOf("1"),
+        },
+        cases: [
+          {
+            name: "assigning to a parameter",
+            fileName: repoPathOf("src/bump.ts"),
+            source:
+              "export const bump = (count: number): number => {\n  count = count + 1;\n  return count;\n};\n",
+            expectedLines: [2],
+          },
+          {
+            name: "assigning to a parameter's field",
+            fileName: repoPathOf("src/fill.ts"),
+            source:
+              "export const fill = (target: { value: number }): void => {\n  target.value = 1;\n};\n",
+            expectedLines: [],
+          },
+        ],
+      },
+      {
+        name: "a shared plugin rule module at its first edition",
+        clause: {
+          address: {
+            ruleSet: TOOL_RULE_SET,
+            discipline: disciplineIdOf("CD-27"),
+            clause: clauseIdOf("skipped-tests"),
+          },
+          anchor: { kind: "keyword", keyword: "skip" },
+          pieceRoot: `${INSTALL_ROOT}/src/infrastructure/engines/protocol/plugin-rules`,
+          settings: {
+            pluginNamespace: "hone-cd27",
+            pluginModule: "test-modifiers.ts",
+            rule: "skipped-tests",
+            authoredCheck: "test-switched-off#skipped-tests",
+          },
+          clauseSettings: {},
+          edition: editionOf("1"),
+        },
+        cases: [
+          {
+            name: "ordinary and conditional skips",
+            fileName: repoPathOf("conditional.test.ts"),
+            source:
+              'it.skipIf(onWindows)("conditional", () => {});\nit.skip("ordinary", () => {});',
+            expectedLines: [2],
+          },
+        ],
+      },
+      {
+        name: "a shared plugin rule module at its second edition",
+        clause: {
+          address: {
+            ruleSet: TOOL_RULE_SET,
+            discipline: disciplineIdOf("CD-27"),
+            clause: clauseIdOf("skipped-tests"),
+          },
+          anchor: { kind: "keyword", keyword: "skip" },
+          pieceRoot: `${INSTALL_ROOT}/src/infrastructure/engines/protocol/plugin-rules`,
+          settings: {
+            pluginNamespace: "hone-cd27",
+            pluginModule: "test-modifiers.ts",
+            rule: "skipped-tests",
+            authoredCheck: "test-switched-off#skipped-tests",
+          },
+          clauseSettings: {},
+          edition: editionOf("2"),
+        },
+        cases: [
+          {
+            name: "ordinary and conditional skips",
+            fileName: repoPathOf("conditional.test.ts"),
+            source:
+              'it.skipIf(onWindows)("conditional", () => {});\nit.skip("ordinary", () => {});',
+            expectedLines: [1, 2],
+          },
+        ],
+      },
+    ])(
       "$name has no conformance failure over its flag and allow cases",
-      async (row) => {
-        expect(
-          await checkConformance({ clause: row.clause, cases: row.cases, runner: lineRunner }),
-        ).toEqual({
-          outcome: "ok",
-          value: [],
-        });
+      async ({ clause, cases }) => {
+        const runner = runnerModuleSchema.parse(
+          toolchainBoundEmbeddedRunner({
+            toolchain: loadEslintToolchain({
+              peers: { location: DEVELOPMENT_PEERS.location, modules },
+            }),
+            projectedKinds: ESLINT_PROJECTED_KINDS,
+            runnerOf: (toolchain) =>
+              createEslintRunner({
+                fileText: createDefaultFileTextPort({}),
+                fileRemoval: createDefaultFileRemovalPort({}),
+                modules: createDefaultModuleLoaderPort({}),
+                path: createDefaultPathPort({}),
+                eslint: createEslintPort({
+                  toolchain,
+                  reusedRuleSources: createReusedRuleSourcesPort({
+                    location: DEVELOPMENT_PEERS.location,
+                    modules,
+                  }),
+                }),
+                moduleExtension: ".ts",
+              }),
+          }),
+        );
+
+        const conformance = await checkConformance({ clause, cases, runner });
+
+        expect(conformance).toEqual({ outcome: "ok", value: [] });
       },
     );
   },

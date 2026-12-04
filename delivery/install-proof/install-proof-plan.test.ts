@@ -42,9 +42,6 @@ const packageFiles = import.meta.glob(["../../package.json", "../../pnpm-workspa
 const FAILING_REPORT =
   "findings (1)\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\nsymptoms (1)\nkept-symptom: Kept symptom. Recipe: Kept recipe. Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\nverdict: fail\n";
 
-const FAILING_REPORT_SHOWN =
-  '"findings (1)\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom: … Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\\nverdict: fail\\n"';
-
 const FAILING: StepExpectation = {
   exitCode: 1,
   output: [
@@ -115,61 +112,64 @@ describe("judgedStep", () => {
       change: "a finding line",
       output:
         "findings (1)\nkept-symptom#kept-check walker src/kept.ts:2:0 export const kept = 1;\nsymptoms (1)\nkept-symptom: Kept symptom. Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\nverdict: fail\n",
-      shown:
-        '"findings (1)\\nkept-symptom#kept-check walker src/kept.ts:2:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom: Kept symptom. Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\\nverdict: fail\\n"',
+      error:
+        'FAIL: audit check: expected exit 1 and output "findings (1)\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom: … Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\\nverdict: fail\\n", got exit 1 and output "findings (1)\\nkept-symptom#kept-check walker src/kept.ts:2:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom: Kept symptom. Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\\nverdict: fail\\n"',
     },
     {
       change: "a section header",
       output:
         "findings [1]\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\nsymptoms (1)\nkept-symptom: Kept symptom. Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\nverdict: fail\n",
-      shown:
-        '"findings [1]\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom: Kept symptom. Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\\nverdict: fail\\n"',
+      error:
+        'FAIL: audit check: expected exit 1 and output "findings (1)\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom: … Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\\nverdict: fail\\n", got exit 1 and output "findings [1]\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom: Kept symptom. Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\\nverdict: fail\\n"',
     },
     {
       change: "an extra section",
       output: "excluded (1)\nvendor\nverdict: fail\n",
-      shown: '"excluded (1)\\nvendor\\nverdict: fail\\n"',
+      error:
+        'FAIL: audit check: expected exit 1 and output "findings (1)\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom: … Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\\nverdict: fail\\n", got exit 1 and output "excluded (1)\\nvendor\\nverdict: fail\\n"',
     },
-    { change: "only the verdict line", output: "verdict: fail\n", shown: '"verdict: fail\\n"' },
+    {
+      change: "only the verdict line",
+      output: "verdict: fail\n",
+      error:
+        'FAIL: audit check: expected exit 1 and output "findings (1)\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom: … Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\\nverdict: fail\\n", got exit 1 and output "verdict: fail\\n"',
+    },
     {
       change: "the page path a page-prose line closes on",
       output:
         "findings (1)\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\nsymptoms (1)\nkept-symptom: Kept symptom. Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#other-symptom\nverdict: fail\n",
-      shown:
-        '"findings (1)\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom: Kept symptom. Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#other-symptom\\nverdict: fail\\n"',
+      error:
+        'FAIL: audit check: expected exit 1 and output "findings (1)\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom: … Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\\nverdict: fail\\n", got exit 1 and output "findings (1)\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom: Kept symptom. Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#other-symptom\\nverdict: fail\\n"',
     },
     {
       change: "the opening of a page-prose line",
       output:
         "findings (1)\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\nsymptoms (1)\nother-symptom: Kept symptom. Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\nverdict: fail\n",
-      shown:
-        '"findings (1)\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nother-symptom: Kept symptom. Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\\nverdict: fail\\n"',
+      error:
+        'FAIL: audit check: expected exit 1 and output "findings (1)\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom: … Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\\nverdict: fail\\n", got exit 1 and output "findings (1)\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nother-symptom: Kept symptom. Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\\nverdict: fail\\n"',
     },
     {
       change: "a page-prose line with no page wording",
       output:
         "findings (1)\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\nsymptoms (1)\nkept-symptom:  Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\nverdict: fail\n",
-      shown:
-        '"findings (1)\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom:  Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\\nverdict: fail\\n"',
+      error:
+        'FAIL: audit check: expected exit 1 and output "findings (1)\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom: … Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\\nverdict: fail\\n", got exit 1 and output "findings (1)\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom:  Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\\nverdict: fail\\n"',
     },
     {
       change: "the final line feed",
       output:
         "findings (1)\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\nsymptoms (1)\nkept-symptom: Kept symptom. Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\nverdict: fail",
-      shown:
-        '"findings (1)\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom: Kept symptom. Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\\nverdict: fail"',
+      error:
+        'FAIL: audit check: expected exit 1 and output "findings (1)\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom: … Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\\nverdict: fail\\n", got exit 1 and output "findings (1)\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom: Kept symptom. Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\\nverdict: fail"',
     },
-  ])("fails when $change differs, even with the verdict kept", ({ output, shown }) => {
+  ])("fails when $change differs, even with the verdict kept", ({ output, error }) => {
     const judged = judgedStep({
       label: "audit check",
       expectation: FAILING,
       run: { outcome: "exited", exitCode: 1, output },
     });
 
-    expect(judged).toEqual({
-      outcome: "failed",
-      error: `FAIL: audit check: expected exit 1 and output ${FAILING_REPORT_SHOWN}, got exit 1 and output ${shown}`,
-    });
+    expect(judged).toEqual({ outcome: "failed", error });
   });
 
   it("fails an expectation of no output on any output", () => {
@@ -225,24 +225,24 @@ describe("mapOutputToPackagePages", () => {
 
 describe("toolchainPinsOf, over this package's own package.json read as a build-time raw module", () => {
   it("pins only typescript, at its floor, for a TypeScript floor consumer", () => {
-    expect(
-      toolchainPinsOf({
-        developmentManifest: packageFiles["../../package.json"],
-        toolchain: "typescript-floor",
-      }),
-    ).toEqual({
+    const toolchainPins = toolchainPinsOf({
+      developmentManifest: packageFiles["../../package.json"],
+      toolchain: "typescript-floor",
+    });
+
+    expect(toolchainPins).toEqual({
       outcome: "ok",
       value: { typescript: "4.8.4" },
     });
   });
 
   it("pins every peer at the development version this package is built with for a current consumer", () => {
-    expect(
-      toolchainPinsOf({
-        developmentManifest: packageFiles["../../package.json"],
-        toolchain: "current",
-      }),
-    ).toEqual({
+    const toolchainPins = toolchainPinsOf({
+      developmentManifest: packageFiles["../../package.json"],
+      toolchain: "current",
+    });
+
+    expect(toolchainPins).toEqual({
       outcome: "ok",
       value: {
         typescript: "6.0.3",
@@ -254,12 +254,12 @@ describe("toolchainPinsOf, over this package's own package.json read as a build-
   });
 
   it("pins TypeScript at its floor and the rest at the development versions, ESLint at the latest 9, for an ESLint 9 consumer", () => {
-    expect(
-      toolchainPinsOf({
-        developmentManifest: packageFiles["../../package.json"],
-        toolchain: "eslint-9",
-      }),
-    ).toEqual({
+    const toolchainPins = toolchainPinsOf({
+      developmentManifest: packageFiles["../../package.json"],
+      toolchain: "eslint-9",
+    });
+
+    expect(toolchainPins).toEqual({
       outcome: "ok",
       value: {
         typescript: "4.8.4",
@@ -288,6 +288,18 @@ describe("toolchainPinsOf, over this package's own package.json read as a build-
     });
   });
 
+  it("pins every peer but the typescript-eslint plugin at the development versions for a consumer without that plugin", () => {
+    const pins = toolchainPinsOf({
+      developmentManifest: packageFiles["../../package.json"],
+      toolchain: "without-typescript-eslint-plugin",
+    });
+
+    expect(pins).toEqual({
+      outcome: "ok",
+      value: { typescript: "6.0.3", eslint: "10.15.0", "@typescript-eslint/parser": "8.73.0" },
+    });
+  });
+
   it("fails naming a config loader with no development pin", () => {
     const pins = toolchainPinsOf({
       developmentManifest:
@@ -311,13 +323,13 @@ describe("toolchainPinsOf, over this package's own package.json read as a build-
   });
 
   it("fails naming a peer whose floor has no development pin", () => {
-    expect(
-      toolchainPinsOf({
-        developmentManifest:
-          '{ "peerDependencies": { "typescript": ">=4.8.4 <7.0.0" }, "devDependencies": {} }',
-        toolchain: "typescript-floor",
-      }),
-    ).toEqual({
+    const toolchainPins = toolchainPinsOf({
+      developmentManifest:
+        '{ "peerDependencies": { "typescript": ">=4.8.4 <7.0.0" }, "devDependencies": {} }',
+      toolchain: "typescript-floor",
+    });
+
+    expect(toolchainPins).toEqual({
       outcome: "failed",
       error: {
         kind: "manifest-invalid",
@@ -327,13 +339,13 @@ describe("toolchainPinsOf, over this package's own package.json read as a build-
   });
 
   it("fails when a floor pin aliases a different package than the peer it stands for", () => {
-    expect(
-      toolchainPinsOf({
-        developmentManifest:
-          '{ "peerDependencies": { "typescript": ">=4.8.4 <7.0.0" }, "devDependencies": { "typescript-floor": "npm:typescript-legacy@4.8.4" } }',
-        toolchain: "typescript-floor",
-      }),
-    ).toEqual({
+    const toolchainPins = toolchainPinsOf({
+      developmentManifest:
+        '{ "peerDependencies": { "typescript": ">=4.8.4 <7.0.0" }, "devDependencies": { "typescript-floor": "npm:typescript-legacy@4.8.4" } }',
+      toolchain: "typescript-floor",
+    });
+
+    expect(toolchainPins).toEqual({
       outcome: "failed",
       error: {
         kind: "manifest-invalid",
@@ -344,13 +356,13 @@ describe("toolchainPinsOf, over this package's own package.json read as a build-
   });
 
   it("fails when a pinned package is not a declared peer", () => {
-    expect(
-      toolchainPinsOf({
-        developmentManifest:
-          '{ "peerDependencies": {}, "devDependencies": { "typescript-floor": "npm:typescript@4.8.4" } }',
-        toolchain: "typescript-floor",
-      }),
-    ).toEqual({
+    const toolchainPins = toolchainPinsOf({
+      developmentManifest:
+        '{ "peerDependencies": {}, "devDependencies": { "typescript-floor": "npm:typescript@4.8.4" } }',
+      toolchain: "typescript-floor",
+    });
+
+    expect(toolchainPins).toEqual({
       outcome: "failed",
       error: { kind: "manifest-invalid", detail: "typescript is not a declared peer" },
     });
@@ -556,7 +568,7 @@ const AUDIT_ACTIONS: readonly ProofAction[] = [
       exitCode: 1,
       output: [
         { kind: "exact", text: "editions (1)" },
-        { kind: "exact", text: "branch-in-a-test#test-body walker edition 1 of 2" },
+        { kind: "exact", text: "branch-in-a-test#test-body walker edition 1 of 3" },
         { kind: "exact", text: "findings (1)" },
         {
           kind: "exact",
@@ -598,6 +610,84 @@ const ESLINT_MISSING_ACTIONS: readonly ProofAction[] = [
         {
           kind: "exact",
           text: "load failure: engine-failed eslint toolchain-unavailable eslint found not installed, supported ^9.39.5 || ^10.15.0; @typescript-eslint/parser found not installed, supported ^8.73.0; @typescript-eslint/eslint-plugin found not installed, supported ^8.73.0: add a supported version of each to the devDependencies of the repository root",
+        },
+      ],
+    },
+  },
+];
+
+const CLASS_KEYWORD_SETUP = {
+  replace: ["disciplines.json", "disciplines.eslint.mjs", "eslint.config.mjs"],
+  files: [
+    {
+      name: V2_CONFIG,
+      text: `{
+  "version": 2,
+  "ruleSets": {},
+  "checks": {
+    "authored-class-or-this#class-keyword": "eslint"
+  }
+}
+`,
+    },
+    { name: "eslint.config.mjs", text: CONFIG_WITH_HONE },
+  ],
+};
+
+const CLASS_KEYWORD_WITHOUT_PLUGIN_ACTIONS: readonly ProofAction[] = [
+  {
+    kind: "project",
+    expectation: {
+      exitCode: 0,
+      output: [
+        { kind: "exact", text: "hone.eslint.mjs written" },
+        { kind: "exact", text: "hone.eslint.d.mts written" },
+      ],
+    },
+  },
+  { kind: "commit", message: "project" },
+  {
+    kind: "check",
+    expectation: {
+      exitCode: 1,
+      output: [
+        { kind: "exact", text: "findings (1)" },
+        {
+          kind: "exact",
+          text: "authored-class-or-this#class-keyword eslint src/kept.ts:1:7 export class Kept {} symptom: authored-class-or-this (node_modules/@hailstails/hone/rules/typescript/symptoms.md#authored-class-or-this) may indicate: no-hidden-effects, one-reason-per-module, declared-not-asserted",
+        },
+        { kind: "exact", text: "available (1)" },
+        { kind: "exact", text: "authored-class-or-this#static-members-only" },
+        { kind: "exact", text: "symptoms (1)" },
+        CLASS_SYMPTOM_LINE,
+        { kind: "exact", text: "findings for authored-class-or-this#class-keyword: 1" },
+        { kind: "exact", text: "verdict: fail" },
+      ],
+    },
+  },
+];
+
+const REUSING_WITHOUT_PLUGIN_ACTIONS: readonly ProofAction[] = [
+  {
+    kind: "project",
+    expectation: {
+      exitCode: 0,
+      output: [
+        { kind: "exact", text: "hone.eslint.mjs written" },
+        { kind: "exact", text: "hone.eslint.d.mts written" },
+      ],
+    },
+  },
+  { kind: "read", path: V2_PROJECTION, text: ESLINT_PROJECTION },
+  { kind: "commit", message: "project" },
+  {
+    kind: "check",
+    expectation: {
+      exitCode: 2,
+      output: [
+        {
+          kind: "exact",
+          text: "load failure: engine-failed eslint toolchain-unavailable @typescript-eslint/eslint-plugin found not installed, supported ^8.73.0: add a supported version to the devDependencies of the repository root",
         },
       ],
     },
@@ -666,8 +756,12 @@ const WRONG_FIELD_REPORT: readonly ExpectedLine[] = [
     kind: "exact",
     text: "typing/wrong-piece-settings.mts(7,37): error TS2344: Type '{ pluginNamespace: string; pluginModule: string; rule: number; }' does not satisfy the constraint 'EslintPieceSettings'.",
   },
-  { kind: "exact", text: "  Types of property 'rule' are incompatible." },
-  { kind: "exact", text: "    Type 'number' is not assignable to type 'string'." },
+  {
+    kind: "exact",
+    text: "  Type '{ pluginNamespace: string; pluginModule: string; rule: number; }' is not assignable to type 'EslintModulePieceSettings'.",
+  },
+  { kind: "exact", text: "    Types of property 'rule' are incompatible." },
+  { kind: "exact", text: "      Type 'number' is not assignable to type 'string'." },
   {
     kind: "exact",
     text: "typing/wrong-piece.mts(16,27): error TS2345: Argument of type '{ check: `${string}#${string}`; anchor: Anchor; snippet: number; }' is not assignable to parameter of type 'PieceHit'.",
@@ -918,6 +1012,22 @@ const EXPECTED_PROOF_CASES: readonly ProofCase[] = [
     actions: ESLINT_MISSING_ACTIONS,
   },
   {
+    consumer: "eslint-without-typescript-eslint-plugin",
+    fixture: "eslint",
+    toolchain: "without-typescript-eslint-plugin",
+    typeStripping: "disabled",
+    setup: CLASS_KEYWORD_SETUP,
+    actions: CLASS_KEYWORD_WITHOUT_PLUGIN_ACTIONS,
+  },
+  {
+    consumer: "eslint-reusing-without-typescript-eslint-plugin",
+    fixture: "eslint",
+    toolchain: "without-typescript-eslint-plugin",
+    typeStripping: "disabled",
+    setup: ESLINT_SETUP,
+    actions: REUSING_WITHOUT_PLUGIN_ACTIONS,
+  },
+  {
     consumer: "team-floor",
     fixture: "team",
     toolchain: "typescript-floor",
@@ -956,42 +1066,42 @@ describe("the proof cases", () => {
   });
 
   it("name a packaged consumer's scripts after the command and its subcommands", () => {
-    expect(
-      packagedScriptsOf({
-        identity: {
-          name: "Core",
-          packageName: "core-package",
-          command: "core",
-          ownRuleSet: "core",
-          reservedEslintNamespace: "core-package",
-          description: "Core.",
-          repository: "https://github.com/example/core",
-          unrelatedNpmPackage: "core",
-        },
-      }),
-    ).toEqual({
+    const packagedScripts = packagedScriptsOf({
+      identity: {
+        name: "Core",
+        packageName: "core-package",
+        command: "core",
+        ownRuleSet: "core",
+        reservedEslintNamespace: "core-package",
+        description: "Core.",
+        repository: "https://github.com/example/core",
+        unrelatedNpmPackage: "core",
+      },
+    });
+
+    expect(packagedScripts).toEqual({
       check: "core:check",
       project: "core:project",
       upgrade: "core:upgrade",
     });
   });
   it("give a packaged consumer the pnpm release it installs with, scripts for check, project and upgrade on the repository root, and its development dependencies at the given pins", () => {
-    expect(
-      packagedConsumerManifest({
-        identity: {
-          name: "Core",
-          packageName: "core-package",
-          command: "core",
-          ownRuleSet: "core",
-          reservedEslintNamespace: "core-package",
-          description: "Core.",
-          repository: "https://github.com/example/core",
-          unrelatedNpmPackage: "core",
-        },
-        devDependencies: { typescript: "4.8.4" },
-        packageManager: "pnpm@10.34.9",
-      }),
-    ).toBe(
+    const manifest = packagedConsumerManifest({
+      identity: {
+        name: "Core",
+        packageName: "core-package",
+        command: "core",
+        ownRuleSet: "core",
+        reservedEslintNamespace: "core-package",
+        description: "Core.",
+        repository: "https://github.com/example/core",
+        unrelatedNpmPackage: "core",
+      },
+      devDependencies: { typescript: "4.8.4" },
+      packageManager: "pnpm@10.34.9",
+    });
+
+    expect(manifest).toBe(
       '{\n  "private": true,\n  "type": "commonjs",\n  "packageManager": "pnpm@10.34.9",\n  "scripts": {\n    "core:check": "core check --repo .",\n    "core:project": "core project --repo .",\n    "core:upgrade": "core upgrade --repo ."\n  },\n  "devDependencies": {\n    "typescript": "4.8.4"\n  }\n}\n',
     );
   });
@@ -999,9 +1109,11 @@ describe("the proof cases", () => {
 
 describe("the pnpm a consumer installs with", () => {
   it("is the exact pnpm release this package pins", () => {
-    expect(
-      packageManagerPinOf({ developmentManifest: packageFiles["../../package.json"] }),
-    ).toEqual({
+    const packageManagerPin = packageManagerPinOf({
+      developmentManifest: packageFiles["../../package.json"],
+    });
+
+    expect(packageManagerPin).toEqual({
       outcome: "ok",
       value:
         "pnpm@10.34.9+sha512.f49b5a8ea0fdedb44bb3c0c1d6575092a53c2950d95b7ad15df11f17974877a2de3a01c07e934e9b28ce716e51c09a94962c7306d09be2e1e4b18a8c8762fd32",
@@ -1009,7 +1121,9 @@ describe("the pnpm a consumer installs with", () => {
   });
 
   it("fails naming a manifest that pins no package manager", () => {
-    expect(packageManagerPinOf({ developmentManifest: "{}" })).toEqual({
+    const packageManagerPin = packageManagerPinOf({ developmentManifest: "{}" });
+
+    expect(packageManagerPin).toEqual({
       outcome: "failed",
       error: {
         kind: "manifest-invalid",
@@ -1019,15 +1133,19 @@ describe("the pnpm a consumer installs with", () => {
   });
 
   it("waits the release age this repository's own pnpm settings set", () => {
-    expect(
-      minimumReleaseAgeOf({ workspaceSettings: packageFiles["../../pnpm-workspace.yaml"] }),
-    ).toEqual({ outcome: "ok", value: 4320 });
+    const minimumReleaseAge = minimumReleaseAgeOf({
+      workspaceSettings: packageFiles["../../pnpm-workspace.yaml"],
+    });
+
+    expect(minimumReleaseAge).toEqual({ outcome: "ok", value: 4320 });
   });
 
   it("fails naming pnpm settings that set no release age", () => {
-    expect(
-      minimumReleaseAgeOf({ workspaceSettings: "ignoredBuiltDependencies:\n  - esbuild\n" }),
-    ).toEqual({
+    const minimumReleaseAge = minimumReleaseAgeOf({
+      workspaceSettings: "ignoredBuiltDependencies:\n  - esbuild\n",
+    });
+
+    expect(minimumReleaseAge).toEqual({
       outcome: "failed",
       error: {
         kind: "manifest-invalid",
@@ -1049,7 +1167,11 @@ describe("the pnpm a consumer installs with", () => {
 
 describe("installedVersionOf", () => {
   it("reads the version an installed package's manifest names", () => {
-    expect(installedVersionOf({ manifestText: '{ "name": "zod", "version": "4.4.3" }' })).toEqual({
+    const installedVersion = installedVersionOf({
+      manifestText: '{ "name": "zod", "version": "4.4.3" }',
+    });
+
+    expect(installedVersion).toEqual({
       outcome: "ok",
       value: "4.4.3",
     });

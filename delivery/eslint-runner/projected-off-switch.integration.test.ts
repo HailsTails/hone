@@ -12,15 +12,13 @@ import {
   createEslintRunner,
   ESLINT_PROJECTED_KINDS,
 } from "../../src/infrastructure/engines/eslint/runner/embedded-runner/create-eslint-runner.ts";
-import {
-  eslint9PieceModules,
-  eslint9ToolchainModules,
-} from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-9/eslint-9-engine.ts";
+import { eslint9ToolchainModules } from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-9/eslint-9-engine.ts";
 import { createEslintPort } from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-instance.ts";
 import {
   defaultEslintToolchainPeers,
   loadEslintToolchain,
 } from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.ts";
+import { createReusedRuleSourcesPort } from "../../src/infrastructure/engines/eslint/runner/toolchain/reused-rule-sources.ts";
 import { toolchainBoundEmbeddedRunner } from "../../src/infrastructure/engines/protocol/toolchain/toolchain-bound-runner.ts";
 import { createDefaultDirectoryTreePort } from "../../src/infrastructure/node/file-system/directory-tree-port.ts";
 import { createDefaultFileRemovalPort } from "../../src/infrastructure/node/file-system/file-removal-port.ts";
@@ -66,7 +64,10 @@ const LINES = [
           fileRemoval,
           modules,
           path,
-          eslint: createEslintPort({ toolchain }),
+          eslint: createEslintPort({
+            toolchain,
+            reusedRuleSources: createReusedRuleSourcesPort(DEVELOPMENT_PEERS),
+          }),
           moduleExtension: ".ts",
         }),
     }),
@@ -80,9 +81,15 @@ const LINES = [
         createEslintRunner({
           fileText,
           fileRemoval,
-          modules: eslint9PieceModules({ base: modules }),
+          modules,
           path,
-          eslint: createEslintPort({ toolchain }),
+          eslint: createEslintPort({
+            toolchain,
+            reusedRuleSources: createReusedRuleSourcesPort({
+              location: DEVELOPMENT_PEERS.location,
+              modules: eslint9ToolchainModules,
+            }),
+          }),
           moduleExtension: ".ts",
         }),
     }),
@@ -110,12 +117,12 @@ const CLASS_SYNTAX = { ruleSet: TOOL_RULE_SET, discipline: "CD-14", clause: "cla
 const ESLINT_CLAUSE: RunnerClause = {
   address: CLAUSE,
   anchor: { kind: "keyword", keyword: "class" },
-  pieceRoot: `${INSTALL_ROOT}/src/infrastructure/engines/eslint/authored-class-or-this/class-keyword`,
+  pieceRoot: `${INSTALL_ROOT}/src/infrastructure/engines/protocol/plugin-rules`,
   clauseSettings: {},
   edition: editionOf("1"),
   settings: {
     pluginNamespace: "hone",
-    pluginModule: "eslint-plugin.ts",
+    pluginModule: "class-authoring.ts",
     rule: "no-class-authoring",
   },
 };
@@ -129,7 +136,7 @@ const SETTINGS = `{
 }
 `;
 
-const ROUTE_PROJECTION = `import piece0 from "../../../src/infrastructure/engines/eslint/authored-class-or-this/class-keyword/eslint-plugin.ts";
+const ROUTE_PROJECTION = `import piece0 from "../../../src/infrastructure/engines/protocol/plugin-rules/class-authoring.ts";
 
 export default [
   {

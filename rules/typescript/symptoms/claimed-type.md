@@ -45,7 +45,8 @@
     {
       "situation": "correct use",
       "kind": "authorised-location",
-      "at": "in the adapter whose outside contract forces it"
+      "at": "in the adapter whose outside contract forces it",
+      "binds": ["target-type"]
     }
   ],
   "breachACheckCouldName": "the declaration, by types.",

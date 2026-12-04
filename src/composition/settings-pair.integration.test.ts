@@ -105,7 +105,7 @@ const NON_NULL_ASSERTIONS_PIECE = {
   pieceRoot: path.join({ segments: [ESLINT_ROOT, "claimed-type", "non-null-assertions"] }),
   settings: {
     pluginNamespace: "hone-cd2",
-    pluginModule: "eslint-plugin.ts",
+    reuses: "eslint",
     rule: "no-restricted-syntax",
   },
   edition: "1",
@@ -198,7 +198,9 @@ const TEST_BODY_FORMS = {
   "building-an-object-from-entries": "computed-value-in-a-test#test-body",
   "building-an-array-from-a-length": "computed-value-in-a-test#test-body",
   "a-math-call": "computed-value-in-a-test#test-body",
+  "building-an-expected-value-from-a-template": "computed-value-in-a-test#test-body",
   "a-let": "rebinding#test-body",
+  "a-call-passed-to-expect": "call-inside-an-assertion#test-body",
   "serialising-or-parsing-json": "text-past-its-reader#test-body",
   "a-try-block": "throw-or-catch-in-a-test#try-block",
   "logic-inside-a-function-the-test-passes-on": "double-with-a-body#logic-in-a-passed-function",
@@ -207,6 +209,8 @@ const TEST_BODY_FORMS = {
 const ONE_EDITION = { declared: ["1"], default: "1", latest: "1" };
 
 const TWO_EDITIONS = { declared: ["1", "2"], default: "1", latest: "2" };
+
+const TEST_BODY_EDITIONS = { declared: ["1", "2", "3"], default: "1", latest: "3" };
 
 const VERSION_TWO_SELECTED = [
   {
@@ -233,7 +237,7 @@ const VERSION_TWO_SELECTED = [
       forms: {},
       checkSettings: {},
     },
-    editions: ONE_EDITION,
+    editions: TWO_EDITIONS,
   },
   {
     position: 2,
@@ -289,7 +293,7 @@ const VERSION_TWO_SELECTED = [
       forms: TEST_BODY_FORMS,
       checkSettings: {},
     },
-    editions: TWO_EDITIONS,
+    editions: TEST_BODY_EDITIONS,
   },
   {
     position: 6,
@@ -302,7 +306,7 @@ const VERSION_TWO_SELECTED = [
       forms: TEST_BODY_FORMS,
       checkSettings: {},
     },
-    editions: TWO_EDITIONS,
+    editions: TEST_BODY_EDITIONS,
   },
   {
     position: 7,
@@ -315,7 +319,7 @@ const VERSION_TWO_SELECTED = [
       forms: TEST_BODY_FORMS,
       checkSettings: {},
     },
-    editions: TWO_EDITIONS,
+    editions: TEST_BODY_EDITIONS,
   },
   {
     position: 8,
@@ -328,7 +332,7 @@ const VERSION_TWO_SELECTED = [
       forms: TEST_BODY_FORMS,
       checkSettings: {},
     },
-    editions: TWO_EDITIONS,
+    editions: TEST_BODY_EDITIONS,
   },
   {
     position: 9,
@@ -341,7 +345,7 @@ const VERSION_TWO_SELECTED = [
       forms: TEST_BODY_FORMS,
       checkSettings: {},
     },
-    editions: TWO_EDITIONS,
+    editions: TEST_BODY_EDITIONS,
   },
   {
     position: 10,
@@ -354,7 +358,7 @@ const VERSION_TWO_SELECTED = [
       forms: TEST_BODY_FORMS,
       checkSettings: {},
     },
-    editions: TWO_EDITIONS,
+    editions: TEST_BODY_EDITIONS,
   },
 ];
 
@@ -423,7 +427,8 @@ const VERSION_ONE_SELECTION = {
   notRun: [],
   editions: [
     { address: CLOCK_SOURCES, mechanism: "walker", edition: "1", latest: "2" },
-    { address: TEST_BODY_LOGIC, mechanism: "walker", edition: "2", latest: "2" },
+    { address: CAST_EXPRESSIONS, mechanism: "walker", edition: "1", latest: "2" },
+    { address: TEST_BODY_LOGIC, mechanism: "walker", edition: "2", latest: "3" },
   ],
 };
 
@@ -672,7 +677,9 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
   it("version 1 gives its run settings", () => {
     const beforeRoot = path.resolve({ path: BEFORE_ROOT });
     assert(beforeRoot.outcome === "ok", "the version 1 root resolves");
-    expect(readRunSettings({ fileText, path, repoRoot: beforeRoot.value })).toEqual({
+    const settings = readRunSettings({ fileText, path, repoRoot: beforeRoot.value });
+
+    expect(settings).toEqual({
       outcome: "ok",
       value: RUN_SETTINGS,
     });

@@ -36,8 +36,8 @@ const failed = (
   error,
 });
 
-const settingsDocumentOf = (
-  request: SourcesOptions,
+export const readSettingsDocument = (
+  request: Pick<SourcesOptions, "fileText" | "path" | "repoRoot">,
 ): Result<SettingsDocument, VersionTwoLoadFailure> => {
   const path = request.path.join({ segments: [request.repoRoot, SETTINGS_FILE_NAME] });
   if (request.fileText.exists({ path }) === "absent") {
@@ -54,7 +54,7 @@ const settingsDocumentOf = (
 };
 
 export const createSettingsSources = (options: SourcesOptions): SettingsSources => ({
-  settingsFile: () => settingsDocumentOf(options),
+  settingsFile: () => readSettingsDocument(options),
   ruleSetRoot: (request) =>
     ruleSetRootOf({
       ruleSet: request.ruleSet,

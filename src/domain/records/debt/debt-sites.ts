@@ -7,7 +7,7 @@ import type { RuleSetIdentity } from "../../rule-set/clause-address-types.ts";
 import type { EngineId } from "../../rule-set/identifier-types.ts";
 import { ownedNameText } from "../../rule-set/rule-set-identity.ts";
 import type { UnprojectedFolderReport } from "../../runner/mechanism-run.ts";
-import { findingSitesOf, type RaisedFinding } from "../answering/answering.ts";
+import { findingSitesOf } from "../answering/answering.ts";
 import { type FindingCounts, mapPlacesToFindingCount } from "../answering/finding-counts.ts";
 import type { Site } from "../answering/record-reach.ts";
 import { codePointOrder } from "../code-point-order.ts";
@@ -38,8 +38,6 @@ export const siteAddressText = (request: { readonly site: SitePlace | OwnedSiteP
   "ruleSet" in request.site
     ? ownedNameText({ ruleSet: request.site.ruleSet, name: request.site.address })
     : request.site.address;
-
-const NOT_REPORTED: RaisedFinding["party"] = { reported: "not-reported" };
 
 const addressOf = (request: { readonly site: Site }): string =>
   request.site.check.found === "check"
@@ -103,11 +101,7 @@ export const debtSiteOf = (request: {
 export const sitesOfFinding = (request: {
   readonly engines: CheckEngines;
   readonly finding: CheckFinding;
-}): readonly Site[] =>
-  findingSitesOf({
-    raised: { finding: request.finding, party: NOT_REPORTED },
-    engines: request.engines,
-  });
+}): readonly Site[] => findingSitesOf(request);
 
 const classifyFinding = (request: {
   readonly engines: CheckEngines;

@@ -15,6 +15,7 @@ import {
   type CheckEngines,
   type ObservedCheckMiss,
 } from "../../../domain/language-layer/rule-content.ts";
+import { mapSpecificsToReported } from "../../../domain/language-layer/specifics.ts";
 import {
   type Check,
   mapPointsToNames,
@@ -34,11 +35,16 @@ import { symptomSourceOf, symptomUnheldText } from "../symptoms/symptom-lines.ts
 
 type CatalogueRequest = { readonly catalogue: SymptomCatalogue };
 
+const mapFindingToSpecificsText = (request: { readonly finding: CheckFinding }): string =>
+  mapSpecificsToReported({ specifics: request.finding.specifics ?? {} })
+    .map(({ specific, reported }) => ` ${specific}: ${reported}`)
+    .join("");
+
 const locatedText = (request: {
   readonly site: CheckSite;
   readonly finding: CheckFinding;
 }): string =>
-  `${checkSiteText(request)} ${request.finding.file}:${request.finding.anchor.line}:${request.finding.anchor.column} ${onOneLine({ text: request.finding.snippet })}`;
+  `${checkSiteText(request)} ${request.finding.file}:${request.finding.anchor.line}:${request.finding.anchor.column} ${onOneLine({ text: request.finding.snippet })}${mapFindingToSpecificsText(request)}`;
 
 export type NotedContent = Pick<
   RuleContent<"name" | "sourceFile">,

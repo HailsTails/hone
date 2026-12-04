@@ -6,7 +6,7 @@
   "settings": {
     "module": "test-body-logic.ts"
   },
-  "editions": ["1", "2"],
+  "editions": ["1", "2", "3"],
   "forms": {
     "branching-with-if": {
       "symptom": "branch-in-a-test",
@@ -82,6 +82,14 @@
     },
     "a-math-call": {
       "symptom": "computed-value-in-a-test",
+      "check": "test-body"
+    },
+    "building-an-expected-value-from-a-template": {
+      "symptom": "computed-value-in-a-test",
+      "check": "test-body"
+    },
+    "a-call-passed-to-expect": {
+      "symptom": "call-inside-an-assertion",
       "check": "test-body"
     },
     "logic-inside-a-function-the-test-passes-on": {

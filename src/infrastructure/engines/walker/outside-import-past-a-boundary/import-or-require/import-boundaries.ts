@@ -66,7 +66,7 @@ const confinedImportHits = (request: {
       check: confined.binding.address,
       anchor: { line, column: 0 },
       snippet: `banned third-party import: ${specifier} — use its recorded wrapping boundary`,
-      importSpecifier: specifier,
+      specifics: { "outside-party": specifier },
     })),
   );
 
@@ -129,7 +129,7 @@ const nodeSchemeHits = (request: {
     check: binding.address,
     anchor: request.anchor,
     snippet,
-    importSpecifier: request.specifier,
+    specifics: { "outside-party": request.specifier },
   }));
 };
 

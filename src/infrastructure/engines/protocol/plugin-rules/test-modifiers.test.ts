@@ -9,18 +9,19 @@ import {
   defaultEslintToolchainPeers,
   loadEslintToolchain,
 } from "../../eslint/runner/toolchain/eslint-toolchain.ts";
+import { createReusedRuleSourcesPort } from "../../eslint/runner/toolchain/reused-rule-sources.ts";
 import cd27Plugin from "./test-modifiers.ts";
 
 const PIECE_ROOT = absolutePathSchema.parse(`${import.meta.dirname}/..`);
 
 const loadedPlugin = eslintPluginModuleSchema.parse({ default: cd27Plugin }).default;
 
-const loadedToolchain = await loadEslintToolchain({
-  peers: defaultEslintToolchainPeers({
-    installRoot: `${import.meta.dirname}/../../../../..`,
-    installForm: "source",
-  }),
+const PEERS = defaultEslintToolchainPeers({
+  installRoot: `${import.meta.dirname}/../../../../..`,
+  installForm: "source",
 });
+
+const loadedToolchain = await loadEslintToolchain({ peers: PEERS });
 
 const focusedFlagCases: readonly SourceCase[] = [
   {
@@ -132,7 +133,10 @@ describe("focused-tests rule through the ESLint runner's lintSourceCases", () =>
     "flags exactly the expected lines of the case $name",
     async (sourceCase) => {
       assert(loadedToolchain.outcome === "ok");
-      const eslint = createEslintPort({ toolchain: loadedToolchain.value });
+      const eslint = createEslintPort({
+        toolchain: loadedToolchain.value,
+        reusedRuleSources: createReusedRuleSourcesPort(PEERS),
+      });
       const findings = await eslint.lintSourceCases({
         cwd: PIECE_ROOT,
         plugin: loadedPlugin,
@@ -155,7 +159,10 @@ describe("skipped-tests rule through the ESLint runner's lintSourceCases", () =>
     "flags exactly the expected lines of the case $name",
     async (sourceCase) => {
       assert(loadedToolchain.outcome === "ok");
-      const eslint = createEslintPort({ toolchain: loadedToolchain.value });
+      const eslint = createEslintPort({
+        toolchain: loadedToolchain.value,
+        reusedRuleSources: createReusedRuleSourcesPort(PEERS),
+      });
       const findings = await eslint.lintSourceCases({
         cwd: PIECE_ROOT,
         plugin: loadedPlugin,
@@ -186,7 +193,10 @@ describe("the skipped-tests conditional and todo option", () => {
       expectedLines,
     };
     assert(loadedToolchain.outcome === "ok");
-    const eslint = createEslintPort({ toolchain: loadedToolchain.value });
+    const eslint = createEslintPort({
+      toolchain: loadedToolchain.value,
+      reusedRuleSources: createReusedRuleSourcesPort(PEERS),
+    });
     const findings = await eslint.lintSourceCases({
       cwd: PIECE_ROOT,
       plugin: loadedPlugin,

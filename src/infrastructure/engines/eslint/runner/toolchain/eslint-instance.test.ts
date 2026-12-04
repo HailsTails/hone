@@ -4,6 +4,7 @@ import { absoluteRootOf } from "../../../../../domain/repository/absolute-root-o
 import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
 import { eslintPluginModuleSchema } from "../pieces/eslint-plugin-schema.ts";
+import type { ReusedRuleSourcesPort } from "../pieces/reused-rule-sources-port.ts";
 import { eslint9ToolchainModules } from "./eslint-9/eslint-9-engine.ts";
 import {
   type CreateEslint,
@@ -100,17 +101,46 @@ const portWith = (request: { readonly createEslint: CreateEslint }): EslintPort 
       typescriptParser: PARSER,
       createEslint: request.createEslint,
     },
+    reusedRuleSources: {
+      readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
+      read: vi.fn<ReusedRuleSourcesPort["read"]>(),
+    },
   });
+
+describe("createEslintPort", () => {
+  it("hands on the reused rule sources it is given for pieces", () => {
+    const reusedRuleSources: ReusedRuleSourcesPort = {
+      readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
+      read: vi.fn<ReusedRuleSourcesPort["read"]>(),
+    };
+
+    const port = createEslintPort({
+      toolchain: {
+        eslintVersion: "10.15.0",
+        boundary: {
+          nearestLookup: { flags: [] },
+          reportDataOf: () => undefined,
+          declarationText: "export default [];",
+        },
+        typescriptParser: PARSER,
+        createEslint: vi.fn<CreateEslint>(),
+      },
+      reusedRuleSources,
+    });
+
+    expect(port.reusedRuleSources).toBe(reusedRuleSources);
+  });
+});
 
 describe("governanceConfig", () => {
   it("builds one block for TypeScript files", () => {
-    expect(
-      governanceConfig({
-        plugins: { cd: classAndFunctionPlugin },
-        rules: [{ ruleId: "cd/no-class", options: [] }],
-        parser: PARSER,
-      }),
-    ).toMatchObject({ files: ["**/*.{ts,tsx,mts,cts}"] });
+    const config = governanceConfig({
+      plugins: { cd: classAndFunctionPlugin },
+      rules: [{ ruleId: "cd/no-class", options: [] }],
+      parser: PARSER,
+    });
+
+    expect(config).toMatchObject({ files: ["**/*.{ts,tsx,mts,cts}"] });
   });
 
   it("sets each selected rule id and the inline-config rule to error, with no options", () => {
@@ -563,32 +593,40 @@ const NAMED_LOOKUP = { flags: ["a-lookup-flag"] };
 
 describe("eslintOptionsOf, which asks ESLint for the configuration nearest each file", () => {
   it("passes the options through unchanged when the boundary names no lookup flag", () => {
-    expect(eslintOptionsOf({ nearestLookup: NO_LOOKUP, options: { cwd: OPTIONS_CWD } })).toEqual({
+    const eslintOptions = eslintOptionsOf({
+      nearestLookup: NO_LOOKUP,
+      options: { cwd: OPTIONS_CWD },
+    });
+
+    expect(eslintOptions).toEqual({
       cwd: OPTIONS_CWD,
     });
   });
 
   it("asks ESLint for the lookup by the flags the boundary names", () => {
-    expect(eslintOptionsOf({ nearestLookup: NAMED_LOOKUP, options: { cwd: OPTIONS_CWD } })).toEqual(
-      {
-        cwd: OPTIONS_CWD,
-        flags: ["a-lookup-flag"],
-      },
-    );
+    const eslintOptions = eslintOptionsOf({
+      nearestLookup: NAMED_LOOKUP,
+      options: { cwd: OPTIONS_CWD },
+    });
+
+    expect(eslintOptions).toEqual({
+      cwd: OPTIONS_CWD,
+      flags: ["a-lookup-flag"],
+    });
   });
 
   it("names no lookup flag when a configuration file is named", () => {
-    expect(
-      eslintOptionsOf({
-        nearestLookup: NAMED_LOOKUP,
-        options: {
-          cwd: OPTIONS_CWD,
-          overrideConfigFile: true,
-          ignore: false,
-          allowInlineConfig: false,
-        },
-      }),
-    ).toEqual({
+    const eslintOptions = eslintOptionsOf({
+      nearestLookup: NAMED_LOOKUP,
+      options: {
+        cwd: OPTIONS_CWD,
+        overrideConfigFile: true,
+        ignore: false,
+        allowInlineConfig: false,
+      },
+    });
+
+    expect(eslintOptions).toEqual({
       cwd: OPTIONS_CWD,
       overrideConfigFile: true,
       ignore: false,
@@ -624,32 +662,32 @@ describe("ignoredByConfig, whether one named config really ignores a path", () =
   });
 
   it("answers checked for a path the config does not ignore", async () => {
-    await expect(
-      portWith({
-        createEslint: vi.fn<CreateEslint>().mockReturnValue(idleSurface),
-      }).ignoredByConfig({
-        configFile: "/repo/eslint.config.mjs",
-        cwd: repoRoot,
-        path: "src/a.ts",
-      }),
-    ).resolves.toEqual({ outcome: "ok", value: "checked" });
+    const ignoredByConfig = portWith({
+      createEslint: vi.fn<CreateEslint>().mockReturnValue(idleSurface),
+    }).ignoredByConfig({
+      configFile: "/repo/eslint.config.mjs",
+      cwd: repoRoot,
+      path: "src/a.ts",
+    });
+
+    await expect(ignoredByConfig).resolves.toEqual({ outcome: "ok", value: "checked" });
   });
 
   it("reports the config failing to load as team-config-unloadable", async () => {
-    await expect(
-      portWith({
-        createEslint: vi.fn<CreateEslint>().mockReturnValue({
-          ...idleSurface,
-          isPathIgnored: vi
-            .fn<EslintSurface["isPathIgnored"]>()
-            .mockRejectedValue(new Error("Unexpected token ';'")),
-        }),
-      }).ignoredByConfig({
-        configFile: "/repo/eslint.config.mjs",
-        cwd: repoRoot,
-        path: "src/a.ts",
+    const ignoredByConfig = portWith({
+      createEslint: vi.fn<CreateEslint>().mockReturnValue({
+        ...idleSurface,
+        isPathIgnored: vi
+          .fn<EslintSurface["isPathIgnored"]>()
+          .mockRejectedValue(new Error("Unexpected token ';'")),
       }),
-    ).resolves.toEqual({
+    }).ignoredByConfig({
+      configFile: "/repo/eslint.config.mjs",
+      cwd: repoRoot,
+      path: "src/a.ts",
+    });
+
+    await expect(ignoredByConfig).resolves.toEqual({
       outcome: "failed",
       error: { kind: "team-config-unloadable", detail: "Unexpected token ';'" },
     });
@@ -658,16 +696,16 @@ describe("ignoredByConfig, whether one named config really ignores a path", () =
 
 describe("eslintOptionsOf for a question about one path", () => {
   it("matches the named paths with a files-only override block", () => {
-    expect(
-      eslintOptionsOf({
-        nearestLookup: NO_LOOKUP,
-        options: {
-          cwd: OPTIONS_CWD,
-          overrideConfigFile: "/repo/eslint.config.mjs",
-          matchedFiles: ["src/a.ts"],
-        },
-      }),
-    ).toEqual({
+    const eslintOptions = eslintOptionsOf({
+      nearestLookup: NO_LOOKUP,
+      options: {
+        cwd: OPTIONS_CWD,
+        overrideConfigFile: "/repo/eslint.config.mjs",
+        matchedFiles: ["src/a.ts"],
+      },
+    });
+
+    expect(eslintOptions).toEqual({
       cwd: OPTIONS_CWD,
       overrideConfigFile: "/repo/eslint.config.mjs",
       overrideConfig: { files: ["src/a.ts"] },
@@ -706,16 +744,16 @@ describe("ignoredByPatterns, whether ignore patterns given on a command line ign
   });
 
   it("reports a pattern ESLint cannot use as tool-failed", async () => {
-    await expect(
-      portWith({
-        createEslint: vi.fn<CreateEslint>().mockReturnValue({
-          ...idleSurface,
-          isPathIgnored: vi
-            .fn<EslintSurface["isPathIgnored"]>()
-            .mockRejectedValue(new Error("Invalid pattern")),
-        }),
-      }).ignoredByPatterns({ cwd: repoRoot, patterns: ["["], paths: ["src/a.ts"] }),
-    ).resolves.toEqual({
+    const ignoredByPatterns = portWith({
+      createEslint: vi.fn<CreateEslint>().mockReturnValue({
+        ...idleSurface,
+        isPathIgnored: vi
+          .fn<EslintSurface["isPathIgnored"]>()
+          .mockRejectedValue(new Error("Invalid pattern")),
+      }),
+    }).ignoredByPatterns({ cwd: repoRoot, patterns: ["["], paths: ["src/a.ts"] });
+
+    await expect(ignoredByPatterns).resolves.toEqual({
       outcome: "failed",
       error: { kind: "tool-failed", detail: "Invalid pattern" },
     });
@@ -724,17 +762,17 @@ describe("ignoredByPatterns, whether ignore patterns given on a command line ign
 
 describe("eslintOptionsOf for ignore patterns", () => {
   it("passes the patterns to ESLint as its own ignorePatterns option", () => {
-    expect(
-      eslintOptionsOf({
-        nearestLookup: NO_LOOKUP,
-        options: {
-          cwd: OPTIONS_CWD,
-          overrideConfigFile: true,
-          ignorePatterns: ["dist/**"],
-          matchedFiles: ["src/a.ts"],
-        },
-      }),
-    ).toEqual({
+    const eslintOptions = eslintOptionsOf({
+      nearestLookup: NO_LOOKUP,
+      options: {
+        cwd: OPTIONS_CWD,
+        overrideConfigFile: true,
+        ignorePatterns: ["dist/**"],
+        matchedFiles: ["src/a.ts"],
+      },
+    });
+
+    expect(eslintOptions).toEqual({
       cwd: OPTIONS_CWD,
       overrideConfigFile: true,
       ignorePatterns: ["dist/**"],

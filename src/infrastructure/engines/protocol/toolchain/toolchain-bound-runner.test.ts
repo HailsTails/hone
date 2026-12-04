@@ -188,7 +188,7 @@ const CHECKS_RUN: NamedEngineRunRequest = {
   answered: [],
   declaredConfigRoots: [],
   declaredConfigLookup: undefined,
-  testFiles: { suffixes: ["test", "spec"], folders: [] },
+  testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
 };
 
 const BINDING: CheckBinding = {

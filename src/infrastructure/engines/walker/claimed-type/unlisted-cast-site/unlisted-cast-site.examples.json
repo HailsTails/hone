@@ -35,6 +35,20 @@
       "fileName": "package-type-cast.ts",
       "source": "import { z } from \"zod\";\ndeclare const raw: unknown;\nexport const schema = raw as z;\n",
       "expectedLines": [3]
+    },
+    {
+      "name": "casts to two target types in one file",
+      "edition": "2",
+      "fileName": "row-casts.ts",
+      "source": "interface RowShape { readonly id: string }\ninterface OtherShape { readonly name: string }\ndeclare const rows: unknown;\nexport const row = rows as RowShape;\nexport const other = rows as OtherShape;\n",
+      "expectedLines": [4, 5]
+    },
+    {
+      "name": "double cast through unknown as one cast",
+      "edition": "2",
+      "fileName": "double-cast-target.ts",
+      "source": "interface User { readonly id: string }\ndeclare const raw: string;\nexport const user = raw as unknown as User;\n",
+      "expectedLines": [3]
     }
   ],
   "allow": [

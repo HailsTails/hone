@@ -6,7 +6,7 @@ import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
-import { catalogueClausesOf, readInstalledNames } from "./installed-pieces.ts";
+import { readPieceSights, readInstalledNames } from "./installed-pieces.ts";
 
 const INSTALL_ROOT = absoluteRootOf("/install");
 
@@ -35,42 +35,55 @@ const UNREGISTERED_CHECK_PIECE =
 const TWO_FORM_PIECE =
   '{"version":2,"anchor":{"kind":"file"},"settings":{},"forms":{"a-let":{"symptom":"rebinding","check":"test-body"},"branching-with-if":{"symptom":"branch-in-a-test","check":"test-body"}}}';
 
-describe("catalogueClausesOf", () => {
+const ASSERTION_PIECE_JSON =
+  "/install/src/infrastructure/engines/walker/call-inside-an-assertion/test-body/piece.json";
+
+const POINTED_FORM_PIECE =
+  '{"version":2,"anchor":{"kind":"file"},"settings":{},"forms":{"branching-with-if":{"symptom":"branch-in-a-test","check":"test-body"},"a-call-passed-to-expect":{"symptom":"call-inside-an-assertion","check":"test-body"}}}';
+
+describe("readPieceSights", () => {
   it("refuses a form that refers to an unregistered check", () => {
     const path = {
       join: vi
         .fn<PathPort["join"]>()
         .mockReturnValueOnce(BRANCH_PIECE_JSON)
         .mockReturnValueOnce(BRANCH_EXAMPLES_JSON)
-        .mockReturnValueOnce(BRANCH_PIECE_FOLDER),
+        .mockReturnValueOnce(BRANCH_PIECE_FOLDER)
+        .mockReturnValueOnce(
+          "/install/src/infrastructure/engines/walker/branch-in-a-test/unknown/piece.json",
+        ),
     };
     const fileText: FileTextPort = {
-      exists: vi.fn<FileTextPort["exists"]>().mockReturnValueOnce("present"),
+      exists: vi
+        .fn<FileTextPort["exists"]>()
+        .mockReturnValueOnce("present")
+        .mockReturnValueOnce("present")
+        .mockReturnValueOnce("absent"),
       read: vi.fn<FileTextPort["read"]>().mockReturnValueOnce({
         outcome: "ok",
         value: UNREGISTERED_CHECK_PIECE,
       }),
       write: vi.fn<FileTextPort["write"]>(),
     };
-    expect(
-      catalogueClausesOf({
-        installRoot: INSTALL_ROOT,
-        path,
-        fileText,
-        names: {
-          clauses: [],
-          claimsPieceForms: [CLAUSE],
-          namedClauses: [
-            {
-              clause: CLAUSE,
-              kind: "mechanical",
-              anchor: { kind: "file" },
-              checks: [{ name: "test-body", symptom: { name: "branch-in-a-test" } }],
-            },
-          ],
-        },
-      }),
-    ).toEqual({
+    const sights = readPieceSights({
+      installRoot: INSTALL_ROOT,
+      path,
+      fileText,
+      names: {
+        clauses: [],
+        claimsPieceForms: [CLAUSE],
+        namedClauses: [
+          {
+            clause: CLAUSE,
+            kind: "mechanical",
+            anchor: { kind: "file" },
+            checks: [{ name: "test-body", symptom: { name: "branch-in-a-test" } }],
+          },
+        ],
+      },
+    });
+
+    expect(sights).toEqual({
       outcome: "failed",
       error: {
         kind: "file-malformed",
@@ -80,7 +93,128 @@ describe("catalogueClausesOf", () => {
     });
   });
 
-  it("reads the legacy clause's form names from the named walker piece", () => {
+  it("accepts a form whose check points at this piece, leaves it out of the clause's forms, and gives it to that check", () => {
+    const path = {
+      join: vi
+        .fn<PathPort["join"]>()
+        .mockReturnValueOnce(BRANCH_PIECE_JSON)
+        .mockReturnValueOnce(BRANCH_EXAMPLES_JSON)
+        .mockReturnValueOnce(BRANCH_PIECE_FOLDER)
+        .mockReturnValueOnce(ASSERTION_PIECE_JSON)
+        .mockReturnValueOnce(BRANCH_PIECE_JSON)
+        .mockReturnValueOnce(BRANCH_EXAMPLES_JSON)
+        .mockReturnValueOnce(BRANCH_PIECE_FOLDER),
+    };
+    const fileText: FileTextPort = {
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+      read: vi
+        .fn<FileTextPort["read"]>()
+        .mockReturnValueOnce({ outcome: "ok", value: POINTED_FORM_PIECE })
+        .mockReturnValueOnce({
+          outcome: "ok",
+          value:
+            '{"version":2,"implementation":{"symptom":"branch-in-a-test","check":"test-body"},"examples":"with-implementation"}',
+        })
+        .mockReturnValueOnce({ outcome: "ok", value: POINTED_FORM_PIECE }),
+      write: vi.fn<FileTextPort["write"]>(),
+    };
+
+    const clauses = readPieceSights({
+      installRoot: INSTALL_ROOT,
+      path,
+      fileText,
+      names: {
+        clauses: [],
+        claimsPieceForms: [CLAUSE],
+        namedClauses: [
+          {
+            clause: CLAUSE,
+            kind: "mechanical",
+            anchor: { kind: "file" },
+            checks: [{ name: "test-body", symptom: { name: "branch-in-a-test" } }],
+          },
+        ],
+      },
+    });
+
+    expect(clauses).toEqual({
+      outcome: "ok",
+      value: {
+        clauses: [
+          {
+            clause: CLAUSE,
+            sight: {
+              kind: "symptom-by-form",
+              forms: [{ form: "branching-with-if", symptom: "branch-in-a-test" }],
+            },
+          },
+        ],
+        checkForms: new Map([
+          ["branch-in-a-test#test-body", ["branching-with-if"]],
+          ["call-inside-an-assertion#test-body", ["a-call-passed-to-expect"]],
+        ]),
+      },
+    });
+  });
+
+  it("refuses a form whose check points at another piece", () => {
+    const path = {
+      join: vi
+        .fn<PathPort["join"]>()
+        .mockReturnValueOnce(BRANCH_PIECE_JSON)
+        .mockReturnValueOnce(BRANCH_EXAMPLES_JSON)
+        .mockReturnValueOnce(BRANCH_PIECE_FOLDER)
+        .mockReturnValueOnce(ASSERTION_PIECE_JSON)
+        .mockReturnValueOnce(REBINDING_PIECE_JSON)
+        .mockReturnValueOnce(BRANCH_EXAMPLES_JSON)
+        .mockReturnValueOnce(BRANCH_PIECE_FOLDER),
+    };
+    const fileText: FileTextPort = {
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+      read: vi
+        .fn<FileTextPort["read"]>()
+        .mockReturnValueOnce({ outcome: "ok", value: POINTED_FORM_PIECE })
+        .mockReturnValueOnce({
+          outcome: "ok",
+          value: '{"version":2,"implementation":{"symptom":"rebinding","check":"test-body"}}',
+        })
+        .mockReturnValueOnce({
+          outcome: "ok",
+          value: '{"version":2,"anchor":{"kind":"file"},"settings":{}}',
+        }),
+      write: vi.fn<FileTextPort["write"]>(),
+    };
+
+    const clauses = readPieceSights({
+      installRoot: INSTALL_ROOT,
+      path,
+      fileText,
+      names: {
+        clauses: [],
+        claimsPieceForms: [CLAUSE],
+        namedClauses: [
+          {
+            clause: CLAUSE,
+            kind: "mechanical",
+            anchor: { kind: "file" },
+            checks: [{ name: "test-body", symptom: { name: "branch-in-a-test" } }],
+          },
+        ],
+      },
+    });
+
+    expect(clauses).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "file-malformed",
+        path: BRANCH_PIECE_JSON,
+        detail:
+          "form a-call-passed-to-expect names unregistered check call-inside-an-assertion#test-body",
+      },
+    });
+  });
+
+  it("reads the legacy clause's form names from the named walker piece, and gives each check its forms", () => {
     const path = {
       join: vi
         .fn<PathPort["join"]>()
@@ -101,41 +235,47 @@ describe("catalogueClausesOf", () => {
       write: vi.fn<FileTextPort["write"]>(),
     };
 
-    expect(
-      catalogueClausesOf({
-        installRoot: INSTALL_ROOT,
-        path,
-        fileText,
-        names: {
-          clauses: [],
-          claimsPieceForms: [CLAUSE],
-          namedClauses: [
-            {
-              clause: CLAUSE,
-              kind: "mechanical",
-              anchor: { kind: "file" },
-              checks: [
-                { name: "test-body", symptom: { name: "rebinding" } },
-                { name: "test-body", symptom: { name: "branch-in-a-test" } },
-              ],
-            },
-          ],
-        },
-      }),
-    ).toEqual({
-      outcome: "ok",
-      value: [
-        {
-          clause: CLAUSE,
-          sight: {
-            kind: "symptom-by-form",
-            forms: [
-              { form: "a-let", symptom: "rebinding" },
-              { form: "branching-with-if", symptom: "branch-in-a-test" },
+    const sights = readPieceSights({
+      installRoot: INSTALL_ROOT,
+      path,
+      fileText,
+      names: {
+        clauses: [],
+        claimsPieceForms: [CLAUSE],
+        namedClauses: [
+          {
+            clause: CLAUSE,
+            kind: "mechanical",
+            anchor: { kind: "file" },
+            checks: [
+              { name: "test-body", symptom: { name: "rebinding" } },
+              { name: "test-body", symptom: { name: "branch-in-a-test" } },
             ],
           },
-        },
-      ],
+        ],
+      },
+    });
+
+    expect(sights).toEqual({
+      outcome: "ok",
+      value: {
+        clauses: [
+          {
+            clause: CLAUSE,
+            sight: {
+              kind: "symptom-by-form",
+              forms: [
+                { form: "a-let", symptom: "rebinding" },
+                { form: "branching-with-if", symptom: "branch-in-a-test" },
+              ],
+            },
+          },
+        ],
+        checkForms: new Map([
+          ["rebinding#test-body", ["a-let"]],
+          ["branch-in-a-test#test-body", ["branching-with-if"]],
+        ]),
+      },
     });
   });
 });

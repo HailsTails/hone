@@ -19,6 +19,7 @@ import {
   defaultEslintToolchainPeers,
   loadEslintToolchain,
 } from "../../eslint/runner/toolchain/eslint-toolchain.ts";
+import { createReusedRuleSourcesPort } from "../../eslint/runner/toolchain/reused-rule-sources.ts";
 import { createWalkerRunner } from "../../walker/runner/create-walker-runner.ts";
 import { defaultTypeScriptModules } from "../../walker/runner/toolchain/typescript-parse.ts";
 import { loadParsePort } from "../../walker/runner/toolchain/typescript-toolchain.ts";
@@ -80,13 +81,14 @@ const unresolvedFirst = (request: { readonly notInstalled: Error }): PackageLoca
     .mockReturnValue({ outcome: "ok", value: "/repository/node_modules/peer/index.js" }),
 });
 
+const SHADOWED_ESLINT_LOCATION = absolutePathSchema.parse(
+  `${INSTALL_ROOT}/node_modules/eslint/lib/api.js`,
+);
+
 const shadowedEslint: PackageLocationPort = {
   installRoot: INSTALL_ROOT,
   installForm: "package",
-  locate: (locate) => ({
-    outcome: "ok",
-    value: `${INSTALL_ROOT}/node_modules/${locate.packageName}/lib/api.js`,
-  }),
+  locate: () => ({ outcome: "ok", value: SHADOWED_ESLINT_LOCATION }),
 };
 
 const eslintRunnerLocatingBy = (request: {
@@ -104,7 +106,13 @@ const eslintRunnerLocatingBy = (request: {
         fileRemoval: createDefaultFileRemovalPort({}),
         modules: request.pieces,
         path,
-        eslint: createEslintPort({ toolchain }),
+        eslint: createEslintPort({
+          toolchain,
+          reusedRuleSources: createReusedRuleSourcesPort({
+            modules: DEVELOPMENT_ESLINT_MODULES,
+            location: request.location,
+          }),
+        }),
         moduleExtension: ".ts",
       }),
   });
@@ -161,11 +169,11 @@ describe("a run whose adopter has not installed a toolchain peer the selected me
       location: unresolvedFirst({ notInstalled: ESLINT_NOT_INSTALLED }),
     }).run(EMBEDDED_RUN);
     assert(ran.outcome === "failed", "the run fails to load");
-    expect(
-      loadFailureText({
-        failure: { kind: "runner-failed", mechanism: ESLINT, failure: ran.error },
-      }),
-    ).toBe(
+    const text = loadFailureText({
+      failure: { kind: "runner-failed", mechanism: ESLINT, failure: ran.error },
+    });
+
+    expect(text).toBe(
       "load failure: runner-failed eslint toolchain-unavailable eslint found not installed, supported ^9.39.5 || ^10.15.0: add a supported version to the devDependencies of the repository root\n",
     );
   });
@@ -178,7 +186,7 @@ describe("a run whose adopter has not installed a toolchain peer the selected me
       answered: [],
       declaredConfigRoots: [],
       declaredConfigLookup: undefined,
-      testFiles: { suffixes: ["test", "spec"], folders: [] },
+      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
     });
     expect({ ran, pieceLoads: vi.mocked(pieces.load).mock.calls }).toEqual({
       ran: {
@@ -199,19 +207,19 @@ describe("a run whose adopter has not installed a toolchain peer the selected me
     });
   });
 
-  it("fails the ESLint mechanism as toolchain-shadowed when eslint resolves from inside the core install, and prints what to delete", async () => {
+  it("fails the ESLint mechanism as toolchain-shadowed when eslint resolves from inside the core install", async () => {
     const pieces = pieceLoads();
     const ran = await eslintRunnerLocatingBy({ pieces, location: shadowedEslint }).run(
       EMBEDDED_RUN,
     );
     assert(ran.outcome === "failed", "the run fails to load");
-    expect({
-      printed: loadFailureText({
-        failure: { kind: "runner-failed", mechanism: ESLINT, failure: ran.error },
-      }),
-      pieceLoads: vi.mocked(pieces.load).mock.calls,
-    }).toEqual({
-      printed: `load failure: runner-failed eslint toolchain-shadowed eslint resolved from ${INSTALL_ROOT}/node_modules/eslint/lib/api.js inside the core install ${INSTALL_ROOT}: delete ${INSTALL_ROOT}/node_modules, then reinstall the package with the repository's package manager, so the repository's own copy is used\n`,
+    expect({ failure: ran.error, pieceLoads: vi.mocked(pieces.load).mock.calls }).toEqual({
+      failure: {
+        kind: "toolchain-shadowed",
+        packageName: "eslint",
+        location: SHADOWED_ESLINT_LOCATION,
+        installRoot: INSTALL_ROOT,
+      },
       pieceLoads: [],
     });
   });
@@ -225,12 +233,14 @@ describe("a run whose adopter's install is missing the required peer typescript"
       answered: [],
       declaredConfigRoots: [],
       declaredConfigLookup: undefined,
-      testFiles: { suffixes: ["test", "spec"], folders: [] },
+      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
     });
     assert(ran.outcome === "failed", "the TypeScript toolchain fails to load");
-    expect(
-      loadFailureText({ failure: { kind: "runner-failed", mechanism: AUDIT, failure: ran.error } }),
-    ).toBe(
+    const text = loadFailureText({
+      failure: { kind: "runner-failed", mechanism: AUDIT, failure: ran.error },
+    });
+
+    expect(text).toBe(
       "load failure: runner-failed walker toolchain-unavailable typescript found not installed, supported >=4.8.4 <7.0.0: typescript is a required peer of @hailstails/hone, so this install is incomplete; add a supported version to the devDependencies of the repository root and reinstall\n",
     );
   });

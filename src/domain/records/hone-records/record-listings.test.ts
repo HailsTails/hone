@@ -24,7 +24,7 @@ describe("catalogueNotesOf", () => {
       reach: { reaches: "one-check", check: castCheck },
       file: repoPathOf("src/adapters/schemas.ts"),
       holding: {
-        binding: { binds: "check-and-file" },
+        binding: {},
         held: "stated",
         owing: {
           matches: "the-catalogue",
@@ -64,7 +64,7 @@ describe("catalogueNotesOf", () => {
       reach: { reaches: "unknown-check", check: "no-such-check" },
       file: repoPathOf("src/adapters/schemas.ts"),
       holding: {
-        binding: { binds: "check-and-file" },
+        binding: {},
         held: "stated",
         owing: {
           matches: "not-the-catalogue",
@@ -97,7 +97,7 @@ describe("carriedListingOf", () => {
           reach: { reaches: "one-check", check: castCheck },
           file: repoPathOf("src/adapters/schemas.ts"),
           holding: {
-            binding: { binds: "check-and-file" },
+            binding: {},
             held: "carried",
             entry: { kind: "authorised-location" },
             lacks: ["case", "owes", "whyChain"],

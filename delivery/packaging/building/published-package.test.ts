@@ -19,8 +19,6 @@ import {
 
 const STAGE = "/tmp/hailstails-hone-package-stage-1";
 
-const STAGE_SOURCE = `${STAGE}/source`;
-
 const DEVELOPMENT_MANIFEST =
   '{ "version": "0.0.0", "private": true, "type": "module", "description": "Runs disciplines.", "keywords": ["disciplines"], "license": "MIT-0", "author": "Example Author", "engines": { "node": ">=22.18.0" }, "dependencies": { "zod": "4.4.3" }, "peerDependencies": { "eslint": "^9.28.0 || ^10.0.0", "typescript": ">=4.8.4 <7.0.0" }, "peerDependenciesMeta": { "eslint": { "optional": true }, "typescript": { "optional": true } }, "devDependencies": { "esbuild": "0.25.12" } }';
 
@@ -97,6 +95,24 @@ const ENTRY_DECLARATIONS: readonly EmittedDeclaration[] = [
     specifiers: [],
     refusals: [],
   },
+  {
+    path: "src/namespace-plugin.d.ts",
+    text: "export type NamespacePlugin = 1;\n",
+    specifiers: [],
+    refusals: [],
+  },
+  {
+    path: "src/reused-eslint-rules.d.ts",
+    text: "export type ReusedRules = 1;\n",
+    specifiers: [],
+    refusals: [],
+  },
+  {
+    path: "src/reused-typescript-eslint-rules.d.ts",
+    text: "export type ReusedRules = 1;\n",
+    specifiers: [],
+    refusals: [],
+  },
   { path: "src/rule-set.d.ts", text: "export type RuleSet = 1;\n", specifiers: [], refusals: [] },
   {
     path: "src/testing.d.ts",
@@ -150,6 +166,30 @@ const API_ESLINT_PLUGIN: BundledOutput = {
   externalImports: ["node:fs"],
 };
 
+const API_NAMESPACE_PLUGIN: BundledOutput = {
+  path: "src/namespace-plugin.js",
+  text: "export const createNamespacePlugin = 1;\n",
+  entryPoint: "src/namespace-plugin.ts",
+  inputs: ["src/namespace-plugin.ts"],
+  externalImports: ["node:fs"],
+};
+
+const API_REUSED_ESLINT_RULES: BundledOutput = {
+  path: "src/reused-eslint-rules.js",
+  text: "export default {};\n",
+  entryPoint: "src/reused-eslint-rules.ts",
+  inputs: ["src/reused-eslint-rules.ts"],
+  externalImports: ["eslint/use-at-your-own-risk"],
+};
+
+const API_REUSED_TYPESCRIPT_ESLINT_RULES: BundledOutput = {
+  path: "src/reused-typescript-eslint-rules.js",
+  text: "export default {};\n",
+  entryPoint: "src/reused-typescript-eslint-rules.ts",
+  inputs: ["src/reused-typescript-eslint-rules.ts"],
+  externalImports: ["node:fs"],
+};
+
 const API_RULE_SET: BundledOutput = {
   path: "src/rule-set.js",
   text: "export {};\n",
@@ -187,6 +227,9 @@ const BUNDLE: Bundle = {
     TOOL_COMMAND,
     API_WALKER,
     API_ESLINT_PLUGIN,
+    API_NAMESPACE_PLUGIN,
+    API_REUSED_ESLINT_RULES,
+    API_REUSED_TYPESCRIPT_ESLINT_RULES,
     API_RULE_SET,
     API_TESTING,
     RUNNER,
@@ -218,6 +261,12 @@ const SHIPPED_FILES = [
   "src/infrastructure/engines/typescript-compiler/CD-15/loops.js",
   "src/infrastructure/engines/typescript-compiler/CD-15/piece.json",
   "src/infrastructure/engines/typescript-compiler/runner/runner.js",
+  "src/namespace-plugin.d.ts",
+  "src/namespace-plugin.js",
+  "src/reused-eslint-rules.d.ts",
+  "src/reused-eslint-rules.js",
+  "src/reused-typescript-eslint-rules.d.ts",
+  "src/reused-typescript-eslint-rules.js",
   "src/rule-set.d.ts",
   "src/rule-set.js",
   "src/testing.d.ts",
@@ -250,6 +299,18 @@ const PUBLISHED_ENTRIES = `  "exports": {
     "./eslint-plugin": {
       "types": "./src/eslint-plugin.d.ts",
       "default": "./src/eslint-plugin.js"
+    },
+    "./namespace-plugin": {
+      "types": "./src/namespace-plugin.d.ts",
+      "default": "./src/namespace-plugin.js"
+    },
+    "./reused-rules/eslint": {
+      "types": "./src/reused-eslint-rules.d.ts",
+      "default": "./src/reused-eslint-rules.js"
+    },
+    "./reused-rules/typescript-eslint": {
+      "types": "./src/reused-typescript-eslint-rules.d.ts",
+      "default": "./src/reused-typescript-eslint-rules.js"
     },
     "./rule-set": {
       "types": "./src/rule-set.d.ts",
@@ -285,6 +346,9 @@ const WRITTEN_PACKAGE = [
   [{ path: "/out/src/hone.js", text: "#!/usr/bin/env node\nawait run();\n" }],
   [{ path: "/out/src/walker.js", text: "export const folderScope = 1;\n" }],
   [{ path: "/out/src/eslint-plugin.js", text: "export default {};\n" }],
+  [{ path: "/out/src/namespace-plugin.js", text: "export const createNamespacePlugin = 1;\n" }],
+  [{ path: "/out/src/reused-eslint-rules.js", text: "export default {};\n" }],
+  [{ path: "/out/src/reused-typescript-eslint-rules.js", text: "export default {};\n" }],
   [{ path: "/out/src/rule-set.js", text: "export {};\n" }],
   [{ path: "/out/src/testing.js", text: "export const repoPathOf = 1;\n" }],
   [
@@ -325,6 +389,14 @@ const WRITTEN_PACKAGE = [
   ],
   [{ path: "/out/src/domain/result.d.ts", text: "export type Result = 1;\n" }],
   [{ path: "/out/src/eslint-plugin.d.ts", text: "export type ChecksPlugin = 1;\n" }],
+  [{ path: "/out/src/namespace-plugin.d.ts", text: "export type NamespacePlugin = 1;\n" }],
+  [{ path: "/out/src/reused-eslint-rules.d.ts", text: "export type ReusedRules = 1;\n" }],
+  [
+    {
+      path: "/out/src/reused-typescript-eslint-rules.d.ts",
+      text: "export type ReusedRules = 1;\n",
+    },
+  ],
   [{ path: "/out/src/rule-set.d.ts", text: "export type RuleSet = 1;\n" }],
   [{ path: "/out/src/testing.d.ts", text: "export declare const repoPathOf: 1;\n" }],
   [{ path: "/out/src/walker.d.ts", text: 'export type { Result } from "./domain/result.js";\n' }],
@@ -371,7 +443,9 @@ const CATALOGUE_SOURCES: PublishedPackagePorts["createCatalogueSources"] = vi
         .mockReturnValue({ outcome: "ok", value: new Map() }),
     },
     clauses: {
-      read: vi.fn<CatalogueClausesPort["read"]>().mockReturnValue({ outcome: "ok", value: [] }),
+      read: vi
+        .fn<CatalogueClausesPort["read"]>()
+        .mockReturnValue({ outcome: "ok", value: { clauses: [], checkForms: new Map() } }),
     },
   });
 
@@ -440,30 +514,33 @@ describe("writePublishedPackage", () => {
         [
           {
             from: "/package/src",
-            to: `${STAGE_SOURCE}/src`,
+            to: "/tmp/hailstails-hone-package-stage-1/source/src",
             disposition: mapEntryToStagedDisposition,
           },
         ],
         [
           {
             from: "/package/rules",
-            to: `${STAGE_SOURCE}/rules`,
+            to: "/tmp/hailstails-hone-package-stage-1/source/rules",
             disposition: mapEntryToStagedDisposition,
           },
         ],
       ],
       written: [
-        [{ path: `${STAGE_SOURCE}/package.json`, text: "{}" }],
-        [{ path: `${STAGE_SOURCE}/tsconfig.json`, text: "{}" }],
-        [{ path: `${STAGE_SOURCE}/tsconfig.base.json`, text: "{}" }],
+        [{ path: "/tmp/hailstails-hone-package-stage-1/source/package.json", text: "{}" }],
+        [{ path: "/tmp/hailstails-hone-package-stage-1/source/tsconfig.json", text: "{}" }],
+        [{ path: "/tmp/hailstails-hone-package-stage-1/source/tsconfig.base.json", text: "{}" }],
       ],
       bundled: [
         [
           {
-            sourceRoot: STAGE_SOURCE,
+            sourceRoot: "/tmp/hailstails-hone-package-stage-1/source",
             entryPoints: [
               "src/hone.ts",
               "src/eslint-plugin.ts",
+              "src/namespace-plugin.ts",
+              "src/reused-eslint-rules.ts",
+              "src/reused-typescript-eslint-rules.ts",
               "src/rule-set.ts",
               "src/testing.ts",
               "src/walker.ts",
@@ -643,6 +720,9 @@ describe("writePublishedPackage", () => {
         TOOL_COMMAND,
         API_WALKER,
         API_ESLINT_PLUGIN,
+        API_NAMESPACE_PLUGIN,
+        API_REUSED_ESLINT_RULES,
+        API_REUSED_TYPESCRIPT_ESLINT_RULES,
         API_RULE_SET,
         API_TESTING,
         { ...RUNNER, inputs: [] },

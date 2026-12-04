@@ -11,6 +11,7 @@ import {
   type Rule,
 } from "./eslint-instance.ts";
 import { defaultEslintToolchainPeers, loadEslintToolchain } from "./eslint-toolchain.ts";
+import { createReusedRuleSourcesPort } from "./reused-rule-sources.ts";
 
 const PEERS = defaultEslintToolchainPeers({
   installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -108,7 +109,10 @@ describe.each(ESLINT_LINES)("lintSourceCases over real $line", ({ modules, eslin
     const toolchain = await loadEslintToolchain({ peers: { location: PEERS.location, modules } });
     assert(toolchain.outcome === "ok", "the toolchain loads from the development install");
 
-    const verdicts = await createEslintPort({ toolchain: toolchain.value }).lintSourceCases({
+    const verdicts = await createEslintPort({
+      toolchain: toolchain.value,
+      reusedRuleSources: createReusedRuleSourcesPort({ location: PEERS.location, modules }),
+    }).lintSourceCases({
       cwd: conformanceRoot,
       plugin: classAndFunctionPlugin,
       pluginNamespace: "cd",
@@ -130,7 +134,10 @@ describe.each(ESLINT_LINES)("lintSourceCases over real $line", ({ modules, eslin
     const toolchain = await loadEslintToolchain({ peers: { location: PEERS.location, modules } });
     assert(toolchain.outcome === "ok", "the toolchain loads from the development install");
 
-    const verdicts = await createEslintPort({ toolchain: toolchain.value }).lintSourceCases({
+    const verdicts = await createEslintPort({
+      toolchain: toolchain.value,
+      reusedRuleSources: createReusedRuleSourcesPort({ location: PEERS.location, modules }),
+    }).lintSourceCases({
       cwd: conformanceRoot,
       plugin: classAndFunctionPlugin,
       pluginNamespace: "cd",
@@ -149,7 +156,10 @@ describe.each(ESLINT_LINES)("lintSourceCases over real $line", ({ modules, eslin
     const toolchain = await loadEslintToolchain({ peers: { location: PEERS.location, modules } });
     assert(toolchain.outcome === "ok", "the toolchain loads from the development install");
 
-    const verdicts = await createEslintPort({ toolchain: toolchain.value }).lintSourceCases({
+    const verdicts = await createEslintPort({
+      toolchain: toolchain.value,
+      reusedRuleSources: createReusedRuleSourcesPort({ location: PEERS.location, modules }),
+    }).lintSourceCases({
       cwd: conformanceRoot,
       plugin: classAndFunctionPlugin,
       pluginNamespace: "cd",

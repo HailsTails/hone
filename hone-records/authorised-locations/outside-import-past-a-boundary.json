@@ -360,6 +360,46 @@
         "readback": "Node owns the party; therefore the scratch-files surface reaches it; therefore the proof and packaging steps stay stub-tested behind ScratchFilesPort; therefore throwaway consumers and stages get their folders, copies and digests; therefore install-proof-ports.ts imports the party.",
         "owner": "HailsTails"
       }
+    },
+    {
+      "answers": "outside-import-past-a-boundary#import-or-require",
+      "file": "src/infrastructure/engines/eslint/runner/toolchain/reused-eslint-rules.ts",
+      "outsideParty": "eslint",
+      "case": "uses-a-system-or-service-outside-the-program",
+      "owes": "external-behaviour-sits-at-a-boundary",
+      "whyChain": {
+        "whys": [
+          {
+            "why": "Why does reused-eslint-rules.ts import builtinRules from eslint?",
+            "because": "It supplies ESLint's core rules as a plugin of Hone's own ReusedRulesPlugin type, and only that type leaves the file.",
+            "evidence": "src/infrastructure/engines/eslint/runner/toolchain/reused-eslint-rules.ts:1-5 and src/infrastructure/engines/eslint/runner/toolchain/reused-rules-plugin.ts:1"
+          },
+          {
+            "why": "Why does Hone supply ESLint's core rules as a plugin of its own type?",
+            "because": "Pieces and projections reuse ESLint's core rules: the toolchain loads the plugin at run time to fill the reused-rule port the checks runner reads, and the public entry re-exports it for projections.",
+            "evidence": "src/infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.ts:49 and :54-61, src/infrastructure/engines/eslint/runner/checks-runner/checks-runner.ts:380 and src/reused-eslint-rules.ts:1-6"
+          },
+          {
+            "why": "Why are ESLint's core rules loaded from a file of their own, apart from the file that runs the engine?",
+            "because": "Supplying ESLint's core rules is a different capability from running the engine, and one implementation per capability touches the outside party; the vendor guard confines this import to the reused-rules files and lets the engine's file import only types from eslint.",
+            "evidence": "delivery/architecture/vendor-boundaries.ts:45-46, :200-211 and :223-234, and rules/cases/uses-a-system-or-service-outside-the-program.md"
+          },
+          {
+            "why": "Why must the one implementation that touches the outside party be a recorded boundary?",
+            "because": "An outside dependency is used only inside a recorded boundary, and its types never reach business logic.",
+            "evidence": "rules/rules/outside-dependencies-stay-at-boundaries.md"
+          },
+          {
+            "why": "Why is ESLint's core rule set an outside dependency?",
+            "because": "ESLint owns its core rules and publishes them, outside Hone, as builtinRules through its use-at-your-own-risk export.",
+            "evidence": "the eslint 10.15.0 package's exports map, ./use-at-your-own-risk (node_modules/eslint/package.json:22-25), and its declaration of builtinRules (node_modules/eslint/lib/types/use-at-your-own-risk.d.ts:31)"
+          }
+        ],
+        "rootCause": "ESLint owns its core rules and publishes them outside Hone as builtinRules in its use-at-your-own-risk export.",
+        "rootEvidence": "Read 4 Dec 2026 at 9a85cecf: reused-eslint-rules.ts:1 is the file's only import from eslint, and git grep for \"eslint/use-at-your-own-risk\" in src lists no other file.",
+        "readback": "ESLint owns its core rules and publishes them outside Hone as builtinRules; therefore they are an outside dependency used only inside a recorded boundary; therefore supplying them is one capability with one implementation, apart from running the engine; therefore the toolchain and projections take them as a plugin of Hone's own type; therefore reused-eslint-rules.ts imports builtinRules from eslint.",
+        "owner": "HailsTails"
+      }
     }
   ]
 }

@@ -347,7 +347,7 @@ describe("throws in production", () => {
             entry: { reason: "The caller expects exceptions." },
             lacks: ["case", "owes", "whyChain"],
             standing: { judgement: "established" },
-            binding: { binds: "check-and-file" },
+            binding: {},
           },
         },
         site: {
@@ -355,7 +355,7 @@ describe("throws in production", () => {
           symptom: { ruleSet: "hone", name: "throw-between-our-units" },
           recipes: [],
           check: { found: "check", check: throwStatement },
-          party: { reported: "not-reported" },
+          specifics: {},
         },
         catalogue: CATALOGUE,
       }),

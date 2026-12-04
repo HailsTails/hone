@@ -5,7 +5,7 @@ const ruleVisitorSchema = z.record(
   z.function({ input: z.array(z.unknown()), output: z.unknown() }),
 );
 
-const ruleSchema = z.looseObject({
+export const pieceRuleSchema = z.looseObject({
   meta: z.looseObject({
     type: z.enum(["problem", "suggestion", "layout"]),
     messages: z.record(z.string(), z.string()).optional(),
@@ -14,7 +14,7 @@ const ruleSchema = z.looseObject({
 });
 
 export const eslintPluginModuleSchema = z.object({
-  default: z.looseObject({ rules: z.record(z.string(), ruleSchema) }),
+  default: z.looseObject({ rules: z.record(z.string(), pieceRuleSchema) }),
 });
 
 export type LoadedEslintPlugin = z.infer<typeof eslintPluginModuleSchema>["default"];

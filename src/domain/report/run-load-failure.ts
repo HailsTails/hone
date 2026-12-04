@@ -39,7 +39,13 @@ export type CatalogueNotRead = {
   readonly reason: CatalogueUnread;
 };
 
-export type UpgradeNeeded = { readonly kind: "upgrade-needed"; readonly path: string };
+export type OutdatedForm = "version-one-file" | "layers-object-form";
+
+export type UpgradeNeeded = {
+  readonly kind: "upgrade-needed";
+  readonly path: string;
+  readonly outdated: OutdatedForm;
+};
 
 export type RunLoadFailureSource =
   | VersionTwoLoadFailure

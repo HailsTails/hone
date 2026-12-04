@@ -1,4 +1,5 @@
 import type { Anchor } from "../finding/anchor.ts";
+import type { ReportedSpecifics } from "../language-layer/specifics.ts";
 import type { RepoPath } from "../repository/repo-path-types.ts";
 import type { ClauseAddress } from "../rule-set/clause-address-types.ts";
 
@@ -18,7 +19,7 @@ export type Hit = {
   readonly anchor: Anchor;
   readonly snippet: string;
   readonly remedy?: Remedy;
-  readonly importSpecifier?: string;
+  readonly specifics?: ReportedSpecifics;
   readonly check?: string;
 };
 

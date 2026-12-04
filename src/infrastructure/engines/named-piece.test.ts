@@ -31,9 +31,13 @@ describe("readNamedPiece", () => {
       value:
         '{"version":2,"anchor":{"kind":"file"},"settings":{"module":"ambient-randomness.ts"},"checkSettings":{"limit":{"default":3}},"editions":["1","2"]}',
     });
-    expect(
-      readNamedPiece({ ...SUBJECT, path: { join }, fileText: { exists: () => "present", read } }),
-    ).toEqual({
+    const piece = readNamedPiece({
+      ...SUBJECT,
+      path: { join },
+      fileText: { exists: () => "present", read },
+    });
+
+    expect(piece).toEqual({
       outcome: "ok",
       value: {
         anchor: { kind: "file" },
@@ -48,6 +52,7 @@ describe("readNamedPiece", () => {
         pieceRoot: PIECE_ROOT,
         declarationPath: PIECE_PATH,
         examplesPath: EXAMPLES_PATH,
+        implementation: { symptom: "ambient-randomness", check: "direct-call" },
         exampleOwner: { symptom: "ambient-randomness", check: "direct-call" },
         forms: {},
       },
@@ -206,9 +211,13 @@ describe("readNamedPiece", () => {
           value:
             '{"version":2,"anchor":{"kind":"keyword","keyword":"new"},"settings":{"module":"random-call.ts"},"editions":["1","2"]}',
         });
-      expect(
-        readNamedPiece({ ...SUBJECT, path: { join }, fileText: { exists: () => "present", read } }),
-      ).toMatchObject({
+      const piece = readNamedPiece({
+        ...SUBJECT,
+        path: { join },
+        fileText: { exists: () => "present", read },
+      });
+
+      expect(piece).toMatchObject({
         outcome: "ok",
         value: {
           pieceRoot: implementationRoot,
@@ -216,6 +225,7 @@ describe("readNamedPiece", () => {
           settings: { module: "random-call.ts", operation: "ambient" },
           editions: { declared, default: "1", latest },
           declarations: { limit: { default: 3 } },
+          implementation: { symptom: "ambient-randomness", check: "random-call" },
         },
       });
       expect(read).toHaveBeenNthCalledWith(2, { path: implementationPath });
@@ -238,7 +248,9 @@ describe("readNamedPiece", () => {
       value:
         '{"version":2,"implementation":{"symptom":"ambient-randomness","check":"random-call"}}',
     });
-    expect(readNamedPiece({ ...SUBJECT, path: { join }, fileText: { exists, read } })).toEqual({
+    const piece = readNamedPiece({ ...SUBJECT, path: { join }, fileText: { exists, read } });
+
+    expect(piece).toEqual({
       outcome: "failed",
       error: {
         kind: "file-malformed",
@@ -252,9 +264,13 @@ describe("readNamedPiece", () => {
   it("names the requested check when its declaration is absent", () => {
     const join = vi.fn<PathPort["join"]>().mockReturnValue(PIECE_PATH);
     const read = vi.fn<FileTextPort["read"]>();
-    expect(
-      readNamedPiece({ ...SUBJECT, path: { join }, fileText: { exists: () => "absent", read } }),
-    ).toEqual({
+    const piece = readNamedPiece({
+      ...SUBJECT,
+      path: { join },
+      fileText: { exists: () => "absent", read },
+    });
+
+    expect(piece).toEqual({
       outcome: "failed",
       error: {
         kind: "piece-missing",
@@ -265,14 +281,44 @@ describe("readNamedPiece", () => {
     expect(read).not.toHaveBeenCalled();
   });
 
+  it("refuses a pointing declaration that names the package its implementation reuses", () => {
+    const join = vi.fn<PathPort["join"]>().mockReturnValue(PIECE_PATH);
+    const read = vi.fn<FileTextPort["read"]>().mockReturnValue({
+      outcome: "ok",
+      value:
+        '{"version":2,"implementation":{"symptom":"ambient-randomness","check":"random-call"},"settings":{"reuses":"eslint"}}',
+    });
+
+    const piece = readNamedPiece({
+      ...SUBJECT,
+      path: { join },
+      fileText: { exists: () => "present", read },
+    });
+
+    expect(piece).toMatchObject({
+      outcome: "failed",
+      error: {
+        kind: "file-malformed",
+        path: PIECE_PATH,
+        detail: expect.stringContaining(
+          "implementation settings belong to the referenced declaration",
+        ),
+      },
+    });
+  });
+
   it("names the check and path when the declaration is malformed", () => {
     const join = vi.fn<PathPort["join"]>().mockReturnValue(PIECE_PATH);
     const read = vi
       .fn<FileTextPort["read"]>()
       .mockReturnValue({ outcome: "ok", value: '{"version":1}' });
-    expect(
-      readNamedPiece({ ...SUBJECT, path: { join }, fileText: { exists: () => "present", read } }),
-    ).toMatchObject({
+    const piece = readNamedPiece({
+      ...SUBJECT,
+      path: { join },
+      fileText: { exists: () => "present", read },
+    });
+
+    expect(piece).toMatchObject({
       outcome: "failed",
       error: {
         kind: "file-malformed",

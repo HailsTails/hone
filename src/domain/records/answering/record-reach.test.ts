@@ -5,6 +5,7 @@ import type {
   Check,
   Recipe,
   RecordKind,
+  Symptom,
   SymptomAddress,
   SymptomCatalogue,
   AuthorisedLocationKind,
@@ -29,7 +30,7 @@ import {
   type FoundCheck,
   type Holding,
   holdsAt,
-  type PartyReport,
+  mapSiteToLackingSpecifics,
   placesReachedBy,
 } from "./record-reach.ts";
 
@@ -126,13 +127,35 @@ const GIVES_A_VALUE_ITS_TYPE: Case = {
   owes: [],
 };
 
+const OUTSIDE_IMPORT_SYMPTOM: Symptom = {
+  ...OUTSIDE_IMPORT,
+  title: "Outside import past a boundary",
+  seen: "A package imported outside its adapter.",
+  mayIndicate: [],
+  breachUsuallySits: "in the importing file",
+  recipes: [],
+  correctUses: [
+    { situation: "the adapter", kind: AUTHORISED_LOCATION_KIND, binds: ["outside-party"] },
+  ],
+};
+const CLAIMED_TYPE_SYMPTOM: Symptom = {
+  ...CLAIMED_TYPE,
+  title: "Claimed type",
+  seen: "A cast.",
+  mayIndicate: [],
+  breachUsuallySits: "in the declaration",
+  recipes: [],
+  correctUses: [
+    { situation: "the adapter", kind: AUTHORISED_LOCATION_KIND, binds: ["target-type"] },
+  ],
+};
 const CATALOGUE: SymptomCatalogue = {
   principles: [],
   rules: [],
   cases: [GIVES_A_VALUE_ITS_TYPE],
   recipes: [ADAPTER_PER_OUTSIDE_PARTY, STUB_WITH_VIFN],
   recordKinds: [AUTHORISED_LOCATION_KIND, DEBT_KIND],
-  symptoms: [],
+  symptoms: [OUTSIDE_IMPORT_SYMPTOM, CLAIMED_TYPE_SYMPTOM],
   clauses: [],
   checks: [],
   namedBans: [{ outsideDependency: "lodash" }],
@@ -141,10 +164,6 @@ const CATALOGUE: SymptomCatalogue = {
 const ADAPTER = repoPathOf("src/adapters/stripe-webhook.ts");
 
 const OTHER_FILE = repoPathOf("src/orders/charge-order.ts");
-
-const NOT_REPORTED: PartyReport = { reported: "not-reported" };
-
-const reportedAs = (specifier: string): PartyReport => ({ reported: "specifier", specifier });
 
 const WHOLE_SYMPTOM: SymptomReach = { reaches: "whole-symptom" };
 
@@ -212,7 +231,7 @@ const CAST_LOCATION: AuthorisedLocation = {
   reach: { reaches: "one-check", check: CAST_CHECK },
   file: ADAPTER,
   holding: {
-    binding: { binds: "check-and-file" },
+    binding: {},
     held: "carried",
     entry: { reason: "Kept." },
     lacks: ["case", "owes", "whyChain"],
@@ -231,7 +250,7 @@ const CAST_LOCATION_OFF_THE_CATALOGUE: AuthorisedLocation = {
   reach: { reaches: "one-check", check: CAST_CHECK },
   file: ADAPTER,
   holding: {
-    binding: { binds: "check-and-file" },
+    binding: {},
     held: "stated",
     owing: {
       matches: "not-the-catalogue",
@@ -256,10 +275,7 @@ const IMPORT_LOCATION: AuthorisedLocation = {
   reach: { reaches: "one-check", check: IMPORT_CHECK },
   holding: {
     ...CARRIED_HOLDING,
-    binding: {
-      binds: "check-file-and-outside-party",
-      outsideParty: { kind: "package", dependency: "zod" },
-    },
+    binding: { "outside-party": { kind: "package", dependency: "zod" } },
   },
 };
 
@@ -298,7 +314,7 @@ describe("holdsAt, debt and authorised locations", () => {
         check: AT_CAST,
         symptom: CLAIMED_TYPE,
         file: ADAPTER,
-        party: NOT_REPORTED,
+        specifics: {},
         recipes: [],
       };
 
@@ -315,7 +331,7 @@ describe("holdsAt, debt and authorised locations", () => {
         check: UNCHECKED,
         symptom: DOUBLE_WITH_A_BODY,
         file: ADAPTER,
-        party: NOT_REPORTED,
+        specifics: {},
         recipes: [STUB_WITH_VIFN],
       };
 
@@ -337,7 +353,7 @@ describe("holdsAt, debt and authorised locations", () => {
         check: AT_CAST,
         symptom: CLAIMED_TYPE,
         file,
-        party: NOT_REPORTED,
+        specifics: {},
         recipes: [],
       };
 
@@ -353,7 +369,7 @@ describe("holdsAt, debt and authorised locations", () => {
       check: atImport,
       symptom: OUTSIDE_IMPORT,
       file: ADAPTER,
-      party: reportedAs("lodash"),
+      specifics: { "outside-party": "lodash" },
       recipes: [ADAPTER_PER_OUTSIDE_PARTY],
     };
 
@@ -371,7 +387,7 @@ describe("holdsAt, a team's symptom sharing a name with one of Hone's", () => {
       check: UNCHECKED,
       symptom: { ...CLAIMED_TYPE, ruleSet: ACME },
       file: ADAPTER,
-      party: NOT_REPORTED,
+      specifics: {},
       recipes: [],
     };
 
@@ -382,7 +398,7 @@ describe("holdsAt, a team's symptom sharing a name with one of Hone's", () => {
 
   it("holds the team's debt over the team's own symptom", () => {
     const symptom = { ...CLAIMED_TYPE, ruleSet: ACME };
-    const site = { check: UNCHECKED, symptom, file: ADAPTER, party: NOT_REPORTED, recipes: [] };
+    const site = { check: UNCHECKED, symptom, file: ADAPTER, specifics: {}, recipes: [] };
 
     const holding = holdsAt({ record: { ...DEBT, symptom }, site, catalogue: CATALOGUE });
 
@@ -395,7 +411,7 @@ describe("holdsAt, a team's symptom sharing a name with one of Hone's", () => {
       check: atImport,
       symptom: { ...OUTSIDE_IMPORT, ruleSet: ACME },
       file: ADAPTER,
-      party: reportedAs("zod"),
+      specifics: { "outside-party": "zod" },
       recipes: [ADAPTER_PER_OUTSIDE_PARTY],
     };
 
@@ -411,7 +427,7 @@ describe("holdsAt, deviations", () => {
       check: UNCHECKED,
       symptom: DOUBLE_WITH_A_BODY,
       file: ADAPTER,
-      party: NOT_REPORTED,
+      specifics: {},
       recipes: [STUB_WITH_VIFN],
     };
 
@@ -425,7 +441,7 @@ describe("holdsAt, deviations", () => {
       check: UNCHECKED,
       symptom: CLAIMED_TYPE,
       file: ADAPTER,
-      party: NOT_REPORTED,
+      specifics: {},
       recipes: [],
     };
 
@@ -440,7 +456,7 @@ describe("holdsAt, deviations", () => {
       check: UNCHECKED,
       symptom: { ...DOUBLE_WITH_A_BODY, ruleSet: acme },
       file: ADAPTER,
-      party: NOT_REPORTED,
+      specifics: {},
       recipes: [{ ...STUB_WITH_VIFN, ruleSet: acme }],
     };
 
@@ -454,7 +470,7 @@ describe("holdsAt, deviations", () => {
       check: UNCHECKED,
       symptom: DOUBLE_WITH_A_BODY,
       file: OTHER_FILE,
-      party: NOT_REPORTED,
+      specifics: {},
       recipes: [STUB_WITH_VIFN],
     };
 
@@ -469,7 +485,7 @@ describe("holdsAt, deviations", () => {
       check: atImport,
       symptom: OUTSIDE_IMPORT,
       file: ADAPTER,
-      party: reportedAs("uuid"),
+      specifics: { "outside-party": "uuid" },
       recipes: [ADAPTER_PER_OUTSIDE_PARTY],
     };
 
@@ -491,7 +507,7 @@ describe("holdsAt, deviations", () => {
         check: atImport,
         symptom: OUTSIDE_IMPORT,
         file: ADAPTER,
-        party: reportedAs(specifier),
+        specifics: { "outside-party": specifier },
         recipes: [ADAPTER_PER_OUTSIDE_PARTY],
       };
 
@@ -507,7 +523,7 @@ describe("holdsAt, deviations", () => {
       check: atImport,
       symptom: OUTSIDE_IMPORT,
       file: ADAPTER,
-      party: NOT_REPORTED,
+      specifics: {},
       recipes: [ADAPTER_PER_OUTSIDE_PARTY],
     };
 
@@ -531,7 +547,7 @@ describe("holdsAt, deviations", () => {
       } satisfies FoundCheck,
       symptom: LIBRARY_CLASS,
       file: ADAPTER,
-      party: NOT_REPORTED,
+      specifics: {},
       recipes: [ADAPTER_PER_OUTSIDE_PARTY],
     };
 
@@ -557,14 +573,14 @@ describe("holdsAt, an authorised location bound to an outside party", () => {
         ...IMPORT_LOCATION,
         holding: {
           ...CARRIED_HOLDING,
-          binding: { binds: "check-file-and-outside-party", outsideParty: party },
+          binding: { "outside-party": party },
         },
       };
       const site = {
         check: atImport,
         symptom: OUTSIDE_IMPORT,
         file: ADAPTER,
-        party: reportedAs(specifier),
+        specifics: { "outside-party": specifier },
         recipes: [ADAPTER_PER_OUTSIDE_PARTY],
       };
 
@@ -587,14 +603,14 @@ describe("holdsAt, an authorised location bound to an outside party", () => {
         ...IMPORT_LOCATION,
         holding: {
           ...CARRIED_HOLDING,
-          binding: { binds: "check-file-and-outside-party", outsideParty: party },
+          binding: { "outside-party": party },
         },
       };
       const site = {
         check: atImport,
         symptom: OUTSIDE_IMPORT,
         file: ADAPTER,
-        party: reportedAs(specifier),
+        specifics: { "outside-party": specifier },
         recipes: [ADAPTER_PER_OUTSIDE_PARTY],
       };
 
@@ -610,7 +626,7 @@ describe("holdsAt, an authorised location bound to an outside party", () => {
       check: atImport,
       symptom: OUTSIDE_IMPORT,
       file: ADAPTER,
-      party: NOT_REPORTED,
+      specifics: {},
       recipes: [ADAPTER_PER_OUTSIDE_PARTY],
     };
 
@@ -625,7 +641,7 @@ describe("holdsAt, an authorised location bound to an outside party", () => {
       check: atImport,
       symptom: OUTSIDE_IMPORT,
       file: OTHER_FILE,
-      party: reportedAs("zod"),
+      specifics: { "outside-party": "zod" },
       recipes: [ADAPTER_PER_OUTSIDE_PARTY],
     };
 
@@ -649,7 +665,7 @@ describe("holdsAt, an authorised location bound to an outside party", () => {
       } satisfies FoundCheck,
       symptom: OUTSIDE_IMPORT,
       file: ADAPTER,
-      party: reportedAs("zod"),
+      specifics: { "outside-party": "zod" },
       recipes: [ADAPTER_PER_OUTSIDE_PARTY],
     };
 
@@ -671,17 +687,14 @@ describe("holdsAt, an authorised location bound to an outside party", () => {
         ...IMPORT_LOCATION,
         holding: {
           ...CARRIED_HOLDING,
-          binding: {
-            binds: "check-file-and-outside-party",
-            outsideParty: { kind: "package", dependency: recordParty },
-          },
+          binding: { "outside-party": { kind: "package", dependency: recordParty } },
         },
       };
       const site = {
         check: atImport,
         symptom: OUTSIDE_IMPORT,
         file: ADAPTER,
-        party: reportedAs(specifier),
+        specifics: { "outside-party": specifier },
         recipes: [ADAPTER_PER_OUTSIDE_PARTY],
       };
 
@@ -705,7 +718,7 @@ describe("holdsAt, dependency records", () => {
       check: atImport,
       symptom: OUTSIDE_IMPORT,
       file: ADAPTER,
-      party: reportedAs("zod"),
+      specifics: { "outside-party": "zod" },
       recipes: [ADAPTER_PER_OUTSIDE_PARTY],
     };
 
@@ -728,7 +741,7 @@ describe("holdsAt, a record that names one check of its symptom", () => {
         check,
         symptom: CLAIMED_TYPE,
         file: ADAPTER,
-        party: NOT_REPORTED,
+        specifics: {},
         recipes: [],
       };
 
@@ -745,7 +758,7 @@ describe("holdsAt, a record that names one check of its symptom", () => {
         check,
         symptom: CLAIMED_TYPE,
         file: ADAPTER,
-        party: NOT_REPORTED,
+        specifics: {},
         recipes: [],
       };
 
@@ -764,7 +777,7 @@ describe("holdsAt, an authorised location naming a check its symptom does not ha
         check,
         symptom: CLAIMED_TYPE,
         file: ADAPTER,
-        party: NOT_REPORTED,
+        specifics: {},
         recipes: [],
       };
 
@@ -870,5 +883,111 @@ describe("placesReachedBy", () => {
     });
 
     expect(places).toEqual({ outcome: "ok", value: [] });
+  });
+});
+
+describe("holdsAt, an authorised location on a cast check", () => {
+  it.each([
+    {
+      name: "bound to RowShape a cast to RowShape",
+      binding: { "target-type": "RowShape" },
+      reported: { "target-type": "RowShape" },
+      holding: "holds",
+    },
+    {
+      name: "bound to RowShape a cast to OtherShape",
+      binding: { "target-type": "RowShape" },
+      reported: { "target-type": "OtherShape" },
+      holding: "does-not-hold",
+    },
+    {
+      name: "with no target a cast that reports one",
+      binding: {},
+      reported: { "target-type": "RowShape" },
+      holding: "does-not-hold",
+    },
+    {
+      name: "with no target a cast that reports none",
+      binding: {},
+      reported: {},
+      holding: "holds",
+    },
+    {
+      name: "bound to RowShape a cast that reports no target",
+      binding: { "target-type": "RowShape" },
+      reported: {},
+      holding: "does-not-hold",
+    },
+  ] as const)(
+    "answers $name only as its binding states: $holding",
+    ({ binding, reported, holding }) => {
+      const record: AuthorisedLocation = {
+        ...CAST_LOCATION,
+        holding: { ...CARRIED_HOLDING, binding },
+      };
+      const site = {
+        check: AT_CAST,
+        symptom: CLAIMED_TYPE,
+        file: ADAPTER,
+        specifics: reported,
+        recipes: [],
+      };
+
+      const held = holdsAt({ record, site, catalogue: CATALOGUE });
+
+      expect(held).toBe(holding);
+    },
+  );
+});
+
+describe("mapSiteToLackingSpecifics", () => {
+  it("names the target type a cast reports that a location at its check and file does not bind", () => {
+    const site = {
+      check: AT_CAST,
+      symptom: CLAIMED_TYPE,
+      file: ADAPTER,
+      specifics: { "target-type": "RowShape" },
+      recipes: [],
+    };
+
+    const lacking = mapSiteToLackingSpecifics({
+      record: CAST_LOCATION,
+      site,
+      catalogue: CATALOGUE,
+    });
+
+    expect(lacking).toEqual(["target-type"]);
+  });
+
+  it("names nothing for a location in another file", () => {
+    const site = {
+      check: AT_CAST,
+      symptom: CLAIMED_TYPE,
+      file: OTHER_FILE,
+      specifics: { "target-type": "RowShape" },
+      recipes: [],
+    };
+
+    const lacking = mapSiteToLackingSpecifics({
+      record: CAST_LOCATION,
+      site,
+      catalogue: CATALOGUE,
+    });
+
+    expect(lacking).toEqual([]);
+  });
+
+  it("names nothing for a debt, which binds no specific", () => {
+    const site = {
+      check: AT_CAST,
+      symptom: CLAIMED_TYPE,
+      file: ADAPTER,
+      specifics: { "target-type": "RowShape" },
+      recipes: [],
+    };
+
+    const lacking = mapSiteToLackingSpecifics({ record: CAST_DEBT, site, catalogue: CATALOGUE });
+
+    expect(lacking).toEqual([]);
   });
 });

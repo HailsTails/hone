@@ -9,18 +9,19 @@ import {
   defaultEslintToolchainPeers,
   loadEslintToolchain,
 } from "../../eslint/runner/toolchain/eslint-toolchain.ts";
+import { createReusedRuleSourcesPort } from "../../eslint/runner/toolchain/reused-rule-sources.ts";
 import cd7Plugin from "./filename-case.ts";
 
 const PIECE_ROOT = absolutePathSchema.parse(`${import.meta.dirname}/..`);
 
 const loadedPlugin = eslintPluginModuleSchema.parse({ default: cd7Plugin }).default;
 
-const loadedToolchain = await loadEslintToolchain({
-  peers: defaultEslintToolchainPeers({
-    installRoot: `${import.meta.dirname}/../../../../..`,
-    installForm: "source",
-  }),
+const PEERS = defaultEslintToolchainPeers({
+  installRoot: `${import.meta.dirname}/../../../../..`,
+  installForm: "source",
 });
+
+const loadedToolchain = await loadEslintToolchain({ peers: PEERS });
 
 const flagCases: readonly SourceCase[] = [
   {
@@ -117,7 +118,10 @@ describe("filename-case rule through the ESLint runner's lintSourceCases", () =>
     "flags exactly the expected lines of the case $name",
     async (sourceCase) => {
       assert(loadedToolchain.outcome === "ok");
-      const eslint = createEslintPort({ toolchain: loadedToolchain.value });
+      const eslint = createEslintPort({
+        toolchain: loadedToolchain.value,
+        reusedRuleSources: createReusedRuleSourcesPort(PEERS),
+      });
       const findings = await eslint.lintSourceCases({
         cwd: PIECE_ROOT,
         plugin: loadedPlugin,

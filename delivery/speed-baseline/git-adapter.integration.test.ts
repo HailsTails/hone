@@ -98,7 +98,9 @@ describe("readTargetTree, through real git", () => {
     const entries = hostDirectories.list({ path: gitDirectory });
     expect(contents).toMatchObject({ outcome: "ok", value: { status: 0, stdout: "changed" } });
     expect(previous).toMatchObject({ outcome: "ok", value: { status: 0 } });
-    expect(hashIndex()).toEqual(previous);
+    const index = hashIndex();
+
+    expect(index).toEqual(previous);
     expect(snapshot.leftovers).toEqual([]);
     expect(entries.outcome).toBe("ok");
     expect(entries).not.toMatchObject({
@@ -149,13 +151,25 @@ describe("a failed baseline checkout, through real git", () => {
         leftovers: [],
       },
     });
-    const checkout = git.run({ arguments: ["rev-parse", "--show-toplevel"], cwd: place.value });
-    assert(checkout.outcome === "ok");
-    expect(checkout.value.status).toBe(0);
-    const registered = git.run({ arguments: ["worktree", "list", "--porcelain"], cwd: repo });
-    expect(registered).toMatchObject({
-      outcome: "ok",
-      value: { status: 0, stdout: expect.stringContaining(`worktree ${checkout.value.stdout}`) },
+    const commonFromCheckout = git.run({
+      arguments: ["rev-parse", "--path-format=absolute", "--git-common-dir"],
+      cwd: place.value,
+    });
+    const commonFromRepository = git.run({
+      arguments: ["rev-parse", "--path-format=absolute", "--git-common-dir"],
+      cwd: repo,
+    });
+    const prefixInCheckout = git.run({
+      arguments: ["rev-parse", "--show-prefix"],
+      cwd: place.value,
+    });
+    assert(commonFromRepository.outcome === "ok");
+    expect({ common: commonFromCheckout, prefix: prefixInCheckout }).toEqual({
+      common: {
+        outcome: "ok",
+        value: { status: 0, stdout: commonFromRepository.value.stdout, stderr: "" },
+      },
+      prefix: { outcome: "ok", value: { status: 0, stdout: "\n", stderr: "" } },
     });
     expect(report.exitCode).toBe(3);
     expect(report.error).toContain("proof checkout hook failed");

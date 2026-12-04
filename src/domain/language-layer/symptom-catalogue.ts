@@ -70,13 +70,11 @@ export type Indication = {
   readonly points: readonly Pointed[];
 };
 
-export type Binding = "check-and-file" | "check-file-and-outside-party";
-
 export type AuthorisedCorrectUse = {
   readonly situation: string;
   readonly kind: AuthorisedLocationKind;
   readonly at?: string;
-  readonly binding: Binding;
+  readonly binds: readonly Specific[];
 };
 
 export type UnboundCorrectUse = {
@@ -87,7 +85,9 @@ export type UnboundCorrectUse = {
 
 export type CorrectUse = AuthorisedCorrectUse | UnboundCorrectUse;
 
-export type Authorisation = Binding | "no-correct-use";
+export type Authorisation =
+  | { readonly authorised: "binds"; readonly specifics: readonly Specific[] }
+  | { readonly authorised: "no-correct-use" };
 
 export type Symptom = {
   readonly ruleSet: RuleSetIdentity;
@@ -210,24 +210,14 @@ export const symptomReadingOf = (request: {
     : sightReadingOf({ sight: catalogued.sight, remedy: request.finding.remedy });
 };
 
-export const mapSpecificsToBinding = (request: {
-  readonly specifics: readonly Specific[];
-}): Binding =>
-  request.specifics.includes("outside-party") ? "check-file-and-outside-party" : "check-and-file";
-
 export const mapSymptomToAuthorisation = (request: {
   readonly symptom: Pick<Symptom, "correctUses">;
 }): Authorisation => {
-  const [binding] = request.symptom.correctUses.flatMap((use) =>
-    "binding" in use ? [use.binding] : [],
-  );
-  return binding ?? "no-correct-use";
+  const [authorised] = request.symptom.correctUses.flatMap((use) => ("binds" in use ? [use] : []));
+  return authorised === undefined
+    ? { authorised: "no-correct-use" }
+    : { authorised: "binds", specifics: authorised.binds };
 };
-
-export type PartyNaming = "names-the-party" | "names-no-party";
-
-export const mapCheckToPartyNaming = (request: { readonly check: CheckContent }): PartyNaming =>
-  request.check.findingSpecifics.includes("outside-party") ? "names-the-party" : "names-no-party";
 
 export const mapSymptomToAddress = (request: { readonly symptom: Symptom }): SymptomAddress => ({
   ruleSet: request.symptom.ruleSet,

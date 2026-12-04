@@ -4,6 +4,7 @@ import type {
   AnsweredFinding,
   ForfeitureJudgement,
   HeldException,
+  LackingBinding,
   PaidDebt,
   StaleRecord,
   UnjudgedRecord,
@@ -97,7 +98,8 @@ export type RunAssessment =
 
 export type StaleEntry =
   | { readonly kind: "record"; readonly record: StaleRecord }
-  | { readonly kind: "exclude"; readonly exclude: RepoPath };
+  | { readonly kind: "exclude"; readonly exclude: RepoPath }
+  | { readonly kind: "lacking-binding"; readonly lacking: LackingBinding };
 
 export type RunReportSections = {
   readonly excluded: readonly RepoPath[];

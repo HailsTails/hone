@@ -3,16 +3,6 @@
   "records": [
     {
       "answers": "loop-keyword#loop-statement",
-      "file": "src/application/upgrade/record-answers/version-one-proof-report.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "loop-keyword#loop-statement",
-      "file": "src/infrastructure/engines/walker/loop-keyword/loop-statement/loops.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "loop-keyword#loop-statement",
       "file": "src/infrastructure/engines/walker/runner/prepare-walker-pieces.ts",
       "findings": 1
     }

@@ -883,7 +883,7 @@ describe("createBaseStandingDocuments carrying the outside parties the base's ve
         {
           situation: "the adapter for that outside party",
           kind: AUTHORISED_LOCATION,
-          binding: "check-file-and-outside-party",
+          binds: ["outside-party"],
         },
       ],
     };

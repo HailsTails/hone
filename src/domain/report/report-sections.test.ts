@@ -68,7 +68,7 @@ const CLAIMED_TYPE: Symptom = {
         phrase: "an authorised location",
         todaysFormat: "authorised-location",
       },
-      binding: "check-and-file",
+      binds: [],
     },
   ],
 };
@@ -204,7 +204,7 @@ describe("runVerdictOf", () => {
         reach: { reaches: "unknown-check", check: "cast-old" },
         file: repoPathOf("src/a.ts"),
         holding: {
-          binding: { binds: "check-and-file" },
+          binding: {},
           held: "carried",
           entry: {},
           lacks: ["case", "owes", "whyChain"],

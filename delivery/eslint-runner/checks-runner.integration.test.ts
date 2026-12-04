@@ -4,7 +4,6 @@ import type {
   EngineCheck,
   NamedEslintRunRequest,
 } from "../../src/application/ports/engine/engine-run.ts";
-import type { ModuleLoaderPort } from "../../src/application/ports/host/module-loader-port.ts";
 import { repoPathOf } from "../../src/domain/repository/repo-path-of.ts";
 import type { RepoPath } from "../../src/domain/repository/repo-path-types.ts";
 import { TOOL_RULE_SET } from "../../src/domain/rule-set/clause-address.ts";
@@ -15,10 +14,7 @@ import type { EslintConfigLookup } from "../../src/domain/settings/eslint-config
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
 import { createChecksRunner } from "../../src/infrastructure/engines/eslint/runner/checks-runner/checks-runner.ts";
 import { checksProjectionText } from "../../src/infrastructure/engines/eslint/runner/projection/checks-projection.ts";
-import {
-  eslint9PieceModules,
-  eslint9ToolchainModules,
-} from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-9/eslint-9-engine.ts";
+import { eslint9ToolchainModules } from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-9/eslint-9-engine.ts";
 import { createEslintPort } from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-instance.ts";
 import {
   defaultEslintToolchainModules,
@@ -26,6 +22,7 @@ import {
   type EslintToolchainModules,
   loadEslintToolchain,
 } from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.ts";
+import { createReusedRuleSourcesPort } from "../../src/infrastructure/engines/eslint/runner/toolchain/reused-rule-sources.ts";
 import type { NamedChecksRunReport } from "../../src/infrastructure/engines/protocol/checks/checks-runner-types.ts";
 import { createDefaultFileRemovalPort } from "../../src/infrastructure/node/file-system/file-removal-port.ts";
 import { createDefaultFileTextPort } from "../../src/infrastructure/node/file-system/file-text-port.ts";
@@ -37,7 +34,6 @@ type EslintLineRow = {
   readonly line: string;
   readonly eslintVersion: string;
   readonly toolchainModules: EslintToolchainModules;
-  readonly pieceModules: ModuleLoaderPort;
 };
 
 type RootFileRow = {
@@ -114,10 +110,10 @@ const BINDINGS: NamedEslintRunRequest["bindings"] = [
     engine: "eslint",
     checkOptions: { kind: "none" },
     anchor: { kind: "keyword", keyword: "class" },
-    pieceRoot: `${INSTALL_ROOT}/src/infrastructure/engines/eslint/authored-class-or-this/class-keyword`,
+    pieceRoot: `${INSTALL_ROOT}/src/infrastructure/engines/protocol/plugin-rules`,
     settings: {
       pluginNamespace: "hone",
-      pluginModule: "eslint-plugin.ts",
+      pluginModule: "class-authoring.ts",
       rule: "no-class-authoring",
     },
     checkSettings: {},
@@ -182,15 +178,18 @@ describe.each<EslintLineRow>([
     line: "eslint-10",
     eslintVersion: "10.15.0",
     toolchainModules: defaultEslintToolchainModules,
-    pieceModules: createDefaultModuleLoaderPort({}),
   },
   {
     line: "eslint-9",
     eslintVersion: "9.39.5",
     toolchainModules: eslint9ToolchainModules,
-    pieceModules: eslint9PieceModules({ base: createDefaultModuleLoaderPort({}) }),
   },
 ])("the version 2 ESLint runner on real $line", (row) => {
+  const reusedRuleSources = createReusedRuleSourcesPort({
+    location: PEER_LOCATION,
+    modules: row.toolchainModules,
+  });
+
   it("loads the ESLint major its line names from the development install", async () => {
     const toolchain = await loadEslintToolchain({
       peers: { location: PEER_LOCATION, modules: row.toolchainModules },
@@ -410,7 +409,7 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
       peers: { location: PEER_LOCATION, modules: row.toolchainModules },
     });
     assert(toolchain.outcome === "ok", `the ${row.line} toolchain loads`);
-    const eslint = createEslintPort({ toolchain: toolchain.value });
+    const eslint = createEslintPort({ toolchain: toolchain.value, reusedRuleSources });
     expect([
       scratch.removeTree({ path: repo }),
       scratch.makeDirectory({ path: repo }),
@@ -425,7 +424,7 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
     const runner = createChecksRunner({
       fileText,
       fileRemoval,
-      modules: row.pieceModules,
+      modules: createDefaultModuleLoaderPort({}),
       path,
       eslint,
       moduleExtension: ".ts",
@@ -442,7 +441,7 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
       declaredConfigRoots: [],
       declaredConfigLookup: undefined,
       projectionKind: "mjs",
-      testFiles: { suffixes: ["test", "spec"], folders: [] },
+      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
     });
 
     expect(outcome).toEqual({ outcome: "ok", value: report });
@@ -454,7 +453,7 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
       peers: { location: PEER_LOCATION, modules: row.toolchainModules },
     });
     assert(toolchain.outcome === "ok", `the ${row.line} toolchain loads`);
-    const eslint = createEslintPort({ toolchain: toolchain.value });
+    const eslint = createEslintPort({ toolchain: toolchain.value, reusedRuleSources });
     const written = [
       scratch.removeTree({ path: repo }),
       scratch.makeDirectory({ path: repo }),
@@ -471,6 +470,7 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
         text: checksProjectionText({
           kind: "ts",
           pluginImport: "./plugin.mjs",
+          namespacePluginImport: "./namespace-plugin.mjs",
           checks: [
             {
               ruleSet: TOOL_RULE_SET,
@@ -503,7 +503,7 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
       peers: { location: PEER_LOCATION, modules: row.toolchainModules },
     });
     assert(toolchain.outcome === "ok", `the ${row.line} toolchain loads`);
-    const eslint = createEslintPort({ toolchain: toolchain.value });
+    const eslint = createEslintPort({ toolchain: toolchain.value, reusedRuleSources });
     const written = [
       scratch.removeTree({ path: repo }),
       scratch.makeDirectory({ path: `${repo}/dist` }),
@@ -518,7 +518,7 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
     const runner = createChecksRunner({
       fileText,
       fileRemoval,
-      modules: row.pieceModules,
+      modules: createDefaultModuleLoaderPort({}),
       path,
       eslint,
       moduleExtension: ".ts",
@@ -535,7 +535,7 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
       declaredConfigRoots: [],
       declaredConfigLookup: undefined,
       projectionKind: "mjs",
-      testFiles: { suffixes: ["test", "spec"], folders: [] },
+      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
     });
 
     expect({ written, outcome }).toEqual({
@@ -653,7 +653,7 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
       peers: { location: PEER_LOCATION, modules: row.toolchainModules },
     });
     assert(toolchain.outcome === "ok", `the ${row.line} toolchain loads`);
-    const eslint = createEslintPort({ toolchain: toolchain.value });
+    const eslint = createEslintPort({ toolchain: toolchain.value, reusedRuleSources });
     const declarationText = eslint.boundary.declarationText;
     expect([
       scratch.removeTree({ path: repo }),
@@ -669,7 +669,7 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
     const runner = createChecksRunner({
       fileText,
       fileRemoval,
-      modules: row.pieceModules,
+      modules: createDefaultModuleLoaderPort({}),
       path,
       eslint,
       moduleExtension: ".ts",
@@ -686,7 +686,7 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
       declaredConfigRoots: [],
       declaredConfigLookup: subfolder.lookup,
       projectionKind: "mjs",
-      testFiles: { suffixes: ["test", "spec"], folders: [] },
+      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
     });
 
     expect(outcome).toEqual({ outcome: "ok", value: subfolder.report });

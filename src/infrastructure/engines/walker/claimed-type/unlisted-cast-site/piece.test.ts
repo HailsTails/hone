@@ -71,7 +71,7 @@ const castFreeRun = (parse: TypeScriptParsePort) =>
     answered: [],
     declaredConfigRoots: [],
     declaredConfigLookup: undefined,
-    testFiles: { suffixes: ["test", "spec"], folders: [] },
+    testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
   });
 
 const expectationOn = (request: { readonly line: number; readonly text: string }) => ({

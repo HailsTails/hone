@@ -205,7 +205,7 @@ const DATE_USED_DIRECTLY: Symptom = {
       situation: "correct use",
       kind: AUTHORISED_LOCATION_KIND,
       at: "on the clock adapter",
-      binding: "check-and-file",
+      binds: [],
     },
   ],
 };
@@ -248,7 +248,7 @@ const CLAIMED_TYPE: Symptom = {
     {
       situation: "a schema proves the type",
       kind: AUTHORISED_LOCATION_KIND,
-      binding: "check-and-file",
+      binds: [],
     },
   ],
 };
@@ -822,7 +822,7 @@ verdict: fail
   it("prints the upgrade-needed line naming the upgrade command for this repository", async () => {
     const upgrade: RunLoadFailure = {
       context: "shared",
-      failure: { kind: "upgrade-needed", path: "disciplines.json" },
+      failure: { kind: "upgrade-needed", path: "disciplines.json", outdated: "version-one-file" },
     };
     const stages = stagesGiving({
       records: vi

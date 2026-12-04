@@ -39,6 +39,15 @@
           "form": "a-switch"
         }
       ]
+    },
+    {
+      "anchor": "building-an-expected-value-from-a-template",
+      "answers": [
+        {
+          "check": "computed-value-in-a-test#test-body",
+          "form": "building-an-expected-value-from-a-template"
+        }
+      ]
     }
   ]
 }
@@ -69,7 +78,9 @@ it.each<Row>([
   { score: 60, expected: "pass" },
   { score: 40, expected: "fail" },
 ])("grades $score as $expected", ({ score, expected }) => {
-  expect(gradeFor(score)).toBe(expected);
+  const grade = gradeFor(score);
+
+  expect(grade).toBe(expected);
 });
 ```
 
@@ -89,7 +100,9 @@ it.each<Row>([
   { quantity: 10, expected: 5 },
   { quantity: 9, expected: 0 },
 ])("gives $expected off an order of $quantity", ({ quantity, expected }) => {
-  expect(discountFor({ quantity })).toBe(expected);
+  const discount = discountFor({ quantity });
+
+  expect(discount).toBe(expected);
 });
 ```
 
@@ -112,6 +125,30 @@ it.each<Row>([
   { count: 1, expected: "1 item" },
   { count: 2, expected: "2 items" },
 ])("labels a basket of $count", ({ count, expected }) => {
-  expect(labelFor({ count })).toBe(expected);
+  const label = labelFor({ count });
+
+  expect(label).toBe(expected);
+});
+```
+
+### Building an expected value from a template
+```ts
+declare const greetingFor: (name: string) => string;
+const name = "Ada";
+const greeting = greetingFor(name);
+expect(greeting).toBe(`Hello, ${name}`);
+```
+
+Write one typed row per case, with the expected text written out:
+
+```ts
+declare const greetingFor: (name: string) => string;
+type Row = { readonly name: string; readonly expected: string };
+it.each<Row>([
+  { name: "Ada", expected: "Hello, Ada" },
+  { name: "Grace", expected: "Hello, Grace" },
+])("greets $name", ({ name, expected }) => {
+  const greeting = greetingFor(name);
+  expect(greeting).toBe(expected);
 });
 ```

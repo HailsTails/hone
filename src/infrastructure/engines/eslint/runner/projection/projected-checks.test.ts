@@ -141,12 +141,12 @@ const PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/repo" 
 
 describe("projectedNamedChecksOf", () => {
   it("projects each ESLint binding's check under its rule id, with the piece's options, and no binding of another engine", () => {
-    expect(
-      projectedNamedChecksOf({
-        checks: PLUGIN_CHECKS,
-        bindings: [SKIPPED_TESTS_BINDING, WALKER_BINDING, PARAMETER_COUNT_BINDING],
-      }),
-    ).toEqual({
+    const projectedNamedChecks = projectedNamedChecksOf({
+      checks: PLUGIN_CHECKS,
+      bindings: [SKIPPED_TESTS_BINDING, WALKER_BINDING, PARAMETER_COUNT_BINDING],
+    });
+
+    expect(projectedNamedChecks).toEqual({
       outcome: "ok",
       value: [
         {
@@ -178,7 +178,12 @@ describe("projectedNamedChecksOf", () => {
         rule: "skipped-tests",
       },
     };
-    expect(projectedNamedChecksOf({ checks: PLUGIN_CHECKS, bindings: [binding] })).toEqual({
+    const projectedNamedChecks = projectedNamedChecksOf({
+      checks: PLUGIN_CHECKS,
+      bindings: [binding],
+    });
+
+    expect(projectedNamedChecks).toEqual({
       outcome: "ok",
       value: [
         {
@@ -193,72 +198,72 @@ describe("projectedNamedChecksOf", () => {
   });
 
   it("refuses an ESLint binding whose settings are not an ESLint piece's, naming its piece", () => {
-    expect(
-      projectedNamedChecksOf({
-        checks: PLUGIN_CHECKS,
-        bindings: [{ ...SKIPPED_TESTS_BINDING, settings: { module: "skipped-tests.ts" } }],
-      }),
-    ).toMatchObject({
+    const projectedNamedChecks = projectedNamedChecksOf({
+      checks: PLUGIN_CHECKS,
+      bindings: [{ ...SKIPPED_TESTS_BINDING, settings: { module: "skipped-tests.ts" } }],
+    });
+
+    expect(projectedNamedChecks).toMatchObject({
       outcome: "failed",
       error: { kind: "piece-invalid", pieceRoot: SKIPPED_TESTS_BINDING.pieceRoot },
     });
   });
 
   it("refuses an ESLint binding for a check only Walker runs", () => {
-    expect(
-      projectedNamedChecksOf({
-        checks: PLUGIN_CHECKS,
-        bindings: [
-          {
-            ...WALKER_BINDING,
-            ruleSet: TOOL_RULE_SET,
-            engine: ESLINT,
-            checkOptions: { kind: "none" },
-            settings: SKIPPED_TESTS_BINDING.settings,
-          },
-        ],
-      }),
-    ).toEqual({
+    const projectedNamedChecks = projectedNamedChecksOf({
+      checks: PLUGIN_CHECKS,
+      bindings: [
+        {
+          ...WALKER_BINDING,
+          ruleSet: TOOL_RULE_SET,
+          engine: ESLINT,
+          checkOptions: { kind: "none" },
+          settings: SKIPPED_TESTS_BINDING.settings,
+        },
+      ],
+    });
+
+    expect(projectedNamedChecks).toEqual({
       outcome: "failed",
       error: { kind: "check-unknown", address: WALKER_BINDING.address },
     });
   });
 
   it("refuses a team’s attempt to occupy Hone’s reserved plugin namespace", () => {
-    expect(
-      projectedNamedChecksOf({
-        checks: [TEAM_SKIPPED_TESTS_CHECK],
-        bindings: [
-          {
-            ...SKIPPED_TESTS_BINDING,
-            ruleSet: TEAM,
-            checkOptions: { kind: "piece" },
-            settings: { pluginNamespace: "hone", pluginModule: "plugin.ts", rule: "no-skips" },
-          },
-        ],
-      }),
-    ).toMatchObject({
+    const projectedNamedChecks = projectedNamedChecksOf({
+      checks: [TEAM_SKIPPED_TESTS_CHECK],
+      bindings: [
+        {
+          ...SKIPPED_TESTS_BINDING,
+          ruleSet: TEAM,
+          checkOptions: { kind: "piece" },
+          settings: { pluginNamespace: "hone", pluginModule: "plugin.ts", rule: "no-skips" },
+        },
+      ],
+    });
+
+    expect(projectedNamedChecks).toMatchObject({
       outcome: "failed",
       error: { kind: "piece-invalid", pieceRoot: SKIPPED_TESTS_BINDING.pieceRoot },
     });
   });
 
   it("projects a team's check and Hone's check that share an address, each from its own rule set", () => {
-    expect(
-      projectedNamedChecksOf({
-        checks: [SKIPPED_TESTS_CHECK, TEAM_SKIPPED_TESTS_CHECK],
-        bindings: [
-          SKIPPED_TESTS_BINDING,
-          {
-            ...SKIPPED_TESTS_BINDING,
-            ruleSet: TEAM,
-            checkOptions: { kind: "piece" },
-            pieceRoot: "/repo/team",
-            settings: { pluginNamespace: "team", pluginModule: "plugin.ts", rule: "no-skips" },
-          },
-        ],
-      }),
-    ).toMatchObject({
+    const projectedNamedChecks = projectedNamedChecksOf({
+      checks: [SKIPPED_TESTS_CHECK, TEAM_SKIPPED_TESTS_CHECK],
+      bindings: [
+        SKIPPED_TESTS_BINDING,
+        {
+          ...SKIPPED_TESTS_BINDING,
+          ruleSet: TEAM,
+          checkOptions: { kind: "piece" },
+          pieceRoot: "/repo/team",
+          settings: { pluginNamespace: "team", pluginModule: "plugin.ts", rule: "no-skips" },
+        },
+      ],
+    });
+
+    expect(projectedNamedChecks).toMatchObject({
       outcome: "ok",
       value: [
         { ruleSet: TOOL_RULE_SET, ruleId: "hone/test-switched-off#skipped-tests" },
@@ -268,48 +273,48 @@ describe("projectedNamedChecksOf", () => {
   });
 
   it("refuses a team binding at an address only Hone's catalogue holds", () => {
-    expect(
-      projectedNamedChecksOf({
-        checks: [SKIPPED_TESTS_CHECK],
-        bindings: [
-          {
-            ...SKIPPED_TESTS_BINDING,
-            ruleSet: TEAM,
-            checkOptions: { kind: "piece" },
-            settings: { pluginNamespace: "team", pluginModule: "plugin.ts", rule: "no-skips" },
-          },
-        ],
-      }),
-    ).toEqual({
+    const projectedNamedChecks = projectedNamedChecksOf({
+      checks: [SKIPPED_TESTS_CHECK],
+      bindings: [
+        {
+          ...SKIPPED_TESTS_BINDING,
+          ruleSet: TEAM,
+          checkOptions: { kind: "piece" },
+          settings: { pluginNamespace: "team", pluginModule: "plugin.ts", rule: "no-skips" },
+        },
+      ],
+    });
+
+    expect(projectedNamedChecks).toEqual({
       outcome: "failed",
       error: { kind: "check-unknown", address: "test-switched-off#skipped-tests" },
     });
   });
 
   it("keeps a team's ESLint namespace and plugin module when projecting its named check", () => {
-    expect(
-      projectedNamedChecksOf({
-        checks: [TEAM_SKIPPED_TESTS_CHECK],
-        bindings: [
-          {
-            address: "test-switched-off#skipped-tests",
-            engine: "eslint",
-            ruleSet: { name: ruleSetNameOf("team") },
-            checkOptions: { kind: "piece" },
-            anchor: { kind: "file" },
-            pieceRoot: "/repo/team",
-            settings: {
-              pluginNamespace: "team",
-              pluginModule: "plugin.ts",
-              rule: "no-skips",
-              options: [{ allowed: ["warn"] }],
-            },
-            checkSettings: {},
-            edition: editionOf("1"),
+    const projectedNamedChecks = projectedNamedChecksOf({
+      checks: [TEAM_SKIPPED_TESTS_CHECK],
+      bindings: [
+        {
+          address: "test-switched-off#skipped-tests",
+          engine: "eslint",
+          ruleSet: { name: ruleSetNameOf("team") },
+          checkOptions: { kind: "piece" },
+          anchor: { kind: "file" },
+          pieceRoot: "/repo/team",
+          settings: {
+            pluginNamespace: "team",
+            pluginModule: "plugin.ts",
+            rule: "no-skips",
+            options: [{ allowed: ["warn"] }],
           },
-        ],
-      }),
-    ).toEqual({
+          checkSettings: {},
+          edition: editionOf("1"),
+        },
+      ],
+    });
+
+    expect(projectedNamedChecks).toEqual({
       outcome: "ok",
       value: [
         {
@@ -329,41 +334,78 @@ describe("projectedNamedChecksOf", () => {
     });
   });
 
+  it("projects a team's check whose piece reuses an outside rule as a reused source, with no plugin module", () => {
+    const projected = projectedNamedChecksOf({
+      checks: [TEAM_SKIPPED_TESTS_CHECK],
+      bindings: [
+        {
+          address: "test-switched-off#skipped-tests",
+          engine: "eslint",
+          ruleSet: { name: ruleSetNameOf("team") },
+          checkOptions: { kind: "piece" },
+          anchor: { kind: "file" },
+          pieceRoot: "/repo/team",
+          settings: {
+            pluginNamespace: "team",
+            reuses: "eslint",
+            rule: "no-param-reassign",
+          },
+          checkSettings: {},
+          edition: editionOf("1"),
+        },
+      ],
+    });
+
+    expect(projected).toEqual({
+      outcome: "ok",
+      value: [
+        {
+          ruleSet: { name: ruleSetNameOf("team") },
+          symptom: "test-switched-off",
+          check: "skipped-tests",
+          ruleId: "team/no-param-reassign",
+          options: [],
+          plugin: { namespace: "team", rule: "no-param-reassign", reuses: "eslint" },
+        },
+      ],
+    });
+  });
+
   it("projects a selected check that has no version one clause", () => {
-    expect(
-      projectedNamedChecksOf({
-        checks: [
-          {
-            name: "debug-call",
-            symptom: { name: "leftover-debugging", ruleSet: TOOL_RULE_SET },
-            engines: [ESLINT_ENGINE],
+    const projectedNamedChecks = projectedNamedChecksOf({
+      checks: [
+        {
+          name: "debug-call",
+          symptom: { name: "leftover-debugging", ruleSet: TOOL_RULE_SET },
+          engines: [ESLINT_ENGINE],
+        },
+        {
+          name: "debug-statement",
+          symptom: { name: "leftover-debugging", ruleSet: TOOL_RULE_SET },
+          engines: [ESLINT_ENGINE],
+        },
+      ],
+      bindings: [
+        {
+          address: "leftover-debugging#debug-call",
+          ruleSet: TOOL_RULE_SET,
+          engine: "eslint",
+          checkOptions: { kind: "none" },
+          anchor: { kind: "file" },
+          pieceRoot: "/install/pieces/leftover-debugging",
+          settings: {
+            pluginNamespace: "original",
+            pluginModule: "plugin.ts",
+            rule: "debug-call",
+            options: [{ allowed: ["warn"] }],
           },
-          {
-            name: "debug-statement",
-            symptom: { name: "leftover-debugging", ruleSet: TOOL_RULE_SET },
-            engines: [ESLINT_ENGINE],
-          },
-        ],
-        bindings: [
-          {
-            address: "leftover-debugging#debug-call",
-            ruleSet: TOOL_RULE_SET,
-            engine: "eslint",
-            checkOptions: { kind: "none" },
-            anchor: { kind: "file" },
-            pieceRoot: "/install/pieces/leftover-debugging",
-            settings: {
-              pluginNamespace: "original",
-              pluginModule: "plugin.ts",
-              rule: "debug-call",
-              options: [{ allowed: ["warn"] }],
-            },
-            checkSettings: {},
-            edition: editionOf("1"),
-          },
-        ],
-      }),
-    ).toEqual({
+          checkSettings: {},
+          edition: editionOf("1"),
+        },
+      ],
+    });
+
+    expect(projectedNamedChecks).toEqual({
       outcome: "ok",
       value: [
         {
@@ -380,28 +422,34 @@ describe("projectedNamedChecksOf", () => {
 
 describe("checksPluginImportOf", () => {
   it("imports the package's plugin export by name from a package install", () => {
-    expect(
-      checksPluginImportOf({
-        path: PATH,
-        importingDirectory: absoluteRootOf("/repo"),
-        installRoot: absoluteRootOf("/repo/node_modules/@hailstails/hone"),
-        install: {
-          form: "package",
-          root: "/repo/node_modules/@hailstails/hone",
-          name: "@hailstails/hone",
-        },
-      }),
-    ).toEqual({ placement: "importable", specifier: "@hailstails/hone/eslint-plugin" });
+    const checksPluginImport = checksPluginImportOf({
+      path: PATH,
+      importingDirectory: absoluteRootOf("/repo"),
+      installRoot: absoluteRootOf("/repo/node_modules/@hailstails/hone"),
+      install: {
+        form: "package",
+        root: "/repo/node_modules/@hailstails/hone",
+        name: "@hailstails/hone",
+      },
+    });
+
+    expect(checksPluginImport).toEqual({
+      placement: "importable",
+      specifier: "@hailstails/hone/eslint-plugin",
+    });
   });
 
   it("imports the plugin's source by a relative path from a source install", () => {
-    expect(
-      checksPluginImportOf({
-        path: PATH,
-        importingDirectory: absoluteRootOf("/repo/packages/web"),
-        installRoot: absoluteRootOf("/repo"),
-        install: { form: "source" },
-      }),
-    ).toEqual({ placement: "importable", specifier: "../../src/eslint-plugin.ts" });
+    const checksPluginImport = checksPluginImportOf({
+      path: PATH,
+      importingDirectory: absoluteRootOf("/repo/packages/web"),
+      installRoot: absoluteRootOf("/repo"),
+      install: { form: "source" },
+    });
+
+    expect(checksPluginImport).toEqual({
+      placement: "importable",
+      specifier: "../../src/eslint-plugin.ts",
+    });
   });
 });
