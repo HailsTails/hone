@@ -3,7 +3,10 @@ import { z } from "zod";
 import { failureDetailOf } from "../../../../../domain/failure-detail.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
-import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
+import {
+  createToolFailure,
+  type RunnerFailure,
+} from "../../../../../domain/runner/runner-failure.ts";
 import type { ReadonlyJsonValue } from "../../../../../domain/settings/json-values/json-value.ts";
 import { createDefaultFileTextPort } from "../../../../node/file-system/file-system-port.ts";
 import { withTemporaryDirectory } from "../../../../node/file-system/temporary-directory-port.ts";
@@ -49,6 +52,7 @@ const configSchema = z.object({
 });
 
 type EffectiveConfig = z.output<typeof configSchema>;
+
 const path = createDefaultPathPort({});
 const text = createDefaultFileTextPort({});
 
@@ -178,7 +182,7 @@ const listFiles = (request: {
   readonly folder: AbsolutePath;
   readonly prefix: readonly string[];
   readonly files: readonly string[];
-}): readonly string[] => {
+}): Result<readonly string[], RunnerFailure> => {
   const { files } = request;
   const listing = runOxlintCommand({ ...request, arguments: [...request.prefix, ...files] });
   const listed = listing
@@ -186,8 +190,9 @@ const listFiles = (request: {
     .filter(Boolean)
     .map((file) => file.replaceAll("\\", "/"));
   const requested = new Set(files);
-  if (listed.some((file) => !requested.has(file))) throw new Error(listing.trim());
-  return listed;
+  return listed.some((file) => !requested.has(file))
+    ? createToolFailure({ detail: listing.trim() })
+    : { outcome: "ok", value: listed };
 };
 
 const createBatchPrefixes = (
@@ -208,12 +213,17 @@ const createBatchPrefixes = (
   };
 };
 
-const runBatch = (request: BatchRequest, prefixes: BatchPrefixes): BatchObservation => {
+const runBatch = (
+  request: BatchRequest,
+  prefixes: BatchPrefixes,
+): Result<BatchObservation, RunnerFailure> => {
   const files = request.sources.map(({ fileName }) => fileName);
   const { measurement } = request;
   const disables = readBatchDisables(request);
-  const linted = listFiles({ ...request, prefix: prefixes.listing, files });
-  if (linted.length === 0) return { linted, sites: [], disables };
+  const listed = listFiles({ ...request, prefix: prefixes.listing, files });
+  if (listed.outcome === "failed") return listed;
+  const linted = listed.value;
+  if (linted.length === 0) return { outcome: "ok", value: { linted, sites: [], disables } };
   const output = readOxlintDiagnostics({
     purpose: measurement.kind === "raw" ? "raw-measurement" : "lint",
     text: runOxlintCommand({
@@ -222,14 +232,19 @@ const runBatch = (request: BatchRequest, prefixes: BatchPrefixes): BatchObservat
     }),
   });
   if (output.number_of_files !== linted.length)
-    throw new Error("Oxlint did not lint the files listed by its configuration");
+    return createToolFailure({
+      detail: "Oxlint did not lint the files listed by its configuration",
+    });
   if (measurement.kind === "raw" && output.number_of_rules !== request.rules.length)
-    throw new Error("Oxlint did not measure the selected Hone rules");
+    return createToolFailure({ detail: "Oxlint did not measure the selected Hone rules" });
   const codes = new Set(request.rules.map((rule) => rule.replace("/", "(") + ")"));
   const diagnostics = output.diagnostics.filter(
     ({ code }) => code === undefined || codes.has(code),
   );
-  return { linted, disables, sites: mapDiagnosticsToSites({ ...request, files, diagnostics }) };
+  return {
+    outcome: "ok",
+    value: { linted, disables, sites: mapDiagnosticsToSites({ ...request, files, diagnostics }) },
+  };
 };
 
 type BatchBudget = {
@@ -279,7 +294,12 @@ const createOxlintBatches = <Source extends { readonly fileName: string }>(reque
   return batches;
 };
 
-const runBatches = (request: BatchRequest): BatchObservation => {
+const NOTHING_OBSERVED: Result<BatchObservation, RunnerFailure> = {
+  outcome: "ok",
+  value: { linted: [], sites: [], disables: [] },
+};
+
+const runBatches = (request: BatchRequest): Result<BatchObservation, RunnerFailure> => {
   const prefixes = createBatchPrefixes(request);
   const budget = createBatchBudget({
     cli: request.cli,
@@ -293,18 +313,25 @@ const runBatches = (request: BatchRequest): BatchObservation => {
     ],
   });
   const batches = createOxlintBatches({ sources: request.sources, budget });
-  const observed = batches.map(({ offset, sources }) => {
-    const observedBatch = runBatch({ ...request, sources }, prefixes);
-    return {
-      ...observedBatch,
-      sites: observedBatch.sites.map((site) => ({ ...site, index: site.index + offset })),
-    };
-  });
-  return {
-    linted: observed.flatMap(({ linted }) => linted),
-    sites: observed.flatMap(({ sites }) => sites),
-    disables: observed.flatMap(({ disables }) => disables),
-  };
+  return batches.reduce<Result<BatchObservation, RunnerFailure>>(
+    (previous, { offset, sources }) => {
+      if (previous.outcome === "failed") return previous;
+      const observedBatch = runBatch({ ...request, sources }, prefixes);
+      if (observedBatch.outcome === "failed") return observedBatch;
+      return {
+        outcome: "ok",
+        value: {
+          linted: [...previous.value.linted, ...observedBatch.value.linted],
+          sites: [
+            ...previous.value.sites,
+            ...observedBatch.value.sites.map((site) => ({ ...site, index: site.index + offset })),
+          ],
+          disables: [...previous.value.disables, ...observedBatch.value.disables],
+        },
+      };
+    },
+    NOTHING_OBSERVED,
+  );
 };
 
 export const readOxlintIgnorePattern = (request: {
@@ -324,19 +351,28 @@ export const readOxlintIgnorePattern = (request: {
     sources: request.files.map((fileName) => ({ fileName })),
     budget,
   });
+  const keeps: Result<"omits-files" | "keeps-files", RunnerFailure> = {
+    outcome: "ok",
+    value: "keeps-files",
+  };
   try {
-    const omits = batches.some(({ sources }) => {
-      const files = sources.map(({ fileName }) => fileName);
-      const normal = listFiles({ ...request, prefix: ordinary, files });
-      const retained = new Set(listFiles({ ...request, prefix: withPattern, files }));
-      return normal.some((file) => !retained.has(file));
-    });
-    return { outcome: "ok", value: omits ? "omits-files" : "keeps-files" };
+    return batches.reduce<Result<"omits-files" | "keeps-files", RunnerFailure>>(
+      (previous, { sources }) => {
+        if (previous.outcome === "failed" || previous.value === "omits-files") return previous;
+        const files = sources.map(({ fileName }) => fileName);
+        const normal = listFiles({ ...request, prefix: ordinary, files });
+        if (normal.outcome === "failed") return normal;
+        const retained = listFiles({ ...request, prefix: withPattern, files });
+        if (retained.outcome === "failed") return retained;
+        const kept = new Set(retained.value);
+        return normal.value.some((file) => !kept.has(file))
+          ? { outcome: "ok", value: "omits-files" }
+          : previous;
+      },
+      keeps,
+    );
   } catch (thrown) {
-    return {
-      outcome: "failed",
-      error: { kind: "tool-failed", detail: failureDetailOf({ thrown }) },
-    };
+    return createToolFailure({ detail: failureDetailOf({ thrown }) });
   }
 };
 
@@ -364,24 +400,26 @@ export const runConfiguredOxlint = (
         ? runBatches({ ...batch, measurement: { kind: "adopted" } })
         : withTemporaryDirectory({
             outside: request.repoRoot,
-            use: (folder) => {
+            use: (folder): Result<BatchObservation, RunnerFailure> => {
               const measurementConfig = path.join({ segments: [folder, ".oxlintrc.json"] });
               const written = text.write({
                 path: measurementConfig,
                 text: JSON.stringify(createMeasurementConfiguration(request.rules)),
               });
-              if (written.outcome === "failed") throw new Error(written.error.detail);
+              if (written.outcome === "failed")
+                return createToolFailure({ detail: written.error.detail });
               return runBatches({
                 ...batch,
                 measurement: { kind: "raw", config: measurementConfig },
               });
             },
           });
-    return { outcome: "ok", value: { state: "included", ...observed } };
+    if (observed.outcome === "failed")
+      return observed.error.kind === "temporary-directory-failed"
+        ? createToolFailure({ detail: observed.error.detail })
+        : { outcome: "failed", error: observed.error };
+    return { outcome: "ok", value: { state: "included", ...observed.value } };
   } catch (thrown) {
-    return {
-      outcome: "failed",
-      error: { kind: "tool-failed", detail: failureDetailOf({ thrown }) },
-    };
+    return createToolFailure({ detail: failureDetailOf({ thrown }) });
   }
 };

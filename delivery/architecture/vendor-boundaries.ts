@@ -42,7 +42,8 @@ const ESLINT_INSTANCE =
 const INLINE_CONFIG_PARSER =
   /^src\/infrastructure\/engines\/eslint\/runner\/native-exceptions\/inline-config-parser\.ts$/;
 
-const NATIVE_RULES = /^src\/infrastructure\/engines\/eslint\/runner\/pieces\/native-rules\.ts$/;
+const REUSED_RULES =
+  /^src\/infrastructure\/engines\/eslint\/runner\/toolchain\/reused-(?:eslint|typescript-eslint)-rules\.ts$/;
 
 const OXLINT_NAMING_PLUGIN =
   /^src\/infrastructure\/engines\/oxlint\/name-off-its-casing\/naming-convention\/naming-plugin\.ts$/;
@@ -59,7 +60,7 @@ export const VENDOR_BOUNDARIES: readonly ImportBoundary[] = [
     holds: [/^src\//],
     leavesOut: [
       TEST_FILE,
-      /^src\/(?:walker|eslint-plugin|rule-set|testing)\.ts$/,
+      /^src\/(?:walker|eslint-plugin|reused-eslint-rules|reused-typescript-eslint-rules|rule-set|testing)\.ts$/,
       MECHANISM,
       /^src\/infrastructure\/content-files\/rule-sets\/(?:probe|team)-rule-set\//,
     ],
@@ -67,7 +68,7 @@ export const VENDOR_BOUNDARIES: readonly ImportBoundary[] = [
       {
         kind: "relative-reach",
         reach:
-          /^src\/(?!(?:eslint-plugin|rule-set|testing|walker)\.ts$|infrastructure\/engines\/(?:walker|eslint\/[^/]+)\/)/,
+          /^src\/(?!(?:eslint-plugin|reused-eslint-rules|reused-typescript-eslint-rules|rule-set|testing|walker)\.ts$|infrastructure\/engines\/(?:walker|eslint\/[^/]+)\/)/,
       },
       PACKAGE_OR_COMPUTED_IMPORT,
     ],
@@ -118,7 +119,7 @@ export const VENDOR_BOUNDARIES: readonly ImportBoundary[] = [
       ESLINT_INSTANCE,
       ESLINT_TOOLCHAIN,
       INLINE_CONFIG_PARSER,
-      NATIVE_RULES,
+      REUSED_RULES,
     ],
     allowed: [RELATIVE_IMPORT, ZOD_IMPORT],
   },
@@ -182,6 +183,7 @@ export const VENDOR_BOUNDARIES: readonly ImportBoundary[] = [
         specifier: /^`\.\/\$\{folder\}\/eslint-\$\{major\}-boundary\.ts`$/,
         forms: ["dynamic"],
       },
+      { kind: "specifier", specifier: /^\.\/reused-eslint-rules\.ts$/, forms: ["dynamic"] },
       {
         kind: "specifier",
         specifier: /^@typescript-eslint\/eslint-plugin$/,
@@ -219,10 +221,11 @@ export const VENDOR_BOUNDARIES: readonly ImportBoundary[] = [
     ],
   },
   {
-    name: "native rules",
-    holds: [NATIVE_RULES],
+    name: "reused rules",
+    holds: [REUSED_RULES],
     leavesOut: [],
     allowed: [
+      RELATIVE_IMPORT,
       {
         kind: "specifier",
         specifier: /^(?:eslint\/use-at-your-own-risk|@typescript-eslint\/eslint-plugin)$/,

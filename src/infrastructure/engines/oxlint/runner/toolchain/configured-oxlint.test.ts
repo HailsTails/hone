@@ -46,6 +46,33 @@ describe("runConfiguredOxlint", () => {
     });
     expect(run).toHaveBeenCalledTimes(6);
   });
+
+  it("fails as the tool when its listing names a file it was not given", () => {
+    const folder = absolutePathSchema.parse(import.meta.dirname);
+    const effective =
+      '{"overrides":[{"files":["**/*.ts"],"rules":{"typescript/no-explicit-any":"error"}}]}';
+    vi.spyOn(command, "readOxlintLaunchPlatform").mockReturnValue("linux");
+    vi.spyOn(command, "runOxlintCommand")
+      .mockReturnValueOnce(effective)
+      .mockReturnValueOnce(effective)
+      .mockReturnValueOnce("other.ts\n");
+
+    const observed = runConfiguredOxlint({
+      folder,
+      repoRoot: folder,
+      cli: "oxlint",
+      config: "adopted.json",
+      projection: "projected.json",
+      disableConfiguration: "disable-inspection.json",
+      rules: [{ kind: "native", id: "typescript/no-explicit-any", options: [] }],
+      sources: [{ fileName: "a.ts", source: "" }],
+    });
+
+    expect(observed).toEqual({
+      outcome: "failed",
+      error: { kind: "tool-failed", detail: "other.ts" },
+    });
+  });
 });
 
 describe("readEffectiveChecks", () => {

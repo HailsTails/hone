@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import { absoluteRootOf } from "../../domain/repository/absolute-root-of.ts";
 import { createCommit } from "../../domain/repository/commit.ts";
@@ -8,13 +8,17 @@ import { createBaseStage, createReadsStage } from "./base-stages.ts";
 
 describe("createBaseStage", () => {
   it("resolves a target through the commit port, under the repository root", () => {
+    const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
+    assert(givenCommit.outcome === "ok");
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
     const readCommit = vi.fn<GitCommitPort["readCommit"]>().mockReturnValue({
       outcome: "ok",
-      value: createCommit("1234567890abcdef1234567890abcdef12345678"),
+      value: givenCommit.value,
     });
     const readMergeBase = vi.fn<GitCommitPort["readMergeBase"]>().mockReturnValue({
       outcome: "ok",
-      value: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
+      value: baseCommit.value,
     });
     const baseStage = createBaseStage({
       git: { readCommit, readMergeBase },
@@ -46,6 +50,8 @@ describe("createBaseStage", () => {
 
 describe("createReadsStage", () => {
   it("reads the changes since the base's commit through git, under the repository root", () => {
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
     const changedSince = vi
       .fn<GitPort["changedSince"]>()
       .mockReturnValue({ outcome: "ok", value: [] });
@@ -57,8 +63,8 @@ describe("createReadsStage", () => {
     const reads = readsStage({
       base: {
         measured: "yes",
-        changesSince: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
-        recordsAt: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
+        changesSince: baseCommit.value,
+        recordsAt: baseCommit.value,
         provenance: "in-history",
       },
     });

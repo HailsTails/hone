@@ -1,4 +1,4 @@
-import { assert, describe, expect, it, type Mock, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { Anchor } from "../../../../../domain/finding/anchor.ts";
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
@@ -7,31 +7,19 @@ import { editionOf } from "../../../../../domain/rule-set/edition-of.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
-import type { SourceObservers, WalkerRepository } from "../../runner/pieces/walker-piece.ts";
-import type { SyntaxNode, SyntaxTree } from "../../runner/toolchain/typescript-parse.ts";
+import type { PreparedWalkerCheck, WalkerRepository } from "../../runner/pieces/walker-piece.ts";
 import {
-  defaultTypeScriptPeers,
-  loadParsePort,
-} from "../../runner/toolchain/typescript-toolchain.ts";
+  defaultTypeScriptModules,
+  type SyntaxNode,
+  type SyntaxTree,
+} from "../../runner/toolchain/typescript-parse.ts";
 import { check } from "./cast-expressions.ts";
 
 const EMPTY_DISK = textsDisk({ root: "/repo", texts: {} });
-const loadedParsePort = await loadParsePort({
-  peers: defaultTypeScriptPeers({
-    installRoot: `${import.meta.dirname}/../../../../../..`,
-    installForm: "source",
-  }),
-});
-assert(loadedParsePort.outcome === "ok", "the typescript line loads from the development install");
-assert(
-  /^6\./.test(loadedParsePort.value.syntaxApi.version),
-  `the typescript line runs TypeScript ${loadedParsePort.value.syntaxApi.version}`,
-);
-const defaultParsePort = loadedParsePort.value;
 
 const FILE = repoPathOf("src/casts.ts");
 const ADDRESS: CheckAddressText = "claimed-type#unlisted-cast-site";
-const SYNTAX_API = defaultParsePort.syntaxApi;
+const { default: SYNTAX_API } = await defaultTypeScriptModules.typescript();
 const CLAUSE: CheckBinding = {
   address: ADDRESS,
   ruleSet: "hone",
@@ -42,7 +30,6 @@ const CLAUSE: CheckBinding = {
   edition: editionOf("1"),
   settings: { module: "cast-expressions.ts" },
 };
-const THROUGH_UNKNOWN_MESSAGE = "cast through unknown — check the value's shape at runtime instead";
 
 const statementCast = (request: {
   readonly tree: SyntaxTree;
@@ -53,38 +40,32 @@ const statementCast = (request: {
     .getChildAt(request.index, request.tree)
     .getChildAt(0, request.tree);
 
-type ObservationFixture = {
-  readonly tree: SyntaxTree;
-  readonly observers: SourceObservers;
-  readonly anchorAt: Mock<(request: { readonly position: number }) => Anchor>;
-};
+const createRepository = (): WalkerRepository => ({
+  files: [FILE],
+  exists: vi.fn().mockReturnValue("present"),
+  disk: EMPTY_DISK,
+  testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
+});
 
-const sourceObservations = (request: { readonly source: string }): ObservationFixture => {
-  const repository: WalkerRepository = {
-    files: [FILE],
-    exists: vi.fn().mockReturnValue("present"),
-    disk: EMPTY_DISK,
-    testFiles: { suffixes: ["test", "spec"], folders: [] },
-  };
-  const prepared = check.prepare({ bindings: [CLAUSE], repository, syntaxApi: SYNTAX_API });
-  assert(prepared.outcome === "ok");
-  const file = prepared.value.prepareFile({
+const prepareCheck = ({ bindings = [CLAUSE] }: { readonly bindings?: readonly CheckBinding[] }) =>
+  check.prepare({ bindings, repository: createRepository(), syntaxApi: SYNTAX_API });
+
+const prepareSourceFile = (request: {
+  readonly prepared: PreparedWalkerCheck;
+  readonly source: string;
+}) =>
+  request.prepared.prepareFile({
     file: FILE,
     readText: vi.fn().mockReturnValue({ outcome: "ok", value: request.source }),
   });
-  assert(file.outcome === "ok");
-  assert(file.value.kind === "syntax");
-  const tree = SYNTAX_API.createSourceFile(
-    FILE,
-    request.source,
-    SYNTAX_API.ScriptTarget.Latest,
-    true,
-  );
-  const anchorAt = vi
+
+const parseSource = (source: string): SyntaxTree =>
+  SYNTAX_API.createSourceFile(FILE, source, SYNTAX_API.ScriptTarget.Latest, true);
+
+const createAnchorAt = () =>
+  vi
     .fn<(request: { readonly position: number }) => Anchor>()
     .mockReturnValue({ line: 3, column: 2 });
-  return { tree, observers: file.value.begin({ sourceFile: tree, anchorAt }), anchorAt };
-};
 
 describe("CD-2 existing cast capability", () => {
   it.each([
@@ -108,7 +89,11 @@ describe("CD-2 existing cast capability", () => {
         files: [file],
         exists: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: { suffixes: ["test", "spec"], folders: [] },
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi: SYNTAX_API,
     });
@@ -125,18 +110,24 @@ describe("CD-2 existing cast capability", () => {
   });
 
   it("emits an arbitrary cast with its owned clause, supplied anchor and eighty-character snippet", () => {
-    const observed = sourceObservations({
-      source:
-        "rawText as Category;\nconst description = 'abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz';\n",
-    });
-    const cast = observed.tree
-      .getChildAt(0, observed.tree)
-      .getChildAt(0, observed.tree)
-      .getChildAt(0, observed.tree);
+    const source =
+      "rawText as Category;\nconst description = 'abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz';\n";
+    const prepared = prepareCheck({});
+    assert(prepared.outcome === "ok");
+    const file = prepareSourceFile({ prepared: prepared.value, source });
+    assert(file.outcome === "ok");
+    assert(file.value.kind === "syntax");
+    const tree = parseSource(source);
+    const anchorAt = createAnchorAt();
+    const { enter, finish } = file.value.begin({ sourceFile: tree, anchorAt });
+    assert.isDefined(enter);
+    const cast = statementCast({ tree, index: 0 });
 
-    observed.observers.enter?.({ node: cast });
+    enter({ node: cast });
 
-    expect(observed.observers.finish()).toEqual([
+    const observations = finish();
+
+    expect(observations).toEqual([
       {
         check: ADDRESS,
         anchor: { line: 3, column: 2 },
@@ -144,27 +135,32 @@ describe("CD-2 existing cast capability", () => {
           "rawText as Category; const description = 'abcdefghijklmnopqrstuvwxyzabcdefghijkl…",
       },
     ]);
-    expect(observed.anchorAt).toHaveBeenCalledExactlyOnceWith({ position: 0 });
+    expect(anchorAt).toHaveBeenCalledExactlyOnceWith({ position: 0 });
   });
 
   it("returns every violating observation in its supplied order", () => {
-    const observed = sourceObservations({ source: "rawText as Category;\n<Category>other;\n" });
-    const first = observed.tree
-      .getChildAt(0, observed.tree)
-      .getChildAt(0, observed.tree)
-      .getChildAt(0, observed.tree);
-    const second = observed.tree
-      .getChildAt(0, observed.tree)
-      .getChildAt(1, observed.tree)
-      .getChildAt(0, observed.tree);
-    observed.anchorAt
+    const source = "rawText as Category;\n<Category>other;\n";
+    const prepared = prepareCheck({});
+    assert(prepared.outcome === "ok");
+    const file = prepareSourceFile({ prepared: prepared.value, source });
+    assert(file.outcome === "ok");
+    assert(file.value.kind === "syntax");
+    const tree = parseSource(source);
+    const anchorAt = createAnchorAt();
+    const { enter, finish } = file.value.begin({ sourceFile: tree, anchorAt });
+    assert.isDefined(enter);
+    const first = statementCast({ tree, index: 0 });
+    const second = statementCast({ tree, index: 1 });
+    anchorAt
       .mockReturnValueOnce({ line: 1, column: 0 })
       .mockReturnValueOnce({ line: 2, column: 0 });
 
-    observed.observers.enter?.({ node: first });
-    observed.observers.enter?.({ node: second });
+    enter({ node: first });
+    enter({ node: second });
 
-    expect(observed.observers.finish()).toEqual([
+    const observations = finish();
+
+    expect(observations).toEqual([
       {
         check: ADDRESS,
         anchor: { line: 1, column: 0 },
@@ -172,37 +168,54 @@ describe("CD-2 existing cast capability", () => {
       },
       { check: ADDRESS, anchor: { line: 2, column: 0 }, snippet: "<Category>other; " },
     ]);
-    expect(observed.anchorAt.mock.calls).toEqual([[{ position: 0 }], [{ position: 21 }]]);
+    expect(anchorAt.mock.calls).toEqual([[{ position: 0 }], [{ position: 21 }]]);
   });
 
   it("retains the existing angle-bracket type assertion predicate", () => {
-    const observed = sourceObservations({ source: "<Category>rawText;\n" });
-    const cast = observed.tree
-      .getChildAt(0, observed.tree)
-      .getChildAt(0, observed.tree)
-      .getChildAt(0, observed.tree);
+    const source = "<Category>rawText;\n";
+    const prepared = prepareCheck({});
+    assert(prepared.outcome === "ok");
+    const file = prepareSourceFile({ prepared: prepared.value, source });
+    assert(file.outcome === "ok");
+    assert(file.value.kind === "syntax");
+    const tree = parseSource(source);
+    const anchorAt = createAnchorAt();
+    const { enter, finish } = file.value.begin({ sourceFile: tree, anchorAt });
+    assert.isDefined(enter);
+    const cast = statementCast({ tree, index: 0 });
 
-    observed.observers.enter?.({ node: cast });
+    enter({ node: cast });
 
-    expect(observed.observers.finish()).toEqual([
+    const observations = finish();
+
+    expect(observations).toEqual([
       { check: ADDRESS, anchor: { line: 3, column: 2 }, snippet: "<Category>rawText; " },
     ]);
   });
 
   it("permits only const assertions, flagging unknown widenings, package names, indexed types and arrays alike", () => {
-    const observed = sourceObservations({
-      source:
-        "candidate as unknown;\n'permitted' as const;\nschema as Schema;\njsonSchema as Tool['inputSchema'];\nallResult.value as ReadonlyArray<RowShape>;\nimport type { ZodObject as Schema } from 'zod/v4';\n",
-    });
+    const source =
+      "candidate as unknown;\n'permitted' as const;\nschema as Schema;\njsonSchema as Tool['inputSchema'];\nallResult.value as ReadonlyArray<RowShape>;\nimport type { ZodObject as Schema } from 'zod/v4';\n";
+    const prepared = prepareCheck({});
+    assert(prepared.outcome === "ok");
+    const file = prepareSourceFile({ prepared: prepared.value, source });
+    assert(file.outcome === "ok");
+    assert(file.value.kind === "syntax");
+    const tree = parseSource(source);
+    const anchorAt = createAnchorAt();
+    const { enter, finish } = file.value.begin({ sourceFile: tree, anchorAt });
+    assert.isDefined(enter);
 
-    observed.observers.enter?.({ node: statementCast({ tree: observed.tree, index: 0 }) });
-    observed.observers.enter?.({ node: statementCast({ tree: observed.tree, index: 1 }) });
-    observed.observers.enter?.({ node: statementCast({ tree: observed.tree, index: 2 }) });
-    observed.observers.enter?.({ node: statementCast({ tree: observed.tree, index: 3 }) });
-    observed.observers.enter?.({ node: statementCast({ tree: observed.tree, index: 4 }) });
+    enter({ node: statementCast({ tree, index: 0 }) });
+    enter({ node: statementCast({ tree, index: 1 }) });
+    enter({ node: statementCast({ tree, index: 2 }) });
+    enter({ node: statementCast({ tree, index: 3 }) });
+    enter({ node: statementCast({ tree, index: 4 }) });
 
-    expect(observed.observers.finish()).toHaveLength(4);
-    expect(observed.anchorAt.mock.calls).toEqual([
+    const observations = finish();
+
+    expect(observations).toHaveLength(4);
+    expect(anchorAt.mock.calls).toEqual([
       [{ position: 0 }],
       [{ position: 44 }],
       [{ position: 62 }],
@@ -214,11 +227,21 @@ describe("CD-2 existing cast capability", () => {
     { name: "an as const assertion", source: "MODES as const;\n" },
     { name: "an angle-bracket const assertion", source: "<const>MODES;\n" },
   ])("permits $name", ({ source }) => {
-    const observed = sourceObservations({ source });
+    const prepared = prepareCheck({});
+    assert(prepared.outcome === "ok");
+    const file = prepareSourceFile({ prepared: prepared.value, source });
+    assert(file.outcome === "ok");
+    assert(file.value.kind === "syntax");
+    const tree = parseSource(source);
+    const anchorAt = createAnchorAt();
+    const { enter, finish } = file.value.begin({ sourceFile: tree, anchorAt });
+    assert.isDefined(enter);
 
-    observed.observers.enter?.({ node: statementCast({ tree: observed.tree, index: 0 }) });
+    enter({ node: statementCast({ tree, index: 0 }) });
 
-    expect(observed.observers.finish()).toEqual([]);
+    const observations = finish();
+
+    expect(observations).toEqual([]);
   });
 
   it.each([
@@ -233,29 +256,47 @@ describe("CD-2 existing cast capability", () => {
       snippet: "<unknown>candidate; ",
     },
   ])("flags $name to unknown", ({ source, snippet }) => {
-    const observed = sourceObservations({ source });
+    const prepared = prepareCheck({});
+    assert(prepared.outcome === "ok");
+    const file = prepareSourceFile({ prepared: prepared.value, source });
+    assert(file.outcome === "ok");
+    assert(file.value.kind === "syntax");
+    const tree = parseSource(source);
+    const anchorAt = createAnchorAt();
+    const { enter, finish } = file.value.begin({ sourceFile: tree, anchorAt });
+    assert.isDefined(enter);
 
-    observed.observers.enter?.({ node: statementCast({ tree: observed.tree, index: 0 }) });
+    enter({ node: statementCast({ tree, index: 0 }) });
 
-    expect(observed.observers.finish()).toEqual([
-      { check: ADDRESS, anchor: { line: 3, column: 2 }, snippet },
-    ]);
+    const observations = finish();
+
+    expect(observations).toEqual([{ check: ADDRESS, anchor: { line: 3, column: 2 }, snippet }]);
   });
 
   it("flags a double cast through unknown with its own message, and its unknown half", () => {
-    const observed = sourceObservations({
-      source: "rows as unknown as ReadonlyArray<RowShape>;\n",
-    });
-    const outer = statementCast({ tree: observed.tree, index: 0 });
+    const source = "rows as unknown as ReadonlyArray<RowShape>;\n";
+    const prepared = prepareCheck({});
+    assert(prepared.outcome === "ok");
+    const file = prepareSourceFile({ prepared: prepared.value, source });
+    assert(file.outcome === "ok");
+    assert(file.value.kind === "syntax");
+    const tree = parseSource(source);
+    const anchorAt = createAnchorAt();
+    const { enter, finish } = file.value.begin({ sourceFile: tree, anchorAt });
+    assert.isDefined(enter);
+    const outer = statementCast({ tree, index: 0 });
 
-    observed.observers.enter?.({ node: outer });
-    observed.observers.enter?.({ node: outer.getChildAt(0, observed.tree) });
+    enter({ node: outer });
+    enter({ node: outer.getChildAt(0, tree) });
 
-    expect(observed.observers.finish()).toEqual([
+    const observations = finish();
+
+    expect(observations).toEqual([
       {
         check: ADDRESS,
         anchor: { line: 3, column: 2 },
-        snippet: `${THROUGH_UNKNOWN_MESSAGE}: rows as unknown as ReadonlyArray<RowShape>; `,
+        snippet:
+          "cast through unknown — check the value's shape at runtime instead: rows as unknown as ReadonlyArray<RowShape>; ",
       },
       {
         check: ADDRESS,
@@ -266,22 +307,165 @@ describe("CD-2 existing cast capability", () => {
   });
 
   it("leaves every cast whose type carries any to CD-1, including one nested in a multi-argument generic", () => {
-    const observed = sourceObservations({
-      source: "candidate as any;\ncandidate as Map<string, any>;\n",
+    const source = "candidate as any;\ncandidate as Map<string, any>;\n";
+    const prepared = prepareCheck({});
+    assert(prepared.outcome === "ok");
+    const file = prepareSourceFile({ prepared: prepared.value, source });
+    assert(file.outcome === "ok");
+    assert(file.value.kind === "syntax");
+    const tree = parseSource(source);
+    const anchorAt = createAnchorAt();
+    const { enter, finish } = file.value.begin({ sourceFile: tree, anchorAt });
+    assert.isDefined(enter);
+    const anyCast = statementCast({ tree, index: 0 });
+    const genericCast = statementCast({ tree, index: 1 });
+
+    enter({ node: anyCast });
+    enter({ node: genericCast });
+
+    const observations = finish();
+
+    expect(observations).toEqual([]);
+    expect(anchorAt).not.toHaveBeenCalled();
+  });
+});
+
+describe("unlisted-cast-site edition 2", () => {
+  it("reports each cast's target type as written by the printer", () => {
+    const source = "rows as ReadonlyArray< RowShape >;\n";
+    const prepared = prepareCheck({
+      bindings: [{ ...CLAUSE, edition: editionOf("2") }],
     });
-    const anyCast = observed.tree
-      .getChildAt(0, observed.tree)
-      .getChildAt(0, observed.tree)
-      .getChildAt(0, observed.tree);
-    const genericCast = observed.tree
-      .getChildAt(0, observed.tree)
-      .getChildAt(1, observed.tree)
-      .getChildAt(0, observed.tree);
+    assert(prepared.outcome === "ok");
+    const file = prepareSourceFile({ prepared: prepared.value, source });
+    assert(file.outcome === "ok");
+    assert(file.value.kind === "syntax");
+    const tree = parseSource(source);
+    const anchorAt = createAnchorAt();
+    const { enter, finish } = file.value.begin({ sourceFile: tree, anchorAt });
+    assert.isDefined(enter);
 
-    observed.observers.enter?.({ node: anyCast });
-    observed.observers.enter?.({ node: genericCast });
+    enter({ node: statementCast({ tree, index: 0 }) });
 
-    expect(observed.observers.finish()).toEqual([]);
-    expect(observed.anchorAt).not.toHaveBeenCalled();
+    const observations = finish();
+
+    expect(observations).toEqual([
+      {
+        check: ADDRESS,
+        anchor: { line: 3, column: 2 },
+        snippet: "rows as ReadonlyArray< RowShape >; ",
+        specifics: { "target-type": "ReadonlyArray<RowShape>" },
+      },
+    ]);
+  });
+
+  it("reports a cast through unknown as one finding whose target is the outer type", () => {
+    const source = "rows as unknown as ReadonlyArray<RowShape>;\n";
+    const prepared = prepareCheck({
+      bindings: [{ ...CLAUSE, edition: editionOf("2") }],
+    });
+    assert(prepared.outcome === "ok");
+    const file = prepareSourceFile({ prepared: prepared.value, source });
+    assert(file.outcome === "ok");
+    assert(file.value.kind === "syntax");
+    const tree = parseSource(source);
+    const anchorAt = createAnchorAt();
+    const { enter, finish } = file.value.begin({ sourceFile: tree, anchorAt });
+    assert.isDefined(enter);
+    const outer = statementCast({ tree, index: 0 });
+
+    enter({ node: outer });
+    enter({ node: outer.getChildAt(0, tree) });
+
+    const observations = finish();
+
+    expect(observations).toEqual([
+      {
+        check: ADDRESS,
+        anchor: { line: 3, column: 2 },
+        snippet:
+          "cast through unknown — check the value's shape at runtime instead: rows as unknown as ReadonlyArray<RowShape>; ",
+        specifics: { "target-type": "ReadonlyArray<RowShape>" },
+      },
+    ]);
+  });
+
+  it("reports nothing for the unknown half of a cast through unknown to any, which cast-to-any judges", () => {
+    const source = "rows as unknown as any;\n";
+    const prepared = prepareCheck({
+      bindings: [{ ...CLAUSE, edition: editionOf("2") }],
+    });
+    assert(prepared.outcome === "ok");
+    const file = prepareSourceFile({ prepared: prepared.value, source });
+    assert(file.outcome === "ok");
+    assert(file.value.kind === "syntax");
+    const tree = parseSource(source);
+    const anchorAt = createAnchorAt();
+    const { enter, finish } = file.value.begin({ sourceFile: tree, anchorAt });
+    assert.isDefined(enter);
+    const outer = statementCast({ tree, index: 0 });
+
+    enter({ node: outer });
+    enter({ node: outer.getChildAt(0, tree) });
+
+    const observations = finish();
+
+    expect(observations).toEqual([]);
+  });
+  it("reports a plain widening to unknown with the target unknown", () => {
+    const source = "candidate as unknown;\n";
+    const prepared = prepareCheck({
+      bindings: [{ ...CLAUSE, edition: editionOf("2") }],
+    });
+    assert(prepared.outcome === "ok");
+    const file = prepareSourceFile({ prepared: prepared.value, source });
+    assert(file.outcome === "ok");
+    assert(file.value.kind === "syntax");
+    const tree = parseSource(source);
+    const anchorAt = createAnchorAt();
+    const { enter, finish } = file.value.begin({ sourceFile: tree, anchorAt });
+    assert.isDefined(enter);
+
+    enter({ node: statementCast({ tree, index: 0 }) });
+
+    const observations = finish();
+
+    expect(observations).toEqual([
+      {
+        check: ADDRESS,
+        anchor: { line: 3, column: 2 },
+        snippet: "candidate as unknown; ",
+        specifics: { "target-type": "unknown" },
+      },
+    ]);
+  });
+
+  it("reports by each binding's own edition when both are selected", () => {
+    const source = "rawText as Category;\n";
+    const prepared = prepareCheck({
+      bindings: [CLAUSE, { ...CLAUSE, edition: editionOf("2") }],
+    });
+    assert(prepared.outcome === "ok");
+    const file = prepareSourceFile({ prepared: prepared.value, source });
+    assert(file.outcome === "ok");
+    assert(file.value.kind === "syntax");
+    const tree = parseSource(source);
+    const anchorAt = createAnchorAt();
+    const { enter, finish } = file.value.begin({ sourceFile: tree, anchorAt });
+    assert.isDefined(enter);
+
+    enter({ node: statementCast({ tree, index: 0 }) });
+
+    const observations = finish();
+
+    expect(observations).toEqual([
+      { check: ADDRESS, anchor: { line: 3, column: 2 }, snippet: "rawText as Category; " },
+      {
+        check: ADDRESS,
+        anchor: { line: 3, column: 2 },
+        snippet: "rawText as Category; ",
+        specifics: { "target-type": "Category" },
+      },
+    ]);
   });
 });

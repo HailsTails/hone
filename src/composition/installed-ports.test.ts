@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { DirectoryPort } from "../application/ports/file-system/directory-port.ts";
 import type { DirectoryRemovalPort } from "../application/ports/file-system/directory-removal-port.ts";
@@ -85,6 +85,9 @@ describe("installedPortsOver", () => {
   });
 
   it("reads a repository's version 1 exceptions at a base commit through the node git and git tree it was given", () => {
+    const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(commit.outcome === "ok");
+
     const node = nodePorts();
     vi.mocked(node.gitTree.pathsAt).mockReturnValue({
       outcome: "ok",
@@ -122,9 +125,7 @@ describe("installedPortsOver", () => {
       },
     });
 
-    const read = source.readAt({
-      commit: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
-    });
+    const read = source.readAt({ commit: commit.value });
 
     expect({
       read,

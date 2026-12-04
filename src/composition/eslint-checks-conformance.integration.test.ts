@@ -2,23 +2,20 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import { checkConformanceOf } from "../application/conformance/check-conformance.ts";
 import type { NamedConformancePort } from "../application/ports/engine/engine-port.ts";
-import type { ModuleLoaderPort } from "../application/ports/host/module-loader-port.ts";
 import type { CheckAddressText } from "../domain/language-layer/check-address-text.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
 import { absolutePathSchema } from "../infrastructure/content-files/absolute-path.ts";
 import { createNamedCheckExamplesRepository } from "../infrastructure/content-files/rule-sets/named-check-examples.ts";
 import { createChecksRunner } from "../infrastructure/engines/eslint/runner/checks-runner/checks-runner.ts";
 import { ESLINT_PROJECTED_KINDS } from "../infrastructure/engines/eslint/runner/embedded-runner/create-eslint-runner.ts";
-import {
-  eslint9PieceModules,
-  eslint9ToolchainModules,
-} from "../infrastructure/engines/eslint/runner/toolchain/eslint-9/eslint-9-engine.ts";
+import { eslint9ToolchainModules } from "../infrastructure/engines/eslint/runner/toolchain/eslint-9/eslint-9-engine.ts";
 import { createEslintPort } from "../infrastructure/engines/eslint/runner/toolchain/eslint-instance.ts";
 import {
   defaultEslintToolchainPeers,
   type EslintToolchainModules,
   loadEslintToolchain,
 } from "../infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.ts";
+import { createReusedRuleSourcesPort } from "../infrastructure/engines/eslint/runner/toolchain/reused-rule-sources.ts";
 import { namedChecksRunnerModuleSchema } from "../infrastructure/engines/protocol/checks/checks-runner-module-schema.ts";
 import { namedCheckConformance } from "../infrastructure/engines/protocol/conformance.ts";
 import { createRunnerLoader } from "../infrastructure/engines/protocol/engine-run/engine-run.ts";
@@ -60,19 +57,16 @@ const ESLINT_MAJORS: readonly {
   readonly line: string;
   readonly eslintVersion: string;
   readonly modules: EslintToolchainModules;
-  readonly pieceModules: (request: { readonly base: ModuleLoaderPort }) => ModuleLoaderPort;
 }[] = [
   {
     line: "eslint-10",
     eslintVersion: "10.15.0",
     modules: DEVELOPMENT_PEERS.modules,
-    pieceModules: (request) => request.base,
   },
   {
     line: "eslint-9",
     eslintVersion: "9.39.5",
     modules: eslint9ToolchainModules,
-    pieceModules: eslint9PieceModules,
   },
 ];
 
@@ -125,7 +119,7 @@ describe.each(["eslint", "oxlint"] as const)(
 
 describe.each(ESLINT_MAJORS)(
   "the ESLint checks runner on $line, built as the shipped one is, conforms to each ESLint check's shared cases",
-  ({ modules, pieceModules }) => {
+  ({ modules }) => {
     it.each(ESLINT_CHECKS)(
       "%s has no conformance failure over its flag and allow cases",
       async (check) => {
@@ -141,9 +135,15 @@ describe.each(ESLINT_MAJORS)(
               createChecksRunner({
                 fileText: createDefaultFileTextPort({}),
                 fileRemoval: createDefaultFileRemovalPort({}),
-                modules: pieceModules({ base: createDefaultModuleLoaderPort({}) }),
+                modules: createDefaultModuleLoaderPort({}),
                 path,
-                eslint: createEslintPort({ toolchain }),
+                eslint: createEslintPort({
+                  toolchain,
+                  reusedRuleSources: createReusedRuleSourcesPort({
+                    location: DEVELOPMENT_PEERS.location,
+                    modules,
+                  }),
+                }),
                 moduleExtension: ".ts",
               }),
           }),

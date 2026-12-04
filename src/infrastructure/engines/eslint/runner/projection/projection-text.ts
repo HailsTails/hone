@@ -215,11 +215,14 @@ type PieceText = { readonly piece: ProjectedPiece; readonly text: NamespacePlugi
 
 const mapPiecesToTexts = (request: {
   readonly pieces: readonly ProjectedPiece[];
+  readonly namespacePluginSpecifier: string;
 }): readonly PieceText[] =>
   request.pieces.map((piece, index) => ({
     piece,
     text: createNamespacePluginText({
+      namespace: piece.pluginNamespace,
       importName: `piece${index}`,
+      namespacePluginSpecifier: request.namespacePluginSpecifier,
       specifiers: piece.pluginImports,
       rules: piece.pluginRules,
     }),
@@ -242,9 +245,13 @@ const configBlocks = (request: {
 export const projectionText = (request: {
   readonly selectedPieces: readonly ProjectedPiece[];
   readonly records: readonly ExceptionRecord[];
+  readonly namespacePluginSpecifier: string;
 }): string => {
   const pieces = sortedPieces({ pieces: request.selectedPieces });
-  const texts = mapPiecesToTexts({ pieces });
+  const texts = mapPiecesToTexts({
+    pieces,
+    namespacePluginSpecifier: request.namespacePluginSpecifier,
+  });
   const imports = texts.flatMap(({ text }) => text.imports);
   const blocks = configBlocks({ pieces, texts, records: request.records });
   return `${imports.join("\n")}\n\nexport default [\n${blocks.join("\n")}\n];\n`;

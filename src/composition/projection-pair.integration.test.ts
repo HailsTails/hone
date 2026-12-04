@@ -78,6 +78,23 @@ const VERSION_TWO_HOST = {
   settingsSourcesOf: createSettingsSources,
 };
 
+const VERSION_TWO_PORTS = {
+  ...VERSION_TWO_HOST,
+  modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
+  git: {
+    trackedPaths: vi.fn<GitPort["trackedPaths"]>(),
+    changedSince: vi.fn<GitPort["changedSince"]>(),
+    textInBase: vi.fn<GitPort["textInBase"]>(),
+    renamedSince: vi.fn<GitPort["renamedSince"]>(),
+  },
+  gitCommit: {
+    readCommit: vi.fn<GitCommitPort["readCommit"]>(),
+    readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>(),
+  },
+  gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
+  recordsSourceOf: vi.fn<RecordsSourceOf>(),
+};
+
 const PLUGIN_IMPORT = import.meta.resolve("../eslint-plugin.ts");
 
 const ESLINT_LINES = [
@@ -561,22 +578,7 @@ describe.each(ESLINT_LINES)(
           directory.create({ path: scratch }),
         ]).toEqual([DONE, DONE]);
         const stages = versionTwoStagesOver({
-          ports: {
-            ...VERSION_TWO_HOST,
-            modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
-            git: {
-              trackedPaths: vi.fn<GitPort["trackedPaths"]>(),
-              changedSince: vi.fn<GitPort["changedSince"]>(),
-              textInBase: vi.fn<GitPort["textInBase"]>(),
-              renamedSince: vi.fn<GitPort["renamedSince"]>(),
-            },
-            gitCommit: {
-              readCommit: vi.fn<GitCommitPort["readCommit"]>(),
-              readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>(),
-            },
-            gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
-            recordsSourceOf: vi.fn<RecordsSourceOf>(),
-          },
+          ports: VERSION_TWO_PORTS,
           locations: VERSION_TWO_LOCATIONS,
         });
         const catalogue = stages.catalogue();
@@ -600,10 +602,12 @@ describe.each(ESLINT_LINES)(
         const text = checksProjectionText({
           kind: "mjs",
           pluginImport: PLUGIN_IMPORT,
+          namespacePluginImport: import.meta.resolve("../namespace-plugin.ts"),
           checks: checks.value,
           answered: VERSION_TWO_ANSWERED,
         });
-        expect(fileText.write({ path: `${scratch}/hone.eslint.mjs`, text })).toEqual(DONE);
+        const written = fileText.write({ path: `${scratch}/hone.eslint.mjs`, text });
+        assert(written.outcome === "ok", "the pair's version 2 projection is written");
         const { ESLint } = await modules.eslint();
         const eslint = new ESLint({ cwd: scratch, overrideConfigFile: "hone.eslint.mjs" });
         const config = resolvedConfigSchema.parse(

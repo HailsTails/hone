@@ -45,7 +45,11 @@ describe("process globals", () => {
         files: [SOURCE_FILE],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: { suffixes: ["test", "spec"], folders: [] },
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -85,7 +89,11 @@ describe("process globals", () => {
         files: [SOURCE_FILE],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: { suffixes: ["test", "spec"], folders: [] },
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -118,7 +126,11 @@ describe("process globals", () => {
         files: [SOURCE_FILE],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: { suffixes: ["test", "spec"], folders: [] },
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -153,9 +165,8 @@ describe("process globals", () => {
     ]);
   });
 
-  it("reports each direct global use at the expression", () => {
-    const source =
-      "process.env.MODE;\nprocess['argv'];\nprocess.exit(1);\nprocess.on('exit', finish);\nconsole.log('ready');\nconst runtime = globalThis;";
+  it("reports each direct process property read at the expression", () => {
+    const source = "process.env.MODE;\nprocess['argv'];";
     const bindings = [{ ...BINDING, edition: FIRST_EDITION }];
     assert(parsed.outcome === "ok");
     const prepared = check.prepare({
@@ -164,11 +175,16 @@ describe("process globals", () => {
         files: [SOURCE_FILE],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: { suffixes: ["test", "spec"], folders: [] },
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi: parsed.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
+
     const observed = observeWalkerFile({
       file: { file: SOURCE_FILE, readText: () => ({ outcome: "ok", value: source }) },
       pieces: [
@@ -182,6 +198,7 @@ describe("process globals", () => {
       parse: parsed.value,
       escapes: [],
     });
+
     assert(observed.outcome === "ok");
     expect(observed.value.hits).toEqual([
       {
@@ -196,28 +213,106 @@ describe("process globals", () => {
         anchor: { line: 2, column: 0 },
         snippet: "process['argv']",
       },
+    ]);
+  });
+
+  it("reports each direct process method call at the expression", () => {
+    const source = "process.exit(1);\nprocess.on('exit', finish);";
+    const bindings = [{ ...BINDING, edition: FIRST_EDITION }];
+    assert(parsed.outcome === "ok");
+    const prepared = check.prepare({
+      bindings: bindings,
+      repository: {
+        files: [SOURCE_FILE],
+        exists: () => "present",
+        disk: textsDisk({ root: "/repo", texts: {} }),
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
+      },
+      syntaxApi: parsed.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+
+    const observed = observeWalkerFile({
+      file: { file: SOURCE_FILE, readText: () => ({ outcome: "ok", value: source }) },
+      pieces: [
+        {
+          modulePath:
+            "/install/walker/process-global-used-in-place/direct-global-use/process-global-used-in-place.ts",
+          bindings: bindings,
+          check: prepared.value,
+        },
+      ],
+      parse: parsed.value,
+      escapes: [],
+    });
+
+    assert(observed.outcome === "ok");
+    expect(observed.value.hits).toEqual([
       {
         file: SOURCE_FILE,
         check: BINDING.address,
-        anchor: { line: 3, column: 0 },
+        anchor: { line: 1, column: 0 },
         snippet: "process.exit",
       },
       {
         file: SOURCE_FILE,
         check: BINDING.address,
-        anchor: { line: 4, column: 0 },
+        anchor: { line: 2, column: 0 },
         snippet: "process.on",
       },
+    ]);
+  });
+
+  it("reports direct console and globalThis use at the expression", () => {
+    const source = "console.log('ready');\nconst runtime = globalThis;";
+    const bindings = [{ ...BINDING, edition: FIRST_EDITION }];
+    assert(parsed.outcome === "ok");
+    const prepared = check.prepare({
+      bindings: bindings,
+      repository: {
+        files: [SOURCE_FILE],
+        exists: () => "present",
+        disk: textsDisk({ root: "/repo", texts: {} }),
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
+      },
+      syntaxApi: parsed.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+
+    const observed = observeWalkerFile({
+      file: { file: SOURCE_FILE, readText: () => ({ outcome: "ok", value: source }) },
+      pieces: [
+        {
+          modulePath:
+            "/install/walker/process-global-used-in-place/direct-global-use/process-global-used-in-place.ts",
+          bindings: bindings,
+          check: prepared.value,
+        },
+      ],
+      parse: parsed.value,
+      escapes: [],
+    });
+
+    assert(observed.outcome === "ok");
+    expect(observed.value.hits).toEqual([
       {
         file: SOURCE_FILE,
         check: BINDING.address,
-        anchor: { line: 5, column: 0 },
+        anchor: { line: 1, column: 0 },
         snippet: "console.log",
       },
       {
         file: SOURCE_FILE,
         check: BINDING.address,
-        anchor: { line: 6, column: 16 },
+        anchor: { line: 2, column: 16 },
         snippet: "globalThis",
       },
     ]);
@@ -234,7 +329,11 @@ describe("process globals", () => {
         files: [SOURCE_FILE],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: { suffixes: ["test", "spec"], folders: [] },
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -266,7 +365,11 @@ describe("process globals", () => {
         files: [SOURCE_FILE],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: { suffixes: ["test", "spec"], folders: [] },
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -299,7 +402,11 @@ describe("process globals", () => {
         files: [SOURCE_FILE],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: { suffixes: ["test", "spec"], folders: [] },
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -332,7 +439,11 @@ describe("process globals", () => {
         files: [file],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: { suffixes: ["test", "spec"], folders: [] },
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -368,7 +479,11 @@ describe("process globals", () => {
         files: [SOURCE_FILE],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: { suffixes: ["test", "spec"], folders: [] },
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -416,7 +531,11 @@ describe("browser dialog calls by edition", () => {
         files: [SOURCE_FILE],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: { suffixes: ["test", "spec"], folders: [] },
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -447,7 +566,11 @@ describe("browser dialog calls by edition", () => {
         files: [SOURCE_FILE],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: { suffixes: ["test", "spec"], folders: [] },
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -499,7 +622,11 @@ describe("browser dialog calls by edition", () => {
         files: [SOURCE_FILE],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: { suffixes: ["test", "spec"], folders: [] },
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -536,7 +663,11 @@ describe("browser dialog calls by edition", () => {
         files: [SOURCE_FILE],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: { suffixes: ["test", "spec"], folders: [] },
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -583,7 +714,11 @@ describe("browser dialog calls by edition", () => {
         files: [SOURCE_FILE],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: { suffixes: ["test", "spec"], folders: [] },
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi: parsed.value.syntaxApi,
     });

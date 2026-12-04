@@ -35,6 +35,11 @@ const requests: readonly CheckRequest[] = [
     engine: "walker",
   },
   { ruleSet: "hone", check: "loop-keyword#loop-statement", engine: "walker" },
+  {
+    ruleSet: "hone",
+    check: "machine-touched-in-a-unit-test#machine-module-or-global",
+    engine: "walker",
+  },
   { ruleSet: "hone", check: "module-or-global-patched#module-mock-call", engine: "walker" },
   { ruleSet: "hone", check: "outside-import-past-a-boundary#import-or-require", engine: "walker" },
   { ruleSet: "hone", check: "rebinding#test-body", engine: "walker" },
@@ -69,13 +74,18 @@ const requests: readonly CheckRequest[] = [
 
 describe("installed named check examples", () => {
   it.each(requests)("$engine $check conforms to its named examples", async (request) => {
-    expect(checkUnderTestOf(request)).toMatchObject({
+    const check = checkUnderTestOf(request);
+
+    expect(check).toMatchObject({
       outcome: "ok",
       value: {
         ...request,
         examples: expect.arrayContaining([expect.objectContaining({ source: expect.any(String) })]),
       },
     });
-    await expect(checkConformanceOf(request)).resolves.toEqual({ outcome: "ok", value: [] });
+
+    const conformance = checkConformanceOf(request);
+
+    await expect(conformance).resolves.toEqual({ outcome: "ok", value: [] });
   });
 });

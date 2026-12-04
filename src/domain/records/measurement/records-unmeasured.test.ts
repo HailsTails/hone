@@ -51,7 +51,7 @@ const CARRIED_LOCATION: PlacedRecord = {
     reach: { reaches: "one-check", check: CAST_CHECK },
     file: FILE_A,
     holding: {
-      binding: { binds: "check-and-file" },
+      binding: {},
       held: "carried",
       entry: { reason: "Kept." },
       lacks: ["case", "owes", "whyChain"],

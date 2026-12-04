@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
 import { createCommit } from "../../../domain/repository/commit.ts";
@@ -28,13 +28,16 @@ describe("createResolvedBase", () => {
   });
 
   it("resolves a given commit in HEAD's history to itself for both changes and records", () => {
+    const resolvedCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(resolvedCommit.outcome === "ok");
+
     const readCommit = vi.fn<GitCommitPort["readCommit"]>().mockReturnValue({
       outcome: "ok",
-      value: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
+      value: resolvedCommit.value,
     });
     const readMergeBase = vi.fn<GitCommitPort["readMergeBase"]>().mockReturnValue({
       outcome: "ok",
-      value: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
+      value: resolvedCommit.value,
     });
 
     const resolved = createResolvedBase({
@@ -65,16 +68,21 @@ describe("createResolvedBase", () => {
   });
 
   it("measures changes from the merge base and reads records at the commit when the commit is outside HEAD's history", () => {
+    const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
+    assert(givenCommit.outcome === "ok");
+    const mergeBaseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(mergeBaseCommit.outcome === "ok");
+
     const resolved = createResolvedBase({
       request: { kind: "commit", revision: "1234567890abcdef1234567890abcdef12345678" },
       git: {
         readCommit: () => ({
           outcome: "ok",
-          value: createCommit("1234567890abcdef1234567890abcdef12345678"),
+          value: givenCommit.value,
         }),
         readMergeBase: () => ({
           outcome: "ok",
-          value: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
+          value: mergeBaseCommit.value,
         }),
       },
       repoRoot: absoluteRootOf("/work/shop"),
@@ -123,12 +131,15 @@ describe("createResolvedBase", () => {
   });
 
   it("leaves the base unmeasured, naming the given revision, when git finds no merge base", () => {
+    const givenCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(givenCommit.outcome === "ok");
+
     const resolved = createResolvedBase({
       request: { kind: "commit", revision: "origin/main" },
       git: {
         readCommit: () => ({
           outcome: "ok",
-          value: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
+          value: givenCommit.value,
         }),
         readMergeBase: () => ({
           outcome: "failed",
@@ -148,9 +159,14 @@ describe("createResolvedBase", () => {
   });
 
   it("resolves a target to its branch point with HEAD for both changes and records", () => {
+    const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
+    assert(givenCommit.outcome === "ok");
+    const mergeBaseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(mergeBaseCommit.outcome === "ok");
+
     const readCommit = vi.fn<GitCommitPort["readCommit"]>().mockReturnValue({
       outcome: "ok",
-      value: createCommit("1234567890abcdef1234567890abcdef12345678"),
+      value: givenCommit.value,
     });
 
     const resolved = createResolvedBase({
@@ -159,7 +175,7 @@ describe("createResolvedBase", () => {
         readCommit,
         readMergeBase: () => ({
           outcome: "ok",
-          value: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
+          value: mergeBaseCommit.value,
         }),
       },
       repoRoot: absoluteRootOf("/work/shop"),
@@ -202,12 +218,15 @@ describe("createBranchPoint", () => {
   });
 
   it("refuses a target with no merge base with HEAD", () => {
+    const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
+    assert(givenCommit.outcome === "ok");
+
     const resolved = createBranchPoint({
       target: "refs/remotes/origin/HEAD",
       git: {
         readCommit: () => ({
           outcome: "ok",
-          value: createCommit("1234567890abcdef1234567890abcdef12345678"),
+          value: givenCommit.value,
         }),
         readMergeBase: () => ({
           outcome: "failed",

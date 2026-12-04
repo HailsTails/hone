@@ -97,13 +97,13 @@ describe("versionTwoRecordDebtOf", () => {
   it("gives the run's load failure and opens no records store", async () => {
     const input = inputFailingCatalogue();
 
-    expect(
-      await versionTwoRecordDebtOf({
-        ...input,
-        leave: [],
-        projectCommand: PROJECT_COMMAND,
-      }),
-    ).toEqual({
+    const recorded = await versionTwoRecordDebtOf({
+      ...input,
+      leave: [],
+      projectCommand: PROJECT_COMMAND,
+    });
+
+    expect(recorded).toEqual({
       outcome: "failed",
       error: SETTINGS_ABSENT,
     });
@@ -557,11 +557,16 @@ describe("versionTwoPruneDebtOf, debt the run answers fewer findings with", () =
 
 describe("versionTwoRecordDebtOf, against a given base", () => {
   it("resolves the base it is given, follows renames from it and measures the touched set from it", async () => {
+    const changesSinceCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(changesSinceCommit.outcome === "ok");
+    const recordsAtCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(recordsAtCommit.outcome === "ok");
+
     const input = inputAnsweringAcrossARename();
     const landing: ResolvedBase = {
       measured: "yes",
-      changesSince: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
-      recordsAt: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
+      changesSince: changesSinceCommit.value,
+      recordsAt: recordsAtCommit.value,
       provenance: "in-history",
     };
     const reads: BaseReads = {
@@ -625,11 +630,16 @@ describe("versionTwoRecordDebtOf, against a given base", () => {
 
 describe("versionTwoPruneDebtOf, against a given base", () => {
   it("resolves the base it is given and measures the touched set from it", async () => {
+    const changesSinceCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(changesSinceCommit.outcome === "ok");
+    const recordsAtCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(recordsAtCommit.outcome === "ok");
+
     const input = inputAnsweringAcrossARename();
     const landing: ResolvedBase = {
       measured: "yes",
-      changesSince: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
-      recordsAt: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
+      changesSince: changesSinceCommit.value,
+      recordsAt: recordsAtCommit.value,
       provenance: "in-history",
     };
     const reads: BaseReads = {
@@ -677,13 +687,13 @@ describe("versionTwoRecordDebtOf, an out-of-date projection", () => {
   it("refuses with projection-stale naming the project command and opens no records store", async () => {
     const input = inputWithOutOfDateProjection();
 
-    expect(
-      await versionTwoRecordDebtOf({
-        ...input,
-        leave: [],
-        projectCommand: PROJECT_COMMAND,
-      }),
-    ).toEqual({
+    const recorded = await versionTwoRecordDebtOf({
+      ...input,
+      leave: [],
+      projectCommand: PROJECT_COMMAND,
+    });
+
+    expect(recorded).toEqual({
       outcome: "failed",
       error: {
         context: "shared",
@@ -707,18 +717,18 @@ describe("versionTwoPruneDebtOf", () => {
   it("gives the run's load failure and opens no records store", async () => {
     const input = inputFailingCatalogue();
 
-    expect(
-      await versionTwoPruneDebtOf({
-        ...input,
-        forfeiture: undefined,
-        projectCommand: PROJECT_COMMAND,
-        settingsText: {
-          read: vi.fn<SettingsText["read"]>(),
-          write: vi.fn<SettingsText["write"]>(),
-        },
-        excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
-      }),
-    ).toEqual({
+    const pruned = await versionTwoPruneDebtOf({
+      ...input,
+      forfeiture: undefined,
+      projectCommand: PROJECT_COMMAND,
+      settingsText: {
+        read: vi.fn<SettingsText["read"]>(),
+        write: vi.fn<SettingsText["write"]>(),
+      },
+      excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
+    });
+
+    expect(pruned).toEqual({
       outcome: "failed",
       error: SETTINGS_ABSENT,
     });
@@ -863,13 +873,13 @@ describe("versionTwoAuthoriseOf", () => {
   it("gives the catalogue's load failure and reads no records", () => {
     const input = inputFailingCatalogue();
 
-    expect(
-      versionTwoAuthoriseOf({
-        ...input,
-        intent: "add",
-        authorising: AUTHORISING,
-      }),
-    ).toEqual({ outcome: "failed", error: SETTINGS_ABSENT });
+    const authorised = versionTwoAuthoriseOf({
+      ...input,
+      intent: "add",
+      authorising: AUTHORISING,
+    });
+
+    expect(authorised).toEqual({ outcome: "failed", error: SETTINGS_ABSENT });
     expect(input.recordsSourceFor).not.toHaveBeenCalled();
   });
 
@@ -929,6 +939,8 @@ describe("versionTwoRecordDebtOf, a split under no-new-findings", () => {
   it.each(SPLIT_LANDINGS)(
     "judges the new file's site against a landing total of $landing across the changed files",
     async ({ landing, effect }) => {
+      const landingRevisionCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
+      assert(landingRevisionCommit.outcome === "ok");
       const input = inputAnsweringAcrossARename();
       const counted: PlacedRecord = {
         place: DEBT_ON_BASKET.place,
@@ -942,9 +954,8 @@ describe("versionTwoRecordDebtOf, a split under no-new-findings", () => {
         },
       };
       const records: RecordsReading = {
+        ...RENAME_RECORDS,
         records: [counted],
-        refused: [],
-        notes: [],
         base: { measured: "yes", placements: [counted] },
       };
       const settings: NamedSettingsReading = {
@@ -968,7 +979,7 @@ describe("versionTwoRecordDebtOf, a split under no-new-findings", () => {
           touched: vi.fn<VersionTwoStages["touched"]>().mockReturnValue({
             measured: "pinned-ancestor",
             paths: new Set([BASKET, MOVED_BASKET]),
-            landingRevision: createCommit("1234567890abcdef1234567890abcdef12345678"),
+            landingRevision: landingRevisionCommit.value,
           }),
         },
         recordsReader: {

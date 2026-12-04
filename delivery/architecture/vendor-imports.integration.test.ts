@@ -73,8 +73,11 @@ const KNOWN_FILES = [
     files: ["src/infrastructure/engines/eslint/runner/native-exceptions/inline-config-parser.ts"],
   },
   {
-    boundary: "native rules",
-    files: ["src/infrastructure/engines/eslint/runner/pieces/native-rules.ts"],
+    boundary: "reused rules",
+    files: [
+      "src/infrastructure/engines/eslint/runner/toolchain/reused-eslint-rules.ts",
+      "src/infrastructure/engines/eslint/runner/toolchain/reused-typescript-eslint-rules.ts",
+    ],
   },
   {
     boundary: "audit pieces",
@@ -85,9 +88,7 @@ const KNOWN_FILES = [
   },
   {
     boundary: "ESLint pieces",
-    files: expect.arrayContaining([
-      "src/infrastructure/engines/eslint/authored-class-or-this/class-keyword/eslint-plugin.ts",
-    ]),
+    files: [],
   },
   {
     boundary: "tests",

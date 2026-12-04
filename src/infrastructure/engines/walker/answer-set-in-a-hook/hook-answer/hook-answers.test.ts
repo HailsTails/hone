@@ -1,8 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
-import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
-import type { CheckHit } from "../../../../../domain/runner/check-observations.ts";
 import { FIRST_EDITION } from "../../../../content-files/edition.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import { observeWalkerFile } from "../../runner/observe-walker-file.ts";
@@ -31,133 +29,115 @@ const parsePort = await loadParsePort({
     installForm: "source",
   }),
 });
-assert(parsePort.outcome === "ok");
-const parse = parsePort.value;
-
-const findingsIn = (request: {
-  readonly file: RepoPath;
-  readonly source: string;
-}): readonly CheckHit[] => {
-  const prepared = check.prepare({
-    bindings: [BINDING],
-    repository: {
-      files: [request.file],
-      exists: () => "present",
-      disk: textsDisk({ root: "/repo", texts: {} }),
-      testFiles: { suffixes: ["test", "spec"], folders: [] },
-    },
-    syntaxApi: parse.syntaxApi,
-  });
-  assert(prepared.outcome === "ok");
-  const result = observeWalkerFile({
-    file: { file: request.file, readText: () => ({ outcome: "ok", value: request.source }) },
-    pieces: [
-      {
-        modulePath: "/install/walker/answer-set-in-a-hook/hook-answer/hook-answers.ts",
-        bindings: [BINDING],
-        check: prepared.value,
-      },
-    ],
-    parse,
-    escapes: [],
-  });
-  assert(result.outcome === "ok");
-  return result.value.hits;
-};
 
 describe("answers set in a hook", () => {
-  it("reports return values and implementations set inside lifecycle callbacks", () => {
-    expect(
-      findingsIn({
-        file: SOURCE_FILE,
-        source:
-          "beforeEach(() => {\n  stub.mockResolvedValue('order');\n});\nafterEach(() => {\n  stub.mockImplementation(() => 'next');\n});",
-      }),
-    ).toEqual([
-      {
-        file: SOURCE_FILE,
-        check: BINDING.address,
-        anchor: { line: 2, column: 2 },
-        snippet: "stub.mockResolvedValue('order')",
+  it.each([
+    {
+      name: "reports return values and implementations set inside lifecycle callbacks",
+      file: SOURCE_FILE,
+      source:
+        "beforeEach(() => {\n  stub.mockResolvedValue('order');\n});\nafterEach(() => {\n  stub.mockImplementation(() => 'next');\n});",
+      expected: [
+        {
+          file: SOURCE_FILE,
+          check: BINDING.address,
+          anchor: { line: 2, column: 2 },
+          snippet: "stub.mockResolvedValue('order')",
+        },
+        {
+          file: SOURCE_FILE,
+          check: BINDING.address,
+          anchor: { line: 5, column: 2 },
+          snippet: "stub.mockImplementation(() => 'next')",
+        },
+      ],
+    },
+    {
+      name: "passes a plain afterEach reset and an answer that a test supplies",
+      file: SOURCE_FILE,
+      source:
+        "afterEach(() => stub.mockReset());\nit('runs', () => { stub.mockReturnValue('order'); });",
+      expected: [],
+    },
+    {
+      name: "reports a stub created with an implementation inside a hook",
+      file: SOURCE_FILE,
+      source: "beforeEach(() => { stub = vi.fn(() => 'x'); });",
+      expected: [
+        {
+          file: SOURCE_FILE,
+          check: BINDING.address,
+          anchor: { line: 1, column: 26 },
+          snippet: "vi.fn(() => 'x')",
+        },
+      ],
+    },
+    {
+      name: "passes a stub declaration without an implementation",
+      file: SOURCE_FILE,
+      source: "beforeEach(() => { stub = vi.fn(); });",
+      expected: [],
+    },
+    {
+      name: "caps a multiline stub answer at eighty characters",
+      file: SOURCE_FILE,
+      source:
+        'beforeEach(() => {\r\n  stub.mockReturnValue(\r\n    "1234567890123456789012345678901234567890123456789012345678901234",\r\n  );\r\n});',
+      expected: [
+        {
+          file: SOURCE_FILE,
+          check: BINDING.address,
+          anchor: { line: 2, column: 2 },
+          snippet:
+            'stub.mockReturnValue( "123456789012345678901234567890123456789012345678901234567…',
+        },
+      ],
+    },
+    {
+      name: "skips a suffix outside the test-file scope",
+      file: repoPathSchema.parse("src/order.check.ts"),
+      source: "beforeEach(() => stub.mockReturnValue('order'));",
+      expected: [],
+    },
+    {
+      name: "leaves named callbacks outside the inline hook check",
+      file: SOURCE_FILE,
+      source: "const prepare = () => stub.mockReturnValue('order');\nbeforeEach(prepare);",
+      expected: [],
+    },
+  ])("$name", ({ file, source, expected }) => {
+    assert(parsePort.outcome === "ok");
+    const prepared = check.prepare({
+      bindings: [BINDING],
+      repository: {
+        files: [file],
+        exists: () => "present",
+        disk: textsDisk({ root: "/repo", texts: {} }),
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
-      {
-        file: SOURCE_FILE,
-        check: BINDING.address,
-        anchor: { line: 5, column: 2 },
-        snippet: "stub.mockImplementation(() => 'next')",
-      },
-    ]);
-  });
+      syntaxApi: parsePort.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
 
-  it("passes a plain afterEach reset and an answer that a test supplies", () => {
-    expect(
-      findingsIn({
-        file: SOURCE_FILE,
-        source:
-          "afterEach(() => stub.mockReset());\nit('runs', () => { stub.mockReturnValue('order'); });",
-      }),
-    ).toEqual([]);
-  });
+    const observed = observeWalkerFile({
+      file: { file, readText: () => ({ outcome: "ok", value: source }) },
+      pieces: [
+        {
+          modulePath: "/install/walker/answer-set-in-a-hook/hook-answer/hook-answers.ts",
+          bindings: [BINDING],
+          check: prepared.value,
+        },
+      ],
+      parse: parsePort.value,
+      escapes: [],
+    });
 
-  it("reports a stub created with an implementation inside a hook", () => {
-    expect(
-      findingsIn({
-        file: SOURCE_FILE,
-        source: "beforeEach(() => { stub = vi.fn(() => 'x'); });",
-      }),
-    ).toEqual([
-      {
-        file: SOURCE_FILE,
-        check: BINDING.address,
-        anchor: { line: 1, column: 26 },
-        snippet: "vi.fn(() => 'x')",
-      },
-    ]);
-  });
-
-  it("passes a stub declaration without an implementation", () => {
-    expect(
-      findingsIn({
-        file: SOURCE_FILE,
-        source: "beforeEach(() => { stub = vi.fn(); });",
-      }),
-    ).toEqual([]);
-  });
-
-  it("caps a multiline stub answer at eighty characters", () => {
-    expect(
-      findingsIn({
-        file: SOURCE_FILE,
-        source:
-          'beforeEach(() => {\r\n  stub.mockReturnValue(\r\n    "1234567890123456789012345678901234567890123456789012345678901234",\r\n  );\r\n});',
-      }),
-    ).toEqual([
-      {
-        file: SOURCE_FILE,
-        check: BINDING.address,
-        anchor: { line: 2, column: 2 },
-        snippet:
-          'stub.mockReturnValue( "123456789012345678901234567890123456789012345678901234567…',
-      },
-    ]);
-  });
-
-  it("skips a suffix outside the test-file scope", () => {
-    expect(
-      findingsIn({
-        file: repoPathSchema.parse("src/order.check.ts"),
-        source: "beforeEach(() => stub.mockReturnValue('order'));",
-      }),
-    ).toEqual([]);
-  });
-
-  it("leaves named callbacks outside the inline hook check", () => {
-    expect(
-      findingsIn({
-        file: SOURCE_FILE,
-        source: "const prepare = () => stub.mockReturnValue('order');\nbeforeEach(prepare);",
-      }),
-    ).toEqual([]);
+    assert(observed.outcome === "ok");
+    expect(observed.value.hits).toEqual(expected);
   });
 });
 
@@ -168,20 +148,28 @@ describe("the repository's declared test files", () => {
     { fileName: "src/order.test.ts", kind: "skipped" },
   ])("prepares $fileName as $kind under spec and __tests__", ({ fileName, kind }) => {
     const file = repoPathSchema.parse(fileName);
+    assert(parsePort.outcome === "ok");
     const prepared = check.prepare({
       bindings: [BINDING],
       repository: {
         files: [file],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: { suffixes: ["spec"], folders: ["__tests__"] },
+        testFiles: {
+          suffixes: ["spec"],
+          folders: ["__tests__"],
+          integrationSuffixes: ["integration"],
+        },
       },
-      syntaxApi: parse.syntaxApi,
+      syntaxApi: parsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
 
-    expect(
-      prepared.value.prepareFile({ file, readText: () => ({ outcome: "ok", value: "" }) }),
-    ).toMatchObject({ outcome: "ok", value: { kind } });
+    const preparedFile = prepared.value.prepareFile({
+      file,
+      readText: () => ({ outcome: "ok", value: "" }),
+    });
+
+    expect(preparedFile).toMatchObject({ outcome: "ok", value: { kind } });
   });
 });

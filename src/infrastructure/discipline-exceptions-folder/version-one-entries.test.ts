@@ -9,31 +9,31 @@ const entriesReading = (request: {
 
 describe("versionOneEntriesOf", () => {
   it("gives the entries the version 1 repository reads at the base, with each as the JSON value it carries", () => {
-    expect(
-      versionOneEntriesOf({
-        readEntries: entriesReading({
-          read: {
-            outcome: "ok",
-            value: [
-              {
-                kind: "file-carve-out",
-                clause: "CD-15#loops",
-                file: "src/a.ts",
-                reason: "legacy loop",
-              },
-              {
-                kind: "authorised-location",
-                clause: "CD-2#cast",
-                file: "src/b.ts",
-                reason: "kept",
-                provenance: { kind: "inherited-debt", source: "old" },
-              },
-            ],
-          },
-        }),
-        readText: vi.fn<VersionOneReads["readText"]>(),
-      }).atBase(),
-    ).toEqual({
+    const entries = versionOneEntriesOf({
+      readEntries: entriesReading({
+        read: {
+          outcome: "ok",
+          value: [
+            {
+              kind: "file-carve-out",
+              clause: "CD-15#loops",
+              file: "src/a.ts",
+              reason: "legacy loop",
+            },
+            {
+              kind: "authorised-location",
+              clause: "CD-2#cast",
+              file: "src/b.ts",
+              reason: "kept",
+              provenance: { kind: "inherited-debt", source: "old" },
+            },
+          ],
+        },
+      }),
+      readText: vi.fn<VersionOneReads["readText"]>(),
+    }).atBase();
+
+    expect(entries).toEqual({
       outcome: "ok",
       value: [
         {
@@ -71,38 +71,38 @@ describe("versionOneEntriesOf", () => {
   });
 
   it("gives no entry that is not a JSON value", () => {
-    expect(
-      versionOneEntriesOf({
-        readEntries: entriesReading({
-          read: {
-            outcome: "ok",
-            value: [
-              {
-                kind: "clause-wide-carve-out",
-                clause: "CD-15#loops",
-                reason: "generated",
-                whyChain: () => "not json",
-              },
-            ],
-          },
-        }),
-        readText: vi.fn<VersionOneReads["readText"]>(),
-      }).atBase(),
-    ).toEqual({ outcome: "ok", value: [] });
+    const entries = versionOneEntriesOf({
+      readEntries: entriesReading({
+        read: {
+          outcome: "ok",
+          value: [
+            {
+              kind: "clause-wide-carve-out",
+              clause: "CD-15#loops",
+              reason: "generated",
+              whyChain: () => "not json",
+            },
+          ],
+        },
+      }),
+      readText: vi.fn<VersionOneReads["readText"]>(),
+    }).atBase();
+
+    expect(entries).toEqual({ outcome: "ok", value: [] });
   });
 
   it("passes on the git failure that stopped the repository reading the base", () => {
-    expect(
-      versionOneEntriesOf({
-        readEntries: entriesReading({
-          read: {
-            outcome: "failed",
-            error: { kind: "git-failed", command: "git ls-tree", detail: "unknown revision" },
-          },
-        }),
-        readText: vi.fn<VersionOneReads["readText"]>(),
-      }).atBase(),
-    ).toEqual({
+    const entries = versionOneEntriesOf({
+      readEntries: entriesReading({
+        read: {
+          outcome: "failed",
+          error: { kind: "git-failed", command: "git ls-tree", detail: "unknown revision" },
+        },
+      }),
+      readText: vi.fn<VersionOneReads["readText"]>(),
+    }).atBase();
+
+    expect(entries).toEqual({
       outcome: "failed",
       error: { kind: "git-failed", command: "git ls-tree", detail: "unknown revision" },
     });

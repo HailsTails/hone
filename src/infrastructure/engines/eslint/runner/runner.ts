@@ -8,25 +8,32 @@ import { createDefaultPathPort } from "../../../node/path-port.ts";
 import { mapRootResolutionToToolchainLoad } from "../../protocol/toolchain/toolchain-load.ts";
 import { eslintRunnerModuleOver } from "./eslint-runner-module.ts";
 import { defaultEslintToolchainPeers, loadEslintToolchain } from "./toolchain/eslint-toolchain.ts";
+import { createDeferredReusedRuleSourcesPort } from "./toolchain/reused-rule-sources.ts";
+
+const peers = mapRootResolutionToToolchainLoad({
+  installRoot: mapEntryToInstallRoot({
+    path: createDefaultPathPort({}),
+    moduleUrl: import.meta.url,
+    entry: "runner",
+  }),
+  load: (installRoot) =>
+    Promise.resolve({
+      outcome: "ok",
+      value: defaultEslintToolchainPeers({
+        installRoot,
+        installForm: installFormOf({
+          moduleExtension: moduleExtensionOf({ moduleUrl: import.meta.url }),
+        }),
+      }),
+    }),
+});
 
 export const { namedChecksRunner, namedConfigurationRun, versionOneProjectionOver } =
   eslintRunnerModuleOver({
-    toolchain: mapRootResolutionToToolchainLoad({
-      installRoot: mapEntryToInstallRoot({
-        path: createDefaultPathPort({}),
-        moduleUrl: import.meta.url,
-        entry: "runner",
-      }),
-      load: (installRoot) =>
-        loadEslintToolchain({
-          peers: defaultEslintToolchainPeers({
-            installRoot,
-            installForm: installFormOf({
-              moduleExtension: moduleExtensionOf({ moduleUrl: import.meta.url }),
-            }),
-          }),
-        }),
-    }),
+    toolchain: peers.then((loaded) =>
+      loaded.outcome === "failed" ? loaded : loadEslintToolchain({ peers: loaded.value }),
+    ),
+    reusedRuleSources: createDeferredReusedRuleSourcesPort({ peers }),
     platform: {
       fileText: createDefaultFileTextPort({}),
       fileRemoval: createDefaultFileRemovalPort({}),

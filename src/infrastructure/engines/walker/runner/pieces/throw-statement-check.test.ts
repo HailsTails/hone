@@ -1,7 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
-import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { FIRST_EDITION } from "../../../../content-files/edition.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import { defaultTypeScriptPeers, loadParsePort } from "../toolchain/typescript-toolchain.ts";
@@ -14,8 +13,6 @@ const loadedParse = await loadParsePort({
     installForm: "source",
   }),
 });
-assert(loadedParse.outcome === "ok");
-const { syntaxApi } = loadedParse.value;
 
 const BINDING: CheckBinding = {
   address: "throw-or-catch-in-a-test#throw-statement",
@@ -36,6 +33,8 @@ describe("throwStatementCheck", () => {
     { scope: "production", path: "src/orders.spec.mts" },
   ])("skips $path when checking $scope scope", ({ scope, path }) => {
     const file = repoPathSchema.parse(path);
+    assert(loadedParse.outcome === "ok");
+    const { syntaxApi } = loadedParse.value;
     const piece = throwStatementCheck(scope);
     const prepared = piece.prepare({
       bindings: [BINDING],
@@ -43,17 +42,22 @@ describe("throwStatementCheck", () => {
         files: [file],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: DEFAULT_TEST_FILES,
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi,
     });
     assert(prepared.outcome === "ok");
-    expect(
-      prepared.value.prepareFile({
-        file,
-        readText: () => ({ outcome: "ok", value: "throw new Error('missing');" }),
-      }),
-    ).toEqual({
+
+    const preparedFile = prepared.value.prepareFile({
+      file,
+      readText: () => ({ outcome: "ok", value: "throw new Error('missing');" }),
+    });
+
+    expect(preparedFile).toEqual({
       outcome: "ok",
       value: { kind: "skipped" },
     });
@@ -69,6 +73,8 @@ describe("throwStatementCheck", () => {
       const file = repoPathSchema.parse(path);
       const source =
         'throw new Error(\r\n  "1234567890123456789012345678901234567890123456789012345678901234567890",\r\n);';
+      assert(loadedParse.outcome === "ok");
+      const { syntaxApi } = loadedParse.value;
       const piece = throwStatementCheck(scope);
       const prepared = piece.prepare({
         bindings: [BINDING],
@@ -76,7 +82,11 @@ describe("throwStatementCheck", () => {
           files: [file],
           exists: () => "present",
           disk: textsDisk({ root: "/repo", texts: {} }),
-          testFiles: DEFAULT_TEST_FILES,
+          testFiles: {
+            suffixes: ["test", "spec"],
+            folders: [],
+            integrationSuffixes: ["integration"],
+          },
         },
         syntaxApi,
       });
@@ -85,7 +95,8 @@ describe("throwStatementCheck", () => {
         file,
         readText: () => ({ outcome: "ok", value: source }),
       });
-      assert(selected.outcome === "ok" && selected.value.kind === "syntax");
+      assert(selected.outcome === "ok");
+      assert(selected.value.kind === "syntax");
       const tree = syntaxApi.createSourceFile(file, source, syntaxApi.ScriptTarget.Latest, true);
       const [node] = tree.statements;
       assert(node !== undefined);
@@ -93,8 +104,12 @@ describe("throwStatementCheck", () => {
         sourceFile: tree,
         anchorAt: () => ({ line: 1, column: 0 }),
       });
-      observations.enter?.({ node });
-      expect(observations.finish()).toEqual([
+      assert.isDefined(observations.enter);
+      observations.enter({ node });
+
+      const finishedObservations = observations.finish();
+
+      expect(finishedObservations).toEqual([
         {
           check: BINDING.address,
           anchor: { line: 1, column: 0 },
@@ -116,21 +131,30 @@ describe("throwStatementCheck", () => {
     "prepares $path as $kind in $scope scope under the declared test files",
     ({ scope, path, kind }) => {
       const file = repoPathSchema.parse(path);
+      assert(loadedParse.outcome === "ok");
+      const { syntaxApi } = loadedParse.value;
       const prepared = throwStatementCheck(scope).prepare({
         bindings: [BINDING],
         repository: {
           files: [file],
           exists: () => "present",
           disk: textsDisk({ root: "/repo", texts: {} }),
-          testFiles: { suffixes: ["check"], folders: ["__tests__"] },
+          testFiles: {
+            suffixes: ["check"],
+            folders: ["__tests__"],
+            integrationSuffixes: ["integration"],
+          },
         },
         syntaxApi,
       });
       assert(prepared.outcome === "ok");
 
-      expect(
-        prepared.value.prepareFile({ file, readText: () => ({ outcome: "ok", value: "" }) }),
-      ).toMatchObject({ outcome: "ok", value: { kind } });
+      const preparedFile = prepared.value.prepareFile({
+        file,
+        readText: () => ({ outcome: "ok", value: "" }),
+      });
+
+      expect(preparedFile).toMatchObject({ outcome: "ok", value: { kind } });
     },
   );
 });

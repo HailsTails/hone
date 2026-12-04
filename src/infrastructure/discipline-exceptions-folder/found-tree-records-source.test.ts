@@ -208,7 +208,7 @@ const OUTSIDE_IMPORT: Symptom = {
     {
       situation: "the adapter for that outside party",
       kind: AUTHORISED_LOCATION_KIND,
-      binding: "check-file-and-outside-party",
+      binds: ["outside-party"],
     },
   ],
 };
@@ -242,7 +242,9 @@ describe("foundTreeRecordsSourceOver", () => {
       repoRoot: absoluteRootOf("/repo"),
       catalogue: SETTINGS_CATALOGUE,
     });
-    expect(source.read()).toEqual({ outcome: "ok", value: [WRITTEN_DOCUMENT] });
+    const records = source.read();
+
+    expect(records).toEqual({ outcome: "ok", value: [WRITTEN_DOCUMENT] });
   });
 
   it("holds at the base the records the version 1 entries at the found tree become, and asks the records folder for nothing at the base", () => {

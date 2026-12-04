@@ -26,6 +26,5 @@
     "throw-or-catch-in-a-test#try-block": { "edition": "2" },
     "double-with-a-body#logic-in-a-passed-function": { "edition": "2" }
   },
-  "forfeiture": "elsewhere",
-  "layers": {}
+  "forfeiture": "elsewhere"
 }

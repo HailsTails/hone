@@ -7,6 +7,7 @@ import { createClauseChecks } from "../../../domain/language-layer/clause-checks
 import { createCheckEngines } from "../../../domain/language-layer/rule-content.ts";
 import type { Check, SymptomCatalogue } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.ts";
+import type { UpgradeNeeded } from "../../../domain/report/run-load-failure.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
@@ -42,7 +43,7 @@ import type {
   VersionTwoSettingsFile,
 } from "../../ports/settings/settings-file-format.ts";
 
-export type SettingsFailure = VersionTwoLoadFailure | CheckChoiceRefusal;
+export type SettingsFailure = VersionTwoLoadFailure | CheckChoiceRefusal | UpgradeNeeded;
 
 type SourcesRequest = { readonly sources: SettingsSources; readonly file: SettingsFile };
 
@@ -88,7 +89,10 @@ const cataloguesHeld = (
 
 const parsedSettingsFile = (
   request: Pick<NamedSettingsRequest, "sources" | "settingsFormat">,
-): Result<SettingsDocument & { readonly file: VersionTwoSettingsFile }, VersionTwoLoadFailure> => {
+): Result<
+  SettingsDocument & { readonly file: VersionTwoSettingsFile },
+  VersionTwoLoadFailure | UpgradeNeeded
+> => {
   const document = request.sources.settingsFile();
   if (document.outcome === "failed") {
     return document;
@@ -97,6 +101,11 @@ const parsedSettingsFile = (
   if (file.outcome === "ok") {
     return { outcome: "ok", value: { ...document.value, file: file.value } };
   }
+  if (file.error.kind === "layers-object-form")
+    return {
+      outcome: "failed",
+      error: { kind: "upgrade-needed", path: document.value.path, outdated: "layers-object-form" },
+    };
   return file.error.kind === "malformed"
     ? {
         outcome: "failed",

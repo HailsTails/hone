@@ -2,41 +2,22 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
 import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
+import type { Result } from "../../../../../domain/result.ts";
 import { editionOf } from "../../../../../domain/rule-set/edition-of.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
-import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
+import type { PieceFailure } from "../../../../../domain/runner/piece-failure-types.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
+import type { CodeLine } from "../../runner/pieces/code-text.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
-import type { PreparedWalkerCheck, WalkerFile } from "../../runner/pieces/walker-piece.ts";
-import {
-  defaultTypeScriptPeers,
-  loadParsePort,
-} from "../../runner/toolchain/typescript-toolchain.ts";
+import type { PreparedFileCheck, WalkerFile } from "../../runner/pieces/walker-piece.ts";
+import { defaultTypeScriptModules } from "../../runner/toolchain/typescript-parse.ts";
 import { check } from "./loops.ts";
 
 const EMPTY_DISK = textsDisk({ root: "/repo", texts: {} });
-const loadedParsePort = await loadParsePort({
-  peers: defaultTypeScriptPeers({
-    installRoot: `${import.meta.dirname}/../../../../../..`,
-    installForm: "source",
-  }),
-});
-assert(loadedParsePort.outcome === "ok", "the typescript line loads from the development install");
-assert(
-  /^6\./.test(loadedParsePort.value.syntaxApi.version),
-  `the typescript line runs TypeScript ${loadedParsePort.value.syntaxApi.version}`,
-);
-const defaultParsePort = loadedParsePort.value;
 
 const FILE = repoPathOf("src/items.ts");
 const ADDRESS: CheckAddressText = "loop-keyword#loop-statement";
-const SYNTAX_API = defaultParsePort.syntaxApi;
-const FOR = "f" + "or";
-const WHILE = "wh" + "ile";
-const SWITCH = "sw" + "itch";
-const DEFAULT = "def" + "ault";
-const LINE_COMMENT = "/" + "/";
-const BLOCK_OPEN = "/" + "*";
+const { default: SYNTAX_API } = await defaultTypeScriptModules.typescript();
 const CLAUSE: CheckBinding = {
   address: ADDRESS,
   ruleSet: "hone",
@@ -48,269 +29,354 @@ const CLAUSE: CheckBinding = {
   settings: { module: "loops.ts" },
 };
 
-const preparedFor = (request: { readonly file: WalkerFile["file"] }): PreparedWalkerCheck => {
-  const prepared = check.prepare({
+const prepareCheck = (request: { readonly file: WalkerFile["file"] }) =>
+  check.prepare({
     bindings: [CLAUSE],
     repository: {
       files: [request.file],
       exists: vi.fn().mockReturnValue("present"),
       disk: EMPTY_DISK,
-      testFiles: { suffixes: ["test", "spec"], folders: [] },
+      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
     },
     syntaxApi: SYNTAX_API,
   });
-  assert(prepared.outcome === "ok");
-  return prepared.value;
+
+type EligibilityRow = {
+  readonly name: string;
+  readonly fileName: string;
+  readonly expected: Result<PreparedFileCheck, PieceFailure>;
 };
 
-describe("CD-15 existing raw loop observations and counted-for redirect", () => {
+describe("CD-15 loop observations on code text and counted-for redirect", () => {
   it("compacts and caps a long finding snippet", () => {
-    const prepared = preparedFor({ file: FILE });
-    expect(
-      prepared.prepareFile({
-        file: FILE,
-        readText: () => ({
-          outcome: "ok",
-          value:
-            "  for  (const entry of customerReconciliationEntriesWaitingForTheNextScheduledBillingCycleAndManualReview) visit(entry);",
-        }),
-      }),
-    ).toEqual({
-      outcome: "ok",
-      value: {
-        kind: "complete",
-        hits: [
-          {
-            check: ADDRESS,
-            anchor: { line: 1, column: 0 },
-            snippet:
-              "for (const entry of customerReconciliationEntriesWaitingForTheNextScheduledBilli…",
-          },
-        ],
+    const codeLines: readonly CodeLine[] = [
+      {
+        source:
+          "  for  (const entry of customerReconciliationEntriesWaitingForTheNextScheduledBillingCycleAndManualReview) visit(entry);",
+        code: "  for  (const entry of customerReconciliationEntriesWaitingForTheNextScheduledBillingCycleAndManualReview) visit(entry);",
       },
-    });
+    ];
+    const prepared = prepareCheck({ file: FILE });
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.prepareFile({ file: FILE, readText: vi.fn() });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "code-lines");
+
+    const hits = selected.value.finish({ codeLines });
+
+    expect(hits).toEqual([
+      {
+        check: ADDRESS,
+        anchor: { line: 1, column: 0 },
+        snippet:
+          "for (const entry of customerReconciliationEntriesWaitingForTheNextScheduledBilli…",
+      },
+    ]);
   });
 
-  it("completes all ordered CRLF findings under selected CD15 through one read without syntax", () => {
-    const prepared = preparedFor({ file: FILE });
-    const readText = vi.fn<WalkerFile["readText"]>().mockReturnValue({
-      outcome: "ok",
-      value: `${FOR} (const item of items) consume(item);\r\n${FOR} await (const chunk of stream) consume(chunk);\r\n${FOR} (let index = 0; index < size; index++) consume(index);\r\n${WHILE} (ready) consume();\r\ndo consume(); ${WHILE} (ready);\r\n`,
-    });
-
-    expect(prepared.prepareFile({ file: FILE, readText })).toEqual({
-      outcome: "ok",
-      value: {
-        kind: "complete",
-        hits: [
-          {
-            check: ADDRESS,
-            anchor: { line: 1, column: 0 },
-            snippet: `${FOR} (const item of items) consume(item);`,
-          },
-          {
-            check: ADDRESS,
-            anchor: { line: 2, column: 0 },
-            snippet: `${FOR} await (const chunk of stream) consume(chunk);`,
-          },
-          {
-            check: ADDRESS,
-            anchor: { line: 3, column: 0 },
-            snippet: `${FOR} (let index = 0; index < size; index++) consume(index);`,
-          },
-          {
-            check: ADDRESS,
-            anchor: { line: 4, column: 0 },
-            snippet: `${WHILE} (ready) consume();`,
-          },
-          {
-            check: ADDRESS,
-            anchor: { line: 5, column: 0 },
-            snippet: `do consume(); ${WHILE} (ready);`,
-          },
-        ],
+  it("reports all ordered findings under selected CD15 without reading the file text", () => {
+    const codeLines: readonly CodeLine[] = [
+      {
+        source: "for (const item of items) consume(item);",
+        code: "for (const item of items) consume(item);",
       },
-    });
-    expect(readText).toHaveBeenCalledTimes(1);
-    expect(prepared.finish()).toEqual({ outcome: "ok", value: [] });
+      {
+        source: "for await (const chunk of stream) consume(chunk);",
+        code: "for await (const chunk of stream) consume(chunk);",
+      },
+      {
+        source: "for (let index = 0; index < size; index++) consume(index);",
+        code: "for (let index = 0; index < size; index++) consume(index);",
+      },
+      { source: "while (ready) consume();", code: "while (ready) consume();" },
+      { source: "do consume(); while (ready);", code: "do consume(); while (ready);" },
+    ];
+    const prepared = prepareCheck({ file: FILE });
+    assert(prepared.outcome === "ok");
+    const readText = vi.fn<WalkerFile["readText"]>();
+    const selected = prepared.value.prepareFile({ file: FILE, readText });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "code-lines");
+
+    const hits = selected.value.finish({ codeLines });
+
+    expect(hits).toEqual([
+      {
+        check: ADDRESS,
+        anchor: { line: 1, column: 0 },
+        snippet: "for (const item of items) consume(item);",
+      },
+      {
+        check: ADDRESS,
+        anchor: { line: 2, column: 0 },
+        snippet: "for await (const chunk of stream) consume(chunk);",
+      },
+      {
+        check: ADDRESS,
+        anchor: { line: 3, column: 0 },
+        snippet: "for (let index = 0; index < size; index++) consume(index);",
+      },
+      {
+        check: ADDRESS,
+        anchor: { line: 4, column: 0 },
+        snippet: "while (ready) consume();",
+      },
+      {
+        check: ADDRESS,
+        anchor: { line: 5, column: 0 },
+        snippet: "do consume(); while (ready);",
+      },
+    ]);
+    expect(readText).not.toHaveBeenCalled();
   });
 
   it("retains every matching kind on one line and one finding for repeated instances of the same kind", () => {
-    const readText = vi.fn<WalkerFile["readText"]>().mockReturnValue({
-      outcome: "ok",
-      value: `${FOR} (x of xs); ${FOR} (i=0;i<n;i++); ${WHILE} (ready);\n${FOR} (x of xs); ${FOR} (y of ys);\n`,
-    });
-
-    expect(preparedFor({ file: FILE }).prepareFile({ file: FILE, readText })).toEqual({
-      outcome: "ok",
-      value: {
-        kind: "complete",
-        hits: [
-          {
-            check: ADDRESS,
-            anchor: { line: 1, column: 0 },
-            snippet: `${FOR} (x of xs); ${FOR} (i=0;i<n;i++); ${WHILE} (ready);`,
-          },
-          {
-            check: ADDRESS,
-            anchor: { line: 1, column: 0 },
-            snippet: `${FOR} (x of xs); ${FOR} (i=0;i<n;i++); ${WHILE} (ready);`,
-          },
-          {
-            check: ADDRESS,
-            anchor: { line: 1, column: 0 },
-            snippet: `${FOR} (x of xs); ${FOR} (i=0;i<n;i++); ${WHILE} (ready);`,
-          },
-          {
-            check: ADDRESS,
-            anchor: { line: 2, column: 0 },
-            snippet: `${FOR} (x of xs); ${FOR} (y of ys);`,
-          },
-        ],
+    const codeLines: readonly CodeLine[] = [
+      {
+        source: "for (x of xs); for (i=0;i<n;i++); while (ready);",
+        code: "for (x of xs); for (i=0;i<n;i++); while (ready);",
       },
-    });
+      {
+        source: "for (x of xs); for (y of ys);",
+        code: "for (x of xs); for (y of ys);",
+      },
+    ];
+    const prepared = prepareCheck({ file: FILE });
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.prepareFile({ file: FILE, readText: vi.fn() });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "code-lines");
+
+    const hits = selected.value.finish({ codeLines });
+
+    expect(hits).toEqual([
+      {
+        check: ADDRESS,
+        anchor: { line: 1, column: 0 },
+        snippet: "for (x of xs); for (i=0;i<n;i++); while (ready);",
+      },
+      {
+        check: ADDRESS,
+        anchor: { line: 1, column: 0 },
+        snippet: "for (x of xs); for (i=0;i<n;i++); while (ready);",
+      },
+      {
+        check: ADDRESS,
+        anchor: { line: 1, column: 0 },
+        snippet: "for (x of xs); for (i=0;i<n;i++); while (ready);",
+      },
+      {
+        check: ADDRESS,
+        anchor: { line: 2, column: 0 },
+        snippet: "for (x of xs); for (y of ys);",
+      },
+    ]);
   });
 
-  it("preserves literal and inline matches, ignored prefixes and unsupported header gaps without cross-rule findings", () => {
-    const readText = vi.fn<WalkerFile["readText"]>().mockReturnValue({
-      outcome: "ok",
-      value: `const literal = '${WHILE} (ready)';\nconst stable = 1; ${LINE_COMMENT} ${FOR} (i=0;i<n;i++);\n  ${LINE_COMMENT} ${WHILE} (ignored)\n ${BLOCK_OPEN} ${FOR} (item of ignored)\n * ${FOR} (i=0;i<n;i++);\n${FOR} (const key in record) consume(key);\n${FOR} (const item\nof items) consume(item);\n${FOR} (const [item = load()] of items) consume(item);\n${FOR} (let index = 0; ready(index); index++) consume(index);\n${FOR} await (i=0;i<n;i++);\n${SWITCH} (value) { ${DEFAULT}: otherRule; }\n`,
-    });
-
-    expect(preparedFor({ file: FILE }).prepareFile({ file: FILE, readText })).toEqual({
-      outcome: "ok",
-      value: {
-        kind: "complete",
-        hits: [
-          {
-            check: ADDRESS,
-            anchor: { line: 1, column: 0 },
-            snippet: `const literal = '${WHILE} (ready)';`,
-          },
-          {
-            check: ADDRESS,
-            anchor: { line: 2, column: 0 },
-            snippet: `const stable = 1; ${LINE_COMMENT} ${FOR} (i=0;i<n;i++);`,
-          },
-        ],
+  it("does not read literal or comment contents as code and ignores unsupported header gaps without cross-rule findings", () => {
+    const codeLines: readonly CodeLine[] = [
+      { source: "const literal = 'while (ready)';", code: "const literal = '             ';" },
+      {
+        source: "const stable = 1; // for (i=0;i<n;i++);",
+        code: "const stable = 1;                      ",
       },
-    });
+      { source: "  // while (ignored)", code: "                    " },
+      { source: " /* for (item of ignored)", code: "                         " },
+      { source: " * for (i=0;i<n;i++);", code: "                     " },
+      { source: " */", code: "   " },
+      {
+        source: "for (const key in record) consume(key);",
+        code: "for (const key in record) consume(key);",
+      },
+      { source: "for (const item", code: "for (const item" },
+      { source: "of items) consume(item);", code: "of items) consume(item);" },
+      {
+        source: "for (const [item = load()] of items) consume(item);",
+        code: "for (const [item = load()] of items) consume(item);",
+      },
+      {
+        source: "for (let index = 0; ready(index); index++) consume(index);",
+        code: "for (let index = 0; ready(index); index++) consume(index);",
+      },
+      { source: "for await (i=0;i<n;i++);", code: "for await (i=0;i<n;i++);" },
+      {
+        source: "switch (value) { default: otherRule; }",
+        code: "switch (value) { default: otherRule; }",
+      },
+    ];
+    const prepared = prepareCheck({ file: FILE });
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.prepareFile({ file: FILE, readText: vi.fn() });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "code-lines");
+
+    const hits = selected.value.finish({ codeLines });
+
+    expect(hits).toEqual([]);
+  });
+
+  it("does not report a loop written inside a plain string literal", () => {
+    const codeLines: readonly CodeLine[] = [
+      {
+        source: 'const text = "while (ready) consume();";',
+        code: 'const text = "                        ";',
+      },
+      {
+        source: "const other = 'for (const item of items) consume(item);';",
+        code: "const other = '                                        ';",
+      },
+    ];
+    const prepared = prepareCheck({ file: FILE });
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.prepareFile({ file: FILE, readText: vi.fn() });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "code-lines");
+
+    const hits = selected.value.finish({ codeLines });
+
+    expect(hits).toEqual([]);
+  });
+
+  it("does not report a loop written inside template literal text", () => {
+    const codeLines: readonly CodeLine[] = [
+      {
+        source: "const plain = `while (ready) consume();`;",
+        code: "const plain = `                        `;",
+      },
+      {
+        source: `const around = \`run \${label} for (const item of items) consume(item); end\`;`,
+        code: `const around = \`    \${label}                                             \`;`,
+      },
+    ];
+    const prepared = prepareCheck({ file: FILE });
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.prepareFile({ file: FILE, readText: vi.fn() });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "code-lines");
+
+    const hits = selected.value.finish({ codeLines });
+
+    expect(hits).toEqual([]);
   });
 
   it("collapses whole-line whitespace and truncates only above eighty characters", () => {
-    const readText = vi.fn<WalkerFile["readText"]>().mockReturnValue({
-      outcome: "ok",
-      value: `  ${WHILE}\t (ready)   { }   abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghij  \r\n  ${WHILE}\t (ready)   { }   abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijk  \r\n`,
-    });
-
-    expect(preparedFor({ file: FILE }).prepareFile({ file: FILE, readText })).toEqual({
-      outcome: "ok",
-      value: {
-        kind: "complete",
-        hits: [
-          {
-            check: ADDRESS,
-            anchor: { line: 1, column: 0 },
-            snippet: `${WHILE} (ready) { } abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghij`,
-          },
-          {
-            check: ADDRESS,
-            anchor: { line: 2, column: 0 },
-            snippet: `${WHILE} (ready) { } abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghij…`,
-          },
-        ],
+    const codeLines: readonly CodeLine[] = [
+      {
+        source:
+          "  while\t (ready)   { }   abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghij  ",
+        code: "  while\t (ready)   { }   abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghij  ",
       },
-    });
+      {
+        source:
+          "  while\t (ready)   { }   abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijk  ",
+        code: "  while\t (ready)   { }   abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijk  ",
+      },
+    ];
+    const prepared = prepareCheck({ file: FILE });
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.prepareFile({ file: FILE, readText: vi.fn() });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "code-lines");
+
+    const hits = selected.value.finish({ codeLines });
+
+    expect(hits).toEqual([
+      {
+        check: ADDRESS,
+        anchor: { line: 1, column: 0 },
+        snippet: "while (ready) { } abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghij",
+      },
+      {
+        check: ADDRESS,
+        anchor: { line: 2, column: 0 },
+        snippet:
+          "while (ready) { } abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghij…",
+      },
+    ]);
   });
 
-  it("returns an observed clean transformation as complete empty findings", () => {
-    const readText = vi
-      .fn<WalkerFile["readText"]>()
-      .mockReturnValue({ outcome: "ok", value: "const doubled = items.map(item => item * 2);" });
+  it("returns no findings for an observed clean transformation", () => {
+    const codeLines: readonly CodeLine[] = [
+      {
+        source: "const doubled = items.map(item => item * 2);",
+        code: "const doubled = items.map(item => item * 2);",
+      },
+    ];
+    const prepared = prepareCheck({ file: FILE });
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.prepareFile({ file: FILE, readText: vi.fn() });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "code-lines");
 
-    expect(preparedFor({ file: FILE }).prepareFile({ file: FILE, readText })).toEqual({
+    const hits = selected.value.finish({ codeLines });
+
+    expect(hits).toEqual([]);
+  });
+
+  it("never reads the file text itself for an eligible file", () => {
+    const prepared = prepareCheck({ file: FILE });
+    assert(prepared.outcome === "ok");
+    const readText = vi.fn<WalkerFile["readText"]>();
+
+    const selected = prepared.value.prepareFile({ file: FILE, readText });
+
+    expect(selected).toEqual({
       outcome: "ok",
-      value: { kind: "complete", hits: [] },
+      value: { kind: "code-lines", finish: expect.any(Function) },
     });
-    expect(readText).toHaveBeenCalledTimes(1);
+    expect(readText).not.toHaveBeenCalled();
   });
 
-  it("propagates the requested cached read failure unchanged", () => {
-    const readFailure: RunnerFailure = {
-      kind: "file-unreadable",
-      file: FILE,
-      detail: "unreadable loop source",
-    };
-    const readText = vi
-      .fn<WalkerFile["readText"]>()
-      .mockReturnValue({ outcome: "failed", error: readFailure });
-
-    expect(preparedFor({ file: FILE }).prepareFile({ file: FILE, readText })).toEqual({
-      outcome: "failed",
-      error: readFailure,
-    });
-    expect(readText).toHaveBeenCalledTimes(1);
-  });
-
-  it.each([
+  it.each<EligibilityRow>([
     {
       name: "all-depth exclusion",
       fileName: "src/node_modules/items.ts",
       expected: { outcome: "ok", value: { kind: "skipped" } },
-      readCount: 0,
     },
     {
       name: "root-only exclusion",
       fileName: "vendor/items.ts",
       expected: { outcome: "ok", value: { kind: "skipped" } },
-      readCount: 0,
     },
     {
       name: "nested root-only directory",
       fileName: "src/vendor/items.ts",
-      expected: { outcome: "ok", value: { kind: "complete", hits: [] } },
-      readCount: 1,
+      expected: { outcome: "ok", value: { kind: "code-lines", finish: expect.any(Function) } },
     },
     {
       name: "TSX source",
       fileName: "src/items.tsx",
-      expected: { outcome: "ok", value: { kind: "complete", hits: [] } },
-      readCount: 1,
+      expected: { outcome: "ok", value: { kind: "code-lines", finish: expect.any(Function) } },
     },
     {
       name: "test source",
       fileName: "src/items.test.ts",
-      expected: { outcome: "ok", value: { kind: "complete", hits: [] } },
-      readCount: 1,
+      expected: { outcome: "ok", value: { kind: "code-lines", finish: expect.any(Function) } },
     },
     {
       name: "declaration source",
       fileName: "src/items.d.ts",
-      expected: { outcome: "ok", value: { kind: "complete", hits: [] } },
-      readCount: 1,
+      expected: { outcome: "ok", value: { kind: "code-lines", finish: expect.any(Function) } },
     },
     {
       name: "physical script",
       fileName: "scripts/items.ts",
-      expected: { outcome: "ok", value: { kind: "complete", hits: [] } },
-      readCount: 1,
+      expected: { outcome: "ok", value: { kind: "code-lines", finish: expect.any(Function) } },
     },
     {
       name: "non-TypeScript candidate",
       fileName: "src/items.js",
       expected: { outcome: "ok", value: { kind: "skipped" } },
-      readCount: 0,
     },
-  ])(
-    "preserves composed source-family eligibility for $name",
-    ({ fileName, expected, readCount }) => {
-      const file = repoPathSchema.parse(fileName);
-      const readText = vi
-        .fn<WalkerFile["readText"]>()
-        .mockReturnValue({ outcome: "ok", value: "const items = [];" });
+  ])("preserves composed source-family eligibility for $name", ({ fileName, expected }) => {
+    const file = repoPathSchema.parse(fileName);
+    const prepared = prepareCheck({ file });
+    assert(prepared.outcome === "ok");
+    const readText = vi.fn<WalkerFile["readText"]>();
 
-      expect(preparedFor({ file }).prepareFile({ file, readText })).toEqual(expected);
-      expect(readText).toHaveBeenCalledTimes(readCount);
-    },
-  );
+    const selected = prepared.value.prepareFile({ file, readText });
+
+    expect(selected).toEqual(expected);
+    expect(readText).not.toHaveBeenCalled();
+  });
 });

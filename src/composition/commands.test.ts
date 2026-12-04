@@ -360,7 +360,7 @@ const DATE_USED_DIRECTLY: Symptom = {
       situation: "correct use",
       kind: AUTHORISED_LOCATION_KIND,
       at: "on the clock adapter",
-      binding: "check-and-file",
+      binds: [],
     },
   ],
 };
@@ -403,7 +403,7 @@ const CLAIMED_TYPE: Symptom = {
     {
       situation: "a schema proves the type",
       kind: AUTHORISED_LOCATION_KIND,
-      binding: "check-and-file",
+      binds: [],
     },
   ],
 };
@@ -784,7 +784,13 @@ describe("versionTwoRecordDebtCommandOf", () => {
       held: nothingHeld(),
     });
     expect({ writes: ran.writes, exits: ran.exits }).toEqual({
-      writes: [[{ text: `claimed-type#cast-expressions recorded src/a.ts\n${PROJECT_LINE}` }]],
+      writes: [
+        [
+          {
+            text: "claimed-type#cast-expressions recorded src/a.ts\nrun node /install/src/hone.ts project --repo /repo to put the recorded debt into effect\n",
+          },
+        ],
+      ],
       exits: [[{ code: 0 }]],
     });
     expect(ran.written).toEqual([
@@ -826,7 +832,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
       writes: [
         [
           {
-            text: `hone-records/debt/claimed-type.json records[0] repointed to src/cart.ts\n${PROJECT_LINE}`,
+            text: "hone-records/debt/claimed-type.json records[0] repointed to src/cart.ts\nrun node /install/src/hone.ts project --repo /repo to put the recorded debt into effect\n",
           },
         ],
       ],
@@ -901,7 +907,11 @@ describe("versionTwoRecordDebtCommandOf", () => {
       },
     });
     expect(ran.writes).toEqual([
-      [{ text: `claimed-type#cast-expressions recorded src/a.ts\n${PROJECT_LINE}` }],
+      [
+        {
+          text: "claimed-type#cast-expressions recorded src/a.ts\nrun node /install/src/hone.ts project --repo /repo to put the recorded debt into effect\n",
+        },
+      ],
     ]);
     expect(ran.written).toEqual([
       [{ path: "/repo/hone-records/debt/claimed-type.json", text: ONE_FINDING_DEBT_DOCUMENT }],
@@ -935,7 +945,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
     expect(ran.writes).toEqual([
       [
         {
-          text: `claimed-type#cast-expressions already-recorded src/a.ts: ${DEBT_FILE} already holds debt on this symptom and file; the check says why it does not answer\n`,
+          text: "claimed-type#cast-expressions already-recorded src/a.ts: hone-records/debt/claimed-type.json already holds debt on this symptom and file; the check says why it does not answer\n",
         },
       ],
     ]);
@@ -950,7 +960,13 @@ describe("versionTwoRecordDebtCommandOf", () => {
       held: nothingHeld(),
     });
     expect({ writes: ran.writes, exits: ran.exits }).toEqual({
-      writes: [[{ text: `claimed-type#cast-expressions recorded src/a.ts\n${PROJECT_LINE}` }]],
+      writes: [
+        [
+          {
+            text: "claimed-type#cast-expressions recorded src/a.ts\nrun node /install/src/hone.ts project --repo /repo to put the recorded debt into effect\n",
+          },
+        ],
+      ],
       exits: [[{ code: 0 }]],
     });
     expect(ran.written).toEqual([
@@ -978,7 +994,11 @@ describe("versionTwoRecordDebtCommandOf", () => {
       held: nothingHeld(),
     });
     expect(ran.writes).toEqual([
-      [{ text: `claimed-type#cast-expressions recorded src/a.ts\n${PROJECT_LINE}` }],
+      [
+        {
+          text: "claimed-type#cast-expressions recorded src/a.ts\nrun node /install/src/hone.ts project --repo /repo to put the recorded debt into effect\n",
+        },
+      ],
     ]);
   });
 
@@ -1210,7 +1230,7 @@ const STALE_LOCATION: PlacedRecord = {
       entry: {},
       lacks: [],
       standing: { judgement: "established" },
-      binding: { binds: "check-and-file" },
+      binding: {},
     },
   },
 };
@@ -1310,16 +1330,16 @@ describe("versionTwoPruneDebtCommandOf", () => {
   };
 
   it("keeps the debt, printing nothing, when the engine measuring its check was not in effect, since nothing was measured to show it stale", async () => {
-    expect(
-      await prunedWhileEngineRan({
-        run: {
-          ...runOf({ hits: [] }),
-          projection: "not-included",
-          recovery: { kind: "include-projection" },
-          projectionFile: repoPathOf("hone.eslint.mjs"),
-        },
-      }),
-    ).toEqual({
+    const pruned = await prunedWhileEngineRan({
+      run: {
+        ...runOf({ hits: [] }),
+        projection: "not-included",
+        recovery: { kind: "include-projection" },
+        projectionFile: repoPathOf("hone.eslint.mjs"),
+      },
+    });
+
+    expect(pruned).toEqual({
       writes: [[{ text: "" }]],
       exits: [[{ code: 0 }]],
       removed: [],
@@ -1331,9 +1351,11 @@ describe("versionTwoPruneDebtCommandOf", () => {
       file: repoPathOf("packages/a/hone.eslint.mjs"),
       state: "missing",
     };
-    expect(
-      await prunedWhileEngineRan({ run: { ...runOf({ hits: [] }), slices: [missingSlice] } }),
-    ).toEqual({
+    const pruned = await prunedWhileEngineRan({
+      run: { ...runOf({ hits: [] }), slices: [missingSlice] },
+    });
+
+    expect(pruned).toEqual({
       writes: [
         [
           {
@@ -1494,7 +1516,9 @@ describe("versionTwoPruneDebtCommandOf", () => {
       ...runOf({ hits: [] }),
       measured: [{ check: "claimed-type#cast-expressions", file: FILE_A }],
     };
-    expect(await prunedWhileEngineRan({ run: measured })).toEqual({
+    const pruned = await prunedWhileEngineRan({ run: measured });
+
+    expect(pruned).toEqual({
       writes: [[{ text: "claimed-type removed src/a.ts: stale\n" }]],
       exits: [[{ code: 0 }]],
       removed: [[{ path: "/repo/hone-records/debt/claimed-type.json" }]],
@@ -1519,14 +1543,18 @@ describe("versionTwoPruneDebtCommandOf", () => {
   });
 
   it("heads what it prints with the branch point of the target it is given", async () => {
+    const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
+    assert(givenCommit.outcome === "ok");
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
     const held = nothingHeld();
     const readCommit = vi.fn<GitCommitPort["readCommit"]>().mockReturnValue({
       outcome: "ok",
-      value: createCommit("1234567890abcdef1234567890abcdef12345678"),
+      value: givenCommit.value,
     });
     const readMergeBase = vi.fn<GitCommitPort["readMergeBase"]>().mockReturnValue({
       outcome: "ok",
-      value: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
+      value: baseCommit.value,
     });
     const process = {
       arguments: ["--repo", "/repo", "--target", "origin/main"],
@@ -1824,7 +1852,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
     expect(second.writes).toEqual([
       [
         {
-          text: `claimed-type#cast-expressions already-authorised src/a.ts: ${AUTHORISED_FILE} already holds this record\n`,
+          text: "claimed-type#cast-expressions already-authorised src/a.ts: hone-records/authorised-locations/claimed-type.json already holds this record\n",
         },
       ],
     ]);

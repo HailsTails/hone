@@ -4,8 +4,10 @@ import type { CheckReport } from "../../../domain/report/check-report.ts";
 import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { CheckedTree } from "../../../domain/repository/checked-tree.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import { clauseAddressText } from "../../../domain/rule-set/clause-address.ts";
+import type { RunnerFailure } from "../../../domain/runner/runner-failure.ts";
 import type { ProjectionWrite } from "../../../domain/runner/runner-result-types.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { SelectionReading } from "../../../domain/settings/selection/selection.ts";
@@ -143,72 +145,125 @@ const namedPassOf = (request: BeforeInput & { readonly ready: Ready }): EnginePa
     checkProjection: ({ records }) => checkedProjectionOf({ ...request, records }),
   });
 
+type ProjectionImports = {
+  readonly records: readonly ExceptionRecord[];
+  readonly file: RepoPath;
+  readonly text: string;
+};
+
 export type UpgradeBefore = {
   readonly enginePass: EnginePass;
   readonly report: () => Promise<Result<CheckReport, LoadFailure>>;
   readonly prepareProjections: (
     records: readonly ExceptionRecord[],
   ) => Promise<Result<readonly ProjectionWrite[], LoadFailure>>;
+  readonly mapProjectionImports: (
+    request: ProjectionImports,
+  ) => Promise<Result<string, LoadFailure>>;
+};
+
+type ReadBefore = {
+  readonly request: BeforeInput;
+  readonly readReady: () => Result<Ready, LoadFailure>;
+};
+
+const mapRunnerFailureToLoadFailure = <Value>(request: {
+  readonly projected: Result<Value, RunnerFailure>;
+}): Result<Value, LoadFailure> => {
+  const { projected } = request;
+  if (projected.outcome === "ok") return projected;
+  return {
+    outcome: "failed",
+    error: { kind: "runner-failed", mechanism: ESLINT, failure: projected.error },
+  };
+};
+
+const createBeforeEnginePass = ({ request, readReady }: ReadBefore): EnginePass => ({
+  findingsFor: (given) => {
+    const ready = readReady();
+    return ready.outcome === "failed"
+      ? Promise.resolve(validationFailed(request.loadFailureDetail({ failure: ready.error })))
+      : namedPassOf({ ...request, ready: ready.value }).findingsFor(given);
+  },
+});
+
+const createProofReport = async ({
+  request,
+  readReady,
+}: ReadBefore): Promise<Result<CheckReport, LoadFailure>> => {
+  const ready = readReady();
+  if (ready.outcome === "failed") return ready;
+  const pass = namedPassOf({ ...request, ready: ready.value });
+  const { check } = request;
+  const reach = createFoundTreeCheckReach(request);
+  const entries = reach.exceptions.read();
+  if (entries.outcome === "failed") return entries;
+  const selection = ready.value.selected;
+  const exceptionBaseline = exceptionBaselineOf({
+    reach: { ...reach, repoRoot: check.repoRoot },
+    exceptionEntryParser: check.exceptionEntryParser,
+    entries: entries.value.map(({ entry }) => entry),
+  });
+  const exceptions = check.exceptionEntryParser.parseExceptionEntries({
+    entries: entries.value,
+    selection: selection.selection,
+    baseline: exceptionBaseline,
+    fileExceptionWhyChains: selection.fileExceptionWhyChains,
+  });
+  const records = exceptions.records;
+  const touched = touchedSetFor({ assessment: check.assessment });
+  return versionOneProofReportOf({
+    selection,
+    exceptions,
+    touched,
+    pass,
+    assessment: partialAssessmentsOf({ assessment: check.assessment, records }),
+    unmeasured: unmeasuredOf({ touched, records, exceptionBaseline }),
+  });
+};
+
+const createProjectionWrites = async (
+  before: ReadBefore & { readonly records: readonly ExceptionRecord[] },
+): Promise<Result<readonly ProjectionWrite[], LoadFailure>> => {
+  const ready = before.readReady();
+  if (ready.outcome === "failed") return ready;
+  const projection = projectRequestOf({
+    ...before.request,
+    ready: ready.value,
+    records: before.records,
+  });
+  if (projection.clauses.length === 0) return { outcome: "ok", value: [] };
+  const prepared = await before.request.projection.prepare(projection);
+  return mapRunnerFailureToLoadFailure({ projected: prepared });
+};
+
+const mapProjectionImportsToVersionTwo = async (
+  before: ReadBefore & ProjectionImports,
+): Promise<Result<string, LoadFailure>> => {
+  const ready = before.readReady();
+  if (ready.outcome === "failed") return ready;
+  const mapped = await before.request.projection.mapImportsToVersionTwo({
+    projection: projectRequestOf({
+      ...before.request,
+      ready: ready.value,
+      records: before.records,
+    }),
+    file: before.file,
+    text: before.text,
+  });
+  return mapRunnerFailureToLoadFailure({ projected: mapped });
 };
 
 export const createUpgradeBefore = (request: BeforeInput): UpgradeBefore => {
   let readiness: Result<Ready, LoadFailure> | undefined;
-  const readReady = (): Result<Ready, LoadFailure> => (readiness ??= readyOf(request.check));
-
+  const before: ReadBefore = {
+    request,
+    readReady: () => (readiness ??= readyOf(request.check)),
+  };
   return {
-    enginePass: {
-      findingsFor: (given) => {
-        const ready = readReady();
-        return ready.outcome === "failed"
-          ? Promise.resolve(validationFailed(request.loadFailureDetail({ failure: ready.error })))
-          : namedPassOf({ ...request, ready: ready.value }).findingsFor(given);
-      },
-    },
-    report: async (): Promise<Result<CheckReport, LoadFailure>> => {
-      const ready = readReady();
-      if (ready.outcome === "failed") return ready;
-      const pass = namedPassOf({ ...request, ready: ready.value });
-      const { check } = request;
-      const reach = createFoundTreeCheckReach(request);
-      const entries = reach.exceptions.read();
-      if (entries.outcome === "failed") return entries;
-      const selection = ready.value.selected;
-      const exceptionBaseline = exceptionBaselineOf({
-        reach: { ...reach, repoRoot: check.repoRoot },
-        exceptionEntryParser: check.exceptionEntryParser,
-        entries: entries.value.map(({ entry }) => entry),
-      });
-      const exceptions = check.exceptionEntryParser.parseExceptionEntries({
-        entries: entries.value,
-        selection: selection.selection,
-        baseline: exceptionBaseline,
-        fileExceptionWhyChains: selection.fileExceptionWhyChains,
-      });
-      const records = exceptions.records;
-      const touched = touchedSetFor({ assessment: check.assessment });
-      return versionOneProofReportOf({
-        selection,
-        exceptions,
-        touched,
-        pass,
-        assessment: partialAssessmentsOf({ assessment: check.assessment, records }),
-        unmeasured: unmeasuredOf({ touched, records, exceptionBaseline }),
-      });
-    },
-    prepareProjections: async (
-      records: readonly ExceptionRecord[],
-    ): Promise<Result<readonly ProjectionWrite[], LoadFailure>> => {
-      const ready = readReady();
-      if (ready.outcome === "failed") return ready;
-      const projection = projectRequestOf({ ...request, ready: ready.value, records });
-      if (projection.clauses.length === 0) return { outcome: "ok", value: [] };
-      const prepared = await request.projection.prepare(projection);
-      return prepared.outcome === "failed"
-        ? {
-            outcome: "failed",
-            error: { kind: "runner-failed", mechanism: ESLINT, failure: prepared.error },
-          }
-        : prepared;
-    },
+    enginePass: createBeforeEnginePass(before),
+    report: () => createProofReport(before),
+    prepareProjections: (records) => createProjectionWrites({ ...before, records }),
+    mapProjectionImports: (given) => mapProjectionImportsToVersionTwo({ ...before, ...given }),
   };
 };

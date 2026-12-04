@@ -5,11 +5,25 @@ export type RuleOptions = readonly JsonValue[];
 
 import type { CheckAddressText } from "../../../../domain/language-layer/check-address-text.ts";
 
-export type EslintPieceSettings = {
+export type ReusedRuleSource = "eslint" | "typescript-eslint";
+
+export type EslintModulePieceSettings = {
   readonly pluginNamespace: string;
   readonly pluginModule: string;
+  readonly reuses?: undefined;
   readonly rule: string;
   readonly authoredCheck?: CheckAddressText;
   readonly options?: RuleOptions;
   readonly optionsByEdition?: ReadonlyMap<Edition, RuleOptions>;
 };
+
+export type EslintReusePieceSettings = {
+  readonly pluginNamespace: string;
+  readonly reuses: ReusedRuleSource;
+  readonly rule: string;
+  readonly authoredCheck?: CheckAddressText;
+  readonly options?: RuleOptions;
+  readonly optionsByEdition?: ReadonlyMap<Edition, RuleOptions>;
+};
+
+export type EslintPieceSettings = EslintModulePieceSettings | EslintReusePieceSettings;

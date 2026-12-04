@@ -10,6 +10,7 @@ export type AuthoriseOptionName =
   | "answers"
   | "file"
   | "outsideParty"
+  | "targetType"
   | "case"
   | "owes"
   | "why"
@@ -25,6 +26,7 @@ export const AUTHORISE_OPTIONS: Readonly<Record<AuthoriseOptionName, string>> = 
   answers: "--answers",
   file: "--file",
   outsideParty: "--outside-party",
+  targetType: "--target-type",
   case: "--case",
   owes: "--owes",
   why: "--why",
@@ -86,13 +88,15 @@ const whysOf = (request: Reading): Read<readonly Why[]> => {
   return { outcome: "ok", value: whys };
 };
 
-const readOutsideParty = (request: Reading): Read<Pick<AuthoriseRequest, "outsideParty">> => {
-  const name = AUTHORISE_OPTIONS.outsideParty;
+type Specified = Pick<AuthoriseRequest, "outsideParty" | "targetType">;
+
+const readOptional = (request: Reading & { readonly option: keyof Specified }): Read<Specified> => {
+  const name = AUTHORISE_OPTIONS[request.option];
   const [only, ...rest] = request.values.get(name) ?? [];
   if (rest.length > 0) {
     return invalid({ detail: `takes ${name} once` });
   }
-  return { outcome: "ok", value: only === undefined ? {} : { outsideParty: only } };
+  return { outcome: "ok", value: only === undefined ? {} : { [request.option]: only } };
 };
 
 const fileOf = (request: Reading): Read<RepoPath> => {
@@ -177,7 +181,8 @@ const rootOf = (request: Reading): Read<Root> => {
 export const authoriseRequestOf = (request: Reading): Read<AuthoriseRequest> => {
   const site = siteOf(request);
   const file = fileOf(request);
-  const outsideParty = readOutsideParty(request);
+  const outsideParty = readOptional({ ...request, option: "outsideParty" });
+  const targetType = readOptional({ ...request, option: "targetType" });
   const root = rootOf(request);
   const whys = whysOf(request);
   if (site.outcome === "failed") {
@@ -188,6 +193,9 @@ export const authoriseRequestOf = (request: Reading): Read<AuthoriseRequest> => 
   }
   if (outsideParty.outcome === "failed") {
     return outsideParty;
+  }
+  if (targetType.outcome === "failed") {
+    return targetType;
   }
   if (root.outcome === "failed") {
     return root;
@@ -200,6 +208,7 @@ export const authoriseRequestOf = (request: Reading): Read<AuthoriseRequest> => 
           ...site.value,
           ...root.value,
           ...outsideParty.value,
+          ...targetType.value,
           file: file.value,
           whys: whys.value,
         },

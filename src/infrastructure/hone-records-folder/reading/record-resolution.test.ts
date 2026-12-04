@@ -106,7 +106,7 @@ const CLAIMED_TYPE: Symptom = {
     {
       situation: "an outside contract forces the type",
       kind: AUTHORISED_LOCATION_KIND,
-      binding: "check-and-file",
+      binds: [],
     },
   ],
 };
@@ -124,9 +124,7 @@ const TEXT_PAST_ITS_READER: Symptom = {
   ],
   breachUsuallySits: "in the test",
   recipes: [],
-  correctUses: [
-    { situation: "one test site", kind: AUTHORISED_LOCATION_KIND, binding: "check-and-file" },
-  ],
+  correctUses: [{ situation: "one test site", kind: AUTHORISED_LOCATION_KIND, binds: [] }],
 };
 
 const BRANCH_IN_A_TEST: Symptom = {
@@ -521,7 +519,7 @@ describe("recordOf, authorised locations", () => {
         },
         file: "src/adapters/stripe-webhook.ts",
         holding: {
-          binding: { binds: "check-and-file" },
+          binding: {},
           held: "stated",
           owing: {
             matches: "the-catalogue",
@@ -585,7 +583,7 @@ describe("recordOf, authorised locations", () => {
         },
         file: "src/adapters/stripe-webhook.ts",
         holding: {
-          binding: { binds: "check-and-file" },
+          binding: {},
           held: "carried",
           entry: CARRIED_ENTRY,
           lacks: ["case", "owes", "whyChain"],
@@ -635,7 +633,91 @@ describe("recordOf, authorised locations", () => {
 
     expect(resolved).toEqual({
       outcome: "failed",
-      error: [{ kind: "outside-party-not-bound", symptom: "claimed-type" }],
+      error: [{ kind: "specific-not-bound", symptom: "claimed-type", specific: "outside-party" }],
+    });
+  });
+
+  it("reads the target type an authorised location names on a symptom that binds it, at a check that reports it", () => {
+    const claimedType: Symptom = {
+      ...CLAIMED_TYPE,
+      correctUses: [
+        {
+          situation: "an outside contract forces the type",
+          kind: AUTHORISED_LOCATION_KIND,
+          binds: ["target-type"],
+        },
+      ],
+    };
+    const castCheck: Check = { ...CAST_CHECK, findingSpecifics: ["target-type"] };
+
+    const resolved = recordOf({
+      symptoms: [claimedType],
+      checks: [castCheck],
+      recipes: [],
+      cases: [GIVES_A_VALUE_ITS_TYPE],
+      namedBans: [],
+      base: UNMEASURED,
+      file: AUTHORISED_FILE,
+      filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
+      entry: { ...STATED_AUTHORISED_LOCATION, targetType: "ReadonlyArray<RowShape>" },
+    });
+
+    expect(resolved).toEqual({
+      outcome: "ok",
+      value: {
+        kind: "authorised-location",
+        symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
+        reach: {
+          reaches: "one-check",
+          check: {
+            name: "cast-expressions",
+            symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
+          },
+        },
+        file: "src/adapters/stripe-webhook.ts",
+        holding: {
+          binding: { "target-type": "ReadonlyArray<RowShape>" },
+          held: "stated",
+          owing: {
+            matches: "the-catalogue",
+            case: GIVES_A_VALUE_ITS_TYPE,
+            owes: { kind: "rule", rule: DECLARED_NOT_ASSERTED },
+          },
+          whyChain: WHY_CHAIN,
+        },
+      },
+    });
+  });
+
+  it("refuses a target type an authorised location names at a check whose findings do not report it", () => {
+    const claimedType: Symptom = {
+      ...CLAIMED_TYPE,
+      correctUses: [
+        {
+          situation: "an outside contract forces the type",
+          kind: AUTHORISED_LOCATION_KIND,
+          binds: ["target-type"],
+        },
+      ],
+    };
+
+    const resolved = recordOf({
+      symptoms: [claimedType],
+      checks: [CAST_CHECK],
+      recipes: [],
+      cases: [GIVES_A_VALUE_ITS_TYPE],
+      namedBans: [],
+      base: UNMEASURED,
+      file: AUTHORISED_FILE,
+      filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
+      entry: { ...STATED_AUTHORISED_LOCATION, targetType: "RowShape" },
+    });
+
+    expect(resolved).toEqual({
+      outcome: "failed",
+      error: [
+        { kind: "specific-not-reported", check: "cast-expressions", specific: "target-type" },
+      ],
     });
   });
 
@@ -666,7 +748,7 @@ describe("recordOf, authorised locations", () => {
         },
         file: "src/adapters/stripe-webhook.ts",
         holding: {
-          binding: { binds: "check-and-file" },
+          binding: {},
           held: "stated",
           owing: {
             matches: "not-the-catalogue",
@@ -705,7 +787,7 @@ describe("recordOf, authorised locations", () => {
         },
         file: "src/adapters/stripe-webhook.ts",
         holding: {
-          binding: { binds: "check-and-file" },
+          binding: {},
           held: "stated",
           owing: {
             matches: "not-the-catalogue",
@@ -759,7 +841,7 @@ describe("recordOf, authorised locations", () => {
           },
           file: "src/adapters/stripe-webhook.ts",
           holding: {
-            binding: { binds: "check-and-file" },
+            binding: {},
             held: "stated",
             owing: { matches: "not-the-catalogue", note },
             whyChain: WHY_CHAIN,
@@ -796,7 +878,7 @@ describe("recordOf, authorised locations", () => {
         reach: { reaches: "unknown-check", check: "json-parse" },
         file: "src/orders/charge-order.test.ts",
         holding: {
-          binding: { binds: "check-and-file" },
+          binding: {},
           held: "stated",
           owing: {
             matches: "not-the-catalogue",
@@ -908,7 +990,7 @@ describe("recordOf, a record naming one check of its symptom", () => {
         },
         file: "src/adapters/stripe-webhook.ts",
         holding: {
-          binding: { binds: "check-and-file" },
+          binding: {},
           held: "stated",
           owing: {
             matches: "the-catalogue",
@@ -948,7 +1030,7 @@ describe("recordOf, a record naming one check of its symptom", () => {
         },
         file: "src/adapters/stripe-webhook.ts",
         holding: {
-          binding: { binds: "check-and-file" },
+          binding: {},
           held: "carried",
           entry: CARRIED_ENTRY,
           lacks: ["case", "owes", "whyChain"],
@@ -1005,7 +1087,7 @@ describe("recordOf, a record naming one check of its symptom", () => {
         reach: { reaches: "unknown-check", check: "non-null-assertions" },
         file: "src/adapters/stripe-webhook.ts",
         holding: {
-          binding: { binds: "check-and-file" },
+          binding: {},
           held: "stated",
           owing: {
             matches: "the-catalogue",
@@ -1039,7 +1121,7 @@ describe("recordOf, a record naming one check of its symptom", () => {
         reach: { reaches: "unknown-check", check: "test-body" },
         file: "src/adapters/stripe-webhook.ts",
         holding: {
-          binding: { binds: "check-and-file" },
+          binding: {},
           held: "carried",
           entry: CARRIED_ENTRY,
           lacks: ["case", "owes", "whyChain"],
@@ -1173,7 +1255,7 @@ describe("recordOf, carried records", () => {
         },
         file: "src/adapters/stripe-webhook.ts",
         holding: {
-          binding: { binds: "check-and-file" },
+          binding: {},
           held: "carried",
           entry: CARRIED_ENTRY,
           lacks: ["case", "owes", "whyChain"],
@@ -1219,7 +1301,7 @@ describe("recordOf, carried records", () => {
         },
         file: "src/adapters/stripe-webhook.ts",
         holding: {
-          binding: { binds: "check-and-file" },
+          binding: {},
           held: "carried",
           entry: CARRIED_ENTRY,
           lacks: ["case", "owes", "whyChain"],
@@ -1284,7 +1366,7 @@ describe("recordOf, carried records", () => {
         },
         file: "src/adapters/stripe-webhook.ts",
         holding: {
-          binding: { binds: "check-and-file" },
+          binding: {},
           held: "carried",
           entry: CARRIED_ENTRY,
           lacks: ["case", "owes", "whyChain"],
@@ -1389,7 +1471,7 @@ describe("recordOf, an authorised location's outside party", () => {
       {
         situation: "the adapter for that outside party",
         kind: AUTHORISED_LOCATION_KIND,
-        binding: "check-file-and-outside-party",
+        binds: ["outside-party"],
       },
     ],
   };
@@ -1439,7 +1521,7 @@ describe("recordOf, an authorised location's outside party", () => {
         },
         file: "src/adapters/stripe-webhook.ts",
         holding: {
-          binding: { binds: "check-file-and-outside-party", outsideParty: party },
+          binding: { "outside-party": party },
           held: "stated",
           owing: {
             matches: "the-catalogue",
@@ -1485,10 +1567,7 @@ describe("recordOf, an authorised location's outside party", () => {
         },
         file: "src/adapters/stripe-webhook.ts",
         holding: {
-          binding: {
-            binds: "check-file-and-outside-party",
-            outsideParty: { kind: "scheme", scheme: "node:" },
-          },
+          binding: { "outside-party": { kind: "scheme", scheme: "node:" } },
           held: "carried",
           entry: CARRIED_ENTRY,
           lacks: ["case", "owes", "whyChain"],
@@ -1511,7 +1590,7 @@ describe("recordOf, an authorised location's outside party", () => {
         {
           situation: "the adapter for that outside party",
           kind: AUTHORISED_LOCATION_KIND,
-          binding: "check-file-and-outside-party",
+          binds: ["outside-party"],
         },
       ],
     };
@@ -1545,67 +1624,6 @@ describe("recordOf, an authorised location's outside party", () => {
     });
   });
 
-  it.each<HeldEntryRow>([
-    {
-      held: "stated",
-      entry: {
-        ...STATED_AUTHORISED_LOCATION,
-        answers: "outside-import-past-a-boundary#import-or-require",
-      },
-    },
-    {
-      held: "carried",
-      entry: {
-        ...CARRIED_AUTHORISED_LOCATION,
-        answers: "outside-import-past-a-boundary#import-or-require",
-      },
-    },
-  ])(
-    "refuses a record that names no outside party on a symptom that binds one, as a $held record",
-    ({ entry }) => {
-      const outsideImportPastABoundary: Symptom = {
-        ruleSet: TOOL_RULE_SET,
-        name: "outside-import-past-a-boundary",
-        title: "Outside import past a boundary",
-        seen: "A package imported outside its adapter.",
-        mayIndicate: [],
-        breachUsuallySits: "in the importing file",
-        recipes: [],
-        correctUses: [
-          {
-            situation: "the adapter for that outside party",
-            kind: AUTHORISED_LOCATION_KIND,
-            binding: "check-file-and-outside-party",
-          },
-        ],
-      };
-      const importCheck: Check = {
-        name: "import-or-require",
-        symptom: { ruleSet: TOOL_RULE_SET, name: "outside-import-past-a-boundary" },
-        page: "outside-import-past-a-boundary/import-or-require.md",
-        engines: [],
-        forms: [],
-        findingSpecifics: ["outside-party"],
-      };
-      const resolved = recordOf({
-        symptoms: [outsideImportPastABoundary],
-        checks: [importCheck],
-        recipes: [],
-        cases: [],
-        namedBans: [],
-        base: UNMEASURED,
-        file: repoPathOf("hone-records/authorised-locations/outside-import-past-a-boundary.json"),
-        filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
-        entry,
-      });
-
-      expect(resolved).toEqual({
-        outcome: "failed",
-        error: [{ kind: "outside-party-missing", symptom: "outside-import-past-a-boundary" }],
-      });
-    },
-  );
-
   it("refuses an outside party that is no package, module or scheme", () => {
     const outsideImportPastABoundary: Symptom = {
       ruleSet: TOOL_RULE_SET,
@@ -1619,7 +1637,7 @@ describe("recordOf, an authorised location's outside party", () => {
         {
           situation: "the adapter for that outside party",
           kind: AUTHORISED_LOCATION_KIND,
-          binding: "check-file-and-outside-party",
+          binds: ["outside-party"],
         },
       ],
     };
@@ -1667,7 +1685,7 @@ describe("recordOf, an authorised location's outside party", () => {
       {
         situation: "an outside contract names it",
         kind: AUTHORISED_LOCATION_KIND,
-        binding: "check-and-file",
+        binds: [],
       },
     ],
   };
@@ -1715,7 +1733,7 @@ describe("recordOf, an authorised location's outside party", () => {
         },
         file: "src/infrastructure/git/git-port.test.ts",
         holding: {
-          binding: { binds: "check-and-file" },
+          binding: {},
           held: "stated",
           owing: {
             matches: "the-catalogue",
@@ -2138,7 +2156,7 @@ describe("recordOf, a named ban refuses no debt and no authorised location", () 
         },
         file: "src/collections/lodash-grouping.ts",
         holding: {
-          binding: { binds: "check-and-file" },
+          binding: {},
           held: "stated",
           owing: {
             matches: "the-catalogue",

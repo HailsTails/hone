@@ -1,3 +1,4 @@
+import type { CheckAddressText } from "../../../domain/language-layer/check-address-text.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import type { FormatsOfToday } from "../../disciplines-file/version-one-names.ts";
@@ -19,6 +20,7 @@ export type PlacedItem = {
 export type HeldBesideItems = {
   readonly clauses: CatalogueFile["clauses"];
   readonly clauseOfCheck: ReadonlyMap<string, ClauseAddress>;
+  readonly checkForms: ReadonlyMap<CheckAddressText, readonly string[]>;
   readonly formatsOfToday: FormatsOfToday;
 };
 
@@ -71,15 +73,18 @@ const ruleOf = (placed: OfKind<"rule">): CatalogueFile["rules"][number] => ({
 
 const checkOf = (request: {
   readonly placed: OfKind<"check">;
-  readonly clauseOfCheck: ReadonlyMap<string, ClauseAddress>;
+  readonly beside: HeldBesideItems;
 }): CatalogueFile["checks"][number] => {
   const symptom = request.placed.within ?? "";
   const name = request.placed.name;
-  const clause = request.clauseOfCheck.get(`${symptom}#${name}`);
+  const address: CheckAddressText = `${symptom}#${name}`;
+  const clause = request.beside.clauseOfCheck.get(address);
+  const forms = request.beside.checkForms.get(address);
   return {
     symptom,
     name,
     ...(clause === undefined ? {} : { clause }),
+    ...(forms === undefined ? {} : { forms: [...forms] }),
     ...request.placed.item.facts,
   };
 };
@@ -105,9 +110,7 @@ export const catalogueFileOf = (request: {
   if (recordKinds.outcome === "failed") {
     return recordKinds;
   }
-  const checks = items
-    .filter(ofKind("check"))
-    .map((placed) => checkOf({ placed, clauseOfCheck: beside.clauseOfCheck }));
+  const checks = items.filter(ofKind("check")).map((placed) => checkOf({ placed, beside }));
   const [unheld] = unheldChecksOf({ checks, clauseOfCheck: beside.clauseOfCheck });
   if (unheld !== undefined) {
     return { outcome: "failed", error: `the version 1 names give ${unheld}, which no item holds` };

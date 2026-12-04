@@ -3,11 +3,17 @@ import type { FileRemovalPort } from "../../../../../application/ports/file-syst
 import type { FileTextPort } from "../../../../../application/ports/file-system/file-text-port.ts";
 import type { ModuleLoaderPort } from "../../../../../application/ports/host/module-loader-port.ts";
 import type { PathPort } from "../../../../../application/ports/host/path-port.ts";
-import type { VersionOneProjectionPort } from "../../../../../application/ports/upgrade/version-one-projection-port.ts";
+import type {
+  VersionOneProjectionFile,
+  VersionOneProjectionPort,
+} from "../../../../../application/ports/upgrade/version-one-projection-port.ts";
 import { gatheredOutcomes, listedOutcome } from "../../../../../domain/gathered-outcomes.ts";
 import type { ExceptionRecord } from "../../../../../domain/records/discipline-exceptions/exception-record.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
+import { isAbsolutePath } from "../../../../../domain/repository/absolute-path.ts";
+import { absoluteWithin } from "../../../../../domain/repository/absolute-within.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
+import type { Result } from "../../../../../domain/result.ts";
 import {
   clauseAddressText,
   sameClauseAddress,
@@ -20,6 +26,7 @@ import type {
   NativeException,
   ProjectionWrite,
 } from "../../../../../domain/runner/runner-result-types.ts";
+import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { VERSION_ONE_SETTINGS_FILE_NAME } from "../../../../../domain/settings/settings-file.ts";
 import type {
   EmbeddedRunReport,
@@ -29,6 +36,7 @@ import type {
   EmbeddedRunner,
   EmbeddedRunRequest,
 } from "../../../protocol/embedded/embedded-runner-module-schema.ts";
+import type { ReusedRuleSource } from "../../../protocol/plugin-settings/eslint-piece-settings-types.ts";
 import { mappedOutcome } from "../checks-outcomes.ts";
 import type { ChecksRunnerPorts, EslintPlatformPorts } from "../checks-runner/checks-ports.ts";
 import type { ConfigLookup } from "../config-roots/config-lookup.ts";
@@ -43,6 +51,8 @@ import {
   slicePathOf,
 } from "../config-roots/projection-slices.ts";
 import {
+  createNamespaceImports,
+  createNamespacePluginSpecifier,
   packageSliceProblemsOf,
   type ProjectionClause,
   type SliceOrigin,
@@ -54,8 +64,10 @@ import {
   conformedCases,
   configuredClause,
   type LoadedClause,
+  mapPieceSourceToKey,
   type Outcome,
   type ParsedPlugin,
+  type PieceSource,
   parsedPluginOf,
   pieceInvalid,
   pluginOf,
@@ -88,6 +100,9 @@ import {
   mapRulesToNamespaceSources,
   type NamespacedRule,
 } from "../pieces/namespace-sources.ts";
+import { mapPiecePluginFailureToText } from "../pieces/piece-plugin.ts";
+import { mapPieceSettingsToReusedSources } from "../pieces/requested-sources.ts";
+import type { PieceRule, ReusedRulePort } from "../pieces/reused-rule-port.ts";
 import { type CoreInstall, coreInstallOf } from "../projection/core-install.ts";
 import { projectionHolding } from "../projection/projection-holding.ts";
 import { projectionStateAt } from "../projection/projection-states.ts";
@@ -98,6 +113,10 @@ import {
   pluginImportOf,
   projectionState,
 } from "../projection/projection.ts";
+import {
+  findVersionOneImports,
+  mapVersionOneImportsToVersionTwo,
+} from "../projection/version-one-imports.ts";
 import type {
   EslintPort,
   GovernedRule,
@@ -130,19 +149,27 @@ type SharedPlugin = {
   readonly parsed: Promise<ParsedPlugin>;
 };
 
-type ImportOrigin = { readonly repoRoot: AbsolutePath; readonly install: CoreInstall };
+type ImportOrigin = {
+  readonly repoRoot: AbsolutePath;
+  readonly installRoot: AbsolutePath;
+  readonly install: CoreInstall;
+};
 
 const importableClause = (request: {
   readonly configured: ConfiguredClause;
   readonly path: PathPort;
   readonly origin: ImportOrigin;
 }): Outcome<ConfiguredClause> => {
+  const { settings } = request.configured;
+  if (settings.reuses !== undefined) {
+    return { outcome: "ok", value: request.configured };
+  }
   const pluginImport = pluginImportOf({
     path: request.path,
     importingDirectory: request.origin.repoRoot,
     install: request.origin.install,
     pieceRoot: request.configured.clause.pieceRoot,
-    pluginModule: request.configured.settings.pluginModule,
+    pluginModule: settings.pluginModule,
   });
   if (pluginImport.placement === "piece-on-another-root") {
     return pieceInvalid({
@@ -203,46 +230,96 @@ const configuredSelection = (request: {
       });
 };
 
-const parsedPlugin = (request: {
-  readonly modulePath: string;
+type PluginSources = {
   readonly modules: ModuleLoaderPort;
-}): Promise<ParsedPlugin> =>
-  request.modules.load({ path: request.modulePath }).then((loaded) => parsedPluginOf({ loaded }));
+  readonly reusedRules: ReusedRulePort;
+};
 
-const loadedPlugin = (request: {
-  readonly configured: ConfiguredClause;
-  readonly modules: ModuleLoaderPort;
-}): Promise<Outcome<LoadedClause<ConfiguredClause>>> =>
-  parsedPlugin({ modulePath: request.configured.modulePath, modules: request.modules }).then(
-    (parsed) => pluginOf({ parsed, configured: request.configured }),
+const createReusedPlugin = (request: {
+  readonly reuses: ReusedRuleSource;
+  readonly rules: readonly string[];
+  readonly reusedRules: ReusedRulePort;
+}): ParsedPlugin => {
+  const rules = everyOk({
+    entries: request.rules,
+    resolve: (rule): Result<readonly [string, PieceRule], { readonly detail: string }> => {
+      const reused = request.reusedRules.read({ reuses: request.reuses, rule });
+      return reused.outcome === "failed"
+        ? {
+            outcome: "failed",
+            error: { detail: mapPiecePluginFailureToText({ failure: reused.error }) },
+          }
+        : { outcome: "ok", value: [rule, reused.value] };
+    },
+  });
+  return rules.outcome === "failed"
+    ? rules
+    : { outcome: "ok", value: { rules: Object.fromEntries(rules.value) } };
+};
+
+const parsedPlugin = (
+  request: PluginSources & {
+    readonly source: PieceSource;
+    readonly rules: readonly string[];
+  },
+): Promise<ParsedPlugin> => {
+  const { source } = request;
+  switch (source.kind) {
+    case "module":
+      return request.modules
+        .load({ path: source.modulePath })
+        .then((loaded) => parsedPluginOf({ loaded }));
+    case "reused":
+      return Promise.resolve(
+        createReusedPlugin({
+          reuses: source.reuses,
+          rules: request.rules,
+          reusedRules: request.reusedRules,
+        }),
+      );
+  }
+};
+
+const loadedPlugin = (
+  request: PluginSources & { readonly configured: ConfiguredClause },
+): Promise<Outcome<LoadedClause<ConfiguredClause>>> =>
+  parsedPlugin({
+    ...request,
+    source: request.configured.source,
+    rules: [request.configured.settings.rule],
+  }).then((parsed) => pluginOf({ parsed, configured: request.configured }));
+
+const distinctSources = (
+  request: PluginSources & { readonly configured: readonly ConfiguredClause[] },
+): ReadonlyMap<string, Promise<ParsedPlugin>> =>
+  new Map(
+    [...Map.groupBy(request.configured, (entry) => mapPieceSourceToKey(entry.source))].flatMap(
+      ([key, entries]) => {
+        const [first] = entries;
+        return first === undefined
+          ? []
+          : [
+              [
+                key,
+                parsedPlugin({
+                  ...request,
+                  source: first.source,
+                  rules: entries.map((entry) => entry.settings.rule),
+                }),
+              ],
+            ];
+      },
+    ),
   );
 
-const distinctModules = (request: {
-  readonly configured: readonly ConfiguredClause[];
-  readonly modules: ModuleLoaderPort;
-}): readonly { readonly modulePath: string; readonly parsed: Promise<ParsedPlugin> }[] =>
-  [...new Set(request.configured.map((entry) => entry.modulePath))].map((modulePath) => ({
-    modulePath,
-    parsed: parsedPlugin({ modulePath, modules: request.modules }),
-  }));
-
-const sharedPluginsOf = (request: {
-  readonly entry: ConfiguredClause;
-  readonly loaded: readonly {
-    readonly modulePath: string;
-    readonly parsed: Promise<ParsedPlugin>;
-  }[];
-}): readonly SharedPlugin[] =>
-  request.loaded
-    .filter((module) => module.modulePath === request.entry.modulePath)
-    .map((module) => ({ configured: request.entry, parsed: module.parsed }));
-
-const sharedPlugins = (request: {
-  readonly configured: readonly ConfiguredClause[];
-  readonly modules: ModuleLoaderPort;
-}): readonly SharedPlugin[] => {
-  const loaded = distinctModules(request);
-  return request.configured.flatMap((entry) => sharedPluginsOf({ entry, loaded }));
+const sharedPlugins = (
+  request: PluginSources & { readonly configured: readonly ConfiguredClause[] },
+): readonly SharedPlugin[] => {
+  const loaded = distinctSources(request);
+  return request.configured.flatMap((entry) => {
+    const parsed = loaded.get(mapPieceSourceToKey(entry.source));
+    return parsed === undefined ? [] : [{ configured: entry, parsed }];
+  });
 };
 
 const listedSelection = (request: {
@@ -256,7 +333,7 @@ const selectedClauses = (request: {
   readonly clauses: readonly RunnerClause[];
   readonly path: PathPort;
   readonly origin: ImportOrigin;
-  readonly modules: ModuleLoaderPort;
+  readonly sources: PluginSources;
 }): Promise<Outcome<readonly SelectedClause[]>> => {
   const configured = configuredSelection({
     clauses: request.clauses,
@@ -267,7 +344,7 @@ const selectedClauses = (request: {
     return Promise.resolve(configured);
   }
   return Promise.all(
-    sharedPlugins({ configured: configured.value, modules: request.modules }).map((shared) =>
+    sharedPlugins({ ...request.sources, configured: configured.value }).map((shared) =>
       listedSelection({ shared }),
     ),
   ).then((outcomes) => gatheredOutcomes({ outcomes }));
@@ -286,8 +363,14 @@ const projectionClausesOf = (request: {
     }),
     pluginNamespace: entry.settings.pluginNamespace,
     rule: entry.settings.rule,
-    pieceRoot: entry.clause.pieceRoot,
-    pluginModule: entry.settings.pluginModule,
+    source:
+      entry.settings.reuses === undefined
+        ? {
+            kind: "module",
+            pieceRoot: entry.clause.pieceRoot,
+            pluginModule: entry.settings.pluginModule,
+          }
+        : { kind: "reused", reuses: entry.settings.reuses },
   }));
 
 const sliceOriginOf = (request: {
@@ -296,6 +379,7 @@ const sliceOriginOf = (request: {
 }): SliceOrigin => ({
   path: request.path,
   repoRoot: request.origin.repoRoot,
+  installRoot: request.origin.installRoot,
   install: request.origin.install,
 });
 
@@ -506,7 +590,7 @@ const pluginsByNamespace = (request: {
   Object.fromEntries(
     mapRulesToNamespaceSources({
       rules: mapSelectedToNamespacedRules({ selected: request.selected }),
-      mapSourceToKey: ({ modulePath }) => modulePath,
+      mapSourceToKey: ({ source }) => mapPieceSourceToKey(source),
     }).map(({ namespace, sources, rules }) => [
       namespace,
       mergeNamespacePlugins({ plugins: sources.map(({ plugin }) => plugin), rules }),
@@ -884,7 +968,14 @@ const importOriginOf = (request: {
   const install = request.ports.coreInstall({ installRoot: request.installRoot });
   return install.outcome === "failed"
     ? install
-    : { outcome: "ok", value: { repoRoot: request.repoRoot, install: install.value } };
+    : {
+        outcome: "ok",
+        value: {
+          repoRoot: request.repoRoot,
+          installRoot: request.installRoot,
+          install: install.value,
+        },
+      };
 };
 
 type ProjectionPorts = Pick<EslintRunnerPorts, "coreInstall" | "path" | "repositoryAt">;
@@ -938,6 +1029,50 @@ const projectedWrite = (request: {
   return Promise.resolve(plan.outcome === "failed" ? plan : slicedProjectionWrites(plan.value));
 };
 
+const mapVersionOneProjectionImports = (request: {
+  readonly projectionFile: VersionOneProjectionFile;
+  readonly ports: ProjectionPorts;
+}): Outcome<string> => {
+  const { projection, file, text } = request.projectionFile;
+  const imports = findVersionOneImports({ text });
+  if (imports.length === 0) {
+    return { outcome: "ok", value: text };
+  }
+  const plan = projectionPlanOf({ request: projection, ports: request.ports });
+  if (plan.outcome === "failed") {
+    return plan;
+  }
+  const importingDirectory = request.ports.path.directoryOf({
+    path: absoluteWithin({ root: projection.repoRoot, file }),
+  });
+  if (!isAbsolutePath(importingDirectory)) {
+    return {
+      outcome: "failed",
+      error: { kind: "tool-failed", detail: `the folder of ${file} is not an absolute path` },
+    };
+  }
+  const namespaces = createNamespaceImports({
+    clauses: plan.value.clauses,
+    importingDirectory,
+    origin: plan.value.origin,
+  });
+  if (namespaces.outcome === "failed") {
+    return namespaces;
+  }
+  const namespacePluginSpecifier = createNamespacePluginSpecifier({
+    importingDirectory,
+    origin: plan.value.origin,
+  });
+  return namespacePluginSpecifier.outcome === "failed"
+    ? namespacePluginSpecifier
+    : mapVersionOneImportsToVersionTwo({
+        text,
+        imports,
+        namespaces: namespaces.value,
+        namespacePluginSpecifier: namespacePluginSpecifier.value,
+      });
+};
+
 const ranClauses = (request: {
   readonly run: EmbeddedRunRequest;
   readonly ports: EslintRunnerPorts;
@@ -950,21 +1085,31 @@ const ranClauses = (request: {
   if (origin.outcome === "failed") {
     return Promise.resolve(origin);
   }
-  return selectedClauses({
-    clauses: request.run.clauses,
-    path: request.ports.path,
-    origin: origin.value,
-    modules: request.ports.modules,
-  }).then((selected) =>
-    selected.outcome === "failed"
-      ? selected
-      : selectedRun({
-          run: request.run,
-          selected: selected.value,
-          origin: origin.value,
-          ports: request.ports,
-        }),
-  );
+  return request.ports.eslint.reusedRuleSources
+    .read({
+      sources: mapPieceSettingsToReusedSources({
+        settings: request.run.clauses.map(({ settings }) => settings),
+      }),
+    })
+    .then((reusedRules) =>
+      reusedRules.outcome === "failed"
+        ? reusedRules
+        : selectedClauses({
+            clauses: request.run.clauses,
+            path: request.ports.path,
+            origin: origin.value,
+            sources: { modules: request.ports.modules, reusedRules: reusedRules.value },
+          }).then((selected) =>
+            selected.outcome === "failed"
+              ? selected
+              : selectedRun({
+                  run: request.run,
+                  selected: selected.value,
+                  origin: origin.value,
+                  ports: request.ports,
+                }),
+          ),
+    );
 };
 
 export const ESLINT_PROJECTED_KINDS: readonly NativeException["kind"][] = [
@@ -982,7 +1127,18 @@ export const eslintRunnerOver = (ports: EslintRunnerPorts): EmbeddedRunner => ({
       cases: request.cases,
       path: ports.path,
       eslint: ports.eslint,
-      loadedPlugin: ({ configured }) => loadedPlugin({ configured, modules: ports.modules }),
+      loadedPlugin: ({ configured }) =>
+        ports.eslint.reusedRuleSources
+          .read({ sources: mapPieceSettingsToReusedSources({ settings: [configured.settings] }) })
+          .then((reusedRules) =>
+            reusedRules.outcome === "failed"
+              ? reusedRules
+              : loadedPlugin({
+                  configured,
+                  modules: ports.modules,
+                  reusedRules: reusedRules.value,
+                }),
+          ),
     }),
   project: (request) => projectedWrite({ request, ports }),
 });
@@ -1025,5 +1181,7 @@ export const versionOneProjectionOver = (platform: {
       };
     },
     prepare: (request) => projectedWrite({ request, ports }),
+    mapImportsToVersionTwo: (projectionFile) =>
+      Promise.resolve(mapVersionOneProjectionImports({ projectionFile, ports })),
   };
 };

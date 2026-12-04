@@ -30,6 +30,20 @@ export const fileRoleOf = (request: TestFilesRequest): "test" | "source" => {
     : "source";
 };
 
+export type TestKind = "unit" | "integration";
+
+export const mapTestFileToKind = (request: TestFilesRequest): TestKind => {
+  const nameParts = (request.file.split("/").at(-1) ?? "").split(".").slice(1, -1);
+  const lastPart = nameParts.at(-1);
+  const kindPart =
+    lastPart !== undefined && request.testFiles.suffixes.includes(lastPart)
+      ? nameParts.at(-2)
+      : lastPart;
+  return kindPart !== undefined && request.testFiles.integrationSuffixes.includes(kindPart)
+    ? "integration"
+    : "unit";
+};
+
 export const testFileEligibility = (request: TestFilesRequest): "eligible" | "skipped" =>
   typeScriptSourceKindOf(request) === "test" ? "eligible" : "skipped";
 

@@ -10,6 +10,7 @@
     "boolean-in-a-signature#boolean-annotation": "walker",
     "branch-in-a-test#test-body": "walker",
     "built-unit-called-in-place#call-of-a-call": "walker",
+    "call-inside-an-assertion#test-body": "walker",
     "claimed-type#cast-to-any": "walker",
     "claimed-type#non-null-assertions": "eslint",
     "claimed-type#unlisted-cast-site": "walker",
@@ -26,6 +27,7 @@
     "inherited-environment-in-a-subprocess#git-spawn-environment": "walker",
     "long-function#function-length": "eslint",
     "loop-keyword#loop-statement": "walker",
+    "machine-touched-in-a-unit-test#machine-module-or-global": "walker",
     "many-spellings-of-one-concept#test-call-aliases": "walker",
     "module-or-global-patched#module-mock-call": "walker",
     "name-off-its-casing#filename-case": "eslint",
@@ -69,8 +71,11 @@
     "branch-in-a-test#test-body": {
       "edition": "2"
     },
-    "computed-value-in-a-test#test-body": {
+    "claimed-type#unlisted-cast-site": {
       "edition": "2"
+    },
+    "computed-value-in-a-test#test-body": {
+      "edition": "3"
     },
     "date-used-directly#clock-sources": {
       "edition": "2"
@@ -126,5 +131,24 @@
     "src/infrastructure/engines/eslint/runner/projection/projection-pair/before",
     "src/operations/prune-debt/prune-debt-answered"
   ],
-  "reportOutput": "actionable"
+  "reportOutput": "actionable",
+  "layers": [
+    { "name": "domain", "role": "domain", "folders": ["src/domain"] },
+    { "name": "ports", "role": "application", "folders": ["src/application/ports"] },
+    { "name": "application", "role": "application", "folders": ["src/application"] },
+    {
+      "name": "infrastructure",
+      "role": "adapters",
+      "folders": ["src/infrastructure"],
+      "reaches": ["domain", "ports"]
+    },
+    {
+      "name": "operations",
+      "role": "application",
+      "folders": ["src/operations"],
+      "reaches": ["domain", "ports", "application"]
+    },
+    { "name": "composition", "role": "root", "folders": ["src/composition"] },
+    { "name": "entry", "role": "root", "folders": ["src"] }
+  ]
 }

@@ -9,12 +9,12 @@ import {
   defaultEslintToolchainPeers,
   loadEslintToolchain,
 } from "../../eslint/runner/toolchain/eslint-toolchain.ts";
+import { createReusedRuleSourcesPort } from "../../eslint/runner/toolchain/reused-rule-sources.ts";
 import plugin from "./unread-parameter.ts";
 
 const ROOT = absolutePathSchema.parse(`${import.meta.dirname}/../../../../..`);
-const loaded = await loadEslintToolchain({
-  peers: defaultEslintToolchainPeers({ installRoot: ROOT, installForm: "source" }),
-});
+const PEERS = defaultEslintToolchainPeers({ installRoot: ROOT, installForm: "source" });
+const loaded = await loadEslintToolchain({ peers: PEERS });
 const loadedPlugin = eslintPluginModuleSchema.parse({ default: plugin }).default;
 
 const CASES: readonly SourceCase[] = [
@@ -124,7 +124,10 @@ const CASES: readonly SourceCase[] = [
 describe("the unread-parameter rule", () => {
   it.each(CASES)("matches the expected unread parameters for $name", async (sourceCase) => {
     assert(loaded.outcome === "ok");
-    const eslint = createEslintPort({ toolchain: loaded.value });
+    const eslint = createEslintPort({
+      toolchain: loaded.value,
+      reusedRuleSources: createReusedRuleSourcesPort(PEERS),
+    });
     const findings = await eslint.lintSourceCases({
       cwd: ROOT,
       plugin: loadedPlugin,

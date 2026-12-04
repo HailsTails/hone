@@ -1,4 +1,4 @@
-import { describe, expect, it, type Mock, vi } from "vitest";
+import { assert, describe, expect, it, type Mock, vi } from "vitest";
 
 import type {
   RecordKind,
@@ -208,6 +208,9 @@ describe("readHoneRecords", () => {
 
 describe("readRecordsAtBase", () => {
   it("reads the records and unmapped entries at the commit given", () => {
+    const recordsAtCommit = createCommit("0123456789abcdef0123456789abcdef01234567");
+    assert(recordsAtCommit.outcome === "ok");
+
     const unmapped = [{ kind: "file-carve-out", clause: "CD-99#unknown", file: "src/a.ts" }];
     const readAt = vi
       .fn<RecordsSource["readAt"]>()
@@ -215,7 +218,7 @@ describe("readRecordsAtBase", () => {
 
     const atBase = readRecordsAtBase({
       source: { readAt },
-      recordsAt: createCommit("0123456789abcdef0123456789abcdef01234567"),
+      recordsAt: recordsAtCommit.value,
     });
 
     expect({ atBase, readAt: readAt.mock.calls }).toEqual({
@@ -225,6 +228,9 @@ describe("readRecordsAtBase", () => {
   });
 
   it("leaves the base unmeasured, naming the commit, when git cannot read the records there", () => {
+    const recordsAtCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(recordsAtCommit.outcome === "ok");
+
     const atBase = readRecordsAtBase({
       source: {
         readAt: vi.fn<RecordsSource["readAt"]>().mockReturnValue({
@@ -232,7 +238,7 @@ describe("readRecordsAtBase", () => {
           error: { kind: "git-failed", command: "git ls-tree", detail: "fatal: bad object\nmore" },
         }),
       },
-      recordsAt: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
+      recordsAt: recordsAtCommit.value,
     });
 
     expect(atBase).toEqual({
@@ -313,26 +319,26 @@ const READING_DEBT_ON_A: RecordsReading = {
 
 describe("readingFollowingRenames", () => {
   it("points each record on a file git saw renamed at the file's path now, and refuses it where it is held", () => {
-    expect(
-      readingFollowingRenames({
-        reading: READING_DEBT_ON_A,
-        renamed: {
-          measured: "yes",
-          renamed: new Map([
-            [
-              repoPathOf("src/moved/a.ts"),
-              { basePath: repoPathOf("src/a.ts"), content: "unchanged" },
-            ],
-          ]),
+    const reading = readingFollowingRenames({
+      reading: READING_DEBT_ON_A,
+      renamed: {
+        measured: "yes",
+        renamed: new Map([
+          [
+            repoPathOf("src/moved/a.ts"),
+            { basePath: repoPathOf("src/a.ts"), content: "unchanged" },
+          ],
+        ]),
+      },
+      moved: [
+        {
+          place: { file: repoPathOf("hone-records/debt/claimed-type.json"), index: 0 },
+          file: repoPathOf("src/moved/a.ts"),
         },
-        moved: [
-          {
-            place: { file: repoPathOf("hone-records/debt/claimed-type.json"), index: 0 },
-            file: repoPathOf("src/moved/a.ts"),
-          },
-        ],
-      }),
-    ).toEqual({
+      ],
+    });
+
+    expect(reading).toEqual({
       records: [
         {
           place: { file: "hone-records/debt/claimed-type.json", index: 0 },
@@ -357,16 +363,16 @@ describe("readingFollowingRenames", () => {
   });
 
   it("follows no rename and leaves the base unmeasured, carrying git's message, when the renames are unmeasured", () => {
-    expect(
-      readingFollowingRenames({
-        reading: READING_DEBT_ON_A,
-        renamed: {
-          measured: "no",
-          base: { state: "git-failed", revision: "origin/main", gitMessage: "fatal: bad object" },
-        },
-        moved: [],
-      }),
-    ).toEqual({
+    const reading = readingFollowingRenames({
+      reading: READING_DEBT_ON_A,
+      renamed: {
+        measured: "no",
+        base: { state: "git-failed", revision: "origin/main", gitMessage: "fatal: bad object" },
+      },
+      moved: [],
+    });
+
+    expect(reading).toEqual({
       records: [DEBT_ON_A],
       refused: [],
       notes: [],
@@ -382,12 +388,12 @@ describe("readingFollowingRenames", () => {
       ...READING_DEBT_ON_A,
       base: { measured: "no", base: { state: "not-given" } },
     };
-    expect(
-      readingFollowingRenames({
-        reading: unmeasured,
-        renamed: { measured: "no", base: { state: "not-given" } },
-        moved: [],
-      }),
-    ).toEqual(unmeasured);
+    const reading = readingFollowingRenames({
+      reading: unmeasured,
+      renamed: { measured: "no", base: { state: "not-given" } },
+      moved: [],
+    });
+
+    expect(reading).toEqual(unmeasured);
   });
 });

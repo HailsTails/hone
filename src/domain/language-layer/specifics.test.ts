@@ -1,0 +1,22 @@
+import { describe, expect, it } from "vitest";
+
+import { mapSpecificsToReported } from "./specifics.ts";
+
+describe("mapSpecificsToReported", () => {
+  it("lists each specific a finding reports, in the order specifics are declared", () => {
+    const listed = mapSpecificsToReported({
+      specifics: { "target-type": "RowShape", "outside-party": "zod" },
+    });
+
+    expect(listed).toEqual([
+      { specific: "outside-party", reported: "zod" },
+      { specific: "target-type", reported: "RowShape" },
+    ]);
+  });
+
+  it("lists nothing for a finding that reports no specific", () => {
+    const listed = mapSpecificsToReported({ specifics: {} });
+
+    expect(listed).toEqual([]);
+  });
+});

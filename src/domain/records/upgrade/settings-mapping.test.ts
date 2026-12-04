@@ -54,7 +54,7 @@ const BASE_SETTINGS: SettingsFile = {
     conventions: {
       generated: [],
       layers: [],
-      testFiles: { suffixes: ["test", "spec"], folders: [] },
+      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
     },
     declared: [],
   },
@@ -161,28 +161,33 @@ describe("mappedSettings carrying the settings that keep their name", () => {
   it("keeps a declared rule set and its location", () => {
     const team = ruleSetNameOf("team");
     const location = { location: "folder", path: repoPathOf("team-rules") } as const;
-    expect(
-      mappedSettings({
-        ...BASE_REQUEST,
-        selection: { ...BASE_SELECTION, ruleSets: [[team, location]] },
-      }),
-    ).toEqual(okWith({ settings: { ruleSets: [{ name: team, location }] } }));
+
+    const mapped = mappedSettings({
+      ...BASE_REQUEST,
+      selection: { ...BASE_SELECTION, ruleSets: [[team, location]] },
+    });
+
+    expect(mapped).toEqual(okWith({ settings: { ruleSets: [{ name: team, location }] } }));
   });
 
   it("keeps the excluded paths", () => {
     const vendor = repoPathOf("vendor");
-    expect(
-      mappedSettings({ ...BASE_REQUEST, selection: { ...BASE_SELECTION, exclude: [vendor] } }),
-    ).toEqual(okWith({ settings: { exclude: [vendor] } }));
+
+    const mapped = mappedSettings({
+      ...BASE_REQUEST,
+      selection: { ...BASE_SELECTION, exclude: [vendor] },
+    });
+
+    expect(mapped).toEqual(okWith({ settings: { exclude: [vendor] } }));
   });
 
   it("keeps a declared ESLint config lookup", () => {
-    expect(
-      mappedSettings({
-        ...BASE_REQUEST,
-        selection: { ...BASE_SELECTION, eslintConfigLookup: "repository-root" },
-      }),
-    ).toEqual(
+    const mapped = mappedSettings({
+      ...BASE_REQUEST,
+      selection: { ...BASE_SELECTION, eslintConfigLookup: "repository-root" },
+    });
+
+    expect(mapped).toEqual(
       okWith({
         settings: { eslintConfigLookup: { lookup: "declared", value: "repository-root" } },
       }),
@@ -190,46 +195,51 @@ describe("mappedSettings carrying the settings that keep their name", () => {
   });
 
   it("detects the ESLint config when version 1 declared no lookup", () => {
-    expect(mappedSettings(BASE_REQUEST)).toEqual(
-      okWith({ settings: { eslintConfigLookup: { lookup: "detected" } } }),
-    );
+    const mapped = mappedSettings(BASE_REQUEST);
+
+    expect(mapped).toEqual(okWith({ settings: { eslintConfigLookup: { lookup: "detected" } } }));
   });
 
   it("keeps the report output", () => {
-    expect(
-      mappedSettings({ ...BASE_REQUEST, selection: { ...BASE_SELECTION, reportOutput: "counts" } }),
-    ).toEqual(okWith({ settings: { reportOutput: "counts" } }));
+    const mapped = mappedSettings({
+      ...BASE_REQUEST,
+      selection: { ...BASE_SELECTION, reportOutput: "counts" },
+    });
+
+    expect(mapped).toEqual(okWith({ settings: { reportOutput: "counts" } }));
   });
 
   it("writes version 1's failures-only report output as actionable", () => {
-    expect(
-      mappedSettings({
-        ...BASE_REQUEST,
-        selection: { ...BASE_SELECTION, reportOutput: "failures-only" },
-      }),
-    ).toEqual(okWith({ settings: { reportOutput: "actionable" } }));
+    const mapped = mappedSettings({
+      ...BASE_REQUEST,
+      selection: { ...BASE_SELECTION, reportOutput: "failures-only" },
+    });
+
+    expect(mapped).toEqual(okWith({ settings: { reportOutput: "actionable" } }));
   });
 
   it("moves the assessment's forfeiture to the top level, the adopter's own value", () => {
-    expect(
-      mappedSettings({
-        ...BASE_REQUEST,
-        selection: { ...BASE_SELECTION, assessment: { forfeiture: "elsewhere" } },
-      }),
-    ).toEqual(okWith({ settings: { forfeiture: "elsewhere" } }));
+    const mapped = mappedSettings({
+      ...BASE_REQUEST,
+      selection: { ...BASE_SELECTION, assessment: { forfeiture: "elsewhere" } },
+    });
+
+    expect(mapped).toEqual(okWith({ settings: { forfeiture: "elsewhere" } }));
   });
 
   it("keeps the check editions rule", () => {
-    expect(
-      mappedSettings({
-        ...BASE_REQUEST,
-        selection: { ...BASE_SELECTION, checkEditions: "latest" },
-      }),
-    ).toEqual(okWith({ settings: { checkEditions: "latest" } }));
+    const mapped = mappedSettings({
+      ...BASE_REQUEST,
+      selection: { ...BASE_SELECTION, checkEditions: "latest" },
+    });
+
+    expect(mapped).toEqual(okWith({ settings: { checkEditions: "latest" } }));
   });
 
   it("writes no ESLint projection setting, since version 1 has none", () => {
-    expect(mappedSettings(BASE_REQUEST)).toEqual(okWith({ settings: {} }));
+    const mapped = mappedSettings(BASE_REQUEST);
+
+    expect(mapped).toEqual(okWith({ settings: {} }));
   });
 });
 
@@ -244,12 +254,12 @@ describe("mappedSettings writing only the checks version 1 chose", () => {
   ])(
     "leaves out the checks of an unselected discipline that share a symptom with a clause $name",
     ({ choice, state }) => {
-      expect(
-        mappedSettings({
-          clauseChecks: CROSS_DISCIPLINE_CLAUSE_CHECKS,
-          selection: { ...BASE_SELECTION, clauses: [[LOOPS_CLAUSE, choice]] },
-        }),
-      ).toEqual({
+      const mapped = mappedSettings({
+        clauseChecks: CROSS_DISCIPLINE_CLAUSE_CHECKS,
+        selection: { ...BASE_SELECTION, clauses: [[LOOPS_CLAUSE, choice]] },
+      });
+
+      expect(mapped).toEqual({
         outcome: "ok",
         value: {
           settings: { ...BASE_SETTINGS, checks: [{ address: SHARED_SYMPTOM_LOOPS_CHECK, state }] },
@@ -262,15 +272,15 @@ describe("mappedSettings writing only the checks version 1 chose", () => {
 
 describe("mappedSettings turning clauses into checks", () => {
   it("lists a clause run on a mechanism as its check, run by that check's engine on the mechanism", () => {
-    expect(
-      mappedSettings({
-        ...BASE_REQUEST,
-        selection: {
-          ...BASE_SELECTION,
-          clauses: [[LOOPS_CLAUSE, { state: "run", mechanism: AUDIT }]],
-        },
-      }),
-    ).toEqual(
+    const mapped = mappedSettings({
+      ...BASE_REQUEST,
+      selection: {
+        ...BASE_SELECTION,
+        clauses: [[LOOPS_CLAUSE, { state: "run", mechanism: AUDIT }]],
+      },
+    });
+
+    expect(mapped).toEqual(
       okWith({
         settings: { checks: [{ address: LOOPS_CHECK, state: { state: "run", engine: "walker" } }] },
       }),
@@ -278,15 +288,15 @@ describe("mappedSettings turning clauses into checks", () => {
   });
 
   it("lists one entry for each check of a clause that has two", () => {
-    expect(
-      mappedSettings({
-        ...BASE_REQUEST,
-        selection: {
-          ...BASE_SELECTION,
-          clauses: [[TEST_BODY_CLAUSE, { state: "run", mechanism: AUDIT }]],
-        },
-      }),
-    ).toEqual(
+    const mapped = mappedSettings({
+      ...BASE_REQUEST,
+      selection: {
+        ...BASE_SELECTION,
+        clauses: [[TEST_BODY_CLAUSE, { state: "run", mechanism: AUDIT }]],
+      },
+    });
+
+    expect(mapped).toEqual(
       okWith({
         settings: {
           checks: [
@@ -299,12 +309,12 @@ describe("mappedSettings turning clauses into checks", () => {
   });
 
   it("copies not-run to every check of the clause", () => {
-    expect(
-      mappedSettings({
-        ...BASE_REQUEST,
-        selection: { ...BASE_SELECTION, clauses: [[TEST_BODY_CLAUSE, { state: "not-run" }]] },
-      }),
-    ).toEqual(
+    const mapped = mappedSettings({
+      ...BASE_REQUEST,
+      selection: { ...BASE_SELECTION, clauses: [[TEST_BODY_CLAUSE, { state: "not-run" }]] },
+    });
+
+    expect(mapped).toEqual(
       okWith({
         settings: {
           checks: [
@@ -317,38 +327,38 @@ describe("mappedSettings turning clauses into checks", () => {
   });
 
   it("copies not-adopted to the check of the clause", () => {
-    expect(
-      mappedSettings({
-        ...BASE_REQUEST,
-        selection: { ...BASE_SELECTION, clauses: [[LOOPS_CLAUSE, { state: "not-adopted" }]] },
-      }),
-    ).toEqual(
+    const mapped = mappedSettings({
+      ...BASE_REQUEST,
+      selection: { ...BASE_SELECTION, clauses: [[LOOPS_CLAUSE, { state: "not-adopted" }]] },
+    });
+
+    expect(mapped).toEqual(
       okWith({ settings: { checks: [{ address: LOOPS_CHECK, state: { state: "not-adopted" } }] } }),
     );
   });
 
   it("refuses a clause with no check", () => {
-    expect(
-      mappedSettings({
-        ...BASE_REQUEST,
-        selection: { ...BASE_SELECTION, clauses: [[LAYERING_CLAUSE, { state: "not-run" }]] },
-      }),
-    ).toEqual({
+    const mapped = mappedSettings({
+      ...BASE_REQUEST,
+      selection: { ...BASE_SELECTION, clauses: [[LAYERING_CLAUSE, { state: "not-run" }]] },
+    });
+
+    expect(mapped).toEqual({
       outcome: "failed",
       error: [{ kind: "clause-without-check", clause: "CD-13#layering" }],
     });
   });
 
   it("refuses a check with no engine on the mechanism the clause was run on", () => {
-    expect(
-      mappedSettings({
-        ...BASE_REQUEST,
-        selection: {
-          ...BASE_SELECTION,
-          clauses: [[TEST_BODY_CLAUSE, { state: "run", mechanism: ESLINT }]],
-        },
-      }),
-    ).toEqual({
+    const mapped = mappedSettings({
+      ...BASE_REQUEST,
+      selection: {
+        ...BASE_SELECTION,
+        clauses: [[TEST_BODY_CLAUSE, { state: "run", mechanism: ESLINT }]],
+      },
+    });
+
+    expect(mapped).toEqual({
       outcome: "failed",
       error: [
         { kind: "no-engine-on-mechanism", check: "loop-keyword#test-body", mechanism: ESLINT },
@@ -358,16 +368,16 @@ describe("mappedSettings turning clauses into checks", () => {
   });
 
   it("refuses a check with two engines on the mechanism, naming both", () => {
-    expect(
-      mappedSettings({
-        ...BASE_REQUEST,
-        clauseChecks: TWO_ENGINE_CLAUSE_CHECKS,
-        selection: {
-          ...BASE_SELECTION,
-          clauses: [[LOOPS_CLAUSE, { state: "run", mechanism: AUDIT }]],
-        },
-      }),
-    ).toEqual({
+    const mapped = mappedSettings({
+      ...BASE_REQUEST,
+      clauseChecks: TWO_ENGINE_CLAUSE_CHECKS,
+      selection: {
+        ...BASE_SELECTION,
+        clauses: [[LOOPS_CLAUSE, { state: "run", mechanism: AUDIT }]],
+      },
+    });
+
+    expect(mapped).toEqual({
       outcome: "failed",
       error: [
         {
@@ -383,16 +393,18 @@ describe("mappedSettings turning clauses into checks", () => {
 
 describe("mappedSettings carrying ESLint config roots", () => {
   it("carries a non-empty list over as it is", () => {
-    expect(
-      mappedSettings({
-        ...BASE_REQUEST,
-        selection: { ...BASE_SELECTION, eslintConfigRoots: [repoPathOf("packages/a")] },
-      }),
-    ).toEqual(okWith({ settings: { eslintConfigRoots: [repoPathOf("packages/a")] } }));
+    const mapped = mappedSettings({
+      ...BASE_REQUEST,
+      selection: { ...BASE_SELECTION, eslintConfigRoots: [repoPathOf("packages/a")] },
+    });
+
+    expect(mapped).toEqual(okWith({ settings: { eslintConfigRoots: [repoPathOf("packages/a")] } }));
   });
 
   it("writes an empty list when version 1 listed none", () => {
-    expect(mappedSettings(BASE_REQUEST)).toEqual(okWith({ settings: { eslintConfigRoots: [] } }));
+    const mapped = mappedSettings(BASE_REQUEST);
+
+    expect(mapped).toEqual(okWith({ settings: { eslintConfigRoots: [] } }));
   });
 });
 
@@ -403,15 +415,15 @@ describe("mappedSettings turning clauseSettings into checkSettings", () => {
   } satisfies ConsumerSelectionFile;
 
   it("gives a setting to the check of the clause under the version 2 name", () => {
-    expect(
-      mappedSettings({
-        ...BASE_REQUEST,
-        selection: {
-          ...LOOPS_RUN,
-          clauseSettings: [[LOOPS_CLAUSE, { confinedPackages: ["eslint"], limit: 5 }]],
-        },
-      }),
-    ).toEqual(
+    const mapped = mappedSettings({
+      ...BASE_REQUEST,
+      selection: {
+        ...LOOPS_RUN,
+        clauseSettings: [[LOOPS_CLAUSE, { confinedPackages: ["eslint"], limit: 5 }]],
+      },
+    });
+
+    expect(mapped).toEqual(
       okWith({
         settings: {
           checks: [{ address: LOOPS_CHECK, state: { state: "run", engine: "walker" } }],
@@ -424,16 +436,16 @@ describe("mappedSettings turning clauseSettings into checkSettings", () => {
   });
 
   it("gives the settings of a clause to every one of its checks", () => {
-    expect(
-      mappedSettings({
-        ...BASE_REQUEST,
-        selection: {
-          ...BASE_SELECTION,
-          clauses: [[TEST_BODY_CLAUSE, { state: "run", mechanism: AUDIT }]],
-          clauseSettings: [[TEST_BODY_CLAUSE, { limit: 4 }]],
-        },
-      }),
-    ).toEqual(
+    const mapped = mappedSettings({
+      ...BASE_REQUEST,
+      selection: {
+        ...BASE_SELECTION,
+        clauses: [[TEST_BODY_CLAUSE, { state: "run", mechanism: AUDIT }]],
+        clauseSettings: [[TEST_BODY_CLAUSE, { limit: 4 }]],
+      },
+    });
+
+    expect(mapped).toEqual(
       okWith({
         settings: {
           checks: [
@@ -450,12 +462,12 @@ describe("mappedSettings turning clauseSettings into checkSettings", () => {
   });
 
   it("copies the edition to the check's settings", () => {
-    expect(
-      mappedSettings({
-        ...BASE_REQUEST,
-        selection: { ...LOOPS_RUN, clauseSettings: [[LOOPS_CLAUSE, { edition: "2" }]] },
-      }),
-    ).toEqual(
+    const mapped = mappedSettings({
+      ...BASE_REQUEST,
+      selection: { ...LOOPS_RUN, clauseSettings: [[LOOPS_CLAUSE, { edition: "2" }]] },
+    });
+
+    expect(mapped).toEqual(
       okWith({
         settings: {
           checks: [{ address: LOOPS_CHECK, state: { state: "run", engine: "walker" } }],
@@ -466,12 +478,12 @@ describe("mappedSettings turning clauseSettings into checkSettings", () => {
   });
 
   it("gives a setting the check may not declare as it is, leaving version 2's reader to refuse it", () => {
-    expect(
-      mappedSettings({
-        ...BASE_REQUEST,
-        selection: { ...LOOPS_RUN, clauseSettings: [[LOOPS_CLAUSE, { colour: "red" }]] },
-      }),
-    ).toEqual(
+    const mapped = mappedSettings({
+      ...BASE_REQUEST,
+      selection: { ...LOOPS_RUN, clauseSettings: [[LOOPS_CLAUSE, { colour: "red" }]] },
+    });
+
+    expect(mapped).toEqual(
       okWith({
         settings: {
           checks: [{ address: LOOPS_CHECK, state: { state: "run", engine: "walker" } }],
@@ -484,12 +496,12 @@ describe("mappedSettings turning clauseSettings into checkSettings", () => {
 
 describe("mappedSettings dropping what version 2 has no setting for", () => {
   it("names the optional file exception why-chains as dropped", () => {
-    expect(
-      mappedSettings({
-        ...BASE_REQUEST,
-        selection: { ...BASE_SELECTION, fileExceptionWhyChains: "optional" },
-      }),
-    ).toEqual({
+    const mapped = mappedSettings({
+      ...BASE_REQUEST,
+      selection: { ...BASE_SELECTION, fileExceptionWhyChains: "optional" },
+    });
+
+    expect(mapped).toEqual({
       outcome: "ok",
       value: {
         settings: BASE_SETTINGS,
@@ -499,6 +511,8 @@ describe("mappedSettings dropping what version 2 has no setting for", () => {
   });
 
   it("drops nothing for the required why-chains, which lose nothing", () => {
-    expect(mappedSettings(BASE_REQUEST)).toEqual(okWith({ settings: {} }));
+    const mapped = mappedSettings(BASE_REQUEST);
+
+    expect(mapped).toEqual(okWith({ settings: {} }));
   });
 });

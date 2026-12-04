@@ -31,7 +31,7 @@ import {
 } from "./composed-command.ts";
 import { installedPortsOver } from "./installed-ports.ts";
 import type { ToolPorts } from "./tool-ports.ts";
-import { alreadyUpgradedCommand, UPGRADE } from "./upgrade-command.ts";
+import { UPGRADE, VERSION_TWO_UPGRADE } from "./upgrade-command.ts";
 import {
   notReadyCommandOf,
   settingsRequiringCommandOf,
@@ -77,7 +77,7 @@ export const toolSubcommandsOf = (ports: ToolPorts): Subcommands => ({
   upgrade: settingsRequiringCommandOf({
     ports,
     versionOne: commandOf({ tool: UPGRADE, ports }),
-    versionTwo: alreadyUpgradedCommand,
+    versionTwo: commandOf({ tool: VERSION_TWO_UPGRADE, ports }),
   }),
 });
 

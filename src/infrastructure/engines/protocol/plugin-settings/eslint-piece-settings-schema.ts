@@ -22,15 +22,25 @@ const pieceModulePathSchema = z.string().superRefine((text, context) => {
 });
 
 const pluginNamespaceSchema = z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/);
+const sharedSettings = {
+  pluginNamespace: pluginNamespaceSchema,
+  rule: z.string(),
+  authoredCheck: z.string().refine(isCheckAddressText).optional(),
+  options: ruleOptionsSchema.optional(),
+  optionsByEdition: optionsByEditionSchema.optional(),
+};
+
+export const eslintModulePieceSettingsSchema = z.strictObject({
+  ...sharedSettings,
+  pluginModule: pieceModulePathSchema,
+  reuses: z.undefined().optional(),
+});
+
 export const eslintPieceSettingsSchema = z
-  .strictObject({
-    pluginNamespace: pluginNamespaceSchema,
-    pluginModule: pieceModulePathSchema,
-    rule: z.string(),
-    authoredCheck: z.string().refine(isCheckAddressText).optional(),
-    options: ruleOptionsSchema.optional(),
-    optionsByEdition: optionsByEditionSchema.optional(),
-  })
+  .discriminatedUnion("reuses", [
+    eslintModulePieceSettingsSchema,
+    z.strictObject({ ...sharedSettings, reuses: z.enum(["eslint", "typescript-eslint"]) }),
+  ])
   .readonly();
 
 export const isEslintPieceSettingsSchemaEqual: Equal<

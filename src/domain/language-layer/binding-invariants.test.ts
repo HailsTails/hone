@@ -22,12 +22,12 @@ describe("listDivergentBindings", () => {
         {
           situation: "the adapter for that outside party",
           kind: AUTHORISED_LOCATION,
-          binding: "check-file-and-outside-party",
+          binds: ["outside-party"],
         },
         {
           situation: "a vendored copy",
           kind: AUTHORISED_LOCATION,
-          binding: "check-file-and-outside-party",
+          binds: ["outside-party"],
         },
       ],
     });
@@ -44,9 +44,9 @@ describe("listDivergentBindings", () => {
         {
           situation: "the adapter for that outside party",
           kind: AUTHORISED_LOCATION,
-          binding: "check-file-and-outside-party",
+          binds: ["outside-party"],
         },
-        { situation: "a test", kind: AUTHORISED_LOCATION, binding: "check-and-file" },
+        { situation: "a test", kind: AUTHORISED_LOCATION, binds: [] },
       ],
     });
 
@@ -57,8 +57,8 @@ describe("listDivergentBindings", () => {
 });
 
 describe("listUnreportedBindings", () => {
-  it("lists nothing when each check of a symptom that binds the outside party reports it", () => {
-    const symptom = { ruleSet: TOOL_RULE_SET, name: "outside-import-past-a-boundary" };
+  it("lists nothing when a symptom binds what some check of it reports, and other checks report nothing", () => {
+    const symptom = { ruleSet: TOOL_RULE_SET, name: "claimed-type" };
     const content = createRuleContent({
       catalogues: [
         {
@@ -67,11 +67,18 @@ describe("listUnreportedBindings", () => {
             symptoms: [],
             checks: [
               {
-                name: "import-or-require",
+                name: "unlisted-cast-site",
                 symptom,
-                page: "outside-import-past-a-boundary/import-or-require.md",
+                page: "claimed-type/unlisted-cast-site.md",
                 forms: [],
-                findingSpecifics: ["outside-party"],
+                findingSpecifics: ["target-type"],
+              },
+              {
+                name: "non-null-assertions",
+                symptom,
+                page: "claimed-type/non-null-assertions.md",
+                forms: [],
+                findingSpecifics: [],
               },
             ],
             recipes: [],
@@ -85,11 +92,7 @@ describe("listUnreportedBindings", () => {
     const faults = listUnreportedBindings({
       symptom,
       correctUses: [
-        {
-          situation: "the adapter for that outside party",
-          kind: AUTHORISED_LOCATION,
-          binding: "check-file-and-outside-party",
-        },
+        { situation: "the adapter", kind: AUTHORISED_LOCATION, binds: ["target-type"] },
       ],
       content,
     });
@@ -97,7 +100,7 @@ describe("listUnreportedBindings", () => {
     expect(faults).toEqual([]);
   });
 
-  it("lists each check of a symptom that binds the outside party whose findings do not report it", () => {
+  it("lists a specific a symptom binds that none of its checks reports", () => {
     const symptom = { ruleSet: TOOL_RULE_SET, name: "outside-import-past-a-boundary" };
     const content = createRuleContent({
       catalogues: [
@@ -118,7 +121,7 @@ describe("listUnreportedBindings", () => {
                 symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
                 page: "loop-keyword/dynamic-import.md",
                 forms: [],
-                findingSpecifics: [],
+                findingSpecifics: ["outside-party"],
               },
             ],
             recipes: [],
@@ -135,7 +138,7 @@ describe("listUnreportedBindings", () => {
         {
           situation: "the adapter for that outside party",
           kind: AUTHORISED_LOCATION,
-          binding: "check-file-and-outside-party",
+          binds: ["outside-party"],
         },
       ],
       content,
@@ -145,42 +148,8 @@ describe("listUnreportedBindings", () => {
       {
         kind: "binding-not-reported",
         symptom: "outside-import-past-a-boundary",
-        check: "import-or-require",
+        specific: "outside-party",
       },
     ]);
-  });
-
-  it("lists nothing for a check whose symptom binds only the check and file", () => {
-    const symptom = { ruleSet: TOOL_RULE_SET, name: "outside-import-past-a-boundary" };
-    const content = createRuleContent({
-      catalogues: [
-        {
-          ruleSet: TOOL_RULE_SET,
-          catalogue: {
-            symptoms: [],
-            checks: [
-              {
-                name: "import-or-require",
-                symptom,
-                page: "outside-import-past-a-boundary/import-or-require.md",
-                forms: [],
-                findingSpecifics: [],
-              },
-            ],
-            recipes: [],
-            cases: [],
-            namedBans: [],
-          },
-        },
-      ],
-    });
-
-    const faults = listUnreportedBindings({
-      symptom,
-      correctUses: [{ situation: "a test", kind: AUTHORISED_LOCATION, binding: "check-and-file" }],
-      content,
-    });
-
-    expect(faults).toEqual([]);
   });
 });

@@ -56,7 +56,7 @@ describe("runLoadFailureLine", () => {
       name: "a shared failure naming the upgrade command",
       failure: {
         context: "shared",
-        failure: { kind: "upgrade-needed", path: "disciplines.json" },
+        failure: { kind: "upgrade-needed", path: "disciplines.json", outdated: "version-one-file" },
       },
       line: `load failure: upgrade-needed disciplines.json: this is a version 1 file; run ${UPGRADE_COMMAND}, which rewrites every version 1 file as version 2, and commit what it writes`,
     },

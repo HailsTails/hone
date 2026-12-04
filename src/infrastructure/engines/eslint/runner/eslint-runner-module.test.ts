@@ -1,14 +1,19 @@
 import { describe, expect, it, vi } from "vitest";
 
+import type { NamedEslintRunRequest } from "../../../../application/ports/engine/engine-run.ts";
 import type { FileRemovalPort } from "../../../../application/ports/file-system/file-removal-port.ts";
 import type { FileTextPort } from "../../../../application/ports/file-system/file-text-port.ts";
 import type { ModuleLoaderPort } from "../../../../application/ports/host/module-loader-port.ts";
 import { absoluteRootOf } from "../../../../domain/repository/absolute-root-of.ts";
 import { repoPathOf } from "../../../../domain/repository/repo-path-of.ts";
+import { editionOf } from "../../../../domain/rule-set/edition-of.ts";
+import { ruleSetNameOf } from "../../../../domain/rule-set/rule-set-name-of.ts";
+import type { RunnerFailure, UnavailablePeer } from "../../../../domain/runner/runner-failure.ts";
 import { createPathPort } from "../../../node/path-port.ts";
 import { namedChecksRunnerModuleSchema } from "../../protocol/checks/checks-runner-module-schema.ts";
 import { versionOneProjectionOver } from "./embedded-runner/create-eslint-runner.ts";
 import { eslintRunnerModuleOver } from "./eslint-runner-module.ts";
+import type { ReusedRuleSourcesPort } from "./pieces/reused-rule-sources-port.ts";
 
 const PLATFORM = {
   fileText: {
@@ -27,13 +32,22 @@ const UNLOADED = {
   error: { kind: "runner-invalid-output", detail: "eslint could not be loaded" },
 } as const;
 
+const UNREAD_SOURCES: ReusedRuleSourcesPort = {
+  readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
+  read: vi.fn<ReusedRuleSourcesPort["read"]>(),
+};
+
 describe("eslintRunnerModuleOver", () => {
   it("makes a runner module core accepts, with the version 1 projection operations beside it", () => {
     const runnerModule = eslintRunnerModuleOver({
       toolchain: Promise.resolve(UNLOADED),
+      reusedRuleSources: UNREAD_SOURCES,
       platform: PLATFORM,
     });
-    expect(namedChecksRunnerModuleSchema.safeParse(runnerModule.namedChecksRunner)).toMatchObject({
+
+    const parsed = namedChecksRunnerModuleSchema.safeParse(runnerModule.namedChecksRunner);
+
+    expect(parsed).toMatchObject({
       success: true,
       data: { fileScope: "typescript", projectedKinds: ["config-override", "inline-disable"] },
     });
@@ -43,6 +57,7 @@ describe("eslintRunnerModuleOver", () => {
   it("gives the toolchain's load failure from a run under named configuration files", async () => {
     const runnerModule = eslintRunnerModuleOver({
       toolchain: Promise.resolve(UNLOADED),
+      reusedRuleSources: UNREAD_SOURCES,
       platform: PLATFORM,
     });
 
@@ -55,7 +70,7 @@ describe("eslintRunnerModuleOver", () => {
         answered: [],
         declaredConfigRoots: [],
         declaredConfigLookup: undefined,
-        testFiles: { suffixes: ["test"], folders: [] },
+        testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
         bindings: [],
       },
       names: {
@@ -67,5 +82,143 @@ describe("eslintRunnerModuleOver", () => {
     });
 
     expect(measured).toStrictEqual(UNLOADED);
+  });
+
+  describe("when the ESLint toolchain fails with eslint and its parser unavailable", () => {
+    const ESLINT_PEER: UnavailablePeer = {
+      packageName: "eslint",
+      peer: "optional",
+      supported: "^9.39.5 || ^10.15.0",
+      found: "not installed",
+    };
+
+    const PARSER_PEER: UnavailablePeer = {
+      packageName: "@typescript-eslint/parser",
+      peer: "optional",
+      supported: "^8.73.0",
+      found: "not installed",
+    };
+
+    const PLUGIN_PEER: UnavailablePeer = {
+      packageName: "@typescript-eslint/eslint-plugin",
+      peer: "optional",
+      supported: "^8.73.0",
+      found: "not installed",
+    };
+
+    const ESLINT_AND_PARSER_UNAVAILABLE: RunnerFailure = {
+      kind: "toolchain-unavailable",
+      peers: [ESLINT_PEER, PARSER_PEER],
+    };
+
+    const RUN: NamedEslintRunRequest = {
+      repoRoot: absoluteRootOf("/repo"),
+      installRoot: absoluteRootOf("/install"),
+      files: [repoPathOf("src/a.ts")],
+      trackedPaths: [repoPathOf("src/a.ts")],
+      answered: [],
+      declaredConfigRoots: [],
+      declaredConfigLookup: undefined,
+      testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
+      projectionKind: "mjs",
+      bindings: [],
+    };
+
+    it("names the typescript-eslint plugin too when a selected check's piece reuses it", async () => {
+      const readPeers = vi.fn<ReusedRuleSourcesPort["readPeers"]>().mockResolvedValue({
+        outcome: "failed",
+        error: { kind: "toolchain-unavailable", peers: [PLUGIN_PEER] },
+      });
+      const runnerModule = eslintRunnerModuleOver({
+        toolchain: Promise.resolve({ outcome: "failed", error: ESLINT_AND_PARSER_UNAVAILABLE }),
+        reusedRuleSources: { readPeers, read: vi.fn<ReusedRuleSourcesPort["read"]>() },
+        platform: PLATFORM,
+      });
+      const reusingRun: NamedEslintRunRequest = {
+        ...RUN,
+        bindings: [
+          {
+            address: "team-only#max-params",
+            ruleSet: { name: ruleSetNameOf("acme") },
+            engine: "eslint",
+            checkOptions: { kind: "piece" },
+            pieceRoot: "/repo/rules/max-params",
+            settings: { pluginNamespace: "acme", reuses: "typescript-eslint", rule: "max-params" },
+            anchor: { kind: "file" },
+            checkSettings: {},
+            edition: editionOf("1"),
+          },
+        ],
+      };
+
+      const measured = await runnerModule.namedChecksRunner.run(reusingRun);
+
+      expect({ measured, asked: readPeers.mock.calls }).toEqual({
+        measured: {
+          outcome: "failed",
+          error: {
+            kind: "toolchain-unavailable",
+            peers: [ESLINT_PEER, PARSER_PEER, PLUGIN_PEER],
+          },
+        },
+        asked: [[{ sources: ["typescript-eslint"] }]],
+      });
+    });
+
+    it("names the typescript-eslint plugin too when a projection's check reuses it", async () => {
+      const readPeers = vi.fn<ReusedRuleSourcesPort["readPeers"]>().mockResolvedValue({
+        outcome: "failed",
+        error: { kind: "toolchain-unavailable", peers: [PLUGIN_PEER] },
+      });
+      const runnerModule = eslintRunnerModuleOver({
+        toolchain: Promise.resolve({ outcome: "failed", error: ESLINT_AND_PARSER_UNAVAILABLE }),
+        reusedRuleSources: { readPeers, read: vi.fn<ReusedRuleSourcesPort["read"]>() },
+        platform: PLATFORM,
+      });
+      const reusingRun: NamedEslintRunRequest = {
+        ...RUN,
+        bindings: [
+          {
+            address: "team-only#max-params",
+            ruleSet: { name: ruleSetNameOf("acme") },
+            engine: "eslint",
+            checkOptions: { kind: "piece" },
+            pieceRoot: "/repo/rules/max-params",
+            settings: { pluginNamespace: "acme", reuses: "typescript-eslint", rule: "max-params" },
+            anchor: { kind: "file" },
+            checkSettings: {},
+            edition: editionOf("1"),
+          },
+        ],
+      };
+
+      const projected = await runnerModule.namedChecksRunner.project(reusingRun);
+
+      expect(projected).toEqual({
+        outcome: "failed",
+        error: {
+          kind: "toolchain-unavailable",
+          peers: [ESLINT_PEER, PARSER_PEER, PLUGIN_PEER],
+        },
+      });
+    });
+
+    it("names only eslint and its parser when no check's piece reuses typescript-eslint", async () => {
+      const readPeers = vi
+        .fn<ReusedRuleSourcesPort["readPeers"]>()
+        .mockResolvedValue({ outcome: "ok", value: null });
+      const runnerModule = eslintRunnerModuleOver({
+        toolchain: Promise.resolve({ outcome: "failed", error: ESLINT_AND_PARSER_UNAVAILABLE }),
+        reusedRuleSources: { readPeers, read: vi.fn<ReusedRuleSourcesPort["read"]>() },
+        platform: PLATFORM,
+      });
+
+      const measured = await runnerModule.namedChecksRunner.run(RUN);
+
+      expect({ measured, asked: readPeers.mock.calls }).toEqual({
+        measured: { outcome: "failed", error: ESLINT_AND_PARSER_UNAVAILABLE },
+        asked: [[{ sources: [] }]],
+      });
+    });
   });
 });

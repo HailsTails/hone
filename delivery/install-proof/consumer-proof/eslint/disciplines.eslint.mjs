@@ -1,4 +1,4 @@
-import piece0 from "../../../../src/infrastructure/engines/eslint/authored-class-or-this/class-keyword/eslint-plugin.ts";
+import piece0 from "../../../../src/infrastructure/engines/protocol/plugin-rules/class-authoring.ts";
 
 export default [
   {

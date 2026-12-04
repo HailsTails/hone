@@ -16,14 +16,12 @@ import { absolutePathSchema } from "../../src/infrastructure/content-files/absol
 import { createDefaultExceptionRepositoryOf } from "../../src/infrastructure/discipline-exceptions-folder/exception-layout.ts";
 import { exceptionEntryParser } from "../../src/infrastructure/discipline-exceptions-folder/exception-records.ts";
 import { eslintRunnerModuleOver } from "../../src/infrastructure/engines/eslint/runner/eslint-runner-module.ts";
-import {
-  eslint9PieceModules,
-  eslint9ToolchainModules,
-} from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-9/eslint-9-engine.ts";
+import { eslint9ToolchainModules } from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-9/eslint-9-engine.ts";
 import {
   defaultEslintToolchainPeers,
   loadEslintToolchain,
 } from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.ts";
+import { createReusedRuleSourcesPort } from "../../src/infrastructure/engines/eslint/runner/toolchain/reused-rule-sources.ts";
 import { createDefaultGitPort } from "../../src/infrastructure/git/git-port.ts";
 import { createDefaultFileRemovalPort } from "../../src/infrastructure/node/file-system/file-removal-port.ts";
 import { createDefaultFileTextPort } from "../../src/infrastructure/node/file-system/file-text-port.ts";
@@ -109,22 +107,22 @@ const KEPT_CLASS = "export class Kept {}\n";
 const KEPT_CONSTANT = "export const kept = 1;\n";
 
 const ROOT_PROJECTION_CARVING_SRC =
-  'import piece0 from "../../src/infrastructure/engines/eslint/authored-class-or-this/class-keyword/eslint-plugin.ts";\n\nexport default [\n  {\n    name: "hone-core/piece/hone",\n    files: ["**/*.{ts,tsx,mts,cts}"],\n    plugins: { "hone": piece0 },\n    rules: { "hone/no-class-authoring": "error", "hone/no-extraneous-class": ["error",{"allowConstructorOnly":true,"allowEmpty":true,"allowStaticOnly":false,"allowWithDecorator":true}] },\n  },\n  {\n    name: "hone-core/file-records/CD-14#class-syntax",\n    files: [\n      "src/kept.ts",\n    ],\n    rules: { "hone/no-class-authoring": "off" },\n  },\n];\n';
+  'import piece0 from "../../src/infrastructure/engines/protocol/plugin-rules/class-authoring.ts";\n\nexport default [\n  {\n    name: "hone-core/piece/hone",\n    files: ["**/*.{ts,tsx,mts,cts}"],\n    plugins: { "hone": piece0 },\n    rules: { "hone/no-class-authoring": "error", "hone/no-extraneous-class": ["error",{"allowConstructorOnly":true,"allowEmpty":true,"allowStaticOnly":false,"allowWithDecorator":true}] },\n  },\n  {\n    name: "hone-core/file-records/CD-14#class-syntax",\n    files: [\n      "src/kept.ts",\n    ],\n    rules: { "hone/no-class-authoring": "off" },\n  },\n];\n';
 
 const ROOT_PROJECTION =
-  'import piece0 from "../../src/infrastructure/engines/eslint/authored-class-or-this/class-keyword/eslint-plugin.ts";\n\nexport default [\n  {\n    name: "hone-core/piece/hone",\n    files: ["**/*.{ts,tsx,mts,cts}"],\n    plugins: { "hone": piece0 },\n    rules: { "hone/no-class-authoring": "error", "hone/no-extraneous-class": ["error",{"allowConstructorOnly":true,"allowEmpty":true,"allowStaticOnly":false,"allowWithDecorator":true}] },\n  },\n];\n';
+  'import piece0 from "../../src/infrastructure/engines/protocol/plugin-rules/class-authoring.ts";\n\nexport default [\n  {\n    name: "hone-core/piece/hone",\n    files: ["**/*.{ts,tsx,mts,cts}"],\n    plugins: { "hone": piece0 },\n    rules: { "hone/no-class-authoring": "error", "hone/no-extraneous-class": ["error",{"allowConstructorOnly":true,"allowEmpty":true,"allowStaticOnly":false,"allowWithDecorator":true}] },\n  },\n];\n';
 
 const ROOT_PROJECTION_CARVING_PACKAGE =
-  'import piece0 from "../../src/infrastructure/engines/eslint/authored-class-or-this/class-keyword/eslint-plugin.ts";\n\nexport default [\n  {\n    name: "hone-core/piece/hone",\n    files: ["**/*.{ts,tsx,mts,cts}"],\n    plugins: { "hone": piece0 },\n    rules: { "hone/no-class-authoring": "error", "hone/no-extraneous-class": ["error",{"allowConstructorOnly":true,"allowEmpty":true,"allowStaticOnly":false,"allowWithDecorator":true}] },\n  },\n  {\n    name: "hone-core/file-records/CD-14#class-syntax",\n    files: [\n      "packages/a/kept.ts",\n    ],\n    rules: { "hone/no-class-authoring": "off" },\n  },\n];\n';
+  'import piece0 from "../../src/infrastructure/engines/protocol/plugin-rules/class-authoring.ts";\n\nexport default [\n  {\n    name: "hone-core/piece/hone",\n    files: ["**/*.{ts,tsx,mts,cts}"],\n    plugins: { "hone": piece0 },\n    rules: { "hone/no-class-authoring": "error", "hone/no-extraneous-class": ["error",{"allowConstructorOnly":true,"allowEmpty":true,"allowStaticOnly":false,"allowWithDecorator":true}] },\n  },\n  {\n    name: "hone-core/file-records/CD-14#class-syntax",\n    files: [\n      "packages/a/kept.ts",\n    ],\n    rules: { "hone/no-class-authoring": "off" },\n  },\n];\n';
 
 const ROOT_PROJECTION_CARVING_ROOT =
-  'import piece0 from "../../src/infrastructure/engines/eslint/authored-class-or-this/class-keyword/eslint-plugin.ts";\n\nexport default [\n  {\n    name: "hone-core/piece/hone",\n    files: ["**/*.{ts,tsx,mts,cts}"],\n    plugins: { "hone": piece0 },\n    rules: { "hone/no-class-authoring": "error", "hone/no-extraneous-class": ["error",{"allowConstructorOnly":true,"allowEmpty":true,"allowStaticOnly":false,"allowWithDecorator":true}] },\n  },\n  {\n    name: "hone-core/file-records/CD-14#class-syntax",\n    files: [\n      "kept.ts",\n    ],\n    rules: { "hone/no-class-authoring": "off" },\n  },\n];\n';
+  'import piece0 from "../../src/infrastructure/engines/protocol/plugin-rules/class-authoring.ts";\n\nexport default [\n  {\n    name: "hone-core/piece/hone",\n    files: ["**/*.{ts,tsx,mts,cts}"],\n    plugins: { "hone": piece0 },\n    rules: { "hone/no-class-authoring": "error", "hone/no-extraneous-class": ["error",{"allowConstructorOnly":true,"allowEmpty":true,"allowStaticOnly":false,"allowWithDecorator":true}] },\n  },\n  {\n    name: "hone-core/file-records/CD-14#class-syntax",\n    files: [\n      "kept.ts",\n    ],\n    rules: { "hone/no-class-authoring": "off" },\n  },\n];\n';
 
 const PACKAGE_PROJECTION_CARVING =
-  'import piece0 from "../../../../src/infrastructure/engines/eslint/authored-class-or-this/class-keyword/eslint-plugin.ts";\n\nexport default [\n  {\n    name: "hone-core/piece/hone",\n    files: ["**/*.{ts,tsx,mts,cts}"],\n    plugins: { "hone": piece0 },\n    rules: { "hone/no-class-authoring": "error", "hone/no-extraneous-class": ["error",{"allowConstructorOnly":true,"allowEmpty":true,"allowStaticOnly":false,"allowWithDecorator":true}] },\n  },\n  {\n    name: "hone-core/file-records/CD-14#class-syntax",\n    files: [\n      "kept.ts",\n    ],\n    rules: { "hone/no-class-authoring": "off" },\n  },\n];\n';
+  'import piece0 from "../../../../src/infrastructure/engines/protocol/plugin-rules/class-authoring.ts";\n\nexport default [\n  {\n    name: "hone-core/piece/hone",\n    files: ["**/*.{ts,tsx,mts,cts}"],\n    plugins: { "hone": piece0 },\n    rules: { "hone/no-class-authoring": "error", "hone/no-extraneous-class": ["error",{"allowConstructorOnly":true,"allowEmpty":true,"allowStaticOnly":false,"allowWithDecorator":true}] },\n  },\n  {\n    name: "hone-core/file-records/CD-14#class-syntax",\n    files: [\n      "kept.ts",\n    ],\n    rules: { "hone/no-class-authoring": "off" },\n  },\n];\n';
 
 const PACKAGE_PROJECTION =
-  'import piece0 from "../../../../src/infrastructure/engines/eslint/authored-class-or-this/class-keyword/eslint-plugin.ts";\n\nexport default [\n  {\n    name: "hone-core/piece/hone",\n    files: ["**/*.{ts,tsx,mts,cts}"],\n    plugins: { "hone": piece0 },\n    rules: { "hone/no-class-authoring": "error", "hone/no-extraneous-class": ["error",{"allowConstructorOnly":true,"allowEmpty":true,"allowStaticOnly":false,"allowWithDecorator":true}] },\n  },\n];\n';
+  'import piece0 from "../../../../src/infrastructure/engines/protocol/plugin-rules/class-authoring.ts";\n\nexport default [\n  {\n    name: "hone-core/piece/hone",\n    files: ["**/*.{ts,tsx,mts,cts}"],\n    plugins: { "hone": piece0 },\n    rules: { "hone/no-class-authoring": "error", "hone/no-extraneous-class": ["error",{"allowConstructorOnly":true,"allowEmpty":true,"allowStaticOnly":false,"allowWithDecorator":true}] },\n  },\n];\n';
 
 const UPGRADED_ROOT =
   "upgraded to version 2\nwrote hone.config.json\nwrote hone-records/debt/authored-class-or-this.json\nwrote hone.eslint.mjs\nwrote hone.eslint.d.mts\nrewrote eslint.config.mjs\nremoved discipline-exceptions.json\nremoved disciplines.eslint.mjs\nremoved disciplines.json\nfile-carve-out CD-14#class-syntax src/kept.ts -> debt authored-class-or-this#class-keyword\nauthored-class-or-this#class-keyword counted src/kept.ts: 1 finding\nupgrade: records written 1, carried records removed 0, debt recorded 0, debt pruned 0, debt recounted 1; version 2's check passes\n";
@@ -180,7 +178,7 @@ const CLAUSE_WIDE_DEBT =
   '{\n  "version": 2,\n  "records": [\n    {\n      "answers": "outside-import-past-a-boundary#import-or-require",\n      "file": "src/held.ts",\n      "note": "the old import",\n      "findings": 1\n    },\n    {\n      "answers": "outside-import-past-a-boundary#import-or-require",\n      "file": "src/wide.ts",\n      "findings": 1\n    }\n  ]\n}\n';
 
 const CHECKED_CLAUSE_WIDE =
-  "answered (3)\noutside-import-past-a-boundary#import-or-require walker src/held.ts:1:0 banned third-party import: uuid — use its recorded wrapping boundary answered by debt\noutside-import-past-a-boundary#import-or-require walker src/ids.ts:1:0 banned third-party import: uuid — use its recorded wrapping boundary answered by authorised-location for uuid carried\noutside-import-past-a-boundary#import-or-require walker src/wide.ts:1:0 banned third-party import: uuid — use its recorded wrapping boundary answered by debt\ncarried (1)\nhone-records/authorised-locations/outside-import-past-a-boundary.json records[0] established lacks case, owes, whyChain\nverdict: pass\n";
+  "answered (3)\noutside-import-past-a-boundary#import-or-require walker src/held.ts:1:0 banned third-party import: uuid — use its recorded wrapping boundary outside-party: uuid answered by debt\noutside-import-past-a-boundary#import-or-require walker src/ids.ts:1:0 banned third-party import: uuid — use its recorded wrapping boundary outside-party: uuid answered by authorised-location for uuid carried\noutside-import-past-a-boundary#import-or-require walker src/wide.ts:1:0 banned third-party import: uuid — use its recorded wrapping boundary outside-party: uuid answered by debt\ncarried (1)\nhone-records/authorised-locations/outside-import-past-a-boundary.json records[0] established lacks case, owes, whyChain\nverdict: pass\n";
 
 const NOTHING_TO_UPGRADE = "already on version 2; nothing to upgrade\n";
 
@@ -239,6 +237,7 @@ const ESLINT_LINES = [
     declared: ESLINT_10_DECLARED,
     runnerModule: eslintRunnerModuleOver({
       toolchain: loadEslintToolchain({ peers: DEVELOPMENT_PEERS }),
+      reusedRuleSources: createReusedRuleSourcesPort(DEVELOPMENT_PEERS),
       platform: {
         fileText,
         fileRemoval: createDefaultFileRemovalPort({}),
@@ -256,10 +255,14 @@ const ESLINT_LINES = [
       toolchain: loadEslintToolchain({
         peers: { location: DEVELOPMENT_PEERS.location, modules: eslint9ToolchainModules },
       }),
+      reusedRuleSources: createReusedRuleSourcesPort({
+        location: DEVELOPMENT_PEERS.location,
+        modules: eslint9ToolchainModules,
+      }),
       platform: {
         fileText,
         fileRemoval: createDefaultFileRemovalPort({}),
-        modules: eslint9PieceModules({ base: createDefaultModuleLoaderPort({}) }),
+        modules: createDefaultModuleLoaderPort({}),
         path,
         moduleExtension: ".ts",
       },

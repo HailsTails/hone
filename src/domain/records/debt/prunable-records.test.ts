@@ -16,7 +16,7 @@ const HELD_LOCATION: PlacedRecord = {
     reach: { reaches: "one-check", check: { name: "cast-expressions", symptom: CLAIMED_TYPE } },
     file: repoPathOf("src/adapters/webhook.ts"),
     holding: {
-      binding: { binds: "check-and-file" },
+      binding: {},
       held: "stated",
       owing: {
         matches: "not-the-catalogue",
@@ -88,6 +88,21 @@ describe("mapReportToPrunableRecords", () => {
             recorded: 3,
             answered: 1,
           },
+        },
+      ],
+    };
+
+    const records = mapReportToPrunableRecords({ report });
+
+    expect(records).toEqual([]);
+  });
+
+  it("leaves an authorised location whose binding lacks a specific its findings report", () => {
+    const report: Pick<RunReport, "stale"> = {
+      stale: [
+        {
+          kind: "lacking-binding",
+          lacking: { placed: HELD_LOCATION, lacking: ["target-type"] },
         },
       ],
     };

@@ -5,6 +5,7 @@ import { repoPathOf } from "../../../../domain/repository/repo-path-of.ts";
 import { editionOf } from "../../../../domain/rule-set/edition-of.ts";
 import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
 import { observeWalkerFile } from "./observe-walker-file.ts";
+import type { CodeLine } from "./pieces/code-text.ts";
 import type { PieceHit, SourceObservers, WalkerFile } from "./pieces/walker-piece.ts";
 import type { LoadedPreparedWalkerCheck, PreparedWalkerPiece } from "./prepare-walker-pieces.ts";
 import {
@@ -80,6 +81,27 @@ const preparedPiece = (request: {
     finish: vi.fn().mockReturnValue({ outcome: "ok", value: [] }),
   },
 });
+
+const createCodeLinesPiece = (request: {
+  readonly modulePath: string;
+  readonly binding: CheckBinding;
+  readonly hit: PieceHit;
+  readonly received: (codeLines: readonly CodeLine[]) => void;
+}): PreparedWalkerPiece =>
+  preparedPiece({
+    modulePath: request.modulePath,
+    bindings: [request.binding],
+    prepareFile: () => ({
+      outcome: "ok",
+      value: {
+        kind: "code-lines",
+        finish: ({ codeLines }: { readonly codeLines: readonly CodeLine[] }) => {
+          request.received(codeLines);
+          return [request.hit];
+        },
+      },
+    }),
+  });
 
 const parseFixture = (): TypeScriptParsePort => ({
   syntaxApi: SYNTAX_API,
@@ -606,6 +628,120 @@ describe("observeWalkerFile", () => {
       error: { kind: "file-unparseable", file: FILE, detail: "parser failed" },
     });
     expect(begin).not.toHaveBeenCalled();
+  });
+
+  it("gives every code-lines piece the same code lines of the parsed file and publishes their hits", () => {
+    const source = 'const a = "b";';
+    const tree = SYNTAX_API.createSourceFile(FILE, source, SYNTAX_API.ScriptTarget.Latest, true);
+    const parse: TypeScriptParsePort = {
+      syntaxApi: SYNTAX_API,
+      parse: vi.fn<TypeScriptParsePort["parse"]>().mockReturnValue(tree),
+      children: vi.fn<TypeScriptParsePort["children"]>().mockReturnValue([]),
+    };
+    const received = vi.fn<(codeLines: readonly CodeLine[]) => void>();
+    const first = createCodeLinesPiece({
+      modulePath: "first.ts",
+      binding: FIRST_CLAUSE,
+      hit: FIRST_HIT,
+      received,
+    });
+    const second = createCodeLinesPiece({
+      modulePath: "second.ts",
+      binding: SECOND_CLAUSE,
+      hit: SECOND_HIT,
+      received,
+    });
+    const readText = vi
+      .fn<WalkerFile["readText"]>()
+      .mockReturnValue({ outcome: "ok", value: source });
+
+    const observed = observeWalkerFile({
+      file: { file: FILE, readText },
+      pieces: [first, second],
+      parse,
+      escapes: [],
+    });
+
+    expect(observed).toEqual({
+      outcome: "ok",
+      value: {
+        hits: [
+          { ...FIRST_HIT, file: FILE },
+          { ...SECOND_HIT, file: FILE },
+        ],
+        nativeExceptions: [],
+        applicable: [FIRST_CLAUSE.address, SECOND_CLAUSE.address],
+        inapplicable: [],
+      },
+    });
+    expect(received.mock.calls).toEqual([
+      [[{ source, code: 'const a = " ";' }]],
+      [[{ source, code: 'const a = " ";' }]],
+    ]);
+    const [firstCall, secondCall] = received.mock.calls;
+    assert.isDefined(firstCall);
+    assert.isDefined(secondCall);
+    expect(secondCall[0]).toBe(firstCall[0]);
+    expect(parse.children).not.toHaveBeenCalled();
+  });
+
+  it("attributes a throwing code-lines piece as piece-invalid", () => {
+    const first = preparedPiece({
+      modulePath: "first.ts",
+      bindings: [FIRST_CLAUSE],
+      prepareFile: () => ({
+        outcome: "ok",
+        value: { kind: "code-lines", finish: () => assert.fail("code lines failed") },
+      }),
+    });
+    const readText = vi
+      .fn<WalkerFile["readText"]>()
+      .mockReturnValue({ outcome: "ok", value: SOURCE });
+
+    const observed = observeWalkerFile({
+      file: { file: FILE, readText },
+      pieces: [first],
+      parse: parseFixture(),
+      escapes: [],
+    });
+
+    expect(observed).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "piece-invalid",
+        pieceRoot: FIRST_CLAUSE.pieceRoot,
+        detail: "code lines failed",
+      },
+    });
+  });
+
+  it("attributes a parser failure to the affected file when only a code-lines piece applies", () => {
+    const finish = vi.fn().mockReturnValue([]);
+    const first = preparedPiece({
+      modulePath: "first.ts",
+      bindings: [FIRST_CLAUSE],
+      prepareFile: () => ({ outcome: "ok", value: { kind: "code-lines", finish } }),
+    });
+    const readText = vi
+      .fn<WalkerFile["readText"]>()
+      .mockReturnValue({ outcome: "ok", value: SOURCE });
+    const parse: TypeScriptParsePort = {
+      ...parseFixture(),
+      parse: () => assert.fail("parser failed"),
+    };
+
+    const observed = observeWalkerFile({
+      file: { file: FILE, readText },
+      pieces: [first],
+      parse,
+      escapes: [],
+    });
+
+    expect(observed).toEqual({
+      outcome: "failed",
+      error: { kind: "file-unparseable", file: FILE, detail: "parser failed" },
+    });
+    expect(finish).not.toHaveBeenCalled();
   });
 
   it.each([

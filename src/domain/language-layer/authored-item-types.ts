@@ -1,8 +1,10 @@
+import type { Specific } from "./specifics.ts";
+
 export type Standing = "accepted" | "proposed";
 
 export type RecordKindName = "authorised-location" | "deviation" | "debt" | "dependency-record";
 
-export type Specific = "outside-party";
+export type { Specific } from "./specifics.ts";
 
 export type SeenBy = "syntax" | "types" | "graph" | "app" | "files" | "history" | "person";
 

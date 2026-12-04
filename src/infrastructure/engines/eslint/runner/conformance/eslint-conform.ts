@@ -14,27 +14,37 @@ import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.
 import type { RunnerClause } from "../../../../../domain/runner/runner-module-types.ts";
 import type { CaseVerdict } from "../../../../../domain/runner/runner-result-types.ts";
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
-import {
-  type EslintPieceSettings,
-  eslintPieceSettingsSchema,
-} from "../../../protocol/plugin-settings/eslint-piece-settings-schema.ts";
-import type { RuleOptions } from "../../../protocol/plugin-settings/eslint-piece-settings-types.ts";
+import { eslintPieceSettingsSchema } from "../../../protocol/plugin-settings/eslint-piece-settings-schema.ts";
+import type {
+  EslintPieceSettings,
+  ReusedRuleSource,
+  RuleOptions,
+} from "../../../protocol/plugin-settings/eslint-piece-settings-types.ts";
 import { readEslintCheckOptions, readLegacyEslintCheckOptions } from "../pieces/check-options.ts";
 import {
   eslintPluginModuleSchema,
   type LoadedEslintPlugin,
 } from "../pieces/eslint-plugin-schema.ts";
 import { namespaceOwnershipRefusal } from "../pieces/namespace-ownership.ts";
+import { mapPiecePluginFailureToText, readPiecePlugin } from "../pieces/piece-plugin.ts";
+import { mapPieceSettingsToReusedSources } from "../pieces/requested-sources.ts";
 import { type EslintPort, reservedNamespace } from "../toolchain/eslint-instance.ts";
 
 export type Outcome<Value> = Result<Value, RunnerFailure>;
+
+export type PieceSource =
+  | { readonly kind: "module"; readonly modulePath: string }
+  | { readonly kind: "reused"; readonly reuses: ReusedRuleSource };
 
 export type ConfiguredClause = {
   readonly clause: RunnerClause;
   readonly settings: EslintPieceSettings;
   readonly ruleId: string;
-  readonly modulePath: string;
+  readonly source: PieceSource;
 };
+
+export const mapPieceSourceToKey = (source: PieceSource): string =>
+  source.kind === "module" ? source.modulePath : source.reuses;
 
 export type LoadedClause<Clause extends ConfiguredClause> = Clause & {
   readonly plugin: LoadedEslintPlugin;
@@ -80,9 +90,15 @@ export const configuredClause = (request: {
       clause: request.clause,
       settings: settings.data,
       ruleId: `${settings.data.pluginNamespace}/${settings.data.rule}`,
-      modulePath: request.path.join({
-        segments: [request.clause.pieceRoot, settings.data.pluginModule],
-      }),
+      source:
+        settings.data.reuses === undefined
+          ? {
+              kind: "module",
+              modulePath: request.path.join({
+                segments: [request.clause.pieceRoot, settings.data.pluginModule],
+              }),
+            }
+          : { kind: "reused", reuses: settings.data.reuses },
     },
   };
 };
@@ -178,7 +194,7 @@ export const conformedNamedCases = async (request: {
   readonly binding: CheckBinding;
   readonly cases: readonly SourceCase[];
   readonly path: PathPort;
-  readonly eslint: Pick<EslintPort, "lintSourceCases">;
+  readonly eslint: Pick<EslintPort, "lintSourceCases" | "reusedRuleSources">;
   readonly modules: ModuleLoaderPort;
 }): Promise<Outcome<readonly CaseVerdict[]>> => {
   const { binding } = request;
@@ -193,19 +209,30 @@ export const conformedNamedCases = async (request: {
   if (!cwd.success) {
     return pieceInvalid({ pieceRoot: binding.pieceRoot, detail: z.prettifyError(cwd.error) });
   }
-  const source = request.path.join({ segments: [binding.pieceRoot, settings.data.pluginModule] });
-  const parsed = parsedPluginOf({ loaded: await request.modules.load({ path: source }) });
-  if (parsed.outcome === "failed") {
-    return pieceInvalid({ pieceRoot: binding.pieceRoot, detail: parsed.error.detail });
+  const reusedRules = await request.eslint.reusedRuleSources.read({
+    sources: mapPieceSettingsToReusedSources({ settings: [settings.data] }),
+  });
+  if (reusedRules.outcome === "failed") return reusedRules;
+  const plugin = await readPiecePlugin({
+    ...request,
+    reusedRules: reusedRules.value,
+    settings: settings.data,
+    pieceRoot: binding.pieceRoot,
+  });
+  if (plugin.outcome === "failed") {
+    return pieceInvalid({
+      pieceRoot: binding.pieceRoot,
+      detail: mapPiecePluginFailureToText({ failure: plugin.error }),
+    });
   }
-  if (!Object.hasOwn(parsed.value.rules, settings.data.rule)) {
+  if (!Object.hasOwn(plugin.value.rules, settings.data.rule)) {
     return pieceInvalid({
       pieceRoot: binding.pieceRoot,
       detail: `the plugin has no rule named ${settings.data.rule}`,
     });
   }
   return lintedSourceCases({
-    selected: { outcome: "ok", value: { plugin: parsed.value, settings: settings.data } },
+    selected: { outcome: "ok", value: { plugin: plugin.value, settings: settings.data } },
     cwd: cwd.data,
     options: readEslintCheckOptions({
       settings: settings.data,

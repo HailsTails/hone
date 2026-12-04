@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
 import { runOxlint } from "./oxlint-port.ts";
 
 const cli = `${import.meta.dirname}/../../../../../../node_modules/oxlint/bin/oxlint`;
@@ -18,7 +19,7 @@ describe("runOxlint", () => {
 
     const sites = await runOxlint({
       cli,
-      resolveFrom: import.meta.dirname,
+      resolveFrom: absolutePathSchema.parse(import.meta.dirname),
       rules: [{ kind: "native", id: "typescript/no-explicit-any", options: [] }],
       sources,
     });
@@ -46,7 +47,7 @@ describe("runOxlint", () => {
 
     const sites = await runOxlint({
       cli,
-      resolveFrom: import.meta.dirname,
+      resolveFrom: absolutePathSchema.parse(import.meta.dirname),
       rules: [
         { kind: "native", id: "eslint/max-params", options: [{ max: 2, countVoidThis: true }] },
         { kind: "native", id: "eslint/no-param-reassign", options: [{ props: false }] },
@@ -66,7 +67,7 @@ describe("runOxlint", () => {
   it("preserves distinct source basenames for filename-sensitive plugins", async () => {
     const sites = await runOxlint({
       cli,
-      resolveFrom: import.meta.dirname,
+      resolveFrom: absolutePathSchema.parse(import.meta.dirname),
       rules: [
         {
           kind: "plugin",
@@ -93,7 +94,7 @@ describe("runOxlint", () => {
     const namespace = "hone-test-modifiers";
     const sites = await runOxlint({
       cli,
-      resolveFrom: import.meta.dirname,
+      resolveFrom: absolutePathSchema.parse(import.meta.dirname),
       rules: [
         { kind: "plugin", namespace, module, id: "hone-test-modifiers/focused-tests", options: [] },
         {
@@ -124,11 +125,27 @@ describe("runOxlint", () => {
   it("refuses parser diagnostics", async () => {
     const sites = await runOxlint({
       cli,
-      resolveFrom: import.meta.dirname,
+      resolveFrom: absolutePathSchema.parse(import.meta.dirname),
       rules: [{ kind: "native", id: "typescript/no-explicit-any", options: [] }],
       sources: [{ fileName: "src/value.ts", source: "const =;" }],
     });
 
     expect(sites).toMatchObject({ outcome: "failed", error: { kind: "tool-failed" } });
+  });
+
+  it("fails as the tool when its workspace folder cannot be made under resolveFrom", async () => {
+    const resolveFrom = absolutePathSchema.parse(`${import.meta.dirname}/absent-folder`);
+
+    const sites = await runOxlint({
+      cli,
+      resolveFrom,
+      rules: [{ kind: "native", id: "typescript/no-explicit-any", options: [] }],
+      sources: [{ fileName: "src/value.ts", source: "const value = 1;" }],
+    });
+
+    expect(sites).toEqual({
+      outcome: "failed",
+      error: { kind: "tool-failed", detail: expect.stringContaining("absent-folder") },
+    });
   });
 });

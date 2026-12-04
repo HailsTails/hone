@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
 import { createCommit } from "../../../domain/repository/commit.ts";
@@ -9,14 +9,19 @@ import { createBaseReads } from "./base-reads.ts";
 
 describe("createBaseReads", () => {
   it("asks git nothing until a read is made", () => {
+    const changesSinceCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(changesSinceCommit.outcome === "ok");
+    const recordsAtCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(recordsAtCommit.outcome === "ok");
+
     const changedSince = vi.fn<GitPort["changedSince"]>();
     const renamedSince = vi.fn<GitPort["renamedSince"]>();
 
     createBaseReads({
       base: {
         measured: "yes",
-        changesSince: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
-        recordsAt: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
+        changesSince: changesSinceCommit.value,
+        recordsAt: recordsAtCommit.value,
         provenance: "in-history",
       },
       repoRoot: absoluteRootOf("/repo"),
@@ -78,6 +83,11 @@ describe("createBaseReads", () => {
   });
 
   it("reads the records where the base reads them, and the renames and changes since the commit it measures changes from", () => {
+    const changesSinceCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(changesSinceCommit.outcome === "ok");
+    const recordsAtCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
+    assert(recordsAtCommit.outcome === "ok");
+
     const changedSince = vi
       .fn<GitPort["changedSince"]>()
       .mockReturnValue({ outcome: "ok", value: [repoPathOf("src/a.ts")] });
@@ -90,8 +100,8 @@ describe("createBaseReads", () => {
     const reads = createBaseReads({
       base: {
         measured: "yes",
-        changesSince: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
-        recordsAt: createCommit("1234567890abcdef1234567890abcdef12345678"),
+        changesSince: changesSinceCommit.value,
+        recordsAt: recordsAtCommit.value,
         provenance: "outside-history",
         revision: "origin/main",
       },
@@ -127,11 +137,16 @@ describe("createBaseReads", () => {
   });
 
   it("leaves the changes unmeasured, naming the commit, when git cannot list them", () => {
+    const changesSinceCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(changesSinceCommit.outcome === "ok");
+    const recordsAtCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(recordsAtCommit.outcome === "ok");
+
     const reads = createBaseReads({
       base: {
         measured: "yes",
-        changesSince: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
-        recordsAt: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
+        changesSince: changesSinceCommit.value,
+        recordsAt: recordsAtCommit.value,
         provenance: "in-history",
       },
       repoRoot: absoluteRootOf("/repo"),

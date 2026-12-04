@@ -5,6 +5,7 @@ import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
+import type { ReusedRuleSourcesPort } from "../pieces/reused-rule-sources-port.ts";
 import type {
   ConfigFileSearch,
   EslintPort,
@@ -63,6 +64,10 @@ const teamQuery = (configs: Readonly<Record<string, ConfigFileSearch>>): QueryIn
 
 const portOver = (ignoredByConfig: EslintPort["ignoredByConfig"]): EslintPort => ({
   boundary: SILENT_BOUNDARY,
+  reusedRuleSources: {
+    readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
+    read: vi.fn<ReusedRuleSourcesPort["read"]>(),
+  },
   createQueryInstance: vi.fn<EslintPort["createQueryInstance"]>(),
   createGovernanceInstance: vi.fn<EslintPort["createGovernanceInstance"]>(),
   lintSourceCases: vi.fn<EslintPort["lintSourceCases"]>(),
@@ -130,15 +135,13 @@ describe("governingConfigIgnores, whether a governing config really ignores a pa
   });
 
   it("is unanswered when the governing config itself fails to load", async () => {
-    await expect(
-      governingConfigIgnores({
-        eslint: portOver(
-          vi.fn<EslintPort["ignoredByConfig"]>().mockResolvedValue(CONFIG_UNLOADABLE),
-        ),
-        governing: ROOT_GOVERNING,
-        target: { kind: "file", path: FIXTURE_FILE },
-      }),
-    ).resolves.toBe("unanswered");
+    const ignores = governingConfigIgnores({
+      eslint: portOver(vi.fn<EslintPort["ignoredByConfig"]>().mockResolvedValue(CONFIG_UNLOADABLE)),
+      governing: ROOT_GOVERNING,
+      target: { kind: "file", path: FIXTURE_FILE },
+    });
+
+    await expect(ignores).resolves.toBe("unanswered");
   });
 });
 
@@ -210,13 +213,13 @@ describe("brokenConfigVerdict for a broken config whose folder the root config g
       .fn<GoverningIgnores>()
       .mockResolvedValueOnce("ignored")
       .mockResolvedValueOnce("not-ignored");
-    await expect(
-      brokenConfigVerdict({
-        lookup: lookupOver({ query: FIXTURE_TEAM, governingIgnoreOf }),
-        brokenConfig: BROKEN_FIXTURE_CONFIG,
-        file: FIXTURE_FILE,
-      }),
-    ).resolves.toBe("not-ignored");
+    const verdict = brokenConfigVerdict({
+      lookup: lookupOver({ query: FIXTURE_TEAM, governingIgnoreOf }),
+      brokenConfig: BROKEN_FIXTURE_CONFIG,
+      file: FIXTURE_FILE,
+    });
+
+    await expect(verdict).resolves.toBe("not-ignored");
   });
 });
 
@@ -271,13 +274,13 @@ describe("brokenConfigVerdict for a broken config below an intermediate config t
       .mockResolvedValueOnce("unanswered")
       .mockResolvedValueOnce("ignored")
       .mockResolvedValueOnce("ignored");
-    await expect(
-      brokenConfigVerdict({
-        lookup: lookupOver({ query: PACKAGE_FIXTURE_TEAM, governingIgnoreOf }),
-        brokenConfig: BROKEN_PACKAGE_FIXTURE_CONFIG,
-        file: PACKAGE_FIXTURE_FILE,
-      }),
-    ).resolves.toBe("ignored-by-governing-config");
+    const verdict = brokenConfigVerdict({
+      lookup: lookupOver({ query: PACKAGE_FIXTURE_TEAM, governingIgnoreOf }),
+      brokenConfig: BROKEN_PACKAGE_FIXTURE_CONFIG,
+      file: PACKAGE_FIXTURE_FILE,
+    });
+
+    await expect(verdict).resolves.toBe("ignored-by-governing-config");
   });
 
   it("is not-ignored when neither the intermediate nor the root config ignores the folder", async () => {
@@ -285,13 +288,13 @@ describe("brokenConfigVerdict for a broken config below an intermediate config t
       .fn<GoverningIgnores>()
       .mockResolvedValueOnce("unanswered")
       .mockResolvedValueOnce("not-ignored");
-    await expect(
-      brokenConfigVerdict({
-        lookup: lookupOver({ query: PACKAGE_FIXTURE_TEAM, governingIgnoreOf }),
-        brokenConfig: BROKEN_PACKAGE_FIXTURE_CONFIG,
-        file: PACKAGE_FIXTURE_FILE,
-      }),
-    ).resolves.toBe("not-ignored");
+    const verdict = brokenConfigVerdict({
+      lookup: lookupOver({ query: PACKAGE_FIXTURE_TEAM, governingIgnoreOf }),
+      brokenConfig: BROKEN_PACKAGE_FIXTURE_CONFIG,
+      file: PACKAGE_FIXTURE_FILE,
+    });
+
+    await expect(verdict).resolves.toBe("not-ignored");
   });
 });
 

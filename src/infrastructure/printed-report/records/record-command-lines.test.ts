@@ -116,7 +116,7 @@ const DATE_USED_DIRECTLY: Symptom = {
         todaysFormat: "authorised-location",
       },
       at: "on the clock adapter",
-      binding: "check-and-file",
+      binds: [],
     },
   ],
 };
@@ -342,7 +342,7 @@ describe("the lines hone prune-debt prints", () => {
             entry: {},
             lacks: [],
             standing: { judgement: "established" },
-            binding: { binds: "check-and-file" },
+            binding: {},
           },
         },
       },

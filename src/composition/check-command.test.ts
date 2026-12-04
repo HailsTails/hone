@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { CommandRequest } from "../application/ports/command-request.ts";
 import type { NamedEngineRun } from "../application/ports/engine/engine-run.ts";
@@ -204,7 +204,7 @@ const DATE_USED_DIRECTLY: Symptom = {
       situation: "correct use",
       kind: AUTHORISED_LOCATION_KIND,
       at: "on the clock adapter",
-      binding: "check-and-file",
+      binds: [],
     },
   ],
 };
@@ -247,7 +247,7 @@ const CLAIMED_TYPE: Symptom = {
     {
       situation: "a schema proves the type",
       kind: AUTHORISED_LOCATION_KIND,
-      binding: "check-and-file",
+      binds: [],
     },
   ],
 };
@@ -642,13 +642,18 @@ describe("versionTwoCheckCommandOf", () => {
   });
 
   it("checks a push from its branch point with the remote's default branch, resolved once, printing that commit as the base", async () => {
+    const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
+    assert(givenCommit.outcome === "ok");
+    const mergeBaseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(mergeBaseCommit.outcome === "ok");
+
     const readCommit = vi.fn<GitCommitPort["readCommit"]>().mockReturnValue({
       outcome: "ok",
-      value: createCommit("1234567890abcdef1234567890abcdef12345678"),
+      value: givenCommit.value,
     });
     const readMergeBase = vi.fn<GitCommitPort["readMergeBase"]>().mockReturnValue({
       outcome: "ok",
-      value: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
+      value: mergeBaseCommit.value,
     });
 
     const ran = await ranPrePush({ gitCommit: { readCommit, readMergeBase } });
@@ -672,6 +677,10 @@ describe("versionTwoCheckCommandOf", () => {
   });
 
   it("hands a push the prune command for the remote's default branch it was measured against", async () => {
+    const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
+    assert(givenCommit.outcome === "ok");
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
     const process = processWith({ arguments: [] });
     const command = commandWith({ process, moduleUrl: ENTRY_URL });
     const check = createVersionTwoCheck({
@@ -692,11 +701,11 @@ describe("versionTwoCheckCommandOf", () => {
         gitCommit: {
           readCommit: vi.fn<GitCommitPort["readCommit"]>().mockReturnValue({
             outcome: "ok",
-            value: createCommit("1234567890abcdef1234567890abcdef12345678"),
+            value: givenCommit.value,
           }),
           readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>().mockReturnValue({
             outcome: "ok",
-            value: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
+            value: baseCommit.value,
           }),
         },
         gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
@@ -753,11 +762,14 @@ describe("versionTwoCheckCommandOf", () => {
   });
 
   it("asks for the full history when the push target shares no merge base with HEAD", async () => {
+    const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
+    assert(givenCommit.outcome === "ok");
+
     const ran = await ranPrePush({
       gitCommit: {
         readCommit: vi.fn<GitCommitPort["readCommit"]>().mockReturnValue({
           outcome: "ok",
-          value: createCommit("1234567890abcdef1234567890abcdef12345678"),
+          value: givenCommit.value,
         }),
         readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>().mockReturnValue({
           outcome: "failed",
@@ -896,7 +908,7 @@ verdict: fail
   it("prints the upgrade-needed line naming the upgrade command for this repository", async () => {
     const upgrade: RunLoadFailure = {
       context: "shared",
-      failure: { kind: "upgrade-needed", path: "disciplines.json" },
+      failure: { kind: "upgrade-needed", path: "disciplines.json", outdated: "version-one-file" },
     };
     const stages = stagesGiving({
       records: vi

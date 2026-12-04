@@ -35,13 +35,19 @@ describe("COMMANDS", () => {
     ]);
   });
 
-  it("gives authorise --answers once and always, and --outside-party once when given", () => {
+  it("gives authorise --answers once and always, and --outside-party and --target-type once when given", () => {
     expect(AUTHORISE_COMMAND_OPTIONS).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ name: "--answers", need: "required", occurrence: "once" }),
         expect.objectContaining({
           name: "--outside-party",
           value: "<party>",
+          need: "optional",
+          occurrence: "once",
+        }),
+        expect.objectContaining({
+          name: "--target-type",
+          value: "<type>",
           need: "optional",
           occurrence: "once",
         }),

@@ -29,7 +29,8 @@
   "reports": "seen",
   "recipes": [
     "whole-written-out-expectation",
-    "it-each-over-typed-rows"
+    "it-each-over-typed-rows",
+    "runtime-value-asserted-whole"
   ],
   "correctUses": []
 }

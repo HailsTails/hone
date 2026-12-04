@@ -1,3 +1,4 @@
+import type { Specific } from "../../language-layer/authored-item-types.ts";
 import type {
   Case,
   CheckAddress,
@@ -68,9 +69,14 @@ export type Owing =
 
 export type StatedOutsideParty = Exclude<OutsideParty, { readonly kind: "scheme" }>;
 
-export type AuthorisedBinding<Party extends OutsideParty = OutsideParty> =
-  | { readonly binds: "check-and-file" }
-  | { readonly binds: "check-file-and-outside-party"; readonly outsideParty: Party };
+export type BoundValues<Party extends OutsideParty> = {
+  readonly "outside-party": Party;
+  readonly "target-type": string;
+};
+
+export type AuthorisedBinding<Party extends OutsideParty = OutsideParty> = Partial<
+  Pick<BoundValues<Party>, Specific>
+>;
 
 export type AuthorisedHolding =
   | (Stated & {
@@ -126,8 +132,8 @@ export type RecordRefusal =
   | { readonly kind: "named-ban"; readonly dependency: string }
   | { readonly kind: "no-check-named"; readonly symptom: string }
   | { readonly kind: "no-authorised-correct-use"; readonly symptom: string }
-  | { readonly kind: "outside-party-missing"; readonly symptom: string }
-  | { readonly kind: "outside-party-not-bound"; readonly symptom: string }
+  | { readonly kind: "specific-not-bound"; readonly symptom: string; readonly specific: Specific }
+  | { readonly kind: "specific-not-reported"; readonly check: string; readonly specific: Specific }
   | { readonly kind: "scheme-party-stated"; readonly outsideParty: string }
   | { readonly kind: "misplaced"; readonly belongsIn: RepoPath }
   | { readonly kind: "not-a-records-name"; readonly folder: RepoPath; readonly name: string }

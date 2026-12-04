@@ -12,7 +12,7 @@ const answeredBy = (request: { readonly record: HoneRecord }): readonly Answered
         file: record.file,
       });
     case "authorised-location":
-      return record.holding.binding.binds === "check-and-file"
+      return Object.values(record.holding.binding).length === 0
         ? reachedFilesOf({
             ruleSet: record.symptom.ruleSet,
             symptom: record.symptom.name,

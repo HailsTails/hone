@@ -37,6 +37,7 @@ export type ValueOptionName =
   | "--answers"
   | "--file"
   | "--outside-party"
+  | "--target-type"
   | "--case"
   | "--owes"
   | "--why"
@@ -209,6 +210,15 @@ export const AUTHORISE_COMMAND_OPTIONS: readonly CommandOption[] = [
     occurrence: "once",
     summary:
       "the package, or the module such as node:fs, the location is for, when its symptom binds an outside party",
+  },
+  {
+    takes: "value",
+    name: "--target-type",
+    value: "<type>",
+    need: "optional",
+    occurrence: "once",
+    summary:
+      "the target type the location is for, as the finding reports it, when its symptom binds a target type",
   },
   onceRequired({
     name: "--case",

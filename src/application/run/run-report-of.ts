@@ -13,13 +13,8 @@ import type {
   SymptomAddress,
   SymptomCatalogue,
 } from "../../domain/language-layer/symptom-catalogue.ts";
-import {
-  type Answering,
-  type FindingAssessment,
-  type RaisedFinding,
-} from "../../domain/records/answering/answering.ts";
+import type { Answering, FindingAssessment } from "../../domain/records/answering/answering.ts";
 import type { DebtComparisonEvidence } from "../../domain/records/answering/debt-comparison.ts";
-import type { PartyReport } from "../../domain/records/answering/record-reach.ts";
 import type { RecordsReading } from "../../domain/records/hone-records/hone-record.ts";
 import { carriedListingOf } from "../../domain/records/hone-records/record-listings.ts";
 import type { RunMeasurements } from "../../domain/records/measurement/measured-at.ts";
@@ -62,11 +57,6 @@ type ReportInputs = {
   readonly unmatchedExcludes: readonly RepoPath[];
   readonly available: readonly Check[];
 };
-
-const partyOf = (request: { readonly finding: CheckFinding }): PartyReport =>
-  request.finding.importSpecifier === undefined
-    ? { reported: "not-reported" }
-    : { reported: "specifier", specifier: request.finding.importSpecifier };
 
 const symptomsOf = (request: {
   readonly content: Pick<RuleContent, "symptoms"> & CheckEngines;
@@ -165,6 +155,7 @@ const reportAfterAnswering = (
     stale: [
       ...answering.stale.map((record): StaleEntry => ({ kind: "record", record })),
       ...request.unmatchedExcludes.map((exclude): StaleEntry => ({ kind: "exclude", exclude })),
+      ...answering.lacking.map((lacking): StaleEntry => ({ kind: "lacking-binding", lacking })),
     ],
     unjudged: answering.unjudged,
     forfeited: answering.forfeited,
@@ -266,10 +257,7 @@ export const namedRunReportOf = (request: RunReportRequest): Result<RunReport, S
     "projection-problems": engineProblemsOf({ runs }),
   };
   const findings = runs.flatMap(({ hits, mechanism }) =>
-    hits.map((hit): RaisedFinding => {
-      const finding = { ...hit, mechanism };
-      return { finding, party: partyOf({ finding }) };
-    }),
+    hits.map((hit): CheckFinding => ({ ...hit, mechanism })),
   );
   const measurements = runMeasurementsOf({ ...request, selected });
   const unmeasured = [

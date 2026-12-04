@@ -38,6 +38,7 @@ export type NamedPiece = PieceClause & {
   readonly settings: PieceSettings;
   readonly forms: Readonly<Record<string, CheckNames>>;
   readonly declarationPath: string;
+  readonly implementation: CheckNames;
   readonly exampleOwner: CheckNames;
   readonly examplesPath: string;
 };
@@ -61,6 +62,7 @@ const SHARED_SETTING_FIELDS: ReadonlySet<string> = new Set([
   "module",
   "pluginModule",
   "pluginNamespace",
+  "reuses",
 ]);
 
 const pointerSchema = z.strictObject({
@@ -250,6 +252,7 @@ export const readNamedPiece = (
       editions: piece.editions ?? owner.editions,
       forms: owner.forms,
       declarationPath,
+      implementation,
       exampleOwner,
       examplesPath: resolveExamplesPath({ ...request, exampleOwner }),
       pieceRoot: request.path.join({ segments: moduleFolder }),

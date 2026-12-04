@@ -1,5 +1,6 @@
 import type {
   CatalogueNotRead,
+  OutdatedForm,
   SharedLoadFailure,
 } from "../../../domain/report/run-load-failure.ts";
 import type { TargetRefusal } from "../../../domain/repository/target-refusal.ts";
@@ -38,6 +39,17 @@ const mapCatalogueNotReadToFields = (request: {
 
 const upgradeCommandText = (request: UpgradeWording): string =>
   request.upgradeCommand ?? "hone upgrade";
+
+const mapOutdatedFormToText = (
+  request: UpgradeWording & { readonly outdated: OutdatedForm },
+): string => {
+  switch (request.outdated) {
+    case "version-one-file":
+      return `this is a version 1 file; run ${upgradeCommandText(request)}, which rewrites every version 1 file as version 2, and commit what it writes`;
+    case "layers-object-form":
+      return `layers is in its earlier form, an object of three folder lists; run ${upgradeCommandText(request)}, which rewrites it as an ordered list of named layers, and commit what it writes`;
+  }
+};
 
 const mapDetailToFields = (request: {
   readonly failure: { readonly kind: string; readonly detail: string };
@@ -142,7 +154,7 @@ const SHARED_LOAD_FAILURE_FIELDS: FailureFieldsTable<SharedLoadFailure, UpgradeW
   "upgrade-needed": (request) => [
     request.failure.kind,
     `${request.failure.path}:`,
-    `this is a version 1 file; run ${upgradeCommandText(request)}, which rewrites every version 1 file as version 2, and commit what it writes`,
+    mapOutdatedFormToText({ ...request, outdated: request.failure.outdated }),
   ],
   "rule-set-not-upgraded": (request) => [
     request.failure.kind,

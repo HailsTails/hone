@@ -1,4 +1,4 @@
-import { assert, describe, expect, it, type Mock, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { Anchor } from "../../../../../domain/finding/anchor.ts";
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
@@ -10,41 +10,27 @@ import type {
 } from "../../../../../domain/runner/check-binding.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
-import type { PreparedWalkerCheck, SourceObservers } from "../../runner/pieces/walker-piece.ts";
-import {
-  defaultTypeScriptPeers,
-  loadParsePort,
-} from "../../runner/toolchain/typescript-toolchain.ts";
+import type { WalkerRepository } from "../../runner/pieces/walker-piece.ts";
+import { defaultTypeScriptModules } from "../../runner/toolchain/typescript-parse.ts";
 import { check } from "./comments-directives.ts";
 
-const EMPTY_DISK = textsDisk({ root: "/repo", texts: {} });
-const loadedParsePort = await loadParsePort({
-  peers: defaultTypeScriptPeers({
-    installRoot: `${import.meta.dirname}/../../../../../..`,
-    installForm: "source",
-  }),
-});
-assert(loadedParsePort.outcome === "ok", "the typescript line loads from the development install");
-assert(
-  /^6\./.test(loadedParsePort.value.syntaxApi.version),
-  `the typescript line runs TypeScript ${loadedParsePort.value.syntaxApi.version}`,
-);
-const defaultParsePort = loadedParsePort.value;
+type ClauseCommentRow = {
+  readonly name: string;
+  readonly comment: string;
+  readonly clause: CheckBinding;
+};
 
 const FILE = repoPathOf("src/annotations.ts");
 const ADDRESS: CheckAddressText = "untracked-escape#directive-pointers";
-const SYNTAX_API = defaultParsePort.syntaxApi;
-const TODO_ANNOTATION = "TO" + "DO";
-const TYPE_EXPECTATION = "@ts-expect-" + "error";
-const TYPE_IGNORE = "@ts-" + "ignore";
-const TYPE_NOCHECK = "@ts-" + "nocheck";
-const ANY_TOKEN_PATTERNS: readonly string[] = ["^\\(\\S+\\)$"];
-const SPEC_TRACKER_PATTERNS: readonly string[] = ["^\\(spec-\\d+\\)$"];
-const LINE_COMMENT = SYNTAX_API.SyntaxKind.SingleLineCommentTrivia;
-const BLOCK_COMMENT = SYNTAX_API.SyntaxKind.MultiLineCommentTrivia;
-
-type CommentKind = typeof LINE_COMMENT | typeof BLOCK_COMMENT;
-type CommentCase = { readonly name: string; readonly comment: string; readonly kind: CommentKind };
+const { default: typescript } = await defaultTypeScriptModules.typescript();
+const LINE_COMMENT = typescript.SyntaxKind.SingleLineCommentTrivia;
+const BLOCK_COMMENT = typescript.SyntaxKind.MultiLineCommentTrivia;
+const REPOSITORY: WalkerRepository = {
+  files: [FILE],
+  exists: () => "present",
+  disk: textsDisk({ root: "/repo", texts: {} }),
+  testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
+};
 
 const CLAUSE_WITH_NO_SETTINGS: CheckBinding = {
   address: ADDRESS,
@@ -60,66 +46,12 @@ const clauseWith = (request: { readonly checkSettings: CheckSettingValues }): Ch
   ...CLAUSE_WITH_NO_SETTINGS,
   checkSettings: request.checkSettings,
 });
-const CLAUSE = clauseWith({ checkSettings: { trackerPatterns: ANY_TOKEN_PATTERNS } });
-const SPEC_CLAUSE = clauseWith({ checkSettings: { trackerPatterns: SPEC_TRACKER_PATTERNS } });
-
-const sourceObservations = (request: {
-  readonly source: string;
-  readonly clause?: CheckBinding;
-}): {
-  readonly observers: SourceObservers;
-  readonly anchorAt: Mock<(request: { readonly position: number }) => Anchor>;
-  readonly finish: PreparedWalkerCheck["finish"];
-} => {
-  const prepared = check.prepare({
-    bindings: [request.clause ?? CLAUSE],
-    repository: {
-      files: [FILE],
-      exists: vi.fn().mockReturnValue("present"),
-      disk: EMPTY_DISK,
-      testFiles: { suffixes: ["test", "spec"], folders: [] },
-    },
-    syntaxApi: SYNTAX_API,
-  });
-  assert(prepared.outcome === "ok");
-  const selected = prepared.value.prepareFile({
-    file: FILE,
-    readText: vi.fn().mockReturnValue({ outcome: "ok", value: request.source }),
-  });
-  assert(selected.outcome === "ok");
-  assert(selected.value.kind === "syntax");
-  const anchorAt = vi
-    .fn<(request: { readonly position: number }) => Anchor>()
-    .mockReturnValue({ line: 7, column: 2 });
-  return {
-    observers: selected.value.begin({
-      sourceFile: SYNTAX_API.createSourceFile(
-        FILE,
-        request.source,
-        SYNTAX_API.ScriptTarget.Latest,
-        true,
-      ),
-      anchorAt,
-    }),
-    anchorAt,
-    finish: prepared.value.finish,
-  };
-};
-
-const singleCommentHits = (request: {
-  readonly comment: string;
-  readonly kind?: CommentKind;
-  readonly clause?: CheckBinding;
-}): ReturnType<SourceObservers["finish"]> => {
-  const observed = sourceObservations({
-    source: `${request.comment}\nexport const marker = 1;\n`,
-    clause: request.clause,
-  });
-  observed.observers.comment?.({
-    range: { kind: request.kind ?? LINE_COMMENT, pos: 0, end: request.comment.length },
-  });
-  return observed.observers.finish();
-};
+const CLAUSE = clauseWith({ checkSettings: { trackerPatterns: ["^\\(\\S+\\)$"] } });
+const SPEC_CLAUSE = clauseWith({ checkSettings: { trackerPatterns: ["^\\(spec-\\d+\\)$"] } });
+const SPEC_OR_ABC_CLAUSE = clauseWith({
+  checkSettings: { trackerPatterns: ["^\\(spec-\\d+\\)$", "^\\(ABC-\\d+\\)$"] },
+});
+const ANY_TEXT_CLAUSE = clauseWith({ checkSettings: { trackerPatterns: [".*"] } });
 
 describe("CD-5 existing annotation capability", () => {
   it.each([
@@ -139,13 +71,8 @@ describe("CD-5 existing annotation capability", () => {
     const file = repoPathSchema.parse(fileName);
     const prepared = check.prepare({
       bindings: [CLAUSE],
-      repository: {
-        files: [file],
-        exists: vi.fn().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: { suffixes: ["test", "spec"], folders: [] },
-      },
-      syntaxApi: SYNTAX_API,
+      repository: { ...REPOSITORY, files: [file] },
+      syntaxApi: typescript,
     });
     assert(prepared.outcome === "ok");
     const readText = vi.fn().mockReturnValue({
@@ -153,182 +80,477 @@ describe("CD-5 existing annotation capability", () => {
       error: { kind: "file-unreadable", file, detail: "unexpected read" },
     });
 
-    expect(prepared.value.prepareFile({ file, readText })).toMatchObject({
-      outcome: "ok",
-      value: { kind },
-    });
+    const selected = prepared.value.prepareFile({ file, readText });
+
+    expect(selected).toMatchObject({ outcome: "ok", value: { kind } });
     expect(readText).not.toHaveBeenCalled();
   });
 
   it("returns every annotation in category order with supplied anchors", () => {
-    const expectation = `// ${TYPE_EXPECTATION} missing`;
-    const directive = "// biome-ignore lint/example: rationale";
-    const firstTask = `// ${TODO_ANNOTATION} first`;
-    const observed = sourceObservations({
-      source: `${expectation}\n${directive}\n${firstTask}\n// ${TODO_ANNOTATION} second\n`,
+    const source =
+      "// @ts-expect-error missing\n// biome-ignore lint/example: rationale\n// TODO first\n// TODO second\n";
+    const prepared = check.prepare({
+      bindings: [CLAUSE],
+      repository: REPOSITORY,
+      syntaxApi: typescript,
     });
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.prepareFile({
+      file: FILE,
+      readText: () => ({ outcome: "ok", value: source }),
+    });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "syntax");
+    const anchorAt = vi
+      .fn<(request: { readonly position: number }) => Anchor>()
+      .mockReturnValue({ line: 7, column: 2 });
+    const observers = selected.value.begin({
+      sourceFile: typescript.createSourceFile(FILE, source, typescript.ScriptTarget.Latest, true),
+      anchorAt,
+    });
+    const { comment } = observers;
+    assert.isDefined(comment);
 
-    observed.observers.comment?.({
-      range: { kind: LINE_COMMENT, pos: 0, end: expectation.length },
-    });
-    observed.observers.comment?.({
-      range: {
-        kind: LINE_COMMENT,
-        pos: expectation.length + 1,
-        end: expectation.length + 1 + directive.length,
+    comment({ range: { kind: LINE_COMMENT, pos: 0, end: 27 } });
+    comment({ range: { kind: LINE_COMMENT, pos: 28, end: 67 } });
+    comment({ range: { kind: LINE_COMMENT, pos: 68, end: 81 } });
+    comment({ range: { kind: LINE_COMMENT, pos: 82, end: 96 } });
+    const hits = observers.finish();
+    const finished = prepared.value.finish();
+
+    expect(hits).toEqual([
+      { check: ADDRESS, anchor: { line: 7, column: 2 }, snippet: "// TODO first" },
+      { check: ADDRESS, anchor: { line: 7, column: 2 }, snippet: "// TODO second" },
+      {
+        check: ADDRESS,
+        anchor: { line: 7, column: 2 },
+        snippet: "// biome-ignore lint/example: rationale",
       },
-    });
-
-    expect(observed.observers.finish()).toEqual([
-      { check: ADDRESS, anchor: { line: 7, column: 2 }, snippet: firstTask },
-      { check: ADDRESS, anchor: { line: 7, column: 2 }, snippet: `// ${TODO_ANNOTATION} second` },
-      { check: ADDRESS, anchor: { line: 7, column: 2 }, snippet: directive },
-      { check: ADDRESS, anchor: { line: 7, column: 2 }, snippet: expectation },
+      { check: ADDRESS, anchor: { line: 7, column: 2 }, snippet: "// @ts-expect-error missing" },
     ]);
-    expect(observed.anchorAt.mock.calls).toEqual([
-      [{ position: expectation.length + directive.length + 2 }],
-      [{ position: expectation.length + directive.length + firstTask.length + 3 }],
+    expect(anchorAt.mock.calls).toEqual([
       [{ position: 0 }],
-      [{ position: expectation.length + 1 }],
+      [{ position: 28 }],
+      [{ position: 68 }],
+      [{ position: 82 }],
     ]);
-    expect(observed.finish()).toEqual({ outcome: "ok", value: [] });
+    expect(finished).toEqual({ outcome: "ok", value: [] });
   });
 
   it("retains complete multiline directive snippets and refuses a tracker outside the comment", () => {
-    const observed = sourceObservations({
-      source: "/* eslint no-console: off\nreason */\nconst tracker = '(spec-099)';\n",
+    const source = "/* eslint no-console: off\nreason */\nconst tracker = '(spec-099)';\n";
+    const prepared = check.prepare({
+      bindings: [CLAUSE],
+      repository: REPOSITORY,
+      syntaxApi: typescript,
     });
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.prepareFile({
+      file: FILE,
+      readText: () => ({ outcome: "ok", value: source }),
+    });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "syntax");
+    const anchorAt = vi
+      .fn<(request: { readonly position: number }) => Anchor>()
+      .mockReturnValue({ line: 7, column: 2 });
+    const observers = selected.value.begin({
+      sourceFile: typescript.createSourceFile(FILE, source, typescript.ScriptTarget.Latest, true),
+      anchorAt,
+    });
+    const { comment } = observers;
+    assert.isDefined(comment);
 
-    observed.observers.comment?.({ range: { kind: BLOCK_COMMENT, pos: 0, end: 35 } });
+    comment({ range: { kind: BLOCK_COMMENT, pos: 0, end: 35 } });
+    const hits = observers.finish();
 
-    expect(observed.observers.finish()).toEqual([
+    expect(hits).toEqual([
       {
         check: ADDRESS,
         anchor: { line: 7, column: 2 },
         snippet: "/* eslint no-console: off\nreason */",
       },
     ]);
-    expect(observed.anchorAt).toHaveBeenCalledExactlyOnceWith({ position: 0 });
+    expect(anchorAt).toHaveBeenCalledExactlyOnceWith({ position: 0 });
   });
 
-  it("matches task annotations on raw lines, including inside strings, and type directives only in comments", () => {
-    const observed = sourceObservations({
-      source: `const note = '// ${TODO_ANNOTATION} later';\nconst marker = '// ${TYPE_EXPECTATION} ignored';\n`,
+  it.each([
+    { name: "a plain string literal", source: "const note = '// TODO later';\n" },
+    {
+      name: "a line of template literal text",
+      source: "const note = `\nfirst line\n// TODO later\n`;\n",
+    },
+  ])("does not report a task annotation inside $name", ({ source }) => {
+    const prepared = check.prepare({
+      bindings: [CLAUSE],
+      repository: REPOSITORY,
+      syntaxApi: typescript,
+    });
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.prepareFile({
+      file: FILE,
+      readText: () => ({ outcome: "ok", value: source }),
+    });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "syntax");
+    const observers = selected.value.begin({
+      sourceFile: typescript.createSourceFile(FILE, source, typescript.ScriptTarget.Latest, true),
+      anchorAt: () => ({ line: 7, column: 2 }),
     });
 
-    expect(observed.observers.finish()).toEqual([
-      {
-        check: ADDRESS,
-        anchor: { line: 7, column: 2 },
-        snippet: `const note = '// ${TODO_ANNOTATION} later';`,
-      },
-    ]);
+    const hits = observers.finish();
+
+    expect(hits).toEqual([]);
   });
 
   it("leaves ordinary comments and directive lookalikes in strings alone", () => {
-    const observed = sourceObservations({
-      source: "const note = '// eslint-disable no-alert';\n// ordinary explanation\n",
+    const source = "const note = '// eslint-disable no-alert';\n// ordinary explanation\n";
+    const prepared = check.prepare({
+      bindings: [CLAUSE],
+      repository: REPOSITORY,
+      syntaxApi: typescript,
     });
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.prepareFile({
+      file: FILE,
+      readText: () => ({ outcome: "ok", value: source }),
+    });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "syntax");
+    const observers = selected.value.begin({
+      sourceFile: typescript.createSourceFile(FILE, source, typescript.ScriptTarget.Latest, true),
+      anchorAt: () => ({ line: 7, column: 2 }),
+    });
+    const { comment } = observers;
+    assert.isDefined(comment);
 
-    observed.observers.comment?.({ range: { kind: LINE_COMMENT, pos: 43, end: 66 } });
+    comment({ range: { kind: LINE_COMMENT, pos: 43, end: 66 } });
+    const hits = observers.finish();
 
-    expect(observed.observers.finish()).toEqual([]);
+    expect(hits).toEqual([]);
   });
 });
 
 describe("CD-5 type directives", () => {
-  it.each<CommentCase>([
+  it.each([
     {
       name: "an expectation in a line comment",
-      comment: `// ${TYPE_EXPECTATION} reason`,
-      kind: LINE_COMMENT,
+      comment: "// @ts-expect-error reason",
     },
-    {
-      name: "an ignore in a line comment",
-      comment: `// ${TYPE_IGNORE} reason`,
-      kind: LINE_COMMENT,
-    },
+    { name: "an ignore in a line comment", comment: "// @ts-ignore reason" },
     {
       name: "a file-wide nocheck in a line comment",
-      comment: `// ${TYPE_NOCHECK}`,
-      kind: LINE_COMMENT,
+      comment: "// @ts-nocheck",
     },
-    { name: "an ignore without a space", comment: `//${TYPE_IGNORE}`, kind: LINE_COMMENT },
+    { name: "an ignore without a space", comment: "//@ts-ignore" },
+  ])("flags $name without a tracked reference", ({ comment }) => {
+    const source = `${comment}\nexport const marker = 1;\n`;
+    const prepared = check.prepare({
+      bindings: [CLAUSE],
+      repository: REPOSITORY,
+      syntaxApi: typescript,
+    });
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.prepareFile({
+      file: FILE,
+      readText: () => ({ outcome: "ok", value: source }),
+    });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "syntax");
+    const observers = selected.value.begin({
+      sourceFile: typescript.createSourceFile(FILE, source, typescript.ScriptTarget.Latest, true),
+      anchorAt: () => ({ line: 7, column: 2 }),
+    });
+    const { comment: observeComment } = observers;
+    assert.isDefined(observeComment);
+
+    observeComment({ range: { kind: LINE_COMMENT, pos: 0, end: comment.length } });
+    const hits = observers.finish();
+
+    expect(hits).toEqual([{ check: ADDRESS, anchor: { line: 7, column: 2 }, snippet: comment }]);
+  });
+
+  it.each([
+    { name: "an ignore in a block comment", comment: "/* @ts-ignore reason */" },
+    { name: "an expectation in a doc comment", comment: "/** @ts-expect-error reason */" },
+  ])("flags $name without a tracked reference", ({ comment }) => {
+    const source = `${comment}\nexport const marker = 1;\n`;
+    const prepared = check.prepare({
+      bindings: [CLAUSE],
+      repository: REPOSITORY,
+      syntaxApi: typescript,
+    });
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.prepareFile({
+      file: FILE,
+      readText: () => ({ outcome: "ok", value: source }),
+    });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "syntax");
+    const observers = selected.value.begin({
+      sourceFile: typescript.createSourceFile(FILE, source, typescript.ScriptTarget.Latest, true),
+      anchorAt: () => ({ line: 7, column: 2 }),
+    });
+    const { comment: observeComment } = observers;
+    assert.isDefined(observeComment);
+
+    observeComment({ range: { kind: BLOCK_COMMENT, pos: 0, end: comment.length } });
+    const hits = observers.finish();
+
+    expect(hits).toEqual([{ check: ADDRESS, anchor: { line: 7, column: 2 }, snippet: comment }]);
+  });
+
+  it.each([
     {
-      name: "an ignore in a block comment",
-      comment: `/* ${TYPE_IGNORE} reason */`,
-      kind: BLOCK_COMMENT,
+      name: "an expectation carrying a tracked reference",
+      comment: "// @ts-expect-error reason (#42)",
     },
     {
-      name: "an expectation in a doc comment",
-      comment: `/** ${TYPE_EXPECTATION} reason */`,
-      kind: BLOCK_COMMENT,
+      name: "an ignore carrying a tracked reference",
+      comment: "// @ts-ignore reason (PROJ-7)",
     },
-  ])("flags $name without a tracked reference", ({ comment, kind }) => {
-    expect(singleCommentHits({ comment, kind })).toEqual([
-      { check: ADDRESS, anchor: { line: 7, column: 2 }, snippet: comment },
-    ]);
+    {
+      name: "a nocheck carrying a tracked reference",
+      comment: "// @ts-nocheck (spec-099)",
+    },
+    {
+      name: "a directive marker that does not open the comment",
+      comment: "// (#42) @ts-ignore reason",
+    },
+    { name: "a type-check opt-in", comment: "// @ts-check" },
+    {
+      name: "prose mentioning a directive",
+      comment: "// avoid @ts-ignore here",
+    },
+  ])("accepts $name", ({ comment }) => {
+    const source = `${comment}\nexport const marker = 1;\n`;
+    const prepared = check.prepare({
+      bindings: [CLAUSE],
+      repository: REPOSITORY,
+      syntaxApi: typescript,
+    });
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.prepareFile({
+      file: FILE,
+      readText: () => ({ outcome: "ok", value: source }),
+    });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "syntax");
+    const observers = selected.value.begin({
+      sourceFile: typescript.createSourceFile(FILE, source, typescript.ScriptTarget.Latest, true),
+      anchorAt: () => ({ line: 7, column: 2 }),
+    });
+    const { comment: observeComment } = observers;
+    assert.isDefined(observeComment);
+
+    observeComment({ range: { kind: LINE_COMMENT, pos: 0, end: comment.length } });
+    const hits = observers.finish();
+
+    expect(hits).toEqual([]);
   });
 
-  it.each<CommentCase>([
-    { name: "an expectation", comment: `// ${TYPE_EXPECTATION} reason (#42)`, kind: LINE_COMMENT },
-    { name: "an ignore", comment: `// ${TYPE_IGNORE} reason (PROJ-7)`, kind: LINE_COMMENT },
-    { name: "a nocheck", comment: `// ${TYPE_NOCHECK} (spec-099)`, kind: LINE_COMMENT },
-    { name: "a block ignore", comment: `/* ${TYPE_IGNORE} reason (#42) */`, kind: BLOCK_COMMENT },
-  ])("accepts $name carrying a tracked reference", ({ comment, kind }) => {
-    expect(singleCommentHits({ comment, kind })).toEqual([]);
-  });
+  it.each([
+    {
+      name: "a block ignore carrying a tracked reference",
+      comment: "/* @ts-ignore reason (#42) */",
+    },
+  ])("accepts $name", ({ comment }) => {
+    const source = `${comment}\nexport const marker = 1;\n`;
+    const prepared = check.prepare({
+      bindings: [CLAUSE],
+      repository: REPOSITORY,
+      syntaxApi: typescript,
+    });
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.prepareFile({
+      file: FILE,
+      readText: () => ({ outcome: "ok", value: source }),
+    });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "syntax");
+    const observers = selected.value.begin({
+      sourceFile: typescript.createSourceFile(FILE, source, typescript.ScriptTarget.Latest, true),
+      anchorAt: () => ({ line: 7, column: 2 }),
+    });
+    const { comment: observeComment } = observers;
+    assert.isDefined(observeComment);
 
-  it("does not read a directive marker that does not open the comment", () => {
-    const comment = `// (#42) ${TYPE_IGNORE} reason`;
+    observeComment({ range: { kind: BLOCK_COMMENT, pos: 0, end: comment.length } });
+    const hits = observers.finish();
 
-    expect(singleCommentHits({ comment })).toEqual([]);
-  });
-
-  it("leaves a type-check opt-in and prose mentioning a directive alone", () => {
-    expect(singleCommentHits({ comment: "// @ts-check" })).toEqual([]);
-    expect(singleCommentHits({ comment: `// avoid ${TYPE_IGNORE} here` })).toEqual([]);
+    expect(hits).toEqual([]);
   });
 });
 
 describe("CD-5 tracked references with the default patterns", () => {
   it.each([
-    { name: "an issue number", tracker: "(#42)" },
-    { name: "a ticket key", tracker: "(PROJ-7)" },
-    { name: "a spec number", tracker: "(spec-099)" },
-    { name: "a link with an id", tracker: "(https://tracker.example/issues/42)" },
-  ])("accepts a linter directive, a type directive and a task carrying $name", ({ tracker }) => {
-    const observed = sourceObservations({ source: `// ${TODO_ANNOTATION}${tracker} later\n` });
+    {
+      name: "a linter directive carrying an issue number",
+      comment: "// biome-ignore lint/example: rationale (#42)",
+    },
+    {
+      name: "a type directive carrying an issue number",
+      comment: "// @ts-expect-error reason (#42)",
+    },
+    { name: "a task carrying an issue number", comment: "// TODO(#42) later" },
+    {
+      name: "a linter directive carrying a ticket key",
+      comment: "// biome-ignore lint/example: rationale (PROJ-7)",
+    },
+    {
+      name: "a type directive carrying a ticket key",
+      comment: "// @ts-expect-error reason (PROJ-7)",
+    },
+    { name: "a task carrying a ticket key", comment: "// TODO(PROJ-7) later" },
+    {
+      name: "a linter directive carrying a spec number",
+      comment: "// biome-ignore lint/example: rationale (spec-099)",
+    },
+    {
+      name: "a type directive carrying a spec number",
+      comment: "// @ts-expect-error reason (spec-099)",
+    },
+    {
+      name: "a task carrying a spec number",
+      comment: "// TODO(spec-099) later",
+    },
+    {
+      name: "a linter directive carrying a link with an id",
+      comment: "// biome-ignore lint/example: rationale (https://tracker.example/issues/42)",
+    },
+    {
+      name: "a type directive carrying a link with an id",
+      comment: "// @ts-expect-error reason (https://tracker.example/issues/42)",
+    },
+    {
+      name: "a task carrying a link with an id",
+      comment: "// TODO(https://tracker.example/issues/42) later",
+    },
+  ])("accepts $name", ({ comment }) => {
+    const source = `${comment}\nexport const marker = 1;\n`;
+    const prepared = check.prepare({
+      bindings: [CLAUSE],
+      repository: REPOSITORY,
+      syntaxApi: typescript,
+    });
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.prepareFile({
+      file: FILE,
+      readText: () => ({ outcome: "ok", value: source }),
+    });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "syntax");
+    const observers = selected.value.begin({
+      sourceFile: typescript.createSourceFile(FILE, source, typescript.ScriptTarget.Latest, true),
+      anchorAt: () => ({ line: 7, column: 2 }),
+    });
+    const { comment: observeComment } = observers;
+    assert.isDefined(observeComment);
 
-    expect(
-      singleCommentHits({ comment: `// biome-ignore lint/example: rationale ${tracker}` }),
-    ).toEqual([]);
-    expect(singleCommentHits({ comment: `// ${TYPE_EXPECTATION} reason ${tracker}` })).toEqual([]);
-    expect(observed.observers.finish()).toEqual([]);
+    observeComment({ range: { kind: LINE_COMMENT, pos: 0, end: comment.length } });
+    const hits = observers.finish();
+
+    expect(hits).toEqual([]);
   });
 
   it.each([
-    { name: "empty parentheses", tracker: "()" },
-    { name: "blank parentheses", tracker: "(  )" },
-    { name: "a word with no digit", tracker: "(legacy)" },
-    { name: "a single letter", tracker: "(x)" },
-    { name: "a reference with a space", tracker: "(issue 42)" },
-    { name: "an unclosed parenthesis", tracker: "(#42" },
-  ])("flags a linter directive, a type directive and a task carrying only $name", ({ tracker }) => {
-    const directive = `// biome-ignore lint/example: rationale ${tracker}`;
-    const expectation = `// ${TYPE_EXPECTATION} reason ${tracker}`;
-    const task = `// ${TODO_ANNOTATION}${tracker} later`;
-    const observed = sourceObservations({ source: `${task}\n` });
+    {
+      name: "a linter directive carrying only empty parentheses",
+      comment: "// biome-ignore lint/example: rationale ()",
+    },
+    {
+      name: "a type directive carrying only empty parentheses",
+      comment: "// @ts-expect-error reason ()",
+    },
+    {
+      name: "a task carrying only empty parentheses",
+      comment: "// TODO() later",
+    },
+    {
+      name: "a linter directive carrying only blank parentheses",
+      comment: "// biome-ignore lint/example: rationale (  )",
+    },
+    {
+      name: "a type directive carrying only blank parentheses",
+      comment: "// @ts-expect-error reason (  )",
+    },
+    {
+      name: "a task carrying only blank parentheses",
+      comment: "// TODO(  ) later",
+    },
+    {
+      name: "a linter directive carrying only a word with no digit",
+      comment: "// biome-ignore lint/example: rationale (legacy)",
+    },
+    {
+      name: "a type directive carrying only a word with no digit",
+      comment: "// @ts-expect-error reason (legacy)",
+    },
+    {
+      name: "a task carrying only a word with no digit",
+      comment: "// TODO(legacy) later",
+    },
+    {
+      name: "a linter directive carrying only a single letter",
+      comment: "// biome-ignore lint/example: rationale (x)",
+    },
+    {
+      name: "a type directive carrying only a single letter",
+      comment: "// @ts-expect-error reason (x)",
+    },
+    {
+      name: "a task carrying only a single letter",
+      comment: "// TODO(x) later",
+    },
+    {
+      name: "a linter directive carrying only a reference with a space",
+      comment: "// biome-ignore lint/example: rationale (issue 42)",
+    },
+    {
+      name: "a type directive carrying only a reference with a space",
+      comment: "// @ts-expect-error reason (issue 42)",
+    },
+    {
+      name: "a task carrying only a reference with a space",
+      comment: "// TODO(issue 42) later",
+    },
+    {
+      name: "a linter directive carrying only an unclosed parenthesis",
+      comment: "// biome-ignore lint/example: rationale (#42",
+    },
+    {
+      name: "a type directive carrying only an unclosed parenthesis",
+      comment: "// @ts-expect-error reason (#42",
+    },
+    {
+      name: "a task carrying only an unclosed parenthesis",
+      comment: "// TODO(#42 later",
+    },
+  ])("flags $name", ({ comment }) => {
+    const source = `${comment}\nexport const marker = 1;\n`;
+    const prepared = check.prepare({
+      bindings: [CLAUSE],
+      repository: REPOSITORY,
+      syntaxApi: typescript,
+    });
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.prepareFile({
+      file: FILE,
+      readText: () => ({ outcome: "ok", value: source }),
+    });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "syntax");
+    const observers = selected.value.begin({
+      sourceFile: typescript.createSourceFile(FILE, source, typescript.ScriptTarget.Latest, true),
+      anchorAt: () => ({ line: 7, column: 2 }),
+    });
+    const { comment: observeComment } = observers;
+    assert.isDefined(observeComment);
 
-    expect(singleCommentHits({ comment: directive })).toEqual([
-      { check: ADDRESS, anchor: { line: 7, column: 2 }, snippet: directive },
-    ]);
-    expect(singleCommentHits({ comment: expectation })).toEqual([
-      { check: ADDRESS, anchor: { line: 7, column: 2 }, snippet: expectation },
-    ]);
-    expect(observed.observers.finish()).toEqual([
-      { check: ADDRESS, anchor: { line: 7, column: 2 }, snippet: task },
-    ]);
+    observeComment({ range: { kind: LINE_COMMENT, pos: 0, end: comment.length } });
+    const hits = observers.finish();
+
+    expect(hits).toEqual([{ check: ADDRESS, anchor: { line: 7, column: 2 }, snippet: comment }]);
   });
 });
 
@@ -336,56 +558,161 @@ describe("CD-5 task annotations", () => {
   it.each([
     {
       name: "a reference right after the annotation",
-      source: `// ${TODO_ANNOTATION}(#42) later\n`,
-      hits: 0,
+      comment: "// TODO(#42) later",
     },
-    { name: "a reference after a space", source: `// ${TODO_ANNOTATION} (#42) later\n`, hits: 0 },
-    { name: "a bare annotation", source: `// ${TODO_ANNOTATION} later\n`, hits: 1 },
-    { name: "empty parentheses", source: `// ${TODO_ANNOTATION}() later\n`, hits: 1 },
+    { name: "a reference after a space", comment: "// TODO (#42) later" },
+  ])("accepts $name", ({ comment }) => {
+    const source = `${comment}\nexport const marker = 1;\n`;
+    const prepared = check.prepare({
+      bindings: [CLAUSE],
+      repository: REPOSITORY,
+      syntaxApi: typescript,
+    });
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.prepareFile({
+      file: FILE,
+      readText: () => ({ outcome: "ok", value: source }),
+    });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "syntax");
+    const observers = selected.value.begin({
+      sourceFile: typescript.createSourceFile(FILE, source, typescript.ScriptTarget.Latest, true),
+      anchorAt: () => ({ line: 7, column: 2 }),
+    });
+    const { comment: observeComment } = observers;
+    assert.isDefined(observeComment);
+
+    observeComment({ range: { kind: LINE_COMMENT, pos: 0, end: comment.length } });
+    const hits = observers.finish();
+
+    expect(hits).toEqual([]);
+  });
+
+  it.each([
+    { name: "a bare annotation", comment: "// TODO later" },
+    { name: "empty parentheses", comment: "// TODO() later" },
     {
       name: "a reference further along the line",
-      source: `// ${TODO_ANNOTATION} later (#42)\n`,
-      hits: 1,
+      comment: "// TODO later (#42)",
     },
-  ])("reads $name as $hits findings", ({ source, hits }) => {
-    expect(sourceObservations({ source }).observers.finish()).toHaveLength(hits);
+  ])("flags $name", ({ comment }) => {
+    const source = `${comment}\nexport const marker = 1;\n`;
+    const prepared = check.prepare({
+      bindings: [CLAUSE],
+      repository: REPOSITORY,
+      syntaxApi: typescript,
+    });
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.prepareFile({
+      file: FILE,
+      readText: () => ({ outcome: "ok", value: source }),
+    });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "syntax");
+    const observers = selected.value.begin({
+      sourceFile: typescript.createSourceFile(FILE, source, typescript.ScriptTarget.Latest, true),
+      anchorAt: () => ({ line: 7, column: 2 }),
+    });
+    const { comment: observeComment } = observers;
+    assert.isDefined(observeComment);
+
+    observeComment({ range: { kind: LINE_COMMENT, pos: 0, end: comment.length } });
+    const hits = observers.finish();
+
+    expect(hits).toEqual([{ check: ADDRESS, anchor: { line: 7, column: 2 }, snippet: comment }]);
   });
 });
 
 describe("CD-5 configured tracker patterns", () => {
-  it("accepts only tracked references the configured patterns choose", () => {
-    const tracked = "// biome-ignore lint/example: rationale (spec-7)";
-    const untracked = "// biome-ignore lint/example: rationale (#42)";
-    const task = `// ${TODO_ANNOTATION}(#42) later`;
-
-    expect(singleCommentHits({ comment: tracked, clause: SPEC_CLAUSE })).toEqual([]);
-    expect(singleCommentHits({ comment: untracked, clause: SPEC_CLAUSE })).toEqual([
-      { check: ADDRESS, anchor: { line: 7, column: 2 }, snippet: untracked },
-    ]);
-    expect(
-      sourceObservations({ source: `${task}\n`, clause: SPEC_CLAUSE }).observers.finish(),
-    ).toEqual([{ check: ADDRESS, anchor: { line: 7, column: 2 }, snippet: task }]);
-  });
-
-  it("accepts a reference any one of several configured patterns chooses", () => {
-    const clause = clauseWith({
-      checkSettings: { trackerPatterns: [...SPEC_TRACKER_PATTERNS, "^\\(ABC-\\d+\\)$"] },
+  it.each<ClauseCommentRow>([
+    {
+      name: "a reference the configured pattern chooses",
+      comment: "// biome-ignore lint/example: rationale (spec-7)",
+      clause: SPEC_CLAUSE,
+    },
+    {
+      name: "a reference any one of several configured patterns chooses",
+      comment: "// @ts-ignore reason (ABC-12)",
+      clause: SPEC_OR_ABC_CLAUSE,
+    },
+  ])("accepts $name", ({ comment, clause }) => {
+    const source = `${comment}\nexport const marker = 1;\n`;
+    const prepared = check.prepare({
+      bindings: [clause],
+      repository: REPOSITORY,
+      syntaxApi: typescript,
     });
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.prepareFile({
+      file: FILE,
+      readText: () => ({ outcome: "ok", value: source }),
+    });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "syntax");
+    const observers = selected.value.begin({
+      sourceFile: typescript.createSourceFile(FILE, source, typescript.ScriptTarget.Latest, true),
+      anchorAt: () => ({ line: 7, column: 2 }),
+    });
+    const { comment: observeComment } = observers;
+    assert.isDefined(observeComment);
 
-    expect(singleCommentHits({ comment: `// ${TYPE_IGNORE} reason (ABC-12)`, clause })).toEqual([]);
+    observeComment({ range: { kind: LINE_COMMENT, pos: 0, end: comment.length } });
+    const hits = observers.finish();
+
+    expect(hits).toEqual([]);
   });
 
-  it.each([
-    { name: "a word with no digit", tracker: "(legacy)" },
-    { name: "empty parentheses", tracker: "()" },
-    { name: "a reference with a space", tracker: "(issue 42)" },
-  ])("cannot loosen the default shape to accept $name", ({ tracker }) => {
-    const clause = clauseWith({ checkSettings: { trackerPatterns: [".*"] } });
-    const directive = `// biome-ignore lint/example: rationale ${tracker}`;
+  it.each<ClauseCommentRow>([
+    {
+      name: "a linter directive whose reference the configured pattern does not choose",
+      comment: "// biome-ignore lint/example: rationale (#42)",
+      clause: SPEC_CLAUSE,
+    },
+    {
+      name: "a task whose reference the configured pattern does not choose",
+      comment: "// TODO(#42) later",
+      clause: SPEC_CLAUSE,
+    },
+    {
+      name: "a word with no digit, which a loose pattern cannot accept",
+      comment: "// biome-ignore lint/example: rationale (legacy)",
+      clause: ANY_TEXT_CLAUSE,
+    },
+    {
+      name: "empty parentheses, which a loose pattern cannot accept",
+      comment: "// biome-ignore lint/example: rationale ()",
+      clause: ANY_TEXT_CLAUSE,
+    },
+    {
+      name: "a reference with a space, which a loose pattern cannot accept",
+      comment: "// biome-ignore lint/example: rationale (issue 42)",
+      clause: ANY_TEXT_CLAUSE,
+    },
+  ])("flags $name", ({ comment, clause }) => {
+    const source = `${comment}\nexport const marker = 1;\n`;
+    const prepared = check.prepare({
+      bindings: [clause],
+      repository: REPOSITORY,
+      syntaxApi: typescript,
+    });
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.prepareFile({
+      file: FILE,
+      readText: () => ({ outcome: "ok", value: source }),
+    });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "syntax");
+    const observers = selected.value.begin({
+      sourceFile: typescript.createSourceFile(FILE, source, typescript.ScriptTarget.Latest, true),
+      anchorAt: () => ({ line: 7, column: 2 }),
+    });
+    const { comment: observeComment } = observers;
+    assert.isDefined(observeComment);
 
-    expect(singleCommentHits({ comment: directive, clause })).toEqual([
-      { check: ADDRESS, anchor: { line: 7, column: 2 }, snippet: directive },
-    ]);
+    observeComment({ range: { kind: LINE_COMMENT, pos: 0, end: comment.length } });
+    const hits = observers.finish();
+
+    expect(hits).toEqual([{ check: ADDRESS, anchor: { line: 7, column: 2 }, snippet: comment }]);
   });
 
   it.each<{ readonly name: string; readonly clause: CheckBinding; readonly detail: string }>([
@@ -413,13 +740,8 @@ describe("CD-5 configured tracker patterns", () => {
   ])("refuses to prepare with $name, naming the clause", ({ clause, detail }) => {
     const prepared = check.prepare({
       bindings: [clause],
-      repository: {
-        files: [FILE],
-        exists: vi.fn().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: { suffixes: ["test", "spec"], folders: [] },
-      },
-      syntaxApi: SYNTAX_API,
+      repository: REPOSITORY,
+      syntaxApi: typescript,
     });
 
     expect(prepared).toEqual({

@@ -89,6 +89,44 @@ describe("the record a person's authorise arguments state", () => {
     });
   });
 
+  it("states the target type a cast location binds", () => {
+    const request: AuthoriseRequest = {
+      answers: { ruleSet: TOOL_RULE_SET, name: "claimed-type#unlisted-cast-site" },
+      file: repoPathOf("src/adapters/webhook.ts"),
+      targetType: "Event",
+      case: "gives-a-value-its-type",
+      owes: "declared-not-asserted",
+      whys: WHYS,
+      rootCause: "The root.",
+      rootEvidence: "`git grep root` shows src/root.ts:9",
+      readback: "The root, therefore five.",
+      owner: "capture 01a0b421",
+    };
+
+    const addition = createAuthorisedAddition({ request });
+
+    expect(addition).toEqual({
+      outcome: "ok",
+      value: {
+        file: "hone-records/authorised-locations/claimed-type.json",
+        entry: {
+          answers: "claimed-type#unlisted-cast-site",
+          file: "src/adapters/webhook.ts",
+          targetType: "Event",
+          case: "gives-a-value-its-type",
+          owes: "declared-not-asserted",
+          whyChain: {
+            whys: WHYS,
+            rootCause: "The root.",
+            rootEvidence: "`git grep root` shows src/root.ts:9",
+            readback: "The root, therefore five.",
+            owner: "capture 01a0b421",
+          },
+        },
+      },
+    });
+  });
+
   it("refuses a symptom whose name cannot name a records file", () => {
     const request: AuthoriseRequest = {
       answers: { ruleSet: TOOL_RULE_SET, name: "Not A Name" },

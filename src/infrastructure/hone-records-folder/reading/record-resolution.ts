@@ -1,9 +1,9 @@
 import type { z } from "zod";
 
+import { SPECIFICS, type Specific } from "../../../domain/language-layer/specifics.ts";
 import {
   mapCheckToAddress,
   mapSymptomToAddress,
-  type Binding,
   type Case,
   type Check,
   mapSymptomToAuthorisation,
@@ -350,13 +350,13 @@ const resolveAuthorisedSymptom = (
 const resolveAuthorisation = (request: {
   readonly symptom: Symptom;
   readonly held: HeldAs;
-}): Resolution<Binding> => {
+}): Resolution<readonly Specific[]> => {
   const authorisation = mapSymptomToAuthorisation(request);
-  if (authorisation !== "no-correct-use") {
-    return resolved(authorisation);
+  if (authorisation.authorised === "binds") {
+    return resolved(authorisation.specifics);
   }
   return request.held === "carried"
-    ? resolved("check-and-file")
+    ? resolved([])
     : refusedWith({ kind: "no-authorised-correct-use", symptom: request.symptom.name });
 };
 
@@ -370,29 +370,70 @@ const resolveStatedParty = (request: { readonly text: string }): Resolution<Stat
 const resolveCarriedParty = (request: { readonly text: string }): Resolution<OutsideParty> =>
   resolved(mapTextToOutsideParty(request));
 
-const resolveBinding = <Party extends OutsideParty>(request: {
-  readonly symptom: Symptom;
-  readonly outsideParty: string | undefined;
-  readonly held: HeldAs;
-  readonly resolveParty: (party: { readonly text: string }) => Resolution<Party>;
-}): Resolution<AuthorisedBinding<Party>> => {
-  const authorisation = resolveAuthorisation(request);
-  if (authorisation.outcome === "failed") {
-    return authorisation;
+type StatedSpecifics = { readonly [Stated in Specific]?: string | undefined };
+
+const mapReachToCheck = (
+  request: Pick<RecordLookups, "checks"> & { readonly reach: AuthorisedReach },
+): Check | undefined => {
+  const { reach } = request;
+  return reach.reaches === "unknown-check"
+    ? undefined
+    : request.checks.find(
+        (candidate) =>
+          candidate.name === reach.check.name &&
+          sameOwnedName({ left: candidate.symptom, right: reach.check.symptom }) === "same",
+      );
+};
+
+const mapStatedToRefusals = (
+  request: Pick<RecordLookups, "checks"> & {
+    readonly symptom: Symptom;
+    readonly reach: AuthorisedReach;
+    readonly binds: readonly Specific[];
+    readonly stated: StatedSpecifics;
+  },
+): readonly RecordRefusal[] => {
+  const check = mapReachToCheck(request);
+  return SPECIFICS.filter((specific) => request.stated[specific] !== undefined).flatMap(
+    (specific): readonly RecordRefusal[] => {
+      if (!request.binds.includes(specific)) {
+        return [{ kind: "specific-not-bound", symptom: request.symptom.name, specific }];
+      }
+      return check === undefined || check.findingSpecifics.includes(specific)
+        ? []
+        : [{ kind: "specific-not-reported", check: check.name, specific }];
+    },
+  );
+};
+
+const resolveBinding = <Party extends OutsideParty>(
+  request: Pick<RecordLookups, "checks"> & {
+    readonly symptom: Symptom;
+    readonly reach: AuthorisedReach;
+    readonly stated: StatedSpecifics;
+    readonly held: HeldAs;
+    readonly resolveParty: (party: { readonly text: string }) => Resolution<Party>;
+  },
+): Resolution<AuthorisedBinding<Party>> => {
+  const binds = resolveAuthorisation(request);
+  if (binds.outcome === "failed") {
+    return binds;
   }
-  const { outsideParty } = request;
-  if (authorisation.value === "check-and-file") {
-    return outsideParty === undefined
-      ? resolved({ binds: "check-and-file" })
-      : refusedWith({ kind: "outside-party-not-bound", symptom: request.symptom.name });
+  const refusals = mapStatedToRefusals({ ...request, binds: binds.value });
+  if (refusals.length > 0) {
+    return { outcome: "failed", error: refusals };
   }
-  if (outsideParty === undefined) {
-    return refusedWith({ kind: "outside-party-missing", symptom: request.symptom.name });
+  const outsideParty = request.stated["outside-party"];
+  const targetType = request.stated["target-type"];
+  const party =
+    outsideParty === undefined ? undefined : request.resolveParty({ text: outsideParty });
+  if (party?.outcome === "failed") {
+    return party;
   }
-  const party = request.resolveParty({ text: outsideParty });
-  return party.outcome === "failed"
-    ? party
-    : resolved({ binds: "check-file-and-outside-party", outsideParty: party.value });
+  return resolved({
+    ...(party === undefined ? {} : { "outside-party": party.value }),
+    ...(targetType === undefined ? {} : { "target-type": targetType }),
+  });
 };
 
 const resolveStatedAuthorisedLocation = (
@@ -407,8 +448,10 @@ const resolveStatedAuthorisedLocation = (
     return filed;
   }
   const binding = resolveBinding({
+    checks: request.checks,
     symptom: filed.value.symptom,
-    outsideParty: form.value.outsideParty,
+    reach: filed.value.reach,
+    stated: { "outside-party": form.value.outsideParty, "target-type": form.value.targetType },
     held: "stated",
     resolveParty: resolveStatedParty,
   });
@@ -441,8 +484,10 @@ const resolveCarriedAuthorisedLocation = (
     filed.outcome === "failed"
       ? filed
       : resolveBinding({
+          checks: request.checks,
           symptom: filed.value.symptom,
-          outsideParty: form.value.outsideParty,
+          reach: filed.value.reach,
+          stated: { "outside-party": form.value.outsideParty },
           held: "carried",
           resolveParty: resolveCarriedParty,
         });

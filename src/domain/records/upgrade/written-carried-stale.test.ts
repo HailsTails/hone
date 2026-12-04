@@ -26,10 +26,7 @@ describe("mapStaleRecordsToWrittenCarried", () => {
           entry: {},
           lacks: ["case"],
           standing: { judgement: "established" },
-          binding: {
-            binds: "check-file-and-outside-party",
-            outsideParty: { kind: "package", dependency: "winston" },
-          },
+          binding: { "outside-party": { kind: "package", dependency: "winston" } },
         },
       },
     };
@@ -51,10 +48,7 @@ describe("mapStaleRecordsToWrittenCarried", () => {
           entry: {},
           lacks: ["case"],
           standing: { judgement: "established" },
-          binding: {
-            binds: "check-file-and-outside-party",
-            outsideParty: { kind: "scheme", scheme: "node" },
-          },
+          binding: { "outside-party": { kind: "scheme", scheme: "node" } },
         },
       },
     };

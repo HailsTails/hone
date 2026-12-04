@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { assert, expect, it } from "vitest";
 
 import { createCommit } from "../../repository/commit.ts";
 import { repoPathOf } from "../../repository/repo-path-of.ts";
@@ -34,14 +34,9 @@ const SCOPE = {
   inapplicable: [],
 } satisfies Parameters<typeof compareDebt>[0]["coverage"];
 
-const MEASURED_INPUT: Parameters<typeof compareWithoutAllowances>[0] = {
+const MEASURED_INPUT: Omit<Parameters<typeof compareWithoutAllowances>[0], "touched"> = {
   base: { measured: "yes", placements: [DEBT_PLACEMENT] },
   records: [DEBT_PLACEMENT],
-  touched: {
-    measured: "pinned-ancestor",
-    paths: new Set([ORDER]),
-    landingRevision: createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0"),
-  },
   changed: new Set([ORDER]),
   renamed: new Map(),
   ruleSets: ["hone"],
@@ -54,8 +49,18 @@ const MEASURED_INPUT: Parameters<typeof compareWithoutAllowances>[0] = {
 };
 
 it("holds the same number of findings with no anchor identity", () => {
+  const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingRevisionCommit.outcome === "ok");
   const linesShifted = { ...ORDER_LOOP, anchor: { line: 20, column: 0 } };
-  const request = { ...MEASURED_INPUT, findings: [ORDER_LOOP, linesShifted] };
+  const request = {
+    ...MEASURED_INPUT,
+    touched: {
+      measured: "pinned-ancestor",
+      paths: new Set([ORDER]),
+      landingRevision: landingRevisionCommit.value,
+    },
+    findings: [ORDER_LOOP, linesShifted],
+  } satisfies Parameters<typeof compareWithoutAllowances>[0];
 
   const compared = compareWithoutAllowances(request);
 
@@ -63,12 +68,19 @@ it("holds the same number of findings with no anchor identity", () => {
 });
 
 it("fails a check whose total across the changed files rises above its landing total", () => {
+  const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingRevisionCommit.outcome === "ok");
   const request = {
     ...MEASURED_INPUT,
+    touched: {
+      measured: "pinned-ancestor",
+      paths: new Set([ORDER]),
+      landingRevision: landingRevisionCommit.value,
+    },
     changed: new Set([ORDER, RECEIPT]),
     findings: [ORDER_LOOP, RECEIPT_LOOP, ORDER_LOOP],
     totals: [{ check: ORDER_LOOP.check, landing: 2, observed: 3, files: [ORDER, RECEIPT] }],
-  };
+  } satisfies Parameters<typeof compareWithoutAllowances>[0];
 
   const compared = compareWithoutAllowances(request);
 
@@ -84,8 +96,15 @@ it("fails a check whose total across the changed files rises above its landing t
 });
 
 it("passes a split that keeps the check's total across the changed files at landing", () => {
+  const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingRevisionCommit.outcome === "ok");
   const request = {
     ...MEASURED_INPUT,
+    touched: {
+      measured: "pinned-ancestor",
+      paths: new Set([ORDER]),
+      landingRevision: landingRevisionCommit.value,
+    },
     records: [
       { place: { file: LEDGER, index: 0 }, record: { ...DEBT, findings: 1 } },
       { place: { file: LEDGER, index: 1 }, record: { ...DEBT, file: RECEIPT, findings: 1 } },
@@ -93,7 +112,7 @@ it("passes a split that keeps the check's total across the changed files at land
     changed: new Set([ORDER, RECEIPT]),
     findings: [ORDER_LOOP, RECEIPT_LOOP],
     totals: [{ check: ORDER_LOOP.check, landing: 2, observed: 2, files: [ORDER, RECEIPT] }],
-  };
+  } satisfies Parameters<typeof compareWithoutAllowances>[0];
 
   const compared = compareWithoutAllowances(request);
 
@@ -101,13 +120,16 @@ it("passes a split that keeps the check's total across the changed files at land
 });
 
 it("passes a pure move whose debt follows the file to its new path", () => {
+  const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingRevisionCommit.outcome === "ok");
+
   const request = {
     ...MEASURED_INPUT,
     records: [{ place: { file: LEDGER, index: 0 }, record: { ...DEBT, file: RECEIPT } }],
     touched: {
       measured: "pinned-ancestor",
       paths: new Set(),
-      landingRevision: createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0"),
+      landingRevision: landingRevisionCommit.value,
     },
     changed: new Set([ORDER, RECEIPT]),
     findings: [RECEIPT_LOOP, RECEIPT_LOOP],
@@ -120,13 +142,16 @@ it("passes a pure move whose debt follows the file to its new path", () => {
 });
 
 it("passes an edited move that keeps its count while it answers fewer findings at the new path", () => {
+  const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingRevisionCommit.outcome === "ok");
+
   const request = {
     ...MEASURED_INPUT,
     records: [{ place: { file: LEDGER, index: 0 }, record: { ...DEBT, file: RECEIPT } }],
     touched: {
       measured: "pinned-ancestor",
       paths: new Set([RECEIPT]),
-      landingRevision: createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0"),
+      landingRevision: landingRevisionCommit.value,
     },
     changed: new Set([ORDER, RECEIPT]),
     renamed: new Map([[RECEIPT, { basePath: ORDER, content: "edited" }]]),
@@ -155,8 +180,15 @@ it.each<{
     issues: [],
   },
 ])("in a split whose new file then lost a finding, $name", ({ findings, issues }) => {
+  const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingRevisionCommit.outcome === "ok");
   const request = {
     ...MEASURED_INPUT,
+    touched: {
+      measured: "pinned-ancestor",
+      paths: new Set([ORDER]),
+      landingRevision: landingRevisionCommit.value,
+    },
     base: {
       measured: "yes",
       placements: [{ ...DEBT_PLACEMENT, record: { ...DEBT, findings: 5 } }],
@@ -176,12 +208,19 @@ it.each<{
 });
 
 it("fails a head count raised above landing even when it equals the count the record answers, and charges the findings against the landing total", () => {
+  const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingRevisionCommit.outcome === "ok");
   const request = {
     ...MEASURED_INPUT,
+    touched: {
+      measured: "pinned-ancestor",
+      paths: new Set([ORDER]),
+      landingRevision: landingRevisionCommit.value,
+    },
     records: [{ place: { file: LEDGER, index: 0 }, record: { ...DEBT, findings: 3 } }],
     findings: [ORDER_LOOP, ORDER_LOOP, ORDER_LOOP],
     totals: [{ check: ORDER_LOOP.check, landing: 2, observed: 3, files: [ORDER] }],
-  };
+  } satisfies Parameters<typeof compareWithoutAllowances>[0];
 
   const compared = compareWithoutAllowances(request);
 
@@ -192,10 +231,17 @@ it("fails a head count raised above landing even when it equals the count the re
 });
 
 it("fails a head count raised above the findings the run answers", () => {
+  const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingRevisionCommit.outcome === "ok");
   const request = {
     ...MEASURED_INPUT,
+    touched: {
+      measured: "pinned-ancestor",
+      paths: new Set([ORDER]),
+      landingRevision: landingRevisionCommit.value,
+    },
     records: [{ place: { file: LEDGER, index: 0 }, record: { ...DEBT, findings: 10 } }],
-  };
+  } satisfies Parameters<typeof compareWithoutAllowances>[0];
 
   const compared = compareWithoutAllowances(request);
 
@@ -207,12 +253,19 @@ it("fails a head count raised above the findings the run answers", () => {
 it.each([1, 2])(
   "passes a head count of %s, kept at landing or lowered to what the run answers",
   (findings) => {
+    const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+    assert(landingRevisionCommit.outcome === "ok");
     const request = {
       ...MEASURED_INPUT,
+      touched: {
+        measured: "pinned-ancestor",
+        paths: new Set([ORDER]),
+        landingRevision: landingRevisionCommit.value,
+      },
       records: [{ place: { file: LEDGER, index: 0 }, record: { ...DEBT, findings } }],
       findings: [ORDER_LOOP],
       totals: [{ check: ORDER_LOOP.check, landing: 2, observed: 1, files: [ORDER] }],
-    };
+    } satisfies Parameters<typeof compareWithoutAllowances>[0];
 
     const compared = compareWithoutAllowances(request);
 
@@ -224,12 +277,19 @@ it.each<{ readonly name: string; readonly current: Debt; readonly recorded: numb
   { name: "removed", current: UNCOUNTED_DEBT, recorded: undefined },
   { name: "lowered below what the run answers", current: { ...DEBT, findings: 0 }, recorded: 0 },
 ])("fails a head count $name", ({ current, recorded }) => {
+  const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingRevisionCommit.outcome === "ok");
   const request = {
     ...MEASURED_INPUT,
+    touched: {
+      measured: "pinned-ancestor",
+      paths: new Set([ORDER]),
+      landingRevision: landingRevisionCommit.value,
+    },
     records: [{ place: { file: LEDGER, index: 0 }, record: current }],
     findings: [ORDER_LOOP],
     totals: [{ check: ORDER_LOOP.check, landing: 2, observed: 1, files: [ORDER] }],
-  };
+  } satisfies Parameters<typeof compareWithoutAllowances>[0];
 
   const compared = compareWithoutAllowances(request);
 
@@ -239,8 +299,15 @@ it.each<{ readonly name: string; readonly current: Debt; readonly recorded: numb
 });
 
 it("refuses a missing landing count on a changed file even when the head fills it", () => {
+  const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingRevisionCommit.outcome === "ok");
   const request = {
     ...MEASURED_INPUT,
+    touched: {
+      measured: "pinned-ancestor",
+      paths: new Set([ORDER]),
+      landingRevision: landingRevisionCommit.value,
+    },
     base: {
       measured: "yes",
       placements: [{ place: { file: LEDGER, index: 0 }, record: UNCOUNTED_DEBT }],
@@ -255,9 +322,16 @@ it("refuses a missing landing count on a changed file even when the head fills i
 });
 
 it("takes an untouched file's head count as its baseline when it equals what the run answers", () => {
+  const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingRevisionCommit.outcome === "ok");
   const uncountedReceipt = { ...UNCOUNTED_DEBT, file: RECEIPT };
   const request = {
     ...MEASURED_INPUT,
+    touched: {
+      measured: "pinned-ancestor",
+      paths: new Set([ORDER]),
+      landingRevision: landingRevisionCommit.value,
+    },
     base: {
       measured: "yes",
       placements: [DEBT_PLACEMENT, { place: { file: LEDGER, index: 1 }, record: uncountedReceipt }],
@@ -277,14 +351,21 @@ it("takes an untouched file's head count as its baseline when it equals what the
 });
 
 it("fails an untouched file's head count that equals neither landing nor the count the record answers", () => {
+  const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingRevisionCommit.outcome === "ok");
   const request = {
     ...MEASURED_INPUT,
+    touched: {
+      measured: "pinned-ancestor",
+      paths: new Set([ORDER]),
+      landingRevision: landingRevisionCommit.value,
+    },
     records: [
       DEBT_PLACEMENT,
       { place: { file: LEDGER, index: 1 }, record: { ...DEBT, file: RECEIPT, findings: 3 } },
     ],
     findings: [ORDER_LOOP, ORDER_LOOP, RECEIPT_LOOP],
-  };
+  } satisfies Parameters<typeof compareWithoutAllowances>[0];
 
   const compared = compareWithoutAllowances(request);
 
@@ -294,8 +375,15 @@ it("fails an untouched file's head count that equals neither landing nor the cou
 });
 
 it("reports the coverage problem of an untouched head count it cannot read", () => {
+  const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingRevisionCommit.outcome === "ok");
   const request = {
     ...MEASURED_INPUT,
+    touched: {
+      measured: "pinned-ancestor",
+      paths: new Set([ORDER]),
+      landingRevision: landingRevisionCommit.value,
+    },
     records: [
       DEBT_PLACEMENT,
       { place: { file: LEDGER, index: 1 }, record: { ...DEBT, file: RECEIPT, findings: 0 } },
@@ -309,8 +397,15 @@ it("reports the coverage problem of an untouched head count it cannot read", () 
 });
 
 it("judges missing and suppressed coverage only on changed files", () => {
+  const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingRevisionCommit.outcome === "ok");
   const request: Parameters<typeof compareWithoutAllowances>[0] = {
     ...MEASURED_INPUT,
+    touched: {
+      measured: "pinned-ancestor",
+      paths: new Set([ORDER]),
+      landingRevision: landingRevisionCommit.value,
+    },
     findings: [],
     measured: [ORDER_LOOP],
     exceptions: [{ ...ORDER_LOOP, kind: "ignore" }],
@@ -328,9 +423,16 @@ it("judges missing and suppressed coverage only on changed files", () => {
 });
 
 it("refuses presence-only debt even with a measured zero", () => {
+  const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingRevisionCommit.outcome === "ok");
   const { findings: _count, ...presence } = DEBT;
   const request: Parameters<typeof compareWithoutAllowances>[0] = {
     ...MEASURED_INPUT,
+    touched: {
+      measured: "pinned-ancestor",
+      paths: new Set([ORDER]),
+      landingRevision: landingRevisionCommit.value,
+    },
     base: {
       measured: "yes",
       placements: [{ ...DEBT_PLACEMENT, record: presence }],
@@ -346,8 +448,15 @@ it("refuses presence-only debt even with a measured zero", () => {
 });
 
 it("refuses stale projection coverage and partially read landing data", () => {
+  const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingRevisionCommit.outcome === "ok");
   const request: Parameters<typeof compareWithoutAllowances>[0] = {
     ...MEASURED_INPUT,
+    touched: {
+      measured: "pinned-ancestor",
+      paths: new Set([ORDER]),
+      landingRevision: landingRevisionCommit.value,
+    },
     base: { measured: "partial", placements: [] },
     projection: "unmeasured",
   };
@@ -358,11 +467,18 @@ it("refuses stale projection coverage and partially read landing data", () => {
 });
 
 it("checks a finding even when the engine also marked its pair inapplicable", () => {
+  const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingRevisionCommit.outcome === "ok");
   const request = {
     ...MEASURED_INPUT,
+    touched: {
+      measured: "pinned-ancestor",
+      paths: new Set([ORDER]),
+      landingRevision: landingRevisionCommit.value,
+    },
     coverage: { ...SCOPE, inapplicable: [ORDER_LOOP, RECEIPT_LOOP] },
     measured: [],
-  };
+  } satisfies Parameters<typeof compareWithoutAllowances>[0];
 
   const compared = compareWithoutAllowances(request);
 
@@ -370,8 +486,15 @@ it("checks a finding even when the engine also marked its pair inapplicable", ()
 });
 
 it("refuses whole-check suppression even when the file check was inapplicable", () => {
+  const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingRevisionCommit.outcome === "ok");
   const request: Parameters<typeof compareWithoutAllowances>[0] = {
     ...MEASURED_INPUT,
+    touched: {
+      measured: "pinned-ancestor",
+      paths: new Set([ORDER]),
+      landingRevision: landingRevisionCommit.value,
+    },
     changed: new Set([ORDER, RECEIPT]),
     measured: [],
     findings: [],
@@ -398,6 +521,8 @@ it("refuses whole-check suppression even when the file check was inapplicable", 
 });
 
 it("refuses measured changes without proof of the pinned landing", () => {
+  const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingRevisionCommit.outcome === "ok");
   const compared = compareWithoutAllowances({
     ...MEASURED_INPUT,
     touched: { measured: "yes", paths: new Set([ORDER]) },
@@ -406,12 +531,15 @@ it("refuses measured changes without proof of the pinned landing", () => {
 });
 
 it("refuses an external rule set or changed settings", () => {
+  const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingRevisionCommit.outcome === "ok");
+
   const compared = compareWithoutAllowances({
     ...MEASURED_INPUT,
     touched: {
       measured: "pinned-ancestor",
       paths: new Set([repoPathOf("hone.config.json")]),
-      landingRevision: createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0"),
+      landingRevision: landingRevisionCommit.value,
     },
     ruleSets: [{ name: ruleSetNameOf("acme") }],
   });
@@ -420,9 +548,16 @@ it("refuses an external rule set or changed settings", () => {
 });
 
 it("requires landing debt to be check-specific", () => {
+  const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingRevisionCommit.outcome === "ok");
   const whole: Debt = { ...DEBT, reach: { reaches: "whole-symptom" } };
   const request: Parameters<typeof compareWithoutAllowances>[0] = {
     ...MEASURED_INPUT,
+    touched: {
+      measured: "pinned-ancestor",
+      paths: new Set([ORDER]),
+      landingRevision: landingRevisionCommit.value,
+    },
     base: { measured: "yes", placements: [{ ...DEBT_PLACEMENT, record: whole }] },
     records: [],
     findings: [],
@@ -437,9 +572,16 @@ it("requires landing debt to be check-specific", () => {
 });
 
 it("refuses ambiguous duplicate landing counts", () => {
+  const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingRevisionCommit.outcome === "ok");
   const duplicate = { ...DEBT, findings: 4 };
   const request: Parameters<typeof compareWithoutAllowances>[0] = {
     ...MEASURED_INPUT,
+    touched: {
+      measured: "pinned-ancestor",
+      paths: new Set([ORDER]),
+      landingRevision: landingRevisionCommit.value,
+    },
     base: {
       measured: "yes",
       placements: [DEBT_PLACEMENT, { place: { file: LEDGER, index: 1 }, record: duplicate }],
@@ -452,11 +594,18 @@ it("refuses ambiguous duplicate landing counts", () => {
 });
 
 it("passes a head count of 2 against a landing of 3 when the record answers 2 of the 3 findings, with the check's total of 3 held at its landing of 3", () => {
+  const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingRevisionCommit.outcome === "ok");
   const landing = { place: { file: LEDGER, index: 0 }, record: { ...DEBT, findings: 3 } };
   const head = { place: { file: LEDGER, index: 0 }, record: { ...DEBT, findings: 2 } };
 
   const compared = compareDebt({
     ...MEASURED_INPUT,
+    touched: {
+      measured: "pinned-ancestor",
+      paths: new Set([ORDER]),
+      landingRevision: landingRevisionCommit.value,
+    },
     base: { measured: "yes", placements: [landing] },
     records: [head],
     findings: [ORDER_LOOP, ORDER_LOOP, ORDER_LOOP],

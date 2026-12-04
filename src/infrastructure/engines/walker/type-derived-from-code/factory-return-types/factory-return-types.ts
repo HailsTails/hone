@@ -14,29 +14,26 @@ export const check: WalkerPiece = {
   prepare: ({ bindings }) => ({
     outcome: "ok",
     value: {
-      prepareFile: ({ file, readText }) => {
+      prepareFile: ({ file }) => {
         if (sourceEligibility({ file }) === "excluded") {
           return { outcome: "ok", value: { kind: "skipped" } };
         }
-        const text = readText();
-        if (text.outcome === "failed") return text;
-        const hits = text.value.split(/\r?\n/).flatMap((line, index) => {
-          const trimmed = line.trim();
-          if (
-            trimmed.startsWith("//") ||
-            trimmed.startsWith("*") ||
-            trimmed.startsWith("/*") ||
-            !RETURN_TYPE_TYPEOF.test(line)
-          )
-            return [];
-          const snippet = compactSourceSnippetOf(trimmed);
-          return bindings.map((binding) => ({
-            check: binding.address,
-            anchor: { line: index + 1, column: 0 },
-            snippet,
-          }));
-        });
-        return { outcome: "ok", value: { kind: "complete", hits } };
+        return {
+          outcome: "ok",
+          value: {
+            kind: "code-lines",
+            finish: ({ codeLines }) =>
+              codeLines.flatMap((line, index) => {
+                if (!RETURN_TYPE_TYPEOF.test(line.code)) return [];
+                const snippet = compactSourceSnippetOf(line.source.trim());
+                return bindings.map((binding) => ({
+                  check: binding.address,
+                  anchor: { line: index + 1, column: 0 },
+                  snippet,
+                }));
+              }),
+          },
+        };
       },
       finish: () => ({ outcome: "ok", value: [] }),
     },

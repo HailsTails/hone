@@ -238,23 +238,23 @@ const UNASKED_EXCEPTIONS: FoundTreeExceptions = { readAt: vi.fn<FoundTreeExcepti
 
 describe("unmeasuredOf", () => {
   it("lists forfeiture-unmeasured when no base revision is given and a file carve-out exists", () => {
-    expect(
-      unmeasuredOf({
-        touched: UNMEASURED_NOT_GIVEN,
-        exceptionBaseline: MEASURED_BASELINE,
-        records: [FILE_CARVE_OUT],
-      }),
-    ).toEqual([{ kind: "forfeiture-unmeasured", base: { state: "not-given" } }]);
+    const unmeasured = unmeasuredOf({
+      touched: UNMEASURED_NOT_GIVEN,
+      exceptionBaseline: MEASURED_BASELINE,
+      records: [FILE_CARVE_OUT],
+    });
+
+    expect(unmeasured).toEqual([{ kind: "forfeiture-unmeasured", base: { state: "not-given" } }]);
   });
 
   it("lists forfeiture-unmeasured with git's message when git cannot measure the change set and a file carve-out exists", () => {
-    expect(
-      unmeasuredOf({
-        touched: UNMEASURED_GIT_FAILED,
-        exceptionBaseline: MEASURED_BASELINE,
-        records: [FILE_CARVE_OUT],
-      }),
-    ).toEqual([
+    const unmeasured = unmeasuredOf({
+      touched: UNMEASURED_GIT_FAILED,
+      exceptionBaseline: MEASURED_BASELINE,
+      records: [FILE_CARVE_OUT],
+    });
+
+    expect(unmeasured).toEqual([
       {
         kind: "forfeiture-unmeasured",
         base: { state: "git-failed", revision: "main", gitMessage: "fatal: not a tree object" },
@@ -263,53 +263,53 @@ describe("unmeasuredOf", () => {
   });
 
   it("lists forfeiture-unmeasured for a reason-only file carve-out", () => {
-    expect(
-      unmeasuredOf({
-        touched: UNMEASURED_NOT_GIVEN,
-        exceptionBaseline: MEASURED_BASELINE,
-        records: [REASON_ONLY_CARVE_OUT],
-      }),
-    ).toEqual([{ kind: "forfeiture-unmeasured", base: { state: "not-given" } }]);
+    const unmeasured = unmeasuredOf({
+      touched: UNMEASURED_NOT_GIVEN,
+      exceptionBaseline: MEASURED_BASELINE,
+      records: [REASON_ONLY_CARVE_OUT],
+    });
+
+    expect(unmeasured).toEqual([{ kind: "forfeiture-unmeasured", base: { state: "not-given" } }]);
   });
 
   it("lists nothing when the change set is unmeasured and no file carve-out exists", () => {
-    expect(
-      unmeasuredOf({
-        touched: UNMEASURED_NOT_GIVEN,
-        exceptionBaseline: MEASURED_BASELINE,
-        records: [AUTHORISED_LOCATION, REASON_ONLY_LOCATION, CLAUSE_WIDE_CARVE_OUT],
-      }),
-    ).toEqual([]);
+    const unmeasured = unmeasuredOf({
+      touched: UNMEASURED_NOT_GIVEN,
+      exceptionBaseline: MEASURED_BASELINE,
+      records: [AUTHORISED_LOCATION, REASON_ONLY_LOCATION, CLAUSE_WIDE_CARVE_OUT],
+    });
+
+    expect(unmeasured).toEqual([]);
   });
 
   it("lists nothing when the change set is measured and a file carve-out exists", () => {
-    expect(
-      unmeasuredOf({
-        touched: MEASURED_NOTHING_TOUCHED,
-        exceptionBaseline: MEASURED_BASELINE,
-        records: [FILE_CARVE_OUT],
-      }),
-    ).toEqual([]);
+    const unmeasured = unmeasuredOf({
+      touched: MEASURED_NOTHING_TOUCHED,
+      exceptionBaseline: MEASURED_BASELINE,
+      records: [FILE_CARVE_OUT],
+    });
+
+    expect(unmeasured).toEqual([]);
   });
 
   it("lists no forfeiture-unmeasured when forfeiture is assessed elsewhere", () => {
-    expect(
-      unmeasuredOf({
-        touched: { measured: "elsewhere" },
-        exceptionBaseline: MEASURED_BASELINE,
-        records: [FILE_CARVE_OUT],
-      }),
-    ).toEqual([]);
+    const unmeasured = unmeasuredOf({
+      touched: { measured: "elsewhere" },
+      exceptionBaseline: MEASURED_BASELINE,
+      records: [FILE_CARVE_OUT],
+    });
+
+    expect(unmeasured).toEqual([]);
   });
 
   it("lists import-unmeasured when the exception baseline is unmeasured and an imported record exists", () => {
-    expect(
-      unmeasuredOf({
-        touched: MEASURED_NOTHING_TOUCHED,
-        exceptionBaseline: UNMEASURED_GIT_FAILED,
-        records: [IMPORTED_LOCATION],
-      }),
-    ).toEqual([
+    const unmeasured = unmeasuredOf({
+      touched: MEASURED_NOTHING_TOUCHED,
+      exceptionBaseline: UNMEASURED_GIT_FAILED,
+      records: [IMPORTED_LOCATION],
+    });
+
+    expect(unmeasured).toEqual([
       {
         kind: "import-unmeasured",
         base: { state: "git-failed", revision: "main", gitMessage: "fatal: not a tree object" },
@@ -318,33 +318,33 @@ describe("unmeasuredOf", () => {
   });
 
   it("lists legacy-chain-unmeasured when the exception baseline is unmeasured and a record holds a legacy chain", () => {
-    expect(
-      unmeasuredOf({
-        touched: MEASURED_NOTHING_TOUCHED,
-        exceptionBaseline: UNMEASURED_NOT_GIVEN,
-        records: [LEGACY_CHAIN_LOCATION],
-      }),
-    ).toEqual([{ kind: "legacy-chain-unmeasured", base: { state: "not-given" } }]);
+    const unmeasured = unmeasuredOf({
+      touched: MEASURED_NOTHING_TOUCHED,
+      exceptionBaseline: UNMEASURED_NOT_GIVEN,
+      records: [LEGACY_CHAIN_LOCATION],
+    });
+
+    expect(unmeasured).toEqual([{ kind: "legacy-chain-unmeasured", base: { state: "not-given" } }]);
   });
 
   it("lists no import or legacy-chain kind when the exception baseline is measured", () => {
-    expect(
-      unmeasuredOf({
-        touched: MEASURED_NOTHING_TOUCHED,
-        exceptionBaseline: MEASURED_BASELINE,
-        records: [IMPORTED_LOCATION, LEGACY_CHAIN_LOCATION],
-      }),
-    ).toEqual([]);
+    const unmeasured = unmeasuredOf({
+      touched: MEASURED_NOTHING_TOUCHED,
+      exceptionBaseline: MEASURED_BASELINE,
+      records: [IMPORTED_LOCATION, LEGACY_CHAIN_LOCATION],
+    });
+
+    expect(unmeasured).toEqual([]);
   });
 
   it("lists forfeiture, import and legacy-chain unmeasured together, in that order", () => {
-    expect(
-      unmeasuredOf({
-        touched: UNMEASURED_NOT_GIVEN,
-        exceptionBaseline: UNMEASURED_NOT_GIVEN,
-        records: [LEGACY_CHAIN_LOCATION, IMPORTED_LOCATION, FILE_CARVE_OUT],
-      }),
-    ).toEqual([
+    const unmeasured = unmeasuredOf({
+      touched: UNMEASURED_NOT_GIVEN,
+      exceptionBaseline: UNMEASURED_NOT_GIVEN,
+      records: [LEGACY_CHAIN_LOCATION, IMPORTED_LOCATION, FILE_CARVE_OUT],
+    });
+
+    expect(unmeasured).toEqual([
       { kind: "forfeiture-unmeasured", base: { state: "not-given" } },
       { kind: "import-unmeasured", base: { state: "not-given" } },
       { kind: "legacy-chain-unmeasured", base: { state: "not-given" } },
@@ -352,13 +352,13 @@ describe("unmeasuredOf", () => {
   });
 
   it("lists import and legacy-chain unmeasured when forfeiture is assessed elsewhere", () => {
-    expect(
-      unmeasuredOf({
-        touched: { measured: "elsewhere" },
-        exceptionBaseline: UNMEASURED_GIT_FAILED,
-        records: [IMPORTED_LOCATION, LEGACY_CHAIN_LOCATION, FILE_CARVE_OUT],
-      }),
-    ).toEqual([
+    const unmeasured = unmeasuredOf({
+      touched: { measured: "elsewhere" },
+      exceptionBaseline: UNMEASURED_GIT_FAILED,
+      records: [IMPORTED_LOCATION, LEGACY_CHAIN_LOCATION, FILE_CARVE_OUT],
+    });
+
+    expect(unmeasured).toEqual([
       {
         kind: "import-unmeasured",
         base: { state: "git-failed", revision: "main", gitMessage: "fatal: not a tree object" },
@@ -387,32 +387,34 @@ describe("touchedSetFor", () => {
 
 describe("partialAssessmentsOf", () => {
   it("reports the file carve-outs it did not check for decay when forfeiture is assessed elsewhere", () => {
-    expect(
-      partialAssessmentsOf({
-        assessment: { forfeiture: "elsewhere" },
-        records: [
-          FILE_CARVE_OUT,
-          AUTHORISED_LOCATION,
-          REASON_ONLY_CARVE_OUT,
-          CLAUSE_WIDE_CARVE_OUT,
-        ],
-      }),
-    ).toEqual([{ concern: "forfeiture", assessedBy: "elsewhere", fileCarveOuts: 2 }]);
+    const assessments = partialAssessmentsOf({
+      assessment: { forfeiture: "elsewhere" },
+      records: [FILE_CARVE_OUT, AUTHORISED_LOCATION, REASON_ONLY_CARVE_OUT, CLAUSE_WIDE_CARVE_OUT],
+    });
+
+    expect(assessments).toEqual([
+      { concern: "forfeiture", assessedBy: "elsewhere", fileCarveOuts: 2 },
+    ]);
   });
 
   it("reports forfeiture elsewhere with no file carve-outs when none exists", () => {
-    expect(
-      partialAssessmentsOf({
-        assessment: { forfeiture: "elsewhere" },
-        records: [AUTHORISED_LOCATION],
-      }),
-    ).toEqual([{ concern: "forfeiture", assessedBy: "elsewhere", fileCarveOuts: 0 }]);
+    const assessments = partialAssessmentsOf({
+      assessment: { forfeiture: "elsewhere" },
+      records: [AUTHORISED_LOCATION],
+    });
+
+    expect(assessments).toEqual([
+      { concern: "forfeiture", assessedBy: "elsewhere", fileCarveOuts: 0 },
+    ]);
   });
 
   it("reports no assessment when forfeiture is assessed in this run", () => {
-    expect(
-      partialAssessmentsOf({ assessment: { forfeiture: "this-run" }, records: [FILE_CARVE_OUT] }),
-    ).toEqual([]);
+    const assessments = partialAssessmentsOf({
+      assessment: { forfeiture: "this-run" },
+      records: [FILE_CARVE_OUT],
+    });
+
+    expect(assessments).toEqual([]);
   });
 });
 
@@ -432,12 +434,12 @@ const NOTHING_IMPORTED = entriesReaderFinding({ imported: "absent", sources: [] 
 
 describe("baselineNeedOf", () => {
   it("settles on unmeasured when no entry is imported or holds a legacy chain", () => {
-    expect(
-      baselineNeedOf({
-        exceptionEntryParser: NOTHING_IMPORTED,
-        entries: [CARVE_OUT_ENTRY, REASON_ONLY_LOCATION_ENTRY],
-      }),
-    ).toEqual({
+    const need = baselineNeedOf({
+      exceptionEntryParser: NOTHING_IMPORTED,
+      entries: [CARVE_OUT_ENTRY, REASON_ONLY_LOCATION_ENTRY],
+    });
+
+    expect(need).toEqual({
       kind: "settled",
       baseline: UNMEASURED_NOT_GIVEN,
     });
@@ -461,12 +463,12 @@ describe("baselineNeedOf", () => {
   });
 
   it("needs the records at the base and no source for a legacy chain", () => {
-    expect(
-      baselineNeedOf({
-        exceptionEntryParser: NOTHING_IMPORTED,
-        entries: [LEGACY_CHAIN_ENTRY],
-      }),
-    ).toEqual({ kind: "read-at-base", sources: [] });
+    const need = baselineNeedOf({
+      exceptionEntryParser: NOTHING_IMPORTED,
+      entries: [LEGACY_CHAIN_ENTRY],
+    });
+
+    expect(need).toEqual({ kind: "read-at-base", sources: [] });
   });
 });
 

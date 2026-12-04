@@ -63,6 +63,19 @@ describe("named runner messages", () => {
     });
   });
 
+  it("holds the specifics a finding reports", () => {
+    const finding = {
+      check: "claimed-type#unlisted-cast-site",
+      file: "src/rows.ts",
+      anchor: { line: 3, column: 2 },
+      snippet: "rows as ReadonlyArray<RowShape>",
+      specifics: { "target-type": "ReadonlyArray<RowShape>" },
+    };
+
+    const parsed = checkHitSchema.safeParse(finding);
+
+    expect(parsed).toEqual({ success: true, data: finding });
+  });
   it("refuses a legacy clause address on a named finding", () => {
     expect(
       checkHitSchema.safeParse({

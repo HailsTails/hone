@@ -88,7 +88,7 @@ const HELD: AuthorisedLocation = {
   reach: { reaches: "one-check", check: { name: "cast-expressions", symptom: CLAIMED_TYPE } },
   file: repoPathOf("src/adapters/webhook.ts"),
   holding: {
-    binding: { binds: "check-and-file" },
+    binding: {},
     held: "stated",
     owing: { matches: "the-catalogue", case: GIVES_A_VALUE_ITS_TYPE, owes: OWES },
     whyChain: WHY_CHAIN,
@@ -98,7 +98,7 @@ const HELD: AuthorisedLocation = {
 const REPOINTED: AuthorisedLocation = {
   ...HELD,
   holding: {
-    binding: { binds: "check-and-file" },
+    binding: {},
     held: "stated",
     owing: { matches: "the-catalogue", case: GIVES_A_VALUE_ITS_TYPE, owes: OWES },
     whyChain: { ...WHY_CHAIN, rootEvidence: "`git grep root` shows src/root.ts:12" },
@@ -207,7 +207,7 @@ describe("hone authorise --repoint over a held location", () => {
                 record: {
                   ...HELD,
                   holding: {
-                    binding: { binds: "check-and-file" },
+                    binding: {},
                     held: "stated",
                     owing: { matches: "the-catalogue", case: GIVES_A_VALUE_ITS_TYPE, owes: OWES },
                     whyChain: { ...WHY_CHAIN, owner: "capture 02b0c532" },

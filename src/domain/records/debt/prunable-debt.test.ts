@@ -158,7 +158,7 @@ const DATE_USED_DIRECTLY: Symptom = {
       situation: "correct use",
       kind: AUTHORISED_LOCATION_KIND,
       at: "on the clock adapter",
-      binding: "check-and-file",
+      binds: [],
     },
   ],
 };
@@ -181,7 +181,7 @@ const CLAIMED_TYPE: Symptom = {
     {
       situation: "a schema proves the type",
       kind: AUTHORISED_LOCATION_KIND,
-      binding: "check-and-file",
+      binds: [],
     },
   ],
 };
@@ -227,7 +227,7 @@ const AUTHORISED_LOCATION_PLACED: PlacedRecord = {
     reach: { reaches: "one-check", check: CAST_CHECK },
     file: ORDER_FILE,
     holding: {
-      binding: { binds: "check-and-file" },
+      binding: {},
       held: "stated",
       owing: {
         matches: "the-catalogue",
@@ -286,6 +286,10 @@ describe("the records prune-debt removes: those the version 2 report says to run
             {
               kind: "record",
               record: { placed: AUTHORISED_LOCATION_PLACED, reason: "credited-nothing" },
+            },
+            {
+              kind: "lacking-binding",
+              lacking: { placed: AUTHORISED_LOCATION_PLACED, lacking: ["target-type"] },
             },
             { kind: "record", record: { placed: DEPENDENCY_PLACED, reason: "credited-nothing" } },
           ],

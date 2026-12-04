@@ -15,6 +15,7 @@ import { createCheckPieceSource } from "../../../../hone-config-file/settings-so
 import { createDefaultDirectoryTreePort } from "../../../../node/file-system/directory-tree-port.ts";
 import { createDefaultDirectoryPort } from "../../../../node/file-system/file-system-port.ts";
 import { createDefaultFileTextPort } from "../../../../node/file-system/file-text-port.ts";
+import { createFreshDirectory } from "../../../../node/file-system/temporary-directory-port.ts";
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
 import { eslint9ToolchainModules } from "../toolchain/eslint-9/eslint-9-engine.ts";
 import { resolvedConfigSchema } from "../toolchain/eslint-config-schema.ts";
@@ -102,11 +103,6 @@ const bindPiece = (request: {
 const directory = createDefaultDirectoryPort({});
 
 const directoryTree = createDefaultDirectoryTreePort({});
-
-const createScratchPath = () =>
-  absolutePathSchema.parse(
-    path.join({ segments: [INSTALL_ROOT, "artefacts", `projection-pair-${crypto.randomUUID()}`] }),
-  );
 
 const writeConfigurations = (request: {
   readonly scratch: AbsolutePath;
@@ -217,9 +213,16 @@ describe.each(ESLINT_LINES)("the version 2 projection on %s", (line) => {
       ],
     },
   ])("$name", async ({ file, act, expected }) => {
-    const scratch = createScratchPath();
+    const artefacts = absolutePathSchema.parse(
+      path.join({ segments: [INSTALL_ROOT, "artefacts"] }),
+    );
+    assert(directory.create({ path: artefacts }).outcome === "ok", "the artefacts folder is made");
+    const created = createFreshDirectory({ parent: artefacts, prefix: "projection-pair-" });
+    assert(created.outcome === "ok", "the scratch folder is made");
+    const scratch = created.value;
     onTestFinished(() => {
-      expect(directoryTree.remove({ path: scratch })).toEqual({ outcome: "ok", value: undefined });
+      const removed = directoryTree.remove({ path: scratch });
+      expect(removed).toEqual({ outcome: "ok", value: undefined });
     });
     const reading = catalogue();
     assert(reading.outcome === "ok");
@@ -245,22 +248,24 @@ describe.each(ESLINT_LINES)("the version 2 projection on %s", (line) => {
       ],
     });
     assert(projected.outcome === "ok");
-    expect(
-      writeConfigurations({
-        scratch,
-        text: checksProjectionText({
-          kind: "mjs",
-          pluginImport: import.meta.resolve("../../../../../eslint-plugin.ts"),
-          checks: projected.value,
-          answered: VERSION_TWO_ANSWERED,
-        }),
+    const written = writeConfigurations({
+      scratch,
+      text: checksProjectionText({
+        kind: "mjs",
+        pluginImport: import.meta.resolve("../../../../../eslint-plugin.ts"),
+        namespacePluginImport: import.meta.resolve("../../../../../namespace-plugin.ts"),
+        checks: projected.value,
+        answered: VERSION_TWO_ANSWERED,
       }),
-    ).toEqual([
+    });
+
+    const reported = await act({ line, scratch, file });
+
+    expect(written).toEqual([
       { outcome: "ok", value: undefined },
       { outcome: "ok", value: undefined },
       { outcome: "ok", value: undefined },
     ]);
-
-    expect(await act({ line, scratch, file })).toMatchObject(expected);
+    expect(reported).toMatchObject(expected);
   });
 });

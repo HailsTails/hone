@@ -1,7 +1,9 @@
 import { qualifiedCheckAddressOf } from "../../../domain/language-layer/check-address.ts";
+import { SPECIFICS, type Specific } from "../../../domain/language-layer/specifics.ts";
 import type { SymptomAddress } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type {
   AuthorisedBinding,
+  BoundValues,
   CarriedListing,
   CatalogueNote,
   HoneRecord,
@@ -41,14 +43,27 @@ export const outsidePartyText = (request: { readonly party: OutsideParty }): str
   }
 };
 
-const bindingText = (request: { readonly binding: AuthorisedBinding }): string => {
-  switch (request.binding.binds) {
-    case "check-and-file":
-      return "";
-    case "check-file-and-outside-party":
-      return ` for ${outsidePartyText({ party: request.binding.outsideParty })}`;
-  }
+type BoundTexts = {
+  readonly [Bound in Specific]: (request: {
+    readonly bound: BoundValues<OutsideParty>[Bound];
+  }) => string;
 };
+
+const BOUND_TEXTS: BoundTexts = {
+  "outside-party": ({ bound }) => outsidePartyText({ party: bound }),
+  "target-type": ({ bound }) => `target type ${bound}`,
+};
+
+const mapSpecificToBoundText = <Bound extends Specific>(request: {
+  readonly specific: Bound;
+  readonly binding: AuthorisedBinding;
+}): readonly string[] => {
+  const bound = request.binding[request.specific];
+  return bound === undefined ? [] : [` for ${BOUND_TEXTS[request.specific]({ bound })}`];
+};
+
+const bindingText = (request: { readonly binding: AuthorisedBinding }): string =>
+  SPECIFICS.flatMap((specific) => mapSpecificToBoundText({ ...request, specific })).join("");
 
 const catalogueNoteWords = (request: { readonly note: CatalogueNote }): string => {
   switch (request.note.kind) {
@@ -175,9 +190,11 @@ const refusalDetail = (request: { readonly refusal: RecordRefusal }): string => 
       return ` ${refusal.dependency}`;
     case "no-check-named":
     case "no-authorised-correct-use":
-    case "outside-party-missing":
-    case "outside-party-not-bound":
       return ` ${refusal.symptom}`;
+    case "specific-not-bound":
+      return ` ${refusal.specific}: ${refusal.symptom} does not bind it`;
+    case "specific-not-reported":
+      return ` ${refusal.specific}: ${refusal.check} does not report it`;
     case "scheme-party-stated":
       return ` ${refusal.outsideParty}, a whole scheme, which only an upgraded record holds`;
     case "misplaced":

@@ -1,6 +1,8 @@
+import { SPECIFICS, type Specific } from "../../language-layer/specifics.ts";
 import { sameOwnedName } from "../../rule-set/rule-set-identity.ts";
 import type {
   AuthorisedBinding,
+  BoundValues,
   AuthorisedLocation,
   Debt,
   HoneRecord,
@@ -29,20 +31,38 @@ const sameOutsideParty = (request: {
   }
 };
 
-const sameBinding = (request: {
+type SpecificSameness = {
+  readonly [Bound in Specific]: (request: {
+    readonly left: BoundValues<OutsideParty>[Bound];
+    readonly right: BoundValues<OutsideParty>[Bound];
+  }) => Sameness;
+};
+
+const SPECIFIC_SAMENESS: SpecificSameness = {
+  "outside-party": sameOutsideParty,
+  "target-type": ({ left, right }) => (left === right ? "same" : "different"),
+};
+
+const mapSpecificToSameness = <Bound extends Specific>(request: {
+  readonly specific: Bound;
   readonly left: AuthorisedBinding;
   readonly right: AuthorisedBinding;
 }): Sameness => {
-  const { left, right } = request;
-  switch (left.binds) {
-    case "check-and-file":
-      return right.binds === "check-and-file" ? "same" : "different";
-    case "check-file-and-outside-party":
-      return right.binds === "check-file-and-outside-party"
-        ? sameOutsideParty({ left: left.outsideParty, right: right.outsideParty })
-        : "different";
+  const left = request.left[request.specific];
+  const right = request.right[request.specific];
+  if (left === undefined || right === undefined) {
+    return left === right ? "same" : "different";
   }
+  return SPECIFIC_SAMENESS[request.specific]({ left, right });
 };
+
+const sameBinding = (request: {
+  readonly left: AuthorisedBinding;
+  readonly right: AuthorisedBinding;
+}): Sameness =>
+  SPECIFICS.every((specific) => mapSpecificToSameness({ ...request, specific }) === "same")
+    ? "same"
+    : "different";
 
 const sameReach = (request: {
   readonly left: RecordReach;

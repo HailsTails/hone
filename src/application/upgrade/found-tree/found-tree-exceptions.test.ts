@@ -47,7 +47,9 @@ describe("foundTreeExceptionsOf, the version 1 entries at the tree the upgrade f
       detail: "EACCES",
     };
     const repository = repositoryReading({ read: { outcome: "failed", error: failure } });
-    expect(foundTreeExceptionsOf({ repository, loadFailureDetail }).readAt()).toEqual({
+    const exceptions = foundTreeExceptionsOf({ repository, loadFailureDetail }).readAt();
+
+    expect(exceptions).toEqual({
       outcome: "failed",
       error: {
         kind: "git-failed",
@@ -59,7 +61,9 @@ describe("foundTreeExceptionsOf, the version 1 entries at the tree the upgrade f
 
   it("reads the working tree's own entries as they are", () => {
     const repository = repositoryReading({ read: { outcome: "ok", value: [PLACED] } });
-    expect(foundTreeExceptionsOf({ repository, loadFailureDetail }).read()).toEqual({
+    const exceptions = foundTreeExceptionsOf({ repository, loadFailureDetail }).read();
+
+    expect(exceptions).toEqual({
       outcome: "ok",
       value: [PLACED],
     });

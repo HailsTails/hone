@@ -33,58 +33,8 @@
     },
     {
       "answers": "branch-in-a-test#test-body",
-      "file": "delivery/packaging/packing/package-commands.test.ts",
-      "findings": 6
-    },
-    {
-      "answers": "branch-in-a-test#test-body",
-      "file": "delivery/packaging/type-declarations/public-type-declarations.test.ts",
-      "findings": 46
-    },
-    {
-      "answers": "branch-in-a-test#test-body",
       "file": "src/infrastructure/engines/eslint/runner/config-roots/config-lookup.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "branch-in-a-test#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-9-compatibility.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "branch-in-a-test#test-body",
-      "file": "delivery/shipped-content/eslint-conformance.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "branch-in-a-test#test-body",
-      "file": "src/infrastructure/engines/walker/boolean-in-a-signature/boolean-annotation/boolean-signatures.test.ts",
-      "findings": 18
-    },
-    {
-      "answers": "branch-in-a-test#test-body",
-      "file": "src/infrastructure/engines/walker/claimed-type/cast-to-any/any-cast.test.ts",
-      "findings": 9
-    },
-    {
-      "answers": "branch-in-a-test#test-body",
-      "file": "src/infrastructure/engines/walker/claimed-type/unlisted-cast-site/cast-expressions.test.ts",
-      "findings": 15
-    },
-    {
-      "answers": "branch-in-a-test#test-body",
-      "file": "src/infrastructure/engines/walker/double-with-a-body/stub-implementation/dependency-isolation.test.ts",
-      "findings": 15
-    },
-    {
-      "answers": "branch-in-a-test#test-body",
-      "file": "src/infrastructure/engines/walker/module-or-global-patched/module-mock-call/module-mocking.test.ts",
-      "findings": 17
-    },
-    {
-      "answers": "branch-in-a-test#test-body",
-      "file": "src/infrastructure/engines/walker/runner/pieces/cast-shape.test.ts",
-      "findings": 3
     },
     {
       "answers": "branch-in-a-test#test-body",
@@ -93,33 +43,8 @@
     },
     {
       "answers": "branch-in-a-test#test-body",
-      "file": "src/infrastructure/engines/walker/runner/toolchain/typescript-floor-syntax.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "branch-in-a-test#test-body",
       "file": "src/infrastructure/engines/walker/runner/walker-conformance.test.ts",
       "findings": 3
-    },
-    {
-      "answers": "branch-in-a-test#test-body",
-      "file": "src/infrastructure/engines/walker/shorthand-name/identifier-names/identifier-names.test.ts",
-      "findings": 50
-    },
-    {
-      "answers": "branch-in-a-test#test-body",
-      "file": "src/infrastructure/engines/walker/throw-or-catch-in-a-test/throw-statement/throws-in-tests.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "branch-in-a-test#test-body",
-      "file": "src/infrastructure/engines/walker/untracked-escape/directive-pointers/comments-directives.test.ts",
-      "findings": 7
-    },
-    {
-      "answers": "branch-in-a-test#test-body",
-      "file": "src/infrastructure/engines/walker/write-into-a-parameter/parameter-mutation/parameter-mutation.test.ts",
-      "findings": 89
     },
     {
       "answers": "branch-in-a-test#test-body",
@@ -129,11 +54,6 @@
     {
       "answers": "branch-in-a-test#test-body",
       "file": "src/infrastructure/engines/walker/failure-shaped-as-success/empty-catch/empty-catch.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "branch-in-a-test#test-body",
-      "file": "src/infrastructure/engines/walker/no-lock-file/committed-lock-file/committed-lock-file.test.ts",
       "findings": 1
     },
     {
@@ -155,11 +75,6 @@
       "answers": "branch-in-a-test#test-body",
       "file": "src/infrastructure/engines/walker/runner/pieces/syntax-parentheses.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "branch-in-a-test#test-body",
-      "file": "src/infrastructure/engines/walker/runner/pieces/throw-statement-check.test.ts",
-      "findings": 2
     },
     {
       "answers": "branch-in-a-test#test-body",

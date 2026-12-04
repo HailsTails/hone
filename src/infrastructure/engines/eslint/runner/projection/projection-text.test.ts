@@ -61,6 +61,8 @@ const noTmpFiles = {
   discipline: disciplineIdOf("PD-1"),
   clause: clauseIdOf("no-tmp-files"),
 };
+const NAMESPACE_PLUGIN_IMPORT = "@hailstails/hone/namespace-plugin";
+
 const eslint = "eslint" as const;
 const audit = "walker" as const;
 
@@ -276,58 +278,65 @@ const carveOutInB: ExceptionRecord = { ...carveOutInA, file: repoPathOf("src/b.t
 
 describe("projectionText", () => {
   it("generates the whole projection: piece blocks, then one block per set of clauses its files are excepted from, by that set's text, then clause-wide blocks by clause text", () => {
-    expect(
-      projectionText({
-        selectedPieces: [cd14Piece, probePiece],
-        records: [
-          authorisedInB,
-          clauseWideNoTmp,
-          carveOutInA,
-          authorisedRoute,
-          clauseWideClassSyntax,
-        ],
-      }),
-    ).toBe(fullProjection);
+    const text = projectionText({
+      namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
+      selectedPieces: [cd14Piece, probePiece],
+      records: [
+        authorisedInB,
+        clauseWideNoTmp,
+        carveOutInA,
+        authorisedRoute,
+        clauseWideClassSyntax,
+      ],
+    });
+
+    expect(text).toBe(fullProjection);
   });
 
   it("generates the same text whatever order the pieces and records arrive in", () => {
-    expect(
-      projectionText({
-        selectedPieces: [probePiece, cd14Piece],
-        records: [
-          clauseWideClassSyntax,
-          authorisedRoute,
-          carveOutInA,
-          clauseWideNoTmp,
-          authorisedInB,
-        ],
-      }),
-    ).toBe(fullProjection);
+    const text = projectionText({
+      namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
+      selectedPieces: [probePiece, cd14Piece],
+      records: [
+        clauseWideClassSyntax,
+        authorisedRoute,
+        carveOutInA,
+        clauseWideNoTmp,
+        authorisedInB,
+      ],
+    });
+
+    expect(text).toBe(fullProjection);
   });
 
   it("holds only the enabling block when there are no records", () => {
-    expect(projectionText({ selectedPieces: [cd14Piece], records: [] })).toBe(
-      enablingOnlyProjection,
-    );
+    const text = projectionText({
+      namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
+      selectedPieces: [cd14Piece],
+      records: [],
+    });
+
+    expect(text).toBe(enablingOnlyProjection);
   });
 
   it("enables a rule with options as an error entry followed by those options", () => {
-    expect(
-      projectionText({
-        selectedPieces: [
-          {
-            ...cd14Piece,
-            clauses: [
-              { address: classSyntax, ruleId: "hone/no-class-authoring", options: [{ max: 2 }] },
-            ],
-          },
-        ],
-        records: [],
-      }),
-    ).toBe(enablingWithOptionsProjection);
+    const text = projectionText({
+      namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
+      selectedPieces: [
+        {
+          ...cd14Piece,
+          clauses: [
+            { address: classSyntax, ruleId: "hone/no-class-authoring", options: [{ max: 2 }] },
+          ],
+        },
+      ],
+      records: [],
+    });
+
+    expect(text).toBe(enablingWithOptionsProjection);
   });
 
-  it("gives a namespace drawn from two modules one plugin holding the rules of both", () => {
+  it("gives a namespace drawn from two modules the namespace plugin created from the rules of both", () => {
     const piece: ProjectedPiece = {
       ...cd14Piece,
       pluginImports: ["./tools/class.ts", "./tools/loops.ts"],
@@ -337,16 +346,21 @@ describe("projectionText", () => {
       ],
     };
 
-    const projection = projectionText({ selectedPieces: [piece], records: [] });
+    const projection = projectionText({
+      namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
+      selectedPieces: [piece],
+      records: [],
+    });
 
-    expect(projection).toBe(`import piece0_0 from "./tools/class.ts";
+    expect(projection).toBe(`import piece0_create from "@hailstails/hone/namespace-plugin";
+import piece0_0 from "./tools/class.ts";
 import piece0_1 from "./tools/loops.ts";
 
 export default [
   {
     name: "hone-core/piece/hone",
     files: ["**/*.{ts,tsx,mts,cts}"],
-    plugins: { "hone": { rules: { "no-class-authoring": piece0_0.rules["no-class-authoring"], "no-for-of": piece0_1.rules["no-for-of"] } } },
+    plugins: { "hone": piece0_create({ namespace: "hone", rules: { "no-class-authoring": piece0_0.rules["no-class-authoring"], "no-for-of": piece0_1.rules["no-for-of"] } }) },
     rules: { "hone/no-class-authoring": "error" },
   },
 ];
@@ -354,24 +368,33 @@ export default [
   });
 
   it("emits a file carve-out block whether or not the carve-out is forfeited, since the projection takes no touched set", () => {
-    expect(projectionText({ selectedPieces: [cd14Piece], records: [carveOutInA] })).toBe(
-      carveOutOnlyProjection,
-    );
+    const text = projectionText({
+      namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
+      selectedPieces: [cd14Piece],
+      records: [carveOutInA],
+    });
+
+    expect(text).toBe(carveOutOnlyProjection);
   });
 
   it("emits the off block of a record whichever mechanism it carries", () => {
-    expect(
-      projectionText({ selectedPieces: [cd14Piece], records: [authorisedInBUnderAudit] }),
-    ).toBe(authorisedInBOnlyProjection);
+    const text = projectionText({
+      namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
+      selectedPieces: [cd14Piece],
+      records: [authorisedInBUnderAudit],
+    });
+
+    expect(text).toBe(authorisedInBOnlyProjection);
   });
 
   it("orders the files of a block by code unit, so src/B.ts precedes src/a.ts", () => {
-    expect(
-      projectionText({
-        selectedPieces: [cd14Piece],
-        records: [carveOutInA, { ...authorisedInB, file: repoPathOf("src/B.ts") }],
-      }),
-    )
+    const text = projectionText({
+      namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
+      selectedPieces: [cd14Piece],
+      records: [carveOutInA, { ...authorisedInB, file: repoPathOf("src/B.ts") }],
+    });
+
+    expect(text)
       .toBe(`import piece0 from "./node_modules/@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts";
 
 export default [
@@ -394,26 +417,32 @@ export default [
   });
 
   it("gives a file excepted from several clauses one block turning all their rules off, apart from files excepted from fewer", () => {
-    expect(
-      projectionText({
-        selectedPieces: [cd14Piece, probePiece],
-        records: [carveOutInA, authorisedInB, tmpFilesInA],
-      }),
-    ).toBe(sharedFileProjection);
+    const text = projectionText({
+      namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
+      selectedPieces: [cd14Piece, probePiece],
+      records: [carveOutInA, authorisedInB, tmpFilesInA],
+    });
+
+    expect(text).toBe(sharedFileProjection);
   });
 
   it("groups the same files whatever order their records arrive in", () => {
-    expect(
-      projectionText({
-        selectedPieces: [probePiece, cd14Piece],
-        records: [tmpFilesInA, authorisedInB, carveOutInA],
-      }),
-    ).toBe(sharedFileProjection);
+    const text = projectionText({
+      namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
+      selectedPieces: [probePiece, cd14Piece],
+      records: [tmpFilesInA, authorisedInB, carveOutInA],
+    });
+
+    expect(text).toBe(sharedFileProjection);
   });
 
   it("lists a file once when both an authorised location and a carve-out except it from the same clause", () => {
-    expect(
-      projectionText({ selectedPieces: [cd14Piece], records: [authorisedInB, carveOutInB] }),
-    ).toBe(authorisedInBOnlyProjection);
+    const text = projectionText({
+      namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
+      selectedPieces: [cd14Piece],
+      records: [authorisedInB, carveOutInB],
+    });
+
+    expect(text).toBe(authorisedInBOnlyProjection);
   });
 });

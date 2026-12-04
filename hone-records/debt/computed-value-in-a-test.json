@@ -23,23 +23,8 @@
     },
     {
       "answers": "computed-value-in-a-test#test-body",
-      "file": "delivery/packaging/packing/package-commands.test.ts",
-      "findings": 18
-    },
-    {
-      "answers": "computed-value-in-a-test#test-body",
-      "file": "delivery/packaging/type-declarations/public-type-declarations.test.ts",
-      "findings": 26
-    },
-    {
-      "answers": "computed-value-in-a-test#test-body",
       "file": "src/infrastructure/engines/eslint/runner/config-roots/config-lookup.test.ts",
       "findings": 3
-    },
-    {
-      "answers": "computed-value-in-a-test#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-9-compatibility.test.ts",
-      "findings": 8
     },
     {
       "answers": "computed-value-in-a-test#test-body",
@@ -48,23 +33,8 @@
     },
     {
       "answers": "computed-value-in-a-test#test-body",
-      "file": "delivery/shipped-content/eslint-conformance.test.ts",
-      "findings": 7
-    },
-    {
-      "answers": "computed-value-in-a-test#test-body",
-      "file": "src/infrastructure/engines/walker/runner/toolchain/typescript-floor-syntax.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "computed-value-in-a-test#test-body",
       "file": "src/infrastructure/engines/walker/runner/walker-conformance.test.ts",
       "findings": 8
-    },
-    {
-      "answers": "computed-value-in-a-test#test-body",
-      "file": "src/application/upgrade/patching/version-one-plugin-specifiers.test.ts",
-      "findings": 3
     },
     {
       "answers": "computed-value-in-a-test#test-body",
@@ -75,6 +45,111 @@
       "answers": "computed-value-in-a-test#test-body",
       "file": "src/infrastructure/engines/walker/runner/pieces/node-built-in-import.test.ts",
       "findings": 1
+    },
+    {
+      "answers": "computed-value-in-a-test#test-body",
+      "file": "delivery/packaging/type-declarations/typescript-declaration-port.test.ts",
+      "findings": 4
+    },
+    {
+      "answers": "computed-value-in-a-test#test-body",
+      "file": "delivery/pull-request-title/pull-request-title.test.ts",
+      "findings": 2
+    },
+    {
+      "answers": "computed-value-in-a-test#test-body",
+      "file": "delivery/release/changelog.test.ts",
+      "findings": 13
+    },
+    {
+      "answers": "computed-value-in-a-test#test-body",
+      "file": "delivery/release/release-state.test.ts",
+      "findings": 3
+    },
+    {
+      "answers": "computed-value-in-a-test#test-body",
+      "file": "delivery/release/release-tag.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "computed-value-in-a-test#test-body",
+      "file": "delivery/release/release-version.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "computed-value-in-a-test#test-body",
+      "file": "src/infrastructure/content-files/import-boundaries/piece-import-rules.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "computed-value-in-a-test#test-body",
+      "file": "src/infrastructure/content-files/rule-sets/probe-rule-set/probe-piece-imports.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "computed-value-in-a-test#test-body",
+      "file": "src/infrastructure/disciplines-file/clause-settings.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "computed-value-in-a-test#test-body",
+      "file": "src/infrastructure/engines/eslint/runner/hone-plugin/check-rule-id.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "computed-value-in-a-test#test-body",
+      "file": "src/infrastructure/engines/eslint/runner/lint-findings/lint-hits.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "computed-value-in-a-test#test-body",
+      "file": "src/infrastructure/engines/eslint/runner/projection/core-install.test.ts",
+      "findings": 3
+    },
+    {
+      "answers": "computed-value-in-a-test#test-body",
+      "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-major-boundary.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "computed-value-in-a-test#test-body",
+      "file": "src/infrastructure/engines/protocol/runner-module/runner-result-schema.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "computed-value-in-a-test#test-body",
+      "file": "src/infrastructure/engines/protocol/runner-module/snippet.test.ts",
+      "findings": 4
+    },
+    {
+      "answers": "computed-value-in-a-test#test-body",
+      "file": "src/infrastructure/printed-report/findings/finding-lines.test.ts",
+      "findings": 4
+    },
+    {
+      "answers": "computed-value-in-a-test#test-body",
+      "file": "src/infrastructure/printed-report/load-failures/runner-failure-fields.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "computed-value-in-a-test#test-body",
+      "file": "src/infrastructure/printed-report/records/debt-lines.test.ts",
+      "findings": 3
+    },
+    {
+      "answers": "computed-value-in-a-test#test-body",
+      "file": "src/infrastructure/printed-report/run-report-text.test.ts",
+      "findings": 5
+    },
+    {
+      "answers": "computed-value-in-a-test#test-body",
+      "file": "src/infrastructure/printed-report/run-state-lines.test.ts",
+      "findings": 2
+    },
+    {
+      "answers": "computed-value-in-a-test#test-body",
+      "file": "src/infrastructure/printed-report/symptoms/symptom-lines.test.ts",
+      "findings": 2
     }
   ]
 }

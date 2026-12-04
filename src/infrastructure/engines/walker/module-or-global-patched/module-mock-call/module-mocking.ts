@@ -1,5 +1,6 @@
 import { editionOf } from "../../../../../domain/rule-set/edition-of.ts";
 import { editionReaches } from "../../../../../domain/rule-set/edition-reach.ts";
+import { mapNodeToModuleMock } from "../../runner/pieces/module-mock-call.ts";
 import { testFileEligibility } from "../../runner/pieces/source-scope.ts";
 import { sourceSnippetAt } from "../../runner/pieces/source-snippet.ts";
 import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
@@ -72,17 +73,6 @@ const globalPatchOf = (request: SyntaxRequest): SyntaxNode | undefined => {
   return environmentOf({ syntaxApi, node: target.expression }) === undefined ? undefined : node;
 };
 
-const moduleMockOf = ({ syntaxApi, node }: SyntaxRequest): SyntaxNode | undefined => {
-  if (!syntaxApi.isCallExpression(node)) return undefined;
-  const callee = node.expression;
-  return syntaxApi.isPropertyAccessExpression(callee) &&
-    callee.name.text === "mock" &&
-    syntaxApi.isIdentifier(callee.expression) &&
-    callee.expression.text === "vi"
-    ? node
-    : undefined;
-};
-
 export const check: WalkerPiece = {
   prepare: ({ bindings, repository, syntaxApi }) => ({
     outcome: "ok",
@@ -107,7 +97,7 @@ export const check: WalkerPiece = {
               return {
                 enter: ({ node }) => {
                   const findingBindings =
-                    moduleMockOf({ syntaxApi, node }) !== undefined
+                    mapNodeToModuleMock({ syntaxApi, node }) !== undefined
                       ? bindings
                       : globalPatchBindings.length > 0 &&
                           globalPatchOf({ syntaxApi, node }) !== undefined

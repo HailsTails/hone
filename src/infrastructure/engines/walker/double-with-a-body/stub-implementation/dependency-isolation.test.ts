@@ -1,4 +1,4 @@
-import { assert, describe, expect, it, type Mock, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { Anchor } from "../../../../../domain/finding/anchor.ts";
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
@@ -7,8 +7,6 @@ import { editionOf } from "../../../../../domain/rule-set/edition-of.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
-import type { PreparedWalkerCheck, SourceObservers } from "../../runner/pieces/walker-piece.ts";
-import type { SyntaxTree } from "../../runner/toolchain/typescript-parse.ts";
 import {
   defaultTypeScriptPeers,
   loadParsePort,
@@ -16,22 +14,15 @@ import {
 import { check } from "./dependency-isolation.ts";
 
 const EMPTY_DISK = textsDisk({ root: "/repo", texts: {} });
-const loadedParsePort = await loadParsePort({
+const parsed = await loadParsePort({
   peers: defaultTypeScriptPeers({
     installRoot: `${import.meta.dirname}/../../../../../..`,
     installForm: "source",
   }),
 });
-assert(loadedParsePort.outcome === "ok", "the typescript line loads from the development install");
-assert(
-  /^6\./.test(loadedParsePort.value.syntaxApi.version),
-  `the typescript line runs TypeScript ${loadedParsePort.value.syntaxApi.version}`,
-);
-const defaultParsePort = loadedParsePort.value;
 
 const FILE = repoPathOf("src/isolation.test.ts");
 const ADDRESS: CheckAddressText = "double-with-a-body#stub-implementation";
-const SYNTAX_API = defaultParsePort.syntaxApi;
 const CLAUSE: CheckBinding = {
   address: ADDRESS,
   ruleSet: "hone",
@@ -43,49 +34,15 @@ const CLAUSE: CheckBinding = {
   settings: { module: "dependency-isolation.ts" },
 };
 
-const sourceObservations = (request: {
-  readonly source: string;
-}): {
-  readonly tree: SyntaxTree;
-  readonly observers: SourceObservers;
-  readonly anchorAt: Mock<(request: { readonly position: number }) => Anchor>;
-  readonly finish: PreparedWalkerCheck["finish"];
-} => {
-  const prepared = check.prepare({
-    bindings: [CLAUSE],
-    repository: {
-      files: [FILE],
-      exists: vi.fn().mockReturnValue("present"),
-      disk: EMPTY_DISK,
-      testFiles: { suffixes: ["test", "spec"], folders: [] },
-    },
-    syntaxApi: SYNTAX_API,
-  });
-  assert(prepared.outcome === "ok");
-  const selected = prepared.value.prepareFile({
-    file: FILE,
-    readText: vi.fn().mockReturnValue({ outcome: "ok", value: request.source }),
-  });
-  assert(selected.outcome === "ok");
-  assert(selected.value.kind === "syntax");
-  const tree = SYNTAX_API.createSourceFile(
-    FILE,
-    request.source,
-    SYNTAX_API.ScriptTarget.Latest,
-    true,
-  );
-  const anchorAt = vi
-    .fn<(request: { readonly position: number }) => Anchor>()
-    .mockReturnValue({ line: 5, column: 2 });
-  return {
-    tree,
-    observers: selected.value.begin({ sourceFile: tree, anchorAt }),
-    anchorAt,
-    finish: prepared.value.finish,
-  };
-};
-
 describe("CD-25 existing dependency-isolation observations", () => {
+  it("runs TypeScript 6 from the development install", () => {
+    assert(parsed.outcome === "ok");
+
+    const { version } = parsed.value.syntaxApi;
+
+    expect(version).toMatch(/^6\./);
+  });
+
   it.each([
     {
       name: "all-depth excluded directory",
@@ -102,15 +59,20 @@ describe("CD-25 existing dependency-isolation observations", () => {
     { name: "declaration-like test name", fileName: "src/example.d.test.ts", kind: "syntax" },
   ])("preserves test-family eligibility without a read for $name", ({ fileName, kind }) => {
     const file = repoPathSchema.parse(fileName);
+    assert(parsed.outcome === "ok");
     const prepared = check.prepare({
       bindings: [CLAUSE],
       repository: {
         files: [file],
         exists: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: { suffixes: ["test", "spec"], folders: [] },
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
-      syntaxApi: SYNTAX_API,
+      syntaxApi: parsed.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
     const readText = vi.fn().mockReturnValue({
@@ -118,29 +80,53 @@ describe("CD-25 existing dependency-isolation observations", () => {
       error: { kind: "file-unreadable", file, detail: "unexpected read" },
     });
 
-    expect(prepared.value.prepareFile({ file, readText })).toMatchObject({
-      outcome: "ok",
-      value: { kind },
-    });
+    const selected = prepared.value.prepareFile({ file, readText });
+
+    expect(selected).toMatchObject({ outcome: "ok", value: { kind } });
     expect(readText).not.toHaveBeenCalled();
   });
 
   it("attributes every implementation observation only to CD25 in order with eighty-character snippets", () => {
-    const observed = sourceObservations({
-      source:
-        "vi.fn(() => 1);\ncustom.mockImplementation(() => 2);\nconst marker = 'abcdefghijklmnopqrstuvwxyz';\n",
+    const source =
+      "vi.fn(() => 1);\ncustom.mockImplementation(() => 2);\nconst marker = 'abcdefghijklmnopqrstuvwxyz';\n";
+    assert(parsed.outcome === "ok");
+    const { syntaxApi } = parsed.value;
+    const prepared = check.prepare({
+      bindings: [CLAUSE],
+      repository: {
+        files: [FILE],
+        exists: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
+      },
+      syntaxApi,
     });
-    const statements = observed.tree.getChildAt(0, observed.tree);
-    const implementationCall = statements.getChildAt(0, observed.tree).getChildAt(0, observed.tree);
-    const replacementCall = statements.getChildAt(1, observed.tree).getChildAt(0, observed.tree);
-    observed.anchorAt
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.prepareFile({
+      file: FILE,
+      readText: vi.fn().mockReturnValue({ outcome: "ok", value: source }),
+    });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "syntax");
+    const tree = syntaxApi.createSourceFile(FILE, source, syntaxApi.ScriptTarget.Latest, true);
+    const anchorAt = vi
+      .fn<(request: { readonly position: number }) => Anchor>()
       .mockReturnValueOnce({ line: 1, column: 0 })
       .mockReturnValueOnce({ line: 2, column: 0 });
+    const observers = selected.value.begin({ sourceFile: tree, anchorAt });
+    assert.isDefined(observers.enter);
+    const statements = tree.getChildAt(0, tree);
 
-    observed.observers.enter?.({ node: implementationCall });
-    observed.observers.enter?.({ node: replacementCall });
+    observers.enter({ node: statements.getChildAt(0, tree).getChildAt(0, tree) });
+    observers.enter({ node: statements.getChildAt(1, tree).getChildAt(0, tree) });
 
-    expect(observed.observers.finish()).toEqual([
+    const finishedObservations = observers.finish();
+
+    expect(finishedObservations).toEqual([
       {
         check: ADDRESS,
         anchor: { line: 1, column: 0 },
@@ -154,22 +140,52 @@ describe("CD-25 existing dependency-isolation observations", () => {
           "custom.mockImplementation(() => 2); const marker = 'abcdefghijklmnopqrstuvwxyz';…",
       },
     ]);
-    expect(observed.anchorAt.mock.calls).toEqual([[{ position: 0 }], [{ position: 16 }]]);
-    expect(observed.finish()).toEqual({ outcome: "ok", value: [] });
+    expect(anchorAt.mock.calls).toEqual([[{ position: 0 }], [{ position: 16 }]]);
+
+    const finished = prepared.value.finish();
+
+    expect(finished).toEqual({ outcome: "ok", value: [] });
   });
 
   it("preserves non-function arguments and any receiver's zero-argument replacement quirk", () => {
-    const observed = sourceObservations({ source: "vi.fn(7);\nforeign.mockImplementation();\n" });
-    const statements = observed.tree.getChildAt(0, observed.tree);
-
-    observed.observers.enter?.({
-      node: statements.getChildAt(0, observed.tree).getChildAt(0, observed.tree),
+    const source = "vi.fn(7);\nforeign.mockImplementation();\n";
+    assert(parsed.outcome === "ok");
+    const { syntaxApi } = parsed.value;
+    const prepared = check.prepare({
+      bindings: [CLAUSE],
+      repository: {
+        files: [FILE],
+        exists: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
+      },
+      syntaxApi,
     });
-    observed.observers.enter?.({
-      node: statements.getChildAt(1, observed.tree).getChildAt(0, observed.tree),
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.prepareFile({
+      file: FILE,
+      readText: vi.fn().mockReturnValue({ outcome: "ok", value: source }),
     });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "syntax");
+    const tree = syntaxApi.createSourceFile(FILE, source, syntaxApi.ScriptTarget.Latest, true);
+    const anchorAt = vi
+      .fn<(request: { readonly position: number }) => Anchor>()
+      .mockReturnValue({ line: 5, column: 2 });
+    const observers = selected.value.begin({ sourceFile: tree, anchorAt });
+    assert.isDefined(observers.enter);
+    const statements = tree.getChildAt(0, tree);
 
-    expect(observed.observers.finish()).toEqual([
+    observers.enter({ node: statements.getChildAt(0, tree).getChildAt(0, tree) });
+    observers.enter({ node: statements.getChildAt(1, tree).getChildAt(0, tree) });
+
+    const finishedObservations = observers.finish();
+
+    expect(finishedObservations).toEqual([
       {
         check: ADDRESS,
         anchor: { line: 5, column: 2 },
@@ -177,50 +193,59 @@ describe("CD-25 existing dependency-isolation observations", () => {
       },
       { check: ADDRESS, anchor: { line: 5, column: 2 }, snippet: "foreign.mockImplementation(); " },
     ]);
-    expect(observed.anchorAt.mock.calls).toEqual([[{ position: 0 }], [{ position: 10 }]]);
+    expect(anchorAt.mock.calls).toEqual([[{ position: 0 }], [{ position: 10 }]]);
   });
 
   it("allows fixed-return fakes and preserves syntax gaps without reporting other disciplines", () => {
-    const observed = sourceObservations({
-      source:
-        "vi.fn();\nvi.fn().mockReturnValue(1);\nvi.fn().mockResolvedValue(1);\nvi.fn().mockReturnValueOnce(1);\nmock.mockImplementationOnce(() => 1);\nvitest.fn(() => 1);\nvi['fn'](() => 1);\nvi.mock('module');\nrows.filter(predicate);\nthrow failure;\nvi.fn;\n",
+    const source =
+      "vi.fn();\nvi.fn().mockReturnValue(1);\nvi.fn().mockResolvedValue(1);\nvi.fn().mockReturnValueOnce(1);\nmock.mockImplementationOnce(() => 1);\nvitest.fn(() => 1);\nvi['fn'](() => 1);\nvi.mock('module');\nrows.filter(predicate);\nthrow failure;\nvi.fn;\n";
+    assert(parsed.outcome === "ok");
+    const { syntaxApi } = parsed.value;
+    const prepared = check.prepare({
+      bindings: [CLAUSE],
+      repository: {
+        files: [FILE],
+        exists: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
+      },
+      syntaxApi,
     });
-    const statements = observed.tree.getChildAt(0, observed.tree);
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.prepareFile({
+      file: FILE,
+      readText: vi.fn().mockReturnValue({ outcome: "ok", value: source }),
+    });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "syntax");
+    const tree = syntaxApi.createSourceFile(FILE, source, syntaxApi.ScriptTarget.Latest, true);
+    const anchorAt = vi
+      .fn<(request: { readonly position: number }) => Anchor>()
+      .mockReturnValue({ line: 5, column: 2 });
+    const observers = selected.value.begin({ sourceFile: tree, anchorAt });
+    assert.isDefined(observers.enter);
+    const statements = tree.getChildAt(0, tree);
 
-    observed.observers.enter?.({
-      node: statements.getChildAt(0, observed.tree).getChildAt(0, observed.tree),
-    });
-    observed.observers.enter?.({
-      node: statements.getChildAt(1, observed.tree).getChildAt(0, observed.tree),
-    });
-    observed.observers.enter?.({
-      node: statements.getChildAt(2, observed.tree).getChildAt(0, observed.tree),
-    });
-    observed.observers.enter?.({
-      node: statements.getChildAt(3, observed.tree).getChildAt(0, observed.tree),
-    });
-    observed.observers.enter?.({
-      node: statements.getChildAt(4, observed.tree).getChildAt(0, observed.tree),
-    });
-    observed.observers.enter?.({
-      node: statements.getChildAt(5, observed.tree).getChildAt(0, observed.tree),
-    });
-    observed.observers.enter?.({
-      node: statements.getChildAt(6, observed.tree).getChildAt(0, observed.tree),
-    });
-    observed.observers.enter?.({
-      node: statements.getChildAt(7, observed.tree).getChildAt(0, observed.tree),
-    });
-    observed.observers.enter?.({
-      node: statements.getChildAt(8, observed.tree).getChildAt(0, observed.tree),
-    });
-    observed.observers.enter?.({ node: statements.getChildAt(9, observed.tree) });
-    observed.observers.enter?.({
-      node: statements.getChildAt(10, observed.tree).getChildAt(0, observed.tree),
-    });
+    observers.enter({ node: statements.getChildAt(0, tree).getChildAt(0, tree) });
+    observers.enter({ node: statements.getChildAt(1, tree).getChildAt(0, tree) });
+    observers.enter({ node: statements.getChildAt(2, tree).getChildAt(0, tree) });
+    observers.enter({ node: statements.getChildAt(3, tree).getChildAt(0, tree) });
+    observers.enter({ node: statements.getChildAt(4, tree).getChildAt(0, tree) });
+    observers.enter({ node: statements.getChildAt(5, tree).getChildAt(0, tree) });
+    observers.enter({ node: statements.getChildAt(6, tree).getChildAt(0, tree) });
+    observers.enter({ node: statements.getChildAt(7, tree).getChildAt(0, tree) });
+    observers.enter({ node: statements.getChildAt(8, tree).getChildAt(0, tree) });
+    observers.enter({ node: statements.getChildAt(9, tree) });
+    observers.enter({ node: statements.getChildAt(10, tree).getChildAt(0, tree) });
 
-    expect(observed.observers.finish()).toEqual([]);
-    expect(observed.anchorAt).not.toHaveBeenCalled();
+    const finishedObservations = observers.finish();
+
+    expect(finishedObservations).toEqual([]);
+    expect(anchorAt).not.toHaveBeenCalled();
   });
 });
 
@@ -231,20 +256,28 @@ describe("the repository's declared test files", () => {
     { fileName: "src/order.test.ts", kind: "skipped" },
   ])("prepares $fileName as $kind under spec and __tests__", ({ fileName, kind }) => {
     const file = repoPathSchema.parse(fileName);
+    assert(parsed.outcome === "ok");
     const prepared = check.prepare({
       bindings: [CLAUSE],
       repository: {
         files: [file],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: { suffixes: ["spec"], folders: ["__tests__"] },
+        testFiles: {
+          suffixes: ["spec"],
+          folders: ["__tests__"],
+          integrationSuffixes: ["integration"],
+        },
       },
-      syntaxApi: SYNTAX_API,
+      syntaxApi: parsed.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
 
-    expect(
-      prepared.value.prepareFile({ file, readText: () => ({ outcome: "ok", value: "" }) }),
-    ).toMatchObject({ outcome: "ok", value: { kind } });
+    const preparedFile = prepared.value.prepareFile({
+      file,
+      readText: () => ({ outcome: "ok", value: "" }),
+    });
+
+    expect(preparedFile).toMatchObject({ outcome: "ok", value: { kind } });
   });
 });
