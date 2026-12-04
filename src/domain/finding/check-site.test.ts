@@ -173,7 +173,7 @@ const DATE_USED_DIRECTLY: Symptom = {
       situation: "correct use",
       kind: AUTHORISED_LOCATION_KIND,
       at: "on the clock adapter",
-      binding: "check-and-file",
+      binds: [],
     },
   ],
 };
@@ -216,7 +216,7 @@ const CLAIMED_TYPE: Symptom = {
     {
       situation: "a schema proves the type",
       kind: AUTHORISED_LOCATION_KIND,
-      binding: "check-and-file",
+      binds: [],
     },
   ],
 };

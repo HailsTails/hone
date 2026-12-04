@@ -45,7 +45,7 @@ const HELD: AuthorisedLocation = {
   reach: { reaches: "one-check", check: { name: "cast-expressions", symptom: CLAIMED_TYPE } },
   file: repoPathOf("src/adapters/webhook.ts"),
   holding: {
-    binding: { binds: "check-and-file" },
+    binding: {},
     held: "stated",
     owing: { matches: "the-catalogue", case: GIVES_A_VALUE_ITS_TYPE, owes: OWES },
     whyChain: WHY_CHAIN,
@@ -65,7 +65,7 @@ describe("mapLocationsToChangedFields", () => {
     const given: AuthorisedLocation = {
       ...HELD,
       holding: {
-        binding: { binds: "check-and-file" },
+        binding: {},
         held: "stated",
         owing: { matches: "the-catalogue", case: GIVES_A_VALUE_ITS_TYPE, owes: OWES },
         whyChain: {
@@ -94,7 +94,7 @@ describe("mapLocationsToChangedFields", () => {
     const given: AuthorisedLocation = {
       ...HELD,
       holding: {
-        binding: { binds: "check-and-file" },
+        binding: {},
         held: "stated",
         owing: {
           matches: "not-the-catalogue",
@@ -132,7 +132,7 @@ describe("mapLocationsToChangedFields", () => {
     const held: AuthorisedLocation = {
       ...HELD,
       holding: {
-        binding: { binds: "check-and-file" },
+        binding: {},
         held: "carried",
         entry: {},
         lacks: ["case", "owes", "whyChain"],
@@ -153,7 +153,7 @@ describe("mapLocationsToChangedFields", () => {
     const given: AuthorisedLocation = {
       ...HELD,
       holding: {
-        binding: { binds: "check-and-file" },
+        binding: {},
         held: "stated",
         owing: {
           matches: "not-the-catalogue",

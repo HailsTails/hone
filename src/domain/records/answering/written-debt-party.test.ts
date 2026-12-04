@@ -152,11 +152,11 @@ const WRITTEN_DEBT: HoneRecord = {
   holding: { held: "stated" },
 };
 
-const siteWith = (request: { readonly party: ResolvedSite["party"] }): ResolvedSite => ({
+const siteWith = (request: { readonly specifics: ResolvedSite["specifics"] }): ResolvedSite => ({
   symptom: LOOP_KEYWORD_LOOPS.symptom,
   check: { found: "check", check: LOOP_KEYWORD_LOOPS },
   file: SRC_A,
-  party: request.party,
+  specifics: request.specifics,
   recipes: [],
 });
 
@@ -165,7 +165,7 @@ describe("a debt the upgrade writes, which names no outside party", () => {
     expect(
       holdsAt({
         record: WRITTEN_DEBT,
-        site: siteWith({ party: { reported: "specifier", specifier: "lodash" } }),
+        site: siteWith({ specifics: { "outside-party": "lodash" } }),
         catalogue: SETTINGS_CATALOGUE,
       }),
     ).toBe("holds");
@@ -175,7 +175,7 @@ describe("a debt the upgrade writes, which names no outside party", () => {
     expect(
       holdsAt({
         record: WRITTEN_DEBT,
-        site: siteWith({ party: { reported: "not-reported" } }),
+        site: siteWith({ specifics: {} }),
         catalogue: SETTINGS_CATALOGUE,
       }),
     ).toBe("holds");

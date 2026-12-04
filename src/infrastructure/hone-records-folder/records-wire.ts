@@ -72,6 +72,7 @@ export const statedAuthorisedLocationWireSchema = z.strictObject(
     answers: recordedReachSchema,
     file: repoPathSchema,
     outsideParty: outsidePartySchema.optional(),
+    targetType: textSchema.optional(),
     case: textSchema,
     owes: textSchema,
     whyChain: whyChainSchema,

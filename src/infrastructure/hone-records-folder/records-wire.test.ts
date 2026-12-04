@@ -226,6 +226,27 @@ describe("the version 2 records forms", () => {
     });
   });
 
+  it("reads the target type a stated authorised location names", () => {
+    const location = {
+      answers: "claimed-type#unlisted-cast-site",
+      file: "src/adapters/rows.ts",
+      case: "gives-a-value-its-type",
+      owes: "declared-not-asserted",
+      whyChain: CAUSAL_WHY_CHAIN,
+      targetType: "ReadonlyArray<RowShape>",
+    };
+
+    const parsed = statedAuthorisedLocationWireSchema.safeParse(location);
+
+    expect(parsed).toEqual({
+      success: true,
+      data: {
+        ...location,
+        answers: { reaches: "one-check", symptom: "claimed-type", check: "unlisted-cast-site" },
+      },
+    });
+  });
+
   it.each([
     { outsideParty: "c:/Users/x" },
     { outsideParty: String.raw`c:\Users` },

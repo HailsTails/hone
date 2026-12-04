@@ -117,9 +117,7 @@ const CLAIMED_TYPE: Symptom = {
   ],
   breachUsuallySits: "at the producer",
   recipes: [],
-  correctUses: [
-    { situation: "a schema proves the type", kind: AUTHORISED_LOCATION, binding: "check-and-file" },
-  ],
+  correctUses: [{ situation: "a schema proves the type", kind: AUTHORISED_LOCATION, binds: [] }],
 };
 
 const CAST_CHECK: Check = {
@@ -312,7 +310,7 @@ describe("the authorised location a person's arguments write", () => {
         {
           situation: "the adapter for that outside party",
           kind: AUTHORISED_LOCATION,
-          binding: "check-file-and-outside-party",
+          binds: ["outside-party"],
         },
       ],
     };
@@ -349,16 +347,14 @@ describe("the authorised location a person's arguments write", () => {
     });
   });
 
-  it("hands the reader a location without an outside party as given, and refuses it as the reader does on a symptom that binds one", () => {
-    const outsideImport: Symptom = {
+  it("hands the editor the target type a symptom that binds one is authorised for", () => {
+    const castSite: Symptom = {
       ...CLAIMED_TYPE,
-      name: "outside-import-past-a-boundary",
-      title: "Outside import past a boundary",
       correctUses: [
         {
-          situation: "the adapter for that outside party",
+          situation: "the adapter whose outside contract forces it",
           kind: AUTHORISED_LOCATION,
-          binding: "check-file-and-outside-party",
+          binds: ["target-type"],
         },
       ],
     };
@@ -366,48 +362,24 @@ describe("the authorised location a person's arguments write", () => {
       added: { outcome: "ok", value: [WEBHOOK_DOCUMENT] },
       place: ADDED_PLACE,
     });
-    const refusal: RecordRefusal = {
-      kind: "outside-party-missing",
-      symptom: "outside-import-past-a-boundary",
-    };
 
-    const authorising = authorisingOf({
-      request: {
-        ...REQUEST,
-        answers: {
-          ruleSet: TOOL_RULE_SET,
-          name: "outside-import-past-a-boundary#import-or-require",
-        },
-      },
+    authorisingOf({
+      request: { ...REQUEST, targetType: "ReadonlyArray<RowShape>" },
       documents: [],
-      catalogue: { ...REPORT_CATALOGUE, symptoms: [CLAIMED_TYPE, outsideImport] },
-      recordsReader: readerRefusing([{ place: ADDED_PLACE, refusals: [refusal] }]),
+      catalogue: { ...REPORT_CATALOGUE, symptoms: [castSite] },
+      recordsReader: READER_REFUSING_NOTHING,
       recordsEditor,
     });
 
-    expect({ authorising, edited: vi.mocked(recordsEditor.documentsWithAdded).mock.calls }).toEqual(
-      {
-        authorising: { outcome: "ok", value: { judged: "refused", refusals: [refusal] } },
-        edited: [
-          [
-            {
-              documents: [],
-              additions: [
-                {
-                  file: repoPathOf(
-                    "hone-records/authorised-locations/outside-import-past-a-boundary.json",
-                  ),
-                  entry: {
-                    ...WEBHOOK_ENTRY,
-                    answers: "outside-import-past-a-boundary#import-or-require",
-                  },
-                },
-              ],
-            },
-          ],
-        ],
-      },
-    );
+    expect(recordsEditor.documentsWithAdded).toHaveBeenCalledWith({
+      documents: [],
+      additions: [
+        {
+          file: repoPathOf("hone-records/authorised-locations/claimed-type.json"),
+          entry: { ...WEBHOOK_ENTRY, targetType: "ReadonlyArray<RowShape>" },
+        },
+      ],
+    });
   });
 
   it("hands the reader a location naming an outside party as given, and refuses it as the reader does on a symptom that binds none", () => {
@@ -415,7 +387,11 @@ describe("the authorised location a person's arguments write", () => {
       added: { outcome: "ok", value: [WEBHOOK_DOCUMENT] },
       place: ADDED_PLACE,
     });
-    const refusal: RecordRefusal = { kind: "outside-party-not-bound", symptom: "claimed-type" };
+    const refusal: RecordRefusal = {
+      kind: "specific-not-bound",
+      symptom: "claimed-type",
+      specific: "outside-party",
+    };
 
     const authorising = authorisingOf({
       request: {

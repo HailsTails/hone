@@ -6,6 +6,7 @@ import { anchorKindSchema } from "../../../content-files/rule-sets/rule-set-read
 import { engineIdSchema, ruleSetIdentitySchema } from "../../../hone-config-file/identifiers.ts";
 import { repoPathSchema } from "../../../hone-records-folder/repo-path.ts";
 import { anchorSchema } from "../runner-module/anchor-schema.ts";
+import { reportedSpecificsSchema } from "../runner-module/reported-specifics-schema.ts";
 import { remedySchema } from "../runner-module/runner-result-schema.ts";
 import { snippetSchema } from "../runner-module/snippet.ts";
 
@@ -39,7 +40,7 @@ const checkHitWith = <Shape extends z.ZodRawShape>(identity: Shape) =>
       anchor: anchorSchema,
       snippet: snippetSchema,
       remedy: remedySchema.optional(),
-      importSpecifier: z.string().min(1).optional(),
+      specifics: reportedSpecificsSchema.optional(),
     })
     .readonly();
 

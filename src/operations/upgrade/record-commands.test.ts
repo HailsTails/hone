@@ -187,7 +187,7 @@ describe("createRecordCommands", () => {
           entry: {},
           lacks: ["case"],
           standing: { judgement: "unjudged", cause: "base-not-measured" },
-          binding: { binds: "check-and-file" },
+          binding: {},
         },
       },
     };

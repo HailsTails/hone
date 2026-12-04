@@ -4,9 +4,7 @@ import { TOOL_RULE_SET } from "../rule-set/clause-address.ts";
 import { clauseIdOf } from "../rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../rule-set/discipline-id-of.ts";
 import { ruleSetNameOf } from "../rule-set/rule-set-name-of.ts";
-import type { Specific } from "./authored-item-types.ts";
 import {
-  type Binding,
   type Case,
   type Check,
   type ClauseAndRemedy,
@@ -20,8 +18,6 @@ import {
   mapCheckToAddress,
   mapContentToCatalogue,
   mapPointsToNames,
-  mapCheckToPartyNaming,
-  mapSpecificsToBinding,
   mapSymptomToAddress,
   mapSymptomToAuthorisation,
   symptomReadingOf,
@@ -368,45 +364,27 @@ describe("mapPointsToNames", () => {
   });
 });
 
-type BindingRow = {
-  readonly specifics: readonly Specific[];
-  readonly binding: Binding;
-};
-
-describe("mapSpecificsToBinding", () => {
-  it.each<BindingRow>([
-    { specifics: [], binding: "check-and-file" },
-    { specifics: ["outside-party"], binding: "check-file-and-outside-party" },
-  ])("binds $binding for the specifics $specifics", ({ specifics, binding }) => {
-    const bound = mapSpecificsToBinding({ specifics });
-
-    expect(bound).toBe(binding);
-  });
-});
-
 describe("mapSymptomToAuthorisation", () => {
   it("gives no correct use for a symptom no authorised location answers", () => {
     const authorisation = mapSymptomToAuthorisation({
       symptom: { ...REBINDING, correctUses: [{ situation: "a migration", kind: DEBT }] },
     });
 
-    expect(authorisation).toBe("no-correct-use");
+    expect(authorisation).toEqual({ authorised: "no-correct-use" });
   });
 
-  it("binds the check and file for an authorised-location correct use that binds nothing more", () => {
+  it("binds no specific for an authorised-location correct use that binds nothing more than check and file", () => {
     const authorisation = mapSymptomToAuthorisation({
       symptom: {
         ...REBINDING,
-        correctUses: [
-          { situation: "a test", kind: AUTHORISED_LOCATION, binding: "check-and-file" },
-        ],
+        correctUses: [{ situation: "a test", kind: AUTHORISED_LOCATION, binds: [] }],
       },
     });
 
-    expect(authorisation).toBe("check-and-file");
+    expect(authorisation).toEqual({ authorised: "binds", specifics: [] });
   });
 
-  it("binds the outside party too for an authorised-location correct use that binds it", () => {
+  it("binds each specific its authorised-location correct use binds", () => {
     const authorisation = mapSymptomToAuthorisation({
       symptom: {
         ...REBINDING,
@@ -414,53 +392,16 @@ describe("mapSymptomToAuthorisation", () => {
           {
             situation: "the adapter",
             kind: AUTHORISED_LOCATION,
-            binding: "check-file-and-outside-party",
+            binds: ["outside-party", "target-type"],
           },
         ],
       },
     });
 
-    expect(authorisation).toBe("check-file-and-outside-party");
-  });
-});
-
-describe("mapCheckToPartyNaming", () => {
-  it("reads a check whose findings name no specific as naming no party", () => {
-    const naming = mapCheckToPartyNaming({
-      check: {
-        name: "parameter-reassignment",
-        symptom: REBINDING,
-        page: "rebinding/parameter-reassignment.md",
-        clause: {
-          ruleSet: TOOL_RULE_SET,
-          discipline: disciplineIdOf("CD-44"),
-          clause: clauseIdOf("parameter-reassignment"),
-        },
-        forms: [],
-        findingSpecifics: [],
-      },
+    expect(authorisation).toEqual({
+      authorised: "binds",
+      specifics: ["outside-party", "target-type"],
     });
-
-    expect(naming).toBe("names-no-party");
-  });
-
-  it("reads a check whose findings name the outside party as naming it", () => {
-    const naming = mapCheckToPartyNaming({
-      check: {
-        name: "parameter-reassignment",
-        symptom: REBINDING,
-        page: "rebinding/parameter-reassignment.md",
-        clause: {
-          ruleSet: TOOL_RULE_SET,
-          discipline: disciplineIdOf("CD-44"),
-          clause: clauseIdOf("parameter-reassignment"),
-        },
-        forms: [],
-        findingSpecifics: ["outside-party"],
-      },
-    });
-
-    expect(naming).toBe("names-the-party");
   });
 });
 

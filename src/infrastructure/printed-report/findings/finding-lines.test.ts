@@ -189,7 +189,7 @@ const DATE_USED_DIRECTLY: Symptom = {
       situation: "correct use",
       kind: AUTHORISED_LOCATION_KIND,
       at: "on the clock adapter",
-      binding: "check-and-file",
+      binds: [],
     },
   ],
 };
@@ -232,7 +232,7 @@ const CLAIMED_TYPE: Symptom = {
     {
       situation: "a schema proves the type",
       kind: AUTHORISED_LOCATION_KIND,
-      binding: "check-and-file",
+      binds: [],
     },
   ],
 };
@@ -406,7 +406,7 @@ const NOTED_TEST_BODY_LOCATION: PlacedRecord = {
     reach: { reaches: "unknown-check", check: "test-bodies" },
     file: TEST_FILE,
     holding: {
-      binding: { binds: "check-and-file" },
+      binding: {},
       held: "carried",
       entry: {},
       lacks: ["case", "owes", "whyChain"],
@@ -516,6 +516,25 @@ describe("findingLine", () => {
       }),
     ).toBe(
       `date-used-directly#clock-sources walker src/orders/charge-order.ts:14:0 const chargedAt = clock.now(); symptom: date-used-directly (${SYMPTOM_PAGE}#date-used-directly) may indicate: ports-declared-inside, written-out-answers, doer-or-orchestrator`,
+    );
+  });
+
+  it("names each specific the finding reports after its snippet, so a record can state it as written", () => {
+    const castFinding: CheckFinding = {
+      ...CLOCK_FINDING,
+      snippet: "rows as ReadonlyArray<RowShape>",
+      specifics: { "target-type": "ReadonlyArray<RowShape>" },
+    };
+
+    const line = findingLine({
+      content: CONTENT,
+      finding: castFinding,
+      symptomPage: SYMPTOM_PAGE,
+      showPage: ({ target }) => target,
+    });
+
+    expect(line).toBe(
+      `date-used-directly#clock-sources walker src/orders/charge-order.ts:14:0 rows as ReadonlyArray<RowShape> target-type: ReadonlyArray<RowShape> symptom: date-used-directly (${SYMPTOM_PAGE}#date-used-directly) may indicate: ports-declared-inside, written-out-answers, doer-or-orchestrator`,
     );
   });
 
@@ -760,7 +779,7 @@ describe("answeredLine", () => {
         reach: { reaches: "one-check", check: CLOCK_CHECK },
         file: ORDER_FILE,
         holding: {
-          binding: { binds: "check-and-file" },
+          binding: {},
           held: "carried",
           entry: {},
           lacks: ["case", "owes", "whyChain"],
@@ -817,7 +836,7 @@ describe("heldLine", () => {
         reach: { reaches: "one-check", check: CLOCK_CHECK },
         file: ORDER_FILE,
         holding: {
-          binding: { binds: "check-and-file" },
+          binding: {},
           held: "carried",
           entry: {},
           lacks: ["case", "owes", "whyChain"],
@@ -859,7 +878,7 @@ describe("heldLine", () => {
         reach: { reaches: "one-check", check: CLOCK_CHECK },
         file: ORDER_FILE,
         holding: {
-          binding: { binds: "check-and-file" },
+          binding: {},
           held: "carried",
           entry: {},
           lacks: ["case", "owes", "whyChain"],

@@ -121,10 +121,7 @@ describe("sameRecordIdentity, an authorised location bound to an outside party",
     reach: { reaches: "one-check", check: IMPORT_CHECK },
     file: repoPathOf("src/adapters/schemas.ts"),
     holding: {
-      binding: {
-        binds: "check-file-and-outside-party",
-        outsideParty: { kind: "package", dependency: "zod" },
-      },
+      binding: { "outside-party": { kind: "package", dependency: "zod" } },
       held: "carried",
       entry: { reason: "zod stays here." },
       lacks: ["case", "owes", "whyChain"],
@@ -137,10 +134,7 @@ describe("sameRecordIdentity, an authorised location bound to an outside party",
       ...ZOD_LOCATION,
       holding: {
         ...ZOD_HOLDING,
-        binding: {
-          binds: "check-file-and-outside-party",
-          outsideParty: { kind: "package", dependency: "uuid" },
-        },
+        binding: { "outside-party": { kind: "package", dependency: "uuid" } },
       },
     };
 
@@ -154,10 +148,7 @@ describe("sameRecordIdentity, an authorised location bound to an outside party",
       ...ZOD_LOCATION,
       holding: {
         ...ZOD_HOLDING,
-        binding: {
-          binds: "check-file-and-outside-party",
-          outsideParty: { kind: "package", dependency: "zod" },
-        },
+        binding: { "outside-party": { kind: "package", dependency: "zod" } },
       },
     };
 
@@ -171,20 +162,14 @@ describe("sameRecordIdentity, an authorised location bound to an outside party",
       ...ZOD_LOCATION,
       holding: {
         ...ZOD_HOLDING,
-        binding: {
-          binds: "check-file-and-outside-party",
-          outsideParty: { kind: "scheme", scheme: "node:" },
-        },
+        binding: { "outside-party": { kind: "scheme", scheme: "node:" } },
       },
     };
     const module: AuthorisedLocation = {
       ...ZOD_LOCATION,
       holding: {
         ...ZOD_HOLDING,
-        binding: {
-          binds: "check-file-and-outside-party",
-          outsideParty: { kind: "scheme-module", specifier: "node:fs" },
-        },
+        binding: { "outside-party": { kind: "scheme-module", specifier: "node:fs" } },
       },
     };
 
@@ -193,6 +178,28 @@ describe("sameRecordIdentity, an authorised location bound to an outside party",
     expect(sameness).toBe("different");
   });
 
+  it.each([
+    { name: "RowShape and RowShape", right: { "target-type": "RowShape" }, sameness: "same" },
+    {
+      name: "RowShape and OtherShape",
+      right: { "target-type": "OtherShape" },
+      sameness: "different",
+    },
+    { name: "RowShape and none", right: {}, sameness: "different" },
+  ] as const)("holds two bound to target types $name to be $sameness", ({ right, sameness }) => {
+    const leftLocation: AuthorisedLocation = {
+      ...ZOD_LOCATION,
+      holding: { ...ZOD_HOLDING, binding: { "target-type": "RowShape" } },
+    };
+    const rightLocation: AuthorisedLocation = {
+      ...ZOD_LOCATION,
+      holding: { ...ZOD_HOLDING, binding: right },
+    };
+
+    const held = sameRecordIdentity({ left: leftLocation, right: rightLocation });
+
+    expect(held).toBe(sameness);
+  });
   it("holds an authorised location different from debt on the same check and file", () => {
     const debt: Debt = {
       kind: "debt",

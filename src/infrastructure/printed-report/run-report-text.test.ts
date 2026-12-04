@@ -223,7 +223,7 @@ const DATE_USED_DIRECTLY: Symptom = {
       situation: "correct use",
       kind: AUTHORISED_LOCATION_KIND,
       at: "on the clock adapter",
-      binding: "check-and-file",
+      binds: [],
     },
   ],
 };
@@ -266,7 +266,7 @@ const CLAIMED_TYPE: Symptom = {
     {
       situation: "a schema proves the type",
       kind: AUTHORISED_LOCATION_KIND,
-      binding: "check-and-file",
+      binds: [],
     },
   ],
 };
@@ -410,7 +410,7 @@ const NOTED_LOCATION: PlacedRecord = {
     reach: { reaches: "one-check", check: CAST_CHECK },
     file: WEBHOOK_FILE,
     holding: {
-      binding: { binds: "check-and-file" },
+      binding: {},
       held: "stated",
       owing: {
         matches: "not-the-catalogue",
@@ -714,6 +714,27 @@ describe("renderRunReportText", () => {
       }),
     ).toBe(
       "stale (1)\nhone.config.json exclude dist; it matches no tracked file, and a run reads only tracked files, so it has no effect: run node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop to remove it\nverdict: fail\n",
+    );
+  });
+
+  it("fails a run whose only entry is an authorised location lacking a specific its findings report, and says to authorise it", () => {
+    const report = {
+      ...EMPTY_REPORT,
+      stale: [
+        {
+          kind: "lacking-binding" as const,
+          lacking: { placed: NOTED_LOCATION, lacking: ["target-type" as const] },
+        },
+      ],
+    };
+
+    const text = rendered({ report, output: "full" });
+
+    expect(text).toBe(
+      `stale (1)
+claimed-type#cast-expressions authorised-location src/adapters/stripe-webhook.ts ${NOTE}; its findings report target-type, which it does not bind: authorise each one it should answer
+verdict: fail
+`,
     );
   });
 

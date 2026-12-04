@@ -34,13 +34,13 @@ import {
   createRuleContent,
   type RuleContent,
 } from "../../../domain/language-layer/rule-content.ts";
+import { SPECIFICS } from "../../../domain/language-layer/specifics.ts";
 import {
   type Case,
   type CatalogueContent,
   type CataloguedClause,
   type CheckContent,
   type ClauseSight,
-  mapSpecificsToBinding,
   mapSymptomToAddress,
   type CorrectUse,
   type FormSight,
@@ -94,7 +94,7 @@ export const caseWireSchema = z.strictObject({
   owes: z.array(pointedWireSchema).min(1),
 });
 
-export const specificSchema = z.enum(["outside-party"]);
+export const specificSchema = z.enum(SPECIFICS);
 
 const specificsSchema = z.array(specificSchema).min(1);
 
@@ -547,7 +547,7 @@ const mapWireToCorrectUse = (request: {
       situation: use.situation,
       kind: { ...kind, name },
       ...at,
-      binding: mapSpecificsToBinding({ specifics: "binds" in use ? (use.binds ?? []) : [] }),
+      binds: "binds" in use ? (use.binds ?? []) : [],
     };
   }
   return { situation: use.situation, kind: { ...kind, name }, ...at };
@@ -572,7 +572,7 @@ const mapBindingFaultToText = (request: { readonly fault: BindingFault }): strin
     case "divergent-bindings":
       return `${fault.symptom} has authorised-location correct uses that bind differently`;
     case "binding-not-reported":
-      return `${fault.symptom} binds outside-party, which its check ${fault.check} does not report`;
+      return `${fault.symptom} binds ${fault.specific}, which none of its checks reports`;
   }
 };
 

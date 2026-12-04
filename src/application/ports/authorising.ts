@@ -9,6 +9,7 @@ export type AuthoriseRequest = {
   readonly answers: OwnedName;
   readonly file: RepoPath;
   readonly outsideParty?: string;
+  readonly targetType?: string;
   readonly case: string;
   readonly owes: string;
   readonly whys: readonly Why[];

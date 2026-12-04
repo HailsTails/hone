@@ -39,7 +39,7 @@ const CLAIMED_TYPE: Symptom = {
     {
       situation: "an outside contract forces the type",
       kind: AUTHORISED_LOCATION_KIND,
-      binding: "check-and-file",
+      binds: [],
     },
   ],
 };
@@ -82,9 +82,7 @@ const TEXT_PAST_ITS_READER: Symptom = {
   mayIndicate: [],
   breachUsuallySits: "in the unit",
   recipes: [],
-  correctUses: [
-    { situation: "one test site", kind: AUTHORISED_LOCATION_KIND, binding: "check-and-file" },
-  ],
+  correctUses: [{ situation: "one test site", kind: AUTHORISED_LOCATION_KIND, binds: [] }],
 };
 
 const UNMEASURED: RecordsAtBase = { measured: "no", base: { state: "not-given" } };
@@ -320,7 +318,7 @@ describe("readRecords", () => {
     },
     file: repoPathOf("src/held.ts"),
     holding: {
-      binding: { binds: "check-and-file" },
+      binding: {},
       held: "stated",
       owing: {
         matches: "not-the-catalogue",
@@ -653,7 +651,7 @@ describe("readRecords", () => {
               reach: { reaches: "unknown-check", check: "no-such-check" },
               file: "src/held.ts",
               holding: {
-                binding: { binds: "check-and-file" },
+                binding: {},
                 held: "carried",
                 entry: { kind: "authorised-location" },
                 lacks: ["case", "owes", "whyChain"],
@@ -760,10 +758,7 @@ describe("readRecords", () => {
           reach: { reaches: "one-check", check: CAST_CHECK },
           file: repoPathOf("src/a b"),
           holding: {
-            binding: {
-              binds: "check-file-and-outside-party",
-              outsideParty: { kind: "package", dependency: "c" },
-            },
+            binding: { "outside-party": { kind: "package", dependency: "c" } },
             held: "carried",
             entry: {},
             lacks: [],
@@ -776,10 +771,7 @@ describe("readRecords", () => {
           reach: { reaches: "one-check", check: CAST_CHECK },
           file: repoPathOf("src/a"),
           holding: {
-            binding: {
-              binds: "check-file-and-outside-party",
-              outsideParty: { kind: "package", dependency: "b c" },
-            },
+            binding: { "outside-party": { kind: "package", dependency: "b c" } },
             held: "carried",
             entry: {},
             lacks: [],
@@ -799,10 +791,7 @@ describe("readRecords", () => {
           reach: { reaches: "one-check", check: CAST_CHECK },
           file: ADAPTER,
           holding: {
-            binding: {
-              binds: "check-file-and-outside-party",
-              outsideParty: { kind: "package", dependency: "node:fs" },
-            },
+            binding: { "outside-party": { kind: "package", dependency: "node:fs" } },
             held: "carried",
             entry: {},
             lacks: [],
@@ -815,10 +804,7 @@ describe("readRecords", () => {
           reach: { reaches: "one-check", check: CAST_CHECK },
           file: ADAPTER,
           holding: {
-            binding: {
-              binds: "check-file-and-outside-party",
-              outsideParty: { kind: "scheme-module", specifier: "node:fs" },
-            },
+            binding: { "outside-party": { kind: "scheme-module", specifier: "node:fs" } },
             held: "carried",
             entry: {},
             lacks: [],
@@ -841,7 +827,7 @@ describe("readRecords", () => {
       {
         situation: "the adapter for that outside party",
         kind: AUTHORISED_LOCATION_KIND,
-        binding: "check-file-and-outside-party",
+        binds: ["outside-party"],
       },
     ],
   };
@@ -869,10 +855,7 @@ describe("readRecords", () => {
     file: repoPathOf("src/adapters/ids.ts"),
     holding: {
       held: "carried",
-      binding: {
-        binds: "check-file-and-outside-party",
-        outsideParty: { kind: "package", dependency: "uuid" },
-      },
+      binding: { "outside-party": { kind: "package", dependency: "uuid" } },
       entry: { kind: "authorised-location" },
       lacks: ["case", "owes", "whyChain"],
       standing: { judgement: "unjudged", cause: "base-not-measured" },
@@ -922,10 +905,7 @@ describe("readRecords", () => {
               ...UUID_LOCATION,
               holding: {
                 ...UUID_LOCATION.holding,
-                binding: {
-                  binds: "check-file-and-outside-party",
-                  outsideParty: { kind: "scheme", scheme: "node:" },
-                },
+                binding: { "outside-party": { kind: "scheme", scheme: "node:" } },
               },
             },
           },

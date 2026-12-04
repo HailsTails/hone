@@ -88,7 +88,7 @@ const siteAt = (request: {
   readonly symptom: SymptomAddress;
   readonly check: FoundCheck;
   readonly recipes: readonly Recipe[];
-}): ResolvedSite => ({ ...request, party: { reported: "not-reported" } });
+}): ResolvedSite => ({ ...request, specifics: {} });
 
 const castSiteAt = (request: { readonly file: RepoPath }): ResolvedSite =>
   siteAt({
@@ -117,10 +117,7 @@ const OTHER_ADAPTER_UUID_LOCATION = placedOf({
     reach: { reaches: "one-check", check: IMPORT_CHECK },
     file: OTHER_ADAPTER,
     holding: {
-      binding: {
-        binds: "check-file-and-outside-party",
-        outsideParty: { kind: "package", dependency: "uuid" },
-      },
+      binding: { "outside-party": { kind: "package", dependency: "uuid" } },
       held: "carried",
       entry: { reason: "uuid stays here." },
       lacks: ["case", "owes", "whyChain"],

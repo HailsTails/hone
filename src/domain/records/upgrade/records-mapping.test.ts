@@ -712,7 +712,7 @@ describe("mappedRecords carrying an authorised location on outside imports", () 
       {
         situation: "the adapter for that outside party",
         kind: AUTHORISED_LOCATION,
-        binding: "check-file-and-outside-party",
+        binds: ["outside-party"],
       },
     ],
   };

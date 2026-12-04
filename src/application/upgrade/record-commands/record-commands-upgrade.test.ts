@@ -233,7 +233,7 @@ describe("runRecordCommands", () => {
             entry: {},
             lacks: [],
             standing: { judgement: "established" },
-            binding: { binds: "check-and-file" },
+            binding: {},
           },
         },
       },

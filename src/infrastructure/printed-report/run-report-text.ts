@@ -21,7 +21,13 @@ import {
   unrecordedLines,
 } from "./findings/finding-lines.ts";
 import { misnamedLine } from "./misnamed-lines.ts";
-import { forfeitedLine, type PruneCommand, paidLine, staleLine } from "./records/debt-lines.ts";
+import {
+  forfeitedLine,
+  lackingBindingLine,
+  type PruneCommand,
+  paidLine,
+  staleLine,
+} from "./records/debt-lines.ts";
 import { carriedLine, recordNoteLine, refusedLines } from "./records/record-lines.ts";
 import { mapUnjudgedToLines } from "./records/unjudged-lines.ts";
 import {
@@ -71,11 +77,19 @@ const SECTION_LINES: Readonly<Record<RunSectionName, SectionLines>> = {
     request.report.held.map((held) => heldLine({ engines: request.content, held })),
   available: (request) => request.report.available.map((check) => checkLine({ check })),
   stale: (request) =>
-    request.report.stale.map((stale) =>
-      stale.kind === "record"
-        ? staleLine({ stale: stale.record, pruneCommand: request.pruneCommand })
-        : mapStaleExcludeToLine({ exclude: stale.exclude, pruneCommand: request.pruneCommand }),
-    ),
+    request.report.stale.map((stale) => {
+      switch (stale.kind) {
+        case "record":
+          return staleLine({ stale: stale.record, pruneCommand: request.pruneCommand });
+        case "exclude":
+          return mapStaleExcludeToLine({
+            exclude: stale.exclude,
+            pruneCommand: request.pruneCommand,
+          });
+        case "lacking-binding":
+          return lackingBindingLine({ lacking: stale.lacking });
+      }
+    }),
   unjudged: (request) => mapUnjudgedToLines({ unjudged: request.report.unjudged }),
   forfeited: (request) =>
     request.report.forfeited.map((placed) =>

@@ -232,7 +232,7 @@ const VERSION_TWO_SELECTED = [
       forms: {},
       checkSettings: {},
     },
-    editions: ONE_EDITION,
+    editions: TWO_EDITIONS,
   },
   {
     position: 2,
@@ -422,6 +422,7 @@ const VERSION_ONE_SELECTION = {
   notRun: [],
   editions: [
     { address: CLOCK_SOURCES, mechanism: "walker", edition: "1", latest: "2" },
+    { address: CAST_EXPRESSIONS, mechanism: "walker", edition: "1", latest: "2" },
     { address: TEST_BODY_LOGIC, mechanism: "walker", edition: "2", latest: "2" },
   ],
 };

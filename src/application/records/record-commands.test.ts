@@ -211,7 +211,7 @@ const DATE_USED_DIRECTLY: Symptom = {
       situation: "correct use",
       kind: AUTHORISED_LOCATION,
       at: "on the clock adapter",
-      binding: "check-and-file",
+      binds: [],
     },
   ],
 };
@@ -230,9 +230,7 @@ const CLAIMED_TYPE: Symptom = {
   ],
   breachUsuallySits: "at the producer",
   recipes: [],
-  correctUses: [
-    { situation: "a schema proves the type", kind: AUTHORISED_LOCATION, binding: "check-and-file" },
-  ],
+  correctUses: [{ situation: "a schema proves the type", kind: AUTHORISED_LOCATION, binds: [] }],
 };
 
 const CLOCK_CHECK: Check = {
@@ -1320,7 +1318,7 @@ const STALE_LOCATION: PlacedRecord = {
     reach: { reaches: "one-check", check: CLOCK_CHECK },
     file: NEW_FILE,
     holding: {
-      binding: { binds: "check-and-file" },
+      binding: {},
       held: "stated",
       owing: {
         matches: "not-the-catalogue",
@@ -1563,7 +1561,7 @@ const HELD_LOCATION: PlacedRecord = {
     reach: { reaches: "one-check", check: CAST_CHECK },
     file: TOUCHED_FILE,
     holding: {
-      binding: { binds: "check-and-file" },
+      binding: {},
       held: "stated",
       owing: {
         matches: "the-catalogue",
@@ -1583,7 +1581,7 @@ const GIVEN_LOCATION: PlacedRecord = {
     reach: { reaches: "one-check", check: CAST_CHECK },
     file: TOUCHED_FILE,
     holding: {
-      binding: { binds: "check-and-file" },
+      binding: {},
       held: "stated",
       owing: {
         matches: "the-catalogue",
