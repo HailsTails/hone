@@ -90,11 +90,14 @@ const WRITTEN = { outcome: "ok", value: undefined } satisfies Result<void, never
 
 const SUCCEEDED = { outcome: "exited", exitCode: 0 } satisfies Partial<StepRun>;
 
-const useScratchRepository = (request: { readonly directory: string }): AbsolutePath => {
-  const repo = absolutePathSchema.parse(request.directory);
+const useScratchRepository = (request: { readonly name: string }): AbsolutePath => {
+  const repo = absolutePathSchema.parse(
+    PATH.join({ segments: [INSTALL_ROOT, "artefacts", request.name] }),
+  );
   onTestFinished(() => {
     scratch.removeTree({ path: repo });
   });
+  assert.include(scratch.removeTree({ path: repo }), DONE, `clear ${repo}`);
   return repo;
 };
 
@@ -242,9 +245,7 @@ describe("hone record-debt over a repository that inherits a finding, an inline 
   it(
     "goes red, records the debt each needs, and goes green with a base revision once projected; paying it makes the debt prunable",
     () => {
-      const created = scratch.createTemporaryDirectory({ prefix: "hone-native-debt-" });
-      assert(created.outcome === "ok", "create the scratch repository");
-      const repo = useScratchRepository({ directory: created.value });
+      const repo = useScratchRepository({ name: "native-debt-inherited" });
       assert.include(scratch.makeDirectory({ path: `${repo}/src` }), DONE, `create ${repo}/src`);
       const written = writeFiles({ repo, files: INHERITED_FILES });
       assert.include(written, { outcome: "ok" }, `write fixture files under ${repo}`);
@@ -391,9 +392,7 @@ describe("hone over a repository whose ESLint configuration ignores files that H
   it(
     "prints no ignore line for an excluded file, and the line naming both routes for an ignored file that is not excluded",
     () => {
-      const created = scratch.createTemporaryDirectory({ prefix: "hone-native-debt-" });
-      assert(created.outcome === "ok", "create the scratch repository");
-      const repo = useScratchRepository({ directory: created.value });
+      const repo = useScratchRepository({ name: "native-debt-excluded" });
       assert.include(scratch.makeDirectory({ path: `${repo}/src` }), DONE, `create ${repo}/src`);
       const written = writeFiles({ repo, files: EXCLUDED_FILES });
       assert.include(written, { outcome: "ok" }, `write fixture files under ${repo}`);
@@ -426,9 +425,7 @@ describe("hone record-debt over a repository whose ESLint configuration ignores 
   it(
     "records the findings Hone's own run finds there, and goes green once the ignore and the entry are removed",
     () => {
-      const created = scratch.createTemporaryDirectory({ prefix: "hone-native-debt-" });
-      assert(created.outcome === "ok", "create the scratch repository");
-      const repo = useScratchRepository({ directory: created.value });
+      const repo = useScratchRepository({ name: "native-debt-hidden" });
       assert.include(scratch.makeDirectory({ path: `${repo}/src` }), DONE, `create ${repo}/src`);
       const written = writeFiles({ repo, files: HIDDEN_FILES });
       assert.include(written, { outcome: "ok" }, `write fixture files under ${repo}`);
