@@ -16,7 +16,6 @@ export const defaultInstallProofRequestOf = (request: {
 }): InstallProofRequest => {
   const path = createDefaultPathPort({});
   const fileText = createDefaultFileTextPort({});
-  const path = createDefaultPathPort({});
   const scratch = createDefaultScratchFilesPort();
   const commands = createDefaultCommandRunPort();
   const bundler = createEsbuildBundlerPort({ path });
