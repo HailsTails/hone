@@ -86,7 +86,7 @@ describe("buildPackage", () => {
       .fn<StagedBundlePort["bundle"]>()
       .mockResolvedValue({ outcome: "failed", error: "FAIL: stopped" });
 
-    await buildPackage({
+    const built = await buildPackage({
       doers: {
         source: {
           read: vi.fn<PackageSourcePort["read"]>().mockReturnValue({
@@ -119,15 +119,18 @@ describe("buildPackage", () => {
       outputRoot: "/out",
     });
 
-    expect(bundle.mock.calls).toEqual([
-      [
-        {
-          packageRoot: "/package",
-          entryPoints: ["src/hone.ts"],
-          external: ["eslint", "eslint/*", "zod", "zod/*"],
-        },
+    expect({ built, bundled: bundle.mock.calls }).toEqual({
+      built: { outcome: "failed", error: "FAIL: stopped" },
+      bundled: [
+        [
+          {
+            packageRoot: "/package",
+            entryPoints: ["src/hone.ts"],
+            external: ["eslint", "eslint/*", "zod", "zod/*"],
+          },
+        ],
       ],
-    ]);
+    });
   });
 
   it("renders the catalogue pages from the copied files", async () => {
@@ -135,7 +138,7 @@ describe("buildPackage", () => {
       .fn<CataloguePagesPort["render"]>()
       .mockReturnValue({ outcome: "failed", error: "FAIL: stopped" });
 
-    await buildPackage({
+    const built = await buildPackage({
       doers: {
         source: {
           read: vi.fn<PackageSourcePort["read"]>().mockReturnValue({
@@ -172,9 +175,10 @@ describe("buildPackage", () => {
       outputRoot: "/out",
     });
 
-    expect(render.mock.calls).toEqual([
-      [{ packageRoot: "/package", copied: [{ path: "README.md", text: "# Hone\n" }] }],
-    ]);
+    expect({ built, rendered: render.mock.calls }).toEqual({
+      built: { outcome: "failed", error: "FAIL: stopped" },
+      rendered: [[{ packageRoot: "/package", copied: [{ path: "README.md", text: "# Hone\n" }] }]],
+    });
   });
 
   it("emits the declarations of the public entries for the required peers", async () => {
@@ -182,7 +186,7 @@ describe("buildPackage", () => {
       .fn<DeclarationFilesPort["emit"]>()
       .mockResolvedValue({ outcome: "failed", error: "FAIL: stopped" });
 
-    await buildPackage({
+    const built = await buildPackage({
       doers: {
         source: {
           read: vi.fn<PackageSourcePort["read"]>().mockReturnValue({
@@ -223,15 +227,18 @@ describe("buildPackage", () => {
       outputRoot: "/out",
     });
 
-    expect(emit.mock.calls).toEqual([
-      [
-        {
-          packageRoot: "/package",
-          entries: [{ subpath: "testing", source: "src/testing.ts" }],
-          requiredPeers: ["eslint"],
-        },
+    expect({ built, emitted: emit.mock.calls }).toEqual({
+      built: { outcome: "failed", error: "FAIL: stopped" },
+      emitted: [
+        [
+          {
+            packageRoot: "/package",
+            entries: [{ subpath: "testing", source: "src/testing.ts" }],
+            requiredPeers: ["eslint"],
+          },
+        ],
       ],
-    ]);
+    });
   });
 
   it("fails with the source's failure, writing nothing", async () => {

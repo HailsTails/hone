@@ -9,7 +9,7 @@ import type { DeclarationPort } from "../type-declarations/package-declarations.
 import { createPackageBuilder, createPackageDoers } from "./package-builder.ts";
 
 describe("createPackageDoers", () => {
-  it("binds the source to the scratch files it lists the package from", async () => {
+  it("binds the source to the scratch files it lists the package from", () => {
     const listTree = vi.fn<ScratchFilesPort["listTree"]>().mockReturnValue({
       outcome: "failed",
       error: { kind: "effect-failed", detail: "unlistable" },
@@ -76,7 +76,7 @@ describe("createPackageDoers", () => {
     });
   });
 
-  it("binds the catalogue pages to the path the package root resolves through", async () => {
+  it("binds the catalogue pages to the path the package root resolves through", () => {
     const resolve = vi.fn<PathPort["resolve"]>().mockReturnValue({
       outcome: "failed",
       error: { kind: "working-directory-unusable", path: "/package" },
@@ -148,7 +148,7 @@ describe("createPackageDoers", () => {
     });
   });
 
-  it("binds the writer to the scratch files it clears the output root with", async () => {
+  it("binds the writer to the scratch files it clears the output root with", () => {
     const removeTree = vi
       .fn<ScratchFilesPort["removeTree"]>()
       .mockReturnValue({ outcome: "failed", error: { kind: "effect-failed", detail: "busy" } });
