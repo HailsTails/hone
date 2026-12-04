@@ -424,6 +424,7 @@ describe("the debt a run's unanswered findings call for", () => {
         address: "date-used-directly#clock-sources",
         file: ORDER_FILE,
         origin: "finding",
+        findings: 1,
       },
     ]);
   });
@@ -445,6 +446,7 @@ describe("the debt a run's unanswered findings call for", () => {
         address: "date-used-directly#clock-sources",
         file: ORDER_FILE,
         origin: "finding",
+        findings: 1,
       },
     ]);
   });
@@ -471,6 +473,7 @@ describe("the debt a run's unanswered findings call for", () => {
         address: "claimed-type#cast-expressions",
         file: WEBHOOK_FILE,
         origin: "finding",
+        findings: 1,
         unprojected: { ...unprojected, mechanism: CAST_FINDING.mechanism },
       },
       {
@@ -478,6 +481,7 @@ describe("the debt a run's unanswered findings call for", () => {
         address: "date-used-directly#clock-sources",
         file: ORDER_FILE,
         origin: "finding",
+        findings: 1,
       },
     ]);
   });
@@ -505,6 +509,7 @@ describe("the debt a run's unanswered findings call for", () => {
         address: "date-used-directly#clock-sources",
         file: ORDER_FILE,
         origin: "finding",
+        findings: 1,
       },
     ]);
   });
@@ -519,7 +524,7 @@ describe("the debt a run's unanswered findings call for", () => {
     ).toEqual([]);
   });
 
-  it("lists each symptom, check and file once, ordered by file then address", () => {
+  it("lists each symptom, check and file once with the number of its findings, ordered by file then address", () => {
     expect(
       debtSitesOf({
         engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
@@ -536,12 +541,14 @@ describe("the debt a run's unanswered findings call for", () => {
         address: "claimed-type#cast-expressions",
         file: WEBHOOK_FILE,
         origin: "finding",
+        findings: 1,
       },
       {
         ruleSet: TOOL_RULE_SET,
         address: "date-used-directly#clock-sources",
         file: ORDER_FILE,
         origin: "finding",
+        findings: 2,
       },
     ]);
   });

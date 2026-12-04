@@ -24,6 +24,7 @@ export type UnprojectedDebtSite = UnprojectedFolderReport & {
 
 export type DebtSite = OwnedSitePlace & {
   readonly origin: DebtOrigin;
+  readonly findings: number;
   readonly unprojected?: UnprojectedDebtSite;
 };
 
@@ -68,6 +69,7 @@ export const inSiteOrder = <Placed extends SitePlace>(request: {
 export const debtSiteOf = (request: {
   readonly site: Site;
   readonly origin: DebtOrigin;
+  readonly findings: number;
   readonly run: NamedGovernedRun;
 }): DebtSite => {
   const { site, run } = request;
@@ -79,6 +81,7 @@ export const debtSiteOf = (request: {
     address: addressOf(request),
     file: site.file,
     origin: request.origin,
+    findings: request.findings,
     ...(outside === undefined ? {} : { unprojected: { ...outside, mechanism: run.mechanism } }),
   };
 };
@@ -108,7 +111,7 @@ const classifyFinding = (request: {
     return { recordable: [], unrecordable: [{ ...place, because: { kind: "no-run" } }] };
   }
   return {
-    recordable: sites.map((site) => debtSiteOf({ site, origin: "finding", run })),
+    recordable: sites.map((site) => debtSiteOf({ site, origin: "finding", findings: 1, run })),
     unrecordable: [],
   };
 };
@@ -119,8 +122,15 @@ export const debtSitesOf = (request: {
   readonly runs: readonly NamedGovernedRun[];
 }): FindingDebtSites => {
   const classified = request.findings.map((finding) => classifyFinding({ ...request, finding }));
+  const recordable = classified.flatMap((entry) => entry.recordable);
+  const bySite = Map.groupBy(recordable, (site) => siteKey({ site }));
   return {
-    recordable: inSiteOrder({ sites: classified.flatMap(({ recordable }) => recordable) }),
+    recordable: inSiteOrder({
+      sites: recordable.map((site) => ({
+        ...site,
+        findings: bySite.get(siteKey({ site }))?.length ?? 0,
+      })),
+    }),
     unrecordable: inSiteOrder({ sites: classified.flatMap(({ unrecordable }) => unrecordable) }),
   };
 };

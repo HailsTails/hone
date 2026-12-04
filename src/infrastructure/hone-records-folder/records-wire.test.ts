@@ -293,15 +293,15 @@ describe("the version 2 records forms", () => {
   });
 });
 
-it("accepts a positive whole count on a debt row", () => {
-  const entry = { answers: "claimed-type#cast-expressions", file: "src/cart.ts", findings: 2 };
+it.each([0, 2])("accepts a whole count of %s on a debt row", (findings) => {
+  const entry = { answers: "claimed-type#cast-expressions", file: "src/cart.ts", findings };
 
   const parsed = debtWireSchema.safeParse(entry);
 
-  expect(parsed).toMatchObject({ success: true, data: { findings: 2 } });
+  expect(parsed).toMatchObject({ success: true, data: { findings } });
 });
 
-it.each([0, -1, 1.5, "2"])("refuses an invalid debt finding count %s", (findings) => {
+it.each([-1, 1.5, "2"])("refuses an invalid debt finding count %s", (findings) => {
   const entry = { answers: "claimed-type#cast-expressions", file: "src/cart.ts", findings };
 
   const parsed = debtWireSchema.safeParse(entry);

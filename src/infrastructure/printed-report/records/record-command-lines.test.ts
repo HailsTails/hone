@@ -119,11 +119,11 @@ const SITE = { ruleSet: "hone", address: "date-used-directly#clock-sources", fil
 
 const OUTCOME_LINES: readonly (readonly [DebtOutcome, string])[] = [
   [
-    { ...SITE, effect: "recorded" },
+    { ...SITE, effect: "recorded", findings: 1 },
     "date-used-directly#clock-sources recorded src/orders/charge-order.ts",
   ],
   [
-    { ...SITE, ruleSet: { name: ruleSetNameOf("acme") }, effect: "recorded" },
+    { ...SITE, ruleSet: { name: ruleSetNameOf("acme") }, effect: "recorded", findings: 1 },
     "acme/date-used-directly#clock-sources recorded src/orders/charge-order.ts",
   ],
   [

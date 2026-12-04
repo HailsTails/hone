@@ -125,7 +125,11 @@ const additionOf = (request: {
         value: [
           {
             file: file.value,
-            entry: { answers: request.outcome.address, file: request.outcome.file },
+            entry: {
+              answers: request.outcome.address,
+              file: request.outcome.file,
+              findings: request.outcome.findings,
+            },
           },
         ],
       };

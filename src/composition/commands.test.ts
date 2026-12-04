@@ -730,6 +730,12 @@ const PROJECT_LINE =
 const DEBT_DOCUMENT =
   '{\n  "version": 2,\n  "records": [\n    {\n      "answers": "claimed-type#cast-expressions",\n      "file": "src/a.ts"\n    }\n  ]\n}\n';
 
+const ONE_FINDING_DEBT_DOCUMENT =
+  '{\n  "version": 2,\n  "records": [\n    {\n      "answers": "claimed-type#cast-expressions",\n      "file": "src/a.ts",\n      "findings": 1\n    }\n  ]\n}\n';
+
+const NO_FINDING_DEBT_DOCUMENT =
+  '{\n  "version": 2,\n  "records": [\n    {\n      "answers": "claimed-type#cast-expressions",\n      "file": "src/a.ts",\n      "findings": 0\n    }\n  ]\n}\n';
+
 describe("versionTwoRecordDebtCommandOf", () => {
   it("builds the stages over the repository, the install and the base revision given, and measures the change whether or not debt is held", async () => {
     const stages = stagesGiving({});
@@ -754,7 +760,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
     );
   });
 
-  it("writes the debt the run found and prints it recorded, exit 0", async () => {
+  it("writes the debt the run found with its count of findings and prints it recorded, exit 0", async () => {
     const ran = await ranWith({
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
@@ -766,7 +772,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
       exits: [[{ code: 0 }]],
     });
     expect(ran.written).toEqual([
-      [{ path: "/repo/hone-records/debt/claimed-type.json", text: DEBT_DOCUMENT }],
+      [{ path: "/repo/hone-records/debt/claimed-type.json", text: ONE_FINDING_DEBT_DOCUMENT }],
     ]);
   });
 
@@ -868,7 +874,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
       [{ text: `claimed-type#cast-expressions recorded src/a.ts\n${PROJECT_LINE}` }],
     ]);
     expect(ran.written).toEqual([
-      [{ path: "/repo/hone-records/debt/claimed-type.json", text: DEBT_DOCUMENT }],
+      [{ path: "/repo/hone-records/debt/claimed-type.json", text: ONE_FINDING_DEBT_DOCUMENT }],
     ]);
   });
 
@@ -906,7 +912,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
     expect(ran.written).toEqual([]);
   });
 
-  it("writes the debt an inline disable needs on its check and file when no finding is on that site, printing it recorded", async () => {
+  it("writes the debt an inline disable needs on its check and file with no findings counted when no finding is on that site, printing it recorded", async () => {
     const ran = await ranWith({
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
@@ -918,7 +924,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
       exits: [[{ code: 0 }]],
     });
     expect(ran.written).toEqual([
-      [{ path: "/repo/hone-records/debt/claimed-type.json", text: DEBT_DOCUMENT }],
+      [{ path: "/repo/hone-records/debt/claimed-type.json", text: NO_FINDING_DEBT_DOCUMENT }],
     ]);
   });
 

@@ -92,7 +92,8 @@ const DEBT_ON_CAST = `{
   "records": [
     {
       "answers": "claimed-type#cast-to-any",
-      "file": "src/cast.ts"
+      "file": "src/cast.ts",
+      "findings": 1
     }
   ]
 }
@@ -103,7 +104,8 @@ const DEBT_ON_MOVED = `{
   "records": [
     {
       "answers": "claimed-type#cast-to-any",
-      "file": "src/moved.ts"
+      "file": "src/moved.ts",
+      "findings": 1
     }
   ]
 }
