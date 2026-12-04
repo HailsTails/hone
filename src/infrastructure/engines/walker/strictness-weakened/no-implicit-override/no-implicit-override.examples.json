@@ -32,6 +32,13 @@
       "source": "{ \"compilerOptions\": { \"outDir\": \"dist\", \"target\": \"ESNext\" } }\n",
       "expectedLines": [1],
       "edition": "2"
+    },
+    {
+      "name": "a referenced config that is missing",
+      "fileName": "tsconfig.json",
+      "source": "{ \"files\": [], \"references\": [{ \"path\": \"./tsconfig.app.json\" }] }\n",
+      "expectedLines": [1],
+      "edition": "3"
     }
   ],
   "allow": [
@@ -66,6 +73,13 @@
       "source": "{ \"files\": [], \"references\": [{ \"path\": \"./tsconfig.app.json\" }, { \"path\": \"./tsconfig.node.json\" }] }\n",
       "expectedLines": [],
       "edition": "2"
+    },
+    {
+      "name": "a solution-style config that references nothing",
+      "fileName": "tsconfig.json",
+      "source": "{ \"files\": [], \"references\": [] }\n",
+      "expectedLines": [],
+      "edition": "3"
     }
   ]
 }

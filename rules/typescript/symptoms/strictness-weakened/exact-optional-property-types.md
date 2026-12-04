@@ -8,10 +8,10 @@
 }
 ```
 
-`exactOptionalPropertyTypes` is set in a `tsconfig.json`; edition 2 adds that it resolves to on.
+`exactOptionalPropertyTypes` is set in a `tsconfig.json`; edition 2 adds that it resolves to on, and edition 3 adds the configs a `tsconfig.json` references.
 
 ## Flags
-Each strictness-weakened check has two editions. Edition 1 runs by default. Edition 2 also judges what each `tsconfig.json` inherits, and becomes the default in the next major release; see [Settings](#settings) to run it now.
+Each strictness-weakened check has three editions. Edition 1 runs by default. Edition 2 also judges what each `tsconfig.json` inherits, and becomes the default in the next major release. Edition 3 also judges the configs each `tsconfig.json` references. See [Settings](#settings) to run either now.
 
 Edition 1:
 - `tsconfig.json` files, named exactly, at any depth. `tsconfig.base.json` and other names are not read. Generated folders such as `node_modules`, `dist`, `build` and `coverage` are skipped.
@@ -24,10 +24,15 @@ Edition 2 also flags, for each selected option a `tsconfig.json` does not set it
 - The finding names the file to edit. `= false, inherited from <base>` names each base that turns the option off. `= false, turned off in <file>` names this `tsconfig.json` when its own `"strict": false` turns `useUnknownInCatchVariables` off. `unset here and in <bases>` lists every file in the chain, none of which sets the option; `unset, and this file extends no base` says there is no chain.
 - A configuration TypeScript cannot resolve, such as a base file that is missing, a package that is not installed, or bases that extend each other, is flagged for each selected option the file does not set as `unknown`, followed by TypeScript's own diagnostic. An `extends` holding `${configDir}` resolves however the installed TypeScript resolves it, and is flagged the same way when TypeScript cannot find it. Fix the chain, and the options are judged.
 - The base files are judged through the `tsconfig.json` files that extend them, not on their own.
-- A `tsconfig.json` from which TypeScript would compile no file is not judged on what it resolves to, since its options apply to no file. After resolving the chain, TypeScript has no `files` entry, and no `include` entry that names a path outright or a folder or pattern it would search. Examples: an empty `files` list, its own or inherited, with no `include`, such as the solution-style root with only `references` that `npm create vite` writes; an empty `include`; an `exclude` of every file. Any non-empty `include` that names a file or a folder is still judged, such as `"include": ["vite.config.ts"]` or `["src"]`, and so is a config that sets neither `files` nor `include`, since TypeScript then includes every file. An option a skipped file sets itself is still flagged, as in edition 1. The configs it references are not judged through it; only files named `tsconfig.json` are read.
+- A `tsconfig.json` from which TypeScript would compile no file is not judged on what it resolves to, since its options apply to no file. After resolving the chain, TypeScript has no `files` entry, and no `include` entry that names a path outright or a folder or pattern it would search. Examples: an empty `files` list, its own or inherited, with no `include`, such as the solution-style root with only `references` that `npm create vite` writes; an empty `include`; an `exclude` of every file. Any non-empty `include` that names a file or a folder is still judged, such as `"include": ["vite.config.ts"]` or `["src"]`, and so is a config that sets neither `files` nor `include`, since TypeScript then includes every file. An option a skipped file sets itself is still flagged, as in edition 1. Under edition 2 the configs it references are not judged through it; edition 3 judges them.
+
+Edition 3 also judges each config a `tsconfig.json` lists under `references`:
+- Each reference is resolved by the installed TypeScript, and followed through nested solutions. Each config is judged once, exactly as edition 2 judges a `tsconfig.json`, presence included. The finding names the referenced config and ends `, referenced from <tsconfig.json>`.
+- A reference to a config that is excluded by the settings, not tracked by git, or outside the repository is skipped: that config is not judged, and its own references are not followed.
+- A reference to a config that does not exist, or one that closes a cycle, is flagged on the config that holds it as `unknown` for each selected option.
 
 ## Settings
-In `hone.config.json`, set `edition` to `"1"` or `"2"` for this check. Without a pin, the check runs edition 1, or the latest edition when `checkEditions` is `"latest"`.
+In `hone.config.json`, set `edition` to `"1"`, `"2"` or `"3"` for this check. Without a pin, the check runs edition 1, or the latest edition when `checkEditions` is `"latest"`.
 
 ```jsonc
 "checkSettings": {
