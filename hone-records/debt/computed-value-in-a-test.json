@@ -83,11 +83,6 @@
     },
     {
       "answers": "computed-value-in-a-test#test-body",
-      "file": "delivery/install-proof/install-proof-plan.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "computed-value-in-a-test#test-body",
       "file": "delivery/install-proof/run-install-proof.test.ts",
       "findings": 12
     },
