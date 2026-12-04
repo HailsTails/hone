@@ -1,12 +1,18 @@
 import type typescript from "typescript";
 
-import { isRepoPath } from "../../../../../domain/repository/repo-path.ts";
+import {
+  type ConfigReference,
+  mapProjectReferencesToConfigReferences,
+} from "../../runner/pieces/config-references.ts";
+import {
+  mapWalkerDiskToTypeScriptHost,
+  type TypeScriptHost,
+} from "../../runner/pieces/walker-disk-typescript-host.ts";
 import type { WalkerDisk } from "../../runner/pieces/walker-piece.ts";
 import type { SyntaxApi } from "../../runner/toolchain/typescript-parse.ts";
 import type {
   BaseConfig,
   CompilerOptionsResolutionOf,
-  ConfigReference,
   OptionSetting,
   OptionSettings,
   OptionState,
@@ -23,31 +29,23 @@ type Paths = { readonly root: string };
 const WILDCARD = /[*?]/;
 
 type RecordingHost = {
-  readonly host: typescript.ParseConfigHost;
+  readonly host: TypeScriptHost;
   readonly includesListed: () => readonly string[];
 };
 
-const recordingHostOf = (request: {
+const createRecordingHost = (request: {
   readonly syntaxApi: SyntaxApi;
   readonly disk: WalkerDisk;
-  readonly root: string;
 }): RecordingHost => {
   const listed: string[] = [];
   return {
     host: {
-      useCaseSensitiveFileNames: request.syntaxApi.sys.useCaseSensitiveFileNames,
-      fileExists: (path) => request.disk.kindAt({ path }) === "file",
-      directoryExists: (path) => request.disk.kindAt({ path }) === "directory",
-      readFile: (path) => {
-        const text = request.disk.textAt({ path });
-        return text.outcome === "ok" ? text.value : undefined;
-      },
+      ...mapWalkerDiskToTypeScriptHost(request),
       readDirectory: (...listing: Parameters<typescript.ParseConfigHost["readDirectory"]>) => {
         const [, , , includes] = listing;
         listed.push(...includes);
         return [];
       },
-      getCurrentDirectory: () => request.root,
     },
     includesListed: () => listed,
   };
@@ -239,23 +237,22 @@ const readConfigReferences = (
     undefined,
     request.path,
   );
-  return (parsed.projectReferences ?? []).map((reference) => {
-    const path = request.syntaxApi.resolveProjectReferencePath(reference);
-    const shown = shownPath({ root: request.root, path });
-    if (request.disk.kindAt({ path }) !== "file") return { kind: "missing", path: shown };
-    return isRepoPath(shown) ? { kind: "repository", file: shown } : { kind: "outside" };
+  return mapProjectReferencesToConfigReferences({
+    syntaxApi: request.syntaxApi,
+    disk: request.disk,
+    references: parsed.projectReferences ?? [],
   });
 };
 
 export const typeScriptCompilerOptionsOf: CompilerOptionsResolutionOf = ({ syntaxApi, disk }) => {
-  const root = disk.root.split("\\").join("/");
+  const root = disk.root;
   return {
     resolve: ({ file }) => {
-      const recording = recordingHostOf({ syntaxApi, disk, root });
+      const recording = createRecordingHost({ syntaxApi, disk });
       return resolvedConfigOf({ syntaxApi, recording, root, path: `${root}/${file}` });
     },
     readReferences: ({ file }) => {
-      const recording = recordingHostOf({ syntaxApi, disk, root });
+      const recording = createRecordingHost({ syntaxApi, disk });
       return readConfigReferences({ syntaxApi, disk, recording, root, path: `${root}/${file}` });
     },
   };

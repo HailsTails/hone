@@ -10,6 +10,7 @@ import {
   createDefaultJsoncParsePort,
   type JsoncParsePort,
 } from "../../../../content-files/jsonc-parse.ts";
+import { type ConfigReach, createConfigReach } from "../../runner/pieces/config-reach.ts";
 import { folderScope } from "../../runner/pieces/source-scope.ts";
 import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 import type {
@@ -19,7 +20,6 @@ import type {
   ResolvedConfig,
   StrictOption,
 } from "./compiler-options-resolution.ts";
-import { type ConfigReach, createConfigReach } from "./config-reach.ts";
 import { typeScriptCompilerOptionsOf } from "./typescript-compiler-options.ts";
 
 const RESOLVING_EDITION: Edition = editionOf("2");

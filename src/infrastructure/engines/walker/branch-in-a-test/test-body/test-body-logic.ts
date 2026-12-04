@@ -12,7 +12,7 @@ import type {
   SyntaxApi,
   SyntaxNode,
 } from "../../runner/toolchain/typescript-parse.ts";
-import { type OwnPackageNames, moduleOriginOf, ownPackageNamesOf } from "./own-modules.ts";
+import { createModuleOriginReader, type ReadModuleOrigin } from "./own-modules.ts";
 import type piece from "./piece.json";
 
 type TestBodyFormName = keyof typeof piece.forms;
@@ -30,7 +30,7 @@ type DeclarationsOf = (node: SyntaxNode) => readonly SyntaxNode[];
 
 type BodyRequest = FormRequest & {
   readonly declarationsOf: DeclarationsOf;
-  readonly ownPackageNames: OwnPackageNames;
+  readonly readModuleOrigin: ReadModuleOrigin;
 };
 
 const SECOND_EDITION: Edition = editionOf("2");
@@ -434,8 +434,11 @@ const objectFitsBuiltIn = (request: {
 
 const moduleTarget = (request: {
   readonly specifier: string;
-  readonly ownPackageNames: OwnPackageNames;
-}): CallTarget => (moduleOriginOf(request) === "own" ? "own-api" : "built-in-or-library");
+  readonly readModuleOrigin: ReadModuleOrigin;
+}): CallTarget =>
+  request.readModuleOrigin({ specifier: request.specifier }) === "own"
+    ? "own-api"
+    : "built-in-or-library";
 
 const loadedModuleOf = (request: FormRequest): string | undefined => {
   const { syntaxApi, node } = request;
@@ -463,12 +466,12 @@ const importedModuleSpecifier = (request: FormRequest): SyntaxNode | undefined =
 type OriginRequest = BodyRequest & { readonly visited: readonly SyntaxNode[] };
 
 const declarationTarget = (request: OriginRequest): CallTarget => {
-  const { syntaxApi, ownPackageNames, node } = request;
+  const { syntaxApi, readModuleOrigin, node } = request;
   if (syntaxApi.isBindingElement(node))
     return declarationTarget({ ...request, node: node.parent.parent });
   const specifier = importedModuleSpecifier(request);
   if (specifier !== undefined && syntaxApi.isStringLiteralLike(specifier))
-    return moduleTarget({ specifier: specifier.text, ownPackageNames });
+    return moduleTarget({ specifier: specifier.text, readModuleOrigin });
   if (!syntaxApi.isVariableDeclaration(node) || node.initializer === undefined) return "own-api";
   return originTarget({ ...request, node: node.initializer });
 };
@@ -539,9 +542,10 @@ const heldValueTarget = (request: OriginRequest): CallTarget | undefined => {
 };
 
 const originTarget = (request: OriginRequest): CallTarget => {
-  const { syntaxApi, ownPackageNames, node } = request;
+  const { syntaxApi, readModuleOrigin, node } = request;
   const loadedModule = loadedModuleOf({ syntaxApi, node });
-  if (loadedModule !== undefined) return moduleTarget({ specifier: loadedModule, ownPackageNames });
+  if (loadedModule !== undefined)
+    return moduleTarget({ specifier: loadedModule, readModuleOrigin });
   const held = heldValueTarget(request);
   if (held !== undefined) return held;
   if (syntaxApi.isIdentifier(node)) return nameTarget({ ...request, node });
@@ -585,15 +589,15 @@ const argumentsTarget = (request: {
 const callTargetOf = (request: {
   readonly syntaxApi: SyntaxApi;
   readonly declarationsOf: DeclarationsOf;
-  readonly ownPackageNames: OwnPackageNames;
+  readonly readModuleOrigin: ReadModuleOrigin;
   readonly call: CallExpression;
   readonly method: PropertyAccessExpression;
 }): CallTarget => {
-  const { syntaxApi, declarationsOf, ownPackageNames, call, method } = request;
+  const { syntaxApi, declarationsOf, readModuleOrigin, call, method } = request;
   const target = originTarget({
     syntaxApi,
     declarationsOf,
-    ownPackageNames,
+    readModuleOrigin,
     node: method.expression,
     visited: [],
   });
@@ -604,7 +608,7 @@ const callTargetOf = (request: {
 const listedMethodForm = (request: {
   readonly syntaxApi: SyntaxApi;
   readonly declarationsOf: DeclarationsOf;
-  readonly ownPackageNames: OwnPackageNames;
+  readonly readModuleOrigin: ReadModuleOrigin;
   readonly call: CallExpression;
   readonly method: PropertyAccessExpression;
 }): TestBodyForm | undefined => {
@@ -732,7 +736,7 @@ export const testBodyFormOf = (request: BodyRequest): TestBodyForm | undefined =
 
 export const check: WalkerPiece = {
   prepare: ({ bindings, repository, syntaxApi }) => {
-    const ownPackageNames = ownPackageNamesOf({ repository });
+    const readModuleOriginInRepository = createModuleOriginReader({ repository, syntaxApi });
     return {
       outcome: "ok",
       value: {
@@ -740,6 +744,8 @@ export const check: WalkerPiece = {
           if (testFileEligibility({ file, testFiles: repository.testFiles }) === "skipped") {
             return { outcome: "ok", value: { kind: "skipped" } };
           }
+          const readModuleOrigin: ReadModuleOrigin = ({ specifier }) =>
+            readModuleOriginInRepository({ file, specifier });
           return {
             outcome: "ok",
             value: {
@@ -752,7 +758,7 @@ export const check: WalkerPiece = {
                     const form = testBodyFormOf({
                       syntaxApi,
                       declarationsOf,
-                      ownPackageNames,
+                      readModuleOrigin,
                       node,
                     });
                     if (form === undefined) return;

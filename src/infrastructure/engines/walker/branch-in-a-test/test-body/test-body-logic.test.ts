@@ -1090,6 +1090,74 @@ describe("own API imported through a package of the repository", () => {
     expect(findings).toEqual([]);
   });
 
+  it("allows a receiver imported through a tsconfig paths alias into the repository and flags one into node_modules", async () => {
+    const loaded = await loadParsePort({
+      peers: defaultTypeScriptPeers({
+        installRoot: `${import.meta.dirname}/../../../../../..`,
+        installForm: "source",
+      }),
+    });
+    assert(loaded.outcome === "ok");
+    const { syntaxApi } = loaded.value;
+    const source = `import { paths } from "@/paths";
+import { kit } from "vendor/paths";
+it("own", () => { paths.join({ segments: ["own"] }); });
+it("vendor", () => { kit.join({ segments: ["vendor"] }); });`;
+    const prepared = check.prepare({
+      bindings: [CLAUSE],
+      repository: {
+        files: [repoPathOf("tsconfig.json"), repoPathOf("src/paths.ts"), FILE],
+        exists: vi.fn().mockReturnValue("present"),
+        disk: textsDisk({
+          root: "/repo",
+          texts: {
+            "tsconfig.json":
+              '{ "compilerOptions": { "paths": { "@/*": ["./src/*"], "vendor/*": ["./node_modules/vendor/*"] } } }',
+            "src/paths.ts": "",
+            "node_modules/vendor/paths.ts": "",
+          },
+        }),
+        testFiles: TEST_FILES,
+      },
+      syntaxApi: {
+        ...syntaxApi,
+        sys: {
+          ...syntaxApi.sys,
+          readDirectory: vi.fn<SyntaxApi["sys"]["readDirectory"]>().mockReturnValue([]),
+        },
+      },
+    });
+    assert(prepared.outcome === "ok");
+
+    const observed = observeWalkerFile({
+      file: {
+        file: FILE,
+        readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: source }),
+      },
+      pieces: [{ modulePath: CLAUSE.pieceRoot, bindings: [CLAUSE], check: prepared.value }],
+      parse: loaded.value,
+      escapes: [],
+    });
+
+    expect(observed).toEqual({
+      outcome: "ok",
+      value: {
+        hits: [
+          {
+            file: FILE,
+            check: ADDRESS,
+            anchor: { line: 4, column: 21 },
+            snippet: 'kit.join({ segments: ["vendor"] }); });',
+            remedy: expect.objectContaining({ form: "a-method-that-computes-a-value" }),
+          },
+        ],
+        nativeExceptions: [],
+        applicable: [ADDRESS],
+        inapplicable: [],
+      },
+    });
+  });
+
   it("flags the package receiver while allowing its name on a test-local port and parameter", async () => {
     const loaded = await loadParsePort({
       peers: defaultTypeScriptPeers({

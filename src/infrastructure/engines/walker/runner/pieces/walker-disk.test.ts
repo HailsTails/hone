@@ -43,6 +43,15 @@ describe("textsDisk", () => {
 });
 
 describe("portsDisk", () => {
+  it("gives a Windows root with forward slashes", () => {
+    const entryKind: EntryKindPort = { kindOf: vi.fn() };
+    const fileText: FileTextPort = { read: vi.fn(), exists: vi.fn(), write: vi.fn() };
+
+    const disk = portsDisk({ root: "H:\\Development\\repo", entryKind, fileText });
+
+    expect(disk.root).toBe("H:/Development/repo");
+  });
+
   it("asks the entry kind port for an entry's kind at the path given", () => {
     const entryKind: EntryKindPort = {
       kindOf: vi.fn<EntryKindPort["kindOf"]>().mockReturnValue("directory"),

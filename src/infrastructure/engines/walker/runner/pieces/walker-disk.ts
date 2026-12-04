@@ -9,7 +9,7 @@ export const portsDisk = (request: {
   readonly entryKind: EntryKindPort;
   readonly fileText: FileTextPort;
 }): WalkerDisk => ({
-  root: request.root,
+  root: request.root.split("\\").join("/"),
   kindAt: ({ path }) => request.entryKind.kindOf({ path }),
   textAt: ({ path }) => {
     const text = request.fileText.read({ path });
