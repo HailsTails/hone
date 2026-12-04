@@ -88,11 +88,6 @@
     },
     {
       "answers": "computed-value-in-a-test#test-body",
-      "file": "delivery/packaging/building/published-package.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "computed-value-in-a-test#test-body",
       "file": "delivery/packaging/type-declarations/package-declarations.test.ts",
       "findings": 1
     },

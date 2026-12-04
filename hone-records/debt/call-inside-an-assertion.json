@@ -3,1599 +3,1928 @@
   "records": [
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/adopter-repositories/hone-records-reader.integration.test.ts"
+      "file": "delivery/adopter-repositories/hone-records-reader.integration.test.ts",
+      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/adopter-repositories/version-two-adopter.integration.test.ts"
+      "file": "delivery/adopter-repositories/version-two-adopter.integration.test.ts",
+      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/architecture/layer-directions.test.ts"
+      "file": "delivery/architecture/layer-directions.test.ts",
+      "findings": 4
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/commit-subject/conventional-subject.test.ts"
+      "file": "delivery/commit-subject/conventional-subject.test.ts",
+      "findings": 9
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/eslint-runner/projected-off-switch.integration.test.ts"
+      "file": "delivery/eslint-runner/projected-off-switch.integration.test.ts",
+      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/eslint-runner/version-one-engine-pass.integration.test.ts"
+      "file": "delivery/eslint-runner/version-one-engine-pass.integration.test.ts",
+      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/install-proof/install-proof-plan.test.ts"
+      "file": "delivery/install-proof/install-proof-plan.test.ts",
+      "findings": 14
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/install-proof/install-proof-ports.test.ts"
+      "file": "delivery/install-proof/install-proof-ports.test.ts",
+      "findings": 6
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/install-proof/run-install-proof.test.ts"
+      "file": "delivery/install-proof/run-install-proof.test.ts",
+      "findings": 6
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/packaging/building/package-build.test.ts"
+      "file": "delivery/packaging/building/package-guards.test.ts",
+      "findings": 11
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/packaging/building/package-guards.test.ts"
+      "file": "delivery/packaging/building/package-plan.test.ts",
+      "findings": 11
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/packaging/building/package-plan.test.ts"
+      "file": "delivery/packaging/catalogue-pages/cases-page.test.ts",
+      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/packaging/catalogue-pages/cases-page.test.ts"
+      "file": "delivery/packaging/catalogue-pages/catalogue-page.test.ts",
+      "findings": 31
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/packaging/catalogue-pages/catalogue-page.test.ts"
+      "file": "delivery/packaging/catalogue-pages/check-today.test.ts",
+      "findings": 7
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/packaging/catalogue-pages/check-today.test.ts"
+      "file": "delivery/packaging/catalogue-pages/checks-page.test.ts",
+      "findings": 4
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/packaging/catalogue-pages/checks-page.test.ts"
+      "file": "delivery/packaging/catalogue-pages/principles-page.test.ts",
+      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/packaging/catalogue-pages/principles-page.test.ts"
+      "file": "delivery/packaging/catalogue-pages/recipes-page.test.ts",
+      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/packaging/catalogue-pages/recipes-page.test.ts"
+      "file": "delivery/packaging/catalogue-pages/rules-page.test.ts",
+      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/packaging/catalogue-pages/rules-page.test.ts"
+      "file": "delivery/packaging/catalogue-pages/symptoms-page.test.ts",
+      "findings": 4
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/packaging/catalogue-pages/symptoms-page.test.ts"
+      "file": "delivery/packaging/packing/package-commands.test.ts",
+      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/packaging/packing/package-commands.test.ts"
+      "file": "delivery/packaging/published-manifest/pnpm-lock.test.ts",
+      "findings": 6
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/packaging/published-manifest/pnpm-lock.test.ts"
+      "file": "delivery/packaging/published-manifest/published-manifest.test.ts",
+      "findings": 9
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/packaging/published-manifest/published-manifest.test.ts"
+      "file": "delivery/packaging/shipped-files/shipped-data.test.ts",
+      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/packaging/shipped-files/shipped-data.test.ts"
+      "file": "delivery/packaging/type-declarations/package-declarations.test.ts",
+      "findings": 14
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/packaging/type-declarations/package-declarations.test.ts"
+      "file": "delivery/packaging/type-declarations/public-type-declarations.test.ts",
+      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/packaging/type-declarations/public-type-declarations.test.ts"
+      "file": "delivery/packaging/type-declarations/typescript-declaration-port.test.ts",
+      "findings": 15
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/packaging/type-declarations/typescript-declaration-port.test.ts"
+      "file": "delivery/pull-request-title/pull-request-title.test.ts",
+      "findings": 5
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/pull-request-title/pull-request-title.test.ts"
+      "file": "delivery/release/changelog.test.ts",
+      "findings": 18
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/release/changelog.test.ts"
+      "file": "delivery/release/release-state.test.ts",
+      "findings": 19
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/release/release-state.test.ts"
+      "file": "delivery/release/release-tag.test.ts",
+      "findings": 6
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/release/release-tag.test.ts"
+      "file": "delivery/release/release-text.test.ts",
+      "findings": 8
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/release/release-text.test.ts"
+      "file": "delivery/release/release-version.test.ts",
+      "findings": 18
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/release/release-version.test.ts"
+      "file": "delivery/self-check/self-check-gate.test.ts",
+      "findings": 6
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/self-check/self-check-gate.test.ts"
+      "file": "delivery/shipped-content/cd14-class-syntax-cases.test.ts",
+      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/shipped-content/cd14-class-syntax-cases.test.ts"
+      "file": "delivery/shipped-content/eslint-conformance.test.ts",
+      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/shipped-content/eslint-conformance.test.ts"
+      "file": "src/application/conformance/check-conformance.test.ts",
+      "findings": 5
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/conformance/check-conformance.test.ts"
+      "file": "src/application/ports/host/module-extension.test.ts",
+      "findings": 4
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/ports/host/module-extension.test.ts"
+      "file": "src/application/projection/apply-projection-entries.test.ts",
+      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/projection/apply-projection-entries.test.ts"
+      "file": "src/application/projection/version-two-projection.test.ts",
+      "findings": 6
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/projection/version-two-projection.test.ts"
+      "file": "src/application/records/authorising.test.ts",
+      "findings": 9
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/records/authorising.test.ts"
+      "file": "src/application/records/read-hone-records.test.ts",
+      "findings": 6
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/records/read-hone-records.test.ts"
+      "file": "src/application/records/record-commands.test.ts",
+      "findings": 10
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/records/record-commands.test.ts"
+      "file": "src/application/run/checked-tree-of.test.ts",
+      "findings": 5
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/run/checked-tree-of.test.ts"
+      "file": "src/application/run/engines/engine-states.test.ts",
+      "findings": 26
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/run/engines/engine-states.test.ts"
+      "file": "src/application/run/engines/named-engines-run.contract.test.ts",
+      "findings": 6
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/run/engines/named-engines-run.contract.test.ts"
+      "file": "src/application/run/run-report-of.test.ts",
+      "findings": 25
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/run/run-report-of.test.ts"
+      "file": "src/application/run/settings/read-settings.test.ts",
+      "findings": 10
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/run/settings/read-settings.test.ts"
+      "file": "src/application/run/tool-catalogue.test.ts",
+      "findings": 5
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/run/tool-catalogue.test.ts"
+      "file": "src/application/run/touched-set/forfeiture-touched-set.test.ts",
+      "findings": 5
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/run/touched-set/forfeiture-touched-set.test.ts"
+      "file": "src/application/run/touched-set/renamed-since-base.test.ts",
+      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/run/touched-set/renamed-since-base.test.ts"
+      "file": "src/application/run/touched-set/touched-set-of.test.ts",
+      "findings": 6
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/run/touched-set/touched-set-of.test.ts"
+      "file": "src/application/run/touched-set/touched-set.test.ts",
+      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/run/touched-set/touched-set.test.ts"
+      "file": "src/application/run/version-two-run.test.ts",
+      "findings": 4
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/run/version-two-run.test.ts"
+      "file": "src/application/upgrade/command/version-one-projections.test.ts",
+      "findings": 4
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/command/version-one-projections.test.ts"
+      "file": "src/application/upgrade/found-tree/found-tree-exceptions.test.ts",
+      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/found-tree/found-tree-exceptions.test.ts"
+      "file": "src/application/upgrade/found-tree/found-tree-git.test.ts",
+      "findings": 5
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/found-tree/found-tree-git.test.ts"
+      "file": "src/application/upgrade/mapping/written-reach.test.ts",
+      "findings": 6
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/mapping/written-reach.test.ts"
+      "file": "src/application/upgrade/mentions/version-one-mentions.test.ts",
+      "findings": 6
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/mentions/version-one-mentions.test.ts"
+      "file": "src/application/upgrade/patching/projection-patching.test.ts",
+      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/patching/projection-patching.test.ts"
+      "file": "src/application/upgrade/patching/version-one-plugin-specifiers.test.ts",
+      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/patching/version-one-plugin-specifiers.test.ts"
+      "file": "src/application/upgrade/proof-writes/applied-effects.test.ts",
+      "findings": 5
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/proof-writes/applied-effects.test.ts"
+      "file": "src/application/upgrade/proof-writes/proof-writes.test.ts",
+      "findings": 12
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/proof-writes/proof-writes.test.ts"
+      "file": "src/application/upgrade/proof-writes/recorded-file-text.test.ts",
+      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/proof-writes/recorded-file-text.test.ts"
+      "file": "src/application/upgrade/proof-writes/version-one-removal.test.ts",
+      "findings": 6
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/proof-writes/version-one-removal.test.ts"
+      "file": "src/application/upgrade/proof/projection-replacements.test.ts",
+      "findings": 10
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/proof/projection-replacements.test.ts"
+      "file": "src/application/upgrade/proof/team-config-finder.test.ts",
+      "findings": 9
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/proof/team-config-finder.test.ts"
+      "file": "src/application/upgrade/proof/upgrade-plan.test.ts",
+      "findings": 4
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/proof/upgrade-plan.test.ts"
+      "file": "src/application/upgrade/proof/upgrade-proof.test.ts",
+      "findings": 15
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/proof/upgrade-proof.test.ts"
+      "file": "src/application/upgrade/proof/version-one-projections-reading.test.ts",
+      "findings": 5
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/proof/version-one-projections-reading.test.ts"
+      "file": "src/application/upgrade/record-answers/answering-oracle.test.ts",
+      "findings": 4
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/record-answers/answering-oracle.test.ts"
+      "file": "src/application/upgrade/record-answers/measurement.test.ts",
+      "findings": 29
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/record-answers/measurement.test.ts"
+      "file": "src/application/upgrade/record-answers/named-version-one-engine-pass.test.ts",
+      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/record-answers/named-version-one-engine-pass.test.ts"
+      "file": "src/application/upgrade/record-answers/record-answers.test.ts",
+      "findings": 19
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/record-answers/record-answers.test.ts"
+      "file": "src/application/upgrade/record-answers/record-inputs.test.ts",
+      "findings": 5
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/record-answers/record-inputs.test.ts"
+      "file": "src/application/upgrade/record-answers/upgrade-before.test.ts",
+      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/record-answers/upgrade-before.test.ts"
+      "file": "src/application/upgrade/record-answers/version-one-observations.test.ts",
+      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/record-answers/version-one-observations.test.ts"
+      "file": "src/application/upgrade/record-answers/version-one-proof-report.test.ts",
+      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/record-answers/version-one-proof-report.test.ts"
+      "file": "src/application/upgrade/team-layout/piece-folders.test.ts",
+      "findings": 4
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/team-layout/piece-folders.test.ts"
+      "file": "src/application/upgrade/team-layout/team-layout-plan.test.ts",
+      "findings": 8
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/team-layout/team-layout-plan.test.ts"
+      "file": "src/application/upgrade/team-layout/team-layout-proof.test.ts",
+      "findings": 4
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/team-layout/team-layout-proof.test.ts"
+      "file": "src/application/upgrade/writing/config-import-rewrite.test.ts",
+      "findings": 13
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/writing/config-import-rewrite.test.ts"
+      "file": "src/application/upgrade/writing/relative-specifier.test.ts",
+      "findings": 4
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/writing/relative-specifier.test.ts"
+      "file": "src/composition/commands.test.ts",
+      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/composition/commands.split-records.test.ts"
+      "file": "src/composition/projection-pair.integration.test.ts",
+      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/composition/commands.test.ts"
+      "file": "src/composition/run-tool-command.test.ts",
+      "findings": 11
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/composition/commands.version-two-needed.test.ts"
+      "file": "src/composition/runner-engines.test.ts",
+      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/composition/composed-command.test.ts"
+      "file": "src/composition/single-mechanism.integration.test.ts",
+      "findings": 5
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/composition/projection-pair.integration.test.ts"
+      "file": "src/composition/upgrade-command.test.ts",
+      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/composition/prune-debt-answered.integration.test.ts"
+      "file": "src/composition/version-two-repository.test.ts",
+      "findings": 4
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/composition/run-tool-command.test.ts"
+      "file": "src/composition/version-two-stages.test.ts",
+      "findings": 8
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/composition/runner-engines.test.ts"
+      "file": "src/domain/failure-detail.test.ts",
+      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/composition/single-mechanism.integration.test.ts"
+      "file": "src/domain/finding/check-site.test.ts",
+      "findings": 14
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/composition/upgrade-command.test.ts"
+      "file": "src/domain/gathered-outcomes.test.ts",
+      "findings": 5
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/composition/version-two-repository.test.ts"
+      "file": "src/domain/language-layer/catalogue-name.test.ts",
+      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/composition/version-two-stages.test.ts"
+      "file": "src/domain/language-layer/check-address-text.test.ts",
+      "findings": 4
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/failure-detail.test.ts"
+      "file": "src/domain/language-layer/check-address.test.ts",
+      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/finding/check-site.test.ts"
+      "file": "src/domain/language-layer/symptom-catalogue.test.ts",
+      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/gathered-outcomes.test.ts"
+      "file": "src/domain/records/answering/answered-files.test.ts",
+      "findings": 5
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/language-layer/catalogue-name.test.ts"
+      "file": "src/domain/records/answering/answering.test.ts",
+      "findings": 65
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/language-layer/check-address-text.test.ts"
+      "file": "src/domain/records/answering/debt-forfeiture.test.ts",
+      "findings": 4
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/language-layer/check-address.test.ts"
+      "file": "src/domain/records/answering/outside-dependency.test.ts",
+      "findings": 4
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/language-layer/clause-checks.test.ts"
+      "file": "src/domain/records/answering/records-by-place.test.ts",
+      "findings": 12
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/language-layer/symptom-catalogue.test.ts"
+      "file": "src/domain/records/answering/written-debt-party.test.ts",
+      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/answering/answered-files.test.ts"
+      "file": "src/domain/records/chain-stems.test.ts",
+      "findings": 8
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/answering/answering.test.ts"
+      "file": "src/domain/records/code-point-order.test.ts",
+      "findings": 4
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/answering/debt-forfeiture.test.ts"
+      "file": "src/domain/records/debt/debt-effects.test.ts",
+      "findings": 15
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/answering/outside-dependency.test.ts"
+      "file": "src/domain/records/debt/debt-sites.test.ts",
+      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/answering/records-by-place.test.ts"
+      "file": "src/domain/records/debt/native-debt-sites.test.ts",
+      "findings": 7
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/answering/written-debt-party.test.ts"
+      "file": "src/domain/records/debt/prunable-debt.test.ts",
+      "findings": 5
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/chain-stems.test.ts"
+      "file": "src/domain/records/discipline-exceptions/debt-pair.test.ts",
+      "findings": 6
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/code-point-order.test.ts"
+      "file": "src/domain/records/discipline-exceptions/exception-baseline.test.ts",
+      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/debt/debt-effects.test.ts"
+      "file": "src/domain/records/discipline-exceptions/governance.test.ts",
+      "findings": 21
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/debt/debt-sites.test.ts"
+      "file": "src/domain/records/discipline-exceptions/inherited-debt.test.ts",
+      "findings": 16
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/debt/native-debt-sites.test.ts"
+      "file": "src/domain/records/hone-records/record-identity.test.ts",
+      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/debt/prunable-debt.test.ts"
+      "file": "src/domain/records/hone-records/records-edit.test.ts",
+      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/discipline-exceptions/debt-pair.test.ts"
+      "file": "src/domain/records/hone-records/records-following-renames.test.ts",
+      "findings": 6
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/discipline-exceptions/exception-baseline.test.ts"
+      "file": "src/domain/records/hone-records/records-layout.test.ts",
+      "findings": 6
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/discipline-exceptions/governance.test.ts"
+      "file": "src/domain/records/measurement/measured-at.test.ts",
+      "findings": 8
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/discipline-exceptions/inherited-debt.test.ts"
+      "file": "src/domain/records/measurement/records-unmeasured.test.ts",
+      "findings": 18
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/hone-records/record-identity.test.ts"
+      "file": "src/domain/records/record-address.test.ts",
+      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/hone-records/records-edit.test.ts"
+      "file": "src/domain/records/upgrade/records-mapping.test.ts",
+      "findings": 20
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/hone-records/records-following-renames.test.ts"
+      "file": "src/domain/records/upgrade/settings-mapping.test.ts",
+      "findings": 25
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/hone-records/records-layout.test.ts"
+      "file": "src/domain/report/report-sections.test.ts",
+      "findings": 5
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/measurement/measured-at.test.ts"
+      "file": "src/domain/repository/absolute-path.test.ts",
+      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/measurement/records-unmeasured.test.ts"
+      "file": "src/domain/repository/absolute-root-of.test.ts",
+      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/record-address.test.ts"
+      "file": "src/domain/repository/absolute-within.test.ts",
+      "findings": 7
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/upgrade/records-mapping.test.ts"
+      "file": "src/domain/repository/checked-tree.test.ts",
+      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/upgrade/settings-mapping.test.ts"
+      "file": "src/domain/repository/exclusion.test.ts",
+      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/report/report-sections.test.ts"
+      "file": "src/domain/repository/renamed-path.test.ts",
+      "findings": 5
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/report/run-failure.test.ts"
+      "file": "src/domain/repository/repo-path-of.test.ts",
+      "findings": 4
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/report/run-load-failure.test.ts"
+      "file": "src/domain/repository/repo-path.test.ts",
+      "findings": 4
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/report/version-one-load-failure.test.ts"
+      "file": "src/domain/repository/touched-set.test.ts",
+      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/repository/absolute-path.test.ts"
+      "file": "src/domain/rule-set/clause-id-of.test.ts",
+      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/repository/absolute-root-of.test.ts"
+      "file": "src/domain/rule-set/discipline-id-of.test.ts",
+      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/repository/absolute-within.test.ts"
+      "file": "src/domain/rule-set/edition-of.test.ts",
+      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/repository/checked-tree.test.ts"
+      "file": "src/domain/rule-set/edition-reach.test.ts",
+      "findings": 4
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/repository/exclusion.test.ts"
+      "file": "src/domain/rule-set/engine-id.test.ts",
+      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/repository/renamed-path.test.ts"
+      "file": "src/domain/rule-set/identifiers.test.ts",
+      "findings": 6
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/repository/repo-path-of.test.ts"
+      "file": "src/domain/rule-set/rule-set-name-of.test.ts",
+      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/repository/repo-path.test.ts"
+      "file": "src/domain/rule-set/tool-identity.test.ts",
+      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/repository/touched-set.test.ts"
+      "file": "src/domain/runner/checked-observations.test.ts",
+      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/rule-set/clause-id-of.test.ts"
+      "file": "src/domain/runner/edition-runs.test.ts",
+      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/rule-set/discipline-id-of.test.ts"
+      "file": "src/domain/runner/runner-failure.test.ts",
+      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/rule-set/edition-of.test.ts"
+      "file": "src/domain/settings/assessment.test.ts",
+      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/rule-set/edition-reach.test.ts"
+      "file": "src/domain/settings/check-choices.test.ts",
+      "findings": 8
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/rule-set/engine-id.test.ts"
+      "file": "src/domain/settings/clause-settings/check-settings.test.ts",
+      "findings": 5
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/rule-set/identifiers.test.ts"
+      "file": "src/domain/settings/clause-settings/clause-edition.test.ts",
+      "findings": 5
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/rule-set/rule-set-name-of.test.ts"
+      "file": "src/domain/settings/clause-settings/default-clause-settings.test.ts",
+      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/rule-set/tool-identity.test.ts"
+      "file": "src/domain/settings/clause-settings/edition-pin.test.ts",
+      "findings": 4
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/runner/checked-observations.test.ts"
+      "file": "src/domain/settings/every-ok.test.ts",
+      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/runner/edition-runs.test.ts"
+      "file": "src/domain/settings/json-values/json-kind.test.ts",
+      "findings": 4
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/runner/runner-failure.test.ts"
+      "file": "src/domain/settings/listed-address.test.ts",
+      "findings": 7
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/settings/assessment.test.ts"
+      "file": "src/domain/settings/report-output.test.ts",
+      "findings": 4
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/settings/check-choices.test.ts"
+      "file": "src/infrastructure/command-line/arguments/argument-problem.test.ts",
+      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/settings/clause-settings/check-settings.test.ts"
+      "file": "src/infrastructure/command-line/arguments/authorise-options.test.ts",
+      "findings": 9
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/settings/clause-settings/clause-edition.test.ts"
+      "file": "src/infrastructure/command-line/arguments/command-arguments.test.ts",
+      "findings": 20
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/settings/clause-settings/default-clause-settings.test.ts"
+      "file": "src/infrastructure/command-line/arguments/command-line.test.ts",
+      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/settings/clause-settings/edition-pin.test.ts"
+      "file": "src/infrastructure/command-line/arguments/repo-argument.test.ts",
+      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/settings/every-ok.test.ts"
+      "file": "src/infrastructure/command-line/arguments/run-help.test.ts",
+      "findings": 6
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/settings/json-values/json-kind.test.ts"
+      "file": "src/infrastructure/command-line/arguments/tool-invocations.test.ts",
+      "findings": 6
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/settings/listed-address.test.ts"
+      "file": "src/infrastructure/command-line/installation/installed-version.test.ts",
+      "findings": 5
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/settings/report-output.test.ts"
+      "file": "src/infrastructure/command-line/installation/package-link.test.ts",
+      "findings": 4
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/command-line/arguments/argument-problem.test.ts"
+      "file": "src/infrastructure/command-line/installation/shown-path.test.ts",
+      "findings": 8
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/command-line/arguments/authorise-options.test.ts"
+      "file": "src/infrastructure/command-line/outcomes/command-outcome.test.ts",
+      "findings": 8
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/command-line/arguments/command-arguments.test.ts"
+      "file": "src/infrastructure/command-line/outcomes/record-command-outcomes.test.ts",
+      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/command-line/arguments/command-line.test.ts"
+      "file": "src/infrastructure/command-line/run-path/command-run-path.test.ts",
+      "findings": 4
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/command-line/arguments/repo-argument.test.ts"
+      "file": "src/infrastructure/command-line/run-path/run-load-failure-outcome.test.ts",
+      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/command-line/arguments/run-help.test.ts"
+      "file": "src/infrastructure/command-line/run-path/run-path.test.ts",
+      "findings": 4
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/command-line/arguments/tool-invocations.test.ts"
+      "file": "src/infrastructure/content-files/absolute-path.test.ts",
+      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/command-line/installation/install-root.test.ts"
+      "file": "src/infrastructure/content-files/branded-schema.test.ts",
+      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/command-line/installation/installed-version.test.ts"
+      "file": "src/infrastructure/content-files/edition.test.ts",
+      "findings": 4
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/command-line/installation/package-link.test.ts"
+      "file": "src/infrastructure/content-files/import-boundaries/piece-import-rules.test.ts",
+      "findings": 22
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/command-line/installation/shown-path.test.ts"
+      "file": "src/infrastructure/content-files/import-boundaries/piece-type-packages-schema.test.ts",
+      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/command-line/outcomes/command-outcome.test.ts"
+      "file": "src/infrastructure/content-files/item-folders/item-identity.test.ts",
+      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/command-line/outcomes/record-command-outcomes.test.ts"
+      "file": "src/infrastructure/content-files/item-folders/item-listing.test.ts",
+      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/command-line/run-path/command-run-path.test.ts"
+      "file": "src/infrastructure/content-files/item-folders/item-text.test.ts",
+      "findings": 6
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/command-line/run-path/run-load-failure-outcome.test.ts"
+      "file": "src/infrastructure/content-files/parsed-json.test.ts",
+      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/command-line/run-path/run-path.test.ts"
+      "file": "src/infrastructure/content-files/rule-sets/install-checks.test.ts",
+      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/content-files/absolute-path.test.ts"
+      "file": "src/infrastructure/content-files/rule-sets/install-discipline.test.ts",
+      "findings": 4
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/content-files/branded-schema.test.ts"
+      "file": "src/infrastructure/content-files/rule-sets/named-check-examples.test.ts",
+      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/content-files/edition.test.ts"
+      "file": "src/infrastructure/content-files/rule-sets/probe-rule-set/mechanisms/audit/PD-1/no-tmp-files.test.ts",
+      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/content-files/import-boundaries/piece-import-rules.test.ts"
+      "file": "src/infrastructure/content-files/rule-sets/rule-set-files.test.ts",
+      "findings": 9
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/content-files/import-boundaries/piece-type-packages-schema.test.ts"
+      "file": "src/infrastructure/content-files/rule-sets/rule-set-reader.test.ts",
+      "findings": 37
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/content-files/item-folders/item-identity.test.ts"
+      "file": "src/infrastructure/content-files/symptom-catalogues/bound-catalogue.test.ts",
+      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/content-files/item-folders/item-listing.test.ts"
+      "file": "src/infrastructure/content-files/symptom-catalogues/shipped-catalogues.test.ts",
+      "findings": 4
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/content-files/item-folders/item-text.test.ts"
+      "file": "src/infrastructure/content-files/symptom-catalogues/upgrade-rule-set-catalogues.test.ts",
+      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/content-files/parsed-json.test.ts"
+      "file": "src/infrastructure/discipline-exceptions-folder/base-standing-records-source.test.ts",
+      "findings": 22
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/content-files/rule-sets/install-checks.test.ts"
+      "file": "src/infrastructure/discipline-exceptions-folder/clause-address.test.ts",
+      "findings": 5
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/content-files/rule-sets/install-discipline.test.ts"
+      "file": "src/infrastructure/discipline-exceptions-folder/exception-layout.test.ts",
+      "findings": 32
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/content-files/rule-sets/named-check-examples.test.ts"
+      "file": "src/infrastructure/discipline-exceptions-folder/exception-records.test.ts",
+      "findings": 70
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/content-files/rule-sets/probe-rule-set/mechanisms/audit/PD-1/no-tmp-files.test.ts"
+      "file": "src/infrastructure/discipline-exceptions-folder/exceptions-text.test.ts",
+      "findings": 16
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/content-files/rule-sets/rule-set-files.test.ts"
+      "file": "src/infrastructure/discipline-exceptions-folder/found-tree-records-source.test.ts",
+      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/content-files/rule-sets/rule-set-reader.test.ts"
+      "file": "src/infrastructure/discipline-exceptions-folder/head-records.test.ts",
+      "findings": 8
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/content-files/symptom-catalogues/bound-catalogue.test.ts"
+      "file": "src/infrastructure/discipline-exceptions-folder/version-one-entries.test.ts",
+      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/content-files/symptom-catalogues/shipped-catalogues.test.ts"
+      "file": "src/infrastructure/discipline-exceptions-folder/version-one-why-chain.test.ts",
+      "findings": 10
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/content-files/symptom-catalogues/upgrade-rule-set-catalogues.test.ts"
+      "file": "src/infrastructure/disciplines-file/clause-settings.test.ts",
+      "findings": 4
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/discipline-exceptions-folder/base-standing-records-source.test.ts"
+      "file": "src/infrastructure/disciplines-file/consumer-selection.test.ts",
+      "findings": 52
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/discipline-exceptions-folder/clause-address.test.ts"
+      "file": "src/infrastructure/disciplines-file/selection-file.test.ts",
+      "findings": 31
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/discipline-exceptions-folder/exception-layout.test.ts"
+      "file": "src/infrastructure/disciplines-file/selection-reader.test.ts",
+      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/discipline-exceptions-folder/exception-records.test.ts"
+      "file": "src/infrastructure/disciplines-file/version-one-names.test.ts",
+      "findings": 14
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/discipline-exceptions-folder/exceptions-text.test.ts"
+      "file": "src/infrastructure/disciplines-file/version-one-reading.test.ts",
+      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/discipline-exceptions-folder/found-tree-records-source.test.ts"
+      "file": "src/infrastructure/engines/eslint/authored-class-or-this/class-keyword/piece.test.ts",
+      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/discipline-exceptions-folder/head-records.test.ts"
+      "file": "src/infrastructure/engines/eslint/claimed-type/non-null-assertions/eslint-plugin.test.ts",
+      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/discipline-exceptions-folder/version-one-entries.test.ts"
+      "file": "src/infrastructure/engines/eslint/eslint-config-lookup.test.ts",
+      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/discipline-exceptions-folder/version-one-why-chain.test.ts"
+      "file": "src/infrastructure/engines/eslint/name-off-its-casing/naming-convention/eslint-plugin.test.ts",
+      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/disciplines-file/clause-settings.test.ts"
+      "file": "src/infrastructure/engines/eslint/positional-parameters/parameter-count/eslint-plugin.test.ts",
+      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/disciplines-file/consumer-selection.test.ts"
+      "file": "src/infrastructure/engines/eslint/rebinding/parameter-reassignment/eslint-plugin.test.ts",
+      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/disciplines-file/selection-file.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/checks-outcomes.test.ts",
+      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/disciplines-file/selection-reader.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/checks-runner/checks-repository.test.ts",
+      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/disciplines-file/version-one-names.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/checks-runner/checks-runner.test.ts",
+      "findings": 16
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/disciplines-file/version-one-reading.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/checks-runner/checks-selection.test.ts",
+      "findings": 4
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/authored-class-or-this/class-keyword/piece.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/config-roots/checks-config-roots.test.ts",
+      "findings": 6
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/claimed-type/non-null-assertions/eslint-plugin.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/config-roots/checks-nested-repositories.test.ts",
+      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/eslint-config-lookup.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/config-roots/checks-paths.test.ts",
+      "findings": 6
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/name-off-its-casing/naming-convention/eslint-plugin.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/config-roots/checks-slices.test.ts",
+      "findings": 8
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/positional-parameters/parameter-count/eslint-plugin.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/config-roots/config-lookup.test.ts",
+      "findings": 6
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/rebinding/parameter-reassignment/eslint-plugin.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/config-roots/governing-config.test.ts",
+      "findings": 4
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/checks-outcomes.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/config-roots/projection-slices.test.ts",
+      "findings": 20
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/checks-runner/checks-repository.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/config-roots/sliced-projection.test.ts",
+      "findings": 9
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/checks-runner/checks-runner.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/conformance/eslint-conform.test.ts",
+      "findings": 17
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/checks-runner/checks-selection.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/embedded-runner/create-eslint-runner.test.ts",
+      "findings": 81
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/config-roots/checks-config-roots.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/embedded-runner/eslint-repository.test.ts",
+      "findings": 23
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/config-roots/checks-nested-repositories.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/eslint-runner-module.test.ts",
+      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/config-roots/checks-paths.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/hone-plugin/check-rule-id.test.ts",
+      "findings": 8
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/config-roots/checks-slices.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/hone-plugin/checks-plugin.test.ts",
+      "findings": 5
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/config-roots/config-lookup.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/hone-plugin/hone-plugin.test.ts",
+      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/config-roots/governing-config.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/lint-findings/checks-comment-value.test.ts",
+      "findings": 4
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/config-roots/projection-slices.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/lint-findings/checks-lint-findings.test.ts",
+      "findings": 8
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/config-roots/sliced-projection.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/lint-findings/lint-hits.test.ts",
+      "findings": 14
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/conformance/eslint-conform.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/lint-findings/misnamed-disable-rule.test.ts",
+      "findings": 5
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/embedded-runner/create-eslint-runner.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/lint-findings/misnamed-rule-ids.test.ts",
+      "findings": 6
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/embedded-runner/eslint-repository.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/lint-findings/source-lines.test.ts",
+      "findings": 5
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/eslint-runner-module.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/native-exceptions/checks-queried-files.test.ts",
+      "findings": 13
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/hone-plugin/check-rule-id.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/native-exceptions/checks-rule-effects.test.ts",
+      "findings": 11
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/hone-plugin/checks-plugin.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/native-exceptions/checks-tracked-exceptions.test.ts",
+      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/hone-plugin/hone-plugin.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/native-exceptions/eslint-file-schemas.test.ts",
+      "findings": 7
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/lint-findings/checks-comment-value.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/native-exceptions/inline-config-parser.test.ts",
+      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/lint-findings/checks-lint-findings.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/native-exceptions/native-exceptions.integration.test.ts",
+      "findings": 24
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/lint-findings/lint-hits.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/native-exceptions/package-script-scanner.test.ts",
+      "findings": 25
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/lint-findings/misnamed-disable-rule.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/native-exceptions/script-option-effect.test.ts",
+      "findings": 14
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/lint-findings/misnamed-rule-ids.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/native-exceptions/suppressions-scanner.test.ts",
+      "findings": 11
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/lint-findings/source-lines.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/pieces/eslint-plugin-schema.test.ts",
+      "findings": 6
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/native-exceptions/checks-queried-files.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/pieces/namespace-ownership.test.ts",
+      "findings": 4
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/native-exceptions/checks-rule-effects.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/pieces/native-rules.test.ts",
+      "findings": 6
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/native-exceptions/checks-tracked-exceptions.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/projection/checks-projection.test.ts",
+      "findings": 8
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/native-exceptions/eslint-file-schemas.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/projection/core-install.test.ts",
+      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/native-exceptions/inline-config-parser.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/projection/projected-checks.test.ts",
+      "findings": 11
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/native-exceptions/native-exceptions.integration.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/projection/projection-holding.test.ts",
+      "findings": 7
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/native-exceptions/package-script-scanner.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/projection/projection-pair.integration.test.ts",
+      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/native-exceptions/script-option-effect.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/projection/projection-states.test.ts",
+      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/native-exceptions/suppressions-scanner.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/projection/projection-text.test.ts",
+      "findings": 10
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/pieces/eslint-plugin-schema.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/projection/projection.test.ts",
+      "findings": 21
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/pieces/namespace-ownership.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/runner.test.ts",
+      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/pieces/native-rules.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/same-json-value.test.ts",
+      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/projection/checks-projection.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-10/eslint-10-boundary.test.ts",
+      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/projection/core-install.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-9-compatibility.test.ts",
+      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/projection/projected-checks.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-9/eslint-9-boundary.test.ts",
+      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/projection/projection-holding.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-config-schema.test.ts",
+      "findings": 13
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/projection/projection-pair.integration.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-instance.test.ts",
+      "findings": 9
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/projection/projection-states.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.test.ts",
+      "findings": 13
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/projection/projection-text.test.ts"
+      "file": "src/infrastructure/engines/oxlint/runner/toolchain/oxlint-directives.test.ts",
+      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/projection/projection.test.ts"
+      "file": "src/infrastructure/engines/package-scripts/package-script-scanner.test.ts",
+      "findings": 4
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/runner.test.ts"
+      "file": "src/infrastructure/engines/protocol/checks/check-wire.test.ts",
+      "findings": 5
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/same-json-value.test.ts"
+      "file": "src/infrastructure/engines/protocol/checks/checks-runner-module-schema.test.ts",
+      "findings": 7
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-10/eslint-10-boundary.test.ts"
+      "file": "src/infrastructure/engines/protocol/conformance.test.ts",
+      "findings": 13
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-9-compatibility.test.ts"
+      "file": "src/infrastructure/engines/protocol/embedded/embedded-run-report-schema.test.ts",
+      "findings": 22
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-9/eslint-9-boundary.test.ts"
+      "file": "src/infrastructure/engines/protocol/engine-run/engine-run.test.ts",
+      "findings": 5
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-config-schema.test.ts"
+      "file": "src/infrastructure/engines/protocol/plugin-rules/class-authoring.test.ts",
+      "findings": 8
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-instance.test.ts"
+      "file": "src/infrastructure/engines/protocol/plugin-settings/eslint-piece-settings-schema.test.ts",
+      "findings": 8
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.test.ts"
+      "file": "src/infrastructure/engines/protocol/runner-module/anchor-schema.test.ts",
+      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/oxlint/runner/toolchain/oxlint-directives.test.ts"
+      "file": "src/infrastructure/engines/protocol/runner-module/runner-failure-schema.test.ts",
+      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/package-scripts/package-script-scanner.test.ts"
+      "file": "src/infrastructure/engines/protocol/runner-module/runner-module-at.test.ts",
+      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/protocol/checks/check-wire.test.ts"
+      "file": "src/infrastructure/engines/protocol/runner-module/runner-module-schema.test.ts",
+      "findings": 10
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/protocol/checks/checks-runner-module-schema.test.ts"
+      "file": "src/infrastructure/engines/protocol/runner-module/runner-result-schema.test.ts",
+      "findings": 9
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/protocol/child-measurement/run-load-failure-schema.test.ts"
+      "file": "src/infrastructure/engines/protocol/runner-module/snippet.test.ts",
+      "findings": 4
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/protocol/conformance.test.ts"
+      "file": "src/infrastructure/engines/protocol/runner-module/standalone-run-report-schema.test.ts",
+      "findings": 6
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/protocol/embedded/embedded-run-report-schema.test.ts"
+      "file": "src/infrastructure/engines/protocol/toolchain/toolchain-requirement.test.ts",
+      "findings": 13
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/protocol/engine-run/engine-run.test.ts"
+      "file": "src/infrastructure/engines/protocol/upgrade/load-version-one-projection.test.ts",
+      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/protocol/plugin-rules/class-authoring.test.ts"
+      "file": "src/infrastructure/engines/walker/answer-set-in-a-hook/hook-answer/hook-answers.test.ts",
+      "findings": 8
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/protocol/plugin-settings/eslint-piece-settings-schema.test.ts"
+      "file": "src/infrastructure/engines/walker/authored-class-or-this/class-keyword/piece.test.ts",
+      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/protocol/runner-module/anchor-schema.test.ts"
+      "file": "src/infrastructure/engines/walker/boolean-in-a-signature/boolean-annotation/boolean-signatures.test.ts",
+      "findings": 10
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/protocol/runner-module/runner-failure-schema.test.ts"
+      "file": "src/infrastructure/engines/walker/built-unit-called-in-place/call-of-a-call/call-of-a-call.test.ts",
+      "findings": 5
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/protocol/runner-module/runner-module-at.test.ts"
+      "file": "src/infrastructure/engines/walker/claimed-type/cast-to-any/any-cast.test.ts",
+      "findings": 7
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/protocol/runner-module/runner-module-schema.test.ts"
+      "file": "src/infrastructure/engines/walker/claimed-type/unlisted-cast-site/cast-expressions.test.ts",
+      "findings": 8
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/protocol/runner-module/runner-result-schema.test.ts"
+      "file": "src/infrastructure/engines/walker/date-used-directly/clock-sources/clock-sources.test.ts",
+      "findings": 6
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/protocol/runner-module/snippet.test.ts"
+      "file": "src/infrastructure/engines/walker/default-on-a-closed-union/default-arm/switch-defaults.test.ts",
+      "findings": 9
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/protocol/runner-module/standalone-run-report-schema.test.ts"
+      "file": "src/infrastructure/engines/walker/double-with-a-body/stub-implementation/dependency-isolation.test.ts",
+      "findings": 6
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/protocol/toolchain/toolchain-requirement.test.ts"
+      "file": "src/infrastructure/engines/walker/drawer-path/drawer-names/categorical-paths.test.ts",
+      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/protocol/upgrade/load-version-one-projection.test.ts"
+      "file": "src/infrastructure/engines/walker/failure-shaped-as-success/empty-catch/empty-catch.test.ts",
+      "findings": 4
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/answer-set-in-a-hook/hook-answer/hook-answers.test.ts"
+      "file": "src/infrastructure/engines/walker/floating-version/version-selector/version-selector.test.ts",
+      "findings": 9
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/authored-class-or-this/class-keyword/piece.test.ts"
+      "file": "src/infrastructure/engines/walker/inherited-environment-in-a-subprocess/git-spawn-environment/hermetic-git-spawns.test.ts",
+      "findings": 9
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/boolean-in-a-signature/boolean-annotation/boolean-signatures.test.ts"
+      "file": "src/infrastructure/engines/walker/loop-keyword/loop-statement/loops.test.ts",
+      "findings": 9
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/branch-in-a-test/test-body/own-modules.test.ts"
+      "file": "src/infrastructure/engines/walker/many-spellings-of-one-concept/test-call-aliases/test-call-aliases.test.ts",
+      "findings": 9
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/built-unit-called-in-place/call-of-a-call/call-of-a-call.test.ts"
+      "file": "src/infrastructure/engines/walker/module-or-global-patched/module-mock-call/module-mocking.test.ts",
+      "findings": 12
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/claimed-type/cast-to-any/any-cast.test.ts"
+      "file": "src/infrastructure/engines/walker/no-lock-file/committed-lock-file/committed-lock-file.test.ts",
+      "findings": 5
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/claimed-type/unlisted-cast-site/cast-expressions.test.ts"
+      "file": "src/infrastructure/engines/walker/outside-import-past-a-boundary/import-or-require/import-boundaries.test.ts",
+      "findings": 14
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/date-used-directly/clock-sources/clock-sources.test.ts"
+      "file": "src/infrastructure/engines/walker/process-global-used-in-place/debugger-statement/debugger-statement.test.ts",
+      "findings": 5
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/default-on-a-closed-union/default-arm/switch-defaults.test.ts"
+      "file": "src/infrastructure/engines/walker/prose-in-code/comment-prose/prose-in-code.test.ts",
+      "findings": 13
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/double-with-a-body/stub-implementation/dependency-isolation.test.ts"
+      "file": "src/infrastructure/engines/walker/runner/create-walker-runner.test.ts",
+      "findings": 10
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/drawer-path/drawer-names/categorical-paths.test.ts"
+      "file": "src/infrastructure/engines/walker/runner/pieces/cast-shape.test.ts",
+      "findings": 6
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/failure-shaped-as-success/empty-catch/empty-catch.test.ts"
+      "file": "src/infrastructure/engines/walker/runner/pieces/dependency-files.test.ts",
+      "findings": 7
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/floating-version/version-selector/version-selector.test.ts"
+      "file": "src/infrastructure/engines/walker/runner/pieces/node-built-in-import.test.ts",
+      "findings": 4
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/inherited-environment-in-a-subprocess/git-spawn-environment/hermetic-git-spawns.test.ts"
+      "file": "src/infrastructure/engines/walker/runner/pieces/source-bindings.test.ts",
+      "findings": 12
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/loop-keyword/loop-statement/loops.test.ts"
+      "file": "src/infrastructure/engines/walker/runner/pieces/source-scope.test.ts",
+      "findings": 6
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/many-spellings-of-one-concept/test-call-aliases/test-call-aliases.test.ts"
+      "file": "src/infrastructure/engines/walker/runner/pieces/source-snippet.test.ts",
+      "findings": 5
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/module-or-global-patched/module-mock-call/module-mocking.test.ts"
+      "file": "src/infrastructure/engines/walker/runner/pieces/syntax-node-check.test.ts",
+      "findings": 5
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/no-lock-file/committed-lock-file/committed-lock-file.test.ts"
+      "file": "src/infrastructure/engines/walker/runner/pieces/syntax-parentheses.test.ts",
+      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/outside-import-past-a-boundary/import-or-require/import-boundaries.test.ts"
+      "file": "src/infrastructure/engines/walker/runner/pieces/throw-statement-check.test.ts",
+      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/process-global-used-in-place/debugger-statement/debugger-statement.test.ts"
+      "file": "src/infrastructure/engines/walker/runner/pieces/tracker-patterns.test.ts",
+      "findings": 10
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/prose-in-code/comment-prose/prose-in-code.test.ts"
+      "file": "src/infrastructure/engines/walker/runner/pieces/type-directives.test.ts",
+      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/runner/create-walker-runner.test.ts"
+      "file": "src/infrastructure/engines/walker/runner/pieces/vitest-import.test.ts",
+      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/runner/pieces/cast-shape.test.ts"
+      "file": "src/infrastructure/engines/walker/runner/pieces/walker-check-schema.test.ts",
+      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/runner/pieces/dependency-files.test.ts"
+      "file": "src/infrastructure/engines/walker/runner/pieces/walker-disk.test.ts",
+      "findings": 6
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/runner/pieces/node-built-in-import.test.ts"
+      "file": "src/infrastructure/engines/walker/runner/runner.test.ts",
+      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/runner/pieces/source-bindings.test.ts"
+      "file": "src/infrastructure/engines/walker/runner/toolchain/typescript-floor-syntax.test.ts",
+      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/runner/pieces/source-scope.test.ts"
+      "file": "src/infrastructure/engines/walker/runner/toolchain/typescript-parse.test.ts",
+      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/runner/pieces/source-snippet.test.ts"
+      "file": "src/infrastructure/engines/walker/runner/toolchain/typescript-toolchain.test.ts",
+      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/runner/pieces/syntax-node-check.test.ts"
+      "file": "src/infrastructure/engines/walker/runner/walker-conformance.test.ts",
+      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/runner/pieces/syntax-parentheses.test.ts"
+      "file": "src/infrastructure/engines/walker/shorthand-name/identifier-names/identifier-names.test.ts",
+      "findings": 7
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/runner/pieces/throw-statement-check.test.ts"
+      "file": "src/infrastructure/engines/walker/strictness-weakened/strict/compiler-overrides.test.ts",
+      "findings": 21
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/runner/pieces/tracker-patterns.test.ts"
+      "file": "src/infrastructure/engines/walker/strictness-weakened/strict/typescript-compiler-options.test.ts",
+      "findings": 16
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/runner/pieces/type-directives.test.ts"
+      "file": "src/infrastructure/engines/walker/throw-between-our-units/throw-statement/throws-in-production.test.ts",
+      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/runner/pieces/vitest-import.test.ts"
+      "file": "src/infrastructure/engines/walker/throw-or-catch-in-a-test/throw-statement/throws-in-tests.test.ts",
+      "findings": 4
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/runner/pieces/walker-check-schema.test.ts"
+      "file": "src/infrastructure/engines/walker/tool-fetched-at-run-time/fetch-command/fetch-command.test.ts",
+      "findings": 14
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/runner/pieces/walker-disk.test.ts"
+      "file": "src/infrastructure/engines/walker/type-declared-in-a-test/test-type-declaration/test-type-declaration.test.ts",
+      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/runner/runner.test.ts"
+      "file": "src/infrastructure/engines/walker/type-derived-from-code/factory-return-types/factory-return-types.test.ts",
+      "findings": 7
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/runner/toolchain/typescript-floor-syntax.test.ts"
+      "file": "src/infrastructure/engines/walker/unit-without-a-running-test/companion-test-file/export-test-sibling.test.ts",
+      "findings": 13
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/runner/toolchain/typescript-parse.test.ts"
+      "file": "src/infrastructure/engines/walker/untracked-escape/directive-pointers/comments-directives.test.ts",
+      "findings": 23
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/runner/toolchain/typescript-toolchain.test.ts"
+      "file": "src/infrastructure/engines/walker/write-into-a-parameter/parameter-mutation/parameter-mutation.test.ts",
+      "findings": 9
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/runner/walker-conformance.test.ts"
+      "file": "src/infrastructure/hone-config-file/assessment.test.ts",
+      "findings": 5
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/shorthand-name/identifier-names/identifier-names.test.ts"
+      "file": "src/infrastructure/hone-config-file/check-editions.test.ts",
+      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/strictness-weakened/strict/compiler-overrides.test.ts"
+      "file": "src/infrastructure/hone-config-file/conventions.test.ts",
+      "findings": 6
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/strictness-weakened/strict/typescript-compiler-options.test.ts"
+      "file": "src/infrastructure/hone-config-file/file-exception-why-chains.test.ts",
+      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/throw-between-our-units/throw-statement/throws-in-production.test.ts"
+      "file": "src/infrastructure/hone-config-file/listed-address.test.ts",
+      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/throw-or-catch-in-a-test/throw-statement/throws-in-tests.test.ts"
+      "file": "src/infrastructure/hone-config-file/report-output.test.ts",
+      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/tool-fetched-at-run-time/fetch-command/fetch-command.test.ts"
+      "file": "src/infrastructure/hone-config-file/rule-set-root.test.ts",
+      "findings": 5
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/type-declared-in-a-test/test-type-declaration/test-type-declaration.test.ts"
+      "file": "src/infrastructure/hone-config-file/settings-file.test.ts",
+      "findings": 11
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/type-derived-from-code/factory-return-types/factory-return-types.test.ts"
+      "file": "src/infrastructure/hone-records-folder/folder-layout/records-folder.test.ts",
+      "findings": 10
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/unit-without-a-running-test/companion-test-file/export-test-sibling.test.ts"
+      "file": "src/infrastructure/hone-records-folder/reading/record-resolution.test.ts",
+      "findings": 50
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/untracked-escape/directive-pointers/comments-directives.test.ts"
+      "file": "src/infrastructure/hone-records-folder/reading/records-reading.test.ts",
+      "findings": 18
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/write-into-a-parameter/parameter-mutation/parameter-mutation.test.ts"
+      "file": "src/infrastructure/hone-records-folder/records-wire.test.ts",
+      "findings": 12
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/hone-config-file/assessment.test.ts"
+      "file": "src/infrastructure/hone-records-folder/repo-path.test.ts",
+      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/hone-config-file/check-editions.test.ts"
+      "file": "src/infrastructure/hone-records-folder/why-chain-causal.test.ts",
+      "findings": 21
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/hone-config-file/conventions.test.ts"
+      "file": "src/infrastructure/hone-records-folder/why-chain.test.ts",
+      "findings": 11
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/hone-config-file/file-exception-why-chains.test.ts"
+      "file": "src/infrastructure/hone-records-folder/writing/records-edit.test.ts",
+      "findings": 11
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/hone-config-file/listed-address.test.ts"
+      "file": "src/infrastructure/hone-records-folder/writing/records-store.test.ts",
+      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/hone-config-file/report-output.test.ts"
+      "file": "src/infrastructure/node/file-system/directory-removal-port.test.ts",
+      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/hone-config-file/rule-set-root.test.ts"
+      "file": "src/infrastructure/node/file-system/directory-tree-port.test.ts",
+      "findings": 9
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/hone-config-file/settings-file.test.ts"
+      "file": "src/infrastructure/node/file-system/file-creation-port.test.ts",
+      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/hone-config-file/settings-sources.test.ts"
+      "file": "src/infrastructure/node/file-system/file-removal-port.test.ts",
+      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/hone-records-folder/folder-layout/records-folder.test.ts"
+      "file": "src/infrastructure/node/file-system/file-system-port.test.ts",
+      "findings": 7
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/hone-records-folder/reading/record-resolution.test.ts"
+      "file": "src/infrastructure/node/file-system/file-text-port.test.ts",
+      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/hone-records-folder/reading/records-reading.test.ts"
+      "file": "src/infrastructure/node/file-system/temporary-directory-port.test.ts",
+      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/hone-records-folder/records-wire.test.ts"
+      "file": "src/infrastructure/node/modules/install-layout.test.ts",
+      "findings": 4
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/hone-records-folder/repo-path.test.ts"
+      "file": "src/infrastructure/node/modules/package-location-port.test.ts",
+      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/hone-records-folder/why-chain-causal.test.ts"
+      "file": "src/infrastructure/node/path-port.test.ts",
+      "findings": 27
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/hone-records-folder/why-chain.test.ts"
+      "file": "src/infrastructure/node/process/execution-port.test.ts",
+      "findings": 6
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/hone-records-folder/writing/records-edit.test.ts"
+      "file": "src/infrastructure/printed-report/check-locations.test.ts",
+      "findings": 4
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/hone-records-folder/writing/records-store.test.ts"
+      "file": "src/infrastructure/printed-report/findings/finding-lines.test.ts",
+      "findings": 15
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/node/file-system/directory-removal-port.test.ts"
+      "file": "src/infrastructure/printed-report/load-failures/load-failure-text.test.ts",
+      "findings": 23
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/node/file-system/directory-tree-port.test.ts"
+      "file": "src/infrastructure/printed-report/misnamed-lines.test.ts",
+      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/node/file-system/file-creation-port.test.ts"
+      "file": "src/infrastructure/printed-report/printed-text.test.ts",
+      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/node/file-system/file-removal-port.test.ts"
+      "file": "src/infrastructure/printed-report/records/debt-lines.test.ts",
+      "findings": 4
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/node/file-system/file-system-port.test.ts"
+      "file": "src/infrastructure/printed-report/records/record-command-lines.test.ts",
+      "findings": 9
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/node/file-system/file-text-port.test.ts"
+      "file": "src/infrastructure/printed-report/records/record-lines.test.ts",
+      "findings": 10
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/node/file-system/temporary-directory-port.test.ts"
+      "file": "src/infrastructure/printed-report/records/script-option-advice.test.ts",
+      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/node/modules/install-layout.test.ts"
+      "file": "src/infrastructure/printed-report/run-report-text.test.ts",
+      "findings": 14
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/node/modules/package-location-port.test.ts"
+      "file": "src/infrastructure/printed-report/run-state-lines.test.ts",
+      "findings": 10
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/node/path-port.test.ts"
+      "file": "src/infrastructure/printed-report/symptoms/symptom-lines.test.ts",
+      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/node/process/execution-port.test.ts"
+      "file": "src/infrastructure/printed-report/upgrade/mapping-refusal-text.test.ts",
+      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/printed-report/check-locations.test.ts"
+      "file": "src/infrastructure/printed-report/upgrade/upgrade-refusal-text.test.ts",
+      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/printed-report/findings/finding-lines.test.ts"
+      "file": "src/infrastructure/printed-report/upgrade/upgrade-success-text.test.ts",
+      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/printed-report/load-failures/load-failure-lines.test.ts"
+      "file": "src/infrastructure/upgrade/team-layout/version-one-team-layout.test.ts",
+      "findings": 8
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/printed-report/load-failures/load-failure-text.test.ts"
+      "file": "src/infrastructure/upgrade/team-layout/version-two-names.test.ts",
+      "findings": 9
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/printed-report/misnamed-lines.test.ts"
+      "file": "src/infrastructure/upgrade/version-one-rule-sets/held-discipline.test.ts",
+      "findings": 4
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/printed-report/printed-text.test.ts"
+      "file": "src/infrastructure/upgrade/version-one-rule-sets/located-piece-file.test.ts",
+      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/printed-report/records/debt-lines.test.ts"
+      "file": "src/operations/check/version-two-check-command.test.ts",
+      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/printed-report/records/record-command-lines.test.ts"
+      "file": "src/operations/project/version-two-project-command.test.ts",
+      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/printed-report/records/record-lines.test.ts"
+      "file": "src/operations/upgrade/run-upgrade-command.test.ts",
+      "findings": 10
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/printed-report/records/script-option-advice.test.ts"
+      "file": "src/operations/version-two-record-commands.test.ts",
+      "findings": 4
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/printed-report/run-report-text.test.ts"
+      "file": "src/testing-named-checks.integration.test.ts",
+      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/printed-report/run-state-lines.test.ts"
+      "file": "src/testing.test.ts",
+      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/printed-report/symptoms/symptom-lines.test.ts"
+      "file": "src/walker.test.ts",
+      "findings": 5
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/printed-report/upgrade/mapping-refusal-text.test.ts"
+      "file": "src/infrastructure/content-files/jsonc-parse.test.ts",
+      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/printed-report/upgrade/upgrade-refusal-text.test.ts"
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/printed-report/upgrade/upgrade-success-text.test.ts"
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/upgrade/team-layout/version-one-team-layout.test.ts"
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/upgrade/team-layout/version-two-names.test.ts"
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/upgrade/version-one-rule-sets/held-discipline.test.ts"
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/upgrade/version-one-rule-sets/located-piece-file.test.ts"
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/operations/check/version-two-check-command.test.ts"
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/operations/project/version-two-project-command.test.ts"
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/operations/upgrade/run-upgrade-command.test.ts"
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/operations/version-two-record-commands.test.ts"
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/testing-named-checks.integration.test.ts"
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/testing.test.ts"
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/walker.test.ts"
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/content-files/jsonc-parse.test.ts"
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/upgrade/team-layout/imports-rewriter.test.ts"
+      "file": "src/infrastructure/upgrade/team-layout/imports-rewriter.test.ts",
+      "findings": 1
     }
   ]
 }

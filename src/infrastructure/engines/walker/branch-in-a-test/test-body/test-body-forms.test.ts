@@ -1557,7 +1557,7 @@ describe("the walker on a call passed to expect", () => {
     const named = testBodyFormOf({
       syntaxApi,
       node,
-      ownPackageNames: ["@app/paths"],
+      readModuleOrigin: vi.fn<ReadModuleOrigin>().mockReturnValue("outside"),
       declarationsOf,
     });
 
