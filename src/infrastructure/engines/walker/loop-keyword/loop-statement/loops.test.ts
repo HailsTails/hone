@@ -69,28 +69,16 @@ const createSelection = (request: {
   return { selected, readText };
 };
 
-const beginPiece = (request: {
-  readonly lines: readonly CodeLine[];
-  readonly readText?: WalkerFile["readText"];
-}) => {
+const prepareCodeLinesCheck = (request: { readonly readText?: WalkerFile["readText"] }) => {
   const { selected } = createSelection({ file: FILE, readText: request.readText });
   assert(selected.outcome === "ok");
-  assert(selected.value.kind === "syntax");
-  return selected.value.begin({
-    sourceFile: SYNTAX_API.createSourceFile(
-      FILE,
-      request.lines.map((line) => line.source).join("\n"),
-      SYNTAX_API.ScriptTarget.Latest,
-      true,
-    ),
-    anchorAt: vi.fn(),
-    readCodeLines: () => request.lines,
-  });
+  assert(selected.value.kind === "code-lines");
+  return selected.value;
 };
 
 describe("CD-15 loop observations on code text and counted-for redirect", () => {
   it("compacts and caps a long finding snippet", () => {
-    const lines: readonly CodeLine[] = [
+    const codeLines: readonly CodeLine[] = [
       {
         source:
           "  for  (const entry of customerReconciliationEntriesWaitingForTheNextScheduledBillingCycleAndManualReview) visit(entry);",
@@ -98,7 +86,7 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
       },
     ];
 
-    const hits = beginPiece({ lines }).finish();
+    const hits = prepareCodeLinesCheck({}).finish({ codeLines });
 
     expect(hits).toEqual([
       {
@@ -111,7 +99,7 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
   });
 
   it("reports all ordered findings under selected CD15 without reading the file text", () => {
-    const lines: readonly CodeLine[] = [
+    const codeLines: readonly CodeLine[] = [
       {
         source: `${FOR} (const item of items) consume(item);`,
         code: `${FOR} (const item of items) consume(item);`,
@@ -129,7 +117,7 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
     ];
     const readText = vi.fn<WalkerFile["readText"]>();
 
-    const hits = beginPiece({ lines, readText }).finish();
+    const hits = prepareCodeLinesCheck({ readText }).finish({ codeLines });
 
     expect(hits).toEqual([
       {
@@ -162,7 +150,7 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
   });
 
   it("retains every matching kind on one line and one finding for repeated instances of the same kind", () => {
-    const lines: readonly CodeLine[] = [
+    const codeLines: readonly CodeLine[] = [
       {
         source: `${FOR} (x of xs); ${FOR} (i=0;i<n;i++); ${WHILE} (ready);`,
         code: `${FOR} (x of xs); ${FOR} (i=0;i<n;i++); ${WHILE} (ready);`,
@@ -173,7 +161,7 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
       },
     ];
 
-    const hits = beginPiece({ lines }).finish();
+    const hits = prepareCodeLinesCheck({}).finish({ codeLines });
 
     expect(hits).toEqual([
       {
@@ -200,7 +188,7 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
   });
 
   it("does not read literal or comment contents as code and ignores unsupported header gaps without cross-rule findings", () => {
-    const lines: readonly CodeLine[] = [
+    const codeLines: readonly CodeLine[] = [
       {
         source: `const literal = '${WHILE} (ready)';`,
         code: `const literal = '${" ".repeat(13)}';`,
@@ -234,13 +222,13 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
       },
     ];
 
-    const hits = beginPiece({ lines }).finish();
+    const hits = prepareCodeLinesCheck({}).finish({ codeLines });
 
     expect(hits).toEqual([]);
   });
 
   it("does not report a loop written inside a plain string literal", () => {
-    const lines: readonly CodeLine[] = [
+    const codeLines: readonly CodeLine[] = [
       {
         source: `const text = "${WHILE} (ready) consume();";`,
         code: `const text = "${" ".repeat(24)}";`,
@@ -251,13 +239,13 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
       },
     ];
 
-    const hits = beginPiece({ lines }).finish();
+    const hits = prepareCodeLinesCheck({}).finish({ codeLines });
 
     expect(hits).toEqual([]);
   });
 
   it("does not report a loop written inside template literal text", () => {
-    const lines: readonly CodeLine[] = [
+    const codeLines: readonly CodeLine[] = [
       {
         source: `const plain = \`${WHILE} (ready) consume();\`;`,
         code: `const plain = \`${" ".repeat(24)}\`;`,
@@ -268,13 +256,13 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
       },
     ];
 
-    const hits = beginPiece({ lines }).finish();
+    const hits = prepareCodeLinesCheck({}).finish({ codeLines });
 
     expect(hits).toEqual([]);
   });
 
   it("collapses whole-line whitespace and truncates only above eighty characters", () => {
-    const lines: readonly CodeLine[] = [
+    const codeLines: readonly CodeLine[] = [
       {
         source: `  ${WHILE}\t (ready)   { }   abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghij  `,
         code: `  ${WHILE}\t (ready)   { }   abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghij  `,
@@ -285,7 +273,7 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
       },
     ];
 
-    const hits = beginPiece({ lines }).finish();
+    const hits = prepareCodeLinesCheck({}).finish({ codeLines });
 
     expect(hits).toEqual([
       {
@@ -302,14 +290,14 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
   });
 
   it("returns no findings for an observed clean transformation", () => {
-    const lines: readonly CodeLine[] = [
+    const codeLines: readonly CodeLine[] = [
       {
         source: "const doubled = items.map(item => item * 2);",
         code: "const doubled = items.map(item => item * 2);",
       },
     ];
 
-    const hits = beginPiece({ lines }).finish();
+    const hits = prepareCodeLinesCheck({}).finish({ codeLines });
 
     expect(hits).toEqual([]);
   });
@@ -321,7 +309,7 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
 
     expect(selected).toEqual({
       outcome: "ok",
-      value: { kind: "syntax", begin: expect.any(Function) },
+      value: { kind: "code-lines", finish: expect.any(Function) },
     });
     expect(readText).not.toHaveBeenCalled();
   });
@@ -340,27 +328,27 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
     {
       name: "nested root-only directory",
       fileName: "src/vendor/items.ts",
-      expected: { outcome: "ok", value: { kind: "syntax", begin: expect.any(Function) } },
+      expected: { outcome: "ok", value: { kind: "code-lines", finish: expect.any(Function) } },
     },
     {
       name: "TSX source",
       fileName: "src/items.tsx",
-      expected: { outcome: "ok", value: { kind: "syntax", begin: expect.any(Function) } },
+      expected: { outcome: "ok", value: { kind: "code-lines", finish: expect.any(Function) } },
     },
     {
       name: "test source",
       fileName: "src/items.test.ts",
-      expected: { outcome: "ok", value: { kind: "syntax", begin: expect.any(Function) } },
+      expected: { outcome: "ok", value: { kind: "code-lines", finish: expect.any(Function) } },
     },
     {
       name: "declaration source",
       fileName: "src/items.d.ts",
-      expected: { outcome: "ok", value: { kind: "syntax", begin: expect.any(Function) } },
+      expected: { outcome: "ok", value: { kind: "code-lines", finish: expect.any(Function) } },
     },
     {
       name: "physical script",
       fileName: "scripts/items.ts",
-      expected: { outcome: "ok", value: { kind: "syntax", begin: expect.any(Function) } },
+      expected: { outcome: "ok", value: { kind: "code-lines", finish: expect.any(Function) } },
     },
     {
       name: "non-TypeScript candidate",

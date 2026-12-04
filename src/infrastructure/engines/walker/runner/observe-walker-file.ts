@@ -57,6 +57,7 @@ const fileCheckSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("skipped") }),
   z.object({ kind: z.literal("complete"), hits: pieceHitsSchema }),
   z.object({ kind: z.literal("syntax"), begin: callSchema }),
+  z.object({ kind: z.literal("code-lines"), finish: callSchema }),
 ]);
 const filePreparationSchema = runnerResultSchema({ value: fileCheckSchema });
 const sourceObserversSchema = z.object({
@@ -175,11 +176,28 @@ const createCodeLinesReader = (request: {
   readonly tree: SyntaxTree;
   readonly parse: TypeScriptParsePort;
 }): (() => readonly CodeLine[]) => {
-  let lines: readonly CodeLine[] | undefined;
+  let codeLines: readonly CodeLine[] | undefined;
   return () => {
-    lines ??= createCodeLines({ sourceFile: request.tree, syntaxApi: request.parse.syntaxApi });
-    return lines;
+    codeLines ??= createCodeLines({ sourceFile: request.tree, syntaxApi: request.parse.syntaxApi });
+    return codeLines;
   };
+};
+
+const runCodeLinesCheck = (request: {
+  readonly piece: PreparedWalkerPiece;
+  readonly finish: PieceCall;
+  readonly readCodeLines: () => readonly CodeLine[];
+}): Outcome<ActiveFilePiece> => {
+  const { piece } = request;
+  try {
+    const parsed = pieceHitsSchema.safeParse(
+      request.finish({ codeLines: request.readCodeLines() }),
+    );
+    if (!parsed.success) return pieceInvalid({ piece, detail: parsed.error.message });
+    return { outcome: "ok", value: { piece, completion: { kind: "complete", hits: parsed.data } } };
+  } catch (thrown) {
+    return pieceInvalid({ piece, detail: thrownDetail({ thrown }) });
+  }
 };
 
 const beginFile = (request: {
@@ -191,13 +209,14 @@ const beginFile = (request: {
   if (check.kind === "complete") return { outcome: "ok", value: { piece, completion: check } };
   if (check.kind === "skipped")
     return pieceInvalid({ piece, detail: "a skipped file has no source observers" });
+  if (check.kind === "code-lines")
+    return runCodeLinesCheck({ piece, finish: check.finish, readCodeLines: request.readCodeLines });
   try {
     const parsed = sourceObserversSchema.safeParse(
       check.begin({
         sourceFile: request.tree,
         anchorAt: (position: { readonly position: number }) =>
           anchorAt({ tree: request.tree, ...position }),
-        readCodeLines: request.readCodeLines,
       }),
     );
     if (!parsed.success) return pieceInvalid({ piece, detail: parsed.error.message });
@@ -381,7 +400,7 @@ export const observeWalkerFile = (request: ObserveWalkerFileRequest): ObserveWal
   const readFailure = cache.failure();
   if (readFailure !== undefined) return { outcome: "failed", error: readFailure };
   const { applicable, inapplicable } = classifyPreparedPieces(prepared.value);
-  if (!applicable.some((selected) => selected.check.kind === "syntax")) {
+  if (!applicable.some((selected) => selected.check.kind !== "complete")) {
     return completedFile({
       file,
       active: applicable.flatMap((selected) =>
@@ -402,16 +421,15 @@ export const observeWalkerFile = (request: ObserveWalkerFileRequest): ObserveWal
     ),
   });
   if (active.outcome === "failed") return active;
-  const observed = observeSource({
-    tree: parsed.value,
-    file,
-    parse: request.parse,
-    sources: active.value.flatMap((selected) =>
-      selected.completion.kind === "syntax"
-        ? [{ piece: selected.piece, observers: selected.completion.observers }]
-        : [],
-    ),
-  });
+  const sources = active.value.flatMap((selected) =>
+    selected.completion.kind === "syntax"
+      ? [{ piece: selected.piece, observers: selected.completion.observers }]
+      : [],
+  );
+  const observed: Outcome<readonly CommentRange[]> =
+    sources.length === 0
+      ? { outcome: "ok", value: [] }
+      : observeSource({ tree: parsed.value, file, parse: request.parse, sources });
   if (observed.outcome === "failed") return observed;
   return completedFile({
     file,

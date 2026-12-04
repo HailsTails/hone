@@ -58,8 +58,7 @@ const preparedFor = (request: { readonly file: WalkerFile["file"] }): PreparedWa
   return prepared.value;
 };
 
-const beginPiece = (request: {
-  readonly lines: readonly CodeLine[];
+const prepareCodeLinesCheck = (request: {
   readonly prepared?: PreparedWalkerCheck;
   readonly readText?: WalkerFile["readText"];
 }) => {
@@ -67,29 +66,20 @@ const beginPiece = (request: {
     request;
   const selected = prepared.prepareFile({ file: FILE, readText });
   assert(selected.outcome === "ok");
-  assert(selected.value.kind === "syntax");
-  return selected.value.begin({
-    sourceFile: SYNTAX_API.createSourceFile(
-      FILE,
-      request.lines.map((line) => line.source).join("\n"),
-      SYNTAX_API.ScriptTarget.Latest,
-      true,
-    ),
-    anchorAt: vi.fn(),
-    readCodeLines: () => request.lines,
-  });
+  assert(selected.value.kind === "code-lines");
+  return selected.value;
 };
 
 describe("CD-7a factory-type query check on code text", () => {
   it("compacts and caps a long finding snippet", () => {
-    const lines: readonly CodeLine[] = [
+    const codeLines: readonly CodeLine[] = [
       {
         source: `  type Result =  ${TYPE_QUERY}<typeof customerReconciliationEntriesWaitingForTheNextScheduledBillingCycleAndManualReview>;`,
         code: `  type Result =  ${TYPE_QUERY}<typeof customerReconciliationEntriesWaitingForTheNextScheduledBillingCycleAndManualReview>;`,
       },
     ];
 
-    const hits = beginPiece({ lines }).finish();
+    const hits = prepareCodeLinesCheck({}).finish({ codeLines });
 
     expect(hits).toEqual([
       {
@@ -103,7 +93,7 @@ describe("CD-7a factory-type query check on code text", () => {
   it("reports ordered line findings without reading text", () => {
     const prepared = preparedFor({ file: FILE });
     const readText = vi.fn<WalkerFile["readText"]>();
-    const lines: readonly CodeLine[] = [
+    const codeLines: readonly CodeLine[] = [
       {
         source: `type First = ${TYPE_QUERY}<typeof createFirst>;`,
         code: `type First = ${TYPE_QUERY}<typeof createFirst>;`,
@@ -115,7 +105,7 @@ describe("CD-7a factory-type query check on code text", () => {
       },
     ];
 
-    const hits = beginPiece({ lines, prepared, readText }).finish();
+    const hits = prepareCodeLinesCheck({ prepared, readText }).finish({ codeLines });
 
     expect(hits).toEqual([
       {
@@ -134,7 +124,7 @@ describe("CD-7a factory-type query check on code text", () => {
   });
 
   it("reports one hit per line and ignores partial matches, comments, strings and owned types", () => {
-    const lines: readonly CodeLine[] = [
+    const codeLines: readonly CodeLine[] = [
       {
         source: `const literal = '${TYPE_QUERY}<typeof create>';`,
         code: `const literal = '${" ".repeat(25)}';`,
@@ -166,7 +156,7 @@ describe("CD-7a factory-type query check on code text", () => {
       { source: "type Runtime = typeof factory;", code: "type Runtime = typeof factory;" },
     ];
 
-    const hits = beginPiece({ lines }).finish();
+    const hits = prepareCodeLinesCheck({}).finish({ codeLines });
 
     expect(hits).toEqual([
       {
@@ -183,14 +173,14 @@ describe("CD-7a factory-type query check on code text", () => {
   });
 
   it("reports a real query followed by a comment on the same line", () => {
-    const lines: readonly CodeLine[] = [
+    const codeLines: readonly CodeLine[] = [
       {
         source: `type Stable = ${TYPE_QUERY}<typeof create>; // ${TYPE_QUERY}<typeof create>`,
         code: `type Stable = ${TYPE_QUERY}<typeof create>; ${" ".repeat(28)}`,
       },
     ];
 
-    const hits = beginPiece({ lines }).finish();
+    const hits = prepareCodeLinesCheck({}).finish({ codeLines });
 
     expect(hits).toEqual([
       {
@@ -202,33 +192,33 @@ describe("CD-7a factory-type query check on code text", () => {
   });
 
   it("reports no query written inside a plain string literal", () => {
-    const lines: readonly CodeLine[] = [
+    const codeLines: readonly CodeLine[] = [
       {
         source: `const text = '${TYPE_QUERY}<typeof create>';`,
         code: `const text = '${" ".repeat(25)}';`,
       },
     ];
 
-    const hits = beginPiece({ lines }).finish();
+    const hits = prepareCodeLinesCheck({}).finish({ codeLines });
 
     expect(hits).toEqual([]);
   });
 
   it("reports no query written inside a template literal", () => {
-    const lines: readonly CodeLine[] = [
+    const codeLines: readonly CodeLine[] = [
       {
         source: `const text = \`${TYPE_QUERY}<typeof create>\`;`,
         code: `const text = \`${" ".repeat(25)}\`;`,
       },
     ];
 
-    const hits = beginPiece({ lines }).finish();
+    const hits = prepareCodeLinesCheck({}).finish({ codeLines });
 
     expect(hits).toEqual([]);
   });
 
   it("collapses line whitespace and adds ellipsis only above eighty characters", () => {
-    const lines: readonly CodeLine[] = [
+    const codeLines: readonly CodeLine[] = [
       {
         source: `  type\t  Profile = ${TYPE_QUERY}<typeof factory>;  //   abcdefghijklmnopqrstuvwxyzabcdefgh   `,
         code: `  type\t  Profile = ${TYPE_QUERY}<typeof factory>;  ${" ".repeat(42)}`,
@@ -239,7 +229,7 @@ describe("CD-7a factory-type query check on code text", () => {
       },
     ];
 
-    const hits = beginPiece({ lines }).finish();
+    const hits = prepareCodeLinesCheck({}).finish({ codeLines });
 
     expect(hits).toEqual([
       {
@@ -269,27 +259,27 @@ describe("CD-7a factory-type query check on code text", () => {
     {
       name: "nested root-only directory",
       fileName: "src/vendor/profile.ts",
-      expected: { outcome: "ok", value: { kind: "syntax", begin: expect.any(Function) } },
+      expected: { outcome: "ok", value: { kind: "code-lines", finish: expect.any(Function) } },
     },
     {
       name: "TSX source",
       fileName: "src/profile.tsx",
-      expected: { outcome: "ok", value: { kind: "syntax", begin: expect.any(Function) } },
+      expected: { outcome: "ok", value: { kind: "code-lines", finish: expect.any(Function) } },
     },
     {
       name: "test source",
       fileName: "src/profile.test.ts",
-      expected: { outcome: "ok", value: { kind: "syntax", begin: expect.any(Function) } },
+      expected: { outcome: "ok", value: { kind: "code-lines", finish: expect.any(Function) } },
     },
     {
       name: "declaration source",
       fileName: "src/profile.d.ts",
-      expected: { outcome: "ok", value: { kind: "syntax", begin: expect.any(Function) } },
+      expected: { outcome: "ok", value: { kind: "code-lines", finish: expect.any(Function) } },
     },
     {
       name: "physical script",
       fileName: "scripts/profile.ts",
-      expected: { outcome: "ok", value: { kind: "syntax", begin: expect.any(Function) } },
+      expected: { outcome: "ok", value: { kind: "code-lines", finish: expect.any(Function) } },
     },
     {
       name: "non-TypeScript candidate",

@@ -23,22 +23,20 @@ export const check: WalkerPiece = {
         return {
           outcome: "ok",
           value: {
-            kind: "syntax",
-            begin: ({ readCodeLines }) => ({
-              finish: () =>
-                readCodeLines().flatMap((line, index) => {
-                  const snippet = compactSourceSnippetOf(line.source.trim());
-                  return [FOR_OF, COUNTED_FOR, WHILE_LOOP].flatMap((pattern) =>
-                    pattern.test(line.code)
-                      ? bindings.map((binding) => ({
-                          check: binding.address,
-                          anchor: { line: index + 1, column: 0 },
-                          snippet,
-                        }))
-                      : [],
-                  );
-                }),
-            }),
+            kind: "code-lines",
+            finish: ({ codeLines }) =>
+              codeLines.flatMap((line, index) => {
+                const snippet = compactSourceSnippetOf(line.source.trim());
+                return [FOR_OF, COUNTED_FOR, WHILE_LOOP].flatMap((pattern) =>
+                  pattern.test(line.code)
+                    ? bindings.map((binding) => ({
+                        check: binding.address,
+                        anchor: { line: index + 1, column: 0 },
+                        snippet,
+                      }))
+                    : [],
+                );
+              }),
           },
         };
       },

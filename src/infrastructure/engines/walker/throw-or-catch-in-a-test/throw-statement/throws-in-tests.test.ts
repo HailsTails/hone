@@ -77,11 +77,7 @@ const sourceObservations = (request: {
   const anchorAt = vi
     .fn<(request: { readonly position: number }) => Anchor>()
     .mockReturnValue({ line: 5, column: 2 });
-  return {
-    tree,
-    observers: selected.value.begin({ sourceFile: tree, anchorAt, readCodeLines: () => [] }),
-    anchorAt,
-  };
+  return { tree, observers: selected.value.begin({ sourceFile: tree, anchorAt }), anchorAt };
 };
 
 describe("CD-10 existing test throw observation", () => {

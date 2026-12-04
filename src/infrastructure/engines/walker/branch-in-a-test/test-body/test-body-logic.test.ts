@@ -174,11 +174,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     const anchorAt = vi
       .fn<(request: { readonly position: number }) => Anchor>()
       .mockReturnValue({ line: 1, column: 0 });
-    const observers = selection.value.begin({
-      sourceFile: tree,
-      anchorAt,
-      readCodeLines: () => [],
-    });
+    const observers = selection.value.begin({ sourceFile: tree, anchorAt });
     const { enter } = observers;
     assert.isDefined(enter);
 
@@ -240,11 +236,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     const anchorAt = vi
       .fn<(request: { readonly position: number }) => Anchor>()
       .mockReturnValue({ line: 1, column: 0 });
-    const observers = selection.value.begin({
-      sourceFile: tree,
-      anchorAt,
-      readCodeLines: () => [],
-    });
+    const observers = selection.value.begin({ sourceFile: tree, anchorAt });
     const { enter } = observers;
     assert.isDefined(enter);
 
@@ -293,11 +285,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     const anchorAt = vi
       .fn<(request: { readonly position: number }) => Anchor>()
       .mockReturnValue({ line: 1, column: 0 });
-    const observers = selection.value.begin({
-      sourceFile: tree,
-      anchorAt,
-      readCodeLines: () => [],
-    });
+    const observers = selection.value.begin({ sourceFile: tree, anchorAt });
     const { enter } = observers;
     assert.isDefined(enter);
     const statements = tree.getChildAt(0, tree);
@@ -357,11 +345,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     const anchorAt = vi
       .fn<(request: { readonly position: number }) => Anchor>()
       .mockReturnValue({ line: 1, column: 0 });
-    const observers = selection.value.begin({
-      sourceFile: tree,
-      anchorAt,
-      readCodeLines: () => [],
-    });
+    const observers = selection.value.begin({ sourceFile: tree, anchorAt });
     const { enter } = observers;
     assert.isDefined(enter);
     const letStatement = tree.getChildAt(0, tree).getChildAt(0, tree);
@@ -420,11 +404,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     const anchorAt = vi
       .fn<(request: { readonly position: number }) => Anchor>()
       .mockReturnValue({ line: 1, column: 0 });
-    const observers = selection.value.begin({
-      sourceFile: tree,
-      anchorAt,
-      readCodeLines: () => [],
-    });
+    const observers = selection.value.begin({ sourceFile: tree, anchorAt });
     const { enter } = observers;
     assert.isDefined(enter);
     const testCall = tree.getChildAt(0, tree).getChildAt(0, tree).getChildAt(0, tree);
@@ -482,11 +462,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     const anchorAt = vi
       .fn<(request: { readonly position: number }) => Anchor>()
       .mockReturnValue({ line: 1, column: 0 });
-    const observers = selection.value.begin({
-      sourceFile: tree,
-      anchorAt,
-      readCodeLines: () => [],
-    });
+    const observers = selection.value.begin({ sourceFile: tree, anchorAt });
     const { enter } = observers;
     assert.isDefined(enter);
 
@@ -537,11 +513,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     const anchorAt = vi
       .fn<(request: { readonly position: number }) => Anchor>()
       .mockReturnValue({ line: 1, column: 0 });
-    const observers = selection.value.begin({
-      sourceFile: tree,
-      anchorAt,
-      readCodeLines: () => [],
-    });
+    const observers = selection.value.begin({ sourceFile: tree, anchorAt });
     const { enter } = observers;
     assert.isDefined(enter);
     const statements = tree.getChildAt(0, tree);
@@ -591,11 +563,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     const anchorAt = vi
       .fn<(request: { readonly position: number }) => Anchor>()
       .mockReturnValue({ line: 1, column: 0 });
-    const observers = selection.value.begin({
-      sourceFile: tree,
-      anchorAt,
-      readCodeLines: () => [],
-    });
+    const observers = selection.value.begin({ sourceFile: tree, anchorAt });
     const { enter } = observers;
     assert.isDefined(enter);
     const statements = tree.getChildAt(0, tree);
@@ -644,11 +612,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     const anchorAt = vi
       .fn<(request: { readonly position: number }) => Anchor>()
       .mockReturnValue({ line: 1, column: 0 });
-    const observers = selection.value.begin({
-      sourceFile: tree,
-      anchorAt,
-      readCodeLines: () => [],
-    });
+    const observers = selection.value.begin({ sourceFile: tree, anchorAt });
     const { enter } = observers;
     assert.isDefined(enter);
     const statements = tree.getChildAt(0, tree);
@@ -726,11 +690,7 @@ describe("CD-27 second-edition logic observations", () => {
       const anchorAt = vi
         .fn<(request: { readonly position: number }) => Anchor>()
         .mockReturnValue({ line: 1, column: 0 });
-      const observers = selection.value.begin({
-        sourceFile: tree,
-        anchorAt,
-        readCodeLines: () => [],
-      });
+      const observers = selection.value.begin({ sourceFile: tree, anchorAt });
       const { enter } = observers;
       assert.isDefined(enter);
       const expression = tree.getChildAt(0, tree).getChildAt(0, tree).getChildAt(0, tree);
@@ -782,11 +742,7 @@ describe("CD-27 second-edition logic observations", () => {
       const anchorAt = vi
         .fn<(request: { readonly position: number }) => Anchor>()
         .mockReturnValue({ line: 1, column: 0 });
-      const observers = selection.value.begin({
-        sourceFile: tree,
-        anchorAt,
-        readCodeLines: () => [],
-      });
+      const observers = selection.value.begin({ sourceFile: tree, anchorAt });
       const { enter } = observers;
       assert.isDefined(enter);
       const expression = tree.getChildAt(0, tree).getChildAt(0, tree).getChildAt(0, tree);
@@ -829,11 +785,7 @@ describe("CD-27 second-edition logic observations", () => {
     const anchorAt = vi
       .fn<(request: { readonly position: number }) => Anchor>()
       .mockReturnValue({ line: 1, column: 0 });
-    const observers = selection.value.begin({
-      sourceFile: tree,
-      anchorAt,
-      readCodeLines: () => [],
-    });
+    const observers = selection.value.begin({ sourceFile: tree, anchorAt });
     const { enter } = observers;
     assert.isDefined(enter);
 
@@ -881,11 +833,7 @@ describe("CD-27 second-edition logic observations", () => {
     const anchorAt = vi
       .fn<(request: { readonly position: number }) => Anchor>()
       .mockReturnValue({ line: 1, column: 0 });
-    const observers = selection.value.begin({
-      sourceFile: tree,
-      anchorAt,
-      readCodeLines: () => [],
-    });
+    const observers = selection.value.begin({ sourceFile: tree, anchorAt });
     const { enter } = observers;
     assert.isDefined(enter);
 
@@ -926,11 +874,7 @@ describe("CD-27 second-edition logic observations", () => {
     const anchorAt = vi
       .fn<(request: { readonly position: number }) => Anchor>()
       .mockReturnValue({ line: 1, column: 0 });
-    const observers = selection.value.begin({
-      sourceFile: tree,
-      anchorAt,
-      readCodeLines: () => [],
-    });
+    const observers = selection.value.begin({ sourceFile: tree, anchorAt });
     const { enter } = observers;
     assert.isDefined(enter);
     const expression = tree.getChildAt(0, tree).getChildAt(0, tree).getChildAt(0, tree);
@@ -979,11 +923,7 @@ describe("CD-27 second-edition logic observations", () => {
     const anchorAt = vi
       .fn<(request: { readonly position: number }) => Anchor>()
       .mockReturnValue({ line: 1, column: 0 });
-    const observers = selection.value.begin({
-      sourceFile: tree,
-      anchorAt,
-      readCodeLines: () => [],
-    });
+    const observers = selection.value.begin({ sourceFile: tree, anchorAt });
     const { enter } = observers;
     assert.isDefined(enter);
     const expression = tree.getChildAt(0, tree).getChildAt(0, tree).getChildAt(0, tree);
@@ -1042,11 +982,7 @@ describe("CD-27 second-edition logic observations", () => {
     const anchorAt = vi
       .fn<(request: { readonly position: number }) => Anchor>()
       .mockReturnValue({ line: 1, column: 0 });
-    const observers = selection.value.begin({
-      sourceFile: tree,
-      anchorAt,
-      readCodeLines: () => [],
-    });
+    const observers = selection.value.begin({ sourceFile: tree, anchorAt });
     const { enter } = observers;
     assert.isDefined(enter);
     const expression = tree.getChildAt(0, tree).getChildAt(0, tree).getChildAt(0, tree);
@@ -1096,11 +1032,7 @@ describe("own API imported through a package of the repository", () => {
     const anchorAt = vi
       .fn<(request: { readonly position: number }) => Anchor>()
       .mockReturnValue({ line: 1, column: 0 });
-    const observers = selection.value.begin({
-      sourceFile: tree,
-      anchorAt,
-      readCodeLines: () => [],
-    });
+    const observers = selection.value.begin({ sourceFile: tree, anchorAt });
     const { enter } = observers;
     assert.isDefined(enter);
     const call = tree.statements[1];
@@ -1145,11 +1077,7 @@ describe("own API imported through a package of the repository", () => {
     const anchorAt = vi
       .fn<(request: { readonly position: number }) => Anchor>()
       .mockReturnValue({ line: 1, column: 0 });
-    const observers = selection.value.begin({
-      sourceFile: tree,
-      anchorAt,
-      readCodeLines: () => [],
-    });
+    const observers = selection.value.begin({ sourceFile: tree, anchorAt });
     const { enter } = observers;
     assert.isDefined(enter);
     const call = tree.statements[1];

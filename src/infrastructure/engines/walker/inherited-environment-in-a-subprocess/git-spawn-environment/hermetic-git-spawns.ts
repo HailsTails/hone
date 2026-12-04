@@ -41,26 +41,22 @@ export const check: WalkerPiece = {
         return {
           outcome: "ok",
           value: {
-            kind: "syntax",
-            begin: ({ readCodeLines }) => ({
-              finish: () => {
-                const lines = readCodeLines();
-                return lines.flatMap((line, index) => {
-                  if (mapLineToSpawnPlacement({ line }) === "outside-code") return [];
-                  const span = lines.slice(index, index + 8).map((nearby) => nearby.code);
-                  if (
-                    !span.some((nearby) => AMBIENT_ENVIRONMENT_PATTERN.test(nearby)) &&
-                    span.some((nearby) => HERMETIC_ENVIRONMENT_PATTERN.test(nearby))
-                  )
-                    return [];
-                  return bindings.map((binding) => ({
-                    check: binding.address,
-                    anchor: { line: index + 1, column: 0 },
-                    snippet: line.source.trim(),
-                  }));
-                });
-              },
-            }),
+            kind: "code-lines",
+            finish: ({ codeLines }) =>
+              codeLines.flatMap((line, index) => {
+                if (mapLineToSpawnPlacement({ line }) === "outside-code") return [];
+                const span = codeLines.slice(index, index + 8).map((nearby) => nearby.code);
+                if (
+                  !span.some((nearby) => AMBIENT_ENVIRONMENT_PATTERN.test(nearby)) &&
+                  span.some((nearby) => HERMETIC_ENVIRONMENT_PATTERN.test(nearby))
+                )
+                  return [];
+                return bindings.map((binding) => ({
+                  check: binding.address,
+                  anchor: { line: index + 1, column: 0 },
+                  snippet: line.source.trim(),
+                }));
+              }),
           },
         };
       },

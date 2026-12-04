@@ -116,11 +116,7 @@ describe("CD-2 existing cast capability", () => {
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
     const anchorAt = createAnchorAt();
-    const { enter, finish } = file.value.begin({
-      sourceFile: tree,
-      anchorAt,
-      readCodeLines: () => [],
-    });
+    const { enter, finish } = file.value.begin({ sourceFile: tree, anchorAt });
     assert.isDefined(enter);
     const cast = statementCast({ tree, index: 0 });
 
@@ -146,11 +142,7 @@ describe("CD-2 existing cast capability", () => {
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
     const anchorAt = createAnchorAt();
-    const { enter, finish } = file.value.begin({
-      sourceFile: tree,
-      anchorAt,
-      readCodeLines: () => [],
-    });
+    const { enter, finish } = file.value.begin({ sourceFile: tree, anchorAt });
     assert.isDefined(enter);
     const first = statementCast({ tree, index: 0 });
     const second = statementCast({ tree, index: 1 });
@@ -181,11 +173,7 @@ describe("CD-2 existing cast capability", () => {
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
     const anchorAt = createAnchorAt();
-    const { enter, finish } = file.value.begin({
-      sourceFile: tree,
-      anchorAt,
-      readCodeLines: () => [],
-    });
+    const { enter, finish } = file.value.begin({ sourceFile: tree, anchorAt });
     assert.isDefined(enter);
     const cast = statementCast({ tree, index: 0 });
 
@@ -206,11 +194,7 @@ describe("CD-2 existing cast capability", () => {
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
     const anchorAt = createAnchorAt();
-    const { enter, finish } = file.value.begin({
-      sourceFile: tree,
-      anchorAt,
-      readCodeLines: () => [],
-    });
+    const { enter, finish } = file.value.begin({ sourceFile: tree, anchorAt });
     assert.isDefined(enter);
 
     enter({ node: statementCast({ tree, index: 0 }) });
@@ -239,11 +223,7 @@ describe("CD-2 existing cast capability", () => {
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
     const anchorAt = createAnchorAt();
-    const { enter, finish } = file.value.begin({
-      sourceFile: tree,
-      anchorAt,
-      readCodeLines: () => [],
-    });
+    const { enter, finish } = file.value.begin({ sourceFile: tree, anchorAt });
     assert.isDefined(enter);
 
     enter({ node: statementCast({ tree, index: 0 }) });
@@ -270,11 +250,7 @@ describe("CD-2 existing cast capability", () => {
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
     const anchorAt = createAnchorAt();
-    const { enter, finish } = file.value.begin({
-      sourceFile: tree,
-      anchorAt,
-      readCodeLines: () => [],
-    });
+    const { enter, finish } = file.value.begin({ sourceFile: tree, anchorAt });
     assert.isDefined(enter);
 
     enter({ node: statementCast({ tree, index: 0 }) });
@@ -291,11 +267,7 @@ describe("CD-2 existing cast capability", () => {
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
     const anchorAt = createAnchorAt();
-    const { enter, finish } = file.value.begin({
-      sourceFile: tree,
-      anchorAt,
-      readCodeLines: () => [],
-    });
+    const { enter, finish } = file.value.begin({ sourceFile: tree, anchorAt });
     assert.isDefined(enter);
     const outer = statementCast({ tree, index: 0 });
 
@@ -325,11 +297,7 @@ describe("CD-2 existing cast capability", () => {
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
     const anchorAt = createAnchorAt();
-    const { enter, finish } = file.value.begin({
-      sourceFile: tree,
-      anchorAt,
-      readCodeLines: () => [],
-    });
+    const { enter, finish } = file.value.begin({ sourceFile: tree, anchorAt });
     assert.isDefined(enter);
     const anyCast = statementCast({ tree, index: 0 });
     const genericCast = statementCast({ tree, index: 1 });
@@ -354,11 +322,7 @@ describe("unlisted-cast-site edition 2", () => {
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
     const anchorAt = createAnchorAt();
-    const { enter, finish } = file.value.begin({
-      sourceFile: tree,
-      anchorAt,
-      readCodeLines: () => [],
-    });
+    const { enter, finish } = file.value.begin({ sourceFile: tree, anchorAt });
     assert.isDefined(enter);
 
     enter({ node: statementCast({ tree, index: 0 }) });
@@ -384,11 +348,7 @@ describe("unlisted-cast-site edition 2", () => {
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
     const anchorAt = createAnchorAt();
-    const { enter, finish } = file.value.begin({
-      sourceFile: tree,
-      anchorAt,
-      readCodeLines: () => [],
-    });
+    const { enter, finish } = file.value.begin({ sourceFile: tree, anchorAt });
     assert.isDefined(enter);
     const outer = statementCast({ tree, index: 0 });
 
@@ -416,11 +376,7 @@ describe("unlisted-cast-site edition 2", () => {
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
     const anchorAt = createAnchorAt();
-    const { enter, finish } = file.value.begin({
-      sourceFile: tree,
-      anchorAt,
-      readCodeLines: () => [],
-    });
+    const { enter, finish } = file.value.begin({ sourceFile: tree, anchorAt });
     assert.isDefined(enter);
     const outer = statementCast({ tree, index: 0 });
 
@@ -440,11 +396,7 @@ describe("unlisted-cast-site edition 2", () => {
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
     const anchorAt = createAnchorAt();
-    const { enter, finish } = file.value.begin({
-      sourceFile: tree,
-      anchorAt,
-      readCodeLines: () => [],
-    });
+    const { enter, finish } = file.value.begin({ sourceFile: tree, anchorAt });
     assert.isDefined(enter);
 
     enter({ node: statementCast({ tree, index: 0 }) });
@@ -470,11 +422,7 @@ describe("unlisted-cast-site edition 2", () => {
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
     const anchorAt = createAnchorAt();
-    const { enter, finish } = file.value.begin({
-      sourceFile: tree,
-      anchorAt,
-      readCodeLines: () => [],
-    });
+    const { enter, finish } = file.value.begin({ sourceFile: tree, anchorAt });
     assert.isDefined(enter);
 
     enter({ node: statementCast({ tree, index: 0 }) });

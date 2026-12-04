@@ -609,6 +609,131 @@ describe("observeWalkerFile", () => {
     expect(begin).not.toHaveBeenCalled();
   });
 
+  it("gives every code-lines piece the same code lines of the parsed file and publishes their hits", () => {
+    const source = 'const a = "b";';
+    const tree = SYNTAX_API.createSourceFile(FILE, source, SYNTAX_API.ScriptTarget.Latest, true);
+    const parse: TypeScriptParsePort = {
+      syntaxApi: SYNTAX_API,
+      parse: vi.fn<TypeScriptParsePort["parse"]>().mockReturnValue(tree),
+      children: vi.fn<TypeScriptParsePort["children"]>().mockReturnValue([]),
+    };
+    const receivedByFirst = vi.fn<(codeLines: readonly CodeLine[]) => void>();
+    const receivedBySecond = vi.fn<(codeLines: readonly CodeLine[]) => void>();
+    const first = preparedPiece({
+      modulePath: "first.ts",
+      bindings: [FIRST_CLAUSE],
+      prepareFile: () => ({
+        outcome: "ok",
+        value: {
+          kind: "code-lines",
+          finish: ({ codeLines }: { readonly codeLines: readonly CodeLine[] }) => {
+            receivedByFirst(codeLines);
+            return [FIRST_HIT];
+          },
+        },
+      }),
+    });
+    const second = preparedPiece({
+      modulePath: "second.ts",
+      bindings: [SECOND_CLAUSE],
+      prepareFile: () => ({
+        outcome: "ok",
+        value: {
+          kind: "code-lines",
+          finish: ({ codeLines }: { readonly codeLines: readonly CodeLine[] }) => {
+            receivedBySecond(codeLines);
+            return [SECOND_HIT];
+          },
+        },
+      }),
+    });
+    const readText = vi
+      .fn<WalkerFile["readText"]>()
+      .mockReturnValue({ outcome: "ok", value: source });
+
+    const observed = observeWalkerFile({
+      file: { file: FILE, readText },
+      pieces: [first, second],
+      parse,
+      escapes: [],
+    });
+
+    expect(observed).toEqual({
+      outcome: "ok",
+      value: {
+        hits: [
+          { ...FIRST_HIT, file: FILE },
+          { ...SECOND_HIT, file: FILE },
+        ],
+        nativeExceptions: [],
+        applicable: [FIRST_CLAUSE.address, SECOND_CLAUSE.address],
+        inapplicable: [],
+      },
+    });
+    expect(receivedByFirst.mock.calls).toEqual([[[{ source, code: 'const a = " ";' }]]]);
+    expect(receivedBySecond.mock.calls[0]?.[0]).toBe(receivedByFirst.mock.calls[0]?.[0]);
+    expect(parse.children).not.toHaveBeenCalled();
+  });
+
+  it("attributes a throwing code-lines piece as piece-invalid", () => {
+    const first = preparedPiece({
+      modulePath: "first.ts",
+      bindings: [FIRST_CLAUSE],
+      prepareFile: () => ({
+        outcome: "ok",
+        value: { kind: "code-lines", finish: () => assert.fail("code lines failed") },
+      }),
+    });
+    const readText = vi
+      .fn<WalkerFile["readText"]>()
+      .mockReturnValue({ outcome: "ok", value: SOURCE });
+
+    const observed = observeWalkerFile({
+      file: { file: FILE, readText },
+      pieces: [first],
+      parse: parseFixture(),
+      escapes: [],
+    });
+
+    expect(observed).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "piece-invalid",
+        pieceRoot: FIRST_CLAUSE.pieceRoot,
+        detail: "code lines failed",
+      },
+    });
+  });
+
+  it("attributes a parser failure to the affected file when only a code-lines piece applies", () => {
+    const finish = vi.fn().mockReturnValue([]);
+    const first = preparedPiece({
+      modulePath: "first.ts",
+      bindings: [FIRST_CLAUSE],
+      prepareFile: () => ({ outcome: "ok", value: { kind: "code-lines", finish } }),
+    });
+    const readText = vi
+      .fn<WalkerFile["readText"]>()
+      .mockReturnValue({ outcome: "ok", value: SOURCE });
+    const parse: TypeScriptParsePort = {
+      ...parseFixture(),
+      parse: () => assert.fail("parser failed"),
+    };
+
+    const observed = observeWalkerFile({
+      file: { file: FILE, readText },
+      pieces: [first],
+      parse,
+      escapes: [],
+    });
+
+    expect(observed).toEqual({
+      outcome: "failed",
+      error: { kind: "file-unparseable", file: FILE, detail: "parser failed" },
+    });
+    expect(finish).not.toHaveBeenCalled();
+  });
+
   it.each([
     { kind: "complete", completion: { kind: "complete", hits: [FIRST_HIT] } },
     { kind: "skipped", completion: { kind: "skipped" } },
@@ -675,54 +800,6 @@ describe("observeWalkerFile", () => {
         detail: expect.any(String),
       },
     });
-  });
-
-  it("hands every syntax piece the same lazily built code lines of the file", () => {
-    const source = 'const a = "b";';
-    const tree = SYNTAX_API.createSourceFile(FILE, source, SYNTAX_API.ScriptTarget.Latest, true);
-    const parse: TypeScriptParsePort = {
-      syntaxApi: SYNTAX_API,
-      parse: () => tree,
-      children: () => [],
-    };
-    const readText = vi
-      .fn<WalkerFile["readText"]>()
-      .mockReturnValue({ outcome: "ok", value: source });
-    const received: (readonly CodeLine[])[] = [];
-    const createReadingPiece = (request: {
-      readonly modulePath: string;
-      readonly clause: CheckBinding;
-    }): PreparedWalkerPiece =>
-      preparedPiece({
-        modulePath: request.modulePath,
-        bindings: [request.clause],
-        prepareFile: () => ({
-          outcome: "ok",
-          value: {
-            kind: "syntax",
-            begin: ({ readCodeLines }: { readonly readCodeLines: () => readonly CodeLine[] }) => ({
-              finish: () => {
-                received.push(readCodeLines());
-                return [];
-              },
-            }),
-          },
-        }),
-      });
-    const first = createReadingPiece({ modulePath: "first.ts", clause: FIRST_CLAUSE });
-    const second = createReadingPiece({ modulePath: "second.ts", clause: SECOND_CLAUSE });
-
-    const observed = observeWalkerFile({
-      file: { file: FILE, readText },
-      pieces: [first, second],
-      parse,
-      escapes: [],
-    });
-
-    expect(observed.outcome).toBe("ok");
-    expect(received).toHaveLength(2);
-    expect(received[0]).toBe(received[1]);
-    expect(received[0]).toEqual([{ source: 'const a = "b";', code: 'const a = " ";' }]);
   });
 
   it("keeps JSDoc-only descendants outside semantic callbacks and supplies one-based anchors across CRLF", () => {

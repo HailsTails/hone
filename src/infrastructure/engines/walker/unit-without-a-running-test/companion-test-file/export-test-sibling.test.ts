@@ -66,7 +66,6 @@ const sourceObservations = (request: {
       true,
     ),
     anchorAt: vi.fn().mockReturnValue({ line: 1, column: 0 }),
-    readCodeLines: () => [],
   });
 };
 
@@ -184,7 +183,6 @@ describe("CD-23 existing exported-source sibling obligation", () => {
     const observers = selected.value.begin({
       sourceFile: SYNTAX_API.createSourceFile(file, source, SYNTAX_API.ScriptTarget.Latest, true),
       anchorAt: vi.fn().mockReturnValue({ line: 1, column: 0 }),
-      readCodeLines: () => [],
     });
 
     expect(observers.finish()).toEqual([]);
@@ -341,7 +339,6 @@ describe("the repository's declared test files", () => {
     const observers = selected.value.begin({
       sourceFile: SYNTAX_API.createSourceFile(file, source, SYNTAX_API.ScriptTarget.Latest, true),
       anchorAt: vi.fn().mockReturnValue({ line: 1, column: 0 }),
-      readCodeLines: () => [],
     });
 
     expect(observers.finish()).toEqual(hits);
@@ -372,7 +369,6 @@ describe("the repository's declared test files", () => {
     const observers = selected.value.begin({
       sourceFile: SYNTAX_API.createSourceFile(file, source, SYNTAX_API.ScriptTarget.Latest, true),
       anchorAt: vi.fn().mockReturnValue({ line: 1, column: 0 }),
-      readCodeLines: () => [],
     });
 
     expect(observers.finish()).toEqual([]);
@@ -401,7 +397,6 @@ describe("the repository's declared test files", () => {
     const observers = selected.value.begin({
       sourceFile: SYNTAX_API.createSourceFile(file, source, SYNTAX_API.ScriptTarget.Latest, true),
       anchorAt: vi.fn().mockReturnValue({ line: 1, column: 0 }),
-      readCodeLines: () => [],
     });
 
     expect(observers.finish()).toEqual([

@@ -35,8 +35,13 @@ export type PreparedFileCheck =
       readonly begin: (request: {
         readonly sourceFile: SyntaxTree;
         readonly anchorAt: (request: { readonly position: number }) => Anchor;
-        readonly readCodeLines: () => readonly CodeLine[];
       }) => SourceObservers;
+    }
+  | {
+      readonly kind: "code-lines";
+      readonly finish: (request: {
+        readonly codeLines: readonly CodeLine[];
+      }) => readonly PieceHit[];
     };
 
 export type PreparedWalkerCheck = {

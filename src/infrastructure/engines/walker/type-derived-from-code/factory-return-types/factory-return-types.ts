@@ -21,19 +21,17 @@ export const check: WalkerPiece = {
         return {
           outcome: "ok",
           value: {
-            kind: "syntax",
-            begin: ({ readCodeLines }) => ({
-              finish: () =>
-                readCodeLines().flatMap((line, index) => {
-                  if (!RETURN_TYPE_TYPEOF.test(line.code)) return [];
-                  const snippet = compactSourceSnippetOf(line.source.trim());
-                  return bindings.map((binding) => ({
-                    check: binding.address,
-                    anchor: { line: index + 1, column: 0 },
-                    snippet,
-                  }));
-                }),
-            }),
+            kind: "code-lines",
+            finish: ({ codeLines }) =>
+              codeLines.flatMap((line, index) => {
+                if (!RETURN_TYPE_TYPEOF.test(line.code)) return [];
+                const snippet = compactSourceSnippetOf(line.source.trim());
+                return bindings.map((binding) => ({
+                  check: binding.address,
+                  anchor: { line: index + 1, column: 0 },
+                  snippet,
+                }));
+              }),
           },
         };
       },

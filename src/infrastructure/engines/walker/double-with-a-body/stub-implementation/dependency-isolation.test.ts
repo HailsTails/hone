@@ -79,7 +79,7 @@ const sourceObservations = (request: {
     .mockReturnValue({ line: 5, column: 2 });
   return {
     tree,
-    observers: selected.value.begin({ sourceFile: tree, anchorAt, readCodeLines: () => [] }),
+    observers: selected.value.begin({ sourceFile: tree, anchorAt }),
     anchorAt,
     finish: prepared.value.finish,
   };

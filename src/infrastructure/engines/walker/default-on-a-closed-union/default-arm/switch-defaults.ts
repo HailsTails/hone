@@ -28,30 +28,28 @@ export const check: WalkerPiece = {
         return {
           outcome: "ok",
           value: {
-            kind: "syntax",
-            begin: ({ readCodeLines }) => ({
-              finish: () =>
-                readCodeLines().reduce<SwitchState>(
-                  (state, line, index) => {
-                    const opens = (line.code.match(SWITCH_OPEN) ?? []).length;
-                    const closes = (line.code.match(CLOSING_BRACE) ?? []).length;
-                    const snippet = compactSourceSnippetOf(line.source.trim());
-                    const hits =
-                      state.depth + opens > 0 && DEFAULT_ARM.test(line.code)
-                        ? bindings.map((binding) => ({
-                            check: binding.address,
-                            anchor: { line: index + 1, column: 0 },
-                            snippet,
-                          }))
-                        : [];
-                    return {
-                      depth: Math.max(0, state.depth + opens - closes),
-                      hits: [...state.hits, ...hits],
-                    };
-                  },
-                  { depth: 0, hits: [] },
-                ).hits,
-            }),
+            kind: "code-lines",
+            finish: ({ codeLines }) =>
+              codeLines.reduce<SwitchState>(
+                (state, line, index) => {
+                  const opens = (line.code.match(SWITCH_OPEN) ?? []).length;
+                  const closes = (line.code.match(CLOSING_BRACE) ?? []).length;
+                  const snippet = compactSourceSnippetOf(line.source.trim());
+                  const hits =
+                    state.depth + opens > 0 && DEFAULT_ARM.test(line.code)
+                      ? bindings.map((binding) => ({
+                          check: binding.address,
+                          anchor: { line: index + 1, column: 0 },
+                          snippet,
+                        }))
+                      : [];
+                  return {
+                    depth: Math.max(0, state.depth + opens - closes),
+                    hits: [...state.hits, ...hits],
+                  };
+                },
+                { depth: 0, hits: [] },
+              ).hits,
           },
         };
       },

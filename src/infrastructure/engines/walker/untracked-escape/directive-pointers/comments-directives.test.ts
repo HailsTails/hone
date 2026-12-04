@@ -100,7 +100,6 @@ const sourceObservations = (request: {
         true,
       ),
       anchorAt,
-      readCodeLines: () => [],
     }),
     anchorAt,
     finish: prepared.value.finish,

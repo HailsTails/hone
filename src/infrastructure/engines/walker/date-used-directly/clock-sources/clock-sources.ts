@@ -54,11 +54,9 @@ export const check: WalkerPiece = {
         return {
           outcome: "ok",
           value: {
-            kind: "syntax",
-            begin: ({ readCodeLines }) => ({
-              finish: () =>
-                readCodeLines().flatMap((line, index) => mapLineToHits({ bindings, line, index })),
-            }),
+            kind: "code-lines",
+            finish: ({ codeLines }) =>
+              codeLines.flatMap((line, index) => mapLineToHits({ bindings, line, index })),
           },
         };
       },
