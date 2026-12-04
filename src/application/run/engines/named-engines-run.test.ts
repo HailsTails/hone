@@ -385,7 +385,9 @@ describe("runProjectedEngines", () => {
         selection: { selected: [{ binding: ESLINT_BINDING }] },
         eslintConfigLookup: { lookup: "detected" },
         eslintProjectionKind: "mjs",
-        conventions: { testFiles: { suffixes: ["test"], folders: [] } },
+        conventions: {
+          testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
+        },
       },
       repoRoot: REPO,
       installRoot: INSTALL,
@@ -423,7 +425,7 @@ describe("runProjectedEngines", () => {
         answered: [],
         declaredConfigRoots: [],
         declaredConfigLookup: undefined,
-        testFiles: { suffixes: ["test"], folders: [] },
+        testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
       },
     });
   });
@@ -442,7 +444,9 @@ describe("runLoadedEngine", () => {
       settings: {
         selection: { selected: [] },
         eslintConfigLookup: { lookup: "detected" },
-        conventions: { testFiles: { suffixes: ["test"], folders: [] } },
+        conventions: {
+          testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
+        },
       },
       checks: [],
       answered: [],
