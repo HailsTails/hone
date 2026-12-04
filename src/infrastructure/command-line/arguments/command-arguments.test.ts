@@ -71,7 +71,9 @@ describe("parseInvocation", () => {
       expected: { kind: "help", topic: "authorise" },
     },
   ])("reads $given", ({ given, expected }) => {
-    expect(parseInvocation({ arguments: given })).toEqual({ outcome: "ok", value: expected });
+    const parsed = parseInvocation({ arguments: given });
+
+    expect(parsed).toEqual({ outcome: "ok", value: expected });
   });
 
   it.each([
@@ -90,9 +92,9 @@ describe("parseInvocation", () => {
     },
     { given: ["--help", "lint"], problem: { kind: "flag-extra", flag: "--help", given: "lint" } },
   ] as const)("is arguments-invalid for $given", ({ given, problem }) => {
-    expect(parseInvocation({ arguments: given })).toEqual(
-      invalid({ detail: argumentProblemText({ problem }) }),
-    );
+    const parsed = parseInvocation({ arguments: given });
+
+    expect(parsed).toEqual(invalid({ detail: argumentProblemText({ problem }) }));
   });
 });
 
@@ -122,7 +124,9 @@ describe("parseCheckArguments", () => {
     { given: ["--", "--repo", "/work/repo"], expected: { repo: "/work/repo" } },
     { given: ["--repo", "/work/repo", "--"], expected: { repo: "/work/repo" } },
   ])("reads $given", ({ given, expected }) => {
-    expect(parseCheckArguments({ arguments: given, reportOutputs: REPORT_OUTPUTS })).toEqual({
+    const parsed = parseCheckArguments({ arguments: given, reportOutputs: REPORT_OUTPUTS });
+
+    expect(parsed).toEqual({
       outcome: "ok",
       value: {
         baseRevision: undefined,
@@ -136,12 +140,12 @@ describe("parseCheckArguments", () => {
 
 describe("parseCheckArguments over the version 2 report outputs", () => {
   it("reads actionable as the output to print", () => {
-    expect(
-      parseCheckArguments({
-        arguments: ["--repo", "/work/repo", "--report-output", "actionable"],
-        reportOutputs: VERSION_TWO_REPORT_OUTPUTS,
-      }),
-    ).toEqual({
+    const parsed = parseCheckArguments({
+      arguments: ["--repo", "/work/repo", "--report-output", "actionable"],
+      reportOutputs: VERSION_TWO_REPORT_OUTPUTS,
+    });
+
+    expect(parsed).toEqual({
       outcome: "ok",
       value: {
         repo: "/work/repo",
@@ -153,12 +157,12 @@ describe("parseCheckArguments over the version 2 report outputs", () => {
   });
 
   it("refuses failures-only, which version 2 does not know", () => {
-    expect(
-      parseCheckArguments({
-        arguments: ["--repo", "/work/repo", "--report-output", "failures-only"],
-        reportOutputs: VERSION_TWO_REPORT_OUTPUTS,
-      }),
-    ).toEqual(
+    const parsed = parseCheckArguments({
+      arguments: ["--repo", "/work/repo", "--report-output", "failures-only"],
+      reportOutputs: VERSION_TWO_REPORT_OUTPUTS,
+    });
+
+    expect(parsed).toEqual(
       invalid({
         detail:
           '--report-output takes full, actionable, counts or verdict-only, not "failures-only"',
@@ -224,16 +228,18 @@ describe("parseCheckArguments refusing what it cannot read", () => {
       },
     },
   ] as const)("is arguments-invalid for $given", ({ given, problem }) => {
-    expect(parseCheckArguments({ arguments: given, reportOutputs: REPORT_OUTPUTS })).toEqual(
-      invalid({ detail: argumentProblemText({ problem }) }),
-    );
+    const parsed = parseCheckArguments({ arguments: given, reportOutputs: REPORT_OUTPUTS });
+
+    expect(parsed).toEqual(invalid({ detail: argumentProblemText({ problem }) }));
   });
 
   it.each([
     { given: ["--repo", "/work/repo", "--waived-clauses", "not-run"] },
     { given: ["--waived-clauses", "run", "--repo", "/work/repo"] },
   ])("names the removed --waived-clauses and what replaces it, given $given", ({ given }) => {
-    expect(parseCheckArguments({ arguments: given, reportOutputs: REPORT_OUTPUTS })).toEqual(
+    const parsed = parseCheckArguments({ arguments: given, reportOutputs: REPORT_OUTPUTS });
+
+    expect(parsed).toEqual(
       invalid({
         detail:
           'removed: "--waived-clauses"; in clauses, mark a clause "not-run" when its mechanism does not run, or "not-adopted" when its rule does not apply; see MIGRATING.md section 12',
@@ -246,7 +252,9 @@ describe("parseProjectArguments", () => {
   it.each([{ given: ["--repo", "/work/repo"] }, { given: ["--", "--repo", "/work/repo"] }])(
     "reads --repo from $given",
     ({ given }) => {
-      expect(parseProjectArguments({ arguments: given })).toEqual({
+      const parsed = parseProjectArguments({ arguments: given });
+
+      expect(parsed).toEqual({
         outcome: "ok",
         value: { repo: "/work/repo" },
       });
@@ -260,15 +268,17 @@ describe("parseProjectArguments", () => {
       problem: { kind: "option-unknown", subcommand: "project", given: "--base-revision" },
     },
   ] as const)("is arguments-invalid for $given", ({ given, problem }) => {
-    expect(parseProjectArguments({ arguments: given })).toEqual(
-      invalid({ detail: argumentProblemText({ problem }) }),
-    );
+    const parsed = parseProjectArguments({ arguments: given });
+
+    expect(parsed).toEqual(invalid({ detail: argumentProblemText({ problem }) }));
   });
 });
 
 describe("parseSplitRecordsArguments", () => {
   it("reads --repo", () => {
-    expect(parseSplitRecordsArguments({ arguments: ["--repo", "/work/repo"] })).toEqual({
+    const parsed = parseSplitRecordsArguments({ arguments: ["--repo", "/work/repo"] });
+
+    expect(parsed).toEqual({
       outcome: "ok",
       value: { repo: "/work/repo" },
     });
@@ -288,9 +298,9 @@ describe("parseSplitRecordsArguments", () => {
       problem: { kind: "option-unknown", subcommand: "split-records", given: "--base-revision" },
     },
   ] as const)("is arguments-invalid for $given", ({ given, problem }) => {
-    expect(parseSplitRecordsArguments({ arguments: given })).toEqual(
-      invalid({ detail: argumentProblemText({ problem }) }),
-    );
+    const parsed = parseSplitRecordsArguments({ arguments: given });
+
+    expect(parsed).toEqual(invalid({ detail: argumentProblemText({ problem }) }));
   });
 });
 
@@ -315,7 +325,9 @@ describe("parseRecordDebtArguments", () => {
       leave: ["src/clock.ts"],
     },
   ])("reads $given, keeping each --leave path in the order given", ({ given, leave }) => {
-    expect(parseRecordDebtArguments({ arguments: given })).toEqual({
+    const parsed = parseRecordDebtArguments({ arguments: given });
+
+    expect(parsed).toEqual({
       outcome: "ok",
       value: { repo: "/work/repo", baseRevision: "HEAD", leave },
     });
@@ -351,9 +363,9 @@ describe("parseRecordDebtArguments", () => {
       problem: { kind: "path-invalid", option: LEAVE_OPTION, given: "src\\clock.ts" },
     },
   ] as const)("is arguments-invalid for $given", ({ given, problem }) => {
-    expect(parseRecordDebtArguments({ arguments: given })).toEqual(
-      invalid({ detail: argumentProblemText({ problem }) }),
-    );
+    const parsed = parseRecordDebtArguments({ arguments: given });
+
+    expect(parsed).toEqual(invalid({ detail: argumentProblemText({ problem }) }));
   });
   it.each([
     {
@@ -367,7 +379,9 @@ describe("parseRecordDebtArguments", () => {
   ] as const)(
     "reads $given, leaving the base to the run when no option names one",
     ({ given, expected }) => {
-      expect(parseRecordDebtArguments({ arguments: given })).toEqual({
+      const parsed = parseRecordDebtArguments({ arguments: given });
+
+      expect(parsed).toEqual({
         outcome: "ok",
         value: expected,
       });
@@ -397,7 +411,9 @@ describe("parsePruneDebtArguments", () => {
       expected: { repo: "/work/repo", target: "origin/main", forfeiture: undefined },
     },
   ] as const)("reads $given", ({ given, expected }) => {
-    expect(parsePruneDebtArguments({ arguments: given })).toEqual({
+    const parsed = parsePruneDebtArguments({ arguments: given });
+
+    expect(parsed).toEqual({
       outcome: "ok",
       value: expected,
     });
@@ -422,19 +438,19 @@ describe("parsePruneDebtArguments", () => {
       problem: { kind: "option-unknown", subcommand: "prune-debt", given: "--leave" },
     },
   ] as const)("is arguments-invalid for $given", ({ given, problem }) => {
-    expect(parsePruneDebtArguments({ arguments: given })).toEqual(
-      invalid({ detail: argumentProblemText({ problem }) }),
-    );
+    const parsed = parsePruneDebtArguments({ arguments: given });
+
+    expect(parsed).toEqual(invalid({ detail: argumentProblemText({ problem }) }));
   });
 });
 
 describe("parseAuthoriseArguments", () => {
   it("reads --root-evidence beside --repo", () => {
-    expect(
-      parseAuthoriseArguments({
-        arguments: ["--repo", "/work/repo", "--root-evidence", "src/a.ts:1 still holds today"],
-      }),
-    ).toEqual({
+    const parsed = parseAuthoriseArguments({
+      arguments: ["--repo", "/work/repo", "--root-evidence", "src/a.ts:1 still holds today"],
+    });
+
+    expect(parsed).toEqual({
       outcome: "ok",
       value: {
         repo: "/work/repo",
@@ -495,7 +511,9 @@ describe("parseAuthoriseArguments", () => {
   });
 
   it("refuses a missing --repo", () => {
-    expect(parseAuthoriseArguments({ arguments: [] })).toEqual(
+    const parsed = parseAuthoriseArguments({ arguments: [] });
+
+    expect(parsed).toEqual(
       invalid({
         detail: argumentProblemText({
           problem: { kind: "option-required", subcommand: "authorise", option: REPO_OPTION },
@@ -505,11 +523,11 @@ describe("parseAuthoriseArguments", () => {
   });
 
   it("refuses --root-check, the version 1 name, as an unknown option", () => {
-    expect(
-      parseAuthoriseArguments({
-        arguments: ["--repo", "/work/repo", "--root-check", "src/a.ts:1 still holds today"],
-      }),
-    ).toEqual(
+    const parsed = parseAuthoriseArguments({
+      arguments: ["--repo", "/work/repo", "--root-check", "src/a.ts:1 still holds today"],
+    });
+
+    expect(parsed).toEqual(
       invalid({
         detail: argumentProblemText({
           problem: { kind: "option-unknown", subcommand: "authorise", given: "--root-check" },
@@ -519,9 +537,11 @@ describe("parseAuthoriseArguments", () => {
   });
 
   it("refuses --symptom, the version 1 name, as an unknown option", () => {
-    expect(
-      parseAuthoriseArguments({ arguments: ["--repo", "/work/repo", "--symptom", "claimed-type"] }),
-    ).toEqual(
+    const parsed = parseAuthoriseArguments({
+      arguments: ["--repo", "/work/repo", "--symptom", "claimed-type"],
+    });
+
+    expect(parsed).toEqual(
       invalid({
         detail: argumentProblemText({
           problem: { kind: "option-unknown", subcommand: "authorise", given: "--symptom" },
@@ -536,7 +556,9 @@ describe("a version 1 command given no --repo", () => {
     { subcommand: "upgrade", parse: parseUpgradeArguments },
     { subcommand: "split-records", parse: parseSplitRecordsArguments },
   ] as const)("refuses $subcommand naming the version 1 settings file", ({ subcommand, parse }) => {
-    expect(parse({ arguments: [] })).toEqual(
+    const parsed = parse({ arguments: [] });
+
+    expect(parsed).toEqual(
       invalid({
         detail: argumentProblemText({
           problem: { kind: "option-required", subcommand, option: VERSION_ONE_REPO_OPTION },

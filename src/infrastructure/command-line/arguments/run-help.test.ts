@@ -30,7 +30,9 @@ hone --version
 
 describe("runHelpText", () => {
   it("prints the tool's help with each command's summary", () => {
-    expect(runHelpText({ topic: "tool" })).toBe(`usage: hone <command> [options]
+    const help = runHelpText({ topic: "tool" });
+
+    expect(help).toBe(`usage: hone <command> [options]
 
 Checks a repository against the checks hone.config.json lists, answers its findings by the records in hone-records and prints one verdict.
 
@@ -51,7 +53,9 @@ run hone <command> --help for a command's options and exit codes
   });
 
   it("prints a command's options and exit codes in version 2's words", () => {
-    expect(runHelpText({ topic: "check" }))
+    const help = runHelpText({ topic: "check" });
+
+    expect(help)
       .toBe(`usage: hone check --repo <dir> [--base-revision <revision>] [--target <ref>] [--pre-push <remote>] [--report-output <full|actionable|counts|verdict-only>] [--forfeiture <this-run|elsewhere|no-new-findings>]
 
 check the repository against the checks hone.config.json lists and print the report, ending in its verdict
@@ -80,7 +84,9 @@ exit codes:
   });
 
   it("prints upgrade's help, the one new command", () => {
-    expect(runHelpText({ topic: "upgrade" })).toBe(`usage: hone upgrade --repo <dir>
+    const help = runHelpText({ topic: "upgrade" });
+
+    expect(help).toBe(`usage: hone upgrade --repo <dir>
 
 move a version 1 repository to version 2: write hone.config.json, the hone-records folder and the projection, check that version 2 reports what version 1 reported, then remove the version 1 files
 
@@ -107,7 +113,9 @@ exit codes:
   });
 
   it("prints prune-debt's help with its exit code 0 agreeing with its summary", () => {
-    expect(runHelpText({ topic: "prune-debt" }))
+    const help = runHelpText({ topic: "prune-debt" });
+
+    expect(help)
       .toBe(`usage: hone prune-debt --repo <dir> [--base-revision <revision>] [--target <ref>] [--forfeiture <this-run|elsewhere|no-new-findings>]
 
 remove from hone-records the debt a run shows is paid or forfeited and every record it shows is stale, printing each record removed
@@ -165,10 +173,14 @@ exit codes:
 
 describe("runHelpText for migration commands", () => {
   it("gives the upgrade command its usage, its one option and its four exit codes", () => {
-    expect(runHelpText({ topic: "upgrade" })).toBe(UPGRADE_HELP);
+    const help = runHelpText({ topic: "upgrade" });
+
+    expect(help).toBe(UPGRADE_HELP);
   });
 
   it("gives the split-records command its usage, what it does, its one option and its exit codes", () => {
-    expect(runHelpText({ topic: "split-records" })).toBe(SPLIT_RECORDS_HELP);
+    const help = runHelpText({ topic: "split-records" });
+
+    expect(help).toBe(SPLIT_RECORDS_HELP);
   });
 });

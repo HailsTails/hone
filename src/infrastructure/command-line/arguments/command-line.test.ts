@@ -15,7 +15,9 @@ describe("subcommandOf", () => {
     { given: "lint", expected: undefined },
     { given: undefined, expected: undefined },
   ])("reads $given as $expected", ({ given, expected }) => {
-    expect(subcommandOf({ given })).toBe(expected);
+    const subcommand = subcommandOf({ given });
+
+    expect(subcommand).toBe(expected);
   });
 });
 
