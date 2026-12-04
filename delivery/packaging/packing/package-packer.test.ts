@@ -97,7 +97,8 @@ describe("createPackagePacker", () => {
     });
   });
 
-  it("fails naming the destination it cannot create", async () => {
+  it("fails naming the destination it cannot create, running no command", async () => {
+    const run = vi.fn<CommandRunPort["run"]>();
     const packer = createPackagePacker({
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
       scratch: {
@@ -107,7 +108,7 @@ describe("createPackagePacker", () => {
         }),
         listTree: vi.fn<ScratchFilesPort["listTree"]>(),
       },
-      commands: { run: vi.fn<CommandRunPort["run"]>() },
+      commands: { run },
       build: {
         run: vi.fn<PackageBuilderPort["run"]>().mockResolvedValue({
           outcome: "ok",
@@ -122,17 +123,21 @@ describe("createPackagePacker", () => {
       packDestination: "/work/tarball",
     });
 
-    expect(packed).toEqual({ outcome: "failed", error: "FAIL: create /work/tarball: EACCES" });
+    expect({ packed, runs: run.mock.calls }).toEqual({
+      packed: { outcome: "failed", error: "FAIL: create /work/tarball: EACCES" },
+      runs: [],
+    });
   });
 
-  it("fails with npm's output when npm pack does not succeed", async () => {
+  it("fails with npm's output when npm pack does not succeed, listing nothing", async () => {
+    const listTree = vi.fn<ScratchFilesPort["listTree"]>();
     const packer = createPackagePacker({
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
       scratch: {
         makeDirectory: vi
           .fn<ScratchFilesPort["makeDirectory"]>()
           .mockReturnValue({ outcome: "ok", value: null }),
-        listTree: vi.fn<ScratchFilesPort["listTree"]>(),
+        listTree,
       },
       commands: {
         run: vi
@@ -153,10 +158,13 @@ describe("createPackagePacker", () => {
       packDestination: "/work/tarball",
     });
 
-    expect(packed).toEqual({
-      outcome: "failed",
-      error:
-        'FAIL: npm pack /work/build: {"outcome":"exited","exitCode":1,"output":"npm ERR! pack"}',
+    expect({ packed, listed: listTree.mock.calls }).toEqual({
+      packed: {
+        outcome: "failed",
+        error:
+          'FAIL: npm pack /work/build: {"outcome":"exited","exitCode":1,"output":"npm ERR! pack"}',
+      },
+      listed: [],
     });
   });
 

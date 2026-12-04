@@ -3,9 +3,9 @@ import { describe, expect, it, vi } from "vitest";
 import type { FileTextPort } from "../../../src/application/ports/file-system/file-text-port.ts";
 import { createPathPort } from "../../../src/infrastructure/node/path-port.ts";
 import type { ScratchFilesPort } from "../../install-proof/install-proof-ports.ts";
-import { comparePackedBuilds } from "./compare-packed-builds.ts";
+import { createPackedBuildsComparison } from "./packed-builds-comparison.ts";
 
-describe("comparePackedBuilds", () => {
+describe("createPackedBuildsComparison", () => {
   it("passes when every built file and the packed tarballs are identical", () => {
     const read = vi
       .fn<FileTextPort["read"]>()
@@ -14,12 +14,13 @@ describe("comparePackedBuilds", () => {
       .fn<ScratchFilesPort["digestOf"]>()
       .mockReturnValue({ outcome: "ok", value: "digest" });
 
-    const compared = comparePackedBuilds({
-      ports: {
-        path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
-        fileText: { read },
-        scratch: { digestOf },
-      },
+    const comparison = createPackedBuildsComparison({
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
+      fileText: { read },
+      scratch: { digestOf },
+    });
+
+    const compared = comparison.run({
       first: { built: { outputRoot: "/first", files: ["src/hone.js"] }, tarball: "/first.tgz" },
       second: { built: { outputRoot: "/second", files: ["src/hone.js"] }, tarball: "/second.tgz" },
     });
@@ -36,23 +37,24 @@ describe("comparePackedBuilds", () => {
   });
 
   it("fails naming each file the two builds wrote differently", () => {
-    const compared = comparePackedBuilds({
-      ports: {
-        path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
-        fileText: {
-          read: vi
-            .fn<FileTextPort["read"]>()
-            .mockReturnValueOnce({ outcome: "ok", value: "{}\n" })
-            .mockReturnValueOnce({ outcome: "ok", value: "{}\n" })
-            .mockReturnValueOnce({ outcome: "ok", value: "await run();\n" })
-            .mockReturnValueOnce({ outcome: "ok", value: "drifted\n" }),
-        },
-        scratch: {
-          digestOf: vi
-            .fn<ScratchFilesPort["digestOf"]>()
-            .mockReturnValue({ outcome: "ok", value: "digest" }),
-        },
+    const comparison = createPackedBuildsComparison({
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
+      fileText: {
+        read: vi
+          .fn<FileTextPort["read"]>()
+          .mockReturnValueOnce({ outcome: "ok", value: "{}\n" })
+          .mockReturnValueOnce({ outcome: "ok", value: "{}\n" })
+          .mockReturnValueOnce({ outcome: "ok", value: "await run();\n" })
+          .mockReturnValueOnce({ outcome: "ok", value: "drifted\n" }),
       },
+      scratch: {
+        digestOf: vi
+          .fn<ScratchFilesPort["digestOf"]>()
+          .mockReturnValue({ outcome: "ok", value: "digest" }),
+      },
+    });
+
+    const compared = comparison.run({
       first: {
         built: { outputRoot: "/first", files: ["package.json", "src/hone.js"] },
         tarball: "/first.tgz",
@@ -70,20 +72,21 @@ describe("comparePackedBuilds", () => {
   });
 
   it("fails naming a file only one build wrote", () => {
-    const compared = comparePackedBuilds({
-      ports: {
-        path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
-        fileText: {
-          read: vi
-            .fn<FileTextPort["read"]>()
-            .mockReturnValueOnce({ outcome: "ok", value: "export {};\n" })
-            .mockReturnValueOnce({
-              outcome: "failed",
-              error: { kind: "unreadable", path: "/second/src/extra.js", detail: "ENOENT" },
-            }),
-        },
-        scratch: { digestOf: vi.fn<ScratchFilesPort["digestOf"]>() },
+    const comparison = createPackedBuildsComparison({
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
+      fileText: {
+        read: vi
+          .fn<FileTextPort["read"]>()
+          .mockReturnValueOnce({ outcome: "ok", value: "export {};\n" })
+          .mockReturnValueOnce({
+            outcome: "failed",
+            error: { kind: "unreadable", path: "/second/src/extra.js", detail: "ENOENT" },
+          }),
       },
+      scratch: { digestOf: vi.fn<ScratchFilesPort["digestOf"]>() },
+    });
+
+    const compared = comparison.run({
       first: { built: { outputRoot: "/first", files: ["src/extra.js"] }, tarball: "/first.tgz" },
       second: { built: { outputRoot: "/second", files: [] }, tarball: "/second.tgz" },
     });
@@ -95,21 +98,22 @@ describe("comparePackedBuilds", () => {
   });
 
   it("fails when identical builds pack into tarballs that differ", () => {
-    const compared = comparePackedBuilds({
-      ports: {
-        path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
-        fileText: {
-          read: vi
-            .fn<FileTextPort["read"]>()
-            .mockReturnValue({ outcome: "ok", value: "await run();\n" }),
-        },
-        scratch: {
-          digestOf: vi
-            .fn<ScratchFilesPort["digestOf"]>()
-            .mockReturnValueOnce({ outcome: "ok", value: "first digest" })
-            .mockReturnValueOnce({ outcome: "ok", value: "second digest" }),
-        },
+    const comparison = createPackedBuildsComparison({
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
+      fileText: {
+        read: vi
+          .fn<FileTextPort["read"]>()
+          .mockReturnValue({ outcome: "ok", value: "await run();\n" }),
       },
+      scratch: {
+        digestOf: vi
+          .fn<ScratchFilesPort["digestOf"]>()
+          .mockReturnValueOnce({ outcome: "ok", value: "first digest" })
+          .mockReturnValueOnce({ outcome: "ok", value: "second digest" }),
+      },
+    });
+
+    const compared = comparison.run({
       first: { built: { outputRoot: "/first", files: ["src/hone.js"] }, tarball: "/first.tgz" },
       second: { built: { outputRoot: "/second", files: ["src/hone.js"] }, tarball: "/second.tgz" },
     });
@@ -121,21 +125,22 @@ describe("comparePackedBuilds", () => {
   });
 
   it("fails when a tarball's digest cannot be read", () => {
-    const compared = comparePackedBuilds({
-      ports: {
-        path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
-        fileText: {
-          read: vi
-            .fn<FileTextPort["read"]>()
-            .mockReturnValue({ outcome: "ok", value: "await run();\n" }),
-        },
-        scratch: {
-          digestOf: vi.fn<ScratchFilesPort["digestOf"]>().mockReturnValue({
-            outcome: "failed",
-            error: { kind: "effect-failed", detail: "ENOENT" },
-          }),
-        },
+    const comparison = createPackedBuildsComparison({
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
+      fileText: {
+        read: vi
+          .fn<FileTextPort["read"]>()
+          .mockReturnValue({ outcome: "ok", value: "await run();\n" }),
       },
+      scratch: {
+        digestOf: vi.fn<ScratchFilesPort["digestOf"]>().mockReturnValue({
+          outcome: "failed",
+          error: { kind: "effect-failed", detail: "ENOENT" },
+        }),
+      },
+    });
+
+    const compared = comparison.run({
       first: { built: { outputRoot: "/first", files: ["src/hone.js"] }, tarball: "/first.tgz" },
       second: { built: { outputRoot: "/second", files: ["src/hone.js"] }, tarball: "/second.tgz" },
     });
