@@ -80,53 +80,22 @@ export const placeOfAddition = (request: {
 
 const entryFieldsSchema = z.record(z.string(), z.json());
 
-const repointedEntryOf = (request: {
-  readonly entry: ReadonlyJsonValue;
-  readonly file: RepoPath | undefined;
-}): ReadonlyJsonValue => {
-  const fields = entryFieldsSchema.safeParse(request.entry);
-  return request.file === undefined || !fields.success
-    ? request.entry
-    : { ...fields.data, file: request.file };
+type RecordFieldChange = {
+  readonly place: RecordPlace;
+  readonly fields: { readonly file: RepoPath } | { readonly findings: number };
 };
 
-export const documentsWithRepointed = (request: {
-  readonly documents: readonly RecordsDocument[];
-  readonly repointings: readonly RecordRepointing[];
-}): Edited =>
-  [...new Set(request.repointings.map(({ place }) => place.file))].reduce<Edited>(
-    (sofar, file) => {
-      if (sofar.outcome === "failed") {
-        return sofar;
-      }
-      const held = entriesHeldBy({ documents: request.documents, file });
-      if (held.outcome === "failed") {
-        return held;
-      }
-      const repointedAt = new Map(
-        request.repointings
-          .filter(({ place }) => place.file === file)
-          .map(({ place, file: repointedTo }) => [place.index, repointedTo]),
-      );
-      const records = held.value.map((entry, index) =>
-        repointedEntryOf({ entry, file: repointedAt.get(index) }),
-      );
-      return { outcome: "ok", value: [...sofar.value, createRecordsDocument({ file, records })] };
-    },
-    { outcome: "ok", value: [] },
-  );
-
-const mapEntryToRecounted = (request: {
+const mapEntryToChanged = (request: {
   readonly entry: ReadonlyJsonValue;
   readonly file: RepoPath;
   readonly index: number;
-  readonly findings: number | undefined;
+  readonly change: RecordFieldChange | undefined;
 }): Result<ReadonlyJsonValue, RecordsEditFailure> => {
-  const { findings } = request;
-  if (findings === undefined) return { outcome: "ok", value: request.entry };
+  const { change } = request;
+  if (change === undefined) return { outcome: "ok", value: request.entry };
   const fields = entryFieldsSchema.safeParse(request.entry);
   return fields.success
-    ? { outcome: "ok", value: { ...fields.data, findings } }
+    ? { outcome: "ok", value: { ...fields.data, ...change.fields } }
     : {
         outcome: "failed",
         error: {
@@ -145,11 +114,11 @@ const mapEntryToRecounted = (request: {
       };
 };
 
-export const documentsWithRecounted = (request: {
+const documentsWithFieldsChanged = (request: {
   readonly documents: readonly RecordsDocument[];
-  readonly recounts: readonly RecordRecount[];
+  readonly changes: readonly RecordFieldChange[];
 }): Edited =>
-  [...new Set(request.recounts.map(({ place }) => place.file))].reduce<Edited>(
+  [...new Set(request.changes.map(({ place }) => place.file))].reduce<Edited>(
     (sofar, file) => {
       if (sofar.outcome === "failed") {
         return sofar;
@@ -158,15 +127,15 @@ export const documentsWithRecounted = (request: {
       if (held.outcome === "failed") {
         return held;
       }
-      const recountedAt = new Map(
-        request.recounts
+      const changedAt = new Map(
+        request.changes
           .filter(({ place }) => place.file === file)
-          .map(({ place, findings }) => [place.index, findings]),
+          .map((change) => [change.place.index, change]),
       );
       const records = gatheredOutcomes({
         outcomes: held.value.map((entry, index) =>
           listedOutcome({
-            outcome: mapEntryToRecounted({ entry, file, index, findings: recountedAt.get(index) }),
+            outcome: mapEntryToChanged({ entry, file, index, change: changedAt.get(index) }),
           }),
         ),
       });
@@ -179,6 +148,24 @@ export const documentsWithRecounted = (request: {
     },
     { outcome: "ok", value: [] },
   );
+
+export const documentsWithRepointed = (request: {
+  readonly documents: readonly RecordsDocument[];
+  readonly repointings: readonly RecordRepointing[];
+}): Edited =>
+  documentsWithFieldsChanged({
+    documents: request.documents,
+    changes: request.repointings.map(({ place, file }) => ({ place, fields: { file } })),
+  });
+
+export const documentsWithRecounted = (request: {
+  readonly documents: readonly RecordsDocument[];
+  readonly recounts: readonly RecordRecount[];
+}): Edited =>
+  documentsWithFieldsChanged({
+    documents: request.documents,
+    changes: request.recounts.map(({ place, findings }) => ({ place, fields: { findings } })),
+  });
 
 const placesIn = (request: {
   readonly places: readonly RecordPlace[];
