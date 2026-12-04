@@ -3,27 +3,33 @@
   "records": [
     {
       "answers": "long-function#function-length",
-      "file": "src/infrastructure/engines/eslint/name-off-its-casing/naming-convention/eslint-plugin.test.ts"
+      "file": "src/infrastructure/engines/eslint/name-off-its-casing/naming-convention/eslint-plugin.test.ts",
+      "findings": 1
     },
     {
       "answers": "long-function#function-length",
-      "file": "src/infrastructure/engines/walker/runner/prepare-walker-pieces.test.ts"
+      "file": "src/infrastructure/engines/walker/runner/prepare-walker-pieces.test.ts",
+      "findings": 1
     },
     {
       "answers": "long-function#function-length",
-      "file": "src/infrastructure/engines/walker/shorthand-name/identifier-names/identifier-names.ts"
+      "file": "src/infrastructure/engines/walker/shorthand-name/identifier-names/identifier-names.ts",
+      "findings": 3
     },
     {
       "answers": "long-function#function-length",
-      "file": "src/infrastructure/discipline-exceptions-folder/exception-layout.test.ts"
+      "file": "src/infrastructure/discipline-exceptions-folder/exception-layout.test.ts",
+      "findings": 1
     },
     {
       "answers": "long-function#function-length",
-      "file": "src/infrastructure/engines/walker/outside-import-past-a-boundary/import-or-require/import-boundaries.test.ts"
+      "file": "src/infrastructure/engines/walker/outside-import-past-a-boundary/import-or-require/import-boundaries.test.ts",
+      "findings": 1
     },
     {
       "answers": "long-function#function-length",
-      "file": "src/infrastructure/node/process/execution-port.test.ts"
+      "file": "src/infrastructure/node/process/execution-port.test.ts",
+      "findings": 1
     }
   ]
 }

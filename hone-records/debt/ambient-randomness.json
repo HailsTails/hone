@@ -3,23 +3,28 @@
   "records": [
     {
       "answers": "ambient-randomness#random-call",
-      "file": "delivery/eslint-runner/projected-off-switch.integration.test.ts"
+      "file": "delivery/eslint-runner/projected-off-switch.integration.test.ts",
+      "findings": 1
     },
     {
       "answers": "ambient-randomness#random-call",
-      "file": "delivery/install-proof/install-proof-ports.test.ts"
+      "file": "delivery/install-proof/install-proof-ports.test.ts",
+      "findings": 1
     },
     {
       "answers": "ambient-randomness#random-call",
-      "file": "src/infrastructure/engines/eslint/runner/projection/projection-pair.integration.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/projection/projection-pair.integration.test.ts",
+      "findings": 1
     },
     {
       "answers": "ambient-randomness#random-call",
-      "file": "src/infrastructure/engines/oxlint/runner/toolchain/oxlint-port.ts"
+      "file": "src/infrastructure/engines/oxlint/runner/toolchain/oxlint-port.ts",
+      "findings": 1
     },
     {
       "answers": "ambient-randomness#random-call",
-      "file": "src/infrastructure/node/file-system/directory-tree-port.test.ts"
+      "file": "src/infrastructure/node/file-system/directory-tree-port.test.ts",
+      "findings": 1
     }
   ]
 }

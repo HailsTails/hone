@@ -3,47 +3,58 @@
   "records": [
     {
       "answers": "double-with-a-body#logic-in-a-passed-function",
-      "file": "src/infrastructure/command-line/installation/installed-version.test.ts"
+      "file": "src/infrastructure/command-line/installation/installed-version.test.ts",
+      "findings": 1
     },
     {
       "answers": "double-with-a-body#logic-in-a-passed-function",
-      "file": "delivery/release/release-pull-request.test.ts"
+      "file": "delivery/release/release-pull-request.test.ts",
+      "findings": 5
     },
     {
       "answers": "double-with-a-body#logic-in-a-passed-function",
-      "file": "delivery/packaging/packing/package-commands.test.ts"
+      "file": "delivery/packaging/packing/package-commands.test.ts",
+      "findings": 13
     },
     {
       "answers": "double-with-a-body#logic-in-a-passed-function",
-      "file": "src/composition/commands.split-records.test.ts"
+      "file": "src/composition/commands.split-records.test.ts",
+      "findings": 9
     },
     {
       "answers": "double-with-a-body#logic-in-a-passed-function",
-      "file": "src/composition/commands.version-two-needed.test.ts"
+      "file": "src/composition/commands.version-two-needed.test.ts",
+      "findings": 5
     },
     {
       "answers": "double-with-a-body#logic-in-a-passed-function",
-      "file": "src/composition/composed-command.test.ts"
+      "file": "src/composition/composed-command.test.ts",
+      "findings": 3
     },
     {
       "answers": "double-with-a-body#logic-in-a-passed-function",
-      "file": "src/infrastructure/discipline-exceptions-folder/exception-layout.test.ts"
+      "file": "src/infrastructure/discipline-exceptions-folder/exception-layout.test.ts",
+      "findings": 13
     },
     {
       "answers": "double-with-a-body#logic-in-a-passed-function",
-      "file": "src/infrastructure/engines/eslint/runner/config-roots/config-lookup.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/config-roots/config-lookup.test.ts",
+      "findings": 2
     },
     {
       "answers": "double-with-a-body#logic-in-a-passed-function",
-      "file": "src/infrastructure/hone-config-file/settings-sources.test.ts"
+      "file": "src/infrastructure/hone-config-file/settings-sources.test.ts",
+      "findings": 2
     },
     {
       "answers": "double-with-a-body#logic-in-a-passed-function",
-      "file": "delivery/eslint-runner/projected-off-switch.integration.test.ts"
+      "file": "delivery/eslint-runner/projected-off-switch.integration.test.ts",
+      "findings": 8
     },
     {
       "answers": "double-with-a-body#logic-in-a-passed-function",
-      "file": "src/infrastructure/engines/walker/runner/pieces/syntax-node-check.test.ts"
+      "file": "src/infrastructure/engines/walker/runner/pieces/syntax-node-check.test.ts",
+      "findings": 3
     }
   ]
 }
