@@ -672,6 +672,64 @@ describe("versionTwoCheckCommandOf", () => {
     });
   });
 
+  it("hands a push the prune command for the remote's default branch it was measured against", async () => {
+    const process = processWith({ arguments: [] });
+    const command = commandWith({ process, moduleUrl: ENTRY_URL });
+    const check = createVersionTwoCheck({
+      read: vi.fn().mockResolvedValue("Git's ref updates"),
+      git: {
+        resolveScope: vi.fn<GitPrePushPort["resolveScope"]>().mockReturnValue({
+          outcome: "ok",
+          value: { kind: "check" },
+        }),
+      },
+    });
+
+    const produced = await check.run({
+      command,
+      ports: {
+        ...command,
+        namedEngine: { load: vi.fn() },
+        gitCommit: {
+          readCommit: vi.fn<GitCommitPort["readCommit"]>().mockReturnValue({
+            outcome: "ok",
+            value: createCommit("1234567890abcdef1234567890abcdef12345678"),
+          }),
+          readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>().mockReturnValue({
+            outcome: "ok",
+            value: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
+          }),
+        },
+        gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
+        directory: { list: vi.fn(), create: vi.fn() },
+        recordsSourceOf: vi.fn<RecordsSourceOf>(),
+        settingsSourcesOf: vi.fn<SettingsSourcesOf>(),
+        stagesOver: stagesOverGiving({ stages: stagesGiving({}) }),
+      },
+      parsed: {
+        repo: "/repo",
+        prePushRemote: "upstream",
+        baseRevision: undefined,
+        target: undefined,
+        reportOutput: undefined,
+        forfeiture: undefined,
+      },
+    });
+
+    expect(produced).toMatchObject({
+      outcome: "ok",
+      value: {
+        kind: "given-base",
+        checked: {
+          commands: {
+            pruneCommand:
+              "node /install/src/hone.ts prune-debt --repo /repo --target refs/remotes/upstream/HEAD",
+          },
+        },
+      },
+    });
+  });
+
   it("asks for the remote's default branch to be set when the push target cannot be read", async () => {
     const ran = await ranPrePush({
       gitCommit: {
