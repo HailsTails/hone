@@ -78,6 +78,23 @@ const VERSION_TWO_HOST = {
   settingsSourcesOf: createSettingsSources,
 };
 
+const VERSION_TWO_PORTS = {
+  ...VERSION_TWO_HOST,
+  modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
+  git: {
+    trackedPaths: vi.fn<GitPort["trackedPaths"]>(),
+    changedSince: vi.fn<GitPort["changedSince"]>(),
+    textInBase: vi.fn<GitPort["textInBase"]>(),
+    renamedSince: vi.fn<GitPort["renamedSince"]>(),
+  },
+  gitCommit: {
+    readCommit: vi.fn<GitCommitPort["readCommit"]>(),
+    readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>(),
+  },
+  gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
+  recordsSourceOf: vi.fn<RecordsSourceOf>(),
+};
+
 const PLUGIN_IMPORT = import.meta.resolve("../eslint-plugin.ts");
 
 const ESLINT_LINES = [
@@ -561,22 +578,7 @@ describe.each(ESLINT_LINES)(
           directory.create({ path: scratch }),
         ]).toEqual([DONE, DONE]);
         const stages = versionTwoStagesOver({
-          ports: {
-            ...VERSION_TWO_HOST,
-            modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
-            git: {
-              trackedPaths: vi.fn<GitPort["trackedPaths"]>(),
-              changedSince: vi.fn<GitPort["changedSince"]>(),
-              textInBase: vi.fn<GitPort["textInBase"]>(),
-              renamedSince: vi.fn<GitPort["renamedSince"]>(),
-            },
-            gitCommit: {
-              readCommit: vi.fn<GitCommitPort["readCommit"]>(),
-              readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>(),
-            },
-            gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
-            recordsSourceOf: vi.fn<RecordsSourceOf>(),
-          },
+          ports: VERSION_TWO_PORTS,
           locations: VERSION_TWO_LOCATIONS,
         });
         const catalogue = stages.catalogue();

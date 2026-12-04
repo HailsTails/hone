@@ -721,7 +721,9 @@ describe("versionTwoRunOver", () => {
         .mockReturnValue({ outcome: "failed", error: CATALOGUE_UNREAD }),
       baseCommit: baseCommit.value,
     });
-    expect(versionTwoInputsOf({ stages, request: GIVEN_BASE })).toEqual({
+    const inputs = versionTwoInputsOf({ stages, request: GIVEN_BASE });
+
+    expect(inputs).toEqual({
       outcome: "failed",
       error: CATALOGUE_UNREAD,
     });
@@ -779,7 +781,9 @@ describe("versionTwoRunOver", () => {
         .mockReturnValue({ outcome: "failed", error: SETTINGS_ABSENT }),
       baseCommit: baseCommit.value,
     });
-    expect(versionTwoInputsOf({ stages, request: GIVEN_BASE })).toEqual({
+    const inputs = versionTwoInputsOf({ stages, request: GIVEN_BASE });
+
+    expect(inputs).toEqual({
       outcome: "failed",
       error: SETTINGS_ABSENT,
     });
@@ -802,7 +806,9 @@ describe("versionTwoRunOver", () => {
         .mockReturnValue({ outcome: "failed", error: refused }),
       baseCommit: baseCommit.value,
     });
-    expect(versionTwoInputsOf({ stages, request: GIVEN_BASE })).toEqual({
+    const inputs = versionTwoInputsOf({ stages, request: GIVEN_BASE });
+
+    expect(inputs).toEqual({
       outcome: "failed",
       error: refused,
     });
@@ -956,7 +962,9 @@ describe("settledCatalogueOf", () => {
       }),
       baseCommit: baseCommit.value,
     });
-    expect(settledCatalogueOf({ stages })).toMatchObject({
+    const catalogue = settledCatalogueOf({ stages });
+
+    expect(catalogue).toMatchObject({
       outcome: "ok",
       value: { catalogue: { symptoms: [...REPORT_CATALOGUE.symptoms, teamSymptom] } },
     });

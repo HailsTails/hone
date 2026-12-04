@@ -98,13 +98,13 @@ describe("versionTwoRecordDebtOf", () => {
   it("gives the run's load failure and opens no records store", async () => {
     const input = inputFailingCatalogue();
 
-    expect(
-      await versionTwoRecordDebtOf({
-        ...input,
-        leave: [],
-        projectCommand: PROJECT_COMMAND,
-      }),
-    ).toEqual({
+    const recorded = await versionTwoRecordDebtOf({
+      ...input,
+      leave: [],
+      projectCommand: PROJECT_COMMAND,
+    });
+
+    expect(recorded).toEqual({
       outcome: "failed",
       error: SETTINGS_ABSENT,
     });
@@ -662,13 +662,13 @@ describe("versionTwoRecordDebtOf, an out-of-date projection", () => {
   it("refuses with projection-stale naming the project command and opens no records store", async () => {
     const input = inputWithOutOfDateProjection();
 
-    expect(
-      await versionTwoRecordDebtOf({
-        ...input,
-        leave: [],
-        projectCommand: PROJECT_COMMAND,
-      }),
-    ).toEqual({
+    const recorded = await versionTwoRecordDebtOf({
+      ...input,
+      leave: [],
+      projectCommand: PROJECT_COMMAND,
+    });
+
+    expect(recorded).toEqual({
       outcome: "failed",
       error: {
         context: "shared",
@@ -692,18 +692,18 @@ describe("versionTwoPruneDebtOf", () => {
   it("gives the run's load failure and opens no records store", async () => {
     const input = inputFailingCatalogue();
 
-    expect(
-      await versionTwoPruneDebtOf({
-        ...input,
-        forfeiture: undefined,
-        projectCommand: PROJECT_COMMAND,
-        settingsText: {
-          read: vi.fn<SettingsText["read"]>(),
-          write: vi.fn<SettingsText["write"]>(),
-        },
-        excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
-      }),
-    ).toEqual({
+    const pruned = await versionTwoPruneDebtOf({
+      ...input,
+      forfeiture: undefined,
+      projectCommand: PROJECT_COMMAND,
+      settingsText: {
+        read: vi.fn<SettingsText["read"]>(),
+        write: vi.fn<SettingsText["write"]>(),
+      },
+      excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
+    });
+
+    expect(pruned).toEqual({
       outcome: "failed",
       error: SETTINGS_ABSENT,
     });
@@ -843,13 +843,13 @@ describe("versionTwoAuthoriseOf", () => {
   it("gives the catalogue's load failure and reads no records", () => {
     const input = inputFailingCatalogue();
 
-    expect(
-      versionTwoAuthoriseOf({
-        ...input,
-        intent: "add",
-        authorising: AUTHORISING,
-      }),
-    ).toEqual({ outcome: "failed", error: SETTINGS_ABSENT });
+    const authorised = versionTwoAuthoriseOf({
+      ...input,
+      intent: "add",
+      authorising: AUTHORISING,
+    });
+
+    expect(authorised).toEqual({ outcome: "failed", error: SETTINGS_ABSENT });
     expect(input.recordsSourceFor).not.toHaveBeenCalled();
   });
 

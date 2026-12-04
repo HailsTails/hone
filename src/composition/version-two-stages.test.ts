@@ -518,7 +518,9 @@ describe("versionTwoStagesOver", () => {
   });
 
   it("fails as a catalogue not read, absent, when the install holds nothing", () => {
-    expect(stagesOver({ git: GIT_LISTING_NOTHING }).catalogue()).toEqual({
+    const catalogue = stagesOver({ git: GIT_LISTING_NOTHING }).catalogue();
+
+    expect(catalogue).toEqual({
       outcome: "failed",
       error: {
         context: "shared",
@@ -532,11 +534,11 @@ describe("versionTwoStagesOver", () => {
   });
 
   it("fails as config absent when the repository holds no hone.config.json", () => {
-    expect(
-      stagesOver({ git: GIT_LISTING_NOTHING }).settings({
-        catalogue: REPORT_CATALOGUE,
-      }),
-    ).toEqual({
+    const settings = stagesOver({ git: GIT_LISTING_NOTHING }).settings({
+      catalogue: REPORT_CATALOGUE,
+    });
+
+    expect(settings).toEqual({
       outcome: "failed",
       error: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
     });
@@ -560,7 +562,9 @@ describe("versionTwoStagesOver", () => {
         moduleExtension: ".ts",
       },
     });
-    expect(stages.settings({ catalogue: REPORT_CATALOGUE })).toEqual({
+    const settings = stages.settings({ catalogue: REPORT_CATALOGUE });
+
+    expect(settings).toEqual({
       outcome: "failed",
       error: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
     });
@@ -633,7 +637,9 @@ describe("versionTwoStagesOver", () => {
         error: { kind: "git-failed", command: "git ls-files", detail: "not a repository" },
       }),
     });
-    expect(stagesOver({ git: failing }).tree({ settings: SETTINGS })).toEqual({
+    const tree = stagesOver({ git: failing }).tree({ settings: SETTINGS });
+
+    expect(tree).toEqual({
       outcome: "failed",
       error: {
         context: "shared",

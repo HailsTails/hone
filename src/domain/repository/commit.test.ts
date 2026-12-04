@@ -4,7 +4,9 @@ import { createCommit, isCommit } from "./commit.ts";
 
 describe("commits", () => {
   it("builds a commit from a complete lowercase commit name", () => {
-    expect(createCommit("0123456789abcdef0123456789abcdef01234567")).toEqual({
+    const commit = createCommit("0123456789abcdef0123456789abcdef01234567");
+
+    expect(commit).toEqual({
       outcome: "ok",
       value: "0123456789abcdef0123456789abcdef01234567",
     });
@@ -14,7 +16,9 @@ describe("commits", () => {
     "0123456789abcdef0123456789abcdef01234567",
     "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
   ])("accepts %s", (text) => {
-    expect(isCommit(text)).toBe(true);
+    const recognised = isCommit(text);
+
+    expect(recognised).toBe(true);
   });
 
   it.each([
@@ -25,6 +29,8 @@ describe("commits", () => {
     "0123456789abcdef0123456789abcdef01234567\n",
     "origin/main",
   ])("refuses %j", (text) => {
-    expect(isCommit(text)).toBe(false);
+    const recognised = isCommit(text);
+
+    expect(recognised).toBe(false);
   });
 });

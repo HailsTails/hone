@@ -146,12 +146,12 @@ const producedOf = (request: {
 
 describe("versionTwoSelfCheckOutcomeOf", () => {
   it("passes a clean run, printing the gate line as its only verdict", () => {
-    expect(
-      versionTwoSelfCheckOutcomeOf({
-        ports: SELF_CHECK_PORTS,
-        produced: producedOf({ report: EMPTY_RUN_REPORT, output: "full" }),
-      }),
-    ).toEqual({
+    const outcome = versionTwoSelfCheckOutcomeOf({
+      ports: SELF_CHECK_PORTS,
+      produced: producedOf({ report: EMPTY_RUN_REPORT, output: "full" }),
+    });
+
+    expect(outcome).toEqual({
       code: 0,
       text: "self-check: pass, no failing section holds an entry\n",
     });
@@ -173,97 +173,99 @@ describe("versionTwoSelfCheckOutcomeOf", () => {
       output: "full",
     });
 
-    expect(versionTwoSelfCheckOutcomeOf({ ports: SELF_CHECK_PORTS, produced })).toEqual({
+    const outcome = versionTwoSelfCheckOutcomeOf({ ports: SELF_CHECK_PORTS, produced });
+
+    expect(outcome).toEqual({
       code: 1,
-      text: `unmeasured (1)\nengine-not-run eslint missing: hone.eslint.ts is not written; run ${PROJECT_COMMAND} and commit every file it writes\nself-check: fail, failing sections hold entries: unmeasured (1)\n`,
+      text: "unmeasured (1)\nengine-not-run eslint missing: hone.eslint.ts is not written; run node src/hone.ts project --repo . and commit every file it writes\nself-check: fail, failing sections hold entries: unmeasured (1)\n",
     });
   });
 
   it("fails a run holding findings and unrecorded native exceptions, naming both after the report's sections", () => {
-    expect(
-      versionTwoSelfCheckOutcomeOf({
-        ports: SELF_CHECK_PORTS,
-        produced: producedOf({
-          report: {
-            ...EMPTY_RUN_REPORT,
-            findings: [NAMED_CLASS_IN_A],
-            unrecorded: [IGNORED_IN_A, IGNORED_IN_A],
-          },
-          output: "counts",
-        }),
+    const outcome = versionTwoSelfCheckOutcomeOf({
+      ports: SELF_CHECK_PORTS,
+      produced: producedOf({
+        report: {
+          ...EMPTY_RUN_REPORT,
+          findings: [NAMED_CLASS_IN_A],
+          unrecorded: [IGNORED_IN_A, IGNORED_IN_A],
+        },
+        output: "counts",
       }),
-    ).toEqual({
+    });
+
+    expect(outcome).toEqual({
       code: 1,
       text: "findings (1)\nunrecorded (2)\nself-check: fail, failing sections hold entries: findings (1), unrecorded (2)\n",
     });
   });
 
   it("marks the gate line as a partial assessment when part of the assessment was left to another run, though the output hides the assessment section", () => {
-    expect(
-      versionTwoSelfCheckOutcomeOf({
-        ports: SELF_CHECK_PORTS,
-        produced: producedOf({
-          report: {
-            ...EMPTY_RUN_REPORT,
-            assessment: [{ concern: "forfeiture", assessedBy: "elsewhere", debts: 2 }],
-          },
-          output: "actionable",
-        }),
+    const outcome = versionTwoSelfCheckOutcomeOf({
+      ports: SELF_CHECK_PORTS,
+      produced: producedOf({
+        report: {
+          ...EMPTY_RUN_REPORT,
+          assessment: [{ concern: "forfeiture", assessedBy: "elsewhere", debts: 2 }],
+        },
+        output: "actionable",
       }),
-    ).toEqual({
+    });
+
+    expect(outcome).toEqual({
       code: 0,
       text: "self-check: pass (partial assessment), no failing section holds an entry\n",
     });
   });
 
   it("fails naming each failing section that holds an entry, in the order the report lists them", () => {
-    expect(
-      versionTwoSelfCheckOutcomeOf({
-        ports: SELF_CHECK_PORTS,
-        produced: producedOf({
-          report: {
-            ...EMPTY_RUN_REPORT,
-            findings: [NAMED_CLASS_IN_A],
-            misnamed: [
-              {
-                kind: "names-no-check",
-                ruleId: "hone/no-such-check",
-                file: repoPathOf("src/a.ts"),
-                line: 3,
-                text: "// eslint-disable-line hone/no-such-check",
-              },
-            ],
-            refused: [
-              {
-                place: { file: repoPathOf("hone-records/debt/loop-keyword.json"), index: 1 },
-                refusals: [{ kind: "carried-changed-since-base" }],
-              },
-            ],
-            unmeasured: [{ kind: "import-unmeasured", base: { state: "not-given" } }],
-          },
-          output: "counts",
-        }),
+    const outcome = versionTwoSelfCheckOutcomeOf({
+      ports: SELF_CHECK_PORTS,
+      produced: producedOf({
+        report: {
+          ...EMPTY_RUN_REPORT,
+          findings: [NAMED_CLASS_IN_A],
+          misnamed: [
+            {
+              kind: "names-no-check",
+              ruleId: "hone/no-such-check",
+              file: repoPathOf("src/a.ts"),
+              line: 3,
+              text: "// eslint-disable-line hone/no-such-check",
+            },
+          ],
+          refused: [
+            {
+              place: { file: repoPathOf("hone-records/debt/loop-keyword.json"), index: 1 },
+              refusals: [{ kind: "carried-changed-since-base" }],
+            },
+          ],
+          unmeasured: [{ kind: "import-unmeasured", base: { state: "not-given" } }],
+        },
+        output: "counts",
       }),
-    ).toEqual({
+    });
+
+    expect(outcome).toEqual({
       code: 1,
       text: "findings (1)\nmisnamed (1)\nrefused (1)\nunmeasured (1)\nself-check: fail, failing sections hold entries: findings (1), misnamed (1), refused (1), unmeasured (1)\n",
     });
   });
 
   it("marks a failing gate line as a partial assessment too", () => {
-    expect(
-      versionTwoSelfCheckOutcomeOf({
-        ports: SELF_CHECK_PORTS,
-        produced: producedOf({
-          report: {
-            ...EMPTY_RUN_REPORT,
-            unmeasured: [{ kind: "import-unmeasured", base: { state: "not-given" } }],
-            assessment: [{ concern: "carried-standing", assessedBy: "elsewhere", carried: 1 }],
-          },
-          output: "verdict-only",
-        }),
+    const outcome = versionTwoSelfCheckOutcomeOf({
+      ports: SELF_CHECK_PORTS,
+      produced: producedOf({
+        report: {
+          ...EMPTY_RUN_REPORT,
+          unmeasured: [{ kind: "import-unmeasured", base: { state: "not-given" } }],
+          assessment: [{ concern: "carried-standing", assessedBy: "elsewhere", carried: 1 }],
+        },
+        output: "verdict-only",
       }),
-    ).toEqual({
+    });
+
+    expect(outcome).toEqual({
       code: 1,
       text: "self-check: fail (partial assessment), failing sections hold entries: unmeasured (1)\n",
     });

@@ -98,7 +98,9 @@ describe("createFoundTreeText, the text of a file in the tree the upgrade found"
 describe("createFoundTreeGit, the files tracked once the upgrade is committed", () => {
   it("leaves the tracked paths to the git it wraps when the upgrade has written nothing", () => {
     const { found } = foundTreeOver({ written: [], removed: [] });
-    expect(found.trackedPaths({ repoRoot: REPO_ROOT })).toEqual({ outcome: "ok", value: [FILE] });
+    const tracked = found.trackedPaths({ repoRoot: REPO_ROOT });
+
+    expect(tracked).toEqual({ outcome: "ok", value: [FILE] });
   });
 
   it("counts each file the upgrade wrote as tracked, once, as committing the upgrade will", () => {
@@ -106,7 +108,9 @@ describe("createFoundTreeGit, the files tracked once the upgrade is committed", 
       written: [WRITTEN, FILE],
       removed: [],
     });
-    expect(found.trackedPaths({ repoRoot: REPO_ROOT })).toEqual({
+    const tracked = found.trackedPaths({ repoRoot: REPO_ROOT });
+
+    expect(tracked).toEqual({
       outcome: "ok",
       value: [FILE, WRITTEN],
     });
@@ -135,6 +139,8 @@ describe("createFoundTreeGit, the files tracked once the upgrade is committed", 
       error: { kind: "git-failed", command: "git ls-files", detail: "not a repository" },
     } as const;
     vi.mocked(git.trackedPaths).mockReturnValue(failure);
-    expect(found.trackedPaths({ repoRoot: REPO_ROOT })).toEqual(failure);
+    const tracked = found.trackedPaths({ repoRoot: REPO_ROOT });
+
+    expect(tracked).toEqual(failure);
   });
 });

@@ -242,7 +242,9 @@ describe("foundTreeRecordsSourceOver", () => {
       repoRoot: absoluteRootOf("/repo"),
       catalogue: SETTINGS_CATALOGUE,
     });
-    expect(source.read()).toEqual({ outcome: "ok", value: [WRITTEN_DOCUMENT] });
+    const records = source.read();
+
+    expect(records).toEqual({ outcome: "ok", value: [WRITTEN_DOCUMENT] });
   });
 
   it("holds at the base the records the version 1 entries at the found tree become, and asks the records folder for nothing at the base", () => {

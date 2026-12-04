@@ -40,13 +40,13 @@ describe("versionTwoCheckOf", () => {
   it("gives the stages' load failure and runs no engine", async () => {
     const stages = stagesFailingCatalogue();
 
-    expect(
-      await versionTwoCheckOf({
-        stages,
-        base: { kind: "none" },
-        arguments: { forfeiture: undefined, reportOutput: undefined },
-      }),
-    ).toEqual({ outcome: "failed", error: SETTINGS_ABSENT });
+    const check = await versionTwoCheckOf({
+      stages,
+      base: { kind: "none" },
+      arguments: { forfeiture: undefined, reportOutput: undefined },
+    });
+
+    expect(check).toEqual({ outcome: "failed", error: SETTINGS_ABSENT });
     expect(stages.engines).not.toHaveBeenCalled();
   });
 });

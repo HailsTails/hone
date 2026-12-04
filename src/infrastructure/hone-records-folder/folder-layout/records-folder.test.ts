@@ -43,7 +43,9 @@ describe("createRecordsFolder, read", () => {
       }),
       repoRoot: REPO,
     });
-    expect(folder.read()).toEqual({ outcome: "ok", value: [] });
+    const records = folder.read();
+
+    expect(records).toEqual({ outcome: "ok", value: [] });
   });
 
   it("reads each records file under its repository path, in path order, as the JSON it holds", () => {
@@ -145,7 +147,9 @@ describe("createRecordsFolder, read", () => {
       }),
       repoRoot: REPO,
     });
-    expect(folder.read()).toEqual({
+    const records = folder.read();
+
+    expect(records).toEqual({
       outcome: "failed",
       error: { kind: "not-a-records-file", file: "hone-records/acme/dependency-records.json" },
     });
@@ -163,7 +167,9 @@ describe("createRecordsFolder, read", () => {
       }),
       repoRoot: REPO,
     });
-    expect(folder.read()).toEqual({
+    const records = folder.read();
+
+    expect(records).toEqual({
       outcome: "failed",
       error: { kind: "not-a-records-file", file: "hone-records/notes.md" },
     });
@@ -182,7 +188,9 @@ describe("createRecordsFolder, read", () => {
       }),
       repoRoot: REPO,
     });
-    expect(folder.read()).toEqual({
+    const records = folder.read();
+
+    expect(records).toEqual({
       outcome: "failed",
       error: { kind: "not-a-records-file", file: "hone-records/debt/team" },
     });
@@ -200,7 +208,9 @@ describe("createRecordsFolder, read", () => {
       }),
       repoRoot: REPO,
     });
-    expect(folder.read()).toEqual({
+    const records = folder.read();
+
+    expect(records).toEqual({
       outcome: "failed",
       error: { kind: "not-a-records-name", folder: "hone-records", name: ".." },
     });
@@ -223,7 +233,9 @@ describe("createRecordsFolder, read", () => {
       }),
       repoRoot: REPO,
     });
-    expect(folder.read()).toEqual({
+    const records = folder.read();
+
+    expect(records).toEqual({
       outcome: "failed",
       error: { kind: "records-folder-unreadable", folder: "hone-records", detail: "EACCES" },
     });
@@ -249,7 +261,9 @@ describe("createRecordsFolder, read", () => {
       }),
       repoRoot: REPO,
     });
-    expect(folder.read()).toEqual({
+    const records = folder.read();
+
+    expect(records).toEqual({
       outcome: "failed",
       error: {
         kind: "records-file-unreadable",
@@ -274,7 +288,9 @@ describe("createRecordsFolder, read", () => {
       }),
       repoRoot: REPO,
     });
-    expect(folder.read()).toEqual({
+    const records = folder.read();
+
+    expect(records).toEqual({
       outcome: "failed",
       error: {
         kind: "records-file-not-json",
@@ -368,7 +384,9 @@ describe("createRecordsFolder, readAt", () => {
       }),
       repoRoot: REPO,
     });
-    expect(folder.readAt({ commit: commit.value })).toEqual({
+    const exceptions = folder.readAt({ commit: commit.value });
+
+    expect(exceptions).toEqual({
       outcome: "failed",
       error: { kind: "git-failed", command: "git ls-tree", detail: "bad revision" },
     });
@@ -393,7 +411,9 @@ describe("createRecordsFolder, readAt", () => {
       }),
       repoRoot: REPO,
     });
-    expect(folder.readAt({ commit: commit.value })).toEqual({
+    const exceptions = folder.readAt({ commit: commit.value });
+
+    expect(exceptions).toEqual({
       outcome: "failed",
       error: {
         kind: "records-file-not-json",

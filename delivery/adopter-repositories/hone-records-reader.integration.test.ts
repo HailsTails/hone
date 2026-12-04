@@ -199,13 +199,13 @@ describe("Hone's records over a real hone-records folder with a real git base", 
     });
     const head = createDefaultGitCommitPort().readCommit({ repoRoot: repo, revision: "HEAD" });
     assert(head.outcome === "ok", "git reads HEAD as a commit");
-    expect(
-      readHoneRecords({
-        recordsReader,
-        source,
-        readAtBase: () => readRecordsAtBase({ source, recordsAt: head.value }),
-        catalogue: holding.value.catalogue,
-      }),
-    ).toMatchObject(BASE_JUDGED_READING);
+    const records = readHoneRecords({
+      recordsReader,
+      source,
+      readAtBase: () => readRecordsAtBase({ source, recordsAt: head.value }),
+      catalogue: holding.value.catalogue,
+    });
+
+    expect(records).toMatchObject(BASE_JUDGED_READING);
   });
 });

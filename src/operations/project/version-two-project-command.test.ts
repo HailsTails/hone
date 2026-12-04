@@ -115,15 +115,15 @@ describe("versionTwoProjectedOf", () => {
     const fileText = { read: vi.fn(), exists: vi.fn(), write: vi.fn() };
     const path = { join: vi.fn() };
 
-    expect(
-      await versionTwoProjectedOf({
-        stages: loadProjectionStages(stagesFailingCatalogue().catalogue),
-        fileRemoval: { remove: vi.fn() },
-        fileText,
-        path,
-        repoRoot: absoluteRootOf("/repo"),
-      }),
-    ).toEqual({ outcome: "failed", error: SETTINGS_ABSENT });
+    const projected = await versionTwoProjectedOf({
+      stages: loadProjectionStages(stagesFailingCatalogue().catalogue),
+      fileRemoval: { remove: vi.fn() },
+      fileText,
+      path,
+      repoRoot: absoluteRootOf("/repo"),
+    });
+
+    expect(projected).toEqual({ outcome: "failed", error: SETTINGS_ABSENT });
     expect(fileText.write).not.toHaveBeenCalled();
   });
 });

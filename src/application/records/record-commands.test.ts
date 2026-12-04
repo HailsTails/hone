@@ -472,19 +472,19 @@ describe("hone record-debt over a run's unanswered findings", () => {
   it("reports a missing engine run without asking the records editor to write debt", () => {
     const { apply, store } = storeOf();
     const recordsEditor = editorAdding({ added: [] });
-    expect(
-      recordDebtOf({
-        ports: {
-          catalogue: REPORT_CATALOGUE,
-          engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-          recordsReader: READER_HOLDING_NOTHING,
-          recordsEditor,
-          source: sourceOf({ documents: [] }),
-          store,
-        },
-        run: { ...request, runs: [] },
-      }),
-    ).toEqual({
+    const recorded = recordDebtOf({
+      ports: {
+        catalogue: REPORT_CATALOGUE,
+        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+        recordsReader: READER_HOLDING_NOTHING,
+        recordsEditor,
+        source: sourceOf({ documents: [] }),
+        store,
+      },
+      run: { ...request, runs: [] },
+    });
+
+    expect(recorded).toEqual({
       outcome: "ok",
       value: {
         outcomes: [
@@ -1106,26 +1106,26 @@ describe("hone record-debt over a run's unanswered findings", () => {
   it("writes nothing when every finding is one it cannot record debt for", () => {
     const { apply, store } = storeOf();
     const recordsEditor = editorAdding({ added: [] });
-    expect(
-      recordDebtOf({
-        ports: {
-          catalogue: REPORT_CATALOGUE,
-          engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-          recordsReader: READER_HOLDING_NOTHING,
-          recordsEditor,
-          source: sourceOf({ documents: [] }),
-          store,
+    const recorded = recordDebtOf({
+      ports: {
+        catalogue: REPORT_CATALOGUE,
+        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+        recordsReader: READER_HOLDING_NOTHING,
+        recordsEditor,
+        source: sourceOf({ documents: [] }),
+        store,
+      },
+      run: {
+        ...request,
+        report: {
+          ...request.report,
+          findings: [UNCATALOGUED_FINDING],
+          debtFindingCounts: createFindingCounts({ findings: [UNCATALOGUED_FINDING] }),
         },
-        run: {
-          ...request,
-          report: {
-            ...request.report,
-            findings: [UNCATALOGUED_FINDING],
-            debtFindingCounts: createFindingCounts({ findings: [UNCATALOGUED_FINDING] }),
-          },
-        },
-      }),
-    ).toEqual({
+      },
+    });
+
+    expect(recorded).toEqual({
       outcome: "ok",
       value: {
         outcomes: [
@@ -1146,19 +1146,19 @@ describe("hone record-debt over a run's unanswered findings", () => {
   it("writes nothing, reads nothing and prints nothing when the run left nothing unanswered", () => {
     const { apply, store } = storeOf();
     const source = sourceOf({ documents: [] });
-    expect(
-      recordDebtOf({
-        ports: {
-          catalogue: REPORT_CATALOGUE,
-          engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-          recordsReader: READER_HOLDING_NOTHING,
-          recordsEditor: editorAdding({ added: [] }),
-          source,
-          store,
-        },
-        run: { ...request, report: { ...request.report, findings: [] } },
-      }),
-    ).toEqual({ outcome: "ok", value: { outcomes: [], recounted: [] } });
+    const recorded = recordDebtOf({
+      ports: {
+        catalogue: REPORT_CATALOGUE,
+        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+        recordsReader: READER_HOLDING_NOTHING,
+        recordsEditor: editorAdding({ added: [] }),
+        source,
+        store,
+      },
+      run: { ...request, report: { ...request.report, findings: [] } },
+    });
+
+    expect(recorded).toEqual({ outcome: "ok", value: { outcomes: [], recounted: [] } });
     expect(source.read).not.toHaveBeenCalled();
     expect(apply).not.toHaveBeenCalled();
   });
@@ -1225,19 +1225,19 @@ describe("hone record-debt over a run's unanswered findings", () => {
 
   it("fails with git's own words when the run could not measure the change", () => {
     const { apply, store } = storeOf();
-    expect(
-      recordDebtOf({
-        ports: {
-          catalogue: REPORT_CATALOGUE,
-          engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-          recordsReader: READER_HOLDING_NOTHING,
-          recordsEditor: editorAdding({ added: [] }),
-          source: sourceOf({ documents: [] }),
-          store,
-        },
-        run: { ...request, touched: UNMEASURED },
-      }),
-    ).toEqual({
+    const recorded = recordDebtOf({
+      ports: {
+        catalogue: REPORT_CATALOGUE,
+        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+        recordsReader: READER_HOLDING_NOTHING,
+        recordsEditor: editorAdding({ added: [] }),
+        source: sourceOf({ documents: [] }),
+        store,
+      },
+      run: { ...request, touched: UNMEASURED },
+    });
+
+    expect(recorded).toEqual({
       outcome: "failed",
       error: { kind: "git-failed", detail: "bad revision" },
     });
@@ -1278,19 +1278,19 @@ describe("hone record-debt over a run's unanswered findings", () => {
         detail: "EACCES",
       },
     });
-    expect(
-      recordDebtOf({
-        ports: {
-          catalogue: REPORT_CATALOGUE,
-          engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-          recordsReader: READER_HOLDING_NOTHING,
-          recordsEditor: editorAdding({ added: [DEBT_DOCUMENT] }),
-          source: sourceOf({ documents: [] }),
-          store,
-        },
-        run: request,
-      }),
-    ).toEqual({
+    const recorded = recordDebtOf({
+      ports: {
+        catalogue: REPORT_CATALOGUE,
+        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+        recordsReader: READER_HOLDING_NOTHING,
+        recordsEditor: editorAdding({ added: [DEBT_DOCUMENT] }),
+        source: sourceOf({ documents: [] }),
+        store,
+      },
+      run: request,
+    });
+
+    expect(recorded).toEqual({
       outcome: "failed",
       error: {
         kind: "file-unwritable",
@@ -1425,13 +1425,16 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
   it("writes nothing when the report lists nothing to remove", () => {
     const { apply, store } = storeOf();
     const recordsEditor = editorRemoving({ edit: { write: [], remove: [] }, recounted: [] });
-    expect(
-      pruneDebtOf({
-        ports: { recordsEditor, source: sourceOf({ documents: [DEBT_DOCUMENT] }), store },
-        report: { paid: [], stale: [], forfeited: [], debtCounts: [] },
-        touched: NOTHING_CHANGED,
-      }),
-    ).toEqual({ outcome: "ok", value: { debts: { removed: [], recounted: [] }, records: [] } });
+    const pruned = pruneDebtOf({
+      ports: { recordsEditor, source: sourceOf({ documents: [DEBT_DOCUMENT] }), store },
+      report: { paid: [], stale: [], forfeited: [], debtCounts: [] },
+      touched: NOTHING_CHANGED,
+    });
+
+    expect(pruned).toEqual({
+      outcome: "ok",
+      value: { debts: { removed: [], recounted: [] }, records: [] },
+    });
     expect(recordsEditor.documentsWithRemoved).not.toHaveBeenCalled();
     expect(apply).not.toHaveBeenCalled();
   });
@@ -1633,19 +1636,19 @@ const AUTHORISED_DOCUMENT: RecordsDocument = {
 describe("hone authorise over the person's arguments", () => {
   it("writes the one record when the reading accepts it", () => {
     const { apply, store } = storeOf();
-    expect(
-      authoriseOf({
-        ports: {
-          catalogue: REPORT_CATALOGUE,
-          recordsReader: READER_HOLDING_NOTHING,
-          recordsEditor: editorAdding({ added: [AUTHORISED_DOCUMENT] }),
-          source: sourceOf({ documents: [] }),
-          store,
-        },
-        intent: "add",
-        request: AUTHORISE,
-      }),
-    ).toEqual({
+    const authorised = authoriseOf({
+      ports: {
+        catalogue: REPORT_CATALOGUE,
+        recordsReader: READER_HOLDING_NOTHING,
+        recordsEditor: editorAdding({ added: [AUTHORISED_DOCUMENT] }),
+        source: sourceOf({ documents: [] }),
+        store,
+      },
+      intent: "add",
+      request: AUTHORISE,
+    });
+
+    expect(authorised).toEqual({
       outcome: "ok",
       value: {
         intent: "add",
@@ -1657,31 +1660,31 @@ describe("hone authorise over the person's arguments", () => {
 
   it("writes nothing when the reading refuses the chain", () => {
     const { apply, store } = storeOf();
-    expect(
-      authoriseOf({
-        ports: {
-          catalogue: REPORT_CATALOGUE,
-          recordsReader: readerRefusing({
-            refused: [
-              {
-                place: { file: AUTHORISED_FILE, index: 0 },
-                refusals: [
-                  {
-                    kind: "form-refused",
-                    issues: [{ path: ["whyChain", "rootCause"], message: "too short" }],
-                  },
-                ],
-              },
-            ],
-          }),
-          recordsEditor: editorAdding({ added: [AUTHORISED_DOCUMENT] }),
-          source: sourceOf({ documents: [] }),
-          store,
-        },
-        intent: "add",
-        request: { ...AUTHORISE, rootCause: "no" },
-      }),
-    ).toMatchObject({
+    const authorised = authoriseOf({
+      ports: {
+        catalogue: REPORT_CATALOGUE,
+        recordsReader: readerRefusing({
+          refused: [
+            {
+              place: { file: AUTHORISED_FILE, index: 0 },
+              refusals: [
+                {
+                  kind: "form-refused",
+                  issues: [{ path: ["whyChain", "rootCause"], message: "too short" }],
+                },
+              ],
+            },
+          ],
+        }),
+        recordsEditor: editorAdding({ added: [AUTHORISED_DOCUMENT] }),
+        source: sourceOf({ documents: [] }),
+        store,
+      },
+      intent: "add",
+      request: { ...AUTHORISE, rootCause: "no" },
+    });
+
+    expect(authorised).toMatchObject({
       outcome: "ok",
       value: { intent: "add", authorising: { judged: "refused" } },
     });
@@ -1690,26 +1693,26 @@ describe("hone authorise over the person's arguments", () => {
 
   it("writes nothing for a record already held", () => {
     const { apply, store } = storeOf();
-    expect(
-      authoriseOf({
-        ports: {
-          catalogue: REPORT_CATALOGUE,
-          recordsReader: readerRefusing({
-            refused: [
-              {
-                place: { file: AUTHORISED_FILE, index: 0 },
-                refusals: [{ kind: "duplicate", of: { file: AUTHORISED_FILE, index: 1 } }],
-              },
-            ],
-          }),
-          recordsEditor: editorAdding({ added: [AUTHORISED_DOCUMENT] }),
-          source: sourceOf({ documents: [AUTHORISED_DOCUMENT] }),
-          store,
-        },
-        intent: "add",
-        request: AUTHORISE,
-      }),
-    ).toEqual({
+    const authorised = authoriseOf({
+      ports: {
+        catalogue: REPORT_CATALOGUE,
+        recordsReader: readerRefusing({
+          refused: [
+            {
+              place: { file: AUTHORISED_FILE, index: 0 },
+              refusals: [{ kind: "duplicate", of: { file: AUTHORISED_FILE, index: 1 } }],
+            },
+          ],
+        }),
+        recordsEditor: editorAdding({ added: [AUTHORISED_DOCUMENT] }),
+        source: sourceOf({ documents: [AUTHORISED_DOCUMENT] }),
+        store,
+      },
+      intent: "add",
+      request: AUTHORISE,
+    });
+
+    expect(authorised).toEqual({
       outcome: "ok",
       value: { intent: "add", authorising: { judged: "already-held", heldIn: AUTHORISED_FILE } },
     });
@@ -1797,28 +1800,28 @@ describe("hone authorise over the person's arguments", () => {
   it("fails, without reading, when the records folder cannot be read", () => {
     const { apply, store } = storeOf();
     const recordsReader = readerHolding({ records: [] });
-    expect(
-      authoriseOf({
-        ports: {
-          catalogue: REPORT_CATALOGUE,
-          recordsReader,
-          recordsEditor: editorAdding({ added: [AUTHORISED_DOCUMENT] }),
-          source: {
-            read: vi.fn<RecordsSource["read"]>().mockReturnValue({
-              outcome: "failed",
-              error: {
-                kind: "records-folder-unreadable",
-                folder: RECORDS_FOLDER,
-                detail: "EACCES",
-              },
-            }),
-          },
-          store,
+    const authorised = authoriseOf({
+      ports: {
+        catalogue: REPORT_CATALOGUE,
+        recordsReader,
+        recordsEditor: editorAdding({ added: [AUTHORISED_DOCUMENT] }),
+        source: {
+          read: vi.fn<RecordsSource["read"]>().mockReturnValue({
+            outcome: "failed",
+            error: {
+              kind: "records-folder-unreadable",
+              folder: RECORDS_FOLDER,
+              detail: "EACCES",
+            },
+          }),
         },
-        intent: "add",
-        request: AUTHORISE,
-      }),
-    ).toEqual({
+        store,
+      },
+      intent: "add",
+      request: AUTHORISE,
+    });
+
+    expect(authorised).toEqual({
       outcome: "failed",
       error: {
         kind: "records-folder",

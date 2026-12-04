@@ -255,7 +255,8 @@ describe("createGitCommitPort", () => {
       outcome: "failed",
       error: {
         kind: "git-failed",
-        command: `git -C /repo merge-base --end-of-options ${commit} HEAD`,
+        command:
+          "git -C /repo merge-base --end-of-options cccccccccccccccccccccccccccccccccccccccc HEAD",
         detail: "git did not return one complete lowercase commit name",
       },
     });
