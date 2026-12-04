@@ -3,10 +3,6 @@
   "records": [
     {
       "answers": "throw-between-our-units#throw-statement",
-      "file": "src/eslint-plugin.ts"
-    },
-    {
-      "answers": "throw-between-our-units#throw-statement",
       "file": "src/infrastructure/engines/oxlint/runner/projection/observe.ts"
     },
     {

@@ -1,0 +1,53 @@
+import { describe, expect, it, vi } from "vitest";
+
+import type { AbsolutePath } from "../../../../domain/repository/absolute-path-types.ts";
+import { absoluteRootOf } from "../../../../domain/repository/absolute-root-of.ts";
+import { mapRootResolutionToToolchainLoad, type ToolchainLoad } from "./toolchain-load.ts";
+
+describe("mapRootResolutionToToolchainLoad", () => {
+  it("loads the toolchain from the install root it was handed", async () => {
+    const load = vi
+      .fn<(installRoot: AbsolutePath) => ToolchainLoad<string>>()
+      .mockResolvedValue({ outcome: "ok", value: "toolchain" });
+
+    const toolchain = await mapRootResolutionToToolchainLoad({
+      installRoot: { outcome: "ok", value: absoluteRootOf("/install") },
+      load,
+    });
+
+    expect({ toolchain, loadedFrom: load.mock.calls }).toEqual({
+      toolchain: { outcome: "ok", value: "toolchain" },
+      loadedFrom: [["/install"]],
+    });
+  });
+
+  it("is tool-failed naming the entry URL, without loading, when the install root is unresolvable", async () => {
+    const load = vi
+      .fn<(installRoot: AbsolutePath) => ToolchainLoad<string>>()
+      .mockResolvedValue({ outcome: "ok", value: "toolchain" });
+
+    const toolchain = await mapRootResolutionToToolchainLoad({
+      installRoot: {
+        outcome: "failed",
+        error: {
+          kind: "install-root-unresolvable",
+          url: "https://example.invalid/runner.js",
+          detail: "the text is not a file: URL",
+        },
+      },
+      load,
+    });
+
+    expect({ toolchain, loadedFrom: load.mock.calls }).toEqual({
+      toolchain: {
+        outcome: "failed",
+        error: {
+          kind: "tool-failed",
+          detail:
+            "Hone could not resolve its install root from https://example.invalid/runner.js: the text is not a file: URL",
+        },
+      },
+      loadedFrom: [],
+    });
+  });
+});

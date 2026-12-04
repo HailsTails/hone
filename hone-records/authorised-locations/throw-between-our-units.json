@@ -1,0 +1,44 @@
+{
+  "version": 2,
+  "records": [
+    {
+      "answers": "throw-between-our-units#throw-statement",
+      "file": "src/eslint-plugin.ts",
+      "case": "sends-data-out-of-the-program",
+      "owes": "no-leak-across-a-boundary",
+      "whyChain": {
+        "whys": [
+          {
+            "why": "Why does eslint-plugin.ts throw at its top level?",
+            "because": "When createEslintPlugin gives back a failure the entry has no plugin to export, so it rejects its own import.",
+            "evidence": "src/eslint-plugin.ts:20-30 and src/composition/eslint-plugin-build.ts:22-57"
+          },
+          {
+            "why": "Why does the entry reject its own import when it has no plugin to export?",
+            "because": "The entry's caller is ESLint's config loader, which takes the plugin as the default export of a module the config imports, and gives an import no other way to report a failure.",
+            "evidence": "hone.eslint.mjs:1-2 and src/infrastructure/engines/eslint/runner/projection/projected-checks.ts:33-35"
+          },
+          {
+            "why": "Why does ESLint's config loader take the plugin as the default export of a module the config imports?",
+            "because": "ESLint's flat config names each plugin as an object that the config file imports and lists under plugins.",
+            "evidence": "https://eslint.org/docs/latest/use/configure/plugins"
+          },
+          {
+            "why": "Why can an imported module report a failure to the config file only by rejecting?",
+            "because": "An ES module import either completes with the module's exports or rejects with the error the module's top-level evaluation throws.",
+            "evidence": "https://nodejs.org/api/esm.html"
+          },
+          {
+            "why": "Why does an ES module import reject with the error the module's top-level evaluation throws?",
+            "because": "ECMAScript defines module evaluation so that top-level code which completes abruptly makes the evaluation, and so the import, reject.",
+            "evidence": "https://tc39.es/ecma262/#sec-moduleevaluation"
+          }
+        ],
+        "rootCause": "ECMAScript defines module evaluation so that top-level code which completes abruptly rejects the import, and that rejection is the only failure an imported plugin module can hand ESLint.",
+        "rootEvidence": "Read 4 Dec 2026 at ead7a663: src/eslint-plugin.ts:30 is the file's only throw, the projection imports the plugin module (hone.eslint.mjs:1), and Helen approved this location in the decision pack hone-eslint-plugin-entry-throw-authorised-location (4 Dec 2026).",
+        "readback": "ECMAScript makes top-level code that completes abruptly reject the import; therefore an imported module reports a failure only by rejecting; therefore ESLint's config loader, which takes the plugin as a module the config imports, hears a failure only as a rejected import; therefore the entry rejects its own import when it has no plugin; therefore eslint-plugin.ts throws at its top level.",
+        "owner": "HailsTails"
+      }
+    }
+  ]
+}
