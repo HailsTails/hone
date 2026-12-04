@@ -101,13 +101,19 @@ const mapScopeObservations = (
   }));
   const byRule = Map.groupBy(rules, ({ rule }) => rule.id);
   const byFileName = new Map(sources.map((source) => [source.fileName, source.file]));
-  const unrequested = observed.disables.filter(({ fileName }) => !byFileName.has(fileName));
+  const disables: { file: RepoPath; line: number; text: string }[] = [];
+  const unrequested: string[] = [];
+  observed.disables.forEach(({ fileName, line, text }) => {
+    const file = byFileName.get(fileName);
+    if (file === undefined) unrequested.push(fileName);
+    else disables.push({ file, line, text });
+  });
   if (unrequested.length > 0) {
     return {
       outcome: "failed",
       error: {
         kind: "tool-failed",
-        detail: `Oxlint reported a disable in an unrequested file: ${unrequested.map(({ fileName }) => fileName).join(", ")}`,
+        detail: `Oxlint reported a disable in an unrequested file: ${unrequested.join(", ")}`,
       },
     };
   }
@@ -140,10 +146,9 @@ const mapScopeObservations = (
       }),
       measured,
       nativeExceptions: [
-        ...observed.disables.flatMap(({ fileName, line, text }) => {
-          const file = byFileName.get(fileName);
-          return file === undefined ? [] : mapDisabledChecks({ file, line, text, rules });
-        }),
+        ...disables.flatMap(({ file, line, text }) =>
+          mapDisabledChecks({ file, line, text, rules }),
+        ),
         ...exceptions,
       ],
     },

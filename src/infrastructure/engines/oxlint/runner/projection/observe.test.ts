@@ -102,6 +102,7 @@ describe("observeProjection", () => {
       },
     });
   });
+
   it("fails as the tool's failure when Oxlint reports a disable in a file it was not asked to lint", () => {
     const projection = repoPathOf("hone.oxlint.json");
     const file = repoPathOf("src/value.ts");
@@ -123,13 +124,15 @@ describe("observeProjection", () => {
         files: [file],
         generated: { kind: "write", file: projection, text: "{}\n" },
       },
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: absoluteRootOf("C:/repo"),
       rules: [],
       fileText: {
         read: vi.fn<FileTextPort["read"]>().mockReturnValue({ outcome: "ok", value: "{}\n" }),
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
       },
-      resolveCli: vi.fn().mockReturnValue({ outcome: "ok", value: "/oxlint" }),
+      resolveCli: vi
+        .fn<Parameters<typeof observeProjection>[0]["resolveCli"]>()
+        .mockReturnValue({ outcome: "ok", value: "/oxlint" }),
       disableConfiguration: "/install/disable-inspection.json",
       configured,
     });
