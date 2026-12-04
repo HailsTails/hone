@@ -122,7 +122,7 @@ describe("createRecountedDebt", () => {
       place: { file: LEDGER, index: 0 },
       record: {
         ...UNCOUNTED_DEBT,
-        holding: { held: "carried", entry: {}, lacks: [], standing: "established" },
+        holding: { held: "carried", entry: {}, lacks: [], standing: { judgement: "established" } },
       },
     };
     const answered: readonly AnsweredFinding[] = [{ finding: LOOP_IN_ORDER, by: [placed] }];
@@ -148,7 +148,7 @@ describe("createRecountedDebt", () => {
           held: "carried",
           entry: {},
           lacks: [],
-          standing: "established",
+          standing: { judgement: "established" },
           binding: { binds: "check-and-file" },
         },
       },
@@ -177,7 +177,7 @@ describe("createRecountedDebt", () => {
           held: "carried",
           entry: {},
           lacks: [],
-          standing: "established",
+          standing: { judgement: "established" },
           binding: { binds: "check-and-file" },
         },
       },
