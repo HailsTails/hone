@@ -210,9 +210,7 @@ describe("createRecordCommands", () => {
         documentsWithAdded: vi.fn<RecordsEditor["documentsWithAdded"]>(),
         placeOfAddition: vi.fn<RecordsEditor["placeOfAddition"]>(),
         documentsWithRepointed: vi.fn<RecordsEditor["documentsWithRepointed"]>(),
-        documentsWithRecounted: vi
-          .fn<RecordsEditor["documentsWithRecounted"]>()
-          .mockReturnValue({ outcome: "ok", value: [] }),
+        documentsWithRecounted: vi.fn<RecordsEditor["documentsWithRecounted"]>(),
         replaceRecord: vi.fn<RecordsEditor["replaceRecord"]>(),
         documentsWithRemoved,
       },
