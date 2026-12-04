@@ -13,8 +13,6 @@ import { check } from "./fetch-command.ts";
 
 const MANIFEST = repoPathSchema.parse("packages/orders/package.json");
 const WORKFLOW = repoPathSchema.parse(".github/workflows/ci.yml");
-const GITLAB_CI = repoPathSchema.parse(".gitlab-ci.yml");
-const WINDOWS_LAUNCHER = repoPathSchema.parse("delivery/run.cmd");
 const SHELL = repoPathSchema.parse("delivery/check.sh");
 const ADDRESS = "tool-fetched-at-run-time#fetch-command";
 const BINDING: CheckBinding = {
@@ -39,18 +37,18 @@ describe("fetch-command", () => {
   it.each([
     {
       name: "reports fetches in GitLab script list items and skips variable assignments",
-      file: GITLAB_CI,
+      file: repoPathSchema.parse(".gitlab-ci.yml"),
       source:
         "build:\n  script:\n    - PNPX=1\n    - NPX=1\n    - BUNX=1\n    - pnpx some-tool\n    - npx another-tool",
       expected: [
         {
-          file: GITLAB_CI,
+          file: repoPathSchema.parse(".gitlab-ci.yml"),
           check: ADDRESS,
           anchor: { line: 6, column: 0 },
           snippet: "- pnpx some-tool",
         },
         {
-          file: GITLAB_CI,
+          file: repoPathSchema.parse(".gitlab-ci.yml"),
           check: ADDRESS,
           anchor: { line: 7, column: 0 },
           snippet: "- npx another-tool",
@@ -72,30 +70,30 @@ describe("fetch-command", () => {
     },
     {
       name: "ignores GitLab metadata and matches whole shell command names",
-      file: GITLAB_CI,
+      file: repoPathSchema.parse(".gitlab-ci.yml"),
       source:
         "build:\n  before_script: npx setup\n  needs:\n    - npx-cache\n  script:\n  - npx-cache local\n  - pnpx some-tool\n  variables:\n    PNPX: 1\n  after_script:\n    - |\n      npx cleanup\n  hooks:\n    pre_get_sources_script:\n      - npx prepare",
       expected: [
         {
-          file: GITLAB_CI,
+          file: repoPathSchema.parse(".gitlab-ci.yml"),
           check: ADDRESS,
           anchor: { line: 2, column: 0 },
           snippet: "before_script: npx setup",
         },
         {
-          file: GITLAB_CI,
+          file: repoPathSchema.parse(".gitlab-ci.yml"),
           check: ADDRESS,
           anchor: { line: 7, column: 0 },
           snippet: "- pnpx some-tool",
         },
         {
-          file: GITLAB_CI,
+          file: repoPathSchema.parse(".gitlab-ci.yml"),
           check: ADDRESS,
           anchor: { line: 12, column: 0 },
           snippet: "npx cleanup",
         },
         {
-          file: GITLAB_CI,
+          file: repoPathSchema.parse(".gitlab-ci.yml"),
           check: ADDRESS,
           anchor: { line: 15, column: 0 },
           snippet: "- npx prepare",
@@ -104,23 +102,23 @@ describe("fetch-command", () => {
     },
     {
       name: "reports Windows launchers with command extensions and quoting",
-      file: WINDOWS_LAUNCHER,
+      file: repoPathSchema.parse("delivery/run.cmd"),
       source: 'npx.cmd tool\ncall "pnpx.cmd" "other-tool"\n"bunx" tool\nnpx-cache.cmd tool',
       expected: [
         {
-          file: WINDOWS_LAUNCHER,
+          file: repoPathSchema.parse("delivery/run.cmd"),
           check: ADDRESS,
           anchor: { line: 1, column: 0 },
           snippet: "npx.cmd tool",
         },
         {
-          file: WINDOWS_LAUNCHER,
+          file: repoPathSchema.parse("delivery/run.cmd"),
           check: ADDRESS,
           anchor: { line: 2, column: 0 },
           snippet: 'call "pnpx.cmd" "other-tool"',
         },
         {
-          file: WINDOWS_LAUNCHER,
+          file: repoPathSchema.parse("delivery/run.cmd"),
           check: ADDRESS,
           anchor: { line: 3, column: 0 },
           snippet: '"bunx" tool',
@@ -129,17 +127,17 @@ describe("fetch-command", () => {
     },
     {
       name: "reports quoted GitLab launchers and script keys inside YAML sequences",
-      file: GITLAB_CI,
+      file: repoPathSchema.parse(".gitlab-ci.yml"),
       source: 'build:\n  script:\n    - "npx.cmd" "tool"\n  commands:\n    - script: npx next-tool',
       expected: [
         {
-          file: GITLAB_CI,
+          file: repoPathSchema.parse(".gitlab-ci.yml"),
           check: ADDRESS,
           anchor: { line: 3, column: 0 },
           snippet: '- "npx.cmd" "tool"',
         },
         {
-          file: GITLAB_CI,
+          file: repoPathSchema.parse(".gitlab-ci.yml"),
           check: ADDRESS,
           anchor: { line: 5, column: 0 },
           snippet: "- script: npx next-tool",
@@ -162,12 +160,12 @@ describe("fetch-command", () => {
     },
     {
       name: "follows GitLab script aliases and keeps anchored metadata outside command scanning",
-      file: GITLAB_CI,
+      file: repoPathSchema.parse(".gitlab-ci.yml"),
       source:
         ".install: &install\n  - npx setup-tool\n.unused: &unused\n  - pnpx unrelated\nbuild:\n  variables:\n    script: bunx a-variable\n  script:\n    - *install",
       expected: [
         {
-          file: GITLAB_CI,
+          file: repoPathSchema.parse(".gitlab-ci.yml"),
           check: ADDRESS,
           anchor: { line: 2, column: 0 },
           snippet: "- npx setup-tool",
@@ -195,24 +193,24 @@ describe("fetch-command", () => {
     },
     {
       name: "reports GitLab flow scripts and quoted list commands with an inline comment",
-      file: GITLAB_CI,
+      file: repoPathSchema.parse(".gitlab-ci.yml"),
       source:
         'build:\n  before_script: [echo setup, pnpx prepare]\n  script:\n    - "npx quoted" # note\n  after_script: ["echo a,b", "bunx cleanup"] # note',
       expected: [
         {
-          file: GITLAB_CI,
+          file: repoPathSchema.parse(".gitlab-ci.yml"),
           check: ADDRESS,
           anchor: { line: 2, column: 0 },
           snippet: "before_script: [echo setup, pnpx prepare]",
         },
         {
-          file: GITLAB_CI,
+          file: repoPathSchema.parse(".gitlab-ci.yml"),
           check: ADDRESS,
           anchor: { line: 4, column: 0 },
           snippet: '- "npx quoted" # note',
         },
         {
-          file: GITLAB_CI,
+          file: repoPathSchema.parse(".gitlab-ci.yml"),
           check: ADDRESS,
           anchor: { line: 5, column: 0 },
           snippet: 'after_script: ["echo a,b", "bunx cleanup"] # note',

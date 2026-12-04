@@ -6,77 +6,180 @@ import { clauseIdOf } from "../../rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../rule-set/discipline-id-of.ts";
 import { mapSelectionToVersionTwo, mapSelectionToConfinedPackages } from "./selection-mapping.ts";
 
-const IMPORT_BOUNDARIES = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-19"),
-  clause: clauseIdOf("import-boundaries"),
-};
-
-const IMPORT_OR_REQUIRE: Check = {
-  name: "import-or-require",
-  symptom: { ruleSet: TOOL_RULE_SET, name: "outside-import-past-a-boundary" },
-  page: "outside-import-past-a-boundary/import-or-require.md",
-  engines: [{ name: "walker" }],
-  forms: [],
-  findingSpecifics: [],
-};
-
 describe("mapSelectionToVersionTwo", () => {
-  it("maps a version 1 selection to its version 2 settings", () => {
-    const mapped = mapSelectionToVersionTwo({
-      selection: {
-        version: 1,
-        ruleSets: [],
-        clauses: [[IMPORT_BOUNDARIES, { state: "run", mechanism: "walker" }]],
-        exclude: [],
-        eslintConfigRoots: [],
-        fileExceptionWhyChains: "required",
-        reportOutput: "full",
-        assessment: { forfeiture: "this-run" },
-        clauseSettings: [[IMPORT_BOUNDARIES, { confinedPackages: ["uuid"] }]],
-        checkEditions: "pinned",
-      },
-      clauseChecks: new Map([["CD-19#import-boundaries", [IMPORT_OR_REQUIRE]]]),
-    });
-
-    expect(mapped).toEqual({
-      outcome: "ok",
-      value: {
-        exclude: [],
-        ruleSets: [],
-        checks: [
-          {
-            address: { ruleSet: "hone", check: "outside-import-past-a-boundary#import-or-require" },
-            state: { state: "run", engine: "walker" },
-          },
-        ],
-        checkSettings: [
-          {
-            address: { ruleSet: "hone", check: "outside-import-past-a-boundary#import-or-require" },
-            values: { confinedOutsideDependencies: ["uuid"] },
-          },
-        ],
-        forfeiture: "this-run",
-        reportOutput: "full",
-        checkEditions: "pinned",
-        eslintConfigLookup: { lookup: "detected" },
-        eslintConfigRoots: [],
-        conventions: {
-          conventions: {
-            generated: [],
-            layers: [],
-            testFiles: {
-              suffixes: ["test", "spec"],
-              folders: [],
-              integrationSuffixes: ["integration"],
+  it.each([
+    {
+      name: "a run clause to its check's run state",
+      request: {
+        selection: {
+          version: 1,
+          ruleSets: [],
+          clauses: [
+            [
+              {
+                ruleSet: TOOL_RULE_SET,
+                discipline: disciplineIdOf("CD-19"),
+                clause: clauseIdOf("import-boundaries"),
+              },
+              { state: "run", mechanism: "walker" },
+            ],
+          ],
+          exclude: [],
+          eslintConfigRoots: [],
+          fileExceptionWhyChains: "required",
+          reportOutput: "full",
+          assessment: { forfeiture: "this-run" },
+          clauseSettings: [],
+          checkEditions: "pinned",
+        },
+        clauseChecks: new Map([
+          [
+            "CD-19#import-boundaries",
+            [
+              {
+                name: "import-or-require",
+                symptom: { ruleSet: TOOL_RULE_SET, name: "outside-import-past-a-boundary" },
+                page: "outside-import-past-a-boundary/import-or-require.md",
+                engines: [{ name: "walker" }],
+                forms: [],
+                findingSpecifics: [],
+              } satisfies Check,
+            ],
+          ],
+        ]),
+      } satisfies Parameters<typeof mapSelectionToVersionTwo>[0],
+      expected: {
+        outcome: "ok",
+        value: {
+          exclude: [],
+          ruleSets: [],
+          checks: [
+            {
+              address: {
+                ruleSet: "hone",
+                check: "outside-import-past-a-boundary#import-or-require",
+              },
+              state: { state: "run", engine: "walker" },
             },
+          ],
+          checkSettings: [],
+          forfeiture: "this-run",
+          reportOutput: "full",
+          checkEditions: "pinned",
+          eslintConfigLookup: { lookup: "detected" },
+          eslintConfigRoots: [],
+          conventions: {
+            conventions: {
+              generated: [],
+              layers: [],
+              testFiles: {
+                suffixes: ["test", "spec"],
+                folders: [],
+                integrationSuffixes: ["integration"],
+              },
+            },
+            declared: [],
           },
-          declared: [],
         },
       },
-    });
-  });
+    },
+    {
+      name: "a clause's confined packages to its check's confined outside dependencies",
+      request: {
+        selection: {
+          version: 1,
+          ruleSets: [],
+          clauses: [
+            [
+              {
+                ruleSet: TOOL_RULE_SET,
+                discipline: disciplineIdOf("CD-19"),
+                clause: clauseIdOf("import-boundaries"),
+              },
+              { state: "run", mechanism: "walker" },
+            ],
+          ],
+          exclude: [],
+          eslintConfigRoots: [],
+          fileExceptionWhyChains: "required",
+          reportOutput: "full",
+          assessment: { forfeiture: "this-run" },
+          clauseSettings: [
+            [
+              {
+                ruleSet: TOOL_RULE_SET,
+                discipline: disciplineIdOf("CD-19"),
+                clause: clauseIdOf("import-boundaries"),
+              },
+              { confinedPackages: ["uuid"] },
+            ],
+          ],
+          checkEditions: "pinned",
+        },
+        clauseChecks: new Map([
+          [
+            "CD-19#import-boundaries",
+            [
+              {
+                name: "import-or-require",
+                symptom: { ruleSet: TOOL_RULE_SET, name: "outside-import-past-a-boundary" },
+                page: "outside-import-past-a-boundary/import-or-require.md",
+                engines: [{ name: "walker" }],
+                forms: [],
+                findingSpecifics: [],
+              } satisfies Check,
+            ],
+          ],
+        ]),
+      } satisfies Parameters<typeof mapSelectionToVersionTwo>[0],
+      expected: {
+        outcome: "ok",
+        value: {
+          exclude: [],
+          ruleSets: [],
+          checks: [
+            {
+              address: {
+                ruleSet: "hone",
+                check: "outside-import-past-a-boundary#import-or-require",
+              },
+              state: { state: "run", engine: "walker" },
+            },
+          ],
+          checkSettings: [
+            {
+              address: {
+                ruleSet: "hone",
+                check: "outside-import-past-a-boundary#import-or-require",
+              },
+              values: { confinedOutsideDependencies: ["uuid"] },
+            },
+          ],
+          forfeiture: "this-run",
+          reportOutput: "full",
+          checkEditions: "pinned",
+          eslintConfigLookup: { lookup: "detected" },
+          eslintConfigRoots: [],
+          conventions: {
+            conventions: {
+              generated: [],
+              layers: [],
+              testFiles: {
+                suffixes: ["test", "spec"],
+                folders: [],
+                integrationSuffixes: ["integration"],
+              },
+            },
+            declared: [],
+          },
+        },
+      },
+    },
+  ])("maps a version 1 selection's $name", ({ request, expected }) => {
+    const mapped = mapSelectionToVersionTwo(request);
 
+    expect(mapped).toEqual(expected);
+  });
   it("refuses a selection whose clause has no check", () => {
     const mapped = mapSelectionToVersionTwo({
       selection: {

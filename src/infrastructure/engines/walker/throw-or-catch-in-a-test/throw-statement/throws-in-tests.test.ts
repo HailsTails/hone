@@ -5,7 +5,6 @@ import type { CheckAddressText } from "../../../../../domain/language-layer/chec
 import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
 import { editionOf } from "../../../../../domain/rule-set/edition-of.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
-import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
 import {
@@ -51,7 +50,11 @@ describe("CD-10 existing test throw observation", () => {
         files: [file],
         exists: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: DEFAULT_TEST_FILES,
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi,
     });
@@ -95,7 +98,11 @@ describe("CD-10 existing test throw observation", () => {
         files: [file],
         exists: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: DEFAULT_TEST_FILES,
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi,
     });
@@ -132,7 +139,11 @@ describe("CD-10 existing test throw observation", () => {
         files: [file],
         exists: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: DEFAULT_TEST_FILES,
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi,
     });
@@ -176,7 +187,11 @@ describe("CD-10 existing test throw observation", () => {
         files: [file],
         exists: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: DEFAULT_TEST_FILES,
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -198,7 +213,11 @@ describe("CD-10 existing test throw observation", () => {
         files: [file],
         exists: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: DEFAULT_TEST_FILES,
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi: parsed.value.syntaxApi,
     });

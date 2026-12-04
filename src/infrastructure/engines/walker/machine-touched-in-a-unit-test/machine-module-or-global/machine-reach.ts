@@ -115,12 +115,14 @@ const mapNodeToMachineSite = (request: SiteRequest): MachineSite | undefined => 
 const mapSpecifierToModuleName = (specifier: string): string =>
   specifier.startsWith(NODE_SCHEME) ? specifier.slice(NODE_SCHEME.length) : specifier;
 
-const mapSpecifierToBuiltInReach = (specifier: string): "machine" | "elsewhere" => {
+const mapSpecifierToBuiltInReach = (
+  specifier: string,
+): "reaches-machine" | "reaches-no-machine" => {
   const reaches = specifier.startsWith(NODE_SCHEME)
     ? MACHINE_BUILT_INS.has(mapSpecifierToModuleName(specifier)) ||
       MACHINE_SCHEME_ONLY_BUILT_INS.has(mapSpecifierToModuleName(specifier))
     : MACHINE_BUILT_INS.has(specifier);
-  return reaches ? "machine" : "elsewhere";
+  return reaches ? "reaches-machine" : "reaches-no-machine";
 };
 
 const mapSiteToReachingChecks = (request: {
@@ -131,7 +133,7 @@ const mapSiteToReachingChecks = (request: {
   const { site } = request;
   if (site.kind === "global") return request.checks;
   if (request.mocked.has(mapSpecifierToModuleName(site.specifier))) return [];
-  if (mapSpecifierToBuiltInReach(site.specifier) === "machine") return request.checks;
+  if (mapSpecifierToBuiltInReach(site.specifier) === "reaches-machine") return request.checks;
   return request.checks.filter(({ packages }) =>
     packages.some(
       (packageName) =>

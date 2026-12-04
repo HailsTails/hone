@@ -1,7 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
-import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { FIRST_EDITION } from "../../../../content-files/edition.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import { observeWalkerFile } from "../../runner/observe-walker-file.ts";
@@ -41,7 +40,11 @@ describe("ambient randomness", () => {
         files: [SOURCE_FILE],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: DEFAULT_TEST_FILES,
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -91,7 +94,11 @@ describe("ambient randomness", () => {
         files: [SOURCE_FILE],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: DEFAULT_TEST_FILES,
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -121,7 +128,11 @@ describe("ambient randomness", () => {
         files: [SOURCE_FILE],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: DEFAULT_TEST_FILES,
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -152,7 +163,11 @@ describe("ambient randomness", () => {
         files: [SOURCE_FILE],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: DEFAULT_TEST_FILES,
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -214,7 +229,11 @@ describe("ambient randomness", () => {
         files: [SOURCE_FILE],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: DEFAULT_TEST_FILES,
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -235,9 +254,9 @@ describe("ambient randomness", () => {
     expect(observed.value.hits).toEqual([]);
   });
 
-  it("finds Web Crypto and default exports through Node Crypto imports", () => {
+  it("finds Web Crypto through Node Crypto imports", () => {
     const source =
-      'import * as nodeCrypto from "node:crypto";\nimport moduleCrypto from "node:crypto";\nimport { default as legacyCrypto } from "crypto";\nnodeCrypto.webcrypto.getRandomValues(bytes);\nmoduleCrypto["webcrypto"].getRandomValues(bytes);\nlegacyCrypto.randomUUID();\nnodeCrypto.default.randomUUID();\nnodeCrypto["default"].getRandomValues(bytes);\nmoduleCrypto.default.randomUUID();\nnodeCrypto.default.webcrypto.getRandomValues(bytes);';
+      'import * as nodeCrypto from "node:crypto";\nimport moduleCrypto from "node:crypto";\nnodeCrypto.webcrypto.getRandomValues(bytes);\nmoduleCrypto["webcrypto"].getRandomValues(bytes);\nnodeCrypto.default.webcrypto.getRandomValues(bytes);';
     assert(parsed.outcome === "ok");
     const prepared = check.prepare({
       bindings: [BINDING],
@@ -245,11 +264,16 @@ describe("ambient randomness", () => {
         files: [SOURCE_FILE],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: DEFAULT_TEST_FILES,
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi: parsed.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
+
     const observed = observeWalkerFile({
       file: { file: SOURCE_FILE, readText: () => ({ outcome: "ok", value: source }) },
       pieces: [
@@ -262,43 +286,82 @@ describe("ambient randomness", () => {
       parse: parsed.value,
       escapes: [],
     });
+
+    assert(observed.outcome === "ok");
+    expect(observed.value.hits).toEqual([
+      {
+        file: SOURCE_FILE,
+        check: BINDING.address,
+        anchor: { line: 3, column: 0 },
+        snippet: "nodeCrypto.webcrypto.getRandomValues",
+      },
+      {
+        file: SOURCE_FILE,
+        check: BINDING.address,
+        anchor: { line: 4, column: 0 },
+        snippet: 'moduleCrypto["webcrypto"].getRandomValues',
+      },
+      {
+        file: SOURCE_FILE,
+        check: BINDING.address,
+        anchor: { line: 5, column: 0 },
+        snippet: "nodeCrypto.default.webcrypto.getRandomValues",
+      },
+    ]);
+  });
+
+  it("finds default exports through Node Crypto imports, but not through a default import", () => {
+    const source =
+      'import * as nodeCrypto from "node:crypto";\nimport moduleCrypto from "node:crypto";\nimport { default as legacyCrypto } from "crypto";\nlegacyCrypto.randomUUID();\nnodeCrypto.default.randomUUID();\nnodeCrypto["default"].getRandomValues(bytes);\nmoduleCrypto.default.randomUUID();';
+    assert(parsed.outcome === "ok");
+    const prepared = check.prepare({
+      bindings: [BINDING],
+      repository: {
+        files: [SOURCE_FILE],
+        exists: () => "present",
+        disk: textsDisk({ root: "/repo", texts: {} }),
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
+      },
+      syntaxApi: parsed.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+
+    const observed = observeWalkerFile({
+      file: { file: SOURCE_FILE, readText: () => ({ outcome: "ok", value: source }) },
+      pieces: [
+        {
+          modulePath: "/install/walker/ambient-randomness/random-call/ambient-randomness.ts",
+          bindings: [BINDING],
+          check: prepared.value,
+        },
+      ],
+      parse: parsed.value,
+      escapes: [],
+    });
+
     assert(observed.outcome === "ok");
     expect(observed.value.hits).toEqual([
       {
         file: SOURCE_FILE,
         check: BINDING.address,
         anchor: { line: 4, column: 0 },
-        snippet: "nodeCrypto.webcrypto.getRandomValues",
-      },
-      {
-        file: SOURCE_FILE,
-        check: BINDING.address,
-        anchor: { line: 5, column: 0 },
-        snippet: 'moduleCrypto["webcrypto"].getRandomValues',
-      },
-      {
-        file: SOURCE_FILE,
-        check: BINDING.address,
-        anchor: { line: 6, column: 0 },
         snippet: "legacyCrypto.randomUUID",
       },
       {
         file: SOURCE_FILE,
         check: BINDING.address,
-        anchor: { line: 7, column: 0 },
+        anchor: { line: 5, column: 0 },
         snippet: "nodeCrypto.default.randomUUID",
       },
       {
         file: SOURCE_FILE,
         check: BINDING.address,
-        anchor: { line: 8, column: 0 },
+        anchor: { line: 6, column: 0 },
         snippet: 'nodeCrypto["default"].getRandomValues',
-      },
-      {
-        file: SOURCE_FILE,
-        check: BINDING.address,
-        anchor: { line: 10, column: 0 },
-        snippet: "nodeCrypto.default.webcrypto.getRandomValues",
       },
     ]);
   });
@@ -313,7 +376,11 @@ describe("ambient randomness", () => {
         files: [file],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: DEFAULT_TEST_FILES,
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -350,7 +417,11 @@ describe("ambient randomness", () => {
         files: [SOURCE_FILE],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: DEFAULT_TEST_FILES,
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -388,7 +459,11 @@ describe("ambient randomness", () => {
         files: [SOURCE_FILE],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: DEFAULT_TEST_FILES,
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -418,7 +493,11 @@ describe("ambient randomness", () => {
         files: [SOURCE_FILE],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: DEFAULT_TEST_FILES,
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -449,7 +528,11 @@ describe("ambient randomness", () => {
         files: [SOURCE_FILE],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: DEFAULT_TEST_FILES,
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -486,7 +569,11 @@ describe("ambient randomness", () => {
         files: [SOURCE_FILE],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: DEFAULT_TEST_FILES,
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi: parsed.value.syntaxApi,
     });

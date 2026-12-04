@@ -34,12 +34,6 @@ const BINDING: CheckBinding = {
   edition: editionOf("1"),
   settings: { module: "module-mocking.ts" },
 };
-const REPOSITORY: WalkerRepository = {
-  files: [FILE],
-  exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
-  disk: EMPTY_DISK,
-  testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
-};
 
 describe("the typescript line", () => {
   it("loads TypeScript 6 from the development install", () => {
@@ -97,11 +91,17 @@ describe("Existing literal module-mock observations", () => {
   });
 
   it("returns every literal module-mock call in order including zero arguments", () => {
+    const repository: WalkerRepository = {
+      files: [FILE],
+      exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
+      disk: EMPTY_DISK,
+      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
+    };
     const source =
       "vi.mock('module');\nvi.mock();\nconst marker = 'abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz';\n";
     assert(parsed.outcome === "ok");
     const syntaxApi = parsed.value.syntaxApi;
-    const prepared = check.prepare({ bindings: [BINDING], repository: REPOSITORY, syntaxApi });
+    const prepared = check.prepare({ bindings: [BINDING], repository, syntaxApi });
     assert(prepared.outcome === "ok");
     const readText = vi
       .fn<WalkerFile["readText"]>()
@@ -142,10 +142,16 @@ describe("Existing literal module-mock observations", () => {
   });
 
   it("retains the literal receiver match even when vi is locally shadowed", () => {
+    const repository: WalkerRepository = {
+      files: [FILE],
+      exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
+      disk: EMPTY_DISK,
+      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
+    };
     const source = "const vi = local;\nvi.mock('module');\n";
     assert(parsed.outcome === "ok");
     const syntaxApi = parsed.value.syntaxApi;
-    const prepared = check.prepare({ bindings: [BINDING], repository: REPOSITORY, syntaxApi });
+    const prepared = check.prepare({ bindings: [BINDING], repository, syntaxApi });
     assert(prepared.outcome === "ok");
     const readText = vi
       .fn<WalkerFile["readText"]>()
@@ -172,11 +178,17 @@ describe("Existing literal module-mock observations", () => {
   });
 
   it("excludes aliases, computed members, other mocking methods and CD25 observations", () => {
+    const repository: WalkerRepository = {
+      files: [FILE],
+      exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
+      disk: EMPTY_DISK,
+      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
+    };
     const source =
       "jest.mock('module');\nvitest.mock('module');\nvi['mock']('module');\nvi.doMock('module');\nvi.fn(() => 1);\nmock.mockImplementation(() => 1);\nvi.mock;\n";
     assert(parsed.outcome === "ok");
     const syntaxApi = parsed.value.syntaxApi;
-    const prepared = check.prepare({ bindings: [BINDING], repository: REPOSITORY, syntaxApi });
+    const prepared = check.prepare({ bindings: [BINDING], repository, syntaxApi });
     assert(prepared.outcome === "ok");
     const readText = vi
       .fn<WalkerFile["readText"]>()
@@ -215,9 +227,15 @@ describe("Global patches in edition 2", () => {
     { edition: editionOf("3"), source: "vi['stubEnv']('MODE', 'test');" },
   ])("reports $source in edition $edition", ({ edition, source }) => {
     assert(parsed.outcome === "ok");
+    const repository: WalkerRepository = {
+      files: [FILE],
+      exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
+      disk: EMPTY_DISK,
+      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
+    };
     const syntaxApi = parsed.value.syntaxApi;
     const bindings = [{ ...BINDING, edition }];
-    const prepared = check.prepare({ bindings, repository: REPOSITORY, syntaxApi });
+    const prepared = check.prepare({ bindings, repository, syntaxApi });
     assert(prepared.outcome === "ok");
     const readText = vi
       .fn<WalkerFile["readText"]>()
@@ -245,9 +263,15 @@ describe("Global patches in edition 2", () => {
     { source: "process.env['COUNT']--;" },
   ])("reports the environment write $source", ({ source }) => {
     assert(parsed.outcome === "ok");
+    const repository: WalkerRepository = {
+      files: [FILE],
+      exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
+      disk: EMPTY_DISK,
+      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
+    };
     const syntaxApi = parsed.value.syntaxApi;
     const bindings = [{ ...BINDING, edition: editionOf("2") }];
-    const prepared = check.prepare({ bindings, repository: REPOSITORY, syntaxApi });
+    const prepared = check.prepare({ bindings, repository, syntaxApi });
     assert(prepared.outcome === "ok");
     const readText = vi
       .fn<WalkerFile["readText"]>()
@@ -292,9 +316,15 @@ describe("Global patches in edition 2", () => {
     },
   ])("$name", ({ edition, source }) => {
     assert(parsed.outcome === "ok");
+    const repository: WalkerRepository = {
+      files: [FILE],
+      exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
+      disk: EMPTY_DISK,
+      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
+    };
     const syntaxApi = parsed.value.syntaxApi;
     const bindings = [{ ...BINDING, edition }];
-    const prepared = check.prepare({ bindings, repository: REPOSITORY, syntaxApi });
+    const prepared = check.prepare({ bindings, repository, syntaxApi });
     assert(prepared.outcome === "ok");
     const readText = vi
       .fn<WalkerFile["readText"]>()

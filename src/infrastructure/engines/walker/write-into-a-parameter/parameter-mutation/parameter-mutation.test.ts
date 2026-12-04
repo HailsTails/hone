@@ -23,7 +23,6 @@ const parsed = await loadParsePort({
 });
 
 const FILE = repoPathOf("src/mutation.ts");
-const MODULE_PATH = "/install/mechanisms/audit/CD-44/parameter-mutation.ts";
 const ADDRESS: CheckAddressText = "write-into-a-parameter#parameter-mutation";
 const CLAUSE: CheckBinding = {
   address: ADDRESS,
@@ -129,7 +128,13 @@ describe("CD44 existing parameter mutation capability", () => {
 
     const observed = observeWalkerFile({
       file: { file: FILE, readText },
-      pieces: [{ modulePath: MODULE_PATH, bindings: [CLAUSE], check: prepared.value }],
+      pieces: [
+        {
+          modulePath: "/install/mechanisms/audit/CD-44/parameter-mutation.ts",
+          bindings: [CLAUSE],
+          check: prepared.value,
+        },
+      ],
       parse: parsed.value,
       escapes: [],
     });
@@ -172,7 +177,13 @@ describe("CD44 existing parameter mutation capability", () => {
 
     const observed = observeWalkerFile({
       file: { file: FILE, readText },
-      pieces: [{ modulePath: MODULE_PATH, bindings: [CLAUSE], check: prepared.value }],
+      pieces: [
+        {
+          modulePath: "/install/mechanisms/audit/CD-44/parameter-mutation.ts",
+          bindings: [CLAUSE],
+          check: prepared.value,
+        },
+      ],
       parse: parsed.value,
       escapes: [],
     });
@@ -225,7 +236,13 @@ describe("CD44 existing parameter mutation capability", () => {
 
     const observed = observeWalkerFile({
       file: { file: FILE, readText },
-      pieces: [{ modulePath: MODULE_PATH, bindings: [CLAUSE], check: prepared.value }],
+      pieces: [
+        {
+          modulePath: "/install/mechanisms/audit/CD-44/parameter-mutation.ts",
+          bindings: [CLAUSE],
+          check: prepared.value,
+        },
+      ],
       parse: parsed.value,
       escapes: [],
     });
@@ -277,7 +294,13 @@ describe("CD44 existing parameter mutation capability", () => {
 
     const observed = observeWalkerFile({
       file: { file: FILE, readText },
-      pieces: [{ modulePath: MODULE_PATH, bindings: [CLAUSE], check: prepared.value }],
+      pieces: [
+        {
+          modulePath: "/install/mechanisms/audit/CD-44/parameter-mutation.ts",
+          bindings: [CLAUSE],
+          check: prepared.value,
+        },
+      ],
       parse: parsed.value,
       escapes: [],
     });
@@ -324,7 +347,13 @@ describe("CD44 existing parameter mutation capability", () => {
 
     const observed = observeWalkerFile({
       file: { file: FILE, readText },
-      pieces: [{ modulePath: MODULE_PATH, bindings: [CLAUSE], check: prepared.value }],
+      pieces: [
+        {
+          modulePath: "/install/mechanisms/audit/CD-44/parameter-mutation.ts",
+          bindings: [CLAUSE],
+          check: prepared.value,
+        },
+      ],
       parse: parsed.value,
       escapes: [],
     });
@@ -358,7 +387,13 @@ describe("CD44 existing parameter mutation capability", () => {
 
     const observed = observeWalkerFile({
       file: { file: FILE, readText },
-      pieces: [{ modulePath: MODULE_PATH, bindings: [CLAUSE], check: prepared.value }],
+      pieces: [
+        {
+          modulePath: "/install/mechanisms/audit/CD-44/parameter-mutation.ts",
+          bindings: [CLAUSE],
+          check: prepared.value,
+        },
+      ],
       parse: parsed.value,
       escapes: [],
     });

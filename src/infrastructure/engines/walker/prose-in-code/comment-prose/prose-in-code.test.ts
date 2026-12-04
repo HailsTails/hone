@@ -1,7 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
-import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { FIRST_EDITION } from "../../../../content-files/edition.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import { observeWalkerFile } from "../../runner/observe-walker-file.ts";
@@ -27,11 +26,6 @@ const BINDING: CheckBinding = {
   edition: FIRST_EDITION,
   settings: { module: "prose-in-code.ts" },
 };
-const OTHER_BINDING: CheckBinding = {
-  ...BINDING,
-  address: "prose-in-code#other-comment",
-  checkSettings: { trackerPatterns: ["^\\(TEAM-\\d+\\)$"] },
-};
 
 const parsePort = await loadParsePort({
   peers: defaultTypeScriptPeers({
@@ -50,7 +44,11 @@ describe("prose in code", () => {
         files: [SOURCE_FILE],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: DEFAULT_TEST_FILES,
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
       },
       syntaxApi: parsePort.value.syntaxApi,
     });
@@ -233,13 +231,20 @@ describe("prose in code", () => {
     },
     {
       name: "reports a TODO only to the binding whose tracker does not match",
-      bindings: [BINDING, OTHER_BINDING],
+      bindings: [
+        BINDING,
+        {
+          ...BINDING,
+          address: "prose-in-code#other-comment",
+          checkSettings: { trackerPatterns: ["^\\(TEAM-\\d+\\)$"] },
+        } satisfies CheckBinding,
+      ],
       file: SOURCE_FILE,
       source: "// TODO(OPS-18)",
       expected: [
         {
           file: SOURCE_FILE,
-          check: OTHER_BINDING.address,
+          check: "prose-in-code#other-comment",
           anchor: { line: 1, column: 0 },
           snippet: "// TODO(OPS-18)",
         },

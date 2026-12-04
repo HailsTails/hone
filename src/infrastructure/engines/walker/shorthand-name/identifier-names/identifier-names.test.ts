@@ -24,7 +24,6 @@ const parsed = await loadParsePort({
 
 const FILE = repoPathOf("src/naming.ts");
 const ADDRESS: CheckAddressText = "shorthand-name#identifier-names";
-const MODULE_PATH = "/install/mechanisms/audit/CD-6/identifier-names.ts";
 const CLAUSE: CheckBinding = {
   address: ADDRESS,
   ruleSet: "hone",
@@ -34,12 +33,6 @@ const CLAUSE: CheckBinding = {
   checkSettings: {},
   edition: editionOf("1"),
   settings: { module: "identifier-names.ts" },
-};
-const REPOSITORY: WalkerRepository = {
-  files: [FILE],
-  exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
-  disk: EMPTY_DISK,
-  testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
 };
 
 describe("the typescript line", () => {
@@ -97,15 +90,27 @@ describe("CD-6 existing binding-name capability", () => {
   });
 
   it("returns all variable, named-function and parameter observations in order", () => {
+    const repository: WalkerRepository = {
+      files: [FILE],
+      exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
+      disk: EMPTY_DISK,
+      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
+    };
     const source = "const data = 1;\nfunction cb(value: number) {}\n";
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
-    const prepared = check.prepare({ bindings: [CLAUSE], repository: REPOSITORY, syntaxApi });
+    const prepared = check.prepare({ bindings: [CLAUSE], repository, syntaxApi });
     assert(prepared.outcome === "ok");
     const readText = vi
       .fn<WalkerFile["readText"]>()
       .mockReturnValue({ outcome: "ok", value: source });
-    const pieces = [{ modulePath: MODULE_PATH, bindings: [CLAUSE], check: prepared.value }];
+    const pieces = [
+      {
+        modulePath: "/install/mechanisms/audit/CD-6/identifier-names.ts",
+        bindings: [CLAUSE],
+        check: prepared.value,
+      },
+    ];
 
     const observed = observeWalkerFile({
       file: { file: FILE, readText },
@@ -140,16 +145,28 @@ describe("CD-6 existing binding-name capability", () => {
   });
 
   it("retains case-sensitive domain and unused names while excluding nonbinding identifiers", () => {
+    const repository: WalkerRepository = {
+      files: [FILE],
+      exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
+      disk: EMPTY_DISK,
+      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
+    };
     const source =
       "const Data = 1;\nconst _data = 2;\nfunction render(accountData: number) {}\nconst profile = { data: 1 };\nprofile.data;\n";
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
-    const prepared = check.prepare({ bindings: [CLAUSE], repository: REPOSITORY, syntaxApi });
+    const prepared = check.prepare({ bindings: [CLAUSE], repository, syntaxApi });
     assert(prepared.outcome === "ok");
     const readText = vi
       .fn<WalkerFile["readText"]>()
       .mockReturnValue({ outcome: "ok", value: source });
-    const pieces = [{ modulePath: MODULE_PATH, bindings: [CLAUSE], check: prepared.value }];
+    const pieces = [
+      {
+        modulePath: "/install/mechanisms/audit/CD-6/identifier-names.ts",
+        bindings: [CLAUSE],
+        check: prepared.value,
+      },
+    ];
 
     const observed = observeWalkerFile({
       file: { file: FILE, readText },
@@ -163,16 +180,28 @@ describe("CD-6 existing binding-name capability", () => {
   });
 
   it("observes nested and rest binding names without treating property keys or omitted entries as bindings", () => {
+    const repository: WalkerRepository = {
+      files: [FILE],
+      exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
+      disk: EMPTY_DISK,
+      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
+    };
     const source =
       "const { data: accountData, profile: { body }, ...payload } = response;\nconst [, info, ...details] = records;\n";
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
-    const prepared = check.prepare({ bindings: [CLAUSE], repository: REPOSITORY, syntaxApi });
+    const prepared = check.prepare({ bindings: [CLAUSE], repository, syntaxApi });
     assert(prepared.outcome === "ok");
     const readText = vi
       .fn<WalkerFile["readText"]>()
       .mockReturnValue({ outcome: "ok", value: source });
-    const pieces = [{ modulePath: MODULE_PATH, bindings: [CLAUSE], check: prepared.value }];
+    const pieces = [
+      {
+        modulePath: "/install/mechanisms/audit/CD-6/identifier-names.ts",
+        bindings: [CLAUSE],
+        check: prepared.value,
+      },
+    ];
 
     const observed = observeWalkerFile({
       file: { file: FILE, readText },
@@ -211,16 +240,28 @@ describe("CD-6 existing binding-name capability", () => {
   });
 
   it("preserves declaration grouping when a default initializer contains a nested declaration", () => {
+    const repository: WalkerRepository = {
+      files: [FILE],
+      exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
+      disk: EMPTY_DISK,
+      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
+    };
     const source =
       "const { data = (() => { const result = 1; return result; })(), body } = report;\n";
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
-    const prepared = check.prepare({ bindings: [CLAUSE], repository: REPOSITORY, syntaxApi });
+    const prepared = check.prepare({ bindings: [CLAUSE], repository, syntaxApi });
     assert(prepared.outcome === "ok");
     const readText = vi
       .fn<WalkerFile["readText"]>()
       .mockReturnValue({ outcome: "ok", value: source });
-    const pieces = [{ modulePath: MODULE_PATH, bindings: [CLAUSE], check: prepared.value }];
+    const pieces = [
+      {
+        modulePath: "/install/mechanisms/audit/CD-6/identifier-names.ts",
+        bindings: [CLAUSE],
+        check: prepared.value,
+      },
+    ];
 
     const observed = observeWalkerFile({
       file: { file: FILE, readText },
@@ -248,16 +289,28 @@ describe("CD-6 existing binding-name capability", () => {
   });
 
   it("retains the existing eighty-character naming snippet and ellipsis", () => {
+    const repository: WalkerRepository = {
+      files: [FILE],
+      exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
+      disk: EMPTY_DISK,
+      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
+    };
     const source =
       "const data = 'abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz';\n";
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
-    const prepared = check.prepare({ bindings: [CLAUSE], repository: REPOSITORY, syntaxApi });
+    const prepared = check.prepare({ bindings: [CLAUSE], repository, syntaxApi });
     assert(prepared.outcome === "ok");
     const readText = vi
       .fn<WalkerFile["readText"]>()
       .mockReturnValue({ outcome: "ok", value: source });
-    const pieces = [{ modulePath: MODULE_PATH, bindings: [CLAUSE], check: prepared.value }];
+    const pieces = [
+      {
+        modulePath: "/install/mechanisms/audit/CD-6/identifier-names.ts",
+        bindings: [CLAUSE],
+        check: prepared.value,
+      },
+    ];
 
     const observed = observeWalkerFile({
       file: { file: FILE, readText },
