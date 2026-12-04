@@ -3,7 +3,10 @@ import { z } from "zod";
 import { failureDetailOf } from "../../../../../domain/failure-detail.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
-import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
+import {
+  createToolFailure,
+  type RunnerFailure,
+} from "../../../../../domain/runner/runner-failure.ts";
 import type { ReadonlyJsonValue } from "../../../../../domain/settings/json-values/json-value.ts";
 import { createDefaultFileTextPort } from "../../../../node/file-system/file-system-port.ts";
 import { withTemporaryDirectory } from "../../../../node/file-system/temporary-directory-port.ts";
@@ -50,12 +53,6 @@ const configSchema = z.object({
 
 type EffectiveConfig = z.output<typeof configSchema>;
 
-const createToolFailure = (
-  detail: string,
-): { readonly outcome: "failed"; readonly error: RunnerFailure } => ({
-  outcome: "failed",
-  error: { kind: "tool-failed", detail },
-});
 const path = createDefaultPathPort({});
 const text = createDefaultFileTextPort({});
 
@@ -194,7 +191,7 @@ const listFiles = (request: {
     .map((file) => file.replaceAll("\\", "/"));
   const requested = new Set(files);
   return listed.some((file) => !requested.has(file))
-    ? createToolFailure(listing.trim())
+    ? createToolFailure({ detail: listing.trim() })
     : { outcome: "ok", value: listed };
 };
 
@@ -235,9 +232,11 @@ const runBatch = (
     }),
   });
   if (output.number_of_files !== linted.length)
-    return createToolFailure("Oxlint did not lint the files listed by its configuration");
+    return createToolFailure({
+      detail: "Oxlint did not lint the files listed by its configuration",
+    });
   if (measurement.kind === "raw" && output.number_of_rules !== request.rules.length)
-    return createToolFailure("Oxlint did not measure the selected Hone rules");
+    return createToolFailure({ detail: "Oxlint did not measure the selected Hone rules" });
   const codes = new Set(request.rules.map((rule) => rule.replace("/", "(") + ")"));
   const diagnostics = output.diagnostics.filter(
     ({ code }) => code === undefined || codes.has(code),
@@ -373,7 +372,7 @@ export const readOxlintIgnorePattern = (request: {
       keeps,
     );
   } catch (thrown) {
-    return createToolFailure(failureDetailOf({ thrown }));
+    return createToolFailure({ detail: failureDetailOf({ thrown }) });
   }
 };
 
@@ -407,7 +406,8 @@ export const runConfiguredOxlint = (
                 path: measurementConfig,
                 text: JSON.stringify(createMeasurementConfiguration(request.rules)),
               });
-              if (written.outcome === "failed") return createToolFailure(written.error.detail);
+              if (written.outcome === "failed")
+                return createToolFailure({ detail: written.error.detail });
               return runBatches({
                 ...batch,
                 measurement: { kind: "raw", config: measurementConfig },
@@ -416,10 +416,10 @@ export const runConfiguredOxlint = (
           });
     if (observed.outcome === "failed")
       return observed.error.kind === "temporary-directory-failed"
-        ? createToolFailure(observed.error.detail)
+        ? createToolFailure({ detail: observed.error.detail })
         : { outcome: "failed", error: observed.error };
     return { outcome: "ok", value: { state: "included", ...observed.value } };
   } catch (thrown) {
-    return createToolFailure(failureDetailOf({ thrown }));
+    return createToolFailure({ detail: failureDetailOf({ thrown }) });
   }
 };

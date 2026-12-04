@@ -14,6 +14,13 @@ export const runnerInvalidOutput = (request: {
   error: { kind: "runner-invalid-output", detail: request.detail },
 });
 
+export const createToolFailure = (request: {
+  readonly detail: string;
+}): { readonly outcome: "failed"; readonly error: RunnerFailure } => ({
+  outcome: "failed",
+  error: { kind: "tool-failed", detail: request.detail },
+});
+
 const thrownMessage = (request: { readonly thrown: unknown }): string =>
   request.thrown instanceof Error ? request.thrown.message : String(request.thrown);
 

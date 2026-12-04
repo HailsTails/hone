@@ -1,5 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
+import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
 import { runOxlint } from "../../runner/toolchain/oxlint-port.ts";
 import { readOxlintToolchain } from "../../runner/toolchain/oxlint-toolchain.ts";
 
@@ -9,7 +10,7 @@ describe("Oxlint naming convention adapter", () => {
     assert(toolchain.outcome === "ok");
     const sites = await runOxlint({
       cli: toolchain.value,
-      resolveFrom: import.meta.dirname,
+      resolveFrom: absolutePathSchema.parse(import.meta.dirname),
       rules: [
         {
           kind: "plugin",

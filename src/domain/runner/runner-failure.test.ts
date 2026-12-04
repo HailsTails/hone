@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { rejectedCall, runnerInvalidOutput } from "./runner-failure.ts";
+import { createToolFailure, rejectedCall, runnerInvalidOutput } from "./runner-failure.ts";
 
 describe("runnerInvalidOutput", () => {
   it("is a failed runner-invalid-output carrying the detail it is given", () => {
@@ -8,6 +8,16 @@ describe("runnerInvalidOutput", () => {
       outcome: "failed",
       error: { kind: "runner-invalid-output", detail: "x" },
     });
+  });
+});
+
+describe("createToolFailure", () => {
+  it("is a failed tool-failed carrying the detail it is given", () => {
+    const detail = "x";
+
+    const failure = createToolFailure({ detail });
+
+    expect(failure).toEqual({ outcome: "failed", error: { kind: "tool-failed", detail: "x" } });
   });
 });
 

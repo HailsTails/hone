@@ -113,21 +113,18 @@ it("gives back the failure its use gives back and still removes the temporary di
   expect(text.exists({ path: call[0] })).toBe("absent");
 });
 
-it("gives back what its use throws as a failure and still removes the temporary directory", () => {
+it("still removes the temporary directory when its use throws, and lets the throw through", () => {
   const root = createDefaultPathPort({}).resolve({ path: import.meta.dirname });
   assert(root.outcome === "ok");
   const text = createDefaultFileTextPort({});
-  const readFolderAsJson = vi
+  const use = vi
     .fn<(folder: AbsolutePath) => Result<"used", { readonly kind: "tool-failed" }>>()
     .mockImplementationOnce(JSON.parse);
 
-  const temporary = withTemporaryDirectory({ outside: root.value, use: readFolderAsJson });
+  const using = () => withTemporaryDirectory({ outside: root.value, use });
 
-  expect(temporary).toEqual({
-    outcome: "failed",
-    error: { kind: "temporary-directory-failed", detail: expect.any(String) },
-  });
-  const call = readFolderAsJson.mock.lastCall;
+  expect(using).toThrow(SyntaxError);
+  const call = use.mock.lastCall;
   assert.isDefined(call);
   expect(text.exists({ path: call[0] })).toBe("absent");
 });

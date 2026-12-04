@@ -1,5 +1,6 @@
 import { assert, expect, it } from "vitest";
 
+import { absolutePathSchema } from "../../../content-files/absolute-path.ts";
 import { runOxlint } from "./toolchain/oxlint-port.ts";
 import { readOxlintToolchain } from "./toolchain/oxlint-toolchain.ts";
 
@@ -10,7 +11,7 @@ it("passes the authored selector and message through Oxlint's JavaScript rule", 
 
   const sites = await runOxlint({
     cli: toolchain.value,
-    resolveFrom: import.meta.dirname,
+    resolveFrom: absolutePathSchema.parse(import.meta.dirname),
     rules: [
       {
         kind: "plugin",

@@ -2,7 +2,10 @@ import { failureDetailOf } from "../../../../../domain/failure-detail.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import { isAbsolutePath } from "../../../../../domain/repository/absolute-path.ts";
 import type { Result } from "../../../../../domain/result.ts";
-import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
+import {
+  createToolFailure,
+  type RunnerFailure,
+} from "../../../../../domain/runner/runner-failure.ts";
 import { createDefaultDirectoryTreePort } from "../../../../node/file-system/directory-tree-port.ts";
 import {
   createDefaultDirectoryPort,
@@ -25,17 +28,10 @@ const WRITTEN: Result<null, RunnerFailure> = { outcome: "ok", value: null };
 
 export type RunOxlint = (request: {
   readonly cli: string;
-  readonly resolveFrom: string;
+  readonly resolveFrom: AbsolutePath;
   readonly rules: readonly SelectedOxlintRule[];
   readonly sources: readonly { readonly fileName: string; readonly source: string }[];
 }) => Promise<Result<readonly OxlintSite[], RunnerFailure>>;
-
-const createToolFailure = (
-  detail: string,
-): { readonly outcome: "failed"; readonly error: RunnerFailure } => ({
-  outcome: "failed",
-  error: { kind: "tool-failed", detail },
-});
 
 const write = (request: {
   readonly folder: AbsolutePath;
@@ -46,7 +42,9 @@ const write = (request: {
     path: path.join({ segments: [request.folder, request.file] }),
     text: request.contents,
   });
-  return written.outcome === "failed" ? createToolFailure(written.error.detail) : WRITTEN;
+  return written.outcome === "failed"
+    ? createToolFailure({ detail: written.error.detail })
+    : WRITTEN;
 };
 
 const writeEach = (request: {
@@ -62,9 +60,12 @@ const writeEach = (request: {
   );
 
 const createDirectory = (folder: string): Result<null, RunnerFailure> => {
-  if (!isAbsolutePath(folder)) return createToolFailure(`Expected an absolute path: ${folder}`);
+  if (!isAbsolutePath(folder))
+    return createToolFailure({ detail: `Expected an absolute path: ${folder}` });
   const created = directories.create({ path: folder });
-  return created.outcome === "failed" ? createToolFailure(created.error.detail) : WRITTEN;
+  return created.outcome === "failed"
+    ? createToolFailure({ detail: created.error.detail })
+    : WRITTEN;
 };
 
 const createSourceDirectories = (request: {
@@ -141,21 +142,19 @@ const runCaught = (
   try {
     return runInWorkspace(request);
   } catch (thrown) {
-    return createToolFailure(failureDetailOf({ thrown }));
+    return createToolFailure({ detail: failureDetailOf({ thrown }) });
   }
 };
 
 const conformInWorkspace = (
   request: OxlintRequest,
 ): Result<readonly OxlintSite[], RunnerFailure> => {
-  if (!isAbsolutePath(request.resolveFrom))
-    return createToolFailure(`Expected an absolute path: ${request.resolveFrom}`);
   const fresh = createFreshDirectory({ parent: request.resolveFrom, prefix: ".hone-oxlint-" });
-  if (fresh.outcome === "failed") return createToolFailure(fresh.error.detail);
+  if (fresh.outcome === "failed") return createToolFailure({ detail: fresh.error.detail });
   const ran = runCaught({ ...request, folder: fresh.value });
   const removed = tree.remove({ path: fresh.value });
   if (ran.outcome === "failed") return ran;
-  return removed.outcome === "failed" ? createToolFailure(removed.error.detail) : ran;
+  return removed.outcome === "failed" ? createToolFailure({ detail: removed.error.detail }) : ran;
 };
 
 export const runOxlint: RunOxlint = async (request) =>

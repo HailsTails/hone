@@ -61,37 +61,31 @@ export const createTemporaryDirectoryOutside = (request: {
   return createFreshDirectory({ parent: temporaryRoot.value, prefix: "hone-" });
 };
 
-type TemporaryDirectoryUseFailure = {
+type TemporaryFolderFailure = {
   readonly kind: "temporary-directory-failed";
   readonly detail: string;
 };
 
-const createUseFailure = (
+const createFolderFailure = (
   detail: string,
-): { readonly outcome: "failed"; readonly error: TemporaryDirectoryUseFailure } => ({
+): { readonly outcome: "failed"; readonly error: TemporaryFolderFailure } => ({
   outcome: "failed",
   error: { kind: "temporary-directory-failed", detail },
 });
 
-const runInDirectory = <Value, Failure>(request: {
-  readonly folder: AbsolutePath;
-  readonly use: (folder: AbsolutePath) => Result<Value, Failure>;
-}): Result<Value, Failure | TemporaryDirectoryUseFailure> => {
-  try {
-    return request.use(request.folder);
-  } catch (thrown) {
-    return createUseFailure(failureDetailOf({ thrown }));
-  }
-};
-
 export const withTemporaryDirectory = <Value, Failure>(request: {
   readonly outside: AbsolutePath;
   readonly use: (folder: AbsolutePath) => Result<Value, Failure>;
-}): Result<Value, Failure | TemporaryDirectoryUseFailure> => {
+}): Result<Value, Failure | TemporaryFolderFailure> => {
   const created = createTemporaryDirectoryOutside(request);
-  if (created.outcome === "failed") return createUseFailure(created.error.detail);
-  const used = runInDirectory({ folder: created.value, use: request.use });
-  const removed = tree.remove({ path: created.value });
-  if (used.outcome === "failed") return used;
-  return removed.outcome === "failed" ? createUseFailure(removed.error.detail) : used;
+  if (created.outcome === "failed") return createFolderFailure(created.error.detail);
+  const folder = created.value;
+  try {
+    const used = request.use(folder);
+    const removed = tree.remove({ path: folder });
+    if (used.outcome === "failed") return used;
+    return removed.outcome === "failed" ? createFolderFailure(removed.error.detail) : used;
+  } finally {
+    tree.remove({ path: folder });
+  }
 };
