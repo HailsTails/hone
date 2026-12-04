@@ -27,6 +27,7 @@ import {
 } from "../pieces/eslint-plugin-schema.ts";
 import { namespaceOwnershipRefusal } from "../pieces/namespace-ownership.ts";
 import { mapPiecePluginFailureToText, readPiecePlugin } from "../pieces/piece-plugin.ts";
+import { mapPieceSettingsToReusedSources } from "../pieces/requested-sources.ts";
 import { type EslintPort, reservedNamespace } from "../toolchain/eslint-instance.ts";
 
 export type Outcome<Value> = Result<Value, RunnerFailure>;
@@ -193,7 +194,7 @@ export const conformedNamedCases = async (request: {
   readonly binding: CheckBinding;
   readonly cases: readonly SourceCase[];
   readonly path: PathPort;
-  readonly eslint: Pick<EslintPort, "lintSourceCases" | "reusedRules">;
+  readonly eslint: Pick<EslintPort, "lintSourceCases" | "reusedRuleSources">;
   readonly modules: ModuleLoaderPort;
 }): Promise<Outcome<readonly CaseVerdict[]>> => {
   const { binding } = request;
@@ -208,9 +209,13 @@ export const conformedNamedCases = async (request: {
   if (!cwd.success) {
     return pieceInvalid({ pieceRoot: binding.pieceRoot, detail: z.prettifyError(cwd.error) });
   }
+  const reusedRules = await request.eslint.reusedRuleSources.read({
+    sources: mapPieceSettingsToReusedSources({ settings: [settings.data] }),
+  });
+  if (reusedRules.outcome === "failed") return reusedRules;
   const plugin = await readPiecePlugin({
     ...request,
-    reusedRules: request.eslint.reusedRules,
+    reusedRules: reusedRules.value,
     settings: settings.data,
     pieceRoot: binding.pieceRoot,
   });

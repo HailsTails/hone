@@ -26,6 +26,7 @@ import type { ConfigLookup } from "../config-roots/config-lookup.ts";
 import type { PackageScripts } from "../native-exceptions/package-script-scanner.ts";
 import type { SuppressionsFile } from "../native-exceptions/suppressions-scanner.ts";
 import type { ReusedRulePort } from "../pieces/reused-rule-port.ts";
+import type { ReusedRuleSourcesPort } from "../pieces/reused-rule-sources-port.ts";
 import type { ProjectionStates } from "../projection/projection-states.ts";
 import type { CurrentProjection, ProjectionFiles } from "../projection/projection.ts";
 import type { RuleState } from "../toolchain/eslint-config-schema.ts";
@@ -481,7 +482,12 @@ const eslintOver = ({
   readonly lintSourceCases?: EslintPort["lintSourceCases"];
 }): EslintPort => ({
   boundary: SILENT_BOUNDARY,
-  reusedRules: { read: vi.fn<ReusedRulePort["read"]>() },
+  reusedRuleSources: {
+    read: vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
+      outcome: "ok",
+      value: { read: vi.fn<ReusedRulePort["read"]>() },
+    }),
+  },
   createQueryInstance: vi.fn<EslintPort["createQueryInstance"]>().mockReturnValue(query),
   ignoredByConfig: vi.fn<EslintPort["ignoredByConfig"]>(),
   ignoredByPatterns: vi.fn<EslintPort["ignoredByPatterns"]>(),
@@ -3725,5 +3731,115 @@ export default [{ plugins: { hone: piece0 } }];
     });
 
     expect(mapped).toEqual({ outcome: "ok", value: text });
+  });
+});
+
+describe("eslintRunnerOver, over a clause whose piece reuses a typescript-eslint rule", () => {
+  it("runs nothing and fails the run when the reused package is unavailable", async () => {
+    const readSources = vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
+      outcome: "failed",
+      error: {
+        kind: "toolchain-unavailable",
+        peers: [
+          {
+            packageName: "@typescript-eslint/eslint-plugin",
+            peer: "optional",
+            supported: "^8.73.0",
+            found: "not installed",
+          },
+        ],
+      },
+    });
+    const lintFiles = vi.fn<GovernanceInstance["lintFiles"]>();
+    const reusingClause: RunnerClause = {
+      ...CLASS_CLAUSE,
+      settings: { pluginNamespace: "acme", reuses: "typescript-eslint", rule: "max-params" },
+    };
+    const runner = runnerOver({
+      eslint: { ...eslintOver({ lintFiles }), reusedRuleSources: { read: readSources } },
+    });
+
+    const outcome = await runner.run(
+      runRequest({ clauses: [CLASS_CLAUSE, reusingClause], records: [] }),
+    );
+
+    expect(outcome).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "toolchain-unavailable",
+        peers: [
+          {
+            packageName: "@typescript-eslint/eslint-plugin",
+            peer: "optional",
+            supported: "^8.73.0",
+            found: "not installed",
+          },
+        ],
+      },
+    });
+    expect(readSources.mock.calls).toEqual([[{ sources: ["typescript-eslint"] }]]);
+    expect(lintFiles).not.toHaveBeenCalled();
+  });
+
+  it("conforms nothing and fails when the reused package is unavailable", async () => {
+    const readSources = vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
+      outcome: "failed",
+      error: {
+        kind: "toolchain-unavailable",
+        peers: [
+          {
+            packageName: "@typescript-eslint/eslint-plugin",
+            peer: "optional",
+            supported: "^8.73.0",
+            found: "not installed",
+          },
+        ],
+      },
+    });
+    const lintSourceCases = vi.fn<EslintPort["lintSourceCases"]>();
+    const runner = runnerOver({
+      eslint: { ...eslintOver({ lintSourceCases }), reusedRuleSources: { read: readSources } },
+    });
+
+    const verdicts = await runner.conform({
+      clause: {
+        ...CLASS_CLAUSE,
+        settings: { pluginNamespace: "acme", reuses: "typescript-eslint", rule: "max-params" },
+      },
+      cases: [CLASS_CASE],
+    });
+
+    expect(verdicts).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "toolchain-unavailable",
+        peers: [
+          {
+            packageName: "@typescript-eslint/eslint-plugin",
+            peer: "optional",
+            supported: "^8.73.0",
+            found: "not installed",
+          },
+        ],
+      },
+    });
+    expect(readSources.mock.calls).toEqual([[{ sources: ["typescript-eslint"] }]]);
+    expect(lintSourceCases).not.toHaveBeenCalled();
+  });
+
+  it("asks for no reused package when no clause reuses a rule", async () => {
+    const readSources = vi
+      .fn<ReusedRuleSourcesPort["read"]>()
+      .mockResolvedValue({ outcome: "ok", value: { read: vi.fn<ReusedRulePort["read"]>() } });
+    const runner = runnerOver({
+      eslint: { ...eslintOver({}), reusedRuleSources: { read: readSources } },
+    });
+
+    const outcome = await runner.run(CLASS_RUN);
+
+    expect({ ran: outcome.outcome, requested: readSources.mock.calls }).toEqual({
+      ran: "ok",
+      requested: [[{ sources: [] }]],
+    });
   });
 });

@@ -14,6 +14,7 @@ import type { RunnerClause } from "../../../../../domain/runner/runner-module-ty
 import type { CaseVerdict } from "../../../../../domain/runner/runner-result-types.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
 import type { PieceRule, ReusedRulePort } from "../pieces/reused-rule-port.ts";
+import type { ReusedRuleSourcesPort } from "../pieces/reused-rule-sources-port.ts";
 import type { EslintPort } from "../toolchain/eslint-instance.ts";
 import {
   type ConfiguredClause,
@@ -97,21 +98,16 @@ const eslintLinting = (
 
 describe("configuredClause", () => {
   it("reads a clause's piece settings into its rule id and the plugin module's path inside the piece root", () => {
-    const clause = configuredClause({ clause: CLASS_CLAUSE, path: POSIX_PATH });
-
-    expect(clause).toEqual({
+    expect(configuredClause({ clause: CLASS_CLAUSE, path: POSIX_PATH })).toEqual({
       outcome: "ok",
       value: CONFIGURED,
     });
   });
 
   it("is piece-invalid, naming the piece root, for settings outside the schema", () => {
-    const clause = configuredClause({
-      clause: { ...CLASS_CLAUSE, settings: { rule: 1 } },
-      path: POSIX_PATH,
-    });
-
-    expect(clause).toMatchObject({
+    expect(
+      configuredClause({ clause: { ...CLASS_CLAUSE, settings: { rule: 1 } }, path: POSIX_PATH }),
+    ).toMatchObject({
       outcome: "failed",
       error: { kind: "piece-invalid", pieceRoot: PIECE_ROOT },
     });
@@ -123,12 +119,9 @@ describe("configuredClause", () => {
       pluginModule: "cd14/cd14.eslint-plugin.ts",
       rule: "no-class-authoring",
     };
-    const clause = configuredClause({
-      clause: { ...CLASS_CLAUSE, settings: reserved },
-      path: POSIX_PATH,
-    });
-
-    expect(clause).toEqual({
+    expect(
+      configuredClause({ clause: { ...CLASS_CLAUSE, settings: reserved }, path: POSIX_PATH }),
+    ).toEqual({
       outcome: "failed",
       error: {
         kind: "piece-invalid",
@@ -144,12 +137,9 @@ describe("configuredClause", () => {
       pluginModule: "scratch/scratch.eslint-plugin.ts",
       rule: "no-scratch",
     };
-    const clause = configuredClause({
-      clause: { ...ACME_CLAUSE, settings: foreign },
-      path: POSIX_PATH,
-    });
-
-    expect(clause).toEqual({
+    expect(
+      configuredClause({ clause: { ...ACME_CLAUSE, settings: foreign }, path: POSIX_PATH }),
+    ).toEqual({
       outcome: "failed",
       error: {
         kind: "piece-invalid",
@@ -166,12 +156,9 @@ describe("configuredClause", () => {
       pluginModule: "scratch/scratch.eslint-plugin.ts",
       rule: "no-scratch",
     };
-    const clause = configuredClause({
-      clause: { ...ACME_CLAUSE, settings: reserved },
-      path: POSIX_PATH,
-    });
-
-    expect(clause).toEqual({
+    expect(
+      configuredClause({ clause: { ...ACME_CLAUSE, settings: reserved }, path: POSIX_PATH }),
+    ).toEqual({
       outcome: "failed",
       error: {
         kind: "piece-invalid",
@@ -185,9 +172,7 @@ describe("configuredClause", () => {
 
 describe("parsedPluginOf", () => {
   it("gives the plugin a loaded module exports as its default", () => {
-    const parsedPlugin = parsedPluginOf({ loaded: { outcome: "ok", value: { default: PLUGIN } } });
-
-    expect(parsedPlugin).toEqual({
+    expect(parsedPluginOf({ loaded: { outcome: "ok", value: { default: PLUGIN } } })).toEqual({
       outcome: "ok",
       value: {
         rules: {
@@ -198,20 +183,18 @@ describe("parsedPluginOf", () => {
   });
 
   it("gives the loader's detail when the module did not load", () => {
-    const parsedPlugin = parsedPluginOf({
-      loaded: {
-        outcome: "failed",
-        error: { kind: "module-unloadable", path: "/p.ts", detail: "Cannot find module" },
-      },
-    });
-
-    expect(parsedPlugin).toEqual({ outcome: "failed", error: { detail: "Cannot find module" } });
+    expect(
+      parsedPluginOf({
+        loaded: {
+          outcome: "failed",
+          error: { kind: "module-unloadable", path: "/p.ts", detail: "Cannot find module" },
+        },
+      }),
+    ).toEqual({ outcome: "failed", error: { detail: "Cannot find module" } });
   });
 
   it("fails for a module that exports no plugin", () => {
-    const parsedPlugin = parsedPluginOf({ loaded: { outcome: "ok", value: {} } });
-
-    expect(parsedPlugin).toMatchObject({
+    expect(parsedPluginOf({ loaded: { outcome: "ok", value: {} } })).toMatchObject({
       outcome: "failed",
     });
   });
@@ -219,18 +202,15 @@ describe("parsedPluginOf", () => {
 
 describe("pluginOf", () => {
   it("joins the configured clause with its plugin when the plugin has the clause's rule", () => {
-    const plugin = pluginOf({ parsed: { outcome: "ok", value: PLUGIN }, configured: CONFIGURED });
-
-    expect(plugin).toEqual(LOADED);
+    expect(pluginOf({ parsed: { outcome: "ok", value: PLUGIN }, configured: CONFIGURED })).toEqual(
+      LOADED,
+    );
   });
 
   it("is piece-invalid when the plugin has no rule of the clause's name", () => {
-    const plugin = pluginOf({
-      parsed: { outcome: "ok", value: { rules: {} } },
-      configured: CONFIGURED,
-    });
-
-    expect(plugin).toEqual({
+    expect(
+      pluginOf({ parsed: { outcome: "ok", value: { rules: {} } }, configured: CONFIGURED }),
+    ).toEqual({
       outcome: "failed",
       error: {
         kind: "piece-invalid",
@@ -241,12 +221,12 @@ describe("pluginOf", () => {
   });
 
   it("is piece-invalid with the load's detail when the plugin did not parse", () => {
-    const plugin = pluginOf({
-      parsed: { outcome: "failed", error: { detail: "Cannot find module" } },
-      configured: CONFIGURED,
-    });
-
-    expect(plugin).toEqual({
+    expect(
+      pluginOf({
+        parsed: { outcome: "failed", error: { detail: "Cannot find module" } },
+        configured: CONFIGURED,
+      }),
+    ).toEqual({
       outcome: "failed",
       error: { kind: "piece-invalid", pieceRoot: PIECE_ROOT, detail: "Cannot find module" },
     });
@@ -280,15 +260,15 @@ describe("conformedCases", () => {
         plugin: PLUGIN,
       },
     });
-    const verdicts = conformedCases({
-      clause,
-      cases: [CLASS_CASE],
-      path: POSIX_PATH,
-      eslint: eslintLinting(lintSourceCases),
-      loadedPlugin,
-    });
-
-    await expect(verdicts).resolves.toEqual(CLASS_VERDICTS);
+    await expect(
+      conformedCases({
+        clause,
+        cases: [CLASS_CASE],
+        path: POSIX_PATH,
+        eslint: eslintLinting(lintSourceCases),
+        loadedPlugin,
+      }),
+    ).resolves.toEqual(CLASS_VERDICTS);
     expect(lintSourceCases.mock.calls).toEqual([
       [
         {
@@ -308,15 +288,15 @@ describe("conformedCases", () => {
       .fn<EslintPort["lintSourceCases"]>()
       .mockResolvedValue(CLASS_VERDICTS);
     const loadedPlugin = vi.fn<LoadConfiguredPlugin>().mockResolvedValue(LOADED);
-    const verdicts = conformedCases({
-      clause: CLASS_CLAUSE,
-      cases: [CLASS_CASE],
-      path: POSIX_PATH,
-      eslint: eslintLinting(lintSourceCases),
-      loadedPlugin,
-    });
-
-    await expect(verdicts).resolves.toEqual(CLASS_VERDICTS);
+    await expect(
+      conformedCases({
+        clause: CLASS_CLAUSE,
+        cases: [CLASS_CASE],
+        path: POSIX_PATH,
+        eslint: eslintLinting(lintSourceCases),
+        loadedPlugin,
+      }),
+    ).resolves.toEqual(CLASS_VERDICTS);
     expect({ loads: loadedPlugin.mock.calls, lints: lintSourceCases.mock.calls }).toEqual({
       loads: [[{ configured: CONFIGURED }]],
       lints: [
@@ -340,45 +320,42 @@ describe("conformedCases", () => {
       error: { kind: "piece-invalid", pieceRoot: PIECE_ROOT, detail: "Cannot find module" },
     };
     const lintSourceCases = vi.fn<EslintPort["lintSourceCases"]>();
-    const verdicts = conformedCases({
-      clause: CLASS_CLAUSE,
-      cases: [CLASS_CASE],
-      path: POSIX_PATH,
-      eslint: eslintLinting(lintSourceCases),
-      loadedPlugin: vi.fn<LoadConfiguredPlugin>().mockResolvedValue(failure),
-    });
-
-    await expect(verdicts).resolves.toEqual(failure);
+    await expect(
+      conformedCases({
+        clause: CLASS_CLAUSE,
+        cases: [CLASS_CASE],
+        path: POSIX_PATH,
+        eslint: eslintLinting(lintSourceCases),
+        loadedPlugin: vi.fn<LoadConfiguredPlugin>().mockResolvedValue(failure),
+      }),
+    ).resolves.toEqual(failure);
     expect(lintSourceCases).not.toHaveBeenCalled();
   });
 
   it("is piece-invalid, loading nothing, for settings outside the schema", async () => {
     const loadedPlugin = vi.fn<LoadConfiguredPlugin>();
-    const verdicts = conformedCases({
-      clause: { ...CLASS_CLAUSE, settings: {} },
-      cases: [CLASS_CASE],
-      path: POSIX_PATH,
-      eslint: eslintLinting(vi.fn<EslintPort["lintSourceCases"]>()),
-      loadedPlugin,
-    });
-
-    await expect(verdicts).resolves.toMatchObject({
-      outcome: "failed",
-      error: { kind: "piece-invalid" },
-    });
+    await expect(
+      conformedCases({
+        clause: { ...CLASS_CLAUSE, settings: {} },
+        cases: [CLASS_CASE],
+        path: POSIX_PATH,
+        eslint: eslintLinting(vi.fn<EslintPort["lintSourceCases"]>()),
+        loadedPlugin,
+      }),
+    ).resolves.toMatchObject({ outcome: "failed", error: { kind: "piece-invalid" } });
     expect(loadedPlugin).not.toHaveBeenCalled();
   });
 
   it("is piece-invalid when the piece root is not an absolute path", async () => {
-    const verdicts = conformedCases({
-      clause: { ...CLASS_CLAUSE, pieceRoot: "relative/CD-14" },
-      cases: [CLASS_CASE],
-      path: POSIX_PATH,
-      eslint: eslintLinting(vi.fn<EslintPort["lintSourceCases"]>()),
-      loadedPlugin: vi.fn<LoadConfiguredPlugin>().mockResolvedValue(LOADED),
-    });
-
-    await expect(verdicts).resolves.toMatchObject({
+    await expect(
+      conformedCases({
+        clause: { ...CLASS_CLAUSE, pieceRoot: "relative/CD-14" },
+        cases: [CLASS_CASE],
+        path: POSIX_PATH,
+        eslint: eslintLinting(vi.fn<EslintPort["lintSourceCases"]>()),
+        loadedPlugin: vi.fn<LoadConfiguredPlugin>().mockResolvedValue(LOADED),
+      }),
+    ).resolves.toMatchObject({
       outcome: "failed",
       error: { kind: "piece-invalid", pieceRoot: "relative/CD-14" },
     });
@@ -394,30 +371,38 @@ describe("conformedNamedCases", () => {
     const lintSourceCases = vi
       .fn<EslintPort["lintSourceCases"]>()
       .mockResolvedValue(CLASS_VERDICTS);
-    const verdicts = conformedNamedCases({
-      binding: {
-        address: "authored-class-or-this#class-keyword",
-        ruleSet: { name: ruleSetNameOf("acme") },
-        engine: "eslint",
-        checkOptions: { kind: "piece" },
-        anchor: CLASS_CLAUSE.anchor,
-        pieceRoot: PIECE_ROOT,
-        checkSettings: {},
-        edition: editionOf("2"),
-        settings: {
-          ...CONFIGURED.settings,
-          pluginNamespace: "acme",
-          options: [{ allowed: true }],
-          optionsByEdition: { "2": [{ allowed: false }] },
+    await expect(
+      conformedNamedCases({
+        binding: {
+          address: "authored-class-or-this#class-keyword",
+          ruleSet: { name: ruleSetNameOf("acme") },
+          engine: "eslint",
+          checkOptions: { kind: "piece" },
+          anchor: CLASS_CLAUSE.anchor,
+          pieceRoot: PIECE_ROOT,
+          checkSettings: {},
+          edition: editionOf("2"),
+          settings: {
+            ...CONFIGURED.settings,
+            pluginNamespace: "acme",
+            options: [{ allowed: true }],
+            optionsByEdition: { "2": [{ allowed: false }] },
+          },
         },
-      },
-      cases: [CLASS_CASE],
-      path: POSIX_PATH,
-      modules: { load },
-      eslint: { lintSourceCases, reusedRules: { read: vi.fn<ReusedRulePort["read"]>() } },
-    });
-
-    await expect(verdicts).resolves.toEqual(CLASS_VERDICTS);
+        cases: [CLASS_CASE],
+        path: POSIX_PATH,
+        modules: { load },
+        eslint: {
+          lintSourceCases,
+          reusedRuleSources: {
+            read: vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
+              outcome: "ok",
+              value: { read: vi.fn<ReusedRulePort["read"]>() },
+            }),
+          },
+        },
+      }),
+    ).resolves.toEqual(CLASS_VERDICTS);
     expect(load).toHaveBeenCalledExactlyOnceWith({ path: CLASS_MODULE_PATH });
     expect(lintSourceCases).toHaveBeenCalledExactlyOnceWith({
       cwd: PIECE_ROOT,
@@ -438,6 +423,9 @@ describe("conformedNamedCases", () => {
     const read = vi
       .fn<ReusedRulePort["read"]>()
       .mockReturnValue({ outcome: "ok", value: reusedRule });
+    const readSources = vi
+      .fn<ReusedRuleSourcesPort["read"]>()
+      .mockResolvedValue({ outcome: "ok", value: { read } });
     const load = vi.fn<ModuleLoaderPort["load"]>();
     const lintSourceCases = vi
       .fn<EslintPort["lintSourceCases"]>()
@@ -462,10 +450,11 @@ describe("conformedNamedCases", () => {
       cases: [CLASS_CASE],
       path: POSIX_PATH,
       modules: { load },
-      eslint: { lintSourceCases, reusedRules: { read } },
+      eslint: { lintSourceCases, reusedRuleSources: { read: readSources } },
     });
 
     expect(verdicts).toEqual(CLASS_VERDICTS);
+    expect(readSources.mock.calls).toEqual([[{ sources: ["typescript-eslint"] }]]);
     expect(load).not.toHaveBeenCalled();
     expect(lintSourceCases.mock.calls).toEqual([
       [
@@ -479,5 +468,61 @@ describe("conformedNamedCases", () => {
         },
       ],
     ]);
+  });
+
+  it("lints no case and fails when the package a piece reuses is unavailable", async () => {
+    const readSources = vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
+      outcome: "failed",
+      error: {
+        kind: "toolchain-unavailable",
+        peers: [
+          {
+            packageName: "@typescript-eslint/eslint-plugin",
+            peer: "optional",
+            supported: "^8.73.0",
+            found: "not installed",
+          },
+        ],
+      },
+    });
+    const lintSourceCases = vi.fn<EslintPort["lintSourceCases"]>();
+
+    const verdicts = await conformedNamedCases({
+      binding: {
+        address: "authored-class-or-this#static-members-only",
+        ruleSet: { name: ruleSetNameOf("acme") },
+        engine: "eslint",
+        checkOptions: { kind: "piece" },
+        anchor: CLASS_CLAUSE.anchor,
+        pieceRoot: PIECE_ROOT,
+        checkSettings: {},
+        edition: editionOf("2"),
+        settings: {
+          pluginNamespace: "acme",
+          reuses: "typescript-eslint",
+          rule: "no-extraneous-class",
+        },
+      },
+      cases: [CLASS_CASE],
+      path: POSIX_PATH,
+      modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
+      eslint: { lintSourceCases, reusedRuleSources: { read: readSources } },
+    });
+
+    expect(verdicts).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "toolchain-unavailable",
+        peers: [
+          {
+            packageName: "@typescript-eslint/eslint-plugin",
+            peer: "optional",
+            supported: "^8.73.0",
+            found: "not installed",
+          },
+        ],
+      },
+    });
+    expect(lintSourceCases).not.toHaveBeenCalled();
   });
 });

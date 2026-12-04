@@ -94,6 +94,7 @@ import {
   mapRulesToNamespaceSources,
   type NamespaceSources,
 } from "../pieces/namespace-sources.ts";
+import { mapPieceSettingsToReusedSources } from "../pieces/requested-sources.ts";
 import type { PieceRule, ReusedRulePort } from "../pieces/reused-rule-port.ts";
 import {
   checksProjectionText,
@@ -309,6 +310,7 @@ const builtPlugin = async (request: {
   readonly checkRuleIds: readonly string[];
   readonly ports: ChecksRunnerPorts;
   readonly platform: EslintPlatformPorts;
+  readonly reusedRules: ReusedRulePort;
 }): Promise<Result<LoadedEslintPlugin, RunnerFailure>> => {
   const plugin = await honePluginAt({
     checks: toolChecksOf({ run: request.run }),
@@ -317,7 +319,7 @@ const builtPlugin = async (request: {
     path: request.platform.path,
     modules: request.platform.modules,
     boundary: request.ports.eslint.boundary,
-    reusedRules: request.ports.eslint.reusedRules,
+    reusedRules: request.reusedRules,
   });
   return plugin.outcome === "failed"
     ? toolFailed({ detail: honePluginFailureText({ failure: plugin.error }) })
@@ -395,14 +397,11 @@ const loadPluginSource = async (request: {
   readonly rules: readonly string[];
   readonly platform: EslintPlatformPorts;
   readonly ports: ChecksRunnerPorts;
+  readonly reusedRules: ReusedRulePort;
 }): Promise<Result<readonly LoadedEslintPlugin[], RunnerFailure>> => {
   const { plugin } = request;
   if ("reuses" in plugin) {
-    return createReusedPlugin({
-      plugin,
-      rules: request.rules,
-      reusedRules: request.ports.eslint.reusedRules,
-    });
+    return createReusedPlugin({ plugin, rules: request.rules, reusedRules: request.reusedRules });
   }
   const path = modulePathOf({ ...request, plugin });
   const parsed = parsedPluginOf({ loaded: await request.platform.modules.load({ path }) });
@@ -417,6 +416,7 @@ const externalPluginsOf = async (request: {
   readonly projected: readonly ProjectedCheck[];
   readonly platform: EslintPlatformPorts;
   readonly ports: ChecksRunnerPorts;
+  readonly reusedRules: ReusedRulePort;
 }): Promise<Result<readonly (readonly [string, LoadedEslintPlugin])[], RunnerFailure>> => {
   const sources = pluginSourcesOf(request);
   if (sources.outcome === "failed") return sources;
@@ -1044,9 +1044,15 @@ const loadPlugins = async (
     readonly checkRuleIds: readonly string[];
   },
 ): Promise<Result<LintRequest["plugins"], RunnerFailure>> => {
-  const plugin = await builtPlugin(request);
+  const reusedRules = await request.ports.eslint.reusedRuleSources.read({
+    sources: mapPieceSettingsToReusedSources({
+      settings: request.run.bindings.map(({ settings }) => settings),
+    }),
+  });
+  if (reusedRules.outcome === "failed") return reusedRules;
+  const plugin = await builtPlugin({ ...request, reusedRules: reusedRules.value });
   if (plugin.outcome === "failed") return plugin;
-  const external = await externalPluginsOf(request);
+  const external = await externalPluginsOf({ ...request, reusedRules: reusedRules.value });
   return external.outcome === "failed"
     ? external
     : {

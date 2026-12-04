@@ -101,6 +101,7 @@ import {
   type NamespacedRule,
 } from "../pieces/namespace-sources.ts";
 import { mapPiecePluginFailureToText } from "../pieces/piece-plugin.ts";
+import { mapPieceSettingsToReusedSources } from "../pieces/requested-sources.ts";
 import type { PieceRule, ReusedRulePort } from "../pieces/reused-rule-port.ts";
 import { type CoreInstall, coreInstallOf } from "../projection/core-install.ts";
 import { projectionHolding } from "../projection/projection-holding.ts";
@@ -1084,21 +1085,31 @@ const ranClauses = (request: {
   if (origin.outcome === "failed") {
     return Promise.resolve(origin);
   }
-  return selectedClauses({
-    clauses: request.run.clauses,
-    path: request.ports.path,
-    origin: origin.value,
-    sources: { modules: request.ports.modules, reusedRules: request.ports.eslint.reusedRules },
-  }).then((selected) =>
-    selected.outcome === "failed"
-      ? selected
-      : selectedRun({
-          run: request.run,
-          selected: selected.value,
-          origin: origin.value,
-          ports: request.ports,
-        }),
-  );
+  return request.ports.eslint.reusedRuleSources
+    .read({
+      sources: mapPieceSettingsToReusedSources({
+        settings: request.run.clauses.map(({ settings }) => settings),
+      }),
+    })
+    .then((reusedRules) =>
+      reusedRules.outcome === "failed"
+        ? reusedRules
+        : selectedClauses({
+            clauses: request.run.clauses,
+            path: request.ports.path,
+            origin: origin.value,
+            sources: { modules: request.ports.modules, reusedRules: reusedRules.value },
+          }).then((selected) =>
+            selected.outcome === "failed"
+              ? selected
+              : selectedRun({
+                  run: request.run,
+                  selected: selected.value,
+                  origin: origin.value,
+                  ports: request.ports,
+                }),
+          ),
+    );
 };
 
 export const ESLINT_PROJECTED_KINDS: readonly NativeException["kind"][] = [
@@ -1117,11 +1128,17 @@ export const eslintRunnerOver = (ports: EslintRunnerPorts): EmbeddedRunner => ({
       path: ports.path,
       eslint: ports.eslint,
       loadedPlugin: ({ configured }) =>
-        loadedPlugin({
-          configured,
-          modules: ports.modules,
-          reusedRules: ports.eslint.reusedRules,
-        }),
+        ports.eslint.reusedRuleSources
+          .read({ sources: mapPieceSettingsToReusedSources({ settings: [configured.settings] }) })
+          .then((reusedRules) =>
+            reusedRules.outcome === "failed"
+              ? reusedRules
+              : loadedPlugin({
+                  configured,
+                  modules: ports.modules,
+                  reusedRules: reusedRules.value,
+                }),
+          ),
     }),
   project: (request) => projectedWrite({ request, ports }),
 });

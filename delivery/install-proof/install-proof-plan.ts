@@ -33,7 +33,12 @@ export type ProofAction =
   | { readonly kind: "lint"; readonly directory: string; readonly expectation: StepExpectation }
   | { readonly kind: "run"; readonly script: string; readonly expectation: StepExpectation };
 
-export type ProofToolchain = "typescript-floor" | "current" | "eslint-9" | "typescript-config";
+export type ProofToolchain =
+  | "typescript-floor"
+  | "current"
+  | "eslint-9"
+  | "typescript-config"
+  | "without-typescript-eslint-plugin";
 
 export type TypeStripping = "disabled" | "enabled";
 
@@ -291,7 +296,78 @@ const ESLINT_MISSING_ACTIONS: readonly ProofAction[] = [
       output: [
         {
           kind: "exact",
-          text: "load failure: engine-failed eslint toolchain-unavailable eslint found not installed, supported ^9.39.5 || ^10.15.0; @typescript-eslint/parser found not installed, supported ^8.73.0; @typescript-eslint/eslint-plugin found not installed, supported ^8.73.0: add a supported version of each to the devDependencies of the repository root",
+          text: "load failure: engine-failed eslint toolchain-unavailable eslint found not installed, supported ^9.39.5 || ^10.15.0; @typescript-eslint/parser found not installed, supported ^8.73.0: add a supported version of each to the devDependencies of the repository root",
+        },
+      ],
+    },
+  },
+];
+
+const CLASS_KEYWORD_SETUP: ConsumerSetup = {
+  replace: ["disciplines.json", "disciplines.eslint.mjs", "eslint.config.mjs"],
+  files: [
+    {
+      name: V2_CONFIG,
+      text: namedSettings({ checks: { "authored-class-or-this#class-keyword": "eslint" } }),
+    },
+    { name: "eslint.config.mjs", text: CONFIG_WITH_HONE },
+  ],
+};
+
+const CLASS_KEYWORD_WITHOUT_PLUGIN_ACTIONS: readonly ProofAction[] = [
+  {
+    kind: "project",
+    expectation: {
+      exitCode: 0,
+      output: [
+        { kind: "exact", text: "hone.eslint.mjs written" },
+        { kind: "exact", text: "hone.eslint.d.mts written" },
+      ],
+    },
+  },
+  { kind: "commit", message: "project" },
+  {
+    kind: "check",
+    expectation: {
+      exitCode: 1,
+      output: [
+        { kind: "exact", text: "findings (1)" },
+        {
+          kind: "exact",
+          text: "authored-class-or-this#class-keyword eslint src/kept.ts:1:7 export class Kept {} symptom: authored-class-or-this (node_modules/@hailstails/hone/rules/typescript/symptoms.md#authored-class-or-this) may indicate: no-hidden-effects, one-reason-per-module, declared-not-asserted",
+        },
+        { kind: "exact", text: "available (1)" },
+        { kind: "exact", text: "authored-class-or-this#static-members-only" },
+        { kind: "exact", text: "symptoms (1)" },
+        CLASS_SYMPTOM_LINE,
+        { kind: "exact", text: "findings for authored-class-or-this#class-keyword: 1" },
+        { kind: "exact", text: "verdict: fail" },
+      ],
+    },
+  },
+];
+
+const REUSING_WITHOUT_PLUGIN_ACTIONS: readonly ProofAction[] = [
+  {
+    kind: "project",
+    expectation: {
+      exitCode: 0,
+      output: [
+        { kind: "exact", text: "hone.eslint.mjs written" },
+        { kind: "exact", text: "hone.eslint.d.mts written" },
+      ],
+    },
+  },
+  { kind: "read", path: V2_PROJECTION, text: ESLINT_PROJECTION },
+  { kind: "commit", message: "project" },
+  {
+    kind: "check",
+    expectation: {
+      exitCode: 2,
+      output: [
+        {
+          kind: "exact",
+          text: "load failure: engine-failed eslint toolchain-unavailable @typescript-eslint/eslint-plugin found not installed, supported ^8.73.0: add a supported version to the devDependencies of the repository root",
         },
       ],
     },
@@ -700,6 +776,22 @@ export const PROOF_CASES: readonly ProofCase[] = [
     actions: ESLINT_MISSING_ACTIONS,
   },
   {
+    consumer: "eslint-without-typescript-eslint-plugin",
+    fixture: "eslint",
+    toolchain: "without-typescript-eslint-plugin",
+    typeStripping: "disabled",
+    setup: CLASS_KEYWORD_SETUP,
+    actions: CLASS_KEYWORD_WITHOUT_PLUGIN_ACTIONS,
+  },
+  {
+    consumer: "eslint-reusing-without-typescript-eslint-plugin",
+    fixture: "eslint",
+    toolchain: "without-typescript-eslint-plugin",
+    typeStripping: "disabled",
+    setup: ESLINT_SETUP,
+    actions: REUSING_WITHOUT_PLUGIN_ACTIONS,
+  },
+  {
     consumer: "team-floor",
     fixture: "team",
     toolchain: "typescript-floor",
@@ -874,6 +966,11 @@ const FLOOR_PINS: Readonly<Record<ProofToolchain, FloorPins>> = {
   current: CURRENT,
   "eslint-9": { ...CURRENT, ...TYPESCRIPT_FLOOR, eslint: "eslint-9" },
   "typescript-config": { ...CURRENT, jiti: "jiti" },
+  "without-typescript-eslint-plugin": {
+    typescript: "typescript",
+    eslint: "eslint",
+    "@typescript-eslint/parser": "@typescript-eslint/parser",
+  },
 };
 
 const manifestInvalid = (request: { readonly detail: string }): Result<never, ManifestFailure> => ({
