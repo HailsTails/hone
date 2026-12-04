@@ -17,9 +17,12 @@ describe("createReusedRuleSourcesPort", () => {
     const read = await port.read({ sources: [] });
 
     assert(read.outcome === "ok", "the sources are read");
+    const core = read.value.read({ reuses: "eslint", rule: "no-param-reassign" });
+    const typescript = read.value.read({ reuses: "typescript-eslint", rule: "max-params" });
+
     expect({
-      core: read.value.read({ reuses: "eslint", rule: "no-param-reassign" }),
-      typescript: read.value.read({ reuses: "typescript-eslint", rule: "max-params" }),
+      core,
+      typescript,
       located: locate.mock.calls,
       loaded: [eslintRules.mock.calls, typescriptEslintPlugin.mock.calls],
     }).toEqual({
