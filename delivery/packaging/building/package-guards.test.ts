@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import type { LockedPackage } from "../published-manifest/pnpm-lock.ts";
 import {
   bundledPackageCodeOf,
+  checkBundle,
+  checkLockedRanges,
   deadLinksOf,
   misplacedEntriesOf,
   undeclaredImportsOf,
@@ -277,5 +279,176 @@ describe("versionMentionsOf", () => {
       "ADOPTING.md names v0.1.0",
       "ADOPTING.md names v0.1.0",
     ]);
+  });
+});
+
+describe("checkBundle", () => {
+  it("passes a bundle whose entries hold their own code and import only what is declared", () => {
+    const checked = checkBundle({
+      entryPoints: ["src/hone.ts"],
+      declared: ["zod"],
+      bundle: {
+        outputs: [
+          {
+            path: "src/hone.js",
+            text: "await run();\n",
+            entryPoint: "src/hone.ts",
+            inputs: ["src/hone.ts"],
+            externalImports: ["zod", "node:fs"],
+          },
+        ],
+        packageRoots: [],
+      },
+    });
+
+    expect(checked).toEqual({
+      outcome: "ok",
+      value: {
+        outputs: [
+          {
+            path: "src/hone.js",
+            text: "await run();\n",
+            entryPoint: "src/hone.ts",
+            inputs: ["src/hone.ts"],
+            externalImports: ["zod", "node:fs"],
+          },
+        ],
+        packageRoots: [],
+      },
+    });
+  });
+
+  it("fails naming an output that imports a package nobody declared", () => {
+    const checked = checkBundle({
+      entryPoints: ["src/hone.ts"],
+      declared: [],
+      bundle: {
+        outputs: [
+          {
+            path: "src/hone.js",
+            text: "await run();\n",
+            entryPoint: "src/hone.ts",
+            inputs: ["src/hone.ts"],
+            externalImports: ["levn"],
+          },
+        ],
+        packageRoots: [],
+      },
+    });
+
+    expect(checked).toEqual({
+      outcome: "failed",
+      error:
+        "FAIL: bundle: an output imports what is neither a node: builtin, a declared peer nor a declared dependency: src/hone.js imports levn",
+    });
+  });
+
+  it("fails naming an installed package whose code the bundle carries", () => {
+    const checked = checkBundle({
+      entryPoints: ["src/hone.ts"],
+      declared: [],
+      bundle: {
+        outputs: [
+          {
+            path: "src/hone.js",
+            text: "await run();\n",
+            entryPoint: "src/hone.ts",
+            inputs: ["src/hone.ts"],
+            externalImports: [],
+          },
+        ],
+        packageRoots: ["node_modules/zod"],
+      },
+    });
+
+    expect(checked).toEqual({
+      outcome: "failed",
+      error:
+        "FAIL: bundle: an output carries an installed package's code, which the package imports by name instead: node_modules/zod is bundled into the package",
+    });
+  });
+
+  it("fails naming an entry whose code was moved into a shared chunk", () => {
+    const checked = checkBundle({
+      entryPoints: ["src/hone.ts"],
+      declared: [],
+      bundle: {
+        outputs: [
+          {
+            path: "src/hone.js",
+            text: "export {};\n",
+            entryPoint: "src/hone.ts",
+            inputs: [],
+            externalImports: [],
+          },
+        ],
+        packageRoots: [],
+      },
+    });
+
+    expect(checked).toEqual({
+      outcome: "failed",
+      error:
+        "FAIL: bundle: an entry would not find the install root from its own module: src/hone.ts is not emitted with its own code at src/hone.js",
+    });
+  });
+});
+
+describe("checkLockedRanges", () => {
+  it("passes ranges that start at the versions the lock holds", () => {
+    const checked = checkLockedRanges({
+      lock: {
+        path: "/package/pnpm-lock.yaml",
+        text: "lockfileVersion: '9.0'\nimporters:\n  .:\n    dependencies:\n      zod:\n        specifier: ^4.4.3\n        version: 4.4.3\nsnapshots:\n  zod@4.4.3: {}\n",
+      },
+      ranges: { zod: "^4.4.3" },
+    });
+
+    expect(checked).toEqual({ outcome: "ok", value: { zod: "^4.4.3" } });
+  });
+
+  it("fails naming the lock it cannot read", () => {
+    const checked = checkLockedRanges({
+      lock: { path: "/package/pnpm-lock.yaml", text: "not: [a lock" },
+      ranges: { zod: "^4.4.3" },
+    });
+
+    expect(checked).toEqual({
+      outcome: "failed",
+      error:
+        "FAIL: read /package/pnpm-lock.yaml: the lock's lockfileVersion is missing, which is not the supported 9.0",
+    });
+  });
+
+  it("fails naming a range that does not start at the locked version", () => {
+    const checked = checkLockedRanges({
+      lock: {
+        path: "/package/pnpm-lock.yaml",
+        text: "lockfileVersion: '9.0'\nimporters:\n  .:\n    dependencies:\n      zod:\n        specifier: ^4.4.3\n        version: 4.4.3\nsnapshots:\n  zod@4.4.3: {}\n",
+      },
+      ranges: { zod: "^4.4.2" },
+    });
+
+    expect(checked).toEqual({
+      outcome: "failed",
+      error:
+        "FAIL: the published dependency ranges do not start at the versions pnpm-lock.yaml locks: zod is published as ^4.4.2, whose floor is not the locked 4.4.3",
+    });
+  });
+
+  it("fails naming a dependency the lock does not hold", () => {
+    const checked = checkLockedRanges({
+      lock: {
+        path: "/package/pnpm-lock.yaml",
+        text: "lockfileVersion: '9.0'\nimporters:\n  .:\n    dependencies:\n      zod:\n        specifier: ^4.4.3\n        version: 4.4.3\nsnapshots:\n  zod@4.4.3: {}\n",
+      },
+      ranges: { zod: "^4.4.3", other: "^1.0.0" },
+    });
+
+    expect(checked).toEqual({
+      outcome: "failed",
+      error:
+        "FAIL: read /package/pnpm-lock.yaml: core depends on other, which the lock does not hold",
+    });
   });
 });

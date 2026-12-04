@@ -1,8 +1,12 @@
+import type { Result } from "../../../src/domain/result.ts";
 import { caretRangeOf } from "../published-manifest/caret-range.ts";
-import type { LockedPackage } from "../published-manifest/pnpm-lock.ts";
+import { type LockedPackage, lockedDependenciesOf } from "../published-manifest/pnpm-lock.ts";
 import type { DependencyRanges } from "../published-manifest/published-manifest.ts";
-import type { BundledOutput } from "./esbuild-bundler-port.ts";
+import type { Bundle, BundledOutput } from "./esbuild-bundler-port.ts";
+import { createPackageFailure, mapProblemsToResult } from "./package-failure.ts";
+import type { PackageFile } from "./package-file.ts";
 import { builtModulePath } from "./package-plan.ts";
+import { INSTALL_LOCK_PATH } from "./read-package-source.ts";
 
 export type ShippedText = { readonly path: string; readonly text: string };
 
@@ -176,4 +180,53 @@ export const versionMentionsOf = (request: {
         [...file.text.matchAll(pattern)].map((match) => `${file.path} names ${match[0]}`),
       ),
     );
+};
+
+export const checkBundle = (request: {
+  readonly entryPoints: readonly string[];
+  readonly declared: readonly string[];
+  readonly bundle: Bundle;
+}): Result<Bundle, string> => {
+  const undeclared = mapProblemsToResult({
+    label:
+      "bundle: an output imports what is neither a node: builtin, a declared peer nor a declared dependency",
+    problems: undeclaredImportsOf({ outputs: request.bundle.outputs, declared: request.declared }),
+  });
+  if (undeclared.outcome === "failed") {
+    return undeclared;
+  }
+  const carried = mapProblemsToResult({
+    label:
+      "bundle: an output carries an installed package's code, which the package imports by name instead",
+    problems: bundledPackageCodeOf({ packageRoots: request.bundle.packageRoots }),
+  });
+  if (carried.outcome === "failed") {
+    return carried;
+  }
+  const misplaced = mapProblemsToResult({
+    label: "bundle: an entry would not find the install root from its own module",
+    problems: misplacedEntriesOf({
+      entryPoints: request.entryPoints,
+      outputs: request.bundle.outputs,
+    }),
+  });
+  return misplaced.outcome === "failed" ? misplaced : { outcome: "ok", value: request.bundle };
+};
+
+export const checkLockedRanges = (request: {
+  readonly lock: PackageFile;
+  readonly ranges: DependencyRanges;
+}): Result<DependencyRanges, string> => {
+  const locked = lockedDependenciesOf({
+    lockText: request.lock.text,
+    dependencies: Object.keys(request.ranges),
+  });
+  if (locked.outcome === "failed") {
+    return createPackageFailure({ label: `read ${request.lock.path}`, detail: locked.error });
+  }
+  const checked = mapProblemsToResult({
+    label: `the published dependency ranges do not start at the versions ${INSTALL_LOCK_PATH} locks`,
+    problems: unlockedRangesOf({ ranges: request.ranges, locked: locked.value }),
+  });
+  return checked.outcome === "failed" ? checked : { outcome: "ok", value: request.ranges };
 };
