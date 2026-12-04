@@ -38,18 +38,8 @@
     },
     {
       "answers": "type-declared-in-a-test#test-type-declaration",
-      "file": "src/composition/commands.split-records.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "type-declared-in-a-test#test-type-declaration",
       "file": "src/composition/composed-command.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "type-declared-in-a-test#test-type-declaration",
-      "file": "src/composition/version-chosen-command.test.ts",
-      "findings": 2
     },
     {
       "answers": "type-declared-in-a-test#test-type-declaration",

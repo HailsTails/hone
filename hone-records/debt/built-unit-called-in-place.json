@@ -3,21 +3,6 @@
   "records": [
     {
       "answers": "built-unit-called-in-place#call-of-a-call",
-      "file": "src/composition/commands.split-records.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "built-unit-called-in-place#call-of-a-call",
-      "file": "src/composition/commands.version-two-needed.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "built-unit-called-in-place#call-of-a-call",
-      "file": "src/composition/version-chosen-command.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "built-unit-called-in-place#call-of-a-call",
       "file": "src/infrastructure/engines/eslint/runner/lint-findings/source-lines.test.ts",
       "findings": 1
     },

@@ -18,16 +18,6 @@
     },
     {
       "answers": "double-with-a-body#logic-in-a-passed-function",
-      "file": "src/composition/commands.split-records.test.ts",
-      "findings": 9
-    },
-    {
-      "answers": "double-with-a-body#logic-in-a-passed-function",
-      "file": "src/composition/commands.version-two-needed.test.ts",
-      "findings": 5
-    },
-    {
-      "answers": "double-with-a-body#logic-in-a-passed-function",
       "file": "src/composition/composed-command.test.ts",
       "findings": 3
     },
