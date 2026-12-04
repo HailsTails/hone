@@ -338,11 +338,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/composition/run-tool-command.test.ts",
-      "findings": 11
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/composition/runner-engines.test.ts",
       "findings": 2
     },
@@ -350,11 +345,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/composition/single-mechanism.integration.test.ts",
       "findings": 5
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/composition/upgrade-command.test.ts",
-      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -735,11 +725,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/command-line/run-path/command-run-path.test.ts",
       "findings": 4
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/command-line/run-path/run-load-failure-outcome.test.ts",
-      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",
