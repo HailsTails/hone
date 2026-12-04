@@ -4,7 +4,7 @@ import type { FileTextPort } from "../../src/application/ports/file-system/file-
 import type { ProcessPort } from "../../src/application/ports/host/process-port.ts";
 import type { Result } from "../../src/domain/result.ts";
 import { createPathPort } from "../../src/infrastructure/node/path-port.ts";
-import type { TarballPackerPort } from "../packaging/packing/package-commands.ts";
+import type { TarballPackerPort } from "../packaging/packing/tarball-packer-port.ts";
 import type { ProofCase, StepRun } from "./install-proof-plan.ts";
 import type {
   CommandRunPort,

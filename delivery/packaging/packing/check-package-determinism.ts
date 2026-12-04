@@ -6,16 +6,35 @@ import {
   createDefaultScratchFilesPort,
 } from "../../install-proof/install-proof-ports.ts";
 import { createEsbuildBundlerPort } from "../building/esbuild-bundler-port.ts";
+import { buildPackage } from "../building/package-build.ts";
 import { createDefaultTypeScriptDeclarationPort } from "../type-declarations/typescript-declaration-port.ts";
 import { runPackageDeterminism } from "./package-commands.ts";
+import { createPackagePacker } from "./package-packer.ts";
+import { createPackedBuildsComparison } from "./packed-builds-comparison.ts";
+
+const path = createDefaultPathPort({});
+const fileText = createDefaultFileTextPort({});
+const scratch = createDefaultScratchFilesPort({});
+const bundler = createEsbuildBundlerPort({ path });
+const declarations = createDefaultTypeScriptDeclarationPort({});
 
 await runPackageDeterminism({
   process: createDefaultProcessPort({}),
-  path: createDefaultPathPort({}),
-  fileText: createDefaultFileTextPort({}),
-  scratch: createDefaultScratchFilesPort({}),
-  bundler: createEsbuildBundlerPort({ path: createDefaultPathPort({}) }),
-  declarations: createDefaultTypeScriptDeclarationPort({}),
-  commands: createDefaultCommandRunPort({}),
+  path,
+  scratch,
+  packer: createPackagePacker({
+    path,
+    scratch,
+    commands: createDefaultCommandRunPort({}),
+    build: {
+      run: ({ packageRoot, outputRoot }) =>
+        buildPackage({
+          ports: { path, fileText, scratch, bundler, declarations },
+          packageRoot,
+          outputRoot,
+        }),
+    },
+  }),
+  compare: createPackedBuildsComparison({ path, fileText, scratch }),
   moduleUrl: import.meta.url,
 });
