@@ -2,6 +2,7 @@ import { findingSiteOf } from "../../domain/finding/check-site.ts";
 import type { CheckFinding } from "../../domain/finding/governance.ts";
 import { gatheredOutcomes } from "../../domain/gathered-outcomes.ts";
 import {
+  type CheckEngines,
   mapAddressToSymptom,
   type RuleContent,
   type SymptomUnheld,
@@ -49,7 +50,7 @@ import type { NamedSettingsReading } from "./settings/read-settings.ts";
 
 type ReportInputs = {
   readonly catalogue: SymptomCatalogue;
-  readonly content: Pick<RuleContent, "symptoms">;
+  readonly content: Pick<RuleContent, "symptoms"> & CheckEngines;
   readonly excluded: readonly RepoPath[];
   readonly notes: readonly SettingsNote[];
   readonly records: RecordsReading;
@@ -65,12 +66,11 @@ const partyOf = (request: { readonly finding: CheckFinding }): PartyReport =>
     : { reported: "specifier", specifier: request.finding.importSpecifier };
 
 const symptomsOf = (request: {
-  readonly catalogue: SymptomCatalogue;
-  readonly content: Pick<RuleContent, "symptoms">;
+  readonly content: Pick<RuleContent, "symptoms"> & CheckEngines;
   readonly findings: readonly CheckFinding[];
 }): Result<readonly Symptom[], SymptomUnheld> => {
   const named = request.findings.flatMap((finding): readonly SymptomAddress[] => {
-    const site = findingSiteOf({ catalogue: request.catalogue, finding });
+    const site = findingSiteOf({ engines: request.content, finding });
     return site.sited === "check" ? [site.address.symptom] : [];
   });
   return gatheredOutcomes({
@@ -147,8 +147,8 @@ const reportAfterAnswering = (
     readonly unmeasured: RunReport["unmeasured"];
   },
 ): Result<RunReport, SymptomUnheld> => {
-  const { answering, catalogue, content, records, runs } = request;
-  const symptoms = symptomsOf({ catalogue, content, findings: answering.findings });
+  const { answering, content, records, runs } = request;
+  const symptoms = symptomsOf({ content, findings: answering.findings });
   if (symptoms.outcome === "failed") {
     return symptoms;
   }

@@ -99,11 +99,12 @@ export const versionTwoRecordDebtOf = async (
   if (run.outcome === "failed") {
     return run;
   }
-  const { catalogue, report, runs, touched, moved } = run.value;
+  const { catalogue, content, report, runs, touched, moved } = run.value;
   const recorded = recordFailureOf({
     recorded: recordDebtOf({
       ports: {
         catalogue,
+        engines: content,
         source: request.recordsSourceFor({ catalogue }),
         store: request.recordsStoreOf({ repoRoot: request.repoRoot }),
         recordsReader: request.recordsReader,

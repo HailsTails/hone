@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { CheckFinding } from "../../finding/governance.ts";
+import { createCheckEngines } from "../../language-layer/rule-content.ts";
 import type {
   Case,
   Check,
@@ -335,7 +336,7 @@ describe("the findings no debt can be written for", () => {
   it("names an unregistered finding by its check address", () => {
     expect(
       debtSitesOf({
-        catalogue: REPORT_CATALOGUE,
+        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
         findings: [UNCATALOGUED_FINDING, CLOCK_FINDING],
         runs: [WALKER_RUN, ESLINT_RUN],
       }).unrecordable,
@@ -347,7 +348,7 @@ describe("the findings no debt can be written for", () => {
   it("names an unregistered check of a known symptom", () => {
     expect(
       debtSitesOf({
-        catalogue: REPORT_CATALOGUE,
+        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
         findings: [{ ...CAST_FINDING, check: "claimed-type#no-such-check" }],
         runs: [WALKER_RUN, ESLINT_RUN],
       }).unrecordable,
@@ -359,7 +360,7 @@ describe("the findings no debt can be written for", () => {
   it("names a finding whose named check is not run by the engine that raised it", () => {
     expect(
       debtSitesOf({
-        catalogue: REPORT_CATALOGUE,
+        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
         findings: [
           { ...CLOCK_FINDING, mechanism: ESLINT, check: "date-used-directly#clock-sources" },
         ],
@@ -377,7 +378,7 @@ describe("the findings no debt can be written for", () => {
   it("names each unrecordable check and file once", () => {
     expect(
       debtSitesOf({
-        catalogue: REPORT_CATALOGUE,
+        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
         findings: [
           UNCATALOGUED_FINDING,
           { ...UNCATALOGUED_FINDING, anchor: { line: 9, column: 1 } },
@@ -393,7 +394,11 @@ describe("the findings no debt can be written for", () => {
 describe("the debt a run's unanswered findings call for", () => {
   it("cannot record a finding when only another engine has a run result", () => {
     expect(
-      debtSitesOf({ catalogue: REPORT_CATALOGUE, findings: [CLOCK_FINDING], runs: [ESLINT_RUN] }),
+      debtSitesOf({
+        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+        findings: [CLOCK_FINDING],
+        runs: [ESLINT_RUN],
+      }),
     ).toEqual({
       recordable: [],
       unrecordable: [
@@ -408,8 +413,11 @@ describe("the debt a run's unanswered findings call for", () => {
 
   it("names a finding by its symptom and the check that found it", () => {
     expect(
-      debtSitesOf({ catalogue: REPORT_CATALOGUE, findings: [CLOCK_FINDING], runs: [WALKER_RUN] })
-        .recordable,
+      debtSitesOf({
+        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+        findings: [CLOCK_FINDING],
+        runs: [WALKER_RUN],
+      }).recordable,
     ).toEqual([
       {
         ruleSet: TOOL_RULE_SET,
@@ -425,11 +433,9 @@ describe("the debt a run's unanswered findings call for", () => {
     const teamSymptom: Symptom = { ...DATE_USED_DIRECTLY, ruleSet: acme };
     expect(
       debtSitesOf({
-        catalogue: {
-          ...REPORT_CATALOGUE,
-          symptoms: [teamSymptom],
-          checks: [{ ...CLOCK_CHECK, symptom: teamSymptom }],
-        },
+        engines: createCheckEngines({
+          catalogues: [{ checks: [{ ...CLOCK_CHECK, symptom: teamSymptom }] }],
+        }),
         findings: [{ ...CLOCK_FINDING, ruleSet: acme }],
         runs: [WALKER_RUN],
       }).recordable,
@@ -446,7 +452,7 @@ describe("the debt a run's unanswered findings call for", () => {
   it("marks a finding outside the projection only when its engine names the folder", () => {
     const unprojected = { folder: repoPathOf("src/adapters"), selectionFolder: repoPathOf("src") };
     const sites = debtSitesOf({
-      catalogue: REPORT_CATALOGUE,
+      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
       findings: [CAST_FINDING, CLOCK_FINDING],
       runs: [
         WALKER_RUN,
@@ -489,7 +495,7 @@ describe("the debt a run's unanswered findings call for", () => {
   it("names the reported check even when another check could explain the symptom", () => {
     expect(
       debtSitesOf({
-        catalogue: REPORT_CATALOGUE,
+        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
         findings: [{ ...CLOCK_FINDING, check: "date-used-directly#clock-sources" }],
         runs: [WALKER_RUN, ESLINT_RUN],
       }).recordable,
@@ -506,7 +512,7 @@ describe("the debt a run's unanswered findings call for", () => {
   it("writes no debt when the finding’s check is absent from the catalogue", () => {
     expect(
       debtSitesOf({
-        catalogue: { ...REPORT_CATALOGUE, checks: [] },
+        engines: createCheckEngines({ catalogues: [{ checks: [] }] }),
         findings: [CLOCK_FINDING],
         runs: [WALKER_RUN, ESLINT_RUN],
       }).recordable,
@@ -516,7 +522,7 @@ describe("the debt a run's unanswered findings call for", () => {
   it("lists each symptom, check and file once, ordered by file then address", () => {
     expect(
       debtSitesOf({
-        catalogue: REPORT_CATALOGUE,
+        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
         runs: [WALKER_RUN, ESLINT_RUN],
         findings: [
           CLOCK_FINDING,
@@ -543,7 +549,7 @@ describe("the debt a run's unanswered findings call for", () => {
   it("skips findings whose checks are unregistered", () => {
     expect(
       debtSitesOf({
-        catalogue: REPORT_CATALOGUE,
+        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
         runs: [WALKER_RUN, ESLINT_RUN],
         findings: [
           UNCATALOGUED_FINDING,

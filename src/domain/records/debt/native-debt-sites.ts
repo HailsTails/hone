@@ -1,5 +1,5 @@
 import type { AttributedCheckException, NamedGovernedRun } from "../../finding/governance.ts";
-import type { SymptomCatalogue } from "../../language-layer/symptom-catalogue.ts";
+import type { CheckEngines } from "../../language-layer/rule-content.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import { nativeSitesOf } from "../answering/answering.ts";
 import { type DebtSite, debtSiteOf, inSiteOrder } from "./debt-sites.ts";
@@ -33,15 +33,15 @@ const unrecordableOf = (request: ExceptionRequest): UnrecordableSite => ({
 const sitesOf = (
   request: ExceptionRequest & {
     readonly runs: readonly NamedGovernedRun[];
-    readonly catalogue: SymptomCatalogue;
+    readonly engines: CheckEngines;
   },
 ): NativeDebtSites => {
-  const { exception, catalogue } = request;
+  const { exception, engines } = request;
   const run = request.runs.find((candidate) => candidate.mechanism === exception.mechanism);
   if (exception.kind === "config-override" || run === undefined) {
     return { recordable: [], unrecordable: [unrecordableOf({ exception })] };
   }
-  const sites = nativeSitesOf({ exception, run, catalogue });
+  const sites = nativeSitesOf({ exception, run, engines });
   return sites.length === 0
     ? { recordable: [], unrecordable: [unrecordableOf({ exception })] }
     : {
@@ -51,7 +51,7 @@ const sitesOf = (
 };
 
 export const nativeDebtSitesOf = (request: {
-  readonly catalogue: SymptomCatalogue;
+  readonly engines: CheckEngines;
   readonly unrecorded: readonly AttributedCheckException[];
   readonly runs: readonly NamedGovernedRun[];
 }): NativeDebtSites => {

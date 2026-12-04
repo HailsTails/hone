@@ -5,7 +5,11 @@ import type {
   NamedGovernedRun,
 } from "../../finding/governance.ts";
 import { gatheredOutcomes, listedOutcome } from "../../gathered-outcomes.ts";
-import type { RuleContent, SymptomUnheld } from "../../language-layer/rule-content.ts";
+import type {
+  CheckEngines,
+  RuleContent,
+  SymptomUnheld,
+} from "../../language-layer/rule-content.ts";
 import type { SymptomCatalogue } from "../../language-layer/symptom-catalogue.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { TouchedSet } from "../../repository/touched-set.ts";
@@ -71,7 +75,7 @@ type DebtStanding = "answers-in-debts-place" | "answers-beside-debt";
 
 type Catalogued = {
   readonly catalogue: SymptomCatalogue;
-  readonly content: Pick<RuleContent<"recipes">, "symptoms">;
+  readonly content: Pick<RuleContent<"recipes">, "symptoms"> & CheckEngines;
 };
 
 export type AnsweringRequest = Catalogued & {
@@ -211,16 +215,16 @@ const forfeitedRecords = (request: {
 
 export const findingSitesOf = (request: {
   readonly raised: RaisedFinding;
-  readonly catalogue: SymptomCatalogue;
+  readonly engines: CheckEngines;
 }): readonly Site[] => {
   const { finding, party } = request.raised;
-  const resolved = resolveObservedCheck({ catalogue: request.catalogue, observation: finding });
-  return resolved.resolved === "none"
+  const resolved = resolveObservedCheck({ engines: request.engines, observation: finding });
+  return resolved.outcome === "failed"
     ? []
     : [
         {
-          symptom: resolved.check.symptom,
-          check: { found: "check", check: resolved.check },
+          symptom: resolved.value.symptom,
+          check: { found: "check", check: resolved.value },
           file: finding.file,
           party,
         },
@@ -245,17 +249,17 @@ const fileOfNative = (request: {
 export const nativeSitesOf = (request: {
   readonly exception: BoundCheckException;
   readonly run: NamedGovernedRun;
-  readonly catalogue: SymptomCatalogue;
+  readonly engines: CheckEngines;
 }): readonly Site[] => {
   if (!request.run.coverableKinds.includes(request.exception.kind)) {
     return [];
   }
   const resolved = resolveObservedCheck({
-    catalogue: request.catalogue,
+    engines: request.engines,
     observation: { ...request.exception, mechanism: request.run.mechanism },
   });
-  if (resolved.resolved === "none") return [];
-  const { check } = resolved;
+  if (resolved.outcome === "failed") return [];
+  const check = resolved.value;
   return fileOfNative(request).map((file) => ({
     symptom: check.symptom,
     check: { found: "check", check },
@@ -288,7 +292,7 @@ const nativeHoldings = (
       run.nativeExceptions.map((exception): Result<readonly NativeHolding[], SymptomUnheld> => {
         const holders = holdersAt({
           byPlace: request.byPlace,
-          sites: nativeSitesOf({ exception, run, catalogue: request.catalogue }),
+          sites: nativeSitesOf({ exception, run, engines: request.content }),
           catalogue: request.catalogue,
           content: request.content,
         });
@@ -405,7 +409,7 @@ const findingHoldings = (
     outcomes: request.findings.map((raised): Result<readonly FindingHolding[], SymptomUnheld> => {
       const holders = holdersAt({
         byPlace: request.byPlace,
-        sites: findingSitesOf({ raised, catalogue: request.catalogue }),
+        sites: findingSitesOf({ raised, engines: request.content }),
         catalogue: request.catalogue,
         content: request.content,
       });
