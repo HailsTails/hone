@@ -1,8 +1,15 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
+import type { Result } from "../../../../../domain/result.ts";
+import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import type { PackageLocationPort } from "../../../../node/modules/package-location-port.ts";
+import type { ReusedRuleSource } from "../../../protocol/plugin-settings/eslint-piece-settings-types.ts";
 import { RULE_WITHOUT_SOURCE } from "../pieces/rule-without-source.ts";
-import { createReusedRuleSourcesPort, type ReusedRuleModules } from "./reused-rule-sources.ts";
+import {
+  createDeferredReusedRuleSourcesPort,
+  createReusedRuleSourcesPort,
+  type ReusedRuleModules,
+} from "./reused-rule-sources.ts";
 
 describe("createReusedRuleSourcesPort", () => {
   it("reads neither package when no source is asked for, so every reused rule reports nothing", async () => {
@@ -161,5 +168,138 @@ describe("createReusedRuleSourcesPort", () => {
         ],
       },
     });
+  });
+});
+
+describe("createReusedRuleSourcesPort's readPeers", () => {
+  it("fails naming the plugin as not installed when typescript-eslint is asked for and cannot be located", async () => {
+    const port = createReusedRuleSourcesPort({
+      location: {
+        installRoot: "/repo/tools/hone",
+        installForm: "package",
+        locate: vi.fn<PackageLocationPort["locate"]>().mockThrow({
+          code: "ERR_MODULE_NOT_FOUND",
+          message:
+            "Cannot find package '@typescript-eslint/eslint-plugin' imported from /repo/x.ts",
+        }),
+      },
+      modules: {
+        eslintRules: vi.fn<ReusedRuleModules["eslintRules"]>(),
+        typescriptEslintPlugin: vi.fn<ReusedRuleModules["typescriptEslintPlugin"]>(),
+      },
+    });
+
+    const peers = await port.readPeers({ sources: ["typescript-eslint"] });
+
+    expect(peers).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "toolchain-unavailable",
+        peers: [
+          {
+            packageName: "@typescript-eslint/eslint-plugin",
+            peer: "optional",
+            supported: "^8.73.0",
+            found: "not installed",
+          },
+        ],
+      },
+    });
+  });
+
+  it.each<{ readonly asked: string; readonly sources: readonly ReusedRuleSource[] }>([
+    { asked: "only eslint", sources: ["eslint"] },
+    { asked: "no source", sources: [] },
+  ])("passes without locating the plugin when $asked is asked for", async ({ sources }) => {
+    const locate = vi.fn<PackageLocationPort["locate"]>();
+    const port = createReusedRuleSourcesPort({
+      location: { installRoot: "/repo/tools/hone", installForm: "package", locate },
+      modules: {
+        eslintRules: vi.fn<ReusedRuleModules["eslintRules"]>(),
+        typescriptEslintPlugin: vi.fn<ReusedRuleModules["typescriptEslintPlugin"]>(),
+      },
+    });
+
+    const peers = await port.readPeers({ sources });
+
+    expect({ peers, located: locate.mock.calls }).toEqual({
+      peers: { outcome: "ok", value: null },
+      located: [],
+    });
+  });
+
+  it("passes when the plugin is located, without importing it, even though importing it would throw", async () => {
+    const typescriptEslintPlugin = vi
+      .fn<ReusedRuleModules["typescriptEslintPlugin"]>()
+      .mockRejectedValue(new Error("the plugin throws on import"));
+    const port = createReusedRuleSourcesPort({
+      location: {
+        installRoot: "/repo/tools/hone",
+        installForm: "package",
+        locate: () => ({
+          outcome: "ok",
+          value: "/repo/node_modules/@typescript-eslint/eslint-plugin/dist/index.js",
+        }),
+      },
+      modules: { eslintRules: vi.fn<ReusedRuleModules["eslintRules"]>(), typescriptEslintPlugin },
+    });
+
+    const peers = await port.readPeers({ sources: ["typescript-eslint"] });
+
+    expect({ peers, imported: typescriptEslintPlugin.mock.calls }).toEqual({
+      peers: { outcome: "ok", value: null },
+      imported: [],
+    });
+  });
+});
+
+describe("createDeferredReusedRuleSourcesPort", () => {
+  it("reads through the port its peers make once they load", async () => {
+    const locate = vi.fn<PackageLocationPort["locate"]>().mockThrow({
+      code: "ERR_MODULE_NOT_FOUND",
+      message: "Cannot find package '@typescript-eslint/eslint-plugin' imported from /repo/x.ts",
+    });
+    const port = createDeferredReusedRuleSourcesPort({
+      peers: Promise.resolve({
+        outcome: "ok",
+        value: {
+          location: { installRoot: "/repo/tools/hone", installForm: "package", locate },
+          modules: {
+            eslintRules: vi.fn<ReusedRuleModules["eslintRules"]>(),
+            typescriptEslintPlugin: vi.fn<ReusedRuleModules["typescriptEslintPlugin"]>(),
+          },
+        },
+      }),
+    });
+
+    const peers = await port.readPeers({ sources: ["typescript-eslint"] });
+
+    expect(peers).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "toolchain-unavailable",
+        peers: [
+          {
+            packageName: "@typescript-eslint/eslint-plugin",
+            peer: "optional",
+            supported: "^8.73.0",
+            found: "not installed",
+          },
+        ],
+      },
+    });
+  });
+
+  it("gives the peers' load failure from both reads when they cannot load", async () => {
+    const unresolved: Result<never, RunnerFailure> = {
+      outcome: "failed",
+      error: { kind: "tool-failed", detail: "Hone could not resolve its install root" },
+    };
+    const port = createDeferredReusedRuleSourcesPort({ peers: Promise.resolve(unresolved) });
+
+    const peers = await port.readPeers({ sources: ["typescript-eslint"] });
+    const read = await port.read({ sources: ["typescript-eslint"] });
+
+    expect({ peers, read }).toEqual({ peers: unresolved, read: unresolved });
   });
 });

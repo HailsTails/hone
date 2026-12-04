@@ -20,6 +20,7 @@ import {
   defaultEslintToolchainPeers,
   loadEslintToolchain,
 } from "../infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.ts";
+import { createReusedRuleSourcesPort } from "../infrastructure/engines/eslint/runner/toolchain/reused-rule-sources.ts";
 import { toolchainBoundNamedChecksRunner } from "../infrastructure/engines/protocol/toolchain/toolchain-bound-runner.ts";
 import { createWalkerRunner } from "../infrastructure/engines/walker/runner/create-walker-runner.ts";
 import {
@@ -138,16 +139,16 @@ const eslintNotInstalled: PackageLocationPort = {
   }),
 };
 
+const ESLINT_PEERS_NOT_INSTALLED = {
+  modules: defaultEslintToolchainPeers({ installRoot: INSTALL_ROOT, installForm: "source" })
+    .modules,
+  location: eslintNotInstalled,
+};
+
 const createEslintRunnerWithoutPeers = () =>
   toolchainBoundNamedChecksRunner({
     fileScope: "tracked",
-    toolchain: loadEslintToolchain({
-      peers: {
-        modules: defaultEslintToolchainPeers({ installRoot: INSTALL_ROOT, installForm: "source" })
-          .modules,
-        location: eslintNotInstalled,
-      },
-    }),
+    toolchain: loadEslintToolchain({ peers: ESLINT_PEERS_NOT_INSTALLED }),
     projectedKinds: ESLINT_PROJECTED_KINDS,
     runnerOf: (toolchain) =>
       createChecksRunner({
@@ -155,7 +156,10 @@ const createEslintRunnerWithoutPeers = () =>
         fileRemoval: createDefaultFileRemovalPort({}),
         modules: createDefaultModuleLoaderPort({}),
         path,
-        eslint: createEslintPort({ toolchain }),
+        eslint: createEslintPort({
+          toolchain,
+          reusedRuleSources: createReusedRuleSourcesPort(ESLINT_PEERS_NOT_INSTALLED),
+        }),
         moduleExtension: ".ts",
       }),
   });

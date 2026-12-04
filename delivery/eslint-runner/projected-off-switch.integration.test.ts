@@ -18,6 +18,7 @@ import {
   defaultEslintToolchainPeers,
   loadEslintToolchain,
 } from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.ts";
+import { createReusedRuleSourcesPort } from "../../src/infrastructure/engines/eslint/runner/toolchain/reused-rule-sources.ts";
 import { toolchainBoundEmbeddedRunner } from "../../src/infrastructure/engines/protocol/toolchain/toolchain-bound-runner.ts";
 import { createDefaultDirectoryTreePort } from "../../src/infrastructure/node/file-system/directory-tree-port.ts";
 import { createDefaultFileRemovalPort } from "../../src/infrastructure/node/file-system/file-removal-port.ts";
@@ -63,7 +64,10 @@ const LINES = [
           fileRemoval,
           modules,
           path,
-          eslint: createEslintPort({ toolchain }),
+          eslint: createEslintPort({
+            toolchain,
+            reusedRuleSources: createReusedRuleSourcesPort(DEVELOPMENT_PEERS),
+          }),
           moduleExtension: ".ts",
         }),
     }),
@@ -79,7 +83,13 @@ const LINES = [
           fileRemoval,
           modules,
           path,
-          eslint: createEslintPort({ toolchain }),
+          eslint: createEslintPort({
+            toolchain,
+            reusedRuleSources: createReusedRuleSourcesPort({
+              location: DEVELOPMENT_PEERS.location,
+              modules: eslint9ToolchainModules,
+            }),
+          }),
           moduleExtension: ".ts",
         }),
     }),

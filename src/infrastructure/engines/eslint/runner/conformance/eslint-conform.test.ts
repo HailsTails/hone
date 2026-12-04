@@ -418,6 +418,8 @@ describe("conformedNamedCases", () => {
       eslint: {
         lintSourceCases,
         reusedRuleSources: {
+          readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
+
           read: vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
             outcome: "ok",
             value: { read: vi.fn<ReusedRulePort["read"]>() },
@@ -474,7 +476,13 @@ describe("conformedNamedCases", () => {
       cases: [CLASS_CASE],
       path: POSIX_PATH,
       modules: { load },
-      eslint: { lintSourceCases, reusedRuleSources: { read: readSources } },
+      eslint: {
+        lintSourceCases,
+        reusedRuleSources: {
+          readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
+          read: readSources,
+        },
+      },
     });
 
     expect(verdicts).toEqual(CLASS_VERDICTS);
@@ -530,7 +538,13 @@ describe("conformedNamedCases", () => {
       cases: [CLASS_CASE],
       path: POSIX_PATH,
       modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
-      eslint: { lintSourceCases, reusedRuleSources: { read: readSources } },
+      eslint: {
+        lintSourceCases,
+        reusedRuleSources: {
+          readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
+          read: readSources,
+        },
+      },
     });
 
     expect(verdicts).toEqual({

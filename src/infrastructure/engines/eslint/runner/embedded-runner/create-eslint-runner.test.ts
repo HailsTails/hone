@@ -483,6 +483,8 @@ const eslintOver = ({
 }): EslintPort => ({
   boundary: SILENT_BOUNDARY,
   reusedRuleSources: {
+    readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
+
     read: vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
       outcome: "ok",
       value: { read: vi.fn<ReusedRulePort["read"]>() },
@@ -3756,7 +3758,13 @@ describe("eslintRunnerOver, over a clause whose piece reuses a typescript-eslint
       settings: { pluginNamespace: "acme", reuses: "typescript-eslint", rule: "max-params" },
     };
     const runner = runnerOver({
-      eslint: { ...eslintOver({ lintFiles }), reusedRuleSources: { read: readSources } },
+      eslint: {
+        ...eslintOver({ lintFiles }),
+        reusedRuleSources: {
+          readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
+          read: readSources,
+        },
+      },
     });
 
     const outcome = await runner.run(
@@ -3798,7 +3806,13 @@ describe("eslintRunnerOver, over a clause whose piece reuses a typescript-eslint
     });
     const lintSourceCases = vi.fn<EslintPort["lintSourceCases"]>();
     const runner = runnerOver({
-      eslint: { ...eslintOver({ lintSourceCases }), reusedRuleSources: { read: readSources } },
+      eslint: {
+        ...eslintOver({ lintSourceCases }),
+        reusedRuleSources: {
+          readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
+          read: readSources,
+        },
+      },
     });
 
     const verdicts = await runner.conform({
@@ -3832,7 +3846,13 @@ describe("eslintRunnerOver, over a clause whose piece reuses a typescript-eslint
       .fn<ReusedRuleSourcesPort["read"]>()
       .mockResolvedValue({ outcome: "ok", value: { read: vi.fn<ReusedRulePort["read"]>() } });
     const runner = runnerOver({
-      eslint: { ...eslintOver({}), reusedRuleSources: { read: readSources } },
+      eslint: {
+        ...eslintOver({}),
+        reusedRuleSources: {
+          readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
+          read: readSources,
+        },
+      },
     });
 
     const outcome = await runner.run(CLASS_RUN);

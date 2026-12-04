@@ -100,13 +100,17 @@ const portWith = (request: { readonly createEslint: CreateEslint }): EslintPort 
       },
       typescriptParser: PARSER,
       createEslint: request.createEslint,
-      reusedRuleSources: { read: vi.fn<ReusedRuleSourcesPort["read"]>() },
+    },
+    reusedRuleSources: {
+      readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
+      read: vi.fn<ReusedRuleSourcesPort["read"]>(),
     },
   });
 
 describe("createEslintPort", () => {
-  it("hands on the reused rule sources its loaded toolchain reads for pieces", () => {
+  it("hands on the reused rule sources it is given for pieces", () => {
     const reusedRuleSources: ReusedRuleSourcesPort = {
+      readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
       read: vi.fn<ReusedRuleSourcesPort["read"]>(),
     };
 
@@ -120,8 +124,8 @@ describe("createEslintPort", () => {
         },
         typescriptParser: PARSER,
         createEslint: vi.fn<CreateEslint>(),
-        reusedRuleSources,
       },
+      reusedRuleSources,
     });
 
     expect(port.reusedRuleSources).toBe(reusedRuleSources);

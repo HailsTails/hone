@@ -128,7 +128,6 @@ export type EslintToolchain = {
   readonly createEslint: CreateEslint;
   readonly boundary: EslintMajorBoundary;
   readonly typescriptParser: TypescriptParser;
-  readonly reusedRuleSources: ReusedRuleSourcesPort;
 };
 
 export type IgnoredState = "ignored" | "checked";
@@ -566,9 +565,12 @@ const sourceCaseVerdicts = (request: {
   }).then((lintedCases) => caseVerdicts({ lintedCases, ruleId }));
 };
 
-export const createEslintPort = (options: { readonly toolchain: EslintToolchain }): EslintPort => ({
+export const createEslintPort = (options: {
+  readonly toolchain: EslintToolchain;
+  readonly reusedRuleSources: ReusedRuleSourcesPort;
+}): EslintPort => ({
   boundary: options.toolchain.boundary,
-  reusedRuleSources: options.toolchain.reusedRuleSources,
+  reusedRuleSources: options.reusedRuleSources,
   createQueryInstance: (request) =>
     queryInstanceOf({
       surface: builtSurface({

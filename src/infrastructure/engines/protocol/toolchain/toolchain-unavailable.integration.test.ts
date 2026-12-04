@@ -19,6 +19,7 @@ import {
   defaultEslintToolchainPeers,
   loadEslintToolchain,
 } from "../../eslint/runner/toolchain/eslint-toolchain.ts";
+import { createReusedRuleSourcesPort } from "../../eslint/runner/toolchain/reused-rule-sources.ts";
 import { createWalkerRunner } from "../../walker/runner/create-walker-runner.ts";
 import { defaultTypeScriptModules } from "../../walker/runner/toolchain/typescript-parse.ts";
 import { loadParsePort } from "../../walker/runner/toolchain/typescript-toolchain.ts";
@@ -105,7 +106,13 @@ const eslintRunnerLocatingBy = (request: {
         fileRemoval: createDefaultFileRemovalPort({}),
         modules: request.pieces,
         path,
-        eslint: createEslintPort({ toolchain }),
+        eslint: createEslintPort({
+          toolchain,
+          reusedRuleSources: createReusedRuleSourcesPort({
+            modules: DEVELOPMENT_ESLINT_MODULES,
+            location: request.location,
+          }),
+        }),
         moduleExtension: ".ts",
       }),
   });

@@ -23,6 +23,7 @@ import {
 import { eslint9ToolchainModules } from "../toolchain/eslint-9/eslint-9-engine.ts";
 import { createEslintPort } from "../toolchain/eslint-instance.ts";
 import { defaultEslintToolchainPeers, loadEslintToolchain } from "../toolchain/eslint-toolchain.ts";
+import { createReusedRuleSourcesPort } from "../toolchain/reused-rule-sources.ts";
 
 const fileText = createDefaultFileTextPort({});
 
@@ -63,7 +64,10 @@ const LINES = [
           fileRemoval,
           modules,
           path,
-          eslint: createEslintPort({ toolchain }),
+          eslint: createEslintPort({
+            toolchain,
+            reusedRuleSources: createReusedRuleSourcesPort(DEVELOPMENT_PEERS),
+          }),
           moduleExtension: ".ts",
         }),
     }),
@@ -83,7 +87,13 @@ const LINES = [
           fileRemoval,
           modules,
           path,
-          eslint: createEslintPort({ toolchain }),
+          eslint: createEslintPort({
+            toolchain,
+            reusedRuleSources: createReusedRuleSourcesPort({
+              location: DEVELOPMENT_PEERS.location,
+              modules: eslint9ToolchainModules,
+            }),
+          }),
           moduleExtension: ".ts",
         }),
     }),

@@ -7,6 +7,7 @@ import type { Result } from "../../../../../domain/result.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import { installFormOf } from "../../../../node/modules/install-layout.ts";
 import type { ReusedRuleSource } from "../../../protocol/plugin-settings/eslint-piece-settings-types.ts";
+import { NOT_INSTALLED } from "../../../protocol/toolchain/toolchain-requirement.ts";
 import type { ReusedRulePort } from "../pieces/reused-rule-port.ts";
 import type { ReusedRuleSourcesPort } from "../pieces/reused-rule-sources-port.ts";
 import {
@@ -30,12 +31,24 @@ const EVERY_SOURCE: readonly ReusedRuleSource[] = ["eslint", "typescript-eslint"
 
 const HONE_HELD_SOURCES: readonly ReusedRuleSource[] = ["eslint"];
 
+type SourcesFallback = "hone-held-sources" | "none";
+
+const mapReadFailureToFallback = (failure: RunnerFailure): SourcesFallback =>
+  failure.kind === "toolchain-unavailable" &&
+  failure.peers.every((peer) => peer.found === NOT_INSTALLED)
+    ? "hone-held-sources"
+    : "none";
+
 const readAvailableSources = (
   port: ReusedRuleSourcesPort,
 ): Promise<Result<ReusedRulePort, RunnerFailure>> =>
   port
     .read({ sources: EVERY_SOURCE })
-    .then((read) => (read.outcome === "ok" ? read : port.read({ sources: HONE_HELD_SOURCES })));
+    .then((read) =>
+      read.outcome === "failed" && mapReadFailureToFallback(read.error) === "hone-held-sources"
+        ? port.read({ sources: HONE_HELD_SOURCES })
+        : read,
+    );
 
 const REUSED_RULES_UNREADABLE = "the reused ESLint rules cannot be read";
 

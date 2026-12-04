@@ -23,7 +23,7 @@ import {
   type TypescriptParser,
 } from "./eslint-instance.ts";
 import type { EslintMajorBoundary } from "./eslint-major-boundary.ts";
-import { createReusedRuleSourcesPort, type ReusedRuleModules } from "./reused-rule-sources.ts";
+import type { ReusedRuleModules } from "./reused-rule-sources.ts";
 import { createReusedRulePort } from "./reused-rules.ts";
 
 export type EslintToolchainModules = ReusedRuleModules & {
@@ -135,7 +135,6 @@ const boundEslintOf = async (request: {
 const toolchainOf = (request: {
   readonly eslint: Result<BoundEslint, RunnerFailure>;
   readonly typescriptParser: Result<TypescriptParser, RunnerFailure>;
-  readonly peers: EslintToolchainPeers;
 }): Result<EslintToolchain, RunnerFailure> => {
   if (request.eslint.outcome === "failed") {
     return failedWith({
@@ -155,7 +154,6 @@ const toolchainOf = (request: {
         boundary: request.eslint.value.boundary,
       }),
       typescriptParser: request.typescriptParser.value,
-      reusedRuleSources: createReusedRuleSourcesPort(request.peers),
     },
   };
 };
@@ -176,6 +174,6 @@ export const loadEslintToolchain = (request: {
     versionOf: (parser) => parser.version,
   });
   return Promise.all([eslint, typescriptParser]).then(([loadedEslint, loadedParser]) =>
-    toolchainOf({ eslint: loadedEslint, typescriptParser: loadedParser, peers: request.peers }),
+    toolchainOf({ eslint: loadedEslint, typescriptParser: loadedParser }),
   );
 };

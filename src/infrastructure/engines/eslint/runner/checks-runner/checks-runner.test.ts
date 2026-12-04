@@ -51,6 +51,8 @@ const SILENT_BOUNDARY: EslintMajorBoundary = {
 const eslint: EslintPort = {
   boundary: SILENT_BOUNDARY,
   reusedRuleSources: {
+    readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
+
     read: vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
       outcome: "ok",
       value: { read: vi.fn<ReusedRulePort["read"]>() },
@@ -277,6 +279,8 @@ const requestOverQuery = (stubs: {
   const stubbedEslint: EslintPort = {
     boundary: SILENT_BOUNDARY,
     reusedRuleSources: {
+      readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
+
       read: vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
         outcome: "ok",
         value: { read: vi.fn<ReusedRulePort["read"]>() },
@@ -1866,7 +1870,10 @@ describe("checksRunnerOver, over a team's check whose piece reuses an outside ru
       .mockReturnValue(lintingNothing());
     const reusingEslint: EslintPort = {
       ...eslint,
-      reusedRuleSources: { read: readSources },
+      reusedRuleSources: {
+        readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
+        read: readSources,
+      },
       createQueryInstance: vi
         .fn<EslintPort["createQueryInstance"]>()
         .mockReturnValue(queryInstanceOver(CONFIGURED_ON)),
@@ -1917,6 +1924,8 @@ describe("checksRunnerOver, over a team's check whose piece reuses an outside ru
     const reusingEslint: EslintPort = {
       ...eslint,
       reusedRuleSources: {
+        readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
+
         read: vi
           .fn<ReusedRuleSourcesPort["read"]>()
           .mockResolvedValue({ outcome: "ok", value: { read } }),
@@ -1972,7 +1981,10 @@ describe("checksRunnerOver, over a team's check whose piece reuses an outside ru
     const createGovernanceInstance = vi.fn<EslintPort["createGovernanceInstance"]>();
     const reusingEslint: EslintPort = {
       ...eslint,
-      reusedRuleSources: { read: readSources },
+      reusedRuleSources: {
+        readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
+        read: readSources,
+      },
       createQueryInstance: vi
         .fn<EslintPort["createQueryInstance"]>()
         .mockReturnValue(queryInstanceOver(CONFIGURED_ON)),
@@ -2025,7 +2037,10 @@ describe("checksRunnerOver, over a team's check whose piece reuses an outside ru
     });
     const classEslint: EslintPort = {
       ...eslint,
-      reusedRuleSources: { read: readSources },
+      reusedRuleSources: {
+        readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
+        read: readSources,
+      },
       createQueryInstance: vi
         .fn<EslintPort["createQueryInstance"]>()
         .mockReturnValue(queryInstanceOver(CONFIGURED_ON)),

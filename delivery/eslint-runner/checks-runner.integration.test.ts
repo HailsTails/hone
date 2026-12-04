@@ -22,6 +22,7 @@ import {
   type EslintToolchainModules,
   loadEslintToolchain,
 } from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.ts";
+import { createReusedRuleSourcesPort } from "../../src/infrastructure/engines/eslint/runner/toolchain/reused-rule-sources.ts";
 import type { NamedChecksRunReport } from "../../src/infrastructure/engines/protocol/checks/checks-runner-types.ts";
 import { createDefaultFileRemovalPort } from "../../src/infrastructure/node/file-system/file-removal-port.ts";
 import { createDefaultFileTextPort } from "../../src/infrastructure/node/file-system/file-text-port.ts";
@@ -184,6 +185,11 @@ describe.each<EslintLineRow>([
     toolchainModules: eslint9ToolchainModules,
   },
 ])("the version 2 ESLint runner on real $line", (row) => {
+  const reusedRuleSources = createReusedRuleSourcesPort({
+    location: PEER_LOCATION,
+    modules: row.toolchainModules,
+  });
+
   it("loads the ESLint major its line names from the development install", async () => {
     const toolchain = await loadEslintToolchain({
       peers: { location: PEER_LOCATION, modules: row.toolchainModules },
@@ -403,7 +409,7 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
       peers: { location: PEER_LOCATION, modules: row.toolchainModules },
     });
     assert(toolchain.outcome === "ok", `the ${row.line} toolchain loads`);
-    const eslint = createEslintPort({ toolchain: toolchain.value });
+    const eslint = createEslintPort({ toolchain: toolchain.value, reusedRuleSources });
     expect([
       scratch.removeTree({ path: repo }),
       scratch.makeDirectory({ path: repo }),
@@ -447,7 +453,7 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
       peers: { location: PEER_LOCATION, modules: row.toolchainModules },
     });
     assert(toolchain.outcome === "ok", `the ${row.line} toolchain loads`);
-    const eslint = createEslintPort({ toolchain: toolchain.value });
+    const eslint = createEslintPort({ toolchain: toolchain.value, reusedRuleSources });
     const written = [
       scratch.removeTree({ path: repo }),
       scratch.makeDirectory({ path: repo }),
@@ -497,7 +503,7 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
       peers: { location: PEER_LOCATION, modules: row.toolchainModules },
     });
     assert(toolchain.outcome === "ok", `the ${row.line} toolchain loads`);
-    const eslint = createEslintPort({ toolchain: toolchain.value });
+    const eslint = createEslintPort({ toolchain: toolchain.value, reusedRuleSources });
     const written = [
       scratch.removeTree({ path: repo }),
       scratch.makeDirectory({ path: `${repo}/dist` }),
@@ -647,7 +653,7 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
       peers: { location: PEER_LOCATION, modules: row.toolchainModules },
     });
     assert(toolchain.outcome === "ok", `the ${row.line} toolchain loads`);
-    const eslint = createEslintPort({ toolchain: toolchain.value });
+    const eslint = createEslintPort({ toolchain: toolchain.value, reusedRuleSources });
     const declarationText = eslint.boundary.declarationText;
     expect([
       scratch.removeTree({ path: repo }),

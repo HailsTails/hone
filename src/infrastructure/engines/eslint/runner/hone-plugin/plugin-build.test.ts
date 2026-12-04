@@ -106,7 +106,10 @@ describe("createPluginWith", () => {
       fileText: createDefaultFileTextPort({}),
       path: createDefaultPathPort({}),
       modules: createDefaultModuleLoaderPort({}),
-      reusedRuleSources: { read },
+      reusedRuleSources: {
+        readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
+        read,
+      },
     });
 
     expect({ built, asked: read.mock.calls }).toEqual({
@@ -123,62 +126,126 @@ describe("createPluginWith", () => {
     });
   });
 
-  it.each([{ found: "not installed" }, { found: "7.18.0" }])(
-    "reads only ESLint's core rules, and still builds every rule, when the typescript-eslint plugin is $found",
-    async ({ found }) => {
-      const installRoot = absolutePathSchema.parse(`${import.meta.dirname}/../../../../../..`);
-      const read = vi
-        .fn<ReusedRuleSourcesPort["read"]>()
-        .mockResolvedValueOnce({
-          outcome: "failed",
-          error: {
-            kind: "toolchain-unavailable",
-            peers: [
-              {
-                packageName: "@typescript-eslint/eslint-plugin",
-                peer: "optional",
-                supported: "^8.73.0",
-                found,
-              },
-            ],
-          },
-        })
-        .mockResolvedValueOnce({
-          outcome: "ok",
-          value: { read: () => ({ outcome: "ok", value: RULE_WITHOUT_SOURCE }) },
-        });
-
-      const built = await createPluginWith({
-        checks: [
-          {
-            name: "explicit-any",
-            symptom: { name: "untyped-value", title: "Untyped value", ruleSet: "hone" },
-            engines: [{ name: "eslint" }],
-          },
-        ],
-        installRoot,
-        fileText: createDefaultFileTextPort({}),
-        path: createDefaultPathPort({}),
-        modules: createDefaultModuleLoaderPort({}),
-        reusedRuleSources: { read },
+  it("reads only ESLint's core rules, and still builds every rule, when the typescript-eslint plugin is not installed", async () => {
+    const installRoot = absolutePathSchema.parse(`${import.meta.dirname}/../../../../../..`);
+    const read = vi
+      .fn<ReusedRuleSourcesPort["read"]>()
+      .mockResolvedValueOnce({
+        outcome: "failed",
+        error: {
+          kind: "toolchain-unavailable",
+          peers: [
+            {
+              packageName: "@typescript-eslint/eslint-plugin",
+              peer: "optional",
+              supported: "^8.73.0",
+              found: "not installed",
+            },
+          ],
+        },
+      })
+      .mockResolvedValueOnce({
+        outcome: "ok",
+        value: { read: () => ({ outcome: "ok", value: RULE_WITHOUT_SOURCE }) },
       });
 
-      expect({ built, asked: read.mock.calls }).toEqual({
-        built: {
-          outcome: "ok",
-          value: {
-            meta: { name: "@hailstails/hone/eslint-plugin", version: "0.0.0-local" },
-            rules: {
-              "untyped-value#explicit-any": expect.objectContaining({
-                create: expect.any(Function),
-              }),
-            },
+    const built = await createPluginWith({
+      checks: [
+        {
+          name: "explicit-any",
+          symptom: { name: "untyped-value", title: "Untyped value", ruleSet: "hone" },
+          engines: [{ name: "eslint" }],
+        },
+      ],
+      installRoot,
+      fileText: createDefaultFileTextPort({}),
+      path: createDefaultPathPort({}),
+      modules: createDefaultModuleLoaderPort({}),
+      reusedRuleSources: { readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(), read },
+    });
+
+    expect({ built, asked: read.mock.calls }).toEqual({
+      built: {
+        outcome: "ok",
+        value: {
+          meta: { name: "@hailstails/hone/eslint-plugin", version: "0.0.0-local" },
+          rules: {
+            "untyped-value#explicit-any": expect.objectContaining({
+              create: expect.any(Function),
+            }),
           },
         },
-        asked: [[{ sources: ["eslint", "typescript-eslint"] }], [{ sources: ["eslint"] }]],
-      });
-    },
-  );
+      },
+      asked: [[{ sources: ["eslint", "typescript-eslint"] }], [{ sources: ["eslint"] }]],
+    });
+  });
+
+  it("fails naming the version found when the installed typescript-eslint plugin is unsupported", async () => {
+    const installRoot = absolutePathSchema.parse(`${import.meta.dirname}/../../../../../..`);
+    const read = vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
+      outcome: "failed",
+      error: {
+        kind: "toolchain-unavailable",
+        peers: [
+          {
+            packageName: "@typescript-eslint/eslint-plugin",
+            peer: "optional",
+            supported: "^8.73.0",
+            found: "7.18.0",
+          },
+        ],
+      },
+    });
+
+    const built = await createPluginWith({
+      checks: [SKIPPED_TESTS_CHECK],
+      installRoot,
+      fileText: createDefaultFileTextPort({}),
+      path: createDefaultPathPort({}),
+      modules: createDefaultModuleLoaderPort({}),
+      reusedRuleSources: { readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(), read },
+    });
+
+    expect({ built, asked: read.mock.calls }).toEqual({
+      built: {
+        outcome: "failed",
+        error:
+          "the reused ESLint rules cannot be read: @typescript-eslint/eslint-plugin found 7.18.0, supported ^8.73.0",
+      },
+      asked: [[{ sources: ["eslint", "typescript-eslint"] }]],
+    });
+  });
+
+  it("fails naming where the typescript-eslint plugin resolves from when it is shadowed inside the install", async () => {
+    const installRoot = absolutePathSchema.parse(`${import.meta.dirname}/../../../../../..`);
+    const read = vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
+      outcome: "failed",
+      error: {
+        kind: "toolchain-shadowed",
+        packageName: "@typescript-eslint/eslint-plugin",
+        location: "/repo/tools/hone/node_modules/@typescript-eslint/eslint-plugin/dist/index.js",
+        installRoot: "/repo/tools/hone",
+      },
+    });
+
+    const built = await createPluginWith({
+      checks: [SKIPPED_TESTS_CHECK],
+      installRoot,
+      fileText: createDefaultFileTextPort({}),
+      path: createDefaultPathPort({}),
+      modules: createDefaultModuleLoaderPort({}),
+      reusedRuleSources: { readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(), read },
+    });
+
+    expect({ built, asked: read.mock.calls }).toEqual({
+      built: {
+        outcome: "failed",
+        error:
+          "the reused ESLint rules cannot be read: @typescript-eslint/eslint-plugin resolves from /repo/tools/hone/node_modules/@typescript-eslint/eslint-plugin/dist/index.js, inside /repo/tools/hone",
+      },
+      asked: [[{ sources: ["eslint", "typescript-eslint"] }]],
+    });
+  });
 
   it("fails with the failure text when even ESLint's core rules cannot be read", async () => {
     const read = vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
@@ -192,7 +259,10 @@ describe("createPluginWith", () => {
       fileText: UNREADABLE_FILE_TEXT,
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
       modules: UNLOADABLE_MODULES,
-      reusedRuleSources: { read },
+      reusedRuleSources: {
+        readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
+        read,
+      },
     });
 
     expect(built).toEqual({

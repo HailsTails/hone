@@ -64,7 +64,10 @@ const teamQuery = (configs: Readonly<Record<string, ConfigFileSearch>>): QueryIn
 
 const portOver = (ignoredByConfig: EslintPort["ignoredByConfig"]): EslintPort => ({
   boundary: SILENT_BOUNDARY,
-  reusedRuleSources: { read: vi.fn<ReusedRuleSourcesPort["read"]>() },
+  reusedRuleSources: {
+    readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
+    read: vi.fn<ReusedRuleSourcesPort["read"]>(),
+  },
   createQueryInstance: vi.fn<EslintPort["createQueryInstance"]>(),
   createGovernanceInstance: vi.fn<EslintPort["createGovernanceInstance"]>(),
   lintSourceCases: vi.fn<EslintPort["lintSourceCases"]>(),

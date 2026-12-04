@@ -609,7 +609,7 @@ const ESLINT_MISSING_ACTIONS: readonly ProofAction[] = [
       output: [
         {
           kind: "exact",
-          text: "load failure: engine-failed eslint toolchain-unavailable eslint found not installed, supported ^9.39.5 || ^10.15.0; @typescript-eslint/parser found not installed, supported ^8.73.0: add a supported version of each to the devDependencies of the repository root",
+          text: "load failure: engine-failed eslint toolchain-unavailable eslint found not installed, supported ^9.39.5 || ^10.15.0; @typescript-eslint/parser found not installed, supported ^8.73.0; @typescript-eslint/eslint-plugin found not installed, supported ^8.73.0: add a supported version of each to the devDependencies of the repository root",
         },
       ],
     },
