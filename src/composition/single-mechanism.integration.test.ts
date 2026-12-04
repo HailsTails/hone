@@ -248,7 +248,7 @@ const checkOf = (request: { readonly eslint: ModuleLoad; readonly settings: stri
         value: { tree: { tracked: TRACKED, declaredConfigRoots: [] }, unmatchedExcludes: [] },
       }),
     },
-    arguments: { reportOutput: undefined, forfeiture: undefined },
+    arguments: { baseRevision: undefined, reportOutput: undefined, forfeiture: undefined },
   });
 };
 
@@ -327,11 +327,14 @@ describe("an ESLint check in named settings, and no ESLint installed", () => {
     ).toMatchObject({
       outcome: "failed",
       error: {
-        kind: "engine-failed",
-        engine: { named: "engine", engine: { name: "eslint" } },
+        context: "engines",
         failure: {
-          kind: "toolchain-unavailable",
-          peers: [{ packageName: "eslint" }, { packageName: "@typescript-eslint/parser" }],
+          kind: "engine-failed",
+          engine: "eslint",
+          failure: {
+            kind: "toolchain-unavailable",
+            peers: [{ packageName: "eslint" }, { packageName: "@typescript-eslint/parser" }],
+          },
         },
       },
     });
