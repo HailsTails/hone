@@ -164,9 +164,13 @@ describe("CD-5 existing annotation capability", () => {
     const expectation = `// ${TYPE_EXPECTATION} missing`;
     const directive = "// biome-ignore lint/example: rationale";
     const firstTask = `// ${TODO_ANNOTATION} first`;
+    const secondTask = `// ${TODO_ANNOTATION} second`;
     const observed = sourceObservations({
-      source: `${expectation}\n${directive}\n${firstTask}\n// ${TODO_ANNOTATION} second\n`,
+      source: `${expectation}\n${directive}\n${firstTask}\n${secondTask}\n`,
     });
+    const directivePosition = expectation.length + 1;
+    const firstTaskPosition = directivePosition + directive.length + 1;
+    const secondTaskPosition = firstTaskPosition + firstTask.length + 1;
 
     observed.observers.comment?.({
       range: { kind: LINE_COMMENT, pos: 0, end: expectation.length },
@@ -174,22 +178,36 @@ describe("CD-5 existing annotation capability", () => {
     observed.observers.comment?.({
       range: {
         kind: LINE_COMMENT,
-        pos: expectation.length + 1,
-        end: expectation.length + 1 + directive.length,
+        pos: directivePosition,
+        end: directivePosition + directive.length,
+      },
+    });
+    observed.observers.comment?.({
+      range: {
+        kind: LINE_COMMENT,
+        pos: firstTaskPosition,
+        end: firstTaskPosition + firstTask.length,
+      },
+    });
+    observed.observers.comment?.({
+      range: {
+        kind: LINE_COMMENT,
+        pos: secondTaskPosition,
+        end: secondTaskPosition + secondTask.length,
       },
     });
 
     expect(observed.observers.finish()).toEqual([
       { check: ADDRESS, anchor: { line: 7, column: 2 }, snippet: firstTask },
-      { check: ADDRESS, anchor: { line: 7, column: 2 }, snippet: `// ${TODO_ANNOTATION} second` },
+      { check: ADDRESS, anchor: { line: 7, column: 2 }, snippet: secondTask },
       { check: ADDRESS, anchor: { line: 7, column: 2 }, snippet: directive },
       { check: ADDRESS, anchor: { line: 7, column: 2 }, snippet: expectation },
     ]);
     expect(observed.anchorAt.mock.calls).toEqual([
-      [{ position: expectation.length + directive.length + 2 }],
-      [{ position: expectation.length + directive.length + firstTask.length + 3 }],
       [{ position: 0 }],
-      [{ position: expectation.length + 1 }],
+      [{ position: directivePosition }],
+      [{ position: firstTaskPosition }],
+      [{ position: secondTaskPosition }],
     ]);
     expect(observed.finish()).toEqual({ outcome: "ok", value: [] });
   });
@@ -211,18 +229,24 @@ describe("CD-5 existing annotation capability", () => {
     expect(observed.anchorAt).toHaveBeenCalledExactlyOnceWith({ position: 0 });
   });
 
-  it("matches task annotations on raw lines, including inside strings, and type directives only in comments", () => {
+  it("does not report a task annotation inside a plain string literal", () => {
     const observed = sourceObservations({
-      source: `const note = '// ${TODO_ANNOTATION} later';\nconst marker = '// ${TYPE_EXPECTATION} ignored';\n`,
+      source: `const note = '// ${TODO_ANNOTATION} later';\n`,
     });
 
-    expect(observed.observers.finish()).toEqual([
-      {
-        check: ADDRESS,
-        anchor: { line: 7, column: 2 },
-        snippet: `const note = '// ${TODO_ANNOTATION} later';`,
-      },
-    ]);
+    const hits = observed.observers.finish();
+
+    expect(hits).toEqual([]);
+  });
+
+  it("does not report a task annotation on a line inside template literal text", () => {
+    const observed = sourceObservations({
+      source: `const note = \`\nfirst line\n// ${TODO_ANNOTATION} later\n\`;\n`,
+    });
+
+    const hits = observed.observers.finish();
+
+    expect(hits).toEqual([]);
   });
 
   it("leaves ordinary comments and directive lookalikes in strings alone", () => {
@@ -298,13 +322,11 @@ describe("CD-5 tracked references with the default patterns", () => {
     { name: "a spec number", tracker: "(spec-099)" },
     { name: "a link with an id", tracker: "(https://tracker.example/issues/42)" },
   ])("accepts a linter directive, a type directive and a task carrying $name", ({ tracker }) => {
-    const observed = sourceObservations({ source: `// ${TODO_ANNOTATION}${tracker} later\n` });
-
     expect(
       singleCommentHits({ comment: `// biome-ignore lint/example: rationale ${tracker}` }),
     ).toEqual([]);
     expect(singleCommentHits({ comment: `// ${TYPE_EXPECTATION} reason ${tracker}` })).toEqual([]);
-    expect(observed.observers.finish()).toEqual([]);
+    expect(singleCommentHits({ comment: `// ${TODO_ANNOTATION}${tracker} later` })).toEqual([]);
   });
 
   it.each([
@@ -318,7 +340,6 @@ describe("CD-5 tracked references with the default patterns", () => {
     const directive = `// biome-ignore lint/example: rationale ${tracker}`;
     const expectation = `// ${TYPE_EXPECTATION} reason ${tracker}`;
     const task = `// ${TODO_ANNOTATION}${tracker} later`;
-    const observed = sourceObservations({ source: `${task}\n` });
 
     expect(singleCommentHits({ comment: directive })).toEqual([
       { check: ADDRESS, anchor: { line: 7, column: 2 }, snippet: directive },
@@ -326,7 +347,7 @@ describe("CD-5 tracked references with the default patterns", () => {
     expect(singleCommentHits({ comment: expectation })).toEqual([
       { check: ADDRESS, anchor: { line: 7, column: 2 }, snippet: expectation },
     ]);
-    expect(observed.observers.finish()).toEqual([
+    expect(singleCommentHits({ comment: task })).toEqual([
       { check: ADDRESS, anchor: { line: 7, column: 2 }, snippet: task },
     ]);
   });
@@ -336,19 +357,19 @@ describe("CD-5 task annotations", () => {
   it.each([
     {
       name: "a reference right after the annotation",
-      source: `// ${TODO_ANNOTATION}(#42) later\n`,
+      comment: `// ${TODO_ANNOTATION}(#42) later`,
       hits: 0,
     },
-    { name: "a reference after a space", source: `// ${TODO_ANNOTATION} (#42) later\n`, hits: 0 },
-    { name: "a bare annotation", source: `// ${TODO_ANNOTATION} later\n`, hits: 1 },
-    { name: "empty parentheses", source: `// ${TODO_ANNOTATION}() later\n`, hits: 1 },
+    { name: "a reference after a space", comment: `// ${TODO_ANNOTATION} (#42) later`, hits: 0 },
+    { name: "a bare annotation", comment: `// ${TODO_ANNOTATION} later`, hits: 1 },
+    { name: "empty parentheses", comment: `// ${TODO_ANNOTATION}() later`, hits: 1 },
     {
       name: "a reference further along the line",
-      source: `// ${TODO_ANNOTATION} later (#42)\n`,
+      comment: `// ${TODO_ANNOTATION} later (#42)`,
       hits: 1,
     },
-  ])("reads $name as $hits findings", ({ source, hits }) => {
-    expect(sourceObservations({ source }).observers.finish()).toHaveLength(hits);
+  ])("reads $name as $hits findings", ({ comment, hits }) => {
+    expect(singleCommentHits({ comment })).toHaveLength(hits);
   });
 });
 
@@ -362,9 +383,9 @@ describe("CD-5 configured tracker patterns", () => {
     expect(singleCommentHits({ comment: untracked, clause: SPEC_CLAUSE })).toEqual([
       { check: ADDRESS, anchor: { line: 7, column: 2 }, snippet: untracked },
     ]);
-    expect(
-      sourceObservations({ source: `${task}\n`, clause: SPEC_CLAUSE }).observers.finish(),
-    ).toEqual([{ check: ADDRESS, anchor: { line: 7, column: 2 }, snippet: task }]);
+    expect(singleCommentHits({ comment: task, clause: SPEC_CLAUSE })).toEqual([
+      { check: ADDRESS, anchor: { line: 7, column: 2 }, snippet: task },
+    ]);
   });
 
   it("accepts a reference any one of several configured patterns chooses", () => {

@@ -9,7 +9,11 @@ import {
 } from "../../runner/pieces/tracker-patterns.ts";
 import { typeDirectiveReaderFor } from "../../runner/pieces/type-directives.ts";
 import type { PieceHit, SourceObservers, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
-import type { SyntaxApi, SyntaxTree } from "../../runner/toolchain/typescript-parse.ts";
+import type {
+  CommentRange,
+  SyntaxApi,
+  SyntaxTree,
+} from "../../runner/toolchain/typescript-parse.ts";
 
 const sourceEligibility = (request: { readonly file: string }): "eligible" | "excluded" => {
   if (!request.file.endsWith(".ts") && !request.file.endsWith(".tsx")) return "excluded";
@@ -63,24 +67,29 @@ const hitsFor = (request: {
   }));
 };
 
-const taskHits = (request: FileContext): readonly PieceHit[] => {
-  let lineStart = 0;
-  return request.sourceFile.text.split("\n").flatMap((line) => {
-    const position = lineStart;
-    lineStart += line.length + 1;
-    const afterTodo = textAfter({ pattern: TODO_PATTERN, text: line });
-    if (afterTodo === undefined) return [];
-    return hitsFor({
-      untracked: untrackedChecks({
-        trackedChecks: request.trackedChecks,
-        text: afterTodo,
-        tracking: trackingAtStart,
-      }),
-      anchorAt: request.anchorAt,
-      position,
-      snippet: line.trim(),
-    });
-  });
+const taskHits = (request: FileContext & { readonly range: CommentRange }): readonly PieceHit[] => {
+  const { sourceFile, range } = request;
+  return [...sourceFile.text.slice(range.pos, range.end).matchAll(/^.*$/gm)].flatMap(
+    (commentLine) => {
+      const afterTodo = textAfter({ pattern: TODO_PATTERN, text: commentLine[0] });
+      if (afterTodo === undefined) return [];
+      const at = range.pos + commentLine.index;
+      const position = sourceFile.getPositionOfLineAndCharacter(
+        sourceFile.getLineAndCharacterOfPosition(at).line,
+        0,
+      );
+      return hitsFor({
+        untracked: untrackedChecks({
+          trackedChecks: request.trackedChecks,
+          text: afterTodo,
+          tracking: trackingAtStart,
+        }),
+        anchorAt: request.anchorAt,
+        position,
+        snippet: sourceFile.text.slice(position, sourceFile.getLineEndOfPosition(at)).trim(),
+      });
+    },
+  );
 };
 
 const sourceObserversFor = (
@@ -88,7 +97,7 @@ const sourceObserversFor = (
 ): SourceObservers => {
   const { sourceFile, anchorAt, trackedChecks, syntaxApi } = request;
   const typeDirectiveOf = typeDirectiveReaderFor({ sourceFile, syntaxApi });
-  const todoHits = taskHits(request);
+  const todoHits: PieceHit[] = [];
   const directiveHits: PieceHit[] = [];
   const typeDirectiveHits: PieceHit[] = [];
   const commentHits = (comment: {
@@ -104,6 +113,7 @@ const sourceObserversFor = (
     });
   return {
     comment: ({ range }) => {
+      todoHits.push(...taskHits({ ...request, range }));
       const whole = sourceFile.text.slice(range.pos, range.end);
       const typeDirective = typeDirectiveOf({ range });
       if (typeDirective !== undefined) {

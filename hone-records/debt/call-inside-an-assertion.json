@@ -1233,13 +1233,8 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/date-used-directly/clock-sources/clock-sources.test.ts",
-      "findings": 6
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/walker/default-on-a-closed-union/default-arm/switch-defaults.test.ts",
-      "findings": 9
+      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -1259,16 +1254,6 @@
     {
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/walker/floating-version/version-selector/version-selector.test.ts",
-      "findings": 9
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/inherited-environment-in-a-subprocess/git-spawn-environment/hermetic-git-spawns.test.ts",
-      "findings": 9
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/loop-keyword/loop-statement/loops.test.ts",
       "findings": 9
     },
     {
@@ -1434,7 +1419,7 @@
     {
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/walker/type-derived-from-code/factory-return-types/factory-return-types.test.ts",
-      "findings": 7
+      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -1444,7 +1429,7 @@
     {
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/walker/untracked-escape/directive-pointers/comments-directives.test.ts",
-      "findings": 23
+      "findings": 22
     },
     {
       "answers": "call-inside-an-assertion#test-body",
