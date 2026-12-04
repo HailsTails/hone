@@ -715,6 +715,7 @@ describe("upgradeOf", () => {
     await upgradeOf(input);
 
     const [[sources]] = proofRunsOf.mock.calls;
+
     expect(sources.pointers).toEqual(input.pointers);
   });
 
