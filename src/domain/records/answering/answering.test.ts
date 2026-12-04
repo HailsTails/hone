@@ -191,6 +191,7 @@ const OUTSIDE_IMPORT_SYMPTOM: Symptom = {
     { situation: "the adapter", kind: AUTHORISED_LOCATION_KIND, binds: ["outside-party"] },
   ],
 };
+
 const CATALOGUE: SymptomCatalogue = {
   principles: [],
   rules: [],
@@ -892,6 +893,7 @@ describe("answerFindings, answer", () => {
       },
     });
   });
+
   it("does not answer a finding in a file the record does not name", () => {
     expect(
       answerFindings({
