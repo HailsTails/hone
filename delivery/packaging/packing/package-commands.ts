@@ -3,9 +3,9 @@ import type { Result } from "../../../src/domain/result.ts";
 import { packageFileStemOf, TOOL_IDENTITY } from "../../../src/domain/rule-set/tool-identity.ts";
 import type { CommandRunPort } from "../../install-proof/install-proof-ports.ts";
 import { buildPackage, type PackageBuildPorts } from "../building/package-build.ts";
-import { comparePackedBuilds } from "./compare-packed-builds.ts";
 import type { PackagePackerPort, PackedPackage } from "./package-packer-port.ts";
 import { createPackagePacker } from "./package-packer.ts";
+import { createPackedBuildsComparison } from "./packed-builds-comparison.ts";
 
 export type PackageCommandRequest = PackageBuildPorts & {
   readonly process: ProcessPort;
@@ -56,7 +56,7 @@ const finished = (request: {
   request.process.exitWith({ code: request.outcome.outcome === "failed" ? 1 : 0 });
 };
 
-const packerFor = (request: CommandPorts): PackagePackerPort =>
+const createPacker = (request: CommandPorts): PackagePackerPort =>
   createPackagePacker({
     path: request.ports.path,
     scratch: request.ports.scratch,
@@ -96,7 +96,8 @@ const packOutcome = async (request: PackageCommandRequest): Promise<Done<string>
   if (cleared.outcome === "failed") {
     return { outcome: "failed", error: `FAIL: clear ${packDestination}: ${cleared.error.detail}` };
   }
-  const packed = await packerFor({ ports: request, commands: request.commands }).pack({
+  const packer = createPacker({ ports: request, commands: request.commands });
+  const packed = await packer.pack({
     packageRoot: packageRoot.value,
     outputRoot: request.path.join({ segments: [packageRoot.value, BUILD_FOLDER] }),
     packDestination,
@@ -111,12 +112,14 @@ const packedBuildIn = (
     readonly packageRoot: string;
     readonly root: string;
   },
-): Promise<Done<PackedPackage>> =>
-  packerFor(request).pack({
+): Promise<Done<PackedPackage>> => {
+  const packer = createPacker(request);
+  return packer.pack({
     packageRoot: request.packageRoot,
     outputRoot: request.ports.path.join({ segments: [request.root, "package"] }),
     packDestination: request.ports.path.join({ segments: [request.root, "tarball"] }),
   });
+};
 
 const determinismIn = async (
   request: CommandPorts & {
@@ -135,9 +138,10 @@ const determinismIn = async (
     ...request,
     root: request.ports.path.join({ segments: [request.temporaryRoot, SECOND_BUILD] }),
   });
+  const comparison = createPackedBuildsComparison(request.ports);
   return second.outcome === "failed"
     ? second
-    : comparePackedBuilds({ ports: request.ports, first: first.value, second: second.value });
+    : comparison.run({ first: first.value, second: second.value });
 };
 
 const determinismOutcome = async (request: PackageCommandRequest): Promise<Done<string>> => {
@@ -182,7 +186,8 @@ export type TarballPackerPort = {
 
 export const createTarballPacker = (options: CommandPorts): TarballPackerPort => ({
   pack: async (request) => {
-    const packed = await packerFor(options).pack({
+    const packer = createPacker(options);
+    const packed = await packer.pack({
       packageRoot: request.packageRoot,
       outputRoot: options.ports.path.join({ segments: [request.workRoot, PACKED_BUILD_FOLDER] }),
       packDestination: options.ports.path.join({

@@ -17,7 +17,7 @@ const NPM_PACK = ["pack", "--ignore-scripts", "--pack-destination"];
 
 const TARBALL_SUFFIX = ".tgz";
 
-const packedBuild = (request: PackerPorts & PackRoots): Result<string, string> => {
+const packOutput = (request: PackerPorts & PackRoots): Result<string, string> => {
   const destination = request.scratch.makeDirectory({ path: request.packDestination });
   if (destination.outcome === "failed") {
     return {
@@ -62,7 +62,7 @@ export const createPackagePacker = (ports: PackerPorts): PackagePackerPort => ({
     if (built.outcome === "failed") {
       return built;
     }
-    const tarball = packedBuild({ ...ports, ...request });
+    const tarball = packOutput({ ...ports, ...request });
     return tarball.outcome === "failed"
       ? tarball
       : { outcome: "ok", value: { built: built.value, tarball: tarball.value } };
