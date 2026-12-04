@@ -187,6 +187,14 @@
       "source": "runWith(() => { if (ready) action(); });\n",
       "expectedLines": [1],
       "check": "double-with-a-body#logic-in-a-passed-function"
+    },
+    {
+      "name": "expected value built from a template",
+      "fileName": "template.test.ts",
+      "source": "declare const line: string;\nconst count = 1;\nexpect(line).toBe(`row ${count}`);\n",
+      "expectedLines": [3],
+      "edition": "3",
+      "check": "computed-value-in-a-test#test-body"
     }
   ],
   "allow": [
@@ -275,6 +283,14 @@
       "source": "runWith(vi.fn().mockReturnValue(2));\n",
       "expectedLines": [],
       "check": "double-with-a-body#logic-in-a-passed-function"
+    },
+    {
+      "name": "expected text written out",
+      "fileName": "template.test.ts",
+      "source": "declare const line: string;\nconst count = 1;\nexpect(line).toBe(\"row 1\");\nexpect(`row ${count}`).toBe(\"row 1\");\n",
+      "expectedLines": [],
+      "edition": "3",
+      "check": "computed-value-in-a-test#test-body"
     }
   ]
 }

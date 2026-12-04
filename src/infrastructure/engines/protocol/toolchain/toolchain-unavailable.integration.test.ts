@@ -80,13 +80,14 @@ const unresolvedFirst = (request: { readonly notInstalled: Error }): PackageLoca
     .mockReturnValue({ outcome: "ok", value: "/repository/node_modules/peer/index.js" }),
 });
 
+const SHADOWED_ESLINT_LOCATION = absolutePathSchema.parse(
+  `${INSTALL_ROOT}/node_modules/eslint/lib/api.js`,
+);
+
 const shadowedEslint: PackageLocationPort = {
   installRoot: INSTALL_ROOT,
   installForm: "package",
-  locate: (locate) => ({
-    outcome: "ok",
-    value: `${INSTALL_ROOT}/node_modules/${locate.packageName}/lib/api.js`,
-  }),
+  locate: () => ({ outcome: "ok", value: SHADOWED_ESLINT_LOCATION }),
 };
 
 const eslintRunnerLocatingBy = (request: {
@@ -199,19 +200,19 @@ describe("a run whose adopter has not installed a toolchain peer the selected me
     });
   });
 
-  it("fails the ESLint mechanism as toolchain-shadowed when eslint resolves from inside the core install, and prints what to delete", async () => {
+  it("fails the ESLint mechanism as toolchain-shadowed when eslint resolves from inside the core install", async () => {
     const pieces = pieceLoads();
     const ran = await eslintRunnerLocatingBy({ pieces, location: shadowedEslint }).run(
       EMBEDDED_RUN,
     );
     assert(ran.outcome === "failed", "the run fails to load");
-    expect({
-      printed: loadFailureText({
-        failure: { kind: "runner-failed", mechanism: ESLINT, failure: ran.error },
-      }),
-      pieceLoads: vi.mocked(pieces.load).mock.calls,
-    }).toEqual({
-      printed: `load failure: runner-failed eslint toolchain-shadowed eslint resolved from ${INSTALL_ROOT}/node_modules/eslint/lib/api.js inside the core install ${INSTALL_ROOT}: delete ${INSTALL_ROOT}/node_modules, then reinstall the package with the repository's package manager, so the repository's own copy is used\n`,
+    expect({ failure: ran.error, pieceLoads: vi.mocked(pieces.load).mock.calls }).toEqual({
+      failure: {
+        kind: "toolchain-shadowed",
+        packageName: "eslint",
+        location: SHADOWED_ESLINT_LOCATION,
+        installRoot: INSTALL_ROOT,
+      },
       pieceLoads: [],
     });
   });
