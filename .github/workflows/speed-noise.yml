@@ -1,0 +1,46 @@
+name: Speed noise
+
+on:
+  push:
+    branches: [claude/speed-noise-859]
+
+permissions:
+  contents: read
+
+jobs:
+  calibrate:
+    name: Calibrate run ${{ matrix.run }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        run: [1, 2, 3, 4, 5]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22.18.0
+      - name: Enable corepack
+        run: corepack enable
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Pin the baseline revision to this commit
+        run: |
+          sed -i "s|baselineRevision: \"[^\"]*\"|baselineRevision: \"$GITHUB_SHA\"|" delivery/speed-baseline/speed-baseline.ts
+          grep -n baselineRevision delivery/speed-baseline/speed-baseline.ts
+      - name: Fetch the pinned target
+        run: git clone https://github.com/HailsTails/aidlc-workflows.git "$RUNNER_TEMP/target"
+      - name: Measure both sides at this commit
+        run: |
+          echo "## Run ${{ matrix.run }} on $RUNNER_NAME at $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          status=0
+          pnpm run speed-baseline --repo "$RUNNER_TEMP/target" --base-revision a4af1c897 --calibrate 2>&1 | tee -a "$GITHUB_STEP_SUMMARY" || status=$?
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
