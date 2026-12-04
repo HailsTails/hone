@@ -4,12 +4,15 @@ import type { PackageLocationPort } from "../../../../node/modules/package-locat
 import { eslint9ToolchainModules } from "./eslint-9/eslint-9-engine.ts";
 import type { EslintClass } from "./eslint-instance.ts";
 import {
+  createReusedRules,
+  defaultEslintToolchainModules,
   defaultEslintToolchainPeers,
   type EslintToolchainModules,
   type EslintToolchainPeers,
   eslintBoundaryFor,
   loadEslintToolchain,
 } from "./eslint-toolchain.ts";
+import { reusedEslintRules } from "./reused-eslint-rules.ts";
 
 type EslintLine = "eslint-10" | "eslint-9";
 
@@ -282,5 +285,40 @@ describe("eslintBoundaryFor", () => {
       outcome: "failed",
       error: "no ESLint boundary exists for ESLint 8.57.0",
     });
+  });
+});
+
+describe("defaultEslintToolchainModules", () => {
+  it("reads ESLint's core rules from the module a projection imports them from", async () => {
+    const rules = await defaultEslintToolchainModules.eslintRules();
+
+    expect(rules).toBe(reusedEslintRules);
+  });
+});
+
+describe("createReusedRules", () => {
+  it("reads a core rule from the ESLint rules and a typescript-eslint rule from the plugin", () => {
+    const createsNoVisitor = () => ({});
+    const reusedRules = createReusedRules({
+      eslintRules: {
+        rules: { "no-param-reassign": { meta: { type: "suggestion" }, create: createsNoVisitor } },
+      },
+      typescriptEslintPlugin: {
+        default: {
+          meta: { name: "@typescript-eslint/eslint-plugin", version: "8.73.0" },
+          rules: { "max-params": { meta: { type: "problem" }, create: createsNoVisitor } },
+        },
+      },
+    });
+
+    const read = [
+      reusedRules.read({ reuses: "eslint", rule: "no-param-reassign" }),
+      reusedRules.read({ reuses: "typescript-eslint", rule: "max-params" }),
+    ];
+
+    expect(read).toEqual([
+      { outcome: "ok", value: { meta: { type: "suggestion" }, create: expect.any(Function) } },
+      { outcome: "ok", value: { meta: { type: "problem" }, create: expect.any(Function) } },
+    ]);
   });
 });

@@ -6,7 +6,7 @@
   },
   "settings": {
     "pluginNamespace": "hone-cd2",
-    "pluginModule": "eslint-plugin.ts",
+    "reuses": "eslint",
     "rule": "no-restricted-syntax"
   }
 }

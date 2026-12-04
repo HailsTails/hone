@@ -15,10 +15,7 @@ import type { EslintConfigLookup } from "../../src/domain/settings/eslint-config
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
 import { createChecksRunner } from "../../src/infrastructure/engines/eslint/runner/checks-runner/checks-runner.ts";
 import { checksProjectionText } from "../../src/infrastructure/engines/eslint/runner/projection/checks-projection.ts";
-import {
-  eslint9PieceModules,
-  eslint9ToolchainModules,
-} from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-9/eslint-9-engine.ts";
+import { eslint9ToolchainModules } from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-9/eslint-9-engine.ts";
 import { createEslintPort } from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-instance.ts";
 import {
   defaultEslintToolchainModules,
@@ -188,7 +185,7 @@ describe.each<EslintLineRow>([
     line: "eslint-9",
     eslintVersion: "9.39.5",
     toolchainModules: eslint9ToolchainModules,
-    pieceModules: eslint9PieceModules({ base: createDefaultModuleLoaderPort({}) }),
+    pieceModules: createDefaultModuleLoaderPort({}),
   },
 ])("the version 2 ESLint runner on real $line", (row) => {
   it("loads the ESLint major its line names from the development install", async () => {
@@ -471,6 +468,7 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
         text: checksProjectionText({
           kind: "ts",
           pluginImport: "./plugin.mjs",
+          namespacePluginImport: "./namespace-plugin.mjs",
           checks: [
             {
               ruleSet: TOOL_RULE_SET,

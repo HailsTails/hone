@@ -21,6 +21,12 @@ describe("VENDOR_BOUNDARIES", () => {
     },
     { boundary: "core", file: "src/run/a.ts", specifier: "../walker.ts", form: "value" },
     {
+      boundary: "core",
+      file: "src/run/a.ts",
+      specifier: "../reused-typescript-eslint-rules.ts",
+      form: "value",
+    },
+    {
       boundary: "outside mechanisms",
       file: "hone.eslint.d.mts",
       specifier: "eslint",
@@ -105,8 +111,14 @@ describe("VENDOR_BOUNDARIES", () => {
       form: "dynamic",
     },
     {
-      boundary: "native rules",
-      file: "src/infrastructure/engines/eslint/runner/pieces/native-rules.ts",
+      boundary: "ESLint toolchain",
+      file: "src/infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.ts",
+      specifier: "eslint/use-at-your-own-risk",
+      form: "dynamic",
+    },
+    {
+      boundary: "reused rules",
+      file: "src/infrastructure/engines/eslint/runner/toolchain/reused-eslint-rules.ts",
       specifier: "zod",
       form: "value",
     },

@@ -1,6 +1,6 @@
 # CD-2 ESLint piece
 
-This piece enforces CD-2's `non-null-assertions` clause through ESLint. It is one rule, `no-restricted-syntax`, in the plugin `cd2/cd2.eslint-plugin.ts` under the namespace `hone-cd2`. It reuses ESLint's `no-restricted-syntax` with two selectors carried as `options` in `piece.json`:
+This piece enforces CD-2's `non-null-assertions` clause through ESLint. It is one rule, `no-restricted-syntax`, under the namespace `hone-cd2`. It reuses ESLint's `no-restricted-syntax` with two selectors carried as `options` in `piece.json`:
 
 - `TSNonNullExpression` flags every non-null assertion, `x!`, the same node typescript-eslint's `no-non-null-assertion` reports.
 - `[definite=true]` flags every definite assignment assertion, `let x!: T` and `field!: T`, which no typescript-eslint rule reports.

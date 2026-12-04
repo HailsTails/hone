@@ -9,12 +9,14 @@ import { clauseIdOf } from "../../../../../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../../../../domain/rule-set/discipline-id-of.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
 import type { ProjectionStates } from "../projection/projection-states.ts";
-import { projectionText } from "../projection/projection-text.ts";
+import { type ProjectedPiece, projectionText } from "../projection/projection-text.ts";
 import type { CurrentProjection, ProjectionFiles } from "../projection/projection.ts";
 import type { ConfigRoot } from "./projection-slices.ts";
 import {
+  createNamespaceImports,
   packageSliceProblemsOf,
   type ProjectionClause,
+  type ProjectionSource,
   type SliceOrigin,
   slicedProjectionWrites,
   sliceTextOf,
@@ -69,25 +71,32 @@ const classSyntax = {
 };
 const eslint = "eslint" as const;
 
+const CLASS_MODULE: Extract<ProjectionSource, { readonly kind: "module" }> = {
+  kind: "module",
+  pieceRoot: "/repo/mechanisms/eslint/CD-14",
+  pluginModule: "cd14.eslint-plugin.ts",
+};
+
 const CLASS_CLAUSE: ProjectionClause = {
   address: classSyntax,
   ruleId: "hone/no-class-authoring",
   options: [],
   pluginNamespace: "hone",
   rule: "no-class-authoring",
-  pieceRoot: "/repo/mechanisms/eslint/CD-14",
-  pluginModule: "cd14.eslint-plugin.ts",
+  source: CLASS_MODULE,
 };
 
 const ORIGIN: SliceOrigin = {
   path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
   repoRoot: absoluteRootOf("/repo"),
+  installRoot: absoluteRootOf("/repo/node_modules/@hailstails/hone"),
   install: { form: "source" },
 };
 
 const WINDOWS_ORIGIN: SliceOrigin = {
   path: createPathPort({ flavour: "windows", workingDirectory: () => "C:\\repo" }),
   repoRoot: absoluteRootOf("C:\\repo"),
+  installRoot: absoluteRootOf("C:\\repo\\node_modules\\@hailstails\\hone"),
   install: { form: "source" },
 };
 
@@ -116,7 +125,7 @@ const authorisedInRootSource: ExceptionRecord = {
   reason: "Structural location for the vendor adapter",
 };
 
-const PACKAGE_PIECE = {
+const PACKAGE_PIECE: ProjectedPiece = {
   pluginNamespace: "hone",
   pluginImports: ["../../mechanisms/eslint/CD-14/cd14.eslint-plugin.ts"],
   pluginRules: [{ rule: "no-class-authoring", source: 0 }],
@@ -124,11 +133,16 @@ const PACKAGE_PIECE = {
 };
 
 const PACKAGE_A_SLICE = projectionText({
+  namespacePluginSpecifier: "../../node_modules/@hailstails/hone/src/namespace-plugin.ts",
   selectedPieces: [PACKAGE_PIECE],
   records: [{ ...carveOutInLegacy, file: repoPathOf("src/legacy.ts") }],
 });
 
-const EMPTY_PACKAGE_SLICE = projectionText({ selectedPieces: [PACKAGE_PIECE], records: [] });
+const EMPTY_PACKAGE_SLICE = projectionText({
+  namespacePluginSpecifier: "../../node_modules/@hailstails/hone/src/namespace-plugin.ts",
+  selectedPieces: [PACKAGE_PIECE],
+  records: [],
+});
 
 const ABSENT: CurrentProjection = { presence: "absent" };
 
@@ -164,13 +178,16 @@ describe("sliceTextOf", () => {
     ).toEqual({ outcome: "ok", value: PACKAGE_A_SLICE });
   });
 
-  it("imports each module a namespace draws on once, in the order its clauses name them", () => {
+  it("imports each module a namespace draws on once, in the order its clauses name them, with the namespace plugin from the install", () => {
     const loopsClause: ProjectionClause = {
       ...CLASS_CLAUSE,
       ruleId: "hone/no-for-of",
       rule: "no-for-of",
-      pieceRoot: "/repo/mechanisms/eslint/CD-15",
-      pluginModule: "cd15.eslint-plugin.ts",
+      source: {
+        kind: "module",
+        pieceRoot: "/repo/mechanisms/eslint/CD-15",
+        pluginModule: "cd15.eslint-plugin.ts",
+      },
     };
     const thisClause: ProjectionClause = {
       ...CLASS_CLAUSE,
@@ -187,28 +204,19 @@ describe("sliceTextOf", () => {
 
     expect(slice).toEqual({
       outcome: "ok",
-      value: projectionText({
-        selectedPieces: [
-          {
-            pluginNamespace: "hone",
-            pluginImports: [
-              "./mechanisms/eslint/CD-14/cd14.eslint-plugin.ts",
-              "./mechanisms/eslint/CD-15/cd15.eslint-plugin.ts",
-            ],
-            pluginRules: [
-              { rule: "no-class-authoring", source: 0 },
-              { rule: "no-for-of", source: 1 },
-              { rule: "no-this", source: 0 },
-            ],
-            clauses: [
-              { address: classSyntax, ruleId: "hone/no-class-authoring", options: [] },
-              { address: classSyntax, ruleId: "hone/no-for-of", options: [] },
-              { address: classSyntax, ruleId: "hone/no-this", options: [] },
-            ],
-          },
-        ],
-        records: [],
-      }),
+      value: `import piece0_create from "./node_modules/@hailstails/hone/src/namespace-plugin.ts";
+import piece0_0 from "./mechanisms/eslint/CD-14/cd14.eslint-plugin.ts";
+import piece0_1 from "./mechanisms/eslint/CD-15/cd15.eslint-plugin.ts";
+
+export default [
+  {
+    name: "hone-core/piece/hone",
+    files: ["**/*.{ts,tsx,mts,cts}"],
+    plugins: { "hone": piece0_create({ namespace: "hone", rules: { "no-class-authoring": piece0_0.rules["no-class-authoring"], "no-for-of": piece0_1.rules["no-for-of"], "no-this": piece0_0.rules["no-this"] } }) },
+    rules: { "hone/no-class-authoring": "error", "hone/no-for-of": "error", "hone/no-this": "error" },
+  },
+];
+`,
     });
   });
 
@@ -223,8 +231,12 @@ describe("sliceTextOf", () => {
     ).toEqual({
       outcome: "ok",
       value: projectionText({
+        namespacePluginSpecifier: "./node_modules/@hailstails/hone/src/namespace-plugin.ts",
         selectedPieces: [
-          { ...PACKAGE_PIECE, pluginImports: ["./mechanisms/eslint/CD-14/cd14.eslint-plugin.ts"] },
+          {
+            ...PACKAGE_PIECE,
+            pluginImports: ["./mechanisms/eslint/CD-14/cd14.eslint-plugin.ts"],
+          },
         ],
         records: [carveOutInLegacy, authorisedInRootSource],
       }),
@@ -234,7 +246,12 @@ describe("sliceTextOf", () => {
   it("is piece-invalid when the piece is on another drive from the package it would be imported into", () => {
     expect(
       sliceTextOf({
-        clauses: [{ ...CLASS_CLAUSE, pieceRoot: "D:\\pieces\\CD-14" }],
+        clauses: [
+          {
+            ...CLASS_CLAUSE,
+            source: { ...CLASS_MODULE, pieceRoot: "D:\\pieces\\CD-14" },
+          },
+        ],
         records: [],
         origin: WINDOWS_ORIGIN,
         root: PACKAGE_A,
@@ -242,6 +259,60 @@ describe("sliceTextOf", () => {
     ).toMatchObject({
       outcome: "failed",
       error: { kind: "piece-invalid", pieceRoot: "D:\\pieces\\CD-14" },
+    });
+  });
+});
+
+describe("createNamespaceImports", () => {
+  it("groups each namespace's sources and imports each from the given folder, a reused source by its package entry", () => {
+    const explicitAny: ProjectionClause = {
+      ...CLASS_CLAUSE,
+      ruleId: "hone-cd1/no-explicit-any",
+      pluginNamespace: "hone-cd1",
+      rule: "no-explicit-any",
+      source: { kind: "reused", reuses: "typescript-eslint" },
+    };
+    const implicitAnyLet: ProjectionClause = {
+      ...explicitAny,
+      ruleId: "hone-cd1/implicit-any-let",
+      rule: "implicit-any-let",
+      source: {
+        kind: "module",
+        pieceRoot: "/install/src/infrastructure/engines/protocol/plugin-rules",
+        pluginModule: "implicit-any-let.js",
+      },
+    };
+
+    const namespaces = createNamespaceImports({
+      clauses: [CLASS_CLAUSE, explicitAny, implicitAnyLet],
+      importingDirectory: absoluteRootOf("/repo/packages/a"),
+      origin: {
+        ...ORIGIN,
+        installRoot: absoluteRootOf("/install"),
+        install: { form: "package", root: "/install", name: "@hailstails/hone" },
+      },
+    });
+
+    expect(namespaces).toEqual({
+      outcome: "ok",
+      value: [
+        {
+          namespace: "hone",
+          sources: ["../../mechanisms/eslint/CD-14/cd14.eslint-plugin.ts"],
+          rules: [{ rule: "no-class-authoring", source: 0 }],
+        },
+        {
+          namespace: "hone-cd1",
+          sources: [
+            "@hailstails/hone/src/infrastructure/engines/protocol/plugin-rules/implicit-any-let.js",
+            "@hailstails/hone/reused-rules/typescript-eslint",
+          ],
+          rules: [
+            { rule: "implicit-any-let", source: 0 },
+            { rule: "no-explicit-any", source: 1 },
+          ],
+        },
+      ],
     });
   });
 });
@@ -481,7 +552,12 @@ describe("slicedProjectionWrites on Windows paths", () => {
     const projectionFiles = projectionFilesHolding(new Map());
 
     slicedProjectionWrites({
-      clauses: [{ ...CLASS_CLAUSE, pieceRoot: "C:\\repo\\mechanisms\\eslint\\CD-14" }],
+      clauses: [
+        {
+          ...CLASS_CLAUSE,
+          source: { ...CLASS_MODULE, pieceRoot: "C:\\repo\\mechanisms\\eslint\\CD-14" },
+        },
+      ],
       records: [],
       origin: WINDOWS_ORIGIN,
       projectionFiles,

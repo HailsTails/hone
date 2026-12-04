@@ -367,8 +367,12 @@ const WRONG_FIELD_TYPES_REJECTED: ProofAction = {
         kind: "exact",
         text: "typing/wrong-piece-settings.mts(7,37): error TS2344: Type '{ pluginNamespace: string; pluginModule: string; rule: number; }' does not satisfy the constraint 'EslintPieceSettings'.",
       },
-      { kind: "exact", text: "  Types of property 'rule' are incompatible." },
-      { kind: "exact", text: "    Type 'number' is not assignable to type 'string'." },
+      {
+        kind: "exact",
+        text: "  Type '{ pluginNamespace: string; pluginModule: string; rule: number; }' is not assignable to type 'EslintModulePieceSettings'.",
+      },
+      { kind: "exact", text: "    Types of property 'rule' are incompatible." },
+      { kind: "exact", text: "      Type 'number' is not assignable to type 'string'." },
       {
         kind: "exact",
         text: "typing/wrong-piece.mts(16,27): error TS2345: Argument of type '{ check: `${string}#${string}`; anchor: Anchor; snippet: number; }' is not assignable to parameter of type 'PieceHit'.",

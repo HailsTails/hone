@@ -1,10 +1,12 @@
 {
   "version": 2,
-  "settings": {
-    "rule": "no-extraneous-class"
+  "anchor": {
+    "kind": "keyword",
+    "keyword": "class"
   },
-  "implementation": {
-    "symptom": "authored-class-or-this",
-    "check": "class-keyword"
+  "settings": {
+    "pluginNamespace": "hone",
+    "reuses": "typescript-eslint",
+    "rule": "no-extraneous-class"
   }
 }

@@ -8,6 +8,7 @@ import type {
 import { absoluteRootOf } from "../../../../../domain/repository/absolute-root-of.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
 import cd27Plugin from "../../../protocol/plugin-rules/test-modifiers.ts";
+import type { PieceRule, ReusedRulePort } from "../pieces/reused-rule-port.ts";
 import type { EslintMajorBoundary } from "../toolchain/eslint-major-boundary.ts";
 import type { PluginCheck } from "./check-rule-id.ts";
 import { type HonePluginFailure, honePluginAt, honePluginFailureText } from "./hone-plugin.ts";
@@ -64,6 +65,7 @@ const pluginBuiltFrom = (request: {
     path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
     modules: { load },
     boundary: SILENT_BOUNDARY,
+    reusedRules: { read: vi.fn<ReusedRulePort["read"]>() },
   });
   return { built, read, load };
 };
@@ -143,7 +145,12 @@ describe("honePluginAt", () => {
       }).built,
     ).toEqual({
       outcome: "failed",
-      error: { kind: "plugin-unloadable", path: PLUGIN_MODULE_PATH, detail: "SyntaxError" },
+      error: {
+        kind: "plugin-unloadable",
+        pieceFile: PIECE_FILE,
+        path: PLUGIN_MODULE_PATH,
+        detail: "SyntaxError",
+      },
     });
   });
 
@@ -170,6 +177,60 @@ describe("honePluginAt", () => {
   });
 });
 
+describe("honePluginAt for a piece that reuses an outside rule", () => {
+  it("takes the rule the piece reuses from the loaded toolchain", async () => {
+    const reusedRule: PieceRule = { meta: { type: "suggestion" }, create: () => ({}) };
+    const reusedRead = vi
+      .fn<ReusedRulePort["read"]>()
+      .mockReturnValue({ outcome: "ok", value: reusedRule });
+    const read = vi.fn<FileTextPort["read"]>().mockReturnValue({
+      outcome: "ok",
+      value:
+        '{"version":2,"anchor":{"kind":"keyword","keyword":"function"},"settings":{"pluginNamespace":"hone-cd40","reuses":"typescript-eslint","rule":"max-params"}}',
+    });
+    const load = vi.fn<ModuleLoaderPort["load"]>();
+
+    const built = await honePluginAt({
+      checks: [
+        {
+          name: "parameter-count",
+          symptom: {
+            name: "positional-parameters",
+            title: "Positional parameters",
+            ruleSet: "hone",
+          },
+          engines: [{ name: "eslint" }],
+        },
+      ],
+      installRoot: absoluteRootOf("/install"),
+      fileText: {
+        read,
+        exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+        write: vi.fn<FileTextPort["write"]>(),
+      },
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
+      modules: { load },
+      boundary: SILENT_BOUNDARY,
+      reusedRules: { read: reusedRead },
+    });
+
+    expect(built).toEqual({
+      outcome: "ok",
+      value: {
+        meta: { name: "@hailstails/hone/eslint-plugin", version: "0.0.0-local" },
+        rules: {
+          "positional-parameters#parameter-count": {
+            meta: { type: "suggestion" },
+            create: expect.any(Function),
+          },
+        },
+      },
+    });
+    expect(reusedRead.mock.calls).toEqual([[{ reuses: "typescript-eslint", rule: "max-params" }]]);
+    expect(load).not.toHaveBeenCalled();
+  });
+});
+
 describe("honePluginFailureText", () => {
   it.each<{ readonly failure: HonePluginFailure; readonly text: string }>([
     {
@@ -185,7 +246,12 @@ describe("honePluginFailureText", () => {
       text: "the piece /install/src/infrastructure/engines/eslint/test-switched-off/skipped-tests/piece.json is not an ESLint piece: clauses: expected array",
     },
     {
-      failure: { kind: "plugin-unloadable", path: PLUGIN_MODULE_PATH, detail: "SyntaxError" },
+      failure: {
+        kind: "plugin-unloadable",
+        pieceFile: PIECE_FILE,
+        path: PLUGIN_MODULE_PATH,
+        detail: "SyntaxError",
+      },
       text: "the plugin module /install/src/infrastructure/engines/eslint/test-switched-off/focused-tests/eslint-plugin.ts cannot be loaded: SyntaxError",
     },
     {
@@ -200,6 +266,15 @@ describe("honePluginFailureText", () => {
     {
       failure: { kind: "piece-rule-missing", pieceFile: PIECE_FILE, rule: "skipped-tests" },
       text: "the piece /install/src/infrastructure/engines/eslint/test-switched-off/skipped-tests/piece.json runs the rule skipped-tests, which its plugin module does not hold",
+    },
+    {
+      failure: {
+        kind: "rule-missing",
+        pieceFile: PIECE_FILE,
+        reuses: "typescript-eslint",
+        rule: "no-such-rule",
+      },
+      text: "the piece /install/src/infrastructure/engines/eslint/test-switched-off/skipped-tests/piece.json reuses the rule no-such-rule, which typescript-eslint does not hold",
     },
     {
       failure: { kind: "check-rule-missing", ruleId: "hone/test-switched-off#skipped-tests" },

@@ -10,6 +10,8 @@ import {
 
 const PACKAGE_IMPORT = "@hailstails/hone/eslint-plugin";
 
+const NAMESPACE_PLUGIN_IMPORT = "@hailstails/hone/namespace-plugin";
+
 const TEAM = { name: ruleSetNameOf("team") };
 
 const SKIPPED_TESTS: ProjectedCheck = {
@@ -71,6 +73,7 @@ describe("checksProjectionText", () => {
     const projection = checksProjectionText({
       kind: "mjs",
       pluginImport: PACKAGE_IMPORT,
+      namespacePluginImport: NAMESPACE_PLUGIN_IMPORT,
       plugins: [
         {
           namespace: "team",
@@ -103,6 +106,7 @@ describe("checksProjectionText", () => {
     const projection = checksProjectionText({
       kind: "mjs",
       pluginImport: PACKAGE_IMPORT,
+      namespacePluginImport: NAMESPACE_PLUGIN_IMPORT,
       plugins: [
         {
           namespace: "team",
@@ -118,7 +122,7 @@ describe("checksProjectionText", () => {
     });
 
     expect(projection).toBe(
-      'import hone from "@hailstails/hone/eslint-plugin";\nimport plugin0_0 from "./tools/skips.ts";\nimport plugin0_1 from "./tools/loops.ts";\nexport default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts"], plugins: { hone, "team": { rules: { \"no-for-of\": plugin0_1.rules[\"no-for-of\"], \"no-skips\": plugin0_0.rules[\"no-skips\"] } } }, rules: { "team/no-skips": "error" } }];\n',
+      'import hone from "@hailstails/hone/eslint-plugin";\nimport plugin0_create from "@hailstails/hone/namespace-plugin";\nimport plugin0_0 from "./tools/skips.ts";\nimport plugin0_1 from "./tools/loops.ts";\nexport default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts"], plugins: { hone, "team": plugin0_create({ namespace: \"team\", rules: { \"no-for-of\": plugin0_1.rules[\"no-for-of\"], \"no-skips\": plugin0_0.rules[\"no-skips\"] } }) }, rules: { "team/no-skips": "error" } }];\n',
     );
   });
 
@@ -127,6 +131,7 @@ describe("checksProjectionText", () => {
       checksProjectionText({
         kind: "mjs",
         pluginImport: PACKAGE_IMPORT,
+        namespacePluginImport: NAMESPACE_PLUGIN_IMPORT,
         checks: [SKIPPED_TESTS],
         answered: [],
       }),
@@ -140,6 +145,7 @@ describe("checksProjectionText", () => {
       checksProjectionText({
         kind: "mjs",
         pluginImport: "./api/eslint-plugin.ts",
+        namespacePluginImport: NAMESPACE_PLUGIN_IMPORT,
         checks: [SKIPPED_TESTS, PARAMETER_COUNT, FOCUSED_TESTS],
         answered: [],
       }),
@@ -153,6 +159,7 @@ describe("checksProjectionText", () => {
       checksProjectionText({
         kind: "mjs",
         pluginImport: PACKAGE_IMPORT,
+        namespacePluginImport: NAMESPACE_PLUGIN_IMPORT,
         checks: [SKIPPED_TESTS, FOCUSED_TESTS, NON_NULL_ASSERTIONS],
         answered: [
           { ruleSet: "hone", symptom: "test-switched-off", file: repoPathOf("src/b.test.ts") },
@@ -175,6 +182,7 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
       checksProjectionText({
         kind: "mjs",
         pluginImport: PACKAGE_IMPORT,
+        namespacePluginImport: NAMESPACE_PLUGIN_IMPORT,
         checks: [SKIPPED_TESTS, FOCUSED_TESTS],
         answered: [
           {
@@ -200,6 +208,7 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
       checksProjectionText({
         kind: "mjs",
         pluginImport: PACKAGE_IMPORT,
+        namespacePluginImport: NAMESPACE_PLUGIN_IMPORT,
         checks: [SKIPPED_TESTS],
         answered: [
           {
@@ -220,6 +229,7 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
       checksProjectionText({
         kind: "mjs",
         pluginImport: PACKAGE_IMPORT,
+        namespacePluginImport: NAMESPACE_PLUGIN_IMPORT,
         checks: [NON_NULL_ASSERTIONS],
         answered: [
           { ruleSet: "hone", symptom: "claimed-type", file: repoPathOf("app/[id]/page.ts") },
@@ -235,6 +245,7 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
       checksProjectionText({
         kind: "mjs",
         pluginImport: PACKAGE_IMPORT,
+        namespacePluginImport: NAMESPACE_PLUGIN_IMPORT,
         checks: [SKIPPED_TESTS],
         answered: [{ ruleSet: "hone", symptom: "loop-keyword", file: repoPathOf("src/a.ts") }],
       }),
@@ -247,6 +258,7 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
     const projection = checksProjectionText({
       kind: "ts",
       pluginImport: PACKAGE_IMPORT,
+      namespacePluginImport: NAMESPACE_PLUGIN_IMPORT,
       plugins: [
         {
           namespace: "team",
@@ -286,6 +298,7 @@ export default projection;
       checksProjectionText({
         kind: "mjs",
         pluginImport: PACKAGE_IMPORT,
+        namespacePluginImport: NAMESPACE_PLUGIN_IMPORT,
         checks: [],
         answered: [],
       }),

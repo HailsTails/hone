@@ -1,12 +1,7 @@
-import { z } from "zod";
-
 import type { Result } from "../../../../../domain/result.ts";
 import { TOOL_IDENTITY } from "../../../../../domain/rule-set/tool-identity.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
-import {
-  eslintPluginModuleSchema,
-  type LoadedEslintPlugin,
-} from "../pieces/eslint-plugin-schema.ts";
+import type { LoadedEslintPlugin } from "../pieces/eslint-plugin-schema.ts";
 import type { Rule } from "../toolchain/eslint-instance.ts";
 import type { EslintMajorBoundary } from "../toolchain/eslint-major-boundary.ts";
 import { checkRuleNameOf, type PluginCheck } from "./check-rule-id.ts";
@@ -14,9 +9,8 @@ import { checkRuleNameOf, type PluginCheck } from "./check-rule-id.ts";
 export type PieceSource = {
   readonly check: PluginCheck;
   readonly pieceFile: string;
-  readonly pluginModule: string;
   readonly ruleName: string;
-  readonly plugin: unknown;
+  readonly plugin: LoadedEslintPlugin;
 };
 
 export type ChecksPlugin = {
@@ -26,12 +20,6 @@ export type ChecksPlugin = {
 
 export type ChecksPluginFailure =
   | { readonly kind: "piece-source-invalid"; readonly pieceFile: string; readonly detail: string }
-  | {
-      readonly kind: "plugin-invalid";
-      readonly pieceFile: string;
-      readonly pluginModule: string;
-      readonly detail: string;
-    }
   | { readonly kind: "piece-rule-missing"; readonly pieceFile: string; readonly rule: string }
   | { readonly kind: "check-rule-missing"; readonly ruleId: string };
 
@@ -111,20 +99,8 @@ const namedRuleOf = (request: {
   readonly source: PieceSource;
   readonly boundary: EslintMajorBoundary;
 }): Built<readonly [string, Rule.RuleModule]> => {
-  const { check, pieceFile, pluginModule, ruleName } = request.source;
-  const plugin = eslintPluginModuleSchema.safeParse({ default: request.source.plugin });
-  if (!plugin.success) {
-    return {
-      outcome: "failed",
-      error: {
-        kind: "plugin-invalid",
-        pieceFile,
-        pluginModule,
-        detail: z.prettifyError(plugin.error),
-      },
-    };
-  }
-  const { rules } = plugin.data.default;
+  const { check, pieceFile, ruleName } = request.source;
+  const { rules } = request.source.plugin;
   const rule = Object.hasOwn(rules, ruleName) ? rules[ruleName] : undefined;
   return rule === undefined
     ? { outcome: "failed", error: { kind: "piece-rule-missing", pieceFile, rule: ruleName } }

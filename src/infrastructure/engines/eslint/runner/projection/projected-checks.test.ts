@@ -329,6 +329,43 @@ describe("projectedNamedChecksOf", () => {
     });
   });
 
+  it("projects a team's check whose piece reuses an outside rule as a reused source, with no plugin module", () => {
+    const projected = projectedNamedChecksOf({
+      checks: [TEAM_SKIPPED_TESTS_CHECK],
+      bindings: [
+        {
+          address: "test-switched-off#skipped-tests",
+          engine: "eslint",
+          ruleSet: { name: ruleSetNameOf("team") },
+          checkOptions: { kind: "piece" },
+          anchor: { kind: "file" },
+          pieceRoot: "/repo/team",
+          settings: {
+            pluginNamespace: "team",
+            reuses: "eslint",
+            rule: "no-param-reassign",
+          },
+          checkSettings: {},
+          edition: editionOf("1"),
+        },
+      ],
+    });
+
+    expect(projected).toEqual({
+      outcome: "ok",
+      value: [
+        {
+          ruleSet: { name: ruleSetNameOf("team") },
+          symptom: "test-switched-off",
+          check: "skipped-tests",
+          ruleId: "team/no-param-reassign",
+          options: [],
+          plugin: { namespace: "team", rule: "no-param-reassign", reuses: "eslint" },
+        },
+      ],
+    });
+  });
+
   it("projects a selected check that has no version one clause", () => {
     expect(
       projectedNamedChecksOf({

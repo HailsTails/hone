@@ -597,6 +597,7 @@ describe.each(ESLINT_LINES)(
         const text = checksProjectionText({
           kind: "mjs",
           pluginImport: PLUGIN_IMPORT,
+          namespacePluginImport: import.meta.resolve("../namespace-plugin.ts"),
           checks: checks.value,
           answered: VERSION_TWO_ANSWERED,
         });

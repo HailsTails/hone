@@ -11,10 +11,7 @@ import {
   createEslintRunner,
   ESLINT_PROJECTED_KINDS,
 } from "../../src/infrastructure/engines/eslint/runner/embedded-runner/create-eslint-runner.ts";
-import {
-  eslint9PieceModules,
-  eslint9ToolchainModules,
-} from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-9/eslint-9-engine.ts";
+import { eslint9ToolchainModules } from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-9/eslint-9-engine.ts";
 import { createEslintPort } from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-instance.ts";
 import {
   defaultEslintToolchainPeers,
@@ -44,7 +41,7 @@ describe.each([
   {
     line: "eslint-9",
     modules: eslint9ToolchainModules,
-    pieceModules: eslint9PieceModules({ base: createDefaultModuleLoaderPort({}) }),
+    pieceModules: createDefaultModuleLoaderPort({}),
   },
 ])(
   "the version 1 ESLint runner on $line conforms over each kind of piece it loads",
@@ -63,10 +60,10 @@ describe.each([
             clause: clauseIdOf("class-syntax"),
           },
           anchor: { kind: "keyword", keyword: "class" },
-          pieceRoot: `${INSTALL_ROOT}/src/infrastructure/engines/eslint/authored-class-or-this/class-keyword`,
+          pieceRoot: `${INSTALL_ROOT}/src/infrastructure/engines/protocol/plugin-rules`,
           settings: {
             pluginNamespace: "hone",
-            pluginModule: "eslint-plugin.ts",
+            pluginModule: "class-authoring.ts",
             rule: "no-class-authoring",
             authoredCheck: "authored-class-or-this#class-keyword",
           },
@@ -89,7 +86,7 @@ describe.each([
         ],
       },
       {
-        name: "a typescript-eslint rule the piece's plugin module reuses",
+        name: "a typescript-eslint rule the piece reuses",
         clause: {
           address: {
             ruleSet: TOOL_RULE_SET,
@@ -97,10 +94,10 @@ describe.each([
             clause: clauseIdOf("static-only-class"),
           },
           anchor: { kind: "keyword", keyword: "class" },
-          pieceRoot: `${INSTALL_ROOT}/src/infrastructure/engines/eslint/authored-class-or-this/class-keyword`,
+          pieceRoot: `${INSTALL_ROOT}/src/infrastructure/engines/eslint/authored-class-or-this/static-members-only`,
           settings: {
             pluginNamespace: "hone",
-            pluginModule: "eslint-plugin.ts",
+            reuses: "typescript-eslint",
             rule: "no-extraneous-class",
             authoredCheck: "authored-class-or-this#static-members-only",
           },
@@ -123,7 +120,7 @@ describe.each([
         ],
       },
       {
-        name: "an ESLint core rule the piece's plugin module reuses",
+        name: "an ESLint core rule the piece reuses",
         clause: {
           address: {
             ruleSet: TOOL_RULE_SET,
@@ -134,7 +131,7 @@ describe.each([
           pieceRoot: `${INSTALL_ROOT}/src/infrastructure/engines/eslint/rebinding/parameter-reassignment`,
           settings: {
             pluginNamespace: "hone-cd44",
-            pluginModule: "eslint-plugin.ts",
+            reuses: "eslint",
             rule: "no-param-reassign",
             authoredCheck: "rebinding#parameter-reassignment",
           },

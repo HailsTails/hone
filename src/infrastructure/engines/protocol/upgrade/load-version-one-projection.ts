@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { RunnerModuleOf } from "../../../../application/ports/engine/runner-location.ts";
 import type { ProjectionRequest } from "../../../../application/ports/engine/runner-module.ts";
 import type {
+  VersionOneProjectionFile,
   VersionOneProjectionPlatform,
   VersionOneProjectionPortOf,
 } from "../../../../application/ports/upgrade/version-one-projection-port.ts";
@@ -22,6 +23,7 @@ import {
 const projectionMethodsSchema = z.object({
   inspect: runnerCallSchema,
   prepare: runnerCallSchema,
+  mapImportsToVersionTwo: runnerCallSchema,
 });
 
 const projectionModuleSchema = z.object({
@@ -42,6 +44,11 @@ const inspectionResult = z.discriminatedUnion(
 );
 
 const preparationResult = runnerResultSchema({ value: z.array(projectionWriteSchema).readonly() });
+
+const mappedImportsResult = z.discriminatedUnion(
+  "outcome",
+  runnerResultSchema({ value: z.string() }).options,
+);
 
 type Methods = z.output<typeof projectionMethodsSchema>;
 
@@ -69,13 +76,13 @@ const methodsOf = async (request: {
 const projectionCall = async <Value>(request: {
   readonly methods: () => Promise<Result<Methods, RunnerFailure>>;
   readonly method: keyof Methods;
-  readonly projection: ProjectionRequest;
+  readonly input: ProjectionRequest | VersionOneProjectionFile;
   readonly output: z.ZodType<Result<Value, RunnerFailure>>;
 }): Promise<Result<Value, RunnerFailure>> => {
   try {
     const loaded = await request.methods();
     if (loaded.outcome === "failed") return loaded;
-    const returned = await loaded.value[request.method](request.projection);
+    const returned = await loaded.value[request.method](request.input);
     const parsed = request.output.safeParse(returned);
     return parsed.success
       ? parsed.data
@@ -91,9 +98,16 @@ export const versionOneProjectionPortOver =
     let loaded: Promise<Result<Methods, RunnerFailure>> | undefined;
     const methods = () => (loaded ??= methodsOf({ ports, options }));
     return {
-      inspect: (projection) =>
-        projectionCall({ methods, method: "inspect", projection, output: inspectionResult }),
-      prepare: (projection) =>
-        projectionCall({ methods, method: "prepare", projection, output: preparationResult }),
+      inspect: (input) =>
+        projectionCall({ methods, method: "inspect", input, output: inspectionResult }),
+      prepare: (input) =>
+        projectionCall({ methods, method: "prepare", input, output: preparationResult }),
+      mapImportsToVersionTwo: (input) =>
+        projectionCall({
+          methods,
+          method: "mapImportsToVersionTwo",
+          input,
+          output: mappedImportsResult,
+        }),
     };
   };

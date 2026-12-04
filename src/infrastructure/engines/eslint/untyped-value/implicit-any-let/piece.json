@@ -5,10 +5,9 @@
     "keyword": "let"
   },
   "settings": {
+    "pluginNamespace": "hone-cd1",
+    "pluginModule": "implicit-any-let.ts",
     "rule": "implicit-any-let"
   },
-  "implementation": {
-    "symptom": "untyped-value",
-    "check": "explicit-any"
-  }
+  "moduleScope": "shared"
 }

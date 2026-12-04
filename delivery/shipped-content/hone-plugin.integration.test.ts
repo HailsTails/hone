@@ -4,7 +4,11 @@ import { mapToolCatalogueToEngineChecks } from "../../src/application/run/engine
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
 import { createBoundCatalogueOf } from "../../src/infrastructure/content-files/symptom-catalogues/bound-catalogue.ts";
 import { honePluginAt } from "../../src/infrastructure/engines/eslint/runner/hone-plugin/hone-plugin.ts";
-import { installedEslintBoundary } from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.ts";
+import {
+  defaultEslintToolchainModules,
+  installedEslintBoundary,
+  readInstalledReusedRules,
+} from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.ts";
 import { createDefaultDirectoryPort } from "../../src/infrastructure/node/file-system/file-system-port.ts";
 import { createDefaultFileTextPort } from "../../src/infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultModuleLoaderPort } from "../../src/infrastructure/node/modules/module-loader-port.ts";
@@ -37,6 +41,7 @@ describe("honePluginAt, over this repository's catalogue and pieces", () => {
       path,
       modules: createDefaultModuleLoaderPort({}),
       boundary: boundary.value,
+      reusedRules: await readInstalledReusedRules(defaultEslintToolchainModules),
     });
 
     expect(plugin).toEqual({

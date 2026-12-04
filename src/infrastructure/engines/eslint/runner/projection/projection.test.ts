@@ -7,6 +7,8 @@ import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
 import type { CoreInstall } from "./core-install.ts";
 import {
+  createNamespacePluginImport,
+  createReusedRulesImport,
   escapedGlobPath,
   currentProjection,
   pluginImportOf,
@@ -256,6 +258,76 @@ describe("pluginImportOf", () => {
     ).toEqual({
       placement: "importable",
       specifier: "./tools/team-rules/mechanisms/eslint/PD-1/plugin.ts",
+    });
+  });
+});
+
+describe("createReusedRulesImport", () => {
+  it("imports a packaged install's reused rules through the package's reused-rules export", () => {
+    const install: CoreInstall = PACKAGED_INSTALL;
+
+    const imported = createReusedRulesImport({
+      path: posixPath,
+      importingDirectory: repoRoot,
+      installRoot: "/repo/node_modules/@hailstails/hone",
+      install,
+      reuses: "typescript-eslint",
+    });
+
+    expect(imported).toEqual({
+      placement: "importable",
+      specifier: "@hailstails/hone/reused-rules/typescript-eslint",
+    });
+  });
+
+  it("imports a source install's reused rules from the entry file at the top of its source", () => {
+    const install: CoreInstall = SOURCE_INSTALL;
+
+    const imported = createReusedRulesImport({
+      path: posixPath,
+      importingDirectory: repoRoot,
+      installRoot: "/repo/tools/hone",
+      install,
+      reuses: "eslint",
+    });
+
+    expect(imported).toEqual({
+      placement: "importable",
+      specifier: "./tools/hone/src/reused-eslint-rules.ts",
+    });
+  });
+});
+
+describe("createNamespacePluginImport", () => {
+  it("imports a packaged install's namespace plugin through the package's namespace-plugin export", () => {
+    const install: CoreInstall = PACKAGED_INSTALL;
+
+    const imported = createNamespacePluginImport({
+      path: posixPath,
+      importingDirectory: repoRoot,
+      installRoot: "/repo/node_modules/@hailstails/hone",
+      install,
+    });
+
+    expect(imported).toEqual({
+      placement: "importable",
+      specifier: "@hailstails/hone/namespace-plugin",
+    });
+  });
+
+  it("imports a source install's namespace plugin from the entry file at the top of its source", () => {
+    const install: CoreInstall = SOURCE_INSTALL;
+
+    const imported = createNamespacePluginImport({
+      path: posixPath,
+      importingDirectory: absoluteRootOf("/repo/packages/app"),
+      installRoot: "/repo/tools/hone",
+      install,
+    });
+
+    expect(imported).toEqual({
+      placement: "importable",
+      specifier: "../../tools/hone/src/namespace-plugin.ts",
     });
   });
 });

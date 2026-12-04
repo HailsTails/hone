@@ -34,6 +34,7 @@ import type {
 } from "../../ports/upgrade/record-answer-oracle.ts";
 import type { RecordCommands } from "../../ports/upgrade/record-commands.ts";
 import type { VersionOneReading } from "../../ports/upgrade/version-one-reading.ts";
+import type { VersionOneImportsMapping } from "../patching/projection-patching.ts";
 import type { VersionOneProjection } from "./team-config-finder.ts";
 import type { ProjectionFilesOf } from "./upgrade-plan.ts";
 import { upgradeProof, type UpgradeProofRequest } from "./upgrade-proof.ts";
@@ -509,6 +510,7 @@ const VERSION_ONE_REPOSITORY: Pick<
   | "settingsFormat"
   | "ruleSetLayout"
   | "recordCommands"
+  | "mapVersionOneImports"
 > = {
   reading: READING,
   versionOneFiles: {
@@ -520,6 +522,7 @@ const VERSION_ONE_REPOSITORY: Pick<
   catalogues: CATALOGUES,
   repoRoot: REPO,
   trackedPaths: [],
+  mapVersionOneImports: vi.fn<VersionOneImportsMapping>(),
   settingsFormat: SETTINGS_FORMAT,
   ruleSetLayout: { removed: [], folders: [] },
   recordCommands: {
@@ -671,6 +674,61 @@ describe("upgradeProof", () => {
           .mockResolvedValue(FOUND_PROJECTIONS),
       }),
     ).resolves.toEqual({ outcome: "ok", value: CARRIED_OVER });
+  });
+
+  it("refuses before measuring when the engine cannot map a tracked version 1 projection's imports, applying nothing", async () => {
+    const original =
+      'import piece0 from "@hailstails/hone/mechanisms/eslint/CD-2/cd2/cd2.eslint-plugin.js";\n';
+    const mapVersionOneImports = vi.fn<VersionOneImportsMapping>().mockResolvedValueOnce({
+      outcome: "failed",
+      error: { detail: "no selected check draws on the hone-cd2 rules" },
+    });
+    const apply = vi.fn<ProofEffects["apply"]>();
+    const versionOneProjectionsOf = vi.fn<VersionOneProjectionsOf>();
+
+    const proven = await upgradeProof({
+      ...VERSION_ONE_REPOSITORY,
+      trackedPaths: [repoPathOf("disciplines.eslint.mjs")],
+      mapVersionOneImports,
+      queries: {
+        fileText: {
+          read: vi
+            .fn<FileTextPort["read"]>()
+            .mockReturnValueOnce({ outcome: "ok", value: original }),
+          exists: vi.fn<FileTextPort["exists"]>().mockReturnValueOnce("present"),
+        },
+        entryKind: { kindOf: vi.fn<EntryKindPort["kindOf"]>() },
+        path: {
+          join: vi.fn<PathPort["join"]>().mockReturnValueOnce("/repo/disciplines.eslint.mjs"),
+          relative: vi.fn<PathPort["relative"]>(),
+          directoryOf: vi.fn<PathPort["directoryOf"]>(),
+        },
+      },
+      effects: { apply, undo: vi.fn<ProofEffects["undo"]>() },
+      oracle: { answer: vi.fn<RecordAnswerOracle["answer"]>() },
+      runs: {
+        versionOne: vi.fn<ProofRuns["versionOne"]>(),
+        versionTwo: vi.fn<ProofRuns["versionTwo"]>(),
+      },
+      projectionFilesOf: vi.fn<ProjectionFilesOf>(),
+      versionOneProjectionsOf,
+    });
+
+    expect(proven).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "version-one-imports-unmapped",
+        file: "disciplines.eslint.mjs",
+        detail: "no selected check draws on the hone-cd2 rules",
+        unrestored: [],
+        removedByVersionOne: [],
+      },
+    });
+    expect([
+      mapVersionOneImports.mock.calls,
+      apply.mock.calls,
+      versionOneProjectionsOf.mock.calls,
+    ]).toEqual([[[{ file: "disciplines.eslint.mjs", text: original }]], [], []]);
   });
 
   it("asks the oracle about each record, applies the patching, then the writes and obsolete projection removal, runs version 2 over every file it created, then applies the removal, undoing nothing", async () => {

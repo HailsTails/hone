@@ -20,10 +20,7 @@ import {
   createEslintRunner,
   ESLINT_PROJECTED_KINDS,
 } from "../embedded-runner/create-eslint-runner.ts";
-import {
-  eslint9PieceModules,
-  eslint9ToolchainModules,
-} from "../toolchain/eslint-9/eslint-9-engine.ts";
+import { eslint9ToolchainModules } from "../toolchain/eslint-9/eslint-9-engine.ts";
 import { createEslintPort } from "../toolchain/eslint-instance.ts";
 import { defaultEslintToolchainPeers, loadEslintToolchain } from "../toolchain/eslint-toolchain.ts";
 
@@ -49,8 +46,6 @@ const ESLINT_10_TOOLCHAIN = loadEslintToolchain({ peers: DEVELOPMENT_PEERS });
 const ESLINT_9_TOOLCHAIN = loadEslintToolchain({
   peers: { location: DEVELOPMENT_PEERS.location, modules: eslint9ToolchainModules },
 });
-
-const ESLINT_9_PIECE_MODULES = eslint9PieceModules({ base: modules });
 
 const LINES = [
   {
@@ -86,7 +81,7 @@ const LINES = [
         createEslintRunner({
           fileText,
           fileRemoval,
-          modules: ESLINT_9_PIECE_MODULES,
+          modules,
           path,
           eslint: createEslintPort({ toolchain }),
           moduleExtension: ".ts",
@@ -118,12 +113,12 @@ const CLASS_SYNTAX = { ruleSet: TOOL_RULE_SET, discipline: "CD-14", clause: "cla
 const ESLINT_CLAUSE: RunnerClause = {
   address: CLAUSE,
   anchor: { kind: "keyword", keyword: "class" },
-  pieceRoot: `${INSTALL_ROOT}/src/infrastructure/engines/eslint/authored-class-or-this/class-keyword`,
+  pieceRoot: `${INSTALL_ROOT}/src/infrastructure/engines/protocol/plugin-rules`,
   clauseSettings: {},
   edition: FIRST_EDITION,
   settings: {
     pluginNamespace: "hone",
-    pluginModule: "eslint-plugin.ts",
+    pluginModule: "class-authoring.ts",
     rule: "no-class-authoring",
   },
 };
@@ -214,7 +209,7 @@ const SETTINGS = `{
 }
 `;
 
-const PROJECTION = `import piece0 from "../../../src/infrastructure/engines/eslint/authored-class-or-this/class-keyword/eslint-plugin.ts";
+const PROJECTION = `import piece0 from "../../../src/infrastructure/engines/protocol/plugin-rules/class-authoring.ts";
 
 export default [
   {
@@ -226,7 +221,7 @@ export default [
 ];
 `;
 
-const HAND_EDITED_PROJECTION = `import piece0 from "../../../src/infrastructure/engines/eslint/authored-class-or-this/class-keyword/eslint-plugin.ts";
+const HAND_EDITED_PROJECTION = `import piece0 from "../../../src/infrastructure/engines/protocol/plugin-rules/class-authoring.ts";
 
 export default [
   {
@@ -238,7 +233,7 @@ export default [
 ];
 `;
 
-const OWNED_PROJECTION = `import piece0 from "../../../src/infrastructure/engines/eslint/authored-class-or-this/class-keyword/eslint-plugin.ts";
+const OWNED_PROJECTION = `import piece0 from "../../../src/infrastructure/engines/protocol/plugin-rules/class-authoring.ts";
 
 export default [
   {
@@ -257,7 +252,7 @@ export default [
 ];
 `;
 
-const ROUTE_PROJECTION = `import piece0 from "../../../src/infrastructure/engines/eslint/authored-class-or-this/class-keyword/eslint-plugin.ts";
+const ROUTE_PROJECTION = `import piece0 from "../../../src/infrastructure/engines/protocol/plugin-rules/class-authoring.ts";
 
 export default [
   {
@@ -276,7 +271,7 @@ export default [
 ];
 `;
 
-const PACKAGE_LEGACY_ROOT_PROJECTION = `import piece0 from "../../../src/infrastructure/engines/eslint/authored-class-or-this/class-keyword/eslint-plugin.ts";
+const PACKAGE_LEGACY_ROOT_PROJECTION = `import piece0 from "../../../src/infrastructure/engines/protocol/plugin-rules/class-authoring.ts";
 
 export default [
   {
@@ -295,7 +290,7 @@ export default [
 ];
 `;
 
-const PACKAGE_LEGACY_SLICE = `import piece0 from "../../../../../src/infrastructure/engines/eslint/authored-class-or-this/class-keyword/eslint-plugin.ts";
+const PACKAGE_LEGACY_SLICE = `import piece0 from "../../../../../src/infrastructure/engines/protocol/plugin-rules/class-authoring.ts";
 
 export default [
   {
@@ -358,7 +353,7 @@ export default [
 ];
 `;
 
-const FRAGMENT_CONFIG = `import plugin from "../../../src/infrastructure/engines/eslint/authored-class-or-this/class-keyword/eslint-plugin.ts";
+const FRAGMENT_CONFIG = `import plugin from "../../../src/infrastructure/engines/protocol/plugin-rules/class-authoring.ts";
 
 export default [
   { files: ["**/*.{ts,tsx,mts,cts}"] },

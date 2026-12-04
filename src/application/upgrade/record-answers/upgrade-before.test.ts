@@ -161,6 +161,13 @@ const INSPECTED: VersionOneProjectionInspection = {
   ruleIds: new Map([["CD-15#loops", "hone/no-loops"]]),
 };
 
+const PROJECTION = repoPathOf("disciplines.eslint.mjs");
+
+const VERSION_ONE_TEXT =
+  'import piece0 from "@hailstails/hone/mechanisms/eslint/CD-2/cd2/cd2.eslint-plugin.js";\n';
+
+const VERSION_TWO_TEXT = 'import piece0 from "@hailstails/hone/reused-rules/eslint";\n';
+
 const inputsWith = (
   read: SelectionRepository["read"],
 ): Parameters<typeof createUpgradeBefore>[0] => ({
@@ -202,7 +209,7 @@ const inputsWith = (
   engine: { load: vi.fn() },
   sources: { settingsFile: vi.fn(), ruleSetRoot: vi.fn(), catalogue: vi.fn() },
   readPiece: vi.fn(),
-  projection: { inspect: vi.fn(), prepare: vi.fn() },
+  projection: { inspect: vi.fn(), prepare: vi.fn(), mapImportsToVersionTwo: vi.fn() },
   loadFailureDetail: () => "selection is absent",
 });
 
@@ -224,10 +231,14 @@ describe("createUpgradeBefore", () => {
       outcome: "failed",
       error: ABSENT,
     });
+    await expect(
+      before.mapProjectionImports({ records: [], file: PROJECTION, text: VERSION_ONE_TEXT }),
+    ).resolves.toEqual({ outcome: "failed", error: ABSENT });
 
     expect(read).toHaveBeenCalledExactlyOnceWith();
     expect(input.check.git.trackedPaths).not.toHaveBeenCalled();
     expect(input.projection.inspect).not.toHaveBeenCalled();
+    expect(input.projection.mapImportsToVersionTwo).not.toHaveBeenCalled();
   });
 
   it("measures version 1 under every projection file and rule id the inspection names", async () => {
@@ -257,6 +268,7 @@ describe("createUpgradeBefore", () => {
           .fn<typeof input.projection.inspect>()
           .mockResolvedValue({ outcome: "ok", value: INSPECTED }),
         prepare: vi.fn(),
+        mapImportsToVersionTwo: vi.fn(),
       },
       measureVersionOne,
       engine: {
@@ -291,6 +303,98 @@ describe("createUpgradeBefore", () => {
         packageFiles: ["packages/a/disciplines.eslint.mjs"],
         rules: new Map([["loop-keyword#loops", "hone/no-loops"]]),
       },
+    });
+  });
+
+  it("asks the engine to map a version 1 projection's imports for the version 1 ESLint selection", async () => {
+    const read = vi.fn<SelectionRepository["read"]>().mockReturnValue({
+      outcome: "ok",
+      value: ESLINT_SELECTION,
+    });
+    const input = inputsWith(read);
+    const mapImportsToVersionTwo = vi
+      .fn<typeof input.projection.mapImportsToVersionTwo>()
+      .mockResolvedValue({ outcome: "ok", value: VERSION_TWO_TEXT });
+    const before = createUpgradeBefore({
+      ...input,
+      check: {
+        ...input.check,
+        git: {
+          ...input.check.git,
+          trackedPaths: vi.fn().mockReturnValue({ outcome: "ok", value: [] }),
+        },
+      },
+      projection: { inspect: vi.fn(), prepare: vi.fn(), mapImportsToVersionTwo },
+    });
+
+    const mapped = await before.mapProjectionImports({
+      records: [],
+      file: PROJECTION,
+      text: VERSION_ONE_TEXT,
+    });
+
+    expect(mapped).toEqual({ outcome: "ok", value: VERSION_TWO_TEXT });
+    expect(mapImportsToVersionTwo).toHaveBeenCalledExactlyOnceWith({
+      projection: {
+        repoRoot: REPO,
+        installRoot: INSTALL,
+        declaredConfigRoots: [],
+        trackedPaths: [],
+        clauses: [
+          {
+            address: CLAUSE,
+            anchor: { kind: "file" },
+            pieceRoot: "/install/eslint/loop-keyword/loops",
+            settings: {},
+            clauseSettings: {},
+            edition: FIRST,
+          },
+        ],
+        records: [],
+      },
+      file: PROJECTION,
+      text: VERSION_ONE_TEXT,
+    });
+  });
+
+  it("names the ESLint runner when the engine cannot map a version 1 projection's imports", async () => {
+    const read = vi.fn<SelectionRepository["read"]>().mockReturnValue({
+      outcome: "ok",
+      value: ESLINT_SELECTION,
+    });
+    const input = inputsWith(read);
+    const failure = {
+      kind: "tool-failed",
+      detail:
+        "the version 1 projection imports the hone-cd2 rules, but no selected check draws on them",
+    } as const;
+    const before = createUpgradeBefore({
+      ...input,
+      check: {
+        ...input.check,
+        git: {
+          ...input.check.git,
+          trackedPaths: vi.fn().mockReturnValue({ outcome: "ok", value: [] }),
+        },
+      },
+      projection: {
+        inspect: vi.fn(),
+        prepare: vi.fn(),
+        mapImportsToVersionTwo: vi
+          .fn<typeof input.projection.mapImportsToVersionTwo>()
+          .mockResolvedValue({ outcome: "failed", error: failure }),
+      },
+    });
+
+    const mapped = await before.mapProjectionImports({
+      records: [],
+      file: PROJECTION,
+      text: VERSION_ONE_TEXT,
+    });
+
+    expect(mapped).toEqual({
+      outcome: "failed",
+      error: { kind: "runner-failed", mechanism: "eslint", failure },
     });
   });
 });

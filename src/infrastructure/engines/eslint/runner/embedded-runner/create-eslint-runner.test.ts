@@ -25,6 +25,7 @@ import { createPathPort } from "../../../../node/path-port.ts";
 import type { ConfigLookup } from "../config-roots/config-lookup.ts";
 import type { PackageScripts } from "../native-exceptions/package-script-scanner.ts";
 import type { SuppressionsFile } from "../native-exceptions/suppressions-scanner.ts";
+import type { ReusedRulePort } from "../pieces/reused-rule-port.ts";
 import type { ProjectionStates } from "../projection/projection-states.ts";
 import type { CurrentProjection, ProjectionFiles } from "../projection/projection.ts";
 import type { RuleState } from "../toolchain/eslint-config-schema.ts";
@@ -480,6 +481,7 @@ const eslintOver = ({
   readonly lintSourceCases?: EslintPort["lintSourceCases"];
 }): EslintPort => ({
   boundary: SILENT_BOUNDARY,
+  reusedRules: { read: vi.fn<ReusedRulePort["read"]>() },
   createQueryInstance: vi.fn<EslintPort["createQueryInstance"]>().mockReturnValue(query),
   ignoredByConfig: vi.fn<EslintPort["ignoredByConfig"]>(),
   ignoredByPatterns: vi.fn<EslintPort["ignoredByPatterns"]>(),
@@ -3469,5 +3471,134 @@ describe("versionOneProjectionOver", () => {
     });
     expect(write).not.toHaveBeenCalled();
     expect(remove).not.toHaveBeenCalled();
+  });
+});
+
+describe("versionOneProjectionOver mapping a version 1 projection's imports", () => {
+  it("replaces a version 1 plugin import with the planned namespace's own import, relative to the projection's folder, keeping the rest of the text", async () => {
+    const projection = versionOneProjectionOver({
+      fileText: {
+        exists: () => "absent",
+        read: ({ path }) => ({
+          outcome: "failed",
+          error: { kind: "unreadable", path, detail: "absent" },
+        }),
+        write: vi.fn(),
+      },
+      fileRemoval: { remove: vi.fn() },
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
+      moduleExtension: ".ts",
+    });
+    const defaultExport = "export default [{ plugins: { hone: piece0 } }];\n";
+
+    const mapped = await projection.mapImportsToVersionTwo({
+      projection: projectRequest({ trackedPaths: [], records: [] }),
+      file: repoPathOf("packages/a/disciplines.eslint.mjs"),
+      text: `import piece0 from "@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.js";\n${defaultExport}`,
+    });
+
+    expect(mapped).toEqual({
+      outcome: "ok",
+      value: `import piece0 from "../../node_modules/@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts";\n${defaultExport}`,
+    });
+  });
+
+  it("replaces a version 1 plugin import whose namespace draws on two modules with the namespace plugin created from both, imported relative to the projection's folder", async () => {
+    const projection = versionOneProjectionOver({
+      fileText: {
+        exists: () => "absent",
+        read: ({ path }) => ({
+          outcome: "failed",
+          error: { kind: "unreadable", path, detail: "absent" },
+        }),
+        write: vi.fn(),
+      },
+      fileRemoval: { remove: vi.fn() },
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
+      moduleExtension: ".ts",
+    });
+    const defaultExport = "export default [{ plugins: { hone: piece0 } }];\n";
+    const loopsInHone: RunnerClause = {
+      ...LOOPS_CLAUSE,
+      settings: {
+        pluginNamespace: "hone",
+        pluginModule: "loops/loops.eslint-plugin.ts",
+        rule: "no-for-of",
+      },
+    };
+
+    const mapped = await projection.mapImportsToVersionTwo({
+      projection: {
+        ...projectRequest({ trackedPaths: [], records: [] }),
+        clauses: [CLASS_CLAUSE, loopsInHone],
+      },
+      file: repoPathOf("packages/a/disciplines.eslint.mjs"),
+      text: `import piece0 from "@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.js";\n${defaultExport}`,
+    });
+
+    expect(mapped).toEqual({
+      outcome: "ok",
+      value: `import piece0_create from "../../node_modules/@hailstails/hone/src/namespace-plugin.ts";
+import piece0_0 from "../../node_modules/@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts";
+import piece0_1 from "../../node_modules/@hailstails/hone/mechanisms/eslint/CD-15/loops/loops.eslint-plugin.ts";
+const piece0 = piece0_create({ namespace: "hone", rules: { "no-class-authoring": piece0_0.rules["no-class-authoring"], "no-for-of": piece0_1.rules["no-for-of"] } });
+${defaultExport}`,
+    });
+  });
+
+  it("refuses naming a version 1 namespace that no planned clause holds", async () => {
+    const projection = versionOneProjectionOver({
+      fileText: {
+        exists: () => "absent",
+        read: ({ path }) => ({
+          outcome: "failed",
+          error: { kind: "unreadable", path, detail: "absent" },
+        }),
+        write: vi.fn(),
+      },
+      fileRemoval: { remove: vi.fn() },
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
+      moduleExtension: ".ts",
+    });
+
+    const mapped = await projection.mapImportsToVersionTwo({
+      projection: projectRequest({ trackedPaths: [], records: [] }),
+      file: PROJECTION_FILE,
+      text: 'import piece0 from "@hailstails/hone/mechanisms/eslint/CD-2/cd2/cd2.eslint-plugin.js";\n',
+    });
+
+    expect(mapped).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "tool-failed",
+        detail:
+          "the version 1 projection imports the hone-cd2 rules, but no selected check draws on them",
+      },
+    });
+  });
+
+  it("returns a projection with no version 1 plugin import as it was, planning nothing", async () => {
+    const projection = versionOneProjectionOver({
+      fileText: {
+        exists: () => "absent",
+        read: ({ path }) => ({
+          outcome: "failed",
+          error: { kind: "unreadable", path, detail: "absent" },
+        }),
+        write: vi.fn(),
+      },
+      fileRemoval: { remove: vi.fn() },
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
+      moduleExtension: ".ts",
+    });
+    const text = 'import tseslint from "typescript-eslint";\nexport default [];\n';
+
+    const mapped = await projection.mapImportsToVersionTwo({
+      projection: { ...projectRequest({ trackedPaths: [], records: [] }), clauses: [] },
+      file: PROJECTION_FILE,
+      text,
+    });
+
+    expect(mapped).toEqual({ outcome: "ok", value: text });
   });
 });

@@ -1,14 +1,17 @@
 import { z } from "zod";
 
 import type { FileTextPort } from "../../../../../application/ports/file-system/file-text-port.ts";
-import type { ModuleLoaderPort } from "../../../../../application/ports/host/module-loader-port.ts";
-import type { PathPort } from "../../../../../application/ports/host/path-port.ts";
 import { gatheredOutcomes, listedOutcome } from "../../../../../domain/gathered-outcomes.ts";
 import { checkNamesOf } from "../../../../../domain/language-layer/check-address-text.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import { namedPiecePathOf, readNamedPiece } from "../../../named-piece.ts";
 import { eslintPieceSettingsSchema } from "../../../protocol/plugin-settings/eslint-piece-settings-schema.ts";
+import {
+  type PiecePluginFailure,
+  type PiecePluginSources,
+  readPiecePlugin,
+} from "../pieces/piece-plugin.ts";
 import type { EslintMajorBoundary } from "../toolchain/eslint-major-boundary.ts";
 import {
   checkRuleIdOf,
@@ -24,23 +27,19 @@ import {
   type PieceSource,
 } from "./checks-plugin.ts";
 
-export type HonePluginSources = {
+export type HonePluginSources = PiecePluginSources & {
   readonly checks: readonly PluginCheck[];
   readonly installRoot: AbsolutePath;
   readonly fileText: FileTextPort;
-  readonly path: PathPort;
-  readonly modules: ModuleLoaderPort;
   readonly boundary: EslintMajorBoundary;
 };
 
 export type HonePluginFailure =
   | ChecksPluginFailure
   | { readonly kind: "piece-unreadable"; readonly pieceFile: string; readonly detail: string }
-  | { readonly kind: "plugin-unloadable"; readonly path: string; readonly detail: string };
+  | (PiecePluginFailure & { readonly pieceFile: string });
 
 type Built<Value> = Result<Value, HonePluginFailure>;
-
-const moduleExportsSchema = z.looseObject({ default: z.unknown() });
 
 const pieceSourceOf = async (
   request: HonePluginSources & { readonly check: PluginCheck },
@@ -79,29 +78,16 @@ const pieceSourceOf = async (
       error: { kind: "piece-source-invalid", pieceFile, detail: z.prettifyError(settings.error) },
     };
   }
-  const { pluginModule, rule: ruleName } = settings.data;
-  const path = request.path.join({ segments: [piece.value.pieceRoot, pluginModule] });
-  const loaded = await request.modules.load({ path });
-  if (loaded.outcome === "failed") {
-    return {
-      outcome: "failed",
-      error: { kind: "plugin-unloadable", path: loaded.error.path, detail: loaded.error.detail },
-    };
-  }
-  const exported = moduleExportsSchema.safeParse(loaded.value);
-  return exported.success
-    ? {
-        outcome: "ok",
-        value: { check, pieceFile, pluginModule, ruleName, plugin: exported.data.default },
-      }
+  const plugin = await readPiecePlugin({
+    ...request,
+    settings: settings.data,
+    pieceRoot: piece.value.pieceRoot,
+  });
+  return plugin.outcome === "failed"
+    ? { outcome: "failed", error: { ...plugin.error, pieceFile } }
     : {
-        outcome: "failed",
-        error: {
-          kind: "plugin-invalid",
-          pieceFile,
-          pluginModule,
-          detail: z.prettifyError(exported.error),
-        },
+        outcome: "ok",
+        value: { check, pieceFile, ruleName: settings.data.rule, plugin: plugin.value },
       };
 };
 
@@ -130,6 +116,8 @@ export const honePluginFailureText = (request: { readonly failure: HonePluginFai
       return `the plugin module ${failure.path} cannot be loaded: ${failure.detail}`;
     case "plugin-invalid":
       return `the plugin module ${failure.pluginModule} of the piece ${failure.pieceFile} is not an ESLint plugin: ${failure.detail}`;
+    case "rule-missing":
+      return `the piece ${failure.pieceFile} reuses the rule ${failure.rule}, which ${failure.reuses} does not hold`;
     case "piece-rule-missing":
       return `the piece ${failure.pieceFile} runs the rule ${failure.rule}, which its plugin module does not hold`;
     case "check-rule-missing":
