@@ -25,10 +25,12 @@ it("creates a fresh directory under its parent, named by its prefix", () => {
   const first = createFreshDirectory({ parent: parent.value, prefix: ".scratch-" });
   const second = createFreshDirectory({ parent: parent.value, prefix: ".scratch-" });
 
+  const listed = directories.list({ path: parent.value });
+
   assert(first.outcome === "ok");
   assert(second.outcome === "ok");
   expect(first.value).not.toBe(second.value);
-  expect(directories.list({ path: parent.value })).toEqual({
+  expect(listed).toEqual({
     outcome: "ok",
     value: [
       { path: expect.stringMatching(/^\.scratch-/), name: expect.any(String), kind: "directory" },
@@ -59,7 +61,8 @@ it("leaves an allocated directory for its caller to remove", () => {
   onTestFinished(() => {
     directories.remove({ path: allocated.value });
   });
-  expect(text.exists({ path: allocated.value })).toBe("present");
+  const existence = text.exists({ path: allocated.value });
+  expect(existence).toBe("present");
 });
 
 it("refuses a temporary directory inside the folder it must stay outside", () => {
@@ -94,7 +97,8 @@ it("gives back what its use gives back and removes the temporary directory after
   expect(temporary).toEqual({ outcome: "ok", value: "used" });
   const call = use.mock.lastCall;
   assert.isDefined(call);
-  expect(text.exists({ path: call[0] })).toBe("absent");
+  const existence = text.exists({ path: call[0] });
+  expect(existence).toBe("absent");
 });
 
 it("gives back the failure its use gives back and still removes the temporary directory", () => {
@@ -110,7 +114,8 @@ it("gives back the failure its use gives back and still removes the temporary di
   expect(temporary).toEqual({ outcome: "failed", error: { kind: "tool-failed" } });
   const call = use.mock.lastCall;
   assert.isDefined(call);
-  expect(text.exists({ path: call[0] })).toBe("absent");
+  const existence = text.exists({ path: call[0] });
+  expect(existence).toBe("absent");
 });
 
 it("still removes the temporary directory when its use throws, and lets the throw through", () => {
@@ -126,5 +131,6 @@ it("still removes the temporary directory when its use throws, and lets the thro
   expect(using).toThrow(SyntaxError);
   const call = use.mock.lastCall;
   assert.isDefined(call);
-  expect(text.exists({ path: call[0] })).toBe("absent");
+  const existence = text.exists({ path: call[0] });
+  expect(existence).toBe("absent");
 });

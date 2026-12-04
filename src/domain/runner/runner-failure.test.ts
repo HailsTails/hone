@@ -4,7 +4,11 @@ import { createToolFailure, rejectedCall, runnerInvalidOutput } from "./runner-f
 
 describe("runnerInvalidOutput", () => {
   it("is a failed runner-invalid-output carrying the detail it is given", () => {
-    expect(runnerInvalidOutput({ detail: "x" })).toEqual({
+    const detail = "x";
+
+    const failure = runnerInvalidOutput({ detail });
+
+    expect(failure).toEqual({
       outcome: "failed",
       error: { kind: "runner-invalid-output", detail: "x" },
     });
@@ -23,14 +27,22 @@ describe("createToolFailure", () => {
 
 describe("rejectedCall", () => {
   it("is runner-invalid-output naming the message of a thrown Error", () => {
-    expect(rejectedCall({ thrown: new Error("boom") })).toEqual({
+    const thrown = new Error("boom");
+
+    const failure = rejectedCall({ thrown });
+
+    expect(failure).toEqual({
       outcome: "failed",
       error: { kind: "runner-invalid-output", detail: "the runner call threw or rejected: boom" },
     });
   });
 
   it("is runner-invalid-output naming the text of a thrown value that is not an Error", () => {
-    expect(rejectedCall({ thrown: 7 })).toEqual({
+    const thrown = 7;
+
+    const failure = rejectedCall({ thrown });
+
+    expect(failure).toEqual({
       outcome: "failed",
       error: { kind: "runner-invalid-output", detail: "the runner call threw or rejected: 7" },
     });

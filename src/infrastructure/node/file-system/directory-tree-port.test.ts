@@ -52,7 +52,9 @@ describe("createDirectoryTreePort", () => {
       entryKind: IS_DIRECTORY,
     });
 
-    expect(tree.list({ path: FOLDER })).toEqual({
+    const listed = tree.list({ path: FOLDER });
+
+    expect(listed).toEqual({
       outcome: "ok",
       value: [
         { path: "nested", name: "nested", kind: "directory" },
@@ -75,7 +77,9 @@ describe("createDirectoryTreePort", () => {
       entryKind: IS_DIRECTORY,
     });
 
-    expect(tree.list({ path: FOLDER })).toEqual({
+    const listed = tree.list({ path: FOLDER });
+
+    expect(listed).toEqual({
       outcome: "failed",
       error: { kind: "directory-tree-unreadable", path: FOLDER, detail: "ENOENT" },
     });
@@ -96,7 +100,9 @@ describe("createDirectoryTreePort", () => {
       entryKind: IS_DIRECTORY,
     });
 
-    expect(tree.remove({ path: FOLDER })).toEqual(OK_REMOVAL);
+    const removed = tree.remove({ path: FOLDER });
+
+    expect(removed).toEqual(OK_REMOVAL);
     expect(remove.mock.calls).toEqual([
       [{ path: "/repo/scratch/top.txt" }],
       [{ path: "/repo/scratch/nested/leaf.txt" }],
@@ -121,7 +127,9 @@ describe("createDirectoryTreePort", () => {
       entryKind: IS_DIRECTORY,
     });
 
-    expect(tree.remove({ path: FOLDER })).toEqual({
+    const removed = tree.remove({ path: FOLDER });
+
+    expect(removed).toEqual({
       outcome: "failed",
       error: { kind: "directory-tree-unremovable", path: "/repo/scratch/top.txt", detail: "EPERM" },
     });
@@ -142,7 +150,9 @@ describe("createDirectoryTreePort", () => {
       entryKind: IS_DIRECTORY,
     });
 
-    expect(tree.remove({ path: FOLDER })).toEqual({
+    const removed = tree.remove({ path: FOLDER });
+
+    expect(removed).toEqual({
       outcome: "failed",
       error: { kind: "directory-tree-unremovable", path: FOLDER, detail: "ENOTEMPTY" },
     });
@@ -160,7 +170,9 @@ describe("createDirectoryTreePort removing where nothing is at the path", () => 
       entryKind: { kindOf: vi.fn<EntryKindPort["kindOf"]>().mockReturnValue("absent") },
     });
 
-    expect(tree.remove({ path: FOLDER })).toEqual(OK_REMOVAL);
+    const removed = tree.remove({ path: FOLDER });
+
+    expect(removed).toEqual(OK_REMOVAL);
     expect(remove).not.toHaveBeenCalled();
     expect(removeEmpty).not.toHaveBeenCalled();
   });
@@ -190,7 +202,11 @@ describe("createDefaultDirectoryTreePort", () => {
       "the leaf file is written",
     );
 
-    expect(tree.list({ path: scratch })).toEqual({
+    const listed = tree.list({ path: scratch });
+    const removed = tree.remove({ path: scratch });
+    const kind = createDefaultEntryKindPort({}).kindOf({ path: scratch });
+
+    expect(listed).toEqual({
       outcome: "ok",
       value: [
         { path: "nested", name: "nested", kind: "directory" },
@@ -199,7 +215,7 @@ describe("createDefaultDirectoryTreePort", () => {
         { path: "top.txt", name: "top.txt", kind: "file" },
       ],
     });
-    expect(tree.remove({ path: scratch })).toEqual(OK_REMOVAL);
-    expect(createDefaultEntryKindPort({}).kindOf({ path: scratch })).toBe("absent");
+    expect(removed).toEqual(OK_REMOVAL);
+    expect(kind).toBe("absent");
   });
 });
