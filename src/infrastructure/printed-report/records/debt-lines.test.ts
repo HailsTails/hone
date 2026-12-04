@@ -146,7 +146,7 @@ const CARRIED_DEBT: PlacedRecord = {
     symptom: CLAIMED_TYPE,
     reach: WHOLE_SYMPTOM,
     file: WEBHOOK_FILE,
-    holding: { held: "carried", entry: {}, lacks: [], standing: "established" },
+    holding: { held: "carried", entry: {}, lacks: [], standing: { judgement: "established" } },
   },
 };
 

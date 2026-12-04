@@ -119,7 +119,7 @@ const CARRIED_DEBT: HoneRecord = {
   symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
   reach: WHOLE_SYMPTOM,
   file: FILE,
-  holding: { held: "carried", entry: {}, lacks: [], standing: "established" },
+  holding: { held: "carried", entry: {}, lacks: [], standing: { judgement: "established" } },
 };
 
 const MATCHED_LOCATION: HoneRecord = {
@@ -181,7 +181,7 @@ const CARRIED_LOCATION: HoneRecord = {
     held: "carried",
     entry: {},
     lacks: ["case", "owes", "whyChain"],
-    standing: "unjudged",
+    standing: { judgement: "unjudged", cause: "base-not-measured" },
   },
 };
 
@@ -239,7 +239,7 @@ const CARRIED_UNKNOWN_CHECK_LOCATION: HoneRecord = {
     held: "carried",
     entry: {},
     lacks: ["case", "owes", "whyChain"],
-    standing: "unjudged",
+    standing: { judgement: "unjudged", cause: "base-not-measured" },
   },
 };
 
@@ -354,7 +354,7 @@ describe("recordSubjectText", () => {
           held: "carried",
           entry: {},
           lacks: ["case", "owes", "whyChain"],
-          standing: "established",
+          standing: { judgement: "established" },
         },
       },
       text: "outside-import-past-a-boundary#import-or-require authorised-location src/adapters/schemas.ts for node:fs carried",
@@ -380,7 +380,7 @@ describe("recordSubjectText", () => {
           held: "carried",
           entry: {},
           lacks: ["case", "owes", "whyChain"],
-          standing: "established",
+          standing: { judgement: "established" },
         },
       },
       text: "outside-import-past-a-boundary#import-or-require authorised-location src/adapters/schemas.ts for node: carried",
@@ -631,7 +631,11 @@ describe("carriedLine", () => {
   it("names a carried record, its standing and what it lacks", () => {
     expect(
       carriedLine({
-        listing: { place: PLACE, lacks: ["case", "owes", "whyChain"], standing: "unjudged" },
+        listing: {
+          place: PLACE,
+          lacks: ["case", "owes", "whyChain"],
+          standing: { judgement: "unjudged", cause: "base-not-measured" },
+        },
       }),
     ).toBe(
       "hone-records/authorised-locations/claimed-type.json records[2] unjudged lacks case, owes, whyChain",
@@ -641,7 +645,11 @@ describe("carriedLine", () => {
   it("names a carried record that lacks nothing by its standing alone", () => {
     expect(
       carriedLine({
-        listing: { place: { file: DEBT_FILE, index: 0 }, lacks: [], standing: "established" },
+        listing: {
+          place: { file: DEBT_FILE, index: 0 },
+          lacks: [],
+          standing: { judgement: "established" },
+        },
       }),
     ).toBe("hone-records/debt/claimed-type.json records[0] established");
   });

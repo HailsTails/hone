@@ -182,7 +182,7 @@ describe("createRecordCommands", () => {
           held: "carried",
           entry: {},
           lacks: ["case"],
-          standing: "unjudged",
+          standing: { judgement: "unjudged", cause: "base-not-measured" },
           binding: { binds: "check-and-file" },
         },
       },

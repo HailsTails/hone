@@ -142,7 +142,7 @@ const BASE_JUDGED_READING = {
         record: {
           kind: "authorised-location",
           file: "src/adapters/ids.ts",
-          holding: { held: "carried", standing: "established" },
+          holding: { held: "carried", standing: { judgement: "established" } },
         },
       },
     ],

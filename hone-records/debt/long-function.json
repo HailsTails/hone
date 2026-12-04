@@ -27,10 +27,6 @@
     },
     {
       "answers": "long-function#function-length",
-      "file": "src/domain/records/hone-records/record-listings.test.ts"
-    },
-    {
-      "answers": "long-function#function-length",
       "file": "src/infrastructure/node/process/execution-port.test.ts"
     }
   ]

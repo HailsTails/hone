@@ -25,7 +25,7 @@ describe("mapStaleRecordsToWrittenCarried", () => {
           held: "carried",
           entry: {},
           lacks: ["case"],
-          standing: "established",
+          standing: { judgement: "established" },
           binding: {
             binds: "check-file-and-outside-party",
             outsideParty: { kind: "package", dependency: "winston" },
@@ -50,7 +50,7 @@ describe("mapStaleRecordsToWrittenCarried", () => {
           held: "carried",
           entry: {},
           lacks: ["case"],
-          standing: "established",
+          standing: { judgement: "established" },
           binding: {
             binds: "check-file-and-outside-party",
             outsideParty: { kind: "scheme", scheme: "node" },
@@ -77,7 +77,12 @@ describe("mapStaleRecordsToWrittenCarried", () => {
         symptom: { ruleSet: "hone", name: "loop-keyword" },
         reach: { reaches: "whole-symptom" },
         file: repoPathOf("src/gone.ts"),
-        holding: { held: "carried", entry: {}, lacks: [], standing: "unjudged" },
+        holding: {
+          held: "carried",
+          entry: {},
+          lacks: [],
+          standing: { judgement: "unjudged", cause: "base-not-measured" },
+        },
       },
     };
     const statedDebt: PlacedRecord = {
@@ -106,7 +111,12 @@ describe("mapStaleRecordsToWrittenCarried", () => {
         symptom: { ruleSet: "hone", name: "rebinding" },
         reach: { reaches: "whole-symptom" },
         file: repoPathOf("src/a.ts"),
-        holding: { held: "carried", entry: {}, lacks: [], standing: "unjudged" },
+        holding: {
+          held: "carried",
+          entry: {},
+          lacks: [],
+          standing: { judgement: "unjudged", cause: "base-not-measured" },
+        },
       },
     };
     const stale: readonly StaleRecord[] = [

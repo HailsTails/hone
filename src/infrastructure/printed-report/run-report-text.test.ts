@@ -431,6 +431,7 @@ const EMPTY_REPORT: RunReport = {
   held: [],
   available: [],
   stale: [],
+  unjudged: [],
   forfeited: [],
   unrecorded: [],
   misnamed: [],
@@ -472,6 +473,7 @@ const EVERY_SECTION: RunReport = {
   ],
   available: [CLOCK_CHECK],
   stale: [{ kind: "record", record: { placed: NOTED_LOCATION, reason: "credited-nothing" } }],
+  unjudged: [{ placed: NOTED_LOCATION, cause: "file-not-measured" }],
   forfeited: [DEBT],
   unrecorded: [
     {
@@ -517,7 +519,11 @@ const EVERY_SECTION: RunReport = {
     },
   ],
   carried: [
-    { place: { file: AUTHORISED_FILE, index: 2 }, lacks: ["case"], standing: "established" },
+    {
+      place: { file: AUTHORISED_FILE, index: 2 },
+      lacks: ["case"],
+      standing: { judgement: "established" },
+    },
   ],
   symptoms: [DATE_USED_DIRECTLY],
 };
@@ -534,6 +540,8 @@ const LINES = {
   held: `claimed-type#cast-expressions eslint inline-disable src/adapters/stripe-webhook.ts:8 // eslint-disable-next-line @typescript-eslint/consistent-type-assertions held by authorised-location ${NOTE}`,
   available: "date-used-directly#clock-sources",
   stale: `claimed-type#cast-expressions authorised-location src/adapters/stripe-webhook.ts ${NOTE}`,
+  unjudged:
+    "claimed-type#cast-expressions file-not-measured: hone-records/authorised-locations/claimed-type.json records[0]",
   forfeited: `claimed-type debt src/adapters/stripe-webhook.ts; this change touched its file, so it no longer answers: fix what it held, then run ${PRUNE_COMMAND} to remove it`,
   unrecorded: "claimed-type#cast-expressions eslint ignore src/adapters/stripe-webhook.ts",
   misnamed:
@@ -629,7 +637,7 @@ describe("renderRunReportText", () => {
 
   it("prints every non-empty section in order, each headed by its count, then the verdict", () => {
     expect(rendered({ report: EVERY_SECTION, output: "full" })).toBe(
-      `excluded (1)\n${LINES.excluded}\nnot-adopted (1)\n${LINES.notAdopted}\nnot-run (1)\n${LINES.notRun}\neditions (1)\n${LINES.editions}\nfindings (1)\n${LINES.findings}\nanswered (1)\n${LINES.answered}\nheld (1)\n${LINES.held}\navailable (1)\n${LINES.available}\nstale (1)\n${LINES.stale}\nforfeited (1)\n${LINES.forfeited}\nunrecorded (1)\n${LINES.unrecorded}\nmisnamed (1)\n${LINES.misnamed}\npaid (1)\n${LINES.paid}\nrefused (1)\n${LINES.refused}\nunmeasured (1)\n${LINES.unmeasured}\nprojection-problems (1)\n${LINES.projectionProblems}\nassessment (1)\n${LINES.assessment}\nsettings-notes (1)\n${LINES.notes}\nrecord-notes (1)\n${LINES.recordNotes}\ncarried (1)\n${LINES.carried}\nsymptoms (1)\n${LINES.symptoms}\nfindings for date-used-directly#clock-sources: 1\nverdict: fail (partial assessment)\n`,
+      `excluded (1)\n${LINES.excluded}\nnot-adopted (1)\n${LINES.notAdopted}\nnot-run (1)\n${LINES.notRun}\neditions (1)\n${LINES.editions}\nfindings (1)\n${LINES.findings}\nanswered (1)\n${LINES.answered}\nheld (1)\n${LINES.held}\navailable (1)\n${LINES.available}\nstale (1)\n${LINES.stale}\nunjudged (1)\n${LINES.unjudged}\nforfeited (1)\n${LINES.forfeited}\nunrecorded (1)\n${LINES.unrecorded}\nmisnamed (1)\n${LINES.misnamed}\npaid (1)\n${LINES.paid}\nrefused (1)\n${LINES.refused}\nunmeasured (1)\n${LINES.unmeasured}\nprojection-problems (1)\n${LINES.projectionProblems}\nassessment (1)\n${LINES.assessment}\nsettings-notes (1)\n${LINES.notes}\nrecord-notes (1)\n${LINES.recordNotes}\ncarried (1)\n${LINES.carried}\nsymptoms (1)\n${LINES.symptoms}\nfindings for date-used-directly#clock-sources: 1\nverdict: fail (partial assessment)\n`,
     );
   });
 
@@ -641,7 +649,7 @@ describe("renderRunReportText", () => {
 
   it("prints each section's heading alone, naming the role of each that does not fail the run, when it prints counts", () => {
     expect(rendered({ report: EVERY_SECTION, output: "counts" })).toBe(
-      `excluded (1) informational\nnot-adopted (1) informational\nnot-run (1) informational\neditions (1) informational\nfindings (1)\nanswered (1) informational\nheld (1) informational\navailable (1) informational\nstale (1)\nforfeited (1)\nunrecorded (1)\nmisnamed (1)\npaid (1) next-step\nrefused (1)\nunmeasured (1)\nprojection-problems (1)\nassessment (1) informational\nsettings-notes (1) informational\nrecord-notes (1) informational\ncarried (1) informational\nsymptoms (1) guidance\nfindings for date-used-directly#clock-sources: 1\nverdict: fail (partial assessment)\n`,
+      `excluded (1) informational\nnot-adopted (1) informational\nnot-run (1) informational\neditions (1) informational\nfindings (1)\nanswered (1) informational\nheld (1) informational\navailable (1) informational\nstale (1)\nunjudged (1) informational\nforfeited (1)\nunrecorded (1)\nmisnamed (1)\npaid (1) next-step\nrefused (1)\nunmeasured (1)\nprojection-problems (1)\nassessment (1) informational\nsettings-notes (1) informational\nrecord-notes (1) informational\ncarried (1) informational\nsymptoms (1) guidance\nfindings for date-used-directly#clock-sources: 1\nverdict: fail (partial assessment)\n`,
     );
   });
 

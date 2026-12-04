@@ -20,6 +20,7 @@ const AFTER: RunReport = {
   held: [],
   available: [],
   stale: [],
+  unjudged: [],
   forfeited: [],
   unrecorded: [],
   misnamed: [],

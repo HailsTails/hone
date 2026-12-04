@@ -747,6 +747,7 @@ const EMPTY_RUN_REPORT: RunReport = {
   held: [],
   available: [],
   stale: [],
+  unjudged: [],
   forfeited: [],
   unrecorded: [],
   misnamed: [],

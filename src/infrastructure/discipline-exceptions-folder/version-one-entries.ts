@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { GitPort } from "../../application/ports/git-port.ts";
 import type { ExceptionRepository } from "../../application/ports/records/exception-repository.ts";
 import type { StructuralExceptionEntry } from "../../domain/records/discipline-exceptions/exception-entry.ts";
-import type { BaseSelection } from "../../domain/records/upgrade/base-standing-documents.ts";
+import type { BaseSelection } from "../../domain/records/upgrade/confined-at-base.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import type { GitFailure } from "../../domain/repository/git-failure.ts";
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";

@@ -239,5 +239,10 @@ const baseDocuments = (request: FolderRequest & { readonly revision: string }): 
 
 export const createRecordsFolder = (request: FolderRequest): RecordsSource => ({
   read: () => workingDocuments(request),
-  readAt: (at) => baseDocuments({ ...request, revision: at.revision }),
+  readAt: (at) => {
+    const documents = baseDocuments({ ...request, revision: at.revision });
+    return documents.outcome === "failed"
+      ? documents
+      : { outcome: "ok", value: { documents: documents.value, unmapped: [] } };
+  },
 });

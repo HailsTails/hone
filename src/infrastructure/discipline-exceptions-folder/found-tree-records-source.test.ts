@@ -269,7 +269,7 @@ describe("foundTreeRecordsSourceOver", () => {
       askedEntries: vi.mocked(exceptions.readAt).mock.calls,
       askedSelection: vi.mocked(git.textInBase).mock.calls,
     }).toEqual({
-      atBase: { outcome: "ok", value: [AUTHORISED_DOCUMENT] },
+      atBase: { outcome: "ok", value: { documents: [AUTHORISED_DOCUMENT], unmapped: [] } },
       askedRecords: [],
       askedEntries: [[{ revision: FOUND_TREE }]],
       askedSelection: [[{ repoRoot, baseRevision: FOUND_TREE, file: "disciplines.json" }]],
@@ -308,26 +308,29 @@ describe("foundTreeRecordsSourceOver", () => {
 
     expect(atBase).toEqual({
       outcome: "ok",
-      value: [
-        {
-          file: "hone-records/acme/authorised-locations/direct-console.json",
-          document: {
-            version: 2,
-            records: [
-              { answers: "direct-console#console-calls", file: "src/a.ts", carried: location },
-            ],
+      value: {
+        documents: [
+          {
+            file: "hone-records/acme/authorised-locations/direct-console.json",
+            document: {
+              version: 2,
+              records: [
+                { answers: "direct-console#console-calls", file: "src/a.ts", carried: location },
+              ],
+            },
           },
-        },
-        {
-          file: "hone-records/acme/debt/direct-console.json",
-          document: {
-            version: 2,
-            records: [
-              { answers: "direct-console#console-calls", file: "src/b.ts", carried: carveOut },
-            ],
+          {
+            file: "hone-records/acme/debt/direct-console.json",
+            document: {
+              version: 2,
+              records: [
+                { answers: "direct-console#console-calls", file: "src/b.ts", carried: carveOut },
+              ],
+            },
           },
-        },
-      ],
+        ],
+        unmapped: [],
+      },
     });
   });
 
@@ -362,28 +365,31 @@ describe("foundTreeRecordsSourceOver", () => {
 
     expect(atBase).toEqual({
       outcome: "ok",
-      value: [
-        {
-          file: "hone-records/authorised-locations/outside-import-past-a-boundary.json",
-          document: {
-            version: 2,
-            records: [
-              {
-                answers: "outside-import-past-a-boundary#import-or-require",
-                file: "src/ids.ts",
-                outsideParty: "uuid",
-                carried: entry,
-              },
-              {
-                answers: "outside-import-past-a-boundary#import-or-require",
-                file: "src/ids.ts",
-                outsideParty: "node:",
-                carried: entry,
-              },
-            ],
+      value: {
+        documents: [
+          {
+            file: "hone-records/authorised-locations/outside-import-past-a-boundary.json",
+            document: {
+              version: 2,
+              records: [
+                {
+                  answers: "outside-import-past-a-boundary#import-or-require",
+                  file: "src/ids.ts",
+                  outsideParty: "uuid",
+                  carried: entry,
+                },
+                {
+                  answers: "outside-import-past-a-boundary#import-or-require",
+                  file: "src/ids.ts",
+                  outsideParty: "node:",
+                  carried: entry,
+                },
+              ],
+            },
           },
-        },
-      ],
+        ],
+        unmapped: [],
+      },
     });
   });
 });

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { checkAddressOf } from "../../domain/language-layer/check-address.ts";
 import { type ClauseChecks, mapClauseToChecks } from "../../domain/language-layer/clause-checks.ts";
 import type { Check } from "../../domain/language-layer/symptom-catalogue.ts";
-import type { RecordsDocument } from "../../domain/records/hone-records/hone-record.ts";
+import type { RecordsAtRevision } from "../../domain/records/hone-records/hone-record.ts";
 import {
   RECORDS_VERSION,
   namedRecordsFileOf,
@@ -52,31 +52,46 @@ const debtAt = (request: {
     : [];
 };
 
-const debtOf = (request: {
+type CarveOutDebt =
+  | { readonly mapping: "not-a-carve-out" }
+  | { readonly mapping: "mapped"; readonly placed: readonly PlacedDebt[] }
+  | { readonly mapping: "unmapped" };
+
+const createCarveOutDebt = (request: {
   readonly entry: VersionOneEntry;
   readonly clauseChecks: ClauseChecks;
-}): readonly PlacedDebt[] => {
+}): CarveOutDebt => {
+  if (request.entry["kind"] !== "file-carve-out") {
+    return { mapping: "not-a-carve-out" };
+  }
   const parsed = carveOutEntrySchema.safeParse(request.entry);
-  return parsed.success
-    ? mapClauseToChecks({
-        clauseChecks: request.clauseChecks,
-        clause: parsed.data.clause,
-      }).flatMap((check) => debtAt({ check, entry: request.entry, file: parsed.data.file }))
-    : [];
+  if (!parsed.success) {
+    return { mapping: "unmapped" };
+  }
+  const placed = mapClauseToChecks({
+    clauseChecks: request.clauseChecks,
+    clause: parsed.data.clause,
+  }).flatMap((check) => debtAt({ check, entry: request.entry, file: parsed.data.file }));
+  return placed.length === 0 ? { mapping: "unmapped" } : { mapping: "mapped", placed };
 };
 
-export const carriedDebtDocumentsAtBaseOf = (request: {
+export const createCarriedDebtAtBase = (request: {
   readonly entries: readonly VersionOneEntry[];
   readonly clauseChecks: ClauseChecks;
-}): readonly RecordsDocument[] => {
-  const placed = request.entries.flatMap((entry) =>
-    debtOf({ entry, clauseChecks: request.clauseChecks }),
-  );
-  return [...new Set(placed.map(({ file }) => file))].map((file) => ({
-    file,
-    document: {
-      version: RECORDS_VERSION,
-      records: placed.filter((debt) => debt.file === file).map(({ record }) => record),
-    },
+}): RecordsAtRevision => {
+  const debts = request.entries.map((entry) => ({
+    entry,
+    debt: createCarveOutDebt({ entry, clauseChecks: request.clauseChecks }),
   }));
+  const placed = debts.flatMap(({ debt }) => (debt.mapping === "mapped" ? debt.placed : []));
+  return {
+    documents: [...new Set(placed.map(({ file }) => file))].map((file) => ({
+      file,
+      document: {
+        version: RECORDS_VERSION,
+        records: placed.filter((debt) => debt.file === file).map(({ record }) => record),
+      },
+    })),
+    unmapped: debts.flatMap(({ entry, debt }) => (debt.mapping === "unmapped" ? [entry] : [])),
+  };
 };

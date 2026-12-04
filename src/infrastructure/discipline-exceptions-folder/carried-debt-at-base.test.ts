@@ -8,7 +8,7 @@ import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../domain/rule-set/discipline-id-of.ts";
 import { ruleSetNameOf } from "../../domain/rule-set/rule-set-name-of.ts";
-import { carriedDebtDocumentsAtBaseOf } from "./carried-debt-at-base.ts";
+import { createCarriedDebtAtBase } from "./carried-debt-at-base.ts";
 import type { VersionOneEntry } from "./version-one-entries.ts";
 
 const WALKER: Engine = { name: "walker" };
@@ -89,59 +89,79 @@ const CARVE_OUT: VersionOneEntry = {
 
 const TEST_BODY_CARVE_OUT: VersionOneEntry = { ...CARVE_OUT, clause: "CD-27#test-body-logic" };
 
-const documentsAtBase = (request: { readonly entries: readonly VersionOneEntry[] }) =>
-  carriedDebtDocumentsAtBaseOf({ entries: request.entries, clauseChecks: CLAUSE_CHECKS });
+const debtAtBase = (request: { readonly entries: readonly VersionOneEntry[] }) =>
+  createCarriedDebtAtBase({ entries: request.entries, clauseChecks: CLAUSE_CHECKS });
 
-describe("carriedDebtDocumentsAtBaseOf writing the debt the base's file carve-outs would have been carried as", () => {
+describe("createCarriedDebtAtBase writing the debt the base's file carve-outs would have been carried as", () => {
   it("writes the debt at the one check of the clause, in that symptom's debt file, carrying the entry word for word", () => {
-    expect(documentsAtBase({ entries: [CARVE_OUT] })).toEqual([
-      {
-        file: LOOP_KEYWORD_DEBT,
-        document: {
-          version: 2,
-          records: [{ answers: "loop-keyword#loops", file: "src/a.ts", carried: CARVE_OUT }],
+    const entries = [CARVE_OUT];
+
+    const atBase = debtAtBase({ entries });
+
+    expect(atBase).toEqual({
+      documents: [
+        {
+          file: LOOP_KEYWORD_DEBT,
+          document: {
+            version: 2,
+            records: [{ answers: "loop-keyword#loops", file: "src/a.ts", carried: CARVE_OUT }],
+          },
         },
-      },
-    ]);
+      ],
+      unmapped: [],
+    });
   });
 
   it("writes the debt at each check of a two-check clause, in the debt file of each check's symptom", () => {
-    expect(documentsAtBase({ entries: [TEST_BODY_CARVE_OUT] })).toEqual([
-      {
-        file: LOOP_KEYWORD_DEBT,
-        document: {
-          version: 2,
-          records: [
-            { answers: "loop-keyword#test-body", file: "src/a.ts", carried: TEST_BODY_CARVE_OUT },
-          ],
+    const entries = [TEST_BODY_CARVE_OUT];
+
+    const atBase = debtAtBase({ entries });
+
+    expect(atBase).toEqual({
+      documents: [
+        {
+          file: LOOP_KEYWORD_DEBT,
+          document: {
+            version: 2,
+            records: [
+              { answers: "loop-keyword#test-body", file: "src/a.ts", carried: TEST_BODY_CARVE_OUT },
+            ],
+          },
         },
-      },
-      {
-        file: REBINDING_DEBT,
-        document: {
-          version: 2,
-          records: [
-            { answers: "rebinding#test-body", file: "src/a.ts", carried: TEST_BODY_CARVE_OUT },
-          ],
+        {
+          file: REBINDING_DEBT,
+          document: {
+            version: 2,
+            records: [
+              { answers: "rebinding#test-body", file: "src/a.ts", carried: TEST_BODY_CARVE_OUT },
+            ],
+          },
         },
-      },
-    ]);
+      ],
+      unmapped: [],
+    });
   });
 
   it("writes one document for the debts of the same symptom, in the order the entries were read", () => {
     const other: VersionOneEntry = { ...CARVE_OUT, file: "src/b.ts" };
-    expect(documentsAtBase({ entries: [CARVE_OUT, other] })).toEqual([
-      {
-        file: LOOP_KEYWORD_DEBT,
-        document: {
-          version: 2,
-          records: [
-            { answers: "loop-keyword#loops", file: "src/a.ts", carried: CARVE_OUT },
-            { answers: "loop-keyword#loops", file: "src/b.ts", carried: other },
-          ],
+
+    const atBase = debtAtBase({ entries: [CARVE_OUT, other] });
+
+    expect(atBase).toEqual({
+      documents: [
+        {
+          file: LOOP_KEYWORD_DEBT,
+          document: {
+            version: 2,
+            records: [
+              { answers: "loop-keyword#loops", file: "src/a.ts", carried: CARVE_OUT },
+              { answers: "loop-keyword#loops", file: "src/b.ts", carried: other },
+            ],
+          },
         },
-      },
-    ]);
+      ],
+      unmapped: [],
+    });
   });
 
   it("writes a team check's debt in its rule set's records folder", () => {
@@ -150,63 +170,73 @@ describe("carriedDebtDocumentsAtBaseOf writing the debt the base's file carve-ou
     const symptom: Symptom = { ...LOOP_KEYWORD, ruleSet: acme };
     const check: Check = { ...LOOP_KEYWORD_LOOPS, symptom, clause };
     const entry: VersionOneEntry = { ...CARVE_OUT, clause: "acme/CD-15#loops" };
-    expect(
-      carriedDebtDocumentsAtBaseOf({
-        entries: [entry],
-        clauseChecks: new Map([["acme/CD-15#loops", [check]]]),
-      }),
-    ).toEqual([
-      {
-        file: "hone-records/acme/debt/loop-keyword.json",
-        document: {
-          version: 2,
-          records: [{ answers: "loop-keyword#loops", file: "src/a.ts", carried: entry }],
-        },
-      },
-    ]);
-  });
 
-  it("writes nothing for an authorised location", () => {
-    expect(
-      documentsAtBase({
-        entries: [
-          { kind: "authorised-location", clause: "CD-15#loops", file: "src/a.ts", reason: "kept" },
-        ],
-      }),
-    ).toEqual([]);
-  });
+    const atBase = createCarriedDebtAtBase({
+      entries: [entry],
+      clauseChecks: new Map([["acme/CD-15#loops", [check]]]),
+    });
 
-  it("writes nothing for a clause-wide carve-out", () => {
-    expect(
-      documentsAtBase({
-        entries: [
-          {
-            kind: "clause-wide-carve-out",
-            clause: "CD-15#loops",
-            reason: "generated",
-            whyChain: ["a"],
+    expect(atBase).toEqual({
+      documents: [
+        {
+          file: "hone-records/acme/debt/loop-keyword.json",
+          document: {
+            version: 2,
+            records: [{ answers: "loop-keyword#loops", file: "src/a.ts", carried: entry }],
           },
-        ],
-      }),
-    ).toEqual([]);
+        },
+      ],
+      unmapped: [],
+    });
   });
 
-  it("writes nothing for a carve-out whose clause has no check in the catalogue", () => {
-    expect(documentsAtBase({ entries: [{ ...CARVE_OUT, clause: "CD-99#unknown" }] })).toEqual([]);
+  it("writes nothing and keeps nothing for an authorised location or a clause-wide carve-out", () => {
+    const entries: readonly VersionOneEntry[] = [
+      { kind: "authorised-location", clause: "CD-15#loops", file: "src/a.ts", reason: "kept" },
+      {
+        kind: "clause-wide-carve-out",
+        clause: "CD-15#loops",
+        reason: "generated",
+        whyChain: ["a"],
+      },
+    ];
+
+    const atBase = debtAtBase({ entries });
+
+    expect(atBase).toEqual({ documents: [], unmapped: [] });
   });
 
-  it("writes nothing for an entry whose clause or file does not parse", () => {
-    expect(
-      documentsAtBase({
-        entries: [
-          { ...CARVE_OUT, clause: "not a clause" },
-          { ...CARVE_OUT, file: "/absolute.ts" },
-        ],
-      }),
-    ).toEqual([]);
+  it("keeps a carve-out whose clause has no check in the run's catalogues as unmapped, beside the debt of those that map", () => {
+    const unknown: VersionOneEntry = { ...CARVE_OUT, clause: "CD-99#unknown" };
+
+    const atBase = debtAtBase({ entries: [unknown, CARVE_OUT] });
+
+    expect(atBase).toEqual({
+      documents: [
+        {
+          file: LOOP_KEYWORD_DEBT,
+          document: {
+            version: 2,
+            records: [{ answers: "loop-keyword#loops", file: "src/a.ts", carried: CARVE_OUT }],
+          },
+        },
+      ],
+      unmapped: [unknown],
+    });
   });
 
-  it("writes nothing when the base held no entries", () => {
-    expect(documentsAtBase({ entries: [] })).toEqual([]);
+  it("keeps a carve-out whose clause or file does not parse as unmapped", () => {
+    const badClause: VersionOneEntry = { ...CARVE_OUT, clause: "not a clause" };
+    const badFile: VersionOneEntry = { ...CARVE_OUT, file: "/absolute.ts" };
+
+    const atBase = debtAtBase({ entries: [badClause, badFile] });
+
+    expect(atBase).toEqual({ documents: [], unmapped: [badClause, badFile] });
+  });
+
+  it("writes and keeps nothing when the base held no entries", () => {
+    const atBase = debtAtBase({ entries: [] });
+
+    expect(atBase).toEqual({ documents: [], unmapped: [] });
   });
 });

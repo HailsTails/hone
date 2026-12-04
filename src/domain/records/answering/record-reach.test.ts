@@ -211,7 +211,7 @@ const CAST_LOCATION: AuthorisedLocation = {
     held: "carried",
     entry: { reason: "Kept." },
     lacks: ["case", "owes", "whyChain"],
-    standing: "unjudged",
+    standing: { judgement: "unjudged", cause: "base-not-measured" },
   },
 };
 
@@ -242,7 +242,7 @@ const CARRIED_HOLDING: Carried<AuthorisedLocationLack> = {
   held: "carried",
   entry: {},
   lacks: ["case", "owes", "whyChain"],
-  standing: "unjudged",
+  standing: { judgement: "unjudged", cause: "base-not-measured" },
 };
 
 const IMPORT_LOCATION: AuthorisedLocation = {

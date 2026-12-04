@@ -13,6 +13,7 @@ import type { Result } from "../../result.ts";
 import type { EngineId } from "../../rule-set/identifier-types.ts";
 import type { BoundCheckException } from "../../runner/check-observations.ts";
 import type { HoneRecord, PlacedRecord } from "../hone-records/hone-record.ts";
+import type { Unjudged, UnjudgedCause } from "../hone-records/unjudged.ts";
 import {
   type MeasurementIndex,
   measurementIndexOf,
@@ -64,6 +65,8 @@ export type StaleReason = "credited-nothing" | "file-gone" | "file-excluded";
 
 export type StaleRecord = { readonly placed: PlacedRecord; readonly reason: StaleReason };
 
+export type UnjudgedRecord = { readonly placed: PlacedRecord; readonly cause: UnjudgedCause };
+
 type DebtStanding = "answers-in-debts-place" | "answers-beside-debt";
 
 type Catalogued = {
@@ -90,6 +93,7 @@ type FindingAnswers = {
   readonly answered: readonly AnsweredFinding[];
   readonly held: readonly HeldException[];
   readonly stale: readonly StaleRecord[];
+  readonly unjudged: readonly UnjudgedRecord[];
   readonly forfeited: readonly PlacedRecord[];
   readonly paid: readonly PaidDebt[];
   readonly unrecorded: readonly AttributedCheckException[];
@@ -143,7 +147,7 @@ const debtStandingOf = (request: { readonly record: HoneRecord }): DebtStanding 
     case "deviation":
       return "answers-in-debts-place";
     case "authorised-location":
-      return record.holding.held === "carried" && record.holding.standing === "unjudged"
+      return record.holding.held === "carried" && record.holding.standing.judgement === "unjudged"
         ? "answers-beside-debt"
         : "answers-in-debts-place";
   }
@@ -302,32 +306,45 @@ const nativeHoldings = (
     ),
   });
 
-const staleReasonOf = (
+type StaleJudgement = { readonly judgement: "stale"; readonly reason: StaleReason } | Unjudged;
+
+const createStaleJudgement = (
   request: Catalogued & { readonly record: HoneRecord; readonly measurements: MeasurementIndex },
-): Result<StaleReason | "unjudged", SymptomUnheld> => {
+): Result<StaleJudgement, SymptomUnheld> => {
   const reached = placesReachedBy(request);
   if (reached.outcome === "failed") return reached;
   const measurements = reached.value.map((place) =>
     measurementOf({ measurements: request.measurements, reached: place }),
   );
   if (measurements.includes("not-measured")) {
-    return { outcome: "ok", value: "unjudged" };
+    return { outcome: "ok", value: { judgement: "unjudged", cause: "file-not-measured" } };
   }
   if (measurements.includes("excluded")) {
-    return { outcome: "ok", value: "file-excluded" };
+    return { outcome: "ok", value: { judgement: "stale", reason: "file-excluded" } };
   }
-  return { outcome: "ok", value: measurements.includes("gone") ? "file-gone" : "credited-nothing" };
+  return {
+    outcome: "ok",
+    value: {
+      judgement: "stale",
+      reason: measurements.includes("gone") ? "file-gone" : "credited-nothing",
+    },
+  };
 };
 
-const staleRecords = (
+type Staleness = {
+  readonly stale: readonly StaleRecord[];
+  readonly unjudged: readonly UnjudgedRecord[];
+};
+
+const createStaleness = (
   request: Catalogued & {
     readonly inForce: readonly PlacedRecord[];
     readonly credited: ReadonlySet<PlacedRecord>;
     readonly paidDebt: ReadonlySet<PlacedRecord>;
     readonly measurements: MeasurementIndex;
   },
-): Result<readonly StaleRecord[], SymptomUnheld> =>
-  gatheredOutcomes({
+): Result<Staleness, SymptomUnheld> => {
+  const judged = gatheredOutcomes({
     outcomes: request.inForce
       .filter(
         (placed) =>
@@ -335,19 +352,42 @@ const staleRecords = (
           !request.credited.has(placed) &&
           !request.paidDebt.has(placed),
       )
-      .map((placed): Result<readonly StaleRecord[], SymptomUnheld> => {
-        const reason = staleReasonOf({
+      .map((placed) => {
+        const judgement = createStaleJudgement({
           record: placed.record,
           catalogue: request.catalogue,
           content: request.content,
           measurements: request.measurements,
         });
-        if (reason.outcome === "failed") return reason;
-        return {
-          outcome: "ok",
-          value: reason.value === "unjudged" ? [] : [{ placed, reason: reason.value }],
-        };
+        return judgement.outcome === "failed"
+          ? judgement
+          : { outcome: "ok", value: [{ placed, judged: judgement.value }] };
       }),
+  });
+  if (judged.outcome === "failed") return judged;
+  return {
+    outcome: "ok",
+    value: {
+      stale: judged.value.flatMap(({ placed, judged: each }) =>
+        each.judgement === "stale" ? [{ placed, reason: each.reason }] : [],
+      ),
+      unjudged: judged.value.flatMap(({ placed, judged: each }) =>
+        each.judgement === "unjudged" ? [{ placed, cause: each.cause }] : [],
+      ),
+    },
+  };
+};
+
+const createStandingUnjudged = (request: {
+  readonly inForce: readonly PlacedRecord[];
+}): readonly UnjudgedRecord[] =>
+  request.inForce.flatMap((placed) => {
+    const { record } = placed;
+    return (record.kind === "debt" || record.kind === "authorised-location") &&
+      record.holding.held === "carried" &&
+      record.holding.standing.judgement === "unjudged"
+      ? [{ placed, cause: record.holding.standing.cause }]
+      : [];
   });
 
 type FindingHolding = {
@@ -437,7 +477,7 @@ const judgeFindings = (
     holdings: [...held.value, ...natives.value].map((holding) => holding.holders),
     credited,
   });
-  const stale = staleRecords({
+  const staleness = createStaleness({
     inForce,
     credited,
     paidDebt: new Set(paid.map((entry) => entry.debt)),
@@ -445,7 +485,7 @@ const judgeFindings = (
     content,
     measurements: measurementIndexOf({ measurements: request.measurements }),
   });
-  if (stale.outcome === "failed") return stale;
+  if (staleness.outcome === "failed") return staleness;
   const answered = judged.filter((entry) => entry.by.length > 0);
   return {
     outcome: "ok",
@@ -453,7 +493,8 @@ const judgeFindings = (
       findings: judged.flatMap((entry) => (entry.by.length === 0 ? [entry.finding] : [])),
       answered,
       held: heldExceptions({ natives: natives.value }),
-      stale: stale.value,
+      stale: staleness.value.stale,
+      unjudged: [...createStandingUnjudged({ inForce }), ...staleness.value.unjudged],
       forfeited,
       paid,
       unrecorded: natives.value.flatMap((native) =>

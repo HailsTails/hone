@@ -15,7 +15,10 @@ export const foundTreeRecordsSourceOver = (request: {
   readonly catalogue: SymptomCatalogue;
 }): RecordsSource =>
   baseStandingRecordsSource({
-    source: { read: request.source.read, readAt: () => ({ outcome: "ok", value: [] }) },
+    source: {
+      read: request.source.read,
+      readAt: () => ({ outcome: "ok", value: { documents: [], unmapped: [] } }),
+    },
     entries: versionOneEntriesOf({
       repository: request.exceptions,
       git: request.git,
