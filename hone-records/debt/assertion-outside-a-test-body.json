@@ -3,23 +3,11 @@
   "records": [
     {
       "answers": "assertion-outside-a-test-body#assertion-site",
-      "file": "delivery/eslint-runner/projected-off-switch.integration.test.ts"
-    },
-    {
-      "answers": "assertion-outside-a-test-body#assertion-site",
       "file": "delivery/packaging/type-declarations/public-type-declarations.test.ts"
     },
     {
       "answers": "assertion-outside-a-test-body#assertion-site",
       "file": "delivery/packaging/type-declarations/typescript-declaration-port.test.ts"
-    },
-    {
-      "answers": "assertion-outside-a-test-body#assertion-site",
-      "file": "delivery/shipped-content/cd14-class-syntax-cases.test.ts"
-    },
-    {
-      "answers": "assertion-outside-a-test-body#assertion-site",
-      "file": "delivery/shipped-content/eslint-conformance.test.ts"
     },
     {
       "answers": "assertion-outside-a-test-body#assertion-site",
@@ -72,10 +60,6 @@
     {
       "answers": "assertion-outside-a-test-body#assertion-site",
       "file": "src/infrastructure/engines/eslint/rebinding/parameter-reassignment/eslint-plugin.test.ts"
-    },
-    {
-      "answers": "assertion-outside-a-test-body#assertion-site",
-      "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-9-compatibility.test.ts"
     },
     {
       "answers": "assertion-outside-a-test-body#assertion-site",

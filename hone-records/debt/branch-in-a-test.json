@@ -51,18 +51,6 @@
     },
     {
       "answers": "branch-in-a-test#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-9-compatibility.test.ts"
-    },
-    {
-      "answers": "branch-in-a-test#test-body",
-      "file": "delivery/shipped-content/eslint-conformance.test.ts"
-    },
-    {
-      "answers": "branch-in-a-test#test-body",
-      "file": "delivery/eslint-runner/projected-off-switch.integration.test.ts"
-    },
-    {
-      "answers": "branch-in-a-test#test-body",
       "file": "src/infrastructure/engines/walker/boolean-in-a-signature/boolean-annotation/boolean-signatures.test.ts"
     },
     {
