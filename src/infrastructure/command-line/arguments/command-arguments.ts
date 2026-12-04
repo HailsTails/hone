@@ -237,7 +237,7 @@ const chosenValue = <Choice extends string>(request: {
   return { outcome: "ok", value: chosen };
 };
 
-const baseOptionsOf = (request: {
+const mapOptionValuesToBaseOptions = (request: {
   readonly values: OptionValues;
 }): Result<BaseOptions, LoadFailure> => {
   const baseRevision = singleValue({ option: BASE_REVISION_OPTION, values: request.values });
@@ -285,7 +285,7 @@ const checkArgumentsOf = <Output extends string>(request: {
   if (forfeiture.outcome === "failed") {
     return forfeiture;
   }
-  const base = baseOptionsOf(request);
+  const base = mapOptionValuesToBaseOptions(request);
   if (base.outcome === "failed") {
     return base;
   }
@@ -351,7 +351,7 @@ const pruneDebtArgumentsOf = (request: {
   if (forfeiture.outcome === "failed") {
     return forfeiture;
   }
-  const base = baseOptionsOf(request);
+  const base = mapOptionValuesToBaseOptions(request);
   return base.outcome === "failed"
     ? base
     : { outcome: "ok", value: { repo: repo.value, ...base.value, forfeiture: forfeiture.value } };
@@ -459,7 +459,7 @@ const recordDebtArgumentsOf = (request: {
   if (repo.outcome === "failed") {
     return repo;
   }
-  const base = baseOptionsOf(request);
+  const base = mapOptionValuesToBaseOptions(request);
   if (base.outcome === "failed") {
     return base;
   }
