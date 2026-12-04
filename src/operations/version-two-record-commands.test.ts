@@ -600,7 +600,10 @@ describe("versionTwoPruneDebtOf, no-new-findings without a landing commit", () =
       excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
     });
 
-    expect(pruned).toEqual({ outcome: "failed", error: { kind: "landing-revision-required" } });
+    expect(pruned).toEqual({
+      outcome: "failed",
+      error: { context: "shared", failure: { kind: "landing-revision-required" } },
+    });
     expect(input.stages.engines).not.toHaveBeenCalled();
   });
 });
@@ -624,7 +627,10 @@ describe("versionTwoRecordDebtOf, no-new-findings in the config file", () => {
       projectCommand: PROJECT_COMMAND,
     });
 
-    expect(recorded).toEqual({ outcome: "failed", error: { kind: "landing-revision-required" } });
+    expect(recorded).toEqual({
+      outcome: "failed",
+      error: { context: "shared", failure: { kind: "landing-revision-required" } },
+    });
     expect(input.stages.engines).not.toHaveBeenCalled();
   });
 });

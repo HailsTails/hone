@@ -154,7 +154,10 @@ it.each<{
       arguments: { baseRevision, forfeiture, reportOutput: undefined },
     });
 
-    expect(run).toEqual({ outcome: "failed", error: { kind: "landing-revision-required" } });
+    expect(run).toEqual({
+      outcome: "failed",
+      error: { context: "shared", failure: { kind: "landing-revision-required" } },
+    });
     expect(touched).not.toHaveBeenCalled();
   },
 );

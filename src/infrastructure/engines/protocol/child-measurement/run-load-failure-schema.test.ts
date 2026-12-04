@@ -14,9 +14,11 @@ describe("runLoadFailureSchema, a failure no context owns yet", () => {
   });
 
   it("reads back a refused no-new-findings run that lacks a landing commit", () => {
-    const parsed = runLoadFailureSchema.safeParse({ kind: "landing-revision-required" });
+    const failure = { context: "shared", failure: { kind: "landing-revision-required" } };
 
-    expect(parsed).toEqual({ success: true, data: { kind: "landing-revision-required" } });
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({ success: true, data: failure });
   });
 
   it("reads a stale projection back with the project command and the file", () => {

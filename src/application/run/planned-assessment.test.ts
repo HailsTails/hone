@@ -23,7 +23,10 @@ describe("createPlannedAssessment", () => {
         baseRevision,
       });
 
-      expect(planned).toEqual({ outcome: "failed", error: { kind: "landing-revision-required" } });
+      expect(planned).toEqual({
+        outcome: "failed",
+        error: { context: "shared", failure: { kind: "landing-revision-required" } },
+      });
     },
   );
 });
