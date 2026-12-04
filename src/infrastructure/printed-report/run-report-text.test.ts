@@ -539,7 +539,7 @@ const LINES = {
   answered: `claimed-type#cast-expressions eslint src/adapters/stripe-webhook.ts:4:9 body as Event answered by authorised-location ${NOTE}`,
   held: `claimed-type#cast-expressions eslint inline-disable src/adapters/stripe-webhook.ts:8 // eslint-disable-next-line @typescript-eslint/consistent-type-assertions held by authorised-location ${NOTE}`,
   available: "date-used-directly#clock-sources",
-  stale: `claimed-type#cast-expressions authorised-location src/adapters/stripe-webhook.ts ${NOTE}`,
+  stale: `claimed-type#cast-expressions authorised-location src/adapters/stripe-webhook.ts ${NOTE}; nothing it holds is found: run ${PRUNE_COMMAND} to remove it`,
   unjudged:
     "claimed-type#cast-expressions file-not-measured: hone-records/authorised-locations/claimed-type.json records[0]",
   forfeited: `claimed-type debt src/adapters/stripe-webhook.ts; this change touched its file, so it no longer answers: fix what it held, then run ${PRUNE_COMMAND} to remove it`,

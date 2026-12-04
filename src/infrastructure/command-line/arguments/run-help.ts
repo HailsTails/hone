@@ -140,13 +140,13 @@ export const RUN_COMMANDS: Readonly<Record<Subcommand, CommandSpec>> = {
     ],
   },
   "prune-debt": {
-    summary: `remove from ${RECORDS_FOLDER} the debt a run shows is paid, stale or forfeited, printing each debt removed`,
+    summary: `remove from ${RECORDS_FOLDER} the debt a run shows is paid or forfeited and every record it shows is stale, printing each record removed`,
     options: [REPO_OPTION, BASE_REVISION_OPTION, FORFEITURE_OPTION],
     exits: [
       {
         code: 0,
         meaning:
-          "every debt the run showed paid, stale or forfeited was removed, or none was shown",
+          "every record the run showed paid, stale or forfeited was removed, or none was shown",
       },
       {
         code: 2,

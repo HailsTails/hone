@@ -56,7 +56,7 @@ type CommandRan =
   | {
       readonly command: "prune-debt";
       readonly changes: RecordCommandChanges;
-      readonly done: RecordCommandsDone["prunedDebt"];
+      readonly done: Pick<RecordCommandsDone, "prunedDebt" | "prunedRecords">;
     };
 
 const NOTHING_APPLIED: EffectsApplied = { outcome: "all-applied", settled: [] };
@@ -65,6 +65,7 @@ const NO_COMMANDS_DONE: RecordCommandsDone = {
   removedCarried: [],
   recordedDebt: [],
   prunedDebt: [],
+  prunedRecords: [],
   projected: [],
 };
 
@@ -101,7 +102,10 @@ const COMMAND_RUNS: { readonly [Command in RecordCommandName]: CommandRun } = {
           value: {
             command: "prune-debt",
             changes: ran.value.changes,
-            done: ran.value.done.debts.removed,
+            done: {
+              prunedDebt: ran.value.done.debts.removed,
+              prunedRecords: ran.value.done.records,
+            },
           },
         };
   },
@@ -144,7 +148,11 @@ const mapCommandRanToDone = (request: {
     case "record-debt":
       return { ...commandsDone, recordedDebt: [...commandsDone.recordedDebt, ...ran.done] };
     case "prune-debt":
-      return { ...commandsDone, prunedDebt: [...commandsDone.prunedDebt, ...ran.done] };
+      return {
+        ...commandsDone,
+        prunedDebt: [...commandsDone.prunedDebt, ...ran.done.prunedDebt],
+        prunedRecords: [...commandsDone.prunedRecords, ...ran.done.prunedRecords],
+      };
   }
 };
 

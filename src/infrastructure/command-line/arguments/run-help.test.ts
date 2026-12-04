@@ -38,7 +38,7 @@ commands:
   check        check the repository against the checks hone.config.json lists and print the report, ending in its verdict
   project      write the native configuration, hone.<engine>.mjs, and any file that types it beside it, for each engine that runs a listed check through one, printing each file as written or unchanged
   record-debt  add debt to hone-records for each symptom and file the check finds, printing each and what was done
-  prune-debt   remove from hone-records the debt a run shows is paid, stale or forfeited, printing each debt removed
+  prune-debt   remove from hone-records the debt a run shows is paid or forfeited and every record it shows is stale, printing each record removed
   authorise    write one authorised location to hone-records from the arguments given, with the why chain given, printing what was done
   upgrade      move a version 1 repository to version 2: write hone.config.json, the hone-records folder and the projection, check that version 2 reports what version 1 reported, then remove the version 1 files
 
@@ -100,7 +100,7 @@ exit codes:
     expect(runHelpText({ topic: "prune-debt" }))
       .toBe(`usage: hone prune-debt --repo <dir> [--base-revision <revision>] [--forfeiture <this-run|elsewhere|no-new-findings>]
 
-remove from hone-records the debt a run shows is paid, stale or forfeited, printing each debt removed
+remove from hone-records the debt a run shows is paid or forfeited and every record it shows is stale, printing each record removed
 
 options:
   --repo <dir>
@@ -113,7 +113,7 @@ options:
       print this help
 
 exit codes:
-  0  every debt the run showed paid, stale or forfeited was removed, or none was shown
+  0  every record the run showed paid, stale or forfeited was removed, or none was shown
   2  a load failure: an input could not be loaded, an engine failed, the records could not be written, or Hone failed unexpectedly
 `);
   });

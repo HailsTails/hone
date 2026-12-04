@@ -66,7 +66,13 @@ describe("upgradeSuccessOutcomeOf", () => {
             holding: "carried",
           },
         ],
-        commandsDone: { removedCarried: [], recordedDebt: [], prunedDebt: [], projected: [] },
+        commandsDone: {
+          removedCarried: [],
+          recordedDebt: [],
+          prunedDebt: [],
+          prunedRecords: [],
+          projected: [],
+        },
         mentions: [],
         unread: [],
       },
@@ -96,7 +102,13 @@ describe("upgradeSuccessOutcomeOf", () => {
             holding: "stated",
           },
         ],
-        commandsDone: { removedCarried: [], recordedDebt: [], prunedDebt: [], projected: [] },
+        commandsDone: {
+          removedCarried: [],
+          recordedDebt: [],
+          prunedDebt: [],
+          prunedRecords: [],
+          projected: [],
+        },
         mentions: [
           { file: repoPathOf(".github/workflows/ci.yml"), line: 12 },
           { file: repoPathOf("package.json"), line: 4 },
@@ -146,6 +158,7 @@ describe("upgradeSuccessOutcomeOf", () => {
           ],
           recordedDebt: [],
           prunedDebt: [],
+          prunedRecords: [],
           projected: [],
         },
         mentions: [{ file: repoPathOf("package.json"), line: 4 }],
@@ -187,6 +200,7 @@ describe("upgradeSuccessOutcomeOf", () => {
             },
           ],
           prunedDebt: [],
+          prunedRecords: [],
           projected: [],
         },
         mentions: [{ file: repoPathOf("package.json"), line: 4 }],
@@ -225,6 +239,7 @@ describe("upgradeSuccessOutcomeOf", () => {
               reason: "file-gone",
             },
           ],
+          prunedRecords: [],
           projected: [repoPathOf("hone.eslint.mjs")],
         },
         mentions: [{ file: repoPathOf("package.json"), line: 4 }],
@@ -235,6 +250,56 @@ describe("upgradeSuccessOutcomeOf", () => {
     expect(outcome).toEqual({
       code: 0,
       text: "upgraded to version 2\nmention package.json:4\nloop-keyword#loops removed src/gone.ts: stale, its file is no longer in the repository\nprojected hone.eslint.mjs\nupgrade: records written 0, carried records removed 0, debt recorded 0, debt pruned 1; version 2's check passes\n",
+    });
+  });
+
+  it("lists each stale record the record commands pruned that is not debt", () => {
+    const outcome = upgradeSuccessOutcomeOf({
+      repoRoot: REPO,
+      path: PATH,
+      carried: {
+        written: [],
+        replaced: [],
+        removed: { files: [], folders: [] },
+        records: [],
+        commandsDone: {
+          removedCarried: [],
+          recordedDebt: [],
+          prunedDebt: [],
+          prunedRecords: [
+            {
+              placed: {
+                place: {
+                  file: repoPathOf("hone-records/authorised-locations/loop-keyword.json"),
+                  index: 0,
+                },
+                record: {
+                  kind: "authorised-location",
+                  symptom: LOOP_KEYWORD_LOOPS.symptom,
+                  reach: { reaches: "one-check", check: LOOP_KEYWORD_LOOPS },
+                  file: repoPathOf("src/gone.ts"),
+                  holding: {
+                    held: "carried",
+                    entry: {},
+                    lacks: [],
+                    standing: { judgement: "established" },
+                    binding: { binds: "check-and-file" },
+                  },
+                },
+              },
+              reason: "file-gone",
+            },
+          ],
+          projected: [],
+        },
+        mentions: [{ file: repoPathOf("package.json"), line: 4 }],
+        unread: [],
+      },
+    });
+
+    expect(outcome).toEqual({
+      code: 0,
+      text: "upgraded to version 2\nmention package.json:4\nloop-keyword#loops authorised-location src/gone.ts carried removed: stale, its file is no longer in the repository\nupgrade: records written 0, carried records removed 0, debt recorded 0, debt pruned 0; version 2's check passes\n",
     });
   });
 
@@ -257,7 +322,13 @@ describe("upgradeSuccessOutcomeOf", () => {
             outsideParty: "uuid",
           },
         ],
-        commandsDone: { removedCarried: [], recordedDebt: [], prunedDebt: [], projected: [] },
+        commandsDone: {
+          removedCarried: [],
+          recordedDebt: [],
+          prunedDebt: [],
+          prunedRecords: [],
+          projected: [],
+        },
         mentions: [],
         unread: [],
       },
@@ -278,7 +349,13 @@ describe("upgradeSuccessOutcomeOf", () => {
         replaced: [],
         removed: { files: [], folders: [] },
         records: [],
-        commandsDone: { removedCarried: [], recordedDebt: [], prunedDebt: [], projected: [] },
+        commandsDone: {
+          removedCarried: [],
+          recordedDebt: [],
+          prunedDebt: [],
+          prunedRecords: [],
+          projected: [],
+        },
         mentions: [],
         unread: [],
       },
@@ -300,7 +377,13 @@ describe("upgradeSuccessOutcomeOf", () => {
           replaced: [],
           removed: { files: [absoluteRootOf("/repo/disciplines.json")], folders: [] },
           records: [],
-          commandsDone: { removedCarried: [], recordedDebt: [], prunedDebt: [], projected: [] },
+          commandsDone: {
+            removedCarried: [],
+            recordedDebt: [],
+            prunedDebt: [],
+            prunedRecords: [],
+            projected: [],
+          },
           mentions: [],
           unread: [],
         },
@@ -328,7 +411,13 @@ describe("upgradeSuccessOutcomeOf", () => {
             owner: "the\ntest team",
           },
         ],
-        commandsDone: { removedCarried: [], recordedDebt: [], prunedDebt: [], projected: [] },
+        commandsDone: {
+          removedCarried: [],
+          recordedDebt: [],
+          prunedDebt: [],
+          prunedRecords: [],
+          projected: [],
+        },
         mentions: [],
         unread: [],
       },
@@ -357,7 +446,13 @@ describe("upgradeSuccessOutcomeOf", () => {
               newKind: "not-carried",
             },
           ],
-          commandsDone: { removedCarried: [], recordedDebt: [], prunedDebt: [], projected: [] },
+          commandsDone: {
+            removedCarried: [],
+            recordedDebt: [],
+            prunedDebt: [],
+            prunedRecords: [],
+            projected: [],
+          },
           mentions: [],
           unread: [],
         },

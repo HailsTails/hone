@@ -442,6 +442,7 @@ describe("versionTwoPruneDebtOf, debt the run answers fewer findings with", () =
           removed: [],
           recounted: [{ place: COUNTED_DEBT.place, debt: COUNTED_DEBT.record, findings: 1 }],
         },
+        records: [],
         excludes: [],
       },
     });
@@ -570,7 +571,7 @@ describe("versionTwoPruneDebtOf, an exclude entry matching no tracked file", () 
 
     expect(pruned).toEqual({
       outcome: "ok",
-      value: { debts: { removed: [], recounted: [] }, excludes: [repoPathOf("dist")] },
+      value: { debts: { removed: [], recounted: [] }, records: [], excludes: [repoPathOf("dist")] },
     });
     expect(vi.mocked(settingsText.write).mock.calls).toEqual([[{ text: '{ "exclude": [] }' }]]);
   });

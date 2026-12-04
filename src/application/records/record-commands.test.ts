@@ -976,6 +976,42 @@ const PAID_DEBT: PlacedRecord = {
   },
 };
 
+const LOCATION_FILE = repoPathOf("hone-records/authorised-locations/date-used-directly.json");
+const STALE_LOCATION: PlacedRecord = {
+  place: { file: LOCATION_FILE, index: 0 },
+  record: {
+    kind: "authorised-location",
+    symptom: DATE_USED_DIRECTLY,
+    reach: { reaches: "one-check", check: CLOCK_CHECK },
+    file: NEW_FILE,
+    holding: {
+      binding: { binds: "check-and-file" },
+      held: "stated",
+      owing: {
+        matches: "not-the-catalogue",
+        note: {
+          kind: "unknown-case",
+          case: "gives-a-value-its-type",
+          owes: "declared-not-asserted",
+        },
+      },
+      whyChain: {
+        whys: [
+          { why: "Why one?", because: "Because one.", evidence: "src/one.ts:1" },
+          { why: "Why two?", because: "Because two.", evidence: "src/two.ts:2" },
+          { why: "Why three?", because: "Because three.", evidence: "src/three.ts:3" },
+          { why: "Why four?", because: "Because four.", evidence: "src/four.ts:4" },
+          { why: "Why five?", because: "Because five.", evidence: "src/five.ts:5" },
+        ],
+        rootCause: "The root.",
+        rootEvidence: "`git grep root` shows src/root.ts:9",
+        readback: "The root, therefore five.",
+        owner: "capture 01a0b421",
+      },
+    },
+  },
+};
+
 describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
   it("removes exactly the debt the report listed, from the document that holds it", () => {
     const { apply, store } = storeOf();
@@ -996,13 +1032,60 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
     });
     expect(pruned).toMatchObject({
       outcome: "ok",
-      value: { removed: [{ place: { file: DEBT_FILE, index: 0 }, reason: "paid" }], recounted: [] },
+      value: {
+        debts: {
+          removed: [{ place: { file: DEBT_FILE, index: 0 }, reason: "paid" }],
+          recounted: [],
+        },
+        records: [],
+      },
     });
     expect(recordsEditor.documentsWithRemoved).toHaveBeenCalledWith({
       documents: [DEBT_DOCUMENT],
       places: [{ file: DEBT_FILE, index: 0 }],
     });
     expect(apply).toHaveBeenCalledWith({ edit: { write: [], remove: [DEBT_FILE] } });
+  });
+
+  it("removes a stale authorised location in the same edit as the debt, giving it back beside the debt", () => {
+    const { apply, store } = storeOf();
+    const recordsEditor = editorRemoving({
+      edit: { write: [], remove: [DEBT_FILE, LOCATION_FILE] },
+      recounted: [],
+    });
+
+    const pruned = pruneDebtOf({
+      ports: { recordsEditor, source: sourceOf({ documents: [DEBT_DOCUMENT] }), store },
+      report: {
+        paid: [{ debt: PAID_DEBT, answeredBy: [] }],
+        stale: [{ kind: "record", record: { placed: STALE_LOCATION, reason: "file-gone" } }],
+        forfeited: [],
+        answered: [],
+        held: [],
+      },
+      touched: NOTHING_CHANGED,
+    });
+
+    expect({
+      pruned,
+      removedFrom: vi.mocked(recordsEditor.documentsWithRemoved).mock.calls,
+      applied: apply.mock.calls,
+    }).toEqual({
+      pruned: {
+        outcome: "ok",
+        value: {
+          debts: {
+            removed: [{ place: PAID_DEBT.place, debt: PAID_DEBT.record, reason: "paid" }],
+            recounted: [],
+          },
+          records: [{ placed: STALE_LOCATION, reason: "file-gone" }],
+        },
+      },
+      removedFrom: [
+        [{ documents: [DEBT_DOCUMENT], places: [PAID_DEBT.place, STALE_LOCATION.place] }],
+      ],
+      applied: [[{ edit: { write: [], remove: [DEBT_FILE, LOCATION_FILE] } }]],
+    });
   });
 
   it("writes nothing when the report lists nothing to remove", () => {
@@ -1014,7 +1097,7 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
         report: { paid: [], stale: [], forfeited: [], answered: [], held: [] },
         touched: NOTHING_CHANGED,
       }),
-    ).toEqual({ outcome: "ok", value: { removed: [], recounted: [] } });
+    ).toEqual({ outcome: "ok", value: { debts: { removed: [], recounted: [] }, records: [] } });
     expect(recordsEditor.documentsWithRemoved).not.toHaveBeenCalled();
     expect(apply).not.toHaveBeenCalled();
   });
@@ -1056,8 +1139,11 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
     expect(pruned).toEqual({
       outcome: "ok",
       value: {
-        removed: [],
-        recounted: [{ place: counted.place, debt: counted.record, findings: 1 }],
+        debts: {
+          removed: [],
+          recounted: [{ place: counted.place, debt: counted.record, findings: 1 }],
+        },
+        records: [],
       },
     });
     expect(recordsEditor.documentsWithRecounted).toHaveBeenCalledWith({
@@ -1113,8 +1199,11 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
       pruned: {
         outcome: "ok",
         value: {
-          removed: [{ place: PAID_DEBT.place, debt: PAID_DEBT.record, reason: "paid" }],
-          recounted: [{ place: counted.place, debt: counted.record, findings: 1 }],
+          debts: {
+            removed: [{ place: PAID_DEBT.place, debt: PAID_DEBT.record, reason: "paid" }],
+            recounted: [{ place: counted.place, debt: counted.record, findings: 1 }],
+          },
+          records: [],
         },
       },
       removedFrom: [[{ documents: [recountedDocument], places: [PAID_DEBT.place] }]],
@@ -1169,8 +1258,11 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
       pruned: {
         outcome: "ok",
         value: {
-          removed: [{ place: PAID_DEBT.place, debt: PAID_DEBT.record, reason: "paid" }],
-          recounted: [{ place: counted.place, debt: counted.record, findings: 1 }],
+          debts: {
+            removed: [{ place: PAID_DEBT.place, debt: PAID_DEBT.record, reason: "paid" }],
+            recounted: [{ place: counted.place, debt: counted.record, findings: 1 }],
+          },
+          records: [],
         },
       },
       applied: [[{ edit: { write: [recountedDocument], remove: [DEBT_FILE] } }]],
