@@ -67,6 +67,14 @@ describe("mapSharedLoadFailureToFields, failures worded under their own kind", (
       ],
     },
     {
+      name: "base-required",
+      failure: { kind: "base-required" },
+      fields: [
+        "base-required",
+        "give --base-revision or --target, or set target in hone.config.json",
+      ],
+    },
+    {
       name: "target-unreadable",
       failure: { kind: "target-unreadable", target: "origin/main" },
       fields: [

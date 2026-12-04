@@ -56,6 +56,7 @@ export type SharedLoadFailure =
   | { readonly kind: "settings-in-both-versions"; readonly repo: string }
   | { readonly kind: "not-ready-yet"; readonly what: NotReadyYet }
   | { readonly kind: "landing-revision-required" }
+  | { readonly kind: "base-required" }
   | TargetRefusal
   | {
       readonly kind: "file-unremovable";

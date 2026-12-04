@@ -1174,7 +1174,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
         writes: [
           [
             {
-              text: "load failure: arguments-invalid record-debt needs a base: give --base-revision or --target, or set target in hone.config.json\n",
+              text: "load failure: base-required give --base-revision or --target, or set target in hone.config.json\n",
             },
           ],
         ],

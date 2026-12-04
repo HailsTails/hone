@@ -21,6 +21,14 @@ describe("runLoadFailureSchema, a failure no context owns yet", () => {
     expect(parsed).toEqual({ success: true, data: failure });
   });
 
+  it("reads back a refused run that has no base to measure from", () => {
+    const failure = { context: "shared", failure: { kind: "base-required" } };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({ success: true, data: failure });
+  });
+
   it("reads a refused target back with the target it names", () => {
     const parsed = runLoadFailureSchema.safeParse({
       context: "shared",

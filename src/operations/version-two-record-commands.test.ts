@@ -616,11 +616,7 @@ describe("versionTwoRecordDebtOf, against a given base", () => {
         outcome: "failed",
         error: {
           context: "shared",
-          failure: {
-            kind: "arguments-invalid",
-            detail:
-              "record-debt needs a base: give --base-revision or --target, or set target in hone.config.json",
-          },
+          failure: { kind: "base-required" },
         },
       },
       engines: [],
