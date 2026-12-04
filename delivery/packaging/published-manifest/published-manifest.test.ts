@@ -160,12 +160,63 @@ describe("publishManifestOf", () => {
 
     expect(publication).toEqual({
       outcome: "ok",
-      value: expect.stringContaining(`  "dependencies": {
+      value: `{
+  "name": "provisional-core",
+  "version": "2.3.0",
+  "description": "Checks a repository against its disciplines.",
+  "keywords": [
+    "code-quality"
+  ],
+  "license": "MIT-0",
+  "author": "Example Author",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/example/provisional.git"
+  },
+  "homepage": "https://github.com/example/provisional#readme",
+  "bugs": {
+    "url": "https://github.com/example/provisional/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "bin": {
+    "provisional": "src/hone.js"
+  },
+  "exports": {
+    "./package.json": "./package.json",
+    "./audit": {
+      "types": "./api/audit.d.ts",
+      "default": "./api/audit.mjs"
+    },
+    "./rule-set": {
+      "types": "./api/rule-set.d.ts",
+      "default": "./api/rule-set.mjs"
+    },
+    "./mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.js": "./mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.js",
+    "./src/old-plugin.js": "./src/shared-plugin.js"
+  },
+  "files": [
+    "LICENSE",
+    "chunks",
+    "core",
+    "mechanisms"
+  ],
+  "engines": {
+    "node": "^22.18.0 || >=24"
+  },
+  "dependencies": {
     "@eslint/plugin-kit": "^0.7.3",
     "jsonc-parser": "^3.3.1",
     "zod": "^4.6.6"
   },
-`),
+  "peerDependencies": {
+    "typescript": ">=4.8.4 <7.0.0"
+  },
+  "peerDependenciesMeta": {}
+}
+`,
     });
   });
 
@@ -311,10 +362,9 @@ describe("peerKindsOf", () => {
 
 describe("dependencyRangesOf", () => {
   it("reads each runtime dependency at the version the development manifest pins, leaving out development ones", () => {
-    expect(dependencyRangesOf({ developmentManifest: DEVELOPMENT_MANIFEST })).toEqual({
-      outcome: "ok",
-      value: { zod: "4.4.3" },
-    });
+    const pins = dependencyRangesOf({ developmentManifest: DEVELOPMENT_MANIFEST });
+
+    expect(pins).toEqual({ outcome: "ok", value: { zod: "4.4.3" } });
   });
 
   it("names the development manifest invalid when it declares no dependencies", () => {
