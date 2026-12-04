@@ -129,7 +129,7 @@ const MATCHED_LOCATION: HoneRecord = {
   reach: { reaches: "one-check", check: CAST_CHECK },
   file: FILE,
   holding: {
-    binding: { binds: "check-and-file" },
+    binding: {},
     held: "stated",
     owing: {
       matches: "the-catalogue",
@@ -146,7 +146,7 @@ const UNKNOWN_CASE_LOCATION: HoneRecord = {
   reach: { reaches: "one-check", check: CAST_CHECK },
   file: FILE,
   holding: {
-    binding: { binds: "check-and-file" },
+    binding: {},
     held: "stated",
     owing: {
       matches: "not-the-catalogue",
@@ -162,7 +162,7 @@ const UNOWED_LOCATION: HoneRecord = {
   reach: { reaches: "one-check", check: CAST_CHECK },
   file: FILE,
   holding: {
-    binding: { binds: "check-and-file" },
+    binding: {},
     held: "stated",
     owing: {
       matches: "not-the-catalogue",
@@ -178,7 +178,7 @@ const CARRIED_LOCATION: HoneRecord = {
   reach: { reaches: "one-check", check: CAST_CHECK },
   file: FILE,
   holding: {
-    binding: { binds: "check-and-file" },
+    binding: {},
     held: "carried",
     entry: {},
     lacks: ["case", "owes", "whyChain"],
@@ -219,7 +219,7 @@ const UNKNOWN_CHECK_LOCATION: HoneRecord = {
   reach: { reaches: "unknown-check", check: "cast-old" },
   file: FILE,
   holding: {
-    binding: { binds: "check-and-file" },
+    binding: {},
     held: "stated",
     owing: {
       matches: "the-catalogue",
@@ -236,7 +236,7 @@ const CARRIED_UNKNOWN_CHECK_LOCATION: HoneRecord = {
   reach: { reaches: "unknown-check", check: "cast-old" },
   file: FILE,
   holding: {
-    binding: { binds: "check-and-file" },
+    binding: {},
     held: "carried",
     entry: {},
     lacks: ["case", "owes", "whyChain"],
@@ -319,10 +319,7 @@ describe("recordSubjectText", () => {
         },
         file: repoPathOf("src/adapters/schemas.ts"),
         holding: {
-          binding: {
-            binds: "check-file-and-outside-party",
-            outsideParty: { kind: "package", dependency: "zod" },
-          },
+          binding: { "outside-party": { kind: "package", dependency: "zod" } },
           held: "stated",
           owing: {
             matches: "the-catalogue",
@@ -333,6 +330,17 @@ describe("recordSubjectText", () => {
         },
       },
       text: "outside-import-past-a-boundary#import-or-require authorised-location src/adapters/schemas.ts for zod",
+    },
+    {
+      name: "an authorised location bound to a target type",
+      record: {
+        ...CARRIED_LOCATION,
+        holding: {
+          ...CARRIED_LOCATION.holding,
+          binding: { "target-type": "ReadonlyArray<RowShape>" },
+        },
+      },
+      text: "claimed-type#cast-expressions authorised-location src/adapters/stripe-webhook.ts for target type ReadonlyArray<RowShape> carried",
     },
     {
       name: "a carried authorised location bound to a module of a scheme",
@@ -348,10 +356,7 @@ describe("recordSubjectText", () => {
         },
         file: repoPathOf("src/adapters/schemas.ts"),
         holding: {
-          binding: {
-            binds: "check-file-and-outside-party",
-            outsideParty: { kind: "scheme-module", specifier: "node:fs" },
-          },
+          binding: { "outside-party": { kind: "scheme-module", specifier: "node:fs" } },
           held: "carried",
           entry: {},
           lacks: ["case", "owes", "whyChain"],
@@ -374,10 +379,7 @@ describe("recordSubjectText", () => {
         },
         file: repoPathOf("src/adapters/schemas.ts"),
         holding: {
-          binding: {
-            binds: "check-file-and-outside-party",
-            outsideParty: { kind: "scheme", scheme: "node:" },
-          },
+          binding: { "outside-party": { kind: "scheme", scheme: "node:" } },
           held: "carried",
           entry: {},
           lacks: ["case", "owes", "whyChain"],
@@ -438,7 +440,7 @@ describe("recordSubjectText", () => {
         reach: { reaches: "unknown-check", check: "cast-old" },
         file: FILE,
         holding: {
-          binding: { binds: "check-and-file" },
+          binding: {},
           held: "carried",
           entry: {},
           lacks: ["case", "owes", "whyChain"],
@@ -498,10 +500,7 @@ describe("recordReferenceText", () => {
         },
         file: repoPathOf("src/adapters/schemas.ts"),
         holding: {
-          binding: {
-            binds: "check-file-and-outside-party",
-            outsideParty: { kind: "package", dependency: "zod" },
-          },
+          binding: { "outside-party": { kind: "package", dependency: "zod" } },
           held: "stated",
           owing: {
             matches: "the-catalogue",
@@ -581,14 +580,14 @@ describe("refusedLines", () => {
       line: "hone-records/authorised-locations/claimed-type.json records[2] no-authorised-correct-use branch-in-a-test",
     },
     {
-      name: "an authorised location missing the outside party its symptom binds",
-      refusal: { kind: "outside-party-missing", symptom: "outside-import-past-a-boundary" },
-      line: "hone-records/authorised-locations/claimed-type.json records[2] outside-party-missing outside-import-past-a-boundary",
+      name: "an authorised location naming an outside party its symptom does not bind",
+      refusal: { kind: "specific-not-bound", symptom: "claimed-type", specific: "outside-party" },
+      line: "hone-records/authorised-locations/claimed-type.json records[2] specific-not-bound outside-party: claimed-type does not bind it",
     },
     {
-      name: "an authorised location naming an outside party its symptom does not bind",
-      refusal: { kind: "outside-party-not-bound", symptom: "claimed-type" },
-      line: "hone-records/authorised-locations/claimed-type.json records[2] outside-party-not-bound claimed-type",
+      name: "an authorised location naming a target type its check does not report",
+      refusal: { kind: "specific-not-reported", check: "cast-to-any", specific: "target-type" },
+      line: "hone-records/authorised-locations/claimed-type.json records[2] specific-not-reported target-type: cast-to-any does not report it",
     },
     {
       name: "a stated authorised location bound to a whole scheme",

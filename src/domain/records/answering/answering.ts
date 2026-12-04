@@ -10,6 +10,7 @@ import type {
   RuleContent,
   SymptomUnheld,
 } from "../../language-layer/rule-content.ts";
+import { SPECIFICS, type Specific } from "../../language-layer/specifics.ts";
 import type { SymptomCatalogue } from "../../language-layer/symptom-catalogue.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { TouchedSet } from "../../repository/touched-set.ts";
@@ -45,7 +46,7 @@ import { createFindingCounts, type FindingCounts } from "./finding-counts.ts";
 import {
   createResolvedSite,
   holdsAt,
-  type PartyReport,
+  mapSiteToLackingSpecifics,
   placesReachedBy,
   type Site,
 } from "./record-reach.ts";
@@ -55,8 +56,6 @@ import {
   recordsByPlaceOf,
   recordsReachingSites,
 } from "./records-by-place.ts";
-
-export type RaisedFinding = { readonly finding: CheckFinding; readonly party: PartyReport };
 
 export type AnsweredFinding = {
   readonly finding: CheckFinding;
@@ -79,6 +78,11 @@ export type UnansweringRecord = { readonly placed: PlacedRecord; readonly reason
 
 export type StaleRecord = UnansweringRecord | OverCountedDebt;
 
+export type LackingBinding = {
+  readonly placed: PlacedRecord;
+  readonly lacking: readonly Specific[];
+};
+
 export type UnjudgedRecord = { readonly placed: PlacedRecord; readonly cause: UnjudgedCause };
 
 type DebtStanding = "answers-in-debts-place" | "answers-beside-debt";
@@ -90,7 +94,7 @@ type Catalogued = {
 
 export type AnsweringRequest = Catalogued & {
   readonly records: readonly PlacedRecord[];
-  readonly findings: readonly RaisedFinding[];
+  readonly findings: readonly CheckFinding[];
   readonly touched: TouchedSet;
   readonly runs: readonly NamedGovernedRun[];
   readonly measurements: RunMeasurements;
@@ -107,6 +111,7 @@ type FindingAnswers = {
   readonly answered: readonly AnsweredFinding[];
   readonly held: readonly HeldException[];
   readonly stale: readonly StaleRecord[];
+  readonly lacking: readonly LackingBinding[];
   readonly unjudged: readonly UnjudgedRecord[];
   readonly forfeited: readonly PlacedRecord[];
   readonly paid: readonly PaidDebt[];
@@ -133,25 +138,37 @@ export type ForfeitureJudgement =
   | Pick<TouchedFileAnswering, "judged">
   | Pick<CountedAnswering, "judged" | "debtComparison" | "checkTotals">;
 
-const NOT_REPORTED: PartyReport = { reported: "not-reported" };
+type Holders = {
+  readonly holders: readonly PlacedRecord[];
+  readonly lacking: readonly LackingBinding[];
+};
 
 const holdersAt = (
   request: Catalogued & { readonly byPlace: RecordsByPlace; readonly sites: readonly Site[] },
-): Result<readonly PlacedRecord[], SymptomUnheld> => {
+): Result<Holders, SymptomUnheld> => {
   const sites = gatheredOutcomes({
     outcomes: request.sites.map((site) =>
       listedOutcome({ outcome: createResolvedSite({ site, content: request.content }) }),
     ),
   });
   if (sites.outcome === "failed") return sites;
+  const reaching = recordsReachingSites({ byPlace: request.byPlace, sites: sites.value });
   return {
     outcome: "ok",
-    value: recordsReachingSites({ byPlace: request.byPlace, sites: sites.value }).filter((placed) =>
-      sites.value.some(
-        (site) =>
-          holdsAt({ record: placed.record, site, catalogue: request.catalogue }) === "holds",
+    value: {
+      holders: reaching.filter((placed) =>
+        sites.value.some(
+          (site) =>
+            holdsAt({ record: placed.record, site, catalogue: request.catalogue }) === "holds",
+        ),
       ),
-    ),
+      lacking: reaching.flatMap((placed) => {
+        const lacking = sites.value.flatMap((site) =>
+          mapSiteToLackingSpecifics({ record: placed.record, site, catalogue: request.catalogue }),
+        );
+        return lacking.length === 0 ? [] : [{ placed, lacking }];
+      }),
+    },
   };
 };
 
@@ -227,10 +244,10 @@ const forfeitedRecords = (request: {
   );
 
 export const findingSitesOf = (request: {
-  readonly raised: RaisedFinding;
+  readonly finding: CheckFinding;
   readonly engines: CheckEngines;
 }): readonly Site[] => {
-  const { finding, party } = request.raised;
+  const { finding } = request;
   const resolved = resolveObservedCheck({ engines: request.engines, observation: finding });
   return resolved.outcome === "failed"
     ? []
@@ -239,7 +256,7 @@ export const findingSitesOf = (request: {
           symptom: resolved.value.symptom,
           check: { found: "check", check: resolved.value },
           file: finding.file,
-          party,
+          specifics: finding.specifics ?? {},
         },
       ];
 };
@@ -277,7 +294,7 @@ export const nativeSitesOf = (request: {
     symptom: check.symptom,
     check: { found: "check", check },
     file,
-    party: NOT_REPORTED,
+    specifics: {},
   }));
 };
 
@@ -315,7 +332,7 @@ const nativeHoldings = (
           value: [
             {
               exception: attributed({ exception, mechanism: run.mechanism }),
-              holders: holders.value,
+              holders: holders.value.holders,
             },
           ],
         };
@@ -350,7 +367,26 @@ const createStaleJudgement = (
 
 type Staleness = {
   readonly stale: readonly UnansweringRecord[];
+  readonly lacking: readonly LackingBinding[];
   readonly unjudged: readonly UnjudgedRecord[];
+};
+
+type PlacedJudgement = {
+  readonly placed: PlacedRecord;
+  readonly judged:
+    | StaleJudgement
+    | { readonly judgement: "lacking"; readonly lacking: readonly Specific[] };
+};
+
+const mapJudgementToStale = (request: PlacedJudgement): readonly UnansweringRecord[] => {
+  const { placed, judged } = request;
+  switch (judged.judgement) {
+    case "stale":
+      return [{ placed, reason: judged.reason }];
+    case "lacking":
+    case "unjudged":
+      return [];
+  }
 };
 
 const createStaleness = (
@@ -358,6 +394,7 @@ const createStaleness = (
     readonly inForce: readonly PlacedRecord[];
     readonly credited: ReadonlySet<PlacedRecord>;
     readonly paidDebt: ReadonlySet<PlacedRecord>;
+    readonly lacking: ReadonlyMap<PlacedRecord, readonly Specific[]>;
     readonly measurements: MeasurementIndex;
   },
 ): Result<Staleness, SymptomUnheld> => {
@@ -369,7 +406,11 @@ const createStaleness = (
           !request.credited.has(placed) &&
           !request.paidDebt.has(placed),
       )
-      .map((placed) => {
+      .map((placed): Result<readonly PlacedJudgement[], SymptomUnheld> => {
+        const lacking = request.lacking.get(placed);
+        if (lacking !== undefined) {
+          return { outcome: "ok", value: [{ placed, judged: { judgement: "lacking", lacking } }] };
+        }
         const judgement = createStaleJudgement({
           record: placed.record,
           catalogue: request.catalogue,
@@ -385,8 +426,9 @@ const createStaleness = (
   return {
     outcome: "ok",
     value: {
-      stale: judged.value.flatMap(({ placed, judged: each }) =>
-        each.judgement === "stale" ? [{ placed, reason: each.reason }] : [],
+      stale: judged.value.flatMap(mapJudgementToStale),
+      lacking: judged.value.flatMap(({ placed, judged: each }) =>
+        each.judgement === "lacking" ? [{ placed, lacking: each.lacking }] : [],
       ),
       unjudged: judged.value.flatMap(({ placed, judged: each }) =>
         each.judgement === "unjudged" ? [{ placed, cause: each.cause }] : [],
@@ -407,27 +449,24 @@ const createStandingUnjudged = (request: {
       : [];
   });
 
-type FindingHolding = {
-  readonly finding: CheckFinding;
-  readonly holders: readonly PlacedRecord[];
-};
+type FindingHolding = Holders & { readonly finding: CheckFinding };
 
 const findingHoldings = (
   request: Catalogued & {
-    readonly findings: readonly RaisedFinding[];
+    readonly findings: readonly CheckFinding[];
     readonly byPlace: RecordsByPlace;
   },
 ): Result<readonly FindingHolding[], SymptomUnheld> =>
   gatheredOutcomes({
-    outcomes: request.findings.map((raised): Result<readonly FindingHolding[], SymptomUnheld> => {
+    outcomes: request.findings.map((finding): Result<readonly FindingHolding[], SymptomUnheld> => {
       const holders = holdersAt({
         byPlace: request.byPlace,
-        sites: findingSitesOf({ raised, engines: request.content }),
+        sites: findingSitesOf({ finding, engines: request.content }),
         catalogue: request.catalogue,
         content: request.content,
       });
       if (holders.outcome === "failed") return holders;
-      return { outcome: "ok", value: [{ finding: raised.finding, holders: holders.value }] };
+      return { outcome: "ok", value: [{ finding, ...holders.value }] };
     }),
   });
 
@@ -443,7 +482,7 @@ const mapAnsweringToDebtFindings = (request: {
 
 export const filterFindingsForDebtComparison = (
   request: Catalogued & {
-    readonly findings: readonly RaisedFinding[];
+    readonly findings: readonly CheckFinding[];
     readonly answered: readonly AnsweredFinding[];
     readonly landing: readonly PlacedRecord[];
   },
@@ -455,7 +494,7 @@ export const filterFindingsForDebtComparison = (
   );
   const landing = findingHoldings({
     ...request,
-    findings: request.findings.filter(({ finding }) => answered.has(finding)),
+    findings: request.findings.filter((finding) => answered.has(finding)),
     byPlace: recordsByPlaceOf({ records: answersInDebtsPlace({ records: request.landing }) }),
   });
   if (landing.outcome === "failed") return landing;
@@ -464,9 +503,7 @@ export const filterFindingsForDebtComparison = (
   );
   return {
     outcome: "ok",
-    value: request.findings
-      .map(({ finding }) => finding)
-      .filter((finding) => !covered.has(finding)),
+    value: request.findings.filter((finding) => !covered.has(finding)),
   };
 };
 
@@ -479,16 +516,32 @@ const heldExceptions = (request: {
       : [],
   );
 
+const mapHoldingsToLacking = (request: {
+  readonly holdings: readonly FindingHolding[];
+}): ReadonlyMap<PlacedRecord, readonly Specific[]> =>
+  new Map(
+    [
+      ...Map.groupBy(
+        request.holdings.flatMap((holding) => holding.lacking),
+        ({ placed }) => placed,
+      ),
+    ].map(([placed, entries]) => [
+      placed,
+      SPECIFICS.filter((specific) => entries.some(({ lacking }) => lacking.includes(specific))),
+    ]),
+  );
+
 type Credit = {
   readonly judged: readonly AnsweredFinding[];
   readonly natives: readonly NativeHolding[];
   readonly holdings: readonly (readonly PlacedRecord[])[];
   readonly credited: ReadonlySet<PlacedRecord>;
+  readonly lacking: ReadonlyMap<PlacedRecord, readonly Specific[]>;
 };
 
 const createCredit = (
   request: Catalogued & {
-    readonly findings: readonly RaisedFinding[];
+    readonly findings: readonly CheckFinding[];
     readonly runs: readonly NamedGovernedRun[];
     readonly byPlace: RecordsByPlace;
   },
@@ -511,6 +564,7 @@ const createCredit = (
         ...judged.flatMap((entry) => entry.by),
         ...natives.value.flatMap((native) => answerersOf({ holders: native.holders })),
       ]),
+      lacking: mapHoldingsToLacking({ holdings: held.value }),
     },
   };
 };
@@ -525,7 +579,10 @@ const createRecordStanding = (
     readonly answered: readonly AnsweredFinding[];
   },
 ): Result<
-  Pick<FindingAnswers, "paid" | "stale" | "unjudged" | "debtCounts" | "debtFindingCounts">,
+  Pick<
+    FindingAnswers,
+    "paid" | "stale" | "lacking" | "unjudged" | "debtCounts" | "debtFindingCounts"
+  >,
   SymptomUnheld
 > => {
   const { catalogue, content, inForce } = request;
@@ -536,6 +593,7 @@ const createRecordStanding = (
     inForce,
     credited,
     paidDebt: new Set(paid.map((entry) => entry.debt)),
+    lacking: request.credit.lacking,
     catalogue,
     content,
     measurements,
@@ -560,6 +618,7 @@ const createRecordStanding = (
         ...staleness.value.stale,
         ...mapDebtCountsToOverCounted({ counts: debtCounts.value }),
       ],
+      lacking: staleness.value.lacking,
       unjudged: [...createStandingUnjudged({ inForce }), ...staleness.value.unjudged],
       debtCounts: debtCounts.value,
       debtFindingCounts,
@@ -655,7 +714,7 @@ export const answerCountedFindings = (
         ...comparison,
         records: request.records,
         touched: request.touched,
-        findings: request.findings.map(({ finding }) => finding),
+        findings: request.findings,
         answered: judged.value.debtFindingCounts,
         totals: checkTotals,
       }),

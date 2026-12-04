@@ -9,6 +9,7 @@ import type {
 import { clauseAddressObjectSchema } from "../../../discipline-exceptions-folder/clause-address.ts";
 import { repoPathSchema } from "../../../hone-records-folder/repo-path.ts";
 import { anchorSchema } from "./anchor-schema.ts";
+import { reportedSpecificsSchema } from "./reported-specifics-schema.ts";
 import { runnerFailureSchema } from "./runner-failure-schema.ts";
 import { snippetSchema } from "./snippet.ts";
 import type { DeepReadonly, Equal } from "./type-equality.ts";
@@ -40,7 +41,7 @@ export const hitSchema = z
     anchor: anchorSchema,
     snippet: snippetSchema,
     remedy: remedySchema.optional(),
-    importSpecifier: z.string().min(1).optional(),
+    specifics: reportedSpecificsSchema.optional(),
     check: reportedCheckSchema.optional(),
   })
   .readonly();

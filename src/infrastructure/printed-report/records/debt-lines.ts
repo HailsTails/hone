@@ -1,4 +1,5 @@
 import type {
+  LackingBinding,
   PaidDebt,
   StaleReason,
   StaleRecord,
@@ -31,6 +32,9 @@ export const staleLine = (request: PruneCommand & { readonly stale: StaleRecord 
   if (stale.reason === "over-counted") return mapOverCountedToLine({ ...request, stale });
   return `${recordSubjectText(stale.placed)}; ${STALE_REASON_TEXT[stale.reason]}: run ${request.pruneCommand} to remove it`;
 };
+
+export const lackingBindingLine = (request: { readonly lacking: LackingBinding }): string =>
+  `${recordSubjectText(request.lacking.placed)}; its findings report ${request.lacking.lacking.join(" and ")}, which it does not bind: authorise each one it should answer`;
 
 export const forfeitedLine = (request: PruneCommand & { readonly placed: PlacedRecord }): string =>
   `${recordSubjectText(request.placed)}; this change touched its file, so it no longer answers: fix what it held, then run ${request.pruneCommand} to remove it`;

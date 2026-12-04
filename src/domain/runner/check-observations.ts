@@ -1,5 +1,6 @@
 import type { Anchor } from "../finding/anchor.ts";
 import type { CheckAddressText } from "../language-layer/check-address-text.ts";
+import type { ReportedSpecifics } from "../language-layer/specifics.ts";
 import type { RepoPath } from "../repository/repo-path-types.ts";
 import type { CheckBinding } from "./check-binding.ts";
 import type { Remedy, ScriptOptionCause } from "./runner-result-types.ts";
@@ -13,7 +14,7 @@ export type CheckHit = CheckMeasurement & {
   readonly anchor: Anchor;
   readonly snippet: string;
   readonly remedy?: Remedy;
-  readonly importSpecifier?: string;
+  readonly specifics?: ReportedSpecifics;
 };
 
 type CheckInlineDirective = CheckMeasurement & {

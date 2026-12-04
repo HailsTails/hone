@@ -284,10 +284,11 @@ const createLocationRecords = (request: {
     return symptom;
   }
   const answers = checkAddressOf({ check });
+  const authorisation = mapSymptomToAuthorisation({ symptom: symptom.value });
   return {
     outcome: "ok",
     value:
-      mapSymptomToAuthorisation({ symptom: symptom.value }) === "check-file-and-outside-party"
+      authorisation.authorised === "binds" && authorisation.specifics.includes("outside-party")
         ? [...new Set([...request.confinedOutsideDependencies, NODE_SCHEME])].map(
             (outsideParty) => ({ answers, file, outsideParty, carried: entry }),
           )

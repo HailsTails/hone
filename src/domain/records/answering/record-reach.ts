@@ -5,8 +5,14 @@ import {
   type SymptomUnheld,
 } from "../../language-layer/rule-content.ts";
 import {
+  type ReportedSpecifics,
+  SPECIFICS,
+  type Specific,
+} from "../../language-layer/specifics.ts";
+import {
   type Check,
-  mapCheckToPartyNaming,
+  mapSymptomToAddress,
+  mapSymptomToAuthorisation,
   type Recipe,
   type SymptomAddress,
   type SymptomCatalogue,
@@ -16,6 +22,7 @@ import type { Result } from "../../result.ts";
 import { sameOwnedName } from "../../rule-set/rule-set-identity.ts";
 import type {
   AuthorisedBinding,
+  BoundValues,
   Deviation,
   HoneRecord,
   OutsideParty,
@@ -27,15 +34,11 @@ export type FoundCheck =
   | { readonly found: "check"; readonly check: Check }
   | { readonly found: "none" };
 
-export type PartyReport =
-  | { readonly reported: "specifier"; readonly specifier: string }
-  | { readonly reported: "not-reported" };
-
 export type Site = {
   readonly symptom: SymptomAddress;
   readonly check: FoundCheck;
   readonly file: RepoPath;
-  readonly party: PartyReport;
+  readonly specifics: ReportedSpecifics;
 };
 
 export type ResolvedSite = Site & { readonly recipes: readonly Recipe[] };
@@ -93,12 +96,6 @@ const reachesSymptom = (request: {
     ],
   });
 
-const siteNamesAParty = (request: { readonly check: FoundCheck }): Holding =>
-  request.check.found === "check" &&
-  mapCheckToPartyNaming({ check: request.check.check }) === "names-the-party"
-    ? "holds"
-    : "does-not-hold";
-
 const recipeAmong = (request: {
   readonly record: Deviation;
   readonly recipes: readonly Recipe[];
@@ -126,30 +123,28 @@ const checksOfRecipe = (
     }),
   });
 
-const importedPartyClearOfBans = (request: {
-  readonly party: PartyReport;
-  readonly catalogue: SymptomCatalogue;
-}): Holding => {
-  switch (request.party.reported) {
-    case "not-reported":
-      return "does-not-hold";
-    case "specifier":
-      return banStandingOf({
-        namedBans: request.catalogue.namedBans,
-        dependency: dependencyOf({ specifier: request.party.specifier }),
-      }) === "banned"
-        ? "does-not-hold"
-        : "holds";
-  }
-};
+const mapCheckToPartyListing = (request: { readonly check: FoundCheck }): Holding =>
+  request.check.found === "check" && request.check.check.findingSpecifics.includes("outside-party")
+    ? "holds"
+    : "does-not-hold";
 
 const deviationClearOfBans = (request: {
   readonly site: Site;
   readonly catalogue: SymptomCatalogue;
-}): Holding =>
-  siteNamesAParty({ check: request.site.check }) === "holds"
-    ? importedPartyClearOfBans({ party: request.site.party, catalogue: request.catalogue })
+}): Holding => {
+  const specifier = request.site.specifics["outside-party"];
+  if (specifier === undefined) {
+    return mapCheckToPartyListing({ check: request.site.check }) === "holds"
+      ? "does-not-hold"
+      : "holds";
+  }
+  return banStandingOf({
+    namedBans: request.catalogue.namedBans,
+    dependency: dependencyOf({ specifier }),
+  }) === "banned"
+    ? "does-not-hold"
     : "holds";
+};
 
 const partyNamesSpecifier = (request: {
   readonly party: OutsideParty;
@@ -166,20 +161,57 @@ const partyNamesSpecifier = (request: {
   }
 };
 
-const bindingHolds = (request: {
+type SpecificMatches = {
+  readonly [Bound in Specific]: (request: {
+    readonly bound: BoundValues<OutsideParty>[Bound];
+    readonly reported: string;
+  }) => Holding;
+};
+
+const SPECIFIC_MATCHES: SpecificMatches = {
+  "outside-party": ({ bound, reported }) =>
+    partyNamesSpecifier({ party: bound, specifier: reported }),
+  "target-type": ({ bound, reported }) => sameName({ left: bound, right: reported }),
+};
+
+const mapSpecificToHolding = <Bound extends Specific>(request: {
+  readonly specific: Bound;
   readonly binding: AuthorisedBinding;
   readonly site: Site;
 }): Holding => {
-  const { binding, site } = request;
-  switch (binding.binds) {
-    case "check-and-file":
-      return "holds";
-    case "check-file-and-outside-party":
-      return site.party.reported === "specifier"
-        ? partyNamesSpecifier({ party: binding.outsideParty, specifier: site.party.specifier })
-        : "does-not-hold";
+  const bound = request.binding[request.specific];
+  const reported = request.site.specifics[request.specific];
+  if (bound === undefined || reported === undefined) {
+    return bound === reported ? "holds" : "does-not-hold";
   }
+  return SPECIFIC_MATCHES[request.specific]({ bound, reported });
 };
+
+const mapSiteToBoundSpecifics = (request: {
+  readonly site: Pick<Site, "symptom">;
+  readonly catalogue: SymptomCatalogue;
+}): readonly Specific[] => {
+  const symptom = request.catalogue.symptoms.find(
+    (candidate) =>
+      sameOwnedName({
+        left: mapSymptomToAddress({ symptom: candidate }),
+        right: request.site.symptom,
+      }) === "same",
+  );
+  const authorisation = symptom === undefined ? undefined : mapSymptomToAuthorisation({ symptom });
+  return authorisation?.authorised === "binds" ? authorisation.specifics : [];
+};
+
+const bindingHolds = (request: {
+  readonly binding: AuthorisedBinding;
+  readonly site: Site;
+  readonly catalogue: SymptomCatalogue;
+}): Holding =>
+  everyHolds({
+    holdings: mapSiteToBoundSpecifics(request).map((specific) =>
+      mapSpecificToHolding({ ...request, specific }),
+    ),
+  });
 
 export type ReachedPlace = { readonly check: Check; readonly file: RepoPath };
 
@@ -274,10 +306,27 @@ const partyHolds = (request: {
     case "dependency-record":
       return "holds";
     case "authorised-location":
-      return bindingHolds({ binding: record.holding.binding, site: request.site });
+      return bindingHolds({
+        binding: record.holding.binding,
+        site: request.site,
+        catalogue: request.catalogue,
+      });
     case "deviation":
       return deviationClearOfBans(request);
   }
+};
+
+export const mapSiteToLackingSpecifics = (request: {
+  readonly record: HoneRecord;
+  readonly site: ResolvedSite;
+  readonly catalogue: SymptomCatalogue;
+}): readonly Specific[] => {
+  const { record, site } = request;
+  if (record.kind !== "authorised-location" || sitedAt(request) === "does-not-hold") return [];
+  return mapSiteToBoundSpecifics(request).filter(
+    (specific) =>
+      site.specifics[specific] !== undefined && record.holding.binding[specific] === undefined,
+  );
 };
 
 export const holdsAt = (request: {

@@ -14,7 +14,11 @@ import type {
   AuthorisedLocationKind,
   UnboundRecordKind,
 } from "../../domain/language-layer/symptom-catalogue.ts";
-import { answerCountedFindings, answerFindings } from "../../domain/records/answering/answering.ts";
+import {
+  answerCountedFindings,
+  answerFindings,
+  type FindingAssessment,
+} from "../../domain/records/answering/answering.ts";
 import { createFindingCounts } from "../../domain/records/answering/finding-counts.ts";
 import type {
   Debt,
@@ -180,7 +184,7 @@ const DATE_USED_DIRECTLY: Symptom = {
       situation: "correct use",
       kind: AUTHORISED_LOCATION,
       at: "on the clock adapter",
-      binding: "check-and-file",
+      binds: [],
     },
   ],
 };
@@ -219,9 +223,7 @@ const CLAIMED_TYPE: Symptom = {
   ],
   breachUsuallySits: "at the producer",
   recipes: [],
-  correctUses: [
-    { situation: "a schema proves the type", kind: AUTHORISED_LOCATION, binding: "check-and-file" },
-  ],
+  correctUses: [{ situation: "a schema proves the type", kind: AUTHORISED_LOCATION, binds: [] }],
 };
 
 const CLOCK_SOURCES = {
@@ -418,7 +420,7 @@ const carriedLocationAt = (request: {
     reach: { reaches: "one-check", check: CAST_CHECK },
     file: request.file,
     holding: {
-      binding: { binds: "check-and-file" },
+      binding: {},
       held: "carried",
       entry: {},
       lacks: [],
@@ -765,6 +767,46 @@ describe("namedRunReportOf, findings and records", () => {
           { kind: "exclude", exclude: repoPathOf("coverage") },
         ],
         symptoms: [CLAIMED_TYPE],
+      },
+    });
+  });
+
+  it("reports each authorised location whose binding lacks a specific its findings report as stale, after the exclude entries", () => {
+    const location = carriedLocationAt({ file: FILE_A, index: 0 });
+    const answer: FindingAssessment = () => ({
+      outcome: "ok",
+      value: {
+        judged: "touched-debt",
+        unmeasured: [],
+        findings: [CAST_FINDING],
+        answered: [],
+        held: [],
+        stale: [],
+        lacking: [{ placed: location, lacking: ["target-type"] }],
+        unjudged: [],
+        forfeited: [],
+        paid: [],
+        unrecorded: [],
+        debtCounts: [],
+        debtFindingCounts: createFindingCounts({ findings: [] }),
+      },
+    });
+
+    const report = namedRunReportOf({
+      ...REQUEST,
+      answer,
+      selection: SELECTS_CAST,
+      unmatchedExcludes: [repoPathOf("dist")],
+      runs: [eslintRunOf({ hits: [CAST_HIT], projection: "current" })],
+    });
+
+    expect(report).toMatchObject({
+      outcome: "ok",
+      value: {
+        stale: [
+          { kind: "exclude", exclude: repoPathOf("dist") },
+          { kind: "lacking-binding", lacking: { placed: location, lacking: ["target-type"] } },
+        ],
       },
     });
   });
@@ -1310,7 +1352,7 @@ const CAST_LOCATION_IN_A: PlacedRecord = {
       entry: { reason: "A cast at the handoff" },
       lacks: [],
       standing: { judgement: "established" },
-      binding: { binds: "check-and-file" },
+      binding: {},
     },
   },
 };

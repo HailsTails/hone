@@ -1,7 +1,10 @@
 import { assert, describe, expect, it } from "vitest";
 
-import type { SyntaxNode, SyntaxTree } from "../toolchain/typescript-parse.ts";
-import { defaultTypeScriptPeers, loadParsePort } from "../toolchain/typescript-toolchain.ts";
+import {
+  defaultTypeScriptModules,
+  type SyntaxNode,
+  type SyntaxTree,
+} from "../toolchain/typescript-parse.ts";
 import {
   type AnyBearing,
   anyBearingOf,
@@ -9,47 +12,29 @@ import {
   type CastShape,
   castShapeOf,
   castSnippetAt,
+  mapAssertionToUnknownOperand,
 } from "./cast-shape.ts";
 
-const loadedParsePort = await loadParsePort({
-  peers: defaultTypeScriptPeers({
-    installRoot: `${import.meta.dirname}/../../../../../..`,
-    installForm: "source",
-  }),
-});
-assert(loadedParsePort.outcome === "ok", "the typescript line loads from the development install");
-assert(
-  /^6\./.test(loadedParsePort.value.syntaxApi.version),
-  `the typescript line runs TypeScript ${loadedParsePort.value.syntaxApi.version}`,
-);
-const SYNTAX_API = loadedParsePort.value.syntaxApi;
+const { default: SYNTAX_API } = await defaultTypeScriptModules.typescript();
 
-type NodeLocator = (tree: SyntaxTree) => SyntaxNode;
-
-const firstExpression: NodeLocator = (tree) =>
-  tree.getChildAt(0, tree).getChildAt(0, tree).getChildAt(0, tree);
-
-const located = (request: {
+const located = ({
+  source,
+  nodeAt = ({ node }) => node,
+}: {
   readonly source: string;
-  readonly nodeAt?: NodeLocator;
-}): { readonly tree: SyntaxTree; readonly node: SyntaxNode } => {
-  const tree = SYNTAX_API.createSourceFile(
+  readonly nodeAt?: (request: {
+    readonly node: SyntaxNode;
+    readonly tree: SyntaxTree;
+  }) => SyntaxNode;
+}) => {
+  const tree: SyntaxTree = SYNTAX_API.createSourceFile(
     "src/casts.ts",
-    request.source,
+    source,
     SYNTAX_API.ScriptTarget.Latest,
     true,
   );
-  return { tree, node: (request.nodeAt ?? firstExpression)(tree) };
-};
-
-const shapeAt = (request: {
-  readonly source: string;
-  readonly nodeAt?: NodeLocator;
-}): { readonly text: string; readonly shape: CastShape } => {
-  const { tree, node } = located(request);
-  const assertion = assertionOf({ node, syntaxApi: SYNTAX_API });
-  assert(assertion !== undefined);
-  return { text: node.getText(tree), shape: castShapeOf({ assertion, syntaxApi: SYNTAX_API }) };
+  const firstExpression = tree.getChildAt(0, tree).getChildAt(0, tree).getChildAt(0, tree);
+  return { tree, node: nodeAt({ node: firstExpression, tree }) };
 };
 
 describe("assertions", () => {
@@ -64,9 +49,11 @@ describe("assertions", () => {
     const { tree, node } = located({ source });
     const assertion = assertionOf({ node, syntaxApi: SYNTAX_API });
 
+    assert(assertion !== undefined);
+
     expect(assertion).toMatchObject({ form });
-    expect(assertion?.expression.getText(tree)).toBe("candidate");
-    expect(assertion?.type.getText(tree)).toBe("Profile");
+    expect(assertion.expression.getText(tree)).toBe("candidate");
+    expect(assertion.type.getText(tree)).toBe("Profile");
   });
 
   it("reads nothing from a node that is not an assertion", () => {
@@ -101,7 +88,10 @@ describe("cast shapes", () => {
   it.each<{
     readonly name: string;
     readonly source: string;
-    readonly nodeAt?: NodeLocator;
+    readonly nodeAt?: (request: {
+      readonly node: SyntaxNode;
+      readonly tree: SyntaxTree;
+    }) => SyntaxNode;
     readonly text: string;
     readonly shape: CastShape;
   }>([
@@ -138,7 +128,7 @@ describe("cast shapes", () => {
     {
       name: "a cast over a parenthesised non-null assertion",
       source: "((x!) as T);\n",
-      nodeAt: (tree) => firstExpression(tree).getChildAt(1, tree),
+      nodeAt: ({ node, tree }) => node.getChildAt(1, tree),
       text: "(x!) as T",
       shape: "type-assertion",
     },
@@ -157,7 +147,7 @@ describe("cast shapes", () => {
     {
       name: "the inner half of a double cast",
       source: "candidate as unknown as Profile;\n",
-      nodeAt: (tree) => firstExpression(tree).getChildAt(0, tree),
+      nodeAt: ({ node, tree }) => node.getChildAt(0, tree),
       text: "candidate as unknown",
       shape: "unknown-widening",
     },
@@ -170,14 +160,14 @@ describe("cast shapes", () => {
     {
       name: "a double cast passed as a call argument",
       source: "parse(candidate as unknown as Profile);\n",
-      nodeAt: (tree) => firstExpression(tree).getChildAt(2, tree).getChildAt(0, tree),
+      nodeAt: ({ node, tree }) => node.getChildAt(2, tree).getChildAt(0, tree),
       text: "candidate as unknown as Profile",
       shape: "through-unknown",
     },
     {
       name: "a double cast over a property chain",
       source: "(response.body.payload as unknown as Profile).name;\n",
-      nodeAt: (tree) => firstExpression(tree).getChildAt(0, tree).getChildAt(1, tree),
+      nodeAt: ({ node, tree }) => node.getChildAt(0, tree).getChildAt(1, tree),
       text: "response.body.payload as unknown as Profile",
       shape: "through-unknown",
     },
@@ -218,7 +208,16 @@ describe("cast shapes", () => {
       shape: "through-unknown",
     },
   ])("reads $name as $shape", ({ source, nodeAt, text, shape }) => {
-    expect(shapeAt({ source, nodeAt })).toEqual({ text, shape });
+    const { tree, node } = located({ source, nodeAt });
+    const assertion = assertionOf({ node, syntaxApi: SYNTAX_API });
+    assert(assertion !== undefined);
+
+    const read = {
+      text: node.getText(tree),
+      shape: castShapeOf({ assertion, syntaxApi: SYNTAX_API }),
+    };
+
+    expect(read).toEqual({ text, shape });
   });
 });
 
@@ -234,5 +233,45 @@ describe("cast snippets", () => {
     expect(castSnippetAt({ sourceFile: tree, position: 0 })).toBe(
       "x as Row; yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy…",
     );
+  });
+});
+
+describe("mapAssertionToUnknownOperand", () => {
+  it.each([
+    {
+      name: "an as cast through unknown",
+      source: "raw as unknown as User;\n",
+      half: "raw as unknown",
+    },
+    {
+      name: "a parenthesised angle-bracket half",
+      source: "(<unknown>raw) as User;\n",
+      half: "<unknown>raw",
+    },
+    {
+      name: "a half wrapped in a non-null assertion",
+      source: "(raw as unknown)! as User;\n",
+      half: "raw as unknown",
+    },
+  ])("gives the unknown half of $name", ({ source, half }) => {
+    const { tree, node } = located({ source });
+    const assertion = assertionOf({ node, syntaxApi: SYNTAX_API });
+    assert(assertion !== undefined);
+
+    const operand = mapAssertionToUnknownOperand({ assertion, syntaxApi: SYNTAX_API });
+
+    assert(operand !== undefined);
+
+    expect(operand.node.getText(tree)).toBe(half);
+  });
+
+  it("gives nothing for a cast whose operand is not a widening to unknown", () => {
+    const { node } = located({ source: "raw as User;\n" });
+    const assertion = assertionOf({ node, syntaxApi: SYNTAX_API });
+    assert(assertion !== undefined);
+
+    const operand = mapAssertionToUnknownOperand({ assertion, syntaxApi: SYNTAX_API });
+
+    expect(operand).toBeUndefined();
   });
 });

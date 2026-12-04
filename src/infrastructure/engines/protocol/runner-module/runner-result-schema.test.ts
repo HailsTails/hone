@@ -85,20 +85,26 @@ describe("hitSchema", () => {
   });
 
   it.each([
-    { name: "a package subpath", importSpecifier: "lodash/fp" },
-    { name: "a scheme module", importSpecifier: "node:fs" },
-    { name: "a scoped package subpath", importSpecifier: "@scope/pkg/sub" },
+    { name: "a package subpath", specifics: { "outside-party": "lodash/fp" } },
+    { name: "a scheme module", specifics: { "outside-party": "node:fs" } },
+    { name: "a scoped package subpath", specifics: { "outside-party": "@scope/pkg/sub" } },
+    { name: "a target type", specifics: { "target-type": "ReadonlyArray<RowShape>" } },
   ])(
-    "keeps the import specifier that raised the hit, $name, exactly as the source wrote it",
-    ({ importSpecifier }) => {
-      const imported = { ...hit, importSpecifier };
+    "keeps each specific the hit reports, $name, exactly as the check wrote it",
+    ({ specifics }) => {
+      const reported = { ...hit, specifics };
 
-      expect(hitSchema.safeParse(imported)).toEqual({ success: true, data: imported });
+      expect(hitSchema.safeParse(reported)).toEqual({ success: true, data: reported });
     },
   );
 
-  it("refuses an empty import specifier", () => {
-    expect(hitSchema.safeParse({ ...hit, importSpecifier: "" }).success).toBe(false);
+  it.each([
+    { name: "an empty outside party", specifics: { "outside-party": "" } },
+    { name: "a specific no check reports", specifics: { "flagged-name": "Thing" } },
+  ])("refuses $name", ({ specifics }) => {
+    const parsed = hitSchema.safeParse({ ...hit, specifics });
+
+    expect(parsed.success).toBe(false);
   });
 
   it.each([

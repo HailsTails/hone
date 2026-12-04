@@ -97,17 +97,26 @@ const constTypeOf = (request: {
   return typeNode.typeName.text === "const" ? "const" : "other";
 };
 
-export const castShapeOf = (request: {
+export const mapAssertionToUnknownOperand = (request: {
   readonly assertion: Assertion;
   readonly syntaxApi: SyntaxApi;
-}): CastShape => {
+}): Assertion | undefined => {
   const { assertion, syntaxApi } = request;
   const operand = assertionOf({
     node: unwrappedExpression({ node: assertion.expression, syntaxApi }),
     syntaxApi,
   });
-  if (operand !== undefined && unknownTypeOf({ typeNode: operand.type, syntaxApi }) === "unknown")
-    return "through-unknown";
+  return operand !== undefined && unknownTypeOf({ typeNode: operand.type, syntaxApi }) === "unknown"
+    ? operand
+    : undefined;
+};
+
+export const castShapeOf = (request: {
+  readonly assertion: Assertion;
+  readonly syntaxApi: SyntaxApi;
+}): CastShape => {
+  const { assertion, syntaxApi } = request;
+  if (mapAssertionToUnknownOperand(request) !== undefined) return "through-unknown";
   if (unknownTypeOf({ typeNode: assertion.type, syntaxApi }) === "unknown")
     return "unknown-widening";
   if (constTypeOf({ typeNode: assertion.type, syntaxApi }) === "const") return "const-assertion";

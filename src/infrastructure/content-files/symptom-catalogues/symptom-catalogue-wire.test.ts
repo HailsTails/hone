@@ -204,7 +204,7 @@ const LOOP_KEYWORD: Symptom = {
       situation: "draining a stream",
       kind: AUTHORISED_LOCATION,
       at: "in its source's adapter",
-      binding: "check-and-file",
+      binds: [],
     },
     { situation: "a known stream", kind: DEBT },
   ],
@@ -293,7 +293,14 @@ const FINDING_SPECIFICS_DOCUMENT = {
   ...EMPTY_DOCUMENT,
   principles: [{ name: "one-place-decides", title: "One place decides" }],
   cases: [CASE_DOCUMENT],
-  symptoms: [SYMPTOM_DOCUMENT],
+  symptoms: [
+    {
+      ...SYMPTOM_DOCUMENT,
+      correctUses: [
+        { situation: "the adapter", kind: "authorised-location", binds: ["outside-party"] },
+      ],
+    },
+  ],
   clauses: [
     {
       clause: "CD-42#useless-else",
@@ -423,69 +430,7 @@ describe("catalogueContentOf", () => {
     });
   });
 
-  it("keeps what an authorised-location correct use binds", () => {
-    const onePlaceDecides: Principle = { name: "one-place-decides", title: "One place decides" };
-    const checksConditionsBeforeItsWork: Case = {
-      name: "checks-conditions-before-its-work",
-      title: "Checks conditions before its work",
-      standing: "accepted",
-      owes: [{ kind: "principle", principle: onePlaceDecides }],
-    };
-    const document = {
-      ...EMPTY_DOCUMENT,
-      principles: [{ name: "one-place-decides", title: "One place decides" }],
-      cases: [CASE_DOCUMENT],
-      symptoms: [
-        {
-          ...SYMPTOM_DOCUMENT,
-          correctUses: [
-            { situation: "the adapter", kind: "authorised-location", binds: ["outside-party"] },
-          ],
-        },
-      ],
-    };
-
-    const content = catalogueContentOf({ ruleSet: TOOL_RULE_SET, document });
-
-    expect(content).toEqual({
-      outcome: "ok",
-      value: {
-        principles: [onePlaceDecides],
-        rules: [],
-        cases: [checksConditionsBeforeItsWork],
-        recipes: [],
-        recordKinds: [AUTHORISED_LOCATION, DEBT],
-        symptoms: [
-          {
-            ruleSet: TOOL_RULE_SET,
-            name: "work-inside-a-condition",
-            title: "Work inside a condition",
-            seen: "An `if` inside another `if`.",
-            mayIndicate: [
-              {
-                case: checksConditionsBeforeItsWork,
-                points: [{ kind: "principle", principle: onePlaceDecides }],
-              },
-            ],
-            breachUsuallySits: "in the unit's questions",
-            recipes: [],
-            correctUses: [
-              {
-                situation: "the adapter",
-                kind: AUTHORISED_LOCATION,
-                binding: "check-file-and-outside-party",
-              },
-            ],
-          },
-        ],
-        clauses: [],
-        checks: [],
-        namedBans: [],
-      },
-    });
-  });
-
-  it("keeps the specifics a check's findings report", () => {
+  it("keeps what an authorised-location correct use binds and the specifics a check's findings report", () => {
     const content = catalogueContentOf({
       ruleSet: TOOL_RULE_SET,
       document: FINDING_SPECIFICS_DOCUMENT,
@@ -499,7 +444,14 @@ describe("catalogueContentOf", () => {
         cases: [CHECKS_CONDITIONS_BEFORE_ITS_WORK],
         recipes: [],
         recordKinds: [AUTHORISED_LOCATION, DEBT],
-        symptoms: [WORK_INSIDE_A_CONDITION],
+        symptoms: [
+          {
+            ...WORK_INSIDE_A_CONDITION,
+            correctUses: [
+              { situation: "the adapter", kind: AUTHORISED_LOCATION, binds: ["outside-party"] },
+            ],
+          },
+        ],
         clauses: [
           {
             clause: USELESS_ELSE_CLAUSE,
@@ -1499,7 +1451,7 @@ describe("catalogueContentOf", () => {
         "✖ work-inside-a-condition has authorised-location correct uses that bind differently",
     },
     {
-      name: "a correct use binding an outside party that its symptom's check does not report",
+      name: "a correct use binding an outside party that no check of its symptom reports",
       document: {
         ...SYMPTOM_HOLDING_DOCUMENT,
         symptoms: [
@@ -1518,8 +1470,7 @@ describe("catalogueContentOf", () => {
           },
         ],
       },
-      refusal:
-        "✖ work-inside-a-condition binds outside-party, which its check useless-else does not report",
+      refusal: "✖ work-inside-a-condition binds outside-party, which none of its checks reports",
     },
     {
       name: "a named ban that names nothing",

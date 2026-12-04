@@ -7,6 +7,7 @@ import type {
   Engine,
   Recipe,
   RecordKind,
+  Symptom,
   SymptomAddress,
   SymptomCatalogue,
   AuthorisedLocationKind,
@@ -34,7 +35,6 @@ import {
   answerCountedFindings,
   answerFindings,
   filterFindingsForDebtComparison,
-  type RaisedFinding,
   type StaleReason,
   type StaleRecord,
   type UnjudgedRecord,
@@ -180,13 +180,25 @@ const IMPORT_OR_REQUIRE: Check = {
 
 const WHOLE_SYMPTOM: SymptomReach = { reaches: "whole-symptom" };
 
+const OUTSIDE_IMPORT_SYMPTOM: Symptom = {
+  ...OUTSIDE_IMPORT,
+  title: "Outside import past a boundary",
+  seen: "A package imported outside its adapter.",
+  mayIndicate: [],
+  breachUsuallySits: "in the importing file",
+  recipes: [],
+  correctUses: [
+    { situation: "the adapter", kind: AUTHORISED_LOCATION_KIND, binds: ["outside-party"] },
+  ],
+};
+
 const CATALOGUE: SymptomCatalogue = {
   principles: [],
   rules: [],
   cases: [],
   recipes: [ADAPTER_PER_OUTSIDE_PARTY],
   recordKinds: [AUTHORISED_LOCATION_KIND, DEBT_KIND],
-  symptoms: [],
+  symptoms: [OUTSIDE_IMPORT_SYMPTOM],
   clauses: [
     { clause: NO_CLASS, sight: { kind: "one-symptom", symptom: AUTHORED_CLASS } },
     { clause: NO_THIS, sight: { kind: "one-symptom", symptom: AUTHORED_CLASS } },
@@ -292,19 +304,6 @@ const LODASH_IMPORT_IN_A: CheckFinding = {
   mechanism: AUDIT,
 };
 
-const unreported = (finding: CheckFinding): RaisedFinding => ({
-  finding,
-  party: { reported: "not-reported" },
-});
-
-const importing = (request: {
-  readonly finding: CheckFinding;
-  readonly specifier: string;
-}): RaisedFinding => ({
-  finding: request.finding,
-  party: { reported: "specifier", specifier: request.specifier },
-});
-
 const CLASS_DEBT_IN_A: Debt = {
   kind: "debt",
   symptom: AUTHORED_CLASS,
@@ -334,7 +333,7 @@ const CLASS_LOCATION_IN_A: AuthorisedLocation = {
   reach: { reaches: "one-check", check: CLASS_SYNTAX },
   file: FILE_A,
   holding: {
-    binding: { binds: "check-and-file" },
+    binding: {},
     held: "stated",
     owing: {
       matches: "not-the-catalogue",
@@ -354,7 +353,7 @@ const CARRIED_CLASS_IN_A: PlacedRecord = {
   record: {
     ...CLASS_LOCATION_IN_A,
     holding: {
-      binding: { binds: "check-and-file" },
+      binding: {},
       held: "carried",
       entry: { reason: "The parser's class is wrapped here." },
       lacks: ["case", "owes", "whyChain"],
@@ -368,7 +367,7 @@ const ESTABLISHED_CLASS_IN_A: PlacedRecord = {
   record: {
     ...CLASS_LOCATION_IN_A,
     holding: {
-      binding: { binds: "check-and-file" },
+      binding: {},
       held: "carried",
       entry: { reason: "The parser's class is wrapped here." },
       lacks: ["case", "owes", "whyChain"],
@@ -411,10 +410,7 @@ const LOCATED_UUID_IN_IDS: PlacedRecord = {
     reach: { reaches: "one-check", check: IMPORT_OR_REQUIRE },
     file: IDS_ADAPTER,
     holding: {
-      binding: {
-        binds: "check-file-and-outside-party",
-        outsideParty: { kind: "package", dependency: "uuid" },
-      },
+      binding: { "outside-party": { kind: "package", dependency: "uuid" } },
       held: "carried",
       entry: { reason: "uuid stays here." },
       lacks: ["case", "owes", "whyChain"],
@@ -498,6 +494,7 @@ const NOTHING_ANSWERED = {
   answered: [],
   held: [],
   stale: [],
+  lacking: [],
   unjudged: [],
   forfeited: [],
   paid: [],
@@ -516,7 +513,7 @@ describe("answerFindings with no records", () => {
           symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
         },
         records: [],
-        findings: [unreported(NO_CLASS_IN_A)],
+        findings: [NO_CLASS_IN_A],
         touched: NOTHING_TOUCHED,
         runs: [],
         measurements: { runs: [], tracked: [], excluded: [] },
@@ -541,7 +538,7 @@ describe("answerFindings, symptom not held", () => {
         catalogue: CATALOGUE,
         content: { ...createCheckEngines({ catalogues: [CATALOGUE] }), symptoms: new Map() },
         records: [],
-        findings: [unreported(NO_CLASS_IN_A)],
+        findings: [NO_CLASS_IN_A],
         touched: NOTHING_TOUCHED,
         runs: [],
         measurements: { runs: [], tracked: [], excluded: [] },
@@ -580,7 +577,7 @@ describe("answerFindings, answer", () => {
             symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
           },
           records: [placed],
-          findings: [unreported(NO_CLASS_IN_A)],
+          findings: [NO_CLASS_IN_A],
           touched: NOTHING_TOUCHED,
           runs: [],
           measurements: { runs: [], tracked: [], excluded: [] },
@@ -598,6 +595,11 @@ describe("answerFindings, answer", () => {
   );
 
   it("answers by a deviation from a recipe of the finding's symptom at its file", () => {
+    const uuidInA: CheckFinding = {
+      ...UUID_IMPORT_IN_IDS,
+      file: FILE_A,
+      specifics: { "outside-party": "uuid" },
+    };
     expect(
       answerFindings({
         catalogue: CATALOGUE,
@@ -609,9 +611,7 @@ describe("answerFindings, answer", () => {
           ]),
         },
         records: [ADAPTER_DEVIATION_IN_A],
-        findings: [
-          importing({ finding: { ...UUID_IMPORT_IN_IDS, file: FILE_A }, specifier: "uuid" }),
-        ],
+        findings: [uuidInA],
         touched: NOTHING_TOUCHED,
         runs: [],
         measurements: { runs: [], tracked: [], excluded: [] },
@@ -620,14 +620,16 @@ describe("answerFindings, answer", () => {
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
-        answered: [
-          { finding: { ...UUID_IMPORT_IN_IDS, file: FILE_A }, by: [ADAPTER_DEVIATION_IN_A] },
-        ],
+        answered: [{ finding: uuidInA, by: [ADAPTER_DEVIATION_IN_A] }],
       },
     });
   });
 
   it("does not answer a finding raised by a banned import by a deviation, and lists the deviation as stale", () => {
+    const lodashSubpath: CheckFinding = {
+      ...LODASH_IMPORT_IN_A,
+      specifics: { "outside-party": "lodash/fp" },
+    };
     expect(
       answerFindings({
         catalogue: CATALOGUE,
@@ -640,7 +642,7 @@ describe("answerFindings, answer", () => {
           ]),
         },
         records: [ADAPTER_DEVIATION_IN_A],
-        findings: [importing({ finding: LODASH_IMPORT_IN_A, specifier: "lodash/fp" })],
+        findings: [lodashSubpath],
         touched: NOTHING_TOUCHED,
         runs: [],
         measurements: { runs: [], tracked: [], excluded: [] },
@@ -652,7 +654,7 @@ describe("answerFindings, answer", () => {
         debtFindingCounts: createFindingCounts({
           findings: [{ check: "outside-import-past-a-boundary#import-or-require", file: FILE_A }],
         }),
-        findings: [LODASH_IMPORT_IN_A],
+        findings: [lodashSubpath],
         stale: [creditedNothing(ADAPTER_DEVIATION_IN_A)],
       },
     });
@@ -671,7 +673,7 @@ describe("answerFindings, answer", () => {
           ]),
         },
         records: [ADAPTER_DEVIATION_IN_A],
-        findings: [unreported(LODASH_IMPORT_IN_A)],
+        findings: [LODASH_IMPORT_IN_A],
         touched: NOTHING_TOUCHED,
         runs: [],
         measurements: { runs: [], tracked: [], excluded: [] },
@@ -690,6 +692,10 @@ describe("answerFindings, answer", () => {
   });
 
   it("answers by an authorised location bound to an outside party an import of that party, by its subpath too", () => {
+    const uuidSubpath: CheckFinding = {
+      ...UUID_IMPORT_IN_IDS,
+      specifics: { "outside-party": "uuid/v4" },
+    };
     const uuidLocationInIds: PlacedRecord = {
       place: { file: IMPORT_LOCATIONS_FILE, index: 1 },
       record: {
@@ -698,10 +704,7 @@ describe("answerFindings, answer", () => {
         reach: { reaches: "one-check", check: IMPORT_OR_REQUIRE },
         file: IDS_ADAPTER,
         holding: {
-          binding: {
-            binds: "check-file-and-outside-party",
-            outsideParty: { kind: "package", dependency: "uuid" },
-          },
+          binding: { "outside-party": { kind: "package", dependency: "uuid" } },
           held: "stated",
           owing: {
             matches: "not-the-catalogue",
@@ -722,7 +725,7 @@ describe("answerFindings, answer", () => {
           ]),
         },
         records: [uuidLocationInIds],
-        findings: [importing({ finding: UUID_IMPORT_IN_IDS, specifier: "uuid/v4" })],
+        findings: [uuidSubpath],
         touched: NOTHING_TOUCHED,
         runs: [],
         measurements: { runs: [], tracked: [], excluded: [] },
@@ -731,7 +734,7 @@ describe("answerFindings, answer", () => {
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
-        answered: [{ finding: UUID_IMPORT_IN_IDS, by: [uuidLocationInIds] }],
+        answered: [{ finding: uuidSubpath, by: [uuidLocationInIds] }],
       },
     });
   });
@@ -745,10 +748,7 @@ describe("answerFindings, answer", () => {
         reach: { reaches: "one-check", check: IMPORT_OR_REQUIRE },
         file: IDS_ADAPTER,
         holding: {
-          binding: {
-            binds: "check-file-and-outside-party",
-            outsideParty: { kind: "package", dependency: "uuid" },
-          },
+          binding: { "outside-party": { kind: "package", dependency: "uuid" } },
           held: "stated",
           owing: {
             matches: "not-the-catalogue",
@@ -761,6 +761,7 @@ describe("answerFindings, answer", () => {
     const lodashInIds: CheckFinding = {
       ...UUID_IMPORT_IN_IDS,
       snippet: "banned third-party import: lodash — use its recorded wrapping boundary",
+      specifics: { "outside-party": "lodash" },
     };
     expect(
       answerFindings({
@@ -773,7 +774,7 @@ describe("answerFindings, answer", () => {
           ]),
         },
         records: [uuidLocationInIds],
-        findings: [importing({ finding: lodashInIds, specifier: "lodash" })],
+        findings: [lodashInIds],
         touched: NOTHING_TOUCHED,
         runs: [],
         measurements: { runs: [], tracked: [], excluded: [] },
@@ -794,6 +795,10 @@ describe("answerFindings, answer", () => {
   });
 
   it("credits every record that holds the finding, in the records' order", () => {
+    const uuidImport: CheckFinding = {
+      ...UUID_IMPORT_IN_IDS,
+      specifics: { "outside-party": "uuid" },
+    };
     const uuidLocationInIds: PlacedRecord = {
       place: { file: IMPORT_LOCATIONS_FILE, index: 1 },
       record: {
@@ -802,10 +807,7 @@ describe("answerFindings, answer", () => {
         reach: { reaches: "one-check", check: IMPORT_OR_REQUIRE },
         file: IDS_ADAPTER,
         holding: {
-          binding: {
-            binds: "check-file-and-outside-party",
-            outsideParty: { kind: "package", dependency: "uuid" },
-          },
+          binding: { "outside-party": { kind: "package", dependency: "uuid" } },
           held: "stated",
           owing: {
             matches: "not-the-catalogue",
@@ -826,7 +828,7 @@ describe("answerFindings, answer", () => {
           ]),
         },
         records: [LOCATED_UUID_IN_IDS, uuidLocationInIds],
-        findings: [importing({ finding: UUID_IMPORT_IN_IDS, specifier: "uuid" })],
+        findings: [uuidImport],
         touched: NOTHING_TOUCHED,
         runs: [],
         measurements: { runs: [], tracked: [], excluded: [] },
@@ -835,7 +837,59 @@ describe("answerFindings, answer", () => {
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
-        answered: [{ finding: UUID_IMPORT_IN_IDS, by: [LOCATED_UUID_IN_IDS, uuidLocationInIds] }],
+        answered: [{ finding: uuidImport, by: [LOCATED_UUID_IN_IDS, uuidLocationInIds] }],
+      },
+    });
+  });
+
+  it("does not answer by a location that binds none of what the finding reports, and lists what its binding lacks", () => {
+    const fileWideLocation: PlacedRecord = {
+      place: { file: IMPORT_LOCATIONS_FILE, index: 0 },
+      record: {
+        kind: "authorised-location",
+        symptom: OUTSIDE_IMPORT,
+        reach: { reaches: "one-check", check: IMPORT_OR_REQUIRE },
+        file: IDS_ADAPTER,
+        holding: {
+          binding: {},
+          held: "carried",
+          entry: { reason: "uuid stays here." },
+          lacks: ["case", "owes", "whyChain"],
+          standing: { judgement: "established" },
+        },
+      },
+    };
+    const uuidImport: CheckFinding = {
+      ...UUID_IMPORT_IN_IDS,
+      specifics: { "outside-party": "uuid" },
+    };
+
+    const answering = answerFindings({
+      catalogue: CATALOGUE,
+      content: {
+        ...createCheckEngines({ catalogues: [CATALOGUE] }),
+        symptoms: new Map([
+          ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
+        ]),
+      },
+      records: [fileWideLocation],
+      findings: [uuidImport],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: { runs: [], tracked: [], excluded: [] },
+    });
+
+    expect(answering).toEqual({
+      outcome: "ok",
+      value: {
+        ...NOTHING_ANSWERED,
+        debtFindingCounts: createFindingCounts({
+          findings: [
+            { check: "outside-import-past-a-boundary#import-or-require", file: IDS_ADAPTER },
+          ],
+        }),
+        findings: [uuidImport],
+        lacking: [{ placed: fileWideLocation, lacking: ["outside-party"] }],
       },
     });
   });
@@ -849,7 +903,7 @@ describe("answerFindings, answer", () => {
           symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
         },
         records: [DEBT_ON_CLASS_IN_A],
-        findings: [unreported(NO_CLASS_IN_B)],
+        findings: [NO_CLASS_IN_B],
         touched: NOTHING_TOUCHED,
         runs: [],
         measurements: { runs: [], tracked: [], excluded: [] },
@@ -880,7 +934,7 @@ describe("answerFindings, answer", () => {
           ]),
         },
         records: [DEBT_ON_CLASS_IN_A],
-        findings: [unreported(FOR_OF_IN_A)],
+        findings: [FOR_OF_IN_A],
         touched: NOTHING_TOUCHED,
         runs: [],
         measurements: { runs: [], tracked: [], excluded: [] },
@@ -907,7 +961,7 @@ describe("answerFindings, answer", () => {
           symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
         },
         records: [DEBT_ON_CLASS_IN_A],
-        findings: [unreported(UNCATALOGUED_IN_A)],
+        findings: [UNCATALOGUED_IN_A],
         touched: NOTHING_TOUCHED,
         runs: [],
         measurements: { runs: [], tracked: [], excluded: [] },
@@ -936,7 +990,7 @@ describe("answerFindings, forfeit", () => {
           symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
         },
         records: [DEBT_ON_CLASS_IN_A],
-        findings: [unreported(NO_CLASS_IN_A)],
+        findings: [NO_CLASS_IN_A],
         touched: FILE_A_TOUCHED,
         runs: [],
         measurements: { runs: [], tracked: [], excluded: [] },
@@ -963,7 +1017,7 @@ describe("answerFindings, forfeit", () => {
           symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
         },
         records: [DEBT_ON_CLASS_IN_A],
-        findings: [unreported(NO_CLASS_IN_A)],
+        findings: [NO_CLASS_IN_A],
         touched: ELSEWHERE,
         runs: [],
         measurements: { runs: [], tracked: [], excluded: [] },
@@ -989,7 +1043,7 @@ describe("answerFindings, forfeit", () => {
           symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
         },
         records: [LOCATED_CLASS_IN_A],
-        findings: [unreported(NO_CLASS_IN_A)],
+        findings: [NO_CLASS_IN_A],
         touched: FILE_A_TOUCHED,
         runs: [],
         measurements: { runs: [], tracked: [], excluded: [] },
@@ -1020,7 +1074,7 @@ describe("answerFindings, forfeit", () => {
             symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
           },
           records: [DEBT_ON_CLASS_IN_A],
-          findings: [unreported(NO_CLASS_IN_A)],
+          findings: [NO_CLASS_IN_A],
           touched,
           runs: [],
           measurements: { runs: [], tracked: [], excluded: [] },
@@ -1048,7 +1102,7 @@ describe("answerFindings, a record naming one check", () => {
           symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
         },
         records: [DEBT_ON_CLASS_IN_A, LOCATED_CLASS_SYNTAX_IN_A],
-        findings: [unreported(NO_CLASS_IN_A), unreported(NO_THIS_IN_A)],
+        findings: [NO_CLASS_IN_A, NO_THIS_IN_A],
         touched: NOTHING_TOUCHED,
         runs: [],
         measurements: { runs: [], tracked: [], excluded: [] },
@@ -1077,7 +1131,7 @@ describe("answerFindings, a record naming one check", () => {
           symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
         },
         records: [LOCATED_CLASS_SYNTAX_IN_A, DEBT_ON_CLASS_IN_A],
-        findings: [unreported(NO_CLASS_IN_A_BY_ESLINT)],
+        findings: [NO_CLASS_IN_A_BY_ESLINT],
         touched: NOTHING_TOUCHED,
         runs: [],
         measurements: { runs: [], tracked: [], excluded: [] },
@@ -1130,7 +1184,7 @@ describe("answerFindings, paid debt", () => {
           symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
         },
         records: [LOCATED_CLASS_IN_A, DEBT_ON_CLASS_IN_A],
-        findings: [unreported(NO_CLASS_IN_A)],
+        findings: [NO_CLASS_IN_A],
         touched: NOTHING_TOUCHED,
         runs: [],
         measurements: { runs: [], tracked: [], excluded: [] },
@@ -1181,7 +1235,7 @@ describe("answerFindings, paid debt", () => {
           ]),
         },
         records: [DEBT_ON_CLASS_IN_A, LOCATED_CLASS_IN_A],
-        findings: [unreported(FOR_OF_IN_A)],
+        findings: [FOR_OF_IN_A],
         touched: NOTHING_TOUCHED,
         runs: [],
         measurements: { runs: [], tracked: [], excluded: [] },
@@ -1208,7 +1262,7 @@ describe("answerFindings, paid debt", () => {
           symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
         },
         records: [DEBT_ON_CLASS_IN_A, LOCATED_UNKNOWN_CHECK_IN_A],
-        findings: [unreported(NO_CLASS_IN_A)],
+        findings: [NO_CLASS_IN_A],
         touched: NOTHING_TOUCHED,
         runs: [],
         measurements: { runs: [], tracked: [], excluded: [] },
@@ -1235,7 +1289,7 @@ describe("answerFindings, paid debt", () => {
           symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
         },
         records: [DEBT_ON_CLASS_IN_A, LOCATED_CLASS_IN_A, ESTABLISHED_CLASS_IN_A],
-        findings: [unreported(NO_CLASS_IN_A)],
+        findings: [NO_CLASS_IN_A],
         touched: NOTHING_TOUCHED,
         runs: [],
         measurements: { runs: [], tracked: [], excluded: [] },
@@ -1261,7 +1315,7 @@ describe("answerFindings, paid debt", () => {
           symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
         },
         records: [CARRIED_CLASS_IN_A, DEBT_ON_CLASS_IN_A],
-        findings: [unreported(NO_CLASS_IN_A)],
+        findings: [NO_CLASS_IN_A],
         touched: NOTHING_TOUCHED,
         runs: [],
         measurements: { runs: [], tracked: [], excluded: [] },
@@ -1288,7 +1342,7 @@ describe("answerFindings, paid debt", () => {
           symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
         },
         records: [ESTABLISHED_CLASS_IN_A, DEBT_ON_CLASS_IN_A],
-        findings: [unreported(NO_CLASS_IN_A)],
+        findings: [NO_CLASS_IN_A],
         touched: NOTHING_TOUCHED,
         runs: [],
         measurements: { runs: [], tracked: [], excluded: [] },
@@ -1312,7 +1366,7 @@ describe("answerFindings, paid debt", () => {
           symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
         },
         records: [DEBT_ON_CLASS_SYNTAX_IN_A, LOCATED_CLASS_IN_A],
-        findings: [unreported(NO_CLASS_IN_A)],
+        findings: [NO_CLASS_IN_A],
         touched: NOTHING_TOUCHED,
         runs: [],
         measurements: { runs: [], tracked: [], excluded: [] },
@@ -1336,7 +1390,7 @@ describe("answerFindings, paid debt", () => {
           symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
         },
         records: [DEBT_ON_CLASS_IN_A, LOCATED_CLASS_SYNTAX_IN_A],
-        findings: [unreported(NO_CLASS_IN_A)],
+        findings: [NO_CLASS_IN_A],
         touched: NOTHING_TOUCHED,
         runs: [],
         measurements: { runs: [], tracked: [], excluded: [] },
@@ -1352,6 +1406,10 @@ describe("answerFindings, paid debt", () => {
   });
 
   it("pays debt on imports when every import it held was of the outside party an authorised location is bound to", () => {
+    const uuidImport: CheckFinding = {
+      ...UUID_IMPORT_IN_IDS,
+      specifics: { "outside-party": "uuid" },
+    };
     const uuidLocationInIds: PlacedRecord = {
       place: { file: IMPORT_LOCATIONS_FILE, index: 1 },
       record: {
@@ -1360,10 +1418,7 @@ describe("answerFindings, paid debt", () => {
         reach: { reaches: "one-check", check: IMPORT_OR_REQUIRE },
         file: IDS_ADAPTER,
         holding: {
-          binding: {
-            binds: "check-file-and-outside-party",
-            outsideParty: { kind: "package", dependency: "uuid" },
-          },
+          binding: { "outside-party": { kind: "package", dependency: "uuid" } },
           held: "stated",
           owing: {
             matches: "not-the-catalogue",
@@ -1384,7 +1439,7 @@ describe("answerFindings, paid debt", () => {
           ]),
         },
         records: [DEBT_ON_IMPORTS_IN_IDS, uuidLocationInIds],
-        findings: [importing({ finding: UUID_IMPORT_IN_IDS, specifier: "uuid" })],
+        findings: [uuidImport],
         touched: NOTHING_TOUCHED,
         runs: [],
         measurements: { runs: [], tracked: [], excluded: [] },
@@ -1393,7 +1448,7 @@ describe("answerFindings, paid debt", () => {
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
-        answered: [{ finding: UUID_IMPORT_IN_IDS, by: [uuidLocationInIds] }],
+        answered: [{ finding: uuidImport, by: [uuidLocationInIds] }],
         paid: [{ debt: DEBT_ON_IMPORTS_IN_IDS, answeredBy: [uuidLocationInIds] }],
       },
     });
@@ -1408,7 +1463,7 @@ describe("answerFindings, paid debt", () => {
           symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
         },
         records: [DEBT_ON_CLASS_IN_A, LOCATED_THIS_KEYWORD_IN_A, LOCATED_CLASS_SYNTAX_IN_A],
-        findings: [unreported(NO_CLASS_IN_A), unreported(NO_THIS_IN_A)],
+        findings: [NO_CLASS_IN_A, NO_THIS_IN_A],
         touched: NOTHING_TOUCHED,
         runs: [],
         measurements: { runs: [], tracked: [], excluded: [] },
@@ -1440,7 +1495,7 @@ describe("answerFindings, paid debt", () => {
           symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
         },
         records: [DEBT_ON_CLASS_IN_A, LOCATED_CLASS_SYNTAX_IN_A, LOCATED_THIS_KEYWORD_IN_A],
-        findings: [unreported(NO_THIS_IN_A)],
+        findings: [NO_THIS_IN_A],
         touched: NOTHING_TOUCHED,
         runs: [],
         measurements: { runs: [], tracked: [], excluded: [] },
@@ -1465,10 +1520,7 @@ describe("answerFindings, paid debt", () => {
         reach: { reaches: "one-check", check: IMPORT_OR_REQUIRE },
         file: IDS_ADAPTER,
         holding: {
-          binding: {
-            binds: "check-file-and-outside-party",
-            outsideParty: { kind: "package", dependency: "uuid" },
-          },
+          binding: { "outside-party": { kind: "package", dependency: "uuid" } },
           held: "stated",
           owing: {
             matches: "not-the-catalogue",
@@ -1483,6 +1535,11 @@ describe("answerFindings, paid debt", () => {
       anchor: { line: 2, column: 0 },
       snippet: "banned third-party import: lodash — use its recorded wrapping boundary",
     };
+    const uuidImport: CheckFinding = {
+      ...UUID_IMPORT_IN_IDS,
+      specifics: { "outside-party": "uuid" },
+    };
+    const lodashImport: CheckFinding = { ...lodashInIds, specifics: { "outside-party": "lodash" } };
     expect(
       answerFindings({
         catalogue: CATALOGUE,
@@ -1494,11 +1551,7 @@ describe("answerFindings, paid debt", () => {
           ]),
         },
         records: [DEBT_ON_IMPORTS_IN_IDS, uuidLocationInIds],
-        findings: [
-          importing({ finding: UUID_IMPORT_IN_IDS, specifier: "uuid" }),
-          importing({ finding: lodashInIds, specifier: "lodash" }),
-          unreported(lodashInIds),
-        ],
+        findings: [uuidImport, lodashImport, lodashInIds],
         touched: NOTHING_TOUCHED,
         runs: [],
         measurements: { runs: [], tracked: [], excluded: [] },
@@ -1514,8 +1567,8 @@ describe("answerFindings, paid debt", () => {
           ],
         }),
         answered: [
-          { finding: UUID_IMPORT_IN_IDS, by: [uuidLocationInIds] },
-          { finding: lodashInIds, by: [DEBT_ON_IMPORTS_IN_IDS] },
+          { finding: uuidImport, by: [uuidLocationInIds] },
+          { finding: lodashImport, by: [DEBT_ON_IMPORTS_IN_IDS] },
           { finding: lodashInIds, by: [DEBT_ON_IMPORTS_IN_IDS] },
         ],
       },
@@ -1531,7 +1584,7 @@ describe("answerFindings, paid debt", () => {
           symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
         },
         records: [DEBT_ON_CLASS_IN_A, LOCATED_CLASS_IN_A],
-        findings: [unreported(NO_CLASS_IN_A)],
+        findings: [NO_CLASS_IN_A],
         touched: FILE_A_TOUCHED,
         runs: [],
         measurements: { runs: [], tracked: [], excluded: [] },
@@ -1827,10 +1880,7 @@ describe("answerFindings, natives held", () => {
         reach: { reaches: "one-check", check: IMPORT_OR_REQUIRE },
         file: IDS_ADAPTER,
         holding: {
-          binding: {
-            binds: "check-file-and-outside-party",
-            outsideParty: { kind: "package", dependency: "uuid" },
-          },
+          binding: { "outside-party": { kind: "package", dependency: "uuid" } },
           held: "stated",
           owing: {
             matches: "not-the-catalogue",
@@ -2044,7 +2094,7 @@ describe("answerFindings, a finding or exception that names its check", () => {
           symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
         },
         records: [LOCATED_CLASS_SYNTAX_IN_A, LOCATED_CLASS_HERITAGE_IN_A],
-        findings: [unreported(HERITAGE_FINDING_IN_A)],
+        findings: [HERITAGE_FINDING_IN_A],
         touched: NOTHING_TOUCHED,
         runs: [],
         measurements: { runs: [], tracked: [], excluded: [] },
@@ -2068,7 +2118,7 @@ describe("answerFindings, a finding or exception that names its check", () => {
           symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
         },
         records: [LOCATED_CLASS_IN_A],
-        findings: [unreported(MISNAMED_FINDING_IN_A)],
+        findings: [MISNAMED_FINDING_IN_A],
         touched: NOTHING_TOUCHED,
         runs: [],
         measurements: { runs: [], tracked: [], excluded: [] },
@@ -2096,7 +2146,7 @@ describe("answerFindings, a finding or exception that names its check", () => {
           symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
         },
         records: [LOCATED_CLASS_HERITAGE_IN_A],
-        findings: [unreported(heritageByEslint)],
+        findings: [heritageByEslint],
         touched: NOTHING_TOUCHED,
         runs: [],
         measurements: { runs: [], tracked: [], excluded: [] },
@@ -2309,7 +2359,7 @@ describe("answerFindings, what the runs measured", () => {
       record: {
         ...CLASS_LOCATION_IN_A,
         holding: {
-          binding: { binds: "check-and-file" },
+          binding: {},
           held: "carried",
           entry: { reason: "The parser's class is wrapped here." },
           lacks: ["case", "owes", "whyChain"],
@@ -2491,7 +2541,7 @@ it("retains touched debt and totals each check across the changed files when a f
       symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
     },
     records: [DEBT_ON_CLASS_IN_A],
-    findings: [unreported(NO_CLASS_IN_A)],
+    findings: [NO_CLASS_IN_A],
     touched: FILE_A_TOUCHED,
     runs: [],
     measurements: { runs: [], tracked: [], excluded: [] },
@@ -2546,9 +2596,9 @@ it("holds a head debt count to what it answers when an outside-party location he
     },
     records: [head, LOCATED_UUID_IN_IDS],
     findings: [
-      importing({ finding: UUID_IMPORT_IN_IDS, specifier: "uuid" }),
-      importing({ finding: UUID_IMPORT_IN_IDS, specifier: "node:fs" }),
-      importing({ finding: UUID_IMPORT_IN_IDS, specifier: "node:path" }),
+      { ...UUID_IMPORT_IN_IDS, specifics: { "outside-party": "uuid" } },
+      { ...UUID_IMPORT_IN_IDS, specifics: { "outside-party": "node:fs" } },
+      { ...UUID_IMPORT_IN_IDS, specifics: { "outside-party": "node:path" } },
     ],
     touched: { measured: "pinned-ancestor", paths: new Set([IDS_ADAPTER]), landingRevision: "abc" },
     runs: [],
@@ -2575,8 +2625,8 @@ it("holds a head debt count to what it answers when an outside-party location he
 });
 
 it("keeps findings reached only by a proposed broader outside-party location in the debt count", () => {
-  const fs = { ...UUID_IMPORT_IN_IDS, importSpecifier: "node:fs" };
-  const path = { ...UUID_IMPORT_IN_IDS, importSpecifier: "node:path" };
+  const fs = { ...UUID_IMPORT_IN_IDS, specifics: { "outside-party": "node:fs" } };
+  const path = { ...UUID_IMPORT_IN_IDS, specifics: { "outside-party": "node:path" } };
   const location: AuthorisedLocation = {
     ...CLASS_LOCATION_IN_A,
     file: IDS_ADAPTER,
@@ -2589,10 +2639,7 @@ it("keeps findings reached only by a proposed broader outside-party location in 
       ...location,
       holding: {
         ...location.holding,
-        binding: {
-          binds: "check-file-and-outside-party",
-          outsideParty: { kind: "scheme-module", specifier: "node:fs" },
-        },
+        binding: { "outside-party": { kind: "scheme-module", specifier: "node:fs" } },
       },
     },
   };
@@ -2602,10 +2649,7 @@ it("keeps findings reached only by a proposed broader outside-party location in 
       ...location,
       holding: {
         ...location.holding,
-        binding: {
-          binds: "check-file-and-outside-party",
-          outsideParty: { kind: "scheme-module", specifier: "node:path" },
-        },
+        binding: { "outside-party": { kind: "scheme-module", specifier: "node:path" } },
       },
     },
   };
@@ -2613,10 +2657,7 @@ it("keeps findings reached only by a proposed broader outside-party location in 
     ...createCheckEngines({ catalogues: [CATALOGUE] }),
     symptoms: new Map([["outside-import-past-a-boundary", { recipes: [] }]]),
   };
-  const findings = [
-    importing({ finding: fs, specifier: fs.importSpecifier }),
-    importing({ finding: path, specifier: path.importSpecifier }),
-  ];
+  const findings = [fs, path];
 
   const compared = filterFindingsForDebtComparison({
     catalogue: CATALOGUE,
@@ -2640,7 +2681,7 @@ it.each([
     answered: [{ finding: NO_CLASS_IN_A, by: [LOCATED_CLASS_IN_A] }],
   },
 ])("counts head-only, removed and unjudged allowances as debt %#", ({ landing, answered }) => {
-  const findings = [unreported(NO_CLASS_IN_A)];
+  const findings = [NO_CLASS_IN_A];
   const content = {
     ...createCheckEngines({ catalogues: [CATALOGUE] }),
     symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
@@ -2682,7 +2723,7 @@ describe("answerFindings, debt counts", () => {
       catalogue: MIXED_ENGINES,
       content,
       records: [counted],
-      findings: [unreported(NO_CLASS_IN_A)],
+      findings: [NO_CLASS_IN_A],
       touched: NOTHING_TOUCHED,
       runs: [],
       measurements: { runs: [walkerMeasured({ file: FILE_A })], tracked: TRACKED, excluded: [] },
@@ -2763,7 +2804,7 @@ describe("answerFindings, debt counts", () => {
       catalogue: MIXED_ENGINES,
       content,
       records: [CARRIED_CLASS_IN_A, counted],
-      findings: [unreported(NO_CLASS_IN_A), unreported(secondClass)],
+      findings: [NO_CLASS_IN_A, secondClass],
       touched: NOTHING_TOUCHED,
       runs: [],
       measurements: { runs: [walkerMeasured({ file: FILE_A })], tracked: TRACKED, excluded: [] },
@@ -2842,7 +2883,7 @@ describe("answerFindings, debt counts", () => {
       catalogue: MIXED_ENGINES,
       content,
       records: [counted],
-      findings: [unreported(NO_CLASS_IN_A)],
+      findings: [NO_CLASS_IN_A],
       touched: NOTHING_TOUCHED,
       runs: [],
       measurements: {
@@ -2908,7 +2949,7 @@ describe("answerFindings, debt counts", () => {
       catalogue: MIXED_ENGINES,
       content,
       records: [counted],
-      findings: [unreported(NO_CLASS_IN_A)],
+      findings: [NO_CLASS_IN_A],
       touched: NOTHING_TOUCHED,
       runs: [],
       measurements: { runs: [walkerMeasured({ file: FILE_A })], tracked: TRACKED, excluded: [] },
@@ -2952,7 +2993,7 @@ describe("answerCountedFindings, a count just written", () => {
         ]),
       },
       records: [CARRIED_CLASS_IN_A, counted],
-      findings: [unreported(NO_CLASS_IN_A), unreported(secondClass)],
+      findings: [NO_CLASS_IN_A, secondClass],
       touched: { measured: "pinned-ancestor", paths: new Set([FILE_A]), landingRevision: "abc" },
       runs: [],
       measurements: { runs: [walkerMeasured({ file: FILE_A })], tracked: TRACKED, excluded: [] },
@@ -3015,7 +3056,7 @@ describe("answerCountedFindings, a count just written", () => {
         ]),
       },
       records: [counted],
-      findings: [unreported(NO_CLASS_IN_A), unreported(secondClass)],
+      findings: [NO_CLASS_IN_A, secondClass],
       touched: { measured: "pinned-ancestor", paths: new Set([FILE_A]), landingRevision: "abc" },
       runs: [],
       measurements: { runs: [walkerMeasured({ file: FILE_A })], tracked: TRACKED, excluded: [] },
@@ -3074,7 +3115,7 @@ describe("answerCountedFindings, a count just written", () => {
         symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
       },
       records: [counted, LOCATED_CLASS_IN_A],
-      findings: [unreported(NO_CLASS_IN_A), unreported(secondClass)],
+      findings: [NO_CLASS_IN_A, secondClass],
       touched: { measured: "pinned-ancestor", paths: new Set(), landingRevision: "abc" },
       runs: [],
       measurements: { runs: [walkerMeasured({ file: FILE_A })], tracked: TRACKED, excluded: [] },

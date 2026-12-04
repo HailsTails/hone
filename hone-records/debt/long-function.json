@@ -20,11 +20,6 @@
       "answers": "long-function#function-length",
       "file": "src/infrastructure/discipline-exceptions-folder/exception-layout.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "long-function#function-length",
-      "file": "src/infrastructure/engines/walker/outside-import-past-a-boundary/import-or-require/import-boundaries.test.ts",
-      "findings": 1
     }
   ]
 }
