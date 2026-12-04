@@ -128,15 +128,17 @@ export type ConventionsRefusal =
 
 const conventionsDocumentEntriesSchema = z.object({ layers: z.unknown() });
 
-const isObjectFormLayers = (document: unknown): boolean => {
+const mapDocumentToLayersForm = (document: unknown): "object-form" | "other" => {
   const entries = conventionsDocumentEntriesSchema.safeParse(document);
-  return entries.success && objectFormLayersSchema.safeParse(entries.data.layers).success;
+  return entries.success && objectFormLayersSchema.safeParse(entries.data.layers).success
+    ? "object-form"
+    : "other";
 };
 
 export const conventionsOf = (request: {
   readonly document: unknown;
 }): Result<ConventionsReading, ConventionsRefusal> => {
-  if (isObjectFormLayers(request.document))
+  if (mapDocumentToLayersForm(request.document) === "object-form")
     return { outcome: "failed", error: { kind: "layers-object-form" } };
   const parsed = conventionsDocumentSchema.safeParse(request.document);
   return parsed.success

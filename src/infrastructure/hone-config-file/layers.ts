@@ -21,7 +21,7 @@ const layerWireSchema = z.strictObject({
 type LayerWire = z.infer<typeof layerWireSchema>;
 
 const mapValuesToRepeated = (values: readonly string[]): readonly string[] =>
-  values.filter((value, index) => values.indexOf(value) !== index);
+  values.filter((listed, position) => values.indexOf(listed) !== position);
 
 const mapLayerToReachRefusals = (request: {
   readonly layer: LayerWire;
@@ -96,17 +96,19 @@ export type LayerWireEntry = {
   readonly reaches?: readonly string[];
 };
 
-const reachesEveryEarlierLayer = (request: {
+const mapReachesToWireForm = (request: {
   readonly reaches: readonly string[];
   readonly earlier: readonly string[];
-}): boolean =>
+}): "implied" | "written" =>
   request.reaches.length === request.earlier.length &&
-  request.earlier.every((name) => request.reaches.includes(name));
+  request.earlier.every((name) => request.reaches.includes(name))
+    ? "implied"
+    : "written";
 
 export const mapLayersToWire = (layers: readonly Layer[]): readonly LayerWireEntry[] =>
   layers.map(({ name, role, folders, reaches }, index) => {
     const earlier = layers.slice(0, index).map((layer) => layer.name);
-    return reachesEveryEarlierLayer({ reaches, earlier })
+    return mapReachesToWireForm({ reaches, earlier }) === "implied"
       ? { name, role, folders }
       : { name, role, folders, reaches };
   });
