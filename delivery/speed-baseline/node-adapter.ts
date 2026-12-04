@@ -16,7 +16,6 @@ export const createSampleExecutionPort = (request: {
   createDefaultExecutionPort({
     policy: {
       executable: "node",
-      launch: "direct",
       environment: ({ ambient }) => ({
         ...ambient,
         ...Object.fromEntries(

@@ -67,7 +67,6 @@ export type ExecutionPolicy<
   ReplyPipe extends ExecutionReplyPipe,
 > = {
   readonly executable: string;
-  readonly launch: ExecutionLaunch;
   readonly environment: (request: {
     readonly ambient: ExecutionEnvironment;
   }) => ExecutionEnvironment;
@@ -294,6 +293,7 @@ type BoundPolicy<Stdout extends ExecutionStdout, ReplyPipe extends ExecutionRepl
 
 const bindPolicy = <Stdout extends ExecutionStdout, ReplyPipe extends ExecutionReplyPipe>(options: {
   readonly policy: ExecutionPolicy<Stdout, ReplyPipe>;
+  readonly launch: ExecutionLaunch;
   readonly ambientEnvironment: ExecutionEnvironment;
 }): Result<BoundPolicy<Stdout, ReplyPipe>, ExecutionFailure> => {
   try {
@@ -305,15 +305,8 @@ const bindPolicy = <Stdout extends ExecutionStdout, ReplyPipe extends ExecutionR
         detail: z.prettifyError(parsedAmbient.error),
       });
     }
-    const {
-      executable,
-      launch,
-      environment,
-      timeoutMilliseconds,
-      maximumOutputBytes,
-      stdout,
-      replyPipe,
-    } = options.policy;
+    const { executable, environment, timeoutMilliseconds, maximumOutputBytes, stdout, replyPipe } =
+      options.policy;
     const parsedPolicy = policySchema.safeParse({
       executable,
       environment: environment({ ambient: parsedAmbient.data }),
@@ -323,7 +316,7 @@ const bindPolicy = <Stdout extends ExecutionStdout, ReplyPipe extends ExecutionR
     return parsedPolicy.success
       ? {
           outcome: "ok",
-          value: { ...parsedPolicy.data, launch, stdout, replyPipe },
+          value: { ...parsedPolicy.data, launch: options.launch, stdout, replyPipe },
         }
       : failedExecution({
           ...EMPTY_DIAGNOSTICS,
@@ -345,6 +338,7 @@ export const createExecutionPort = <
 >(options: {
   readonly spawn: ExecutionSpawn<Stdout, ReplyPipe>;
   readonly policy: ExecutionPolicy<Stdout, ReplyPipe>;
+  readonly launch: ExecutionLaunch;
   readonly ambientEnvironment: ExecutionEnvironment;
 }): ExecutionPort<Stdout, ReplyPipe> => {
   const bound = bindPolicy(options);
@@ -362,11 +356,12 @@ export const createExecutionPort = <
   };
 };
 
-export const createDefaultExecutionPort = <
+const createHostExecutionPort = <
   Stdout extends ExecutionStdout,
   ReplyPipe extends ExecutionReplyPipe,
 >(options: {
   readonly policy: ExecutionPolicy<Stdout, ReplyPipe>;
+  readonly launch: ExecutionLaunch;
 }): ExecutionPort<Stdout, ReplyPipe> =>
   createExecutionPort({
     spawn: createExecutionSpawn({
@@ -375,5 +370,22 @@ export const createDefaultExecutionPort = <
       platform: process.platform,
     }),
     policy: options.policy,
+    launch: options.launch,
     ambientEnvironment: { ...process.env },
   });
+
+export const createDefaultExecutionPort = <
+  Stdout extends ExecutionStdout,
+  ReplyPipe extends ExecutionReplyPipe,
+>(options: {
+  readonly policy: ExecutionPolicy<Stdout, ReplyPipe>;
+}): ExecutionPort<Stdout, ReplyPipe> =>
+  createHostExecutionPort({ policy: options.policy, launch: "direct" });
+
+export const createDefaultCommandShimExecutionPort = <
+  Stdout extends ExecutionStdout,
+  ReplyPipe extends ExecutionReplyPipe,
+>(options: {
+  readonly policy: ExecutionPolicy<Stdout, ReplyPipe>;
+}): ExecutionPort<Stdout, ReplyPipe> =>
+  createHostExecutionPort({ policy: options.policy, launch: "command-shim" });

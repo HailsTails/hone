@@ -36,7 +36,6 @@ const LARGEST_MEASUREMENT_REPLY_BYTES = 256 * 1024 * 1024;
 
 const CHILD_MEASUREMENT_POLICY: ExecutionPolicy<"passed-through", "opened"> = {
   executable: process.execPath,
-  launch: "direct",
   environment: ({ ambient }) => ambient,
   timeoutMilliseconds: undefined,
   maximumOutputBytes: LARGEST_MEASUREMENT_REPLY_BYTES,

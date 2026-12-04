@@ -19,9 +19,9 @@ describe("createExecutionPort", () => {
     });
     const execution = createExecutionPort({
       spawn,
+      launch: "direct",
       policy: {
         executable: "node",
-        launch: "direct",
         environment: vi
           .fn<ExecutionPolicy<"passed-through", "opened">["environment"]>()
           .mockReturnValue({ searchPath: "child search path", mode: "isolated" }),
@@ -73,9 +73,9 @@ describe("createExecutionPort", () => {
     });
     const execution = createExecutionPort({
       spawn,
+      launch: "direct",
       policy: {
         executable: "node",
-        launch: "direct",
         environment,
         timeoutMilliseconds: undefined,
         maximumOutputBytes: 1024,
@@ -98,7 +98,6 @@ describe("createExecutionPort", () => {
     const childEnvironment = { searchPath: "child search path" };
     const policy = {
       executable: "node",
-      launch: "command-shim",
       environment: vi
         .fn<ExecutionPolicy<"captured", "none">["environment"]>()
         .mockReturnValue(childEnvironment),
@@ -111,7 +110,12 @@ describe("createExecutionPort", () => {
       outcome: "ok",
       value: { status: 0, stdout: "", stderr: "" },
     });
-    const execution = createExecutionPort({ spawn, policy, ambientEnvironment });
+    const execution = createExecutionPort({
+      spawn,
+      policy,
+      launch: "command-shim",
+      ambientEnvironment,
+    });
     const commandArguments = ["tool entry.mjs"];
     ambientEnvironment.searchPath = "changed ambient";
     childEnvironment.searchPath = "changed child";
@@ -150,9 +154,9 @@ describe("createExecutionPort", () => {
     const spawn = vi.fn<ExecutionSpawn<"captured", "none">>();
     const execution = createExecutionPort({
       spawn,
+      launch: "direct",
       policy: {
         ...invalidPolicy,
-        launch: "direct",
         environment,
         stdout: "captured",
         replyPipe: "none",
@@ -193,7 +197,6 @@ describe("createExecutionPort", () => {
   it("retains a construction-time environment binding failure across runs without spawning", () => {
     const policy: ExecutionPolicy<"captured", "none"> = {
       executable: "node",
-      launch: "direct",
       environment: () => expect.fail("environment binding failed"),
       timeoutMilliseconds: undefined,
       maximumOutputBytes: 1024,
@@ -204,6 +207,7 @@ describe("createExecutionPort", () => {
     const spawn = vi.fn<ExecutionSpawn<"captured", "none">>();
     const execution = createExecutionPort({
       spawn,
+      launch: "direct",
       policy,
       ambientEnvironment: { searchPath: "fixture path" },
     });
@@ -255,9 +259,9 @@ describe("createExecutionPort", () => {
     });
     const execution = createExecutionPort({
       spawn,
+      launch: "direct",
       policy: {
         executable: "git",
-        launch: "direct",
         environment: vi
           .fn<ExecutionPolicy<"captured", "none">["environment"]>()
           .mockReturnValue({}),

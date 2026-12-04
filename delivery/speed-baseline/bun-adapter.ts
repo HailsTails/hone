@@ -12,7 +12,6 @@ import type { TargetInstallPort } from "./target-install-port.ts";
 
 export const BUN_POLICY: ExecutionPolicy<"captured", "none"> = {
   executable: "bun",
-  launch: "direct",
   environment: ({ ambient }) => createEnvironmentOutsideRepository({ ambientEnvironment: ambient }),
   timeoutMilliseconds: undefined,
   maximumOutputBytes: 64 * 1024 * 1024,

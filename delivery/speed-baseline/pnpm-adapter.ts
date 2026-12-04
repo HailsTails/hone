@@ -25,7 +25,6 @@ const UNNAMED_PNPM: CommandFailure = {
 
 export const PNPM_POLICY: ExecutionPolicy<"captured", "none"> = {
   executable: "node",
-  launch: "direct",
   environment: ({ ambient }) => createEnvironmentOutsideRepository({ ambientEnvironment: ambient }),
   timeoutMilliseconds: undefined,
   maximumOutputBytes: 64 * 1024 * 1024,
