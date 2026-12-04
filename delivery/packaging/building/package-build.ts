@@ -63,12 +63,12 @@ const publishedDeclarationsIn = (request: {
       });
 };
 
-type PublishedManifest = { readonly declared: readonly string[]; readonly version: string };
+type ManifestDeclarations = { readonly declared: readonly string[]; readonly version: string };
 
-const createPublishedManifest = (request: {
+const createManifestDeclarations = (request: {
   readonly developmentManifest: string;
   readonly lock: PackageFile;
-}): Built<PublishedManifest> => {
+}): Built<ManifestDeclarations> => {
   const peers = peerNamesOf({ developmentManifest: request.developmentManifest });
   if (peers.outcome === "failed") {
     return createPackageFailure({ label: MANIFEST_PATH, detail: peers.error.detail });
@@ -104,7 +104,7 @@ const packageFilesOf = async (request: {
     return source;
   }
   const developmentManifest = source.value.developmentManifest;
-  const manifest = createPublishedManifest({ developmentManifest, lock: source.value.lock });
+  const manifest = createManifestDeclarations({ developmentManifest, lock: source.value.lock });
   if (manifest.outcome === "failed") {
     return manifest;
   }

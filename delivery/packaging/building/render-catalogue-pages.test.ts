@@ -163,7 +163,7 @@ describe("renderCataloguePages", () => {
     });
   });
 
-  it("fails naming a piece declaration the checks page cannot read", () => {
+  it("fails naming a malformed piece declaration the checks page cannot parse", () => {
     const pages = renderCataloguePages({
       ports: {
         path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),

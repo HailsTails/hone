@@ -6,8 +6,8 @@ import {
   createDefaultScratchFilesPort,
 } from "../../install-proof/install-proof-ports.ts";
 import { createEsbuildBundlerPort } from "../building/esbuild-bundler-port.ts";
+import { buildPackage } from "../building/package-build.ts";
 import { createDefaultTypeScriptDeclarationPort } from "../type-declarations/typescript-declaration-port.ts";
-import { createPackageBuilder } from "./package-builder.ts";
 import { runPackPackage } from "./package-commands.ts";
 import { createPackagePacker } from "./package-packer.ts";
 
@@ -25,7 +25,14 @@ await runPackPackage({
     path,
     scratch,
     commands: createDefaultCommandRunPort({}),
-    build: createPackageBuilder({ ports: { path, fileText, scratch, bundler, declarations } }),
+    build: {
+      run: ({ packageRoot, outputRoot }) =>
+        buildPackage({
+          ports: { path, fileText, scratch, bundler, declarations },
+          packageRoot,
+          outputRoot,
+        }),
+    },
   }),
   moduleUrl: import.meta.url,
 });
