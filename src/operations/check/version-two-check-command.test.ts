@@ -63,7 +63,7 @@ const createEmptyLedgerStages = (request: {
   readonly configured: ForfeitureAssessment;
 }): VersionTwoStages => ({
   ...stagesFailingCatalogue(),
-  base: () => ({ outcome: "ok", value: LANDING_BASE }),
+  base: () => LANDING_BASE,
   catalogue: () => ({
     outcome: "ok",
     value: {
@@ -205,13 +205,10 @@ it("leaves the landing of no-new-findings unverified when the landing commit is 
   const stages: VersionTwoStages = {
     ...createEmptyLedgerStages({ touched, configured: "no-new-findings" }),
     base: vi.fn<VersionTwoStages["base"]>().mockReturnValue({
-      outcome: "ok",
-      value: {
-        measured: "yes",
-        changesSince: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
-        recordsAt: createCommit("1234567890123456789012345678901234567890"),
-        provenance: "outside-history",
-      },
+      measured: "yes",
+      changesSince: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
+      recordsAt: createCommit("1234567890123456789012345678901234567890"),
+      provenance: "outside-history",
     }),
   };
 

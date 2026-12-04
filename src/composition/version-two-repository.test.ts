@@ -195,11 +195,8 @@ describe("stagesOverRepository", () => {
 
     expect({ base, readCommit: readCommit.mock.calls }).toEqual({
       base: {
-        outcome: "ok",
-        value: {
-          measured: "no",
-          base: { state: "git-failed", revision: "origin/main", gitMessage: "fatal: bad revision" },
-        },
+        measured: "no",
+        base: { state: "git-failed", revision: "origin/main", gitMessage: "fatal: bad revision" },
       },
       readCommit: [[{ repoRoot: "/repo", revision: "origin/main" }]],
     });

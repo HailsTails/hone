@@ -30,14 +30,6 @@ const createNoNewFindingsScope = (request: {
 }): Result<NoNewFindingsScope, RunLoadFailure> => {
   const given = request.request;
   switch (given.kind) {
-    case "target":
-      return {
-        outcome: "ok",
-        value: {
-          forfeiture: "no-new-findings",
-          landing: createLandingVerification({ revision: given.target, base: request.base }),
-        },
-      };
     case "commit":
       return FULL_COMMIT_SHA.test(given.revision)
         ? {

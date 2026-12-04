@@ -21,21 +21,6 @@ describe("runLoadFailureSchema, a failure no context owns yet", () => {
     expect(parsed).toEqual({ success: true, data: failure });
   });
 
-  it("reads a refused target back with the target it names", () => {
-    const parsed = runLoadFailureSchema.safeParse({
-      context: "shared",
-      failure: { kind: "target-without-merge-base", target: "refs/remotes/origin/HEAD" },
-    });
-
-    expect(parsed).toEqual({
-      success: true,
-      data: {
-        context: "shared",
-        failure: { kind: "target-without-merge-base", target: "refs/remotes/origin/HEAD" },
-      },
-    });
-  });
-
   it("reads a stale projection back with the project command and the file", () => {
     const failure = {
       context: "shared",

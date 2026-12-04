@@ -67,16 +67,6 @@ describe("mapSharedLoadFailureToFields, failures worded under their own kind", (
       ],
     },
     {
-      name: "target-unreadable",
-      failure: { kind: "target-unreadable", target: "origin/main" },
-      fields: ["target-unreadable", "origin/main"],
-    },
-    {
-      name: "target-without-merge-base",
-      failure: { kind: "target-without-merge-base", target: "origin/main" },
-      fields: ["target-without-merge-base", "origin/main"],
-    },
-    {
       name: "arguments-invalid",
       failure: { kind: "arguments-invalid", detail: "--repo needs a value" },
       fields: ["arguments-invalid", "--repo needs a value"],

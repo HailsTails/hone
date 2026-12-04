@@ -3,12 +3,10 @@ import type { RepositoryLocated } from "../application/ports/command/repository-
 import type { GitPrePushPort, PrePushScope } from "../application/ports/git-port.ts";
 import type { PathPort } from "../application/ports/host/path-port.ts";
 import { createBranchPoint } from "../application/run/base/resolved-base.ts";
-import type { VersionTwoRun } from "../application/run/version-two-run.ts";
+import type { VersionTwoRun, VersionTwoStages } from "../application/run/version-two-run.ts";
 import type { LoadFailure } from "../domain/report/load-failure.ts";
 import { runVerdictOf } from "../domain/report/report-sections.ts";
-import type { RunLoadFailure } from "../domain/report/run-load-failure.ts";
 import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
-import type { BaseRequest } from "../domain/repository/base-request.ts";
 import type { Commit } from "../domain/repository/commit-types.ts";
 import type { TargetRefusal } from "../domain/repository/target-refusal.ts";
 import type { Result } from "../domain/result.ts";
@@ -141,28 +139,22 @@ const createCommands = (
   return commands.outcome === "failed" ? loadFailed({ failure: commands.error }) : commands;
 };
 
-const runLocatedCheck = ({
-  command,
-  ports,
-  parsed,
-  located,
-  base,
-}: CheckRequest & { readonly located: RepositoryLocated; readonly base: BaseRequest }): Promise<
-  Result<VersionTwoRun, RunLoadFailure>
-> =>
-  versionTwoCheckOf({
-    stages: stagesOverRepository({ ports, moduleUrl: command.moduleUrl, located }),
-    base,
-    arguments: parsed,
-  });
+type LocatedCheck = CheckRequest & { readonly located: RepositoryLocated };
+
+const createRepositoryStages = ({ command, ports, located }: LocatedCheck): VersionTwoStages =>
+  stagesOverRepository({ ports, moduleUrl: command.moduleUrl, located });
 
 const runGivenBaseCheck = async (
-  request: CheckRequest & { readonly located: RepositoryLocated },
+  request: LocatedCheck & { readonly stages: VersionTwoStages },
 ): Promise<Result<VersionTwoCheckRun, CommandFailure>> => {
   const { parsed, located } = request;
   const commands = createCommands({ ...request, baseRevision: parsed.baseRevision });
   if (commands.outcome === "failed") return commands;
-  const run = await runLocatedCheck({ ...request, base: mapBaseRevisionToBaseRequest(parsed) });
+  const run = await versionTwoCheckOf({
+    stages: request.stages,
+    base: mapBaseRevisionToBaseRequest(parsed),
+    arguments: parsed,
+  });
   return run.outcome === "failed"
     ? runFailed({ failure: run.error, repoRoot: located.repoRoot })
     : { outcome: "ok", value: { located, commands: commands.value, run: run.value } };
@@ -192,7 +184,11 @@ export const VERSION_TWO_CHECK: ToolCommand<
     const located = locateCheck(request);
     return located.outcome === "failed"
       ? Promise.resolve(loadFailed({ failure: located.error }))
-      : runGivenBaseCheck({ ...request, located: located.value });
+      : runGivenBaseCheck({
+          ...request,
+          located: located.value,
+          stages: createRepositoryStages({ ...request, located: located.value }),
+        });
   },
   print: ({ ports, produced }) => ({
     code: runVerdictOf({ report: produced.run.report }) === "pass" ? 0 : 1,
@@ -244,7 +240,11 @@ const runPrePushCheck = async (
     };
   }
   const baseRevision = branchPoint.value.changesSince;
-  const checked = await runGivenBaseCheck({ ...request, parsed: { ...parsed, baseRevision } });
+  const checked = await runGivenBaseCheck({
+    ...request,
+    parsed: { ...parsed, baseRevision },
+    stages: { ...createRepositoryStages(request), base: () => branchPoint.value },
+  });
   return checked.outcome === "failed"
     ? checked
     : { outcome: "ok", value: { kind: "pre-push", baseRevision, checked: checked.value } };
@@ -271,7 +271,11 @@ export const createVersionTwoCheck = (
     const located = locateCheck(request);
     if (located.outcome === "failed") return loadFailed({ failure: located.error });
     if (!("prePushRemote" in parsed)) {
-      const checked = await runGivenBaseCheck({ ...request, located: located.value });
+      const checked = await runGivenBaseCheck({
+        ...request,
+        located: located.value,
+        stages: createRepositoryStages({ ...request, located: located.value }),
+      });
       return checked.outcome === "failed"
         ? checked
         : { outcome: "ok", value: { kind: "given-base", checked: checked.value } };

@@ -10,8 +10,8 @@ import type { Result } from "../../../domain/result.ts";
 import type { GitPort } from "../../ports/git-port.ts";
 import type { RecordsSource } from "../../ports/records/records-source.ts";
 import { readRecordsAtBase } from "../../records/read-hone-records.ts";
+import { readDiffSinceCommit } from "../touched-set/read-diff-since-commit.ts";
 import { readRenamedSinceBase } from "../touched-set/renamed-since-base.ts";
-import { computeTouchedSet } from "../touched-set/touched-set.ts";
 
 export type ChangesSinceBase =
   | {
@@ -49,7 +49,7 @@ export const createBaseReads = (request: {
     records: ({ source }) => readRecordsAtBase({ source, recordsAt: base.recordsAt }),
     renamed: () => readRenamedSinceBase({ repoRoot, since: base.changesSince, git }),
     changes: () => {
-      const changed = computeTouchedSet({ repoRoot, since: base.changesSince, git });
+      const changed = readDiffSinceCommit({ repoRoot, since: base.changesSince, git });
       return changed.measured === "no"
         ? changed
         : { measured: "yes", paths: changed.paths, landingRevision: base.recordsAt };

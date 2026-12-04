@@ -641,17 +641,11 @@ describe("versionTwoCheckCommandOf", () => {
     expect(process.exitWith).toHaveBeenCalledWith({ code: 0 });
   });
 
-  it("checks a push from its branch point with the remote's default branch, printing that commit as the pre-push base and checking against it", async () => {
-    const readCommit = vi
-      .fn<GitCommitPort["readCommit"]>()
-      .mockReturnValueOnce({
-        outcome: "ok",
-        value: createCommit("1234567890abcdef1234567890abcdef12345678"),
-      })
-      .mockReturnValueOnce({
-        outcome: "ok",
-        value: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
-      });
+  it("checks a push from its branch point with the remote's default branch, resolved once, printing that commit as the pre-push base", async () => {
+    const readCommit = vi.fn<GitCommitPort["readCommit"]>().mockReturnValue({
+      outcome: "ok",
+      value: createCommit("1234567890abcdef1234567890abcdef12345678"),
+    });
     const readMergeBase = vi.fn<GitCommitPort["readMergeBase"]>().mockReturnValue({
       outcome: "ok",
       value: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
@@ -668,14 +662,8 @@ describe("versionTwoCheckCommandOf", () => {
         [{ text: "pre-push base: ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e\nverdict: pass\n" }],
       ],
       exits: [[{ code: 0 }]],
-      readCommit: [
-        [{ repoRoot: "/repo", revision: "refs/remotes/upstream/HEAD" }],
-        [{ repoRoot: "/repo", revision: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e" }],
-      ],
-      readMergeBase: [
-        [{ repoRoot: "/repo", commit: "1234567890abcdef1234567890abcdef12345678" }],
-        [{ repoRoot: "/repo", commit: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e" }],
-      ],
+      readCommit: [[{ repoRoot: "/repo", revision: "refs/remotes/upstream/HEAD" }]],
+      readMergeBase: [[{ repoRoot: "/repo", commit: "1234567890abcdef1234567890abcdef12345678" }]],
     });
   });
 

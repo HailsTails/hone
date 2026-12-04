@@ -732,10 +732,10 @@ describe("versionTwoStagesOver", () => {
 });
 
 describe("createBaseStage", () => {
-  it("resolves a target to its branch point through the commit port, under the repository root", () => {
+  it("resolves a given commit through the commit port, under the repository root", () => {
     const readCommit = vi.fn<GitCommitPort["readCommit"]>().mockReturnValue({
       outcome: "ok",
-      value: createCommit("1234567890abcdef1234567890abcdef12345678"),
+      value: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
     });
     const readMergeBase = vi.fn<GitCommitPort["readMergeBase"]>().mockReturnValue({
       outcome: "ok",
@@ -743,16 +743,21 @@ describe("createBaseStage", () => {
     });
     const baseStage = createBaseStage({ git: { readCommit, readMergeBase }, repoRoot: REPO });
 
-    const base = baseStage({ request: { kind: "target", target: "refs/remotes/origin/HEAD" } });
+    const base = baseStage({ request: { kind: "commit", revision: "origin/main" } });
 
     expect({
       base,
       readCommit: readCommit.mock.calls,
       readMergeBase: readMergeBase.mock.calls,
     }).toEqual({
-      base: { outcome: "ok", value: BASE },
-      readCommit: [[{ repoRoot: REPO, revision: "refs/remotes/origin/HEAD" }]],
-      readMergeBase: [[{ repoRoot: REPO, commit: "1234567890abcdef1234567890abcdef12345678" }]],
+      base: {
+        measured: "yes",
+        changesSince: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
+        recordsAt: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
+        provenance: "in-history",
+      },
+      readCommit: [[{ repoRoot: REPO, revision: "origin/main" }]],
+      readMergeBase: [[{ repoRoot: REPO, commit: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e" }]],
     });
   });
 });

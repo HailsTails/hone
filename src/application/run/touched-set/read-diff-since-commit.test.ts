@@ -6,7 +6,7 @@ import type { GitFailure } from "../../../domain/repository/git-failure.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { GitPort } from "../../ports/git-port.ts";
-import { computeTouchedSet } from "./touched-set.ts";
+import { readDiffSinceCommit } from "./read-diff-since-commit.ts";
 
 const REPO_ROOT = absoluteRootOf("/repo");
 const A = repoPathOf("a.ts");
@@ -35,9 +35,9 @@ const createGitStub = (changedSince: GitPort["changedSince"]): GitPort => ({
   renamedSince: vi.fn<GitPort["renamedSince"]>(),
 });
 
-describe("computeTouchedSet", () => {
+describe("readDiffSinceCommit", () => {
   it("measures the de-duplicated paths changed since the base commit", () => {
-    const touched = computeTouchedSet({
+    const touched = readDiffSinceCommit({
       repoRoot: REPO_ROOT,
       since: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
       git: createGitStub(okPaths),
@@ -49,7 +49,7 @@ describe("computeTouchedSet", () => {
   it("asks git for the changes since the base commit under the given root", () => {
     const changedSince = vi.fn<GitPort["changedSince"]>().mockReturnValue(okPaths());
 
-    computeTouchedSet({
+    readDiffSinceCommit({
       repoRoot: REPO_ROOT,
       since: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
       git: createGitStub(changedSince),
@@ -61,7 +61,7 @@ describe("computeTouchedSet", () => {
   });
 
   it("is unmeasured with the commit git failed on, carrying git's own message, when git fails", () => {
-    const touched = computeTouchedSet({
+    const touched = readDiffSinceCommit({
       repoRoot: REPO_ROOT,
       since: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
       git: createGitStub(failed),

@@ -9,7 +9,7 @@ export type DiffSinceCommit =
   | { readonly measured: "yes"; readonly paths: ReadonlySet<RepoPath> }
   | { readonly measured: "no"; readonly base: BaseRevisionAvailability };
 
-export const computeTouchedSet = (request: {
+export const readDiffSinceCommit = (request: {
   readonly repoRoot: AbsolutePath;
   readonly since: Commit;
   readonly git: Pick<GitPort, "changedSince">;

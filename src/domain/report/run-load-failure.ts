@@ -1,7 +1,6 @@
 import type { SymptomUnheld } from "../language-layer/rule-content.ts";
 import type { HoneRecordsFailure } from "../records/hone-records-failure.ts";
 import type { RepoPath } from "../repository/repo-path-types.ts";
-import type { TargetRefusal } from "../repository/target-refusal.ts";
 import type { EngineFailure } from "../runner/engine-failure.ts";
 import type { CheckChoiceRefusal } from "../settings/check-choices.ts";
 import type { LoadFailure, VersionTwoLoadFailure } from "./load-failure.ts";
@@ -56,7 +55,6 @@ export type SharedLoadFailure =
   | { readonly kind: "settings-in-both-versions"; readonly repo: string }
   | { readonly kind: "not-ready-yet"; readonly what: NotReadyYet }
   | { readonly kind: "landing-revision-required" }
-  | TargetRefusal
   | {
       readonly kind: "file-unremovable";
       readonly file: RepoPath;

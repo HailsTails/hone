@@ -230,25 +230,6 @@ const PIECED_LAYOUT: VersionOneTeamLayout = {
   ],
 };
 
-const FOUND_TREE_WITHOUT_SETTINGS: ReturnType<UpgradeInput["foundTreeReach"]> = {
-  stages: {
-    catalogue: () => ({
-      outcome: "failed",
-      error: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
-    }),
-    settings: vi.fn(),
-    base: vi.fn(),
-    reads: vi.fn(),
-    records: vi.fn(),
-    tree: vi.fn(),
-    engines: vi.fn(),
-    projections: vi.fn(),
-    renamed: vi.fn(),
-    touched: vi.fn(),
-  },
-  recordsSourceFor: vi.fn(),
-};
-
 const EMPTY_PROOF: ProofCarriedOver = {
   written: [],
   replaced: [],
@@ -658,11 +639,26 @@ describe("upgradeOf", () => {
     expect(write.mock.calls).toEqual([[{ path: projection, text: "projected" }]]);
   });
 
-  it("passes the team layout and proof writes to the version 2 run", async () => {
+  it("fails the version 2 run with the found tree's own load failure", async () => {
     const proofRunsOf = vi.fn<ProofRunsOf>();
-    const foundTreeReach = vi
-      .fn<UpgradeInput["foundTreeReach"]>()
-      .mockReturnValue(FOUND_TREE_WITHOUT_SETTINGS);
+    const foundTreeReach = vi.fn<UpgradeInput["foundTreeReach"]>().mockReturnValue({
+      stages: {
+        catalogue: () => ({
+          outcome: "failed",
+          error: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
+        }),
+        settings: vi.fn(),
+        base: vi.fn(),
+        reads: vi.fn(),
+        records: vi.fn(),
+        tree: vi.fn(),
+        engines: vi.fn(),
+        projections: vi.fn(),
+        renamed: vi.fn(),
+        touched: vi.fn(),
+      },
+      recordsSourceFor: vi.fn(),
+    });
     const kindOf = vi.fn<EntryKindPort["kindOf"]>().mockReturnValue("directory");
     kindOf.mockReturnValueOnce("absent").mockReturnValueOnce("absent");
     const join = vi.fn<PathPort["join"]>();
@@ -682,34 +678,126 @@ describe("upgradeOf", () => {
       proofOf: async () => ({ outcome: "ok", value: EMPTY_PROOF }),
       foundTreeReach,
     });
-    const written = [repoPathOf("hone.eslint.d.mts")];
     await upgradeOf(input);
     const [[sources]] = proofRunsOf.mock.calls;
 
-    const run = await sources.versionTwo({ written });
+    const run = await sources.versionTwo({ written: [repoPathOf("hone.eslint.d.mts")] });
 
     expect(run).toEqual({
       outcome: "failed",
       error: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
     });
-    expect(sources.pointers).toEqual(input.pointers);
-    expect(foundTreeReach).toHaveBeenCalledExactlyOnceWith({
-      written: [
-        "acme/rules/principles/repository-ready.md",
-        "acme/rules/version-one-names.json",
-        ...written,
-      ],
-      removed: ["acme/rules/ACME-1/discipline.json", "acme/version-two-names.json"],
-    });
   });
 
-  it("passes the team layout and proof writes to the record commands' projection", async () => {
+  it("hands the version 2 run the upgrade's own report pointers", async () => {
+    const proofRunsOf = vi.fn<ProofRunsOf>();
+    const foundTreeReach = vi.fn<UpgradeInput["foundTreeReach"]>();
+    const kindOf = vi.fn<EntryKindPort["kindOf"]>().mockReturnValue("directory");
+    kindOf.mockReturnValueOnce("absent").mockReturnValueOnce("absent");
+    const join = vi.fn<PathPort["join"]>();
+    join.mockReturnValueOnce("/repo/acme/rules/principles/repository-ready.md");
+    join.mockReturnValueOnce("/repo/acme/rules/version-one-names.json");
+    const input = inputWith({
+      git: gitListing({ tracked: TRACKED }),
+      path: { join, directoryOf: () => "/repo/acme/rules" },
+      ports: {
+        ...PORTS,
+        entryKind: { kindOf },
+        fileCreation: { createNew: () => ({ outcome: "ok", value: undefined }) },
+      },
+      itemTextOf: vi.fn<UpgradeInput["itemTextOf"]>().mockReturnValue("# Ready"),
+      versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [TEAM_LAYOUT] }),
+      proofRunsOf,
+      proofOf: async () => ({ outcome: "ok", value: EMPTY_PROOF }),
+      foundTreeReach,
+    });
+
+    await upgradeOf(input);
+
+    const [[sources]] = proofRunsOf.mock.calls;
+    expect(sources.pointers).toEqual(input.pointers);
+  });
+
+  it("reaches the found tree for the version 2 run with the team layout's and the proof's writes", async () => {
+    const proofRunsOf = vi.fn<ProofRunsOf>();
+    const foundTreeReach = vi.fn<UpgradeInput["foundTreeReach"]>().mockReturnValue({
+      stages: {
+        catalogue: () => ({
+          outcome: "failed",
+          error: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
+        }),
+        settings: vi.fn(),
+        base: vi.fn(),
+        reads: vi.fn(),
+        records: vi.fn(),
+        tree: vi.fn(),
+        engines: vi.fn(),
+        projections: vi.fn(),
+        renamed: vi.fn(),
+        touched: vi.fn(),
+      },
+      recordsSourceFor: vi.fn(),
+    });
+    const kindOf = vi.fn<EntryKindPort["kindOf"]>().mockReturnValue("directory");
+    kindOf.mockReturnValueOnce("absent").mockReturnValueOnce("absent");
+    const join = vi.fn<PathPort["join"]>();
+    join.mockReturnValueOnce("/repo/acme/rules/principles/repository-ready.md");
+    join.mockReturnValueOnce("/repo/acme/rules/version-one-names.json");
+    const input = inputWith({
+      git: gitListing({ tracked: TRACKED }),
+      path: { join, directoryOf: () => "/repo/acme/rules" },
+      ports: {
+        ...PORTS,
+        entryKind: { kindOf },
+        fileCreation: { createNew: () => ({ outcome: "ok", value: undefined }) },
+      },
+      itemTextOf: vi.fn<UpgradeInput["itemTextOf"]>().mockReturnValue("# Ready"),
+      versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [TEAM_LAYOUT] }),
+      proofRunsOf,
+      proofOf: async () => ({ outcome: "ok", value: EMPTY_PROOF }),
+      foundTreeReach,
+    });
+    await upgradeOf(input);
+    const [[sources]] = proofRunsOf.mock.calls;
+
+    await sources.versionTwo({ written: [repoPathOf("hone.eslint.d.mts")] });
+
+    expect(foundTreeReach.mock.calls).toEqual([
+      [
+        {
+          written: [
+            "acme/rules/principles/repository-ready.md",
+            "acme/rules/version-one-names.json",
+            "hone.eslint.d.mts",
+          ],
+          removed: ["acme/rules/ACME-1/discipline.json", "acme/version-two-names.json"],
+        },
+      ],
+    ]);
+  });
+
+  it("fails the record commands' projection with the found tree's own load failure", async () => {
     const proofOf = vi
       .fn<UpgradeInput["proofOf"]>()
       .mockResolvedValue({ outcome: "ok", value: EMPTY_PROOF });
-    const foundTreeReach = vi
-      .fn<UpgradeInput["foundTreeReach"]>()
-      .mockReturnValue(FOUND_TREE_WITHOUT_SETTINGS);
+    const foundTreeReach = vi.fn<UpgradeInput["foundTreeReach"]>().mockReturnValue({
+      stages: {
+        catalogue: () => ({
+          outcome: "failed",
+          error: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
+        }),
+        settings: vi.fn(),
+        base: vi.fn(),
+        reads: vi.fn(),
+        records: vi.fn(),
+        tree: vi.fn(),
+        engines: vi.fn(),
+        projections: vi.fn(),
+        renamed: vi.fn(),
+        touched: vi.fn(),
+      },
+      recordsSourceFor: vi.fn(),
+    });
     const kindOf = vi.fn<EntryKindPort["kindOf"]>().mockReturnValue("directory");
     kindOf.mockReturnValueOnce("absent").mockReturnValueOnce("absent");
     const join = vi.fn<PathPort["join"]>();
@@ -728,11 +816,12 @@ describe("upgradeOf", () => {
       proofOf,
       foundTreeReach,
     });
-    const written = [repoPathOf("hone.eslint.d.mts")];
     await upgradeOf(input);
     const [[proof]] = proofOf.mock.calls;
 
-    const projected = await proof.recordCommands.project({ written });
+    const projected = await proof.recordCommands.project({
+      written: [repoPathOf("hone.eslint.d.mts")],
+    });
 
     expect(projected).toEqual({
       outcome: "failed",
@@ -741,14 +830,65 @@ describe("upgradeOf", () => {
         failure: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
       },
     });
-    expect(foundTreeReach).toHaveBeenCalledExactlyOnceWith({
-      written: [
-        "acme/rules/principles/repository-ready.md",
-        "acme/rules/version-one-names.json",
-        ...written,
-      ],
-      removed: ["acme/rules/ACME-1/discipline.json", "acme/version-two-names.json"],
+  });
+
+  it("reaches the found tree for the record commands' projection with the team layout's and the proof's writes", async () => {
+    const proofOf = vi
+      .fn<UpgradeInput["proofOf"]>()
+      .mockResolvedValue({ outcome: "ok", value: EMPTY_PROOF });
+    const foundTreeReach = vi.fn<UpgradeInput["foundTreeReach"]>().mockReturnValue({
+      stages: {
+        catalogue: () => ({
+          outcome: "failed",
+          error: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
+        }),
+        settings: vi.fn(),
+        base: vi.fn(),
+        reads: vi.fn(),
+        records: vi.fn(),
+        tree: vi.fn(),
+        engines: vi.fn(),
+        projections: vi.fn(),
+        renamed: vi.fn(),
+        touched: vi.fn(),
+      },
+      recordsSourceFor: vi.fn(),
     });
+    const kindOf = vi.fn<EntryKindPort["kindOf"]>().mockReturnValue("directory");
+    kindOf.mockReturnValueOnce("absent").mockReturnValueOnce("absent");
+    const join = vi.fn<PathPort["join"]>();
+    join.mockReturnValueOnce("/repo/acme/rules/principles/repository-ready.md");
+    join.mockReturnValueOnce("/repo/acme/rules/version-one-names.json");
+    const input = inputWith({
+      git: gitListing({ tracked: TRACKED }),
+      path: { join, directoryOf: () => "/repo/acme/rules" },
+      ports: {
+        ...PORTS,
+        entryKind: { kindOf },
+        fileCreation: { createNew: () => ({ outcome: "ok", value: undefined }) },
+      },
+      itemTextOf: vi.fn<UpgradeInput["itemTextOf"]>().mockReturnValue("# Ready"),
+      versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [TEAM_LAYOUT] }),
+      proofOf,
+      foundTreeReach,
+    });
+    await upgradeOf(input);
+    const [[proof]] = proofOf.mock.calls;
+
+    await proof.recordCommands.project({ written: [repoPathOf("hone.eslint.d.mts")] });
+
+    expect(foundTreeReach.mock.calls).toEqual([
+      [
+        {
+          written: [
+            "acme/rules/principles/repository-ready.md",
+            "acme/rules/version-one-names.json",
+            "hone.eslint.d.mts",
+          ],
+          removed: ["acme/rules/ACME-1/discipline.json", "acme/version-two-names.json"],
+        },
+      ],
+    ]);
   });
 });
 

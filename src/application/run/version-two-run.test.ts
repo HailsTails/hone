@@ -443,7 +443,7 @@ const stagesGiving = (request: Partial<VersionTwoStages>): VersionTwoStages => (
   settings: vi
     .fn<VersionTwoStages["settings"]>()
     .mockReturnValue({ outcome: "ok", value: SETTINGS }),
-  base: vi.fn<VersionTwoStages["base"]>().mockReturnValue({ outcome: "ok", value: RESOLVED_BASE }),
+  base: vi.fn<VersionTwoStages["base"]>().mockReturnValue(RESOLVED_BASE),
   reads: vi.fn<VersionTwoStages["reads"]>().mockReturnValue(BASE_READS),
   records: vi.fn<VersionTwoStages["records"]>().mockReturnValue({ outcome: "ok", value: RECORDS }),
   tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
@@ -699,31 +699,6 @@ describe("versionTwoRunOver", () => {
       error: CATALOGUE_UNREAD,
     });
     expect(vi.mocked(stages.settings).mock.calls).toEqual([]);
-  });
-
-  it("fails with the base's refusal and reads no records when the target cannot be resolved", () => {
-    const stages = stagesGiving({
-      base: vi.fn<VersionTwoStages["base"]>().mockReturnValue({
-        outcome: "failed",
-        error: { kind: "target-without-merge-base", target: "refs/remotes/origin/HEAD" },
-      }),
-    });
-
-    const inputs = versionTwoInputsOf({
-      stages,
-      request: { kind: "target", target: "refs/remotes/origin/HEAD" },
-    });
-
-    expect({ inputs, records: vi.mocked(stages.records).mock.calls }).toEqual({
-      inputs: {
-        outcome: "failed",
-        error: {
-          context: "shared",
-          failure: { kind: "target-without-merge-base", target: "refs/remotes/origin/HEAD" },
-        },
-      },
-      records: [],
-    });
   });
 
   it("follows renames from the resolved base and measures the touched set from it under the planned landing", async () => {

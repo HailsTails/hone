@@ -29,24 +29,6 @@ describe("createPlannedAssessment", () => {
     expect(planned).toEqual({ outcome: "ok", value: { forfeiture: "elsewhere" } });
   });
 
-  it("verifies the landing of no-new-findings against a target's branch point", () => {
-    const planned = createPlannedAssessment({
-      assessment: { forfeiture: "no-new-findings" },
-      request: { kind: "target", target: "refs/remotes/origin/HEAD" },
-      base: {
-        measured: "yes",
-        changesSince: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
-        recordsAt: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
-        provenance: "branch-point",
-      },
-    });
-
-    expect(planned).toEqual({
-      outcome: "ok",
-      value: { forfeiture: "no-new-findings", landing: { kind: "verified" } },
-    });
-  });
-
   it("verifies the landing of no-new-findings against a full commit in HEAD's history", () => {
     const planned = createPlannedAssessment({
       assessment: { forfeiture: "no-new-findings" },
