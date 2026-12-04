@@ -158,7 +158,7 @@ export const versionTwoPruneDebtOf = async (
   if (run.outcome === "failed") {
     return run;
   }
-  const debts = recordFailureOf({
+  const pruned = recordFailureOf({
     recorded: pruneDebtOf({
       ports: {
         source: request.recordsSourceFor({ catalogue: run.value.catalogue }),
@@ -169,8 +169,8 @@ export const versionTwoPruneDebtOf = async (
       touched: run.value.touched,
     }),
   });
-  if (debts.outcome === "failed") {
-    return debts;
+  if (pruned.outcome === "failed") {
+    return pruned;
   }
   const excludes = removeExcludeEntries({
     settingsText: request.settingsText,
@@ -181,7 +181,7 @@ export const versionTwoPruneDebtOf = async (
   });
   return excludes.outcome === "failed"
     ? { outcome: "failed", error: runLoadFailureOf({ source: excludes.error }) }
-    : { outcome: "ok", value: { debts: debts.value, excludes: excludes.value } };
+    : { outcome: "ok", value: { ...pruned.value, excludes: excludes.value } };
 };
 
 export const versionTwoAuthoriseOf = (

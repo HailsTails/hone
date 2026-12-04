@@ -19,6 +19,7 @@ import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
+import { ruleSetNameOf } from "../../../domain/rule-set/rule-set-name-of.ts";
 import {
   carriedLine,
   recordNoteLine,
@@ -400,6 +401,69 @@ describe("recordSubjectText", () => {
       name: "a carried authorised location naming a check its symptom does not have",
       record: CARRIED_UNKNOWN_CHECK_LOCATION,
       text: 'claimed-type#cast-old authorised-location src/adapters/stripe-webhook.ts carried note: the catalogue has no check "cast-old" of claimed-type',
+    },
+    {
+      name: "a team's debt on its whole symptom",
+      record: {
+        kind: "debt",
+        symptom: { ruleSet: { name: ruleSetNameOf("acme") }, name: "claimed-type" },
+        reach: WHOLE_SYMPTOM,
+        file: FILE,
+        holding: { held: "stated" },
+      },
+      text: "acme/claimed-type debt src/adapters/stripe-webhook.ts",
+    },
+    {
+      name: "a team's debt on one check",
+      record: {
+        kind: "debt",
+        symptom: { ruleSet: { name: ruleSetNameOf("acme") }, name: "claimed-type" },
+        reach: {
+          reaches: "one-check",
+          check: {
+            name: "cast-expressions",
+            symptom: { ruleSet: { name: ruleSetNameOf("acme") }, name: "claimed-type" },
+          },
+        },
+        file: FILE,
+        holding: { held: "stated" },
+      },
+      text: "acme/claimed-type#cast-expressions debt src/adapters/stripe-webhook.ts",
+    },
+    {
+      name: "a team's carried authorised location naming a check its symptom does not have",
+      record: {
+        kind: "authorised-location",
+        symptom: { ruleSet: { name: ruleSetNameOf("acme") }, name: "claimed-type" },
+        reach: { reaches: "unknown-check", check: "cast-old" },
+        file: FILE,
+        holding: {
+          binding: { binds: "check-and-file" },
+          held: "carried",
+          entry: {},
+          lacks: ["case", "owes", "whyChain"],
+          standing: { judgement: "unjudged", cause: "base-not-measured" },
+        },
+      },
+      text: 'acme/claimed-type#cast-old authorised-location src/adapters/stripe-webhook.ts carried note: the catalogue has no check "cast-old" of claimed-type',
+    },
+    {
+      name: "a team's deviation",
+      record: {
+        kind: "deviation",
+        recipe: {
+          ruleSet: { name: ruleSetNameOf("acme") },
+          name: "world-values-through-a-port",
+          title: "World values through a port",
+          standing: "accepted",
+          reason: { text: "the world reaches a unit through a port", standing: "accepted" },
+        },
+        file: FILE,
+        reasonFails: "Fails.",
+        evidence: "Evidence.",
+        ruleHolds: "Holds.",
+      },
+      text: "acme/world-values-through-a-port deviation src/adapters/stripe-webhook.ts",
     },
   ])("names $name by what it holds, its kind and its site", ({ record, text }) => {
     expect(recordSubjectText({ record })).toBe(text);

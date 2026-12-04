@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Recipe, Check, Symptom } from "../../../domain/language-layer/symptom-catalogue.ts";
+import type { StaleRecord } from "../../../domain/records/answering/answering.ts";
 import type {
   PlacedRecord,
   SymptomReach,
@@ -225,36 +226,34 @@ describe("staleLine", () => {
     expect(staleLine({ stale: { placed: DEBT, reason }, pruneCommand: PRUNE_COMMAND })).toBe(line);
   });
 
-  it("says why a record that is not debt is stale only when its file is gone or excluded", () => {
-    expect(
-      staleLine({
-        stale: { placed: DEVIATION, reason: "file-excluded" },
-        pruneCommand: PRUNE_COMMAND,
-      }),
-    ).toBe(
-      "world-values-through-a-port deviation src/adapters/stripe-webhook.ts; its file is excluded by the settings, so nothing there was checked",
-    );
-  });
-
   it.each([
     {
       name: "an authorised location",
       placed: LOCATION,
-      line: 'claimed-type#cast-expressions authorised-location src/adapters/stripe-webhook.ts note: the catalogue has no case "parses a webhook", owing "declared-not-asserted"',
+      line: `claimed-type#cast-expressions authorised-location src/adapters/stripe-webhook.ts note: the catalogue has no case "parses a webhook", owing "declared-not-asserted"; nothing it holds is found: run ${PRUNE_COMMAND} to remove it`,
     },
     {
       name: "a deviation",
       placed: DEVIATION,
-      line: "world-values-through-a-port deviation src/adapters/stripe-webhook.ts",
+      line: `world-values-through-a-port deviation src/adapters/stripe-webhook.ts; nothing it holds is found: run ${PRUNE_COMMAND} to remove it`,
     },
-  ])(
-    "prints $name by its subject alone, since prune-debt removes only debt",
-    ({ placed, line }) => {
-      expect(
-        staleLine({ stale: { placed, reason: "credited-nothing" }, pruneCommand: PRUNE_COMMAND }),
-      ).toBe(line);
-    },
-  );
+  ])("ends $name with the same command that removes stale debt", ({ placed, line }) => {
+    const stale: StaleRecord = { placed, reason: "credited-nothing" };
+
+    const printed = staleLine({ stale, pruneCommand: PRUNE_COMMAND });
+
+    expect(printed).toBe(line);
+  });
+
+  it("says why an authorised location is stale when its file is gone", () => {
+    const stale: StaleRecord = { placed: LOCATION, reason: "file-gone" };
+
+    const printed = staleLine({ stale, pruneCommand: PRUNE_COMMAND });
+
+    expect(printed).toBe(
+      `claimed-type#cast-expressions authorised-location src/adapters/stripe-webhook.ts note: the catalogue has no case "parses a webhook", owing "declared-not-asserted"; its file is no longer in the repository: run ${PRUNE_COMMAND} to remove it`,
+    );
+  });
 });
 
 describe("forfeitedLine", () => {

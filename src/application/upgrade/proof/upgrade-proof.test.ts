@@ -533,7 +533,7 @@ const VERSION_ONE_REPOSITORY: Pick<
       outcome: "ok",
       value: {
         changes: NOTHING_CHANGED,
-        done: { debts: { removed: [], recounted: [] }, excludes: [] },
+        done: { debts: { removed: [], recounted: [] }, records: [], excludes: [] },
       },
     }),
   },
@@ -625,7 +625,13 @@ const CARRIED_OVER = {
     folders: [VERSION_ONE_RECORDS_FOLDER],
   },
   records: [DEBT_LINE],
-  commandsDone: { removedCarried: [], recordedDebt: [], prunedDebt: [], projected: [] },
+  commandsDone: {
+    removedCarried: [],
+    recordedDebt: [],
+    prunedDebt: [],
+    prunedRecords: [],
+    projected: [],
+  },
 };
 
 describe("upgradeProof", () => {
@@ -1162,7 +1168,7 @@ describe("upgradeProof", () => {
       outcome: "ok",
       value: {
         changes: { write: [], remove: [] },
-        done: { debts: { removed: [PRUNED_DEBT], recounted: [] }, excludes: [] },
+        done: { debts: { removed: [PRUNED_DEBT], recounted: [] }, records: [], excludes: [] },
       },
     });
 
@@ -1205,6 +1211,7 @@ describe("upgradeProof", () => {
             removedCarried: [],
             recordedDebt: [],
             prunedDebt: [PRUNED_DEBT],
+            prunedRecords: [],
             projected: [],
           },
         },

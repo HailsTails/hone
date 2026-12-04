@@ -1,4 +1,4 @@
-import { checkAddressOf } from "../../../domain/language-layer/check-address.ts";
+import { qualifiedCheckAddressOf } from "../../../domain/language-layer/check-address.ts";
 import type { SymptomAddress } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type {
   AuthorisedBinding,
@@ -17,6 +17,7 @@ import type {
 } from "../../../domain/records/hone-records/hone-record.ts";
 import { catalogueNotesOf } from "../../../domain/records/hone-records/record-listings.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
+import { ownedNameText } from "../../../domain/rule-set/rule-set-identity.ts";
 import { onOneLine, quoted } from "../printed-text.ts";
 
 const WHOLE_RECORD = "record";
@@ -85,11 +86,11 @@ const reachedText = (request: {
   const { symptom, reach } = request;
   switch (reach.reaches) {
     case "whole-symptom":
-      return symptom.name;
+      return ownedNameText(symptom);
     case "one-check":
-      return checkAddressOf({ check: reach.check });
+      return qualifiedCheckAddressOf({ check: reach.check });
     case "unknown-check":
-      return `${symptom.name}#${reach.check}`;
+      return `${ownedNameText(symptom)}#${reach.check}`;
   }
 };
 
@@ -100,7 +101,7 @@ export const mapRecordToAddressText = (request: { readonly record: HoneRecord })
     case "authorised-location":
       return reachedText(record);
     case "deviation":
-      return record.recipe.name;
+      return ownedNameText(record.recipe);
     case "dependency-record":
       return record.dependency;
   }

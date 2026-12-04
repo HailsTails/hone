@@ -1,3 +1,4 @@
+import type { StaleRecord } from "../../../domain/records/answering/answering.ts";
 import type { DebtOutcome } from "../../../domain/records/debt/debt-effects.ts";
 import type { PrunableDebt } from "../../../domain/records/debt/prunable-debt.ts";
 import type { PlacedRecord } from "../../../domain/records/hone-records/hone-record.ts";
@@ -69,6 +70,7 @@ export type RecordCommandsDone = {
   readonly removedCarried: readonly PlacedRecord[];
   readonly recordedDebt: readonly DebtOutcome[];
   readonly prunedDebt: readonly PrunableDebt[];
+  readonly prunedRecords: readonly StaleRecord[];
   readonly projected: readonly RepoPath[];
 };
 

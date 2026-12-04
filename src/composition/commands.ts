@@ -41,6 +41,7 @@ import {
   movedRecordLine,
   projectNextLine,
   prunedDebtLine,
+  prunedRecordLine,
   recountedDebtLine,
 } from "../infrastructure/printed-report/records/record-command-lines.ts";
 import { mapRemovedExcludeToLine } from "../infrastructure/printed-report/settings/exclude-lines.ts";
@@ -333,6 +334,7 @@ export const VERSION_TWO_PRUNE_DEBT: ToolCommand<
     linesOutcome({
       lines: [
         ...produced.debts.removed.map((debt) => prunedDebtLine({ pruned: debt })),
+        ...produced.records.map((stale) => prunedRecordLine({ stale })),
         ...produced.debts.recounted.map((debt) => recountedDebtLine({ recounted: debt })),
         ...produced.excludes.map((exclude) => mapRemovedExcludeToLine({ exclude })),
       ],

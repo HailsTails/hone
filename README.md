@@ -59,7 +59,7 @@ The command does not refuse to run again later, and has no flag for it. Forfeitu
 
 Debt is a record that a finding is owed, and once the debt is paid the record should go. `hone prune-debt` removes the debt a run lists under `paid`, `stale` or `forfeited`: debt that another record answers in place of, debt on a file that is gone, a file the settings exclude, or a file whose check its engine measured there with nothing found, and debt on a file this change touched, whether or not that file still breaks its check. The `stale` line and the `prune-debt` line say which of the three it was. Only the engine knows what it measured. A file it was handed and skipped, a file outside the checked set and an engine that did not run are not measured, so their debt is unjudged: it is not listed as stale and the command leaves it.
 
-Every other record stays for a person, such as a `stale` authorised location whose finding is gone: it carries a person's judgement, so delete it by hand.
+A record of any other kind that a run lists as `stale`, such as an authorised location whose code is gone, is removed the same way, and its `stale` line names the same command.
 
 The command runs the check with the `--base-revision` and `--forfeiture` it is given, so give it what the check was given; a check that finds paid debt names the exact command. Like `hone record-debt`, it writes `hone-records`, keeps every other record's text as written, stages and commits nothing, and does not write the projection: run `hone project` after it when any check runs on `eslint`. It has no dry run: the diff of `hone-records` is the review.
 

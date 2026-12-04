@@ -1101,6 +1101,23 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
   });
 });
 
+const STALE_LOCATION: PlacedRecord = {
+  place: { file: repoPathOf("hone-records/authorised-locations/claimed-type.json"), index: 0 },
+  record: {
+    kind: "authorised-location",
+    symptom: CLAIMED_TYPE,
+    reach: { reaches: "one-check", check: CAST_CHECK },
+    file: FILE_A,
+    holding: {
+      held: "carried",
+      entry: {},
+      lacks: [],
+      standing: { judgement: "established" },
+      binding: { binds: "check-and-file" },
+    },
+  },
+};
+
 describe("versionTwoPruneDebtCommandOf", () => {
   const HELD_DEBT_STAGES = stagesGiving({
     records: vi
@@ -1277,6 +1294,57 @@ describe("versionTwoPruneDebtCommandOf", () => {
       ],
       exits: [[{ code: 0 }]],
       removed: [[{ path: "/repo/hone-records/debt/claimed-type.json" }]],
+    });
+  });
+
+  it("removes an authorised location on a file no longer in the tree, printing it as an authorised location", async () => {
+    const ran = await ranWith({
+      handler: versionTwoPruneDebtCommandOf,
+      arguments: ["--repo", "/repo"],
+      stages: stagesGiving({
+        settings: vi
+          .fn<VersionTwoStages["settings"]>()
+          .mockReturnValue({ outcome: "ok", value: settingsWith({ forfeiture: "this-run" }) }),
+        records: vi
+          .fn<VersionTwoStages["records"]>()
+          .mockReturnValue({ outcome: "ok", value: { ...NO_RECORDS, records: [STALE_LOCATION] } }),
+        tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
+          outcome: "ok",
+          value: { tree: { tracked: [], declaredConfigRoots: [] }, unmatchedExcludes: [] },
+        }),
+        engines: vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({
+          outcome: "ok",
+          value: [
+            {
+              ...runOf({ hits: [] }),
+              projection: "not-included",
+              recovery: { kind: "include-projection" },
+              projectionFile: repoPathOf("hone.eslint.mjs"),
+            },
+          ],
+        }),
+        renamed: vi
+          .fn<VersionTwoStages["renamed"]>()
+          .mockReturnValue({ measured: "yes", renamed: new Map() }),
+        touched: vi
+          .fn<VersionTwoStages["touched"]>()
+          .mockReturnValue({ measured: "no", base: { state: "not-given" } }),
+      }),
+      held: authorisedLocationHeld({
+        text: '{\n  "version": 2,\n  "records": [\n    {\n      "answers": "claimed-type#cast-expressions",\n      "file": "src/a.ts"\n    }\n  ]\n}\n',
+      }),
+    });
+
+    expect({ writes: ran.writes, exits: ran.exits, removed: ran.removed }).toEqual({
+      writes: [
+        [
+          {
+            text: "claimed-type#cast-expressions authorised-location src/a.ts carried removed: stale, its file is no longer in the repository\n",
+          },
+        ],
+      ],
+      exits: [[{ code: 0 }]],
+      removed: [[{ path: "/repo/hone-records/authorised-locations/claimed-type.json" }]],
     });
   });
 

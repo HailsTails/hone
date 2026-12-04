@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Authorising } from "../../../application/ports/authorising.ts";
 import type { Symptom } from "../../../domain/language-layer/symptom-catalogue.ts";
+import type { StaleRecord } from "../../../domain/records/answering/answering.ts";
 import type { DebtOutcome } from "../../../domain/records/debt/debt-effects.ts";
 import type { StatedDebt } from "../../../domain/records/debt/recounted-debt.ts";
 import type { Debt, SymptomReach } from "../../../domain/records/hone-records/hone-record.ts";
@@ -13,6 +14,7 @@ import {
   movedRecordLine,
   projectNextLine,
   prunedDebtLine,
+  prunedRecordLine,
   recountedDebtLine,
 } from "./record-command-lines.ts";
 
@@ -311,6 +313,40 @@ describe("the lines hone prune-debt prints", () => {
     };
     expect(prunedDebtLine({ pruned: { place: PLACE, debt: teamDebt, reason: "paid" } })).toBe(
       "acme/date-used-directly removed src/orders/charge-order.ts: paid",
+    );
+  });
+
+  it("prints a stale authorised location it removed as an authorised location, with the reason", () => {
+    const stale: StaleRecord = {
+      placed: {
+        place: {
+          file: repoPathOf("hone-records/authorised-locations/date-used-directly.json"),
+          index: 0,
+        },
+        record: {
+          kind: "authorised-location",
+          symptom: DATE_USED_DIRECTLY,
+          reach: {
+            reaches: "one-check",
+            check: { name: "clock-sources", symptom: DATE_USED_DIRECTLY },
+          },
+          file: FILE,
+          holding: {
+            held: "carried",
+            entry: {},
+            lacks: [],
+            standing: { judgement: "established" },
+            binding: { binds: "check-and-file" },
+          },
+        },
+      },
+      reason: "file-gone",
+    };
+
+    const line = prunedRecordLine({ stale });
+
+    expect(line).toBe(
+      "date-used-directly#clock-sources authorised-location src/orders/charge-order.ts carried removed: stale, its file is no longer in the repository",
     );
   });
 });

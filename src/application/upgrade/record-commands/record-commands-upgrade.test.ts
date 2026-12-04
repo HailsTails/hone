@@ -1,5 +1,6 @@
 import { describe, expect, it, type Mock, vi } from "vitest";
 
+import type { StaleRecord } from "../../../domain/records/answering/answering.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
@@ -30,7 +31,7 @@ const commandsWith = (overrides: Partial<RecordCommands>): RecordCommands => ({
     outcome: "ok",
     value: {
       changes: EMPTY_CHANGES,
-      done: { debts: { removed: [], recounted: [] }, excludes: [] },
+      done: { debts: { removed: [], recounted: [] }, records: [], excludes: [] },
     },
   }),
   ...overrides,
@@ -185,11 +186,76 @@ describe("runRecordCommands", () => {
             removedCarried: [],
             recordedDebt: [recorded],
             prunedDebt: [],
+            prunedRecords: [],
             projected: [],
           },
         },
       },
       prunedOver: [[{ written: [settings, debtFile] }]],
+    });
+  });
+
+  it("keeps each stale record prune-debt removed that is not debt", async () => {
+    const symptom = { ruleSet: TOOL_RULE_SET, name: "loop-keyword" };
+    const staleLocation: StaleRecord = {
+      placed: {
+        place: {
+          file: repoPathOf("hone-records/authorised-locations/loop-keyword.json"),
+          index: 0,
+        },
+        record: {
+          kind: "authorised-location",
+          symptom,
+          reach: { reaches: "one-check", check: { name: "loops", symptom } },
+          file: repoPathOf("src/gone.ts"),
+          holding: {
+            held: "carried",
+            entry: {},
+            lacks: [],
+            standing: { judgement: "established" },
+            binding: { binds: "check-and-file" },
+          },
+        },
+      },
+      reason: "file-gone",
+    };
+    const commands = commandsWith({
+      pruneDebt: vi.fn<RecordCommands["pruneDebt"]>().mockResolvedValue({
+        outcome: "ok",
+        value: {
+          changes: EMPTY_CHANGES,
+          done: {
+            debts: { removed: [], recounted: [] },
+            records: [staleLocation],
+            excludes: [],
+          },
+        },
+      }),
+    });
+    const settings = repoPathOf("hone.config.json");
+
+    const commandsDone = await runRecordCommands({
+      queries: queryWith({}),
+      effects: { apply: vi.fn<ProofEffects["apply"]>(), undo: vi.fn<ProofEffects["undo"]>() },
+      commands,
+      repoRoot: absoluteRootOf("/repo"),
+      writes: [],
+      written: [settings],
+    });
+
+    expect(commandsDone).toEqual({
+      outcome: "ok",
+      value: {
+        writes: [],
+        written: [settings],
+        commandsDone: {
+          removedCarried: [],
+          recordedDebt: [],
+          prunedDebt: [],
+          prunedRecords: [staleLocation],
+          projected: [],
+        },
+      },
     });
   });
 

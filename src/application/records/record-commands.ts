@@ -5,11 +5,13 @@ import type {
 } from "../../domain/finding/governance.ts";
 import type { CheckEngines } from "../../domain/language-layer/rule-content.ts";
 import type { SymptomCatalogue } from "../../domain/language-layer/symptom-catalogue.ts";
+import type { StaleRecord } from "../../domain/records/answering/answering.ts";
 import { type DebtOutcome, debtOutcomesOf } from "../../domain/records/debt/debt-effects.ts";
 import { debtSitesOf, inSiteOrder } from "../../domain/records/debt/debt-sites.ts";
 import { nativeDebtSitesOf } from "../../domain/records/debt/native-debt-sites.ts";
 import { type PrunableDebt, prunableDebtOf } from "../../domain/records/debt/prunable-debt.ts";
-import type { PrunedDebt } from "../../domain/records/debt/pruned-debt.ts";
+import { mapReportToPrunableRecords } from "../../domain/records/debt/prunable-records.ts";
+import type { PruneOutcome } from "../../domain/records/debt/prune-outcome.ts";
 import {
   createRecountedDebt,
   type RecountedDebt,
@@ -260,6 +262,7 @@ const createRecountedEdit = (request: {
   readonly ports: Pick<PruneDebtPorts, "recordsEditor">;
   readonly documents: readonly RecordsDocument[];
   readonly removed: readonly PrunableDebt[];
+  readonly records: readonly StaleRecord[];
   readonly recounted: readonly RecountedDebt[];
 }): Commanded<RecordsEdit> => {
   const recountedDocuments = request.ports.recordsEditor.documentsWithRecounted({
@@ -274,7 +277,10 @@ const createRecountedEdit = (request: {
   );
   const removal = request.ports.recordsEditor.documentsWithRemoved({
     documents: current,
-    places: request.removed.map((pruned) => pruned.place),
+    places: [
+      ...request.removed.map((pruned) => pruned.place),
+      ...request.records.map((stale) => stale.placed.place),
+    ],
   });
   if (removal.outcome === "failed") {
     return removal;
@@ -299,27 +305,35 @@ export const pruneDebtOf = (request: {
   readonly ports: PruneDebtPorts;
   readonly report: Pick<RunReport, "paid" | "stale" | "forfeited" | "answered" | "held">;
   readonly touched: TouchedSet;
-}): Commanded<PrunedDebt> => {
+}): Commanded<Pick<PruneOutcome, "debts" | "records">> => {
   const { ports } = request;
   const removed = prunableDebtOf(request);
+  const records = mapReportToPrunableRecords(request);
   const recounted = createRecountedDebt({
     answered: request.report.answered,
     held: request.report.held,
     touched: request.touched,
   });
-  if (removed.length === 0 && recounted.length === 0) {
-    return { outcome: "ok", value: { removed, recounted } };
+  const pruned = { debts: { removed, recounted }, records };
+  if (removed.length === 0 && recounted.length === 0 && records.length === 0) {
+    return { outcome: "ok", value: pruned };
   }
   const documents = documentsOf(ports);
   if (documents.outcome === "failed") {
     return documents;
   }
-  const edit = createRecountedEdit({ ports, documents: documents.value, removed, recounted });
+  const edit = createRecountedEdit({
+    ports,
+    documents: documents.value,
+    removed,
+    records,
+    recounted,
+  });
   if (edit.outcome === "failed") {
     return edit;
   }
   const stored = ports.store.apply({ edit: edit.value });
-  return stored.outcome === "failed" ? stored : { outcome: "ok", value: { removed, recounted } };
+  return stored.outcome === "failed" ? stored : { outcome: "ok", value: pruned };
 };
 
 export const authoriseOf = (command: {

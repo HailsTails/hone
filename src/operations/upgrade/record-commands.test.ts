@@ -337,6 +337,7 @@ describe("createRecordCommands", () => {
             removed: [{ place: debt.place, debt: debt.record, reason: "credited-nothing" }],
             recounted: [],
           },
+          records: [],
           excludes: [],
         },
       },
@@ -391,7 +392,11 @@ describe("createRecordCommands", () => {
           write: [{ file: repoPathOf("hone.config.json"), text: '{ "exclude": [] }' }],
           remove: [],
         },
-        done: { debts: { removed: [], recounted: [] }, excludes: [repoPathOf("dist")] },
+        done: {
+          debts: { removed: [], recounted: [] },
+          records: [],
+          excludes: [repoPathOf("dist")],
+        },
       },
     });
     expect(settingsText.write).not.toHaveBeenCalled();

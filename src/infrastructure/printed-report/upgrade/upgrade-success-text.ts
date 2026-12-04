@@ -7,7 +7,11 @@ import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { clauseAddressText } from "../../../domain/rule-set/clause-address.ts";
 import { RULE_SET_NAMES_SEGMENTS } from "../../../domain/rule-set/version-one-names-location.ts";
 import type { CommandOutcome } from "../../command-line/outcomes/command-outcome.ts";
-import { debtOutcomeLine, prunedDebtLine } from "../records/record-command-lines.ts";
+import {
+  debtOutcomeLine,
+  prunedDebtLine,
+  prunedRecordLine,
+} from "../records/record-command-lines.ts";
 import { recordSubjectText } from "../records/record-lines.ts";
 
 export const ALREADY_ON_VERSION_TWO: CommandOutcome = {
@@ -66,6 +70,7 @@ const mapCommandsDoneToLines = (request: {
     ),
     ...recordedDebt.map((outcome) => debtOutcomeLine({ outcome })),
     ...commandsDone.prunedDebt.map((pruned) => prunedDebtLine({ pruned })),
+    ...commandsDone.prunedRecords.map((stale) => prunedRecordLine({ stale })),
     ...commandsDone.projected.map((file) => `projected ${file}`),
     `upgrade: records written ${countWrittenRecords({ records })}, carried records removed ${commandsDone.removedCarried.length}, debt recorded ${recordedDebt.length}, debt pruned ${commandsDone.prunedDebt.length}; version 2's check passes`,
   ];

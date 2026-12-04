@@ -27,7 +27,13 @@ const CARRIED: ProofCarriedOver = {
   replaced: [],
   removed: { files: [], folders: [] },
   records: [],
-  commandsDone: { removedCarried: [], recordedDebt: [], prunedDebt: [], projected: [] },
+  commandsDone: {
+    removedCarried: [],
+    recordedDebt: [],
+    prunedDebt: [],
+    prunedRecords: [],
+    projected: [],
+  },
 };
 
 const CATALOGUES: readonly RuleSetCatalogue[] = [];

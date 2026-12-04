@@ -231,7 +231,13 @@ const EMPTY_PROOF: ProofCarriedOver = {
   replaced: [],
   removed: { files: [], folders: [] },
   records: [],
-  commandsDone: { removedCarried: [], recordedDebt: [], prunedDebt: [], projected: [] },
+  commandsDone: {
+    removedCarried: [],
+    recordedDebt: [],
+    prunedDebt: [],
+    prunedRecords: [],
+    projected: [],
+  },
 };
 
 describe("upgradeOf", () => {

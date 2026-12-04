@@ -58,7 +58,7 @@ describe("mapUnjudgedToLines", () => {
     expect(lines).toEqual([
       "claimed-type#cast-expressions base-not-measured: 2 carried records",
       "claimed-type#cast-expressions file-not-measured: hone-records/authorised-locations/claimed-type.json records[1]",
-      "inline-script base-entry-unmapped: hone-records/ui/debt/inline-script.json records[3]",
+      "ui/inline-script base-entry-unmapped: hone-records/ui/debt/inline-script.json records[3]",
     ]);
   });
 
