@@ -708,11 +708,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/runner/runner-failure.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/settings/assessment.test.ts",
       "findings": 1
     },
@@ -1238,11 +1233,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/projection/projection-pair.integration.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/eslint/runner/projection/projection-states.test.ts",
       "findings": 2
     },
@@ -1733,11 +1723,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/node/file-system/directory-tree-port.test.ts",
-      "findings": 9
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/node/file-system/file-creation-port.test.ts",
       "findings": 3
     },
@@ -1755,11 +1740,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/node/file-system/file-text-port.test.ts",
       "findings": 3
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/node/file-system/temporary-directory-port.test.ts",
-      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",
