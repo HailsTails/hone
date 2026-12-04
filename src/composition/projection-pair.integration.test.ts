@@ -10,7 +10,6 @@ import { clauseIdOf } from "../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../domain/rule-set/discipline-id-of.ts";
 import type { AnsweredFile } from "../domain/runner/checks-run-report.ts";
 import { absolutePathSchema } from "../infrastructure/content-files/absolute-path.ts";
-import { createSelectionRepository } from "../infrastructure/disciplines-file/consumer-selection.ts";
 import { versionOneProjectionOver } from "../infrastructure/engines/eslint/runner/embedded-runner/create-eslint-runner.ts";
 import { checksProjectionText } from "../infrastructure/engines/eslint/runner/projection/checks-projection.ts";
 import { projectedNamedChecksOf } from "../infrastructure/engines/eslint/runner/projection/projected-checks.ts";
@@ -25,6 +24,7 @@ import { createDefaultDirectoryPort } from "../infrastructure/node/file-system/f
 import { createDefaultFileTextPort } from "../infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultPathPort } from "../infrastructure/node/path-port.ts";
 import { runnerEnginesOver } from "./runner-engines.ts";
+import { createDiskSelectionRepository } from "./selection-repository.ts";
 import { type VersionTwoLocations, versionTwoStagesOver } from "./version-two-stages.ts";
 
 const path = createDefaultPathPort({});
@@ -516,13 +516,13 @@ describe.each(ESLINT_LINES)(
           directoryTree.remove({ path: scratch }),
           directory.create({ path: scratch }),
         ]).toEqual([DONE, DONE]);
-        const selection = createSelectionRepository({
+        const selection = createDiskSelectionRepository({
           repoRoot: BEFORE_ROOT,
           installRoot: INSTALL_ROOT,
           moduleExtension: ".ts",
           fileText,
           path,
-        }).read({});
+        }).read();
         assert(selection.outcome === "ok", "the pair's version 1 selection file loads");
         const projection = await VERSION_ONE_PROJECTION.prepare({
           repoRoot: scratch,

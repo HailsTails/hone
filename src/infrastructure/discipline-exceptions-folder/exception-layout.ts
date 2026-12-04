@@ -30,6 +30,7 @@ import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
+import { createRuleSetFacts } from "../../domain/rule-set/rule-set-facts.ts";
 import { absolutePathSchema } from "../content-files/absolute-path.ts";
 import { readVersionOneJson } from "../content-files/rule-sets/rule-set-reader.ts";
 import { createDefaultGitPort, createDefaultGitTreePort } from "../git/git-port.ts";
@@ -112,8 +113,10 @@ export const placementOf = (request: { readonly entry: WritableEntry }): Placeme
     return { placed: "no", detail: z.prettifyError(clause.error) };
   }
   const ruleFile = `${clause.data.discipline.toLowerCase()}${RECORDS_FILE_EXTENSION}`;
-  const withinKind =
-    clause.data.ruleSet === TOOL_RULE_SET ? ruleFile : `${clause.data.ruleSet.name}/${ruleFile}`;
+  const withinKind = [
+    ...createRuleSetFacts({ ruleSet: clause.data.ruleSet }).recordsSegments,
+    ruleFile,
+  ].join("/");
   return {
     placed: "yes",
     file: repoPathSchema.parse(

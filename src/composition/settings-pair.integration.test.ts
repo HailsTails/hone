@@ -7,10 +7,7 @@ import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../domain/rule-set/discipline-id-of.ts";
 import { readBoundCatalogue } from "../infrastructure/content-files/symptom-catalogues/bound-catalogue.ts";
-import {
-  createSelectionRepository,
-  readRunSettings,
-} from "../infrastructure/disciplines-file/consumer-selection.ts";
+import { readRunSettings } from "../infrastructure/disciplines-file/run-settings-reader.ts";
 import { runnerModuleAt } from "../infrastructure/engines/protocol/runner-module/runner-module-at.ts";
 import { createSettingsSources } from "../infrastructure/hone-config-file/settings-sources.ts";
 import { statedAuthorisedLocationWireSchema } from "../infrastructure/hone-records-folder/records-wire.ts";
@@ -18,6 +15,7 @@ import { createDefaultDirectoryPort } from "../infrastructure/node/file-system/f
 import { createDefaultFileTextPort } from "../infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultPathPort } from "../infrastructure/node/path-port.ts";
 import { runnerEnginesOver } from "./runner-engines.ts";
+import { createDiskSelectionRepository } from "./selection-repository.ts";
 import { versionTwoStagesOver } from "./version-two-stages.ts";
 
 const RUNNER_ENGINES = runnerEnginesOver({ runnerModuleOf: runnerModuleAt });
@@ -479,13 +477,13 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
     assert(installRoot.outcome === "ok", "the install root resolves");
     const beforeRoot = path.resolve({ path: BEFORE_ROOT });
     assert(beforeRoot.outcome === "ok", "the version 1 root resolves");
-    const reading = createSelectionRepository({
+    const reading = createDiskSelectionRepository({
       repoRoot: beforeRoot.value,
       installRoot: installRoot.value,
       moduleExtension: ".ts",
       fileText,
       path,
-    }).read({});
+    }).read();
     assert(reading.outcome === "ok", "the plan's version 1 file loads");
     expect(reading.value.bindings).toEqual(VERSION_ONE_BINDINGS);
   });
@@ -495,13 +493,13 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
     assert(installRoot.outcome === "ok", "the install root resolves");
     const beforeRoot = path.resolve({ path: BEFORE_ROOT });
     assert(beforeRoot.outcome === "ok", "the version 1 root resolves");
-    const reading = createSelectionRepository({
+    const reading = createDiskSelectionRepository({
       repoRoot: beforeRoot.value,
       installRoot: installRoot.value,
       moduleExtension: ".ts",
       fileText,
       path,
-    }).read({});
+    }).read();
     assert(reading.outcome === "ok", "the plan's version 1 file loads");
     expect(reading.value.selection).toEqual(VERSION_ONE_SELECTION);
     expect(reading.value.clauseRoots).toEqual(VERSION_ONE_CLAUSE_ROOTS);
@@ -777,13 +775,13 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
     assert(installRoot.outcome === "ok", "the install root resolves");
     const beforeRoot = path.resolve({ path: BEFORE_ROOT });
     assert(beforeRoot.outcome === "ok", "the version 1 root resolves");
-    const reading = createSelectionRepository({
+    const reading = createDiskSelectionRepository({
       repoRoot: beforeRoot.value,
       installRoot: installRoot.value,
       moduleExtension: ".ts",
       fileText,
       path,
-    }).read({});
+    }).read();
     assert(reading.outcome === "ok", "the plan's version 1 file loads");
     expect(reading.value.fileExceptionWhyChains).toBe("optional");
     const whyChainless = statedAuthorisedLocationWireSchema.safeParse({

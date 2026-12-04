@@ -47,7 +47,7 @@ const ESLINT = "eslint";
 const PROJECTION = repoPathOf("disciplines.eslint.mjs");
 
 const readyOf = (check: VersionOneCheckInput): Result<Ready, LoadFailure> => {
-  const read = check.selectionRepository.read({});
+  const read = check.selectionRepository.read();
   if (read.outcome === "failed") return read;
   const tree = checkedTreeOf({
     ...check,

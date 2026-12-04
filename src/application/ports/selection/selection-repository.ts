@@ -10,7 +10,7 @@ import type { ModuleExtension } from "../host/module-extension.ts";
 import type { PathPort } from "../host/path-port.ts";
 
 export type SelectionRepository = {
-  readonly read: (request: Record<string, never>) => Result<SelectionReading, LoadFailure>;
+  readonly read: () => Result<SelectionReading, LoadFailure>;
 };
 
 export type SelectionRepositoryOf = (request: {

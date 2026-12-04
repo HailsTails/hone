@@ -9,12 +9,12 @@ import {
   toolSubcommandsOf,
 } from "../../src/composition/run-tool-command.ts";
 import { type RunnerEngines, runnerEnginesOver } from "../../src/composition/runner-engines.ts";
+import { createDiskSelectionRepository } from "../../src/composition/selection-repository.ts";
 import type { Subcommand } from "../../src/infrastructure/command-line/arguments/command-line.ts";
 import { shownPathOfRepository } from "../../src/infrastructure/command-line/installation/shown-path.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
 import { createDefaultExceptionRepositoryOf } from "../../src/infrastructure/discipline-exceptions-folder/exception-layout.ts";
 import { exceptionEntryParser } from "../../src/infrastructure/discipline-exceptions-folder/exception-records.ts";
-import { createSelectionRepository } from "../../src/infrastructure/disciplines-file/consumer-selection.ts";
 import { eslintRunnerModuleOver } from "../../src/infrastructure/engines/eslint/runner/eslint-runner-module.ts";
 import {
   eslint9PieceModules,
@@ -206,7 +206,7 @@ const runCommandIn = async (request: {
     git: createDefaultGitPort(),
     exceptionRepositoryOf: createDefaultExceptionRepositoryOf(),
     exceptionEntryParser,
-    selectionRepositoryOf: createSelectionRepository,
+    selectionRepositoryOf: createDiskSelectionRepository,
     shownPathOfRepository,
     moduleUrl: ENTRY_URL,
   };

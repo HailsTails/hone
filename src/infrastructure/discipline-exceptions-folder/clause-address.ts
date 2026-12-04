@@ -6,18 +6,13 @@ import type { DeepReadonly, Equal } from "../engines/protocol/runner-module/type
 import {
   clauseIdSchema,
   disciplineIdSchema,
-  ruleSetNameSchema,
+  teamRuleSetSchema,
 } from "../hone-config-file/identifiers.ts";
 
 export const isToolRuleSetEqual: Equal<typeof TOOL_RULE_SET, ToolRuleSet> = true;
 
 export const clauseAddressObjectSchema = z.object({
-  ruleSet: z.union([
-    z.literal(TOOL_RULE_SET),
-    z.object({
-      name: ruleSetNameSchema.refine((name) => name !== TOOL_RULE_SET),
-    }),
-  ]),
+  ruleSet: z.union([z.literal(TOOL_RULE_SET), teamRuleSetSchema]),
   discipline: disciplineIdSchema,
   clause: clauseIdSchema,
 });

@@ -7,6 +7,7 @@ import { createAnsweringOracle } from "../../src/application/upgrade/record-answ
 import { createUpgradeBefore } from "../../src/application/upgrade/record-answers/upgrade-before.ts";
 import type { VersionOneCheckInput } from "../../src/application/upgrade/record-answers/version-one-check-input.ts";
 import { runnerEnginesOver } from "../../src/composition/runner-engines.ts";
+import { createDiskSelectionRepository } from "../../src/composition/selection-repository.ts";
 import type { Finding } from "../../src/domain/finding/governance.ts";
 import type { Check, Symptom } from "../../src/domain/language-layer/symptom-catalogue.ts";
 import { repoPathOf } from "../../src/domain/repository/repo-path-of.ts";
@@ -18,7 +19,6 @@ import type { RuleSetCatalogue } from "../../src/domain/settings/check-choices.t
 import type { ConsumerSelectionFile } from "../../src/domain/settings/selection/selection-file.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
 import { exceptionEntryParser } from "../../src/infrastructure/discipline-exceptions-folder/exception-records.ts";
-import { createSelectionRepository } from "../../src/infrastructure/disciplines-file/consumer-selection.ts";
 import {
   defaultEslintToolchainPeers,
   loadEslintToolchain,
@@ -259,7 +259,7 @@ describe("the version 1 engine pass over a real ESLint run of a repository that 
       check: {
         ...CHECK_PLATFORM,
         repoRoot,
-        selectionRepository: createSelectionRepository({ ...REPO_PLATFORM, repoRoot }),
+        selectionRepository: createDiskSelectionRepository({ ...REPO_PLATFORM, repoRoot }),
         exceptionRepository: {
           read: vi.fn<ExceptionRepository["read"]>(),
           readAt: vi.fn<ExceptionRepository["readAt"]>(),
@@ -307,7 +307,7 @@ describe("the version 1 engine pass over a real ESLint run of a repository that 
       check: {
         ...CHECK_PLATFORM,
         repoRoot,
-        selectionRepository: createSelectionRepository({ ...REPO_PLATFORM, repoRoot }),
+        selectionRepository: createDiskSelectionRepository({ ...REPO_PLATFORM, repoRoot }),
         exceptionRepository: {
           read: vi.fn<ExceptionRepository["read"]>(),
           readAt: vi.fn<ExceptionRepository["readAt"]>(),
@@ -355,7 +355,7 @@ describe("the version 1 engine pass over a real ESLint run of a repository whose
       check: {
         ...CHECK_PLATFORM,
         repoRoot,
-        selectionRepository: createSelectionRepository({ ...REPO_PLATFORM, repoRoot }),
+        selectionRepository: createDiskSelectionRepository({ ...REPO_PLATFORM, repoRoot }),
         exceptionRepository: {
           read: vi.fn<ExceptionRepository["read"]>(),
           readAt: vi.fn<ExceptionRepository["readAt"]>(),

@@ -9,6 +9,7 @@ import {
   TOOL_RULE_SET,
 } from "../../domain/rule-set/clause-address.ts";
 import { NOT_ADOPTED, NOT_RUN } from "../../domain/rule-set/identifiers.ts";
+import { RESERVED_RULE_SET_NAME } from "../../domain/rule-set/rule-set-facts.ts";
 import type { UnpinnedForfeitureAssessment } from "../../domain/settings/assessment.ts";
 import type { ReportOutput } from "../../domain/settings/report-output.ts";
 import type { RunSettings } from "../../domain/settings/run-settings.ts";
@@ -158,7 +159,8 @@ const reservedRuleSetNameRefusalOf = (request: {
 }): LoadFailure | undefined => {
   const reserved = request.file.ruleSets.find(
     ([name]) =>
-      name === TOOL_RULE_SET || name.startsWith(`${TOOL_RULE_SET}${RULE_SET_SUFFIX_SEPARATOR}`),
+      name === RESERVED_RULE_SET_NAME ||
+      name.startsWith(`${RESERVED_RULE_SET_NAME}${RULE_SET_SUFFIX_SEPARATOR}`),
   );
   return reserved === undefined ? undefined : { kind: "reserved-rule-set-name", name: reserved[0] };
 };

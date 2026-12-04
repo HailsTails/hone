@@ -40,7 +40,7 @@ export const versionOneReadOf = (
   if (file.outcome === "failed") {
     return unreadable(file.error);
   }
-  const selected = request.selectionRepository.read({});
+  const selected = request.selectionRepository.read();
   if (selected.outcome === "failed") {
     return unreadable(selected.error);
   }

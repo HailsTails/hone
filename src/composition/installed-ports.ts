@@ -4,7 +4,6 @@ import { versionOneAwareRecordsSourceOf } from "../infrastructure/discipline-exc
 import { exceptionRepositoryOf } from "../infrastructure/discipline-exceptions-folder/exception-layout.ts";
 import { exceptionEntryParser } from "../infrastructure/discipline-exceptions-folder/exception-records.ts";
 import { foundTreeRecordsSourceOf } from "../infrastructure/discipline-exceptions-folder/found-tree-records-source.ts";
-import { createSelectionRepository } from "../infrastructure/disciplines-file/consumer-selection.ts";
 import { createChildEnginesStage } from "../infrastructure/engines/protocol/child-measurement/child-measurement.ts";
 import { runnerModuleAt } from "../infrastructure/engines/protocol/runner-module/runner-module-at.ts";
 import { SETTINGS_FILE_FORMAT } from "../infrastructure/hone-config-file/settings-file.ts";
@@ -18,6 +17,7 @@ import { recordsEditor } from "../infrastructure/hone-records-folder/writing/rec
 import type { ExecutionPort } from "../infrastructure/node/process/execution-port.ts";
 import { loadFailureDetail } from "../infrastructure/printed-report/load-failures/load-failure-text.ts";
 import { runnerEnginesOver } from "./runner-engines.ts";
+import { createDiskSelectionRepository } from "./selection-repository.ts";
 import type { ToolPorts } from "./tool-ports.ts";
 import { createChildMeasuredStagesOver, versionTwoStagesOver } from "./version-two-stages.ts";
 
@@ -50,7 +50,7 @@ export const installedPortsOver = (node: NodePorts): ToolPorts => {
     ...runnerEnginesOver({ runnerModuleOf: runnerModuleAt }),
     exceptionRepositoryOf: exceptionRepositories,
     exceptionEntryParser,
-    selectionRepositoryOf: createSelectionRepository,
+    selectionRepositoryOf: createDiskSelectionRepository,
     shownPathOfRepository,
     stagesOver: versionTwoStagesOver,
     childMeasuredStagesOver: createChildMeasuredStagesOver({

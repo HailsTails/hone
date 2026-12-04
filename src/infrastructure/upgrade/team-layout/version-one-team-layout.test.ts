@@ -18,7 +18,11 @@ import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
 import { ruleSetNameOf } from "../../../domain/rule-set/rule-set-name-of.ts";
 import type { ConsumerSelectionFile } from "../../../domain/settings/selection/selection-file.ts";
 import { createPathPort } from "../../node/path-port.ts";
-import { readVersionOneTeamLayout, versionOneTeamLayoutsOf } from "./version-one-team-layout.ts";
+import {
+  readVersionOneTeamLayout,
+  usedTeamRuleSetsOf,
+  versionOneTeamLayoutsOf,
+} from "./version-one-team-layout.ts";
 
 const PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/repo" });
 
@@ -418,5 +422,44 @@ describe("versionOneTeamLayoutsOf", () => {
       outcome: "ok",
       value: [],
     });
+  });
+});
+
+describe("usedTeamRuleSetsOf", () => {
+  it("takes the declared team rule sets a clause uses, and never Hone's own", () => {
+    const selection: ConsumerSelectionFile = {
+      version: 1,
+      ruleSets: [
+        [ruleSetNameOf("acme"), { location: "folder", path: repoPathOf("acme") }],
+        [ruleSetNameOf("unused"), { location: "folder", path: repoPathOf("unused") }],
+      ],
+      clauses: [
+        [
+          { ruleSet: "hone", discipline: disciplineIdOf("CD-1"), clause: clauseIdOf("casts") },
+          { state: "run", mechanism: "walker" },
+        ],
+        [
+          {
+            ruleSet: { name: ruleSetNameOf("acme") },
+            discipline: disciplineIdOf("ACME-1"),
+            clause: clauseIdOf("scratch-files"),
+          },
+          { state: "run", mechanism: "walker" },
+        ],
+      ],
+      exclude: [],
+      eslintConfigRoots: [],
+      fileExceptionWhyChains: "required",
+      reportOutput: "full",
+      assessment: { forfeiture: "this-run" },
+      clauseSettings: [],
+      checkEditions: "pinned",
+    };
+
+    const used = usedTeamRuleSetsOf(selection);
+
+    expect(used).toEqual([
+      { name: ruleSetNameOf("acme"), location: { location: "folder", path: repoPathOf("acme") } },
+    ]);
   });
 });
