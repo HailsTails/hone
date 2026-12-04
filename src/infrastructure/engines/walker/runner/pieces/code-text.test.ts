@@ -1,16 +1,9 @@
-import { assert, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { defaultTypeScriptPeers, loadParsePort } from "../toolchain/typescript-toolchain.ts";
+import { defaultTypeScriptModules } from "../toolchain/typescript-parse.ts";
 import { createCodeLines } from "./code-text.ts";
 
-const loadedParsePort = await loadParsePort({
-  peers: defaultTypeScriptPeers({
-    installRoot: `${import.meta.dirname}/../../../../../..`,
-    installForm: "source",
-  }),
-});
-assert(loadedParsePort.outcome === "ok", "the typescript line loads from the development install");
-const SYNTAX_API = loadedParsePort.value.syntaxApi;
+const { default: SYNTAX_API } = await defaultTypeScriptModules.typescript();
 
 describe("code lines", () => {
   it("blanks string literal contents and keeps the quotes", () => {

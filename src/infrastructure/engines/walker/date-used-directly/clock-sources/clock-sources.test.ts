@@ -2,12 +2,14 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
 import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
+import type { Result } from "../../../../../domain/result.ts";
 import { editionOf } from "../../../../../domain/rule-set/edition-of.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
+import type { PieceFailure } from "../../../../../domain/runner/piece-failure-types.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import type { CodeLine } from "../../runner/pieces/code-text.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
-import type { WalkerFile } from "../../runner/pieces/walker-piece.ts";
+import type { PreparedFileCheck, WalkerFile } from "../../runner/pieces/walker-piece.ts";
 import { defaultTypeScriptModules } from "../../runner/toolchain/typescript-parse.ts";
 import { check } from "./clock-sources.ts";
 
@@ -16,16 +18,6 @@ const EMPTY_DISK = textsDisk({ root: "/repo", texts: {} });
 const FILE = repoPathOf("src/clock-source.ts");
 const ADDRESS: CheckAddressText = "date-used-directly#clock-sources";
 const { default: SYNTAX_API } = await defaultTypeScriptModules.typescript();
-const DATE_NOW = "Date" + ".now()";
-const NEW_DATE = "new" + " Date";
-const LINE_COMMENT = "/" + "/";
-const BLOCK_OPEN = "/" + "*";
-const BLOCK_CLOSE = "*" + "/";
-const PERFORMANCE_NOW = "performance" + ".now()";
-const HRTIME = "process" + ".hrtime";
-const SET_TIMEOUT = "set" + "Timeout";
-const SET_INTERVAL = "set" + "Interval";
-const SET_IMMEDIATE = "set" + "Immediate";
 const CLAUSE: CheckBinding = {
   address: ADDRESS,
   ruleSet: "hone",
@@ -38,11 +30,11 @@ const CLAUSE: CheckBinding = {
 };
 const EDITION_TWO_CLAUSE: CheckBinding = { ...CLAUSE, edition: editionOf("2") };
 
-const createSelection = (request: {
+const prepareCheck = (request: {
   readonly file: WalkerFile["file"];
   readonly binding: CheckBinding;
-}) => {
-  const preparing = check.prepare({
+}) =>
+  check.prepare({
     bindings: [request.binding],
     repository: {
       files: [request.file],
@@ -52,94 +44,110 @@ const createSelection = (request: {
     },
     syntaxApi: SYNTAX_API,
   });
-  assert(preparing.outcome === "ok");
-  const readText = vi.fn<WalkerFile["readText"]>();
-  const selected = preparing.value.prepareFile({ file: request.file, readText });
-  return { selected, readText };
-};
 
-const prepareCodeLinesCheck = (request: { readonly binding: CheckBinding }) => {
-  const { selected } = createSelection({ file: FILE, binding: request.binding });
-  assert(selected.outcome === "ok");
-  assert(selected.value.kind === "code-lines");
-  return selected.value;
+type MembershipRow = {
+  readonly name: string;
+  readonly fileName: string;
+  readonly expected: Result<PreparedFileCheck, PieceFailure>;
 };
 
 describe("CD-17 clock observations on code text", () => {
   it("returns all line findings in order with one hit per line and full uncollapsed snippets", () => {
     const codeLines: readonly CodeLine[] = [
       {
-        source: `  const first = ${NEW_DATE}().getTime();`,
-        code: `  const first = ${NEW_DATE}().getTime();`,
+        source: "  const first = new Date().getTime();",
+        code: "  const first = new Date().getTime();",
       },
-      { source: `  ${DATE_NOW}; ${NEW_DATE}();`, code: `  ${DATE_NOW}; ${NEW_DATE}();` },
+      { source: "  Date.now(); new Date();", code: "  Date.now(); new Date();" },
       {
-        source: `  const description = "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz";   ${DATE_NOW};  `,
-        code: `  const description = "${" ".repeat(78)}";   ${DATE_NOW};  `,
+        source:
+          '  const description = "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz";   Date.now();  ',
+        code: '  const description = "                                                                              ";   Date.now();  ',
       },
     ];
+    const prepared = prepareCheck({ file: FILE, binding: CLAUSE });
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.prepareFile({ file: FILE, readText: vi.fn() });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "code-lines");
 
-    const hits = prepareCodeLinesCheck({ binding: CLAUSE }).finish({ codeLines });
+    const hits = selected.value.finish({ codeLines });
 
     expect(hits).toEqual([
       {
         check: ADDRESS,
         anchor: { line: 1, column: 0 },
-        snippet: `const first = ${NEW_DATE}().getTime();`,
+        snippet: "const first = new Date().getTime();",
       },
       {
         check: ADDRESS,
         anchor: { line: 2, column: 0 },
-        snippet: `${DATE_NOW}; ${NEW_DATE}();`,
+        snippet: "Date.now(); new Date();",
       },
       {
         check: ADDRESS,
         anchor: { line: 3, column: 0 },
-        snippet: `const description = "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz";   ${DATE_NOW};`,
+        snippet:
+          'const description = "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz";   Date.now();',
       },
     ]);
   });
 
   it("reports construction without parentheses and does not read comment or string contents as code", () => {
     const codeLines: readonly CodeLine[] = [
-      { source: `${LINE_COMMENT} ${DATE_NOW}`, code: "             " },
-      { source: `const literal = "${NEW_DATE}";`, code: `const literal = "        ";` },
-      { source: `const constructor = ${NEW_DATE};`, code: `const constructor = ${NEW_DATE};` },
-      { source: `${BLOCK_OPEN} ${DATE_NOW} ${BLOCK_CLOSE}`, code: "                " },
+      { source: "// Date.now()", code: "             " },
+      { source: 'const literal = "new Date";', code: 'const literal = "        ";' },
+      { source: "const constructor = new Date;", code: "const constructor = new Date;" },
+      { source: "/* Date.now() */", code: "                " },
     ];
+    const prepared = prepareCheck({ file: FILE, binding: CLAUSE });
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.prepareFile({ file: FILE, readText: vi.fn() });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "code-lines");
 
-    const hits = prepareCodeLinesCheck({ binding: CLAUSE }).finish({ codeLines });
+    const hits = selected.value.finish({ codeLines });
 
     expect(hits).toEqual([
       {
         check: ADDRESS,
         anchor: { line: 3, column: 0 },
-        snippet: `const constructor = ${NEW_DATE};`,
+        snippet: "const constructor = new Date;",
       },
     ]);
   });
 
   it("does not report a clock read written inside a plain string literal", () => {
     const codeLines: readonly CodeLine[] = [
-      { source: `const note = "${DATE_NOW}";`, code: `const note = "          ";` },
-      { source: `const quoted = '${NEW_DATE}()';`, code: `const quoted = '          ';` },
+      { source: 'const note = "Date.now()";', code: 'const note = "          ";' },
+      { source: "const quoted = 'new Date()';", code: "const quoted = '          ';" },
     ];
+    const prepared = prepareCheck({ file: FILE, binding: CLAUSE });
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.prepareFile({ file: FILE, readText: vi.fn() });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "code-lines");
 
-    const hits = prepareCodeLinesCheck({ binding: CLAUSE }).finish({ codeLines });
+    const hits = selected.value.finish({ codeLines });
 
     expect(hits).toEqual([]);
   });
 
   it("does not report a clock read written inside template literal text", () => {
     const codeLines: readonly CodeLine[] = [
-      { source: `const plain = \`${DATE_NOW}\`;`, code: `const plain = \`          \`;` },
+      { source: "const plain = `Date.now()`;", code: "const plain = `          `;" },
       {
-        source: `const around = \`at \${label} ${NEW_DATE}() done\`;`,
+        source: `const around = \`at \${label} new Date() done\`;`,
         code: `const around = \`   \${label}                \`;`,
       },
     ];
+    const prepared = prepareCheck({ file: FILE, binding: CLAUSE });
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.prepareFile({ file: FILE, readText: vi.fn() });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "code-lines");
 
-    const hits = prepareCodeLinesCheck({ binding: CLAUSE }).finish({ codeLines });
+    const hits = selected.value.finish({ codeLines });
 
     expect(hits).toEqual([]);
   });
@@ -147,18 +155,23 @@ describe("CD-17 clock observations on code text", () => {
   it("still reports a clock read inside a template substitution", () => {
     const codeLines: readonly CodeLine[] = [
       {
-        source: `const stamped = \`at \${${DATE_NOW}} done\`;`,
-        code: `const stamped = \`   \${${DATE_NOW}}     \`;`,
+        source: `const stamped = \`at \${Date.now()} done\`;`,
+        code: `const stamped = \`   \${Date.now()}     \`;`,
       },
     ];
+    const prepared = prepareCheck({ file: FILE, binding: CLAUSE });
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.prepareFile({ file: FILE, readText: vi.fn() });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "code-lines");
 
-    const hits = prepareCodeLinesCheck({ binding: CLAUSE }).finish({ codeLines });
+    const hits = selected.value.finish({ codeLines });
 
     expect(hits).toEqual([
       {
         check: ADDRESS,
         anchor: { line: 1, column: 0 },
-        snippet: `const stamped = \`at \${${DATE_NOW}} done\`;`,
+        snippet: `const stamped = \`at \${Date.now()} done\`;`,
       },
     ]);
   });
@@ -168,11 +181,16 @@ describe("CD-17 clock observations on code text", () => {
       { source: "Date.now ( );", code: "Date.now ( );" },
       { source: "new\tDate();", code: "new\tDate();" },
       { source: "Date();", code: "Date();" },
-      { source: `${PERFORMANCE_NOW};`, code: `${PERFORMANCE_NOW};` },
+      { source: "performance.now();", code: "performance.now();" },
       { source: "clock.now();", code: "clock.now();" },
     ];
+    const prepared = prepareCheck({ file: FILE, binding: CLAUSE });
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.prepareFile({ file: FILE, readText: vi.fn() });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "code-lines");
 
-    const hits = prepareCodeLinesCheck({ binding: CLAUSE }).finish({ codeLines });
+    const hits = selected.value.finish({ codeLines });
 
     expect(hits).toEqual([]);
   });
@@ -180,70 +198,77 @@ describe("CD-17 clock observations on code text", () => {
   it("at edition 2 reports each line that reads or waits on the current time", () => {
     const codeLines: readonly CodeLine[] = [
       {
-        source: `const startedAt = ${PERFORMANCE_NOW};`,
-        code: `const startedAt = ${PERFORMANCE_NOW};`,
+        source: "const startedAt = performance.now();",
+        code: "const startedAt = performance.now();",
       },
-      { source: `const high = ${HRTIME}.bigint();`, code: `const high = ${HRTIME}.bigint();` },
-      { source: `${SET_TIMEOUT}(done, 10);`, code: `${SET_TIMEOUT}(done, 10);` },
       {
-        source: `const ticker = ${SET_INTERVAL}(tick, 10);`,
-        code: `const ticker = ${SET_INTERVAL}(tick, 10);`,
+        source: "const high = process.hrtime.bigint();",
+        code: "const high = process.hrtime.bigint();",
       },
-      { source: `${SET_IMMEDIATE}(done);`, code: `${SET_IMMEDIATE}(done);` },
+      { source: "setTimeout(done, 10);", code: "setTimeout(done, 10);" },
       {
-        source: `const stampedAt = ${NEW_DATE}();`,
-        code: `const stampedAt = ${NEW_DATE}();`,
+        source: "const ticker = setInterval(tick, 10);",
+        code: "const ticker = setInterval(tick, 10);",
       },
-      { source: `const bare = ${NEW_DATE};`, code: `const bare = ${NEW_DATE};` },
+      { source: "setImmediate(done);", code: "setImmediate(done);" },
+      { source: "const stampedAt = new Date();", code: "const stampedAt = new Date();" },
+      { source: "const bare = new Date;", code: "const bare = new Date;" },
     ];
+    const prepared = prepareCheck({ file: FILE, binding: EDITION_TWO_CLAUSE });
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.prepareFile({ file: FILE, readText: vi.fn() });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "code-lines");
 
-    const hits = prepareCodeLinesCheck({ binding: EDITION_TWO_CLAUSE }).finish({ codeLines });
+    const hits = selected.value.finish({ codeLines });
 
     expect(hits).toEqual([
       {
         check: ADDRESS,
         anchor: { line: 1, column: 0 },
-        snippet: `const startedAt = ${PERFORMANCE_NOW};`,
+        snippet: "const startedAt = performance.now();",
       },
       {
         check: ADDRESS,
         anchor: { line: 2, column: 0 },
-        snippet: `const high = ${HRTIME}.bigint();`,
+        snippet: "const high = process.hrtime.bigint();",
       },
-      { check: ADDRESS, anchor: { line: 3, column: 0 }, snippet: `${SET_TIMEOUT}(done, 10);` },
+      { check: ADDRESS, anchor: { line: 3, column: 0 }, snippet: "setTimeout(done, 10);" },
       {
         check: ADDRESS,
         anchor: { line: 4, column: 0 },
-        snippet: `const ticker = ${SET_INTERVAL}(tick, 10);`,
+        snippet: "const ticker = setInterval(tick, 10);",
       },
-      { check: ADDRESS, anchor: { line: 5, column: 0 }, snippet: `${SET_IMMEDIATE}(done);` },
+      { check: ADDRESS, anchor: { line: 5, column: 0 }, snippet: "setImmediate(done);" },
       {
         check: ADDRESS,
         anchor: { line: 6, column: 0 },
-        snippet: `const stampedAt = ${NEW_DATE}();`,
+        snippet: "const stampedAt = new Date();",
       },
-      { check: ADDRESS, anchor: { line: 7, column: 0 }, snippet: `const bare = ${NEW_DATE};` },
+      { check: ADDRESS, anchor: { line: 7, column: 0 }, snippet: "const bare = new Date;" },
     ]);
   });
 
   it("at edition 2 leaves a Date built from a value, a parsed date and a timer on a receiver", () => {
     const codeLines: readonly CodeLine[] = [
       {
-        source: `const parsed = ${NEW_DATE}(request.text);`,
-        code: `const parsed = ${NEW_DATE}(request.text);`,
+        source: "const parsed = new Date(request.text);",
+        code: "const parsed = new Date(request.text);",
       },
-      {
-        source: `const spaced = ${NEW_DATE}( stamp );`,
-        code: `const spaced = ${NEW_DATE}( stamp );`,
-      },
+      { source: "const spaced = new Date( stamp );", code: "const spaced = new Date( stamp );" },
       {
         source: "const read = Date.parse(request.text);",
         code: "const read = Date.parse(request.text);",
       },
-      { source: `socket.${SET_TIMEOUT}(1000);`, code: `socket.${SET_TIMEOUT}(1000);` },
+      { source: "socket.setTimeout(1000);", code: "socket.setTimeout(1000);" },
     ];
+    const prepared = prepareCheck({ file: FILE, binding: EDITION_TWO_CLAUSE });
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.prepareFile({ file: FILE, readText: vi.fn() });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "code-lines");
 
-    const hits = prepareCodeLinesCheck({ binding: EDITION_TWO_CLAUSE }).finish({ codeLines });
+    const hits = selected.value.finish({ codeLines });
 
     expect(hits).toEqual([]);
   });
@@ -251,72 +276,75 @@ describe("CD-17 clock observations on code text", () => {
   it("at edition 2 leaves a timer name written straight before a colon, as a member or a key", () => {
     const codeLines: readonly CodeLine[] = [
       {
-        source: `  readonly ${SET_TIMEOUT}: (run: () => void, wait: number) => void;`,
-        code: `  readonly ${SET_TIMEOUT}: (run: () => void, wait: number) => void;`,
+        source: "  readonly setTimeout: (run: () => void, wait: number) => void;",
+        code: "  readonly setTimeout: (run: () => void, wait: number) => void;",
       },
       {
-        source: `  readonly ${SET_INTERVAL}?: (run: () => void, wait: number) => void;`,
-        code: `  readonly ${SET_INTERVAL}?: (run: () => void, wait: number) => void;`,
+        source: "  readonly setInterval?: (run: () => void, wait: number) => void;",
+        code: "  readonly setInterval?: (run: () => void, wait: number) => void;",
       },
       {
-        source: `  ${SET_IMMEDIATE}: (run) => queue.push(run),`,
-        code: `  ${SET_IMMEDIATE}: (run) => queue.push(run),`,
+        source: "  setImmediate: (run) => queue.push(run),",
+        code: "  setImmediate: (run) => queue.push(run),",
       },
     ];
+    const prepared = prepareCheck({ file: FILE, binding: EDITION_TWO_CLAUSE });
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.prepareFile({ file: FILE, readText: vi.fn() });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "code-lines");
 
-    const hits = prepareCodeLinesCheck({ binding: EDITION_TWO_CLAUSE }).finish({ codeLines });
+    const hits = selected.value.finish({ codeLines });
 
     expect(hits).toEqual([]);
   });
 
   it("at edition 2 still reports a timer name used as a reference, a shorthand key, an import or a ternary branch", () => {
     const codeLines: readonly CodeLine[] = [
-      { source: `const later = ${SET_TIMEOUT};`, code: `const later = ${SET_TIMEOUT};` },
+      { source: "const later = setTimeout;", code: "const later = setTimeout;" },
+      { source: "const ports = { setInterval };", code: "const ports = { setInterval };" },
       {
-        source: `const ports = { ${SET_INTERVAL} };`,
-        code: `const ports = { ${SET_INTERVAL} };`,
+        source: 'import { setImmediate } from "node:timers";',
+        code: 'import { setImmediate } from "           ";',
       },
       {
-        source: `import { ${SET_IMMEDIATE} } from "node:timers";`,
-        code: `import { ${SET_IMMEDIATE} } from "           ";`,
+        source: "const wait = ready ? setTimeout : skip;",
+        code: "const wait = ready ? setTimeout : skip;",
       },
       {
-        source: `const wait = ready ? ${SET_TIMEOUT} : skip;`,
-        code: `const wait = ready ? ${SET_TIMEOUT} : skip;`,
-      },
-      {
-        source: `const other = ready ? skip : ${SET_TIMEOUT};`,
-        code: `const other = ready ? skip : ${SET_TIMEOUT};`,
+        source: "const other = ready ? skip : setTimeout;",
+        code: "const other = ready ? skip : setTimeout;",
       },
     ];
+    const prepared = prepareCheck({ file: FILE, binding: EDITION_TWO_CLAUSE });
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.prepareFile({ file: FILE, readText: vi.fn() });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "code-lines");
 
-    const hits = prepareCodeLinesCheck({ binding: EDITION_TWO_CLAUSE }).finish({ codeLines });
+    const hits = selected.value.finish({ codeLines });
 
     expect(hits).toEqual([
-      {
-        check: ADDRESS,
-        anchor: { line: 1, column: 0 },
-        snippet: `const later = ${SET_TIMEOUT};`,
-      },
+      { check: ADDRESS, anchor: { line: 1, column: 0 }, snippet: "const later = setTimeout;" },
       {
         check: ADDRESS,
         anchor: { line: 2, column: 0 },
-        snippet: `const ports = { ${SET_INTERVAL} };`,
+        snippet: "const ports = { setInterval };",
       },
       {
         check: ADDRESS,
         anchor: { line: 3, column: 0 },
-        snippet: `import { ${SET_IMMEDIATE} } from "node:timers";`,
+        snippet: 'import { setImmediate } from "node:timers";',
       },
       {
         check: ADDRESS,
         anchor: { line: 4, column: 0 },
-        snippet: `const wait = ready ? ${SET_TIMEOUT} : skip;`,
+        snippet: "const wait = ready ? setTimeout : skip;",
       },
       {
         check: ADDRESS,
         anchor: { line: 5, column: 0 },
-        snippet: `const other = ready ? skip : ${SET_TIMEOUT};`,
+        snippet: "const other = ready ? skip : setTimeout;",
       },
     ]);
   });
@@ -324,31 +352,38 @@ describe("CD-17 clock observations on code text", () => {
   it("at edition 1 still reports a Date built from a value and leaves the other clock reads", () => {
     const codeLines: readonly CodeLine[] = [
       {
-        source: `const parsed = ${NEW_DATE}(request.text);`,
-        code: `const parsed = ${NEW_DATE}(request.text);`,
+        source: "const parsed = new Date(request.text);",
+        code: "const parsed = new Date(request.text);",
       },
       {
-        source: `const startedAt = ${PERFORMANCE_NOW};`,
-        code: `const startedAt = ${PERFORMANCE_NOW};`,
+        source: "const startedAt = performance.now();",
+        code: "const startedAt = performance.now();",
       },
-      { source: `${SET_TIMEOUT}(done, 10);`, code: `${SET_TIMEOUT}(done, 10);` },
+      { source: "setTimeout(done, 10);", code: "setTimeout(done, 10);" },
     ];
+    const prepared = prepareCheck({ file: FILE, binding: CLAUSE });
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.prepareFile({ file: FILE, readText: vi.fn() });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "code-lines");
 
-    const hits = prepareCodeLinesCheck({ binding: CLAUSE }).finish({ codeLines });
+    const hits = selected.value.finish({ codeLines });
 
     expect(hits).toEqual([
       {
         check: ADDRESS,
         anchor: { line: 1, column: 0 },
-        snippet: `const parsed = ${NEW_DATE}(request.text);`,
+        snippet: "const parsed = new Date(request.text);",
       },
     ]);
   });
 
   it("never reads the file text itself for an eligible file", () => {
-    const binding = CLAUSE;
+    const prepared = prepareCheck({ file: FILE, binding: CLAUSE });
+    assert(prepared.outcome === "ok");
+    const readText = vi.fn<WalkerFile["readText"]>();
 
-    const { selected, readText } = createSelection({ file: FILE, binding });
+    const selected = prepared.value.prepareFile({ file: FILE, readText });
 
     expect(selected).toEqual({
       outcome: "ok",
@@ -357,7 +392,7 @@ describe("CD-17 clock observations on code text", () => {
     expect(readText).not.toHaveBeenCalled();
   });
 
-  it.each([
+  it.each<MembershipRow>([
     {
       name: "all-depth exclusion",
       fileName: "src/node_modules/clock.ts",
@@ -400,8 +435,11 @@ describe("CD-17 clock observations on code text", () => {
     },
   ])("preserves exact source membership for $name", ({ fileName, expected }) => {
     const file = repoPathSchema.parse(fileName);
+    const prepared = prepareCheck({ file, binding: CLAUSE });
+    assert(prepared.outcome === "ok");
+    const readText = vi.fn<WalkerFile["readText"]>();
 
-    const { selected, readText } = createSelection({ file, binding: CLAUSE });
+    const selected = prepared.value.prepareFile({ file, readText });
 
     expect(selected).toEqual(expected);
     expect(readText).not.toHaveBeenCalled();

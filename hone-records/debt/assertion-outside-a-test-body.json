@@ -53,11 +53,6 @@
     },
     {
       "answers": "assertion-outside-a-test-body#assertion-site",
-      "file": "src/infrastructure/engines/walker/default-on-a-closed-union/default-arm/switch-defaults.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "assertion-outside-a-test-body#assertion-site",
       "file": "src/infrastructure/engines/walker/double-with-a-body/stub-implementation/dependency-isolation.test.ts",
       "findings": 5
     },
@@ -74,16 +69,6 @@
     {
       "answers": "assertion-outside-a-test-body#assertion-site",
       "file": "src/infrastructure/engines/walker/floating-version/version-selector/version-selector.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "assertion-outside-a-test-body#assertion-site",
-      "file": "src/infrastructure/engines/walker/inherited-environment-in-a-subprocess/git-spawn-environment/hermetic-git-spawns.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "assertion-outside-a-test-body#assertion-site",
-      "file": "src/infrastructure/engines/walker/loop-keyword/loop-statement/loops.test.ts",
       "findings": 3
     },
     {
@@ -183,17 +168,7 @@
     },
     {
       "answers": "assertion-outside-a-test-body#assertion-site",
-      "file": "src/infrastructure/engines/walker/type-derived-from-code/factory-return-types/factory-return-types.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "assertion-outside-a-test-body#assertion-site",
       "file": "src/infrastructure/engines/walker/unit-without-a-running-test/companion-test-file/export-test-sibling.test.ts",
-      "findings": 5
-    },
-    {
-      "answers": "assertion-outside-a-test-body#assertion-site",
-      "file": "src/infrastructure/engines/walker/untracked-escape/directive-pointers/comments-directives.test.ts",
       "findings": 5
     },
     {

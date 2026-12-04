@@ -73,11 +73,6 @@
     },
     {
       "answers": "type-declared-in-a-test#test-type-declaration",
-      "file": "src/infrastructure/engines/walker/untracked-escape/directive-pointers/comments-directives.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "type-declared-in-a-test#test-type-declaration",
       "file": "src/infrastructure/engines/walker/write-into-a-parameter/parameter-mutation/parameter-mutation.test.ts",
       "findings": 1
     },

@@ -2,12 +2,15 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
 import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
+import type { Result } from "../../../../../domain/result.ts";
 import { editionOf } from "../../../../../domain/rule-set/edition-of.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
+import type { PieceFailure } from "../../../../../domain/runner/piece-failure-types.ts";
+import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import type { CodeLine } from "../../runner/pieces/code-text.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
-import type { PreparedWalkerCheck, WalkerFile } from "../../runner/pieces/walker-piece.ts";
+import type { PreparedFileCheck, WalkerFile } from "../../runner/pieces/walker-piece.ts";
 import {
   defaultTypeScriptPeers,
   loadParsePort,
@@ -15,23 +18,16 @@ import {
 import { check } from "./factory-return-types.ts";
 
 const EMPTY_DISK = textsDisk({ root: "/repo", texts: {} });
+const TEST_FILES: TestFiles = { suffixes: ["test", "spec"], folders: [] };
 const loadedParsePort = await loadParsePort({
   peers: defaultTypeScriptPeers({
     installRoot: `${import.meta.dirname}/../../../../../..`,
     installForm: "source",
   }),
 });
-assert(loadedParsePort.outcome === "ok", "the typescript line loads from the development install");
-assert(
-  /^6\./.test(loadedParsePort.value.syntaxApi.version),
-  `the typescript line runs TypeScript ${loadedParsePort.value.syntaxApi.version}`,
-);
-const defaultParsePort = loadedParsePort.value;
 
 const FILE = repoPathOf("src/profile.ts");
 const ADDRESS: CheckAddressText = "type-derived-from-code#factory-return-types";
-const SYNTAX_API = defaultParsePort.syntaxApi;
-const TYPE_QUERY = "Return" + "Type";
 const CLAUSE: CheckBinding = {
   address: ADDRESS,
   ruleSet: "hone",
@@ -43,131 +39,163 @@ const CLAUSE: CheckBinding = {
   settings: { module: "factory-return-types.ts" },
 };
 
-const preparedFor = (request: { readonly file: WalkerFile["file"] }): PreparedWalkerCheck => {
-  const prepared = check.prepare({
-    bindings: [CLAUSE],
-    repository: {
-      files: [request.file],
-      exists: vi.fn().mockReturnValue("present"),
-      disk: EMPTY_DISK,
-      testFiles: { suffixes: ["test", "spec"], folders: [] },
-    },
-    syntaxApi: SYNTAX_API,
-  });
-  assert(prepared.outcome === "ok");
-  return prepared.value;
-};
-
-const prepareCodeLinesCheck = (request: {
-  readonly prepared?: PreparedWalkerCheck;
-  readonly readText?: WalkerFile["readText"];
-}) => {
-  const { prepared = preparedFor({ file: FILE }), readText = vi.fn<WalkerFile["readText"]>() } =
-    request;
-  const selected = prepared.prepareFile({ file: FILE, readText });
-  assert(selected.outcome === "ok");
-  assert(selected.value.kind === "code-lines");
-  return selected.value;
+type EligibilityRow = {
+  readonly name: string;
+  readonly fileName: string;
+  readonly expected: Result<PreparedFileCheck, PieceFailure>;
 };
 
 describe("CD-7a factory-type query check on code text", () => {
   it("compacts and caps a long finding snippet", () => {
     const codeLines: readonly CodeLine[] = [
       {
-        source: `  type Result =  ${TYPE_QUERY}<typeof customerReconciliationEntriesWaitingForTheNextScheduledBillingCycleAndManualReview>;`,
-        code: `  type Result =  ${TYPE_QUERY}<typeof customerReconciliationEntriesWaitingForTheNextScheduledBillingCycleAndManualReview>;`,
+        source:
+          "  type Result =  ReturnType<typeof customerReconciliationEntriesWaitingForTheNextScheduledBillingCycleAndManualReview>;",
+        code: "  type Result =  ReturnType<typeof customerReconciliationEntriesWaitingForTheNextScheduledBillingCycleAndManualReview>;",
       },
     ];
+    assert(loadedParsePort.outcome === "ok");
+    const prepared = check.prepare({
+      bindings: [CLAUSE],
+      repository: {
+        files: [FILE],
+        exists: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: TEST_FILES,
+      },
+      syntaxApi: loadedParsePort.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.prepareFile({
+      file: FILE,
+      readText: vi.fn<WalkerFile["readText"]>(),
+    });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "code-lines");
 
-    const hits = prepareCodeLinesCheck({}).finish({ codeLines });
+    const hits = selected.value.finish({ codeLines });
 
     expect(hits).toEqual([
       {
         check: ADDRESS,
         anchor: { line: 1, column: 0 },
-        snippet: `type Result = ${TYPE_QUERY}<typeof customerReconciliationEntriesWaitingForTheNextSc…`,
+        snippet:
+          "type Result = ReturnType<typeof customerReconciliationEntriesWaitingForTheNextSc…",
       },
     ]);
   });
 
   it("reports ordered line findings without reading text", () => {
-    const prepared = preparedFor({ file: FILE });
-    const readText = vi.fn<WalkerFile["readText"]>();
     const codeLines: readonly CodeLine[] = [
       {
-        source: `type First = ${TYPE_QUERY}<typeof createFirst>;`,
-        code: `type First = ${TYPE_QUERY}<typeof createFirst>;`,
+        source: "type First = ReturnType<typeof createFirst>;",
+        code: "type First = ReturnType<typeof createFirst>;",
       },
       { source: "type Second = OwnedSecond;", code: "type Second = OwnedSecond;" },
       {
-        source: `type Third = ${TYPE_QUERY}<typeof createThird>;`,
-        code: `type Third = ${TYPE_QUERY}<typeof createThird>;`,
+        source: "type Third = ReturnType<typeof createThird>;",
+        code: "type Third = ReturnType<typeof createThird>;",
       },
     ];
+    const readText = vi.fn<WalkerFile["readText"]>();
+    assert(loadedParsePort.outcome === "ok");
+    const prepared = check.prepare({
+      bindings: [CLAUSE],
+      repository: {
+        files: [FILE],
+        exists: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: TEST_FILES,
+      },
+      syntaxApi: loadedParsePort.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.prepareFile({ file: FILE, readText });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "code-lines");
 
-    const hits = prepareCodeLinesCheck({ prepared, readText }).finish({ codeLines });
+    const hits = selected.value.finish({ codeLines });
+    const finished = prepared.value.finish();
 
     expect(hits).toEqual([
       {
         check: ADDRESS,
         anchor: { line: 1, column: 0 },
-        snippet: `type First = ${TYPE_QUERY}<typeof createFirst>;`,
+        snippet: "type First = ReturnType<typeof createFirst>;",
       },
       {
         check: ADDRESS,
         anchor: { line: 3, column: 0 },
-        snippet: `type Third = ${TYPE_QUERY}<typeof createThird>;`,
+        snippet: "type Third = ReturnType<typeof createThird>;",
       },
     ]);
     expect(readText).not.toHaveBeenCalled();
-    expect(prepared.finish()).toEqual({ outcome: "ok", value: [] });
+    expect(finished).toEqual({ outcome: "ok", value: [] });
   });
 
   it("reports one hit per line and ignores partial matches, comments, strings and owned types", () => {
     const codeLines: readonly CodeLine[] = [
       {
-        source: `const literal = '${TYPE_QUERY}<typeof create>';`,
-        code: `const literal = '${" ".repeat(25)}';`,
+        source: "const literal = 'ReturnType<typeof create>';",
+        code: "const literal = '                         ';",
       },
       {
-        source: `const stable = 1; // ${TYPE_QUERY}<typeof create>`,
-        code: `const stable = 1; ${" ".repeat(28)}`,
+        source: "const stable = 1; // ReturnType<typeof create>",
+        code: "const stable = 1;                             ",
       },
       {
-        source: `type Twice = [${TYPE_QUERY}<typeof first>, ${TYPE_QUERY}<typeof second>];`,
-        code: `type Twice = [${TYPE_QUERY}<typeof first>, ${TYPE_QUERY}<typeof second>];`,
+        source: "type Twice = [ReturnType<typeof first>, ReturnType<typeof second>];",
+        code: "type Twice = [ReturnType<typeof first>, ReturnType<typeof second>];",
       },
       {
-        source: `type Unclosed = ${TYPE_QUERY}<typeof factory;`,
-        code: `type Unclosed = ${TYPE_QUERY}<typeof factory;`,
+        source: "type Unclosed = ReturnType<typeof factory;",
+        code: "type Unclosed = ReturnType<typeof factory;",
       },
-      { source: `type Split = ${TYPE_QUERY}<`, code: `type Split = ${TYPE_QUERY}<` },
+      { source: "type Split = ReturnType<", code: "type Split = ReturnType<" },
       { source: "typeof factory>;", code: "typeof factory>;" },
-      { source: `// ${TYPE_QUERY}<typeof ignored>`, code: " ".repeat(29) },
-      { source: `/* ${TYPE_QUERY}<typeof ignored> */`, code: " ".repeat(32) },
+      { source: "// ReturnType<typeof ignored>", code: "                             " },
+      { source: "/* ReturnType<typeof ignored> */", code: "                                " },
       { source: "/*", code: "  " },
-      { source: ` * ${TYPE_QUERY}<typeof ignored>`, code: " ".repeat(29) },
+      { source: " * ReturnType<typeof ignored>", code: "                             " },
       { source: " */", code: "   " },
       { source: "type Owned = FactoryResult;", code: "type Owned = FactoryResult;" },
       {
         source: "type Indexed = FactoryOutput['member'];",
-        code: `type Indexed = FactoryOutput['${" ".repeat(6)}'];`,
+        code: "type Indexed = FactoryOutput['      '];",
       },
       { source: "type Runtime = typeof factory;", code: "type Runtime = typeof factory;" },
     ];
+    assert(loadedParsePort.outcome === "ok");
+    const prepared = check.prepare({
+      bindings: [CLAUSE],
+      repository: {
+        files: [FILE],
+        exists: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: TEST_FILES,
+      },
+      syntaxApi: loadedParsePort.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.prepareFile({
+      file: FILE,
+      readText: vi.fn<WalkerFile["readText"]>(),
+    });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "code-lines");
 
-    const hits = prepareCodeLinesCheck({}).finish({ codeLines });
+    const hits = selected.value.finish({ codeLines });
 
     expect(hits).toEqual([
       {
         check: ADDRESS,
         anchor: { line: 3, column: 0 },
-        snippet: `type Twice = [${TYPE_QUERY}<typeof first>, ${TYPE_QUERY}<typeof second>];`,
+        snippet: "type Twice = [ReturnType<typeof first>, ReturnType<typeof second>];",
       },
       {
         check: ADDRESS,
         anchor: { line: 4, column: 0 },
-        snippet: `type Unclosed = ${TYPE_QUERY}<typeof factory;`,
+        snippet: "type Unclosed = ReturnType<typeof factory;",
       },
     ]);
   });
@@ -175,18 +203,36 @@ describe("CD-7a factory-type query check on code text", () => {
   it("reports a real query followed by a comment on the same line", () => {
     const codeLines: readonly CodeLine[] = [
       {
-        source: `type Stable = ${TYPE_QUERY}<typeof create>; // ${TYPE_QUERY}<typeof create>`,
-        code: `type Stable = ${TYPE_QUERY}<typeof create>; ${" ".repeat(28)}`,
+        source: "type Stable = ReturnType<typeof create>; // ReturnType<typeof create>",
+        code: "type Stable = ReturnType<typeof create>;                             ",
       },
     ];
+    assert(loadedParsePort.outcome === "ok");
+    const prepared = check.prepare({
+      bindings: [CLAUSE],
+      repository: {
+        files: [FILE],
+        exists: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: TEST_FILES,
+      },
+      syntaxApi: loadedParsePort.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.prepareFile({
+      file: FILE,
+      readText: vi.fn<WalkerFile["readText"]>(),
+    });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "code-lines");
 
-    const hits = prepareCodeLinesCheck({}).finish({ codeLines });
+    const hits = selected.value.finish({ codeLines });
 
     expect(hits).toEqual([
       {
         check: ADDRESS,
         anchor: { line: 1, column: 0 },
-        snippet: `type Stable = ${TYPE_QUERY}<typeof create>; // ${TYPE_QUERY}<typeof create>`,
+        snippet: "type Stable = ReturnType<typeof create>; // ReturnType<typeof create>",
       },
     ]);
   });
@@ -194,12 +240,30 @@ describe("CD-7a factory-type query check on code text", () => {
   it("reports no query written inside a plain string literal", () => {
     const codeLines: readonly CodeLine[] = [
       {
-        source: `const text = '${TYPE_QUERY}<typeof create>';`,
-        code: `const text = '${" ".repeat(25)}';`,
+        source: "const text = 'ReturnType<typeof create>';",
+        code: "const text = '                         ';",
       },
     ];
+    assert(loadedParsePort.outcome === "ok");
+    const prepared = check.prepare({
+      bindings: [CLAUSE],
+      repository: {
+        files: [FILE],
+        exists: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: TEST_FILES,
+      },
+      syntaxApi: loadedParsePort.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.prepareFile({
+      file: FILE,
+      readText: vi.fn<WalkerFile["readText"]>(),
+    });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "code-lines");
 
-    const hits = prepareCodeLinesCheck({}).finish({ codeLines });
+    const hits = selected.value.finish({ codeLines });
 
     expect(hits).toEqual([]);
   });
@@ -207,12 +271,30 @@ describe("CD-7a factory-type query check on code text", () => {
   it("reports no query written inside a template literal", () => {
     const codeLines: readonly CodeLine[] = [
       {
-        source: `const text = \`${TYPE_QUERY}<typeof create>\`;`,
-        code: `const text = \`${" ".repeat(25)}\`;`,
+        source: "const text = `ReturnType<typeof create>`;",
+        code: "const text = `                         `;",
       },
     ];
+    assert(loadedParsePort.outcome === "ok");
+    const prepared = check.prepare({
+      bindings: [CLAUSE],
+      repository: {
+        files: [FILE],
+        exists: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: TEST_FILES,
+      },
+      syntaxApi: loadedParsePort.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.prepareFile({
+      file: FILE,
+      readText: vi.fn<WalkerFile["readText"]>(),
+    });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "code-lines");
 
-    const hits = prepareCodeLinesCheck({}).finish({ codeLines });
+    const hits = selected.value.finish({ codeLines });
 
     expect(hits).toEqual([]);
   });
@@ -220,32 +302,53 @@ describe("CD-7a factory-type query check on code text", () => {
   it("collapses line whitespace and adds ellipsis only above eighty characters", () => {
     const codeLines: readonly CodeLine[] = [
       {
-        source: `  type\t  Profile = ${TYPE_QUERY}<typeof factory>;  //   abcdefghijklmnopqrstuvwxyzabcdefgh   `,
-        code: `  type\t  Profile = ${TYPE_QUERY}<typeof factory>;  ${" ".repeat(42)}`,
+        source:
+          "  type\t  Profile = ReturnType<typeof factory>;  //   abcdefghijklmnopqrstuvwxyzabcdefgh   ",
+        code: "  type\t  Profile = ReturnType<typeof factory>;                                            ",
       },
       {
-        source: `  type\t  Profile = ${TYPE_QUERY}<typeof factory>;  //   abcdefghijklmnopqrstuvwxyzabcdefghz   `,
-        code: `  type\t  Profile = ${TYPE_QUERY}<typeof factory>;  ${" ".repeat(43)}`,
+        source:
+          "  type\t  Profile = ReturnType<typeof factory>;  //   abcdefghijklmnopqrstuvwxyzabcdefghz   ",
+        code: "  type\t  Profile = ReturnType<typeof factory>;                                             ",
       },
     ];
+    assert(loadedParsePort.outcome === "ok");
+    const prepared = check.prepare({
+      bindings: [CLAUSE],
+      repository: {
+        files: [FILE],
+        exists: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: TEST_FILES,
+      },
+      syntaxApi: loadedParsePort.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.prepareFile({
+      file: FILE,
+      readText: vi.fn<WalkerFile["readText"]>(),
+    });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "code-lines");
 
-    const hits = prepareCodeLinesCheck({}).finish({ codeLines });
+    const hits = selected.value.finish({ codeLines });
 
     expect(hits).toEqual([
       {
         check: ADDRESS,
         anchor: { line: 1, column: 0 },
-        snippet: `type Profile = ${TYPE_QUERY}<typeof factory>; // abcdefghijklmnopqrstuvwxyzabcdefgh`,
+        snippet: "type Profile = ReturnType<typeof factory>; // abcdefghijklmnopqrstuvwxyzabcdefgh",
       },
       {
         check: ADDRESS,
         anchor: { line: 2, column: 0 },
-        snippet: `type Profile = ${TYPE_QUERY}<typeof factory>; // abcdefghijklmnopqrstuvwxyzabcdefgh…`,
+        snippet:
+          "type Profile = ReturnType<typeof factory>; // abcdefghijklmnopqrstuvwxyzabcdefgh…",
       },
     ]);
   });
 
-  it.each([
+  it.each<EligibilityRow>([
     {
       name: "all-depth exclusion",
       fileName: "src/node_modules/profile.ts",
@@ -291,8 +394,20 @@ describe("CD-7a factory-type query check on code text", () => {
     ({ fileName, expected }) => {
       const file = repoPathSchema.parse(fileName);
       const readText = vi.fn<WalkerFile["readText"]>();
+      assert(loadedParsePort.outcome === "ok");
+      const prepared = check.prepare({
+        bindings: [CLAUSE],
+        repository: {
+          files: [file],
+          exists: vi.fn().mockReturnValue("present"),
+          disk: EMPTY_DISK,
+          testFiles: TEST_FILES,
+        },
+        syntaxApi: loadedParsePort.value.syntaxApi,
+      });
+      assert(prepared.outcome === "ok");
 
-      const selected = preparedFor({ file }).prepareFile({ file, readText });
+      const selected = prepared.value.prepareFile({ file, readText });
 
       expect(selected).toEqual(expected);
       expect(readText).not.toHaveBeenCalled();

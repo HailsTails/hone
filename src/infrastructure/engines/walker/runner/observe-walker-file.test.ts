@@ -82,6 +82,27 @@ const preparedPiece = (request: {
   },
 });
 
+const createCodeLinesPiece = (request: {
+  readonly modulePath: string;
+  readonly binding: CheckBinding;
+  readonly hit: PieceHit;
+  readonly received: (codeLines: readonly CodeLine[]) => void;
+}): PreparedWalkerPiece =>
+  preparedPiece({
+    modulePath: request.modulePath,
+    bindings: [request.binding],
+    prepareFile: () => ({
+      outcome: "ok",
+      value: {
+        kind: "code-lines",
+        finish: ({ codeLines }: { readonly codeLines: readonly CodeLine[] }) => {
+          request.received(codeLines);
+          return [request.hit];
+        },
+      },
+    }),
+  });
+
 const parseFixture = (): TypeScriptParsePort => ({
   syntaxApi: SYNTAX_API,
   parse: vi.fn<TypeScriptParsePort["parse"]>().mockReturnValue(TREE),
@@ -617,35 +638,18 @@ describe("observeWalkerFile", () => {
       parse: vi.fn<TypeScriptParsePort["parse"]>().mockReturnValue(tree),
       children: vi.fn<TypeScriptParsePort["children"]>().mockReturnValue([]),
     };
-    const receivedByFirst = vi.fn<(codeLines: readonly CodeLine[]) => void>();
-    const receivedBySecond = vi.fn<(codeLines: readonly CodeLine[]) => void>();
-    const first = preparedPiece({
+    const received = vi.fn<(codeLines: readonly CodeLine[]) => void>();
+    const first = createCodeLinesPiece({
       modulePath: "first.ts",
-      bindings: [FIRST_CLAUSE],
-      prepareFile: () => ({
-        outcome: "ok",
-        value: {
-          kind: "code-lines",
-          finish: ({ codeLines }: { readonly codeLines: readonly CodeLine[] }) => {
-            receivedByFirst(codeLines);
-            return [FIRST_HIT];
-          },
-        },
-      }),
+      binding: FIRST_CLAUSE,
+      hit: FIRST_HIT,
+      received,
     });
-    const second = preparedPiece({
+    const second = createCodeLinesPiece({
       modulePath: "second.ts",
-      bindings: [SECOND_CLAUSE],
-      prepareFile: () => ({
-        outcome: "ok",
-        value: {
-          kind: "code-lines",
-          finish: ({ codeLines }: { readonly codeLines: readonly CodeLine[] }) => {
-            receivedBySecond(codeLines);
-            return [SECOND_HIT];
-          },
-        },
-      }),
+      binding: SECOND_CLAUSE,
+      hit: SECOND_HIT,
+      received,
     });
     const readText = vi
       .fn<WalkerFile["readText"]>()
@@ -670,8 +674,14 @@ describe("observeWalkerFile", () => {
         inapplicable: [],
       },
     });
-    expect(receivedByFirst.mock.calls).toEqual([[[{ source, code: 'const a = " ";' }]]]);
-    expect(receivedBySecond.mock.calls[0]?.[0]).toBe(receivedByFirst.mock.calls[0]?.[0]);
+    expect(received.mock.calls).toEqual([
+      [[{ source, code: 'const a = " ";' }]],
+      [[{ source, code: 'const a = " ";' }]],
+    ]);
+    const [firstCall, secondCall] = received.mock.calls;
+    assert.isDefined(firstCall);
+    assert.isDefined(secondCall);
+    expect(secondCall[0]).toBe(firstCall[0]);
     expect(parse.children).not.toHaveBeenCalled();
   });
 

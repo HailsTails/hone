@@ -30,8 +30,8 @@ export const check: WalkerPiece = {
           value: {
             kind: "code-lines",
             finish: ({ codeLines }) =>
-              codeLines.reduce<SwitchState>(
-                (state, line, index) => {
+              [...codeLines.entries()].reduce<SwitchState>(
+                (state, [index, line]) => {
                   const opens = (line.code.match(SWITCH_OPEN) ?? []).length;
                   const closes = (line.code.match(CLOSING_BRACE) ?? []).length;
                   const snippet = compactSourceSnippetOf(line.source.trim());

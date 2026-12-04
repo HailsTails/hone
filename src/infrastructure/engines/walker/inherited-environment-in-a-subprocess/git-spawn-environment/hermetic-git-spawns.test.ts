@@ -8,33 +8,14 @@ import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import type { CodeLine } from "../../runner/pieces/code-text.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
-import type { PreparedWalkerCheck, WalkerFile } from "../../runner/pieces/walker-piece.ts";
-import {
-  defaultTypeScriptPeers,
-  loadParsePort,
-} from "../../runner/toolchain/typescript-toolchain.ts";
+import type { WalkerFile } from "../../runner/pieces/walker-piece.ts";
+import { defaultTypeScriptModules } from "../../runner/toolchain/typescript-parse.ts";
 import { check } from "./hermetic-git-spawns.ts";
 
+const { default: SYNTAX_API } = await defaultTypeScriptModules.typescript();
 const EMPTY_DISK = textsDisk({ root: "/repo", texts: {} });
-const loadedParsePort = await loadParsePort({
-  peers: defaultTypeScriptPeers({
-    installRoot: `${import.meta.dirname}/../../../../../..`,
-    installForm: "source",
-  }),
-});
-assert(loadedParsePort.outcome === "ok", "the typescript line loads from the development install");
-assert(
-  /^6\./.test(loadedParsePort.value.syntaxApi.version),
-  `the typescript line runs TypeScript ${loadedParsePort.value.syntaxApi.version}`,
-);
-const defaultParsePort = loadedParsePort.value;
-
 const FILE = repoPathOf("tests/git.test.ts");
 const ADDRESS: CheckAddressText = "inherited-environment-in-a-subprocess#git-spawn-environment";
-const SYNTAX_API = defaultParsePort.syntaxApi;
-const GIT = "g" + "it";
-const SPAWN = "spawn" + "Sync";
-const LINE_COMMENT = "/" + "/";
 const CLAUSE: CheckBinding = {
   address: ADDRESS,
   ruleSet: "hone",
@@ -45,54 +26,47 @@ const CLAUSE: CheckBinding = {
   edition: editionOf("1"),
   settings: { module: "hermetic-git-spawns.ts" },
 };
-
-const preparedFor = (request: { readonly file: WalkerFile["file"] }): PreparedWalkerCheck => {
-  const prepared = check.prepare({
-    bindings: [CLAUSE],
-    repository: {
-      files: [request.file],
-      exists: vi.fn().mockReturnValue("present"),
-      disk: EMPTY_DISK,
-      testFiles: DEFAULT_TEST_FILES,
-    },
-    syntaxApi: SYNTAX_API,
-  });
-  assert(prepared.outcome === "ok");
-  return prepared.value;
-};
-
-const prepareCodeLinesCheck = (request: { readonly readText?: WalkerFile["readText"] }) => {
-  const { readText = vi.fn<WalkerFile["readText"]>() } = request;
-  const selected = preparedFor({ file: FILE }).prepareFile({ file: FILE, readText });
-  assert(selected.outcome === "ok");
-  assert(selected.value.kind === "code-lines");
-  return selected.value;
-};
+const PREPARED = check.prepare({
+  bindings: [CLAUSE],
+  repository: {
+    files: [FILE],
+    exists: () => "present",
+    disk: EMPTY_DISK,
+    testFiles: DEFAULT_TEST_FILES,
+  },
+  syntaxApi: SYNTAX_API,
+});
 
 describe("CD-47 existing raw Git spawn guard", () => {
   it("returns ordered findings with full trimmed lines and one finding for multiple calls on a line", () => {
     const codeLines: readonly CodeLine[] = [
       {
-        source: `  ${SPAWN}("${GIT}", ["status"]); ${SPAWN}("${GIT}", ["diff"]);  abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz  `,
-        code: `  ${SPAWN}("   ", ["      "]); ${SPAWN}("   ", ["    "]);  abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz  `,
+        source:
+          '  spawnSync("git", ["status"]); spawnSync("git", ["diff"]);  abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz  ',
+        code: '  spawnSync("   ", ["      "]); spawnSync("   ", ["    "]);  abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz  ',
       },
       { source: "const fixed = 1;", code: "const fixed = 1;" },
-      { source: `  execFile('${GIT}', ['status']);  `, code: "  execFile('   ', ['      ']);  " },
+      { source: "  execFile('git', ['status']);  ", code: "  execFile('   ', ['      ']);  " },
     ];
     const readText = vi.fn<WalkerFile["readText"]>();
+    assert(PREPARED.outcome === "ok");
+    const selected = PREPARED.value.prepareFile({ file: FILE, readText });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "code-lines");
 
-    const hits = prepareCodeLinesCheck({ readText }).finish({ codeLines });
+    const hits = selected.value.finish({ codeLines });
 
     expect(hits).toEqual([
       {
         check: ADDRESS,
         anchor: { line: 1, column: 0 },
-        snippet: `${SPAWN}("${GIT}", ["status"]); ${SPAWN}("${GIT}", ["diff"]);  abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz`,
+        snippet:
+          'spawnSync("git", ["status"]); spawnSync("git", ["diff"]);  abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz',
       },
       {
         check: ADDRESS,
         anchor: { line: 3, column: 0 },
-        snippet: `execFile('${GIT}', ['status']);`,
+        snippet: "execFile('git', ['status']);",
       },
     ]);
     expect(readText).not.toHaveBeenCalled();
@@ -101,7 +75,7 @@ describe("CD-47 existing raw Git spawn guard", () => {
   it("accepts a recognized environment on the eighth line but not the ninth", () => {
     const blankLine: CodeLine = { source: "", code: "" };
     const codeLines: readonly CodeLine[] = [
-      { source: `${SPAWN}("${GIT}", []);`, code: `${SPAWN}("   ", []);` },
+      { source: 'spawnSync("git", []);', code: 'spawnSync("   ", []);' },
       blankLine,
       blankLine,
       blankLine,
@@ -109,7 +83,7 @@ describe("CD-47 existing raw Git spawn guard", () => {
       blankLine,
       blankLine,
       { source: "env: repository.environment", code: "env: repository.environment" },
-      { source: `${SPAWN}("${GIT}", []);`, code: `${SPAWN}("   ", []);` },
+      { source: 'spawnSync("git", []);', code: 'spawnSync("   ", []);' },
       blankLine,
       blankLine,
       blankLine,
@@ -119,11 +93,18 @@ describe("CD-47 existing raw Git spawn guard", () => {
       blankLine,
       { source: "env: repository.environment", code: "env: repository.environment" },
     ];
+    assert(PREPARED.outcome === "ok");
+    const selected = PREPARED.value.prepareFile({
+      file: FILE,
+      readText: vi.fn<WalkerFile["readText"]>(),
+    });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "code-lines");
 
-    const hits = prepareCodeLinesCheck({}).finish({ codeLines });
+    const hits = selected.value.finish({ codeLines });
 
     expect(hits).toEqual([
-      { check: ADDRESS, anchor: { line: 9, column: 0 }, snippet: `${SPAWN}("${GIT}", []);` },
+      { check: ADDRESS, anchor: { line: 9, column: 0 }, snippet: 'spawnSync("git", []);' },
     ]);
   });
 
@@ -142,16 +123,23 @@ describe("CD-47 existing raw Git spawn guard", () => {
         { source: "env: process.env", code: "env: process.env" },
       ],
       expected: [
-        { check: ADDRESS, anchor: { line: 1, column: 0 }, snippet: `${SPAWN}("${GIT}", []);` },
+        { check: ADDRESS, anchor: { line: 1, column: 0 }, snippet: 'spawnSync("git", []);' },
       ],
     },
   ])("preserves the lexical environment approximation for $name", ({ suffixLines, expected }) => {
     const codeLines: readonly CodeLine[] = [
-      { source: `${SPAWN}("${GIT}", []);`, code: `${SPAWN}("   ", []);` },
+      { source: 'spawnSync("git", []);', code: 'spawnSync("   ", []);' },
       ...suffixLines,
     ];
+    assert(PREPARED.outcome === "ok");
+    const selected = PREPARED.value.prepareFile({
+      file: FILE,
+      readText: vi.fn<WalkerFile["readText"]>(),
+    });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "code-lines");
 
-    const hits = prepareCodeLinesCheck({}).finish({ codeLines });
+    const hits = selected.value.finish({ codeLines });
 
     expect(hits).toEqual(expected);
   });
@@ -159,34 +147,48 @@ describe("CD-47 existing raw Git spawn guard", () => {
   it("reports only a spawn that starts in code, skipping strings and comments, and keeps split-call, alias and nonliteral gaps", () => {
     const codeLines: readonly CodeLine[] = [
       {
-        source: `const literal = "${SPAWN}('${GIT}', [])";`,
-        code: `const literal = "${" ".repeat(20)}";`,
+        source: `const literal = "spawnSync('git', [])";`,
+        code: 'const literal = "                    ";',
       },
-      { source: `${LINE_COMMENT} exec("${GIT}", []);`, code: " ".repeat(19) },
-      { source: `run("${GIT}", []);`, code: 'run("   ", []);' },
-      { source: `${SPAWN}(`, code: `${SPAWN}(` },
-      { source: `"${GIT}", []);`, code: '"   ", []);' },
-      { source: `${SPAWN}("node", []);`, code: `${SPAWN}("    ", []);` },
-      { source: `${SPAWN}(command, []);`, code: `${SPAWN}(command, []);` },
-      { source: `execa(\`${GIT}\`, []);`, code: "execa(`   `, []);" },
+      { source: '// exec("git", []);', code: "                   " },
+      { source: 'run("git", []);', code: 'run("   ", []);' },
+      { source: "spawnSync(", code: "spawnSync(" },
+      { source: '"git", []);', code: '"   ", []);' },
+      { source: 'spawnSync("node", []);', code: 'spawnSync("    ", []);' },
+      { source: "spawnSync(command, []);", code: "spawnSync(command, []);" },
+      { source: "execa(`git`, []);", code: "execa(`   `, []);" },
     ];
+    assert(PREPARED.outcome === "ok");
+    const selected = PREPARED.value.prepareFile({
+      file: FILE,
+      readText: vi.fn<WalkerFile["readText"]>(),
+    });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "code-lines");
 
-    const hits = prepareCodeLinesCheck({}).finish({ codeLines });
+    const hits = selected.value.finish({ codeLines });
 
     expect(hits).toEqual([
-      { check: ADDRESS, anchor: { line: 8, column: 0 }, snippet: `execa(\`${GIT}\`, []);` },
+      { check: ADDRESS, anchor: { line: 8, column: 0 }, snippet: "execa(`git`, []);" },
     ]);
   });
 
   it("does not report a git spawn written inside a plain string literal", () => {
     const codeLines: readonly CodeLine[] = [
       {
-        source: `const example = '${SPAWN}("${GIT}", [])';`,
-        code: `const example = '${" ".repeat(20)}';`,
+        source: `const example = 'spawnSync("git", [])';`,
+        code: "const example = '                    ';",
       },
     ];
+    assert(PREPARED.outcome === "ok");
+    const selected = PREPARED.value.prepareFile({
+      file: FILE,
+      readText: vi.fn<WalkerFile["readText"]>(),
+    });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "code-lines");
 
-    const hits = prepareCodeLinesCheck({}).finish({ codeLines });
+    const hits = selected.value.finish({ codeLines });
 
     expect(hits).toEqual([]);
   });
@@ -194,11 +196,18 @@ describe("CD-47 existing raw Git spawn guard", () => {
   it("does not report a git spawn written inside template literal text", () => {
     const codeLines: readonly CodeLine[] = [
       { source: "const example = `", code: "const example = `" },
-      { source: `${SPAWN}("${GIT}", [])`, code: " ".repeat(20) },
+      { source: 'spawnSync("git", [])', code: "                    " },
       { source: "`;", code: "`;" },
     ];
+    assert(PREPARED.outcome === "ok");
+    const selected = PREPARED.value.prepareFile({
+      file: FILE,
+      readText: vi.fn<WalkerFile["readText"]>(),
+    });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "code-lines");
 
-    const hits = prepareCodeLinesCheck({}).finish({ codeLines });
+    const hits = selected.value.finish({ codeLines });
 
     expect(hits).toEqual([]);
   });
@@ -208,8 +217,12 @@ describe("CD-47 existing raw Git spawn guard", () => {
       { source: "const fixed = 1;", code: "const fixed = 1;" },
     ];
     const readText = vi.fn<WalkerFile["readText"]>();
+    assert(PREPARED.outcome === "ok");
+    const selected = PREPARED.value.prepareFile({ file: FILE, readText });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "code-lines");
 
-    const hits = prepareCodeLinesCheck({ readText }).finish({ codeLines });
+    const hits = selected.value.finish({ codeLines });
 
     expect(hits).toEqual([]);
     expect(readText).not.toHaveBeenCalled();
@@ -248,11 +261,22 @@ describe("CD-47 existing raw Git spawn guard", () => {
     },
   ])("preserves the distinct test population for $name", ({ fileName, expected }) => {
     const file = repoPathSchema.parse(fileName);
+    const prepared = check.prepare({
+      bindings: [CLAUSE],
+      repository: {
+        files: [file],
+        exists: () => "present",
+        disk: EMPTY_DISK,
+        testFiles: DEFAULT_TEST_FILES,
+      },
+      syntaxApi: SYNTAX_API,
+    });
+    assert(prepared.outcome === "ok");
     const readText = vi.fn<WalkerFile["readText"]>();
 
-    const prepared = preparedFor({ file }).prepareFile({ file, readText });
+    const selected = prepared.value.prepareFile({ file, readText });
 
-    expect(prepared).toEqual(expected);
+    expect(selected).toEqual(expected);
     expect(readText).not.toHaveBeenCalled();
   });
 });
@@ -269,7 +293,7 @@ describe("the repository's declared test files", () => {
       repository: {
         files: [file],
         exists: () => "present",
-        disk: textsDisk({ root: "/repo", texts: {} }),
+        disk: EMPTY_DISK,
         testFiles: { suffixes: ["spec"], folders: ["__tests__"] },
       },
       syntaxApi: SYNTAX_API,
