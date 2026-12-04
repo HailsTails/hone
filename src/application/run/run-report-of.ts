@@ -12,7 +12,7 @@ import type { RecordsReading } from "../../domain/records/hone-records/hone-reco
 import { carriedListingOf } from "../../domain/records/hone-records/record-listings.ts";
 import type { RunMeasurements } from "../../domain/records/measurement/measured-at.ts";
 import {
-  carriedJudgementOf,
+  createCarriedJudgement,
   unmeasuredCarriedRecords,
 } from "../../domain/records/measurement/records-unmeasured.ts";
 import type {
@@ -76,10 +76,10 @@ const forfeitureLeftElsewhereOf = (request: ReportInputs): readonly AssessmentLe
       ]
     : [];
 
-const carriedStandingLeftElsewhereOf = (
+const createCarriedStandingAssessment = (
   request: ReportInputs,
 ): readonly AssessmentLeftElsewhere[] => {
-  const judgement = carriedJudgementOf({
+  const judgement = createCarriedJudgement({
     records: request.records.records,
     base: request.records.base,
     touched: request.touched,
@@ -89,7 +89,7 @@ const carriedStandingLeftElsewhereOf = (
     : [];
 };
 
-const nestedProjectionAssessments = (runs: readonly NamedEngineRun[]): readonly RunAssessment[] =>
+const createNestedProjectionAssessments = (runs: readonly NamedEngineRun[]): readonly RunAssessment[] =>
   runs.flatMap(({ mechanism, projection, measured, nestedConfigurations }) =>
     (projection === "current" ||
       projection === "current-with-file" ||
@@ -106,17 +106,17 @@ const nestedProjectionAssessments = (runs: readonly NamedEngineRun[]): readonly 
       : [],
   );
 
-const assessmentOf = (
+const createRunAssessments = (
   request: ReportInputs & { readonly runs: readonly NamedEngineRun[] },
 ): readonly RunAssessment[] => [
   ...forfeitureLeftElsewhereOf(request),
-  ...carriedStandingLeftElsewhereOf(request),
-  ...nestedProjectionAssessments(request.runs),
+  ...createCarriedStandingAssessment(request),
+  ...createNestedProjectionAssessments(request.runs),
 ];
 
 type ReportStatus = Pick<RunReport, "not-adopted" | "not-run" | "editions" | "projection-problems">;
 
-const reportAfterAnswering = (
+const createRunReport = (
   request: ReportInputs & {
     readonly answering: Answering;
     readonly status: ReportStatus;
@@ -153,7 +153,7 @@ const reportAfterAnswering = (
           checkTotals: answering.checkTotals,
         }
       : { judged: answering.judged }),
-    assessment: assessmentOf(request),
+    assessment: createRunAssessments(request),
     "settings-notes": request.notes,
     "record-notes": records.notes,
     carried: carriedListingOf({ records: records.records }),
@@ -261,7 +261,7 @@ export const namedRunReportOf = (request: RunReportRequest): RunReport => {
         measurements,
       }),
   });
-  return reportAfterAnswering({
+  return createRunReport({
     ...request,
     answering,
     status,

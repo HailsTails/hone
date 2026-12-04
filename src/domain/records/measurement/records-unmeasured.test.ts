@@ -5,7 +5,7 @@ import { repoPathOf } from "../../repository/repo-path-of.ts";
 import type { TouchedSet } from "../../repository/touched-set.ts";
 import type { PlacedRecord } from "../hone-records/hone-record.ts";
 import {
-  carriedJudgementOf,
+  createCarriedJudgement,
   unmeasuredCarriedRecords,
   unmeasuredDebtForfeiture,
 } from "./records-unmeasured.ts";
@@ -170,7 +170,7 @@ describe("unmeasured records", () => {
   });
 });
 
-describe("carriedJudgementOf", () => {
+describe("createCarriedJudgement", () => {
   const NOT_GIVEN = { measured: "no", base: { state: "not-given" } } as const;
 
   const ELSEWHERE = { measured: "elsewhere" } as const;
@@ -179,13 +179,13 @@ describe("carriedJudgementOf", () => {
 
   it("says nothing-carried when no record is carried, whatever the base", () => {
     expect(
-      carriedJudgementOf({ records: [STATED_DEBT], base: NOT_GIVEN, touched: THIS_RUN }),
+      createCarriedJudgement({ records: [STATED_DEBT], base: NOT_GIVEN, touched: THIS_RUN }),
     ).toEqual({ judgement: "nothing-carried" });
   });
 
   it("says judged when the base was measured, whatever forfeiture does", () => {
     expect(
-      carriedJudgementOf({
+      createCarriedJudgement({
         records: [CARRIED_LOCATION],
         base: { measured: "yes", placements: [] },
         touched: ELSEWHERE,
@@ -195,13 +195,13 @@ describe("carriedJudgementOf", () => {
 
   it("says unmeasured, naming the base, when carried records exist and no base was given while forfeiture is assessed in this run", () => {
     expect(
-      carriedJudgementOf({ records: [CARRIED_LOCATION], base: NOT_GIVEN, touched: THIS_RUN }),
+      createCarriedJudgement({ records: [CARRIED_LOCATION], base: NOT_GIVEN, touched: THIS_RUN }),
     ).toEqual({ judgement: "unmeasured", base: { state: "not-given" } });
   });
 
   it("says left-elsewhere, counting the carried records, only when no base was given and forfeiture is left to another run", () => {
     expect(
-      carriedJudgementOf({ records: [CARRIED_LOCATION], base: NOT_GIVEN, touched: ELSEWHERE }),
+      createCarriedJudgement({ records: [CARRIED_LOCATION], base: NOT_GIVEN, touched: ELSEWHERE }),
     ).toEqual({ judgement: "left-elsewhere", carried: 1 });
   });
 });

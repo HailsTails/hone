@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { ProcessPort } from "../../src/application/ports/host/process-port.ts";
 import { runPullRequestTitleCheck } from "./pull-request-title.ts";
 
-const processWith = (request: { readonly arguments: readonly string[] }): ProcessPort => ({
+const createProcessPort = (request: { readonly arguments: readonly string[] }): ProcessPort => ({
   arguments: request.arguments,
   writeOut: vi.fn<ProcessPort["writeOut"]>(),
   writeError: vi.fn<ProcessPort["writeError"]>(),
@@ -21,7 +21,7 @@ const EXPECTED_FORM =
 
 describe("runPullRequestTitleCheck", () => {
   it("passes a conventional title and says what it reads", () => {
-    const processPort = processWith({
+    const processPort = createProcessPort({
       arguments: ["feat(release)!: prepare release pull requests"],
     });
 
@@ -35,7 +35,7 @@ describe("runPullRequestTitleCheck", () => {
   });
 
   it("passes a title without a scope as compatible", () => {
-    const processPort = processWith({ arguments: ["docs: write the compatibility policy"] });
+    const processPort = createProcessPort({ arguments: ["docs: write the compatibility policy"] });
 
     runPullRequestTitleCheck({ process: processPort });
 
@@ -47,7 +47,7 @@ describe("runPullRequestTitleCheck", () => {
   });
 
   it("fails a title that is not shaped as a conventional subject", () => {
-    const processPort = processWith({ arguments: ["Keep versions out of the docs"] });
+    const processPort = createProcessPort({ arguments: ["Keep versions out of the docs"] });
 
     runPullRequestTitleCheck({ process: processPort });
 
@@ -65,7 +65,7 @@ describe("runPullRequestTitleCheck", () => {
   });
 
   it("fails a title whose type is not in the list", () => {
-    const processPort = processWith({ arguments: ["feature: add a release script"] });
+    const processPort = createProcessPort({ arguments: ["feature: add a release script"] });
 
     runPullRequestTitleCheck({ process: processPort });
 
@@ -85,7 +85,7 @@ describe("runPullRequestTitleCheck", () => {
   it.each([[[]], [["feat: one", "feat: two"]]])(
     "exits 2 with its usage when not given exactly one title: %j",
     (titleArguments) => {
-      const processPort = processWith({ arguments: titleArguments });
+      const processPort = createProcessPort({ arguments: titleArguments });
 
       runPullRequestTitleCheck({ process: processPort });
 

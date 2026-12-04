@@ -23,7 +23,7 @@ export type CarriedJudgement =
   | { readonly judgement: "unmeasured"; readonly base: BaseRevisionAvailability }
   | { readonly judgement: "left-elsewhere"; readonly carried: number };
 
-export const carriedJudgementOf = (request: {
+export const createCarriedJudgement = (request: {
   readonly records: readonly PlacedRecord[];
   readonly base: BaseMeasurement;
   readonly touched: TouchedSet;
@@ -47,7 +47,7 @@ export const unmeasuredCarriedRecords = (request: {
   readonly base: BaseMeasurement;
   readonly touched: TouchedSet;
 }): readonly RecordsUnmeasured[] => {
-  const judgement = carriedJudgementOf(request);
+  const judgement = createCarriedJudgement(request);
   return judgement.judgement === "unmeasured"
     ? [{ kind: "import-unmeasured", base: judgement.base }]
     : [];
