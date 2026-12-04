@@ -71,6 +71,9 @@
     "computed-value-in-a-test#test-body": {
       "edition": "2"
     },
+    "date-used-directly#clock-sources": {
+      "edition": "2"
+    },
     "double-with-a-body#logic-in-a-passed-function": {
       "edition": "2"
     },
