@@ -1,4 +1,8 @@
-import type { AuthoriseRequest, Authorising } from "../application/ports/authorising.ts";
+import type {
+  AuthoriseIntent,
+  AuthoriseOutcome,
+  AuthoriseRequest,
+} from "../application/ports/authorising.ts";
 import type {
   AuthoriseArguments,
   ProjectArguments,
@@ -36,7 +40,7 @@ import { createSettingsText } from "../infrastructure/hone-config-file/settings-
 import { createRecordsStore } from "../infrastructure/hone-records-folder/writing/records-store.ts";
 import { repoRootOf } from "../infrastructure/printed-report/check-locations.ts";
 import {
-  authorisingLines,
+  mapAuthoriseOutcomeToLines,
   debtOutcomeLine,
   movedRecordLine,
   projectNextLine,
@@ -65,7 +69,11 @@ import {
 export type VersionTwoRecordPorts = VersionTwoRepositoryPorts &
   Pick<ToolPorts, "fileRemoval" | "recordsReader" | "recordsEditor">;
 
-type AuthoriseParsed = { readonly repo: string; readonly authorising: AuthoriseRequest };
+type AuthoriseParsed = {
+  readonly repo: string;
+  readonly intent: AuthoriseIntent;
+  readonly authorising: AuthoriseRequest;
+};
 
 type RecordedDebt = {
   readonly outcomes: readonly DebtOutcome[];
@@ -127,7 +135,14 @@ const parseAuthorise = (request: {
   const authorising = authoriseRequestOf({ values: parsed.value.values });
   return authorising.outcome === "failed"
     ? authorising
-    : { outcome: "ok", value: { repo: parsed.value.repo, authorising: authorising.value } };
+    : {
+        outcome: "ok",
+        value: {
+          repo: parsed.value.repo,
+          intent: parsed.value.intent,
+          authorising: authorising.value,
+        },
+      };
 };
 
 export const SPLIT_RECORDS: ToolCommand<
@@ -341,7 +356,7 @@ export const VERSION_TWO_PRUNE_DEBT: ToolCommand<
     }),
 };
 
-export const AUTHORISE: ToolCommand<AuthoriseParsed, Authorising, VersionTwoRecordPorts> = {
+export const AUTHORISE: ToolCommand<AuthoriseParsed, AuthoriseOutcome, VersionTwoRecordPorts> = {
   parse: parseAuthorise,
   run: ({ command, ports, parsed }) => {
     const located = repositoryLocatedOf({
@@ -354,6 +369,7 @@ export const AUTHORISE: ToolCommand<AuthoriseParsed, Authorising, VersionTwoReco
     }
     const authorised = versionTwoAuthoriseOf({
       ...recordInputOf({ ports, command, located: located.value, baseRevision: undefined }),
+      intent: parsed.intent,
       authorising: parsed.authorising,
     });
     return Promise.resolve(
@@ -364,10 +380,10 @@ export const AUTHORISE: ToolCommand<AuthoriseParsed, Authorising, VersionTwoReco
   },
   print: ({ parsed, produced }) =>
     linesOutcome({
-      lines: authorisingLines({
+      lines: mapAuthoriseOutcomeToLines({
         address: ownedNameText(parsed.authorising.answers),
         file: parsed.authorising.file,
-        authorising: produced,
+        outcome: produced,
       }),
     }),
 };

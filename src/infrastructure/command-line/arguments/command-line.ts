@@ -25,7 +25,7 @@ type MigrationSubcommand = typeof SPLIT_RECORDS_SUBCOMMAND | typeof UPGRADE_SUBC
 
 export type HelpTopic = "tool" | Subcommand;
 
-export type OptionName =
+export type ValueOptionName =
   | "--repo"
   | "--base-revision"
   | "--pre-push"
@@ -45,13 +45,26 @@ export type OptionName =
   | "--readback"
   | "--owner";
 
-export type CommandOption = {
-  readonly name: OptionName;
+export type SwitchOptionName = "--repoint";
+
+export type OptionName = ValueOptionName | SwitchOptionName;
+
+export type ValueOption = {
+  readonly takes: "value";
+  readonly name: ValueOptionName;
   readonly value: string;
   readonly need: "required" | "optional";
   readonly occurrence: "once" | "repeated";
   readonly summary: string;
 };
+
+export type SwitchOption = {
+  readonly takes: "nothing";
+  readonly name: SwitchOptionName;
+  readonly summary: string;
+};
+
+export type CommandOption = ValueOption | SwitchOption;
 
 export type ExitMeaning = {
   readonly code: ExitCode;
@@ -71,7 +84,8 @@ export const VERSION_FLAG = "--version";
 const choiceValue = (request: { readonly choices: readonly string[] }): string =>
   `<${request.choices.join("|")}>`;
 
-export const REPO_OPTION: CommandOption = {
+export const REPO_OPTION: ValueOption = {
+  takes: "value",
   name: "--repo",
   value: "<dir>",
   need: "required",
@@ -79,12 +93,13 @@ export const REPO_OPTION: CommandOption = {
   summary: "the folder that holds hone.config.json, usually the repository root",
 };
 
-export const VERSION_ONE_REPO_OPTION: CommandOption = {
+export const VERSION_ONE_REPO_OPTION: ValueOption = {
   ...REPO_OPTION,
   summary: "the folder that holds disciplines.json, usually the repository root",
 };
 
-export const BASE_REVISION_OPTION: CommandOption = {
+export const BASE_REVISION_OPTION: ValueOption = {
+  takes: "value",
   name: "--base-revision",
   value: "<revision>",
   need: "optional",
@@ -93,7 +108,8 @@ export const BASE_REVISION_OPTION: CommandOption = {
     "the revision the change is measured from; without it no file carve-out can be forfeited",
 };
 
-export const PRE_PUSH_OPTION: CommandOption = {
+export const PRE_PUSH_OPTION: ValueOption = {
+  takes: "value",
   name: "--pre-push",
   value: "<remote>",
   need: "optional",
@@ -102,7 +118,8 @@ export const PRE_PUSH_OPTION: CommandOption = {
     "read Git pre-push updates from standard input and compare with the remote default branch",
 };
 
-export const REPORT_OUTPUT_OPTION: CommandOption = {
+export const REPORT_OUTPUT_OPTION: ValueOption = {
+  takes: "value",
   name: "--report-output",
   value: choiceValue({ choices: REPORT_OUTPUTS }),
   need: "optional",
@@ -111,7 +128,8 @@ export const REPORT_OUTPUT_OPTION: CommandOption = {
     "how much of the report to print, over reportOutput in hone.config.json; full when neither is set",
 };
 
-export const FORFEITURE_OPTION: CommandOption = {
+export const FORFEITURE_OPTION: ValueOption = {
+  takes: "value",
   name: "--forfeiture",
   value: choiceValue({ choices: FORFEITURE_ASSESSMENTS }),
   need: "optional",
@@ -120,7 +138,8 @@ export const FORFEITURE_OPTION: CommandOption = {
     "assess debt now, leave it to another run, or hold debt to its count at the landing commit given as --base-revision, over forfeiture in hone.config.json; this-run when neither is set",
 };
 
-export const ADOPTION_BASE_REVISION_OPTION: CommandOption = {
+export const ADOPTION_BASE_REVISION_OPTION: ValueOption = {
+  takes: "value",
   name: "--base-revision",
   value: "<revision>",
   need: "required",
@@ -129,7 +148,8 @@ export const ADOPTION_BASE_REVISION_OPTION: CommandOption = {
     "the branch's base, the revision the run that assesses decay is given, such as origin/main; a file it does not hold gets no record",
 };
 
-export const LEAVE_OPTION: CommandOption = {
+export const LEAVE_OPTION: ValueOption = {
+  takes: "value",
   name: "--leave",
   value: "<path>",
   need: "optional",
@@ -139,21 +159,23 @@ export const LEAVE_OPTION: CommandOption = {
 };
 
 const onceRequired = (request: {
-  readonly name: OptionName;
+  readonly name: ValueOptionName;
   readonly value: string;
   readonly summary: string;
-}): CommandOption => ({
+}): ValueOption => ({
   ...request,
+  takes: "value",
   need: "required",
   occurrence: "once",
 });
 
 const repeatedRequired = (request: {
-  readonly name: OptionName;
+  readonly name: ValueOptionName;
   readonly value: string;
   readonly summary: string;
-}): CommandOption => ({
+}): ValueOption => ({
   ...request,
+  takes: "value",
   need: "required",
   occurrence: "repeated",
 });
@@ -170,6 +192,7 @@ export const AUTHORISE_COMMAND_OPTIONS: readonly CommandOption[] = [
     summary: "the file the location is for, relative to --repo",
   }),
   {
+    takes: "value",
     name: "--outside-party",
     value: "<party>",
     need: "optional",
@@ -218,6 +241,13 @@ export const AUTHORISE_COMMAND_OPTIONS: readonly CommandOption[] = [
   onceRequired({ name: "--owner", value: "<owner>", summary: "who decides whether this stays" }),
 ];
 
+export const REPOINT_OPTION: SwitchOption = {
+  takes: "nothing",
+  name: "--repoint",
+  summary:
+    "replace the held location with the same answers, file, outside party, case, owes and why chain, changing only --evidence and --root-evidence",
+};
+
 export const COMMANDS: Readonly<Record<Subcommand, Pick<CommandSpec, "options">>> &
   Readonly<Record<MigrationSubcommand, CommandSpec>> = {
   check: {
@@ -232,7 +262,7 @@ export const COMMANDS: Readonly<Record<Subcommand, Pick<CommandSpec, "options">>
   project: { options: [REPO_OPTION] },
   [RECORD_DEBT_SUBCOMMAND]: { options: [REPO_OPTION, ADOPTION_BASE_REVISION_OPTION, LEAVE_OPTION] },
   [PRUNE_DEBT_SUBCOMMAND]: { options: [REPO_OPTION, BASE_REVISION_OPTION, FORFEITURE_OPTION] },
-  [AUTHORISE_SUBCOMMAND]: { options: [REPO_OPTION, ...AUTHORISE_COMMAND_OPTIONS] },
+  [AUTHORISE_SUBCOMMAND]: { options: [REPO_OPTION, ...AUTHORISE_COMMAND_OPTIONS, REPOINT_OPTION] },
   [SPLIT_RECORDS_SUBCOMMAND]: {
     summary:
       "move the exception records from discipline-exceptions.json into the discipline-exceptions folder, one file for each record kind and discipline, printing each file as written or removed",

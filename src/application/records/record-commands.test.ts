@@ -392,7 +392,10 @@ const READER_HOLDING_NOTHING = readerHolding({ records: [] });
 
 const editorAdding = (request: {
   readonly added: readonly RecordsDocument[];
-}): Pick<RecordsEditor, "documentsWithAdded" | "documentsWithRepointed" | "placeOfAddition"> => ({
+}): Pick<
+  RecordsEditor,
+  "documentsWithAdded" | "documentsWithRepointed" | "placeOfAddition" | "replaceRecord"
+> => ({
   documentsWithAdded: vi
     .fn<RecordsEditor["documentsWithAdded"]>()
     .mockReturnValue({ outcome: "ok", value: request.added }),
@@ -402,6 +405,9 @@ const editorAdding = (request: {
   placeOfAddition: vi
     .fn<RecordsEditor["placeOfAddition"]>()
     .mockReturnValue({ file: AUTHORISED_FILE, index: 0 }),
+  replaceRecord: vi
+    .fn<RecordsEditor["replaceRecord"]>()
+    .mockReturnValue({ outcome: "ok", value: request.added }),
 });
 
 const editorRemoving = (request: {
@@ -1270,6 +1276,48 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
   });
 });
 
+const HELD_PLACE = { file: AUTHORISED_FILE, index: 1 };
+
+const HELD_LOCATION: PlacedRecord = {
+  place: HELD_PLACE,
+  record: {
+    kind: "authorised-location",
+    symptom: CLAIMED_TYPE,
+    reach: { reaches: "one-check", check: CAST_CHECK },
+    file: TOUCHED_FILE,
+    holding: {
+      binding: { binds: "check-and-file" },
+      held: "stated",
+      owing: {
+        matches: "the-catalogue",
+        case: GIVES_A_VALUE_ITS_TYPE,
+        owes: { kind: "rule", rule: DECLARED_NOT_ASSERTED },
+      },
+      whyChain: { ...CAUSAL_WHY_CHAIN, rootEvidence: "an earlier grep" },
+    },
+  },
+};
+
+const GIVEN_LOCATION: PlacedRecord = {
+  place: HELD_PLACE,
+  record: {
+    kind: "authorised-location",
+    symptom: CLAIMED_TYPE,
+    reach: { reaches: "one-check", check: CAST_CHECK },
+    file: TOUCHED_FILE,
+    holding: {
+      binding: { binds: "check-and-file" },
+      held: "stated",
+      owing: {
+        matches: "the-catalogue",
+        case: GIVES_A_VALUE_ITS_TYPE,
+        owes: { kind: "rule", rule: DECLARED_NOT_ASSERTED },
+      },
+      whyChain: CAUSAL_WHY_CHAIN,
+    },
+  },
+};
+
 const AUTHORISE: AuthoriseRequest = {
   answers: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
   file: TOUCHED_FILE,
@@ -1316,11 +1364,15 @@ describe("hone authorise over the person's arguments", () => {
           source: sourceOf({ documents: [] }),
           store,
         },
+        intent: "add",
         request: AUTHORISE,
       }),
     ).toEqual({
       outcome: "ok",
-      value: { judged: "accepted", edit: { write: [AUTHORISED_DOCUMENT], remove: [] } },
+      value: {
+        intent: "add",
+        authorising: { judged: "accepted", edit: { write: [AUTHORISED_DOCUMENT], remove: [] } },
+      },
     });
     expect(apply).toHaveBeenCalledWith({ edit: { write: [AUTHORISED_DOCUMENT], remove: [] } });
   });
@@ -1348,9 +1400,13 @@ describe("hone authorise over the person's arguments", () => {
           source: sourceOf({ documents: [] }),
           store,
         },
+        intent: "add",
         request: { ...AUTHORISE, rootCause: "no" },
       }),
-    ).toMatchObject({ outcome: "ok", value: { judged: "refused" } });
+    ).toMatchObject({
+      outcome: "ok",
+      value: { intent: "add", authorising: { judged: "refused" } },
+    });
     expect(apply).not.toHaveBeenCalled();
   });
 
@@ -1372,9 +1428,91 @@ describe("hone authorise over the person's arguments", () => {
           source: sourceOf({ documents: [AUTHORISED_DOCUMENT] }),
           store,
         },
+        intent: "add",
         request: AUTHORISE,
       }),
-    ).toEqual({ outcome: "ok", value: { judged: "already-held", heldIn: AUTHORISED_FILE } });
+    ).toEqual({
+      outcome: "ok",
+      value: { intent: "add", authorising: { judged: "already-held", heldIn: AUTHORISED_FILE } },
+    });
+    expect(apply).not.toHaveBeenCalled();
+  });
+
+  it("with the intent to repoint, writes the held location with only its evidence replaced", () => {
+    const { apply, store } = storeOf();
+    const recordsReader: Pick<RecordsReader, "recordsReadingOf"> = {
+      recordsReadingOf: vi
+        .fn<RecordsReader["recordsReadingOf"]>()
+        .mockReturnValueOnce({
+          outcome: "ok",
+          value: {
+            records: [HELD_LOCATION],
+            refused: [
+              {
+                place: { file: AUTHORISED_FILE, index: 0 },
+                refusals: [{ kind: "duplicate", of: HELD_PLACE }],
+              },
+            ],
+            notes: [],
+            base: { measured: "no", base: { state: "not-given" } },
+          },
+        })
+        .mockReturnValueOnce({
+          outcome: "ok",
+          value: {
+            records: [GIVEN_LOCATION],
+            refused: [],
+            notes: [],
+            base: { measured: "no", base: { state: "not-given" } },
+          },
+        }),
+    };
+
+    const authorised = authoriseOf({
+      ports: {
+        catalogue: REPORT_CATALOGUE,
+        recordsReader,
+        recordsEditor: editorAdding({ added: [AUTHORISED_DOCUMENT] }),
+        source: sourceOf({ documents: [AUTHORISED_DOCUMENT] }),
+        store,
+      },
+      intent: "repoint",
+      request: AUTHORISE,
+    });
+
+    expect(authorised).toEqual({
+      outcome: "ok",
+      value: {
+        intent: "repoint",
+        repointing: {
+          judged: "repointed",
+          edit: { write: [AUTHORISED_DOCUMENT], remove: [] },
+          place: HELD_PLACE,
+        },
+      },
+    });
+    expect(apply).toHaveBeenCalledWith({ edit: { write: [AUTHORISED_DOCUMENT], remove: [] } });
+  });
+
+  it("with the intent to repoint, writes nothing when no location with that identity is held", () => {
+    const { apply, store } = storeOf();
+
+    const authorised = authoriseOf({
+      ports: {
+        catalogue: REPORT_CATALOGUE,
+        recordsReader: READER_HOLDING_NOTHING,
+        recordsEditor: editorAdding({ added: [AUTHORISED_DOCUMENT] }),
+        source: sourceOf({ documents: [] }),
+        store,
+      },
+      intent: "repoint",
+      request: AUTHORISE,
+    });
+
+    expect(authorised).toEqual({
+      outcome: "ok",
+      value: { intent: "repoint", repointing: { judged: "not-held" } },
+    });
     expect(apply).not.toHaveBeenCalled();
   });
 
@@ -1399,6 +1537,7 @@ describe("hone authorise over the person's arguments", () => {
           },
           store,
         },
+        intent: "add",
         request: AUTHORISE,
       }),
     ).toEqual({

@@ -6,6 +6,7 @@ import type {
 import type {
   RecordAddition,
   RecordRecount,
+  RecordReplacement,
   RecordRepointing,
   RecordsEdit,
 } from "../../../domain/records/hone-records/records-edit.ts";
@@ -37,4 +38,8 @@ export type RecordsEditor = {
     readonly documents: readonly RecordsDocument[];
     readonly places: readonly RecordPlace[];
   }) => Result<RecordsEdit, RecordsEditFailure>;
+  readonly replaceRecord: (request: {
+    readonly documents: readonly RecordsDocument[];
+    readonly replacement: RecordReplacement;
+  }) => Result<readonly RecordsDocument[], RecordsEditFailure>;
 };

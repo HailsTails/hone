@@ -162,6 +162,8 @@ const authoriseArgumentsFor = (request: {
   readonly repo: string;
   readonly answers: string;
   readonly rootCause: string;
+  readonly rootEvidence: string;
+  readonly owner: string;
 }): readonly string[] => [
   "--repo",
   request.repo,
@@ -206,11 +208,11 @@ const authoriseArgumentsFor = (request: {
   "--root-cause",
   request.rootCause,
   "--root-evidence",
-  "`git grep -n slugPattern tools/` today still returns tools/audit/name-matcher.ts:14 and no import from packages/values.",
+  request.rootEvidence,
   "--readback",
   "Older tools still carry pre-monorepo patterns, therefore the audit never adopted the shared slug type, therefore its matcher copied the branch-name validator's lowercase rule, therefore the audit refuses tracker ids in carve-out names.",
   "--owner",
-  "capture 01a0b421",
+  request.owner,
 ];
 
 const WHOLE_SYMPTOM: SymptomReach = { reaches: "whole-symptom" };
@@ -1541,17 +1543,49 @@ describe("versionTwoPruneDebtCommandOf", () => {
 const ACCEPTED_ROOT_CAUSE =
   "Older tools still carry patterns written before the monorepo move gave them shared value types.";
 
+const ROOT_EVIDENCE =
+  "`git grep -n slugPattern tools/` today still returns tools/audit/name-matcher.ts:14 and no import from packages/values.";
+
+const OWNER = "capture 01a0b421";
+
 const ACCEPTED_ARGUMENTS = authoriseArgumentsFor({
   repo: "/repo",
   answers: "claimed-type#cast-expressions",
   rootCause: ACCEPTED_ROOT_CAUSE,
+  rootEvidence: ROOT_EVIDENCE,
+  owner: OWNER,
 });
 
 const REFUSED_ARGUMENTS = authoriseArgumentsFor({
   repo: "/repo",
   answers: "claimed-type#cast-expressions",
   rootCause: "no",
+  rootEvidence: ROOT_EVIDENCE,
+  owner: OWNER,
 });
+
+const REPOINTED_ARGUMENTS = [
+  ...authoriseArgumentsFor({
+    repo: "/repo",
+    answers: "claimed-type#cast-expressions",
+    rootCause: ACCEPTED_ROOT_CAUSE,
+    rootEvidence:
+      "`git grep -n slugPattern tools/` today still returns tools/audit/name-matcher.ts:16 and no import from packages/values.",
+    owner: OWNER,
+  }),
+  "--repoint",
+];
+
+const REASONED_AGAIN_ARGUMENTS = [
+  ...authoriseArgumentsFor({
+    repo: "/repo",
+    answers: "claimed-type#cast-expressions",
+    rootCause: ACCEPTED_ROOT_CAUSE,
+    rootEvidence: ROOT_EVIDENCE,
+    owner: "capture 02b0c532",
+  }),
+  "--repoint",
+];
 
 const AUTHORISED_FILE = "hone-records/authorised-locations/claimed-type.json";
 
@@ -1578,6 +1612,8 @@ describe("versionTwoAuthoriseCommandOf", () => {
         repo: "/repo",
         answers: "acme/team-cast#casts",
         rootCause: ACCEPTED_ROOT_CAUSE,
+        rootEvidence: ROOT_EVIDENCE,
+        owner: OWNER,
       }),
       stages: stagesGiving({
         settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
@@ -1653,6 +1689,78 @@ describe("versionTwoAuthoriseCommandOf", () => {
       ],
     ]);
     expect(second.written).toEqual([]);
+  });
+
+  it("with --repoint replaces the held location's evidence and prints it repointed", async () => {
+    const first = await ranWith({
+      handler: versionTwoAuthoriseCommandOf,
+      arguments: ACCEPTED_ARGUMENTS,
+      stages: stagesGiving({}),
+      held: nothingHeld(),
+    });
+    const firstWrite = first.written[0];
+    assert.isDefined(firstWrite);
+
+    const repointed = await ranWith({
+      handler: versionTwoAuthoriseCommandOf,
+      arguments: REPOINTED_ARGUMENTS,
+      stages: stagesGiving({}),
+      held: authorisedLocationHeld({ text: firstWrite[0].text }),
+    });
+
+    expect({ writes: repointed.writes, exits: repointed.exits }).toEqual({
+      writes: [[{ text: "claimed-type#cast-expressions repointed src/a.ts\n" }]],
+      exits: [[{ code: 0 }]],
+    });
+    expect(repointed.written).toEqual([
+      [
+        {
+          path: "/repo/hone-records/authorised-locations/claimed-type.json",
+          text: expect.stringContaining("name-matcher.ts:16"),
+        },
+      ],
+    ]);
+  });
+
+  it("with --repoint refuses, writing nothing, when a field other than evidence differs", async () => {
+    const first = await ranWith({
+      handler: versionTwoAuthoriseCommandOf,
+      arguments: ACCEPTED_ARGUMENTS,
+      stages: stagesGiving({}),
+      held: nothingHeld(),
+    });
+    const firstWrite = first.written[0];
+    assert.isDefined(firstWrite);
+
+    const refused = await ranWith({
+      handler: versionTwoAuthoriseCommandOf,
+      arguments: REASONED_AGAIN_ARGUMENTS,
+      stages: stagesGiving({}),
+      held: authorisedLocationHeld({ text: firstWrite[0].text }),
+    });
+
+    expect({ writes: refused.writes, exits: refused.exits, written: refused.written }).toEqual({
+      writes: [
+        [{ text: "claimed-type#cast-expressions refused src/a.ts: whyChain.owner differs\n" }],
+      ],
+      exits: [[{ code: 0 }]],
+      written: [],
+    });
+  });
+
+  it("with --repoint prints the location not held, writing nothing, when the records hold none", async () => {
+    const ran = await ranWith({
+      handler: versionTwoAuthoriseCommandOf,
+      arguments: REPOINTED_ARGUMENTS,
+      stages: stagesGiving({}),
+      held: nothingHeld(),
+    });
+
+    expect({ writes: ran.writes, exits: ran.exits, written: ran.written }).toEqual({
+      writes: [[{ text: "claimed-type#cast-expressions not-held src/a.ts\n" }]],
+      exits: [[{ code: 0 }]],
+      written: [],
+    });
   });
 
   it("prints each refusal and exits 0, writing nothing, when the form refuses the chain", async () => {

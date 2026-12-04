@@ -1,4 +1,8 @@
-import type { Authorising } from "../../../application/ports/authorising.ts";
+import type {
+  AuthoriseOutcome,
+  Authorising,
+  EvidenceRepointing,
+} from "../../../application/ports/authorising.ts";
 import type { StaleRecord } from "../../../domain/records/answering/answering.ts";
 import {
   type DebtEffect,
@@ -114,7 +118,7 @@ export const prunedRecordLine = (request: { readonly stale: StaleRecord }): stri
 export const recountedDebtLine = (request: { readonly recounted: RecountedDebt }): string =>
   `${debtAddressOf({ debt: request.recounted.debt })} counted ${request.recounted.debt.file}: ${counted({ count: request.recounted.findings, noun: "finding" })}`;
 
-export const authorisingLines = (request: {
+const authorisingLines = (request: {
   readonly address: string;
   readonly file: RepoPath;
   readonly authorising: Authorising;
@@ -131,5 +135,45 @@ export const authorisingLines = (request: {
       return authorising.refusals.map(
         (refusal) => `${address} refused ${file}: ${refusalText({ refusal })}`,
       );
+  }
+};
+
+const evidenceRepointingLines = (request: {
+  readonly address: string;
+  readonly file: RepoPath;
+  readonly repointing: EvidenceRepointing;
+}): readonly string[] => {
+  const { address, file, repointing } = request;
+  switch (repointing.judged) {
+    case "repointed":
+      return [`${address} repointed ${file}`];
+    case "already-held":
+      return [
+        `${address} already-authorised ${file}: ${recordsFileText({ file: repointing.heldIn })} already holds this record`,
+      ];
+    case "not-held":
+      return [`${address} not-held ${file}`];
+    case "not-repointable":
+      return repointing.differing.map(
+        (path) => `${address} refused ${file}: ${path.join(".")} differs`,
+      );
+    case "refused":
+      return repointing.refusals.map(
+        (refusal) => `${address} refused ${file}: ${refusalText({ refusal })}`,
+      );
+  }
+};
+
+export const mapAuthoriseOutcomeToLines = (request: {
+  readonly address: string;
+  readonly file: RepoPath;
+  readonly outcome: AuthoriseOutcome;
+}): readonly string[] => {
+  const { address, file, outcome } = request;
+  switch (outcome.intent) {
+    case "add":
+      return authorisingLines({ address, file, authorising: outcome.authorising });
+    case "repoint":
+      return evidenceRepointingLines({ address, file, repointing: outcome.repointing });
   }
 };

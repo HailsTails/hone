@@ -11,9 +11,11 @@ import {
   HELP_FLAGS,
   type HelpTopic,
   PRE_PUSH_OPTION,
+  REPOINT_OPTION,
   SPLIT_RECORDS_SUBCOMMAND,
   type Subcommand,
   UPGRADE_SUBCOMMAND,
+  type ValueOption,
   VERSION_FLAG,
 } from "./command-line.ts";
 
@@ -53,7 +55,8 @@ const LOAD_FAILURE_EXIT = "a load failure: an input could not be loaded, an engi
 const choiceValue = (request: { readonly choices: readonly string[] }): string =>
   `<${request.choices.join("|")}>`;
 
-const REPO_OPTION: CommandOption = {
+const REPO_OPTION: ValueOption = {
+  takes: "value",
   name: "--repo",
   value: "<dir>",
   need: "required",
@@ -61,7 +64,8 @@ const REPO_OPTION: CommandOption = {
   summary: `the folder that holds ${SETTINGS_FILE_NAME}, usually the repository root`,
 };
 
-const BASE_REVISION_OPTION: CommandOption = {
+const BASE_REVISION_OPTION: ValueOption = {
+  takes: "value",
   name: "--base-revision",
   value: "<revision>",
   need: "optional",
@@ -70,7 +74,8 @@ const BASE_REVISION_OPTION: CommandOption = {
     "the revision the change is measured from; without it no debt can be forfeited and no carried record is checked against it",
 };
 
-const REPORT_OUTPUT_OPTION: CommandOption = {
+const REPORT_OUTPUT_OPTION: ValueOption = {
+  takes: "value",
   name: "--report-output",
   value: choiceValue({ choices: VERSION_TWO_REPORT_OUTPUTS }),
   need: "optional",
@@ -78,7 +83,8 @@ const REPORT_OUTPUT_OPTION: CommandOption = {
   summary: `how much of the report to print, over reportOutput in ${SETTINGS_FILE_NAME}; full when neither is set`,
 };
 
-const FORFEITURE_OPTION: CommandOption = {
+const FORFEITURE_OPTION: ValueOption = {
+  takes: "value",
   name: "--forfeiture",
   value: choiceValue({ choices: FORFEITURE_ASSESSMENTS }),
   need: "optional",
@@ -86,7 +92,8 @@ const FORFEITURE_OPTION: CommandOption = {
   summary: `check debt for forfeiture in this run, leave it to another, or hold debt to its count at the landing commit given as --base-revision, over forfeiture in ${SETTINGS_FILE_NAME}; this-run when neither is set`,
 };
 
-const ADOPTION_BASE_REVISION_OPTION: CommandOption = {
+const ADOPTION_BASE_REVISION_OPTION: ValueOption = {
+  takes: "value",
   name: "--base-revision",
   value: "<revision>",
   need: "required",
@@ -94,7 +101,8 @@ const ADOPTION_BASE_REVISION_OPTION: CommandOption = {
   summary: "the branch's base, such as origin/main; a file it does not hold gets no debt",
 };
 
-const LEAVE_OPTION: CommandOption = {
+const LEAVE_OPTION: ValueOption = {
+  takes: "value",
   name: "--leave",
   value: "<path>",
   need: "optional",
@@ -155,13 +163,13 @@ export const RUN_COMMANDS: Readonly<Record<Subcommand, CommandSpec>> = {
     ],
   },
   authorise: {
-    summary: `write one authorised location to ${RECORDS_FOLDER} from the arguments given, with the why chain given, printing what was done`,
-    options: [REPO_OPTION, ...AUTHORISE_COMMAND_OPTIONS],
+    summary: `write one authorised location to ${RECORDS_FOLDER} from the arguments given, with the why chain given, or with --repoint replace the held location's evidence, printing what was done`,
+    options: [REPO_OPTION, ...AUTHORISE_COMMAND_OPTIONS, REPOINT_OPTION],
     exits: [
       {
         code: 0,
         meaning:
-          "the location was written, was already held, or was refused with each reason printed",
+          "the location was written or repointed, was already held, was not held, or was refused with each reason printed",
       },
       {
         code: 2,
@@ -184,10 +192,27 @@ const stackedEntries = (request: { readonly entries: readonly HelpEntry[] }): re
     `${DESCRIPTION_INDENT}${entry.text}`,
   ]);
 
+const optionTerm = (request: { readonly option: CommandOption }): string => {
+  const { option } = request;
+  switch (option.takes) {
+    case "value":
+      return `${option.name} ${option.value}`;
+    case "nothing":
+      return option.name;
+  }
+};
+
 const usageTerm = (request: { readonly option: CommandOption }): string => {
-  const term = `${request.option.name} ${request.option.value}`;
-  const given = request.option.need === "required" ? term : `[${term}]`;
-  return request.option.occurrence === "repeated" ? `${given}...` : given;
+  const { option } = request;
+  switch (option.takes) {
+    case "value": {
+      const term = optionTerm(request);
+      const given = option.need === "required" ? term : `[${term}]`;
+      return option.occurrence === "repeated" ? `${given}...` : given;
+    }
+    case "nothing":
+      return `[${optionTerm(request)}]`;
+  }
 };
 
 const commandUsage = (request: { readonly subcommand: Subcommand }): string =>
@@ -240,7 +265,7 @@ const subcommandHelp = (request: { readonly subcommand: Subcommand }): string =>
         ...stackedEntries({
           entries: [
             ...spec.options.map((option) => ({
-              term: `${option.name} ${option.value}`,
+              term: optionTerm({ option }),
               text: option.summary,
             })),
             { term: HELP_TERM, text: "print this help" },

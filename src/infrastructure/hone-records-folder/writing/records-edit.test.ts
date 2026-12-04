@@ -7,6 +7,7 @@ import {
   documentsWithRecounted,
   documentsWithRepointed,
   placeOfAddition,
+  replaceRecord,
 } from "./records-edit.ts";
 
 const DEBT_FILE = repoPathOf("hone-records/debt/claimed-type.json");
@@ -132,6 +133,22 @@ describe("removing records from the documents hone-records holds", () => {
         kind: "records-documents",
         refusals: [{ kind: "document-refused", file: DEBT_FILE, issues: expect.any(Array) }],
       },
+    });
+  });
+});
+
+describe("replacing one record in the documents hone-records holds", () => {
+  it("puts the replacement at its place, keeping every other record and its order", () => {
+    const documents = [{ file: DEBT_FILE, document: { version: 2, records: [FIRST, SECOND] } }];
+
+    const replaced = replaceRecord({
+      documents,
+      replacement: { place: { file: DEBT_FILE, index: 0 }, entry: THIRD },
+    });
+
+    expect(replaced).toEqual({
+      outcome: "ok",
+      value: [{ file: DEBT_FILE, document: { version: 2, records: [THIRD, SECOND] } }],
     });
   });
 });

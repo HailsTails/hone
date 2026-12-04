@@ -151,6 +151,7 @@ describe("createRecordCommands", () => {
         documentsWithRecounted: vi
           .fn<RecordsEditor["documentsWithRecounted"]>()
           .mockReturnValue({ outcome: "ok", value: [] }),
+        replaceRecord: vi.fn<RecordsEditor["replaceRecord"]>(),
         documentsWithRemoved: vi.fn<RecordsEditor["documentsWithRemoved"]>(),
       },
       settingsText: { read: vi.fn<SettingsText["read"]>(), write: vi.fn<SettingsText["write"]>() },
@@ -209,9 +210,8 @@ describe("createRecordCommands", () => {
         documentsWithAdded: vi.fn<RecordsEditor["documentsWithAdded"]>(),
         placeOfAddition: vi.fn<RecordsEditor["placeOfAddition"]>(),
         documentsWithRepointed: vi.fn<RecordsEditor["documentsWithRepointed"]>(),
-        documentsWithRecounted: vi
-          .fn<RecordsEditor["documentsWithRecounted"]>()
-          .mockReturnValue({ outcome: "ok", value: [] }),
+        documentsWithRecounted: vi.fn<RecordsEditor["documentsWithRecounted"]>(),
+        replaceRecord: vi.fn<RecordsEditor["replaceRecord"]>(),
         documentsWithRemoved,
       },
       settingsText: { read: vi.fn<SettingsText["read"]>(), write: vi.fn<SettingsText["write"]>() },
@@ -259,6 +259,7 @@ describe("createRecordCommands", () => {
         documentsWithRecounted: vi
           .fn<RecordsEditor["documentsWithRecounted"]>()
           .mockReturnValue({ outcome: "ok", value: [] }),
+        replaceRecord: vi.fn<RecordsEditor["replaceRecord"]>(),
         documentsWithRemoved: vi.fn<RecordsEditor["documentsWithRemoved"]>(),
       },
       settingsText: { read: vi.fn<SettingsText["read"]>(), write: vi.fn<SettingsText["write"]>() },
@@ -317,6 +318,7 @@ describe("createRecordCommands", () => {
         documentsWithRecounted: vi
           .fn<RecordsEditor["documentsWithRecounted"]>()
           .mockReturnValue({ outcome: "ok", value: [] }),
+        replaceRecord: vi.fn<RecordsEditor["replaceRecord"]>(),
         documentsWithRemoved: vi
           .fn<RecordsEditor["documentsWithRemoved"]>()
           .mockReturnValue({ outcome: "ok", value: { write: [], remove: [recordsFile] } }),
@@ -373,6 +375,7 @@ describe("createRecordCommands", () => {
         documentsWithAdded: vi.fn<RecordsEditor["documentsWithAdded"]>(),
         placeOfAddition: vi.fn<RecordsEditor["placeOfAddition"]>(),
         documentsWithRepointed: vi.fn<RecordsEditor["documentsWithRepointed"]>(),
+        replaceRecord: vi.fn<RecordsEditor["replaceRecord"]>(),
         documentsWithRemoved: vi.fn<RecordsEditor["documentsWithRemoved"]>(),
         documentsWithRecounted: vi.fn<RecordsEditor["documentsWithRecounted"]>(),
       },
@@ -424,6 +427,7 @@ describe("createRecordCommands", () => {
         documentsWithRecounted: vi
           .fn<RecordsEditor["documentsWithRecounted"]>()
           .mockReturnValue({ outcome: "ok", value: [] }),
+        replaceRecord: vi.fn<RecordsEditor["replaceRecord"]>(),
         documentsWithRemoved: vi.fn<RecordsEditor["documentsWithRemoved"]>(),
       },
       settingsText: { read: vi.fn<SettingsText["read"]>(), write: vi.fn<SettingsText["write"]>() },

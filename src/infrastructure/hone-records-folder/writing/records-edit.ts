@@ -12,6 +12,7 @@ import {
   createRecordsDocument,
   type RecordAddition,
   type RecordRecount,
+  type RecordReplacement,
   type RecordRepointing,
   type RecordsEdit,
 } from "../../../domain/records/hone-records/records-edit.ts";
@@ -203,10 +204,26 @@ export const documentsWithRemoved = (request: {
     { outcome: "ok", value: { write: [], remove: [] } },
   );
 
+export const replaceRecord = (request: {
+  readonly documents: readonly RecordsDocument[];
+  readonly replacement: RecordReplacement;
+}): Edited => {
+  const { file, index } = request.replacement.place;
+  const held = entriesHeldBy({ documents: request.documents, file });
+  if (held.outcome === "failed") {
+    return held;
+  }
+  const records = held.value.map((entry, position) =>
+    position === index ? request.replacement.entry : entry,
+  );
+  return { outcome: "ok", value: [createRecordsDocument({ file, records })] };
+};
+
 export const recordsEditor: RecordsEditor = {
   documentsWithAdded,
   placeOfAddition,
   documentsWithRepointed,
   documentsWithRecounted,
   documentsWithRemoved,
+  replaceRecord,
 };
