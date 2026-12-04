@@ -50,12 +50,12 @@
           {
             "why": "Why does command-run-port.test.ts hold names off the casing convention?",
             "because": "It writes out the environment keys each proof command's policy drops or keeps.",
-            "evidence": "delivery/install-proof/command-run-port.test.ts:18-29"
+            "evidence": "delivery/install-proof/command-run-port.test.ts:12-28"
           },
           {
             "why": "Why does the policy drop or keep environment keys?",
             "because": "Each proof command runs with the ambient environment less every GIT_ variable.",
-            "evidence": "delivery/install-proof/command-run-port.ts:46-52 and src/infrastructure/git/git-port.ts:73-83"
+            "evidence": "delivery/install-proof/command-run-port.ts:39-49 and src/infrastructure/git/git-port.ts:73-82"
           },
           {
             "why": "Why less every GIT_ variable?",
@@ -74,7 +74,7 @@
           }
         ],
         "rootCause": "Git and POSIX define the spelling of these environment variables outside our code.",
-        "rootEvidence": "Read 4 Dec 2026 at f29382ef: git-port.ts:73-80 drops names starting GIT_, and command-run-port.test.ts:19-22 writes GIT_DIR, GIT_INDEX_FILE, PATH and HOME.",
+        "rootEvidence": "Read 4 Dec 2026 at 4d008d09: git-port.ts:73-82 drops names starting GIT_, and command-run-port.test.ts:14-17 writes GIT_DIR, GIT_INDEX_FILE, PATH and HOME.",
         "readback": "Git and POSIX define the spelling; therefore an inherited GIT_DIR redirects git; therefore the proof drops every GIT_ variable; therefore the test writes out the keys dropped and kept; therefore command-run-port.test.ts holds names off the casing convention.",
         "owner": "HailsTails"
       }
