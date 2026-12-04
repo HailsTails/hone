@@ -2525,6 +2525,55 @@ it("retains touched debt and totals each check across the changed files when a f
   });
 });
 
+it("holds a head debt count to what it answers when an outside-party location added at head answers one of its three findings, with the check's total held at landing", () => {
+  const debt: Debt = {
+    kind: "debt",
+    symptom: OUTSIDE_IMPORT,
+    reach: { reaches: "one-check", check: IMPORT_OR_REQUIRE },
+    file: IDS_ADAPTER,
+    holding: { held: "stated" },
+    findings: 2,
+  };
+  const head: PlacedRecord = { place: { file: DEBT_FILE, index: 0 }, record: debt };
+  const landed: PlacedRecord = { ...head, record: { ...debt, findings: 3 } };
+  const pair = { check: UUID_IMPORT_IN_IDS.check, file: IDS_ADAPTER };
+
+  const answering = answerCountedFindings({
+    catalogue: CATALOGUE,
+    content: {
+      ...createCheckEngines({ catalogues: [CATALOGUE] }),
+      symptoms: new Map([["outside-import-past-a-boundary", { recipes: [] }]]),
+    },
+    records: [head, LOCATED_UUID_IN_IDS],
+    findings: [
+      importing({ finding: UUID_IMPORT_IN_IDS, specifier: "uuid" }),
+      importing({ finding: UUID_IMPORT_IN_IDS, specifier: "node:fs" }),
+      importing({ finding: UUID_IMPORT_IN_IDS, specifier: "node:path" }),
+    ],
+    touched: { measured: "pinned-ancestor", paths: new Set([IDS_ADAPTER]), landingRevision: "abc" },
+    runs: [],
+    measurements: { runs: [], tracked: TRACKED, excluded: [] },
+    readComparison: () => ({
+      base: { measured: "yes", placements: [landed] },
+      ruleSets: [TOOL_RULE_SET],
+      coverage: { kind: "scoped", pairs: [pair], inapplicable: [] },
+      measured: [pair],
+      exceptions: [],
+      projection: "current",
+      changed: new Set([IDS_ADAPTER]),
+      renamed: new Map(),
+    }),
+  });
+
+  expect(answering).toMatchObject({
+    outcome: "ok",
+    value: {
+      checkTotals: [{ check: pair.check, landing: 3, observed: 3, files: [IDS_ADAPTER] }],
+      debtComparison: { revision: "abc", issues: [] },
+    },
+  });
+});
+
 it("keeps findings reached only by a proposed broader outside-party location in the debt count", () => {
   const fs = { ...UUID_IMPORT_IN_IDS, importSpecifier: "node:fs" };
   const path = { ...UUID_IMPORT_IN_IDS, importSpecifier: "node:path" };
