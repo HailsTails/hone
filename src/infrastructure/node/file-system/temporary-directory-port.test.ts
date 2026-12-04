@@ -62,6 +62,7 @@ it("leaves an allocated directory for its caller to remove", () => {
     directories.remove({ path: allocated.value });
   });
   const existence = text.exists({ path: allocated.value });
+
   expect(existence).toBe("present");
 });
 
@@ -93,11 +94,11 @@ it("gives back what its use gives back and removes the temporary directory after
     .mockReturnValueOnce({ outcome: "ok", value: "used" });
 
   const temporary = withTemporaryDirectory({ outside: root.value, use });
-
-  expect(temporary).toEqual({ outcome: "ok", value: "used" });
   const call = use.mock.lastCall;
   assert.isDefined(call);
   const existence = text.exists({ path: call[0] });
+
+  expect(temporary).toEqual({ outcome: "ok", value: "used" });
   expect(existence).toBe("absent");
 });
 
@@ -110,11 +111,11 @@ it("gives back the failure its use gives back and still removes the temporary di
     .mockReturnValueOnce({ outcome: "failed", error: { kind: "tool-failed" } });
 
   const temporary = withTemporaryDirectory({ outside: root.value, use });
-
-  expect(temporary).toEqual({ outcome: "failed", error: { kind: "tool-failed" } });
   const call = use.mock.lastCall;
   assert.isDefined(call);
   const existence = text.exists({ path: call[0] });
+
+  expect(temporary).toEqual({ outcome: "failed", error: { kind: "tool-failed" } });
   expect(existence).toBe("absent");
 });
 
