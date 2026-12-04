@@ -17,18 +17,18 @@ const FAILURE: GitFailure = {
   detail: "fatal: bad revision",
 };
 
-const okPaths = (): Result<readonly (typeof A)[], GitFailure> => ({
+const OK_PATHS: Result<readonly (typeof A)[], GitFailure> = {
   outcome: "ok",
   value: [A, B, A],
-});
+};
 
-const failed = (): Result<readonly (typeof A)[], GitFailure> => ({
+const FAILED: Result<readonly (typeof A)[], GitFailure> = {
   outcome: "failed",
   error: FAILURE,
-});
+};
 
 const createGitStub = (changedSince: GitPort["changedSince"]): GitPort => ({
-  trackedPaths: () => ({ outcome: "ok", value: [] }),
+  trackedPaths: vi.fn<GitPort["trackedPaths"]>().mockReturnValue({ outcome: "ok", value: [] }),
   changedSince,
   contentInBase: vi.fn<GitPort["contentInBase"]>(),
   textInBase: vi.fn<GitPort["textInBase"]>(),
@@ -37,18 +37,20 @@ const createGitStub = (changedSince: GitPort["changedSince"]): GitPort => ({
 
 describe("computeTouchedSet", () => {
   it("measures the de-duplicated changed paths when a base revision is given", () => {
+    const changedSince = vi.fn<GitPort["changedSince"]>().mockReturnValue(OK_PATHS);
+
     const touched = computeTouchedSet({
       baseScope: "merge-base",
       repoRoot: REPO_ROOT,
       baseRevision: "abc123",
-      git: createGitStub(okPaths),
+      git: createGitStub(changedSince),
     });
 
     expect(touched).toEqual({ measured: "yes", paths: new Set([A, B]) });
   });
 
   it("asks git for the changes since the given base under the given root", () => {
-    const changedSince = vi.fn<GitPort["changedSince"]>().mockReturnValue(okPaths());
+    const changedSince = vi.fn<GitPort["changedSince"]>().mockReturnValue(OK_PATHS);
 
     computeTouchedSet({
       baseScope: "merge-base",
@@ -65,18 +67,20 @@ describe("computeTouchedSet", () => {
   });
 
   it("is unmeasured with no-base-revision when no base revision is given", () => {
+    const changedSince = vi.fn<GitPort["changedSince"]>().mockReturnValue(OK_PATHS);
+
     const touched = computeTouchedSet({
       baseScope: "merge-base",
       repoRoot: REPO_ROOT,
       baseRevision: undefined,
-      git: createGitStub(okPaths),
+      git: createGitStub(changedSince),
     });
 
     expect(touched).toEqual({ measured: "no", base: { state: "not-given" } });
   });
 
   it("does not run git when no base revision is given", () => {
-    const changedSince = vi.fn<GitPort["changedSince"]>().mockReturnValue(okPaths());
+    const changedSince = vi.fn<GitPort["changedSince"]>().mockReturnValue(OK_PATHS);
 
     computeTouchedSet({
       baseScope: "merge-base",
@@ -89,11 +93,13 @@ describe("computeTouchedSet", () => {
   });
 
   it("is unmeasured with the base git failed on, carrying git's own message, when git fails", () => {
+    const changedSince = vi.fn<GitPort["changedSince"]>().mockReturnValue(FAILED);
+
     const touched = computeTouchedSet({
       baseScope: "merge-base",
       repoRoot: REPO_ROOT,
       baseRevision: "abc123",
-      git: createGitStub(failed),
+      git: createGitStub(changedSince),
     });
 
     expect(touched).toEqual({
@@ -105,17 +111,17 @@ describe("computeTouchedSet", () => {
 
 describe("baseRevisionAvailabilityOf", () => {
   it("keeps the first line git wrote when git fails otherwise", () => {
-    expect(
-      baseRevisionAvailabilityOf({
-        revision: "HEAD",
-        failure: {
-          kind: "git-failed",
-          command: "git ls-tree",
-          detail:
-            "\n  fatal: path 'pkg/discipline-exceptions.json' does not exist in 'HEAD'  \nhint: more\n",
-        },
-      }),
-    ).toEqual({
+    const availability = baseRevisionAvailabilityOf({
+      revision: "HEAD",
+      failure: {
+        kind: "git-failed",
+        command: "git ls-tree",
+        detail:
+          "\n  fatal: path 'pkg/discipline-exceptions.json' does not exist in 'HEAD'  \nhint: more\n",
+      },
+    });
+
+    expect(availability).toEqual({
       state: "git-failed",
       revision: "HEAD",
       gitMessage: "fatal: path 'pkg/discipline-exceptions.json' does not exist in 'HEAD'",
@@ -123,17 +129,17 @@ describe("baseRevisionAvailabilityOf", () => {
   });
 
   it("keeps an empty message when git wrote none", () => {
-    expect(
-      baseRevisionAvailabilityOf({
-        revision: "HEAD",
-        failure: { kind: "git-failed", command: "git ls-tree", detail: "" },
-      }),
-    ).toEqual({ state: "git-failed", revision: "HEAD", gitMessage: "" });
+    const availability = baseRevisionAvailabilityOf({
+      revision: "HEAD",
+      failure: { kind: "git-failed", command: "git ls-tree", detail: "" },
+    });
+
+    expect(availability).toEqual({ state: "git-failed", revision: "HEAD", gitMessage: "" });
   });
 });
 
 it("passes the pinned-ancestor requirement through to change measurement", () => {
-  const changedSince = vi.fn<GitPort["changedSince"]>().mockReturnValue(okPaths());
+  const changedSince = vi.fn<GitPort["changedSince"]>().mockReturnValue(OK_PATHS);
 
   const touched = computeTouchedSet({
     repoRoot: REPO_ROOT,
