@@ -1,7 +1,7 @@
 import type { PlacedRecord } from "../../../domain/records/hone-records/hone-record.ts";
 import type { RenamedSinceBase } from "../../../domain/repository/renamed-path.ts";
 import type { TouchedSet } from "../../../domain/repository/touched-set.ts";
-import type { ChangesSinceBase } from "../../ports/base-reads.ts";
+import type { ChangesSinceBase } from "../version-two-run.ts";
 import { touchedSetUnder } from "./forfeiture-touched-set.ts";
 import type { TouchedScope } from "./touched-scope.ts";
 

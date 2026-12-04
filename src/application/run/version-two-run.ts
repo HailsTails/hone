@@ -11,7 +11,11 @@ import {
   answerFindings,
   type FindingAssessment,
 } from "../../domain/records/answering/answering.ts";
-import type { RecordsReading } from "../../domain/records/hone-records/hone-record.ts";
+import type { HoneRecordsFailure } from "../../domain/records/hone-records-failure.ts";
+import type {
+  RecordsAtBase,
+  RecordsReading,
+} from "../../domain/records/hone-records/hone-record.ts";
 import type { RecordRepointing } from "../../domain/records/hone-records/records-edit.ts";
 import { recordsAtMovedPathsOf } from "../../domain/records/hone-records/records-following-renames.ts";
 import { createRunFailure } from "../../domain/report/run-failure.ts";
@@ -22,8 +26,10 @@ import {
   createEffectiveBaseRequest,
   type RequestedBase,
 } from "../../domain/repository/base-request.ts";
+import type { BaseRevisionAvailability } from "../../domain/repository/base-revision-availability.ts";
 import { createChangedPaths } from "../../domain/repository/changed-paths.ts";
 import type { CheckedTree, CheckedTreeReading } from "../../domain/repository/checked-tree.ts";
+import type { Commit } from "../../domain/repository/commit-types.ts";
 import type { RenamedPaths, RenamedSinceBase } from "../../domain/repository/renamed-path.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { ResolvedBase } from "../../domain/repository/resolved-base.ts";
@@ -33,8 +39,8 @@ import type { Result } from "../../domain/result.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import type { ProjectionEntry } from "../../domain/runner/checks-run-report.ts";
 import type { VersionTwoReportOutput } from "../../domain/settings/report-output.ts";
-import type { BaseReads } from "../ports/base-reads.ts";
 import type { EngineCheck, NamedEngineRun } from "../ports/engine/engine-run.ts";
+import type { RecordsSource } from "../ports/records/records-source.ts";
 import { readingFollowingRenames } from "../records/read-hone-records.ts";
 import { mapChecksToEngineChecks } from "./engines/engine-checks.ts";
 import type { NamedEnginesRequest } from "./engines/named-engines-run.ts";
@@ -45,6 +51,27 @@ import {
   type NamedSettingsReading,
 } from "./settings/read-settings.ts";
 import type { TouchedMeasuring, TouchedScope } from "./touched-set/touched-scope.ts";
+
+export type UnmeasuredSinceBase = {
+  readonly measured: "no";
+  readonly base: BaseRevisionAvailability;
+};
+
+export type ChangesSinceBase =
+  | {
+      readonly measured: "yes";
+      readonly paths: ReadonlySet<RepoPath>;
+      readonly landingRevision: Commit;
+    }
+  | UnmeasuredSinceBase;
+
+export type BaseReads = {
+  readonly records: (request: {
+    readonly source: Pick<RecordsSource, "readAt">;
+  }) => Result<RecordsAtBase, HoneRecordsFailure>;
+  readonly renamed: () => RenamedSinceBase;
+  readonly changes: () => ChangesSinceBase;
+};
 
 export type VersionTwoRun = {
   readonly report: RunReport;

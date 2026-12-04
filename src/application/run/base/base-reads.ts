@@ -1,13 +1,10 @@
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
-import type { BaseRevisionAvailability } from "../../../domain/repository/base-revision-availability.ts";
 import type { ResolvedBase } from "../../../domain/repository/resolved-base.ts";
-import type { BaseReads } from "../../ports/base-reads.ts";
 import type { GitPort } from "../../ports/git-port.ts";
 import { readRecordsAtBase } from "../../records/read-hone-records.ts";
 import { readDiffSinceCommit } from "../touched-set/read-diff-since-commit.ts";
 import { readRenamedSinceBase } from "../touched-set/renamed-since-base.ts";
-
-type Unmeasured = { readonly measured: "no"; readonly base: BaseRevisionAvailability };
+import type { BaseReads, UnmeasuredSinceBase } from "../version-two-run.ts";
 
 export const createBaseReads = (request: {
   readonly base: ResolvedBase;
@@ -16,7 +13,7 @@ export const createBaseReads = (request: {
 }): BaseReads => {
   const { base, repoRoot, git } = request;
   if (base.measured === "no") {
-    const unmeasured: Unmeasured = { measured: "no", base: base.base };
+    const unmeasured: UnmeasuredSinceBase = { measured: "no", base: base.base };
     return {
       records: () => ({ outcome: "ok", value: unmeasured }),
       renamed: () => unmeasured,

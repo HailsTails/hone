@@ -1,13 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { BaseReads } from "../../application/ports/base-reads.ts";
 import type { NamedEngineRun } from "../../application/ports/engine/engine-run.ts";
 import type { RecordsEditor } from "../../application/ports/records/records-editor.ts";
 import type { RecordsSource } from "../../application/ports/records/records-source.ts";
 import type { ExcludeEntriesEditor } from "../../application/ports/settings/exclude-entries-editor.ts";
 import type { SettingsText } from "../../application/ports/settings/settings-text.ts";
 import type { NamedSettingsReading } from "../../application/run/settings/read-settings.ts";
-import type { VersionTwoStages } from "../../application/run/version-two-run.ts";
+import type { BaseReads, VersionTwoStages } from "../../application/run/version-two-run.ts";
 import type {
   RecordKind,
   Symptom,

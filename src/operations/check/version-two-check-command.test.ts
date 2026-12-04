@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { BaseReads } from "../../application/ports/base-reads.ts";
-import type { VersionTwoStages } from "../../application/run/version-two-run.ts";
+import type { BaseReads, VersionTwoStages } from "../../application/run/version-two-run.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import type { RequestedBase } from "../../domain/repository/base-request.ts";
 import { createCommit } from "../../domain/repository/commit.ts";
