@@ -40,31 +40,32 @@ describe("eslintRunnerModuleOver", () => {
     expect(runnerModule.versionOneProjectionOver).toBe(versionOneProjectionOver);
   });
 
-  it("measures over the toolchain it is given, failing with that toolchain's load failure", async () => {
+  it("gives the toolchain's load failure from a run under named configuration files", async () => {
     const runnerModule = eslintRunnerModuleOver({
       toolchain: Promise.resolve(UNLOADED),
       platform: PLATFORM,
     });
-    await expect(
-      runnerModule.measureVersionOne({
-        run: {
-          repoRoot: absoluteRootOf("/repo"),
-          installRoot: absoluteRootOf("/install"),
-          files: [repoPathOf("src/a.ts")],
-          trackedPaths: [repoPathOf("src/a.ts")],
-          answered: [],
-          declaredConfigRoots: [],
-          declaredConfigLookup: undefined,
-          testFiles: { suffixes: ["test"], folders: [] },
-          bindings: [],
-        },
-        projection: {
-          settingsFile: "disciplines.json",
-          projectionFile: repoPathOf("disciplines.eslint.mjs"),
-          packageFiles: [],
-          rules: new Map(),
-        },
-      }),
-    ).resolves.toEqual(UNLOADED);
+
+    const measured = await runnerModule.namedConfigurationRun({
+      run: {
+        repoRoot: absoluteRootOf("/repo"),
+        installRoot: absoluteRootOf("/install"),
+        files: [],
+        trackedPaths: [],
+        answered: [],
+        declaredConfigRoots: [],
+        declaredConfigLookup: undefined,
+        testFiles: { suffixes: ["test"], folders: [] },
+        bindings: [],
+      },
+      names: {
+        settingsFile: "disciplines.json",
+        configuration: repoPathOf("disciplines.eslint.mjs"),
+        ruleIds: new Map(),
+        packageFiles: [],
+      },
+    });
+
+    expect(measured).toStrictEqual(UNLOADED);
   });
 });

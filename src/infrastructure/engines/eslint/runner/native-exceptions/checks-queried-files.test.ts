@@ -18,7 +18,7 @@ import type {
 } from "../toolchain/eslint-instance.ts";
 import {
   projectionEffectOf,
-  queriedFilesOf,
+  queriedFiles,
   namedQueryExceptionsOf,
 } from "./checks-queried-files.ts";
 import type { CheckedFile } from "./checks-rule-effects.ts";
@@ -80,13 +80,14 @@ const locationOver = (request: { readonly governingIgnoreOf: GoverningIgnores })
   path: createPathPort({ flavour: "posix", workingDirectory: () => "/elsewhere" }),
   repoRoot: REPO,
   governingIgnoreOf: request.governingIgnoreOf,
+  names: { settingsFile: "hone.config.json", projectionFile: "hone.eslint.mjs" },
 });
 
 const NOTHING_IGNORED = locationOver({
   governingIgnoreOf: vi.fn<GoverningIgnores>().mockResolvedValue("not-ignored"),
 });
 
-describe("queriedFilesOf", () => {
+describe("queriedFiles", () => {
   it("splits the files into ignored ones and checked ones with the state of each selected rule", async () => {
     const query: QueryInstance = {
       ignoredState: vi
@@ -99,12 +100,11 @@ describe("queriedFilesOf", () => {
       configFileOf: vi.fn<QueryInstance["configFileOf"]>(),
     };
     expect(
-      await queriedFilesOf({
+      await queriedFiles({
         query,
         files: [A, B],
         ruleIds: [EXPLICIT_ANY.ruleId],
         location: NOTHING_IGNORED,
-        projectionFile: repoPathOf("hone.eslint.mjs"),
       }),
     ).toEqual({
       outcome: "ok",
@@ -122,12 +122,11 @@ describe("queriedFilesOf", () => {
       configFileOf: vi.fn<QueryInstance["configFileOf"]>().mockResolvedValue({ kind: "unknown" }),
     };
     expect(
-      await queriedFilesOf({
+      await queriedFiles({
         query,
         files: [A],
         ruleIds: [EXPLICIT_ANY.ruleId],
         location: NOTHING_IGNORED,
-        projectionFile: repoPathOf("hone.eslint.mjs"),
       }),
     ).toEqual({
       outcome: "failed",
@@ -151,12 +150,11 @@ describe("queriedFilesOf", () => {
       governingIgnoreOf: vi.fn<GoverningIgnores>().mockResolvedValue("ignored"),
     });
     expect(
-      await queriedFilesOf({
+      await queriedFiles({
         query,
         files: [BROKEN_FIXTURE_FILE],
         ruleIds: [EXPLICIT_ANY.ruleId],
         location,
-        projectionFile: repoPathOf("hone.eslint.mjs"),
       }),
     ).toEqual({
       outcome: "ok",
@@ -171,12 +169,11 @@ describe("queriedFilesOf", () => {
       configFileOf: vi.fn<QueryInstance["configFileOf"]>().mockResolvedValue(BROKEN_CONFIG),
     };
     expect(
-      await queriedFilesOf({
+      await queriedFiles({
         query,
         files: [BROKEN_FIXTURE_FILE],
         ruleIds: [EXPLICIT_ANY.ruleId],
         location: NOTHING_IGNORED,
-        projectionFile: repoPathOf("hone.eslint.mjs"),
       }),
     ).toEqual({
       outcome: "failed",
@@ -195,12 +192,14 @@ describe("queriedFilesOf", () => {
       configFileOf: vi.fn<QueryInstance["configFileOf"]>().mockResolvedValue({ kind: "none" }),
     };
 
-    const queried = await queriedFilesOf({
+    const queried = await queriedFiles({
       query,
       files: [A],
       ruleIds: [EXPLICIT_ANY.ruleId],
-      location: NOTHING_IGNORED,
-      projectionFile: repoPathOf("hone.eslint.ts"),
+      location: {
+        ...NOTHING_IGNORED,
+        names: { settingsFile: "hone.config.json", projectionFile: "hone.eslint.ts" },
+      },
     });
 
     expect(queried).toEqual({

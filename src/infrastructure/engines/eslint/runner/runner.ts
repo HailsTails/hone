@@ -9,7 +9,7 @@ import { mapRootResolutionToToolchainLoad } from "../../protocol/toolchain/toolc
 import { eslintRunnerModuleOver } from "./eslint-runner-module.ts";
 import { defaultEslintToolchainPeers, loadEslintToolchain } from "./toolchain/eslint-toolchain.ts";
 
-export const { namedChecksRunner, measureVersionOne, versionOneProjectionOver } =
+export const { namedChecksRunner, namedConfigurationRun, versionOneProjectionOver } =
   eslintRunnerModuleOver({
     toolchain: mapRootResolutionToToolchainLoad({
       installRoot: mapEntryToInstallRoot({

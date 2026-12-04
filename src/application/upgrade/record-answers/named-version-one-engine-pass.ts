@@ -1,10 +1,6 @@
 import { createClauseChecks } from "../../../domain/language-layer/clause-checks.ts";
 import { mappedSettings } from "../../../domain/records/upgrade/settings-mapping.ts";
 import type { Result } from "../../../domain/result.ts";
-import type {
-  BoundCheckException,
-  BoundCheckHit,
-} from "../../../domain/runner/check-observations.ts";
 import type { RuleSetCatalogue } from "../../../domain/settings/check-choices.ts";
 import type { NamedEngineRun } from "../../ports/engine/engine-run.ts";
 import type { LoadFailureDetail } from "../../ports/report/load-failure-detail.ts";
@@ -20,8 +16,12 @@ import type {
 } from "../../ports/upgrade/version-one-measurement.ts";
 import { mapCataloguesToEngineChecks } from "../../run/engines/engine-checks.ts";
 import type { NamedEnginesRequest } from "../../run/engines/named-engines-run.ts";
-import { callNamedEngines } from "../../run/engines/named-engines-run.ts";
-import { type NamedSettingsReading, bindNamedSettings } from "../../run/settings/read-settings.ts";
+import { runLoadedEngine, runProjectedEngines } from "../../run/engines/named-engines-run.ts";
+import {
+  type NamedSettingsReading,
+  readNamedSettingsFile,
+} from "../../run/settings/read-settings.ts";
+import { WRITTEN_PROJECTION_KIND } from "../proof/upgrade-plan.ts";
 import {
   versionOneAnsweredFilesOf,
   versionOneNamesOf,
@@ -30,9 +30,9 @@ import {
 
 export type NamedVersionOnePassRequest = Omit<
   NamedEnginesRequest,
-  "settings" | "checks" | "answered" | "engine"
+  "settings" | "checks" | "answered"
 > &
-  Pick<Parameters<typeof bindNamedSettings>[0], "sources" | "readPiece"> & {
+  Pick<Parameters<typeof readNamedSettingsFile>[0], "sources" | "readPiece"> & {
     readonly selected: Parameters<typeof versionOneNamesOf>[0]["selected"];
     readonly selection: Parameters<typeof mappedSettings>[0]["selection"];
     readonly catalogues: readonly RuleSetCatalogue[];
@@ -51,7 +51,7 @@ const refused = (detail: string): Result<never, EnginePassFailure> => ({
 
 const settingsFor = (
   request: NamedVersionOnePassRequest,
-): Result<Omit<NamedSettingsReading, "eslintProjectionKind">, EnginePassFailure> => {
+): Result<NamedSettingsReading, EnginePassFailure> => {
   const mapped = mappedSettings({
     selection: request.selection,
     clauseChecks: createClauseChecks({
@@ -63,10 +63,10 @@ const settingsFor = (
       `version one selection could not be bound to checks: ${mapped.error.map(({ kind }) => kind).join(", ")}`,
     );
   }
-  const settings = bindNamedSettings({
+  const settings = readNamedSettingsFile({
     ...request,
     path: request.settingsPath,
-    file: mapped.value.settings,
+    file: { ...mapped.value.settings, eslintProjectionKind: WRITTEN_PROJECTION_KIND },
   });
   return settings.outcome === "failed"
     ? refused(`could not read the version one check bindings: ${settings.error.kind}`)
@@ -120,17 +120,16 @@ const findingsFor = async (
   if (checks.outcome === "failed") {
     return refused(request.loadFailureDetail({ failure: checks.error }));
   }
-  const ran = await callNamedEngines({
+  const projection = checkedProjection.value;
+  const ran = await runProjectedEngines({
     ...request,
     checks: checks.value,
     settings: settings.value,
     answered: versionOneAnsweredFilesOf({ names: names.value, records: request.records }),
-    call: (location, engineRequest) =>
-      request.measureVersionOne({
-        request: engineRequest,
-        projection: checkedProjection.value,
-        location,
-      }),
+    runEngine: (loaded) =>
+      loaded.mechanism === "eslint" && projection !== undefined
+        ? request.measureVersionOne({ run: loaded.run, projection })
+        : runLoadedEngine(loaded),
   });
   if (ran.outcome === "failed") {
     return refused(request.loadFailureDetail({ failure: ran.error }));

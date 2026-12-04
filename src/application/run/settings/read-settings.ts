@@ -247,7 +247,7 @@ const checkSharedAcrossRuleSetsOf = (request: {
   return shared;
 };
 
-export const bindNamedSettings = (
+const bindNamedSettings = (
   request: SourcesRequest & {
     readonly readPiece: CheckPieceSource;
     readonly path: string;

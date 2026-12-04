@@ -23,6 +23,7 @@ import {
   defaultEslintToolchainPeers,
   loadEslintToolchain,
 } from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.ts";
+import { createNamedConfigurationRunLoader } from "../../src/infrastructure/engines/protocol/checks/load-named-configuration-run.ts";
 import { runnerModuleAt } from "../../src/infrastructure/engines/protocol/runner-module/runner-module-at.ts";
 import { DEFAULT_ASSESSMENT } from "../../src/infrastructure/hone-config-file/assessment.ts";
 import {
@@ -35,6 +36,7 @@ import { createDefaultFileTextPort } from "../../src/infrastructure/node/file-sy
 import { createDefaultModuleLoaderPort } from "../../src/infrastructure/node/modules/module-loader-port.ts";
 import { createDefaultPathPort } from "../../src/infrastructure/node/path-port.ts";
 import { loadFailureDetail } from "../../src/infrastructure/printed-report/load-failures/load-failure-text.ts";
+import { createVersionOneEslintMeasurement } from "../../src/infrastructure/upgrade/eslint-measurement/version-one-eslint-measurement.ts";
 import { createDefaultScratchFilesPort } from "../install-proof/install-proof-ports.ts";
 
 const path = createDefaultPathPort({});
@@ -157,7 +159,12 @@ const UPGRADE_INPUT = {
   selection: SELECTION,
   catalogues: CATALOGUES,
   loadFailureDetail,
-  measureVersionOne: RUNNER_ENGINES.measureVersionOne,
+  measureVersionOne: createVersionOneEslintMeasurement({
+    loadNamedConfigurationRun: createNamedConfigurationRunLoader({
+      runnerModuleOf: runnerModuleAt,
+      location: { installRoot: INSTALL_ROOT, moduleExtension: ".ts", modules, path },
+    }),
+  }),
   projection: RUNNER_ENGINES.versionOneProjectionOf({
     ...REPO_PLATFORM,
     fileRemoval: createDefaultFileRemovalPort({}),

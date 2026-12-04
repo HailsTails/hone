@@ -15,10 +15,6 @@ import type {
   RunnerLocation,
   RunnerModuleOf,
 } from "../../../../application/ports/engine/runner-location.ts";
-import type {
-  CheckedVersionOneProjection,
-  MeasureVersionOneProjection,
-} from "../../../../application/ports/upgrade/version-one-measurement.ts";
 import type { Result } from "../../../../domain/result.ts";
 import type { EngineId } from "../../../../domain/rule-set/identifier-types.ts";
 import { checkedObservations } from "../../../../domain/runner/checked-observations.ts";
@@ -31,12 +27,11 @@ import {
 import {
   checksProjectResultSchema,
   decodeUnscopedChecksReport,
-  measurementResultSchema,
-  namedChecksRunReportSchema,
   namedChecksRunResultSchema,
   namedChecksRunnerModuleSchema,
+  type RunnerFileScope,
 } from "../checks/checks-runner-module-schema.ts";
-import { runnerCallSchema } from "../runner-module/runner-module-schema.ts";
+import type { NamedChecksRunReport } from "../checks/checks-runner-types.ts";
 type NamedOutcome<Value> = Result<Value, NamedEngineFailure>;
 
 const invalid = (request: {
@@ -101,14 +96,20 @@ const mapCallToRunnerRequest = (call: NamedEngineCall): NamedEngineRunRequest =>
   bindings: call.request.bindings.filter(({ engine }) => engine === call.mechanism),
 });
 
-const verifiedNamedRun = (request: {
-  readonly call: NamedEngineCall;
+export type ReportingEngine = {
+  readonly mechanism: EngineId;
+  readonly fileScope: RunnerFileScope;
+  readonly projectedKinds: NamedEngineRun["coverableKinds"];
+};
+
+export const mapReportToEngineRun = (request: {
+  readonly engine: ReportingEngine;
   readonly requested: NamedEngineRunRequest;
-  readonly report: z.output<typeof namedChecksRunReportSchema>;
+  readonly report: NamedChecksRunReport;
 }): NamedOutcome<NamedEngineRun> => {
-  const { call, requested, report } = request;
+  const { engine, requested, report } = request;
   const { inapplicable: reportedInapplicable, ...reportWithoutScope } = report;
-  const files = filesInScope(call.runner.fileScope, requested);
+  const files = filesInScope(engine.fileScope, requested);
   const observations = decodeUnscopedChecksReport(reportWithoutScope);
   const checked = checkedObservations({
     requested: { ...requested, files },
@@ -118,7 +119,7 @@ const verifiedNamedRun = (request: {
     },
   });
   if (checked.outcome === "failed") {
-    return runnerFailed({ mechanism: call.mechanism, failure: checked.error });
+    return runnerFailed({ mechanism: engine.mechanism, failure: checked.error });
   }
   const { inapplicable, ...bound } = checked.value;
   return {
@@ -126,8 +127,8 @@ const verifiedNamedRun = (request: {
     value: {
       ...observations,
       ...bound,
-      mechanism: call.mechanism,
-      coverableKinds: call.runner.projectedKinds,
+      mechanism: engine.mechanism,
+      coverableKinds: engine.projectedKinds,
       coverage: { kind: "scoped", candidateFiles: files, inapplicable },
       comparedOutputs: [],
     },
@@ -145,63 +146,15 @@ const runNamedEngine = async (call: NamedEngineCall): Promise<NamedOutcome<Named
   if (parsed.data.outcome === "failed") {
     return runnerFailed({ mechanism: call.mechanism, failure: parsed.data.error });
   }
-  return verifiedNamedRun({ call, requested, report: parsed.data.value });
-};
-
-const versionOneMeasurementModuleSchema = z.object({
-  measureVersionOne: runnerCallSchema.optional(),
-});
-
-const measureNamedRun = async (call: NamedEngineCall): ReturnType<MeasureVersionOneProjection> => {
-  const report = await runNamedEngine(call);
-  return report.outcome === "failed"
-    ? report
-    : { outcome: "ok", value: { report: report.value, unappliedSlices: [] } };
-};
-
-const measuredVersionOne = async (
-  request: RunnerModulePorts & {
-    readonly call: NamedEngineCall;
-    readonly location: RunnerLocation;
-    readonly projection: CheckedVersionOneProjection | undefined;
-  },
-): ReturnType<MeasureVersionOneProjection> => {
-  const { call, location, projection } = request;
-  if (projection === undefined) return measureNamedRun(call);
-  const loaded = await request.runnerModuleOf(location);
-  if (loaded.outcome === "failed")
-    return invalid({ mechanism: call.mechanism, detail: loaded.error.detail });
-  const module = versionOneMeasurementModuleSchema.safeParse(loaded.value);
-  if (!module.success)
-    return invalid({ mechanism: call.mechanism, detail: z.prettifyError(module.error) });
-  const measureVersionOne = module.data.measureVersionOne;
-  if (measureVersionOne === undefined) return measureNamedRun(call);
-  const requested = mapCallToRunnerRequest(call);
-  const parsed = measurementResultSchema.safeParse(
-    await returnedBy({ call: () => measureVersionOne({ run: requested, projection }) }),
-  );
-  if (!parsed.success)
-    return invalidChecksOutput({ mechanism: call.mechanism, error: parsed.error });
-  if (parsed.data.outcome === "failed") {
-    return runnerFailed({ mechanism: call.mechanism, failure: parsed.data.error });
-  }
-  const allowedSlices = new Set(projection.packageFiles);
-  const unrequested = parsed.data.value.unappliedSlices.find((slice) => !allowedSlices.has(slice));
-  if (unrequested !== undefined) {
-    return runnerFailed({
+  return mapReportToEngineRun({
+    engine: {
       mechanism: call.mechanism,
-      failure: runnerInvalidOutput({
-        detail: `unrequested version one projection slice ${unrequested}`,
-      }).error,
-    });
-  }
-  const report = verifiedNamedRun({ call, requested, report: parsed.data.value.report });
-  return report.outcome === "failed"
-    ? report
-    : {
-        outcome: "ok",
-        value: { report: report.value, unappliedSlices: parsed.data.value.unappliedSlices },
-      };
+      fileScope: call.runner.fileScope,
+      projectedKinds: call.runner.projectedKinds,
+    },
+    requested,
+    report: parsed.data.value,
+  });
 };
 
 const projectNamedEngine = async (
@@ -216,22 +169,6 @@ const projectNamedEngine = async (
   return parsed.data.outcome === "failed"
     ? runnerFailed({ mechanism: call.mechanism, failure: parsed.data.error })
     : parsed.data;
-};
-
-export const measureVersionOneProjectionOver = (
-  ports: RunnerModulePorts,
-): MeasureVersionOneProjection => {
-  const load = createRunnerLoader(ports);
-  return async ({ request, location, projection }) => {
-    const runner = await load(location);
-    if (runner.outcome === "failed") return runner;
-    return measuredVersionOne({
-      ...ports,
-      call: { mechanism: location.mechanism, runner: runner.value, request },
-      location,
-      projection,
-    });
-  };
 };
 
 const bindRunner = (location: NamedEngineLocation, runner: ParsedNamedRunner) => {

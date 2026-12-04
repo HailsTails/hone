@@ -16,6 +16,7 @@ import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
 import { editionOf } from "../../../domain/rule-set/edition-of.ts";
 import type { ConsumerSelectionFile } from "../../../domain/settings/selection/selection-file.ts";
 import type { SelectionReading } from "../../../domain/settings/selection/selection.ts";
+import type { LoadedEngine, NamedEnginePort } from "../../ports/engine/engine-port.ts";
 import type { SelectionRepository } from "../../ports/selection/selection-repository.ts";
 import type { VersionOneProjectionInspection } from "../../ports/upgrade/version-one-projection-port.ts";
 import { createUpgradeBefore } from "./upgrade-before.ts";
@@ -198,6 +199,7 @@ const inputsWith = (
     selectionRepository: { read },
   },
   measureVersionOne: vi.fn(),
+  engine: { load: vi.fn() },
   sources: { settingsFile: vi.fn(), ruleSetRoot: vi.fn(), catalogue: vi.fn() },
   readPiece: vi.fn(),
   projection: { inspect: vi.fn(), prepare: vi.fn() },
@@ -257,6 +259,17 @@ describe("createUpgradeBefore", () => {
         prepare: vi.fn(),
       },
       measureVersionOne,
+      engine: {
+        load: vi.fn<NamedEnginePort["load"]>().mockResolvedValue({
+          outcome: "ok",
+          value: {
+            run: vi.fn<LoadedEngine["run"]>(),
+            project: vi
+              .fn<LoadedEngine["project"]>()
+              .mockResolvedValue({ outcome: "ok", value: [] }),
+          },
+        }),
+      },
     });
 
     const found = await before.enginePass.findingsFor({ records: [] });
@@ -269,10 +282,9 @@ describe("createUpgradeBefore", () => {
       },
     });
     expect(measureVersionOne).toHaveBeenCalledExactlyOnceWith({
-      request: expect.objectContaining({
+      run: expect.objectContaining({
         bindings: [expect.objectContaining({ engine: "eslint" })],
       }),
-      location: expect.anything(),
       projection: {
         settingsFile: "disciplines.json",
         projectionFile: "disciplines.eslint.mjs",

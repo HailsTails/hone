@@ -35,7 +35,13 @@ import { versionOneProofReportOf } from "./version-one-proof-report.ts";
 
 type BeforeInput = Pick<
   NamedVersionOnePassRequest,
-  "sources" | "readPiece" | "selection" | "catalogues" | "loadFailureDetail" | "measureVersionOne"
+  | "sources"
+  | "readPiece"
+  | "selection"
+  | "catalogues"
+  | "loadFailureDetail"
+  | "measureVersionOne"
+  | "engine"
 > & {
   readonly check: VersionOneCheckInput;
   readonly projection: VersionOneProjectionPort;
@@ -125,6 +131,7 @@ const namedPassOf = (request: BeforeInput & { readonly ready: Ready }): EnginePa
   createNamedVersionOneEnginePass({
     ...request.check,
     measureVersionOne: request.measureVersionOne,
+    engine: request.engine,
     selected: request.ready.selected.selection.selected,
     selection: request.selection,
     catalogues: request.catalogues,

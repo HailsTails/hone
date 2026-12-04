@@ -73,41 +73,4 @@ describe("runnerEnginesOver", () => {
       mechanism: "eslint",
     });
   });
-
-  it("measures version 1 through the runner module it is given", async () => {
-    const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue(UNLOADABLE);
-    const location = {
-      installRoot: absoluteRootOf("/install"),
-      moduleExtension: ".ts",
-      modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
-      path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
-      mechanism: "eslint",
-    } as const;
-    await expect(
-      runnerEnginesOver({ runnerModuleOf }).measureVersionOne({
-        request: {
-          repoRoot: absoluteRootOf("/repo"),
-          installRoot: absoluteRootOf("/install"),
-          files: [],
-          trackedPaths: [],
-          answered: [],
-          declaredConfigRoots: [],
-          declaredConfigLookup: undefined,
-          testFiles: { suffixes: ["test"], folders: [] },
-          bindings: [],
-        },
-        location,
-        projection: {
-          settingsFile: "disciplines.json",
-          projectionFile: repoPathOf("disciplines.eslint.mjs"),
-          packageFiles: [],
-          rules: new Map(),
-        },
-      }),
-    ).resolves.toEqual({
-      outcome: "failed",
-      error: { kind: "runner-invalid", mechanism: "eslint", detail: "missing" },
-    });
-    expect(runnerModuleOf).toHaveBeenCalledExactlyOnceWith(location);
-  });
 });

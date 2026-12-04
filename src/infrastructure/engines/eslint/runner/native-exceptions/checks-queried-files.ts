@@ -11,7 +11,6 @@ import type { CheckNativeException } from "../../../../../domain/runner/check-ob
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import { mappedOutcome } from "../checks-outcomes.ts";
 import type { SelectedNamedCheck } from "../checks-runner/checks-run-types.ts";
-import { SETTINGS_FILE_NAME } from "../config-roots/checks-nested-repositories.ts";
 import { brokenConfigVerdict, type GoverningIgnores } from "../config-roots/governing-config.ts";
 import type {
   ConfigFileSearch,
@@ -255,21 +254,6 @@ export const queriedFiles = (request: {
       map: (queried) => partitionedFiles({ queried }),
     }),
   );
-
-export const queriedFilesOf = (request: {
-  readonly query: QueryInstance;
-  readonly files: readonly RepoPath[];
-  readonly ruleIds: readonly string[];
-  readonly location: Omit<ConfigLocation, "names">;
-  readonly projectionFile: RepoPath;
-}): Promise<Outcome<QueriedFiles>> =>
-  queriedFiles({
-    ...request,
-    location: {
-      ...request.location,
-      names: { settingsFile: SETTINGS_FILE_NAME, projectionFile: request.projectionFile },
-    },
-  });
 
 const answeredHolds = (request: {
   readonly answeredByPlace: AnsweredByPlace;

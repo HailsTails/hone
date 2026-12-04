@@ -25,6 +25,7 @@ import type { RuleSetCatalogue } from "../../../domain/settings/check-choices.ts
 import type { ConsumerSelectionFile } from "../../../domain/settings/selection/selection-file.ts";
 import { SETTINGS_FILE_NAME } from "../../../domain/settings/settings-file.ts";
 import type {
+  ProjectionKind,
   SettingsFileFormat,
   VersionTwoSettingsFile,
 } from "../../ports/settings/settings-file-format.ts";
@@ -36,6 +37,8 @@ import { recordInputsOf } from "../record-answers/record-inputs.ts";
 import type { PlannedRepoFile } from "./planned-repo-file.ts";
 
 const SETTINGS_FILE = repoPathOf(SETTINGS_FILE_NAME);
+
+export const WRITTEN_PROJECTION_KIND: ProjectionKind = "mjs";
 
 export type PlannedProjection = {
   readonly entries: readonly ProjectionEntry[];
@@ -99,7 +102,7 @@ const mapInputsToVersionTwo = (request: {
     ? {
         outcome: "ok",
         value: {
-          settings: { ...selection.value, eslintProjectionKind: "mjs" },
+          settings: { ...selection.value, eslintProjectionKind: WRITTEN_PROJECTION_KIND },
           records: records.value,
         },
       }
