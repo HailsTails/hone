@@ -2,7 +2,9 @@ import { createDefaultFileTextPort } from "../../src/infrastructure/node/file-sy
 import { createDefaultPathPort } from "../../src/infrastructure/node/path-port.ts";
 import { createDefaultProcessPort } from "../../src/infrastructure/node/process/process-port.ts";
 import { createEsbuildBundlerPort } from "../packaging/building/esbuild-bundler-port.ts";
-import { createTarballPacker } from "../packaging/packing/package-commands.ts";
+import { buildPackage } from "../packaging/building/package-build.ts";
+import { createPackagePacker } from "../packaging/packing/package-packer.ts";
+import { createTarballPacker } from "../packaging/packing/tarball-packer.ts";
 import { createDefaultTypeScriptDeclarationPort } from "../packaging/type-declarations/typescript-declaration-port.ts";
 import { createDefaultCommandRunPort } from "./command-run-port.ts";
 import { PROOF_CASES } from "./install-proof-plan.ts";
@@ -14,8 +16,11 @@ export const defaultInstallProofRequestOf = (request: {
 }): InstallProofRequest => {
   const path = createDefaultPathPort({});
   const fileText = createDefaultFileTextPort({});
+  const path = createDefaultPathPort({});
   const scratch = createDefaultScratchFilesPort();
   const commands = createDefaultCommandRunPort();
+  const bundler = createEsbuildBundlerPort({ path });
+  const declarations = createDefaultTypeScriptDeclarationPort({});
   return {
     process: createDefaultProcessPort({}),
     path,
@@ -29,14 +34,20 @@ export const defaultInstallProofRequestOf = (request: {
     scratch,
     commands,
     packer: createTarballPacker({
-      ports: {
+      path,
+      packer: createPackagePacker({
         path,
-        fileText,
         scratch,
-        bundler: createEsbuildBundlerPort({ path }),
-        declarations: createDefaultTypeScriptDeclarationPort({}),
-      },
-      commands,
+        commands,
+        build: {
+          run: ({ packageRoot, outputRoot }) =>
+            buildPackage({
+              ports: { path, fileText, scratch, bundler, declarations },
+              packageRoot,
+              outputRoot,
+            }),
+        },
+      }),
     }),
     moduleUrl: request.moduleUrl,
     proofCases: PROOF_CASES,
