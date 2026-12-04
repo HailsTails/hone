@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { createClauseChecks } from "../language-layer/clause-checks.ts";
 import { createCheckEngines } from "../language-layer/rule-content.ts";
 import type {
   Check,
@@ -172,6 +173,7 @@ describe("namedCheckChoicesOf", () => {
       namedCheckChoicesOf({
         catalogues: CATALOGUES,
         engines: createCheckEngines({ catalogues: [SETTINGS_CATALOGUE] }),
+        clauseChecks: createClauseChecks({ catalogues: [SETTINGS_CATALOGUE] }),
         checks: LISTED_TEST_BODY,
         checkSettings: [first, second],
       }),
@@ -200,6 +202,7 @@ describe("namedCheckChoicesOf", () => {
       namedCheckChoicesOf({
         catalogues: CATALOGUES,
         engines: createCheckEngines({ catalogues: [SETTINGS_CATALOGUE] }),
+        clauseChecks: createClauseChecks({ catalogues: [SETTINGS_CATALOGUE] }),
         checks: [
           {
             address: { ruleSet: "hone", check: "loop-keyword#test-body" },
@@ -228,6 +231,7 @@ describe("namedCheckChoicesOf", () => {
       namedCheckChoicesOf({
         catalogues: CATALOGUES,
         engines: createCheckEngines({ catalogues: [SETTINGS_CATALOGUE] }),
+        clauseChecks: createClauseChecks({ catalogues: [SETTINGS_CATALOGUE] }),
         checks: [listed],
         checkSettings: [],
       }),
@@ -255,6 +259,7 @@ describe("namedCheckChoicesOf", () => {
       namedCheckChoicesOf({
         catalogues: CATALOGUES,
         engines: createCheckEngines({ catalogues: [SETTINGS_CATALOGUE] }),
+        clauseChecks: createClauseChecks({ catalogues: [SETTINGS_CATALOGUE] }),
         checks: LISTED_TEST_BODY,
         checkSettings: [settings],
       }),
@@ -274,6 +279,7 @@ describe("namedCheckChoicesOf", () => {
       namedCheckChoicesOf({
         catalogues: CATALOGUES,
         engines: createCheckEngines({ catalogues: [SETTINGS_CATALOGUE] }),
+        clauseChecks: createClauseChecks({ catalogues: [SETTINGS_CATALOGUE] }),
         checks: LISTED_TEST_BODY,
         checkSettings: [],
       }),
@@ -308,6 +314,9 @@ describe("namedCheckChoicesOf", () => {
         engines: createCheckEngines({
           catalogues: [SETTINGS_CATALOGUE, { checks: [teamLoops] }],
         }),
+        clauseChecks: createClauseChecks({
+          catalogues: [SETTINGS_CATALOGUE, { checks: [teamLoops] }],
+        }),
         checks: LISTED_TEST_BODY,
         checkSettings: [],
       }),
@@ -337,6 +346,9 @@ describe("namedCheckChoicesOf", () => {
       namedCheckChoicesOf({
         catalogues: grown,
         engines: createCheckEngines({
+          catalogues: [{ checks: [...SETTINGS_CATALOGUE.checks, rebindingLayering] }],
+        }),
+        clauseChecks: createClauseChecks({
           catalogues: [{ checks: [...SETTINGS_CATALOGUE.checks, rebindingLayering] }],
         }),
         checks: [...LISTED_TEST_BODY, LISTED_LOOPS],
@@ -479,6 +491,7 @@ describe("namedCheckChoicesOf", () => {
       namedCheckChoicesOf({
         catalogues: CATALOGUES,
         engines: createCheckEngines({ catalogues: [SETTINGS_CATALOGUE] }),
+        clauseChecks: createClauseChecks({ catalogues: [SETTINGS_CATALOGUE] }),
         checks,
         checkSettings,
       }),

@@ -146,7 +146,11 @@ const WALKER_PIECE = {
 
 const ACME = { name: ruleSetNameOf("acme") };
 
-const TEAM_LOOP: Check = { ...LOOP, symptom: { ruleSet: ACME, name: "loop-keyword" } };
+const TEAM_LOOP: Check = {
+  ...LOOP,
+  symptom: { ruleSet: ACME, name: "loop-keyword" },
+  clause: { ...CLAUSE, ruleSet: ACME },
+};
 
 const LOOP_BINDING: CheckBinding = {
   address: "loop-keyword#loops",
@@ -230,6 +234,12 @@ describe("createNamedVersionOneEnginePass", () => {
           catalogue: {
             ...CATALOGUE,
             symptoms: [{ ...LOOP_KEYWORD, ruleSet: ACME }],
+            clauses: [
+              {
+                clause: { ...CLAUSE, ruleSet: ACME },
+                sight: { kind: "one-symptom", symptom: TEAM_LOOP.symptom },
+              },
+            ],
             checks: [TEAM_LOOP],
           },
         },

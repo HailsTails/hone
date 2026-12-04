@@ -3,8 +3,6 @@ import type { z } from "zod";
 import {
   mapCheckToAddress,
   mapSymptomToAddress,
-} from "../../../domain/language-layer/catalogue-address.ts";
-import {
   type Binding,
   type Case,
   type Check,

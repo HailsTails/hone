@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
+import type { ClauseAddress } from "../rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../rule-set/clause-address.ts";
 import { clauseIdOf } from "../rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../rule-set/discipline-id-of.ts";
 import { ruleSetNameOf } from "../rule-set/rule-set-name-of.ts";
-import type { RuleSetCatalogue } from "../settings/check-choices.ts";
-import { checksOfClause, createClauseChecks, mapClauseToChecks } from "./clause-checks.ts";
+import { checkNamedAt, createClauseChecks, mapClauseToChecks } from "./clause-checks.ts";
 import type {
   Check,
   Engine,
@@ -132,54 +132,9 @@ const SETTINGS_CATALOGUE: SymptomCatalogue = {
   namedBans: [],
 };
 
-const CATALOGUES: readonly RuleSetCatalogue[] = [
-  { ruleSet: "hone", catalogue: SETTINGS_CATALOGUE },
-];
-
-describe("checksOfClause", () => {
-  it("finds the one check of a clause in its rule set's catalogue", () => {
-    expect(checksOfClause({ catalogues: CATALOGUES, clause: LOOPS_CLAUSE })).toEqual([
-      LOOP_KEYWORD_LOOPS,
-    ]);
-  });
-
-  it("finds each check of a clause that has two", () => {
-    expect(checksOfClause({ catalogues: CATALOGUES, clause: TEST_BODY_CLAUSE })).toEqual([
-      SETTINGS_CATALOGUE.checks[1],
-      SETTINGS_CATALOGUE.checks[2],
-    ]);
-  });
-
-  it("finds nothing for a clause that has no check", () => {
-    expect(
-      checksOfClause({
-        catalogues: CATALOGUES,
-        clause: {
-          ruleSet: TOOL_RULE_SET,
-          discipline: disciplineIdOf("CD-13"),
-          clause: clauseIdOf("layering"),
-        },
-      }),
-    ).toEqual([]);
-  });
-
-  it("finds nothing for a clause of a rule set that has no catalogue", () => {
-    expect(
-      checksOfClause({
-        catalogues: CATALOGUES,
-        clause: {
-          ruleSet: { name: ruleSetNameOf("team") },
-          discipline: disciplineIdOf("CD-15"),
-          clause: clauseIdOf("loops"),
-        },
-      }),
-    ).toEqual([]);
-  });
-});
-
 describe("createClauseChecks", () => {
   it("holds each clause a check names under its address, with every check of that clause", () => {
-    const clauseChecks = createClauseChecks({ catalogues: CATALOGUES });
+    const clauseChecks = createClauseChecks({ catalogues: [SETTINGS_CATALOGUE] });
 
     expect(clauseChecks).toEqual(
       new Map([
@@ -199,10 +154,41 @@ describe("createClauseChecks", () => {
     const teamCheck: Check = { ...LOOP_KEYWORD_LOOPS, clause: teamClause };
 
     const clauseChecks = createClauseChecks({
-      catalogues: [{ catalogue: { ...SETTINGS_CATALOGUE, checks: [teamCheck] } }],
+      catalogues: [{ checks: [teamCheck] }],
     });
 
     expect(clauseChecks).toEqual(new Map([["team/TM-1#no-tmp-files", [teamCheck]]]));
+  });
+
+  it("holds every catalogue's checks of one clause together under its address", () => {
+    const team = { name: ruleSetNameOf("team") };
+    const teamCheck: Check = {
+      ...LOOP_KEYWORD_LOOPS,
+      symptom: { ruleSet: team, name: "loop-keyword" },
+    };
+
+    const clauseChecks = createClauseChecks({
+      catalogues: [{ checks: [LOOP_KEYWORD_LOOPS] }, { checks: [teamCheck] }],
+    });
+
+    expect(clauseChecks).toEqual(new Map([["CD-15#loops", [LOOP_KEYWORD_LOOPS, teamCheck]]]));
+  });
+
+  it("holds the checks of every catalogue together, each under its own clause", () => {
+    const team = { name: ruleSetNameOf("team") };
+    const teamLoopsClause = { ...LOOPS_CLAUSE, ruleSet: team };
+    const teamCheck: Check = { ...LOOP_KEYWORD_LOOPS, clause: teamLoopsClause };
+
+    const clauseChecks = createClauseChecks({
+      catalogues: [{ checks: [LOOP_KEYWORD_LOOPS] }, { checks: [teamCheck] }],
+    });
+
+    expect(clauseChecks).toEqual(
+      new Map([
+        ["CD-15#loops", [LOOP_KEYWORD_LOOPS]],
+        ["team/CD-15#loops", [teamCheck]],
+      ]),
+    );
   });
 });
 
@@ -220,5 +206,43 @@ describe("mapClauseToChecks", () => {
     const checks = mapClauseToChecks({ clauseChecks: new Map(), clause: LAYERING_CLAUSE });
 
     expect(checks).toEqual([]);
+  });
+});
+
+describe("checkNamedAt", () => {
+  it("is unnamed when no check is named", () => {
+    const clauseChecks = createClauseChecks({ catalogues: [SETTINGS_CATALOGUE] });
+
+    const named = checkNamedAt({ clauseChecks, clause: TEST_BODY_CLAUSE, address: undefined });
+
+    expect(named).toEqual({ named: "unnamed" });
+  });
+
+  it.each<{ readonly address: string; readonly check: Check }>([
+    { address: "loop-keyword#test-body", check: LOOP_KEYWORD_TEST_BODY },
+    { address: "rebinding#test-body", check: REBINDING_TEST_BODY },
+  ])("is the check $address when the clause has it", ({ address, check }) => {
+    const clauseChecks = createClauseChecks({ catalogues: [SETTINGS_CATALOGUE] });
+
+    const named = checkNamedAt({ clauseChecks, clause: TEST_BODY_CLAUSE, address });
+
+    expect(named).toEqual({ named: "check", check });
+  });
+
+  it.each<{ readonly name: string; readonly clause: ClauseAddress; readonly address: string }>([
+    { name: "a check of another clause", clause: LOOPS_CLAUSE, address: "rebinding#test-body" },
+    { name: "a check no clause has", clause: TEST_BODY_CLAUSE, address: "rebinding#loops" },
+    {
+      name: "a clause address in place of a check address",
+      clause: TEST_BODY_CLAUSE,
+      address: "CD-27#test-body-logic",
+    },
+    { name: "a name with no hash", clause: TEST_BODY_CLAUSE, address: "nohash" },
+  ])("is not-of-the-clause for $name", ({ clause, address }) => {
+    const clauseChecks = createClauseChecks({ catalogues: [SETTINGS_CATALOGUE] });
+
+    const named = checkNamedAt({ clauseChecks, clause, address });
+
+    expect(named).toEqual({ named: "not-of-the-clause", address });
   });
 });

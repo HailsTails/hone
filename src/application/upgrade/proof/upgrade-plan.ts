@@ -124,7 +124,9 @@ export const upgradePlanOf = async (
   const content = createRuleContent({ catalogues: request.catalogues });
   const mapped = mapInputsToVersionTwo({
     selection: request.reading.selection,
-    clauseChecks: createClauseChecks({ catalogues: request.catalogues }),
+    clauseChecks: createClauseChecks({
+      catalogues: request.catalogues.map(({ catalogue }) => catalogue),
+    }),
     content,
     inputs: inputs.value,
   });

@@ -5,12 +5,7 @@ import { TOOL_RULE_SET } from "../rule-set/clause-address.ts";
 import { clauseIdOf } from "../rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../rule-set/discipline-id-of.ts";
 import { ruleSetNameOf } from "../rule-set/rule-set-name-of.ts";
-import {
-  checkAddressOf,
-  checkNamedAt,
-  checksOf,
-  qualifiedCheckAddressOf,
-} from "./check-address.ts";
+import { checkAddressOf, qualifiedCheckAddressOf } from "./check-address.ts";
 import type {
   Check,
   Engine,
@@ -175,20 +170,6 @@ const CATALOGUE: SymptomCatalogue = {
 
 type AddressRow = { readonly name: string; readonly check: Check; readonly address: string };
 
-type AddressedRow = { readonly address: string; readonly check: Check };
-
-type ClauseRow = {
-  readonly name: string;
-  readonly clause: ClauseAddress;
-  readonly checks: readonly Check[];
-};
-
-type NotOfTheClauseRow = {
-  readonly name: string;
-  readonly clause: ClauseAddress;
-  readonly address: string;
-};
-
 describe("checkAddressOf", () => {
   it.each<AddressRow>([
     {
@@ -203,95 +184,6 @@ describe("checkAddressOf", () => {
     },
   ])("addresses $name by its symptom and its name", ({ check, address }) => {
     expect(checkAddressOf({ check })).toBe(address);
-  });
-});
-
-describe("checksOf", () => {
-  it.each<ClauseRow>([
-    { name: "a clause that sees one symptom", clause: LOOPS_CLAUSE, checks: [LOOP_KEYWORD_LOOPS] },
-    {
-      name: "a clause that sees a symptom by each form",
-      clause: TEST_BODY_CLAUSE,
-      checks: [LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY],
-    },
-    {
-      name: "a clause named with its rule set",
-      clause: {
-        ruleSet: TOOL_RULE_SET,
-        discipline: disciplineIdOf("CD-15"),
-        clause: clauseIdOf("loops"),
-      },
-      checks: [LOOP_KEYWORD_LOOPS],
-    },
-    {
-      name: "a judgement clause, which sees a symptom but has no check",
-      clause: LAYERING_CLAUSE,
-      checks: [],
-    },
-    { name: "a clause that demands a method", clause: RESULT_FAILURES_CLAUSE, checks: [] },
-    {
-      name: "a team rule set's clause of the same id as one of Hone's",
-      clause: {
-        ruleSet: { name: ruleSetNameOf("team") },
-        discipline: disciplineIdOf("CD-15"),
-        clause: clauseIdOf("loops"),
-      },
-      checks: [],
-    },
-    {
-      name: "a clause outside the cases",
-      clause: {
-        ruleSet: TOOL_RULE_SET,
-        discipline: disciplineIdOf("CD-32"),
-        clause: clauseIdOf("pii-redaction"),
-      },
-      checks: [],
-    },
-    {
-      name: "a clause the catalogue does not hold",
-      clause: {
-        ruleSet: TOOL_RULE_SET,
-        discipline: disciplineIdOf("CD-99"),
-        clause: clauseIdOf("unheld"),
-      },
-      checks: [],
-    },
-  ])("gives the checks of $name", ({ clause, checks }) => {
-    expect(checksOf({ catalogue: CATALOGUE, clause })).toEqual(checks);
-  });
-});
-
-describe("checkNamedAt", () => {
-  it("is unnamed when no check is named", () => {
-    expect(
-      checkNamedAt({ catalogue: CATALOGUE, clause: TEST_BODY_CLAUSE, address: undefined }),
-    ).toEqual({ named: "unnamed" });
-  });
-
-  it.each<AddressedRow>([
-    { address: "loop-keyword#test-body", check: LOOP_KEYWORD_TEST_BODY },
-    { address: "rebinding#test-body", check: REBINDING_TEST_BODY },
-  ])("is the check $address when the clause has it", ({ address, check }) => {
-    expect(checkNamedAt({ catalogue: CATALOGUE, clause: TEST_BODY_CLAUSE, address })).toEqual({
-      named: "check",
-      check,
-    });
-  });
-
-  it.each<NotOfTheClauseRow>([
-    { name: "a check of another clause", clause: LOOPS_CLAUSE, address: "rebinding#test-body" },
-    { name: "a check no clause has", clause: TEST_BODY_CLAUSE, address: "rebinding#loops" },
-    {
-      name: "a clause address in place of a check address",
-      clause: TEST_BODY_CLAUSE,
-      address: "CD-27#test-body-logic",
-    },
-    { name: "a name with no hash", clause: TEST_BODY_CLAUSE, address: "nohash" },
-  ])("is not-of-the-clause for $name", ({ clause, address }) => {
-    expect(checkNamedAt({ catalogue: CATALOGUE, clause, address })).toEqual({
-      named: "not-of-the-clause",
-      address,
-    });
   });
 });
 

@@ -4,7 +4,10 @@ import {
   type CheckAddressText,
 } from "../../../domain/language-layer/check-address-text.ts";
 import { checkAddressOf } from "../../../domain/language-layer/check-address.ts";
-import { checksOfClause } from "../../../domain/language-layer/clause-checks.ts";
+import {
+  createClauseChecks,
+  mapClauseToChecks,
+} from "../../../domain/language-layer/clause-checks.ts";
 import type { ExceptionRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
@@ -59,11 +62,14 @@ export const versionOneNamesOf = (request: {
   readonly selected: readonly SelectedClause[];
   readonly catalogues: readonly RuleSetCatalogue[];
 }): Result<VersionOneNames, EnginePassFailure> => {
+  const clauseChecks = createClauseChecks({
+    catalogues: request.catalogues.map(({ catalogue }) => catalogue),
+  });
   const clauses = request.selected.map(({ address, mechanism }, at) => ({
     at,
     address,
     mechanism,
-    checks: checksOfClause({ catalogues: request.catalogues, clause: address }),
+    checks: mapClauseToChecks({ clauseChecks, clause: address }),
   }));
   const named = clauses.flatMap(({ at, address, mechanism, checks }) =>
     checks.map((check): SelectedCheckName => ({
