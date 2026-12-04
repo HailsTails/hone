@@ -128,11 +128,11 @@ export type ConventionsRefusal =
 
 const conventionsDocumentEntriesSchema = z.object({ layers: z.unknown() });
 
-const mapDocumentToLayersForm = (document: unknown): "object-form" | "other" => {
+const mapDocumentToLayersForm = (document: unknown): "object-form" | "list-form" => {
   const entries = conventionsDocumentEntriesSchema.safeParse(document);
   return entries.success && objectFormLayersSchema.safeParse(entries.data.layers).success
     ? "object-form"
-    : "other";
+    : "list-form";
 };
 
 export const conventionsOf = (request: {
