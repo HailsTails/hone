@@ -17,7 +17,7 @@ import { createReusedRulePort, type ReusedRuleSourceState } from "./reused-rules
 export type TypescriptEslintPluginModule = {
   readonly default: {
     readonly meta: { readonly version: string };
-    readonly rules: Readonly<Record<string, unknown>>;
+    readonly rules: ReusedRulesPlugin["rules"];
   };
 };
 
@@ -38,7 +38,7 @@ export const REUSED_SOURCE_REQUIREMENTS: Readonly<
 const UNREAD: ReusedRuleSourceState = { state: "unread" };
 
 const createReadState = (request: {
-  readonly rules: Readonly<Record<string, unknown>>;
+  readonly rules: ReusedRulesPlugin["rules"];
 }): ReusedRuleSourceState => ({ state: "read", rules: request.rules });
 
 const SOURCE_READERS: Readonly<
