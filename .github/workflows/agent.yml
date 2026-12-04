@@ -204,6 +204,7 @@ jobs:
         run: |
           set -euo pipefail
           source delivery/managed-agent/review-event.sh
+          post_status=0
           touch "$RUNNER_TEMP/summary.md" "$RUNNER_TEMP/errors.txt"
           review_event=$(map_review_to_event "$RUNNER_TEMP/summary.md" "$RUNNER_TEMP/errors.txt" "${STOP_REASON:-none}")
           outcome="Agent session ${STATUS:-not started}, stop reason ${STOP_REASON:-none}, list cost ${COST_CENTS:-unknown} US cents, ${CACHE:-cache unknown}. [Run]($RUN_URL)"
@@ -227,7 +228,7 @@ jobs:
             { echo "$heading"; echo; cat "$RUNNER_TEMP/summary.md"; echo; cat "$RUNNER_TEMP/errors.txt"; echo; echo "$outcome"; } > "$comment_file"
             if [ "$MODE" = claude-review ] && [ -n "$REVIEWER_TOKEN" ]; then
               GH_TOKEN="$REVIEWER_TOKEN" gh api --method POST "repos/$GH_REPO/pulls/$NUMBER/reviews" \
-                -f event="$review_event" -F body=@"$comment_file" > /dev/null
+                -f event="$review_event" -F body=@"$comment_file" > /dev/null || post_status=$?
             else
               gh issue comment "$NUMBER" --body-file "$comment_file"
             fi
@@ -244,3 +245,4 @@ jobs:
               gh pr comment "$NUMBER" --body "Handed back to the builder on #$issue to address this review (follow-up $((handbacks + 1)) of $HANDBACK_LIMIT)."
             fi
           fi
+          exit "$post_status"
