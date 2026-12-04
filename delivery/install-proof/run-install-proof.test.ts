@@ -413,6 +413,42 @@ describe("runInstallProof", () => {
     });
   });
 
+  it("reads each consumer's installed dependency and consumer file from that consumer's own folder when there is more than one consumer", async () => {
+    const reads = readsPort({});
+    const secondConsumer: ProofCase = {
+      ...EXPECTING_PASS,
+      consumer: "second",
+      actions: [{ kind: "read", path: "disciplines.eslint.mjs", text: PROJECTION }],
+    };
+
+    await runInstallProof(
+      proofRequest({
+        reads,
+        scratch: scratchPort({ realPathOf: realPathsOfTwoConsumers() }),
+        proofCases: [EXPECTING_PASS, secondConsumer],
+      }),
+    );
+
+    const calls = {
+      packageManifest: vi.mocked(reads.readPackageManifest).mock.calls,
+      installSettings: vi.mocked(reads.readInstallSettings).mock.calls,
+      installedManifest: vi.mocked(reads.readInstalledManifest).mock.calls,
+      consumerFile: vi.mocked(reads.readConsumerFile).mock.calls,
+    };
+    expect(calls).toEqual({
+      packageManifest: [[{ path: "/package/package.json" }]],
+      installSettings: [[{ path: "/package/pnpm-workspace.yaml" }]],
+      installedManifest: [
+        [{ path: "/scratch/audit/node_modules/.pnpm/hone/node_modules/zod/package.json" }],
+        [{ path: "/scratch/second/node_modules/.pnpm/hone/node_modules/zod/package.json" }],
+      ],
+      consumerFile: [
+        [{ path: "/scratch/audit/disciplines.eslint.mjs" }],
+        [{ path: "/scratch/second/disciplines.eslint.mjs" }],
+      ],
+    });
+  });
+
   it("exits 1 naming a dependency the package pins that pnpm did not install beside it", async () => {
     const proofProcess = processPort();
     const readInstalledManifest = vi
