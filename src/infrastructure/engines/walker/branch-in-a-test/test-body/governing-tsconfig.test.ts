@@ -1,8 +1,8 @@
-import type typescript from "typescript";
 import { assert, describe, expect, it, vi } from "vitest";
 
 import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
+import type { SyntaxApi } from "../../runner/toolchain/typescript-parse.ts";
 import {
   defaultTypeScriptPeers,
   loadParsePort,
@@ -25,7 +25,7 @@ describe("createGoverningTsconfigReader", () => {
     assert(loaded.outcome === "ok");
     const realTypeScript = loaded.value.syntaxApi;
     const readDirectory = vi
-      .fn<typescript.System["readDirectory"]>()
+      .fn<SyntaxApi["sys"]["readDirectory"]>()
       .mockReturnValueOnce(["/repo/src/a.test.ts"])
       .mockReturnValueOnce(["/repo/vite.config.ts"]);
     const readParsedTsconfig = createParsedTsconfigReader({
@@ -65,7 +65,7 @@ describe("createGoverningTsconfigReader", () => {
     assert(loaded.outcome === "ok");
     const realTypeScript = loaded.value.syntaxApi;
     const readDirectory = vi
-      .fn<typescript.System["readDirectory"]>()
+      .fn<SyntaxApi["sys"]["readDirectory"]>()
       .mockReturnValueOnce(["/repo/src/a.ts"]);
     const readParsedTsconfig = createParsedTsconfigReader({
       syntaxApi: { ...realTypeScript, sys: { ...realTypeScript.sys, readDirectory } },
@@ -98,7 +98,7 @@ describe("createGoverningTsconfigReader", () => {
     assert(loaded.outcome === "ok");
     const realTypeScript = loaded.value.syntaxApi;
     const readDirectory = vi
-      .fn<typescript.System["readDirectory"]>()
+      .fn<SyntaxApi["sys"]["readDirectory"]>()
       .mockReturnValueOnce(["/repo/packages/web/src/a.test.ts"]);
     const readParsedTsconfig = createParsedTsconfigReader({
       syntaxApi: { ...realTypeScript, sys: { ...realTypeScript.sys, readDirectory } },
@@ -205,7 +205,7 @@ describe("createParsedTsconfigReader", () => {
     assert(loaded.outcome === "ok");
     const realTypeScript = loaded.value.syntaxApi;
     const readDirectory = vi
-      .fn<typescript.System["readDirectory"]>()
+      .fn<SyntaxApi["sys"]["readDirectory"]>()
       .mockReturnValue(["/repo/src/a.ts"]);
     const readParsedTsconfig = createParsedTsconfigReader({
       syntaxApi: { ...realTypeScript, sys: { ...realTypeScript.sys, readDirectory } },

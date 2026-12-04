@@ -1,4 +1,3 @@
-import type typescript from "typescript";
 import { assert, describe, expect, it, vi } from "vitest";
 
 import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
@@ -6,6 +5,7 @@ import type { RepoPath } from "../../../../../domain/repository/repo-path-types.
 import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
 import type { WalkerDisk } from "../../runner/pieces/walker-piece.ts";
+import type { SyntaxApi } from "../../runner/toolchain/typescript-parse.ts";
 import {
   defaultTypeScriptPeers,
   loadParsePort,
@@ -256,7 +256,7 @@ describe("createModuleOriginReader", () => {
           ...loaded.value.syntaxApi,
           sys: {
             ...loaded.value.syntaxApi.sys,
-            readDirectory: vi.fn<typescript.System["readDirectory"]>().mockReturnValue([]),
+            readDirectory: vi.fn<SyntaxApi["sys"]["readDirectory"]>().mockReturnValue([]),
           },
         },
       });
@@ -294,7 +294,7 @@ describe("createModuleOriginReader", () => {
         ...loaded.value.syntaxApi,
         sys: {
           ...loaded.value.syntaxApi.sys,
-          readDirectory: vi.fn<typescript.System["readDirectory"]>().mockReturnValue([]),
+          readDirectory: vi.fn<SyntaxApi["sys"]["readDirectory"]>().mockReturnValue([]),
         },
       },
     });
@@ -337,7 +337,7 @@ describe("createModuleOriginReader", () => {
         ...loaded.value.syntaxApi,
         sys: {
           ...loaded.value.syntaxApi.sys,
-          readDirectory: vi.fn<typescript.System["readDirectory"]>().mockReturnValue([]),
+          readDirectory: vi.fn<SyntaxApi["sys"]["readDirectory"]>().mockReturnValue([]),
         },
       },
     });
@@ -359,7 +359,7 @@ describe("createModuleOriginReader", () => {
     assert(loaded.outcome === "ok");
     const realTypeScript = loaded.value.syntaxApi;
     const readDirectory = vi
-      .fn<typescript.System["readDirectory"]>()
+      .fn<SyntaxApi["sys"]["readDirectory"]>()
       .mockReturnValueOnce(["/repo/src/a.test.ts", "/repo/src/paths.ts"]);
     const readModuleOrigin = createModuleOriginReader({
       repository: {

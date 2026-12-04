@@ -1,11 +1,13 @@
-import type typescript from "typescript";
-
-import type { SyntaxApi } from "../toolchain/typescript-parse.ts";
+import type {
+  ModuleResolutionHost,
+  ParseConfigHost,
+  SyntaxApi,
+} from "../toolchain/typescript-parse.ts";
 import type { WalkerDisk } from "./walker-piece.ts";
 
-export type TypeScriptHost = typescript.ParseConfigHost &
-  typescript.ModuleResolutionHost &
-  Required<Pick<typescript.ModuleResolutionHost, "directoryExists" | "getCurrentDirectory">>;
+export type TypeScriptHost = ParseConfigHost &
+  ModuleResolutionHost &
+  Required<Pick<ModuleResolutionHost, "directoryExists" | "getCurrentDirectory">>;
 
 export const mapWalkerDiskToTypeScriptHost = (request: {
   readonly syntaxApi: SyntaxApi;

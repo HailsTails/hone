@@ -16,6 +16,9 @@ export type ExportAssignment = typescript.ExportAssignment;
 export type Diagnostic = typescript.Diagnostic;
 export type CompilerOptions = typescript.CompilerOptions;
 export type CustomTransformers = typescript.CustomTransformers;
+export type ProjectReference = typescript.ProjectReference;
+export type ParseConfigHost = typescript.ParseConfigHost;
+export type ModuleResolutionHost = typescript.ModuleResolutionHost;
 
 export type TypeScriptParsePort = {
   readonly syntaxApi: SyntaxApi;

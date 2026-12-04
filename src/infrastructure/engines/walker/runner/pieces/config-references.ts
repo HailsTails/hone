@@ -1,8 +1,6 @@
-import type typescript from "typescript";
-
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
-import type { SyntaxApi } from "../toolchain/typescript-parse.ts";
+import type { ProjectReference, SyntaxApi } from "../toolchain/typescript-parse.ts";
 import type { WalkerDisk } from "./walker-piece.ts";
 
 export type ConfigReference =
@@ -17,7 +15,7 @@ export type ReadConfigReferences = (request: {
 export const mapProjectReferencesToConfigReferences = (request: {
   readonly syntaxApi: SyntaxApi;
   readonly disk: WalkerDisk;
-  readonly references: readonly typescript.ProjectReference[];
+  readonly references: readonly ProjectReference[];
 }): readonly ConfigReference[] =>
   request.references.map((reference) => {
     const path = request.syntaxApi.resolveProjectReferencePath(reference);
