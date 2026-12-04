@@ -1474,7 +1474,7 @@
     {
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/walker/outside-import-past-a-boundary/import-or-require/import-boundaries.test.ts",
-      "findings": 14
+      "findings": 13
     },
     {
       "answers": "call-inside-an-assertion#test-body",
