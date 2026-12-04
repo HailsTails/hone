@@ -1850,9 +1850,15 @@ describe("checksRunnerOver, over a team's check whose piece reuses an outside ru
     expect(outcome).toMatchObject({ outcome: "ok", value: { projection: "out-of-date" } });
     expect(read.mock.calls).toEqual([[{ reuses: "eslint", rule: "no-param-reassign" }]]);
     expect(load).not.toHaveBeenCalled();
-    expect(createGovernanceInstance.mock.calls[0]?.[0].plugins["acme"]).toEqual({
-      rules: { "no-param-reassign": reusedRule },
-    });
+    expect(createGovernanceInstance.mock.calls).toEqual([
+      [
+        expect.objectContaining({
+          plugins: expect.objectContaining({
+            acme: { rules: { "no-param-reassign": reusedRule } },
+          }),
+        }),
+      ],
+    ]);
   });
 
   it("fails naming the rule and its source when the reused rules port does not hold the rule", async () => {

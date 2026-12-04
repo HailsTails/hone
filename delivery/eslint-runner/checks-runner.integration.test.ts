@@ -4,7 +4,6 @@ import type {
   EngineCheck,
   NamedEslintRunRequest,
 } from "../../src/application/ports/engine/engine-run.ts";
-import type { ModuleLoaderPort } from "../../src/application/ports/host/module-loader-port.ts";
 import { repoPathOf } from "../../src/domain/repository/repo-path-of.ts";
 import type { RepoPath } from "../../src/domain/repository/repo-path-types.ts";
 import { TOOL_RULE_SET } from "../../src/domain/rule-set/clause-address.ts";
@@ -34,7 +33,6 @@ type EslintLineRow = {
   readonly line: string;
   readonly eslintVersion: string;
   readonly toolchainModules: EslintToolchainModules;
-  readonly pieceModules: ModuleLoaderPort;
 };
 
 type RootFileRow = {
@@ -179,13 +177,11 @@ describe.each<EslintLineRow>([
     line: "eslint-10",
     eslintVersion: "10.15.0",
     toolchainModules: defaultEslintToolchainModules,
-    pieceModules: createDefaultModuleLoaderPort({}),
   },
   {
     line: "eslint-9",
     eslintVersion: "9.39.5",
     toolchainModules: eslint9ToolchainModules,
-    pieceModules: createDefaultModuleLoaderPort({}),
   },
 ])("the version 2 ESLint runner on real $line", (row) => {
   it("loads the ESLint major its line names from the development install", async () => {
@@ -422,7 +418,7 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
     const runner = createChecksRunner({
       fileText,
       fileRemoval,
-      modules: row.pieceModules,
+      modules: createDefaultModuleLoaderPort({}),
       path,
       eslint,
       moduleExtension: ".ts",
@@ -516,7 +512,7 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
     const runner = createChecksRunner({
       fileText,
       fileRemoval,
-      modules: row.pieceModules,
+      modules: createDefaultModuleLoaderPort({}),
       path,
       eslint,
       moduleExtension: ".ts",
@@ -667,7 +663,7 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
     const runner = createChecksRunner({
       fileText,
       fileRemoval,
-      modules: row.pieceModules,
+      modules: createDefaultModuleLoaderPort({}),
       path,
       eslint,
       moduleExtension: ".ts",

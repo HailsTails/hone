@@ -2,7 +2,6 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import { checkConformanceOf } from "../application/conformance/check-conformance.ts";
 import type { NamedConformancePort } from "../application/ports/engine/engine-port.ts";
-import type { ModuleLoaderPort } from "../application/ports/host/module-loader-port.ts";
 import type { CheckAddressText } from "../domain/language-layer/check-address-text.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
 import { absolutePathSchema } from "../infrastructure/content-files/absolute-path.ts";
@@ -57,19 +56,16 @@ const ESLINT_MAJORS: readonly {
   readonly line: string;
   readonly eslintVersion: string;
   readonly modules: EslintToolchainModules;
-  readonly pieceModules: (request: { readonly base: ModuleLoaderPort }) => ModuleLoaderPort;
 }[] = [
   {
     line: "eslint-10",
     eslintVersion: "10.15.0",
     modules: DEVELOPMENT_PEERS.modules,
-    pieceModules: (request) => request.base,
   },
   {
     line: "eslint-9",
     eslintVersion: "9.39.5",
     modules: eslint9ToolchainModules,
-    pieceModules: (request) => request.base,
   },
 ];
 
@@ -122,7 +118,7 @@ describe.each(["eslint", "oxlint"] as const)(
 
 describe.each(ESLINT_MAJORS)(
   "the ESLint checks runner on $line, built as the shipped one is, conforms to each ESLint check's shared cases",
-  ({ modules, pieceModules }) => {
+  ({ modules }) => {
     it.each(ESLINT_CHECKS)(
       "%s has no conformance failure over its flag and allow cases",
       async (check) => {
@@ -138,7 +134,7 @@ describe.each(ESLINT_MAJORS)(
               createChecksRunner({
                 fileText: createDefaultFileTextPort({}),
                 fileRemoval: createDefaultFileRemovalPort({}),
-                modules: pieceModules({ base: createDefaultModuleLoaderPort({}) }),
+                modules: createDefaultModuleLoaderPort({}),
                 path,
                 eslint: createEslintPort({ toolchain }),
                 moduleExtension: ".ts",

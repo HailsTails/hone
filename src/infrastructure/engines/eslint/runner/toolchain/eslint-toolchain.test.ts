@@ -14,29 +14,25 @@ import {
 } from "./eslint-toolchain.ts";
 import { reusedEslintRules } from "./reused-eslint-rules.ts";
 
-type EslintLine = "eslint-10" | "eslint-9";
-
-const ESLINT_LINES: readonly EslintLine[] = ["eslint-10", "eslint-9"];
-
 const DEVELOPMENT_PEERS: EslintToolchainPeers = defaultEslintToolchainPeers({
   installRoot: `${import.meta.dirname}/../../../../../..`,
   installForm: "source",
 });
 
-const LINE_MODULES: Readonly<Record<EslintLine, EslintToolchainModules>> = {
-  "eslint-10": DEVELOPMENT_PEERS.modules,
-  "eslint-9": eslint9ToolchainModules,
-};
+const ESLINT_LINES: readonly { readonly line: string; readonly modules: EslintToolchainModules }[] =
+  [
+    { line: "eslint-10", modules: DEVELOPMENT_PEERS.modules },
+    { line: "eslint-9", modules: eslint9ToolchainModules },
+  ];
 
-const eslintPeersOn = (request: { readonly line: EslintLine }): EslintToolchainPeers => ({
+const ESLINT_10_CLASS: Promise<EslintClass> = DEVELOPMENT_PEERS.modules
+  .eslint()
+  .then((eslintModule) => eslintModule.ESLint);
+
+const REAL_10: EslintToolchainPeers = {
   location: DEVELOPMENT_PEERS.location,
-  modules: LINE_MODULES[request.line],
-});
-
-const eslintClassOn = (request: { readonly line: EslintLine }): Promise<EslintClass> =>
-  LINE_MODULES[request.line].eslint().then((eslintModule) => eslintModule.ESLint);
-
-const REAL_10 = eslintPeersOn({ line: "eslint-10" });
+  modules: DEVELOPMENT_PEERS.modules,
+};
 
 const INSTALL_ROOT = "/repo/tools/hone";
 
@@ -88,9 +84,11 @@ const locatedBy = (locate: PackageLocationPort["locate"]): EslintToolchainPeers 
 
 describe("loadEslintToolchain over the development install", () => {
   it.each(ESLINT_LINES)(
-    "loads the %s toolchain and names the ESLint version it loaded",
-    async (line) => {
-      await expect(loadEslintToolchain({ peers: eslintPeersOn({ line }) })).resolves.toMatchObject({
+    "loads the $line toolchain and names the ESLint version it loaded",
+    async ({ modules }) => {
+      await expect(
+        loadEslintToolchain({ peers: { location: DEVELOPMENT_PEERS.location, modules } }),
+      ).resolves.toMatchObject({
         outcome: "ok",
         value: {
           eslintVersion: expect.stringMatching(/^(9|10)\./),
@@ -131,9 +129,7 @@ describe("loadEslintToolchain when a peer is missing, unsupported or shadowed", 
   it.each(["8.57.1", "9.11.1", "11.0.0"])(
     "names the installed eslint %s as outside the supported range",
     async (version) => {
-      vi.spyOn(await eslintClassOn({ line: "eslint-10" }), "version", "get").mockReturnValue(
-        version,
-      );
+      vi.spyOn(await ESLINT_10_CLASS, "version", "get").mockReturnValue(version);
       await expect(loadEslintToolchain({ peers: REAL_10 })).resolves.toEqual({
         outcome: "failed",
         error: {

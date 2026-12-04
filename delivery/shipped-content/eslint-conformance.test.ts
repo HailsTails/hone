@@ -36,16 +36,14 @@ describe.each([
   {
     line: "eslint-10",
     modules: DEVELOPMENT_PEERS.modules,
-    pieceModules: createDefaultModuleLoaderPort({}),
   },
   {
     line: "eslint-9",
     modules: eslint9ToolchainModules,
-    pieceModules: createDefaultModuleLoaderPort({}),
   },
 ])(
   "the version 1 ESLint runner on $line conforms over each kind of piece it loads",
-  ({ modules, pieceModules }) => {
+  ({ modules }) => {
     it.each<{
       readonly name: string;
       readonly clause: RunnerClause;
@@ -226,7 +224,7 @@ describe.each([
               createEslintRunner({
                 fileText: createDefaultFileTextPort({}),
                 fileRemoval: createDefaultFileRemovalPort({}),
-                modules: pieceModules,
+                modules: createDefaultModuleLoaderPort({}),
                 path: createDefaultPathPort({}),
                 eslint: createEslintPort({ toolchain }),
                 moduleExtension: ".ts",
