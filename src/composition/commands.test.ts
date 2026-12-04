@@ -1134,6 +1134,50 @@ describe("versionTwoPruneDebtCommandOf", () => {
     expect(ran.written).toEqual([]);
   });
 
+  it("lowers the count of debt its file now holds fewer findings for, printing the new count", async () => {
+    const counted: PlacedRecord = {
+      place: HELD_DEBT.place,
+      record: {
+        kind: "debt",
+        symptom: CLAIMED_TYPE,
+        reach: WHOLE_SYMPTOM,
+        file: FILE_A,
+        holding: { held: "stated" },
+        findings: 3,
+      },
+    };
+    const stages = stagesGiving({
+      records: vi
+        .fn<VersionTwoStages["records"]>()
+        .mockReturnValue({ outcome: "ok", value: { ...NO_RECORDS, records: [counted] } }),
+      engines: vi
+        .fn<VersionTwoStages["engines"]>()
+        .mockResolvedValue({ outcome: "ok", value: [runOf({ hits: [CAST] })] }),
+    });
+
+    const ran = await ranWith({
+      handler: versionTwoPruneDebtCommandOf,
+      arguments: ["--repo", "/repo"],
+      stages,
+      held: debtHeld({
+        text: '{\n  "version": 2,\n  "records": [\n    {\n      "answers": "claimed-type",\n      "file": "src/a.ts",\n      "findings": 3\n    }\n  ]\n}\n',
+      }),
+    });
+
+    expect({ writes: ran.writes, exits: ran.exits, written: ran.written }).toEqual({
+      writes: [[{ text: "claimed-type counted src/a.ts: 1 finding\n" }]],
+      exits: [[{ code: 0 }]],
+      written: [
+        [
+          {
+            path: "/repo/hone-records/debt/claimed-type.json",
+            text: '{\n  "version": 2,\n  "records": [\n    {\n      "answers": "claimed-type",\n      "file": "src/a.ts",\n      "findings": 1\n    }\n  ]\n}\n',
+          },
+        ],
+      ],
+    });
+  });
+
   const prunedWhileEngineRan = async (request: { readonly run: NamedEngineRun }) => {
     const ran = await ranWith({
       handler: versionTwoPruneDebtCommandOf,

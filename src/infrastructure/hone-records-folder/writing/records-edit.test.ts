@@ -4,6 +4,7 @@ import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import {
   documentsWithAdded,
   documentsWithRemoved,
+  documentsWithRecounted,
   documentsWithRepointed,
   placeOfAddition,
 } from "./records-edit.ts";
@@ -203,6 +204,44 @@ describe("repointing records at the path their file moved to", () => {
           },
         ],
       },
+    });
+  });
+});
+
+describe("recounting debt in the documents hone-records holds", () => {
+  it("writes the count on the record at each place, keeping its other fields and the rest as they are", () => {
+    const counted = { ...SECOND, findings: 3, note: "kept" };
+    const documents = [{ file: DEBT_FILE, document: { version: 2, records: [FIRST, counted] } }];
+
+    const recounted = documentsWithRecounted({
+      documents,
+      recounts: [{ place: { file: DEBT_FILE, index: 1 }, findings: 1 }],
+    });
+
+    expect(recounted).toEqual({
+      outcome: "ok",
+      value: [
+        {
+          file: DEBT_FILE,
+          document: { version: 2, records: [FIRST, { ...SECOND, findings: 1, note: "kept" }] },
+        },
+      ],
+    });
+  });
+
+  it("writes only the documents that hold a recounted place", () => {
+    const documents = [HELD, { file: OTHER_FILE, document: { version: 2, records: [THIRD] } }];
+
+    const recounted = documentsWithRecounted({
+      documents,
+      recounts: [{ place: { file: DEBT_FILE, index: 0 }, findings: 0 }],
+    });
+
+    expect(recounted).toEqual({
+      outcome: "ok",
+      value: [
+        { file: DEBT_FILE, document: { version: 2, records: [{ ...FIRST, findings: 0 }, SECOND] } },
+      ],
     });
   });
 });

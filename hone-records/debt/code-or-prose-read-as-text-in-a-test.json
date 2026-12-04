@@ -3,19 +3,23 @@
   "records": [
     {
       "answers": "code-or-prose-read-as-text-in-a-test#raw-read",
-      "file": "delivery/architecture/layer-directions.test.ts"
+      "file": "delivery/architecture/layer-directions.test.ts",
+      "findings": 1
     },
     {
       "answers": "code-or-prose-read-as-text-in-a-test#raw-read",
-      "file": "src/infrastructure/content-files/import-boundaries/piece-imports.test.ts"
+      "file": "src/infrastructure/content-files/import-boundaries/piece-imports.test.ts",
+      "findings": 1
     },
     {
       "answers": "code-or-prose-read-as-text-in-a-test#raw-read",
-      "file": "src/infrastructure/engines/walker/runner/toolchain/typescript-floor-syntax.test.ts"
+      "file": "src/infrastructure/engines/walker/runner/toolchain/typescript-floor-syntax.test.ts",
+      "findings": 1
     },
     {
       "answers": "code-or-prose-read-as-text-in-a-test#raw-read",
-      "file": "src/tool-command.test.ts"
+      "file": "src/tool-command.test.ts",
+      "findings": 1
     }
   ]
 }

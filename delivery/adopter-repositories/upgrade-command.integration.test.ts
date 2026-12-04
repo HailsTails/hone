@@ -179,7 +179,7 @@ const CLAUSE_WIDE_CONFIGURATION =
   '{\n  "version": 2,\n  "ruleSets": {},\n  "checks": {\n    "outside-import-past-a-boundary#import-or-require": "walker"\n  },\n  "checkSettings": {\n    "outside-import-past-a-boundary#import-or-require": {\n      "confinedOutsideDependencies": [\n        "uuid"\n      ]\n    }\n  }\n}\n';
 
 const CLAUSE_WIDE_DEBT =
-  '{\n  "version": 2,\n  "records": [\n    {\n      "answers": "outside-import-past-a-boundary#import-or-require",\n      "file": "src/held.ts",\n      "note": "the old import"\n    },\n    {\n      "answers": "outside-import-past-a-boundary#import-or-require",\n      "file": "src/wide.ts",\n      "findings": 1\n    }\n  ]\n}\n';
+  '{\n  "version": 2,\n  "records": [\n    {\n      "answers": "outside-import-past-a-boundary#import-or-require",\n      "file": "src/held.ts",\n      "note": "the old import",\n      "findings": 1\n    },\n    {\n      "answers": "outside-import-past-a-boundary#import-or-require",\n      "file": "src/wide.ts",\n      "findings": 1\n    }\n  ]\n}\n';
 
 const CHECKED_CLAUSE_WIDE =
   "answered (3)\noutside-import-past-a-boundary#import-or-require walker src/held.ts:1:0 banned third-party import: uuid — use its recorded wrapping boundary answered by debt\noutside-import-past-a-boundary#import-or-require walker src/ids.ts:1:0 banned third-party import: uuid — use its recorded wrapping boundary answered by authorised-location for uuid carried\noutside-import-past-a-boundary#import-or-require walker src/wide.ts:1:0 banned third-party import: uuid — use its recorded wrapping boundary answered by debt\ncarried (1)\nhone-records/authorised-locations/outside-import-past-a-boundary.json records[0] established lacks case, owes, whyChain\nverdict: pass\n";

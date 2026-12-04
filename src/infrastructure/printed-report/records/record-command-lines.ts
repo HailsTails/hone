@@ -6,12 +6,14 @@ import {
 } from "../../../domain/records/debt/debt-effects.ts";
 import { siteAddressText } from "../../../domain/records/debt/debt-sites.ts";
 import type { PrunableDebt, PrunedReason } from "../../../domain/records/debt/prunable-debt.ts";
+import type { RecountedDebt } from "../../../domain/records/debt/recounted-debt.ts";
 import type { UnrecordableBecause } from "../../../domain/records/debt/unrecordable-site.ts";
 import type { RecordRepointing } from "../../../domain/records/hone-records/records-edit.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { ScriptOptionCause } from "../../../domain/runner/runner-result-types.ts";
 import { SETTINGS_FILE_NAME } from "../../../domain/settings/settings-file.ts";
 import { NESTED_CONFIGURATION_ISSUE } from "../../command-line/nested-configuration-issue.ts";
+import { counted } from "../printed-text.ts";
 import { recordPlaceText, recordsFileText, refusalText } from "./record-lines.ts";
 import { scriptOptionAdviceOf } from "./script-option-advice.ts";
 
@@ -99,6 +101,9 @@ const PRUNED_REASON_TEXT: Readonly<Record<PrunedReason, string>> = {
 
 export const prunedDebtLine = (request: { readonly pruned: PrunableDebt }): string =>
   `${debtAddressOf({ debt: request.pruned.debt })} removed ${request.pruned.debt.file}: ${PRUNED_REASON_TEXT[request.pruned.reason]}`;
+
+export const recountedDebtLine = (request: { readonly recounted: RecountedDebt }): string =>
+  `${debtAddressOf({ debt: request.recounted.debt })} counted ${request.recounted.debt.file}: ${counted({ count: request.recounted.findings, noun: "finding" })}`;
 
 export const authorisingLines = (request: {
   readonly address: string;

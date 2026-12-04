@@ -3,43 +3,53 @@
   "records": [
     {
       "answers": "unit-without-a-running-test#companion-test-file",
-      "file": "src/domain/records/discipline-exceptions/exception-entry.ts"
+      "file": "src/domain/records/discipline-exceptions/exception-entry.ts",
+      "findings": 1
     },
     {
       "answers": "unit-without-a-running-test#companion-test-file",
-      "file": "src/domain/records/discipline-exceptions/version-one-why-chain.ts"
+      "file": "src/domain/records/discipline-exceptions/version-one-why-chain.ts",
+      "findings": 1
     },
     {
       "answers": "unit-without-a-running-test#companion-test-file",
-      "file": "src/domain/records/hone-records/recorded-reach.ts"
+      "file": "src/domain/records/hone-records/recorded-reach.ts",
+      "findings": 1
     },
     {
       "answers": "unit-without-a-running-test#companion-test-file",
-      "file": "src/domain/records/why-chain.ts"
+      "file": "src/domain/records/why-chain.ts",
+      "findings": 1
     },
     {
       "answers": "unit-without-a-running-test#companion-test-file",
-      "file": "src/domain/settings/clause-settings/check-editions.ts"
+      "file": "src/domain/settings/clause-settings/check-editions.ts",
+      "findings": 1
     },
     {
       "answers": "unit-without-a-running-test#companion-test-file",
-      "file": "src/domain/settings/clause-settings/reserved-edition-setting.ts"
+      "file": "src/domain/settings/clause-settings/reserved-edition-setting.ts",
+      "findings": 1
     },
     {
       "answers": "unit-without-a-running-test#companion-test-file",
-      "file": "src/domain/settings/selection/file-exception-why-chains.ts"
+      "file": "src/domain/settings/selection/file-exception-why-chains.ts",
+      "findings": 1
     },
     {
       "answers": "unit-without-a-running-test#companion-test-file",
-      "file": "src/domain/settings/settings-file.ts"
+      "file": "src/domain/settings/settings-file.ts",
+      "findings": 1
     },
     {
       "answers": "unit-without-a-running-test#companion-test-file",
-      "file": "src/composition/shown-command-paths.ts"
+      "file": "src/composition/shown-command-paths.ts",
+      "findings": 1
     },
     {
       "answers": "unit-without-a-running-test#companion-test-file",
-      "file": "src/domain/settings/test-files.ts"
+      "file": "src/domain/settings/test-files.ts",
+      "findings": 1
     }
   ]
 }

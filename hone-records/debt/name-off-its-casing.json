@@ -3,15 +3,18 @@
   "records": [
     {
       "answers": "name-off-its-casing#naming-convention",
-      "file": "src/infrastructure/node/process/execution-port.test.ts"
+      "file": "src/infrastructure/node/process/execution-port.test.ts",
+      "findings": 18
     },
     {
       "answers": "name-off-its-casing#naming-convention",
-      "file": "src/infrastructure/engines/eslint/runner/pieces/eslint-plugin-schema.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/pieces/eslint-plugin-schema.test.ts",
+      "findings": 1
     },
     {
       "answers": "name-off-its-casing#naming-convention",
-      "file": "delivery/install-proof/install-proof-ports.test.ts"
+      "file": "delivery/install-proof/install-proof-ports.test.ts",
+      "findings": 6
     }
   ]
 }

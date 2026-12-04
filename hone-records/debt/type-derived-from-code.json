@@ -3,19 +3,18 @@
   "records": [
     {
       "answers": "type-derived-from-code#factory-return-types",
-      "file": "src/composition/version-chosen-command.test.ts"
+      "file": "src/composition/version-chosen-command.test.ts",
+      "findings": 2
     },
     {
       "answers": "type-derived-from-code#factory-return-types",
-      "file": "src/composition/prune-debt-answered.integration.test.ts"
+      "file": "src/infrastructure/engines/walker/assertion-outside-a-test-body/assertion-site/assertion-site.ts",
+      "findings": 1
     },
     {
       "answers": "type-derived-from-code#factory-return-types",
-      "file": "src/infrastructure/engines/walker/assertion-outside-a-test-body/assertion-site/assertion-site.ts"
-    },
-    {
-      "answers": "type-derived-from-code#factory-return-types",
-      "file": "src/infrastructure/engines/walker/type-derived-from-code/factory-return-types/factory-return-types.test.ts"
+      "file": "src/infrastructure/engines/walker/type-derived-from-code/factory-return-types/factory-return-types.test.ts",
+      "findings": 2
     }
   ]
 }

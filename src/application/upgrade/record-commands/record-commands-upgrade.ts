@@ -98,7 +98,11 @@ const COMMAND_RUNS: { readonly [Command in RecordCommandName]: CommandRun } = {
       ? ran
       : {
           outcome: "ok",
-          value: { command: "prune-debt", changes: ran.value.changes, done: ran.value.done.debts },
+          value: {
+            command: "prune-debt",
+            changes: ran.value.changes,
+            done: ran.value.done.debts.removed,
+          },
         };
   },
 };

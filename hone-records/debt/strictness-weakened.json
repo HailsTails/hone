@@ -3,71 +3,88 @@
   "records": [
     {
       "answers": "strictness-weakened#exact-optional-property-types",
-      "file": "tsconfig.json"
+      "file": "tsconfig.json",
+      "findings": 1
     },
     {
       "answers": "strictness-weakened#no-property-access-from-index-signature",
-      "file": "tsconfig.json"
+      "file": "tsconfig.json",
+      "findings": 1
     },
     {
       "answers": "strictness-weakened#no-unchecked-indexed-access",
-      "file": "tsconfig.json"
+      "file": "tsconfig.json",
+      "findings": 1
     },
     {
       "answers": "strictness-weakened#exact-optional-property-types",
-      "file": "src/infrastructure/engines/walker/strictness-weakened/strict/cd3-extends/packages/broken/tsconfig.json"
+      "file": "src/infrastructure/engines/walker/strictness-weakened/strict/cd3-extends/packages/broken/tsconfig.json",
+      "findings": 1
     },
     {
       "answers": "strictness-weakened#no-fallthrough-cases-in-switch",
-      "file": "src/infrastructure/engines/walker/strictness-weakened/strict/cd3-extends/packages/broken/tsconfig.json"
+      "file": "src/infrastructure/engines/walker/strictness-weakened/strict/cd3-extends/packages/broken/tsconfig.json",
+      "findings": 1
     },
     {
       "answers": "strictness-weakened#no-implicit-override",
-      "file": "src/infrastructure/engines/walker/strictness-weakened/strict/cd3-extends/packages/broken/tsconfig.json"
+      "file": "src/infrastructure/engines/walker/strictness-weakened/strict/cd3-extends/packages/broken/tsconfig.json",
+      "findings": 1
     },
     {
       "answers": "strictness-weakened#no-property-access-from-index-signature",
-      "file": "src/infrastructure/engines/walker/strictness-weakened/strict/cd3-extends/packages/broken/tsconfig.json"
+      "file": "src/infrastructure/engines/walker/strictness-weakened/strict/cd3-extends/packages/broken/tsconfig.json",
+      "findings": 1
     },
     {
       "answers": "strictness-weakened#no-unchecked-indexed-access",
-      "file": "src/infrastructure/engines/walker/strictness-weakened/strict/cd3-extends/packages/broken/tsconfig.json"
+      "file": "src/infrastructure/engines/walker/strictness-weakened/strict/cd3-extends/packages/broken/tsconfig.json",
+      "findings": 1
     },
     {
       "answers": "strictness-weakened#strict",
-      "file": "src/infrastructure/engines/walker/strictness-weakened/strict/cd3-extends/packages/broken/tsconfig.json"
+      "file": "src/infrastructure/engines/walker/strictness-weakened/strict/cd3-extends/packages/broken/tsconfig.json",
+      "findings": 1
     },
     {
       "answers": "strictness-weakened#use-unknown-in-catch-variables",
-      "file": "src/infrastructure/engines/walker/strictness-weakened/strict/cd3-extends/packages/broken/tsconfig.json"
+      "file": "src/infrastructure/engines/walker/strictness-weakened/strict/cd3-extends/packages/broken/tsconfig.json",
+      "findings": 1
     },
     {
       "answers": "strictness-weakened#no-implicit-override",
-      "file": "src/infrastructure/engines/walker/strictness-weakened/strict/cd3-extends/packages/layered/tsconfig.json"
+      "file": "src/infrastructure/engines/walker/strictness-weakened/strict/cd3-extends/packages/layered/tsconfig.json",
+      "findings": 1
     },
     {
       "answers": "strictness-weakened#no-unchecked-indexed-access",
-      "file": "src/infrastructure/engines/walker/strictness-weakened/strict/cd3-extends/packages/loosened/tsconfig.json"
+      "file": "src/infrastructure/engines/walker/strictness-weakened/strict/cd3-extends/packages/loosened/tsconfig.json",
+      "findings": 1
     },
     {
       "answers": "strictness-weakened#exact-optional-property-types",
-      "file": "src/infrastructure/engines/walker/strictness-weakened/strict/cd3-extends/packages/unset/tsconfig.json"
+      "file": "src/infrastructure/engines/walker/strictness-weakened/strict/cd3-extends/packages/unset/tsconfig.json",
+      "findings": 1
     },
     {
       "answers": "strictness-weakened#no-fallthrough-cases-in-switch",
-      "file": "src/infrastructure/engines/walker/strictness-weakened/strict/cd3-extends/packages/unset/tsconfig.json"
+      "file": "src/infrastructure/engines/walker/strictness-weakened/strict/cd3-extends/packages/unset/tsconfig.json",
+      "findings": 1
     },
     {
       "answers": "strictness-weakened#no-implicit-override",
-      "file": "src/infrastructure/engines/walker/strictness-weakened/strict/cd3-extends/packages/unset/tsconfig.json"
+      "file": "src/infrastructure/engines/walker/strictness-weakened/strict/cd3-extends/packages/unset/tsconfig.json",
+      "findings": 1
     },
     {
       "answers": "strictness-weakened#no-property-access-from-index-signature",
-      "file": "src/infrastructure/engines/walker/strictness-weakened/strict/cd3-extends/packages/unset/tsconfig.json"
+      "file": "src/infrastructure/engines/walker/strictness-weakened/strict/cd3-extends/packages/unset/tsconfig.json",
+      "findings": 1
     },
     {
       "answers": "strictness-weakened#no-unchecked-indexed-access",
-      "file": "src/infrastructure/engines/walker/strictness-weakened/strict/cd3-extends/packages/unset/tsconfig.json"
+      "file": "src/infrastructure/engines/walker/strictness-weakened/strict/cd3-extends/packages/unset/tsconfig.json",
+      "findings": 1
     }
   ]
 }

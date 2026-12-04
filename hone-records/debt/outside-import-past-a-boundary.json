@@ -3,35 +3,43 @@
   "records": [
     {
       "answers": "outside-import-past-a-boundary#import-or-require",
-      "file": "delivery/install-proof/install-proof-ports.ts"
+      "file": "delivery/install-proof/install-proof-ports.ts",
+      "findings": 5
     },
     {
       "answers": "outside-import-past-a-boundary#import-or-require",
-      "file": "src/infrastructure/engines/eslint/runner/pieces/native-rules.ts"
+      "file": "src/infrastructure/engines/eslint/runner/pieces/native-rules.ts",
+      "findings": 1
     },
     {
       "answers": "outside-import-past-a-boundary#import-or-require",
-      "file": "src/infrastructure/node/file-system/file-system-port.ts"
+      "file": "src/infrastructure/node/file-system/file-system-port.ts",
+      "findings": 1
     },
     {
       "answers": "outside-import-past-a-boundary#import-or-require",
-      "file": "src/infrastructure/node/modules/module-loader-port.ts"
+      "file": "src/infrastructure/node/modules/module-loader-port.ts",
+      "findings": 1
     },
     {
       "answers": "outside-import-past-a-boundary#import-or-require",
-      "file": "src/infrastructure/node/path-port.ts"
+      "file": "src/infrastructure/node/path-port.ts",
+      "findings": 2
     },
     {
       "answers": "outside-import-past-a-boundary#import-or-require",
-      "file": "src/infrastructure/node/process/execution-port.ts"
+      "file": "src/infrastructure/node/process/execution-port.ts",
+      "findings": 1
     },
     {
       "answers": "outside-import-past-a-boundary#import-or-require",
-      "file": "src/infrastructure/node/process/reply-port.ts"
+      "file": "src/infrastructure/node/process/reply-port.ts",
+      "findings": 1
     },
     {
       "answers": "outside-import-past-a-boundary#import-or-require",
-      "file": "src/infrastructure/node/process/request-port.ts"
+      "file": "src/infrastructure/node/process/request-port.ts",
+      "findings": 1
     }
   ]
 }

@@ -28,7 +28,10 @@ const commandsWith = (overrides: Partial<RecordCommands>): RecordCommands => ({
     .mockResolvedValue({ outcome: "ok", value: { changes: EMPTY_CHANGES, done: [] } }),
   pruneDebt: vi.fn<RecordCommands["pruneDebt"]>().mockResolvedValue({
     outcome: "ok",
-    value: { changes: EMPTY_CHANGES, done: { debts: [], excludes: [] } },
+    value: {
+      changes: EMPTY_CHANGES,
+      done: { debts: { removed: [], recounted: [] }, excludes: [] },
+    },
   }),
   ...overrides,
 });

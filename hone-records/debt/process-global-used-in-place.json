@@ -3,27 +3,33 @@
   "records": [
     {
       "answers": "process-global-used-in-place#direct-global-use",
-      "file": "delivery/eslint-runner/projected-off-switch.integration.test.ts"
+      "file": "delivery/eslint-runner/projected-off-switch.integration.test.ts",
+      "findings": 1
     },
     {
       "answers": "process-global-used-in-place#direct-global-use",
-      "file": "delivery/install-proof/install-proof-ports.test.ts"
+      "file": "delivery/install-proof/install-proof-ports.test.ts",
+      "findings": 1
     },
     {
       "answers": "process-global-used-in-place#direct-global-use",
-      "file": "delivery/install-proof/install-proof-ports.ts"
+      "file": "delivery/install-proof/install-proof-ports.ts",
+      "findings": 1
     },
     {
       "answers": "process-global-used-in-place#direct-global-use",
-      "file": "src/infrastructure/node/file-system/directory-tree-port.test.ts"
+      "file": "src/infrastructure/node/file-system/directory-tree-port.test.ts",
+      "findings": 1
     },
     {
       "answers": "process-global-used-in-place#direct-global-use",
-      "file": "src/infrastructure/node/process/execution-port.ts"
+      "file": "src/infrastructure/node/process/execution-port.ts",
+      "findings": 1
     },
     {
       "answers": "process-global-used-in-place#direct-global-use",
-      "file": "src/infrastructure/node/process/process-port.ts"
+      "file": "src/infrastructure/node/process/process-port.ts",
+      "findings": 1
     }
   ]
 }

@@ -3,131 +3,163 @@
   "records": [
     {
       "answers": "type-declared-in-a-test#test-type-declaration",
-      "file": "delivery/architecture/layer-directions.test.ts"
+      "file": "delivery/architecture/layer-directions.test.ts",
+      "findings": 5
     },
     {
       "answers": "type-declared-in-a-test#test-type-declaration",
-      "file": "delivery/eslint-runner/projected-off-switch.integration.test.ts"
+      "file": "delivery/eslint-runner/projected-off-switch.integration.test.ts",
+      "findings": 9
     },
     {
       "answers": "type-declared-in-a-test#test-type-declaration",
-      "file": "delivery/packaging/packing/package-commands.test.ts"
+      "file": "delivery/packaging/packing/package-commands.test.ts",
+      "findings": 4
     },
     {
       "answers": "type-declared-in-a-test#test-type-declaration",
-      "file": "delivery/packaging/type-declarations/public-type-declarations.test.ts"
+      "file": "delivery/packaging/type-declarations/public-type-declarations.test.ts",
+      "findings": 3
     },
     {
       "answers": "type-declared-in-a-test#test-type-declaration",
-      "file": "delivery/release/release-pull-request.test.ts"
+      "file": "delivery/release/release-pull-request.test.ts",
+      "findings": 1
     },
     {
       "answers": "type-declared-in-a-test#test-type-declaration",
-      "file": "delivery/release/release-version.test.ts"
+      "file": "delivery/release/release-version.test.ts",
+      "findings": 1
     },
     {
       "answers": "type-declared-in-a-test#test-type-declaration",
-      "file": "delivery/shipped-content/eslint-conformance.test.ts"
+      "file": "delivery/shipped-content/eslint-conformance.test.ts",
+      "findings": 3
     },
     {
       "answers": "type-declared-in-a-test#test-type-declaration",
-      "file": "src/composition/commands.split-records.test.ts"
+      "file": "src/composition/commands.split-records.test.ts",
+      "findings": 1
     },
     {
       "answers": "type-declared-in-a-test#test-type-declaration",
-      "file": "src/composition/composed-command.test.ts"
+      "file": "src/composition/composed-command.test.ts",
+      "findings": 1
     },
     {
       "answers": "type-declared-in-a-test#test-type-declaration",
-      "file": "src/composition/version-chosen-command.test.ts"
+      "file": "src/composition/version-chosen-command.test.ts",
+      "findings": 2
     },
     {
       "answers": "type-declared-in-a-test#test-type-declaration",
-      "file": "src/domain/gathered-outcomes.test.ts"
+      "file": "src/domain/gathered-outcomes.test.ts",
+      "findings": 1
     },
     {
       "answers": "type-declared-in-a-test#test-type-declaration",
-      "file": "src/domain/settings/clause-settings/check-settings.test.ts"
+      "file": "src/domain/settings/clause-settings/check-settings.test.ts",
+      "findings": 1
     },
     {
       "answers": "type-declared-in-a-test#test-type-declaration",
-      "file": "src/domain/settings/every-ok.test.ts"
+      "file": "src/domain/settings/every-ok.test.ts",
+      "findings": 1
     },
     {
       "answers": "type-declared-in-a-test#test-type-declaration",
-      "file": "src/infrastructure/content-files/branded-schema.test.ts"
+      "file": "src/infrastructure/content-files/branded-schema.test.ts",
+      "findings": 1
     },
     {
       "answers": "type-declared-in-a-test#test-type-declaration",
-      "file": "src/infrastructure/discipline-exceptions-folder/exception-layout.test.ts"
+      "file": "src/infrastructure/discipline-exceptions-folder/exception-layout.test.ts",
+      "findings": 1
     },
     {
       "answers": "type-declared-in-a-test#test-type-declaration",
-      "file": "src/infrastructure/disciplines-file/consumer-selection.test.ts"
+      "file": "src/infrastructure/disciplines-file/consumer-selection.test.ts",
+      "findings": 1
     },
     {
       "answers": "type-declared-in-a-test#test-type-declaration",
-      "file": "src/infrastructure/disciplines-file/version-one-reading.test.ts"
+      "file": "src/infrastructure/disciplines-file/version-one-reading.test.ts",
+      "findings": 1
     },
     {
       "answers": "type-declared-in-a-test#test-type-declaration",
-      "file": "src/infrastructure/engines/eslint/runner/embedded-runner/create-eslint-runner.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/embedded-runner/create-eslint-runner.test.ts",
+      "findings": 2
     },
     {
       "answers": "type-declared-in-a-test#test-type-declaration",
-      "file": "src/infrastructure/engines/eslint/runner/embedded-runner/eslint-repository.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/embedded-runner/eslint-repository.test.ts",
+      "findings": 1
     },
     {
       "answers": "type-declared-in-a-test#test-type-declaration",
-      "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-9-compatibility.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-9-compatibility.test.ts",
+      "findings": 1
     },
     {
       "answers": "type-declared-in-a-test#test-type-declaration",
-      "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.test.ts"
+      "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.test.ts",
+      "findings": 1
     },
     {
       "answers": "type-declared-in-a-test#test-type-declaration",
-      "file": "src/infrastructure/engines/walker/boolean-in-a-signature/boolean-annotation/boolean-signatures.test.ts"
+      "file": "src/infrastructure/engines/walker/boolean-in-a-signature/boolean-annotation/boolean-signatures.test.ts",
+      "findings": 1
     },
     {
       "answers": "type-declared-in-a-test#test-type-declaration",
-      "file": "src/infrastructure/engines/walker/claimed-type/cast-to-any/any-cast.test.ts"
+      "file": "src/infrastructure/engines/walker/claimed-type/cast-to-any/any-cast.test.ts",
+      "findings": 1
     },
     {
       "answers": "type-declared-in-a-test#test-type-declaration",
-      "file": "src/infrastructure/engines/walker/claimed-type/unlisted-cast-site/cast-expressions.test.ts"
+      "file": "src/infrastructure/engines/walker/claimed-type/unlisted-cast-site/cast-expressions.test.ts",
+      "findings": 1
     },
     {
       "answers": "type-declared-in-a-test#test-type-declaration",
-      "file": "src/infrastructure/engines/walker/outside-import-past-a-boundary/import-or-require/import-boundaries.test.ts"
+      "file": "src/infrastructure/engines/walker/outside-import-past-a-boundary/import-or-require/import-boundaries.test.ts",
+      "findings": 1
     },
     {
       "answers": "type-declared-in-a-test#test-type-declaration",
-      "file": "src/infrastructure/engines/walker/runner/pieces/cast-shape.test.ts"
+      "file": "src/infrastructure/engines/walker/runner/pieces/cast-shape.test.ts",
+      "findings": 1
     },
     {
       "answers": "type-declared-in-a-test#test-type-declaration",
-      "file": "src/infrastructure/engines/walker/runner/walker-conformance.test.ts"
+      "file": "src/infrastructure/engines/walker/runner/walker-conformance.test.ts",
+      "findings": 1
     },
     {
       "answers": "type-declared-in-a-test#test-type-declaration",
-      "file": "src/infrastructure/engines/walker/throw-or-catch-in-a-test/throw-statement/throws-in-tests.test.ts"
+      "file": "src/infrastructure/engines/walker/throw-or-catch-in-a-test/throw-statement/throws-in-tests.test.ts",
+      "findings": 1
     },
     {
       "answers": "type-declared-in-a-test#test-type-declaration",
-      "file": "src/infrastructure/engines/walker/untracked-escape/directive-pointers/comments-directives.test.ts"
+      "file": "src/infrastructure/engines/walker/untracked-escape/directive-pointers/comments-directives.test.ts",
+      "findings": 2
     },
     {
       "answers": "type-declared-in-a-test#test-type-declaration",
-      "file": "src/infrastructure/engines/walker/write-into-a-parameter/parameter-mutation/parameter-mutation.test.ts"
+      "file": "src/infrastructure/engines/walker/write-into-a-parameter/parameter-mutation/parameter-mutation.test.ts",
+      "findings": 1
     },
     {
       "answers": "type-declared-in-a-test#test-type-declaration",
-      "file": "src/infrastructure/hone-config-file/conventions.test.ts"
+      "file": "src/infrastructure/hone-config-file/conventions.test.ts",
+      "findings": 1
     },
     {
       "answers": "type-declared-in-a-test#test-type-declaration",
-      "file": "src/infrastructure/hone-config-file/listed-address.test.ts"
+      "file": "src/infrastructure/hone-config-file/listed-address.test.ts",
+      "findings": 1
     }
   ]
 }

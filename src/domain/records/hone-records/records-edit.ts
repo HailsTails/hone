@@ -7,6 +7,8 @@ export type RecordAddition = { readonly file: RepoPath; readonly entry: Readonly
 
 export type RecordRepointing = { readonly place: RecordPlace; readonly file: RepoPath };
 
+export type RecordRecount = { readonly place: RecordPlace; readonly findings: number };
+
 export type RecordsEdit = {
   readonly write: readonly RecordsDocument[];
   readonly remove: readonly RepoPath[];

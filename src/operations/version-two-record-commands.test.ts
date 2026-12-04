@@ -73,6 +73,7 @@ const inputFailingCatalogue = (): VersionTwoRecordInput => ({
     documentsWithAdded: vi.fn(),
     documentsWithRepointed: vi.fn(),
     placeOfAddition: vi.fn(),
+    documentsWithRecounted: vi.fn(),
     documentsWithRemoved: vi.fn(),
   },
 });
@@ -229,6 +230,18 @@ const DEBT_ON_BASKET: PlacedRecord = {
   },
 };
 
+const COUNTED_DEBT: PlacedRecord = {
+  place: DEBT_ON_BASKET.place,
+  record: {
+    kind: "debt",
+    symptom: CLAIMED_TYPE,
+    reach: { reaches: "one-check", check: CAST_CHECK },
+    file: MOVED_BASKET,
+    holding: { held: "stated" },
+    findings: 3,
+  },
+};
+
 const CAST_ADDRESS = "claimed-type#cast-expressions";
 
 const MOVED_BASKET_MEASUREMENT: CheckMeasurement = { check: CAST_ADDRESS, file: MOVED_BASKET };
@@ -381,6 +394,60 @@ describe("versionTwoRecordDebtOf, debt the run answers across a rename", () => {
   });
 });
 
+describe("versionTwoPruneDebtOf, debt the run answers fewer findings with", () => {
+  it("recounts the debt against the run's touched set, removing nothing", async () => {
+    const input = inputAnsweringAcrossARename();
+    const records: RecordsReading = {
+      records: [COUNTED_DEBT],
+      refused: [],
+      notes: [],
+      base: { measured: "yes", placements: [COUNTED_DEBT] },
+    };
+    const touched = vi
+      .fn<VersionTwoStages["touched"]>()
+      .mockReturnValue({ measured: "yes", paths: new Set() });
+    const documentsWithRecounted = vi
+      .fn<RecordsEditor["documentsWithRecounted"]>()
+      .mockReturnValue({ outcome: "ok", value: HELD_DOCUMENTS });
+
+    const pruned = await versionTwoPruneDebtOf({
+      ...input,
+      stages: {
+        ...input.stages,
+        records: vi
+          .fn<VersionTwoStages["records"]>()
+          .mockReturnValue({ outcome: "ok", value: records }),
+        renamed: vi
+          .fn<VersionTwoStages["renamed"]>()
+          .mockReturnValue({ measured: "yes", renamed: new Map() }),
+        touched,
+      },
+      recordsEditor: {
+        ...input.recordsEditor,
+        documentsWithRecounted,
+        documentsWithRemoved: vi
+          .fn<RecordsEditor["documentsWithRemoved"]>()
+          .mockReturnValue({ outcome: "ok", value: { write: [], remove: [] } }),
+      },
+      forfeiture: undefined,
+      projectCommand: PROJECT_COMMAND,
+      settingsText: { read: vi.fn<SettingsText["read"]>(), write: vi.fn<SettingsText["write"]>() },
+      excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
+    });
+
+    expect(pruned).toEqual({
+      outcome: "ok",
+      value: {
+        debts: {
+          removed: [],
+          recounted: [{ place: COUNTED_DEBT.place, debt: COUNTED_DEBT.record, findings: 1 }],
+        },
+        excludes: [],
+      },
+    });
+  });
+});
+
 describe("versionTwoRecordDebtOf, an out-of-date projection", () => {
   it("refuses with projection-stale naming the project command and opens no records store", async () => {
     const input = inputWithOutOfDateProjection();
@@ -503,7 +570,7 @@ describe("versionTwoPruneDebtOf, an exclude entry matching no tracked file", () 
 
     expect(pruned).toEqual({
       outcome: "ok",
-      value: { debts: [], excludes: [repoPathOf("dist")] },
+      value: { debts: { removed: [], recounted: [] }, excludes: [repoPathOf("dist")] },
     });
     expect(vi.mocked(settingsText.write).mock.calls).toEqual([[{ text: '{ "exclude": [] }' }]]);
   });
