@@ -228,14 +228,34 @@ describe("mapSharedLoadFailureToFields, failures worded under their own kind", (
 
 describe("mapSharedLoadFailureToFields, a version 1 file that needs the upgrade", () => {
   it("names the upgrade command it is given", () => {
-    const failure: SharedLoadFailure = { kind: "upgrade-needed", path: "disciplines.json" };
+    const failure: SharedLoadFailure = {
+      kind: "upgrade-needed",
+      path: "disciplines.json",
+      outdated: "version-one-file",
+    };
 
     const worded = mapSharedLoadFailureToFields({ failure, upgradeCommand: UPGRADE_COMMAND });
 
     expect(worded).toEqual([
       "upgrade-needed",
       "disciplines.json:",
-      `this is a version 1 file; run ${UPGRADE_COMMAND}, which rewrites every version 1 file as version 2, and commit what it writes`,
+      "this is a version 1 file; run node /work/shop/node_modules/@hailstails/hone/src/hone.js upgrade --repo /work/shop, which rewrites every version 1 file as version 2, and commit what it writes",
+    ]);
+  });
+
+  it("says layers in their earlier object form need the upgrade", () => {
+    const failure: SharedLoadFailure = {
+      kind: "upgrade-needed",
+      path: "hone.config.json",
+      outdated: "layers-object-form",
+    };
+
+    const worded = mapSharedLoadFailureToFields({ failure, upgradeCommand: undefined });
+
+    expect(worded).toEqual([
+      "upgrade-needed",
+      "hone.config.json:",
+      "layers is in its earlier form, an object of three folder lists; run hone upgrade, which rewrites it as an ordered list of named layers, and commit what it writes",
     ]);
   });
 

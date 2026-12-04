@@ -680,7 +680,7 @@ verdict: fail
   it("prints the upgrade-needed line naming the upgrade command for this repository", async () => {
     const upgrade: RunLoadFailure = {
       context: "shared",
-      failure: { kind: "upgrade-needed", path: "disciplines.json" },
+      failure: { kind: "upgrade-needed", path: "disciplines.json", outdated: "version-one-file" },
     };
     const stages = stagesGiving({
       records: vi

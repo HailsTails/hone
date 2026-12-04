@@ -90,7 +90,11 @@ export const namedSettingsCommandOf = (request: {
         command,
         failure: {
           context: "shared",
-          failure: { kind: "upgrade-needed", path: VERSION_ONE_SETTINGS_FILE_NAME },
+          failure: {
+            kind: "upgrade-needed",
+            path: VERSION_ONE_SETTINGS_FILE_NAME,
+            outdated: "version-one-file",
+          },
         },
         repoRoot,
       }),

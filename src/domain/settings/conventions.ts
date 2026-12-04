@@ -3,15 +3,20 @@ import { DEFAULT_TEST_FILES, type TestFiles } from "./test-files.ts";
 
 export type GeneratedFiles = { readonly files: readonly string[]; readonly outsideParty: string };
 
-export const LAYER_NAMES = ["domain", "application", "adapters"] as const;
+export const LAYER_ROLES = ["domain", "application", "adapters", "root"] as const;
 
-export type LayerName = (typeof LAYER_NAMES)[number];
+export type LayerRole = (typeof LAYER_ROLES)[number];
 
-export type LayerFolders = { readonly layer: LayerName; readonly folders: readonly RepoPath[] };
+export type Layer = {
+  readonly name: string;
+  readonly role: LayerRole;
+  readonly folders: readonly RepoPath[];
+  readonly reaches: readonly string[];
+};
 
 export type Conventions = {
   readonly generated: readonly GeneratedFiles[];
-  readonly layers: readonly LayerFolders[];
+  readonly layers: readonly Layer[];
   readonly testFiles: TestFiles;
 };
 

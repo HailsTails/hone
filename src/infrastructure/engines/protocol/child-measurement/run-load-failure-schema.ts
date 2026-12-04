@@ -104,7 +104,11 @@ const sharedLoadFailureSchema = z.discriminatedUnion("kind", [
       z.strictObject({ reason: z.literal("unreadable"), detail: z.string() }),
     ]),
   }),
-  z.strictObject({ kind: z.literal("upgrade-needed"), path: z.string() }),
+  z.strictObject({
+    kind: z.literal("upgrade-needed"),
+    path: z.string(),
+    outdated: z.enum(["version-one-file", "layers-object-form"]),
+  }),
   z.strictObject({
     kind: z.literal("symptom-unheld"),
     symptom: z.strictObject({ ruleSet: ruleSetIdentitySchema, name: z.string() }),

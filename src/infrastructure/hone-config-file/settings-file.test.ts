@@ -26,9 +26,9 @@ const SMALLEST_FILE: VersionTwoSettingsFile = {
 
 describe("settingsFileOf", () => {
   it("reads the smallest file with every default today's version 1 file gives", () => {
-    const settingsFile = settingsFileOf({ document: SMALLEST_DOCUMENT });
+    const read = settingsFileOf({ document: SMALLEST_DOCUMENT });
 
-    expect(settingsFile).toEqual({
+    expect(read).toEqual({
       outcome: "ok",
       value: SMALLEST_FILE,
     });
@@ -252,14 +252,14 @@ describe("settingsFileOf", () => {
   });
 
   it("reads a top-level generated key into the conventions it declares", () => {
-    const settingsFile = settingsFileOf({
+    const read = settingsFileOf({
       document: {
         ...SMALLEST_DOCUMENT,
         generated: [{ files: ["generated/*.ts"], outsideParty: "codegen" }],
       },
     });
 
-    expect(settingsFile).toMatchObject({
+    expect(read).toMatchObject({
       outcome: "ok",
       value: {
         conventions: {
@@ -271,23 +271,36 @@ describe("settingsFileOf", () => {
   });
 
   it("hands the conventions and layers it declares to their own reading", () => {
-    const settingsFile = settingsFileOf({
-      document: { ...SMALLEST_DOCUMENT, layers: { domain: ["src/domain"] } },
+    const read = settingsFileOf({
+      document: {
+        ...SMALLEST_DOCUMENT,
+        layers: [{ name: "domain", role: "domain", folders: ["src/domain"] }],
+      },
     });
 
-    expect(settingsFile).toMatchObject({
+    expect(read).toMatchObject({
       outcome: "ok",
       value: {
         conventions: {
-          conventions: { layers: [{ layer: "domain", folders: ["src/domain"] }] },
+          conventions: {
+            layers: [{ name: "domain", role: "domain", folders: ["src/domain"], reaches: [] }],
+          },
           declared: ["layers"],
         },
       },
     });
   });
 
+  it("refuses layers in their earlier object form as needing the upgrade", () => {
+    const document = { ...SMALLEST_DOCUMENT, layers: { domain: ["src/domain"] } };
+
+    const file = settingsFileOf({ document });
+
+    expect(file).toEqual({ outcome: "failed", error: { kind: "layers-object-form" } });
+  });
+
   it("reads a top-level testFiles key into the conventions it declares", () => {
-    const settingsFile = settingsFileOf({
+    const read = settingsFileOf({
       document: {
         ...SMALLEST_DOCUMENT,
         testFiles: {
@@ -298,7 +311,7 @@ describe("settingsFileOf", () => {
       },
     });
 
-    expect(settingsFile).toMatchObject({
+    expect(read).toMatchObject({
       outcome: "ok",
       value: {
         conventions: {
@@ -316,7 +329,7 @@ describe("settingsFileOf", () => {
   });
 
   it("keeps tracker patterns on their check, as version 1 does", () => {
-    const settingsFile = settingsFileOf({
+    const read = settingsFileOf({
       document: {
         ...SMALLEST_DOCUMENT,
         checkSettings: {
@@ -325,7 +338,7 @@ describe("settingsFileOf", () => {
       },
     });
 
-    expect(settingsFile).toMatchObject({
+    expect(read).toMatchObject({
       outcome: "ok",
       value: {
         checkSettings: [
@@ -487,9 +500,9 @@ describe("settingsFileOf", () => {
       fault: { kind: "rule-set-name-collision", name: "team", other: "team-web" },
     },
   ])("refuses $name", ({ document, fault }) => {
-    const settingsFile = settingsFileOf({ document });
+    const read = settingsFileOf({ document });
 
-    expect(settingsFile).toEqual({ outcome: "failed", error: fault });
+    expect(read).toEqual({ outcome: "failed", error: fault });
   });
 });
 
@@ -536,7 +549,15 @@ const FULL_FILE: VersionTwoSettingsFile = {
   conventions: {
     conventions: {
       generated: [{ files: ["generated/*.ts"], outsideParty: "codegen" }],
-      layers: [{ layer: "domain", folders: [repoPathOf("src/domain")] }],
+      layers: [
+        { name: "domain", role: "domain", folders: [repoPathOf("src/domain")], reaches: [] },
+        {
+          name: "adapters",
+          role: "adapters",
+          folders: [repoPathOf("src/adapters")],
+          reaches: [],
+        },
+      ],
       testFiles: {
         suffixes: ["spec"],
         folders: ["__tests__"],
@@ -618,7 +639,10 @@ describe("settingsWireOf", () => {
       eslintConfigLookup: "nearest-to-file",
       eslintProjectionKind: "ts",
       generated: [{ files: ["generated/*.ts"], outsideParty: "codegen" }],
-      layers: { domain: ["src/domain"] },
+      layers: [
+        { name: "domain", role: "domain", folders: ["src/domain"] },
+        { name: "adapters", role: "adapters", folders: ["src/adapters"], reaches: [] },
+      ],
       testFiles: {
         suffixes: ["spec"],
         folders: ["__tests__"],
@@ -628,18 +652,18 @@ describe("settingsWireOf", () => {
   });
 
   it("is read back by settingsFileOf as the same full settings file", () => {
-    const settingsFile = settingsFileOf({ document: settingsWireOf({ settings: FULL_FILE }) });
+    const read = settingsFileOf({ document: settingsWireOf({ settings: FULL_FILE }) });
 
-    expect(settingsFile).toEqual({
+    expect(read).toEqual({
       outcome: "ok",
       value: FULL_FILE,
     });
   });
 
   it("is read back by settingsFileOf as the same smallest settings file", () => {
-    const settingsFile = settingsFileOf({ document: settingsWireOf({ settings: SMALLEST_FILE }) });
+    const read = settingsFileOf({ document: settingsWireOf({ settings: SMALLEST_FILE }) });
 
-    expect(settingsFile).toEqual({
+    expect(read).toEqual({
       outcome: "ok",
       value: SMALLEST_FILE,
     });

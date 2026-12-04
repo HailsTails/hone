@@ -6,12 +6,10 @@ import {
   type ConventionsReading,
   DEFAULT_CONVENTIONS,
   type GeneratedFiles,
-  LAYER_NAMES,
-  type LayerFolders,
-  type LayerName,
 } from "../../domain/settings/conventions.ts";
 import type { TestFiles } from "../../domain/settings/test-files.ts";
-import { brandedRepoPathSchema, repoPathTextSchema } from "../hone-records-folder/repo-path.ts";
+import { objectFormLayersSchema } from "./layers-object-form.ts";
+import { type LayerWireEntry, layersWireSchema, mapLayersToWire } from "./layers.ts";
 
 const CONVENTION_KEYS: readonly ConventionKey[] = ["generated", "layers", "testFiles"];
 
@@ -70,75 +68,23 @@ const testFilesWireSchema = z
   }))
   .optional();
 
-const layerFolderSchema = brandedRepoPathSchema({
-  text: repoPathTextSchema.refine((folder) => !folder.includes("*"), {
-    error: "a layer lists folders git tracks, not globs",
-  }),
-});
-
-const layerFoldersSchema = z.array(layerFolderSchema).min(1).optional();
-
-const isInside = (request: {
-  readonly folder: string;
-  readonly outer: string;
-}): "inside" | "apart" =>
-  request.folder !== request.outer && request.folder.startsWith(`${request.outer}/`)
-    ? "inside"
-    : "apart";
-
-const layersWireSchema = z
-  .strictObject({
-    domain: layerFoldersSchema,
-    application: layerFoldersSchema,
-    adapters: layerFoldersSchema,
-  })
-  .superRefine((layers, context) => {
-    const folders = LAYER_NAMES.flatMap((layer) => layers[layer] ?? []);
-    folders
-      .filter((folder, index) => folders.indexOf(folder) !== index)
-      .forEach((folder) => {
-        context.addIssue({
-          code: "custom",
-          message: `${folder} is listed more than once; a folder belongs to one layer, once`,
-        });
-      });
-    folders.forEach((folder) => {
-      folders
-        .filter((outer) => isInside({ folder, outer }) === "inside")
-        .forEach((outer) => {
-          context.addIssue({
-            code: "custom",
-            message: `${folder} is inside ${outer}; no layer folder sits inside another`,
-          });
-        });
-    });
-  });
-
 const conventionsDocumentSchema = z.strictObject({
   generated: generatedWireSchema,
-  layers: layersWireSchema,
+  layers: layersWireSchema.optional(),
   testFiles: testFilesWireSchema,
 });
 
 type ConventionsDocument = z.infer<typeof conventionsDocumentSchema>;
 
-const layersOf = (request: {
-  readonly layers: ConventionsDocument["layers"];
-}): readonly LayerFolders[] =>
-  LAYER_NAMES.flatMap((layer): readonly LayerFolders[] => {
-    const folders = request.layers[layer];
-    return folders === undefined ? [] : [{ layer, folders }];
-  });
-
 const conventionsReadingOf = (request: {
   readonly document: ConventionsDocument;
 }): ConventionsReading => {
   const generated = request.document.generated;
-  const layers = layersOf({ layers: request.document.layers });
+  const layers = request.document.layers;
   const testFiles = request.document.testFiles;
   const presence: Readonly<Record<ConventionKey, "declared" | "absent">> = {
     generated: generated === undefined ? "absent" : "declared",
-    layers: layers.length === 0 ? "absent" : "declared",
+    layers: layers === undefined ? "absent" : "declared",
     testFiles: testFiles === undefined ? "absent" : "declared",
   };
   const declared = CONVENTION_KEYS.filter((key) => presence[key] === "declared");
@@ -148,7 +94,7 @@ const conventionsReadingOf = (request: {
         generated === undefined
           ? DEFAULT_CONVENTIONS.generated
           : generated.map((entry) => ({ files: entry.files, outsideParty: entry.outsideParty })),
-      layers,
+      layers: layers ?? DEFAULT_CONVENTIONS.layers,
       testFiles: testFiles ?? DEFAULT_CONVENTIONS.testFiles,
     },
     declared,
@@ -157,7 +103,7 @@ const conventionsReadingOf = (request: {
 
 export type ConventionsWire = {
   readonly generated?: readonly GeneratedFiles[];
-  readonly layers?: Readonly<Partial<Record<LayerName, readonly string[]>>>;
+  readonly layers?: readonly LayerWireEntry[];
   readonly testFiles?: TestFiles;
 };
 
@@ -167,24 +113,31 @@ export const conventionsWireOf = (request: {
   const { conventions, declared } = request.reading;
   return {
     ...(declared.includes("generated") ? { generated: conventions.generated } : {}),
-    ...(declared.includes("layers")
-      ? {
-          layers: Object.fromEntries(
-            conventions.layers.map(
-              ({ layer, folders }): readonly [LayerName, readonly string[]] => [layer, folders],
-            ),
-          ),
-        }
-      : {}),
+    ...(declared.includes("layers") ? { layers: mapLayersToWire(conventions.layers) } : {}),
     ...(declared.includes("testFiles") ? { testFiles: conventions.testFiles } : {}),
   };
 };
 
+export type ConventionsRefusal =
+  | { readonly kind: "malformed"; readonly detail: string }
+  | { readonly kind: "layers-object-form" };
+
+const conventionsDocumentEntriesSchema = z.object({ layers: z.unknown() });
+
+const mapDocumentToLayersForm = (document: unknown): "object-form" | "list-form" => {
+  const entries = conventionsDocumentEntriesSchema.safeParse(document);
+  return entries.success && objectFormLayersSchema.safeParse(entries.data.layers).success
+    ? "object-form"
+    : "list-form";
+};
+
 export const conventionsOf = (request: {
   readonly document: unknown;
-}): Result<ConventionsReading, string> => {
+}): Result<ConventionsReading, ConventionsRefusal> => {
+  if (mapDocumentToLayersForm(request.document) === "object-form")
+    return { outcome: "failed", error: { kind: "layers-object-form" } };
   const parsed = conventionsDocumentSchema.safeParse(request.document);
   return parsed.success
     ? { outcome: "ok", value: conventionsReadingOf({ document: parsed.data }) }
-    : { outcome: "failed", error: z.prettifyError(parsed.error) };
+    : { outcome: "failed", error: { kind: "malformed", detail: z.prettifyError(parsed.error) } };
 };

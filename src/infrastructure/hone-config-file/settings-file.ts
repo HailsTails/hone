@@ -323,13 +323,11 @@ export const settingsFileOf = (request: {
   const conventions = conventionsOf({
     document: {
       generated: parsed.data.generated,
-      layers: parsed.data.layers ?? {},
+      layers: parsed.data.layers,
       testFiles: parsed.data.testFiles,
     },
   });
-  if (conventions.outcome === "failed") {
-    return { outcome: "failed", error: { kind: "malformed", detail: conventions.error } };
-  }
+  if (conventions.outcome === "failed") return conventions;
   const file = settingsFileOfWire({ wire: parsed.data, conventions: conventions.value });
   const fault = ruleSetFaultOf({ ruleSets: file.ruleSets });
   return fault === undefined ? { outcome: "ok", value: file } : { outcome: "failed", error: fault };

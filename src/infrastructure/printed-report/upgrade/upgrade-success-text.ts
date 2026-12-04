@@ -20,6 +20,11 @@ export const ALREADY_ON_VERSION_TWO: CommandOutcome = {
   text: "already on version 2; nothing to upgrade\n",
 };
 
+export const LAYERS_LIST_WRITTEN: CommandOutcome = {
+  code: 0,
+  text: "rewrote layers in hone.config.json from the earlier object form, with no change in meaning; commit what it wrote\n",
+};
+
 const shownOf = (request: {
   readonly path: Pick<PathPort, "relative">;
   readonly repoRoot: AbsolutePath;
