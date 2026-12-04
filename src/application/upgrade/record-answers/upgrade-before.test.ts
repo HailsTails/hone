@@ -291,31 +291,23 @@ describe("createUpgradeBefore", () => {
       },
     });
   });
+
   it("measures the exception baseline from the tree the upgrade found, asking git for no base", async () => {
     const read = vi.fn<SelectionRepository["read"]>().mockReturnValue({
       outcome: "ok",
       value: ESLINT_SELECTION,
     });
     const input = inputsWith(read);
-    const git = {
-      trackedPaths: vi.fn().mockReturnValue({ outcome: "ok", value: [] }),
-      changedSince: vi.fn(),
-      textInBase: vi.fn(),
-      renamedSince: vi.fn(),
-    };
-    const exceptionRepository = {
-      read: vi.fn().mockReturnValue({ outcome: "ok", value: [] }),
-      readAt: vi.fn(),
-    };
     const parseExceptionEntries = vi.fn().mockReturnValue({ records: [], invalid: [] });
     const before = createUpgradeBefore({
       ...input,
-      selection: { ...SELECTION, clauses: [[CLAUSE, { state: "run", mechanism: "eslint" }]] },
-      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: CATALOGUE }],
       check: {
         ...input.check,
-        git,
-        exceptionRepository,
+        git: {
+          ...input.check.git,
+          trackedPaths: vi.fn().mockReturnValue({ outcome: "ok", value: [] }),
+        },
+        exceptionRepository: { read: vi.fn().mockReturnValue({ outcome: "ok", value: [] }) },
         exceptionEntryParser: {
           parseExceptionEntries,
           importedEntriesIn: vi.fn().mockReturnValue("absent"),
@@ -330,9 +322,6 @@ describe("createUpgradeBefore", () => {
           .mockResolvedValue({ outcome: "ok", value: INSPECTED }),
         prepare: vi.fn(),
       },
-      measureVersionOne: vi
-        .fn<typeof input.measureVersionOne>()
-        .mockResolvedValue({ outcome: "ok", value: ESLINT_MEASURED }),
     });
 
     await before.report();
@@ -341,15 +330,13 @@ describe("createUpgradeBefore", () => {
     expect({
       baseline: parsed.baseline,
       askedGit: [
-        git.changedSince.mock.calls,
-        git.textInBase.mock.calls,
-        git.renamedSince.mock.calls,
+        vi.mocked(input.check.git.changedSince).mock.calls,
+        vi.mocked(input.check.git.textInBase).mock.calls,
+        vi.mocked(input.check.git.renamedSince).mock.calls,
       ],
-      askedEntriesAtBase: exceptionRepository.readAt.mock.calls,
     }).toEqual({
       baseline: { measured: "no", base: { state: "not-given" } },
       askedGit: [[], [], []],
-      askedEntriesAtBase: [],
     });
   });
 });

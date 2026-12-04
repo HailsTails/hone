@@ -454,6 +454,8 @@ const UNMEASURED: TouchedSet = { measured: "no", base: { state: "not-given" } };
 
 const ELSEWHERE: TouchedSet = { measured: "elsewhere" };
 
+const LANDING = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+
 const DISABLE_IN_A: BoundCheckException = {
   ruleSet: "hone",
   kind: "inline-disable",
@@ -2554,7 +2556,7 @@ it("holds a head debt count to what it answers when an outside-party location he
     touched: {
       measured: "pinned-ancestor",
       paths: new Set([IDS_ADAPTER]),
-      landingRevision: createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0"),
+      landingRevision: LANDING,
     },
     runs: [],
     measurements: { runs: [], tracked: TRACKED, excluded: [] },
@@ -2574,7 +2576,7 @@ it("holds a head debt count to what it answers when an outside-party location he
     outcome: "ok",
     value: {
       checkTotals: [{ check: pair.check, landing: 3, observed: 3, files: [IDS_ADAPTER] }],
-      debtComparison: { revision: "5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0", issues: [] },
+      debtComparison: { revision: LANDING, issues: [] },
     },
   });
 });
@@ -2958,11 +2960,7 @@ describe("answerCountedFindings, a count just written", () => {
       },
       records: [CARRIED_CLASS_IN_A, counted],
       findings: [unreported(NO_CLASS_IN_A), unreported(secondClass)],
-      touched: {
-        measured: "pinned-ancestor",
-        paths: new Set([FILE_A]),
-        landingRevision: createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0"),
-      },
+      touched: { measured: "pinned-ancestor", paths: new Set([FILE_A]), landingRevision: LANDING },
       runs: [],
       measurements: { runs: [walkerMeasured({ file: FILE_A })], tracked: TRACKED, excluded: [] },
       readComparison: () => ({
@@ -2995,7 +2993,7 @@ describe("answerCountedFindings, a count just written", () => {
           { finding: secondClass, by: [CARRIED_CLASS_IN_A, counted] },
         ],
         debtCounts: [{ place: counted.place, debt, answered: 2 }],
-        debtComparison: { revision: "5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0", issues: [] },
+        debtComparison: { revision: LANDING, issues: [] },
       },
     });
   });
@@ -3025,11 +3023,7 @@ describe("answerCountedFindings, a count just written", () => {
       },
       records: [counted],
       findings: [unreported(NO_CLASS_IN_A), unreported(secondClass)],
-      touched: {
-        measured: "pinned-ancestor",
-        paths: new Set([FILE_A]),
-        landingRevision: createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0"),
-      },
+      touched: { measured: "pinned-ancestor", paths: new Set([FILE_A]), landingRevision: LANDING },
       runs: [],
       measurements: { runs: [walkerMeasured({ file: FILE_A })], tracked: TRACKED, excluded: [] },
       readComparison: () => ({
@@ -3057,7 +3051,7 @@ describe("answerCountedFindings, a count just written", () => {
         debtCounts: [{ place: counted.place, debt, answered: 2 }],
         checkTotals: [{ check: pair.check, landing: 1, observed: 2, files: [FILE_A] }],
         debtComparison: {
-          revision: "5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0",
+          revision: LANDING,
           issues: [
             { kind: "increased", check: pair.check, files: [FILE_A], ceiling: 1, observed: 2 },
           ],
@@ -3088,11 +3082,7 @@ describe("answerCountedFindings, a count just written", () => {
       },
       records: [counted, LOCATED_CLASS_IN_A],
       findings: [unreported(NO_CLASS_IN_A), unreported(secondClass)],
-      touched: {
-        measured: "pinned-ancestor",
-        paths: new Set(),
-        landingRevision: createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0"),
-      },
+      touched: { measured: "pinned-ancestor", paths: new Set(), landingRevision: LANDING },
       runs: [],
       measurements: { runs: [walkerMeasured({ file: FILE_A })], tracked: TRACKED, excluded: [] },
       readComparison: () => ({
@@ -3118,7 +3108,7 @@ describe("answerCountedFindings, a count just written", () => {
         ],
         paid: [{ debt: counted, answeredBy: [LOCATED_CLASS_IN_A] }],
         checkTotals: [],
-        debtComparison: { revision: "5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0", issues: [] },
+        debtComparison: { revision: LANDING, issues: [] },
       },
     });
   });

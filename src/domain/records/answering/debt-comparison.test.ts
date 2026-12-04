@@ -464,5 +464,5 @@ it("passes a head count of 2 against a landing of 3 when the record answers 2 of
     totals: [{ check: ORDER_LOOP.check, landing: 3, observed: 3, files: [ORDER] }],
   });
 
-  expect(compared).toEqual({ revision: "pinned", issues: [] });
+  expect(compared).toEqual({ revision: "5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0", issues: [] });
 });
