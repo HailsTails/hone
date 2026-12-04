@@ -124,11 +124,13 @@ export const peerKindsOf = (request: {
       };
 };
 
+export type DependencyPins = Readonly<Record<string, string>>;
+
 export type DependencyRanges = Readonly<Record<string, string>>;
 
-export const dependencyRangesOf = (request: {
+export const mapManifestToDependencyPins = (request: {
   readonly developmentManifest: string;
-}): Result<DependencyRanges, ManifestFailure> => {
+}): Result<DependencyPins, ManifestFailure> => {
   const sections = sectionsOf({
     developmentManifest: request.developmentManifest,
     schema: dependencySectionsSchema,
@@ -139,7 +141,7 @@ export const dependencyRangesOf = (request: {
 };
 
 export const mapPinsToPublishedRanges = (request: {
-  readonly pins: DependencyRanges;
+  readonly pins: DependencyPins;
 }): DependencyRanges =>
   Object.fromEntries(Object.entries(request.pins).map(([name, pin]) => [name, `^${pin}`]));
 
