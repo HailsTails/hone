@@ -1,6 +1,7 @@
 import type { ExitCode } from "../../../application/ports/host/process-port.ts";
 import { FORFEITURE_ASSESSMENTS } from "../../../domain/settings/assessment.ts";
 import { REPORT_OUTPUTS } from "../../../domain/settings/report-output.ts";
+import { SETTINGS_FILE_NAME } from "../../../domain/settings/settings-file.ts";
 import { PRUNE_DEBT_SUBCOMMAND, RECORD_DEBT_SUBCOMMAND } from "./subcommand-names.ts";
 
 export const SPLIT_RECORDS_SUBCOMMAND = "split-records";
@@ -115,8 +116,7 @@ export const TARGET_OPTION: ValueOption = {
   value: "<ref>",
   need: "optional",
   occurrence: "once",
-  summary:
-    "the branch this change lands on, such as origin/main; the change is measured from its branch point with HEAD, over target in hone.config.json; not with --base-revision",
+  summary: `the branch this change lands on, such as origin/main; the change is measured from its branch point with HEAD, over target in ${SETTINGS_FILE_NAME}; not with --base-revision`,
 };
 
 export const PRE_PUSH_OPTION: ValueOption = {
@@ -155,8 +155,7 @@ export const ADOPTION_BASE_REVISION_OPTION: ValueOption = {
   value: "<revision>",
   need: "optional",
   occurrence: "once",
-  summary:
-    "the branch's base, the revision the run that assesses decay is given, such as origin/main; a file it does not hold gets no record; record-debt needs it, --target or target in hone.config.json",
+  summary: `the branch's base, the revision the run that assesses decay is given, such as origin/main; a file it does not hold gets no record; record-debt needs it, --target or target in ${SETTINGS_FILE_NAME}`,
 };
 
 export const LEAVE_OPTION: ValueOption = {
