@@ -22,7 +22,7 @@
   ],
   "allow": [
     {
-      "name": "injected fake port",
+      "name": "injected stub port",
       "fileName": "port.test.ts",
       "source": "const port = vi.fn();\nconst other = { mock: vi.fn() };\n",
       "expectedLines": []
