@@ -11,10 +11,6 @@
     },
     {
       "answers": "ambient-randomness#random-call",
-      "file": "src/infrastructure/engines/eslint/runner/projection/projection-pair.integration.test.ts"
-    },
-    {
-      "answers": "ambient-randomness#random-call",
       "file": "src/infrastructure/engines/oxlint/runner/toolchain/oxlint-port.ts"
     },
     {

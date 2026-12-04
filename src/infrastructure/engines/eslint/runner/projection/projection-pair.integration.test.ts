@@ -15,6 +15,7 @@ import { createCheckPieceSource } from "../../../../hone-config-file/settings-so
 import { createDefaultDirectoryTreePort } from "../../../../node/file-system/directory-tree-port.ts";
 import { createDefaultDirectoryPort } from "../../../../node/file-system/file-system-port.ts";
 import { createDefaultFileTextPort } from "../../../../node/file-system/file-text-port.ts";
+import { createTemporaryDirectoryOutside } from "../../../../node/file-system/temporary-directory-port.ts";
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
 import { eslint9ToolchainModules } from "../toolchain/eslint-9/eslint-9-engine.ts";
 import { resolvedConfigSchema } from "../toolchain/eslint-config-schema.ts";
@@ -99,20 +100,12 @@ const bindPiece = (request: {
     edition: request.piece.editions.default,
   });
 
-const directory = createDefaultDirectoryPort({});
-
 const directoryTree = createDefaultDirectoryTreePort({});
-
-const createScratchPath = () =>
-  absolutePathSchema.parse(
-    path.join({ segments: [INSTALL_ROOT, "artefacts", `projection-pair-${crypto.randomUUID()}`] }),
-  );
 
 const writeConfigurations = (request: {
   readonly scratch: AbsolutePath;
   readonly text: string;
 }) => [
-  directory.create({ path: request.scratch }),
   fileText.write({
     path: path.join({ segments: [request.scratch, "version-two.eslint.mjs"] }),
     text: request.text,
@@ -217,7 +210,9 @@ describe.each(ESLINT_LINES)("the version 2 projection on %s", (line) => {
       ],
     },
   ])("$name", async ({ file, act, expected }) => {
-    const scratch = createScratchPath();
+    const allocated = createTemporaryDirectoryOutside({ outside: INSTALL_ROOT });
+    assert(allocated.outcome === "ok");
+    const scratch = allocated.value;
     onTestFinished(() => {
       expect(directoryTree.remove({ path: scratch })).toEqual({ outcome: "ok", value: undefined });
     });
@@ -256,7 +251,6 @@ describe.each(ESLINT_LINES)("the version 2 projection on %s", (line) => {
         }),
       }),
     ).toEqual([
-      { outcome: "ok", value: undefined },
       { outcome: "ok", value: undefined },
       { outcome: "ok", value: undefined },
     ]);
