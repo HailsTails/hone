@@ -28,11 +28,6 @@
     },
     {
       "answers": "computed-value-in-a-test#test-body",
-      "file": "delivery/packaging/type-declarations/public-type-declarations.test.ts",
-      "findings": 26
-    },
-    {
-      "answers": "computed-value-in-a-test#test-body",
       "file": "src/infrastructure/discipline-exceptions-folder/exception-layout.test.ts",
       "findings": 13
     },
