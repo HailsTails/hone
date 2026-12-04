@@ -68,7 +68,7 @@ describe("projectCommandOf", () => {
 });
 
 describe("pruneCommandOf", () => {
-  it("omits the read-only forfeiture choice from the suggested prune command", () => {
+  it("passes no-new-findings on to the suggested prune command", () => {
     const command = pruneCommandOf({
       path: POSIX_PATH,
       moduleUrl: INSTALLED_ENTRY,
@@ -80,7 +80,7 @@ describe("pruneCommandOf", () => {
     expect(command).toEqual({
       outcome: "ok",
       value:
-        "node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop --base-revision pinned",
+        "node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop --base-revision pinned --forfeiture no-new-findings",
     });
   });
 

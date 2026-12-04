@@ -15,7 +15,10 @@ import type { GitFailure } from "../../../domain/repository/git-failure.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { TouchedSet } from "../../../domain/repository/touched-set.ts";
 import type { Result } from "../../../domain/result.ts";
-import type { Assessment } from "../../../domain/settings/assessment.ts";
+import type {
+  Assessment,
+  UnpinnedForfeitureAssessment,
+} from "../../../domain/settings/assessment.ts";
 import type { GitPort } from "../../ports/git-port.ts";
 import type { ExceptionEntryParser } from "../../ports/records/exception-entries.ts";
 import type { ExceptionRepository } from "../../ports/records/exception-repository.ts";
@@ -61,7 +64,7 @@ const fileCarveOutsIn = (request: { readonly records: readonly ExceptionRecord[]
   request.records.filter((record) => record.kind === "file-carve-out").length;
 
 export const changeSetNeedOf = (request: {
-  readonly assessment: Assessment;
+  readonly assessment: Assessment<UnpinnedForfeitureAssessment>;
   readonly records: readonly ExceptionRecord[];
 }): ChangeSetNeed => {
   if (request.assessment.forfeiture === "elsewhere") {
@@ -73,7 +76,9 @@ export const changeSetNeedOf = (request: {
 };
 
 export const touchedSetFor = (request: {
-  readonly check: ChangeSetReach & { readonly assessment: Assessment };
+  readonly check: ChangeSetReach & {
+    readonly assessment: Assessment<UnpinnedForfeitureAssessment>;
+  };
   readonly records: readonly ExceptionRecord[];
 }): TouchedSet => {
   const need = changeSetNeedOf({ assessment: request.check.assessment, records: request.records });
@@ -83,7 +88,7 @@ export const touchedSetFor = (request: {
 };
 
 export const partialAssessmentsOf = (request: {
-  readonly assessment: Assessment;
+  readonly assessment: Assessment<UnpinnedForfeitureAssessment>;
   readonly records: readonly ExceptionRecord[];
 }): readonly PartialAssessment[] =>
   request.assessment.forfeiture === "elsewhere"

@@ -1,6 +1,7 @@
 import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
+import type { UnpinnedForfeitureAssessment } from "../../../domain/settings/assessment.ts";
 import type { ReportOutput } from "../../../domain/settings/report-output.ts";
 import type { RunSettings } from "../../../domain/settings/run-settings.ts";
 import type { SelectionReading } from "../../../domain/settings/selection/selection.ts";
@@ -22,4 +23,4 @@ export type SelectionRepositoryOf = (request: {
 
 export type RunSettingsOf = (request: {
   readonly repoRoot: AbsolutePath;
-}) => Result<RunSettings<ReportOutput>, LoadFailure>;
+}) => Result<RunSettings<ReportOutput, UnpinnedForfeitureAssessment>, LoadFailure>;

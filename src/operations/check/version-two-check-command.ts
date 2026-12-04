@@ -1,4 +1,5 @@
 import type { CheckArguments } from "../../application/ports/command/command-arguments.ts";
+import { createPlannedAssessment } from "../../application/run/planned-assessment.ts";
 import {
   versionTwoInputsOf,
   type VersionTwoRun,
@@ -15,7 +16,10 @@ import {
 
 export type VersionTwoCheckInput = {
   readonly stages: VersionTwoStages;
-  readonly arguments: Pick<CheckArguments<VersionTwoReportOutput>, "forfeiture" | "reportOutput">;
+  readonly arguments: Pick<
+    CheckArguments<VersionTwoReportOutput>,
+    "baseRevision" | "forfeiture" | "reportOutput"
+  >;
 };
 
 export const versionTwoCheckOf = async (
@@ -24,14 +28,19 @@ export const versionTwoCheckOf = async (
   const inputs = versionTwoInputsOf(request);
   if (inputs.outcome === "failed") return inputs;
   const configured = inputs.value.settings.runSettings;
+  const assessment = createPlannedAssessment({
+    assessment: assessmentInEffect({
+      requested: request.arguments,
+      configured: configured.assessment,
+    }),
+    baseRevision: request.arguments.baseRevision,
+  });
+  if (assessment.outcome === "failed") return assessment;
   return versionTwoRunOver({
     stages: request.stages,
     inputs: inputs.value,
     plan: {
-      assessment: assessmentInEffect({
-        requested: request.arguments,
-        configured: configured.assessment,
-      }),
+      assessment: assessment.value,
       reportOutput: reportOutputInEffect({
         requested: request.arguments.reportOutput,
         configured: configured.reportOutput,

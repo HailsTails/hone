@@ -152,6 +152,9 @@ const RUN_LOAD_FAILURE_FIELDS: RunLoadFailureFields = {
     `${failure.what.command}:`,
     `this release runs ${failure.what.command} on version 1 files only, and this repository holds ${SETTINGS_FILE_NAME}`,
   ],
+  "landing-revision-required": () => [
+    "no-new-findings holds debt to its count at the landing commit; give --base-revision the full SHA of the commit this change lands on, such as git merge-base HEAD origin/main",
+  ],
   "projection-stale": ({ failure }) => [
     "scope" in failure.problem
       ? projectionProblemLine({ ...failure, problem: failure.problem })

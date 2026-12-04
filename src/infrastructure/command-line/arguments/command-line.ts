@@ -1,8 +1,5 @@
 import type { ExitCode } from "../../../application/ports/host/process-port.ts";
-import {
-  CHECK_FORFEITURE_ASSESSMENTS,
-  FORFEITURE_ASSESSMENTS,
-} from "../../../domain/settings/assessment.ts";
+import { FORFEITURE_ASSESSMENTS } from "../../../domain/settings/assessment.ts";
 import { REPORT_OUTPUTS } from "../../../domain/settings/report-output.ts";
 import { PRUNE_DEBT_SUBCOMMAND, RECORD_DEBT_SUBCOMMAND } from "./subcommand-names.ts";
 
@@ -120,14 +117,7 @@ export const FORFEITURE_OPTION: CommandOption = {
   need: "optional",
   occurrence: "once",
   summary:
-    "assess file carve-out decay in this run or leave it to another, over forfeiture in hone.config.json; this-run when neither is set",
-};
-
-export const CHECK_FORFEITURE_OPTION: CommandOption = {
-  ...FORFEITURE_OPTION,
-  value: choiceValue({ choices: CHECK_FORFEITURE_ASSESSMENTS }),
-  summary:
-    "assess debt now, leave it to another run, or compare counted debt with a pinned landing commit in no-new-findings",
+    "assess debt now, leave it to another run, or hold debt to its count at the landing commit given as --base-revision, over forfeiture in hone.config.json; this-run when neither is set",
 };
 
 export const ADOPTION_BASE_REVISION_OPTION: CommandOption = {
@@ -236,7 +226,7 @@ export const COMMANDS: Readonly<Record<Subcommand, Pick<CommandSpec, "options">>
       BASE_REVISION_OPTION,
       PRE_PUSH_OPTION,
       REPORT_OUTPUT_OPTION,
-      CHECK_FORFEITURE_OPTION,
+      FORFEITURE_OPTION,
     ],
   },
   project: { options: [REPO_OPTION] },

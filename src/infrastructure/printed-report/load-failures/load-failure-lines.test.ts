@@ -38,6 +38,10 @@ describe("runLoadFailureLine, a failure version 2 renames", () => {
       line: "load failure: config-absent /work/shop holds no hone.config.json; give the folder that holds it, usually the repository root",
     },
     {
+      failure: { kind: "landing-revision-required" },
+      line: "load failure: landing-revision-required no-new-findings holds debt to its count at the landing commit; give --base-revision the full SHA of the commit this change lands on, such as git merge-base HEAD origin/main",
+    },
+    {
       failure: { kind: "unknown-check", check: "claimed-type#casts" },
       line: "load failure: unknown-check claimed-type#casts",
     },

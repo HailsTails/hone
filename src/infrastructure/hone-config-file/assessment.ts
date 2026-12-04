@@ -5,6 +5,8 @@ import {
   FORFEITURE_ASSESSMENTS,
   type ForfeitureAssessment,
   removedText,
+  UNPINNED_FORFEITURE_ASSESSMENTS,
+  type UnpinnedForfeitureAssessment,
   WAIVED_CLAUSES_REPLACEMENT,
 } from "../../domain/settings/assessment.ts";
 import type { DeepReadonly, Equal } from "../engines/protocol/runner-module/type-equality.ts";
@@ -12,7 +14,7 @@ import type { DeepReadonly, Equal } from "../engines/protocol/runner-module/type
 export const forfeitureAssessmentSchema = z.enum(FORFEITURE_ASSESSMENTS);
 
 const ASSESSMENT_CONCERNS = {
-  forfeiture: forfeitureAssessmentSchema.default("this-run"),
+  forfeiture: z.enum(UNPINNED_FORFEITURE_ASSESSMENTS).default("this-run"),
 };
 
 const REMOVED_CONCERNS: ReadonlyMap<string, string> = new Map([
@@ -47,7 +49,9 @@ export const assessmentSchema = z.strictObject(ASSESSMENT_CONCERNS, {
       : undefined,
 });
 
-export const DEFAULT_ASSESSMENT: Assessment = assessmentSchema.parse({});
+export const DEFAULT_ASSESSMENT: Assessment<UnpinnedForfeitureAssessment> = assessmentSchema.parse(
+  {},
+);
 
 export const isForfeitureAssessmentSchemaEqual: Equal<
   z.output<typeof forfeitureAssessmentSchema>,
@@ -55,5 +59,5 @@ export const isForfeitureAssessmentSchemaEqual: Equal<
 > = true;
 export const isAssessmentSchemaEqual: Equal<
   DeepReadonly<z.output<typeof assessmentSchema>>,
-  Assessment
+  Assessment<UnpinnedForfeitureAssessment>
 > = true;

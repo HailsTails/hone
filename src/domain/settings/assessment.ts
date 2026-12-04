@@ -1,26 +1,27 @@
 import { NOT_ADOPTED, NOT_RUN } from "../rule-set/identifiers.ts";
 
-export const FORFEITURE_ASSESSMENTS = ["this-run", "elsewhere"] as const;
+export const UNPINNED_FORFEITURE_ASSESSMENTS = ["this-run", "elsewhere"] as const;
 
-export const CHECK_FORFEITURE_ASSESSMENTS = [...FORFEITURE_ASSESSMENTS, "no-new-findings"] as const;
+export const FORFEITURE_ASSESSMENTS = [
+  ...UNPINNED_FORFEITURE_ASSESSMENTS,
+  "no-new-findings",
+] as const;
 
+export type UnpinnedForfeitureAssessment = (typeof UNPINNED_FORFEITURE_ASSESSMENTS)[number];
 export type ForfeitureAssessment = (typeof FORFEITURE_ASSESSMENTS)[number];
-export type CheckForfeiture = (typeof CHECK_FORFEITURE_ASSESSMENTS)[number];
 
-export type Assessment<Policy extends CheckForfeiture = ForfeitureAssessment> = {
+export type Assessment<Policy extends ForfeitureAssessment = ForfeitureAssessment> = {
   readonly forfeiture: Policy;
 };
 
-export type AssessmentRequest<
-  Policy extends CheckForfeiture | undefined = ForfeitureAssessment | undefined,
-> = {
-  readonly forfeiture: Policy;
+export type AssessmentRequest = {
+  readonly forfeiture: ForfeitureAssessment | undefined;
 };
 
-export const assessmentInEffect = <Policy extends CheckForfeiture | undefined>(request: {
-  readonly requested: AssessmentRequest<Policy>;
+export const assessmentInEffect = (request: {
+  readonly requested: AssessmentRequest;
   readonly configured: Assessment;
-}): Assessment<NonNullable<Policy> | ForfeitureAssessment> => ({
+}): Assessment => ({
   forfeiture: request.requested.forfeiture ?? request.configured.forfeiture,
 });
 

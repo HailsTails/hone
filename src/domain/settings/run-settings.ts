@@ -1,6 +1,9 @@
-import type { Assessment } from "./assessment.ts";
+import type { Assessment, ForfeitureAssessment } from "./assessment.ts";
 
-export type RunSettings<Output extends string> = {
+export type RunSettings<
+  Output extends string,
+  Forfeiture extends ForfeitureAssessment = ForfeitureAssessment,
+> = {
   readonly reportOutput: Output;
-  readonly assessment: Assessment;
+  readonly assessment: Assessment<Forfeiture>;
 };

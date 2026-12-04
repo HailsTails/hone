@@ -64,6 +64,7 @@ export type RunLoadFailure =
   | { readonly kind: "config-absent"; readonly repo: string }
   | { readonly kind: "settings-in-both-versions"; readonly repo: string }
   | { readonly kind: "not-ready-yet"; readonly what: NotReadyYet }
+  | { readonly kind: "landing-revision-required" }
   | { readonly kind: "unknown-check"; readonly check: string }
   | { readonly kind: "review-only-listed"; readonly check: string }
   | {

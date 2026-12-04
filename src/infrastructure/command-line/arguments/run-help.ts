@@ -5,7 +5,6 @@ import { VERSION_TWO_REPORT_OUTPUTS } from "../../../domain/settings/report-outp
 import { SETTINGS_FILE_NAME } from "../../../domain/settings/settings-file.ts";
 import {
   AUTHORISE_COMMAND_OPTIONS,
-  CHECK_FORFEITURE_OPTION,
   COMMANDS,
   type CommandOption,
   type CommandSpec,
@@ -84,7 +83,7 @@ const FORFEITURE_OPTION: CommandOption = {
   value: choiceValue({ choices: FORFEITURE_ASSESSMENTS }),
   need: "optional",
   occurrence: "once",
-  summary: `check debt for forfeiture in this run or leave it to another, over forfeiture in ${SETTINGS_FILE_NAME}; this-run when neither is set`,
+  summary: `check debt for forfeiture in this run, leave it to another, or hold debt to its count at the landing commit given as --base-revision, over forfeiture in ${SETTINGS_FILE_NAME}; this-run when neither is set`,
 };
 
 const ADOPTION_BASE_REVISION_OPTION: CommandOption = {
@@ -112,7 +111,7 @@ export const RUN_COMMANDS: Readonly<Record<Subcommand, CommandSpec>> = {
       BASE_REVISION_OPTION,
       PRE_PUSH_OPTION,
       REPORT_OUTPUT_OPTION,
-      CHECK_FORFEITURE_OPTION,
+      FORFEITURE_OPTION,
     ],
     exits: [
       { code: 0, meaning: "the verdict is pass" },

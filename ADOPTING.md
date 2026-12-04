@@ -247,6 +247,20 @@ pnpm run --silent hone:check --base-revision <base-commit>
 
 A team that assesses forfeiture in CI leaves `forfeiture` unset and runs `npm run --silent hone:check -- --base-revision origin/main` there, or `pnpm run --silent hone:check --base-revision origin/main`; the check then needs that revision and the history back to where the branch left it, for example `fetch-depth: 0` with `actions/checkout`.
 
+A team that wants CI to block new debt before it pays debt on touched files sets `"forfeiture": "no-new-findings"` and gives every run the full SHA of the commit the change lands on. In GitHub Actions, with `fetch-depth: 0` on `actions/checkout`:
+
+```bash
+npm run --silent hone:check -- --base-revision "$(git merge-base HEAD origin/${{ github.base_ref }})"
+```
+
+With pnpm:
+
+```bash
+pnpm run --silent hone:check --base-revision "$(git merge-base HEAD origin/${{ github.base_ref }})"
+```
+
+The pre-push hook's merge-base serves the same way.
+
 The trade: a push that bypasses the hook, for example with `git push --no-verify`, leaves no later gate, so debt can stop being forfeited unnoticed. Every run that leaves forfeiture to another run says so in its report (step 6). With `eslint` checks, the repository's own `eslint` run also reports them in the editor, from the projection.
 
 Tell any coding agent working in the repository, in its project instructions: "Read the rule pages under `node_modules/@hailstails/hone/rules/` for the checks listed in `hone.config.json` before editing. When a check fails, read the `symptoms` section of the report and the section for the failing check in `disciplines.assessment.md`, and, in node_modules/@hailstails/hone/rules/typescript/symptoms.md, the "May indicate" and "Breach usually sits" lines of each symptom the check names, before changing anything; do not add a record, exclusion or setting to make it pass. Before handing off, run the repository's validation command, report its exit code and findings, and apply the judgement rules listed in `disciplines.assessment.md` with their review lenses." Copying the rule pages does not make an agent read them; the instruction does. Step 5a writes `disciplines.assessment.md`; Hone itself does not read or name it.
@@ -352,7 +366,7 @@ A repository with existing code usually has more findings than the change that a
    npm run --silent hone:record-debt -- --base-revision origin/main --leave src/clock.ts --leave src/adapters
    ```
 
-   Add the script to the root `package.json` first: `"hone:record-debt": "hone record-debt --repo ."`. With pnpm the options follow the script name directly.
+   Add the script to the root `package.json` first: `"hone:record-debt": "hone record-debt --repo ."`. With pnpm the options follow the script name directly. With `"forfeiture": "no-new-findings"`, give the base as a full SHA: `--base-revision "$(git merge-base HEAD origin/main)"`.
 
    It prints one line per finding and per native exception, saying what it recorded and, for each it did not, why and what to do instead. Files under a `--leave` path need their authorised locations from point 1 written now. Files this change created or changed need fixing.
 5. **Re-project and check against the same base.** With any `eslint` check, run `npm run --silent hone:project`. Then run `npm run --silent hone:check -- --forfeiture this-run --base-revision origin/main` (with pnpm, `pnpm run --silent hone:check --forfeiture this-run --base-revision origin/main`). `--forfeiture this-run` makes this run assess forfeiture whatever `forfeiture` says, as the run that assesses it for your repository does: the pre-push hook with `"forfeiture": "elsewhere"` (step 5), or CI without it. A `forfeited` line names a file this change edits: go back to point 3 for it. A check against `HEAD` hides those lines, because nothing has changed since `HEAD`, and the hook or CI then fails where this run passed. What stays under `unrecorded` is what no record can hold; point 4's line for each says what to do.

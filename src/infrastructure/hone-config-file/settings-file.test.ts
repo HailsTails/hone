@@ -138,6 +138,23 @@ describe("settingsFileOf", () => {
       },
     },
     {
+      name: "the forfeiture no-new-findings",
+      document: { version: 2, ruleSets: {}, checks: {}, forfeiture: "no-new-findings" },
+      file: {
+        exclude: [],
+        ruleSets: [],
+        checks: [],
+        checkSettings: [],
+        forfeiture: "no-new-findings",
+        reportOutput: "full",
+        checkEditions: "pinned",
+        eslintConfigLookup: { lookup: "detected" },
+        eslintConfigRoots: [],
+        eslintProjectionKind: "mjs",
+        conventions: { conventions: DEFAULT_CONVENTIONS, declared: [] },
+      },
+    },
+    {
       name: "the report output",
       document: { version: 2, ruleSets: {}, checks: {}, reportOutput: "counts" },
       file: {
@@ -399,11 +416,12 @@ describe("settingsFileOf", () => {
       },
     },
     {
-      name: "a forfeiture outside its two choices",
+      name: "a forfeiture outside its three choices",
       document: { ...SMALLEST_DOCUMENT, forfeiture: "never" },
       fault: {
         kind: "malformed",
-        detail: '✖ Invalid option: expected one of "this-run"|"elsewhere"\n  → at forfeiture',
+        detail:
+          '✖ Invalid option: expected one of "this-run"|"elsewhere"|"no-new-findings"\n  → at forfeiture',
       },
     },
     {

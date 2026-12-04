@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { VersionTwoStages } from "../../application/run/version-two-run.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
+import type { ForfeitureAssessment } from "../../domain/settings/assessment.ts";
 import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
 import { versionTwoCheckOf } from "./version-two-check-command.ts";
 
@@ -29,7 +30,7 @@ describe("versionTwoCheckOf", () => {
     expect(
       await versionTwoCheckOf({
         stages,
-        arguments: { forfeiture: undefined, reportOutput: undefined },
+        arguments: { baseRevision: undefined, forfeiture: undefined, reportOutput: undefined },
       }),
     ).toEqual({ outcome: "failed", error: SETTINGS_ABSENT });
     expect(stages.engines).not.toHaveBeenCalled();
@@ -38,6 +39,7 @@ describe("versionTwoCheckOf", () => {
 
 const createEmptyLedgerStages = (request: {
   readonly touched: VersionTwoStages["touched"];
+  readonly configured: ForfeitureAssessment;
 }): VersionTwoStages => ({
   ...stagesFailingCatalogue(),
   catalogue: () => ({
@@ -66,7 +68,7 @@ const createEmptyLedgerStages = (request: {
         excluded: [],
         eslintConfigRoots: [],
       },
-      runSettings: { reportOutput: "full", assessment: { forfeiture: "elsewhere" } },
+      runSettings: { reportOutput: "full", assessment: { forfeiture: request.configured } },
       eslintConfigLookup: { lookup: "detected" },
       eslintProjectionKind: "mjs",
       conventions: DEFAULT_CONVENTIONS,
@@ -94,11 +96,15 @@ it("measures change for an explicitly requested comparison even when no debt is 
   const touched = vi
     .fn<VersionTwoStages["touched"]>()
     .mockReturnValue({ measured: "yes", paths: new Set() });
-  const stages = createEmptyLedgerStages({ touched });
+  const stages = createEmptyLedgerStages({ touched, configured: "elsewhere" });
 
   const run = await versionTwoCheckOf({
     stages,
-    arguments: { forfeiture: "no-new-findings", reportOutput: "counts" },
+    arguments: {
+      baseRevision: "1234567890123456789012345678901234567890",
+      forfeiture: "no-new-findings",
+      reportOutput: "counts",
+    },
   });
 
   expect(run).toMatchObject({ outcome: "ok", value: { output: "counts" } });
@@ -107,5 +113,66 @@ it("measures change for an explicitly requested comparison even when no debt is 
     expect.objectContaining({
       scope: { baseScope: "pinned-ancestor" },
     }),
+  );
+});
+
+it.each<{
+  readonly name: string;
+  readonly configured: ForfeitureAssessment;
+  readonly forfeiture: ForfeitureAssessment | undefined;
+  readonly baseRevision: string | undefined;
+}>([
+  {
+    name: "configured, with no base revision",
+    configured: "no-new-findings",
+    forfeiture: undefined,
+    baseRevision: undefined,
+  },
+  {
+    name: "configured, with a branch name",
+    configured: "no-new-findings",
+    forfeiture: undefined,
+    baseRevision: "origin/main",
+  },
+  {
+    name: "requested, with an abbreviated SHA",
+    configured: "this-run",
+    forfeiture: "no-new-findings",
+    baseRevision: "1234567",
+  },
+])(
+  "refuses no-new-findings $name, measuring nothing",
+  async ({ configured, forfeiture, baseRevision }) => {
+    const touched = vi.fn<VersionTwoStages["touched"]>();
+    const stages = createEmptyLedgerStages({ touched, configured });
+
+    const run = await versionTwoCheckOf({
+      stages,
+      arguments: { baseRevision, forfeiture, reportOutput: undefined },
+    });
+
+    expect(run).toEqual({ outcome: "failed", error: { kind: "landing-revision-required" } });
+    expect(touched).not.toHaveBeenCalled();
+  },
+);
+
+it("runs no-new-findings from the config file against a full landing SHA", async () => {
+  const touched = vi
+    .fn<VersionTwoStages["touched"]>()
+    .mockReturnValue({ measured: "yes", paths: new Set() });
+  const stages = createEmptyLedgerStages({ touched, configured: "no-new-findings" });
+
+  const run = await versionTwoCheckOf({
+    stages,
+    arguments: {
+      baseRevision: "1234567890123456789012345678901234567890",
+      forfeiture: undefined,
+      reportOutput: undefined,
+    },
+  });
+
+  expect(run).toMatchObject({ outcome: "ok" });
+  expect(touched).toHaveBeenCalledWith(
+    expect.objectContaining({ scope: { baseScope: "pinned-ancestor" } }),
   );
 });

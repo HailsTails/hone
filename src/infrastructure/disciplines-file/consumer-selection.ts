@@ -21,6 +21,7 @@ import type {
   DisciplineFile,
 } from "../../domain/rule-set/rule-set-types.ts";
 import type { ClauseSettingValues } from "../../domain/runner/runner-module-types.ts";
+import type { UnpinnedForfeitureAssessment } from "../../domain/settings/assessment.ts";
 import { settledClauseEdition } from "../../domain/settings/clause-settings/clause-edition.ts";
 import { defaultClauseSettings } from "../../domain/settings/clause-settings/default-clause-settings.ts";
 import { editionPinOf } from "../../domain/settings/clause-settings/edition-pin.ts";
@@ -54,7 +55,7 @@ export const createSelectionRepository = (options: {
   readonly fileText: FileTextPort;
   readonly path: PathPort;
 }): SelectionRepository => ({
-  read: (_request) => readSelection(options),
+  read: () => readSelection(options),
 });
 
 export const createDefaultSelectionRepository = (options: {
@@ -571,13 +572,13 @@ const currentClauseSettingNames = (request: {
   readonly declarations: ClauseSettingDeclarations;
 }): ClauseSettingValues =>
   Object.fromEntries(
-    Object.entries(request.given).map(([name, value]) => {
-      const renamed = RENAMED_SETTINGS.find(({ pieceName }) => pieceName === name);
+    Object.entries(request.given).map(([settingName, settingValue]) => {
+      const renamed = RENAMED_SETTINGS.find(({ pieceName }) => pieceName === settingName);
       return [
         renamed !== undefined && Object.hasOwn(request.declarations, renamed.name)
           ? renamed.name
-          : name,
-        value,
+          : settingName,
+        settingValue,
       ];
     }),
   );
@@ -642,7 +643,7 @@ export const readRunSettings = (request: {
   readonly fileText: FileTextPort;
   readonly path: PathPort;
   readonly repoRoot: AbsolutePath;
-}): Result<RunSettings<ReportOutput>, LoadFailure> => {
+}): Result<RunSettings<ReportOutput, UnpinnedForfeitureAssessment>, LoadFailure> => {
   const file = readSelectionFile({
     fileText: request.fileText,
     path: selectionFilePathOf(request),

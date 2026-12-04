@@ -19,7 +19,7 @@ describe("the version 2 commands", () => {
       .toBe(`hone check --repo <dir> [--base-revision <revision>] [--pre-push <remote>] [--report-output <full|actionable|counts|verdict-only>] [--forfeiture <this-run|elsewhere|no-new-findings>]
 hone project --repo <dir>
 hone record-debt --repo <dir> --base-revision <revision> [--leave <path>]...
-hone prune-debt --repo <dir> [--base-revision <revision>] [--forfeiture <this-run|elsewhere>]
+hone prune-debt --repo <dir> [--base-revision <revision>] [--forfeiture <this-run|elsewhere|no-new-findings>]
 hone authorise --repo <dir> --answers <address> --file <path> [--outside-party <party>] --case <case> --owes <principle> --why <question>... --because <answer>... --evidence <evidence>... --root-cause <text> --root-evidence <text> --readback <text> --owner <owner>
 hone upgrade --repo <dir>
 hone --help
@@ -66,7 +66,7 @@ options:
   --report-output <full|actionable|counts|verdict-only>
       how much of the report to print, over reportOutput in hone.config.json; full when neither is set
   --forfeiture <this-run|elsewhere|no-new-findings>
-      assess debt now, leave it to another run, or compare counted debt with a pinned landing commit in no-new-findings
+      check debt for forfeiture in this run, leave it to another, or hold debt to its count at the landing commit given as --base-revision, over forfeiture in hone.config.json; this-run when neither is set
   --help, -h
       print this help
 
@@ -98,7 +98,7 @@ exit codes:
 
   it("prints prune-debt's help with its exit code 0 agreeing with its summary", () => {
     expect(runHelpText({ topic: "prune-debt" }))
-      .toBe(`usage: hone prune-debt --repo <dir> [--base-revision <revision>] [--forfeiture <this-run|elsewhere>]
+      .toBe(`usage: hone prune-debt --repo <dir> [--base-revision <revision>] [--forfeiture <this-run|elsewhere|no-new-findings>]
 
 remove from hone-records the debt a run shows is paid, stale or forfeited, printing each debt removed
 
@@ -107,8 +107,8 @@ options:
       the folder that holds hone.config.json, usually the repository root
   --base-revision <revision>
       the revision the change is measured from; without it no debt can be forfeited and no carried record is checked against it
-  --forfeiture <this-run|elsewhere>
-      check debt for forfeiture in this run or leave it to another, over forfeiture in hone.config.json; this-run when neither is set
+  --forfeiture <this-run|elsewhere|no-new-findings>
+      check debt for forfeiture in this run, leave it to another, or hold debt to its count at the landing commit given as --base-revision, over forfeiture in hone.config.json; this-run when neither is set
   --help, -h
       print this help
 

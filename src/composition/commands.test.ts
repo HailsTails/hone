@@ -1337,6 +1337,56 @@ describe("versionTwoPruneDebtCommandOf", () => {
     });
   });
 
+  it("measures from the landing commit it is given under no-new-findings", async () => {
+    const stages = stagesGiving({});
+    const landing = "1234567890abcdef1234567890abcdef12345678";
+
+    const ran = await ranWith({
+      handler: versionTwoPruneDebtCommandOf,
+      arguments: ["--repo", "/repo", "--forfeiture", "no-new-findings", "--base-revision", landing],
+      stages,
+      held: nothingHeld(),
+    });
+
+    expect({ writes: ran.writes, exits: ran.exits }).toEqual({
+      writes: [[{ text: "" }]],
+      exits: [[{ code: 0 }]],
+    });
+    expect(stages.touched).toHaveBeenCalledWith(
+      expect.objectContaining({ scope: { baseScope: "pinned-ancestor" } }),
+    );
+  });
+
+  it("refuses no-new-findings given a branch name as its base, measuring nothing", async () => {
+    const stages = stagesGiving({});
+
+    const ran = await ranWith({
+      handler: versionTwoPruneDebtCommandOf,
+      arguments: [
+        "--repo",
+        "/repo",
+        "--forfeiture",
+        "no-new-findings",
+        "--base-revision",
+        "origin/main",
+      ],
+      stages,
+      held: nothingHeld(),
+    });
+
+    expect({ writes: ran.writes, exits: ran.exits }).toEqual({
+      writes: [
+        [
+          {
+            text: "load failure: landing-revision-required no-new-findings holds debt to its count at the landing commit; give --base-revision the full SHA of the commit this change lands on, such as git merge-base HEAD origin/main\n",
+          },
+        ],
+      ],
+      exits: [[{ code: 2 }]],
+    });
+    expect(stages.engines).not.toHaveBeenCalled();
+  });
+
   it("prints the load failure line and exits 2 when a stage fails", async () => {
     const stages = stagesGiving({
       records: vi
