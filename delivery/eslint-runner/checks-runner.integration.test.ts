@@ -69,7 +69,7 @@ const fileRemoval = createDefaultFileRemovalPort({});
 
 const path = createDefaultPathPort({});
 
-const scratch = createDefaultScratchFilesPort({});
+const scratch = createDefaultScratchFilesPort();
 
 const INSTALL_ROOT = absolutePathSchema.parse(
   path.join({ segments: [import.meta.dirname, "..", ".."] }),

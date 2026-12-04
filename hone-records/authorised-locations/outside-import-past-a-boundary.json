@@ -160,6 +160,206 @@
         "readback": "The pinned Oxlint CLI owns file-based configuration and per-file rule severity, therefore generated debt switches stay in developer configuration, therefore the evidence invocation gets one external JSON config, therefore the adapter verifies physical paths and owns one scratch directory lifetime, therefore temporary-directory-port.ts imports node:fs.",
         "owner": "HailsTails"
       }
+    },
+    {
+      "answers": "outside-import-past-a-boundary#import-or-require",
+      "file": "src/infrastructure/node/process/execution-port.ts",
+      "outsideParty": "node:child_process",
+      "case": "uses-a-system-or-service-outside-the-program",
+      "owes": "external-behaviour-sits-at-a-boundary",
+      "whyChain": {
+        "whys": [
+          {
+            "why": "Why does execution-port.ts import spawnSync from node:child_process?",
+            "because": "Its default port starts every child process the program runs through spawnSync.",
+            "evidence": "src/infrastructure/node/process/execution-port.ts:1-6 and :367-370"
+          },
+          {
+            "why": "Why does one file start every child process?",
+            "because": "The git port, child measurement, the Oxlint command, the speed baseline and the install proof each declare a policy and get their processes from it.",
+            "evidence": "src/infrastructure/git/git-port.ts:84-86, src/infrastructure/engines/protocol/child-measurement/child-measurement.ts:37 and :75, src/infrastructure/engines/oxlint/runner/toolchain/oxlint-command.ts:5-7, delivery/install-proof/command-run-port.ts:51-59"
+          },
+          {
+            "why": "Why must how a process launches be decided in that one place, rather than by each caller that declares a policy?",
+            "because": "npm and pnpm are command shims on Windows and start through the shell there but not elsewhere, so the launch depends on the platform as well as the caller's declaration.",
+            "evidence": "src/infrastructure/node/process/execution-port.ts:234-244 and :264-266, delivery/install-proof/command-run-port.ts:54-57"
+          },
+          {
+            "why": "Why does Windows need the shell for npm and pnpm?",
+            "because": "Windows runs .bat and .cmd files only through a shell, and CI packs and proves the install on windows-2025-vs2026.",
+            "evidence": "https://nodejs.org/api/child_process.html#spawning-bat-and-cmd-files-on-windows and .github/workflows/ci.yml:68-98"
+          },
+          {
+            "why": "Why ask Node to start the process, .cmd files included?",
+            "because": "Node owns starting child processes and publishes that as spawnSync in node:child_process.",
+            "evidence": "https://nodejs.org/api/child_process.html#child_processspawnsynccommand-args-options"
+          }
+        ],
+        "rootCause": "Node owns starting child processes and offers it through node:child_process.",
+        "rootEvidence": "Read 4 Dec 2026 at 4d008d09: execution-port.ts:5 imports spawnSync and :369 is its only call, and git grep -l node:child_process -- src delivery lists no other non-test file.",
+        "readback": "Node owns starting child processes; therefore .cmd shims need its shell on Windows; therefore the launch is decided where platform and declaration meet; therefore every caller gets its processes from one port; therefore execution-port.ts imports spawnSync from node:child_process.",
+        "owner": "HailsTails"
+      }
+    },
+    {
+      "answers": "outside-import-past-a-boundary#import-or-require",
+      "file": "delivery/install-proof/install-proof-ports.ts",
+      "outsideParty": "node:fs",
+      "case": "uses-a-system-or-service-outside-the-program",
+      "owes": "external-behaviour-sits-at-a-boundary",
+      "whyChain": {
+        "whys": [
+          {
+            "why": "Why does install-proof-ports.ts import node:fs?",
+            "because": "Its scratch-files surface makes temporary and plain folders, copies trees, reads a file to digest it and resolves real paths.",
+            "evidence": "delivery/install-proof/install-proof-ports.ts:142-157"
+          },
+          {
+            "why": "Why does the scratch-files surface make folders, copy trees, digest files and resolve paths?",
+            "because": "The install proof copies fixtures and the packed tarball into throwaway consumers under a temporary root and resolves where pnpm put the package, and packaging builds in a stage and checks two packs give the same tarball digest.",
+            "evidence": "delivery/install-proof/run-install-proof.ts:443, :454, :584, :591, :833 and :886, delivery/packaging/building/package-build.ts:38-39, delivery/packaging/packing/package-commands.ts:228, :248-250 and :288"
+          },
+          {
+            "why": "Why does the install proof and packaging work go through a surface instead of reaching the disk itself?",
+            "because": "The proof's and the packaging's steps take ScratchFilesPort, so their logic is proven with stubs and only the default surface touches the disk.",
+            "evidence": "delivery/install-proof/install-proof-ports.ts:22-38, :91-139 and :160-164"
+          },
+          {
+            "why": "Why does the default surface that touches the disk sit in this file?",
+            "because": "Hone's architecture guard names this file as install-proof's ports, allowed Node built-ins, and the 3 Dec ruling on hone#458 keeps the adapter here until the debt on its importing tests is paid.",
+            "evidence": "delivery/architecture/vendor-boundaries.ts:27 and :138-141, and hone#458 ruling 3"
+          },
+          {
+            "why": "Why does the surface reach node:fs for the built-ins this file is allowed?",
+            "because": "Node owns file system access and publishes it as node:fs.",
+            "evidence": "https://nodejs.org/api/fs.html"
+          }
+        ],
+        "rootCause": "Node owns the file system, the temporary root, hashing and platform path rules, and offers each through its own node: module.",
+        "rootEvidence": "Read 4 Dec 2026 at 4d008d09: install-proof-ports.ts:1-4 are the file's only node: imports, and each is used only inside defaultScratchFilesSurface, :141-158.",
+        "readback": "Node owns the party; therefore the scratch-files surface reaches it; therefore the proof and packaging steps stay stub-tested behind ScratchFilesPort; therefore throwaway consumers and stages get their folders, copies and digests; therefore install-proof-ports.ts imports the party.",
+        "owner": "HailsTails"
+      }
+    },
+    {
+      "answers": "outside-import-past-a-boundary#import-or-require",
+      "file": "delivery/install-proof/install-proof-ports.ts",
+      "outsideParty": "node:os",
+      "case": "uses-a-system-or-service-outside-the-program",
+      "owes": "external-behaviour-sits-at-a-boundary",
+      "whyChain": {
+        "whys": [
+          {
+            "why": "Why does install-proof-ports.ts import node:os?",
+            "because": "It takes the scratch root from tmpdir.",
+            "evidence": "delivery/install-proof/install-proof-ports.ts:142"
+          },
+          {
+            "why": "Why does the scratch-files surface make folders, copy trees, digest files and resolve paths?",
+            "because": "The install proof copies fixtures and the packed tarball into throwaway consumers under a temporary root and resolves where pnpm put the package, and packaging builds in a stage and checks two packs give the same tarball digest.",
+            "evidence": "delivery/install-proof/run-install-proof.ts:443, :454, :584, :591, :833 and :886, delivery/packaging/building/package-build.ts:38-39, delivery/packaging/packing/package-commands.ts:228, :248-250 and :288"
+          },
+          {
+            "why": "Why does the install proof and packaging work go through a surface instead of reaching the disk itself?",
+            "because": "The proof's and the packaging's steps take ScratchFilesPort, so their logic is proven with stubs and only the default surface touches the disk.",
+            "evidence": "delivery/install-proof/install-proof-ports.ts:22-38, :91-139 and :160-164"
+          },
+          {
+            "why": "Why does the default surface that touches the disk sit in this file?",
+            "because": "Hone's architecture guard names this file as install-proof's ports, allowed Node built-ins, and the 3 Dec ruling on hone#458 keeps the adapter here until the debt on its importing tests is paid.",
+            "evidence": "delivery/architecture/vendor-boundaries.ts:27 and :138-141, and hone#458 ruling 3"
+          },
+          {
+            "why": "Why does the surface reach node:os for the built-ins this file is allowed?",
+            "because": "The temporary root depends on the platform and the environment, and Node publishes its choice as tmpdir.",
+            "evidence": "https://nodejs.org/api/os.html#ostmpdir"
+          }
+        ],
+        "rootCause": "Node owns the file system, the temporary root, hashing and platform path rules, and offers each through its own node: module.",
+        "rootEvidence": "Read 4 Dec 2026 at 4d008d09: install-proof-ports.ts:1-4 are the file's only node: imports, and each is used only inside defaultScratchFilesSurface, :141-158.",
+        "readback": "Node owns the party; therefore the scratch-files surface reaches it; therefore the proof and packaging steps stay stub-tested behind ScratchFilesPort; therefore throwaway consumers and stages get their folders, copies and digests; therefore install-proof-ports.ts imports the party.",
+        "owner": "HailsTails"
+      }
+    },
+    {
+      "answers": "outside-import-past-a-boundary#import-or-require",
+      "file": "delivery/install-proof/install-proof-ports.ts",
+      "outsideParty": "node:crypto",
+      "case": "uses-a-system-or-service-outside-the-program",
+      "owes": "external-behaviour-sits-at-a-boundary",
+      "whyChain": {
+        "whys": [
+          {
+            "why": "Why does install-proof-ports.ts import node:crypto?",
+            "because": "It digests a file with sha256.",
+            "evidence": "delivery/install-proof/install-proof-ports.ts:156"
+          },
+          {
+            "why": "Why does the scratch-files surface make folders, copy trees, digest files and resolve paths?",
+            "because": "The install proof copies fixtures and the packed tarball into throwaway consumers under a temporary root and resolves where pnpm put the package, and packaging builds in a stage and checks two packs give the same tarball digest.",
+            "evidence": "delivery/install-proof/run-install-proof.ts:443, :454, :584, :591, :833 and :886, delivery/packaging/building/package-build.ts:38-39, delivery/packaging/packing/package-commands.ts:228, :248-250 and :288"
+          },
+          {
+            "why": "Why does the install proof and packaging work go through a surface instead of reaching the disk itself?",
+            "because": "The proof's and the packaging's steps take ScratchFilesPort, so their logic is proven with stubs and only the default surface touches the disk.",
+            "evidence": "delivery/install-proof/install-proof-ports.ts:22-38, :91-139 and :160-164"
+          },
+          {
+            "why": "Why does the default surface that touches the disk sit in this file?",
+            "because": "Hone's architecture guard names this file as install-proof's ports, allowed Node built-ins, and the 3 Dec ruling on hone#458 keeps the adapter here until the debt on its importing tests is paid.",
+            "evidence": "delivery/architecture/vendor-boundaries.ts:27 and :138-141, and hone#458 ruling 3"
+          },
+          {
+            "why": "Why does the surface reach node:crypto for the built-ins this file is allowed?",
+            "because": "Node owns hashing and publishes it as createHash in node:crypto.",
+            "evidence": "https://nodejs.org/api/crypto.html#cryptocreatehashalgorithm-options"
+          }
+        ],
+        "rootCause": "Node owns the file system, the temporary root, hashing and platform path rules, and offers each through its own node: module.",
+        "rootEvidence": "Read 4 Dec 2026 at 4d008d09: install-proof-ports.ts:1-4 are the file's only node: imports, and each is used only inside defaultScratchFilesSurface, :141-158.",
+        "readback": "Node owns the party; therefore the scratch-files surface reaches it; therefore the proof and packaging steps stay stub-tested behind ScratchFilesPort; therefore throwaway consumers and stages get their folders, copies and digests; therefore install-proof-ports.ts imports the party.",
+        "owner": "HailsTails"
+      }
+    },
+    {
+      "answers": "outside-import-past-a-boundary#import-or-require",
+      "file": "delivery/install-proof/install-proof-ports.ts",
+      "outsideParty": "node:path",
+      "case": "uses-a-system-or-service-outside-the-program",
+      "owes": "external-behaviour-sits-at-a-boundary",
+      "whyChain": {
+        "whys": [
+          {
+            "why": "Why does install-proof-ports.ts import node:path?",
+            "because": "It joins the scratch path under the temporary root and takes each copied entry's name.",
+            "evidence": "delivery/install-proof/install-proof-ports.ts:142 and :151"
+          },
+          {
+            "why": "Why does the scratch-files surface make folders, copy trees, digest files and resolve paths?",
+            "because": "The install proof copies fixtures and the packed tarball into throwaway consumers under a temporary root and resolves where pnpm put the package, and packaging builds in a stage and checks two packs give the same tarball digest.",
+            "evidence": "delivery/install-proof/run-install-proof.ts:443, :454, :584, :591, :833 and :886, delivery/packaging/building/package-build.ts:38-39, delivery/packaging/packing/package-commands.ts:228, :248-250 and :288"
+          },
+          {
+            "why": "Why does the install proof and packaging work go through a surface instead of reaching the disk itself?",
+            "because": "The proof's and the packaging's steps take ScratchFilesPort, so their logic is proven with stubs and only the default surface touches the disk.",
+            "evidence": "delivery/install-proof/install-proof-ports.ts:22-38, :91-139 and :160-164"
+          },
+          {
+            "why": "Why does the default surface that touches the disk sit in this file?",
+            "because": "Hone's architecture guard names this file as install-proof's ports, allowed Node built-ins, and the 3 Dec ruling on hone#458 keeps the adapter here until the debt on its importing tests is paid.",
+            "evidence": "delivery/architecture/vendor-boundaries.ts:27 and :138-141, and hone#458 ruling 3"
+          },
+          {
+            "why": "Why does the surface reach node:path for the built-ins this file is allowed?",
+            "because": "Separators and name rules differ by platform, and Node publishes them as join and basename in node:path.",
+            "evidence": "https://nodejs.org/api/path.html"
+          }
+        ],
+        "rootCause": "Node owns the file system, the temporary root, hashing and platform path rules, and offers each through its own node: module.",
+        "rootEvidence": "Read 4 Dec 2026 at 4d008d09: install-proof-ports.ts:1-4 are the file's only node: imports, and each is used only inside defaultScratchFilesSurface, :141-158.",
+        "readback": "Node owns the party; therefore the scratch-files surface reaches it; therefore the proof and packaging steps stay stub-tested behind ScratchFilesPort; therefore throwaway consumers and stages get their folders, copies and digests; therefore install-proof-ports.ts imports the party.",
+        "owner": "HailsTails"
+      }
     }
   ]
 }

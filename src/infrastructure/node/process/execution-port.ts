@@ -17,6 +17,8 @@ export type ExecutionStdout = "captured" | "passed-through";
 
 export type ExecutionReplyPipe = "none" | "opened";
 
+export type ExecutionLaunch = "direct" | "command-shim";
+
 type NoChannelOutput = Readonly<Record<never, never>>;
 
 type StdoutExit<Stdout extends ExecutionStdout> = Stdout extends "captured"
@@ -76,6 +78,7 @@ export type ExecutionPolicy<
 
 type ExecutionSpawnRequest<Stdout extends ExecutionStdout, ReplyPipe extends ExecutionReplyPipe> = {
   readonly executable: string;
+  readonly launch: ExecutionLaunch;
   readonly arguments: readonly string[];
   readonly cwd?: AbsolutePath;
   readonly input?: string;
@@ -228,8 +231,23 @@ const createStdio = (request: {
   return request.replyPipe === "opened" ? openReplyPipe({ standardStreams }) : [...standardStreams];
 };
 
+const COMMAND_SHIM_SHELL_PLATFORM: NodeJS.Platform = "win32";
+
+type ExecutionSpawnRoute = "through-shell" | "direct";
+
+const mapLaunchToSpawnRoute = (request: {
+  readonly launch: ExecutionLaunch;
+  readonly platform: NodeJS.Platform;
+}): ExecutionSpawnRoute =>
+  request.launch === "command-shim" && request.platform === COMMAND_SHIM_SHELL_PLATFORM
+    ? "through-shell"
+    : "direct";
+
 export const createExecutionSpawn =
-  (options: { readonly spawnProvider: ExecutionSpawnProvider }): ExecutionSpawner =>
+  (options: {
+    readonly spawnProvider: ExecutionSpawnProvider;
+    readonly platform: NodeJS.Platform;
+  }): ExecutionSpawner =>
   (request) => {
     try {
       return nativeOutcome({
@@ -243,6 +261,9 @@ export const createExecutionSpawn =
             env: request.environment,
             stdio: createStdio(request),
             windowsHide: true,
+            shell:
+              mapLaunchToSpawnRoute({ launch: request.launch, platform: options.platform }) ===
+              "through-shell",
             timeout: request.timeoutMilliseconds,
             killSignal: "SIGKILL",
             maxBuffer: request.maximumOutputBytes,
@@ -272,6 +293,7 @@ type BoundPolicy<Stdout extends ExecutionStdout, ReplyPipe extends ExecutionRepl
 
 const bindPolicy = <Stdout extends ExecutionStdout, ReplyPipe extends ExecutionReplyPipe>(options: {
   readonly policy: ExecutionPolicy<Stdout, ReplyPipe>;
+  readonly launch: ExecutionLaunch;
   readonly ambientEnvironment: ExecutionEnvironment;
 }): Result<BoundPolicy<Stdout, ReplyPipe>, ExecutionFailure> => {
   try {
@@ -294,7 +316,7 @@ const bindPolicy = <Stdout extends ExecutionStdout, ReplyPipe extends ExecutionR
     return parsedPolicy.success
       ? {
           outcome: "ok",
-          value: { ...parsedPolicy.data, stdout, replyPipe },
+          value: { ...parsedPolicy.data, launch: options.launch, stdout, replyPipe },
         }
       : failedExecution({
           ...EMPTY_DIAGNOSTICS,
@@ -316,6 +338,7 @@ export const createExecutionPort = <
 >(options: {
   readonly spawn: ExecutionSpawn<Stdout, ReplyPipe>;
   readonly policy: ExecutionPolicy<Stdout, ReplyPipe>;
+  readonly launch: ExecutionLaunch;
   readonly ambientEnvironment: ExecutionEnvironment;
 }): ExecutionPort<Stdout, ReplyPipe> => {
   const bound = bindPolicy(options);
@@ -333,17 +356,36 @@ export const createExecutionPort = <
   };
 };
 
+const createHostExecutionPort = <
+  Stdout extends ExecutionStdout,
+  ReplyPipe extends ExecutionReplyPipe,
+>(options: {
+  readonly policy: ExecutionPolicy<Stdout, ReplyPipe>;
+  readonly launch: ExecutionLaunch;
+}): ExecutionPort<Stdout, ReplyPipe> =>
+  createExecutionPort({
+    spawn: createExecutionSpawn({
+      spawnProvider: (request) =>
+        spawnSync(request.command, [...request.commandArguments], request.options),
+      platform: process.platform,
+    }),
+    policy: options.policy,
+    launch: options.launch,
+    ambientEnvironment: { ...process.env },
+  });
+
 export const createDefaultExecutionPort = <
   Stdout extends ExecutionStdout,
   ReplyPipe extends ExecutionReplyPipe,
 >(options: {
   readonly policy: ExecutionPolicy<Stdout, ReplyPipe>;
 }): ExecutionPort<Stdout, ReplyPipe> =>
-  createExecutionPort({
-    spawn: createExecutionSpawn({
-      spawnProvider: (request) =>
-        spawnSync(request.command, [...request.commandArguments], request.options),
-    }),
-    policy: options.policy,
-    ambientEnvironment: { ...process.env },
-  });
+  createHostExecutionPort({ policy: options.policy, launch: "direct" });
+
+export const createDefaultCommandShimExecutionPort = <
+  Stdout extends ExecutionStdout,
+  ReplyPipe extends ExecutionReplyPipe,
+>(options: {
+  readonly policy: ExecutionPolicy<Stdout, ReplyPipe>;
+}): ExecutionPort<Stdout, ReplyPipe> =>
+  createHostExecutionPort({ policy: options.policy, launch: "command-shim" });

@@ -8,11 +8,6 @@
     },
     {
       "answers": "computed-value-in-a-test#test-body",
-      "file": "src/infrastructure/node/process/execution-port.test.ts",
-      "findings": 6
-    },
-    {
-      "answers": "computed-value-in-a-test#test-body",
       "file": "src/infrastructure/node/file-system/file-text-port.test.ts",
       "findings": 2
     },
@@ -60,11 +55,6 @@
       "answers": "computed-value-in-a-test#test-body",
       "file": "delivery/shipped-content/eslint-conformance.test.ts",
       "findings": 7
-    },
-    {
-      "answers": "computed-value-in-a-test#test-body",
-      "file": "delivery/eslint-runner/projected-off-switch.integration.test.ts",
-      "findings": 10
     },
     {
       "answers": "computed-value-in-a-test#test-body",

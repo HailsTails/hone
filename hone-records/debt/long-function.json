@@ -25,11 +25,6 @@
       "answers": "long-function#function-length",
       "file": "src/infrastructure/engines/walker/outside-import-past-a-boundary/import-or-require/import-boundaries.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "long-function#function-length",
-      "file": "src/infrastructure/node/process/execution-port.test.ts",
-      "findings": 1
     }
   ]
 }

@@ -42,40 +42,40 @@
     },
     {
       "answers": "name-off-its-casing#naming-convention",
-      "file": "delivery/install-proof/install-proof-plan.test.ts",
+      "file": "delivery/install-proof/command-run-port.test.ts",
       "case": "names-something",
       "owes": "our-code-reads-in-the-common-language",
       "whyChain": {
         "whys": [
           {
-            "why": "Why does install-proof-plan.test.ts hold names off the casing convention?",
-            "because": "It writes out the environment keys that environmentWithoutGit strips or keeps.",
-            "evidence": "delivery/install-proof/install-proof-plan.test.ts:690"
+            "why": "Why does command-run-port.test.ts hold names off the casing convention?",
+            "because": "It writes out the environment keys each proof command's policy drops or keeps.",
+            "evidence": "delivery/install-proof/command-run-port.test.ts:12-28"
           },
           {
-            "why": "Why does environmentWithoutGit strip or keep environment keys?",
-            "because": "The install proof runs git in throwaway consumers with the ambient environment less every GIT_ variable.",
-            "evidence": "delivery/install-proof/install-proof-ports.ts:197"
+            "why": "Why does the policy drop or keep environment keys?",
+            "because": "Each proof command runs with the ambient environment less every GIT_ variable.",
+            "evidence": "delivery/install-proof/command-run-port.ts:39-49 and src/infrastructure/git/git-port.ts:73-82"
           },
           {
-            "why": "Why does the proof run git in throwaway consumers less every GIT_ variable?",
-            "because": "An inherited GIT_DIR or GIT_INDEX_FILE would point git at another repository.",
+            "why": "Why less every GIT_ variable?",
+            "because": "An inherited GIT_DIR or GIT_INDEX_FILE would point git in a throwaway consumer at another repository.",
             "evidence": "https://git-scm.com/docs/git#_environment_variables"
           },
           {
-            "why": "Why would an inherited GIT_DIR or GIT_INDEX_FILE point git at another repository?",
-            "because": "Git's contract names those variables as its settings, and POSIX names PATH and HOME.",
+            "why": "Why would those names point git elsewhere?",
+            "because": "Git's contract names them as its settings, and POSIX names PATH and HOME.",
             "evidence": "https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/V1_chap08.html"
           },
           {
-            "why": "Why are those names, git's contract and POSIX's, in that casing?",
+            "why": "Why are the names in Git's contract and POSIX in that casing?",
             "because": "Git and POSIX define the spelling outside our code.",
             "evidence": "https://git-scm.com/docs/git#_environment_variables"
           }
         ],
         "rootCause": "Git and POSIX define the spelling of these environment variables outside our code.",
-        "rootEvidence": "Read 25 Nov 2026: `delivery/install-proof/install-proof-plan.ts:648` drops names starting GIT_.",
-        "readback": "Git and POSIX define the spelling of the environment variables; therefore an inherited GIT_DIR redirects git; therefore the proof runs git less every GIT_ variable; therefore environmentWithoutGit strips or keeps those keys; therefore install-proof-plan.test.ts holds names off the casing convention.",
+        "rootEvidence": "Read 4 Dec 2026 at 4d008d09: git-port.ts:73-82 drops names starting GIT_, and command-run-port.test.ts:14-17 writes GIT_DIR, GIT_INDEX_FILE, PATH and HOME.",
+        "readback": "Git and POSIX define the spelling; therefore an inherited GIT_DIR redirects git; therefore the proof drops every GIT_ variable; therefore the test writes out the keys dropped and kept; therefore command-run-port.test.ts holds names off the casing convention.",
         "owner": "HailsTails"
       }
     }

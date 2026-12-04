@@ -10,13 +10,13 @@ import {
 } from "../../src/infrastructure/engines/protocol/child-measurement/child-measurement.ts";
 import { createDefaultDirectoryTreePort } from "../../src/infrastructure/node/file-system/directory-tree-port.ts";
 import { createDefaultFileTextPort } from "../../src/infrastructure/node/file-system/file-text-port.ts";
-import { createDefaultCommandRunPort } from "../install-proof/install-proof-ports.ts";
+import { createDefaultCommandRunPort } from "../install-proof/command-run-port.ts";
 
 describe("an engines stage measured in a child process", () => {
   it("measures a projection rewritten in the same process, past Node's module cache", async () => {
     const check = "claimed-type#non-null-assertions";
     const fileText = createDefaultFileTextPort({});
-    const commands = createDefaultCommandRunPort({});
+    const commands = createDefaultCommandRunPort();
     const installRoot = absolutePathSchema.parse(`${import.meta.dirname}/../..`);
     const repo = absolutePathSchema.parse(`${installRoot}/artefacts/child-measured-engines`);
     const cli: ProcessPort = {
@@ -73,7 +73,7 @@ describe("an engines stage measured in a child process", () => {
 
   it("decodes the measurement while the adopter's config prints to standard output", async () => {
     const fileText = createDefaultFileTextPort({});
-    const commands = createDefaultCommandRunPort({});
+    const commands = createDefaultCommandRunPort();
     const installRoot = absolutePathSchema.parse(`${import.meta.dirname}/../..`);
     const repo = absolutePathSchema.parse(
       `${installRoot}/artefacts/child-measured-engines-printing`,

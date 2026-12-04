@@ -70,6 +70,17 @@ export const createEnvironmentOutsideRepository = (request: {
     ),
   );
 
+const GIT_VARIABLE_PREFIX = "GIT_";
+
+export const createEnvironmentWithoutGitVariables = (request: {
+  readonly ambientEnvironment: GitEnvironment;
+}): GitEnvironment =>
+  Object.fromEntries(
+    Object.entries(request.ambientEnvironment).filter(
+      ([name]) => !name.startsWith(GIT_VARIABLE_PREFIX),
+    ),
+  );
+
 const GIT_EXECUTION_POLICY: ExecutionPolicy<"captured", "none"> = {
   executable: "git",
   environment: ({ ambient }) => createEnvironmentOutsideRepository({ ambientEnvironment: ambient }),

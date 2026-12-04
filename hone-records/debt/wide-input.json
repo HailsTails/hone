@@ -3,16 +3,6 @@
   "records": [
     {
       "answers": "wide-input#unread-parameter",
-      "file": "delivery/install-proof/install-proof-ports.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "wide-input#unread-parameter",
-      "file": "delivery/install-proof/install-proof-ports.ts",
-      "findings": 2
-    },
-    {
-      "answers": "wide-input#unread-parameter",
       "file": "delivery/packaging/type-declarations/typescript-declaration-port.ts",
       "findings": 1
     },

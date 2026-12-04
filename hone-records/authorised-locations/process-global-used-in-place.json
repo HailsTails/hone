@@ -21,7 +21,7 @@
           {
             "why": "Why are CPU time, the exit event and npm_execpath read inside the program concerned?",
             "because": "The result the execution port returns for a child holds its status and output and no CPU time, and npm_execpath is a variable in this program's environment.",
-            "evidence": "src/infrastructure/node/process/execution-port.ts:30 and delivery/speed-baseline/pnpm-adapter.ts:45"
+            "evidence": "src/infrastructure/node/process/execution-port.ts:32-36 and delivery/speed-baseline/pnpm-adapter.ts:45"
           },
           {
             "why": "Why does each program read these from itself, when a child's result holds no CPU time and npm_execpath is a variable in this program's environment?",
@@ -35,8 +35,47 @@
           }
         ],
         "rootCause": "Node gives every module the current process as the global process object.",
-        "rootEvidence": "Read 25 Nov 2026: delivery/speed-baseline/process-adapter.ts:36, :38 and :39 use process.on, process.cpuUsage and process.env in one default surface, and the file otherwise holds that surface's type and the three port adapters that take it.",
+        "rootEvidence": "Read 4 Dec 2026 at 4d008d09: delivery/speed-baseline/process-adapter.ts:36, :38 and :39 use process.on, process.cpuUsage and process.env in one default surface, and the file otherwise holds that surface's type and the three port adapters that take it.",
         "readback": "Node gives every module the current process as the global process object; therefore its CPU time, exit and environment are read through it; therefore the measured check reports its own CPU time and running pnpm reads npm_execpath; therefore three narrow ports need filling; therefore process-adapter.ts uses the process global in place.",
+        "owner": "HailsTails"
+      }
+    },
+    {
+      "answers": "process-global-used-in-place#direct-global-use",
+      "file": "src/infrastructure/node/process/execution-port.ts",
+      "case": "reads-data-from-outside",
+      "owes": "no-leak-across-a-boundary",
+      "whyChain": {
+        "whys": [
+          {
+            "why": "Why does execution-port.ts use the process global in place?",
+            "because": "Its default port hands each port the program's own environment variables as the ambient environment.",
+            "evidence": "src/infrastructure/node/process/execution-port.ts:374"
+          },
+          {
+            "why": "Why does each port need the ambient environment?",
+            "because": "Each policy works out its child's environment from it.",
+            "evidence": "src/infrastructure/node/process/execution-port.ts:70-72 and :312"
+          },
+          {
+            "why": "Why work it out from the ambient environment rather than build one from nothing?",
+            "because": "Children need what the machine sets, such as PATH and HOME, and the git port and the proof drop only the GIT_ variables that would point git at another repository.",
+            "evidence": "src/infrastructure/git/git-port.ts:64-82 and :86, delivery/install-proof/command-run-port.test.ts:12-28"
+          },
+          {
+            "why": "Why read what the machine sets through Node's process object?",
+            "because": "Node gives the user environment as process.env.",
+            "evidence": "https://nodejs.org/api/process.html#processenv"
+          },
+          {
+            "why": "Why reach the object Node gives the env on through the global?",
+            "because": "Node makes process available in all modules as a global.",
+            "evidence": "https://nodejs.org/api/globals.html#process"
+          }
+        ],
+        "rootCause": "Node gives every module the current environment as process.env on the global process object.",
+        "rootEvidence": "Read 4 Dec 2026 at 4d008d09: execution-port.ts:374 is the file's only process.env, inside createHostExecutionPort.",
+        "readback": "Node gives every module the environment as process.env; therefore children inherit what the machine sets; therefore each policy trims the ambient environment; therefore each port needs it; therefore execution-port.ts uses the process global in place.",
         "owner": "HailsTails"
       }
     }

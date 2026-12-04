@@ -4,20 +4,21 @@ import { createDefaultProcessPort } from "../../src/infrastructure/node/process/
 import { createEsbuildBundlerPort } from "../packaging/building/esbuild-bundler-port.ts";
 import { createTarballPacker } from "../packaging/packing/package-commands.ts";
 import { createDefaultTypeScriptDeclarationPort } from "../packaging/type-declarations/typescript-declaration-port.ts";
+import { createDefaultCommandRunPort } from "./command-run-port.ts";
 import { PROOF_CASES } from "./install-proof-plan.ts";
-import {
-  createDefaultCommandRunPort,
-  createDefaultScratchFilesPort,
-} from "./install-proof-ports.ts";
+import { createDefaultScratchFilesPort } from "./install-proof-ports.ts";
 import type { InstallProofRequest } from "./run-install-proof.ts";
 
 export const defaultInstallProofRequestOf = (request: {
   readonly moduleUrl: string;
 }): InstallProofRequest => {
+  const path = createDefaultPathPort({});
   const fileText = createDefaultFileTextPort({});
+  const scratch = createDefaultScratchFilesPort();
+  const commands = createDefaultCommandRunPort();
   return {
     process: createDefaultProcessPort({}),
-    path: createDefaultPathPort({}),
+    path,
     fileText,
     reads: {
       readPackageManifest: fileText.read,
@@ -25,17 +26,17 @@ export const defaultInstallProofRequestOf = (request: {
       readInstalledManifest: fileText.read,
       readConsumerFile: fileText.read,
     },
-    scratch: createDefaultScratchFilesPort({}),
-    commands: createDefaultCommandRunPort({}),
+    scratch,
+    commands,
     packer: createTarballPacker({
       ports: {
-        path: createDefaultPathPort({}),
-        fileText: createDefaultFileTextPort({}),
-        scratch: createDefaultScratchFilesPort({}),
-        bundler: createEsbuildBundlerPort({ path: createDefaultPathPort({}) }),
+        path,
+        fileText,
+        scratch,
+        bundler: createEsbuildBundlerPort({ path }),
         declarations: createDefaultTypeScriptDeclarationPort({}),
       },
-      commands: createDefaultCommandRunPort({}),
+      commands,
     }),
     moduleUrl: request.moduleUrl,
     proofCases: PROOF_CASES,

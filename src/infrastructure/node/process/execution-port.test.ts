@@ -12,67 +12,133 @@ import {
 const WORKING_DIRECTORY = absoluteRootOf("D:\\work\\project files");
 
 describe("createExecutionPort", () => {
-  it("binds policy and environment once and snapshots inputs across direct argv runs", () => {
-    const ambientEnvironment = { PATH: "original search path", UNUSED: undefined };
-    const childEnvironment = { PATH: "child search path", MODE: "isolated" };
-    const environment = vi
-      .fn<ExecutionPolicy<"passed-through", "opened">["environment"]>()
-      .mockReturnValue(childEnvironment);
-    const policy = {
-      executable: "node",
-      environment,
-      timeoutMilliseconds: 60000,
-      maximumOutputBytes: 16777216,
-      stdout: "passed-through",
-      replyPipe: "opened",
-    } satisfies ExecutionPolicy<"passed-through", "opened">;
+  it("hands a run's request to the spawn with the bound policy and environment", () => {
     const spawn = vi.fn<ExecutionSpawn<"passed-through", "opened">>().mockReturnValue({
       outcome: "ok",
       value: { status: 7, stderr: "warnings", reply: "measured" },
     });
-    const execution = createExecutionPort({ spawn, policy, ambientEnvironment });
-    const commandArguments = ["tool entry.mjs", "--label=a & b"];
+    const execution = createExecutionPort({
+      spawn,
+      launch: "direct",
+      policy: {
+        executable: "node",
+        environment: vi
+          .fn<ExecutionPolicy<"passed-through", "opened">["environment"]>()
+          .mockReturnValue({ searchPath: "child search path", mode: "isolated" }),
+        timeoutMilliseconds: 60000,
+        maximumOutputBytes: 16777216,
+        stdout: "passed-through",
+        replyPipe: "opened",
+      },
+      ambientEnvironment: {},
+    });
 
-    const first = execution.run({
-      arguments: commandArguments,
-      cwd: WORKING_DIRECTORY,
-      input: "the request",
-    });
-    Object.assign(ambientEnvironment, { PATH: "changed ambient" });
-    Object.assign(childEnvironment, { PATH: "changed child" });
-    Object.assign(policy, { executable: "other", timeoutMilliseconds: 1, maximumOutputBytes: 1 });
-    Object.assign(commandArguments, { 0: "changed argument" });
-    const second = execution.run({ arguments: ["second.mjs"] });
-
-    expect(first).toEqual({
-      outcome: "ok",
-      value: { status: 7, stderr: "warnings", reply: "measured" },
-    });
-    expect(second).toEqual(first);
-    expect(environment).toHaveBeenCalledExactlyOnceWith({
-      ambient: { PATH: "original search path", UNUSED: undefined },
-    });
-    expect(spawn).toHaveBeenNthCalledWith(1, {
-      executable: "node",
+    const executionOutcome = execution.run({
       arguments: ["tool entry.mjs", "--label=a & b"],
       cwd: WORKING_DIRECTORY,
       input: "the request",
-      environment: { PATH: "child search path", MODE: "isolated" },
-      timeoutMilliseconds: 60000,
-      maximumOutputBytes: 16777216,
-      stdout: "passed-through",
-      replyPipe: "opened",
     });
-    expect(spawn).toHaveBeenNthCalledWith(2, {
+
+    expect({ executionOutcome, spawn: spawn.mock.calls }).toEqual({
+      executionOutcome: {
+        outcome: "ok",
+        value: { status: 7, stderr: "warnings", reply: "measured" },
+      },
+      spawn: [
+        [
+          {
+            executable: "node",
+            launch: "direct",
+            arguments: ["tool entry.mjs", "--label=a & b"],
+            cwd: WORKING_DIRECTORY,
+            input: "the request",
+            environment: { searchPath: "child search path", mode: "isolated" },
+            timeoutMilliseconds: 60000,
+            maximumOutputBytes: 16777216,
+            stdout: "passed-through",
+            replyPipe: "opened",
+          },
+        ],
+      ],
+    });
+  });
+
+  it("asks the policy for its environment once, from the ambient environment, however many runs follow", () => {
+    const environment = vi
+      .fn<ExecutionPolicy<"captured", "none">["environment"]>()
+      .mockReturnValue({ searchPath: "child search path" });
+    const spawn = vi.fn<ExecutionSpawn<"captured", "none">>().mockReturnValue({
+      outcome: "ok",
+      value: { status: 0, stdout: "", stderr: "" },
+    });
+    const execution = createExecutionPort({
+      spawn,
+      launch: "direct",
+      policy: {
+        executable: "node",
+        environment,
+        timeoutMilliseconds: undefined,
+        maximumOutputBytes: 1024,
+        stdout: "captured",
+        replyPipe: "none",
+      },
+      ambientEnvironment: { searchPath: "original search path", unused: undefined },
+    });
+
+    execution.run({ arguments: ["first.mjs"] });
+    execution.run({ arguments: ["second.mjs"] });
+
+    expect(environment.mock.calls).toEqual([
+      [{ ambient: { searchPath: "original search path", unused: undefined } }],
+    ]);
+  });
+
+  it("keeps the policy, environment and arguments it was given when the caller changes them later", () => {
+    const ambientEnvironment = { searchPath: "original search path" };
+    const childEnvironment = { searchPath: "child search path" };
+    const policy = {
       executable: "node",
-      arguments: ["second.mjs"],
-      environment: { PATH: "child search path", MODE: "isolated" },
+      environment: vi
+        .fn<ExecutionPolicy<"captured", "none">["environment"]>()
+        .mockReturnValue(childEnvironment),
       timeoutMilliseconds: 60000,
-      maximumOutputBytes: 16777216,
-      stdout: "passed-through",
-      replyPipe: "opened",
+      maximumOutputBytes: 1024,
+      stdout: "captured",
+      replyPipe: "none",
+    } satisfies ExecutionPolicy<"captured", "none">;
+    const spawn = vi.fn<ExecutionSpawn<"captured", "none">>().mockReturnValue({
+      outcome: "ok",
+      value: { status: 0, stdout: "", stderr: "" },
     });
-    expect(spawn).toHaveBeenCalledTimes(2);
+    const execution = createExecutionPort({
+      spawn,
+      policy,
+      launch: "command-shim",
+      ambientEnvironment,
+    });
+    const commandArguments = ["tool entry.mjs"];
+    ambientEnvironment.searchPath = "changed ambient";
+    childEnvironment.searchPath = "changed child";
+    policy.executable = "other";
+    policy.maximumOutputBytes = 1;
+
+    execution.run({ arguments: commandArguments });
+    commandArguments[0] = "changed argument";
+
+    expect(spawn.mock.calls).toEqual([
+      [
+        {
+          executable: "node",
+          launch: "command-shim",
+          arguments: ["tool entry.mjs"],
+          environment: { searchPath: "child search path" },
+          timeoutMilliseconds: 60000,
+          maximumOutputBytes: 1024,
+          stdout: "captured",
+          replyPipe: "none",
+        },
+      ],
+    ]);
   });
 
   it.each([
@@ -88,25 +154,44 @@ describe("createExecutionPort", () => {
     const spawn = vi.fn<ExecutionSpawn<"captured", "none">>();
     const execution = createExecutionPort({
       spawn,
-      policy: { ...invalidPolicy, environment, stdout: "captured", replyPipe: "none" },
+      launch: "direct",
+      policy: {
+        ...invalidPolicy,
+        environment,
+        stdout: "captured",
+        replyPipe: "none",
+      },
       ambientEnvironment: {},
     });
 
-    expect(execution.run({ arguments: [] })).toEqual({
-      outcome: "failed",
-      error: expect.objectContaining({
-        kind: "policy-invalid",
-        stdout: "",
-        stderr: "",
-        code: undefined,
-        signal: undefined,
-      }),
+    const first = execution.run({ arguments: [] });
+    const later = execution.run({ arguments: ["later"] });
+
+    expect({ first, later, spawn: spawn.mock.calls }).toEqual({
+      first: {
+        outcome: "failed",
+        error: {
+          kind: "policy-invalid",
+          detail: expect.any(String),
+          stdout: "",
+          stderr: "",
+          code: undefined,
+          signal: undefined,
+        },
+      },
+      later: {
+        outcome: "failed",
+        error: {
+          kind: "policy-invalid",
+          detail: expect.any(String),
+          stdout: "",
+          stderr: "",
+          code: undefined,
+          signal: undefined,
+        },
+      },
+      spawn: [],
     });
-    expect(execution.run({ arguments: ["later"] })).toEqual({
-      outcome: "failed",
-      error: expect.objectContaining({ kind: "policy-invalid" }),
-    });
-    expect(spawn).not.toHaveBeenCalled();
   });
 
   it("retains a construction-time environment binding failure across runs without spawning", () => {
@@ -119,39 +204,49 @@ describe("createExecutionPort", () => {
       replyPipe: "none",
     };
     const environment = vi.spyOn(policy, "environment");
-    const spawn = vi.fn<ExecutionSpawn<"captured", "none">>().mockReturnValue({
-      outcome: "ok",
-      value: { status: 0, stdout: "", stderr: "" },
-    });
+    const spawn = vi.fn<ExecutionSpawn<"captured", "none">>();
     const execution = createExecutionPort({
       spawn,
+      launch: "direct",
       policy,
-      ambientEnvironment: { PATH: "fixture path" },
+      ambientEnvironment: { searchPath: "fixture path" },
     });
-    const constructionCalls = environment.mock.calls.length;
 
     const first = execution.run({ arguments: ["first"] });
     const second = execution.run({ arguments: ["second"], cwd: WORKING_DIRECTORY });
 
-    expect(first).toEqual({
-      outcome: "failed",
-      error: {
-        kind: "policy-invalid",
-        detail: expect.stringContaining("environment binding failed"),
-        stdout: "",
-        stderr: "",
-        code: undefined,
-        signal: undefined,
+    expect({ first, second, environment: environment.mock.calls, spawn: spawn.mock.calls }).toEqual(
+      {
+        first: {
+          outcome: "failed",
+          error: {
+            kind: "policy-invalid",
+            detail: expect.stringContaining("environment binding failed"),
+            stdout: "",
+            stderr: "",
+            code: undefined,
+            signal: undefined,
+          },
+        },
+        second: {
+          outcome: "failed",
+          error: {
+            kind: "policy-invalid",
+            detail: expect.stringContaining("environment binding failed"),
+            stdout: "",
+            stderr: "",
+            code: undefined,
+            signal: undefined,
+          },
+        },
+        environment: [[{ ambient: { searchPath: "fixture path" } }]],
+        spawn: [],
       },
-    });
-    expect(second).toEqual(first);
-    expect(constructionCalls).toBe(1);
-    expect(environment).toHaveBeenCalledExactlyOnceWith({ ambient: { PATH: "fixture path" } });
-    expect(spawn).not.toHaveBeenCalled();
+    );
   });
 
   it("preserves a classified spawn failure and allows a policy without a timeout", () => {
-    const failure = {
+    const spawn = vi.fn<ExecutionSpawn<"captured", "none">>().mockReturnValue({
       outcome: "failed",
       error: {
         kind: "output-limit-exceeded",
@@ -161,11 +256,10 @@ describe("createExecutionPort", () => {
         code: "ENOBUFS",
         signal: "SIGKILL",
       },
-    } satisfies ReturnType<ExecutionSpawn<"captured", "none">>;
-    const spawn = vi.fn<ExecutionSpawn<"captured", "none">>().mockReturnValue(failure);
-
-    const executionOutcome = createExecutionPort({
+    });
+    const execution = createExecutionPort({
       spawn,
+      launch: "direct",
       policy: {
         executable: "git",
         environment: vi
@@ -177,17 +271,36 @@ describe("createExecutionPort", () => {
         replyPipe: "none",
       },
       ambientEnvironment: {},
-    }).run({ arguments: ["status", "--porcelain"] });
+    });
 
-    expect(executionOutcome).toEqual(failure);
-    expect(spawn).toHaveBeenCalledExactlyOnceWith({
-      executable: "git",
-      arguments: ["status", "--porcelain"],
-      environment: {},
-      timeoutMilliseconds: undefined,
-      maximumOutputBytes: 268435456,
-      stdout: "captured",
-      replyPipe: "none",
+    const executionOutcome = execution.run({ arguments: ["status", "--porcelain"] });
+
+    expect({ executionOutcome, spawn: spawn.mock.calls }).toEqual({
+      executionOutcome: {
+        outcome: "failed",
+        error: {
+          kind: "output-limit-exceeded",
+          detail: "output limit reached",
+          stdout: "partial diagnostics",
+          stderr: "partial warnings",
+          code: "ENOBUFS",
+          signal: "SIGKILL",
+        },
+      },
+      spawn: [
+        [
+          {
+            executable: "git",
+            launch: "direct",
+            arguments: ["status", "--porcelain"],
+            environment: {},
+            timeoutMilliseconds: undefined,
+            maximumOutputBytes: 268435456,
+            stdout: "captured",
+            replyPipe: "none",
+          },
+        ],
+      ],
     });
   });
 });
@@ -202,46 +315,96 @@ describe("createExecutionSpawn", () => {
       status: 2,
       signal: null,
     });
+    const spawn = createExecutionSpawn({ spawnProvider, platform: "linux" });
 
-    const spawnOutcome = createExecutionSpawn({ spawnProvider })({
+    const spawnOutcome = spawn({
       executable: "node",
+      launch: "direct",
       arguments: ["tool entry.mjs", "--label=a & b"],
       cwd: WORKING_DIRECTORY,
-      environment: { PATH: "child path", OPTIONAL: undefined },
+      environment: { searchPath: "child path", optional: undefined },
       timeoutMilliseconds: 60000,
       maximumOutputBytes: 16777216,
       stdout: "captured",
       replyPipe: "none",
     });
 
-    expect(spawnOutcome).toEqual({
-      outcome: "ok",
-      value: { status: 2, stdout: "diagnostics λ", stderr: "warnings" },
+    expect({ spawnOutcome, spawned: spawnProvider.mock.calls }).toEqual({
+      spawnOutcome: {
+        outcome: "ok",
+        value: { status: 2, stdout: "diagnostics λ", stderr: "warnings" },
+      },
+      spawned: [
+        [
+          {
+            command: "node",
+            commandArguments: ["tool entry.mjs", "--label=a & b"],
+            options: {
+              encoding: "utf8",
+              cwd: WORKING_DIRECTORY,
+              env: { searchPath: "child path", optional: undefined },
+              windowsHide: true,
+              shell: false,
+              stdio: ["pipe", "pipe", "pipe"],
+              timeout: 60000,
+              killSignal: "SIGKILL",
+              maxBuffer: 16777216,
+            },
+          },
+        ],
+      ],
     });
-    expect(spawnProvider).toHaveBeenCalledExactlyOnceWith({
-      command: "node",
-      commandArguments: ["tool entry.mjs", "--label=a & b"],
-      options: expect.objectContaining({
-        encoding: "utf8",
-        cwd: WORKING_DIRECTORY,
-        env: { PATH: "child path", OPTIONAL: undefined },
-        windowsHide: true,
-        stdio: ["pipe", "pipe", "pipe"],
-        timeout: 60000,
-        killSignal: "SIGKILL",
-        maxBuffer: 16777216,
-      }),
-    });
-    expect(spawnProvider).not.toHaveBeenCalledWith(
-      expect.objectContaining({ options: expect.objectContaining({ input: expect.anything() }) }),
-    );
-    expect(spawnProvider).not.toHaveBeenCalledWith(
-      expect.objectContaining({ options: expect.objectContaining({ shell: true }) }),
-    );
-    expect(spawnProvider).not.toHaveBeenCalledWith(
-      expect.objectContaining({ options: expect.objectContaining({ detached: true }) }),
-    );
   });
+
+  it.each([
+    { launch: "direct", platform: "win32", shell: false },
+    { launch: "direct", platform: "linux", shell: false },
+    { launch: "command-shim", platform: "win32", shell: true },
+    { launch: "command-shim", platform: "linux", shell: false },
+  ] as const)(
+    "launches a $launch executable on $platform through the shell: $shell",
+    ({ launch, platform, shell }) => {
+      const spawnProvider = vi.fn<ExecutionSpawnProvider>().mockReturnValue({
+        pid: 42,
+        output: [null, "", ""],
+        stdout: "",
+        stderr: "",
+        status: 0,
+        signal: null,
+      });
+      const spawn = createExecutionSpawn({ spawnProvider, platform });
+
+      spawn({
+        executable: "pnpm",
+        launch,
+        arguments: ["install"],
+        environment: {},
+        timeoutMilliseconds: undefined,
+        maximumOutputBytes: 1024,
+        stdout: "captured",
+        replyPipe: "none",
+      });
+
+      expect(spawnProvider.mock.calls).toEqual([
+        [
+          {
+            command: "pnpm",
+            commandArguments: ["install"],
+            options: {
+              encoding: "utf8",
+              env: {},
+              windowsHide: true,
+              shell,
+              stdio: ["pipe", "pipe", "pipe"],
+              timeout: undefined,
+              killSignal: "SIGKILL",
+              maxBuffer: 1024,
+            },
+          },
+        ],
+      ]);
+    },
+  );
 
   it("passes output through and reads the reply from its own pipe when the policy opens one", () => {
     const spawnProvider = vi.fn<ExecutionSpawnProvider>().mockReturnValue({
@@ -252,9 +415,11 @@ describe("createExecutionSpawn", () => {
       status: 0,
       signal: null,
     });
+    const spawn = createExecutionSpawn({ spawnProvider, platform: "linux" });
 
-    const spawnOutcome = createExecutionSpawn({ spawnProvider })({
+    const spawnOutcome = spawn({
       executable: "node",
+      launch: "direct",
       arguments: ["measure.mjs"],
       input: "the request",
       environment: {},
@@ -264,27 +429,30 @@ describe("createExecutionSpawn", () => {
       replyPipe: "opened",
     });
 
-    expect(spawnOutcome).toEqual({
-      outcome: "ok",
-      value: {
-        status: 0,
-        stderr: "warnings",
-        reply: '{"outcome":"measured","runs":[]}',
+    expect({ spawnOutcome, spawned: spawnProvider.mock.calls }).toEqual({
+      spawnOutcome: {
+        outcome: "ok",
+        value: { status: 0, stderr: "warnings", reply: '{"outcome":"measured","runs":[]}' },
       },
-    });
-    expect(spawnProvider).toHaveBeenCalledExactlyOnceWith({
-      command: "node",
-      commandArguments: ["measure.mjs"],
-      options: {
-        encoding: "utf8",
-        input: "the request",
-        env: {},
-        stdio: ["pipe", "inherit", "pipe", "pipe"],
-        windowsHide: true,
-        timeout: undefined,
-        killSignal: "SIGKILL",
-        maxBuffer: 1024,
-      },
+      spawned: [
+        [
+          {
+            command: "node",
+            commandArguments: ["measure.mjs"],
+            options: {
+              encoding: "utf8",
+              input: "the request",
+              env: {},
+              stdio: ["pipe", "inherit", "pipe", "pipe"],
+              windowsHide: true,
+              shell: false,
+              timeout: undefined,
+              killSignal: "SIGKILL",
+              maxBuffer: 1024,
+            },
+          },
+        ],
+      ],
     });
   });
 
@@ -297,9 +465,11 @@ describe("createExecutionSpawn", () => {
       status: 0,
       signal: null,
     });
+    const spawn = createExecutionSpawn({ spawnProvider, platform: "linux" });
 
-    const spawnOutcome = createExecutionSpawn({ spawnProvider })({
+    const spawnOutcome = spawn({
       executable: "node",
+      launch: "direct",
       arguments: ["measure.mjs"],
       environment: {},
       timeoutMilliseconds: undefined,
@@ -328,6 +498,8 @@ describe("createExecutionSpawn", () => {
   ])(
     "classifies native $code before a simultaneous signal and retains available diagnostics",
     ({ code, kind }) => {
+      const launchError: NodeJS.ErrnoException = new Error("native launch detail");
+      launchError.code = code;
       const spawnProvider = vi.fn<ExecutionSpawnProvider>().mockReturnValue({
         pid: 42,
         output: [null, "partial out", "partial err"],
@@ -335,24 +507,26 @@ describe("createExecutionSpawn", () => {
         stderr: "partial err",
         status: null,
         signal: "SIGTERM",
-        error: Object.assign(new Error("native launch detail"), { code }),
+        error: launchError,
+      });
+      const spawn = createExecutionSpawn({ spawnProvider, platform: "linux" });
+
+      const spawnOutcome = spawn({
+        executable: "node",
+        launch: "direct",
+        arguments: ["tool.mjs"],
+        environment: {},
+        timeoutMilliseconds: undefined,
+        maximumOutputBytes: 1024,
+        stdout: "captured",
+        replyPipe: "none",
       });
 
-      expect(
-        createExecutionSpawn({ spawnProvider })({
-          executable: "node",
-          arguments: ["tool.mjs"],
-          environment: {},
-          timeoutMilliseconds: undefined,
-          maximumOutputBytes: 1024,
-          stdout: "captured",
-          replyPipe: "none",
-        }),
-      ).toEqual({
+      expect(spawnOutcome).toEqual({
         outcome: "failed",
         error: {
           kind,
-          detail: expect.stringContaining("native launch detail"),
+          detail: "native launch detail",
           stdout: "partial out",
           stderr: "partial err",
           code,
@@ -371,26 +545,29 @@ describe("createExecutionSpawn", () => {
       status: null,
       signal: "SIGKILL",
     });
+    const spawn = createExecutionSpawn({ spawnProvider, platform: "linux" });
 
-    expect(
-      createExecutionSpawn({ spawnProvider })({
-        executable: "node",
-        arguments: [],
-        environment: {},
-        timeoutMilliseconds: undefined,
-        maximumOutputBytes: 1024,
-        stdout: "captured",
-        replyPipe: "none",
-      }),
-    ).toEqual({
+    const spawnOutcome = spawn({
+      executable: "node",
+      launch: "direct",
+      arguments: [],
+      environment: {},
+      timeoutMilliseconds: undefined,
+      maximumOutputBytes: 1024,
+      stdout: "captured",
+      replyPipe: "none",
+    });
+
+    expect(spawnOutcome).toEqual({
       outcome: "failed",
-      error: expect.objectContaining({
+      error: {
         kind: "terminated",
+        detail: "the process was ended by signal SIGKILL",
         stdout: "unfinished",
         stderr: "signal detail",
         code: undefined,
         signal: "SIGKILL",
-      }),
+      },
     });
   });
 
@@ -403,54 +580,85 @@ describe("createExecutionSpawn", () => {
       status: null,
       signal: null,
     });
+    const spawn = createExecutionSpawn({ spawnProvider, platform: "linux" });
 
-    expect(
-      createExecutionSpawn({ spawnProvider })({
-        executable: "node",
-        arguments: [],
-        environment: {},
-        timeoutMilliseconds: undefined,
-        maximumOutputBytes: 1024,
-        stdout: "captured",
-        replyPipe: "none",
-      }),
-    ).toEqual({
+    const spawnOutcome = spawn({
+      executable: "node",
+      launch: "direct",
+      arguments: [],
+      environment: {},
+      timeoutMilliseconds: undefined,
+      maximumOutputBytes: 1024,
+      stdout: "captured",
+      replyPipe: "none",
+    });
+
+    expect(spawnOutcome).toEqual({
       outcome: "failed",
-      error: expect.objectContaining({
+      error: {
         kind: "host-failed",
+        detail: "the process reported no exit status or signal",
         stdout: "unfinished",
         stderr: "",
         code: undefined,
         signal: undefined,
-      }),
+      },
+    });
+  });
+
+  it("reports a thrown host error by its message", () => {
+    const spawnProvider = vi.fn<ExecutionSpawnProvider>().mockThrow(new Error("host failure"));
+    const spawn = createExecutionSpawn({ spawnProvider, platform: "linux" });
+
+    const spawnOutcome = spawn({
+      executable: "node",
+      launch: "direct",
+      arguments: [],
+      environment: {},
+      timeoutMilliseconds: undefined,
+      maximumOutputBytes: 1024,
+      stdout: "captured",
+      replyPipe: "none",
+    });
+
+    expect(spawnOutcome).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "host-failed",
+        detail: "host failure",
+        stdout: "",
+        stderr: "",
+        code: undefined,
+        signal: undefined,
+      },
     });
   });
 
   it("preserves available output, code and signal from a caught external host failure", () => {
-    const spawnProvider = vi.fn<ExecutionSpawnProvider>().mockThrow(
-      Object.assign(new Error("host failure"), {
-        stdout: "caught out",
-        stderr: "caught err",
-        code: "EHOST",
-        signal: "SIGTERM",
-      }),
-    );
+    const spawnProvider = vi.fn<ExecutionSpawnProvider>().mockThrow({
+      stdout: "caught out",
+      stderr: "caught err",
+      code: "EHOST",
+      signal: "SIGTERM",
+    });
+    const spawn = createExecutionSpawn({ spawnProvider, platform: "linux" });
 
-    expect(
-      createExecutionSpawn({ spawnProvider })({
-        executable: "node",
-        arguments: [],
-        environment: {},
-        timeoutMilliseconds: undefined,
-        maximumOutputBytes: 1024,
-        stdout: "captured",
-        replyPipe: "none",
-      }),
-    ).toEqual({
+    const spawnOutcome = spawn({
+      executable: "node",
+      launch: "direct",
+      arguments: [],
+      environment: {},
+      timeoutMilliseconds: undefined,
+      maximumOutputBytes: 1024,
+      stdout: "captured",
+      replyPipe: "none",
+    });
+
+    expect(spawnOutcome).toEqual({
       outcome: "failed",
       error: {
         kind: "host-failed",
-        detail: expect.stringContaining("host failure"),
+        detail: "[object Object]",
         stdout: "caught out",
         stderr: "caught err",
         code: "EHOST",

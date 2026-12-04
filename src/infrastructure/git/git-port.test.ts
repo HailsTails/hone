@@ -5,6 +5,7 @@ import { absoluteRootOf } from "../../domain/repository/absolute-root-of.ts";
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
 import {
   createEnvironmentOutsideRepository,
+  createEnvironmentWithoutGitVariables,
   createGitExecutionPolicy,
   createGitHistoryPort,
   createGitPort,
@@ -1057,6 +1058,22 @@ describe("createEnvironmentOutsideRepository", () => {
     };
 
     const environment = createEnvironmentOutsideRepository({ ambientEnvironment });
+
+    expect(environment).toEqual({ PATH: "/usr/bin", HOME: "/home/someone" });
+  });
+});
+
+describe("createEnvironmentWithoutGitVariables", () => {
+  it("keeps every variable except those whose name starts with GIT_", () => {
+    const ambientEnvironment = {
+      GIT_DIR: "/elsewhere/.git",
+      GIT_AUTHOR_NAME: "someone",
+      GIT_CONFIG_GLOBAL: "/home/someone/.gitconfig",
+      PATH: "/usr/bin",
+      HOME: "/home/someone",
+    };
+
+    const environment = createEnvironmentWithoutGitVariables({ ambientEnvironment });
 
     expect(environment).toEqual({ PATH: "/usr/bin", HOME: "/home/someone" });
   });
