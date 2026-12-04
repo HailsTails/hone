@@ -8,11 +8,6 @@
     },
     {
       "answers": "type-declared-in-a-test#test-type-declaration",
-      "file": "delivery/eslint-runner/projected-off-switch.integration.test.ts",
-      "findings": 9
-    },
-    {
-      "answers": "type-declared-in-a-test#test-type-declaration",
       "file": "delivery/packaging/packing/package-commands.test.ts",
       "findings": 4
     },

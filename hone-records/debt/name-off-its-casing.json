@@ -5,11 +5,6 @@
       "answers": "name-off-its-casing#naming-convention",
       "file": "src/infrastructure/engines/eslint/runner/pieces/eslint-plugin-schema.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "name-off-its-casing#naming-convention",
-      "file": "delivery/install-proof/install-proof-ports.test.ts",
-      "findings": 6
     }
   ]
 }
