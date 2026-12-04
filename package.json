@@ -23,6 +23,8 @@
     "check": "pnpm run typecheck && oxfmt --check && vitest run --config vitest.config.ts",
     "self-check": "node delivery/self-check/self-check.ts check --repo .",
     "prune-debt": "node src/hone.ts prune-debt --repo .",
+    "record-debt": "node src/hone.ts record-debt --repo .",
+    "project": "node src/hone.ts project --repo .",
     "install-proof": "node delivery/install-proof/install-proof.ts",
     "speed-baseline": "node delivery/speed-baseline/speed-baseline.ts",
     "build-package": "node delivery/packaging/building/build-package.ts",

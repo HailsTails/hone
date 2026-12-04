@@ -239,6 +239,8 @@ This repository is self-contained: it holds its own configuration and its own lo
 | `package-determinism` | Builds and packs twice into separate temporary roots and fails naming any file that differs, or when the two packed tarballs differ |
 | `self-check` | Runs Hone's own check on this repository; pass `--base-revision <rev>` after the script name. See [Hone's check on itself](#hones-check-on-itself) |
 | `prune-debt` | Runs `hone prune-debt` on this repository; pass the `--base-revision` and `--forfeiture` the self-check was given after the script name |
+| `record-debt` | Runs `hone record-debt` on this repository; pass the `--base-revision` the self-check was given after the script name |
+| `project` | Runs `hone project` on this repository |
 | `install-proof` | Packs the package, or takes `--tarball <path>`, and installs it into the consumers under `delivery/install-proof/consumer-proof/` in a temporary directory, each proving one thing only an installed package shows |
 | `pull-request-title` | Passes a title shaped as a Conventional Commits subject, `type(scope)!: description`, and fails any other with the expected form. See [Versions and releases](#versions-and-releases) |
 | `release-pull-request` | Writes the next release's section into `CHANGELOG.md` and its version into `package.json`, in the working tree only. See [Versions and releases](#versions-and-releases) |
