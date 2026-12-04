@@ -160,7 +160,7 @@ const pruneCommandIn = (request: { readonly repo: AbsolutePath }) =>
     path: PATH,
     moduleUrl: ENTRY_URL,
     repoRoot: request.repo,
-    baseRevision: undefined,
+    base: { kind: "none" },
     forfeiture: "elsewhere",
   });
 

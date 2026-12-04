@@ -2,6 +2,7 @@ import type {
   CatalogueNotRead,
   SharedLoadFailure,
 } from "../../../domain/report/run-load-failure.ts";
+import type { TargetRefusal } from "../../../domain/repository/target-refusal.ts";
 import { TOOL_IDENTITY } from "../../../domain/rule-set/tool-identity.ts";
 import {
   SETTINGS_FILE_NAME,
@@ -44,6 +45,23 @@ const mapDetailToFields = (request: {
 const mapPathAndDetailToFields = (request: {
   readonly failure: { readonly kind: string; readonly path: string; readonly detail: string };
 }): readonly string[] => [request.failure.kind, request.failure.path, request.failure.detail];
+
+const mapTargetRefusalToRemedy = (refusal: TargetRefusal): string => {
+  switch (refusal.kind) {
+    case "target-unreadable":
+      return "is not a commit in this clone; fetch it, and for a remote's default branch run git remote set-head <remote> --auto";
+    case "target-without-merge-base":
+      return "shares no history with HEAD in this clone; in a shallow clone, run git fetch --unshallow <remote>";
+  }
+};
+
+const mapTargetRefusalToFields = (request: {
+  readonly failure: TargetRefusal;
+}): readonly string[] => [
+  request.failure.kind,
+  request.failure.target,
+  mapTargetRefusalToRemedy(request.failure),
+];
 
 const mapNameToFields = (request: {
   readonly failure: { readonly kind: string; readonly name: string };
@@ -107,8 +125,8 @@ const SHARED_LOAD_FAILURE_FIELDS: FailureFieldsTable<SharedLoadFailure, UpgradeW
     failure.kind,
     "no-new-findings holds debt to its count at the landing commit; give --base-revision the full SHA of the commit this change lands on, such as git merge-base HEAD origin/main",
   ],
-  "target-unreadable": ({ failure }) => [failure.kind, failure.target],
-  "target-without-merge-base": ({ failure }) => [failure.kind, failure.target],
+  "target-unreadable": mapTargetRefusalToFields,
+  "target-without-merge-base": mapTargetRefusalToFields,
   "projection-stale": ({ failure }) => [
     failure.kind,
     "scope" in failure.problem

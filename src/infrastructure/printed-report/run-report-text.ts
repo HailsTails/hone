@@ -9,7 +9,9 @@ import {
   runVerdictOf,
 } from "../../domain/report/report-sections.ts";
 import type { RunReport } from "../../domain/report/run-report.ts";
+import type { ResolvedBase } from "../../domain/repository/resolved-base.ts";
 import type { VersionTwoReportOutput } from "../../domain/settings/report-output.ts";
+import { mapResolvedBaseToLines } from "./base-lines.ts";
 import {
   answeredLine,
   checkLine,
@@ -42,6 +44,8 @@ export type RunReportRequest = PruneCommand & {
   readonly projectCommand: string;
   readonly output: VersionTwoReportOutput;
 };
+
+export type RunReportTextRequest = RunReportRequest & { readonly base: ResolvedBase };
 
 type SectionLines = (request: RunReportRequest) => readonly string[];
 
@@ -210,9 +214,12 @@ const renderDebtComparison = ({ report, output }: RunReportRequest): string => {
     : `${heading}${issues.map((issue) => `${mapDebtIssueToLine(issue)}\n`).join("")}`;
 };
 
-export const renderRunReportText = (request: RunReportRequest): string => {
+export const renderRunReportText = (request: RunReportTextRequest): string => {
+  const baseLines = mapResolvedBaseToLines(request)
+    .map((line) => `${line}\n`)
+    .join("");
   const sections = renderRunSectionsText(request);
   const counts = countFindingsByCheck({ findings: request.report.findings });
   const countLines = counts.map(({ check, count }) => `findings for ${check}: ${count}\n`).join("");
-  return `${sections}${countLines}${verdictLine(request)}\n`;
+  return `${baseLines}${sections}${countLines}${verdictLine(request)}\n`;
 };

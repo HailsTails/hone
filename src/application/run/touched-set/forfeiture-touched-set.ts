@@ -1,6 +1,6 @@
 import type { RenamedSinceBase } from "../../../domain/repository/renamed-path.ts";
 import { type TouchedSet, withoutPureMoves } from "../../../domain/repository/touched-set.ts";
-import type { ChangesSinceBase } from "../base/base-reads.ts";
+import type { ChangesSinceBase } from "../../ports/base-reads.ts";
 import type { TouchedScope } from "./touched-scope.ts";
 
 const UNVERIFIED_LANDING = "the pinned landing commit could not be verified as an ancestor of HEAD";

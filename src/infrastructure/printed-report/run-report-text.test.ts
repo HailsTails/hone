@@ -20,6 +20,7 @@ import { createFindingCounts } from "../../domain/records/answering/finding-coun
 import type { PlacedRecord, SymptomReach } from "../../domain/records/hone-records/hone-record.ts";
 import type { WhyChain } from "../../domain/records/why-chain.ts";
 import type { RunReport } from "../../domain/report/run-report.ts";
+import { createCommit } from "../../domain/repository/commit.ts";
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../domain/rule-set/clause-id-of.ts";
@@ -582,6 +583,7 @@ const rendered = (request: {
     showPage: ({ target }) => target,
     projectCommand: PROJECT_COMMAND,
     pruneCommand: PRUNE_COMMAND,
+    base: { measured: "no", base: { state: "not-given" } },
   });
 
 describe("mapRunReportToFailingLines", () => {
@@ -638,6 +640,57 @@ describe("mapRunReportToFailingLines", () => {
 describe("renderRunReportText", () => {
   it("prints only the verdict for a run with nothing to report", () => {
     expect(rendered({ report: EMPTY_REPORT, output: "full" })).toBe("verdict: pass\n");
+  });
+
+  it.each(["full", "actionable", "counts", "verdict-only"] as const)(
+    "heads the %s output with the branch point the run measured from",
+    (output) => {
+      const text = renderRunReportText({
+        report: EMPTY_REPORT,
+        output,
+        catalogue: REPORT_CATALOGUE,
+        content: CONTENT,
+        symptomPage: SYMPTOM_PAGE,
+        showPage: ({ target }) => target,
+        projectCommand: PROJECT_COMMAND,
+        pruneCommand: PRUNE_COMMAND,
+        base: {
+          measured: "yes",
+          changesSince: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
+          recordsAt: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
+          provenance: "branch-point",
+          target: "origin/main",
+        },
+      });
+
+      expect(text).toBe(
+        "base: ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e (branch point with origin/main)\nverdict: pass\n",
+      );
+    },
+  );
+
+  it("heads a passing run from a revision outside the branch's history with its base line, still ending in a plain pass", () => {
+    const text = renderRunReportText({
+      report: EMPTY_REPORT,
+      output: "full",
+      catalogue: REPORT_CATALOGUE,
+      content: CONTENT,
+      symptomPage: SYMPTOM_PAGE,
+      showPage: ({ target }) => target,
+      projectCommand: PROJECT_COMMAND,
+      pruneCommand: PRUNE_COMMAND,
+      base: {
+        measured: "yes",
+        changesSince: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
+        recordsAt: createCommit("1234567890abcdef1234567890abcdef12345678"),
+        provenance: "outside-history",
+        revision: "origin/main",
+      },
+    });
+
+    expect(text).toBe(
+      "base: 1234567890abcdef1234567890abcdef12345678 (origin/main is outside this branch's history; --target origin/main measures from the branch point)\nverdict: pass\n",
+    );
   });
 
   it("prints every non-empty section in order, each headed by its count, then the verdict", () => {

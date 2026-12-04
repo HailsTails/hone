@@ -104,7 +104,7 @@ export const createUpgradeReportPointers = (
     path: ports.path,
     moduleUrl: command.moduleUrl,
     repoRoot: located.repoRoot,
-    arguments: { baseRevision: undefined, forfeiture: undefined },
+    arguments: { base: { kind: "none" }, forfeiture: undefined },
   });
   return commands.outcome === "failed"
     ? commands

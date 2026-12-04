@@ -5,6 +5,7 @@ import type {
 } from "../application/ports/authorising.ts";
 import type {
   AuthoriseArguments,
+  BaseOptions,
   ProjectArguments,
   PruneDebtArguments,
   RecordDebtArguments,
@@ -13,10 +14,10 @@ import type {
 import type { RepositoryLocated } from "../application/ports/command/repository-located.ts";
 import type { RecordsSplit } from "../application/ports/records/exception-repository.ts";
 import type { DebtOutcome } from "../domain/records/debt/debt-effects.ts";
-import type { PruneOutcome } from "../domain/records/debt/prune-outcome.ts";
 import type { RecountedDebt } from "../domain/records/debt/recounted-debt.ts";
 import type { RecordRepointing } from "../domain/records/hone-records/records-edit.ts";
 import type { LoadFailure } from "../domain/report/load-failure.ts";
+import type { ResolvedBase } from "../domain/repository/resolved-base.ts";
 import type { Result } from "../domain/result.ts";
 import { ownedNameText } from "../domain/rule-set/rule-set-identity.ts";
 import type { ProjectionWrite } from "../domain/runner/runner-result-types.ts";
@@ -39,6 +40,7 @@ import { splitRecordsCommandOutcome } from "../infrastructure/command-line/outco
 import { excludeEntriesEditor } from "../infrastructure/hone-config-file/exclude-entries-editor.ts";
 import { createSettingsText } from "../infrastructure/hone-config-file/settings-text.ts";
 import { createRecordsStore } from "../infrastructure/hone-records-folder/writing/records-store.ts";
+import { mapResolvedBaseToLines } from "../infrastructure/printed-report/base-lines.ts";
 import { repoRootOf } from "../infrastructure/printed-report/check-locations.ts";
 import {
   mapAuthoriseOutcomeToLines,
@@ -52,12 +54,13 @@ import {
 import { mapRemovedExcludeToLine } from "../infrastructure/printed-report/settings/exclude-lines.ts";
 import { versionTwoProjectedOf } from "../operations/project/version-two-project-command.ts";
 import {
+  type PrunedDebtRun,
   type VersionTwoRecordInput,
   versionTwoAuthoriseOf,
   versionTwoPruneDebtOf,
   versionTwoRecordDebtOf,
 } from "../operations/version-two-record-commands.ts";
-import { mapBaseRevisionToBaseRequest } from "./base-request.ts";
+import { createRequestedBase } from "./base-request.ts";
 import { loadFailed, loadResultOf, runFailed, type ToolCommand } from "./composed-command.ts";
 import { withShownPaths } from "./shown-command-paths.ts";
 import type { ToolInvocation, ToolPorts } from "./tool-ports.ts";
@@ -82,6 +85,7 @@ type RecordedDebt = {
   readonly moved: readonly RecordRepointing[];
   readonly recounted: readonly RecountedDebt[];
   readonly projectCommand: string | undefined;
+  readonly base: ResolvedBase;
 };
 
 const linesOutcome = (request: { readonly lines: readonly string[] }): CommandOutcome => ({
@@ -93,14 +97,14 @@ const recordInputOf = (request: {
   readonly ports: VersionTwoRecordPorts;
   readonly command: ToolInvocation;
   readonly located: RepositoryLocated;
-  readonly baseRevision: string | undefined;
+  readonly options: BaseOptions;
 }): VersionTwoRecordInput => {
   const { ports, located } = request;
   const { fileText, path, git } = ports;
   return {
     stages: stagesOverRepository({ ports, moduleUrl: request.command.moduleUrl, located }),
     repoRoot: located.repoRoot,
-    base: mapBaseRevisionToBaseRequest(request),
+    requested: createRequestedBase({ options: request.options, fallback: { kind: "none" } }),
     recordsSourceFor: ({ catalogue }) =>
       ports.recordsSourceOf({
         fileText,
@@ -267,7 +271,7 @@ export const VERSION_TWO_RECORD_DEBT: ToolCommand<
         ports,
         command,
         located: located.value,
-        baseRevision: parsed.baseRevision,
+        options: parsed,
       }),
       leave: parsed.leave,
       projectCommand: projectCommand.value,
@@ -281,6 +285,7 @@ export const VERSION_TWO_RECORD_DEBT: ToolCommand<
         outcomes: recorded.value.outcomes,
         moved: recorded.value.moved,
         recounted: recorded.value.recounted,
+        base: recorded.value.base,
         projectCommand:
           recorded.value.moved.length > 0 ||
           recorded.value.outcomes.some((outcome) => outcome.effect === "recorded")
@@ -291,6 +296,7 @@ export const VERSION_TWO_RECORD_DEBT: ToolCommand<
   },
   print: ({ produced }) => {
     const outcomeLines = [
+      ...mapResolvedBaseToLines(produced),
       ...produced.moved.map((moved) => movedRecordLine({ moved })),
       ...produced.outcomes.map((outcome) => debtOutcomeLine({ outcome })),
       ...produced.recounted.map((debt) => recountedDebtLine({ recounted: debt })),
@@ -306,7 +312,7 @@ export const VERSION_TWO_RECORD_DEBT: ToolCommand<
 
 export const VERSION_TWO_PRUNE_DEBT: ToolCommand<
   PruneDebtArguments,
-  PruneOutcome,
+  PrunedDebtRun,
   VersionTwoRecordPorts
 > = {
   parse: parsePruneDebtArguments,
@@ -332,7 +338,7 @@ export const VERSION_TWO_PRUNE_DEBT: ToolCommand<
         ports,
         command,
         located: located.value,
-        baseRevision: parsed.baseRevision,
+        options: parsed,
       }),
       forfeiture: parsed.forfeiture,
       projectCommand: projectCommand.value,
@@ -350,6 +356,7 @@ export const VERSION_TWO_PRUNE_DEBT: ToolCommand<
   print: ({ produced }) =>
     linesOutcome({
       lines: [
+        ...mapResolvedBaseToLines(produced),
         ...produced.debts.removed.map((debt) => prunedDebtLine({ pruned: debt })),
         ...produced.records.map((stale) => prunedRecordLine({ stale })),
         ...produced.debts.recounted.map((debt) => recountedDebtLine({ recounted: debt })),
@@ -370,7 +377,12 @@ export const AUTHORISE: ToolCommand<AuthoriseParsed, AuthoriseOutcome, VersionTw
       return Promise.resolve(loadFailed({ failure: located.error }));
     }
     const authorised = versionTwoAuthoriseOf({
-      ...recordInputOf({ ports, command, located: located.value, baseRevision: undefined }),
+      ...recordInputOf({
+        ports,
+        command,
+        located: located.value,
+        options: { baseRevision: undefined, target: undefined },
+      }),
       intent: parsed.intent,
       authorising: parsed.authorising,
     });

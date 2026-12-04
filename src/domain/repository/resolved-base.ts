@@ -1,14 +1,18 @@
 import type { BaseRevisionAvailability } from "./base-revision-availability.ts";
 import type { Commit } from "./commit-types.ts";
 
-export type BaseProvenance = "branch-point" | "in-history" | "outside-history";
-
-export type MeasuredBase = {
+type MeasuredCommits = {
   readonly measured: "yes";
   readonly changesSince: Commit;
   readonly recordsAt: Commit;
-  readonly provenance: BaseProvenance;
 };
+
+export type MeasuredBase = MeasuredCommits &
+  (
+    | { readonly provenance: "branch-point"; readonly target: string }
+    | { readonly provenance: "in-history" }
+    | { readonly provenance: "outside-history"; readonly revision: string }
+  );
 
 export type ResolvedBase =
   | MeasuredBase

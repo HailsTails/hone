@@ -3,15 +3,17 @@ import { moduleExtensionOf } from "../application/ports/host/module-extension.ts
 import type { ProcessPort } from "../application/ports/host/process-port.ts";
 import type { ReplyPort } from "../application/ports/host/reply-port.ts";
 import type { RequestPort } from "../application/ports/host/request-port.ts";
+import { createBaseStage } from "../application/run/base-stages.ts";
 import { measureEngines, versionTwoInputsOf } from "../application/run/version-two-run.ts";
 import type { RunLoadFailure } from "../domain/report/run-load-failure.ts";
+import { NO_BASE_REQUESTED } from "../domain/repository/base-request.ts";
 import type { Result } from "../domain/result.ts";
 import {
   type Measuring,
   runEnginesMeasurement,
 } from "../infrastructure/engines/protocol/child-measurement/measurement-wire.ts";
 import { INSTALLED_PORTS } from "./run-tool-command.ts";
-import { createBaseStage, versionTwoStagesOver } from "./version-two-stages.ts";
+import { versionTwoStagesOver } from "./version-two-stages.ts";
 
 const measureInProcess = async (request: {
   readonly moduleUrl: string;
@@ -28,7 +30,7 @@ const measureInProcess = async (request: {
     }),
     base: createBaseStage({ git: INSTALLED_PORTS.gitCommit, repoRoot: locations.repoRoot }),
   };
-  const inputs = versionTwoInputsOf({ stages, request: { kind: "none" } });
+  const inputs = versionTwoInputsOf({ stages, requested: NO_BASE_REQUESTED });
   if (inputs.outcome === "failed") return inputs;
   const measured = await measureEngines({
     inputs: inputs.value,

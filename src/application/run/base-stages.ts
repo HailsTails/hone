@@ -1,0 +1,22 @@
+import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
+import type { GitCommitPort } from "../ports/git-commit-port.ts";
+import type { GitPort } from "../ports/git-port.ts";
+import { createBaseReads } from "./base/base-reads.ts";
+import { createResolvedBase } from "./base/resolved-base.ts";
+import type { VersionTwoStages } from "./version-two-run.ts";
+
+export const createBaseStage =
+  (resolving: {
+    readonly git: GitCommitPort;
+    readonly repoRoot: AbsolutePath;
+  }): VersionTwoStages["base"] =>
+  (stage) =>
+    createResolvedBase({ request: stage.request, ...resolving });
+
+export const createReadsStage =
+  (reading: {
+    readonly git: Pick<GitPort, "changedSince" | "renamedSince">;
+    readonly repoRoot: AbsolutePath;
+  }): VersionTwoStages["reads"] =>
+  (stage) =>
+    createBaseReads({ base: stage.base, ...reading });

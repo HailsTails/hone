@@ -10,6 +10,7 @@ import type { GitCommitPort } from "../application/ports/git-commit-port.ts";
 import type { GitPort, GitTreePort } from "../application/ports/git-port.ts";
 import type { ModuleLoad } from "../application/ports/host/module-loader-port.ts";
 import type { SettingsSourcesOf } from "../application/ports/settings-sources.ts";
+import { createBaseStage } from "../application/run/base-stages.ts";
 import type { VersionTwoStages } from "../application/run/version-two-run.ts";
 import { repoPathOf } from "../domain/repository/repo-path-of.ts";
 import type { EngineId } from "../domain/rule-set/identifier-types.ts";
@@ -39,7 +40,7 @@ import type { ExecutionPort } from "../infrastructure/node/process/execution-por
 import { versionTwoCheckOf } from "../operations/check/version-two-check-command.ts";
 import { installedPortsOver } from "./installed-ports.ts";
 import { runnerEnginesOver } from "./runner-engines.ts";
-import { createBaseStage, versionTwoStagesOver } from "./version-two-stages.ts";
+import { versionTwoStagesOver } from "./version-two-stages.ts";
 
 const ABSENT_ENTRY_KIND: EntryKindPort = { kindOf: () => "absent" };
 
@@ -252,7 +253,7 @@ const checkOf = (request: { readonly eslint: ModuleLoad; readonly settings: stri
         value: { tree: { tracked: TRACKED, declaredConfigRoots: [] }, unmatchedExcludes: [] },
       }),
     },
-    base: { kind: "none" },
+    requested: { given: { kind: "none" }, fallback: { kind: "none" } },
     arguments: { reportOutput: undefined, forfeiture: undefined },
   });
 };

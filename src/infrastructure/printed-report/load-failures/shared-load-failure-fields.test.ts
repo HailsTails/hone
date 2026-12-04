@@ -69,12 +69,20 @@ describe("mapSharedLoadFailureToFields, failures worded under their own kind", (
     {
       name: "target-unreadable",
       failure: { kind: "target-unreadable", target: "origin/main" },
-      fields: ["target-unreadable", "origin/main"],
+      fields: [
+        "target-unreadable",
+        "origin/main",
+        "is not a commit in this clone; fetch it, and for a remote's default branch run git remote set-head <remote> --auto",
+      ],
     },
     {
       name: "target-without-merge-base",
       failure: { kind: "target-without-merge-base", target: "origin/main" },
-      fields: ["target-without-merge-base", "origin/main"],
+      fields: [
+        "target-without-merge-base",
+        "origin/main",
+        "shares no history with HEAD in this clone; in a shallow clone, run git fetch --unshallow <remote>",
+      ],
     },
     {
       name: "arguments-invalid",

@@ -1,13 +1,13 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type { AuthoriseRequest } from "../application/ports/authorising.ts";
+import type { BaseReads } from "../application/ports/base-reads.ts";
 import type { NamedEngineRun } from "../application/ports/engine/engine-run.ts";
 import type { RecordsEditor } from "../application/ports/records/records-editor.ts";
 import type { RecordsReader } from "../application/ports/records/records-reader.ts";
 import type { RecordsStoreOf } from "../application/ports/records/records-store.ts";
 import type { ExcludeEntriesEditor } from "../application/ports/settings/exclude-entries-editor.ts";
 import type { SettingsText } from "../application/ports/settings/settings-text.ts";
-import type { BaseReads } from "../application/run/base/base-reads.ts";
 import type { NamedSettingsReading } from "../application/run/settings/read-settings.ts";
 import type { VersionTwoStages } from "../application/run/version-two-run.ts";
 import type {
@@ -80,7 +80,7 @@ const inputFailingCatalogue = (): VersionTwoRecordInput => ({
     touched: vi.fn<VersionTwoStages["touched"]>(),
   },
   repoRoot: absoluteRootOf("/repo"),
-  base: { kind: "none" },
+  requested: { given: { kind: "none" }, fallback: { kind: "none" } },
   recordsSourceFor: vi.fn<RecordsSourceFor>(),
   recordsStoreOf: vi.fn<RecordsStoreOf>(),
   recordsReader: { recordsReadingOf: vi.fn() },
@@ -166,6 +166,7 @@ const PROJECTION_SETTINGS: NamedSettingsReading = {
   runSettings: { reportOutput: "actionable", assessment: { forfeiture: "this-run" } },
   eslintConfigLookup: { lookup: "detected" },
   eslintProjectionKind: "ts",
+  target: undefined,
   conventions: DEFAULT_CONVENTIONS,
   notes: [],
 };
@@ -407,6 +408,7 @@ describe("versionTwoRecordDebtOf, debt the run answers across a rename", () => {
       recorded: {
         outcome: "ok",
         value: {
+          base: { measured: "no", base: { state: "not-given" } },
           outcomes: [],
           moved: [{ place: DEBT_ON_BASKET.place, file: MOVED_BASKET }],
           recounted: [
@@ -485,6 +487,7 @@ describe("versionTwoRecordDebtOf, debt the run answers fewer findings with", () 
       recorded: {
         outcome: "ok",
         value: {
+          base: { measured: "no", base: { state: "not-given" } },
           outcomes: [],
           moved: [],
           recounted: [{ place: counted.place, debt: counted.record, findings: 1 }],
@@ -541,6 +544,7 @@ describe("versionTwoPruneDebtOf, debt the run answers fewer findings with", () =
     expect(pruned).toEqual({
       outcome: "ok",
       value: {
+        base: { measured: "no", base: { state: "not-given" } },
         debts: {
           removed: [],
           recounted: [{ place: COUNTED_DEBT.place, debt: COUNTED_DEBT.record, findings: 1 }],
@@ -578,7 +582,7 @@ describe("versionTwoRecordDebtOf, against a given base", () => {
     await versionTwoRecordDebtOf({
       ...input,
       stages,
-      base: { kind: "commit", revision: "origin/main" },
+      requested: { given: { kind: "commit", revision: "origin/main" }, fallback: { kind: "none" } },
       leave: [],
       projectCommand: PROJECT_COMMAND,
     });
@@ -594,6 +598,32 @@ describe("versionTwoRecordDebtOf, against a given base", () => {
       reads: [[{ base: landing }]],
       renamed: [[{ renamedSinceBase: reads.renamed }]],
       changes: reads.changes,
+    });
+  });
+
+  it("refuses to record with no base option and no target key, running no engine", async () => {
+    const input = inputAnsweringAcrossARename();
+
+    const recorded = await versionTwoRecordDebtOf({
+      ...input,
+      requested: { given: undefined, fallback: { kind: "none" } },
+      leave: [],
+      projectCommand: PROJECT_COMMAND,
+    });
+
+    expect({ recorded, engines: vi.mocked(input.stages.engines).mock.calls }).toEqual({
+      recorded: {
+        outcome: "failed",
+        error: {
+          context: "shared",
+          failure: {
+            kind: "arguments-invalid",
+            detail:
+              "record-debt needs a base: give --base-revision or --target, or set target in hone.config.json",
+          },
+        },
+      },
+      engines: [],
     });
   });
 });
@@ -628,7 +658,7 @@ describe("versionTwoPruneDebtOf, against a given base", () => {
     await versionTwoPruneDebtOf({
       ...input,
       stages,
-      base: { kind: "commit", revision: "origin/main" },
+      requested: { given: { kind: "commit", revision: "origin/main" }, fallback: { kind: "none" } },
       forfeiture: undefined,
       projectCommand: PROJECT_COMMAND,
       settingsText: { read: vi.fn<SettingsText["read"]>(), write: vi.fn<SettingsText["write"]>() },
@@ -776,7 +806,12 @@ describe("versionTwoPruneDebtOf, an exclude entry matching no tracked file", () 
 
     expect(pruned).toEqual({
       outcome: "ok",
-      value: { debts: { removed: [], recounted: [] }, records: [], excludes: [repoPathOf("dist")] },
+      value: {
+        debts: { removed: [], recounted: [] },
+        records: [],
+        excludes: [repoPathOf("dist")],
+        base: { measured: "no", base: { state: "not-given" } },
+      },
     });
     expect(vi.mocked(settingsText.write).mock.calls).toEqual([[{ text: '{ "exclude": [] }' }]]);
   });
@@ -816,7 +851,7 @@ describe("versionTwoRecordDebtOf, no-new-findings in the config file", () => {
     const recorded = await versionTwoRecordDebtOf({
       ...input,
       stages: { ...input.stages, settings },
-      base: { kind: "commit", revision: "origin/main" },
+      requested: { given: { kind: "commit", revision: "origin/main" }, fallback: { kind: "none" } },
       leave: [],
       projectCommand: PROJECT_COMMAND,
     });
@@ -946,7 +981,7 @@ describe("versionTwoRecordDebtOf, a split under no-new-findings", () => {
             .fn<RecordsReader["recordsReadingOf"]>()
             .mockReturnValue({ outcome: "ok", value: records }),
         },
-        base: { kind: "commit", revision: "1234567890abcdef1234567890abcdef12345678" },
+        requested: { given: { kind: "target", target: "origin/main" }, fallback: { kind: "none" } },
         leave: [],
         projectCommand: PROJECT_COMMAND,
       });

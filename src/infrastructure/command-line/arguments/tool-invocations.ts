@@ -1,6 +1,7 @@
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
+import type { BaseRequest } from "../../../domain/repository/base-request.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ForfeitureAssessment } from "../../../domain/settings/assessment.ts";
 import {
@@ -8,6 +9,7 @@ import {
   FORFEITURE_OPTION,
   REPO_OPTION,
   type Subcommand,
+  TARGET_OPTION,
 } from "./command-line.ts";
 import { PRUNE_DEBT_SUBCOMMAND } from "./subcommand-names.ts";
 
@@ -29,6 +31,20 @@ const optionWords = (request: {
   readonly value: string | undefined;
 }): readonly string[] =>
   request.value === undefined ? [] : [request.name, shellWord({ path: request.value })];
+
+const mapBaseRequestToOptionWords = (request: {
+  readonly base: BaseRequest;
+}): readonly string[] => {
+  const { base } = request;
+  switch (base.kind) {
+    case "target":
+      return optionWords({ name: TARGET_OPTION.name, value: base.target });
+    case "commit":
+      return optionWords({ name: BASE_REVISION_OPTION.name, value: base.revision });
+    case "none":
+      return [];
+  }
+};
 
 const toolInvocationOf = (
   request: InvocationRequest & {
@@ -68,7 +84,7 @@ export const upgradeInvocationOf = (request: InvocationRequest): Result<string, 
 
 export const pruneCommandOf = (
   request: InvocationRequest & {
-    readonly baseRevision: string | undefined;
+    readonly base: BaseRequest;
     readonly forfeiture: ForfeitureAssessment | undefined;
   },
 ): Result<string, LoadFailure> =>
@@ -76,7 +92,7 @@ export const pruneCommandOf = (
     ...request,
     subcommand: PRUNE_DEBT_SUBCOMMAND,
     options: [
-      ...optionWords({ name: BASE_REVISION_OPTION.name, value: request.baseRevision }),
+      ...mapBaseRequestToOptionWords(request),
       ...optionWords({
         name: FORFEITURE_OPTION.name,
         value: request.forfeiture,

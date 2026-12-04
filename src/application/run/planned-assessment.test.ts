@@ -38,6 +38,7 @@ describe("createPlannedAssessment", () => {
         changesSince: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
         recordsAt: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
         provenance: "branch-point",
+        target: "refs/remotes/origin/HEAD",
       },
     });
 
@@ -56,6 +57,7 @@ describe("createPlannedAssessment", () => {
         changesSince: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
         recordsAt: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
         provenance: "branch-point",
+        target: "refs/remotes/origin/HEAD",
       },
     });
 
@@ -115,6 +117,7 @@ describe("createPlannedAssessment", () => {
         changesSince: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
         recordsAt: createCommit("1234567890abcdef1234567890abcdef12345678"),
         provenance: "outside-history",
+        revision: "origin/main",
       },
     });
 

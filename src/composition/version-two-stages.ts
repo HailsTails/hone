@@ -1,3 +1,4 @@
+import type { BaseReads } from "../application/ports/base-reads.ts";
 import type { NamedEnginePort } from "../application/ports/engine/engine-port.ts";
 import type { DirectoryPort } from "../application/ports/file-system/directory-port.ts";
 import type { FileTextPort } from "../application/ports/file-system/file-text-port.ts";
@@ -9,8 +10,7 @@ import type { PathPort } from "../application/ports/host/path-port.ts";
 import type { RecordsSourceOf } from "../application/ports/records/records-source-of.ts";
 import type { SettingsSourcesOf } from "../application/ports/settings-sources.ts";
 import { readHoneRecords } from "../application/records/read-hone-records.ts";
-import { type BaseReads, createBaseReads } from "../application/run/base/base-reads.ts";
-import { createResolvedBase } from "../application/run/base/resolved-base.ts";
+import { createReadsStage } from "../application/run/base-stages.ts";
 import { checkedTreeOf } from "../application/run/checked-tree-of.ts";
 import {
   type NamedEnginesRequest,
@@ -31,10 +31,7 @@ import type { RunFailureSource } from "../domain/report/run-failure.ts";
 import { createRunFailure } from "../domain/report/run-failure.ts";
 import type { RunLoadFailure } from "../domain/report/run-load-failure.ts";
 import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
-import type { BaseRequest } from "../domain/repository/base-request.ts";
 import type { CheckedTreeReading } from "../domain/repository/checked-tree.ts";
-import type { ResolvedBase } from "../domain/repository/resolved-base.ts";
-import type { TargetRefusal } from "../domain/repository/target-refusal.ts";
 import type { Result } from "../domain/result.ts";
 import { createBoundCatalogueOf } from "../infrastructure/content-files/symptom-catalogues/bound-catalogue.ts";
 import { SETTINGS_FILE_FORMAT } from "../infrastructure/hone-config-file/settings-file.ts";
@@ -65,11 +62,6 @@ type StagesRequest = { readonly ports: VersionTwoPorts; readonly locations: Vers
 export type RepositoryStages = Omit<VersionTwoStages, "base">;
 
 export type StagesOver = (request: StagesRequest) => RepositoryStages;
-
-export const createBaseStage =
-  (resolving: { readonly git: GitCommitPort; readonly repoRoot: AbsolutePath }) =>
-  (stage: { readonly request: BaseRequest }): Result<ResolvedBase, TargetRefusal> =>
-    createResolvedBase({ request: stage.request, ...resolving });
 
 const settingsStage = (
   request: StagesRequest & { readonly catalogue: SymptomCatalogue },
@@ -178,12 +170,7 @@ export const versionTwoStagesOver = (request: StagesRequest): RepositoryStages =
       boundCatalogueOf: createBoundCatalogueOf({ directory: request.ports.directory }),
     }),
   settings: (stage) => settingsStage({ ...request, ...stage }),
-  reads: (stage) =>
-    createBaseReads({
-      base: stage.base,
-      repoRoot: request.locations.repoRoot,
-      git: request.ports.git,
-    }),
+  reads: createReadsStage({ git: request.ports.git, repoRoot: request.locations.repoRoot }),
   records: (stage) => recordsStage({ ...request, ...stage }),
   tree: (stage) => treeStage({ ...request, ...stage }),
   engines: async (stage) =>

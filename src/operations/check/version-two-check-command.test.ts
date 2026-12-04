@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { BaseReads } from "../../application/run/base/base-reads.ts";
+import type { BaseReads } from "../../application/ports/base-reads.ts";
 import type { VersionTwoStages } from "../../application/run/version-two-run.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
-import type { BaseRequest } from "../../domain/repository/base-request.ts";
+import type { RequestedBase } from "../../domain/repository/base-request.ts";
 import { createCommit } from "../../domain/repository/commit.ts";
 import type { ResolvedBase } from "../../domain/repository/resolved-base.ts";
 import type { ForfeitureAssessment } from "../../domain/settings/assessment.ts";
@@ -43,7 +43,7 @@ describe("versionTwoCheckOf", () => {
     expect(
       await versionTwoCheckOf({
         stages,
-        base: { kind: "none" },
+        requested: { given: { kind: "none" }, fallback: { kind: "none" } },
         arguments: { forfeiture: undefined, reportOutput: undefined },
       }),
     ).toEqual({ outcome: "failed", error: SETTINGS_ABSENT });
@@ -93,6 +93,7 @@ const createEmptyLedgerStages = (request: {
       runSettings: { reportOutput: "full", assessment: { forfeiture: request.configured } },
       eslintConfigLookup: { lookup: "detected" },
       eslintProjectionKind: "mjs",
+      target: undefined,
       conventions: DEFAULT_CONVENTIONS,
       notes: [],
     },
@@ -122,7 +123,10 @@ it("measures change for an explicitly requested comparison even when no debt is 
 
   const run = await versionTwoCheckOf({
     stages,
-    base: { kind: "commit", revision: "1234567890123456789012345678901234567890" },
+    requested: {
+      given: { kind: "commit", revision: "1234567890123456789012345678901234567890" },
+      fallback: { kind: "none" },
+    },
     arguments: { forfeiture: "no-new-findings", reportOutput: "counts" },
   });
 
@@ -140,42 +144,45 @@ it.each<{
   readonly name: string;
   readonly configured: ForfeitureAssessment;
   readonly forfeiture: ForfeitureAssessment | undefined;
-  readonly base: BaseRequest;
+  readonly requested: RequestedBase;
 }>([
   {
     name: "configured, with no base revision",
     configured: "no-new-findings",
     forfeiture: undefined,
-    base: { kind: "none" },
+    requested: { given: { kind: "none" }, fallback: { kind: "none" } },
   },
   {
     name: "configured, with a branch name",
     configured: "no-new-findings",
     forfeiture: undefined,
-    base: { kind: "commit", revision: "origin/main" },
+    requested: { given: { kind: "commit", revision: "origin/main" }, fallback: { kind: "none" } },
   },
   {
     name: "requested, with an abbreviated SHA",
     configured: "this-run",
     forfeiture: "no-new-findings",
-    base: { kind: "commit", revision: "1234567" },
+    requested: { given: { kind: "commit", revision: "1234567" }, fallback: { kind: "none" } },
   },
-])("refuses no-new-findings $name, measuring nothing", async ({ configured, forfeiture, base }) => {
-  const touched = vi.fn<VersionTwoStages["touched"]>();
-  const stages = createEmptyLedgerStages({ touched, configured });
+])(
+  "refuses no-new-findings $name, measuring nothing",
+  async ({ configured, forfeiture, requested }) => {
+    const touched = vi.fn<VersionTwoStages["touched"]>();
+    const stages = createEmptyLedgerStages({ touched, configured });
 
-  const run = await versionTwoCheckOf({
-    stages,
-    base,
-    arguments: { forfeiture, reportOutput: undefined },
-  });
+    const run = await versionTwoCheckOf({
+      stages,
+      requested,
+      arguments: { forfeiture, reportOutput: undefined },
+    });
 
-  expect(run).toEqual({
-    outcome: "failed",
-    error: { context: "shared", failure: { kind: "landing-revision-required" } },
-  });
-  expect(touched).not.toHaveBeenCalled();
-});
+    expect(run).toEqual({
+      outcome: "failed",
+      error: { context: "shared", failure: { kind: "landing-revision-required" } },
+    });
+    expect(touched).not.toHaveBeenCalled();
+  },
+);
 
 it("runs no-new-findings from the config file against a full landing SHA", async () => {
   const touched = vi
@@ -185,7 +192,10 @@ it("runs no-new-findings from the config file against a full landing SHA", async
 
   const run = await versionTwoCheckOf({
     stages,
-    base: { kind: "commit", revision: "1234567890123456789012345678901234567890" },
+    requested: {
+      given: { kind: "commit", revision: "1234567890123456789012345678901234567890" },
+      fallback: { kind: "none" },
+    },
     arguments: { forfeiture: undefined, reportOutput: undefined },
   });
 
@@ -196,6 +206,61 @@ it("runs no-new-findings from the config file against a full landing SHA", async
     }),
   );
   expect(stages.reads).toHaveBeenCalledExactlyOnceWith({ base: LANDING_BASE });
+});
+
+it("plans no-new-findings against the target key's branch point when no option names a base", async () => {
+  const touched = vi
+    .fn<VersionTwoStages["touched"]>()
+    .mockReturnValue({ measured: "yes", paths: new Set() });
+  const ledger = createEmptyLedgerStages({ touched, configured: "no-new-findings" });
+  const stages: VersionTwoStages = {
+    ...ledger,
+    settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
+      outcome: "ok",
+      value: {
+        available: [],
+        selection: {
+          selected: [],
+          notAdopted: [],
+          notRun: [],
+          excluded: [],
+          eslintConfigRoots: [],
+        },
+        runSettings: { reportOutput: "full", assessment: { forfeiture: "no-new-findings" } },
+        eslintConfigLookup: { lookup: "detected" },
+        eslintProjectionKind: "mjs",
+        target: "origin/main",
+        conventions: DEFAULT_CONVENTIONS,
+        notes: [],
+      },
+    }),
+    base: vi.fn<VersionTwoStages["base"]>().mockReturnValue({
+      outcome: "ok",
+      value: {
+        measured: "yes",
+        changesSince: createCommit("1234567890123456789012345678901234567890"),
+        recordsAt: createCommit("1234567890123456789012345678901234567890"),
+        provenance: "branch-point",
+        target: "origin/main",
+      },
+    }),
+  };
+
+  const run = await versionTwoCheckOf({
+    stages,
+    requested: { given: undefined, fallback: { kind: "none" } },
+    arguments: { forfeiture: undefined, reportOutput: undefined },
+  });
+
+  expect(run).toMatchObject({
+    outcome: "ok",
+    value: { request: { kind: "target", target: "origin/main" } },
+  });
+  expect(touched).toHaveBeenCalledWith(
+    expect.objectContaining({
+      scope: { forfeiture: "no-new-findings", landing: { kind: "verified" } },
+    }),
+  );
 });
 
 it("leaves the landing of no-new-findings unverified when the landing commit is outside HEAD's history", async () => {
@@ -211,13 +276,17 @@ it("leaves the landing of no-new-findings unverified when the landing commit is 
         changesSince: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
         recordsAt: createCommit("1234567890123456789012345678901234567890"),
         provenance: "outside-history",
+        revision: "origin/main",
       },
     }),
   };
 
   await versionTwoCheckOf({
     stages,
-    base: { kind: "commit", revision: "1234567890123456789012345678901234567890" },
+    requested: {
+      given: { kind: "commit", revision: "1234567890123456789012345678901234567890" },
+      fallback: { kind: "none" },
+    },
     arguments: { forfeiture: undefined, reportOutput: undefined },
   });
 

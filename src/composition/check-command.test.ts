@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
+import type { BaseReads } from "../application/ports/base-reads.ts";
 import type { CommandRequest } from "../application/ports/command-request.ts";
 import type { NamedEngineRun } from "../application/ports/engine/engine-run.ts";
 import type { DirectoryPort } from "../application/ports/file-system/directory-port.ts";
@@ -11,7 +12,6 @@ import type { ProcessPort } from "../application/ports/host/process-port.ts";
 import type { ExceptionRepositoryOf } from "../application/ports/records/exception-repository.ts";
 import type { RecordsSourceOf } from "../application/ports/records/records-source-of.ts";
 import type { SettingsSourcesOf } from "../application/ports/settings-sources.ts";
-import type { BaseReads } from "../application/run/base/base-reads.ts";
 import type { NamedSettingsReading } from "../application/run/settings/read-settings.ts";
 import type { VersionTwoStages } from "../application/run/version-two-run.ts";
 import { createCheckEngines, createRuleContent } from "../domain/language-layer/rule-content.ts";
@@ -357,6 +357,7 @@ const SETTINGS: NamedSettingsReading = {
   runSettings: { reportOutput: "actionable", assessment: { forfeiture: "this-run" } },
   eslintConfigLookup: { lookup: "detected" },
   eslintProjectionKind: "mjs",
+  target: undefined,
   conventions: DEFAULT_CONVENTIONS,
   notes: [],
 };
@@ -641,7 +642,7 @@ describe("versionTwoCheckCommandOf", () => {
     expect(process.exitWith).toHaveBeenCalledWith({ code: 0 });
   });
 
-  it("checks a push from its branch point with the remote's default branch, resolved once, printing that commit as the pre-push base", async () => {
+  it("checks a push from its branch point with the remote's default branch, resolved once, printing that commit as the base", async () => {
     const readCommit = vi.fn<GitCommitPort["readCommit"]>().mockReturnValue({
       outcome: "ok",
       value: createCommit("1234567890abcdef1234567890abcdef12345678"),
@@ -659,7 +660,11 @@ describe("versionTwoCheckCommandOf", () => {
       readMergeBase: readMergeBase.mock.calls,
     }).toEqual({
       writes: [
-        [{ text: "pre-push base: ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e\nverdict: pass\n" }],
+        [
+          {
+            text: "base: ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e (branch point with refs/remotes/upstream/HEAD)\nverdict: pass\n",
+          },
+        ],
       ],
       exits: [[{ code: 0 }]],
       readCommit: [[{ repoRoot: "/repo", revision: "refs/remotes/upstream/HEAD" }]],
@@ -682,7 +687,7 @@ describe("versionTwoCheckCommandOf", () => {
       writes: [
         [
           {
-            text: "load failure: git-failed Cannot resolve refs/remotes/upstream/HEAD. Fetch the remote default branch and run git remote set-head upstream --auto, then push again.\n",
+            text: "load failure: target-unreadable refs/remotes/upstream/HEAD is not a commit in this clone; fetch it, and for a remote's default branch run git remote set-head <remote> --auto\n",
           },
         ],
       ],
@@ -708,7 +713,7 @@ describe("versionTwoCheckCommandOf", () => {
       writes: [
         [
           {
-            text: "load failure: git-failed Cannot find a merge base with refs/remotes/upstream/HEAD. If this is a shallow clone, run git fetch --unshallow upstream, then push again.\n",
+            text: "load failure: target-without-merge-base refs/remotes/upstream/HEAD shares no history with HEAD in this clone; in a shallow clone, run git fetch --unshallow <remote>\n",
           },
         ],
       ],
@@ -785,6 +790,26 @@ verdict: fail
       }),
     );
     expect(ran.readCommit).toEqual([[{ repoRoot: "/repo", revision: "origin/main" }]]);
+  });
+
+  it("refuses a target git cannot read, naming it, and exits 2", async () => {
+    const ran = await ranWith({
+      moduleUrl: ENTRY_URL,
+      arguments: ["--repo", "/repo", "--target", "origin/main"],
+      stagesOver: stagesOverGiving({ stages: stagesGiving({}) }),
+    });
+
+    expect(ran).toEqual({
+      readCommit: [[{ repoRoot: "/repo", revision: "origin/main" }]],
+      writes: [
+        [
+          {
+            text: "load failure: target-unreadable origin/main is not a commit in this clone; fetch it, and for a remote's default branch run git remote set-head <remote> --auto\n",
+          },
+        ],
+      ],
+      exits: [[{ code: 2 }]],
+    });
   });
 
   it("prints the load failure line and exits 2 when a stage fails", async () => {
@@ -962,6 +987,8 @@ describe("versionTwoReportRequestOf", () => {
           runs: [],
           moved: [],
           changed: new Set(),
+          request: { kind: "none" },
+          base: { measured: "no", base: { state: "not-given" } },
         },
       },
     });
@@ -969,6 +996,7 @@ describe("versionTwoReportRequestOf", () => {
 
     expect({ ...report, shownSymptomPage }).toEqual({
       report: EMPTY_RUN_REPORT,
+      base: { measured: "no", base: { state: "not-given" } },
       catalogue: REPORT_CATALOGUE,
       content,
       output: "counts",

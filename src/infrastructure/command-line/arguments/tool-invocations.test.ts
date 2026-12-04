@@ -73,7 +73,7 @@ describe("pruneCommandOf", () => {
       path: POSIX_PATH,
       moduleUrl: INSTALLED_ENTRY,
       repoRoot: absoluteRootOf("/work/shop"),
-      baseRevision: "pinned",
+      base: { kind: "commit", revision: "pinned" },
       forfeiture: "no-new-findings",
     });
 
@@ -90,7 +90,7 @@ describe("pruneCommandOf", () => {
         path: POSIX_PATH,
         moduleUrl: INSTALLED_ENTRY,
         repoRoot: absoluteRootOf("/work/shop"),
-        baseRevision: "origin/main@{1 day ago}",
+        base: { kind: "commit", revision: "origin/main@{1 day ago}" },
         forfeiture: "this-run",
       }),
     ).toEqual({
@@ -100,13 +100,29 @@ describe("pruneCommandOf", () => {
     });
   });
 
+  it("passes on the target the run measured from", () => {
+    const command = pruneCommandOf({
+      path: POSIX_PATH,
+      moduleUrl: INSTALLED_ENTRY,
+      repoRoot: absoluteRootOf("/work/shop"),
+      base: { kind: "target", target: "origin/main" },
+      forfeiture: undefined,
+    });
+
+    expect(command).toEqual({
+      outcome: "ok",
+      value:
+        "node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop --target origin/main",
+    });
+  });
+
   it("fails as install-root-unresolvable when the module URL is not a file URL", () => {
     expect(
       pruneCommandOf({
         path: POSIX_PATH,
         moduleUrl: "https://example.com/tool-command.js",
         repoRoot: absoluteRootOf("/work/shop"),
-        baseRevision: undefined,
+        base: { kind: "none" },
         forfeiture: undefined,
       }),
     ).toMatchObject({

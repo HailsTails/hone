@@ -36,6 +36,7 @@ const createCommitBase = (request: Resolving & { readonly revision: string }): R
         changesSince: mergeBase.value,
         recordsAt: commit.value,
         provenance: "outside-history",
+        revision,
       };
 };
 
@@ -57,6 +58,7 @@ export const createBranchPoint = (
           changesSince: mergeBase.value,
           recordsAt: mergeBase.value,
           provenance: "branch-point",
+          target,
         },
       };
 };

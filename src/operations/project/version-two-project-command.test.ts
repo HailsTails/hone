@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
+import type { BaseReads } from "../../application/ports/base-reads.ts";
 import type { FileRemovalPort } from "../../application/ports/file-system/file-removal-port.ts";
-import type { BaseReads } from "../../application/run/base/base-reads.ts";
 import type { VersionTwoStages } from "../../application/run/version-two-run.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import { absoluteRootOf } from "../../domain/repository/absolute-root-of.ts";
@@ -70,6 +70,7 @@ const loadProjectionStages = (catalogue: VersionTwoStages["catalogue"]): Version
       runSettings: { reportOutput: "actionable", assessment: { forfeiture: "this-run" } },
       eslintConfigLookup: { lookup: "detected" },
       eslintProjectionKind: "mjs",
+      target: undefined,
       conventions: DEFAULT_CONVENTIONS,
       notes: [],
     },

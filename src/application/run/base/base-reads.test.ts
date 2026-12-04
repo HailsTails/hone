@@ -93,6 +93,7 @@ describe("createBaseReads", () => {
         changesSince: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
         recordsAt: createCommit("1234567890abcdef1234567890abcdef12345678"),
         provenance: "outside-history",
+        revision: "origin/main",
       },
       repoRoot: absoluteRootOf("/repo"),
       git: { changedSince, renamedSince },

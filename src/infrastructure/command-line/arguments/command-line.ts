@@ -28,6 +28,7 @@ export type HelpTopic = "tool" | Subcommand;
 export type ValueOptionName =
   | "--repo"
   | "--base-revision"
+  | "--target"
   | "--pre-push"
   | "--report-output"
   | "--forfeiture"
@@ -108,6 +109,16 @@ export const BASE_REVISION_OPTION: ValueOption = {
     "the revision the change is measured from; without it no file carve-out can be forfeited",
 };
 
+export const TARGET_OPTION: ValueOption = {
+  takes: "value",
+  name: "--target",
+  value: "<ref>",
+  need: "optional",
+  occurrence: "once",
+  summary:
+    "the branch this change lands on, such as origin/main; the change is measured from its branch point with HEAD, over target in hone.config.json; not with --base-revision",
+};
+
 export const PRE_PUSH_OPTION: ValueOption = {
   takes: "value",
   name: "--pre-push",
@@ -142,10 +153,10 @@ export const ADOPTION_BASE_REVISION_OPTION: ValueOption = {
   takes: "value",
   name: "--base-revision",
   value: "<revision>",
-  need: "required",
+  need: "optional",
   occurrence: "once",
   summary:
-    "the branch's base, the revision the run that assesses decay is given, such as origin/main; a file it does not hold gets no record",
+    "the branch's base, the revision the run that assesses decay is given, such as origin/main; a file it does not hold gets no record; record-debt needs it, --target or target in hone.config.json",
 };
 
 export const LEAVE_OPTION: ValueOption = {
@@ -254,14 +265,19 @@ export const COMMANDS: Readonly<Record<Subcommand, Pick<CommandSpec, "options">>
     options: [
       REPO_OPTION,
       BASE_REVISION_OPTION,
+      TARGET_OPTION,
       PRE_PUSH_OPTION,
       REPORT_OUTPUT_OPTION,
       FORFEITURE_OPTION,
     ],
   },
   project: { options: [REPO_OPTION] },
-  [RECORD_DEBT_SUBCOMMAND]: { options: [REPO_OPTION, ADOPTION_BASE_REVISION_OPTION, LEAVE_OPTION] },
-  [PRUNE_DEBT_SUBCOMMAND]: { options: [REPO_OPTION, BASE_REVISION_OPTION, FORFEITURE_OPTION] },
+  [RECORD_DEBT_SUBCOMMAND]: {
+    options: [REPO_OPTION, ADOPTION_BASE_REVISION_OPTION, TARGET_OPTION, LEAVE_OPTION],
+  },
+  [PRUNE_DEBT_SUBCOMMAND]: {
+    options: [REPO_OPTION, BASE_REVISION_OPTION, TARGET_OPTION, FORFEITURE_OPTION],
+  },
   [AUTHORISE_SUBCOMMAND]: { options: [REPO_OPTION, ...AUTHORISE_COMMAND_OPTIONS, REPOINT_OPTION] },
   [SPLIT_RECORDS_SUBCOMMAND]: {
     summary:

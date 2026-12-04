@@ -87,6 +87,7 @@ describe("createResolvedBase", () => {
         changesSince: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
         recordsAt: "1234567890abcdef1234567890abcdef12345678",
         provenance: "outside-history",
+        revision: "1234567890abcdef1234567890abcdef12345678",
       },
     });
   });
@@ -172,6 +173,7 @@ describe("createResolvedBase", () => {
           changesSince: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
           recordsAt: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
           provenance: "branch-point",
+          target: "refs/remotes/origin/HEAD",
         },
       },
       readCommit: [[{ repoRoot: "/work/shop", revision: "refs/remotes/origin/HEAD" }]],

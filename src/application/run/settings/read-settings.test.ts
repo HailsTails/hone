@@ -189,6 +189,7 @@ const SETTINGS_FILE: VersionTwoSettingsFile = {
   eslintConfigLookup: { lookup: "detected" },
   eslintConfigRoots: [],
   eslintProjectionKind: "ts",
+  target: "origin/main",
   conventions: { conventions: DEFAULT_CONVENTIONS, declared: [] },
 };
 
@@ -214,7 +215,7 @@ const sourcesHolding = (request: { readonly document: unknown }): SettingsSource
 });
 
 describe("readNamedSettings and the settings document", () => {
-  it("gives the check choices, binding, edition, reporting settings and ESLint projection kind from the document", () => {
+  it("gives the check choices, binding, edition, reporting settings, ESLint projection kind and target from the document", () => {
     expect(
       readNamedSettings({
         settingsFormat: SETTINGS_FORMAT,
@@ -269,6 +270,7 @@ describe("readNamedSettings and the settings document", () => {
         runSettings: { reportOutput: "full", assessment: { forfeiture: "elsewhere" } },
         eslintConfigLookup: { lookup: "detected" },
         eslintProjectionKind: "ts",
+        target: "origin/main",
         conventions: DEFAULT_CONVENTIONS,
         notes: [],
       },

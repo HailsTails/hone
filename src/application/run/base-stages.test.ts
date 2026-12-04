@@ -1,0 +1,76 @@
+import { describe, expect, it, vi } from "vitest";
+
+import { absoluteRootOf } from "../../domain/repository/absolute-root-of.ts";
+import { createCommit } from "../../domain/repository/commit.ts";
+import type { GitCommitPort } from "../ports/git-commit-port.ts";
+import type { GitPort } from "../ports/git-port.ts";
+import { createBaseStage, createReadsStage } from "./base-stages.ts";
+
+describe("createBaseStage", () => {
+  it("resolves a target through the commit port, under the repository root", () => {
+    const readCommit = vi.fn<GitCommitPort["readCommit"]>().mockReturnValue({
+      outcome: "ok",
+      value: createCommit("1234567890abcdef1234567890abcdef12345678"),
+    });
+    const readMergeBase = vi.fn<GitCommitPort["readMergeBase"]>().mockReturnValue({
+      outcome: "ok",
+      value: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
+    });
+    const baseStage = createBaseStage({
+      git: { readCommit, readMergeBase },
+      repoRoot: absoluteRootOf("/repo"),
+    });
+
+    const base = baseStage({ request: { kind: "target", target: "origin/main" } });
+
+    expect({
+      base,
+      readCommit: readCommit.mock.calls,
+      readMergeBase: readMergeBase.mock.calls,
+    }).toEqual({
+      base: {
+        outcome: "ok",
+        value: {
+          measured: "yes",
+          changesSince: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
+          recordsAt: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
+          provenance: "branch-point",
+          target: "origin/main",
+        },
+      },
+      readCommit: [[{ repoRoot: "/repo", revision: "origin/main" }]],
+      readMergeBase: [[{ repoRoot: "/repo", commit: "1234567890abcdef1234567890abcdef12345678" }]],
+    });
+  });
+});
+
+describe("createReadsStage", () => {
+  it("reads the changes since the base's commit through git, under the repository root", () => {
+    const changedSince = vi
+      .fn<GitPort["changedSince"]>()
+      .mockReturnValue({ outcome: "ok", value: [] });
+    const readsStage = createReadsStage({
+      git: { changedSince, renamedSince: vi.fn<GitPort["renamedSince"]>() },
+      repoRoot: absoluteRootOf("/repo"),
+    });
+
+    const reads = readsStage({
+      base: {
+        measured: "yes",
+        changesSince: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
+        recordsAt: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
+        provenance: "in-history",
+      },
+    });
+    const changes = reads.changes();
+
+    expect({ changes, changedSince: changedSince.mock.calls }).toEqual({
+      changes: {
+        measured: "yes",
+        paths: new Set(),
+        landingRevision: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
+      },
+      changedSince: [[{ repoRoot: "/repo", since: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e" }]],
+    });
+  });
+});

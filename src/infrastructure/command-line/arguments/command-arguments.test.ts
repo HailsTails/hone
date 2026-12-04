@@ -104,6 +104,10 @@ describe("parseCheckArguments", () => {
       expected: { repo: "/work/repo", baseRevision: "origin/main" },
     },
     {
+      given: ["--repo", "/work/repo", "--target", "origin/main"],
+      expected: { repo: "/work/repo", target: "origin/main" },
+    },
+    {
       given: ["--repo", "/work/repo", "--report-output", "counts"],
       expected: { repo: "/work/repo", reportOutput: "counts" },
     },
@@ -319,14 +323,6 @@ describe("parseRecordDebtArguments", () => {
 
   it.each([
     {
-      given: ["--repo", "/work/repo"],
-      problem: {
-        kind: "option-required",
-        subcommand: "record-debt",
-        option: ADOPTION_BASE_REVISION_OPTION,
-      },
-    },
-    {
       given: ["--base-revision", "HEAD"],
       problem: { kind: "option-required", subcommand: "record-debt", option: REPO_OPTION },
     },
@@ -359,6 +355,24 @@ describe("parseRecordDebtArguments", () => {
       invalid({ detail: argumentProblemText({ problem }) }),
     );
   });
+  it.each([
+    {
+      given: ["--repo", "/work/repo", "--target", "origin/main"],
+      expected: { repo: "/work/repo", baseRevision: undefined, target: "origin/main", leave: [] },
+    },
+    {
+      given: ["--repo", "/work/repo"],
+      expected: { repo: "/work/repo", baseRevision: undefined, target: undefined, leave: [] },
+    },
+  ] as const)(
+    "reads $given, leaving the base to the run when no option names one",
+    ({ given, expected }) => {
+      expect(parseRecordDebtArguments({ arguments: given })).toEqual({
+        outcome: "ok",
+        value: expected,
+      });
+    },
+  );
 });
 
 describe("parsePruneDebtArguments", () => {
@@ -377,6 +391,10 @@ describe("parsePruneDebtArguments", () => {
         "origin/main",
       ],
       expected: { repo: "/work/repo", baseRevision: "origin/main", forfeiture: "elsewhere" },
+    },
+    {
+      given: ["--repo", "/work/repo", "--target", "origin/main"],
+      expected: { repo: "/work/repo", target: "origin/main", forfeiture: undefined },
     },
   ] as const)("reads $given", ({ given, expected }) => {
     expect(parsePruneDebtArguments({ arguments: given })).toEqual({
@@ -580,4 +598,47 @@ it("lets the pre-push check resolve its own revision and refuses an explicit bas
       detail: "Give --pre-push or --base-revision. The pre-push hook resolves its own base.",
     }),
   );
+});
+
+it("refuses --target beside --base-revision for every command that takes a base", () => {
+  const given = ["--repo", "/work/repo", "--target", "origin/main", "--base-revision", "HEAD"];
+
+  const parsed = {
+    check: parseCheckArguments({ arguments: given, reportOutputs: [] }),
+    pruneDebt: parsePruneDebtArguments({ arguments: given }),
+    recordDebt: parseRecordDebtArguments({ arguments: given }),
+  };
+
+  expect(parsed).toEqual({
+    check: invalid({
+      detail:
+        "Give --target or --base-revision, not both. --target measures from the branch point with HEAD; --base-revision from the revision itself.",
+    }),
+    pruneDebt: invalid({
+      detail:
+        "Give --target or --base-revision, not both. --target measures from the branch point with HEAD; --base-revision from the revision itself.",
+    }),
+    recordDebt: invalid({
+      detail:
+        "Give --target or --base-revision, not both. --target measures from the branch point with HEAD; --base-revision from the revision itself.",
+    }),
+  });
+});
+
+it("lets the pre-push check take the target it measures from", () => {
+  const given = ["--repo", "/repo", "--pre-push", "upstream", "--target", "upstream/release"];
+
+  const hook = parseCheckArguments({ arguments: given, reportOutputs: [] });
+
+  expect(hook).toEqual({
+    outcome: "ok",
+    value: {
+      repo: "/repo",
+      prePushRemote: "upstream",
+      baseRevision: undefined,
+      target: "upstream/release",
+      reportOutput: undefined,
+      forfeiture: undefined,
+    },
+  });
 });

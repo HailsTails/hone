@@ -118,6 +118,7 @@ export type NamedSettingsReading = {
   readonly runSettings: RunSettings<VersionTwoReportOutput>;
   readonly eslintConfigLookup: EslintConfigLookupChoice;
   readonly eslintProjectionKind: VersionTwoSettingsFile["eslintProjectionKind"];
+  readonly target: VersionTwoSettingsFile["target"];
   readonly conventions: Conventions;
   readonly notes: readonly SettingsNote[];
   readonly available: readonly Check[];
@@ -252,7 +253,7 @@ const bindNamedSettings = (
     readonly readPiece: CheckPieceSource;
     readonly path: string;
   },
-): Result<Omit<NamedSettingsReading, "eslintProjectionKind">, SettingsFailure> => {
+): Result<Omit<NamedSettingsReading, "eslintProjectionKind" | "target">, SettingsFailure> => {
   const { file, path } = request;
   const catalogues = cataloguesHeld({ sources: request.sources, file });
   if (catalogues.outcome === "failed") return catalogues;
@@ -308,7 +309,11 @@ export const readNamedSettingsFile = (request: {
     ? bound
     : {
         outcome: "ok",
-        value: { ...bound.value, eslintProjectionKind: request.file.eslintProjectionKind },
+        value: {
+          ...bound.value,
+          eslintProjectionKind: request.file.eslintProjectionKind,
+          target: request.file.target,
+        },
       };
 };
 
