@@ -845,6 +845,7 @@ describe("versionTwoRecordDebtOf, a split under no-new-findings", () => {
             { ruleSet: TOOL_RULE_SET, address: CAST_ADDRESS, file: MOVED_BASKET, ...effect },
           ],
           moved: [],
+          recounted: [],
         },
       });
     },
