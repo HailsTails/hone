@@ -10,12 +10,12 @@ import { type DebtOutcome, debtOutcomesOf } from "../../domain/records/debt/debt
 import { debtSitesOf, inSiteOrder } from "../../domain/records/debt/debt-sites.ts";
 import { nativeDebtSitesOf } from "../../domain/records/debt/native-debt-sites.ts";
 import { type PrunableDebt, prunableDebtOf } from "../../domain/records/debt/prunable-debt.ts";
+import { mapReportToPrunableRecords } from "../../domain/records/debt/prunable-records.ts";
 import type { PruneOutcome } from "../../domain/records/debt/prune-outcome.ts";
 import {
   createRecountedDebt,
   type RecountedDebt,
 } from "../../domain/records/debt/recounted-debt.ts";
-import { mapReportToStaleRecords } from "../../domain/records/debt/stale-records.ts";
 import type { HoneRecordsFailure } from "../../domain/records/hone-records-failure.ts";
 import type {
   RecordsAtBase,
@@ -308,7 +308,7 @@ export const pruneDebtOf = (request: {
 }): Commanded<Pick<PruneOutcome, "debts" | "records">> => {
   const { ports } = request;
   const removed = prunableDebtOf(request);
-  const records = mapReportToStaleRecords(request);
+  const records = mapReportToPrunableRecords(request);
   const recounted = createRecountedDebt({
     answered: request.report.answered,
     held: request.report.held,

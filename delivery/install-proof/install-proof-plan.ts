@@ -625,7 +625,7 @@ const TEAM_ACTIONS: readonly ProofAction[] = [
         { kind: "exact", text: "projected hone.eslint.mjs" },
         {
           kind: "exact",
-          text: "upgrade: records written 2, carried records removed 0, debt recorded 2, records pruned 0; version 2's check passes",
+          text: "upgrade: records written 2, carried records removed 0, debt recorded 2, debt pruned 0; version 2's check passes",
         },
       ],
     },

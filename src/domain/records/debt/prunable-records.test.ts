@@ -4,7 +4,7 @@ import type { RunReport } from "../../report/run-report.ts";
 import { repoPathOf } from "../../repository/repo-path-of.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
 import type { PlacedRecord } from "../hone-records/hone-record.ts";
-import { mapReportToStaleRecords } from "./stale-records.ts";
+import { mapReportToPrunableRecords } from "./prunable-records.ts";
 
 const CLAIMED_TYPE = { ruleSet: TOOL_RULE_SET, name: "claimed-type" };
 
@@ -54,7 +54,7 @@ const HELD_DEBT: PlacedRecord = {
   },
 };
 
-describe("mapReportToStaleRecords", () => {
+describe("mapReportToPrunableRecords", () => {
   it("keeps each stale record that is not debt, leaving stale debt and stale exclude entries out", () => {
     const report: Pick<RunReport, "stale"> = {
       stale: [
@@ -64,7 +64,7 @@ describe("mapReportToStaleRecords", () => {
       ],
     };
 
-    const staleRecords = mapReportToStaleRecords({ report });
+    const staleRecords = mapReportToPrunableRecords({ report });
 
     expect(staleRecords).toEqual([{ placed: HELD_LOCATION, reason: "credited-nothing" }]);
   });

@@ -113,7 +113,7 @@ options:
       print this help
 
 exit codes:
-  0  every record the run showed paid, stale or forfeited was removed, or none was shown
+  0  every debt the run showed paid or forfeited and every record it showed stale was removed, or none was shown
   2  a load failure: an input could not be loaded, an engine failed, the records could not be written, or Hone failed unexpectedly
 `);
   });

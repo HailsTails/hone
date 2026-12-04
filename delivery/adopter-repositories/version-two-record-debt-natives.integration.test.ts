@@ -234,10 +234,10 @@ forfeiture elsewhere: 4 debt records not checked for forfeiture in this run
 verdict: fail (partial assessment)
 `;
 
-const PRUNED_TEXT = `authored-class-or-this#class-keyword debt src/disabled.ts removed: stale
-authored-class-or-this#class-keyword debt src/kept.ts removed: stale
-authored-class-or-this#class-keyword debt src/legacy-class.ts removed: stale
-claimed-type#unlisted-cast-site debt src/directive.ts removed: stale
+const PRUNED_TEXT = `authored-class-or-this#class-keyword removed src/disabled.ts: stale
+authored-class-or-this#class-keyword removed src/kept.ts: stale
+authored-class-or-this#class-keyword removed src/legacy-class.ts: stale
+claimed-type#unlisted-cast-site removed src/directive.ts: stale
 `;
 
 describe("hone record-debt over a repository that inherits a finding, an inline disable and a TypeScript directive, run as the real tool command", () => {

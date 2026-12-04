@@ -146,7 +146,7 @@ export const RUN_COMMANDS: Readonly<Record<Subcommand, CommandSpec>> = {
       {
         code: 0,
         meaning:
-          "every record the run showed paid, stale or forfeited was removed, or none was shown",
+          "every debt the run showed paid or forfeited and every record it showed stale was removed, or none was shown",
       },
       {
         code: 2,
