@@ -415,6 +415,7 @@ describe("runInstallProof", () => {
 
   it("reads each consumer's installed dependency and consumer file from that consumer's own folder when there is more than one consumer", async () => {
     const reads = readsPort({});
+    const proofProcess = processPort();
     const secondConsumer: ProofCase = {
       ...EXPECTING_PASS,
       consumer: "second",
@@ -423,6 +424,7 @@ describe("runInstallProof", () => {
 
     await runInstallProof(
       proofRequest({
+        process: proofProcess,
         reads,
         scratch: scratchPort({ realPathOf: realPathsOfTwoConsumers() }),
         proofCases: [EXPECTING_PASS, secondConsumer],
@@ -430,12 +432,14 @@ describe("runInstallProof", () => {
     );
 
     const calls = {
+      exits: vi.mocked(proofProcess.exitWith).mock.calls,
       packageManifest: vi.mocked(reads.readPackageManifest).mock.calls,
       installSettings: vi.mocked(reads.readInstallSettings).mock.calls,
       installedManifest: vi.mocked(reads.readInstalledManifest).mock.calls,
       consumerFile: vi.mocked(reads.readConsumerFile).mock.calls,
     };
     expect(calls).toEqual({
+      exits: [[{ code: 0 }]],
       packageManifest: [[{ path: "/package/package.json" }]],
       installSettings: [[{ path: "/package/pnpm-workspace.yaml" }]],
       installedManifest: [
