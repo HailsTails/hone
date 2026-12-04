@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createPackageFailure, createProblemsFailure } from "./package-failure.ts";
+import { createPackageFailure, mapProblemsToResult } from "./package-failure.ts";
 
 describe("createPackageFailure", () => {
   it("fails with the label and the detail", () => {
@@ -10,15 +10,15 @@ describe("createPackageFailure", () => {
   });
 });
 
-describe("createProblemsFailure", () => {
+describe("mapProblemsToResult", () => {
   it("passes when there are no problems", () => {
-    const checked = createProblemsFailure({ label: "dead links", problems: [] });
+    const checked = mapProblemsToResult({ label: "dead links", problems: [] });
 
     expect(checked).toEqual({ outcome: "ok", value: null });
   });
 
   it("fails with every problem joined under the label", () => {
-    const checked = createProblemsFailure({
+    const checked = mapProblemsToResult({
       label: "dead links",
       problems: ["README.md links to a", "README.md links to b"],
     });

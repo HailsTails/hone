@@ -20,7 +20,7 @@ import {
   typedExportOf,
 } from "../type-declarations/package-declarations.ts";
 import type { Bundle, BundlerPort } from "./esbuild-bundler-port.ts";
-import { createPackageFailure, createProblemsFailure } from "./package-failure.ts";
+import { createPackageFailure, mapProblemsToResult } from "./package-failure.ts";
 import type { PackageFile } from "./package-file.ts";
 import {
   bundledPackageCodeOf,
@@ -38,7 +38,12 @@ import {
   SHIPPED_NODE_TARGET,
   TEST_FOLDERS,
 } from "./package-plan.ts";
-import { type PackageSource, readPackageSource } from "./read-package-source.ts";
+import {
+  INSTALL_LOCK_PATH,
+  MANIFEST_PATH,
+  type PackageSource,
+  readPackageSource,
+} from "./read-package-source.ts";
 import { renderCataloguePages } from "./render-catalogue-pages.ts";
 
 export type PackageBuildPorts = {
@@ -69,10 +74,6 @@ const BUNDLED_SOURCE_FILES: readonly string[] = [
 const LEFT_OUT_FOLDERS: ReadonlySet<string> = new Set([...TEST_FOLDERS, "node_modules"]);
 
 const LEFT_OUT_FILE_SUFFIX = ".test.ts";
-
-const MANIFEST = "package.json";
-
-const INSTALL_LOCK = "pnpm-lock.yaml";
 
 const PACKAGE_FILE_STEM = packageFileStemOf({ packageName: TOOL_IDENTITY.packageName });
 
@@ -186,7 +187,7 @@ const checkedBundle = (request: {
   readonly declared: readonly string[];
   readonly bundle: Bundle;
 }): Built<Bundle> => {
-  const undeclared = createProblemsFailure({
+  const undeclared = mapProblemsToResult({
     label:
       "bundle: an output imports what is neither a node: builtin, a declared peer nor a declared dependency",
     problems: undeclaredImportsOf({ outputs: request.bundle.outputs, declared: request.declared }),
@@ -194,7 +195,7 @@ const checkedBundle = (request: {
   if (undeclared.outcome === "failed") {
     return undeclared;
   }
-  const carried = createProblemsFailure({
+  const carried = mapProblemsToResult({
     label:
       "bundle: an output carries an installed package's code, which the package imports by name instead",
     problems: bundledPackageCodeOf({ packageRoots: request.bundle.packageRoots }),
@@ -202,7 +203,7 @@ const checkedBundle = (request: {
   if (carried.outcome === "failed") {
     return carried;
   }
-  const misplaced = createProblemsFailure({
+  const misplaced = mapProblemsToResult({
     label: "bundle: an entry would not find the install root from its own module",
     problems: misplacedEntriesOf({
       entryPoints: request.plan.entryPoints,
@@ -242,8 +243,8 @@ const lockedRangesOf = (request: {
   if (locked.outcome === "failed") {
     return createPackageFailure({ label: `read ${request.lock.path}`, detail: locked.error });
   }
-  const checked = createProblemsFailure({
-    label: `the published dependency ranges do not start at the versions ${INSTALL_LOCK} locks`,
+  const checked = mapProblemsToResult({
+    label: `the published dependency ranges do not start at the versions ${INSTALL_LOCK_PATH} locks`,
     problems: unlockedRangesOf({ ranges: request.ranges, locked: locked.value }),
   });
   return checked.outcome === "failed" ? checked : { outcome: "ok", value: request.ranges };
@@ -321,21 +322,21 @@ const withManifest = (request: {
   });
   return manifest.outcome === "failed"
     ? createPackageFailure({ label: "publish manifest", detail: manifest.error.detail })
-    : { outcome: "ok", value: [{ path: MANIFEST, text: manifest.value }, ...request.files] };
+    : { outcome: "ok", value: [{ path: MANIFEST_PATH, text: manifest.value }, ...request.files] };
 };
 
 const linkedFiles = (request: {
   readonly files: readonly PackageFile[];
   readonly version: string;
 }): Built<readonly PackageFile[]> => {
-  const linked = createProblemsFailure({
+  const linked = mapProblemsToResult({
     label: "a shipped page links to a file the package does not ship",
     problems: deadLinksOf({ files: request.files }),
   });
   if (linked.outcome === "failed") {
     return linked;
   }
-  const versioned = createProblemsFailure({
+  const versioned = mapProblemsToResult({
     label: "a shipped page names a Hone version, which goes stale on the next release",
     problems: versionMentionsOf({
       files: request.files.filter((file) => documentAuthorOf(file) === "maintainer"),
@@ -396,7 +397,7 @@ const publishedDeclarationsIn = (request: {
 }): Promise<Built<readonly PackageFile[]>> => {
   const peers = peerKindsOf({ developmentManifest: request.developmentManifest });
   return peers.outcome === "failed"
-    ? Promise.resolve(createPackageFailure({ label: MANIFEST, detail: peers.error.detail }))
+    ? Promise.resolve(createPackageFailure({ label: MANIFEST_PATH, detail: peers.error.detail }))
     : declarationFilesOf({
         port: request.context.declarations,
         sourceRoot: request.context.packageRoot,
@@ -418,11 +419,11 @@ const packageFilesOf = async (request: {
   const developmentManifest = source.value.developmentManifest;
   const peers = peerNamesOf({ developmentManifest });
   if (peers.outcome === "failed") {
-    return createPackageFailure({ label: MANIFEST, detail: peers.error.detail });
+    return createPackageFailure({ label: MANIFEST_PATH, detail: peers.error.detail });
   }
   const ranges = dependencyRangesOf({ developmentManifest });
   if (ranges.outcome === "failed") {
-    return createPackageFailure({ label: MANIFEST, detail: ranges.error.detail });
+    return createPackageFailure({ label: MANIFEST_PATH, detail: ranges.error.detail });
   }
   const locked = lockedRangesOf({ lock: source.value.lock, ranges: ranges.value });
   if (locked.outcome === "failed") {
@@ -430,7 +431,7 @@ const packageFilesOf = async (request: {
   }
   const version = packageVersionOf({ developmentManifest });
   if (version.outcome === "failed") {
-    return createPackageFailure({ label: MANIFEST, detail: version.error.detail });
+    return createPackageFailure({ label: MANIFEST_PATH, detail: version.error.detail });
   }
   const bundle = await stagedBundleOf({
     context: request.context,

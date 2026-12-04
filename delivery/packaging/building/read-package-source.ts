@@ -25,6 +25,10 @@ type SourceRequest = { readonly ports: SourcePorts; readonly packageRoot: string
 
 type Read<Value> = Result<Value, string>;
 
+export const MANIFEST_PATH = "package.json";
+
+export const INSTALL_LOCK_PATH = "pnpm-lock.yaml";
+
 const SOURCE_FOLDERS: readonly string[] = ["src", "rules", "methods", "docs"];
 
 const ROOT_FILES: readonly string[] = [
@@ -34,10 +38,6 @@ const ROOT_FILES: readonly string[] = [
   CHANGELOG_FILE,
   "LICENSE",
 ];
-
-const MANIFEST = "package.json";
-
-const INSTALL_LOCK = "pnpm-lock.yaml";
 
 const mapToRepositoryForm = (request: { readonly path: string }): string =>
   request.path.replaceAll("\\", "/");
@@ -116,11 +116,11 @@ export const readPackageSource = (request: SourceRequest): Read<PackageSource> =
   if (plan.outcome === "failed") {
     return plan;
   }
-  const manifest = readSourceFile({ ...request, path: MANIFEST });
+  const manifest = readSourceFile({ ...request, path: MANIFEST_PATH });
   if (manifest.outcome === "failed") {
     return manifest;
   }
-  const lockText = readSourceFile({ ...request, path: INSTALL_LOCK });
+  const lockText = readSourceFile({ ...request, path: INSTALL_LOCK_PATH });
   if (lockText.outcome === "failed") {
     return lockText;
   }
@@ -133,7 +133,7 @@ export const readPackageSource = (request: SourceRequest): Read<PackageSource> =
           plan: plan.value,
           developmentManifest: manifest.value.text,
           lock: {
-            path: locateSourceFile({ ...request, path: INSTALL_LOCK }),
+            path: locateSourceFile({ ...request, path: INSTALL_LOCK_PATH }),
             text: lockText.value.text,
           },
           copied: copied.value,

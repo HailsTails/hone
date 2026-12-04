@@ -8,7 +8,7 @@ export const createPackageFailure = (request: {
   error: `FAIL: ${request.label}: ${request.detail}`,
 });
 
-export const createProblemsFailure = (request: {
+export const mapProblemsToResult = (request: {
   readonly label: string;
   readonly problems: readonly string[];
 }): Result<null, string> =>
