@@ -23,11 +23,6 @@
     },
     {
       "answers": "computed-value-in-a-test#test-body",
-      "file": "delivery/packaging/packing/package-commands.test.ts",
-      "findings": 18
-    },
-    {
-      "answers": "computed-value-in-a-test#test-body",
       "file": "src/infrastructure/discipline-exceptions-folder/exception-layout.test.ts",
       "findings": 13
     },
@@ -60,11 +55,6 @@
       "answers": "computed-value-in-a-test#test-body",
       "file": "src/infrastructure/engines/walker/runner/pieces/node-built-in-import.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "computed-value-in-a-test#test-body",
-      "file": "delivery/install-proof/run-install-proof.test.ts",
-      "findings": 12
     },
     {
       "answers": "computed-value-in-a-test#test-body",

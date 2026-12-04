@@ -38,11 +38,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/install-proof/run-install-proof.test.ts",
-      "findings": 6
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "delivery/packaging/building/package-guards.test.ts",
       "findings": 11
     },
@@ -90,11 +85,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "delivery/packaging/catalogue-pages/symptoms-page.test.ts",
       "findings": 4
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/packaging/packing/package-commands.test.ts",
-      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",

@@ -3,7 +3,7 @@ import type { PathPort } from "../../src/application/ports/host/path-port.ts";
 import type { ProcessPort } from "../../src/application/ports/host/process-port.ts";
 import type { Result } from "../../src/domain/result.ts";
 import { packageFileStemOf, TOOL_IDENTITY } from "../../src/domain/rule-set/tool-identity.ts";
-import type { TarballPackerPort } from "../packaging/packing/package-commands.ts";
+import type { TarballPackerPort } from "../packaging/packing/tarball-packer-port.ts";
 import { caretFitOf, caretRangeOf } from "../packaging/published-manifest/caret-range.ts";
 import {
   type DependencyRanges,
