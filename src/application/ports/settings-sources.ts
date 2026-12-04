@@ -43,9 +43,7 @@ export type CheckPieceSource = (request: {
 }) => Result<CheckPiece, VersionTwoLoadFailure>;
 
 export type SettingsSources = {
-  readonly settingsFile: (
-    request: Record<string, never>,
-  ) => Result<SettingsDocument, VersionTwoLoadFailure>;
+  readonly settingsFile: () => Result<SettingsDocument, VersionTwoLoadFailure>;
   readonly ruleSetRoot: (request: {
     readonly ruleSet: ClauseAddress["ruleSet"];
     readonly ruleSets: readonly DeclaredRuleSet[];

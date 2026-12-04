@@ -5,7 +5,7 @@ import { isRepoPath } from "../../repository/repo-path.ts";
 import type { Result } from "../../result.ts";
 import type { RuleSetIdentity } from "../../rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
-import { isRuleSetName } from "../../rule-set/identifiers.ts";
+import { createRuleSetFacts, createTeamRuleSet } from "../../rule-set/rule-set-facts.ts";
 import type { RecordsFolderKind } from "./hone-record.ts";
 import type { NamedFolderKind } from "./named-folder-kind.ts";
 
@@ -67,11 +67,7 @@ const namedFileOf = (request: {
 };
 
 const ruleSetOfFolder = (request: { readonly folder: string }): RuleSetIdentity | undefined =>
-  isRuleSetName(request.folder) &&
-  request.folder !== TOOL_RULE_SET &&
-  namedKindOf(request) === undefined
-    ? { name: request.folder }
-    : undefined;
+  namedKindOf(request) === undefined ? createTeamRuleSet({ name: request.folder }) : undefined;
 
 const ruleSetFileOf = (request: {
   readonly folder: string;
@@ -107,9 +103,10 @@ export const recordsFileStandingOf = (request: {
 };
 
 const ruleSetFolderOf = (request: { readonly ruleSet: RuleSetIdentity }): RepoPath =>
-  request.ruleSet === TOOL_RULE_SET
-    ? RECORDS_ROOT
-    : repoPathBeneath({ parent: RECORDS_ROOT, segment: request.ruleSet.name });
+  createRuleSetFacts({ ruleSet: request.ruleSet }).recordsSegments.reduce<RepoPath>(
+    (parent, segment) => repoPathBeneath({ parent, segment }),
+    RECORDS_ROOT,
+  );
 
 export const namedRecordsFileOf = (request: {
   readonly ruleSet: RuleSetIdentity;

@@ -11,7 +11,7 @@ import type { RecordKind } from "../../domain/language-layer/symptom-catalogue.t
 import type { VersionTwoLoadFailure } from "../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../domain/result.ts";
-import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
+import { createRuleSetFacts } from "../../domain/rule-set/rule-set-facts.ts";
 import { SETTINGS_FILE_NAME } from "../../domain/settings/settings-file.ts";
 import { parsedJson } from "../content-files/parsed-json.ts";
 import { readBoundCatalogue } from "../content-files/symptom-catalogues/bound-catalogue.ts";
@@ -54,7 +54,7 @@ const settingsDocumentOf = (
 };
 
 export const createSettingsSources = (options: SourcesOptions): SettingsSources => ({
-  settingsFile: (_request) => settingsDocumentOf(options),
+  settingsFile: () => settingsDocumentOf(options),
   ruleSetRoot: (request) =>
     ruleSetRootOf({
       ruleSet: request.ruleSet,
@@ -71,7 +71,10 @@ export const createSettingsSources = (options: SourcesOptions): SettingsSources 
       ruleSetRoot: request.ruleSetRoot,
       ruleSet: request.ruleSet,
       installRoot: options.installRoot,
-      inheritedRecordKinds: request.ruleSet === TOOL_RULE_SET ? [] : options.toolRecordKinds,
+      inheritedRecordKinds:
+        createRuleSetFacts({ ruleSet: request.ruleSet }).sharedRecordKinds === "receives"
+          ? options.toolRecordKinds
+          : [],
     }),
 });
 

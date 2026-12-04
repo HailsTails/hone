@@ -19,8 +19,8 @@ import {
 import { catalogueNotesOf } from "../../../domain/records/hone-records/record-listings.ts";
 import { recordsFileStandingOf } from "../../../domain/records/hone-records/records-layout.ts";
 import type { Result } from "../../../domain/result.ts";
-import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import type { RuleSetName } from "../../../domain/rule-set/identifier-types.ts";
+import { createRuleSetFacts } from "../../../domain/rule-set/rule-set-facts.ts";
 import type { ReadonlyJsonValue } from "../../../domain/settings/json-values/json-value.ts";
 import { recordsDocumentSchema } from "../records-wire.ts";
 import { mapZodIssuesToRecordIssues } from "./record-issues.ts";
@@ -40,7 +40,7 @@ const ruleSetsReadOf = (request: {
   readonly symptoms: readonly Symptom[];
 }): ReadonlySet<RuleSetName> =>
   new Set(
-    request.symptoms.flatMap(({ ruleSet }) => (ruleSet === TOOL_RULE_SET ? [] : [ruleSet.name])),
+    request.symptoms.flatMap(({ ruleSet }) => createRuleSetFacts({ ruleSet }).recordsSegments),
   );
 
 const entriesOf = (request: {
@@ -52,15 +52,14 @@ const entriesOf = (request: {
   if (standing.standing === "not-a-records-file") {
     return { outcome: "failed", error: { kind: "not-a-records-file", file } };
   }
-  if (
-    standing.standing === "named" &&
-    standing.ruleSet !== TOOL_RULE_SET &&
-    !request.ruleSetsRead.has(standing.ruleSet.name)
-  ) {
-    return {
-      outcome: "failed",
-      error: { kind: "unknown-rule-set", file, ruleSet: standing.ruleSet.name },
-    };
+  const unread =
+    standing.standing === "named"
+      ? createRuleSetFacts({ ruleSet: standing.ruleSet }).recordsSegments.find(
+          (segment) => !request.ruleSetsRead.has(segment),
+        )
+      : undefined;
+  if (unread !== undefined) {
+    return { outcome: "failed", error: { kind: "unknown-rule-set", file, ruleSet: unread } };
   }
   const parsed = recordsDocumentSchema.safeParse(request.document.document);
   if (!parsed.success) {
