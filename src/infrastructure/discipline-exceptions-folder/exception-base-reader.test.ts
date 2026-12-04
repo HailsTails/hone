@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { GitPort, GitTreePort } from "../../application/ports/git-port.ts";
 import { absoluteRootOf } from "../../domain/repository/absolute-root-of.ts";
@@ -53,6 +53,9 @@ const CARVE_OUTS_19_TEXT = `{
 
 describe("createExceptionBaseReader", () => {
   it("reads the records of a base holding the single file, asking git for no other file", () => {
+    const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(commit.outcome === "ok");
+
     const textInBase = vi.fn<GitPort["textInBase"]>().mockReturnValue({
       outcome: "ok",
       value: { presence: "present-in-base", text: SINGLE_TEXT },
@@ -65,7 +68,7 @@ describe("createExceptionBaseReader", () => {
     const reader = createReader({ repoRoot: absoluteRootOf("/repo") });
 
     const read = reader.readAt({
-      commit: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
+      commit: commit.value,
     });
 
     expect({ read, tree: pathsAt.mock.calls, texts: textInBase.mock.calls }).toEqual({
@@ -100,6 +103,9 @@ describe("createExceptionBaseReader", () => {
   });
 
   it("reads the rule files of a base holding the split layout in path order", () => {
+    const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(commit.outcome === "ok");
+
     const textInBase = vi
       .fn<GitPort["textInBase"]>()
       .mockReturnValueOnce({
@@ -121,7 +127,7 @@ describe("createExceptionBaseReader", () => {
     const reader = createReader({ repoRoot: absoluteRootOf("/repo") });
 
     const read = reader.readAt({
-      commit: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
+      commit: commit.value,
     });
 
     expect({ read, texts: textInBase.mock.calls }).toEqual({
@@ -162,6 +168,9 @@ describe("createExceptionBaseReader", () => {
   });
 
   it("reads no records, asking git for no file's text, from a base that holds neither layout", () => {
+    const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(commit.outcome === "ok");
+
     const textInBase = vi.fn<GitPort["textInBase"]>();
     const pathsAt = vi
       .fn<GitTreePort["pathsAt"]>()
@@ -170,7 +179,7 @@ describe("createExceptionBaseReader", () => {
     const reader = createReader({ repoRoot: absoluteRootOf("/repo") });
 
     const read = reader.readAt({
-      commit: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
+      commit: commit.value,
     });
 
     expect({ read, texts: textInBase.mock.calls }).toEqual({
@@ -180,6 +189,9 @@ describe("createExceptionBaseReader", () => {
   });
 
   it("fails with git's failure when git cannot list the base", () => {
+    const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(commit.outcome === "ok");
+
     const createReader = createExceptionBaseReader({
       git: { textInBase: vi.fn<GitPort["textInBase"]>() },
       gitTree: {
@@ -192,7 +204,7 @@ describe("createExceptionBaseReader", () => {
     const reader = createReader({ repoRoot: absoluteRootOf("/repo") });
 
     const read = reader.readAt({
-      commit: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
+      commit: commit.value,
     });
 
     expect(read).toEqual({

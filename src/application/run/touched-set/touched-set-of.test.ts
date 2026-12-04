@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { Rule, Symptom } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type {
@@ -83,13 +83,16 @@ describe("touchedSetOf", () => {
   });
 
   it("measures the files changed since the base when records hold debt", () => {
+    const landingRevisionCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(landingRevisionCommit.outcome === "ok");
+
     const touched = touchedSetOf({
       scope: { forfeiture: "this-run", measuring: "when-debt-held" },
       records: [DEBT],
       changes: vi.fn<() => ChangesSinceBase>().mockReturnValue({
         measured: "yes",
         paths: new Set([FILE_A]),
-        landingRevision: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
+        landingRevision: landingRevisionCommit.value,
       }),
       renamed: { measured: "yes", renamed: new Map() },
     });
@@ -127,13 +130,16 @@ describe("touchedSetOf", () => {
   });
 
   it("measures the changed files even when no record is debt, for a command that records debt", () => {
+    const landingRevisionCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(landingRevisionCommit.outcome === "ok");
+
     const touched = touchedSetOf({
       scope: { forfeiture: "this-run", measuring: "always" },
       records: [],
       changes: vi.fn<() => ChangesSinceBase>().mockReturnValue({
         measured: "yes",
         paths: new Set([FILE_A]),
-        landingRevision: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
+        landingRevision: landingRevisionCommit.value,
       }),
       renamed: { measured: "yes", renamed: new Map() },
     });
@@ -142,13 +148,16 @@ describe("touchedSetOf", () => {
   });
 
   it("pins the landing for the landing comparison even with an empty ledger", () => {
+    const landingRevisionCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(landingRevisionCommit.outcome === "ok");
+
     const touched = touchedSetOf({
       scope: { forfeiture: "no-new-findings", landing: { kind: "verified" } },
       records: [],
       changes: vi.fn<() => ChangesSinceBase>().mockReturnValue({
         measured: "yes",
         paths: new Set([FILE_A]),
-        landingRevision: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
+        landingRevision: landingRevisionCommit.value,
       }),
       renamed: { measured: "yes", renamed: new Map() },
     });

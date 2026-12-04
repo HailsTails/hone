@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import { createCommit } from "../../domain/repository/commit.ts";
 import { createPlannedAssessment } from "./planned-assessment.ts";
@@ -15,13 +15,18 @@ describe("createPlannedAssessment", () => {
   });
 
   it("plans elsewhere", () => {
+    const changesSinceCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(changesSinceCommit.outcome === "ok");
+    const recordsAtCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(recordsAtCommit.outcome === "ok");
+
     const planned = createPlannedAssessment({
       assessment: { forfeiture: "elsewhere" },
       request: { kind: "commit", revision: "origin/main" },
       base: {
         measured: "yes",
-        changesSince: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
-        recordsAt: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
+        changesSince: changesSinceCommit.value,
+        recordsAt: recordsAtCommit.value,
         provenance: "in-history",
       },
     });
@@ -30,13 +35,18 @@ describe("createPlannedAssessment", () => {
   });
 
   it("verifies the landing of no-new-findings against a full commit measured as a branch point", () => {
+    const changesSinceCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(changesSinceCommit.outcome === "ok");
+    const recordsAtCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(recordsAtCommit.outcome === "ok");
+
     const planned = createPlannedAssessment({
       assessment: { forfeiture: "no-new-findings" },
       request: { kind: "commit", revision: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e" },
       base: {
         measured: "yes",
-        changesSince: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
-        recordsAt: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
+        changesSince: changesSinceCommit.value,
+        recordsAt: recordsAtCommit.value,
         provenance: "branch-point",
       },
     });
@@ -48,6 +58,15 @@ describe("createPlannedAssessment", () => {
   });
 
   it("verifies the landing of no-new-findings against a full commit in HEAD's history", () => {
+    const changesSinceCommit = createCommit(
+      "1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef",
+    );
+    assert(changesSinceCommit.outcome === "ok");
+    const recordsAtCommit = createCommit(
+      "1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef",
+    );
+    assert(recordsAtCommit.outcome === "ok");
+
     const planned = createPlannedAssessment({
       assessment: { forfeiture: "no-new-findings" },
       request: {
@@ -56,10 +75,8 @@ describe("createPlannedAssessment", () => {
       },
       base: {
         measured: "yes",
-        changesSince: createCommit(
-          "1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef",
-        ),
-        recordsAt: createCommit("1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef"),
+        changesSince: changesSinceCommit.value,
+        recordsAt: recordsAtCommit.value,
         provenance: "in-history",
       },
     });
@@ -71,13 +88,18 @@ describe("createPlannedAssessment", () => {
   });
 
   it("verifies the landing of no-new-findings against a full commit written in capitals in HEAD's history", () => {
+    const changesSinceCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
+    assert(changesSinceCommit.outcome === "ok");
+    const recordsAtCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
+    assert(recordsAtCommit.outcome === "ok");
+
     const planned = createPlannedAssessment({
       assessment: { forfeiture: "no-new-findings" },
       request: { kind: "commit", revision: "1234567890ABCDEF1234567890ABCDEF12345678" },
       base: {
         measured: "yes",
-        changesSince: createCommit("1234567890abcdef1234567890abcdef12345678"),
-        recordsAt: createCommit("1234567890abcdef1234567890abcdef12345678"),
+        changesSince: changesSinceCommit.value,
+        recordsAt: recordsAtCommit.value,
         provenance: "in-history",
       },
     });
@@ -89,13 +111,18 @@ describe("createPlannedAssessment", () => {
   });
 
   it("leaves the landing of no-new-findings unverified when the full commit is outside HEAD's history", () => {
+    const changesSinceCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(changesSinceCommit.outcome === "ok");
+    const recordsAtCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
+    assert(recordsAtCommit.outcome === "ok");
+
     const planned = createPlannedAssessment({
       assessment: { forfeiture: "no-new-findings" },
       request: { kind: "commit", revision: "1234567890abcdef1234567890abcdef12345678" },
       base: {
         measured: "yes",
-        changesSince: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
-        recordsAt: createCommit("1234567890abcdef1234567890abcdef12345678"),
+        changesSince: changesSinceCommit.value,
+        recordsAt: recordsAtCommit.value,
         provenance: "outside-history",
       },
     });

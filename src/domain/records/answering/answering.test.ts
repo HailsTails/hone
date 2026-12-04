@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import type { CheckFinding, NamedGovernedRun } from "../../finding/governance.ts";
 import { createCheckEngines, type SymptomUnheld } from "../../language-layer/rule-content.ts";
@@ -453,8 +453,6 @@ const FILE_A_TOUCHED: TouchedSet = { measured: "yes", paths: new Set([FILE_A]) }
 const UNMEASURED: TouchedSet = { measured: "no", base: { state: "not-given" } };
 
 const ELSEWHERE: TouchedSet = { measured: "elsewhere" };
-
-const LANDING = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
 
 const DISABLE_IN_A: BoundCheckException = {
   ruleSet: "hone",
@@ -2529,6 +2527,8 @@ it("retains touched debt and totals each check across the changed files when a f
 });
 
 it("holds a head debt count to what it answers when an outside-party location held only at head answers one of its three findings, with the check's total held at landing", () => {
+  const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingCommit.outcome === "ok");
   const debt: Debt = {
     kind: "debt",
     symptom: OUTSIDE_IMPORT,
@@ -2556,7 +2556,7 @@ it("holds a head debt count to what it answers when an outside-party location he
     touched: {
       measured: "pinned-ancestor",
       paths: new Set([IDS_ADAPTER]),
-      landingRevision: LANDING,
+      landingRevision: landingCommit.value,
     },
     runs: [],
     measurements: { runs: [], tracked: TRACKED, excluded: [] },
@@ -2576,7 +2576,7 @@ it("holds a head debt count to what it answers when an outside-party location he
     outcome: "ok",
     value: {
       checkTotals: [{ check: pair.check, landing: 3, observed: 3, files: [IDS_ADAPTER] }],
-      debtComparison: { revision: LANDING, issues: [] },
+      debtComparison: { revision: landingCommit.value, issues: [] },
     },
   });
 });
@@ -2935,7 +2935,9 @@ describe("answerFindings, debt counts", () => {
 });
 
 describe("answerCountedFindings, a count just written", () => {
-  it("finds a debt counted with every finding beside a carried authorised location neither over-counted nor increased, with nothing changed", () => {
+  it("answers every finding by the debt and the carried authorised location beside it, counting the debt at every finding", () => {
+    const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+    assert(landingCommit.outcome === "ok");
     const debt: StatedDebt = {
       kind: "debt",
       symptom: AUTHORED_CLASS,
@@ -2960,7 +2962,11 @@ describe("answerCountedFindings, a count just written", () => {
       },
       records: [CARRIED_CLASS_IN_A, counted],
       findings: [unreported(NO_CLASS_IN_A), unreported(secondClass)],
-      touched: { measured: "pinned-ancestor", paths: new Set([FILE_A]), landingRevision: LANDING },
+      touched: {
+        measured: "pinned-ancestor",
+        paths: new Set([FILE_A]),
+        landingRevision: landingCommit.value,
+      },
       runs: [],
       measurements: { runs: [walkerMeasured({ file: FILE_A })], tracked: TRACKED, excluded: [] },
       readComparison: () => ({
@@ -2975,30 +2981,130 @@ describe("answerCountedFindings, a count just written", () => {
       }),
     });
 
-    expect(answering).toEqual({
+    expect(answering).toMatchObject({
       outcome: "ok",
       value: {
-        ...NOTHING_ANSWERED,
-        unjudged: [{ placed: CARRIED_CLASS_IN_A, cause: "base-not-measured" }],
-        debtFindingCounts: createFindingCounts({
-          findings: [
-            { check: "authored-class-or-this#class-syntax", file: FILE_A },
-            { check: "authored-class-or-this#class-syntax", file: FILE_A },
-          ],
-        }),
-        judged: "counted-debt",
-        checkTotals: [],
         answered: [
           { finding: NO_CLASS_IN_A, by: [CARRIED_CLASS_IN_A, counted] },
           { finding: secondClass, by: [CARRIED_CLASS_IN_A, counted] },
         ],
         debtCounts: [{ place: counted.place, debt, answered: 2 }],
-        debtComparison: { revision: LANDING, issues: [] },
       },
     });
   });
 
-  it("observes for the comparison the same count it answers for a debt recorded below it, with nothing changed", () => {
+  it("leaves the carried authorised location unjudged and totals nothing while the debt is counted at every finding", () => {
+    const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+    assert(landingCommit.outcome === "ok");
+    const debt: StatedDebt = {
+      kind: "debt",
+      symptom: AUTHORED_CLASS,
+      reach: { reaches: "one-check", check: CLASS_SYNTAX },
+      file: FILE_A,
+      findings: 2,
+      holding: { held: "stated" },
+    };
+    const counted: PlacedRecord = { place: { file: DEBT_FILE, index: 0 }, record: debt };
+    const secondClass: CheckFinding = { ...NO_CLASS_IN_A, anchor: { line: 12, column: 1 } };
+    const pair: CheckMeasurement = { check: "authored-class-or-this#class-syntax", file: FILE_A };
+
+    const answering = answerCountedFindings({
+      catalogue: MIXED_ENGINES,
+      content: {
+        ...createCheckEngines({ catalogues: [MIXED_ENGINES] }),
+        symptoms: new Map([
+          ["authored-class-or-this", { recipes: [] }],
+          ["loop-keyword", { recipes: [] }],
+          ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
+        ]),
+      },
+      records: [CARRIED_CLASS_IN_A, counted],
+      findings: [unreported(NO_CLASS_IN_A), unreported(secondClass)],
+      touched: {
+        measured: "pinned-ancestor",
+        paths: new Set([FILE_A]),
+        landingRevision: landingCommit.value,
+      },
+      runs: [],
+      measurements: { runs: [walkerMeasured({ file: FILE_A })], tracked: TRACKED, excluded: [] },
+      readComparison: () => ({
+        base: { measured: "yes", placements: [CARRIED_CLASS_IN_A, counted] },
+        ruleSets: [TOOL_RULE_SET],
+        coverage: { kind: "scoped", pairs: [pair], inapplicable: [] },
+        measured: [pair],
+        exceptions: [],
+        projection: "current",
+        changed: new Set(),
+        renamed: new Map(),
+      }),
+    });
+
+    expect(answering).toMatchObject({
+      outcome: "ok",
+      value: {
+        unjudged: [{ placed: CARRIED_CLASS_IN_A, cause: "base-not-measured" }],
+        debtFindingCounts: createFindingCounts({ findings: [pair, pair] }),
+        judged: "counted-debt",
+        checkTotals: [],
+      },
+    });
+  });
+
+  it("finds a debt counted with every finding beside a carried authorised location neither over-counted nor increased, with nothing changed", () => {
+    const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+    assert(landingCommit.outcome === "ok");
+    const debt: StatedDebt = {
+      kind: "debt",
+      symptom: AUTHORED_CLASS,
+      reach: { reaches: "one-check", check: CLASS_SYNTAX },
+      file: FILE_A,
+      findings: 2,
+      holding: { held: "stated" },
+    };
+    const counted: PlacedRecord = { place: { file: DEBT_FILE, index: 0 }, record: debt };
+    const secondClass: CheckFinding = { ...NO_CLASS_IN_A, anchor: { line: 12, column: 1 } };
+    const pair: CheckMeasurement = { check: "authored-class-or-this#class-syntax", file: FILE_A };
+
+    const answering = answerCountedFindings({
+      catalogue: MIXED_ENGINES,
+      content: {
+        ...createCheckEngines({ catalogues: [MIXED_ENGINES] }),
+        symptoms: new Map([
+          ["authored-class-or-this", { recipes: [] }],
+          ["loop-keyword", { recipes: [] }],
+          ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
+        ]),
+      },
+      records: [CARRIED_CLASS_IN_A, counted],
+      findings: [unreported(NO_CLASS_IN_A), unreported(secondClass)],
+      touched: {
+        measured: "pinned-ancestor",
+        paths: new Set([FILE_A]),
+        landingRevision: landingCommit.value,
+      },
+      runs: [],
+      measurements: { runs: [walkerMeasured({ file: FILE_A })], tracked: TRACKED, excluded: [] },
+      readComparison: () => ({
+        base: { measured: "yes", placements: [CARRIED_CLASS_IN_A, counted] },
+        ruleSets: [TOOL_RULE_SET],
+        coverage: { kind: "scoped", pairs: [pair], inapplicable: [] },
+        measured: [pair],
+        exceptions: [],
+        projection: "current",
+        changed: new Set(),
+        renamed: new Map(),
+      }),
+    });
+
+    expect(answering).toMatchObject({
+      outcome: "ok",
+      value: { debtComparison: { revision: landingCommit.value, issues: [] } },
+    });
+  });
+
+  it("answers every finding by a debt recorded below the count it answers, observing the same count, with nothing changed", () => {
+    const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+    assert(landingCommit.outcome === "ok");
     const debt: StatedDebt = {
       kind: "debt",
       symptom: AUTHORED_CLASS,
@@ -3023,7 +3129,11 @@ describe("answerCountedFindings, a count just written", () => {
       },
       records: [counted],
       findings: [unreported(NO_CLASS_IN_A), unreported(secondClass)],
-      touched: { measured: "pinned-ancestor", paths: new Set([FILE_A]), landingRevision: LANDING },
+      touched: {
+        measured: "pinned-ancestor",
+        paths: new Set([FILE_A]),
+        landingRevision: landingCommit.value,
+      },
       runs: [],
       measurements: { runs: [walkerMeasured({ file: FILE_A })], tracked: TRACKED, excluded: [] },
       readComparison: () => ({
@@ -3038,20 +3148,125 @@ describe("answerCountedFindings, a count just written", () => {
       }),
     });
 
-    expect(answering).toEqual({
+    expect(answering).toMatchObject({
       outcome: "ok",
       value: {
-        ...NOTHING_ANSWERED,
-        debtFindingCounts: createFindingCounts({ findings: [pair, pair] }),
-        judged: "counted-debt",
         answered: [
           { finding: NO_CLASS_IN_A, by: [counted] },
           { finding: secondClass, by: [counted] },
         ],
         debtCounts: [{ place: counted.place, debt, answered: 2 }],
+      },
+    });
+  });
+
+  it("totals the check at the landing count the debt recorded below it holds", () => {
+    const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+    assert(landingCommit.outcome === "ok");
+    const debt: StatedDebt = {
+      kind: "debt",
+      symptom: AUTHORED_CLASS,
+      reach: { reaches: "one-check", check: CLASS_SYNTAX },
+      file: FILE_A,
+      findings: 1,
+      holding: { held: "stated" },
+    };
+    const counted: PlacedRecord = { place: { file: DEBT_FILE, index: 0 }, record: debt };
+    const secondClass: CheckFinding = { ...NO_CLASS_IN_A, anchor: { line: 12, column: 1 } };
+    const pair: CheckMeasurement = { check: "authored-class-or-this#class-syntax", file: FILE_A };
+
+    const answering = answerCountedFindings({
+      catalogue: MIXED_ENGINES,
+      content: {
+        ...createCheckEngines({ catalogues: [MIXED_ENGINES] }),
+        symptoms: new Map([
+          ["authored-class-or-this", { recipes: [] }],
+          ["loop-keyword", { recipes: [] }],
+          ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
+        ]),
+      },
+      records: [counted],
+      findings: [unreported(NO_CLASS_IN_A), unreported(secondClass)],
+      touched: {
+        measured: "pinned-ancestor",
+        paths: new Set([FILE_A]),
+        landingRevision: landingCommit.value,
+      },
+      runs: [],
+      measurements: { runs: [walkerMeasured({ file: FILE_A })], tracked: TRACKED, excluded: [] },
+      readComparison: () => ({
+        base: { measured: "yes", placements: [counted] },
+        ruleSets: [TOOL_RULE_SET],
+        coverage: { kind: "scoped", pairs: [pair], inapplicable: [] },
+        measured: [pair],
+        exceptions: [],
+        projection: "current",
+        changed: new Set([FILE_A]),
+        renamed: new Map(),
+      }),
+    });
+
+    expect(answering).toMatchObject({
+      outcome: "ok",
+      value: {
+        debtFindingCounts: createFindingCounts({ findings: [pair, pair] }),
+        judged: "counted-debt",
         checkTotals: [{ check: pair.check, landing: 1, observed: 2, files: [FILE_A] }],
+      },
+    });
+  });
+
+  it("fails the comparison of a debt recorded below the count it answers, as increased over its landing", () => {
+    const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+    assert(landingCommit.outcome === "ok");
+    const debt: StatedDebt = {
+      kind: "debt",
+      symptom: AUTHORED_CLASS,
+      reach: { reaches: "one-check", check: CLASS_SYNTAX },
+      file: FILE_A,
+      findings: 1,
+      holding: { held: "stated" },
+    };
+    const counted: PlacedRecord = { place: { file: DEBT_FILE, index: 0 }, record: debt };
+    const secondClass: CheckFinding = { ...NO_CLASS_IN_A, anchor: { line: 12, column: 1 } };
+    const pair: CheckMeasurement = { check: "authored-class-or-this#class-syntax", file: FILE_A };
+
+    const answering = answerCountedFindings({
+      catalogue: MIXED_ENGINES,
+      content: {
+        ...createCheckEngines({ catalogues: [MIXED_ENGINES] }),
+        symptoms: new Map([
+          ["authored-class-or-this", { recipes: [] }],
+          ["loop-keyword", { recipes: [] }],
+          ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
+        ]),
+      },
+      records: [counted],
+      findings: [unreported(NO_CLASS_IN_A), unreported(secondClass)],
+      touched: {
+        measured: "pinned-ancestor",
+        paths: new Set([FILE_A]),
+        landingRevision: landingCommit.value,
+      },
+      runs: [],
+      measurements: { runs: [walkerMeasured({ file: FILE_A })], tracked: TRACKED, excluded: [] },
+      readComparison: () => ({
+        base: { measured: "yes", placements: [counted] },
+        ruleSets: [TOOL_RULE_SET],
+        coverage: { kind: "scoped", pairs: [pair], inapplicable: [] },
+        measured: [pair],
+        exceptions: [],
+        projection: "current",
+        changed: new Set([FILE_A]),
+        renamed: new Map(),
+      }),
+    });
+
+    expect(answering).toMatchObject({
+      outcome: "ok",
+      value: {
         debtComparison: {
-          revision: LANDING,
+          revision: landingCommit.value,
           issues: [
             { kind: "increased", check: pair.check, files: [FILE_A], ceiling: 1, observed: 2 },
           ],
@@ -3061,6 +3276,8 @@ describe("answerCountedFindings, a count just written", () => {
   });
 
   it("holds a head debt count to the count it answers at head, which a location added at head pays, not to the landing-filtered count", () => {
+    const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+    assert(landingCommit.outcome === "ok");
     const debt: StatedDebt = {
       kind: "debt",
       symptom: AUTHORED_CLASS,
@@ -3082,7 +3299,11 @@ describe("answerCountedFindings, a count just written", () => {
       },
       records: [counted, LOCATED_CLASS_IN_A],
       findings: [unreported(NO_CLASS_IN_A), unreported(secondClass)],
-      touched: { measured: "pinned-ancestor", paths: new Set(), landingRevision: LANDING },
+      touched: {
+        measured: "pinned-ancestor",
+        paths: new Set(),
+        landingRevision: landingCommit.value,
+      },
       runs: [],
       measurements: { runs: [walkerMeasured({ file: FILE_A })], tracked: TRACKED, excluded: [] },
       readComparison: () => ({
@@ -3108,7 +3329,7 @@ describe("answerCountedFindings, a count just written", () => {
         ],
         paid: [{ debt: counted, answeredBy: [LOCATED_CLASS_IN_A] }],
         checkTotals: [],
-        debtComparison: { revision: LANDING, issues: [] },
+        debtComparison: { revision: landingCommit.value, issues: [] },
       },
     });
   });

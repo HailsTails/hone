@@ -554,11 +554,16 @@ describe("versionTwoPruneDebtOf, debt the run answers fewer findings with", () =
 
 describe("versionTwoRecordDebtOf, against a given base", () => {
   it("resolves the base it is given, follows renames from it and measures the touched set from it", async () => {
+    const changesSinceCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(changesSinceCommit.outcome === "ok");
+    const recordsAtCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(recordsAtCommit.outcome === "ok");
+
     const input = inputAnsweringAcrossARename();
     const landing: ResolvedBase = {
       measured: "yes",
-      changesSince: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
-      recordsAt: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
+      changesSince: changesSinceCommit.value,
+      recordsAt: recordsAtCommit.value,
       provenance: "in-history",
     };
     const reads: BaseReads = {
@@ -600,11 +605,16 @@ describe("versionTwoRecordDebtOf, against a given base", () => {
 
 describe("versionTwoPruneDebtOf, against a given base", () => {
   it("resolves the base it is given and measures the touched set from it", async () => {
+    const changesSinceCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(changesSinceCommit.outcome === "ok");
+    const recordsAtCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(recordsAtCommit.outcome === "ok");
+
     const input = inputAnsweringAcrossARename();
     const landing: ResolvedBase = {
       measured: "yes",
-      changesSince: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
-      recordsAt: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
+      changesSince: changesSinceCommit.value,
+      recordsAt: recordsAtCommit.value,
       provenance: "in-history",
     };
     const reads: BaseReads = {
@@ -899,6 +909,8 @@ describe("versionTwoRecordDebtOf, a split under no-new-findings", () => {
   it.each(SPLIT_LANDINGS)(
     "judges the new file's site against a landing total of $landing across the changed files",
     async ({ landing, effect }) => {
+      const landingRevisionCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
+      assert(landingRevisionCommit.outcome === "ok");
       const input = inputAnsweringAcrossARename();
       const counted: PlacedRecord = {
         place: DEBT_ON_BASKET.place,
@@ -912,9 +924,8 @@ describe("versionTwoRecordDebtOf, a split under no-new-findings", () => {
         },
       };
       const records: RecordsReading = {
+        ...RENAME_RECORDS,
         records: [counted],
-        refused: [],
-        notes: [],
         base: { measured: "yes", placements: [counted] },
       };
       const settings: NamedSettingsReading = {
@@ -938,7 +949,7 @@ describe("versionTwoRecordDebtOf, a split under no-new-findings", () => {
           touched: vi.fn<VersionTwoStages["touched"]>().mockReturnValue({
             measured: "pinned-ancestor",
             paths: new Set([BASKET, MOVED_BASKET]),
-            landingRevision: createCommit("1234567890abcdef1234567890abcdef12345678"),
+            landingRevision: landingRevisionCommit.value,
           }),
         },
         recordsReader: {

@@ -723,8 +723,10 @@ describe("createBaseStandingDocuments establishing the carried debt of the base'
 
 describe("versionOneAwareRecordsSourceOf", () => {
   it("reads the base at the commit asked for, from the source it wraps, the version 1 repository of the same root and git, keeping the source's own read", () => {
-    const repoRoot = absoluteRootOf("/repo");
     const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(commit.outcome === "ok");
+
+    const repoRoot = absoluteRootOf("/repo");
     const baseReader: ExceptionBaseReader = {
       readAt: vi
         .fn<ExceptionBaseReader["readAt"]>()
@@ -750,7 +752,7 @@ describe("versionOneAwareRecordsSourceOf", () => {
       catalogue: SETTINGS_CATALOGUE,
     });
 
-    const read = source.readAt({ commit });
+    const read = source.readAt({ commit: commit.value });
 
     expect({
       read,
@@ -766,9 +768,9 @@ describe("versionOneAwareRecordsSourceOf", () => {
       head: wrapped.read,
       asked: {
         baseReaderFor: [[{ repoRoot }]],
-        source: [[{ commit }]],
-        baseReader: [[{ commit }]],
-        git: [[{ repoRoot, commit, file: "disciplines.json" }]],
+        source: [[{ commit: commit.value }]],
+        baseReader: [[{ commit: commit.value }]],
+        git: [[{ repoRoot, commit: commit.value, file: "disciplines.json" }]],
       },
     });
   });

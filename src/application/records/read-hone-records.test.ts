@@ -1,4 +1,4 @@
-import { describe, expect, it, type Mock, vi } from "vitest";
+import { assert, describe, expect, it, type Mock, vi } from "vitest";
 
 import type {
   RecordKind,
@@ -208,6 +208,9 @@ describe("readHoneRecords", () => {
 
 describe("readRecordsAtBase", () => {
   it("reads the records and unmapped entries at the commit given", () => {
+    const recordsAtCommit = createCommit("0123456789abcdef0123456789abcdef01234567");
+    assert(recordsAtCommit.outcome === "ok");
+
     const unmapped = [{ kind: "file-carve-out", clause: "CD-99#unknown", file: "src/a.ts" }];
     const readAt = vi
       .fn<RecordsSource["readAt"]>()
@@ -215,7 +218,7 @@ describe("readRecordsAtBase", () => {
 
     const atBase = readRecordsAtBase({
       source: { readAt },
-      recordsAt: createCommit("0123456789abcdef0123456789abcdef01234567"),
+      recordsAt: recordsAtCommit.value,
     });
 
     expect({ atBase, readAt: readAt.mock.calls }).toEqual({
@@ -225,6 +228,9 @@ describe("readRecordsAtBase", () => {
   });
 
   it("leaves the base unmeasured, naming the commit, when git cannot read the records there", () => {
+    const recordsAtCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(recordsAtCommit.outcome === "ok");
+
     const atBase = readRecordsAtBase({
       source: {
         readAt: vi.fn<RecordsSource["readAt"]>().mockReturnValue({
@@ -232,7 +238,7 @@ describe("readRecordsAtBase", () => {
           error: { kind: "git-failed", command: "git ls-tree", detail: "fatal: bad object\nmore" },
         }),
       },
-      recordsAt: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
+      recordsAt: recordsAtCommit.value,
     });
 
     expect(atBase).toEqual({

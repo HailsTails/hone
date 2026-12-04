@@ -4,9 +4,10 @@ import { createCommit, isCommit } from "./commit.ts";
 
 describe("commits", () => {
   it("builds a commit from a complete lowercase commit name", () => {
-    expect(createCommit("0123456789abcdef0123456789abcdef01234567")).toBe(
-      "0123456789abcdef0123456789abcdef01234567",
-    );
+    expect(createCommit("0123456789abcdef0123456789abcdef01234567")).toEqual({
+      outcome: "ok",
+      value: "0123456789abcdef0123456789abcdef01234567",
+    });
   });
 
   it.each([

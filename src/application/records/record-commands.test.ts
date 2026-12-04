@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { CheckFinding, NamedGovernedRun } from "../../domain/finding/governance.ts";
 import { createCheckEngines } from "../../domain/language-layer/rule-content.ts";
@@ -940,12 +940,14 @@ describe("hone record-debt over a run's unanswered findings", () => {
   });
 
   it("writes a changed file's debt under no-new-findings only while its check's total across the changed files stays at landing", () => {
+    const landingRevisionCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
+    assert(landingRevisionCommit.outcome === "ok");
     const { apply, store } = storeOf();
     const recordsEditor = editorAdding({ added: [WEBHOOK_DEBT_DOCUMENT] });
     const pinned: TouchedSet = {
       measured: "pinned-ancestor",
       paths: new Set([TOUCHED_FILE, NEW_FILE]),
-      landingRevision: createCommit("1234567890abcdef1234567890abcdef12345678"),
+      landingRevision: landingRevisionCommit.value,
     };
     const run: RecordDebtRequest = {
       ...request,

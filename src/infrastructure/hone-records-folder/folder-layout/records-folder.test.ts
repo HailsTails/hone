@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { DirectoryPort } from "../../../application/ports/file-system/directory-port.ts";
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
@@ -287,6 +287,9 @@ describe("createRecordsFolder, read", () => {
 
 describe("createRecordsFolder, readAt", () => {
   it("reads the records files the base revision holds, a team's included, and nothing else it holds", () => {
+    const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(commit.outcome === "ok");
+
     const pathsAt = vi.fn<GitTreePort["pathsAt"]>().mockReturnValue({
       outcome: "ok",
       value: [
@@ -310,7 +313,7 @@ describe("createRecordsFolder, readAt", () => {
       repoRoot: REPO,
     });
     expect({
-      read: folder.readAt({ commit: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e") }),
+      read: folder.readAt({ commit: commit.value }),
       asked: textInBase.mock.calls,
     }).toEqual({
       read: {
@@ -333,14 +336,14 @@ describe("createRecordsFolder, readAt", () => {
         [
           {
             repoRoot: REPO,
-            commit: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
+            commit: commit.value,
             file: "hone-records/acme/debt/console-output.json",
           },
         ],
         [
           {
             repoRoot: REPO,
-            commit: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
+            commit: commit.value,
             file: "hone-records/debt/claimed-type.json",
           },
         ],
@@ -349,6 +352,9 @@ describe("createRecordsFolder, readAt", () => {
   });
 
   it("fails with git's failure when the base revision cannot be listed", () => {
+    const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(commit.outcome === "ok");
+
     const folder = createRecordsFolder({
       ...portsWith({
         exists: vi.fn<FileTextPort["exists"]>(),
@@ -362,15 +368,16 @@ describe("createRecordsFolder, readAt", () => {
       }),
       repoRoot: REPO,
     });
-    expect(
-      folder.readAt({ commit: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e") }),
-    ).toEqual({
+    expect(folder.readAt({ commit: commit.value })).toEqual({
       outcome: "failed",
       error: { kind: "git-failed", command: "git ls-tree", detail: "bad revision" },
     });
   });
 
   it("fails naming a base records file that is not JSON", () => {
+    const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(commit.outcome === "ok");
+
     const folder = createRecordsFolder({
       ...portsWith({
         exists: vi.fn<FileTextPort["exists"]>(),
@@ -386,9 +393,7 @@ describe("createRecordsFolder, readAt", () => {
       }),
       repoRoot: REPO,
     });
-    expect(
-      folder.readAt({ commit: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e") }),
-    ).toEqual({
+    expect(folder.readAt({ commit: commit.value })).toEqual({
       outcome: "failed",
       error: {
         kind: "records-file-not-json",

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import { createCommit } from "./commit.ts";
 import { repoPathOf } from "./repo-path-of.ts";
@@ -38,12 +38,15 @@ describe("baseJudgementOf", () => {
 
 describe("withoutPureMoves", () => {
   it("keeps the landing evidence and edits while dropping unchanged moves", () => {
+    const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+    assert(landingRevisionCommit.outcome === "ok");
+
     expect(
       withoutPureMoves({
         touched: {
           measured: "pinned-ancestor",
           paths: new Set([A, MOVED, EDITED]),
-          landingRevision: createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0"),
+          landingRevision: landingRevisionCommit.value,
         },
         renamed: new Map([
           [MOVED, { basePath: repoPathOf("src/b.ts"), content: "unchanged" }],
@@ -53,7 +56,7 @@ describe("withoutPureMoves", () => {
     ).toEqual({
       measured: "pinned-ancestor",
       paths: new Set([A, EDITED]),
-      landingRevision: createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0"),
+      landingRevision: landingRevisionCommit.value,
     });
   });
 

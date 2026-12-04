@@ -16,9 +16,9 @@ import type {
 import type { RecordsReading } from "../../domain/records/hone-records/hone-record.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import type { BaseRequest } from "../../domain/repository/base-request.ts";
+import type { Commit } from "../../domain/repository/commit-types.ts";
 import { createCommit } from "../../domain/repository/commit.ts";
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
-import type { ResolvedBase } from "../../domain/repository/resolved-base.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../domain/rule-set/discipline-id-of.ts";
@@ -423,27 +423,28 @@ const GIVEN_BASE: BaseRequest = {
   revision: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
 };
 
-const RESOLVED_BASE: ResolvedBase = {
-  measured: "yes",
-  changesSince: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
-  recordsAt: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
-  provenance: "in-history",
-};
-
 const BASE_READS: BaseReads = {
   records: vi.fn<BaseReads["records"]>(),
   renamed: vi.fn<BaseReads["renamed"]>(),
   changes: vi.fn<BaseReads["changes"]>(),
 };
 
-const stagesGiving = (request: Partial<VersionTwoStages>): VersionTwoStages => ({
+const stagesGiving = ({
+  baseCommit,
+  ...request
+}: Partial<VersionTwoStages> & { readonly baseCommit: Commit }): VersionTwoStages => ({
   catalogue: vi
     .fn<VersionTwoStages["catalogue"]>()
     .mockReturnValue({ outcome: "ok", value: REPORT_CATALOGUE }),
   settings: vi
     .fn<VersionTwoStages["settings"]>()
     .mockReturnValue({ outcome: "ok", value: SETTINGS }),
-  base: vi.fn<VersionTwoStages["base"]>().mockReturnValue(RESOLVED_BASE),
+  base: vi.fn<VersionTwoStages["base"]>().mockReturnValue({
+    measured: "yes",
+    changesSince: baseCommit,
+    recordsAt: baseCommit,
+    provenance: "in-history",
+  }),
   reads: vi.fn<VersionTwoStages["reads"]>().mockReturnValue(BASE_READS),
   records: vi.fn<VersionTwoStages["records"]>().mockReturnValue({ outcome: "ok", value: RECORDS }),
   tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
@@ -475,7 +476,9 @@ const PLAN_COMPARING_COUNTS: VersionTwoPlan = {
 
 describe("versionTwoRunOver", () => {
   it("reports the findings the engines raised, with the catalogue and the planned output", async () => {
-    const stages = stagesGiving({});
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
+    const stages = stagesGiving({ baseCommit: baseCommit.value });
     const inputs = versionTwoInputsOf({ stages, request: GIVEN_BASE });
     assert(inputs.outcome === "ok", "inputs are available");
 
@@ -495,8 +498,10 @@ describe("versionTwoRunOver", () => {
   });
 
   it("passes the planned forfeiture to the touched stage and returns the planned output", async () => {
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
     const touched = vi.fn<VersionTwoStages["touched"]>().mockReturnValue({ measured: "elsewhere" });
-    const stages = stagesGiving({ touched });
+    const stages = stagesGiving({ touched, baseCommit: baseCommit.value });
     const inputs = versionTwoInputsOf({ stages, request: GIVEN_BASE });
     assert(inputs.outcome === "ok", "inputs are available");
 
@@ -523,9 +528,11 @@ describe("versionTwoRunOver", () => {
   });
 
   it("hands back the touched set it measured once, and the measuring it was asked for reaches the stage", async () => {
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
     const measured = { measured: "yes", paths: new Set([FILE_A]) } as const;
     const touched = vi.fn<VersionTwoStages["touched"]>().mockReturnValue(measured);
-    const stages = stagesGiving({ touched });
+    const stages = stagesGiving({ touched, baseCommit: baseCommit.value });
     const inputs = versionTwoInputsOf({ stages, request: GIVEN_BASE });
     assert(inputs.outcome === "ok", "inputs are available");
 
@@ -552,6 +559,8 @@ describe("versionTwoRunOver", () => {
   });
 
   it("judges the records at the paths git moved them to, refusing each where it is held, counts both paths as changed, and measures with the files as they are", async () => {
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
     const debtAtBase = {
       place: { file: repoPathOf("hone-records/debt/claimed-type.json"), index: 0 },
       record: {
@@ -578,6 +587,7 @@ describe("versionTwoRunOver", () => {
       touched: vi
         .fn<VersionTwoStages["touched"]>()
         .mockReturnValue({ measured: "yes", paths: new Set([FILE_A]) }),
+      baseCommit: baseCommit.value,
     });
     const inputs = versionTwoInputsOf({ stages, request: GIVEN_BASE });
     assert(inputs.outcome === "ok", "inputs are available");
@@ -611,7 +621,9 @@ describe("versionTwoRunOver", () => {
   });
 
   it("asks the settings and the records with the catalogue, and the engines with everything read", async () => {
-    const stages = stagesGiving({});
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
+    const stages = stagesGiving({ baseCommit: baseCommit.value });
     const inputs = versionTwoInputsOf({ stages, request: GIVEN_BASE });
     assert(inputs.outcome === "ok", "inputs are available");
 
@@ -628,7 +640,18 @@ describe("versionTwoRunOver", () => {
       base: [
         [{ request: { kind: "commit", revision: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e" } }],
       ],
-      reads: [[{ base: RESOLVED_BASE }]],
+      reads: [
+        [
+          {
+            base: {
+              measured: "yes",
+              changesSince: baseCommit.value,
+              recordsAt: baseCommit.value,
+              provenance: "in-history",
+            },
+          },
+        ],
+      ],
       records: [[{ catalogue: REPORT_CATALOGUE, recordsAtBase: BASE_READS.records }]],
       renamed: [[{ renamedSinceBase: BASE_READS.renamed }]],
       engines: [
@@ -645,6 +668,8 @@ describe("versionTwoRunOver", () => {
   });
 
   it("fails naming the symptom a check names and no catalogue holds, and runs no engine", () => {
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
     const stages = stagesGiving({
       catalogue: vi.fn<VersionTwoStages["catalogue"]>().mockReturnValue({
         outcome: "ok",
@@ -669,6 +694,7 @@ describe("versionTwoRunOver", () => {
           namedBans: [],
         },
       }),
+      baseCommit: baseCommit.value,
     });
 
     const run = versionTwoInputsOf({ stages, request: GIVEN_BASE });
@@ -689,10 +715,13 @@ describe("versionTwoRunOver", () => {
   });
 
   it("fails with the catalogue's failure and reads nothing more when the catalogue cannot be read", () => {
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
     const stages = stagesGiving({
       catalogue: vi
         .fn<VersionTwoStages["catalogue"]>()
         .mockReturnValue({ outcome: "failed", error: CATALOGUE_UNREAD }),
+      baseCommit: baseCommit.value,
     });
     expect(versionTwoInputsOf({ stages, request: GIVEN_BASE })).toEqual({
       outcome: "failed",
@@ -702,8 +731,10 @@ describe("versionTwoRunOver", () => {
   });
 
   it("follows renames from the resolved base and measures the touched set from it under the planned landing", async () => {
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
     const touched = vi.fn<VersionTwoStages["touched"]>().mockReturnValue({ measured: "elsewhere" });
-    const stages = stagesGiving({ touched });
+    const stages = stagesGiving({ touched, baseCommit: baseCommit.value });
     const inputs = versionTwoInputsOf({ stages, request: GIVEN_BASE });
     assert(inputs.outcome === "ok", "inputs are available");
 
@@ -742,10 +773,13 @@ describe("versionTwoRunOver", () => {
   });
 
   it("fails with the settings' failure and runs no engine when the settings cannot be read", () => {
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
     const stages = stagesGiving({
       settings: vi
         .fn<VersionTwoStages["settings"]>()
         .mockReturnValue({ outcome: "failed", error: SETTINGS_ABSENT }),
+      baseCommit: baseCommit.value,
     });
     expect(versionTwoInputsOf({ stages, request: GIVEN_BASE })).toEqual({
       outcome: "failed",
@@ -755,6 +789,8 @@ describe("versionTwoRunOver", () => {
   });
 
   it("fails with the records' failure when the records cannot be read", () => {
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
     const refused: RunLoadFailure = {
       context: "records",
       failure: {
@@ -766,6 +802,7 @@ describe("versionTwoRunOver", () => {
       records: vi
         .fn<VersionTwoStages["records"]>()
         .mockReturnValue({ outcome: "failed", error: refused }),
+      baseCommit: baseCommit.value,
     });
     expect(versionTwoInputsOf({ stages, request: GIVEN_BASE })).toEqual({
       outcome: "failed",
@@ -774,6 +811,8 @@ describe("versionTwoRunOver", () => {
   });
 
   it("fails with the tree's failure and runs no engine when a declared config root holds no tracked file", async () => {
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
     const untracked: RunLoadFailure = {
       context: "shared",
       failure: { kind: "config-root-untracked", root: repoPathOf("packages/web") },
@@ -782,6 +821,7 @@ describe("versionTwoRunOver", () => {
       tree: vi
         .fn<VersionTwoStages["tree"]>()
         .mockReturnValue({ outcome: "failed", error: untracked }),
+      baseCommit: baseCommit.value,
     });
     const inputs = versionTwoInputsOf({ stages, request: GIVEN_BASE });
     assert(inputs.outcome === "ok", "inputs are available");
@@ -796,6 +836,8 @@ describe("versionTwoRunOver", () => {
   });
 
   it("fails with the engines' failure", async () => {
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
     const failure: RunLoadFailure = {
       context: "engines",
       failure: {
@@ -808,6 +850,7 @@ describe("versionTwoRunOver", () => {
       engines: vi
         .fn<VersionTwoStages["engines"]>()
         .mockResolvedValue({ outcome: "failed", error: failure }),
+      baseCommit: baseCommit.value,
     });
     const inputs = versionTwoInputsOf({ stages, request: GIVEN_BASE });
     assert(inputs.outcome === "ok", "inputs are available");
@@ -823,7 +866,9 @@ describe("versionTwoRunOver", () => {
 
 describe("measureEngines", () => {
   it("hands back the engines' runs with everything it read to run them, and asks no touched set", async () => {
-    const stages = stagesGiving({});
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
+    const stages = stagesGiving({ baseCommit: baseCommit.value });
 
     const inputs = versionTwoInputsOf({ stages, request: GIVEN_BASE });
     assert(inputs.outcome === "ok", "inputs are available");
@@ -835,7 +880,12 @@ describe("measureEngines", () => {
       value: {
         catalogue: REPORT_CATALOGUE,
         settings: SETTINGS,
-        base: RESOLVED_BASE,
+        base: {
+          measured: "yes",
+          changesSince: baseCommit.value,
+          recordsAt: baseCommit.value,
+          provenance: "in-history",
+        },
         reads: BASE_READS,
         records: RECORDS,
         tree: { tracked: [FILE_A], declaredConfigRoots: [] },
@@ -864,6 +914,8 @@ describe("measureEngines", () => {
   });
 
   it("fails with the engines' failure", async () => {
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
     const failure: RunLoadFailure = {
       context: "engines",
       failure: {
@@ -876,6 +928,7 @@ describe("measureEngines", () => {
       engines: vi
         .fn<VersionTwoStages["engines"]>()
         .mockResolvedValue({ outcome: "failed", error: failure }),
+      baseCommit: baseCommit.value,
     });
 
     const inputs = versionTwoInputsOf({ stages, request: GIVEN_BASE });
@@ -889,6 +942,8 @@ describe("measureEngines", () => {
 
 describe("settledCatalogueOf", () => {
   it("holds a team's symptoms and checks beside Hone's, and reads no records", () => {
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
     const acme = { name: ruleSetNameOf("acme") };
     const teamSymptom: Symptom = { ...CLAIMED_TYPE, ruleSet: acme, name: "team-cast" };
     const teamCatalogue: SymptomCatalogue = {
@@ -901,6 +956,7 @@ describe("settledCatalogueOf", () => {
         outcome: "ok",
         value: { ...SETTINGS, externalCatalogues: [{ ruleSet: acme, catalogue: teamCatalogue }] },
       }),
+      baseCommit: baseCommit.value,
     });
     expect(settledCatalogueOf({ stages })).toMatchObject({
       outcome: "ok",
@@ -911,10 +967,15 @@ describe("settledCatalogueOf", () => {
 });
 
 it("refuses to compare against settings changed by the proposal", async () => {
+  const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+  assert(baseCommit.outcome === "ok");
+  const landingRevisionCommit = createCommit("5e1f005e1f005e1f005e1f005e1f005e1f005e1f");
+  assert(landingRevisionCommit.outcome === "ok");
+
   const touched = vi.fn<VersionTwoStages["touched"]>().mockReturnValue({
     measured: "pinned-ancestor",
     paths: new Set([repoPathOf("hone.config.json")]),
-    landingRevision: createCommit("5e1f005e1f005e1f005e1f005e1f005e1f005e1f"),
+    landingRevision: landingRevisionCommit.value,
   });
   const stages = stagesGiving({
     touched,
@@ -923,6 +984,7 @@ it("refuses to compare against settings changed by the proposal", async () => {
       value: { ...SETTINGS, selection: { ...SETTINGS.selection, selected: [] } },
     }),
     engines: vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({ outcome: "ok", value: [] }),
+    baseCommit: baseCommit.value,
   });
 
   const inputs = versionTwoInputsOf({ stages, request: GIVEN_BASE });
@@ -948,6 +1010,11 @@ it("refuses to compare against settings changed by the proposal", async () => {
 });
 
 it("refuses comparison for an externally supplied selected check", async () => {
+  const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+  assert(baseCommit.outcome === "ok");
+  const landingRevisionCommit = createCommit("5e1f005e1f005e1f005e1f005e1f005e1f005e1f");
+  assert(landingRevisionCommit.outcome === "ok");
+
   const ruleSet = { name: ruleSetNameOf("acme") };
   const edition = editionOf("1");
   const selection: NamedSettingsReading["selection"] = {
@@ -985,9 +1052,9 @@ it("refuses comparison for an externally supplied selected check", async () => {
   const touched = vi.fn<VersionTwoStages["touched"]>().mockReturnValue({
     measured: "pinned-ancestor",
     paths: new Set(),
-    landingRevision: createCommit("5e1f005e1f005e1f005e1f005e1f005e1f005e1f"),
+    landingRevision: landingRevisionCommit.value,
   });
-  const stages = stagesGiving({ settings, engines, touched });
+  const stages = stagesGiving({ settings, engines, touched, baseCommit: baseCommit.value });
   const inputs = versionTwoInputsOf({ stages, request: GIVEN_BASE });
   assert(inputs.outcome === "ok", "inputs are available");
 

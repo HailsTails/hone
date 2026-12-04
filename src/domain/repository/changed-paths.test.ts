@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { assert, expect, it } from "vitest";
 
 import { createChangedPaths } from "./changed-paths.ts";
 import { createCommit } from "./commit.ts";
@@ -12,10 +12,13 @@ const LEDGER = repoPathOf("src/ledger.ts");
 const INVOICE = repoPathOf("src/invoice.ts");
 
 it("adds both paths of a pure move the touched set leaves out", () => {
+  const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingRevisionCommit.outcome === "ok");
+
   const touched: TouchedSet = {
     measured: "pinned-ancestor",
     paths: new Set([ORDER]),
-    landingRevision: createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0"),
+    landingRevision: landingRevisionCommit.value,
   };
   const renamed: RenamedPaths = new Map([[RECEIPT, { basePath: LEDGER, content: "unchanged" }]]);
 

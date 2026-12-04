@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import type {
   Case,
@@ -243,12 +243,6 @@ const REQUEST: DebtEffectsRequest = {
   touched: { measured: "yes", paths: new Set([TOUCHED_FILE, NEW_FILE]) },
   changed: new Set([TOUCHED_FILE, NEW_FILE]),
   totals: [],
-};
-
-const PINNED_TOUCHED: DebtEffectsRequest["touched"] = {
-  measured: "pinned-ancestor",
-  paths: new Set([TOUCHED_FILE, NEW_FILE]),
-  landingRevision: createCommit("1234567890abcdef1234567890abcdef12345678"),
 };
 
 describe("what record-debt does with each symptom and file the check finds", () => {
@@ -513,6 +507,8 @@ describe("what record-debt does with each symptom and file the check finds", () 
   });
 
   it("refuses every new site of a check under no-new-findings when its total across the changed files would rise above landing", () => {
+    const landingRevisionCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
+    assert(landingRevisionCommit.outcome === "ok");
     const request: DebtEffectsRequest = {
       ...REQUEST,
       sites: [
@@ -531,7 +527,11 @@ describe("what record-debt does with each symptom and file the check finds", () 
           findings: 1,
         },
       ],
-      touched: PINNED_TOUCHED,
+      touched: {
+        measured: "pinned-ancestor",
+        paths: new Set([TOUCHED_FILE, NEW_FILE]),
+        landingRevision: landingRevisionCommit.value,
+      },
       totals: [{ check: CLOCK_ADDRESS, landing: 2, observed: 3, files: [TOUCHED_FILE, NEW_FILE] }],
     };
 
@@ -556,6 +556,8 @@ describe("what record-debt does with each symptom and file the check finds", () 
   });
 
   it("writes the sites of a split under no-new-findings when the check's total across the changed files stays at landing", () => {
+    const landingRevisionCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
+    assert(landingRevisionCommit.outcome === "ok");
     const request: DebtEffectsRequest = {
       ...REQUEST,
       sites: [
@@ -574,7 +576,11 @@ describe("what record-debt does with each symptom and file the check finds", () 
           findings: 1,
         },
       ],
-      touched: PINNED_TOUCHED,
+      touched: {
+        measured: "pinned-ancestor",
+        paths: new Set([TOUCHED_FILE, NEW_FILE]),
+        landingRevision: landingRevisionCommit.value,
+      },
       totals: [{ check: CLOCK_ADDRESS, landing: 3, observed: 3, files: [TOUCHED_FILE, NEW_FILE] }],
     };
 
@@ -599,6 +605,8 @@ describe("what record-debt does with each symptom and file the check finds", () 
   });
 
   it("refuses a changed file's site under no-new-findings when the check's landing total is unknown or the site holds a whole symptom", () => {
+    const landingRevisionCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
+    assert(landingRevisionCommit.outcome === "ok");
     const request: DebtEffectsRequest = {
       ...REQUEST,
       sites: [
@@ -617,7 +625,11 @@ describe("what record-debt does with each symptom and file the check finds", () 
           findings: 1,
         },
       ],
-      touched: PINNED_TOUCHED,
+      touched: {
+        measured: "pinned-ancestor",
+        paths: new Set([TOUCHED_FILE, NEW_FILE]),
+        landingRevision: landingRevisionCommit.value,
+      },
       totals: [{ check: CLOCK_ADDRESS, landing: undefined, observed: 1, files: [TOUCHED_FILE] }],
     };
 
@@ -642,7 +654,16 @@ describe("what record-debt does with each symptom and file the check finds", () 
   });
 
   it("records a new check's site on a file the change left alone under no-new-findings", () => {
-    const request: DebtEffectsRequest = { ...REQUEST, touched: PINNED_TOUCHED };
+    const landingRevisionCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
+    assert(landingRevisionCommit.outcome === "ok");
+    const request: DebtEffectsRequest = {
+      ...REQUEST,
+      touched: {
+        measured: "pinned-ancestor",
+        paths: new Set([TOUCHED_FILE, NEW_FILE]),
+        landingRevision: landingRevisionCommit.value,
+      },
+    };
 
     const outcomes = debtOutcomesOf(request);
 

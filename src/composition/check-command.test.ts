@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { CommandRequest } from "../application/ports/command-request.ts";
 import type { NamedEngineRun } from "../application/ports/engine/engine-run.ts";
@@ -642,13 +642,18 @@ describe("versionTwoCheckCommandOf", () => {
   });
 
   it("checks a push from its branch point with the remote's default branch, resolved once, printing that commit as the pre-push base", async () => {
+    const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
+    assert(givenCommit.outcome === "ok");
+    const mergeBaseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(mergeBaseCommit.outcome === "ok");
+
     const readCommit = vi.fn<GitCommitPort["readCommit"]>().mockReturnValue({
       outcome: "ok",
-      value: createCommit("1234567890abcdef1234567890abcdef12345678"),
+      value: givenCommit.value,
     });
     const readMergeBase = vi.fn<GitCommitPort["readMergeBase"]>().mockReturnValue({
       outcome: "ok",
-      value: createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e"),
+      value: mergeBaseCommit.value,
     });
 
     const ran = await ranPrePush({ gitCommit: { readCommit, readMergeBase } });
@@ -691,11 +696,14 @@ describe("versionTwoCheckCommandOf", () => {
   });
 
   it("asks for the full history when the push target shares no merge base with HEAD", async () => {
+    const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
+    assert(givenCommit.outcome === "ok");
+
     const ran = await ranPrePush({
       gitCommit: {
         readCommit: vi.fn<GitCommitPort["readCommit"]>().mockReturnValue({
           outcome: "ok",
-          value: createCommit("1234567890abcdef1234567890abcdef12345678"),
+          value: givenCommit.value,
         }),
         readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>().mockReturnValue({
           outcome: "failed",
