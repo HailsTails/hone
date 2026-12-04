@@ -46,7 +46,9 @@ Assert the returned variant:
 
 ```ts
 declare const load: (path: string) => { readonly outcome: "ok"; readonly value: string } | { readonly outcome: "failure"; readonly kind: "missing" };
-expect(load("missing.json")).toEqual({ outcome: "failure", kind: "missing" });
+const loaded = load("missing.json");
+
+expect(loaded).toEqual({ outcome: "failure", kind: "missing" });
 ```
 
 For an adapter whose caller's contract is a throw, assert the throw:

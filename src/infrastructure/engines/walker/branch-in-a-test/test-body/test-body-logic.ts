@@ -21,6 +21,7 @@ type Remedy = NonNullable<PieceHit["remedy"]> & { readonly form: TestBodyFormNam
 
 export type TestBodyForm = {
   readonly introducedIn: Edition;
+  readonly describes: "logic" | "an-assertion-shape";
   readonly remedy: Remedy;
 };
 
@@ -35,11 +36,23 @@ type BodyRequest = FormRequest & {
 
 const SECOND_EDITION: Edition = editionOf("2");
 
-const firstEdition = (remedy: Remedy): TestBodyForm => ({ introducedIn: editionOf("1"), remedy });
+const firstEdition = (remedy: Remedy): TestBodyForm => ({
+  introducedIn: editionOf("1"),
+  describes: "logic",
+  remedy,
+});
 
-const secondEdition = (remedy: Remedy): TestBodyForm => ({ introducedIn: SECOND_EDITION, remedy });
+const secondEdition = (remedy: Remedy): TestBodyForm => ({
+  introducedIn: SECOND_EDITION,
+  describes: "logic",
+  remedy,
+});
 
-const thirdEdition = (remedy: Remedy): TestBodyForm => ({ introducedIn: editionOf("3"), remedy });
+const thirdEdition = (remedy: Remedy): TestBodyForm => ({
+  introducedIn: editionOf("3"),
+  describes: "logic",
+  remedy,
+});
 
 const BRANCHING = firstEdition({
   fix: "The test branches because the unit can return more than one shape. Give each outcome its own test or make the return type express the one outcome callers can rely on.",
@@ -121,6 +134,14 @@ const TEMPLATE_IN_EXPECTED_VALUE = thirdEdition({
   fix: "Building the expected text from a template can repeat the mistake in the implementation. Write the expected text out.",
   form: "building-an-expected-value-from-a-template",
 });
+const CALL_PASSED_TO_EXPECT: TestBodyForm = {
+  introducedIn: editionOf("1"),
+  describes: "an-assertion-shape",
+  remedy: {
+    fix: "Acting inside the assertion hides what the test acted on. Bind the result to a name, then assert that name.",
+    form: "a-call-passed-to-expect",
+  },
+};
 const PASSED_ON_FUNCTION: Remedy = {
   fix: "A callback with its own logic makes the test depend on a second implementation. Give the collaborator a fixed answer and assert how it was used.",
   form: "logic-inside-a-function-the-test-passes-on",
@@ -147,6 +168,7 @@ const FORMS_IN_PAGE_ORDER: readonly TestBodyForm[] = [
   ARRAY_FROM,
   MATH_CALL,
   TEMPLATE_IN_EXPECTED_VALUE,
+  CALL_PASSED_TO_EXPECT,
 ];
 
 export const TEST_BODY_REMEDIES: readonly Remedy[] = [
@@ -812,6 +834,26 @@ const expectedValueForm = (request: BodyRequest): TestBodyForm | undefined => {
     : undefined;
 };
 
+const mapActualToActedValue = (request: FormRequest): "a-call" | "a-value" => {
+  const { syntaxApi, node } = request;
+  if (syntaxApi.isCallExpression(node)) return "a-call";
+  const inner = syntaxApi.isAwaitExpression(node)
+    ? node.expression
+    : mapWrapperToExpression({ syntaxApi, node });
+  return inner === undefined ? "a-value" : mapActualToActedValue({ syntaxApi, node: inner });
+};
+
+const assertedCallForm = (request: FormRequest): TestBodyForm | undefined => {
+  const { syntaxApi, node } = request;
+  if (!syntaxApi.isCallExpression(node)) return undefined;
+  if (mapNodeToAssertionPart(request) !== "expect-chain") return undefined;
+  const [actual] = node.arguments;
+  if (actual === undefined) return undefined;
+  return mapActualToActedValue({ syntaxApi, node: actual }) === "a-call"
+    ? CALL_PASSED_TO_EXPECT
+    : undefined;
+};
+
 const expressionForm = (request: BodyRequest): TestBodyForm | undefined => {
   const { syntaxApi, node } = request;
   if (syntaxApi.isConditionalExpression(node)) return TERNARY;
@@ -821,7 +863,12 @@ const expressionForm = (request: BodyRequest): TestBodyForm | undefined => {
   ) {
     return SHORT_CIRCUIT;
   }
-  return callForm(request) ?? optionalChainForm(request) ?? expectedValueForm(request);
+  return (
+    callForm(request) ??
+    optionalChainForm(request) ??
+    expectedValueForm(request) ??
+    assertedCallForm(request)
+  );
 };
 
 type Enclosure = "passed-on-function" | "elsewhere";
@@ -891,9 +938,9 @@ const enclosureOf = (request: FormRequest): Enclosure => {
 
 export const testBodyFormOf = (request: BodyRequest): TestBodyForm | undefined => {
   const form = statementForm(request) ?? expressionForm(request);
-  if (form === undefined) return undefined;
+  if (form === undefined || form.describes === "an-assertion-shape") return form;
   return enclosureOf(request) === "passed-on-function"
-    ? { introducedIn: form.introducedIn, remedy: PASSED_ON_FUNCTION }
+    ? { ...form, remedy: PASSED_ON_FUNCTION }
     : form;
 };
 

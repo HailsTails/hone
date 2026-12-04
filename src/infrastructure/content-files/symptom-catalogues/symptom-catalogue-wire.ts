@@ -174,6 +174,7 @@ export const checkWireSchema = z.strictObject({
   symptom: catalogueNameSchema,
   name: catalogueNameSchema,
   clause: clauseAddressSchema.optional(),
+  forms: z.array(textSchema).optional(),
   findingSpecifics: specificsSchema.optional(),
   flagsBeyondTheSymptom: textSchema.optional(),
   misses: textSchema.optional(),
@@ -705,16 +706,6 @@ const sightedNamesOf = (request: { readonly clause: CataloguedClause }): readonl
   ...new Set(sightedSymptomsOf({ sight: request.clause.sight }).map((symptom) => symptom.name)),
 ];
 
-const formsOf = (request: {
-  readonly clause: CataloguedClause;
-  readonly symptom: SymptomAddress;
-}): readonly string[] =>
-  request.clause.sight.kind === "symptom-by-form"
-    ? request.clause.sight.forms
-        .filter((form) => form.symptom.name === request.symptom.name)
-        .map((form) => form.form)
-    : [];
-
 type Checking = {
   readonly symptoms: readonly Symptom[];
   readonly clauses: readonly CataloguedClause[];
@@ -757,7 +748,7 @@ const sightedCheckOf = (request: {
         symptom: request.symptom,
         page: createCheckPage({ symptom: request.symptom, name: request.wire.name }),
         clause: request.clause.clause,
-        forms: formsOf({ clause: request.clause, symptom: request.symptom }),
+        forms: request.wire.forms ?? [],
         findingSpecifics: request.wire.findingSpecifics ?? [],
       })
     : {
@@ -784,7 +775,7 @@ const checkOf = (request: Checking & { readonly wire: CheckWire }): Resolution<C
           name: wire.name,
           symptom: symptom.value,
           page: createCheckPage({ symptom: symptom.value, name: wire.name }),
-          forms: [],
+          forms: wire.forms ?? [],
           findingSpecifics: wire.findingSpecifics ?? [],
         });
   }

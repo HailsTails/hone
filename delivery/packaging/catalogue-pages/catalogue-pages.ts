@@ -115,14 +115,15 @@ export const cataloguePagesOf = (request: {
   if (items.outcome === "failed") {
     return items;
   }
-  const clauses = request.clauses.read({ names: names.value });
-  if (clauses.outcome === "failed") {
-    return { outcome: "failed", error: loadFailureText({ failure: clauses.error }) };
+  const sights = request.clauses.read({ names: names.value });
+  if (sights.outcome === "failed") {
+    return { outcome: "failed", error: loadFailureText({ failure: sights.error }) };
   }
   const file = catalogueFileOf({
     items: items.value.map((each) => each.placed),
     beside: {
-      clauses: clauses.value,
+      clauses: sights.value.clauses,
+      checkForms: sights.value.checkForms,
       clauseOfCheck: names.value.clauseOfCheck,
       formatsOfToday: names.value.formatsOfToday,
     },

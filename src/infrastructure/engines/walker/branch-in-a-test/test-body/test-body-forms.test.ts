@@ -13,6 +13,7 @@ import type { WalkerFile, WalkerRepository } from "../../runner/pieces/walker-pi
 import {
   defaultTypeScriptPeers,
   loadParsePort,
+  typeScriptPeersNamed,
 } from "../../runner/toolchain/typescript-toolchain.ts";
 import type { ReadModuleOrigin } from "./own-modules.ts";
 import { check, TEST_BODY_FORMS, TEST_BODY_REMEDIES, testBodyFormOf } from "./test-body-logic.ts";
@@ -241,6 +242,30 @@ const EXPRESSION_FORMS = [
     form: "building-an-array-from-a-length",
   },
   { name: "a Math method", source: "Math.max(a, b);", edition: "2", form: "a-math-call" },
+  {
+    name: "a call passed to expect",
+    source: 'expect(unit({ id: "a" }));',
+    edition: "1",
+    form: "a-call-passed-to-expect",
+  },
+  {
+    name: "an awaited call passed to expect",
+    source: "expect(await act(input));",
+    edition: "1",
+    form: "a-call-passed-to-expect",
+  },
+  {
+    name: "a query passed to expect",
+    source: 'expect(screen.getByRole("button"));',
+    edition: "1",
+    form: "a-call-passed-to-expect",
+  },
+  {
+    name: "a call passed to expect.soft",
+    source: "expect.soft(read());",
+    edition: "1",
+    form: "a-call-passed-to-expect",
+  },
 ];
 
 const PLAIN_EXPRESSIONS = [
@@ -251,6 +276,10 @@ const PLAIN_EXPRESSIONS = [
   { name: "a toMatchObject call", source: 'expect(first).toMatchObject({ id: "a" });' },
   { name: "an unlisted JSON method", source: "JSON.rawJSON(text);" },
   { name: "an unlisted Object method", source: "Object.freeze(value);" },
+  { name: "a bound result passed to expect", source: "expect(result);" },
+  { name: "a function passed to expect", source: "expect(() => act());" },
+  { name: "a mock's calls passed to expect", source: "expect(spy.mock.calls);" },
+  { name: "an awaited name passed to expect", source: "expect(await pending);" },
 ];
 
 describe("testBodyFormOf", () => {
@@ -405,6 +434,7 @@ describe("testBodyFormOf", () => {
 
     expect(named).toEqual({
       introducedIn: "2",
+      describes: "logic",
       remedy: {
         fix: "Optional access hides whether the expected element exists. Assert the whole collection, or assert that the element is defined and then read it.",
         form: "an-optional-chain-after-an-index",
@@ -436,6 +466,7 @@ describe("TEST_BODY_FORMS", () => {
       "building-an-array-from-a-length",
       "a-math-call",
       "building-an-expected-value-from-a-template",
+      "a-call-passed-to-expect",
       "logic-inside-a-function-the-test-passes-on",
     ]);
   });
@@ -587,6 +618,13 @@ describe("TEST_BODY_REMEDIES", () => {
     },
     {
       index: 20,
+      remedy: {
+        fix: "Acting inside the assertion hides what the test acted on. Bind the result to a name, then assert that name.",
+        form: "a-call-passed-to-expect",
+      },
+    },
+    {
+      index: 21,
       remedy: {
         fix: "A callback with its own logic makes the test depend on a second implementation. Give the collaborator a fixed answer and assert how it was used.",
         form: "logic-inside-a-function-the-test-passes-on",
@@ -1326,4 +1364,210 @@ describe("the walker on a listed method name that is the adopter's own API", () 
       });
     },
   );
+});
+
+const ASSERTION_ADDRESS: CheckAddressText = "call-inside-an-assertion#test-body";
+
+const PASSED_ON_ADDRESS: CheckAddressText = "double-with-a-body#logic-in-a-passed-function";
+
+const ASSERTION_FORMS = {
+  "a-call-passed-to-expect": ASSERTION_ADDRESS,
+  "logic-inside-a-function-the-test-passes-on": PASSED_ON_ADDRESS,
+};
+
+const ASSERTED_CALL_SITES = [
+  {
+    name: "a unit's result",
+    source: 'expect(unit({ id: "a" })).toEqual({ id: "a" });',
+    column: 0,
+    snippet: 'expect(unit({ id: "a" })).toEqual({ id: "a" });',
+  },
+  {
+    name: "an awaited act",
+    source: "expect(await act(input)).toBe(expected);",
+    column: 0,
+    snippet: "expect(await act(input)).toBe(expected);",
+  },
+  {
+    name: "a query",
+    source: 'expect(screen.getByRole("button")).toBeVisible();',
+    column: 0,
+    snippet: 'expect(screen.getByRole("button")).toBeVisible();',
+  },
+  {
+    name: "a waitFor callback",
+    source: 'await waitFor(() => expect(screen.getByText("x")).toBeVisible());',
+    column: 20,
+    snippet: 'expect(screen.getByText("x")).toBeVisible());',
+  },
+  {
+    name: "a vi.fn body",
+    source: "const onSave = vi.fn(() => expect(read()).toBe(1));",
+    column: 27,
+    snippet: "expect(read()).toBe(1));",
+  },
+  {
+    name: "an object-literal method",
+    source: "const port = { save() { expect(read()).toBe(1); } };",
+    column: 24,
+    snippet: "expect(read()).toBe(1); } };",
+  },
+];
+
+const BOUND_RESULT_SITES = [
+  {
+    name: "a bound result",
+    source: 'const result = unit({ id: "a" });\nexpect(result).toEqual({ id: "a" });',
+  },
+  { name: "a throw assertion", source: "expect(() => act()).toThrow();" },
+  { name: "a mock's calls", source: "expect(spy.mock.calls).toEqual([]);" },
+  {
+    name: "a bound query inside a waitFor callback",
+    source:
+      'await waitFor(() => {\n  const text = screen.getByText("x");\n  expect(text).toBeVisible();\n});',
+  },
+];
+
+describe("the walker on a call passed to expect", () => {
+  it.each(ASSERTED_CALL_SITES)(
+    "reports $name under call-inside-an-assertion and never under logic-in-a-passed-function",
+    async ({ source, column, snippet }) => {
+      const loaded = await loadParsePort({
+        peers: defaultTypeScriptPeers({
+          installRoot: `${import.meta.dirname}/../../../../../..`,
+          installForm: "source",
+        }),
+      });
+      assert(loaded.outcome === "ok");
+      const bindings: readonly CheckBinding[] = [
+        { ...FIRST_EDITION_BINDING, address: ASSERTION_ADDRESS, forms: ASSERTION_FORMS },
+        {
+          ...FIRST_EDITION_BINDING,
+          address: PASSED_ON_ADDRESS,
+          edition: editionOf("3"),
+          forms: ASSERTION_FORMS,
+        },
+      ];
+      const prepared = check.prepare({
+        bindings,
+        repository: REPOSITORY,
+        syntaxApi: loaded.value.syntaxApi,
+      });
+      assert(prepared.outcome === "ok");
+
+      const observed = observeWalkerFile({
+        file: {
+          file: FILE,
+          readText: vi
+            .fn<WalkerFile["readText"]>()
+            .mockReturnValue({ outcome: "ok", value: source }),
+        },
+        pieces: [{ modulePath: PIECE_ROOT, bindings, check: prepared.value }],
+        parse: loaded.value,
+        escapes: [],
+      });
+
+      expect(observed).toEqual({
+        outcome: "ok",
+        value: {
+          hits: [
+            {
+              file: FILE,
+              check: ASSERTION_ADDRESS,
+              anchor: { line: 1, column },
+              snippet,
+              remedy: {
+                fix: "Acting inside the assertion hides what the test acted on. Bind the result to a name, then assert that name.",
+                form: "a-call-passed-to-expect",
+              },
+            },
+          ],
+          nativeExceptions: [],
+          applicable: [ASSERTION_ADDRESS, PASSED_ON_ADDRESS],
+          inapplicable: [],
+        },
+      });
+    },
+  );
+
+  it.each(BOUND_RESULT_SITES)("names no form for $name", async ({ source }) => {
+    const loaded = await loadParsePort({
+      peers: defaultTypeScriptPeers({
+        installRoot: `${import.meta.dirname}/../../../../../..`,
+        installForm: "source",
+      }),
+    });
+    assert(loaded.outcome === "ok");
+    const bindings: readonly CheckBinding[] = [
+      { ...FIRST_EDITION_BINDING, address: ASSERTION_ADDRESS, forms: ASSERTION_FORMS },
+      {
+        ...FIRST_EDITION_BINDING,
+        address: PASSED_ON_ADDRESS,
+        edition: editionOf("3"),
+        forms: ASSERTION_FORMS,
+      },
+    ];
+    const prepared = check.prepare({
+      bindings,
+      repository: REPOSITORY,
+      syntaxApi: loaded.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+
+    const observed = observeWalkerFile({
+      file: {
+        file: FILE,
+        readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: source }),
+      },
+      pieces: [{ modulePath: PIECE_ROOT, bindings, check: prepared.value }],
+      parse: loaded.value,
+      escapes: [],
+    });
+
+    expect(observed).toEqual({
+      outcome: "ok",
+      value: {
+        hits: [],
+        nativeExceptions: [],
+        applicable: [ASSERTION_ADDRESS, PASSED_ON_ADDRESS],
+        inapplicable: [],
+      },
+    });
+  });
+
+  it("names a call passed to expect on the TypeScript 4.8.4 floor, which has no satisfies", async () => {
+    const loaded = await loadParsePort({
+      peers: typeScriptPeersNamed({
+        installRoot: `${import.meta.dirname}/../../../../../..`,
+        installForm: "source",
+        packageName: "typescript-floor",
+      }),
+    });
+    assert(loaded.outcome === "ok");
+    const { syntaxApi } = loaded.value;
+    const sourceFile = syntaxApi.createSourceFile(
+      "form.test.ts",
+      "expect((await act(input))!);",
+      syntaxApi.ScriptTarget.Latest,
+      true,
+    );
+    const node = sourceFile.getChildAt(0).getChildAt(0).getChildAt(0);
+    const declarationsOf = sourceValueLookupOf({ syntaxApi, sourceFile });
+
+    const named = testBodyFormOf({
+      syntaxApi,
+      node,
+      readModuleOrigin: vi.fn<ReadModuleOrigin>().mockReturnValue("outside"),
+      declarationsOf,
+    });
+
+    expect(named).toEqual({
+      introducedIn: "1",
+      describes: "an-assertion-shape",
+      remedy: {
+        fix: "Acting inside the assertion hides what the test acted on. Bind the result to a name, then assert that name.",
+        form: "a-call-passed-to-expect",
+      },
+    });
+  });
 });

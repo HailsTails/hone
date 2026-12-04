@@ -107,14 +107,66 @@ export const installedPiecesFor = (
     : { outcome: "ok", value: held.value.filter((piece) => piece !== undefined) };
 };
 
-export const catalogueClausesOf = (
+const mapFormToPointedCheck = (
+  request: InstallFiles & {
+    readonly form: string;
+    readonly check: CheckNames;
+    readonly implementation: CheckNames;
+    readonly declarationPath: string;
+  },
+): Result<CheckNames, VersionTwoLoadFailure> => {
+  const pointer = installedPieceOf({ ...request, ...request.check, mechanism: "walker" });
+  if (pointer.outcome === "failed") {
+    return pointer;
+  }
+  const pointsHere =
+    pointer.value !== undefined &&
+    checkAddressOfNames(pointer.value.piece.implementation) ===
+      checkAddressOfNames(request.implementation);
+  return pointsHere
+    ? { outcome: "ok", value: request.check }
+    : {
+        outcome: "failed",
+        error: {
+          kind: "file-malformed",
+          path: request.declarationPath,
+          detail: `form ${request.form} names unregistered check ${checkAddressOfNames(request.check)}`,
+        },
+      };
+};
+
+export type PieceSights = {
+  readonly clauses: CatalogueFile["clauses"];
+  readonly checkForms: ReadonlyMap<CheckAddressText, readonly string[]>;
+};
+
+type PieceForm = readonly [string, CheckNames];
+
+type ClaimedPiece = {
+  readonly clause: CatalogueFile["clauses"][number];
+  readonly forms: readonly PieceForm[];
+};
+
+const createCheckForms = (
+  forms: readonly PieceForm[],
+): ReadonlyMap<CheckAddressText, readonly string[]> => {
+  const addresses = new Set(forms.map(([, check]) => checkAddressOfNames(check)));
+  return new Map(
+    [...addresses].map((address) => [
+      address,
+      forms.filter(([, check]) => checkAddressOfNames(check) === address).map(([form]) => form),
+    ]),
+  );
+};
+
+export const readPieceSights = (
   request: InstallFiles & {
     readonly names: Pick<VersionOneNames, "clauses" | "claimsPieceForms" | "namedClauses">;
   },
-): Result<CatalogueFile["clauses"], VersionTwoLoadFailure> => {
-  const forms = everyOk({
+): Result<PieceSights, VersionTwoLoadFailure> => {
+  const claimed = everyOk({
     entries: request.names.claimsPieceForms,
-    resolve: (clause): Result<CatalogueFile["clauses"][number], VersionTwoLoadFailure> => {
+    resolve: (clause): Result<ClaimedPiece, VersionTwoLoadFailure> => {
       const first = firstInstalledPieceFor({ ...request, clause, mechanism: "walker" });
       if (first.outcome === "failed") {
         return first;
@@ -133,31 +185,44 @@ export const catalogueClausesOf = (
       const names = new Set(
         checksNamedFor({ names: request.names, clause }).map(checkAddressOfNames),
       );
-      const unknown = forms.find(([, check]) => !names.has(checkAddressOfNames(check)));
-      if (unknown !== undefined) {
-        const [form, check] = unknown;
-        return {
-          outcome: "failed",
-          error: {
-            kind: "file-malformed",
-            path: first.value.piece.declarationPath,
-            detail: `form ${form} names unregistered check ${checkAddressOfNames(check)}`,
-          },
-        };
+      const clauseForms = forms.filter(([, check]) => names.has(checkAddressOfNames(check)));
+      const { implementation, declarationPath } = first.value.piece;
+      const pointed = everyOk({
+        entries: forms.filter(([, check]) => !names.has(checkAddressOfNames(check))),
+        resolve: ([form, check]) =>
+          mapFormToPointedCheck({
+            ...request,
+            form,
+            check,
+            implementation,
+            declarationPath,
+          }),
+      });
+      if (pointed.outcome === "failed") {
+        return pointed;
       }
       return {
         outcome: "ok",
         value: {
-          clause,
-          sight: {
-            kind: "symptom-by-form",
-            forms: forms.map(([form, { symptom }]) => ({ form, symptom })),
+          clause: {
+            clause,
+            sight: {
+              kind: "symptom-by-form",
+              forms: clauseForms.map(([form, { symptom }]) => ({ form, symptom })),
+            },
           },
+          forms,
         },
       };
     },
   });
-  return forms.outcome === "failed"
-    ? forms
-    : { outcome: "ok", value: [...request.names.clauses, ...forms.value] };
+  return claimed.outcome === "failed"
+    ? claimed
+    : {
+        outcome: "ok",
+        value: {
+          clauses: [...request.names.clauses, ...claimed.value.map(({ clause }) => clause)],
+          checkForms: createCheckForms(claimed.value.flatMap(({ forms }) => forms)),
+        },
+      };
 };

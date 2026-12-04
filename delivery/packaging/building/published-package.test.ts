@@ -19,8 +19,6 @@ import {
 
 const STAGE = "/tmp/hailstails-hone-package-stage-1";
 
-const STAGE_SOURCE = `${STAGE}/source`;
-
 const DEVELOPMENT_MANIFEST =
   '{ "version": "0.0.0", "private": true, "type": "module", "description": "Runs disciplines.", "keywords": ["disciplines"], "license": "MIT-0", "author": "Example Author", "engines": { "node": ">=22.18.0" }, "dependencies": { "zod": "4.4.3" }, "peerDependencies": { "eslint": "^9.28.0 || ^10.0.0", "typescript": ">=4.8.4 <7.0.0" }, "peerDependenciesMeta": { "eslint": { "optional": true }, "typescript": { "optional": true } }, "devDependencies": { "esbuild": "0.25.12" } }';
 
@@ -371,7 +369,9 @@ const CATALOGUE_SOURCES: PublishedPackagePorts["createCatalogueSources"] = vi
         .mockReturnValue({ outcome: "ok", value: new Map() }),
     },
     clauses: {
-      read: vi.fn<CatalogueClausesPort["read"]>().mockReturnValue({ outcome: "ok", value: [] }),
+      read: vi
+        .fn<CatalogueClausesPort["read"]>()
+        .mockReturnValue({ outcome: "ok", value: { clauses: [], checkForms: new Map() } }),
     },
   });
 
@@ -440,27 +440,27 @@ describe("writePublishedPackage", () => {
         [
           {
             from: "/package/src",
-            to: `${STAGE_SOURCE}/src`,
+            to: "/tmp/hailstails-hone-package-stage-1/source/src",
             disposition: mapEntryToStagedDisposition,
           },
         ],
         [
           {
             from: "/package/rules",
-            to: `${STAGE_SOURCE}/rules`,
+            to: "/tmp/hailstails-hone-package-stage-1/source/rules",
             disposition: mapEntryToStagedDisposition,
           },
         ],
       ],
       written: [
-        [{ path: `${STAGE_SOURCE}/package.json`, text: "{}" }],
-        [{ path: `${STAGE_SOURCE}/tsconfig.json`, text: "{}" }],
-        [{ path: `${STAGE_SOURCE}/tsconfig.base.json`, text: "{}" }],
+        [{ path: "/tmp/hailstails-hone-package-stage-1/source/package.json", text: "{}" }],
+        [{ path: "/tmp/hailstails-hone-package-stage-1/source/tsconfig.json", text: "{}" }],
+        [{ path: "/tmp/hailstails-hone-package-stage-1/source/tsconfig.base.json", text: "{}" }],
       ],
       bundled: [
         [
           {
-            sourceRoot: STAGE_SOURCE,
+            sourceRoot: "/tmp/hailstails-hone-package-stage-1/source",
             entryPoints: [
               "src/hone.ts",
               "src/eslint-plugin.ts",

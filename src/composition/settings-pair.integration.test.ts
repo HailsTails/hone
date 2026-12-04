@@ -199,6 +199,7 @@ const TEST_BODY_FORMS = {
   "a-math-call": "computed-value-in-a-test#test-body",
   "building-an-expected-value-from-a-template": "computed-value-in-a-test#test-body",
   "a-let": "rebinding#test-body",
+  "a-call-passed-to-expect": "call-inside-an-assertion#test-body",
   "serialising-or-parsing-json": "text-past-its-reader#test-body",
   "a-try-block": "throw-or-catch-in-a-test#try-block",
   "logic-inside-a-function-the-test-passes-on": "double-with-a-body#logic-in-a-passed-function",
@@ -669,7 +670,9 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
   it("version 1 gives its run settings", () => {
     const beforeRoot = path.resolve({ path: BEFORE_ROOT });
     assert(beforeRoot.outcome === "ok", "the version 1 root resolves");
-    expect(readRunSettings({ fileText, path, repoRoot: beforeRoot.value })).toEqual({
+    const settings = readRunSettings({ fileText, path, repoRoot: beforeRoot.value });
+
+    expect(settings).toEqual({
       outcome: "ok",
       value: RUN_SETTINGS,
     });
