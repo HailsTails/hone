@@ -52,23 +52,52 @@ describe("readOxlintToolchain", () => {
     });
   });
 
-  it("reads only Oxlint, and needs no typescript-eslint package, when no peer folder is given", () => {
+  it("names only typescript-eslint's plugin, read from the reusing piece's folder, when Oxlint is supported and the plugin is missing", () => {
     const readManifest = vi
       .fn<PackageManifestPort["read"]>()
-      .mockReturnValue({ outcome: "ok", value: "/repo/node_modules/oxlint/package.json" });
+      .mockReturnValueOnce({ outcome: "ok", value: "/repo/node_modules/oxlint/package.json" })
+      .mockReturnValueOnce({ outcome: "ok", value: "/piece/node_modules/eslint/package.json" })
+      .mockReturnValueOnce({
+        outcome: "ok",
+        value: "/piece/node_modules/@typescript-eslint/parser/package.json",
+      })
+      .mockReturnValueOnce({
+        outcome: "failed",
+        error: { kind: "package-manifest-unresolved", detail: "Not installed" },
+      });
     const read = vi
       .fn<FileTextPort["read"]>()
-      .mockReturnValue({ outcome: "ok", value: '{"version":"1.95.0"}' });
+      .mockReturnValueOnce({ outcome: "ok", value: '{"version":"1.95.0"}' })
+      .mockReturnValueOnce({ outcome: "ok", value: '{"version":"10.15.0"}' })
+      .mockReturnValueOnce({ outcome: "ok", value: '{"version":"8.73.0"}' });
     const readToolchain = createReadOxlintToolchain({
       text: { read },
       manifests: { read: readManifest },
     });
 
-    const toolchain = readToolchain({ folder: "/repo", peerFolders: [] });
+    const toolchain = readToolchain({ folder: "/repo", peerFolders: ["/piece"] });
 
     expect({ toolchain, manifests: readManifest.mock.calls }).toEqual({
-      toolchain: { outcome: "ok", value: expect.stringMatching(/oxlint[/\\]bin[/\\]oxlint$/u) },
-      manifests: [[{ folder: "/repo", packageName: "oxlint" }]],
+      toolchain: {
+        outcome: "failed",
+        error: {
+          kind: "toolchain-unavailable",
+          peers: [
+            {
+              packageName: "@typescript-eslint/eslint-plugin",
+              peer: "optional",
+              supported: "^8.73.0",
+              found: "not installed",
+            },
+          ],
+        },
+      },
+      manifests: [
+        [{ folder: "/repo", packageName: "oxlint" }],
+        [{ folder: "/piece", packageName: "eslint" }],
+        [{ folder: "/piece", packageName: "@typescript-eslint/parser" }],
+        [{ folder: "/piece", packageName: "@typescript-eslint/eslint-plugin" }],
+      ],
     });
   });
 });
