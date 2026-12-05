@@ -97,7 +97,6 @@ const useScratchRepository = (request: { readonly name: string }): AbsolutePath 
   onTestFinished(() => {
     scratch.removeTree({ path: repo });
   });
-  assert.include(scratch.removeTree({ path: repo }), DONE, `clear ${repo}`);
   return repo;
 };
 
@@ -246,6 +245,7 @@ describe("hone record-debt over a repository that inherits a finding, an inline 
     "goes red, records the debt each needs, and goes green with a base revision once projected; paying it makes the debt prunable",
     () => {
       const repo = useScratchRepository({ name: "native-debt-inherited" });
+      assert.include(scratch.removeTree({ path: repo }), DONE, `clear ${repo}`);
       assert.include(scratch.makeDirectory({ path: `${repo}/src` }), DONE, `create ${repo}/src`);
       const written = writeFiles({ repo, files: INHERITED_FILES });
       assert.include(written, { outcome: "ok" }, `write fixture files under ${repo}`);
@@ -393,6 +393,7 @@ describe("hone over a repository whose ESLint configuration ignores files that H
     "prints no ignore line for an excluded file, and the line naming both routes for an ignored file that is not excluded",
     () => {
       const repo = useScratchRepository({ name: "native-debt-excluded" });
+      assert.include(scratch.removeTree({ path: repo }), DONE, `clear ${repo}`);
       assert.include(scratch.makeDirectory({ path: `${repo}/src` }), DONE, `create ${repo}/src`);
       const written = writeFiles({ repo, files: EXCLUDED_FILES });
       assert.include(written, { outcome: "ok" }, `write fixture files under ${repo}`);
@@ -426,6 +427,7 @@ describe("hone record-debt over a repository whose ESLint configuration ignores 
     "records the findings Hone's own run finds there, and goes green once the ignore and the entry are removed",
     () => {
       const repo = useScratchRepository({ name: "native-debt-hidden" });
+      assert.include(scratch.removeTree({ path: repo }), DONE, `clear ${repo}`);
       assert.include(scratch.makeDirectory({ path: `${repo}/src` }), DONE, `create ${repo}/src`);
       const written = writeFiles({ repo, files: HIDDEN_FILES });
       assert.include(written, { outcome: "ok" }, `write fixture files under ${repo}`);
