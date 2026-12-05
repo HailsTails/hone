@@ -1,7 +1,7 @@
 # Function-first lens
 
-A reusable audit method, not a ruleset. The rules it enforces are **data**: load
-every rule whose `lenses` fact or `Review lens` line names `function-first`
+A reusable audit method, not a rule set. The rules it enforces are **data**: load
+every rule whose `lenses` fact names `function-first`
 from the codebase under review and treat their text as authoritative. This file
 describes only *how* the lens reads code — the concept, the inspection
 procedure, and the output shape. It names no specific rule numbers, file paths,
@@ -50,12 +50,12 @@ closed list of adapter files, the permitted iteration alternatives, and
 the closed carve-out for positional callbacks. Read them first; they override any
 default intuition.
 
-## Loading the ruleset
+## Loading the rules
 
-1. Resolve the rules: the rule and principle items, `rules/rules/*.md` and `rules/principles/*.md`, in the Hone install (the folder holding `core/` and `rules/`), and the rule pages, `rules/*/README.md`, in each rule set the repository's `disciplines.json` names under `ruleSets`.
-2. Keep the items whose `lenses` fact names `function-first`, and the rule-set pages whose `Review lens` line names it. **If no rule pages can be read at all, STOP and return CANNOT-REVIEW naming the rule-page paths you resolved** — an unloadable ruleset is never a codebase without discipline, and reviewing zero rules would emit a PASS that means nothing.
-3. Read each kept page in full together with its check pages (for a Hone item, `rules/typescript/symptoms/<symptom>/<check>.md` of each symptom that may indicate it; for a rule set's page, its sibling `CHECKS.md` with its `## Exceptions` section) and the repository's `discipline-exceptions.json` entries for that discipline: those recorded exceptions (authorised locations and carve-outs) are the closed exception list — anything outside them is a finding. Where a rule names exact permitted sites (the one permitted class and its file, the closed table of adapter files, the closed list of library-callback signatures), those are the only permitted sites.
-4. If no item or rule page names this lens, report that the codebase declares no function-first discipline and produce an empty finding set — do not invent rules.
+1. Resolve the rules: the rule and principle items, `rules/rules/*.md` and `rules/principles/*.md`, in the Hone install (the folder holding `rules/` and `methods/`), and the same items under `rules/` in each team rule set folder the repository's `hone.config.json` names under `ruleSets`.
+2. Keep the items whose `lenses` fact names `function-first`. **If no rule items can be read at all, STOP and return CANNOT-REVIEW naming the paths you resolved** — an unloadable rule set is never a codebase without rules, and reviewing zero rules would emit a PASS that means nothing.
+3. Read each kept item in full together with its check pages, `rules/typescript/symptoms/<symptom>/<check>.md` of each symptom that may indicate it and the repository's records for those symptoms under `hone-records/` (a team rule set's records sit in its own folder there): its authorised locations, deviations and debt are the closed list of answered sites — anything outside them is a finding. Where a rule names exact permitted sites (the one permitted class and its file, the closed table of adapter files, the closed list of library-callback signatures), those are the only permitted sites.
+4. If no item names this lens, report that the codebase declares no function-first rules and produce an empty finding set — do not invent rules.
 
 ## Inspection procedure
 
@@ -66,7 +66,7 @@ followed by a per-site classification.
 
 ### Class pass
 
-Every `class` declaration in scope — exported or not, since the discipline is
+Every `class` declaration in scope — exported or not, since the rule applies
 per-declaration not per-export — is suspect until classified. For each, decide
 one of three buckets:
 
@@ -140,7 +140,7 @@ for an external-library class is a candidate. For each: is the importing or
 instantiating file the adapter for the party it reaches, with an authorised location?
 If yes → justified. If not, the import is in the wrong place — a function-first
 finding with a DI/port cross-reference (the raw import escaping its adapter is
-both a structural and a boundary-discipline defect; name the boundary lens as the
+both a structural and a boundary defect; name the boundary lens as the
 cross-reference). A
 `new X(...)` for a class the codebase itself authored is a finding twice over —
 the class should not have been authored, and the instantiation is the symptom.
@@ -160,7 +160,7 @@ authored signature to silence the parameter-count check is itself a finding — 
 suppression is masking the rule.
 
 For each candidate across all four passes, decide finding vs non-finding strictly
-against the loaded rules and their carve-outs — never against this file's prose or
+against the loaded rules and the repository's records — never against this file's prose or
 a remembered version of some other codebase's rule.
 
 ## Letter-vs-intent
@@ -183,9 +183,9 @@ declarations by classification (justified / closure-candidate / pure-fn-candidat
 / rubric-resistant), imperative-loop sites by kind (element-iteration vs counted),
 raw-library-import and `new X(...)` sites by in-factory vs out-of-factory, and
 multi-argument authored signatures by carve-out vs finding. Every finding is
-`file:line | quoted code | <rule-id> | defect-named`, citing the loaded rule by
-its name and the clause address [Every numbered discipline](../../rules/numbers.md#every-numbered-discipline) gives it (for example `CD-9#result-failures`, a review clause of [Failures are values](../../rules/rules/failures-are-values.md)), plus the bucket or the named-field/composition
+`file:line | quoted code | <rule> | defect-named`, citing the loaded rule by
+its name, with the symptom and check that see the site where one does (for example the rule [Failures are values](../../rules/rules/failures-are-values.md) and the check `throw-between-our-units#throw-statement`), plus the bucket or the named-field/composition
 replacement. Where a finding touches another lens's rule (the context-generic
-binding, the port/boundary discipline), name that as a cross-reference — do not
-re-tag or re-own it. State the rule-page paths you resolved and which rule
+binding, the port and boundary rules), name that as a cross-reference — do not
+re-tag or re-own it. State the rule paths you resolved and which rule
 ids you loaded under this lens.
