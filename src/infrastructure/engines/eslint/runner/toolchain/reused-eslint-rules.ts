@@ -16,4 +16,6 @@ export const createRulesLoadedOnAccess = (request: {
   ),
 });
 
-export const reusedEslintRules: ReusedRulesPlugin = createRulesLoadedOnAccess({ ruleMap: builtinRules });
+export const reusedEslintRules: ReusedRulesPlugin = createRulesLoadedOnAccess({
+  ruleMap: builtinRules,
+});
