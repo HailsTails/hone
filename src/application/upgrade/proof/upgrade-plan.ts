@@ -102,7 +102,11 @@ const mapInputsToVersionTwo = (request: {
     ? {
         outcome: "ok",
         value: {
-          settings: { ...selection.value, eslintProjectionKind: WRITTEN_PROJECTION_KIND },
+          settings: {
+            ...selection.value,
+            eslintProjectionKind: WRITTEN_PROJECTION_KIND,
+            target: undefined,
+          },
           records: records.value,
         },
       }

@@ -8,6 +8,7 @@ import {
   SETTINGS_FILE_NAME,
   VERSION_ONE_SETTINGS_FILE_NAME,
 } from "../../../domain/settings/settings-file.ts";
+import { BASE_REVISION_OPTION, TARGET_OPTION } from "../../command-line/arguments/command-line.ts";
 import { projectionMissingLine, projectionProblemLine } from "../run-state-lines.ts";
 import { symptomUnheldText } from "../symptoms/symptom-lines.ts";
 import { mapConfigRootUntrackedToFields } from "./config-root-untracked-fields.ts";
@@ -117,7 +118,7 @@ const SHARED_LOAD_FAILURE_FIELDS: FailureFieldsTable<SharedLoadFailure, UpgradeW
   ],
   "landing-revision-required": ({ failure }) => [
     failure.kind,
-    "no-new-findings holds debt to its count at the landing commit; give --base-revision the full SHA of the commit this change lands on, such as git merge-base HEAD origin/main",
+    `no-new-findings holds debt to its count at the landing commit; give ${TARGET_OPTION.name} the branch this change lands on, such as origin/main, in place of any ${BASE_REVISION_OPTION.name}`,
   ],
   "projection-stale": ({ failure }) => [
     failure.kind,

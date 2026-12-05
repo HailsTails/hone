@@ -76,7 +76,7 @@ describe("unmeasuredLine", () => {
     {
       name: "forfeiture with no base revision given",
       unmeasured: { kind: "forfeiture-unmeasured", base: { state: "not-given" } },
-      line: 'forfeiture-unmeasured no-base-revision: no --base-revision was given, so debt cannot be checked for forfeiture; pass --base-revision with the branch\'s base, such as origin/main, or leave forfeiture to another run with "forfeiture": "elsewhere" in hone.config.json or --forfeiture elsewhere',
+      line: 'forfeiture-unmeasured no-base-revision: no base was given, so debt cannot be checked for forfeiture; pass --target with the branch this change lands on, such as origin/main, or set target in hone.config.json, or leave forfeiture to another run with "forfeiture": "elsewhere" in hone.config.json or --forfeiture elsewhere',
     },
     {
       name: "forfeiture when git could not read the base",
@@ -86,7 +86,7 @@ describe("unmeasuredLine", () => {
     {
       name: "carried records with no base revision given",
       unmeasured: { kind: "import-unmeasured", base: { state: "not-given" } },
-      line: 'import-unmeasured no-base-revision: no --base-revision was given, so carried records cannot be checked against it; pass --base-revision with the branch\'s base, such as origin/main, or leave forfeiture to another run with "forfeiture": "elsewhere" in hone.config.json or --forfeiture elsewhere',
+      line: 'import-unmeasured no-base-revision: no base was given, so carried records cannot be checked against it; pass --target with the branch this change lands on, such as origin/main, or set target in hone.config.json, or leave forfeiture to another run with "forfeiture": "elsewhere" in hone.config.json or --forfeiture elsewhere',
     },
     {
       name: "carried records when git could not read the base",
@@ -144,7 +144,7 @@ describe("unmeasuredLine", () => {
     });
 
     expect(line).toBe(
-      'forfeiture-unmeasured landing-outside-history "1234567890abcdef1234567890abcdef12345678": that commit is not in HEAD\'s history, so debt cannot be checked for forfeiture; pass --base-revision the commit this change lands on',
+      'forfeiture-unmeasured landing-outside-history "1234567890abcdef1234567890abcdef12345678": that commit is not in HEAD\'s history, so debt cannot be checked for forfeiture; pass --target the branch this change lands on instead of --base-revision',
     );
   });
 

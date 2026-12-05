@@ -103,6 +103,7 @@ const settingsBinding = (request: {
   runSettings: { reportOutput: "full", assessment: { forfeiture: "this-run" } },
   eslintConfigLookup: request.lookup,
   eslintProjectionKind: "mjs",
+  target: undefined,
   conventions: DEFAULT_CONVENTIONS,
   notes: [],
 });

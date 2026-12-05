@@ -1,5 +1,6 @@
 import type {
   AuthoriseArguments,
+  BaseOptions,
   CheckArguments,
   ProjectArguments,
   PruneDebtArguments,
@@ -17,7 +18,6 @@ import {
 import { repoPathSchema } from "../../hone-records-folder/repo-path.ts";
 import { type ArgumentProblem, argumentsInvalid } from "./argument-problem.ts";
 import {
-  ADOPTION_BASE_REVISION_OPTION,
   BASE_REVISION_OPTION,
   COMMANDS,
   type CommandOption,
@@ -31,6 +31,7 @@ import {
   REPOINT_OPTION,
   REPORT_OUTPUT_OPTION,
   type Subcommand,
+  TARGET_OPTION,
   subcommandOf,
   type SwitchOption,
   type SwitchOptionName,
@@ -236,6 +237,22 @@ const chosenValue = <Choice extends string>(request: {
   return { outcome: "ok", value: chosen };
 };
 
+const mapOptionValuesToBaseOptions = (request: {
+  readonly values: OptionValues;
+}): Result<BaseOptions, LoadFailure> => {
+  const baseRevision = singleValue({ option: BASE_REVISION_OPTION, values: request.values });
+  const target = singleValue({ option: TARGET_OPTION, values: request.values });
+  return baseRevision !== undefined && target !== undefined
+    ? {
+        outcome: "failed",
+        error: {
+          kind: "arguments-invalid",
+          detail: `Give ${TARGET_OPTION.name} or ${BASE_REVISION_OPTION.name}, not both. ${TARGET_OPTION.name} measures from the branch point with HEAD; ${BASE_REVISION_OPTION.name} from the revision itself.`,
+        },
+      }
+    : { outcome: "ok", value: { baseRevision, target } };
+};
+
 export type ParsedCheckArguments<Output extends string> =
   | CheckArguments<Output>
   | (CheckArguments<Output> & {
@@ -267,15 +284,19 @@ const checkArgumentsOf = <Output extends string>(request: {
   if (forfeiture.outcome === "failed") {
     return forfeiture;
   }
-  const baseRevision = singleValue({ option: BASE_REVISION_OPTION, values: request.values });
+  const base = mapOptionValuesToBaseOptions(request);
+  if (base.outcome === "failed") {
+    return base;
+  }
   const prePushRemote = singleValue({ option: PRE_PUSH_OPTION, values: request.values });
   if (prePushRemote !== undefined) {
-    return baseRevision === undefined
+    return base.value.baseRevision === undefined
       ? {
           outcome: "ok",
           value: {
             repo: repo.value,
-            baseRevision,
+            baseRevision: undefined,
+            target: base.value.target,
             prePushRemote,
             reportOutput: reportOutput.value,
             forfeiture: forfeiture.value,
@@ -285,7 +306,7 @@ const checkArgumentsOf = <Output extends string>(request: {
           outcome: "failed",
           error: {
             kind: "arguments-invalid",
-            detail: "Give --pre-push or --base-revision. The pre-push hook resolves its own base.",
+            detail: `Give ${PRE_PUSH_OPTION.name} or ${BASE_REVISION_OPTION.name}. The pre-push hook resolves its own base.`,
           },
         };
   }
@@ -293,7 +314,7 @@ const checkArgumentsOf = <Output extends string>(request: {
     outcome: "ok",
     value: {
       repo: repo.value,
-      baseRevision,
+      ...base.value,
       reportOutput: reportOutput.value,
       forfeiture: forfeiture.value,
     },
@@ -326,16 +347,13 @@ const pruneDebtArgumentsOf = (request: {
     choices: FORFEITURE_ASSESSMENTS,
     values: request.values,
   });
-  return forfeiture.outcome === "failed"
-    ? forfeiture
-    : {
-        outcome: "ok",
-        value: {
-          repo: repo.value,
-          baseRevision: singleValue({ option: BASE_REVISION_OPTION, values: request.values }),
-          forfeiture: forfeiture.value,
-        },
-      };
+  if (forfeiture.outcome === "failed") {
+    return forfeiture;
+  }
+  const base = mapOptionValuesToBaseOptions(request);
+  return base.outcome === "failed"
+    ? base
+    : { outcome: "ok", value: { repo: repo.value, ...base.value, forfeiture: forfeiture.value } };
 };
 
 export const parsePruneDebtArguments = (request: {
@@ -440,21 +458,14 @@ const recordDebtArgumentsOf = (request: {
   if (repo.outcome === "failed") {
     return repo;
   }
-  const baseRevision = requiredValue({
-    subcommand: "record-debt",
-    option: ADOPTION_BASE_REVISION_OPTION,
-    values: request.values,
-  });
-  if (baseRevision.outcome === "failed") {
-    return baseRevision;
+  const base = mapOptionValuesToBaseOptions(request);
+  if (base.outcome === "failed") {
+    return base;
   }
   const leave = leavePaths(request);
   return leave.outcome === "failed"
     ? leave
-    : {
-        outcome: "ok",
-        value: { repo: repo.value, baseRevision: baseRevision.value, leave: leave.value },
-      };
+    : { outcome: "ok", value: { repo: repo.value, ...base.value, leave: leave.value } };
 };
 
 export const parseRecordDebtArguments = (request: {

@@ -69,7 +69,7 @@ Add the two commands to the root `package.json` scripts:
 }
 ```
 
-Options for one run go after the script name. npm needs `--` before them, as in `npm run --silent hone:check -- --base-revision origin/main`. pnpm takes them straight after the script name, as in `pnpm run --silent hone:check --base-revision origin/main`. This guide shows both wherever a command takes options.
+Options for one run go after the script name. npm needs `--` before them, as in `npm run --silent hone:check -- --target origin/main`. pnpm takes them straight after the script name, as in `pnpm run --silent hone:check --target origin/main`. This guide shows both wherever a command takes options.
 
 `hone --help` lists the commands, and `hone <command> --help` gives each one's options and exit codes.
 
@@ -245,21 +245,21 @@ With pnpm:
 pnpm run --silent hone:check --base-revision <base-commit>
 ```
 
-A team that assesses forfeiture in CI leaves `forfeiture` unset and runs `npm run --silent hone:check -- --base-revision origin/main` there, or `pnpm run --silent hone:check --base-revision origin/main`; the check then needs that revision and the history back to where the branch left it, for example `fetch-depth: 0` with `actions/checkout`.
+A team that assesses forfeiture in CI leaves `forfeiture` unset and runs `npm run --silent hone:check -- --target origin/main` there, or `pnpm run --silent hone:check --target origin/main`, or sets `"target": "origin/main"` in `hone.config.json`; the check then needs that branch and the history back to where the branch left it, for example `fetch-depth: 0` with `actions/checkout`.
 
-A team that wants CI to block new debt before it pays debt on touched files sets `"forfeiture": "no-new-findings"` and gives every run the full SHA of the commit the change lands on. In GitHub Actions, with `fetch-depth: 0` on `actions/checkout`:
+A team that wants CI to block new debt before it pays debt on touched files sets `"forfeiture": "no-new-findings"` and gives every run the branch the change lands on, with `--target` or the `target` key. In GitHub Actions, with `fetch-depth: 0` on `actions/checkout`:
 
 ```bash
-npm run --silent hone:check -- --base-revision "$(git merge-base HEAD origin/${{ github.base_ref }})"
+npm run --silent hone:check -- --target "origin/${{ github.base_ref }}"
 ```
 
 With pnpm:
 
 ```bash
-pnpm run --silent hone:check --base-revision "$(git merge-base HEAD origin/${{ github.base_ref }})"
+pnpm run --silent hone:check --target "origin/${{ github.base_ref }}"
 ```
 
-The pre-push hook's merge-base serves the same way. Before switching it on, land `findings` counts on your debt records in a change run under `this-run` or `elsewhere`: `hone record-debt` writes them on new records, `hone prune-debt --forfeiture this-run --base-revision origin/main`, run on a branch that changes nothing else, writes them on every record it can count, and a record without one fails as `base-count-missing`.
+The pre-push hook's branch point serves the same way. Before switching it on, land `findings` counts on your debt records in a change run under `this-run` or `elsewhere`: `hone record-debt` writes them on new records, `hone prune-debt --forfeiture this-run --target origin/main`, run on a branch that changes nothing else, writes them on every record it can count, and a record without one fails as `base-count-missing`.
 
 A change that adds a check or upgrades Hone baselines it by running `hone record-debt` in the same change and committing the counts it writes on untouched files. A count edited by hand fails as `head-record-changed`. The known limits: a change to `hone.config.json` is refused as `settings-changed`, so it runs under `this-run` or `elsewhere`; growth a change causes only in files it does not touch, through a check that reads across files, is not charged and shows as a debt record diff; and a finding fixed in one touched file pays for one added in another, since each check's total across the touched files is what is held.
 
@@ -352,7 +352,7 @@ The chain runs cause to cause: each why asks why the answer before it is true, e
 
 Records an earlier version wrote are moved by `hone upgrade` and kept word for word under `carried`, as [MIGRATING.md](MIGRATING.md#20-moving-from-version-1-to-version-2) section 20 says. They are checked against `--base-revision`: any record you write or change yourself needs its full form.
 
-Existing debt needs no chain and no case: a debt record names only its symptom and file, and step 7a writes those records for you. Add a `note` if you want to leave future developers a note on what the debt signals. A run with any debt still needs `--base-revision`, or it reports `forfeiture-unmeasured` and fails, unless forfeiture is left to another run (step 5). [README.md](README.md#hone-records) has the details.
+Existing debt needs no chain and no case: a debt record names only its symptom and file, and step 7a writes those records for you. Add a `note` if you want to leave future developers a note on what the debt signals. A run with any debt still needs a base, from `--target`, the `target` key or `--base-revision`, or it reports `forfeiture-unmeasured` and fails, unless forfeiture is left to another run (step 5). [README.md](README.md#hone-records) has the details.
 
 ### 7a. Record the debt you inherit
 
@@ -361,17 +361,17 @@ A repository with existing code usually has more findings than the change that a
 1. **Decide the permanent exceptions first.** List each file or folder that breaks a check on purpose and always will, such as the one adapter that reads the real clock. Those are not debt. They get an authorised location with its `whyChain`, written by a person, so keep them out of the generated records with `--leave`.
 2. **Leave `hone.config.json` as it is.** Debt needs no why-chain and no case, so the command needs no setting and never sets one. The same command records debt a later change uncovers, such as a newly listed check or a newer edition: run it again against the branch's base.
 3. **Finish every source file this change edits.** Forfeiture is assessed against the branch's base, the revision your pre-push hook and CI pass to the check (step 5), such as `origin/main`, not against the commit you run from. A file the adopting change edits has changed since that base, so a record for it is forfeited there, even after you commit the edit; the command writes none for such a file and says so. In each file this change edits, fix every finding of each check, or take the edit out of this change and make it later in a change that fixes the file. A file this change adds has no record to lose: point 4 reports it `touched`.
-4. **Run it once, with the branch's base as `--base-revision`**, one `--leave` for each path from point 1. Fetch the base first, so the revision is current:
+4. **Run it once, with the branch's base as `--target`**, one `--leave` for each path from point 1. Fetch the base first, so the revision is current:
 
    ```bash
    git fetch origin
-   npm run --silent hone:record-debt -- --base-revision origin/main --leave src/clock.ts --leave src/adapters
+   npm run --silent hone:record-debt -- --target origin/main --leave src/clock.ts --leave src/adapters
    ```
 
-   Add the script to the root `package.json` first: `"hone:record-debt": "hone record-debt --repo ."`. With pnpm the options follow the script name directly. With `"forfeiture": "no-new-findings"`, give the base as a full SHA: `--base-revision "$(git merge-base HEAD origin/main)"`.
+   Add the script to the root `package.json` first: `"hone:record-debt": "hone record-debt --repo ."`. With pnpm the options follow the script name directly. A `target` key in `hone.config.json` stands in for `--target`.
 
    It prints one line per finding and per native exception, saying what it recorded and, for each it did not, why and what to do instead. Files under a `--leave` path need their authorised locations from point 1 written now. Files this change created or changed need fixing.
-5. **Re-project and check against the same base.** With any `eslint` check, run `npm run --silent hone:project`. Then run `npm run --silent hone:check -- --forfeiture this-run --base-revision origin/main` (with pnpm, `pnpm run --silent hone:check --forfeiture this-run --base-revision origin/main`). `--forfeiture this-run` makes this run assess forfeiture whatever `forfeiture` says, as the run that assesses it for your repository does: the pre-push hook with `"forfeiture": "elsewhere"` (step 5), or CI without it. A `forfeited` line names a file this change edits: go back to point 3 for it. A check against `HEAD` hides those lines, because nothing has changed since `HEAD`, and the hook or CI then fails where this run passed. What stays under `unrecorded` is what no record can hold; point 4's line for each says what to do.
+5. **Re-project and check against the same base.** With any `eslint` check, run `npm run --silent hone:project`. Then run `npm run --silent hone:check -- --forfeiture this-run --target origin/main` (with pnpm, `pnpm run --silent hone:check --forfeiture this-run --target origin/main`). `--forfeiture this-run` makes this run assess forfeiture whatever `forfeiture` says, as the run that assesses it for your repository does: the pre-push hook with `"forfeiture": "elsewhere"` (step 5), or CI without it. A `forfeited` line names a file this change edits: go back to point 3 for it. A check against `HEAD` hides those lines, because nothing has changed since `HEAD`, and the hook or CI then fails where this run passed. What stays under `unrecorded` is what no record can hold; point 4's line for each says what to do.
 6. **Review the diff.** Nothing takes effect until you commit it. Each generated record is debt holding only its symptom, check and file: inherited debt that nobody has reviewed, and the reviewer of the adopting change reads it as that. Note them in each check's Debt line in `disciplines.assessment.md`.
 
 The records are the same as any other debt record: each is forfeited once its file changes, which is how the debt is paid down. A file with no earlier revision gets no record, because it has no debt to inherit. The command is for adoption, but it does not refuse to run again: forfeiture already stops it turning new findings into debt, since a record written for a file just changed is forfeited by the next check that assesses forfeiture. That holds only where forfeiture is assessed. With `"forfeiture": "elsewhere"` (step 5), it is assessed only by the run that the repository leaves it to, such as the pre-push hook, so a push that bypasses that run lets such a record through until a later run assesses it.

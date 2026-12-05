@@ -5,6 +5,7 @@ export type ProjectionKind = "mjs" | "ts";
 
 export type VersionTwoSettingsFile = SettingsFile & {
   readonly eslintProjectionKind: ProjectionKind;
+  readonly target: string | undefined;
 };
 
 export type SettingsFileFormat = {

@@ -4,16 +4,19 @@ import type { ForfeitureAssessment } from "../../../domain/settings/assessment.t
 import type { ReportOutput } from "../../../domain/settings/report-output.ts";
 import type { AuthoriseIntent } from "../authorising.ts";
 
-export type CheckArguments<Output extends string> = {
-  readonly repo: string;
+export type BaseOptions = {
   readonly baseRevision: string | undefined;
+  readonly target: string | undefined;
+};
+
+export type CheckArguments<Output extends string> = BaseOptions & {
+  readonly repo: string;
   readonly reportOutput: Output | undefined;
   readonly forfeiture: ForfeitureAssessment | undefined;
 };
 
-export type PruneDebtArguments = {
+export type PruneDebtArguments = BaseOptions & {
   readonly repo: string;
-  readonly baseRevision: string | undefined;
   readonly forfeiture: ForfeitureAssessment | undefined;
 };
 
@@ -25,9 +28,8 @@ export type SplitRecordsArguments = {
   readonly repo: string;
 };
 
-export type RecordDebtArguments = {
+export type RecordDebtArguments = BaseOptions & {
   readonly repo: string;
-  readonly baseRevision: string;
   readonly leave: readonly RepoPath[];
 };
 

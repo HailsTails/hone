@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  ADOPTION_BASE_REVISION_OPTION,
   AUTHORISE_COMMAND_OPTIONS,
+  BASE_REVISION_OPTION,
   COMMANDS,
   REPO_OPTION,
+  TARGET_OPTION,
   VERSION_ONE_REPO_OPTION,
   subcommandOf,
 } from "./command-line.ts";
@@ -15,7 +18,9 @@ describe("subcommandOf", () => {
     { given: "lint", expected: undefined },
     { given: undefined, expected: undefined },
   ])("reads $given as $expected", ({ given, expected }) => {
-    expect(subcommandOf({ given })).toBe(expected);
+    const subcommand = subcommandOf({ given });
+
+    expect(subcommand).toBe(expected);
   });
 });
 
@@ -24,6 +29,7 @@ describe("COMMANDS", () => {
     expect(COMMANDS.check.options).toMatchObject([
       { name: "--repo", value: "<dir>", need: "required" },
       { name: "--base-revision", value: "<revision>", need: "optional" },
+      { name: "--target", value: "<ref>", need: "optional" },
       { name: "--pre-push", value: "<remote>", need: "optional", occurrence: "once" },
       {
         name: "--report-output",
@@ -64,6 +70,20 @@ describe("COMMANDS", () => {
 
   it("gives project only --repo", () => {
     expect(COMMANDS.project.options).toMatchObject([{ name: "--repo", need: "required" }]);
+  });
+
+  it("describes the base options by what each measures from and what each overrides", () => {
+    const summaries = [
+      BASE_REVISION_OPTION.summary,
+      TARGET_OPTION.summary,
+      ADOPTION_BASE_REVISION_OPTION.summary,
+    ];
+
+    expect(summaries).toEqual([
+      "the commit the change is measured from; overrides target in hone.config.json, and is not given with --target; without a base, from this, --target or target in hone.config.json, no file carve-out can be forfeited",
+      "the branch this change lands on, such as origin/main; the change is measured from its branch point with HEAD; overrides target in hone.config.json",
+      "an explicit commit to measure from, overriding target in hone.config.json; for a branch, give --target origin/main or set target in hone.config.json instead; a file it does not hold gets no record; record-debt needs a base from one of these",
+    ]);
   });
 
   it("names hone.config.json for --repo, and disciplines.json only for the commands that take a version 1 repository", () => {

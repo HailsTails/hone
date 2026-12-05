@@ -13,26 +13,26 @@ const INSTALLED_ENTRY = "file:///work/shop/node_modules/@hailstails/hone/src/hon
 
 describe("projectCommandOf", () => {
   it("runs the installed entry file with node by its absolute path, with the repository root the check measured", () => {
-    expect(
-      projectCommandOf({
-        path: POSIX_PATH,
-        moduleUrl: INSTALLED_ENTRY,
-        repoRoot: absoluteRootOf("/work/shop"),
-      }),
-    ).toEqual({
+    const command = projectCommandOf({
+      path: POSIX_PATH,
+      moduleUrl: INSTALLED_ENTRY,
+      repoRoot: absoluteRootOf("/work/shop"),
+    });
+
+    expect(command).toEqual({
       outcome: "ok",
       value: "node /work/shop/node_modules/@hailstails/hone/src/hone.js project --repo /work/shop",
     });
   });
 
   it("quotes a path holding a space", () => {
-    expect(
-      projectCommandOf({
-        path: POSIX_PATH,
-        moduleUrl: INSTALLED_ENTRY,
-        repoRoot: absoluteRootOf("/work/my shop"),
-      }),
-    ).toEqual({
+    const command = projectCommandOf({
+      path: POSIX_PATH,
+      moduleUrl: INSTALLED_ENTRY,
+      repoRoot: absoluteRootOf("/work/my shop"),
+    });
+
+    expect(command).toEqual({
       outcome: "ok",
       value:
         'node /work/shop/node_modules/@hailstails/hone/src/hone.js project --repo "/work/my shop"',
@@ -40,13 +40,13 @@ describe("projectCommandOf", () => {
   });
 
   it("writes Windows paths with forward slashes", () => {
-    expect(
-      projectCommandOf({
-        path: createPathPort({ flavour: "windows", workingDirectory: () => "D:\\elsewhere" }),
-        moduleUrl: "file:///C:/work/shop/node_modules/@hailstails/hone/src/hone.js",
-        repoRoot: absoluteRootOf("C:\\work\\shop"),
-      }),
-    ).toEqual({
+    const command = projectCommandOf({
+      path: createPathPort({ flavour: "windows", workingDirectory: () => "D:\\elsewhere" }),
+      moduleUrl: "file:///C:/work/shop/node_modules/@hailstails/hone/src/hone.js",
+      repoRoot: absoluteRootOf("C:\\work\\shop"),
+    });
+
+    expect(command).toEqual({
       outcome: "ok",
       value:
         "node C:/work/shop/node_modules/@hailstails/hone/src/hone.js project --repo C:/work/shop",
@@ -54,13 +54,13 @@ describe("projectCommandOf", () => {
   });
 
   it("fails as install-root-unresolvable when the module URL is not a file URL", () => {
-    expect(
-      projectCommandOf({
-        path: POSIX_PATH,
-        moduleUrl: "https://example.com/tool-command.js",
-        repoRoot: absoluteRootOf("/work/shop"),
-      }),
-    ).toMatchObject({
+    const command = projectCommandOf({
+      path: POSIX_PATH,
+      moduleUrl: "https://example.com/tool-command.js",
+      repoRoot: absoluteRootOf("/work/shop"),
+    });
+
+    expect(command).toMatchObject({
       outcome: "failed",
       error: { kind: "install-root-unresolvable", url: "https://example.com/tool-command.js" },
     });
@@ -73,7 +73,7 @@ describe("pruneCommandOf", () => {
       path: POSIX_PATH,
       moduleUrl: INSTALLED_ENTRY,
       repoRoot: absoluteRootOf("/work/shop"),
-      baseRevision: "pinned",
+      base: { kind: "commit", revision: "pinned" },
       forfeiture: "no-new-findings",
     });
 
@@ -85,31 +85,63 @@ describe("pruneCommandOf", () => {
   });
 
   it("passes on the --base-revision and --forfeiture the check was given, quoting a revision that holds a space", () => {
-    expect(
-      pruneCommandOf({
-        path: POSIX_PATH,
-        moduleUrl: INSTALLED_ENTRY,
-        repoRoot: absoluteRootOf("/work/shop"),
-        baseRevision: "origin/main@{1 day ago}",
-        forfeiture: "this-run",
-      }),
-    ).toEqual({
+    const command = pruneCommandOf({
+      path: POSIX_PATH,
+      moduleUrl: INSTALLED_ENTRY,
+      repoRoot: absoluteRootOf("/work/shop"),
+      base: { kind: "commit", revision: "origin/main@{1 day ago}" },
+      forfeiture: "this-run",
+    });
+
+    expect(command).toEqual({
       outcome: "ok",
       value:
         'node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop --base-revision "origin/main@{1 day ago}" --forfeiture this-run',
     });
   });
 
+  it("passes on the target the run measured from", () => {
+    const command = pruneCommandOf({
+      path: POSIX_PATH,
+      moduleUrl: INSTALLED_ENTRY,
+      repoRoot: absoluteRootOf("/work/shop"),
+      base: { kind: "target", target: "origin/main" },
+      forfeiture: undefined,
+    });
+
+    expect(command).toEqual({
+      outcome: "ok",
+      value:
+        "node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop --target origin/main",
+    });
+  });
+
+  it("passes on a remote's default branch the run measured from as its target", () => {
+    const command = pruneCommandOf({
+      path: POSIX_PATH,
+      moduleUrl: INSTALLED_ENTRY,
+      repoRoot: absoluteRootOf("/work/shop"),
+      base: { kind: "default-branch", remote: "upstream" },
+      forfeiture: undefined,
+    });
+
+    expect(command).toEqual({
+      outcome: "ok",
+      value:
+        "node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop --target refs/remotes/upstream/HEAD",
+    });
+  });
+
   it("fails as install-root-unresolvable when the module URL is not a file URL", () => {
-    expect(
-      pruneCommandOf({
-        path: POSIX_PATH,
-        moduleUrl: "https://example.com/tool-command.js",
-        repoRoot: absoluteRootOf("/work/shop"),
-        baseRevision: undefined,
-        forfeiture: undefined,
-      }),
-    ).toMatchObject({
+    const command = pruneCommandOf({
+      path: POSIX_PATH,
+      moduleUrl: "https://example.com/tool-command.js",
+      repoRoot: absoluteRootOf("/work/shop"),
+      base: { kind: "none" },
+      forfeiture: undefined,
+    });
+
+    expect(command).toMatchObject({
       outcome: "failed",
       error: { kind: "install-root-unresolvable", url: "https://example.com/tool-command.js" },
     });

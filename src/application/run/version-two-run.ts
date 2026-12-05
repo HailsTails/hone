@@ -17,7 +17,11 @@ import { recordsAtMovedPathsOf } from "../../domain/records/hone-records/records
 import { createRunFailure } from "../../domain/report/run-failure.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import type { RunReport } from "../../domain/report/run-report.ts";
-import type { BaseRequest } from "../../domain/repository/base-request.ts";
+import {
+  type BaseRequest,
+  createEffectiveBaseRequest,
+  type RequestedBase,
+} from "../../domain/repository/base-request.ts";
 import type { BranchPointRefusal } from "../../domain/repository/branch-point-refusal.ts";
 import { createChangedPaths } from "../../domain/repository/changed-paths.ts";
 import type { CheckedTree, CheckedTreeReading } from "../../domain/repository/checked-tree.ts";
@@ -29,9 +33,9 @@ import type { Result } from "../../domain/result.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import type { ProjectionEntry } from "../../domain/runner/checks-run-report.ts";
 import type { VersionTwoReportOutput } from "../../domain/settings/report-output.ts";
+import type { BaseReads } from "../ports/base-reads.ts";
 import type { EngineCheck, NamedEngineRun } from "../ports/engine/engine-run.ts";
 import { readingFollowingRenames } from "../records/read-hone-records.ts";
-import type { BaseReads } from "./base/base-reads.ts";
 import { mapChecksToEngineChecks } from "./engines/engine-checks.ts";
 import type { NamedEnginesRequest } from "./engines/named-engines-run.ts";
 import type { PlannedAssessment } from "./planned-assessment.ts";
@@ -51,6 +55,7 @@ export type VersionTwoRun = {
   readonly output: VersionTwoReportOutput;
   readonly runs: readonly NamedGovernedRun[];
   readonly moved: readonly RecordRepointing[];
+  readonly request: BaseRequest;
   readonly base: ResolvedBase;
 };
 
@@ -120,6 +125,7 @@ const selectForfeiture = (plan: VersionTwoPlan): SelectedForfeiture => {
 type ReadStageInputs = {
   readonly catalogue: SymptomCatalogue;
   readonly settings: NamedSettingsReading;
+  readonly request: BaseRequest;
   readonly base: ResolvedBase;
   readonly reads: BaseReads;
   readonly records: RecordsReading;
@@ -152,13 +158,17 @@ export const settledCatalogueOf = (request: {
 
 export const versionTwoInputsOf = (request: {
   readonly stages: Pick<VersionTwoStages, "catalogue" | "settings" | "base" | "reads" | "records">;
-  readonly request: BaseRequest;
+  readonly requested: RequestedBase;
 }): Result<Inputs, RunLoadFailure> => {
   const settled = settledCatalogueOf(request);
   if (settled.outcome === "failed") {
     return settled;
   }
-  const base = request.stages.base({ request: request.request });
+  const effective = createEffectiveBaseRequest({
+    requested: request.requested,
+    configuredTarget: settled.value.settings.target,
+  });
+  const base = request.stages.base({ request: effective });
   if (base.outcome === "failed") {
     return { outcome: "failed", error: { context: "change", failure: base.error } };
   }
@@ -182,6 +192,7 @@ export const versionTwoInputsOf = (request: {
         outcome: "ok",
         value: {
           ...settled.value,
+          request: effective,
           base: base.value,
           reads,
           records: records.value,
@@ -201,7 +212,7 @@ export const measureEngines = async (request: {
   readonly stages: Pick<VersionTwoStages, "tree" | "engines">;
   readonly inputs: Inputs;
 }): Promise<Result<MeasuredEngines, RunLoadFailure>> => {
-  const { catalogue, content, base, reads, ...stageInputs } = request.inputs;
+  const { catalogue, content, request: baseRequest, base, reads, ...stageInputs } = request.inputs;
   const tree = request.stages.tree({ settings: stageInputs.settings });
   if (tree.outcome === "failed") {
     return tree;
@@ -221,6 +232,7 @@ export const measureEngines = async (request: {
           unmatchedExcludes: tree.value.unmatchedExcludes,
           catalogue,
           content,
+          request: baseRequest,
           base,
           reads,
           runs: runs.value,
@@ -315,6 +327,7 @@ export const versionTwoRunOver = async (request: {
       runs,
       moved,
       output: request.plan.reportOutput,
+      request: measured.value.request,
       base,
     },
   };

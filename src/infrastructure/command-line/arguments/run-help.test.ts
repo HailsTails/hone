@@ -16,10 +16,10 @@ describe("the version 2 commands", () => {
 
   it("print a synopsis of every command's usage", () => {
     expect(RUN_SYNOPSIS)
-      .toBe(`hone check --repo <dir> [--base-revision <revision>] [--pre-push <remote>] [--report-output <full|actionable|counts|verdict-only>] [--forfeiture <this-run|elsewhere|no-new-findings>]
+      .toBe(`hone check --repo <dir> [--base-revision <revision>] [--target <ref>] [--pre-push <remote>] [--report-output <full|actionable|counts|verdict-only>] [--forfeiture <this-run|elsewhere|no-new-findings>]
 hone project --repo <dir>
-hone record-debt --repo <dir> --base-revision <revision> [--leave <path>]...
-hone prune-debt --repo <dir> [--base-revision <revision>] [--forfeiture <this-run|elsewhere|no-new-findings>]
+hone record-debt --repo <dir> [--base-revision <revision>] [--target <ref>] [--leave <path>]...
+hone prune-debt --repo <dir> [--base-revision <revision>] [--target <ref>] [--forfeiture <this-run|elsewhere|no-new-findings>]
 hone authorise --repo <dir> --answers <address> --file <path> [--outside-party <party>] [--target-type <type>] --case <case> --owes <principle> --why <question>... --because <answer>... --evidence <evidence>... --root-cause <text> --root-evidence <text> --readback <text> --owner <owner> [--repoint]
 hone upgrade --repo <dir>
 hone --help
@@ -30,7 +30,9 @@ hone --version
 
 describe("runHelpText", () => {
   it("prints the tool's help with each command's summary", () => {
-    expect(runHelpText({ topic: "tool" })).toBe(`usage: hone <command> [options]
+    const help = runHelpText({ topic: "tool" });
+
+    expect(help).toBe(`usage: hone <command> [options]
 
 Checks a repository against the checks hone.config.json lists, answers its findings by the records in hone-records and prints one verdict.
 
@@ -51,8 +53,10 @@ run hone <command> --help for a command's options and exit codes
   });
 
   it("prints a command's options and exit codes in version 2's words", () => {
-    expect(runHelpText({ topic: "check" }))
-      .toBe(`usage: hone check --repo <dir> [--base-revision <revision>] [--pre-push <remote>] [--report-output <full|actionable|counts|verdict-only>] [--forfeiture <this-run|elsewhere|no-new-findings>]
+    const help = runHelpText({ topic: "check" });
+
+    expect(help)
+      .toBe(`usage: hone check --repo <dir> [--base-revision <revision>] [--target <ref>] [--pre-push <remote>] [--report-output <full|actionable|counts|verdict-only>] [--forfeiture <this-run|elsewhere|no-new-findings>]
 
 check the repository against the checks hone.config.json lists and print the report, ending in its verdict
 
@@ -60,13 +64,15 @@ options:
   --repo <dir>
       the folder that holds hone.config.json, usually the repository root
   --base-revision <revision>
-      the revision the change is measured from; without it no debt can be forfeited and no carried record is checked against it
+      the commit the change is measured from; overrides target in hone.config.json, and is not given with --target; without a base, from this, --target or target in hone.config.json, no debt can be forfeited and no carried record is checked against it
+  --target <ref>
+      the branch this change lands on, such as origin/main; the change is measured from its branch point with HEAD; overrides target in hone.config.json
   --pre-push <remote>
-      read Git pre-push updates from standard input and compare with the remote default branch
+      read Git pre-push updates from standard input and measure from the branch point of --target, target in hone.config.json, or else the remote's default branch
   --report-output <full|actionable|counts|verdict-only>
       how much of the report to print, over reportOutput in hone.config.json; full when neither is set
   --forfeiture <this-run|elsewhere|no-new-findings>
-      check debt for forfeiture in this run, leave it to another, or hold debt to its count at the landing commit given as --base-revision, over forfeiture in hone.config.json; this-run when neither is set
+      check debt for forfeiture in this run, leave it to another, or hold debt to its count at the branch point of --target or target in hone.config.json, over forfeiture in hone.config.json; this-run when neither is set
   --help, -h
       print this help
 
@@ -78,7 +84,9 @@ exit codes:
   });
 
   it("prints upgrade's help, the one new command", () => {
-    expect(runHelpText({ topic: "upgrade" })).toBe(`usage: hone upgrade --repo <dir>
+    const help = runHelpText({ topic: "upgrade" });
+
+    expect(help).toBe(`usage: hone upgrade --repo <dir>
 
 move a version 1 repository to version 2: write hone.config.json, the hone-records folder and the projection, check that version 2 reports what version 1 reported, then remove the version 1 files
 
@@ -104,9 +112,37 @@ exit codes:
     );
   });
 
+  it("describes record-debt's --base-revision as an explicit commit, pointing a branch at --target", () => {
+    const help = runHelpText({ topic: "record-debt" });
+
+    expect(help)
+      .toBe(`usage: hone record-debt --repo <dir> [--base-revision <revision>] [--target <ref>] [--leave <path>]...
+
+add debt to hone-records for each symptom and file the check finds, printing each and what was done
+
+options:
+  --repo <dir>
+      the folder that holds hone.config.json, usually the repository root
+  --base-revision <revision>
+      an explicit commit to measure from, overriding target in hone.config.json; for a branch, give --target origin/main or set target in hone.config.json instead; a file it does not hold gets no debt; record-debt needs a base from one of these
+  --target <ref>
+      the branch this change lands on, such as origin/main; the change is measured from its branch point with HEAD; overrides target in hone.config.json
+  --leave <path>
+      a file or folder, relative to --repo, that gets no debt because a person records it as an authorised location; give it once for each path
+  --help, -h
+      print this help
+
+exit codes:
+  0  every debt needed was written, or none was needed
+  2  a load failure: an input could not be loaded, an engine failed, the records could not be written, or Hone failed unexpectedly
+`);
+  });
+
   it("prints prune-debt's help with its exit code 0 agreeing with its summary", () => {
-    expect(runHelpText({ topic: "prune-debt" }))
-      .toBe(`usage: hone prune-debt --repo <dir> [--base-revision <revision>] [--forfeiture <this-run|elsewhere|no-new-findings>]
+    const help = runHelpText({ topic: "prune-debt" });
+
+    expect(help)
+      .toBe(`usage: hone prune-debt --repo <dir> [--base-revision <revision>] [--target <ref>] [--forfeiture <this-run|elsewhere|no-new-findings>]
 
 remove from hone-records the debt a run shows is paid or forfeited and every record it shows is stale, printing each record removed
 
@@ -114,9 +150,11 @@ options:
   --repo <dir>
       the folder that holds hone.config.json, usually the repository root
   --base-revision <revision>
-      the revision the change is measured from; without it no debt can be forfeited and no carried record is checked against it
+      the commit the change is measured from; overrides target in hone.config.json, and is not given with --target; without a base, from this, --target or target in hone.config.json, no debt can be forfeited and no carried record is checked against it
+  --target <ref>
+      the branch this change lands on, such as origin/main; the change is measured from its branch point with HEAD; overrides target in hone.config.json
   --forfeiture <this-run|elsewhere|no-new-findings>
-      check debt for forfeiture in this run, leave it to another, or hold debt to its count at the landing commit given as --base-revision, over forfeiture in hone.config.json; this-run when neither is set
+      check debt for forfeiture in this run, leave it to another, or hold debt to its count at the branch point of --target or target in hone.config.json, over forfeiture in hone.config.json; this-run when neither is set
   --help, -h
       print this help
 
@@ -161,10 +199,14 @@ exit codes:
 
 describe("runHelpText for migration commands", () => {
   it("gives the upgrade command its usage, its one option and its four exit codes", () => {
-    expect(runHelpText({ topic: "upgrade" })).toBe(UPGRADE_HELP);
+    const help = runHelpText({ topic: "upgrade" });
+
+    expect(help).toBe(UPGRADE_HELP);
   });
 
   it("gives the split-records command its usage, what it does, its one option and its exit codes", () => {
-    expect(runHelpText({ topic: "split-records" })).toBe(SPLIT_RECORDS_HELP);
+    const help = runHelpText({ topic: "split-records" });
+
+    expect(help).toBe(SPLIT_RECORDS_HELP);
   });
 });

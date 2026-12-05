@@ -2,7 +2,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import { createCommit } from "../../../domain/repository/commit.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
-import type { ChangesSinceBase } from "../base/base-reads.ts";
+import type { ChangesSinceBase } from "../../ports/base-reads.ts";
 import { touchedSetUnder } from "./forfeiture-touched-set.ts";
 
 const ORDER_FILE = repoPathOf("src/orders/charge-order.ts");
