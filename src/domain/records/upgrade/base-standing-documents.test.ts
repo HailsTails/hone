@@ -446,7 +446,7 @@ describe("createBaseStandingRecords", () => {
         },
       ],
       unreadable: [],
-      debt: { documents: [], unmapped: [] },
+      carveOuts: [],
       clauseChecks: new Map([["CD-15#loops", [loopKeywordLoops]]]),
       content: createRuleContent({
         catalogues: [
@@ -467,28 +467,44 @@ describe("createBaseStandingRecords", () => {
     ]);
   });
 
-  it("leaves a debt file the base already holds as the base holds it, adding the other debt files after the base's own", () => {
-    const held = { file: repoPathOf("hone-records/debt/loop-keyword.json"), document: "held" };
-    const written = {
-      file: repoPathOf("hone-records/debt/loop-keyword.json"),
-      document: "written",
+  it("leaves a debt file the base already holds as the base holds it", () => {
+    const loops = {
+      ruleSet: TOOL_RULE_SET,
+      discipline: disciplineIdOf("CD-15"),
+      clause: clauseIdOf("loops"),
     };
-    const other = { file: repoPathOf("hone-records/debt/rebinding.json"), document: "other" };
+    const loopKeywordLoops: Check = {
+      name: "loops",
+      symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
+      page: "loop-keyword/loops.md",
+      clause: loops,
+      engines: [{ name: "walker" }],
+      forms: [],
+      findingSpecifics: [],
+    };
+    const held = { file: repoPathOf("hone-records/debt/loop-keyword.json"), document: "held" };
 
     const records = createBaseStandingRecords({
       base: { documents: [held], unmapped: [] },
       selection: { presence: "absent-from-base" },
       inputs: [],
       unreadable: [],
-      debt: { documents: [written, other], unmapped: [] },
-      clauseChecks: new Map(),
+      carveOuts: [
+        {
+          carveOut: "read",
+          clause: loops,
+          file: repoPathOf("src/a.ts"),
+          entry: { kind: "file-carve-out" },
+        },
+      ],
+      clauseChecks: new Map([["CD-15#loops", [loopKeywordLoops]]]),
       content: createRuleContent({ catalogues: [] }),
     });
 
-    expect(records.documents).toEqual([held, other]);
+    expect(records.documents).toEqual([held]);
   });
 
-  it("keeps as unmapped the base's own, then the unreadable entries, then the entries not held at base, then the debt's", () => {
+  it("keeps as unmapped the base's own, then the unreadable entries, then the entries not held at base, then the carve-outs that map to no debt", () => {
     const notHeld = { kind: "authorised-location", clause: "CD-15#loops" };
 
     const records = createBaseStandingRecords({
@@ -510,11 +526,14 @@ describe("createBaseStandingRecords", () => {
         },
       ],
       unreadable: ["unreadable"],
-      debt: { documents: [], unmapped: ["debt"] },
+      carveOuts: [{ carveOut: "unreadable", entry: { kind: "file-carve-out" } }],
       clauseChecks: new Map(),
       content: createRuleContent({ catalogues: [] }),
     });
 
-    expect(records).toEqual({ documents: [], unmapped: ["base", "unreadable", notHeld, "debt"] });
+    expect(records).toEqual({
+      documents: [],
+      unmapped: ["base", "unreadable", notHeld, { kind: "file-carve-out" }],
+    });
   });
 });

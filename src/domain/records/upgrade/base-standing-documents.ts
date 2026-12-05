@@ -5,6 +5,7 @@ import type { ReadonlyJsonValue } from "../../settings/json-values/json-value.ts
 import { codePointOrder } from "../code-point-order.ts";
 import type { RecordsAtRevision } from "../hone-records/hone-record.ts";
 import { RECORDS_VERSION } from "../hone-records/records-layout.ts";
+import { type CarriedCarveOut, createCarriedDebtAtBase } from "./carried-debt-at-base.ts";
 import {
   type BaseSelection,
   type ConfinedAtBase,
@@ -107,11 +108,15 @@ export const createBaseStandingRecords = (request: {
   readonly selection: BaseSelection;
   readonly inputs: readonly BaseEntryRequest["input"][];
   readonly unreadable: readonly ReadonlyJsonValue[];
-  readonly debt: RecordsAtRevision;
+  readonly carveOuts: readonly CarriedCarveOut[];
   readonly clauseChecks: ClauseChecks;
   readonly content: AuthorisationContent;
 }): RecordsAtRevision => {
-  const { base, debt } = request;
+  const { base } = request;
+  const debt = createCarriedDebtAtBase({
+    carveOuts: request.carveOuts,
+    clauseChecks: request.clauseChecks,
+  });
   const standings = request.inputs.map((input) =>
     createBaseEntryStanding({
       selection: request.selection,
