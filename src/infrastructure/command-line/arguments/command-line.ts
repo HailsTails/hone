@@ -154,7 +154,7 @@ export const ADOPTION_BASE_REVISION_OPTION: ValueOption = {
   value: "<revision>",
   need: "optional",
   occurrence: "once",
-  summary: `the branch's base, the revision the run that assesses decay is given, such as origin/main; a file it does not hold gets no record; record-debt needs it, --target or target in ${SETTINGS_FILE_NAME}`,
+  summary: `the branch's base, the revision the run that assesses decay is given, such as origin/main; a file it does not hold gets no record; record-debt needs a base from this option, --target or target in ${SETTINGS_FILE_NAME}`,
 };
 
 export const LEAVE_OPTION: ValueOption = {

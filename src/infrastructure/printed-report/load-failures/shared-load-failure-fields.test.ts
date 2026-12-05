@@ -63,7 +63,7 @@ describe("mapSharedLoadFailureToFields, failures worded under their own kind", (
       failure: { kind: "landing-revision-required" },
       fields: [
         "landing-revision-required",
-        "no-new-findings holds debt to its count at the landing commit; give --target the branch this change lands on, such as origin/main, or set target in hone.config.json",
+        "no-new-findings holds debt to its count at the landing commit; give --target the branch this change lands on, such as origin/main, in place of any --base-revision",
       ],
     },
     {

@@ -11,16 +11,17 @@ import type {
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { SETTINGS_FILE_NAME } from "../../domain/settings/settings-file.ts";
 import type { SettingsNote, UnreadConventionKey } from "../../domain/settings/settings-note.ts";
+import { BASE_REVISION_OPTION, TARGET_OPTION } from "../command-line/arguments/command-line.ts";
 import { NESTED_CONFIGURATION_ISSUE } from "../command-line/nested-configuration-issue.ts";
 import { counted, quoted } from "./printed-text.ts";
 
 export type ProjectCommand = { readonly projectCommand: string };
 
-const PASS_A_BASE = `pass --target with the branch this change lands on, such as origin/main, or set target in ${SETTINGS_FILE_NAME}`;
+const PASS_A_BASE = `pass ${TARGET_OPTION.name} with the branch this change lands on, such as origin/main, or set target in ${SETTINGS_FILE_NAME}`;
 
 const LEAVE_FORFEITURE_ELSEWHERE = `leave forfeiture to another run with "forfeiture": "elsewhere" in ${SETTINGS_FILE_NAME} or --forfeiture elsewhere`;
 
-const PASS_THE_LANDING = "pass --target the branch this change lands on";
+const PASS_THE_LANDING = `pass ${TARGET_OPTION.name} the branch this change lands on instead of ${BASE_REVISION_OPTION.name}`;
 
 const GENERATED_CONFIGURATION =
   "or, where a tool such as sku generates the configuration, last in the configuration the tool takes";
