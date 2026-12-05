@@ -563,28 +563,8 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/command-line/arguments/command-arguments.test.ts",
-      "findings": 20
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/command-line/arguments/command-line.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/command-line/arguments/repo-argument.test.ts",
       "findings": 3
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/command-line/arguments/run-help.test.ts",
-      "findings": 6
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/command-line/arguments/tool-invocations.test.ts",
-      "findings": 6
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -1295,11 +1275,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/printed-report/records/script-option-advice.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/printed-report/run-report-text.test.ts",
-      "findings": 14
     },
     {
       "answers": "call-inside-an-assertion#test-body",
