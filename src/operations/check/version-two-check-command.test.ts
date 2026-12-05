@@ -60,8 +60,7 @@ const createEmptyLedgerStages = (request: {
     outcome: "ok",
     value: {
       measured: "yes",
-      changesSince: request.landingCommit,
-      recordsAt: request.landingCommit,
+      commit: request.landingCommit,
       provenance: "in-history",
     },
   }),
@@ -141,14 +140,13 @@ it("measures change for an explicitly requested comparison even when no debt is 
   expect(stages.settings).toHaveBeenCalledTimes(1);
   expect(touched).toHaveBeenCalledWith(
     expect.objectContaining({
-      scope: { forfeiture: "no-new-findings", landing: { kind: "verified" } },
+      scope: { forfeiture: "no-new-findings" },
     }),
   );
   expect(stages.reads).toHaveBeenCalledExactlyOnceWith({
     base: {
       measured: "yes",
-      changesSince: landingCommit.value,
-      recordsAt: landingCommit.value,
+      commit: landingCommit.value,
       provenance: "in-history",
     },
   });
@@ -228,14 +226,13 @@ it("runs no-new-findings from the config file against a full landing SHA", async
   expect(run).toMatchObject({ outcome: "ok" });
   expect(touched).toHaveBeenCalledWith(
     expect.objectContaining({
-      scope: { forfeiture: "no-new-findings", landing: { kind: "verified" } },
+      scope: { forfeiture: "no-new-findings" },
     }),
   );
   expect(stages.reads).toHaveBeenCalledExactlyOnceWith({
     base: {
       measured: "yes",
-      changesSince: landingCommit.value,
-      recordsAt: landingCommit.value,
+      commit: landingCommit.value,
       provenance: "in-history",
     },
   });
@@ -277,8 +274,7 @@ it("plans no-new-findings against the target key's branch point when no option n
       outcome: "ok",
       value: {
         measured: "yes",
-        changesSince: landingCommit.value,
-        recordsAt: landingCommit.value,
+        commit: landingCommit.value,
         provenance: "branch-point",
         target: "origin/main",
       },
@@ -297,52 +293,7 @@ it("plans no-new-findings against the target key's branch point when no option n
   });
   expect(touched).toHaveBeenCalledWith(
     expect.objectContaining({
-      scope: { forfeiture: "no-new-findings", landing: { kind: "verified" } },
+      scope: { forfeiture: "no-new-findings" },
     }),
   );
-});
-
-it("leaves the landing of no-new-findings unverified when the landing commit is outside HEAD's history", async () => {
-  const landingCommit = createCommit("1234567890123456789012345678901234567890");
-  assert(landingCommit.outcome === "ok");
-  const changesSinceCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
-  assert(changesSinceCommit.outcome === "ok");
-  const touched = vi
-    .fn<VersionTwoStages["touched"]>()
-    .mockReturnValue({ measured: "yes", paths: new Set() });
-  const stages: VersionTwoStages = {
-    ...createEmptyLedgerStages({
-      touched,
-      configured: "no-new-findings",
-      landingCommit: landingCommit.value,
-    }),
-    base: vi.fn<VersionTwoStages["base"]>().mockReturnValue({
-      outcome: "ok",
-      value: {
-        measured: "yes",
-        changesSince: changesSinceCommit.value,
-        recordsAt: landingCommit.value,
-        provenance: "outside-history",
-        revision: "origin/main",
-      },
-    }),
-  };
-
-  await versionTwoCheckOf({
-    stages,
-    requested: {
-      given: { kind: "commit", revision: "1234567890123456789012345678901234567890" },
-      fallback: { kind: "none" },
-    },
-    arguments: { forfeiture: undefined, reportOutput: undefined },
-  });
-
-  const [[measured]] = touched.mock.calls;
-  expect({ base: vi.mocked(stages.base).mock.calls, scope: measured.scope }).toEqual({
-    base: [[{ request: { kind: "commit", revision: "1234567890123456789012345678901234567890" } }]],
-    scope: {
-      forfeiture: "no-new-findings",
-      landing: { kind: "unverified", revision: "1234567890123456789012345678901234567890" },
-    },
-  });
 });

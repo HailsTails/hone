@@ -92,7 +92,7 @@ describe("the change a run measures to assess forfeiture, by the forfeiture sett
     assert(landingRevisionCommit.outcome === "ok");
 
     const touched = touchedSetUnder({
-      scope: { forfeiture: "no-new-findings", landing: { kind: "verified" } },
+      scope: { forfeiture: "no-new-findings" },
       changes: vi.fn<() => ChangesSinceBase>().mockReturnValue({
         measured: "yes",
         paths: new Set([MOVED_BASKET, ORDER_FILE]),
@@ -108,31 +108,6 @@ describe("the change a run measures to assess forfeiture, by the forfeiture sett
       measured: "pinned-ancestor",
       paths: new Set([ORDER_FILE]),
       landingRevision: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
-    });
-  });
-
-  it("is unmeasured, naming the landing and measuring no changes, when the landing is unverified", () => {
-    const changes = vi.fn<() => ChangesSinceBase>();
-
-    const touched = touchedSetUnder({
-      scope: {
-        forfeiture: "no-new-findings",
-        landing: { kind: "unverified", revision: "1234567890abcdef1234567890abcdef12345678" },
-      },
-      changes,
-      renamed: { measured: "yes", renamed: new Map() },
-    });
-
-    expect({ touched, changes: changes.mock.calls }).toEqual({
-      touched: {
-        measured: "no",
-        base: {
-          state: "git-failed",
-          revision: "1234567890abcdef1234567890abcdef12345678",
-          gitMessage: "the pinned landing commit could not be verified as an ancestor of HEAD",
-        },
-      },
-      changes: [],
     });
   });
 });

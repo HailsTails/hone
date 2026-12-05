@@ -33,7 +33,6 @@ export const versionTwoCheckOf = async (
       configured: configured.assessment,
     }),
     request: inputs.value.request,
-    base: inputs.value.base,
   });
   if (planned.outcome === "failed") return planned;
   return versionTwoRunOver({

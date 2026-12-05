@@ -9,11 +9,7 @@ export const mapResolvedBaseToLines = (request: {
   }
   switch (base.provenance) {
     case "branch-point":
-      return [`base: ${base.changesSince} (branch point with ${base.target})`];
-    case "outside-history":
-      return [
-        `base: ${base.recordsAt} (${base.revision} is outside this branch's history; --target ${base.revision} measures from the branch point)`,
-      ];
+      return [`base: ${base.commit} (branch point with ${base.target})`];
     case "in-history":
       return [];
   }

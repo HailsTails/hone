@@ -55,8 +55,7 @@ describe("createResolvedBase", () => {
         outcome: "ok",
         value: {
           measured: "yes",
-          changesSince: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
-          recordsAt: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
+          commit: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
           provenance: "in-history",
         },
       },
@@ -67,7 +66,7 @@ describe("createResolvedBase", () => {
     });
   });
 
-  it("measures changes from the merge base and reads records at the commit when the commit is outside HEAD's history", () => {
+  it("refuses a commit outside HEAD's history, naming the revision given", () => {
     const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
     assert(givenCommit.outcome === "ok");
     const mergeBaseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
@@ -89,12 +88,9 @@ describe("createResolvedBase", () => {
     });
 
     expect(resolved).toEqual({
-      outcome: "ok",
-      value: {
-        measured: "yes",
-        changesSince: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
-        recordsAt: "1234567890abcdef1234567890abcdef12345678",
-        provenance: "outside-history",
+      outcome: "failed",
+      error: {
+        kind: "base-revision-outside-history",
         revision: "1234567890abcdef1234567890abcdef12345678",
       },
     });
@@ -186,8 +182,7 @@ describe("createResolvedBase", () => {
         outcome: "ok",
         value: {
           measured: "yes",
-          changesSince: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
-          recordsAt: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
+          commit: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
           provenance: "branch-point",
           target: "refs/remotes/origin/HEAD",
         },
