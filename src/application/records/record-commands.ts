@@ -1,7 +1,8 @@
-import type { NamedGovernedRun } from "../../domain/finding/governance.ts";
+import type { CheckFinding, NamedGovernedRun } from "../../domain/finding/governance.ts";
 import type { CheckEngines } from "../../domain/language-layer/rule-content.ts";
 import type { SymptomCatalogue } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { CheckTotal } from "../../domain/records/answering/check-totals.ts";
+import { filterUnheldDebt } from "../../domain/records/answering/debt-standing.ts";
 import { type DebtOutcome, debtOutcomesOf } from "../../domain/records/debt/debt-effects.ts";
 import { debtSitesOf, inSiteOrder } from "../../domain/records/debt/debt-sites.ts";
 import { nativeDebtSitesOf } from "../../domain/records/debt/native-debt-sites.ts";
@@ -62,7 +63,7 @@ export type RecordDebtPorts = {
 export type RecordDebtRequest = {
   readonly report: Pick<
     RunReport,
-    "findings" | "unrecorded" | "stale" | "debtCounts" | "debtFindingCounts"
+    "findings" | "answered" | "unrecorded" | "stale" | "debtCounts" | "debtFindingCounts"
   >;
   readonly runs: readonly NamedGovernedRun[];
   readonly touched: TouchedSet;
@@ -256,6 +257,13 @@ const writeDebtEdits = (request: {
   return edit.outcome === "failed" ? edit : request.ports.store.apply({ edit: edit.value });
 };
 
+const listDebtFindings = (request: {
+  readonly report: Pick<RecordDebtRequest["report"], "findings" | "answered">;
+}): readonly CheckFinding[] => [
+  ...request.report.findings,
+  ...filterUnheldDebt({ answered: request.report.answered }).map(({ finding }) => finding),
+];
+
 const outcomesOf = (request: {
   readonly ports: RecordDebtPorts;
   readonly run: RecordDebtRequest;
@@ -273,7 +281,7 @@ const outcomesOf = (request: {
   const { report, runs } = request.run;
   const counts = report.debtFindingCounts;
   const natives = nativeDebtSitesOf({ engines, unrecorded: report.unrecorded, runs, counts });
-  const findings = debtSitesOf({ engines, findings: report.findings, runs, counts });
+  const findings = debtSitesOf({ engines, findings: listDebtFindings({ report }), runs, counts });
   return {
     outcome: "ok",
     value: debtOutcomesOf({
@@ -294,7 +302,8 @@ export const recordDebtOf = (request: {
 }): Commanded<RecordedDebtEffects> => {
   const { ports, run } = request;
   const recounted = createRecountedDebt(run);
-  const hasSites = run.report.findings.length > 0 || run.report.unrecorded.length > 0;
+  const hasSites =
+    listDebtFindings({ report: run.report }).length > 0 || run.report.unrecorded.length > 0;
   if (!hasSites && run.moved.length === 0 && recounted.length === 0) {
     return { outcome: "ok", value: { outcomes: [], recounted } };
   }

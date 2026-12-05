@@ -163,11 +163,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/records/record-commands.test.ts",
-      "findings": 10
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/application/run/checked-tree-of.test.ts",
       "findings": 5
     },
