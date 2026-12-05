@@ -1,7 +1,7 @@
 import type { BaseRevisionAvailability } from "../../repository/base-revision-availability.ts";
 import { baseJudgementOf, type TouchedSet } from "../../repository/touched-set.ts";
+import { mapPlacedRecordsToCarriedListings } from "../hone-records/carried-listings.ts";
 import type { BaseMeasurement, PlacedRecord } from "../hone-records/hone-record.ts";
-import { carriedListingOf } from "../hone-records/record-listings.ts";
 
 export type RecordsUnmeasured = {
   readonly kind: "forfeiture-unmeasured" | "import-unmeasured";
@@ -28,7 +28,7 @@ export const carriedJudgementOf = (request: {
   readonly base: BaseMeasurement;
   readonly touched: TouchedSet;
 }): CarriedJudgement => {
-  const carried = carriedListingOf({ records: request.records }).length;
+  const carried = mapPlacedRecordsToCarriedListings({ records: request.records }).length;
   if (carried === 0) {
     return { judgement: "nothing-carried" };
   }
