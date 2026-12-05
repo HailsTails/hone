@@ -1,36 +1,33 @@
-import { z } from "zod";
+import { checkAddressOf } from "../../language-layer/check-address.ts";
+import { type ClauseChecks, mapClauseToChecks } from "../../language-layer/clause-checks.ts";
+import type { Check } from "../../language-layer/symptom-catalogue.ts";
+import type { RepoPath } from "../../repository/repo-path-types.ts";
+import type { ClauseAddress } from "../../rule-set/clause-address-types.ts";
+import type { RecordsAtRevision } from "../hone-records/hone-record.ts";
+import { RECORDS_VERSION, namedRecordsFileOf } from "../hone-records/records-layout.ts";
+import type { CarriedEntry } from "./records-mapping.ts";
 
-import { checkAddressOf } from "../../domain/language-layer/check-address.ts";
-import { type ClauseChecks, mapClauseToChecks } from "../../domain/language-layer/clause-checks.ts";
-import type { Check } from "../../domain/language-layer/symptom-catalogue.ts";
-import type { RecordsAtRevision } from "../../domain/records/hone-records/hone-record.ts";
-import {
-  RECORDS_VERSION,
-  namedRecordsFileOf,
-} from "../../domain/records/hone-records/records-layout.ts";
-import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
-import { repoPathSchema } from "../hone-records-folder/repo-path.ts";
-import { clauseAddressSchema } from "./clause-address.ts";
-import type { VersionOneEntry } from "./version-one-entries.ts";
-
-const carveOutEntrySchema = z.looseObject({
-  kind: z.literal("file-carve-out"),
-  clause: clauseAddressSchema,
-  file: repoPathSchema,
-});
+export type CarriedCarveOut =
+  | {
+      readonly carveOut: "read";
+      readonly clause: ClauseAddress;
+      readonly file: RepoPath;
+      readonly entry: CarriedEntry;
+    }
+  | { readonly carveOut: "unreadable"; readonly entry: CarriedEntry };
 
 type PlacedDebt = {
   readonly file: RepoPath;
   readonly record: {
     readonly answers: string;
     readonly file: RepoPath;
-    readonly carried: VersionOneEntry;
+    readonly carried: CarriedEntry;
   };
 };
 
-const debtAt = (request: {
+const createPlacedDebt = (request: {
   readonly check: Check;
-  readonly entry: VersionOneEntry;
+  readonly entry: CarriedEntry;
   readonly file: RepoPath;
 }): readonly PlacedDebt[] => {
   const filed = namedRecordsFileOf({
@@ -53,35 +50,31 @@ const debtAt = (request: {
 };
 
 type CarveOutDebt =
-  | { readonly mapping: "not-a-carve-out" }
   | { readonly mapping: "mapped"; readonly placed: readonly PlacedDebt[] }
   | { readonly mapping: "unmapped" };
 
 const createCarveOutDebt = (request: {
-  readonly entry: VersionOneEntry;
+  readonly carveOut: CarriedCarveOut;
   readonly clauseChecks: ClauseChecks;
 }): CarveOutDebt => {
-  if (request.entry["kind"] !== "file-carve-out") {
-    return { mapping: "not-a-carve-out" };
-  }
-  const parsed = carveOutEntrySchema.safeParse(request.entry);
-  if (!parsed.success) {
+  const { carveOut } = request;
+  if (carveOut.carveOut === "unreadable") {
     return { mapping: "unmapped" };
   }
   const placed = mapClauseToChecks({
     clauseChecks: request.clauseChecks,
-    clause: parsed.data.clause,
-  }).flatMap((check) => debtAt({ check, entry: request.entry, file: parsed.data.file }));
+    clause: carveOut.clause,
+  }).flatMap((check) => createPlacedDebt({ check, entry: carveOut.entry, file: carveOut.file }));
   return placed.length === 0 ? { mapping: "unmapped" } : { mapping: "mapped", placed };
 };
 
 export const createCarriedDebtAtBase = (request: {
-  readonly entries: readonly VersionOneEntry[];
+  readonly carveOuts: readonly CarriedCarveOut[];
   readonly clauseChecks: ClauseChecks;
 }): RecordsAtRevision => {
-  const debts = request.entries.map((entry) => ({
-    entry,
-    debt: createCarveOutDebt({ entry, clauseChecks: request.clauseChecks }),
+  const debts = request.carveOuts.map((carveOut) => ({
+    entry: carveOut.entry,
+    debt: createCarveOutDebt({ carveOut, clauseChecks: request.clauseChecks }),
   }));
   const placed = debts.flatMap(({ debt }) => (debt.mapping === "mapped" ? debt.placed : []));
   return {
