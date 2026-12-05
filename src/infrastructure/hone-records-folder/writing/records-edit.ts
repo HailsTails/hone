@@ -114,7 +114,7 @@ const mapEntryToChanged = (request: {
       };
 };
 
-const documentsWithFieldsChanged = (request: {
+const mapDocumentsToChanged = (request: {
   readonly documents: readonly RecordsDocument[];
   readonly changes: readonly RecordFieldChange[];
 }): Edited =>
@@ -153,7 +153,7 @@ export const documentsWithRepointed = (request: {
   readonly documents: readonly RecordsDocument[];
   readonly repointings: readonly RecordRepointing[];
 }): Edited =>
-  documentsWithFieldsChanged({
+  mapDocumentsToChanged({
     documents: request.documents,
     changes: request.repointings.map(({ place, file }) => ({ place, fields: { file } })),
   });
@@ -162,7 +162,7 @@ export const documentsWithRecounted = (request: {
   readonly documents: readonly RecordsDocument[];
   readonly recounts: readonly RecordRecount[];
 }): Edited =>
-  documentsWithFieldsChanged({
+  mapDocumentsToChanged({
     documents: request.documents,
     changes: request.recounts.map(({ place, findings }) => ({ place, fields: { findings } })),
   });
