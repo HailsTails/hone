@@ -240,6 +240,7 @@ describe("repointing records at the path their file moved to", () => {
       },
     });
   });
+
   it("refuses to repoint an entry it cannot read as fields, naming its place, rather than leave it pointing at the old path", () => {
     const documents = [{ file: DEBT_FILE, document: { version: 2, records: [FIRST, "debt"] } }];
 
