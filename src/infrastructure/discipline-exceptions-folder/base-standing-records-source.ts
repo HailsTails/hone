@@ -4,11 +4,7 @@ import type { RecordsSource } from "../../application/ports/records/records-sour
 import { createClauseChecks } from "../../domain/language-layer/clause-checks.ts";
 import { createRuleContent } from "../../domain/language-layer/rule-content.ts";
 import type { SymptomCatalogue } from "../../domain/language-layer/symptom-catalogue.ts";
-import {
-  createBaseEntryStanding,
-  mapStandingsToHeldDocuments,
-  mapStandingsToUnmappedEntries,
-} from "../../domain/records/upgrade/base-standing-documents.ts";
+import { createBaseStandingRecords } from "../../domain/records/upgrade/base-standing-documents.ts";
 import type { RecordInput } from "../../domain/records/upgrade/records-mapping.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
@@ -69,38 +65,25 @@ export const baseStandingRecordsSource = (request: {
       return selection;
     }
     const clauseChecks = createClauseChecks({ catalogues: [request.catalogue] });
-    const content = createRuleContent({
-      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: request.catalogue }],
-    });
     const locations = entries.value.map((each) => createLocationEntry({ base: each }));
-    const standings = locations
-      .flatMap((each) => (each.location === "input" ? [each.input] : []))
-      .map((input) =>
-        createBaseEntryStanding({ selection: selection.value, input, clauseChecks, content }),
-      );
-    const debt = createCarriedDebtAtBase({
-      entries: entries.value.map(({ carried }) => carried),
-      clauseChecks,
-    });
-    const heldAtBase = new Set(base.value.documents.map(({ file }) => file));
-    const absentAtBase = [
-      ...mapStandingsToHeldDocuments({ standings }).map(({ file, version, records }) => ({
-        file,
-        document: { version, records },
-      })),
-      ...debt.documents,
-    ].filter(({ file }) => !heldAtBase.has(file));
     return {
       outcome: "ok",
-      value: {
-        documents: [...base.value.documents, ...absentAtBase],
-        unmapped: [
-          ...base.value.unmapped,
-          ...locations.flatMap((each) => (each.location === "unreadable" ? [each.entry] : [])),
-          ...mapStandingsToUnmappedEntries({ standings }),
-          ...debt.unmapped,
-        ],
-      },
+      value: createBaseStandingRecords({
+        base: base.value,
+        selection: selection.value,
+        inputs: locations.flatMap((each) => (each.location === "input" ? [each.input] : [])),
+        unreadable: locations.flatMap((each) =>
+          each.location === "unreadable" ? [each.entry] : [],
+        ),
+        debt: createCarriedDebtAtBase({
+          entries: entries.value.map(({ carried }) => carried),
+          clauseChecks,
+        }),
+        clauseChecks,
+        content: createRuleContent({
+          catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: request.catalogue }],
+        }),
+      }),
     };
   },
 });
