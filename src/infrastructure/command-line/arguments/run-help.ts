@@ -99,7 +99,7 @@ const ADOPTION_BASE_REVISION_OPTION: ValueOption = {
   value: "<revision>",
   need: "optional",
   occurrence: "once",
-  summary: `the branch's base, such as origin/main; a file it does not hold gets no debt; record-debt needs it, --target or target in ${SETTINGS_FILE_NAME}`,
+  summary: `the branch's base, such as origin/main; a file it does not hold gets no debt; record-debt needs a base from this option, --target or target in ${SETTINGS_FILE_NAME}`,
 };
 
 const LEAVE_OPTION: ValueOption = {

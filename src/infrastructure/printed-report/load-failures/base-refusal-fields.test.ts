@@ -80,7 +80,7 @@ describe("mapBaseRefusalToFields", () => {
     expect(mapped).toEqual([
       "landing-outside-history",
       "1234567890abcdef1234567890abcdef12345678",
-      "is not in HEAD's history, so no-new-findings cannot hold debt to its count there; give --base-revision the commit this change lands on",
+      "is not in HEAD's history, so no-new-findings cannot hold debt to its count there; give --target the branch this change lands on instead of --base-revision",
     ]);
   });
 });

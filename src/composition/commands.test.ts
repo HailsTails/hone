@@ -1667,7 +1667,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
       writes: [
         [
           {
-            text: "load failure: landing-revision-required no-new-findings holds debt to its count at the landing commit; give --target the branch this change lands on, such as origin/main, or set target in hone.config.json\n",
+            text: "load failure: landing-revision-required no-new-findings holds debt to its count at the landing commit; give --target the branch this change lands on, such as origin/main, in place of any --base-revision\n",
           },
         ],
       ],

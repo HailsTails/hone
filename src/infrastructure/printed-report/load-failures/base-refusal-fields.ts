@@ -31,7 +31,7 @@ const BASE_REFUSAL_FIELDS: FailureFieldsTable<BaseRefusal, object> = {
   "landing-outside-history": ({ failure }) => [
     failure.kind,
     failure.revision,
-    `is not in HEAD's history, so no-new-findings cannot hold debt to its count there; give ${BASE_REVISION_OPTION.name} the commit this change lands on`,
+    `is not in HEAD's history, so no-new-findings cannot hold debt to its count there; give ${TARGET_OPTION.name} the branch this change lands on instead of ${BASE_REVISION_OPTION.name}`,
   ],
   "revision-without-merge-base": ({ failure }) => [
     failure.kind,

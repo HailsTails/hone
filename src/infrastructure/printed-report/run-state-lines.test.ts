@@ -144,7 +144,7 @@ describe("unmeasuredLine", () => {
     });
 
     expect(line).toBe(
-      'forfeiture-unmeasured landing-outside-history "1234567890abcdef1234567890abcdef12345678": that commit is not in HEAD\'s history, so debt cannot be checked for forfeiture; pass --target the branch this change lands on',
+      'forfeiture-unmeasured landing-outside-history "1234567890abcdef1234567890abcdef12345678": that commit is not in HEAD\'s history, so debt cannot be checked for forfeiture; pass --target the branch this change lands on instead of --base-revision',
     );
   });
 
