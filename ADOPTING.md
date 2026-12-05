@@ -69,7 +69,7 @@ Add the two commands to the root `package.json` scripts:
 }
 ```
 
-Options for one run go after the script name. npm needs `--` before them, as in `npm run --silent hone:check -- --base-revision origin/main`. pnpm takes them straight after the script name, as in `pnpm run --silent hone:check --base-revision origin/main`. This guide shows both wherever a command takes options.
+Options for one run go after the script name. npm needs `--` before them, as in `npm run --silent hone:check -- --target origin/main`. pnpm takes them straight after the script name, as in `pnpm run --silent hone:check --target origin/main`. This guide shows both wherever a command takes options.
 
 `hone --help` lists the commands, and `hone <command> --help` gives each one's options and exit codes.
 

@@ -16,11 +16,11 @@ import { counted, quoted } from "./printed-text.ts";
 
 export type ProjectCommand = { readonly projectCommand: string };
 
-const PASS_A_BASE = "pass --base-revision with the branch's base, such as origin/main";
+const PASS_A_BASE = `pass --target with the branch this change lands on, such as origin/main, or set target in ${SETTINGS_FILE_NAME}`;
 
 const LEAVE_FORFEITURE_ELSEWHERE = `leave forfeiture to another run with "forfeiture": "elsewhere" in ${SETTINGS_FILE_NAME} or --forfeiture elsewhere`;
 
-const PASS_THE_LANDING = "pass --base-revision the commit this change lands on";
+const PASS_THE_LANDING = "pass --target the branch this change lands on";
 
 const GENERATED_CONFIGURATION =
   "or, where a tool such as sku generates the configuration, last in the configuration the tool takes";
@@ -52,7 +52,7 @@ const recordsUnmeasuredLine = (request: { readonly unmeasured: RecordsUnmeasured
   const needs = BASE_NEEDS[kind];
   switch (base.state) {
     case "not-given":
-      return `${kind} no-base-revision: no --base-revision was given, so ${needs.unchecked}; ${needs.nextStep}`;
+      return `${kind} no-base-revision: no base was given, so ${needs.unchecked}; ${needs.nextStep}`;
     case "git-failed":
       return `${kind} base-git-failed ${quoted({ text: base.revision })}: git could not ${needs.gitAttempt} and said ${quoted({ text: base.gitMessage })}; ${needs.needs}`;
     case "without-merge-base":
