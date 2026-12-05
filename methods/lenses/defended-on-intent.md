@@ -45,7 +45,7 @@ This lens applies **no lens filter to the rule items**. Instead:
    look up the literal text of the cited rule** — never to find new rules to
    test. Resolve the rules: the rule and principle items, `rules/rules/*.md` and `rules/principles/*.md`, in the Hone install (the folder holding `rules/` and `methods/`), and the same items under `rules/` in each team rule set folder the repository's `hone.config.json` names under `ruleSets`. Every rule item in scope is loaded, not filtered by lens. If no rule items can be read at all, STOP and return CANNOT-REVIEW naming the paths you resolved — an unloadable rule set is never a codebase without rules. Each PASS
    cites a rule by its name, with the symptom and check that see the site where one does (for example the rule [Failures are values](../../rules/rules/failures-are-values.md) and the check `throw-between-our-units#throw-statement`), and that rule item is where the literal
-   text and its governing principle live, together with the check pages of its symptoms and the repository's records for them under `hone-records/`.
+   text and its governing principle live, together with the check pages of its symptoms and the repository's authorised locations and deviations for them under `hone-records/`.
 3. If the bundle carries zero PASS claims with cited artefacts, produce an empty
    gap set — do not invent claims to test.
 
@@ -170,7 +170,7 @@ Log the **full intent audit trail**: all N intent sentences, one line each
 test was run on every claim, not sampled.
 
 Each gap is reported with: the source lens it came from,
-the cited rule id, the rule's letter (quoted, ≤2 lines), the intent sentence,
+the cited rule, the rule's letter (quoted, ≤2 lines), the intent sentence,
 the artefact text defending on letter (`file:line | quoted code`), the
 intent-test failure (one sentence), and the structural reframing the author
 needs (naming which lens the retracted PASS becomes a VIOLATION on). State that
