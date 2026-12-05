@@ -24,18 +24,22 @@ const HELD = { file: DEBT_FILE, document: { version: 2, records: [FIRST, SECOND]
 
 describe("adding records to the documents hone-records holds", () => {
   it("starts a version 2 document for a file no document holds", () => {
-    expect(
-      documentsWithAdded({ documents: [], additions: [{ file: DEBT_FILE, entry: FIRST }] }),
-    ).toEqual({
+    const additions = [{ file: DEBT_FILE, entry: FIRST }];
+
+    const added = documentsWithAdded({ documents: [], additions });
+
+    expect(added).toEqual({
       outcome: "ok",
       value: [{ file: DEBT_FILE, document: { version: 2, records: [FIRST] } }],
     });
   });
 
   it("appends to a document, keeping the records it holds as they are", () => {
-    expect(
-      documentsWithAdded({ documents: [HELD], additions: [{ file: DEBT_FILE, entry: THIRD }] }),
-    ).toEqual({
+    const additions = [{ file: DEBT_FILE, entry: THIRD }];
+
+    const added = documentsWithAdded({ documents: [HELD], additions });
+
+    expect(added).toEqual({
       outcome: "ok",
       value: [{ file: DEBT_FILE, document: { version: 2, records: [FIRST, SECOND, THIRD] } }],
     });
@@ -50,6 +54,7 @@ describe("adding records to the documents hone-records holds", () => {
         { file: OTHER_FILE, entry: SECOND },
       ],
     });
+
     expect(added).toEqual({
       outcome: "ok",
       value: [
@@ -60,12 +65,11 @@ describe("adding records to the documents hone-records holds", () => {
   });
 
   it("refuses to add to a document that is not a records document, so it never rewrites what it cannot read", () => {
-    expect(
-      documentsWithAdded({
-        documents: [{ file: DEBT_FILE, document: { records: [] } }],
-        additions: [{ file: DEBT_FILE, entry: THIRD }],
-      }),
-    ).toEqual({
+    const documents = [{ file: DEBT_FILE, document: { records: [] } }];
+
+    const added = documentsWithAdded({ documents, additions: [{ file: DEBT_FILE, entry: THIRD }] });
+
+    expect(added).toEqual({
       outcome: "failed",
       error: {
         kind: "records-documents",
@@ -77,23 +81,29 @@ describe("adding records to the documents hone-records holds", () => {
 
 describe("where an added record would sit", () => {
   it("is the first place of a file no document holds", () => {
-    expect(placeOfAddition({ documents: [], addition: { file: DEBT_FILE, entry: FIRST } })).toEqual(
-      { file: DEBT_FILE, index: 0 },
-    );
+    const addition = { file: DEBT_FILE, entry: FIRST };
+
+    const place = placeOfAddition({ documents: [], addition });
+
+    expect(place).toEqual({ file: DEBT_FILE, index: 0 });
   });
 
   it("is the place after the records a document holds", () => {
-    expect(
-      placeOfAddition({ documents: [HELD], addition: { file: DEBT_FILE, entry: THIRD } }),
-    ).toEqual({ file: DEBT_FILE, index: 2 });
+    const addition = { file: DEBT_FILE, entry: THIRD };
+
+    const place = placeOfAddition({ documents: [HELD], addition });
+
+    expect(place).toEqual({ file: DEBT_FILE, index: 2 });
   });
 });
 
 describe("removing records from the documents hone-records holds", () => {
   it("writes the document back without the records at the places, keeping the others as they are", () => {
-    expect(
-      documentsWithRemoved({ documents: [HELD], places: [{ file: DEBT_FILE, index: 0 }] }),
-    ).toEqual({
+    const places = [{ file: DEBT_FILE, index: 0 }];
+
+    const removed = documentsWithRemoved({ documents: [HELD], places });
+
+    expect(removed).toEqual({
       outcome: "ok",
       value: {
         write: [{ file: DEBT_FILE, document: { version: 2, records: [SECOND] } }],
@@ -103,31 +113,33 @@ describe("removing records from the documents hone-records holds", () => {
   });
 
   it("removes a file whose every record is removed", () => {
-    expect(
-      documentsWithRemoved({
-        documents: [HELD],
-        places: [
-          { file: DEBT_FILE, index: 1 },
-          { file: DEBT_FILE, index: 0 },
-        ],
-      }),
-    ).toEqual({ outcome: "ok", value: { write: [], remove: [DEBT_FILE] } });
+    const places = [
+      { file: DEBT_FILE, index: 1 },
+      { file: DEBT_FILE, index: 0 },
+    ];
+
+    const removed = documentsWithRemoved({ documents: [HELD], places });
+
+    expect(removed).toEqual({ outcome: "ok", value: { write: [], remove: [DEBT_FILE] } });
   });
 
   it("changes no document it removes nothing from", () => {
-    expect(documentsWithRemoved({ documents: [HELD], places: [] })).toEqual({
+    const documents = [HELD];
+
+    const removed = documentsWithRemoved({ documents, places: [] });
+
+    expect(removed).toEqual({
       outcome: "ok",
       value: { write: [], remove: [] },
     });
   });
 
   it("refuses a document that is not a records document", () => {
-    expect(
-      documentsWithRemoved({
-        documents: [{ file: DEBT_FILE, document: "text" }],
-        places: [{ file: DEBT_FILE, index: 0 }],
-      }),
-    ).toEqual({
+    const documents = [{ file: DEBT_FILE, document: "text" }];
+
+    const removed = documentsWithRemoved({ documents, places: [{ file: DEBT_FILE, index: 0 }] });
+
+    expect(removed).toEqual({
       outcome: "failed",
       error: {
         kind: "records-documents",
@@ -158,12 +170,14 @@ describe("repointing records at the path their file moved to", () => {
 
   it("changes only the file of each record repointed, keeping every other field and record as it was", () => {
     const noted = { answers: "claimed-type", file: "src/c.ts", note: "kept" };
-    expect(
-      documentsWithRepointed({
-        documents: [{ file: DEBT_FILE, document: { version: 2, records: [FIRST, noted] } }],
-        repointings: [{ place: { file: DEBT_FILE, index: 1 }, file: MOVED }],
-      }),
-    ).toEqual({
+    const documents = [{ file: DEBT_FILE, document: { version: 2, records: [FIRST, noted] } }];
+
+    const repointed = documentsWithRepointed({
+      documents,
+      repointings: [{ place: { file: DEBT_FILE, index: 1 }, file: MOVED }],
+    });
+
+    expect(repointed).toEqual({
       outcome: "ok",
       value: [
         {
@@ -185,6 +199,7 @@ describe("repointing records at the path their file moved to", () => {
         { place: { file: DEBT_FILE, index: 0 }, file: MOVED },
       ],
     });
+
     expect(repointed).toEqual({
       outcome: "ok",
       value: [
@@ -204,12 +219,14 @@ describe("repointing records at the path their file moved to", () => {
   });
 
   it("refuses to repoint in a document that is not a records document, so it never rewrites what it cannot read", () => {
-    expect(
-      documentsWithRepointed({
-        documents: [{ file: DEBT_FILE, document: { records: [FIRST] } }],
-        repointings: [{ place: { file: DEBT_FILE, index: 0 }, file: MOVED }],
-      }),
-    ).toEqual({
+    const documents = [{ file: DEBT_FILE, document: { records: [FIRST] } }];
+
+    const repointed = documentsWithRepointed({
+      documents,
+      repointings: [{ place: { file: DEBT_FILE, index: 0 }, file: MOVED }],
+    });
+
+    expect(repointed).toEqual({
       outcome: "failed",
       error: {
         kind: "records-documents",
@@ -218,6 +235,29 @@ describe("repointing records at the path their file moved to", () => {
             kind: "document-refused",
             file: DEBT_FILE,
             issues: [{ path: ["version"], message: expect.any(String) }],
+          },
+        ],
+      },
+    });
+  });
+
+  it("refuses to repoint an entry it cannot read as fields, naming its place, rather than leave it pointing at the old path", () => {
+    const documents = [{ file: DEBT_FILE, document: { version: 2, records: [FIRST, "debt"] } }];
+
+    const repointed = documentsWithRepointed({
+      documents,
+      repointings: [{ place: { file: DEBT_FILE, index: 1 }, file: MOVED }],
+    });
+
+    expect(repointed).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "records-documents",
+        refusals: [
+          {
+            kind: "document-refused",
+            file: DEBT_FILE,
+            issues: [{ path: ["records", 1], message: expect.any(String) }],
           },
         ],
       },
