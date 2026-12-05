@@ -12,10 +12,7 @@ import { absolutePathSchema } from "../../../content-files/absolute-path.ts";
 import { createDefaultPathPort } from "../../../node/path-port.ts";
 import { createProjectionPlan } from "./projection/project.ts";
 import { createOxlintRunner } from "./runner.ts";
-import type {
-  ConfiguredOxlintResult,
-  runConfiguredOxlint,
-} from "./toolchain/configured-oxlint.ts";
+import type { ConfiguredOxlintResult, runConfiguredOxlint } from "./toolchain/configured-oxlint.ts";
 import type { RunOxlint } from "./toolchain/oxlint-port.ts";
 import type { readOxlintToolchain } from "./toolchain/oxlint-toolchain.ts";
 
