@@ -90,7 +90,7 @@ const FORFEITURE_OPTION: ValueOption = {
   value: choiceValue({ choices: FORFEITURE_ASSESSMENTS }),
   need: "optional",
   occurrence: "once",
-  summary: `check debt for forfeiture in this run, leave it to another, or hold debt to its count at the landing commit given as --base-revision, over forfeiture in ${SETTINGS_FILE_NAME}; this-run when neither is set`,
+  summary: `check debt for forfeiture in this run, leave it to another, or hold debt to its count at the branch point of --target or target in ${SETTINGS_FILE_NAME}, over forfeiture in ${SETTINGS_FILE_NAME}; this-run when neither is set`,
 };
 
 const ADOPTION_BASE_REVISION_OPTION: ValueOption = {

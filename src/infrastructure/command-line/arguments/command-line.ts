@@ -126,8 +126,7 @@ export const PRE_PUSH_OPTION: ValueOption = {
   value: "<remote>",
   need: "optional",
   occurrence: "once",
-  summary:
-    "read Git pre-push updates from standard input and compare with the remote default branch",
+  summary: `read Git pre-push updates from standard input and measure from the branch point of --target, target in ${SETTINGS_FILE_NAME}, or else the remote's default branch`,
 };
 
 export const REPORT_OUTPUT_OPTION: ValueOption = {
@@ -146,8 +145,7 @@ export const FORFEITURE_OPTION: ValueOption = {
   value: choiceValue({ choices: FORFEITURE_ASSESSMENTS }),
   need: "optional",
   occurrence: "once",
-  summary:
-    "assess debt now, leave it to another run, or hold debt to its count at the landing commit given as --base-revision, over forfeiture in hone.config.json; this-run when neither is set",
+  summary: `assess debt now, leave it to another run, or hold debt to its count at the branch point of --target or target in ${SETTINGS_FILE_NAME}, over forfeiture in ${SETTINGS_FILE_NAME}; this-run when neither is set`,
 };
 
 export const ADOPTION_BASE_REVISION_OPTION: ValueOption = {

@@ -68,11 +68,11 @@ options:
   --target <ref>
       the branch this change lands on, such as origin/main; the change is measured from its branch point with HEAD, over target in hone.config.json; not with --base-revision
   --pre-push <remote>
-      read Git pre-push updates from standard input and compare with the remote default branch
+      read Git pre-push updates from standard input and measure from the branch point of --target, target in hone.config.json, or else the remote's default branch
   --report-output <full|actionable|counts|verdict-only>
       how much of the report to print, over reportOutput in hone.config.json; full when neither is set
   --forfeiture <this-run|elsewhere|no-new-findings>
-      check debt for forfeiture in this run, leave it to another, or hold debt to its count at the landing commit given as --base-revision, over forfeiture in hone.config.json; this-run when neither is set
+      check debt for forfeiture in this run, leave it to another, or hold debt to its count at the branch point of --target or target in hone.config.json, over forfeiture in hone.config.json; this-run when neither is set
   --help, -h
       print this help
 
@@ -128,7 +128,7 @@ options:
   --target <ref>
       the branch this change lands on, such as origin/main; the change is measured from its branch point with HEAD, over target in hone.config.json; not with --base-revision
   --forfeiture <this-run|elsewhere|no-new-findings>
-      check debt for forfeiture in this run, leave it to another, or hold debt to its count at the landing commit given as --base-revision, over forfeiture in hone.config.json; this-run when neither is set
+      check debt for forfeiture in this run, leave it to another, or hold debt to its count at the branch point of --target or target in hone.config.json, over forfeiture in hone.config.json; this-run when neither is set
   --help, -h
       print this help
 
