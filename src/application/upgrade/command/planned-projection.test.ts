@@ -59,7 +59,6 @@ const EMPTY_REPOSITORY_COMMAND: VersionOneCommandRequest = {
   git: {
     trackedPaths: vi.fn(),
     changedSince: vi.fn(),
-    contentInBase: vi.fn(),
     textInBase: vi.fn(),
     renamedSince: vi.fn(),
   },

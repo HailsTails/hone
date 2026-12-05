@@ -11,6 +11,7 @@ import type { ExceptionRecord } from "../../../domain/records/discipline-excepti
 import { whyChainFormOf } from "../../../domain/records/discipline-exceptions/version-one-why-chain.ts";
 import type { PartialAssessment, Unmeasured } from "../../../domain/report/check-report.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
+import { createGitFailedAvailability } from "../../../domain/repository/git-failed-availability.ts";
 import type { GitFailure } from "../../../domain/repository/git-failure.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { TouchedSet } from "../../../domain/repository/touched-set.ts";
@@ -19,37 +20,22 @@ import type {
   Assessment,
   UnpinnedForfeitureAssessment,
 } from "../../../domain/settings/assessment.ts";
-import type { GitPort } from "../../ports/git-port.ts";
 import type { ExceptionEntryParser } from "../../ports/records/exception-entries.ts";
-import type { ExceptionRepository } from "../../ports/records/exception-repository.ts";
-import {
-  baseRevisionAvailabilityOf,
-  computeTouchedSet,
-} from "../../run/touched-set/touched-set.ts";
-
-export type ChangeSetReach = {
-  readonly repoRoot: AbsolutePath;
-  readonly baseRevision: string | undefined;
-  readonly git: Pick<GitPort, "changedSince">;
-};
+import type { FoundTreeExceptions } from "../../ports/records/exception-repository.ts";
+import type { FoundTreeTextPort } from "../../ports/upgrade/found-tree-text.ts";
+import { FOUND_TREE_REVISION } from "../found-tree/found-tree-reach.ts";
 
 export type BaselineReach = {
   readonly repoRoot: AbsolutePath;
-  readonly git: Pick<GitPort, "textInBase" | "renamedSince">;
-  readonly exceptionRepository: Pick<ExceptionRepository, "readAt">;
+  readonly foundTree: FoundTreeTextPort;
+  readonly exceptions: FoundTreeExceptions;
 };
-
-export type ChangeSetNeed =
-  | { readonly kind: "settled"; readonly touched: TouchedSet }
-  | { readonly kind: "measure-since-base" };
 
 export type BaselineNeed =
   | { readonly kind: "settled"; readonly baseline: ExceptionBaseline }
-  | {
-      readonly kind: "read-at-base";
-      readonly baseRevision: string;
-      readonly sources: readonly RepoPath[];
-    };
+  | { readonly kind: "read-at-base"; readonly sources: readonly RepoPath[] };
+
+const FOUND_TREE_UNCHANGED: TouchedSet = { measured: "yes", paths: new Set() };
 
 const forfeitureUnmeasured = (request: {
   readonly touched: TouchedSet;
@@ -63,29 +49,10 @@ const forfeitureUnmeasured = (request: {
 const fileCarveOutsIn = (request: { readonly records: readonly ExceptionRecord[] }): number =>
   request.records.filter((record) => record.kind === "file-carve-out").length;
 
-export const changeSetNeedOf = (request: {
-  readonly assessment: Assessment<UnpinnedForfeitureAssessment>;
-  readonly records: readonly ExceptionRecord[];
-}): ChangeSetNeed => {
-  if (request.assessment.forfeiture === "elsewhere") {
-    return { kind: "settled", touched: { measured: "elsewhere" } };
-  }
-  return fileCarveOutsIn(request) > 0
-    ? { kind: "measure-since-base" }
-    : { kind: "settled", touched: { measured: "yes", paths: new Set() } };
-};
-
 export const touchedSetFor = (request: {
-  readonly check: ChangeSetReach & {
-    readonly assessment: Assessment<UnpinnedForfeitureAssessment>;
-  };
-  readonly records: readonly ExceptionRecord[];
-}): TouchedSet => {
-  const need = changeSetNeedOf({ assessment: request.check.assessment, records: request.records });
-  return need.kind === "settled"
-    ? need.touched
-    : computeTouchedSet({ ...request.check, baseScope: "merge-base" });
-};
+  readonly assessment: Assessment<UnpinnedForfeitureAssessment>;
+}): TouchedSet =>
+  request.assessment.forfeiture === "elsewhere" ? { measured: "elsewhere" } : FOUND_TREE_UNCHANGED;
 
 export const partialAssessmentsOf = (request: {
   readonly assessment: Assessment<UnpinnedForfeitureAssessment>;
@@ -137,18 +104,13 @@ export const unmeasuredOf = (request: {
   ...legacyChainUnmeasured(request),
 ];
 
-const textsInBase = (request: {
+const textsInFoundTree = (request: {
   readonly reach: BaselineReach;
-  readonly baseRevision: string;
   readonly files: readonly RepoPath[];
 }): Result<ReadonlyMap<RepoPath, string>, GitFailure> => {
   const readings = request.files.map((file) => ({
     file,
-    reading: request.reach.git.textInBase({
-      repoRoot: request.reach.repoRoot,
-      baseRevision: request.baseRevision,
-      file,
-    }),
+    reading: request.reach.foundTree.readText({ repoRoot: request.reach.repoRoot, file }),
   }));
   const failed = readings.find(({ reading }) => reading.outcome === "failed");
   if (failed !== undefined && failed.reading.outcome === "failed") {
@@ -158,7 +120,7 @@ const textsInBase = (request: {
     outcome: "ok",
     value: new Map(
       readings.flatMap(({ file, reading }): readonly (readonly [RepoPath, string])[] =>
-        reading.outcome === "ok" && reading.value.presence === "present-in-base"
+        reading.outcome === "ok" && reading.value.presence === "present-in-tree"
           ? [[file, reading.value.text]]
           : [],
       ),
@@ -172,77 +134,55 @@ export type ImportedEntriesReader = Pick<
 >;
 
 export const baselineNeedOf = (request: {
-  readonly baseRevision: string | undefined;
   readonly entries: readonly StructuralExceptionEntry[];
   readonly exceptionEntryParser: ImportedEntriesReader;
 }): BaselineNeed => {
-  const { baseRevision, entries, exceptionEntryParser } = request;
+  const { entries, exceptionEntryParser } = request;
   if (
-    baseRevision === undefined ||
-    (exceptionEntryParser.importedEntriesIn({ entries }) === "absent" &&
-      legacyChainsIn({ entries }) === "absent")
+    exceptionEntryParser.importedEntriesIn({ entries }) === "absent" &&
+    legacyChainsIn({ entries }) === "absent"
   ) {
     return { kind: "settled", baseline: UNMEASURED_EXCEPTION_BASELINE };
   }
-  return {
-    kind: "read-at-base",
-    baseRevision,
-    sources: exceptionEntryParser.importSourcesOf({ entries }),
-  };
+  return { kind: "read-at-base", sources: exceptionEntryParser.importSourcesOf({ entries }) };
 };
 
 export const baselineAtBase = (request: {
   readonly reach: BaselineReach;
-  readonly baseRevision: string;
   readonly sources: readonly RepoPath[];
 }): ExceptionBaseline => {
-  const { baseRevision } = request;
-  const entriesAtBase = request.reach.exceptionRepository.readAt({ revision: baseRevision });
+  const entriesAtBase = request.reach.exceptions.readAt();
   if (entriesAtBase.outcome === "failed") {
     return {
       measured: "no",
-      base: baseRevisionAvailabilityOf({ revision: baseRevision, failure: entriesAtBase.error }),
+      base: createGitFailedAvailability({
+        revision: FOUND_TREE_REVISION,
+        failure: entriesAtBase.error,
+      }),
     };
   }
-  const texts = textsInBase({ reach: request.reach, baseRevision, files: request.sources });
+  const texts = textsInFoundTree({ reach: request.reach, files: request.sources });
   if (texts.outcome === "failed") {
     return {
       measured: "no",
-      base: baseRevisionAvailabilityOf({ revision: baseRevision, failure: texts.error }),
-    };
-  }
-  const renames = request.reach.git.renamedSince({
-    repoRoot: request.reach.repoRoot,
-    baseRevision,
-  });
-  if (renames.outcome === "failed") {
-    return {
-      measured: "no",
-      base: baseRevisionAvailabilityOf({ revision: baseRevision, failure: renames.error }),
+      base: createGitFailedAvailability({ revision: FOUND_TREE_REVISION, failure: texts.error }),
     };
   }
   return {
     measured: "yes",
     entriesAtBase: entriesAtBase.value,
     sourceTextsAtBase: texts.value,
-    basePathOfRenamed: renames.value,
+    basePathOfRenamed: new Map(),
   };
 };
 
 export const exceptionBaselineOf = (request: {
-  readonly check: BaselineReach & {
-    readonly baseRevision: string | undefined;
-    readonly exceptionEntryParser: ImportedEntriesReader;
-  };
+  readonly reach: BaselineReach;
+  readonly exceptionEntryParser: ImportedEntriesReader;
   readonly entries: readonly StructuralExceptionEntry[];
 }): ExceptionBaseline => {
-  const { baseRevision, exceptionEntryParser } = request.check;
-  const need = baselineNeedOf({ baseRevision, entries: request.entries, exceptionEntryParser });
+  const need = baselineNeedOf(request);
   return need.kind === "settled"
     ? need.baseline
-    : baselineAtBase({
-        reach: request.check,
-        baseRevision: need.baseRevision,
-        sources: need.sources,
-      });
+    : baselineAtBase({ reach: request.reach, sources: need.sources });
 };

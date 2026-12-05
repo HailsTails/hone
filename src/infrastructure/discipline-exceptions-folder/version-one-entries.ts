@@ -1,12 +1,11 @@
 import { z } from "zod";
 
-import type { GitPort } from "../../application/ports/git-port.ts";
-import type { ExceptionRepository } from "../../application/ports/records/exception-repository.ts";
+import type { BaseFileText } from "../../application/ports/git-port.ts";
 import type { StructuralExceptionEntry } from "../../domain/records/discipline-exceptions/exception-entry.ts";
 import type { BaseSelection } from "../../domain/records/upgrade/confined-at-base.ts";
-import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import type { GitFailure } from "../../domain/repository/git-failure.ts";
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";
 import type { ReadonlyJsonValue } from "../../domain/settings/json-values/json-value.ts";
 import { parsedJson } from "../content-files/parsed-json.ts";
@@ -20,12 +19,13 @@ export type BaseEntry = {
 };
 
 export type VersionOneEntries = {
-  readonly atBase: (request: {
-    readonly revision: string;
-  }) => Result<readonly BaseEntry[], GitFailure>;
-  readonly selectionAtBase: (request: {
-    readonly revision: string;
-  }) => Result<BaseSelection, GitFailure>;
+  readonly atBase: () => Result<readonly BaseEntry[], GitFailure>;
+  readonly selectionAtBase: () => Result<BaseSelection, GitFailure>;
+};
+
+export type VersionOneReads = {
+  readonly readEntries: () => Result<readonly StructuralExceptionEntry[], GitFailure>;
+  readonly readText: (request: { readonly file: RepoPath }) => Result<BaseFileText, GitFailure>;
 };
 
 const SELECTION_FILE = repoPathOf("disciplines.json");
@@ -43,16 +43,8 @@ const readSelectionText = (request: { readonly text: string }): BaseSelection =>
     : { presence: "unreadable-in-base" };
 };
 
-const readSelectionAtBase = (request: {
-  readonly git: Pick<GitPort, "textInBase">;
-  readonly repoRoot: AbsolutePath;
-  readonly revision: string;
-}): Result<BaseSelection, GitFailure> => {
-  const text = request.git.textInBase({
-    repoRoot: request.repoRoot,
-    baseRevision: request.revision,
-    file: SELECTION_FILE,
-  });
+const readSelectionAtBase = (request: VersionOneReads): Result<BaseSelection, GitFailure> => {
+  const text = request.readText({ file: SELECTION_FILE });
   if (text.outcome === "failed") {
     return text;
   }
@@ -61,13 +53,9 @@ const readSelectionAtBase = (request: {
     : { outcome: "ok", value: readSelectionText({ text: text.value.text }) };
 };
 
-export const versionOneEntriesOf = (request: {
-  readonly repository: Pick<ExceptionRepository, "readAt">;
-  readonly git: Pick<GitPort, "textInBase">;
-  readonly repoRoot: AbsolutePath;
-}): VersionOneEntries => ({
-  atBase: ({ revision }) => {
-    const read = request.repository.readAt({ revision });
+export const versionOneEntriesOf = (request: VersionOneReads): VersionOneEntries => ({
+  atBase: () => {
+    const read = request.readEntries();
     return read.outcome === "failed"
       ? read
       : {
@@ -78,5 +66,5 @@ export const versionOneEntriesOf = (request: {
           }),
         };
   },
-  selectionAtBase: ({ revision }) => readSelectionAtBase({ ...request, revision }),
+  selectionAtBase: () => readSelectionAtBase(request),
 });

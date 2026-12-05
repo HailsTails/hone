@@ -4,7 +4,7 @@ import type {
 } from "../../ports/records/exception-repository.ts";
 import type { LoadFailureDetail } from "../../ports/report/load-failure-detail.ts";
 
-type EntriesReach = Pick<ExceptionRepository, "read" | "readAt">;
+type EntriesReach = Pick<ExceptionRepository, "read">;
 
 export const foundTreeExceptionsOf = (request: {
   readonly repository: EntriesReach;

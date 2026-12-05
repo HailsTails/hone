@@ -33,11 +33,6 @@
     },
     {
       "answers": "branch-in-a-test#test-body",
-      "file": "src/infrastructure/discipline-exceptions-folder/exception-layout.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "branch-in-a-test#test-body",
       "file": "src/infrastructure/engines/eslint/runner/config-roots/config-lookup.test.ts",
       "findings": 1
     },

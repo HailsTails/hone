@@ -1,15 +1,9 @@
 import type { PlacedRecord } from "../../../domain/records/hone-records/hone-record.ts";
-import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { RenamedSinceBase } from "../../../domain/repository/renamed-path.ts";
 import type { TouchedSet } from "../../../domain/repository/touched-set.ts";
-import type { GitPort } from "../../ports/git-port.ts";
+import type { ChangesSinceBase } from "../base/base-reads.ts";
 import { touchedSetUnder } from "./forfeiture-touched-set.ts";
-
-export type TouchedMeasuring = "when-debt-held" | "always";
-
-export type TouchedScope =
-  | { readonly baseScope: "merge-base"; readonly measuring: TouchedMeasuring }
-  | { readonly baseScope: "pinned-ancestor" | "elsewhere" };
+import type { TouchedScope } from "./touched-scope.ts";
 
 const NOTHING_TOUCHED: TouchedSet = { measured: "yes", paths: new Set() };
 
@@ -21,24 +15,19 @@ const holdsDebt = (request: {
 export const touchedSetOf = (request: {
   readonly scope: TouchedScope;
   readonly records: readonly PlacedRecord[];
-  readonly repoRoot: AbsolutePath;
-  readonly baseRevision: string | undefined;
-  readonly git: Pick<GitPort, "changedSince">;
+  readonly changes: () => ChangesSinceBase;
   readonly renamed: RenamedSinceBase;
 }): TouchedSet => {
   const { scope } = request;
+  if (scope.forfeiture === "elsewhere") {
+    return { measured: "elsewhere" };
+  }
   if (
-    scope.baseScope === "merge-base" &&
+    scope.forfeiture === "this-run" &&
     scope.measuring === "when-debt-held" &&
     holdsDebt(request) === "holds-none"
   ) {
     return NOTHING_TOUCHED;
   }
-  return touchedSetUnder({
-    repoRoot: request.repoRoot,
-    baseRevision: request.baseRevision,
-    git: request.git,
-    renamed: request.renamed,
-    baseScope: scope.baseScope,
-  });
+  return touchedSetUnder({ scope, changes: request.changes, renamed: request.renamed });
 };

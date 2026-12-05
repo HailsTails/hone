@@ -1,10 +1,14 @@
 import { afterAll, assert, describe, expect, it } from "vitest";
 
-import { readHoneRecords } from "../../src/application/records/read-hone-records.ts";
+import {
+  readHoneRecords,
+  readRecordsAtBase,
+} from "../../src/application/records/read-hone-records.ts";
 import { repoPathOf } from "../../src/domain/repository/repo-path-of.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
 import { readBoundCatalogue } from "../../src/infrastructure/content-files/symptom-catalogues/bound-catalogue.ts";
 import {
+  createDefaultGitCommitPort,
   createDefaultGitPort,
   createDefaultGitTreePort,
 } from "../../src/infrastructure/git/git-port.ts";
@@ -193,13 +197,15 @@ describe("Hone's records over a real hone-records folder with a real git base", 
       gitTree: createDefaultGitTreePort(),
       repoRoot: repo,
     });
-    expect(
-      readHoneRecords({
-        recordsReader,
-        source,
-        catalogue: holding.value.catalogue,
-        baseRevision: "HEAD",
-      }),
-    ).toMatchObject(BASE_JUDGED_READING);
+    const head = createDefaultGitCommitPort().readCommit({ repoRoot: repo, revision: "HEAD" });
+    assert(head.outcome === "ok", "git reads HEAD as a commit");
+    const records = readHoneRecords({
+      recordsReader,
+      source,
+      readAtBase: () => readRecordsAtBase({ source, recordsAt: head.value }),
+      catalogue: holding.value.catalogue,
+    });
+
+    expect(records).toMatchObject(BASE_JUDGED_READING);
   });
 });

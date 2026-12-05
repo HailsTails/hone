@@ -10,8 +10,11 @@ import type {
   WrittenFiles,
 } from "../../application/ports/upgrade/record-commands.ts";
 import { versionTwoProjectionOver } from "../../application/projection/version-two-projection.ts";
+import { createPlannedAssessment } from "../../application/run/planned-assessment.ts";
+import type { TouchedMeasuring } from "../../application/run/touched-set/touched-scope.ts";
 import {
   versionTwoInputsOf,
+  type VersionTwoRun,
   type VersionTwoStages,
   versionTwoRunOver,
 } from "../../application/run/version-two-run.ts";
@@ -19,6 +22,7 @@ import { type RecordsEdit, recordsTextOf } from "../../domain/records/hone-recor
 import { mapStaleRecordsToWrittenCarried } from "../../domain/records/upgrade/written-carried-stale.ts";
 import { createRunLoadFailure, type RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
+import type { NoBaseRequest } from "../../domain/repository/base-request.ts";
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
 import type { Result } from "../../domain/result.ts";
 import { SETTINGS_FILE_NAME } from "../../domain/settings/settings-file.ts";
@@ -99,6 +103,8 @@ const runFailed = (request: {
   error: { kind: "run-failed", failure: request.failure },
 });
 
+const NO_BASE: NoBaseRequest = { kind: "none" };
+
 const createRecordInput = (
   request: RecordCommandsRequest & {
     readonly proofWritten: WrittenFiles;
@@ -109,7 +115,7 @@ const createRecordInput = (
   return {
     stages: reach.stages,
     repoRoot: request.repoRoot,
-    baseRevision: undefined,
+    base: NO_BASE,
     recordsSourceFor: reach.recordsSourceFor,
     recordsStoreOf: () => request.store,
     recordsReader: request.recordsReader,
@@ -136,17 +142,35 @@ const runProject = async (
       };
 };
 
+export const runOverFoundTree = async (request: {
+  readonly stages: VersionTwoStages;
+  readonly measuring: TouchedMeasuring;
+}): Promise<Result<VersionTwoRun, RunLoadFailure>> => {
+  const inputs = versionTwoInputsOf({ stages: request.stages, request: NO_BASE });
+  if (inputs.outcome === "failed") return inputs;
+  const { runSettings } = inputs.value.settings;
+  const planned = createPlannedAssessment({
+    assessment: runSettings.assessment,
+    baseRequest: NO_BASE,
+    base: inputs.value.base,
+  });
+  if (planned.outcome === "failed") return planned;
+  return versionTwoRunOver({
+    stages: request.stages,
+    inputs: inputs.value,
+    plan: {
+      assessment: planned.value,
+      reportOutput: runSettings.reportOutput,
+      measuring: request.measuring,
+    },
+  });
+};
+
 const runRemoveCarried = async (
   request: RecordCommandsRequest & { readonly proofWritten: WrittenFiles },
 ): ReturnType<RecordCommands["removeCarried"]> => {
   const reach = request.reach(request.proofWritten);
-  const inputs = versionTwoInputsOf(reach);
-  if (inputs.outcome === "failed") return runFailed({ failure: inputs.error });
-  const run = await versionTwoRunOver({
-    stages: reach.stages,
-    inputs: inputs.value,
-    plan: { ...inputs.value.settings.runSettings, measuring: "always" },
-  });
+  const run = await runOverFoundTree({ stages: reach.stages, measuring: "always" });
   if (run.outcome === "failed") return runFailed({ failure: run.error });
   const { report, catalogue } = run.value;
   if (report.unmeasured.length > 0) {

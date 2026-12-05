@@ -1,6 +1,7 @@
 import { shownPathOfRepository } from "../infrastructure/command-line/installation/shown-path.ts";
 import { createBoundCatalogueOf } from "../infrastructure/content-files/symptom-catalogues/bound-catalogue.ts";
 import { versionOneAwareRecordsSourceOf } from "../infrastructure/discipline-exceptions-folder/base-standing-records-source.ts";
+import { createExceptionBaseReader } from "../infrastructure/discipline-exceptions-folder/exception-base-reader.ts";
 import { exceptionRepositoryOf } from "../infrastructure/discipline-exceptions-folder/exception-layout.ts";
 import { exceptionEntryParser } from "../infrastructure/discipline-exceptions-folder/exception-records.ts";
 import { foundTreeRecordsSourceOf } from "../infrastructure/discipline-exceptions-folder/found-tree-records-source.ts";
@@ -28,6 +29,7 @@ export type NodePorts = Pick<
   | "modules"
   | "git"
   | "gitTree"
+  | "gitCommit"
   | "directory"
   | "fileCreation"
   | "fileRemoval"
@@ -42,8 +44,6 @@ export const installedPortsOver = (node: NodePorts): ToolPorts => {
     path: node.path,
     directory: node.directory,
     fileRemoval: node.fileRemoval,
-    git: node.git,
-    gitTree: node.gitTree,
   });
   return {
     ...host,
@@ -59,7 +59,10 @@ export const installedPortsOver = (node: NodePorts): ToolPorts => {
     }),
     recordsSourceOf: versionOneAwareRecordsSourceOf({
       recordsSourceOf: createRecordsFolder,
-      exceptionRepositoryOf: exceptionRepositories,
+      createExceptionBaseReader: createExceptionBaseReader({
+        git: node.git,
+        gitTree: node.gitTree,
+      }),
     }),
     recordsReader,
     recordsEditor,

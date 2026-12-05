@@ -1,10 +1,11 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { DirectoryPort } from "../../../application/ports/file-system/directory-port.ts";
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type { GitPort, GitTreePort } from "../../../application/ports/git-port.ts";
 import type { RecordsFolderPorts } from "../../../application/ports/records/records-source-of.ts";
 import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
+import { createCommit } from "../../../domain/repository/commit.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import { createRecordsFolder } from "./records-folder.ts";
 
@@ -42,7 +43,9 @@ describe("createRecordsFolder, read", () => {
       }),
       repoRoot: REPO,
     });
-    expect(folder.read()).toEqual({ outcome: "ok", value: [] });
+    const records = folder.read();
+
+    expect(records).toEqual({ outcome: "ok", value: [] });
   });
 
   it("reads each records file under its repository path, in path order, as the JSON it holds", () => {
@@ -144,7 +147,9 @@ describe("createRecordsFolder, read", () => {
       }),
       repoRoot: REPO,
     });
-    expect(folder.read()).toEqual({
+    const records = folder.read();
+
+    expect(records).toEqual({
       outcome: "failed",
       error: { kind: "not-a-records-file", file: "hone-records/acme/dependency-records.json" },
     });
@@ -162,7 +167,9 @@ describe("createRecordsFolder, read", () => {
       }),
       repoRoot: REPO,
     });
-    expect(folder.read()).toEqual({
+    const records = folder.read();
+
+    expect(records).toEqual({
       outcome: "failed",
       error: { kind: "not-a-records-file", file: "hone-records/notes.md" },
     });
@@ -181,7 +188,9 @@ describe("createRecordsFolder, read", () => {
       }),
       repoRoot: REPO,
     });
-    expect(folder.read()).toEqual({
+    const records = folder.read();
+
+    expect(records).toEqual({
       outcome: "failed",
       error: { kind: "not-a-records-file", file: "hone-records/debt/team" },
     });
@@ -199,7 +208,9 @@ describe("createRecordsFolder, read", () => {
       }),
       repoRoot: REPO,
     });
-    expect(folder.read()).toEqual({
+    const records = folder.read();
+
+    expect(records).toEqual({
       outcome: "failed",
       error: { kind: "not-a-records-name", folder: "hone-records", name: ".." },
     });
@@ -222,7 +233,9 @@ describe("createRecordsFolder, read", () => {
       }),
       repoRoot: REPO,
     });
-    expect(folder.read()).toEqual({
+    const records = folder.read();
+
+    expect(records).toEqual({
       outcome: "failed",
       error: { kind: "records-folder-unreadable", folder: "hone-records", detail: "EACCES" },
     });
@@ -248,7 +261,9 @@ describe("createRecordsFolder, read", () => {
       }),
       repoRoot: REPO,
     });
-    expect(folder.read()).toEqual({
+    const records = folder.read();
+
+    expect(records).toEqual({
       outcome: "failed",
       error: {
         kind: "records-file-unreadable",
@@ -273,7 +288,9 @@ describe("createRecordsFolder, read", () => {
       }),
       repoRoot: REPO,
     });
-    expect(folder.read()).toEqual({
+    const records = folder.read();
+
+    expect(records).toEqual({
       outcome: "failed",
       error: {
         kind: "records-file-not-json",
@@ -286,6 +303,9 @@ describe("createRecordsFolder, read", () => {
 
 describe("createRecordsFolder, readAt", () => {
   it("reads the records files the base revision holds, a team's included, and nothing else it holds", () => {
+    const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(commit.outcome === "ok");
+
     const pathsAt = vi.fn<GitTreePort["pathsAt"]>().mockReturnValue({
       outcome: "ok",
       value: [
@@ -309,7 +329,7 @@ describe("createRecordsFolder, readAt", () => {
       repoRoot: REPO,
     });
     expect({
-      read: folder.readAt({ revision: "origin/main" }),
+      read: folder.readAt({ commit: commit.value }),
       asked: textInBase.mock.calls,
     }).toEqual({
       read: {
@@ -332,14 +352,14 @@ describe("createRecordsFolder, readAt", () => {
         [
           {
             repoRoot: REPO,
-            baseRevision: "origin/main",
+            commit: commit.value,
             file: "hone-records/acme/debt/console-output.json",
           },
         ],
         [
           {
             repoRoot: REPO,
-            baseRevision: "origin/main",
+            commit: commit.value,
             file: "hone-records/debt/claimed-type.json",
           },
         ],
@@ -348,6 +368,9 @@ describe("createRecordsFolder, readAt", () => {
   });
 
   it("fails with git's failure when the base revision cannot be listed", () => {
+    const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(commit.outcome === "ok");
+
     const folder = createRecordsFolder({
       ...portsWith({
         exists: vi.fn<FileTextPort["exists"]>(),
@@ -361,13 +384,18 @@ describe("createRecordsFolder, readAt", () => {
       }),
       repoRoot: REPO,
     });
-    expect(folder.readAt({ revision: "nowhere" })).toEqual({
+    const exceptions = folder.readAt({ commit: commit.value });
+
+    expect(exceptions).toEqual({
       outcome: "failed",
       error: { kind: "git-failed", command: "git ls-tree", detail: "bad revision" },
     });
   });
 
   it("fails naming a base records file that is not JSON", () => {
+    const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(commit.outcome === "ok");
+
     const folder = createRecordsFolder({
       ...portsWith({
         exists: vi.fn<FileTextPort["exists"]>(),
@@ -383,7 +411,9 @@ describe("createRecordsFolder, readAt", () => {
       }),
       repoRoot: REPO,
     });
-    expect(folder.readAt({ revision: "origin/main" })).toEqual({
+    const exceptions = folder.readAt({ commit: commit.value });
+
+    expect(exceptions).toEqual({
       outcome: "failed",
       error: {
         kind: "records-file-not-json",

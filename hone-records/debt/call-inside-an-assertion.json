@@ -3,11 +3,6 @@
   "records": [
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/adopter-repositories/hone-records-reader.integration.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "delivery/adopter-repositories/version-two-adopter.integration.test.ts",
       "findings": 2
     },
@@ -20,11 +15,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "delivery/commit-subject/conventional-subject.test.ts",
       "findings": 9
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/eslint-runner/version-one-engine-pass.integration.test.ts",
-      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -128,11 +118,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/self-check/self-check-gate.test.ts",
-      "findings": 6
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/application/conformance/check-conformance.test.ts",
       "findings": 5
     },
@@ -148,23 +133,8 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/projection/version-two-projection.test.ts",
-      "findings": 6
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/application/records/authorising.test.ts",
       "findings": 9
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/records/read-hone-records.test.ts",
-      "findings": 6
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/records/record-commands.test.ts",
-      "findings": 10
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -178,53 +148,13 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/run/run-report-of.test.ts",
-      "findings": 25
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/application/run/tool-catalogue.test.ts",
       "findings": 5
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/run/touched-set/forfeiture-touched-set.test.ts",
-      "findings": 5
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/run/touched-set/renamed-since-base.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/run/touched-set/touched-set-of.test.ts",
-      "findings": 6
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/run/touched-set/touched-set.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/run/version-two-run.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/application/upgrade/command/version-one-projections.test.ts",
       "findings": 4
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/found-tree/found-tree-exceptions.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/found-tree/found-tree-git.test.ts",
-      "findings": 5
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -278,11 +208,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/record-answers/measurement.test.ts",
-      "findings": 29
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/application/upgrade/record-answers/named-version-one-engine-pass.test.ts",
       "findings": 1
     },
@@ -333,23 +258,8 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/composition/commands.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/composition/runner-engines.test.ts",
       "findings": 2
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/composition/version-two-repository.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/composition/version-two-stages.test.ts",
-      "findings": 8
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -393,11 +303,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/answering/answering.test.ts",
-      "findings": 65
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/records/answering/debt-forfeiture.test.ts",
       "findings": 4
     },
@@ -425,11 +330,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/records/code-point-order.test.ts",
       "findings": 4
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/debt/debt-effects.test.ts",
-      "findings": 15
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -550,11 +450,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/repository/repo-path.test.ts",
       "findings": 4
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/repository/touched-set.test.ts",
-      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -813,18 +708,8 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/discipline-exceptions-folder/base-standing-records-source.test.ts",
-      "findings": 22
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/discipline-exceptions-folder/clause-address.test.ts",
       "findings": 5
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/discipline-exceptions-folder/exception-layout.test.ts",
-      "findings": 32
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -838,18 +723,8 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/discipline-exceptions-folder/found-tree-records-source.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/discipline-exceptions-folder/head-records.test.ts",
       "findings": 8
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/discipline-exceptions-folder/version-one-entries.test.ts",
-      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -1298,11 +1173,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/hone-records-folder/folder-layout/records-folder.test.ts",
-      "findings": 10
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/hone-records-folder/reading/record-resolution.test.ts",
       "findings": 50
     },
@@ -1433,11 +1303,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/printed-report/run-state-lines.test.ts",
-      "findings": 10
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/printed-report/symptoms/symptom-lines.test.ts",
       "findings": 3
     },
@@ -1470,21 +1335,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/upgrade/version-one-rule-sets/located-piece-file.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/operations/check/version-two-check-command.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/operations/project/version-two-project-command.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/operations/version-two-record-commands.test.ts",
-      "findings": 4
     },
     {
       "answers": "call-inside-an-assertion#test-body",

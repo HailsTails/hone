@@ -20,6 +20,8 @@ const PASS_A_BASE = "pass --base-revision with the branch's base, such as origin
 
 const LEAVE_FORFEITURE_ELSEWHERE = `leave forfeiture to another run with "forfeiture": "elsewhere" in ${SETTINGS_FILE_NAME} or --forfeiture elsewhere`;
 
+const PASS_THE_LANDING = "pass --base-revision the commit this change lands on";
+
 const GENERATED_CONFIGURATION =
   "or, where a tool such as sku generates the configuration, last in the configuration the tool takes";
 
@@ -53,6 +55,10 @@ const recordsUnmeasuredLine = (request: { readonly unmeasured: RecordsUnmeasured
       return `${kind} no-base-revision: no --base-revision was given, so ${needs.unchecked}; ${needs.nextStep}`;
     case "git-failed":
       return `${kind} base-git-failed ${quoted({ text: base.revision })}: git could not ${needs.gitAttempt} and said ${quoted({ text: base.gitMessage })}; ${needs.needs}`;
+    case "without-merge-base":
+      return `${kind} base-without-merge-base ${quoted({ text: base.revision })}: that revision shares no history with HEAD in this clone, so ${needs.unchecked}; a shallow clone needs more history, such as from git fetch --unshallow`;
+    case "landing-outside-history":
+      return `${kind} landing-outside-history ${quoted({ text: base.revision })}: that commit is not in HEAD's history, so ${needs.unchecked}; ${PASS_THE_LANDING}`;
   }
 };
 

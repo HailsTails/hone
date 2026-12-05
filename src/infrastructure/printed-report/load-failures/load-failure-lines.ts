@@ -1,5 +1,6 @@
 import type { RunLoadFailure } from "../../../domain/report/run-load-failure.ts";
 import { onOneLine } from "../printed-text.ts";
+import { mapBaseRefusalToFields } from "./base-refusal-fields.ts";
 import { mapCheckChoiceRefusalToFields } from "./check-choice-refusal-fields.ts";
 import { mapEngineFailureToFields } from "./engine-failure-fields.ts";
 import { mapHoneRecordsFailureToFields } from "./records-failure-fields.ts";
@@ -22,6 +23,7 @@ const CONTEXT_FIELDS: ContextFields = {
   records: ({ failure }) => mapHoneRecordsFailureToFields({ failure: failure.failure }),
   settings: ({ failure }) => mapCheckChoiceRefusalToFields({ failure: failure.failure }),
   engines: ({ failure }) => mapEngineFailureToFields({ failure: failure.failure }),
+  change: ({ failure }) => mapBaseRefusalToFields({ failure: failure.failure }),
   shared: ({ failure, upgradeCommand }) =>
     mapSharedLoadFailureToFields({ failure: failure.failure, upgradeCommand }),
 };

@@ -38,11 +38,6 @@
     },
     {
       "answers": "type-declared-in-a-test#test-type-declaration",
-      "file": "src/infrastructure/discipline-exceptions-folder/exception-layout.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "type-declared-in-a-test#test-type-declaration",
       "file": "src/infrastructure/disciplines-file/version-one-reading.test.ts",
       "findings": 1
     },

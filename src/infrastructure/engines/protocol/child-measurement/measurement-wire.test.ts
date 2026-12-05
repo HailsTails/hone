@@ -14,24 +14,13 @@ import {
 } from "./measurement-wire.ts";
 
 describe("createMeasurementArguments", () => {
-  it("passes the install root and the repository root when no base revision was given", () => {
+  it("passes the install root and the repository root", () => {
     const measured = createMeasurementArguments({
       installRoot: absoluteRootOf("/install"),
       repoRoot: absoluteRootOf("/repo"),
-      baseRevision: undefined,
     });
 
     expect(measured).toEqual(["/install", "/repo"]);
-  });
-
-  it("passes the base revision after the roots", () => {
-    const measured = createMeasurementArguments({
-      installRoot: absoluteRootOf("/install"),
-      repoRoot: absoluteRootOf("/repo"),
-      baseRevision: "origin/main",
-    });
-
-    expect(measured).toEqual(["/install", "/repo", "origin/main"]);
   });
 });
 
@@ -79,7 +68,7 @@ const MEASURED_WITH_APPLICABILITY: NamedEngineRun = {
 };
 
 describe("runEnginesMeasurement", () => {
-  it("measures over the roots, base revision and tree it was given, files the repository does not track included, replying with each engine's run", async () => {
+  it("measures over the roots and tree it was given, files the repository does not track included, replying with each engine's run", async () => {
     const measure = vi.fn<MeasureEngines>().mockResolvedValue({
       outcome: "ok",
       value: [MEASURED_WITH_APPLICABILITY],
@@ -90,47 +79,6 @@ describe("runEnginesMeasurement", () => {
         .mockReturnValue(
           '{"tracked":["src/a.ts","hone.eslint.d.mts"],"declaredConfigRoots":["packages/a"]}',
         ),
-    };
-    const reply: ReplyPort = { write: vi.fn<ReplyPort["write"]>() };
-
-    await runEnginesMeasurement({
-      process: { arguments: ["/install", "/repo", "origin/main"] },
-      request,
-      reply,
-      measure,
-    });
-
-    expect({
-      measuring: measure.mock.calls,
-      replied: vi.mocked(reply.write).mock.calls,
-    }).toEqual({
-      measuring: [
-        [
-          {
-            installRoot: absoluteRootOf("/install"),
-            repoRoot: absoluteRootOf("/repo"),
-            baseRevision: "origin/main",
-            tree: {
-              tracked: [repoPathOf("src/a.ts"), repoPathOf("hone.eslint.d.mts")],
-              declaredConfigRoots: [repoPathOf("packages/a")],
-            },
-          },
-        ],
-      ],
-      replied: [
-        [
-          {
-            text: '{"outcome":"measured","runs":[{"mechanism":"eslint","coverableKinds":["inline-disable"],"report":{"projection":"current","slices":[],"nestedConfigurations":[],"unprojectedFolders":[],"misnamedRuleIds":[],"hits":[],"nativeExceptions":[{"ruleSet":"hone","kind":"config-override","check":"claimed-type#non-null-assertions","file":"src/a.ts"}],"measured":[{"check":"claimed-type#non-null-assertions","file":"src/a.ts"}]},"comparedOutputs":[]}]}',
-          },
-        ],
-      ],
-    });
-  });
-
-  it("measures over the roots alone when no base revision was given", async () => {
-    const measure = vi.fn<MeasureEngines>().mockResolvedValue({ outcome: "ok", value: [] });
-    const request: RequestPort = {
-      read: vi.fn<RequestPort["read"]>().mockReturnValue('{"tracked":[],"declaredConfigRoots":[]}'),
     };
     const reply: ReplyPort = { write: vi.fn<ReplyPort["write"]>() };
 
@@ -150,12 +98,20 @@ describe("runEnginesMeasurement", () => {
           {
             installRoot: absoluteRootOf("/install"),
             repoRoot: absoluteRootOf("/repo"),
-            baseRevision: undefined,
-            tree: { tracked: [], declaredConfigRoots: [] },
+            tree: {
+              tracked: [repoPathOf("src/a.ts"), repoPathOf("hone.eslint.d.mts")],
+              declaredConfigRoots: [repoPathOf("packages/a")],
+            },
           },
         ],
       ],
-      replied: [[{ text: '{"outcome":"measured","runs":[]}' }]],
+      replied: [
+        [
+          {
+            text: '{"outcome":"measured","runs":[{"mechanism":"eslint","coverableKinds":["inline-disable"],"report":{"projection":"current","slices":[],"nestedConfigurations":[],"unprojectedFolders":[],"misnamedRuleIds":[],"hits":[],"nativeExceptions":[{"ruleSet":"hone","kind":"config-override","check":"claimed-type#non-null-assertions","file":"src/a.ts"}],"measured":[{"check":"claimed-type#non-null-assertions","file":"src/a.ts"}]},"comparedOutputs":[]}]}',
+          },
+        ],
+      ],
     });
   });
 
@@ -192,36 +148,44 @@ describe("runEnginesMeasurement", () => {
     ]);
   });
 
-  it("replies with invalid arguments as the run's load failure, and measures nothing", async () => {
-    const measure = vi.fn<MeasureEngines>();
-    const request: RequestPort = {
-      read: vi.fn<RequestPort["read"]>().mockReturnValue('{"tracked":[],"declaredConfigRoots":[]}'),
-    };
-    const reply: ReplyPort = { write: vi.fn<ReplyPort["write"]>() };
+  it.each([
+    { name: "a root is not absolute", arguments: ["/install", "repo"] },
+    { name: "a third argument follows the roots", arguments: ["/install", "/repo", "origin/main"] },
+  ])(
+    "replies with invalid arguments as the run's load failure, and measures nothing, when $name",
+    async (given) => {
+      const measure = vi.fn<MeasureEngines>();
+      const request: RequestPort = {
+        read: vi
+          .fn<RequestPort["read"]>()
+          .mockReturnValue('{"tracked":[],"declaredConfigRoots":[]}'),
+      };
+      const reply: ReplyPort = { write: vi.fn<ReplyPort["write"]>() };
 
-    await runEnginesMeasurement({
-      process: { arguments: ["/install", "repo"] },
-      request,
-      reply,
-      measure,
-    });
+      await runEnginesMeasurement({
+        process: { arguments: given.arguments },
+        request,
+        reply,
+        measure,
+      });
 
-    expect({
-      measuring: measure.mock.calls,
-      replied: vi.mocked(reply.write).mock.calls,
-    }).toEqual({
-      measuring: [],
-      replied: [
-        [
-          {
-            text: expect.stringMatching(
-              /^\{"outcome":"not-loaded","failure":\{"context":"shared","failure":\{"kind":"arguments-invalid","detail":".+"\}\}\}$/,
-            ),
-          },
+      expect({
+        measuring: measure.mock.calls,
+        replied: vi.mocked(reply.write).mock.calls,
+      }).toEqual({
+        measuring: [],
+        replied: [
+          [
+            {
+              text: expect.stringMatching(
+                /^\{"outcome":"not-loaded","failure":\{"context":"shared","failure":\{"kind":"arguments-invalid","detail":".+"\}\}\}$/,
+              ),
+            },
+          ],
         ],
-      ],
-    });
-  });
+      });
+    },
+  );
 });
 
 describe("runEnginesMeasurement over a tree that does not parse", () => {

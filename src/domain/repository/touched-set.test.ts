@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
+import { createCommit } from "./commit.ts";
 import { repoPathOf } from "./repo-path-of.ts";
 import { baseJudgementOf, type TouchedSet, withoutPureMoves } from "./touched-set.ts";
 
@@ -31,37 +32,42 @@ describe("baseJudgementOf", () => {
       judgement: "left-to-another-run",
     },
   ])("judges what needs the base $judgement for $name", ({ touched, judgement }) => {
-    expect(baseJudgementOf({ touched })).toBe(judgement);
+    const judged = baseJudgementOf({ touched });
+
+    expect(judged).toBe(judgement);
   });
 });
 
 describe("withoutPureMoves", () => {
   it("keeps the landing evidence and edits while dropping unchanged moves", () => {
-    expect(
-      withoutPureMoves({
-        touched: {
-          measured: "pinned-ancestor",
-          paths: new Set([A, MOVED, EDITED]),
-          landingRevision: "pinned",
-        },
-        renamed: new Map([
-          [MOVED, { basePath: repoPathOf("src/b.ts"), content: "unchanged" }],
-          [EDITED, { basePath: repoPathOf("src/c.ts"), content: "edited" }],
-        ]),
-      }),
-    ).toEqual({
+    const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+    assert(landingRevisionCommit.outcome === "ok");
+
+    const changes = withoutPureMoves({
+      touched: {
+        measured: "pinned-ancestor",
+        paths: new Set([A, MOVED, EDITED]),
+        landingRevision: landingRevisionCommit.value,
+      },
+      renamed: new Map([
+        [MOVED, { basePath: repoPathOf("src/b.ts"), content: "unchanged" }],
+        [EDITED, { basePath: repoPathOf("src/c.ts"), content: "edited" }],
+      ]),
+    });
+
+    expect(changes).toEqual({
       measured: "pinned-ancestor",
       paths: new Set([A, EDITED]),
-      landingRevision: "pinned",
+      landingRevision: landingRevisionCommit.value,
     });
   });
 
   it("keeps a touched set that was not measured as it is", () => {
-    expect(
-      withoutPureMoves({
-        touched: { measured: "no", base: { state: "not-given" } },
-        renamed: new Map([[MOVED, { basePath: repoPathOf("src/b.ts"), content: "unchanged" }]]),
-      }),
-    ).toEqual({ measured: "no", base: { state: "not-given" } });
+    const changes = withoutPureMoves({
+      touched: { measured: "no", base: { state: "not-given" } },
+      renamed: new Map([[MOVED, { basePath: repoPathOf("src/b.ts"), content: "unchanged" }]]),
+    });
+
+    expect(changes).toEqual({ measured: "no", base: { state: "not-given" } });
   });
 });

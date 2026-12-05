@@ -20,6 +20,7 @@ import { createPlannedAssessment } from "../application/run/planned-assessment.t
 import {
   settledCatalogueOf,
   versionTwoInputsOf,
+  type VersionTwoPlan,
   type VersionTwoRun,
   type VersionTwoStages,
   versionTwoRunOver,
@@ -32,11 +33,14 @@ import type { RecountedDebt } from "../domain/records/debt/recounted-debt.ts";
 import type { RecordRepointing } from "../domain/records/hone-records/records-edit.ts";
 import { type RunLoadFailure, createRunLoadFailure } from "../domain/report/run-load-failure.ts";
 import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
+import type { BaseRequest } from "../domain/repository/base-request.ts";
 import type { RepoPath } from "../domain/repository/repo-path-types.ts";
 import type { Result } from "../domain/result.ts";
 import { assessmentInEffect, type ForfeitureAssessment } from "../domain/settings/assessment.ts";
 
-export type RecordsSourceFor = (request: { readonly catalogue: SymptomCatalogue }) => RecordsSource;
+export type RecordsSourceFor = (request: {
+  readonly catalogue: SymptomCatalogue;
+}) => Pick<RecordsSource, "read">;
 
 export type RecordedDebt = {
   readonly outcomes: readonly DebtOutcome[];
@@ -47,7 +51,7 @@ export type RecordedDebt = {
 export type VersionTwoRecordInput = {
   readonly stages: VersionTwoStages;
   readonly repoRoot: AbsolutePath;
-  readonly baseRevision: string | undefined;
+  readonly base: BaseRequest;
   readonly recordsSourceFor: RecordsSourceFor;
   readonly recordsStoreOf: RecordsStoreOf;
   readonly recordsReader: RecordsReader;
@@ -67,7 +71,11 @@ const recordFailureOf = <Value>(request: {
 type ProjectCommand = { readonly projectCommand: string };
 
 const runOverCurrentProjection = async (
-  request: ProjectCommand & Parameters<typeof versionTwoRunOver>[0],
+  request: ProjectCommand & {
+    readonly stages: VersionTwoStages;
+    readonly inputs: Parameters<typeof versionTwoRunOver>[0]["inputs"];
+    readonly plan: VersionTwoPlan;
+  },
 ): Promise<Result<VersionTwoRun, RunLoadFailure>> => {
   const run = await versionTwoRunOver(request);
   if (run.outcome === "failed") {
@@ -99,19 +107,20 @@ export const versionTwoRecordDebtOf = async (
       readonly leave: readonly RepoPath[];
     },
 ): Promise<Result<RecordedDebt, RunLoadFailure>> => {
-  const inputs = versionTwoInputsOf(request);
+  const inputs = versionTwoInputsOf({ stages: request.stages, request: request.base });
   if (inputs.outcome === "failed") return inputs;
   const configured = inputs.value.settings.runSettings;
-  const assessment = createPlannedAssessment({
+  const planned = createPlannedAssessment({
     assessment: configured.assessment,
-    baseRevision: request.baseRevision,
+    baseRequest: request.base,
+    base: inputs.value.base,
   });
-  if (assessment.outcome === "failed") return assessment;
+  if (planned.outcome === "failed") return planned;
   const run = await runOverCurrentProjection({
     stages: request.stages,
     projectCommand: request.projectCommand,
     inputs: inputs.value,
-    plan: { ...configured, assessment: assessment.value, measuring: "always" },
+    plan: { assessment: planned.value, reportOutput: configured.reportOutput, measuring: "always" },
   });
   if (run.outcome === "failed") {
     return run;
@@ -151,19 +160,24 @@ export const versionTwoPruneDebtOf = async (
       readonly excludeEntriesEditor: ExcludeEntriesEditor;
     },
 ): Promise<Result<PruneOutcome, RunLoadFailure>> => {
-  const inputs = versionTwoInputsOf(request);
+  const inputs = versionTwoInputsOf({ stages: request.stages, request: request.base });
   if (inputs.outcome === "failed") return inputs;
   const configured = inputs.value.settings.runSettings;
-  const assessment = createPlannedAssessment({
+  const planned = createPlannedAssessment({
     assessment: assessmentInEffect({ requested: request, configured: configured.assessment }),
-    baseRevision: request.baseRevision,
+    baseRequest: request.base,
+    base: inputs.value.base,
   });
-  if (assessment.outcome === "failed") return assessment;
+  if (planned.outcome === "failed") return planned;
   const run = await runOverCurrentProjection({
     stages: request.stages,
     projectCommand: request.projectCommand,
     inputs: inputs.value,
-    plan: { ...configured, assessment: assessment.value, measuring: "when-debt-held" },
+    plan: {
+      assessment: planned.value,
+      reportOutput: configured.reportOutput,
+      measuring: "when-debt-held",
+    },
   });
   if (run.outcome === "failed") {
     return run;

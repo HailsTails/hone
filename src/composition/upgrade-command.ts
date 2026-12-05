@@ -6,11 +6,13 @@ import type { UpgradeCarriedOver } from "../application/ports/upgrade/upgrade-ca
 import type { MeasureVersionOneProjection } from "../application/ports/upgrade/version-one-measurement.ts";
 import type { FoundTreeChanges } from "../application/upgrade/found-tree/found-tree-git.ts";
 import { foundTreeRunReachOf } from "../application/upgrade/found-tree/found-tree-reach.ts";
+import { createFoundTreeStages } from "../application/upgrade/found-tree/found-tree-stages.ts";
 import { upgradeProof } from "../application/upgrade/proof/upgrade-proof.ts";
 import {
   type LayersListUpgrade,
   runLayersListUpgrade,
 } from "../application/upgrade/settings-format/layers-list-upgrade.ts";
+import type { SymptomCatalogue } from "../domain/language-layer/symptom-catalogue.ts";
 import type { LoadFailure } from "../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
 import type { Result } from "../domain/result.ts";
@@ -81,27 +83,29 @@ export const createFoundTreeReach = (request: Placed & FoundTreeChanges): FoundT
     loadFailureDetail: ports.loadFailureDetail,
     command: ports,
   });
+  const sourceFor = ({ catalogue }: { readonly catalogue: SymptomCatalogue }) =>
+    found.recordsSourceOf({
+      fileText: ports.fileText,
+      git: ports.git,
+      gitTree: ports.gitTree,
+      directory: ports.directory,
+      repoRoot: located.repoRoot,
+      catalogue,
+    });
   return {
-    stages: stagesOverRepository({
-      ports: {
-        ...ports,
-        stagesOver: ports.childMeasuredStagesOver,
-        recordsSourceOf: found.recordsSourceOf,
-        git: found.git,
-      },
-      moduleUrl: command.moduleUrl,
-      located,
-      baseRevision: found.baseRevision,
-    }),
-    recordsSourceFor: ({ catalogue }) =>
-      found.recordsSourceOf({
-        fileText: ports.fileText,
-        git: found.git,
-        gitTree: ports.gitTree,
-        directory: ports.directory,
-        repoRoot: located.repoRoot,
-        catalogue,
+    stages: {
+      ...stagesOverRepository({
+        ports: {
+          ...ports,
+          stagesOver: ports.childMeasuredStagesOver,
+          git: { ...ports.git, trackedPaths: found.git.trackedPaths },
+        },
+        moduleUrl: command.moduleUrl,
+        located,
       }),
+      ...createFoundTreeStages({ sourceFor, recordsReader: ports.recordsReader }),
+    },
+    recordsSourceFor: sourceFor,
   };
 };
 

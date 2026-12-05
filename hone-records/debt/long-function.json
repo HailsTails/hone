@@ -5,11 +5,6 @@
       "answers": "long-function#function-length",
       "file": "src/infrastructure/engines/walker/shorthand-name/identifier-names/identifier-names.ts",
       "findings": 3
-    },
-    {
-      "answers": "long-function#function-length",
-      "file": "src/infrastructure/discipline-exceptions-folder/exception-layout.test.ts",
-      "findings": 1
     }
   ]
 }

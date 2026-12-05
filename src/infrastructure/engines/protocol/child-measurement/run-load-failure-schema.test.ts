@@ -162,6 +162,17 @@ describe("runLoadFailureSchema, a failure a context owns", () => {
     expect(parsed).toEqual({ success: true, data: failure });
   });
 
+  it("reads a refused base back under the change", () => {
+    const failure = {
+      context: "change",
+      failure: { kind: "default-branch-unreadable", remote: "origin" },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({ success: true, data: failure });
+  });
+
   it("refuses a context no run load failure has", () => {
     const failure = { context: "weather", failure: { kind: "config-absent", repo: "/repo" } };
 

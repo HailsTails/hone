@@ -25,7 +25,6 @@ describe("createChildEnginesStage", () => {
       installRoot: absoluteRootOf("/install"),
       repoRoot: absoluteRootOf("/repo"),
       moduleExtension: ".js",
-      baseRevision: "origin/main",
     });
 
     const runs = await engines({
@@ -40,7 +39,7 @@ describe("createChildEnginesStage", () => {
       error: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
     });
     expect(execution.run).toHaveBeenCalledExactlyOnceWith({
-      arguments: ["/install/src/measure-engines.process.js", "/install", "/repo", "origin/main"],
+      arguments: ["/install/src/measure-engines.process.js", "/install", "/repo"],
       input: '{"tracked":["src/a.ts","hone.eslint.d.mts"],"declaredConfigRoots":["packages/a"]}',
     });
   });
@@ -65,7 +64,6 @@ describe("createChildEnginesStage", () => {
       installRoot: absoluteRootOf("/install"),
       repoRoot: absoluteRootOf("/repo"),
       moduleExtension: ".ts",
-      baseRevision: undefined,
     });
 
     const runs = await engines({ tree: { tracked: [], declaredConfigRoots: [] } });

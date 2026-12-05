@@ -29,6 +29,14 @@ describe("runLoadFailureLine", () => {
       line: 'load failure: records-refused "hone-records/debt/claimed type.json" not-a-records-file',
     },
     {
+      name: "a refused base",
+      failure: {
+        context: "change",
+        failure: { kind: "default-branch-unreadable", remote: "origin" },
+      },
+      line: "load failure: default-branch-unreadable refs/remotes/origin/HEAD is not a commit in this clone; fetch origin and run git remote set-head origin --auto, then push again",
+    },
+    {
       name: "a settings failure",
       failure: {
         context: "settings",

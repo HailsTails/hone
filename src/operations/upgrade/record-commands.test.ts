@@ -5,6 +5,7 @@ import type { RecordsEditor } from "../../application/ports/records/records-edit
 import type { RecordsSource } from "../../application/ports/records/records-source.ts";
 import type { ExcludeEntriesEditor } from "../../application/ports/settings/exclude-entries-editor.ts";
 import type { SettingsText } from "../../application/ports/settings/settings-text.ts";
+import type { BaseReads } from "../../application/run/base/base-reads.ts";
 import type { NamedSettingsReading } from "../../application/run/settings/read-settings.ts";
 import type { VersionTwoStages } from "../../application/run/version-two-run.ts";
 import type {
@@ -98,6 +99,14 @@ const stagesHolding = (request: {
   settings: vi
     .fn<VersionTwoStages["settings"]>()
     .mockReturnValue({ outcome: "ok", value: SETTINGS }),
+  base: vi
+    .fn<VersionTwoStages["base"]>()
+    .mockReturnValue({ outcome: "ok", value: { measured: "no", base: { state: "not-given" } } }),
+  reads: vi.fn<VersionTwoStages["reads"]>().mockReturnValue({
+    records: vi.fn<BaseReads["records"]>(),
+    renamed: vi.fn<BaseReads["renamed"]>(),
+    changes: vi.fn<BaseReads["changes"]>(),
+  }),
   records: vi.fn<VersionTwoStages["records"]>().mockReturnValue({
     outcome: "ok",
     value: {
@@ -233,6 +242,41 @@ describe("createRecordCommands", () => {
         },
       },
       removedPlaces: [[{ documents, places: [carried.place] }]],
+    });
+  });
+
+  it("asks for no base when removing carried records, reading from the base left unmeasured", async () => {
+    const stages = stagesHolding({ records: [], run: CURRENT_ESLINT_RUN });
+    const commands = createRecordCommands({
+      reach: () => ({
+        stages,
+        recordsSourceFor: () => ({
+          read: vi.fn<RecordsSource["read"]>().mockReturnValue({ outcome: "ok", value: [] }),
+        }),
+      }),
+      repoRoot: absoluteRootOf("/repo"),
+      recordsReader: { recordsReadingOf: vi.fn() },
+      recordsEditor: {
+        documentsWithAdded: vi.fn<RecordsEditor["documentsWithAdded"]>(),
+        placeOfAddition: vi.fn<RecordsEditor["placeOfAddition"]>(),
+        documentsWithRepointed: vi.fn<RecordsEditor["documentsWithRepointed"]>(),
+        documentsWithRecounted: vi.fn<RecordsEditor["documentsWithRecounted"]>(),
+        documentsWithRemoved: vi.fn<RecordsEditor["documentsWithRemoved"]>(),
+        replaceRecord: vi.fn<RecordsEditor["replaceRecord"]>(),
+      },
+      settingsText: { read: vi.fn<SettingsText["read"]>(), write: vi.fn<SettingsText["write"]>() },
+      excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
+      projectCommand: PROJECT_COMMAND,
+    });
+
+    await commands.removeCarried({ written: [] });
+
+    expect({
+      base: vi.mocked(stages.base).mock.calls,
+      reads: vi.mocked(stages.reads).mock.calls,
+    }).toEqual({
+      base: [[{ request: { kind: "none" } }]],
+      reads: [[{ base: { measured: "no", base: { state: "not-given" } } }]],
     });
   });
 

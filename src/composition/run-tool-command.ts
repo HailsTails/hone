@@ -1,5 +1,9 @@
 import { createDefaultMeasurementExecutionPort } from "../infrastructure/engines/protocol/child-measurement/child-measurement.ts";
-import { createDefaultGitPort, createDefaultGitTreePort } from "../infrastructure/git/git-port.ts";
+import {
+  createDefaultGitCommitPort,
+  createDefaultGitPort,
+  createDefaultGitTreePort,
+} from "../infrastructure/git/git-port.ts";
 import { createDefaultDirectoryRemovalPort } from "../infrastructure/node/file-system/directory-removal-port.ts";
 import { createDefaultFileCreationPort } from "../infrastructure/node/file-system/file-creation-port.ts";
 import { createDefaultFileRemovalPort } from "../infrastructure/node/file-system/file-removal-port.ts";
@@ -40,6 +44,7 @@ export const INSTALLED_PORTS: ToolPorts = installedPortsOver({
   modules: createDefaultModuleLoaderPort({}),
   git: createDefaultGitPort(),
   gitTree: createDefaultGitTreePort(),
+  gitCommit: createDefaultGitCommitPort(),
   directory: createDefaultDirectoryPort({}),
   fileCreation: createDefaultFileCreationPort({}),
   fileRemoval: createDefaultFileRemovalPort({}),

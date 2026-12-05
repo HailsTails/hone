@@ -33,7 +33,6 @@ describe("SPLIT_RECORDS", () => {
     });
     const exceptionRepositoryOf = vi.fn<ExceptionRepositoryOf>().mockReturnValue({
       read: vi.fn<ExceptionRepository["read"]>(),
-      readAt: vi.fn<ExceptionRepository["readAt"]>(),
       add: vi.fn<ExceptionRepository["add"]>(),
       remove: vi.fn<ExceptionRepository["remove"]>(),
       moveToSplitLayout,
@@ -84,7 +83,6 @@ describe("SPLIT_RECORDS", () => {
     });
     const exceptionRepositoryOf = vi.fn<ExceptionRepositoryOf>().mockReturnValue({
       read: vi.fn<ExceptionRepository["read"]>(),
-      readAt: vi.fn<ExceptionRepository["readAt"]>(),
       add: vi.fn<ExceptionRepository["add"]>(),
       remove: vi.fn<ExceptionRepository["remove"]>(),
       moveToSplitLayout,
@@ -138,7 +136,6 @@ describe("SPLIT_RECORDS with nothing it can do", () => {
     });
     const exceptionRepositoryOf = vi.fn<ExceptionRepositoryOf>().mockReturnValue({
       read: vi.fn<ExceptionRepository["read"]>(),
-      readAt: vi.fn<ExceptionRepository["readAt"]>(),
       add: vi.fn<ExceptionRepository["add"]>(),
       remove: vi.fn<ExceptionRepository["remove"]>(),
       moveToSplitLayout,

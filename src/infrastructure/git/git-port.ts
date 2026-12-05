@@ -1,5 +1,5 @@
+import type { GitCommitPort } from "../../application/ports/git-commit-port.ts";
 import type {
-  BaseContentMembership,
   BaseFileText,
   CommitRecord,
   GitChangeQuery,
@@ -12,7 +12,9 @@ import type {
   GitTreePort,
 } from "../../application/ports/git-port.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
+import type { Commit } from "../../domain/repository/commit-types.ts";
 import type { GitFailure } from "../../domain/repository/git-failure.ts";
+import type { MergeBaseFailure } from "../../domain/repository/merge-base-failure.ts";
 import type { RenamedPath, RenamedPaths } from "../../domain/repository/renamed-path.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";
@@ -22,6 +24,7 @@ import {
   type ExecutionPolicy,
   type ExecutionPort,
 } from "../node/process/execution-port.ts";
+import { commitSchema } from "./commit.ts";
 
 export type GitEnvironment = Readonly<Record<string, string | undefined>>;
 
@@ -60,6 +63,8 @@ const REPOSITORY_LOCATION_VARIABLES: readonly string[] = [
 const LARGEST_GIT_OUTPUT_BYTES = 256 * 1024 * 1024;
 
 const SUCCESSFUL_EXIT_STATUS = 0;
+
+const NO_MERGE_BASE_EXIT_STATUS = 1;
 
 export const createEnvironmentOutsideRepository = (request: {
   readonly ambientEnvironment: GitEnvironment;
@@ -121,20 +126,32 @@ const parsedRepoPaths = (request: {
   };
 };
 
-const gitOutput = (request: {
+type GitInvocation = {
   readonly spawn: GitSpawn;
   readonly environment: GitEnvironment;
   readonly repoRoot: AbsolutePath;
   readonly gitArguments: readonly string[];
-}): Result<{ readonly command: string; readonly stdout: string }, GitFailure> => {
+};
+
+type GitRan = { readonly command: string; readonly run: GitRun };
+
+type GitOutput = Result<{ readonly command: string; readonly stdout: string }, GitFailure>;
+
+const runGit = (request: GitInvocation): GitRan => {
   const fullArguments = ["-C", request.repoRoot, ...request.gitArguments];
-  const command = `git ${fullArguments.join(" ")}`;
-  const run = request.spawn({
-    file: "git",
-    arguments: fullArguments,
-    maxBuffer: LARGEST_GIT_OUTPUT_BYTES,
-    environment: request.environment,
-  });
+  return {
+    command: `git ${fullArguments.join(" ")}`,
+    run: request.spawn({
+      file: "git",
+      arguments: fullArguments,
+      maxBuffer: LARGEST_GIT_OUTPUT_BYTES,
+      environment: request.environment,
+    }),
+  };
+};
+
+const mapRanToOutput = (request: GitRan): GitOutput => {
+  const { command, run } = request;
   if (run.outcome === "errored") {
     return {
       outcome: "failed",
@@ -149,6 +166,8 @@ const gitOutput = (request: {
   }
   return { outcome: "ok", value: { command, stdout: run.stdout } };
 };
+
+const gitOutput = (request: GitInvocation): GitOutput => mapRanToOutput(runGit(request));
 
 const gitPaths = (request: {
   readonly spawn: GitSpawn;
@@ -182,19 +201,19 @@ type GitContext = {
   readonly repoRoot: AbsolutePath;
 };
 
-const diffChangedPaths = (
-  request: GitContext & { readonly committedRange: string; readonly head: string },
+const changedPaths = (
+  request: GitContext & GitChangeQuery,
 ): Result<readonly RepoPath[], GitFailure> => {
   const committed = gitPaths({
     ...request,
-    gitArguments: ["diff", "--name-only", "-z", "--end-of-options", request.committedRange],
+    gitArguments: ["diff", "--name-only", "-z", "--end-of-options", `${request.since}..HEAD`],
   });
   if (committed.outcome === "failed") {
     return committed;
   }
   const uncommitted = gitPaths({
     ...request,
-    gitArguments: ["diff", "--name-only", "-z", request.head],
+    gitArguments: ["diff", "--name-only", "-z", "HEAD"],
   });
   if (uncommitted.outcome === "failed") {
     return uncommitted;
@@ -212,10 +231,35 @@ const diffChangedPaths = (
   };
 };
 
-const objectNameStatus = (request: { readonly text: string }): "valid" | "invalid" =>
-  (request.text.length === 40 || request.text.length === 64) && !/[^0-9a-f]/.test(request.text)
-    ? "valid"
-    : "invalid";
+const mapOutputToCommit = (output: GitOutput): Result<Commit, GitFailure> => {
+  if (output.outcome === "failed") {
+    return output;
+  }
+  const commit = commitSchema.safeParse(output.value.stdout.trim());
+  return commit.success
+    ? { outcome: "ok", value: commit.data }
+    : {
+        outcome: "failed",
+        error: {
+          kind: "git-failed",
+          command: output.value.command,
+          detail: "git did not return one complete lowercase commit name",
+        },
+      };
+};
+
+const readCommitName = (request: GitInvocation): Result<Commit, GitFailure> =>
+  mapOutputToCommit(gitOutput(request));
+
+const readMergeBaseName = (request: GitInvocation): Result<Commit, MergeBaseFailure> => {
+  const ran = runGit(request);
+  const { run } = ran;
+  return run.outcome === "exited" &&
+    run.status === NO_MERGE_BASE_EXIT_STATUS &&
+    run.stderr.trim() === ""
+    ? { outcome: "failed", error: { kind: "no-merge-base" } }
+    : mapOutputToCommit(mapRanToOutput(ran));
+};
 
 type PushRequest = GitContext & GitPrePushQuery;
 
@@ -249,26 +293,7 @@ const comparePushedTree = (request: PushRequest & { readonly head: string }): Gi
       "Tracked files differ from the pushed commit. Commit or stash the tracked changes, then push again.",
     );
   }
-  const trackedDefault = `refs/remotes/${request.remote}/HEAD`;
-  const remoteHead = gitOutput({
-    ...request,
-    gitArguments: ["rev-parse", "--verify", "--end-of-options", `${trackedDefault}^{commit}`],
-  });
-  if (remoteHead.outcome === "failed") {
-    return refusedPush(
-      `Cannot resolve ${trackedDefault}. Fetch the remote default branch and run git remote set-head ${request.remote} --auto, then push again.`,
-    );
-  }
-  const common = gitOutput({
-    ...request,
-    gitArguments: ["merge-base", "--end-of-options", request.head, remoteHead.value.stdout.trim()],
-  });
-  const baseRevision = common.outcome === "ok" ? common.value.stdout.trim() : "";
-  return objectNameStatus({ text: baseRevision }) === "valid"
-    ? { outcome: "ok", value: { kind: "check", baseRevision } }
-    : refusedPush(
-        `Cannot find a merge base with ${trackedDefault}. If this is a shallow clone, run git fetch --unshallow ${request.remote}, then push again.`,
-      );
+  return { outcome: "ok", value: { kind: "check" } };
 };
 
 const resolvePushScope = (request: PushRequest): GitPrePushResult => {
@@ -283,8 +308,8 @@ const resolvePushScope = (request: PushRequest): GitPrePushResult => {
         localObject === undefined ||
         remoteObject === undefined ||
         additionalField !== undefined ||
-        objectNameStatus({ text: localObject }) === "invalid" ||
-        objectNameStatus({ text: remoteObject }) === "invalid",
+        !commitSchema.safeParse(localObject).success ||
+        !commitSchema.safeParse(remoteObject).success,
     )
   ) {
     return refusedPush(
@@ -307,115 +332,6 @@ const resolvePushScope = (request: PushRequest): GitPrePushResult => {
       );
 };
 
-const readLandingHead = (request: GitContext & GitChangeQuery): Result<string, GitFailure> => {
-  const resolved = gitOutput({
-    ...request,
-    gitArguments: ["rev-parse", "--verify", "--end-of-options", "HEAD^{commit}"],
-  });
-  if (resolved.outcome === "failed") return resolved;
-  const head = resolved.value.stdout.trim();
-  if (objectNameStatus({ text: head }) === "invalid") {
-    return {
-      outcome: "failed",
-      error: {
-        kind: "git-failed",
-        command: resolved.value.command,
-        detail: "git rev-parse did not return a complete commit name for HEAD",
-      },
-    };
-  }
-  const common = gitOutput({
-    ...request,
-    gitArguments: ["merge-base", "--end-of-options", request.baseRevision, head],
-  });
-  if (common.outcome === "failed") return common;
-  return common.value.stdout.trim() === request.baseRevision
-    ? { outcome: "ok", value: head }
-    : {
-        outcome: "failed",
-        error: {
-          kind: "git-failed",
-          command: common.value.command,
-          detail: "the pinned landing commit could not be verified as an ancestor of HEAD",
-        },
-      };
-};
-
-const changedPaths = (
-  request: GitContext & GitChangeQuery,
-): Result<readonly RepoPath[], GitFailure> => {
-  if (request.baseScope === "merge-base") {
-    return diffChangedPaths({
-      ...request,
-      committedRange: `${request.baseRevision}...HEAD`,
-      head: "HEAD",
-    });
-  }
-  const head = readLandingHead(request);
-  return head.outcome === "failed"
-    ? head
-    : diffChangedPaths({
-        ...request,
-        committedRange: `${request.baseRevision}..${head.value}`,
-        head: head.value,
-      });
-};
-
-const contentMembership = (
-  request: GitContext & GitContentQuery,
-): Result<BaseContentMembership, GitFailure> => {
-  const candidate = gitOutput({
-    ...request,
-    gitArguments: ["hash-object", "--", request.file],
-  });
-  if (candidate.outcome === "failed") {
-    return candidate;
-  }
-  const candidateHash = candidate.value.stdout.replace(/\r?\n$/, "");
-  if (objectNameStatus({ text: candidateHash }) === "invalid") {
-    return {
-      outcome: "failed",
-      error: {
-        kind: "git-failed",
-        command: candidate.value.command,
-        detail: "git hash-object did not return one complete lowercase object name",
-      },
-    };
-  }
-  const tree = gitOutput({
-    ...request,
-    gitArguments: [
-      "ls-tree",
-      "-r",
-      "-z",
-      "--format=%(objectname)",
-      "--end-of-options",
-      request.baseRevision,
-    ],
-  });
-  if (tree.outcome === "failed") {
-    return tree;
-  }
-  const treeHashes = tree.value.stdout === "" ? [] : tree.value.stdout.split("\0").slice(0, -1);
-  if (
-    (tree.value.stdout !== "" && !tree.value.stdout.endsWith("\0")) ||
-    treeHashes.some((text) => objectNameStatus({ text }) === "invalid")
-  ) {
-    return {
-      outcome: "failed",
-      error: {
-        kind: "git-failed",
-        command: tree.value.command,
-        detail: "git ls-tree did not return a complete NUL-separated object-name listing",
-      },
-    };
-  }
-  return {
-    outcome: "ok",
-    value: treeHashes.includes(candidateHash) ? "present-in-base" : "absent-from-base",
-  };
-};
-
 const fileTextInBase = (
   request: GitContext & GitContentQuery,
 ): Result<BaseFileText, GitFailure> => {
@@ -426,7 +342,7 @@ const fileTextInBase = (
       "-z",
       "--name-only",
       "--end-of-options",
-      request.baseRevision,
+      request.commit,
       request.file,
     ],
   });
@@ -438,12 +354,7 @@ const fileTextInBase = (
   }
   const blob = gitOutput({
     ...request,
-    gitArguments: [
-      "cat-file",
-      "blob",
-      "--end-of-options",
-      `${request.baseRevision}:${request.file}`,
-    ],
+    gitArguments: ["cat-file", "blob", "--end-of-options", `${request.commit}:${request.file}`],
   });
   if (blob.outcome === "failed") {
     return blob;
@@ -507,20 +418,10 @@ const basePathByHeadPathOf = (request: {
     : { outcome: "failed", error: request.rename.to };
 };
 
-const renamedPaths = (
-  request: GitContext & { readonly baseRevision: string },
-): Result<RenamedPaths, GitFailure> => {
+const renamedPaths = (request: GitContext & GitChangeQuery): Result<RenamedPaths, GitFailure> => {
   const output = gitOutput({
     ...request,
-    gitArguments: [
-      "diff",
-      "--name-status",
-      "-M",
-      "-z",
-      "--merge-base",
-      "--end-of-options",
-      request.baseRevision,
-    ],
+    gitArguments: ["diff", "--name-status", "-M", "-z", "--end-of-options", request.since],
   });
   if (output.outcome === "failed") {
     return output;
@@ -575,10 +476,33 @@ export const createGitPort = (options: {
         gitArguments: ["ls-files", "-z"],
       }),
     changedSince: (request) => changedPaths({ ...request, spawn: options.spawn, environment }),
-    contentInBase: (request) =>
-      contentMembership({ ...request, spawn: options.spawn, environment }),
     textInBase: (request) => fileTextInBase({ ...request, spawn: options.spawn, environment }),
     renamedSince: (request) => renamedPaths({ ...request, spawn: options.spawn, environment }),
+  };
+};
+
+export const createGitCommitPort = (options: {
+  readonly spawn: GitSpawn;
+  readonly ambientEnvironment: GitEnvironment;
+}): GitCommitPort => {
+  const environment = createEnvironmentOutsideRepository({
+    ambientEnvironment: options.ambientEnvironment,
+  });
+  return {
+    readCommit: (request) =>
+      readCommitName({
+        spawn: options.spawn,
+        environment,
+        repoRoot: request.repoRoot,
+        gitArguments: ["rev-parse", "--verify", "--end-of-options", `${request.revision}^{commit}`],
+      }),
+    readMergeBase: (request) =>
+      readMergeBaseName({
+        spawn: options.spawn,
+        environment,
+        repoRoot: request.repoRoot,
+        gitArguments: ["merge-base", "--end-of-options", request.commit, "HEAD"],
+      }),
   };
 };
 
@@ -657,7 +581,7 @@ export const createGitTreePort = (options: {
         spawn: options.spawn,
         environment,
         repoRoot: request.repoRoot,
-        gitArguments: ["ls-tree", "-r", "-z", "--name-only", "--end-of-options", request.revision],
+        gitArguments: ["ls-tree", "-r", "-z", "--name-only", "--end-of-options", request.commit],
       }),
   };
 };
@@ -708,6 +632,9 @@ const defaultGitSpawn = (): GitSpawn => {
 
 export const createDefaultGitPort = (): GitPort =>
   createGitPort({ spawn: defaultGitSpawn(), ambientEnvironment: {} });
+
+export const createDefaultGitCommitPort = (): GitCommitPort =>
+  createGitCommitPort({ spawn: defaultGitSpawn(), ambientEnvironment: {} });
 
 export const createDefaultGitPrePushPort = (): GitPrePushPort =>
   createGitPrePushPort({ spawn: defaultGitSpawn(), ambientEnvironment: {} });
