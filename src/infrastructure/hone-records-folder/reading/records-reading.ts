@@ -1,5 +1,6 @@
 import type { RecordsReader } from "../../../application/ports/records/records-reader.ts";
 import type { Symptom } from "../../../domain/language-layer/symptom-catalogue.ts";
+import { mapAuthorisedLocationToCatalogueNotes } from "../../../domain/records/hone-records/catalogue-notes.ts";
 import type {
   BaseMeasurement,
   HoneRecord,
@@ -17,7 +18,6 @@ import {
   mapRecordToIdentityPlace,
   sameRecordIdentity,
 } from "../../../domain/records/hone-records/record-identity.ts";
-import { catalogueNotesOf } from "../../../domain/records/hone-records/record-listings.ts";
 import { recordsFileStandingOf } from "../../../domain/records/hone-records/records-layout.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { RuleSetName } from "../../../domain/rule-set/identifier-types.ts";
@@ -186,7 +186,7 @@ const baseMeasurementOf = (request: {
 const mapPlacedRecordToNotes = (request: { readonly placed: PlacedRecord }): readonly RecordNote[] => {
   const { place, record } = request.placed;
   return record.kind === "authorised-location"
-    ? catalogueNotesOf({ record }).map((note) => ({ place, note }))
+    ? mapAuthorisedLocationToCatalogueNotes({ record }).map((note) => ({ place, note }))
     : [];
 };
 

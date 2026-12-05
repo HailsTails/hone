@@ -8,8 +8,8 @@ import type {
 } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { Answering, FindingAssessment } from "../../domain/records/answering/answering.ts";
 import type { DebtComparisonEvidence } from "../../domain/records/answering/debt-comparison.ts";
+import { mapPlacedRecordsToCarriedListings } from "../../domain/records/hone-records/carried-listings.ts";
 import type { RecordsReading } from "../../domain/records/hone-records/hone-record.ts";
-import { carriedListingOf } from "../../domain/records/hone-records/record-listings.ts";
 import type { RunMeasurements } from "../../domain/records/measurement/measured-at.ts";
 import {
   createCarriedJudgement,
@@ -162,7 +162,7 @@ const createRunReport = (
     assessment: createRunAssessments(request),
     "settings-notes": request.notes,
     "record-notes": records.notes,
-    carried: carriedListingOf({ records: records.records }),
+    carried: mapPlacedRecordsToCarriedListings({ records: records.records }),
     symptoms: symptomsOf({ content, findings: answering.findings }),
   };
 };
