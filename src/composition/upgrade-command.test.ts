@@ -5,7 +5,7 @@ import type { GitPort } from "../application/ports/git-port.ts";
 import type { ModuleLoaderPort } from "../application/ports/host/module-loader-port.ts";
 import type { ProcessPort } from "../application/ports/host/process-port.ts";
 import type { RecordsReader } from "../application/ports/records/records-reader.ts";
-import type { FoundTreeRecordsSourceFor } from "../application/ports/records/records-source-of.ts";
+import type { CreateFoundTreeRecordsSource } from "../application/ports/records/records-source-of.ts";
 import type { FoundTreeRecordsSource } from "../application/ports/records/records-source.ts";
 import type { VersionOneCommandRequest } from "../application/ports/version-one-command-request.ts";
 import type { BaseReads } from "../application/run/base/base-reads.ts";
@@ -311,7 +311,7 @@ describe("createFoundTreeReach", () => {
       arguments: [],
       git: gitListing({ outcome: "ok", value: [repoPathOf("src/a.ts")] }),
     });
-    const foundSource = vi.fn<FoundTreeRecordsSourceFor>().mockReturnValue(FOUND_TREE_NOTHING);
+    const foundSource = vi.fn<CreateFoundTreeRecordsSource>().mockReturnValue(FOUND_TREE_NOTHING);
     const foundTreeRecordsSourceOf = vi
       .fn<UpgradeCommandPorts["foundTreeRecordsSourceOf"]>()
       .mockReturnValue(foundSource);

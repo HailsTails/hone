@@ -438,10 +438,13 @@ const stagesGiving = ({
     .fn<VersionTwoStages["settings"]>()
     .mockReturnValue({ outcome: "ok", value: SETTINGS }),
   base: vi.fn<VersionTwoStages["base"]>().mockReturnValue({
-    measured: "yes",
-    changesSince: baseCommit,
-    recordsAt: baseCommit,
-    provenance: "in-history",
+    outcome: "ok",
+    value: {
+      measured: "yes",
+      changesSince: baseCommit,
+      recordsAt: baseCommit,
+      provenance: "in-history",
+    },
   }),
   reads: vi.fn<VersionTwoStages["reads"]>().mockReturnValue(BASE_READS),
   records: vi.fn<VersionTwoStages["records"]>().mockReturnValue({ outcome: "ok", value: RECORDS }),
@@ -712,6 +715,86 @@ describe("versionTwoRunOver", () => {
     });
   });
 
+  it("fails with the target the base stage refused, and reads nothing at a base", () => {
+    const reads = vi.fn<VersionTwoStages["reads"]>();
+    const records = vi.fn<VersionTwoStages["records"]>();
+    const stages: VersionTwoStages = {
+      catalogue: () => ({ outcome: "ok", value: REPORT_CATALOGUE }),
+      settings: () => ({ outcome: "ok", value: SETTINGS }),
+      base: () => ({
+        outcome: "failed",
+        error: { kind: "target-unreadable", target: "refs/remotes/origin/HEAD" },
+      }),
+      reads,
+      records,
+      tree: vi.fn<VersionTwoStages["tree"]>(),
+      engines: vi.fn<VersionTwoStages["engines"]>(),
+      projections: vi.fn<VersionTwoStages["projections"]>(),
+      renamed: vi.fn<VersionTwoStages["renamed"]>(),
+      touched: vi.fn<VersionTwoStages["touched"]>(),
+    };
+
+    const inputs = versionTwoInputsOf({
+      stages,
+      request: { kind: "target", target: "refs/remotes/origin/HEAD" },
+    });
+
+    expect({ inputs, reads: reads.mock.calls, records: records.mock.calls }).toEqual({
+      inputs: {
+        outcome: "failed",
+        error: {
+          context: "shared",
+          failure: { kind: "target-unreadable", target: "refs/remotes/origin/HEAD" },
+        },
+      },
+      reads: [],
+      records: [],
+    });
+  });
+
+  it("hands back the base it resolved with the run", async () => {
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
+    const stages: VersionTwoStages = {
+      catalogue: () => ({ outcome: "ok", value: REPORT_CATALOGUE }),
+      settings: () => ({ outcome: "ok", value: SETTINGS }),
+      base: () => ({
+        outcome: "ok",
+        value: {
+          measured: "yes",
+          changesSince: baseCommit.value,
+          recordsAt: baseCommit.value,
+          provenance: "branch-point",
+        },
+      }),
+      reads: () => BASE_READS,
+      records: () => ({ outcome: "ok", value: RECORDS }),
+      tree: () => ({
+        outcome: "ok",
+        value: { tree: { tracked: [FILE_A], declaredConfigRoots: [] }, unmatchedExcludes: [] },
+      }),
+      engines: () => Promise.resolve({ outcome: "ok", value: [RUN] }),
+      projections: vi.fn<VersionTwoStages["projections"]>(),
+      renamed: () => ({ measured: "yes", renamed: new Map() }),
+      touched: () => ({ measured: "yes", paths: new Set() }),
+    };
+    const inputs = versionTwoInputsOf({
+      stages,
+      request: { kind: "target", target: "refs/remotes/origin/HEAD" },
+    });
+    assert(inputs.outcome === "ok", "inputs are available");
+
+    const run = await versionTwoRunOver({ stages, inputs: inputs.value, plan: CONFIGURED_PLAN });
+
+    assert(run.outcome === "ok", "the run completes");
+    expect(run.value.base).toEqual({
+      measured: "yes",
+      changesSince: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
+      recordsAt: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
+      provenance: "branch-point",
+    });
+  });
+
   it("fails with the catalogue's failure and reads nothing more when the catalogue cannot be read", () => {
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
@@ -733,6 +816,8 @@ describe("versionTwoRunOver", () => {
   it("follows renames from the resolved base and measures the touched set from it under the planned landing", async () => {
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
+    const landingCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
+    assert(landingCommit.outcome === "ok");
     const touched = vi.fn<VersionTwoStages["touched"]>().mockReturnValue({ measured: "elsewhere" });
     const stages = stagesGiving({ touched, baseCommit: baseCommit.value });
     const inputs = versionTwoInputsOf({ stages, request: GIVEN_BASE });
@@ -744,7 +829,7 @@ describe("versionTwoRunOver", () => {
       plan: {
         assessment: {
           forfeiture: "no-new-findings",
-          landing: { kind: "unverified", revision: "1234567890abcdef1234567890abcdef12345678" },
+          landing: { kind: "outside-history", revision: landingCommit.value },
         },
         reportOutput: "actionable",
         measuring: "when-debt-held",
@@ -761,7 +846,10 @@ describe("versionTwoRunOver", () => {
           {
             scope: {
               forfeiture: "no-new-findings",
-              landing: { kind: "unverified", revision: "1234567890abcdef1234567890abcdef12345678" },
+              landing: {
+                kind: "outside-history",
+                revision: "1234567890abcdef1234567890abcdef12345678",
+              },
             },
             records: RECORDS,
             renamed: { measured: "yes", renamed: new Map() },

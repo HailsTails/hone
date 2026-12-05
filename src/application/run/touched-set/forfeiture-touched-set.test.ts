@@ -111,13 +111,15 @@ describe("the change a run measures to assess forfeiture, by the forfeiture sett
     });
   });
 
-  it("is unmeasured, naming the landing and measuring no changes, when the landing is unverified", () => {
+  it("is unmeasured, naming the landing outside HEAD's history and measuring no changes", () => {
+    const landingCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
+    assert(landingCommit.outcome === "ok");
     const changes = vi.fn<() => ChangesSinceBase>();
 
     const touched = touchedSetUnder({
       scope: {
         forfeiture: "no-new-findings",
-        landing: { kind: "unverified", revision: "1234567890abcdef1234567890abcdef12345678" },
+        landing: { kind: "outside-history", revision: landingCommit.value },
       },
       changes,
       renamed: { measured: "yes", renamed: new Map() },
@@ -127,9 +129,8 @@ describe("the change a run measures to assess forfeiture, by the forfeiture sett
       touched: {
         measured: "no",
         base: {
-          state: "git-failed",
+          state: "landing-outside-history",
           revision: "1234567890abcdef1234567890abcdef12345678",
-          gitMessage: "the pinned landing commit could not be verified as an ancestor of HEAD",
         },
       },
       changes: [],

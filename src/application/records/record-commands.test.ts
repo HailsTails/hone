@@ -1244,6 +1244,41 @@ describe("hone record-debt over a run's unanswered findings", () => {
     expect(apply).not.toHaveBeenCalled();
   });
 
+  it("fails naming the landing commit when it is outside HEAD's history", () => {
+    const landingCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
+    assert(landingCommit.outcome === "ok");
+    const { apply, store } = storeOf();
+
+    const recorded = recordDebtOf({
+      ports: {
+        catalogue: REPORT_CATALOGUE,
+        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+        recordsReader: READER_HOLDING_NOTHING,
+        recordsEditor: editorAdding({ added: [] }),
+        source: sourceOf({ documents: [] }),
+        store,
+      },
+      run: {
+        ...request,
+        touched: {
+          measured: "no",
+          base: { state: "landing-outside-history", revision: landingCommit.value },
+        },
+      },
+    });
+
+    expect({ recorded, stored: apply.mock.calls }).toEqual({
+      recorded: {
+        outcome: "failed",
+        error: {
+          kind: "landing-outside-history",
+          revision: "1234567890abcdef1234567890abcdef12345678",
+        },
+      },
+      stored: [],
+    });
+  });
+
   it("fails, without writing, when hone-records holds a file it cannot read as records", () => {
     const { apply, store } = storeOf();
     const recorded = recordDebtOf({

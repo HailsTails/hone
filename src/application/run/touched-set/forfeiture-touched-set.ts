@@ -3,8 +3,6 @@ import { type TouchedSet, withoutPureMoves } from "../../../domain/repository/to
 import type { ChangesSinceBase } from "../base/base-reads.ts";
 import type { TouchedScope } from "./touched-scope.ts";
 
-const UNVERIFIED_LANDING = "the pinned landing commit could not be verified as an ancestor of HEAD";
-
 type MeasuredScope = Exclude<TouchedScope, { readonly forfeiture: "elsewhere" }>;
 
 type MeasuredChanges = Extract<ChangesSinceBase, { readonly measured: "yes" }>;
@@ -49,14 +47,10 @@ export const touchedSetUnder = (request: TouchedRequest): TouchedSet => {
     return measureTouched(request);
   }
   switch (scope.landing.kind) {
-    case "unverified":
+    case "outside-history":
       return {
         measured: "no",
-        base: {
-          state: "git-failed",
-          revision: scope.landing.revision,
-          gitMessage: UNVERIFIED_LANDING,
-        },
+        base: { state: "landing-outside-history", revision: scope.landing.revision },
       };
     case "verified":
     case "unmeasured":

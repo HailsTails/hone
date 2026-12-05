@@ -7,7 +7,7 @@ describe("createPlannedAssessment", () => {
   it("plans this-run", () => {
     const planned = createPlannedAssessment({
       assessment: { forfeiture: "this-run" },
-      request: { kind: "none" },
+      baseRequest: { kind: "none" },
       base: { measured: "no", base: { state: "not-given" } },
     });
 
@@ -22,7 +22,7 @@ describe("createPlannedAssessment", () => {
 
     const planned = createPlannedAssessment({
       assessment: { forfeiture: "elsewhere" },
-      request: { kind: "commit", revision: "origin/main" },
+      baseRequest: { kind: "commit", revision: "origin/main" },
       base: {
         measured: "yes",
         changesSince: changesSinceCommit.value,
@@ -42,7 +42,7 @@ describe("createPlannedAssessment", () => {
 
     const planned = createPlannedAssessment({
       assessment: { forfeiture: "no-new-findings" },
-      request: { kind: "commit", revision: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e" },
+      baseRequest: { kind: "commit", revision: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e" },
       base: {
         measured: "yes",
         changesSince: changesSinceCommit.value,
@@ -69,7 +69,7 @@ describe("createPlannedAssessment", () => {
 
     const planned = createPlannedAssessment({
       assessment: { forfeiture: "no-new-findings" },
-      request: {
+      baseRequest: {
         kind: "commit",
         revision: "1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef",
       },
@@ -95,7 +95,7 @@ describe("createPlannedAssessment", () => {
 
     const planned = createPlannedAssessment({
       assessment: { forfeiture: "no-new-findings" },
-      request: { kind: "commit", revision: "1234567890ABCDEF1234567890ABCDEF12345678" },
+      baseRequest: { kind: "commit", revision: "1234567890ABCDEF1234567890ABCDEF12345678" },
       base: {
         measured: "yes",
         changesSince: changesSinceCommit.value,
@@ -110,7 +110,7 @@ describe("createPlannedAssessment", () => {
     });
   });
 
-  it("leaves the landing of no-new-findings unverified when the full commit is outside HEAD's history", () => {
+  it("plans the landing of no-new-findings outside HEAD's history when the full commit is outside it", () => {
     const changesSinceCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(changesSinceCommit.outcome === "ok");
     const recordsAtCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
@@ -118,7 +118,7 @@ describe("createPlannedAssessment", () => {
 
     const planned = createPlannedAssessment({
       assessment: { forfeiture: "no-new-findings" },
-      request: { kind: "commit", revision: "1234567890abcdef1234567890abcdef12345678" },
+      baseRequest: { kind: "commit", revision: "1234567890abcdef1234567890abcdef12345678" },
       base: {
         measured: "yes",
         changesSince: changesSinceCommit.value,
@@ -131,7 +131,7 @@ describe("createPlannedAssessment", () => {
       outcome: "ok",
       value: {
         forfeiture: "no-new-findings",
-        landing: { kind: "unverified", revision: "1234567890abcdef1234567890abcdef12345678" },
+        landing: { kind: "outside-history", revision: "1234567890abcdef1234567890abcdef12345678" },
       },
     });
   });
@@ -139,7 +139,7 @@ describe("createPlannedAssessment", () => {
   it("leaves the landing of no-new-findings unmeasured when the full commit cannot be read", () => {
     const planned = createPlannedAssessment({
       assessment: { forfeiture: "no-new-findings" },
-      request: { kind: "commit", revision: "1234567890abcdef1234567890abcdef12345678" },
+      baseRequest: { kind: "commit", revision: "1234567890abcdef1234567890abcdef12345678" },
       base: {
         measured: "no",
         base: {
@@ -161,7 +161,7 @@ describe("createPlannedAssessment", () => {
     (revision) => {
       const planned = createPlannedAssessment({
         assessment: { forfeiture: "no-new-findings" },
-        request: { kind: "commit", revision },
+        baseRequest: { kind: "commit", revision },
         base: { measured: "no", base: { state: "not-given" } },
       });
 
@@ -172,10 +172,31 @@ describe("createPlannedAssessment", () => {
     },
   );
 
+  it("verifies the landing of no-new-findings against a target's branch point", () => {
+    const branchPointCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(branchPointCommit.outcome === "ok");
+
+    const planned = createPlannedAssessment({
+      assessment: { forfeiture: "no-new-findings" },
+      baseRequest: { kind: "target", target: "refs/remotes/origin/HEAD" },
+      base: {
+        measured: "yes",
+        changesSince: branchPointCommit.value,
+        recordsAt: branchPointCommit.value,
+        provenance: "branch-point",
+      },
+    });
+
+    expect(planned).toEqual({
+      outcome: "ok",
+      value: { forfeiture: "no-new-findings", landing: { kind: "verified" } },
+    });
+  });
+
   it("refuses no-new-findings with no base given", () => {
     const planned = createPlannedAssessment({
       assessment: { forfeiture: "no-new-findings" },
-      request: { kind: "none" },
+      baseRequest: { kind: "none" },
       base: { measured: "no", base: { state: "not-given" } },
     });
 

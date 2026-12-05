@@ -3,7 +3,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
 import { createCommit } from "../../../domain/repository/commit.ts";
 import type { GitCommitPort } from "../../ports/git-commit-port.ts";
-import { createBranchPoint, createResolvedBase } from "./resolved-base.ts";
+import { createResolvedBase } from "./resolved-base.ts";
 
 describe("createResolvedBase", () => {
   it("leaves the base unmeasured and asks git nothing when no base is given", () => {
@@ -11,7 +11,7 @@ describe("createResolvedBase", () => {
     const readMergeBase = vi.fn<GitCommitPort["readMergeBase"]>();
 
     const resolved = createResolvedBase({
-      request: { kind: "none" },
+      baseRequest: { kind: "none" },
       git: { readCommit, readMergeBase },
       repoRoot: absoluteRootOf("/work/shop"),
     });
@@ -21,7 +21,7 @@ describe("createResolvedBase", () => {
       readCommit: readCommit.mock.calls,
       readMergeBase: readMergeBase.mock.calls,
     }).toEqual({
-      resolved: { measured: "no", base: { state: "not-given" } },
+      resolved: { outcome: "ok", value: { measured: "no", base: { state: "not-given" } } },
       readCommit: [],
       readMergeBase: [],
     });
@@ -41,7 +41,7 @@ describe("createResolvedBase", () => {
     });
 
     const resolved = createResolvedBase({
-      request: { kind: "commit", revision: "origin/main" },
+      baseRequest: { kind: "commit", revision: "origin/main" },
       git: { readCommit, readMergeBase },
       repoRoot: absoluteRootOf("/work/shop"),
     });
@@ -52,10 +52,13 @@ describe("createResolvedBase", () => {
       readMergeBase: readMergeBase.mock.calls,
     }).toEqual({
       resolved: {
-        measured: "yes",
-        changesSince: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
-        recordsAt: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
-        provenance: "in-history",
+        outcome: "ok",
+        value: {
+          measured: "yes",
+          changesSince: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
+          recordsAt: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
+          provenance: "in-history",
+        },
       },
       readCommit: [[{ repoRoot: "/work/shop", revision: "origin/main" }]],
       readMergeBase: [
@@ -71,7 +74,7 @@ describe("createResolvedBase", () => {
     assert(mergeBaseCommit.outcome === "ok");
 
     const resolved = createResolvedBase({
-      request: { kind: "commit", revision: "1234567890abcdef1234567890abcdef12345678" },
+      baseRequest: { kind: "commit", revision: "1234567890abcdef1234567890abcdef12345678" },
       git: {
         readCommit: () => ({
           outcome: "ok",
@@ -86,16 +89,19 @@ describe("createResolvedBase", () => {
     });
 
     expect(resolved).toEqual({
-      measured: "yes",
-      changesSince: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
-      recordsAt: "1234567890abcdef1234567890abcdef12345678",
-      provenance: "outside-history",
+      outcome: "ok",
+      value: {
+        measured: "yes",
+        changesSince: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
+        recordsAt: "1234567890abcdef1234567890abcdef12345678",
+        provenance: "outside-history",
+      },
     });
   });
 
   it("leaves the base unmeasured, naming the given revision, when git cannot read it as a commit", () => {
     const resolved = createResolvedBase({
-      request: { kind: "commit", revision: "origin/gone" },
+      baseRequest: { kind: "commit", revision: "origin/gone" },
       git: {
         readCommit: () => ({
           outcome: "failed",
@@ -111,11 +117,14 @@ describe("createResolvedBase", () => {
     });
 
     expect(resolved).toEqual({
-      measured: "no",
-      base: {
-        state: "git-failed",
-        revision: "origin/gone",
-        gitMessage: "fatal: Needed a single revision",
+      outcome: "ok",
+      value: {
+        measured: "no",
+        base: {
+          state: "git-failed",
+          revision: "origin/gone",
+          gitMessage: "fatal: Needed a single revision",
+        },
       },
     });
   });
@@ -125,7 +134,7 @@ describe("createResolvedBase", () => {
     assert(givenCommit.outcome === "ok");
 
     const resolved = createResolvedBase({
-      request: { kind: "commit", revision: "origin/main" },
+      baseRequest: { kind: "commit", revision: "origin/main" },
       git: {
         readCommit: () => ({
           outcome: "ok",
@@ -140,13 +149,14 @@ describe("createResolvedBase", () => {
     });
 
     expect(resolved).toEqual({
-      measured: "no",
-      base: { state: "git-failed", revision: "origin/main", gitMessage: "exit 1" },
+      outcome: "ok",
+      value: {
+        measured: "no",
+        base: { state: "git-failed", revision: "origin/main", gitMessage: "exit 1" },
+      },
     });
   });
-});
 
-describe("createBranchPoint", () => {
   it("measures a target from its branch point with HEAD for both changes and records", () => {
     const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
     assert(givenCommit.outcome === "ok");
@@ -158,8 +168,8 @@ describe("createBranchPoint", () => {
       value: givenCommit.value,
     });
 
-    const resolved = createBranchPoint({
-      target: "refs/remotes/origin/HEAD",
+    const resolved = createResolvedBase({
+      baseRequest: { kind: "target", target: "refs/remotes/origin/HEAD" },
       git: {
         readCommit,
         readMergeBase: () => ({
@@ -185,8 +195,8 @@ describe("createBranchPoint", () => {
   });
 
   it("refuses a target git cannot read as a commit", () => {
-    const resolved = createBranchPoint({
-      target: "refs/remotes/origin/HEAD",
+    const resolved = createResolvedBase({
+      baseRequest: { kind: "target", target: "refs/remotes/origin/HEAD" },
       git: {
         readCommit: () => ({
           outcome: "failed",
@@ -207,8 +217,8 @@ describe("createBranchPoint", () => {
     const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
     assert(givenCommit.outcome === "ok");
 
-    const resolved = createBranchPoint({
-      target: "refs/remotes/origin/HEAD",
+    const resolved = createResolvedBase({
+      baseRequest: { kind: "target", target: "refs/remotes/origin/HEAD" },
       git: {
         readCommit: () => ({
           outcome: "ok",

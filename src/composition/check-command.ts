@@ -2,13 +2,12 @@ import type { CheckArguments } from "../application/ports/command/command-argume
 import type { RepositoryLocated } from "../application/ports/command/repository-located.ts";
 import type { GitPrePushPort, PrePushScope } from "../application/ports/git-port.ts";
 import type { PathPort } from "../application/ports/host/path-port.ts";
-import { createBranchPoint } from "../application/run/base/resolved-base.ts";
-import type { VersionTwoRun, VersionTwoStages } from "../application/run/version-two-run.ts";
+import type { VersionTwoRun } from "../application/run/version-two-run.ts";
 import type { LoadFailure } from "../domain/report/load-failure.ts";
 import { runVerdictOf } from "../domain/report/report-sections.ts";
 import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
-import type { Commit } from "../domain/repository/commit-types.ts";
-import type { TargetRefusal } from "../domain/repository/target-refusal.ts";
+import type { BaseRequest } from "../domain/repository/base-request.ts";
+import type { ResolvedBase } from "../domain/repository/resolved-base.ts";
 import type { Result } from "../domain/result.ts";
 import {
   VERSION_TWO_REPORT_OUTPUTS,
@@ -23,10 +22,6 @@ import {
   pruneCommandOf,
 } from "../infrastructure/command-line/arguments/tool-invocations.ts";
 import { shownPathOfRepository } from "../infrastructure/command-line/installation/shown-path.ts";
-import {
-  type CommandOutcome,
-  loadFailureOutcome,
-} from "../infrastructure/command-line/outcomes/command-outcome.ts";
 import { createDefaultGitPrePushPort } from "../infrastructure/git/git-port.ts";
 import { readStandardInput } from "../infrastructure/node/process/standard-input.ts";
 import {
@@ -123,40 +118,51 @@ const locateCheck = ({
 }: CheckRequest): Result<RepositoryLocated, LoadFailure> =>
   repositoryLocatedOf({ path: ports.path, moduleUrl: command.moduleUrl, repo: parsed.repo });
 
+const mapBaseToPruneRevision = (request: {
+  readonly baseRequest: BaseRequest;
+  readonly base: ResolvedBase;
+}): string | undefined => {
+  const { baseRequest, base } = request;
+  switch (baseRequest.kind) {
+    case "none":
+      return undefined;
+    case "commit":
+      return baseRequest.revision;
+    case "target":
+      return base.measured === "yes" ? base.changesSince : undefined;
+  }
+};
+
+type LocatedCheck = CheckRequest & { readonly located: RepositoryLocated };
+
 const createCommands = (
-  request: CheckRequest & {
-    readonly located: RepositoryLocated;
-    readonly baseRevision: string | undefined;
-  },
+  request: LocatedCheck & { readonly baseRequest: BaseRequest; readonly base: ResolvedBase },
 ): Result<CheckCommands, CommandFailure> => {
   const { command, ports, parsed, located } = request;
   const commands = checkCommandsOf({
     path: ports.path,
     moduleUrl: command.moduleUrl,
     repoRoot: located.repoRoot,
-    arguments: { baseRevision: request.baseRevision, forfeiture: parsed.forfeiture },
+    arguments: { baseRevision: mapBaseToPruneRevision(request), forfeiture: parsed.forfeiture },
   });
   return commands.outcome === "failed" ? loadFailed({ failure: commands.error }) : commands;
 };
 
-type LocatedCheck = CheckRequest & { readonly located: RepositoryLocated };
-
-const createRepositoryStages = ({ command, ports, located }: LocatedCheck): VersionTwoStages =>
-  stagesOverRepository({ ports, moduleUrl: command.moduleUrl, located });
-
-const runGivenBaseCheck = async (
-  request: LocatedCheck & { readonly stages: VersionTwoStages },
+const runRequestedCheck = async (
+  request: LocatedCheck & { readonly baseRequest: BaseRequest },
 ): Promise<Result<VersionTwoCheckRun, CommandFailure>> => {
-  const { parsed, located } = request;
-  const commands = createCommands({ ...request, baseRevision: parsed.baseRevision });
-  if (commands.outcome === "failed") return commands;
+  const { command, ports, parsed, located, baseRequest } = request;
   const run = await versionTwoCheckOf({
-    stages: request.stages,
-    base: mapBaseRevisionToBaseRequest(parsed),
+    stages: stagesOverRepository({ ports, moduleUrl: command.moduleUrl, located }),
+    base: baseRequest,
     arguments: parsed,
   });
-  return run.outcome === "failed"
-    ? runFailed({ failure: run.error, repoRoot: located.repoRoot })
+  if (run.outcome === "failed") {
+    return runFailed({ failure: run.error, repoRoot: located.repoRoot });
+  }
+  const commands = createCommands({ ...request, base: run.value.base });
+  return commands.outcome === "failed"
+    ? commands
     : { outcome: "ok", value: { located, commands: commands.value, run: run.value } };
 };
 
@@ -184,10 +190,10 @@ export const VERSION_TWO_CHECK: ToolCommand<
     const located = locateCheck(request);
     return located.outcome === "failed"
       ? Promise.resolve(loadFailed({ failure: located.error }))
-      : runGivenBaseCheck({
+      : runRequestedCheck({
           ...request,
           located: located.value,
-          stages: createRepositoryStages({ ...request, located: located.value }),
+          baseRequest: mapBaseRevisionToBaseRequest(request.parsed),
         });
   },
   print: ({ ports, produced }) => ({
@@ -198,12 +204,7 @@ export const VERSION_TWO_CHECK: ToolCommand<
 
 type CheckCommandRun =
   | { readonly kind: "given-base"; readonly checked: VersionTwoCheckRun }
-  | {
-      readonly kind: "pre-push";
-      readonly baseRevision: Commit;
-      readonly checked: VersionTwoCheckRun;
-    }
-  | { readonly kind: "pre-push-refused"; readonly refusal: TargetRefusal; readonly remote: string }
+  | { readonly kind: "pre-push"; readonly checked: VersionTwoCheckRun }
   | Exclude<PrePushScope, { readonly kind: "check" }>;
 
 type PrePushCheckPorts = {
@@ -211,52 +212,20 @@ type PrePushCheckPorts = {
   readonly read: () => Promise<string>;
 };
 
-const mapTargetRefusalToRemedy = (request: {
-  readonly refusal: TargetRefusal;
-  readonly remote: string;
-}): string => {
-  const { refusal, remote } = request;
-  switch (refusal.kind) {
-    case "target-unreadable":
-      return `Cannot resolve ${refusal.target}. Fetch the remote default branch and run git remote set-head ${remote} --auto, then push again.`;
-    case "target-without-merge-base":
-      return `Cannot find a merge base with ${refusal.target}. If this is a shallow clone, run git fetch --unshallow ${remote}, then push again.`;
-  }
-};
-
-const runPrePushCheck = async (
-  request: CheckRequest & { readonly located: RepositoryLocated; readonly remote: string },
+const runCheckAs = async (
+  request: LocatedCheck & {
+    readonly kind: "given-base" | "pre-push";
+    readonly baseRequest: BaseRequest;
+  },
 ): Promise<Result<CheckCommandRun, CommandFailure>> => {
-  const { ports, parsed, located, remote } = request;
-  const branchPoint = createBranchPoint({
-    git: ports.gitCommit,
-    repoRoot: located.repoRoot,
-    target: `refs/remotes/${remote}/HEAD`,
-  });
-  if (branchPoint.outcome === "failed") {
-    return {
-      outcome: "ok",
-      value: { kind: "pre-push-refused", refusal: branchPoint.error, remote },
-    };
-  }
-  const baseRevision = branchPoint.value.changesSince;
-  const checked = await runGivenBaseCheck({
-    ...request,
-    parsed: { ...parsed, baseRevision },
-    stages: { ...createRepositoryStages(request), base: () => branchPoint.value },
-  });
+  const checked = await runRequestedCheck(request);
   return checked.outcome === "failed"
     ? checked
-    : { outcome: "ok", value: { kind: "pre-push", baseRevision, checked: checked.value } };
+    : { outcome: "ok", value: { kind: request.kind, checked: checked.value } };
 };
 
-const printPrePushRefused = (request: {
-  readonly refusal: TargetRefusal;
-  readonly remote: string;
-}): CommandOutcome =>
-  loadFailureOutcome({
-    failure: { kind: "git-failed", detail: mapTargetRefusalToRemedy(request) },
-  });
+const mapResolvedBaseToPrePushLine = (request: { readonly base: ResolvedBase }): string =>
+  request.base.measured === "yes" ? `pre-push base: ${request.base.changesSince}\n` : "";
 
 export const createVersionTwoCheck = (
   prePush: PrePushCheckPorts,
@@ -271,14 +240,12 @@ export const createVersionTwoCheck = (
     const located = locateCheck(request);
     if (located.outcome === "failed") return loadFailed({ failure: located.error });
     if (!("prePushRemote" in parsed)) {
-      const checked = await runGivenBaseCheck({
+      return runCheckAs({
         ...request,
         located: located.value,
-        stages: createRepositoryStages({ ...request, located: located.value }),
+        kind: "given-base",
+        baseRequest: mapBaseRevisionToBaseRequest(parsed),
       });
-      return checked.outcome === "failed"
-        ? checked
-        : { outcome: "ok", value: { kind: "given-base", checked: checked.value } };
     }
     const basis = prePush.git.resolveScope({
       repoRoot: located.value.repoRoot,
@@ -291,7 +258,12 @@ export const createVersionTwoCheck = (
     if (basis.value.kind === "no-updates" || basis.value.kind === "deletions-only") {
       return { outcome: "ok", value: basis.value };
     }
-    return runPrePushCheck({ ...request, located: located.value, remote: parsed.prePushRemote });
+    return runCheckAs({
+      ...request,
+      located: located.value,
+      kind: "pre-push",
+      baseRequest: { kind: "target", target: `refs/remotes/${parsed.prePushRemote}/HEAD` },
+    });
   },
   print: (request) => {
     const { produced } = request;
@@ -303,13 +275,12 @@ export const createVersionTwoCheck = (
           code: 0,
           text: "pre-push: only ref deletions, no commits to check\nverdict: pass\n",
         };
-      case "pre-push-refused":
-        return printPrePushRefused(produced);
       case "given-base":
         return VERSION_TWO_CHECK.print({ ...request, produced: produced.checked });
       case "pre-push": {
         const ordinary = VERSION_TWO_CHECK.print({ ...request, produced: produced.checked });
-        return { ...ordinary, text: `pre-push base: ${produced.baseRevision}\n${ordinary.text}` };
+        const baseLine = mapResolvedBaseToPrePushLine(produced.checked.run);
+        return { ...ordinary, text: `${baseLine}${ordinary.text}` };
       }
     }
   },

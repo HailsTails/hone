@@ -58,10 +58,13 @@ const createEmptyLedgerStages = (request: {
 }): VersionTwoStages => ({
   ...stagesFailingCatalogue(),
   base: () => ({
-    measured: "yes",
-    changesSince: request.landingCommit,
-    recordsAt: request.landingCommit,
-    provenance: "in-history",
+    outcome: "ok",
+    value: {
+      measured: "yes",
+      changesSince: request.landingCommit,
+      recordsAt: request.landingCommit,
+      provenance: "in-history",
+    },
   }),
   catalogue: () => ({
     outcome: "ok",
@@ -229,7 +232,7 @@ it("runs no-new-findings from the config file against a full landing SHA", async
   });
 });
 
-it("leaves the landing of no-new-findings unverified when the landing commit is outside HEAD's history", async () => {
+it("plans the landing of no-new-findings outside HEAD's history when the landing commit is outside it", async () => {
   const landingCommit = createCommit("1234567890123456789012345678901234567890");
   assert(landingCommit.outcome === "ok");
   const changesSinceCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
@@ -245,10 +248,13 @@ it("leaves the landing of no-new-findings unverified when the landing commit is 
       landingCommit: landingCommit.value,
     }),
     base: vi.fn<VersionTwoStages["base"]>().mockReturnValue({
-      measured: "yes",
-      changesSince: changesSinceCommit.value,
-      recordsAt: landingCommit.value,
-      provenance: "outside-history",
+      outcome: "ok",
+      value: {
+        measured: "yes",
+        changesSince: changesSinceCommit.value,
+        recordsAt: landingCommit.value,
+        provenance: "outside-history",
+      },
     }),
   };
 
@@ -263,7 +269,7 @@ it("leaves the landing of no-new-findings unverified when the landing commit is 
     base: [[{ request: { kind: "commit", revision: "1234567890123456789012345678901234567890" } }]],
     scope: {
       forfeiture: "no-new-findings",
-      landing: { kind: "unverified", revision: "1234567890123456789012345678901234567890" },
+      landing: { kind: "outside-history", revision: "1234567890123456789012345678901234567890" },
     },
   });
 });

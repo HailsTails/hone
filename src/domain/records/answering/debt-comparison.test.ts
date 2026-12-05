@@ -530,6 +530,25 @@ it("refuses measured changes without proof of the pinned landing", () => {
   expect(compared.issues).toEqual([{ kind: "base-unavailable" }]);
 });
 
+it("names a landing outside HEAD's history while its base is unavailable", () => {
+  const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingRevisionCommit.outcome === "ok");
+
+  const compared = compareDebt({
+    ...MEASURED_INPUT,
+    answered: createFindingCounts({ findings: MEASURED_INPUT.findings }),
+    touched: {
+      measured: "no",
+      base: { state: "landing-outside-history", revision: landingRevisionCommit.value },
+    },
+  });
+
+  expect(compared).toEqual({
+    revision: "5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0",
+    issues: [{ kind: "base-unavailable" }],
+  });
+});
+
 it("refuses an external rule set or changed settings", () => {
   const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
   assert(landingRevisionCommit.outcome === "ok");

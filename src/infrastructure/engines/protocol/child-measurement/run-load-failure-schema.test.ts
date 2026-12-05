@@ -21,6 +21,31 @@ describe("runLoadFailureSchema, a failure no context owns yet", () => {
     expect(parsed).toEqual({ success: true, data: failure });
   });
 
+  it("reads back a refused no-new-findings run whose landing commit is outside HEAD's history", () => {
+    const failure = {
+      context: "shared",
+      failure: {
+        kind: "landing-outside-history",
+        revision: "1234567890abcdef1234567890abcdef12345678",
+      },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({ success: true, data: failure });
+  });
+
+  it.each(["target-unreadable", "target-without-merge-base"])(
+    "reads back a run refused because its target is %s",
+    (kind) => {
+      const failure = { context: "shared", failure: { kind, target: "refs/remotes/origin/HEAD" } };
+
+      const parsed = runLoadFailureSchema.safeParse(failure);
+
+      expect(parsed).toEqual({ success: true, data: failure });
+    },
+  );
+
   it("reads a stale projection back with the project command and the file", () => {
     const failure = {
       context: "shared",

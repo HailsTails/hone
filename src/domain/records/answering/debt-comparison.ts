@@ -238,7 +238,7 @@ export const compareDebt = (request: Comparing): DebtComparison => {
   const { base, touched } = request;
   if (touched.measured !== "pinned-ancestor") {
     const revision =
-      touched.measured === "no" && touched.base.state === "git-failed"
+      touched.measured === "no" && touched.base.state !== "not-given"
         ? touched.base.revision
         : undefined;
     return { revision, issues: [{ kind: "base-unavailable" }] };

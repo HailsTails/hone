@@ -64,7 +64,7 @@ const inputFailingCatalogue = (): VersionTwoRecordInput => ({
     settings: vi.fn<VersionTwoStages["settings"]>(),
     base: vi
       .fn<VersionTwoStages["base"]>()
-      .mockReturnValue({ measured: "no", base: { state: "not-given" } }),
+      .mockReturnValue({ outcome: "ok", value: { measured: "no", base: { state: "not-given" } } }),
     reads: vi.fn<VersionTwoStages["reads"]>().mockReturnValue({
       records: vi.fn<BaseReads["records"]>(),
       renamed: vi.fn<BaseReads["renamed"]>(),
@@ -183,7 +183,7 @@ const inputWithOutOfDateProjection = (): VersionTwoRecordInput => ({
     }),
     base: vi
       .fn<VersionTwoStages["base"]>()
-      .mockReturnValue({ measured: "no", base: { state: "not-given" } }),
+      .mockReturnValue({ outcome: "ok", value: { measured: "no", base: { state: "not-given" } } }),
     reads: vi.fn<VersionTwoStages["reads"]>().mockReturnValue({
       records: vi.fn<BaseReads["records"]>(),
       renamed: vi.fn<BaseReads["renamed"]>(),
@@ -573,7 +573,7 @@ describe("versionTwoRecordDebtOf, against a given base", () => {
     };
     const stages: VersionTwoStages = {
       ...input.stages,
-      base: vi.fn<VersionTwoStages["base"]>().mockReturnValue(landing),
+      base: vi.fn<VersionTwoStages["base"]>().mockReturnValue({ outcome: "ok", value: landing }),
       reads: vi.fn<VersionTwoStages["reads"]>().mockReturnValue(reads),
       touched: vi
         .fn<VersionTwoStages["touched"]>()
@@ -629,7 +629,7 @@ describe("versionTwoPruneDebtOf, against a given base", () => {
         outcome: "ok",
         value: { records: [], refused: [], notes: [], base: { measured: "yes", placements: [] } },
       }),
-      base: vi.fn<VersionTwoStages["base"]>().mockReturnValue(landing),
+      base: vi.fn<VersionTwoStages["base"]>().mockReturnValue({ outcome: "ok", value: landing }),
       touched: vi
         .fn<VersionTwoStages["touched"]>()
         .mockReturnValue({ measured: "yes", paths: new Set() }),

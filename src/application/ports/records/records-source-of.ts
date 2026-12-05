@@ -21,10 +21,12 @@ type RecordsFolderRequest = RecordsFolderPorts & {
 
 export type RecordsSourceOf = (request: RecordsFolderRequest) => RecordsSource;
 
-export type FoundTreeRecordsSourceFor = (request: RecordsFolderRequest) => FoundTreeRecordsSource;
+export type CreateFoundTreeRecordsSource = (
+  request: RecordsFolderRequest,
+) => FoundTreeRecordsSource;
 
 export type FoundTreeRecordsSourceOf = (request: {
   readonly recordsSourceOf: RecordsSourceOf;
   readonly exceptionsOf: (request: { readonly repoRoot: AbsolutePath }) => FoundTreeExceptions;
   readonly foundTree: FoundTreeTextPort;
-}) => FoundTreeRecordsSourceFor;
+}) => CreateFoundTreeRecordsSource;

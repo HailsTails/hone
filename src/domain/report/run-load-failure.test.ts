@@ -16,6 +16,20 @@ type TaggedRow = {
 describe("createRunLoadFailure, a failure no context owns yet", () => {
   it.each<TaggedRow>([
     {
+      name: "landing-outside-history",
+      source: {
+        kind: "landing-outside-history",
+        revision: "1234567890abcdef1234567890abcdef12345678",
+      },
+      failure: {
+        context: "shared",
+        failure: {
+          kind: "landing-outside-history",
+          revision: "1234567890abcdef1234567890abcdef12345678",
+        },
+      },
+    },
+    {
       name: "arguments-invalid",
       source: { kind: "arguments-invalid", detail: "--repo needs a value" },
       failure: {

@@ -522,39 +522,29 @@ const ranWith = async (request: {
   };
 };
 
-const ranPrePush = async (request: { readonly gitCommit: GitCommitPort }) => {
-  const process = processWith({ arguments: ["--repo", "/repo", "--pre-push", "upstream"] });
-  const command = commandWith({ process, moduleUrl: ENTRY_URL });
-  const check = createVersionTwoCheck({
-    read: vi.fn().mockResolvedValue("Git's ref updates"),
-    git: {
-      resolveScope: vi.fn<GitPrePushPort["resolveScope"]>().mockReturnValue({
-        outcome: "ok",
-        value: { kind: "check" },
-      }),
+const DEBT_ON_FILE_A: RecordsReading = {
+  records: [
+    {
+      place: { file: repoPathOf("hone-records/debt/claimed-type.json"), index: 0 },
+      record: {
+        kind: "debt",
+        symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
+        reach: { reaches: "whole-symptom" },
+        file: FILE_A,
+        holding: { held: "stated" },
+      },
     },
-  });
-  const invoked = commandOf({
-    tool: check,
-    ports: {
-      ...command,
-      namedEngine: { load: vi.fn() },
-      gitCommit: request.gitCommit,
-      gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
-      directory: { list: vi.fn(), create: vi.fn() },
-      recordsSourceOf: vi.fn<RecordsSourceOf>(),
-      settingsSourcesOf: vi.fn<SettingsSourcesOf>(),
-      stagesOver: stagesOverGiving({ stages: stagesGiving({}) }),
-    },
-  });
-
-  await invoked(command);
-
-  return {
-    writes: vi.mocked(process.writeOut).mock.calls,
-    exits: vi.mocked(process.exitWith).mock.calls,
-  };
+  ],
+  refused: [],
+  notes: [],
+  base: { measured: "yes", placements: [] },
 };
+
+const PUSH_FORFEITED_REPORT = `pre-push base: ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e
+forfeited (1)
+claimed-type debt src/a.ts; this change touched its file, so it no longer answers: fix what it held, then run node /install/src/hone.ts prune-debt --repo /repo --base-revision ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e to remove it
+verdict: fail
+`;
 
 const FAILING_STAGES = stagesGiving({
   settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
@@ -646,7 +636,12 @@ describe("versionTwoCheckCommandOf", () => {
     assert(givenCommit.outcome === "ok");
     const mergeBaseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(mergeBaseCommit.outcome === "ok");
-
+    const process = processWith({ arguments: ["--repo", "/repo", "--pre-push", "upstream"] });
+    const command = commandWith({ process, moduleUrl: ENTRY_URL });
+    const check = createVersionTwoCheck({
+      read: async () => "Git's ref updates",
+      git: { resolveScope: () => ({ outcome: "ok", value: { kind: "check" } }) },
+    });
     const readCommit = vi.fn<GitCommitPort["readCommit"]>().mockReturnValue({
       outcome: "ok",
       value: givenCommit.value,
@@ -655,11 +650,25 @@ describe("versionTwoCheckCommandOf", () => {
       outcome: "ok",
       value: mergeBaseCommit.value,
     });
+    const invoked = commandOf({
+      tool: check,
+      ports: {
+        ...command,
+        namedEngine: { load: vi.fn() },
+        gitCommit: { readCommit, readMergeBase },
+        gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
+        directory: { list: vi.fn(), create: vi.fn() },
+        recordsSourceOf: vi.fn<RecordsSourceOf>(),
+        settingsSourcesOf: vi.fn<SettingsSourcesOf>(),
+        stagesOver: () => stagesGiving({}),
+      },
+    });
 
-    const ran = await ranPrePush({ gitCommit: { readCommit, readMergeBase } });
+    await invoked(command);
 
     expect({
-      ...ran,
+      writes: vi.mocked(process.writeOut).mock.calls,
+      exits: vi.mocked(process.exitWith).mock.calls,
       readCommit: readCommit.mock.calls,
       readMergeBase: readMergeBase.mock.calls,
     }).toEqual({
@@ -672,51 +681,140 @@ describe("versionTwoCheckCommandOf", () => {
     });
   });
 
-  it("asks for the remote's default branch to be set when the push target cannot be read", async () => {
-    const ran = await ranPrePush({
-      gitCommit: {
-        readCommit: vi.fn<GitCommitPort["readCommit"]>().mockReturnValue({
-          outcome: "failed",
-          error: { kind: "git-failed", command: "git rev-parse", detail: "fatal: bad revision" },
-        }),
-        readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>(),
+  it("hands a push the prune command naming the branch point it was measured from", async () => {
+    const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
+    assert(givenCommit.outcome === "ok");
+    const mergeBaseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(mergeBaseCommit.outcome === "ok");
+    const process = processWith({ arguments: ["--repo", "/repo", "--pre-push", "upstream"] });
+    const command = commandWith({ process, moduleUrl: ENTRY_URL });
+    const check = createVersionTwoCheck({
+      read: async () => "Git's ref updates",
+      git: { resolveScope: () => ({ outcome: "ok", value: { kind: "check" } }) },
+    });
+    const readCommit: GitCommitPort["readCommit"] = () => ({
+      outcome: "ok",
+      value: givenCommit.value,
+    });
+    const readMergeBase: GitCommitPort["readMergeBase"] = () => ({
+      outcome: "ok",
+      value: mergeBaseCommit.value,
+    });
+    const invoked = commandOf({
+      tool: check,
+      ports: {
+        ...command,
+        namedEngine: { load: vi.fn() },
+        gitCommit: { readCommit, readMergeBase },
+        gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
+        directory: { list: vi.fn(), create: vi.fn() },
+        recordsSourceOf: vi.fn<RecordsSourceOf>(),
+        settingsSourcesOf: vi.fn<SettingsSourcesOf>(),
+        stagesOver: () =>
+          stagesGiving({
+            records: () => ({ outcome: "ok", value: DEBT_ON_FILE_A }),
+            touched: () => ({ measured: "yes", paths: new Set([FILE_A]) }),
+          }),
       },
     });
 
-    expect(ran).toEqual({
+    await invoked(command);
+
+    expect({
+      writes: vi.mocked(process.writeOut).mock.calls,
+      exits: vi.mocked(process.exitWith).mock.calls,
+    }).toEqual({
+      writes: [[{ text: PUSH_FORFEITED_REPORT }]],
+      exits: [[{ code: 1 }]],
+    });
+  });
+
+  it("asks for the remote's default branch to be set when the push target cannot be read", async () => {
+    const process = processWith({ arguments: ["--repo", "/repo", "--pre-push", "upstream"] });
+    const command = commandWith({ process, moduleUrl: ENTRY_URL });
+    const check = createVersionTwoCheck({
+      read: async () => "Git's ref updates",
+      git: { resolveScope: () => ({ outcome: "ok", value: { kind: "check" } }) },
+    });
+    const readCommit: GitCommitPort["readCommit"] = () => ({
+      outcome: "failed",
+      error: { kind: "git-failed", command: "git rev-parse", detail: "fatal: bad revision" },
+    });
+    const readMergeBase = vi.fn<GitCommitPort["readMergeBase"]>();
+    const invoked = commandOf({
+      tool: check,
+      ports: {
+        ...command,
+        namedEngine: { load: vi.fn() },
+        gitCommit: { readCommit, readMergeBase },
+        gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
+        directory: { list: vi.fn(), create: vi.fn() },
+        recordsSourceOf: vi.fn<RecordsSourceOf>(),
+        settingsSourcesOf: vi.fn<SettingsSourcesOf>(),
+        stagesOver: () => stagesGiving({}),
+      },
+    });
+
+    await invoked(command);
+
+    expect({
+      writes: vi.mocked(process.writeOut).mock.calls,
+      exits: vi.mocked(process.exitWith).mock.calls,
+      readMergeBase: readMergeBase.mock.calls,
+    }).toEqual({
       writes: [
         [
           {
-            text: "load failure: git-failed Cannot resolve refs/remotes/upstream/HEAD. Fetch the remote default branch and run git remote set-head upstream --auto, then push again.\n",
+            text: "load failure: target-unreadable refs/remotes/upstream/HEAD is not a commit in this clone; fetch it, and for a remote's default branch run git remote set-head <remote> --auto\n",
           },
         ],
       ],
       exits: [[{ code: 2 }]],
+      readMergeBase: [],
     });
   });
 
   it("asks for the full history when the push target shares no merge base with HEAD", async () => {
     const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
     assert(givenCommit.outcome === "ok");
-
-    const ran = await ranPrePush({
-      gitCommit: {
-        readCommit: vi.fn<GitCommitPort["readCommit"]>().mockReturnValue({
-          outcome: "ok",
-          value: givenCommit.value,
-        }),
-        readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>().mockReturnValue({
-          outcome: "failed",
-          error: { kind: "git-failed", command: "git merge-base", detail: "" },
-        }),
+    const process = processWith({ arguments: ["--repo", "/repo", "--pre-push", "upstream"] });
+    const command = commandWith({ process, moduleUrl: ENTRY_URL });
+    const check = createVersionTwoCheck({
+      read: async () => "Git's ref updates",
+      git: { resolveScope: () => ({ outcome: "ok", value: { kind: "check" } }) },
+    });
+    const readCommit: GitCommitPort["readCommit"] = () => ({
+      outcome: "ok",
+      value: givenCommit.value,
+    });
+    const readMergeBase: GitCommitPort["readMergeBase"] = () => ({
+      outcome: "failed",
+      error: { kind: "git-failed", command: "git merge-base", detail: "" },
+    });
+    const invoked = commandOf({
+      tool: check,
+      ports: {
+        ...command,
+        namedEngine: { load: vi.fn() },
+        gitCommit: { readCommit, readMergeBase },
+        gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
+        directory: { list: vi.fn(), create: vi.fn() },
+        recordsSourceOf: vi.fn<RecordsSourceOf>(),
+        settingsSourcesOf: vi.fn<SettingsSourcesOf>(),
+        stagesOver: () => stagesGiving({}),
       },
     });
 
-    expect(ran).toEqual({
+    await invoked(command);
+
+    expect({
+      writes: vi.mocked(process.writeOut).mock.calls,
+      exits: vi.mocked(process.exitWith).mock.calls,
+    }).toEqual({
       writes: [
         [
           {
-            text: "load failure: git-failed Cannot find a merge base with refs/remotes/upstream/HEAD. If this is a shallow clone, run git fetch --unshallow upstream, then push again.\n",
+            text: "load failure: target-without-merge-base refs/remotes/upstream/HEAD shares no history with HEAD in this clone; in a shallow clone, run git fetch --unshallow <remote>\n",
           },
         ],
       ],
@@ -970,6 +1068,7 @@ describe("versionTwoReportRequestOf", () => {
           runs: [],
           moved: [],
           changed: new Set(),
+          base: { measured: "no", base: { state: "not-given" } },
         },
       },
     });

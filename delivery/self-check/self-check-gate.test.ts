@@ -141,6 +141,7 @@ const producedOf = (request: {
     runs: [],
     moved: [],
     changed: new Set(),
+    base: { measured: "no", base: { state: "not-given" } },
   },
 });
 

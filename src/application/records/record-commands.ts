@@ -28,6 +28,7 @@ import type {
 } from "../../domain/records/hone-records/records-edit.ts";
 import { namedRecordsFileOf } from "../../domain/records/hone-records/records-layout.ts";
 import { symptomNameOf } from "../../domain/records/record-address.ts";
+import type { LandingOutsideHistory } from "../../domain/report/run-load-failure.ts";
 import type { RunReport } from "../../domain/report/run-report.ts";
 import type { BaseRevisionAvailability } from "../../domain/repository/base-revision-availability.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
@@ -45,6 +46,7 @@ import { createRecordsEdit, type RecordsEditStep } from "./records-edit-steps.ts
 export type RecordCommandFailure =
   | HoneRecordsFailure
   | RecordsUnwritable
+  | LandingOutsideHistory
   | { readonly kind: "git-failed"; readonly detail: string };
 
 export type RecordDebtPorts = {
@@ -105,16 +107,23 @@ const documentsOf = (request: {
     : read;
 };
 
+const mapUnmeasuredBaseToFailure = (request: {
+  readonly base: BaseRevisionAvailability;
+}): RecordCommandFailure => {
+  const { base } = request;
+  switch (base.state) {
+    case "not-given":
+      return { kind: "git-failed", detail: "no base revision was given" };
+    case "git-failed":
+      return { kind: "git-failed", detail: base.gitMessage };
+    case "landing-outside-history":
+      return { kind: "landing-outside-history", revision: base.revision };
+  }
+};
+
 const unmeasuredFailure = (request: {
   readonly base: BaseRevisionAvailability;
-}): Commanded<never> => ({
-  outcome: "failed",
-  error: {
-    kind: "git-failed",
-    detail:
-      request.base.state === "git-failed" ? request.base.gitMessage : "no base revision was given",
-  },
-});
+}): Commanded<never> => ({ outcome: "failed", error: mapUnmeasuredBaseToFailure(request) });
 
 const heldDebtOf = (request: {
   readonly ports: RecordDebtPorts;

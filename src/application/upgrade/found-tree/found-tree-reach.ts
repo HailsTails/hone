@@ -5,7 +5,7 @@ import type {
   FoundTreeExceptions,
 } from "../../ports/records/exception-repository.ts";
 import type {
-  FoundTreeRecordsSourceFor,
+  CreateFoundTreeRecordsSource,
   FoundTreeRecordsSourceOf,
   RecordsSourceOf,
 } from "../../ports/records/records-source-of.ts";
@@ -49,7 +49,7 @@ export const foundTreeRunReachOf = (
   },
 ): {
   readonly git: Pick<GitPort, "trackedPaths">;
-  readonly recordsSourceOf: FoundTreeRecordsSourceFor;
+  readonly recordsSourceOf: CreateFoundTreeRecordsSource;
 } => ({
   git: createFoundTreeGit({
     git: request.command.git,

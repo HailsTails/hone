@@ -1,8 +1,10 @@
+import type { Commit } from "../../../domain/repository/commit-types.ts";
+
 export type TouchedMeasuring = "when-debt-held" | "always";
 
 export type LandingVerification =
   | { readonly kind: "verified" }
-  | { readonly kind: "unverified"; readonly revision: string }
+  | { readonly kind: "outside-history"; readonly revision: Commit }
   | { readonly kind: "unmeasured" };
 
 export type NoNewFindingsScope = {

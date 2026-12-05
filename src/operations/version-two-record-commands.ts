@@ -112,7 +112,7 @@ export const versionTwoRecordDebtOf = async (
   const configured = inputs.value.settings.runSettings;
   const planned = createPlannedAssessment({
     assessment: configured.assessment,
-    request: request.base,
+    baseRequest: request.base,
     base: inputs.value.base,
   });
   if (planned.outcome === "failed") return planned;
@@ -165,7 +165,7 @@ export const versionTwoPruneDebtOf = async (
   const configured = inputs.value.settings.runSettings;
   const planned = createPlannedAssessment({
     assessment: assessmentInEffect({ requested: request, configured: configured.assessment }),
-    request: request.base,
+    baseRequest: request.base,
     base: inputs.value.base,
   });
   if (planned.outcome === "failed") return planned;

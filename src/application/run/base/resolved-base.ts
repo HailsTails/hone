@@ -39,7 +39,7 @@ const createCommitBase = (request: Resolving & { readonly revision: string }): R
       };
 };
 
-export const createBranchPoint = (
+const createBranchPoint = (
   request: Resolving & { readonly target: string },
 ): Result<MeasuredBase, TargetRefusal> => {
   const { git, repoRoot, target } = request;
@@ -62,13 +62,18 @@ export const createBranchPoint = (
 };
 
 export const createResolvedBase = (
-  request: Resolving & { readonly request: BaseRequest },
-): ResolvedBase => {
-  const base = request.request;
-  switch (base.kind) {
+  request: Resolving & { readonly baseRequest: BaseRequest },
+): Result<ResolvedBase, TargetRefusal> => {
+  const { baseRequest } = request;
+  switch (baseRequest.kind) {
     case "none":
-      return { measured: "no", base: { state: "not-given" } };
+      return { outcome: "ok", value: { measured: "no", base: { state: "not-given" } } };
     case "commit":
-      return createCommitBase({ ...request, revision: base.revision });
+      return {
+        outcome: "ok",
+        value: createCommitBase({ ...request, revision: baseRequest.revision }),
+      };
+    case "target":
+      return createBranchPoint({ ...request, target: baseRequest.target });
   }
 };
