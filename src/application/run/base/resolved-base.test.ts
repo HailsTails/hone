@@ -95,6 +95,7 @@ describe("createResolvedBase", () => {
         changesSince: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
         recordsAt: "1234567890abcdef1234567890abcdef12345678",
         provenance: "outside-history",
+        revision: "1234567890abcdef1234567890abcdef12345678",
       },
     });
   });
@@ -176,6 +177,106 @@ describe("createResolvedBase", () => {
     });
   });
 
+  it("refuses a target that shares no history with HEAD", () => {
+    const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
+    assert(givenCommit.outcome === "ok");
+
+    const resolved = createResolvedBase({
+      baseRequest: { kind: "target", target: "origin/main" },
+      git: {
+        readCommit: () => ({ outcome: "ok", value: givenCommit.value }),
+        readMergeBase: () => ({ outcome: "failed", error: { kind: "no-merge-base" } }),
+      },
+      repoRoot: absoluteRootOf("/work/shop"),
+    });
+
+    expect(resolved).toEqual({
+      outcome: "failed",
+      error: { kind: "target-without-merge-base", target: "origin/main" },
+    });
+  });
+
+  it("measures a target from its branch point with HEAD for both changes and records", () => {
+    const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
+    assert(givenCommit.outcome === "ok");
+    const mergeBaseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(mergeBaseCommit.outcome === "ok");
+
+    const readCommit = vi.fn<GitCommitPort["readCommit"]>().mockReturnValue({
+      outcome: "ok",
+      value: givenCommit.value,
+    });
+
+    const resolved = createResolvedBase({
+      baseRequest: { kind: "target", target: "refs/remotes/origin/HEAD" },
+      git: {
+        readCommit,
+        readMergeBase: () => ({
+          outcome: "ok",
+          value: mergeBaseCommit.value,
+        }),
+      },
+      repoRoot: absoluteRootOf("/work/shop"),
+    });
+
+    expect({ resolved, readCommit: readCommit.mock.calls }).toEqual({
+      resolved: {
+        outcome: "ok",
+        value: {
+          measured: "yes",
+          changesSince: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
+          recordsAt: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
+          provenance: "branch-point",
+          target: "refs/remotes/origin/HEAD",
+        },
+      },
+      readCommit: [[{ repoRoot: "/work/shop", revision: "refs/remotes/origin/HEAD" }]],
+    });
+  });
+});
+
+describe("createResolvedBase, at a branch point", () => {
+  it("refuses a target git cannot read as a commit", () => {
+    const resolved = createResolvedBase({
+      baseRequest: { kind: "target", target: "refs/remotes/origin/HEAD" },
+      git: {
+        readCommit: () => ({
+          outcome: "failed",
+          error: { kind: "git-failed", command: "git rev-parse", detail: "fatal: bad revision" },
+        }),
+        readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>(),
+      },
+      repoRoot: absoluteRootOf("/work/shop"),
+    });
+
+    expect(resolved).toEqual({
+      outcome: "failed",
+      error: { kind: "target-unreadable", target: "refs/remotes/origin/HEAD" },
+    });
+  });
+
+  it("refuses a target with git's own words when git merge-base fails", () => {
+    const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
+    assert(givenCommit.outcome === "ok");
+
+    const resolved = createResolvedBase({
+      baseRequest: { kind: "target", target: "origin/main" },
+      git: {
+        readCommit: () => ({ outcome: "ok", value: givenCommit.value }),
+        readMergeBase: () => ({
+          outcome: "failed",
+          error: { kind: "git-failed", command: "git merge-base", detail: "fatal: bad object" },
+        }),
+      },
+      repoRoot: absoluteRootOf("/work/shop"),
+    });
+
+    expect(resolved).toEqual({
+      outcome: "failed",
+      error: { kind: "target-git-failed", target: "origin/main", gitMessage: "fatal: bad object" },
+    });
+  });
+
   it("measures a remote's default branch from its branch point with HEAD", () => {
     const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
     assert(givenCommit.outcome === "ok");
@@ -203,6 +304,7 @@ describe("createResolvedBase", () => {
           changesSince: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
           recordsAt: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
           provenance: "branch-point",
+          target: "refs/remotes/upstream/HEAD",
         },
       },
       readCommit: [[{ repoRoot: "/work/shop", revision: "refs/remotes/upstream/HEAD" }]],

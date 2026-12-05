@@ -11,9 +11,8 @@ import type { ProcessPort } from "../application/ports/host/process-port.ts";
 import type { ExceptionRepositoryOf } from "../application/ports/records/exception-repository.ts";
 import type { RecordsSourceOf } from "../application/ports/records/records-source-of.ts";
 import type { SettingsSourcesOf } from "../application/ports/settings-sources.ts";
-import type { BaseReads } from "../application/run/base/base-reads.ts";
 import type { NamedSettingsReading } from "../application/run/settings/read-settings.ts";
-import type { VersionTwoStages } from "../application/run/version-two-run.ts";
+import type { BaseReads, VersionTwoStages } from "../application/run/version-two-run.ts";
 import { createCheckEngines, createRuleContent } from "../domain/language-layer/rule-content.ts";
 import type {
   Case,
@@ -357,6 +356,7 @@ const SETTINGS: NamedSettingsReading = {
   runSettings: { reportOutput: "actionable", assessment: { forfeiture: "this-run" } },
   eslintConfigLookup: { lookup: "detected" },
   eslintProjectionKind: "mjs",
+  target: undefined,
   conventions: DEFAULT_CONVENTIONS,
   notes: [],
 };
@@ -540,9 +540,9 @@ const DEBT_ON_FILE_A: RecordsReading = {
   base: { measured: "yes", placements: [] },
 };
 
-const PUSH_FORFEITED_REPORT = `pre-push base: ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e
+const PUSH_FORFEITED_REPORT = `base: ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e (branch point with refs/remotes/upstream/HEAD)
 forfeited (1)
-claimed-type debt src/a.ts; this change touched its file, so it no longer answers: fix what it held, then run node /install/src/hone.ts prune-debt --repo /repo --base-revision ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e to remove it
+claimed-type debt src/a.ts; this change touched its file, so it no longer answers: fix what it held, then run node /install/src/hone.ts prune-debt --repo /repo --target refs/remotes/upstream/HEAD to remove it
 verdict: fail
 `;
 
@@ -631,7 +631,7 @@ describe("versionTwoCheckCommandOf", () => {
     expect(process.exitWith).toHaveBeenCalledWith({ code: 0 });
   });
 
-  it("checks a push from its branch point with the remote's default branch, resolved once, printing that commit as the pre-push base", async () => {
+  it("checks a push from its branch point with the remote's default branch, resolved once, printing that commit as the base", async () => {
     const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
     assert(givenCommit.outcome === "ok");
     const mergeBaseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
@@ -673,7 +673,11 @@ describe("versionTwoCheckCommandOf", () => {
       readMergeBase: readMergeBase.mock.calls,
     }).toEqual({
       writes: [
-        [{ text: "pre-push base: ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e\nverdict: pass\n" }],
+        [
+          {
+            text: "base: ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e (branch point with refs/remotes/upstream/HEAD)\nverdict: pass\n",
+          },
+        ],
       ],
       exits: [[{ code: 0 }]],
       readCommit: [[{ repoRoot: "/repo", revision: "refs/remotes/upstream/HEAD" }]],
@@ -681,7 +685,7 @@ describe("versionTwoCheckCommandOf", () => {
     });
   });
 
-  it("hands a push the prune command naming the branch point it was measured from", async () => {
+  it("hands a push the prune command naming the remote's default branch it was measured against", async () => {
     const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
     assert(givenCommit.outcome === "ok");
     const mergeBaseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
@@ -893,6 +897,26 @@ verdict: fail
     expect(ran.readCommit).toEqual([[{ repoRoot: "/repo", revision: "origin/main" }]]);
   });
 
+  it("refuses a target git cannot read, naming it, and exits 2", async () => {
+    const ran = await ranWith({
+      moduleUrl: ENTRY_URL,
+      arguments: ["--repo", "/repo", "--target", "origin/main"],
+      stagesOver: stagesOverGiving({ stages: stagesGiving({}) }),
+    });
+
+    expect(ran).toEqual({
+      readCommit: [[{ repoRoot: "/repo", revision: "origin/main" }]],
+      writes: [
+        [
+          {
+            text: "load failure: target-unreadable origin/main is not a commit in this clone; fetch it\n",
+          },
+        ],
+      ],
+      exits: [[{ code: 2 }]],
+    });
+  });
+
   it("prints the load failure line and exits 2 when a stage fails", async () => {
     const stages = stagesGiving({
       settings: vi
@@ -1068,6 +1092,7 @@ describe("versionTwoReportRequestOf", () => {
           runs: [],
           moved: [],
           changed: new Set(),
+          request: { kind: "none" },
           base: { measured: "no", base: { state: "not-given" } },
         },
       },
@@ -1076,6 +1101,7 @@ describe("versionTwoReportRequestOf", () => {
 
     expect({ ...report, shownSymptomPage }).toEqual({
       report: EMPTY_RUN_REPORT,
+      base: { measured: "no", base: { state: "not-given" } },
       catalogue: REPORT_CATALOGUE,
       content,
       output: "counts",

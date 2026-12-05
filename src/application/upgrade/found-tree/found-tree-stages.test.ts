@@ -5,7 +5,7 @@ import type { RecordsReading } from "../../../domain/records/hone-records/hone-r
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import type { RecordsReader } from "../../ports/records/records-reader.ts";
 import type { FoundTreeRecordsSource } from "../../ports/records/records-source.ts";
-import type { BaseReads } from "../../run/base/base-reads.ts";
+import type { BaseReads } from "../../run/version-two-run.ts";
 import { createFoundTreeStages } from "./found-tree-stages.ts";
 
 const CATALOGUE: SymptomCatalogue = {

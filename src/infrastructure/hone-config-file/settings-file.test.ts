@@ -21,6 +21,7 @@ const SMALLEST_FILE: VersionTwoSettingsFile = {
   eslintConfigLookup: { lookup: "detected" },
   eslintConfigRoots: [],
   eslintProjectionKind: "mjs",
+  target: undefined,
   conventions: { conventions: DEFAULT_CONVENTIONS, declared: [] },
 };
 
@@ -53,6 +54,7 @@ describe("settingsFileOf", () => {
         eslintConfigLookup: { lookup: "detected" },
         eslintConfigRoots: [],
         eslintProjectionKind: "mjs",
+        target: undefined,
         conventions: { conventions: DEFAULT_CONVENTIONS, declared: [] },
       },
     },
@@ -76,6 +78,7 @@ describe("settingsFileOf", () => {
         eslintConfigLookup: { lookup: "detected" },
         eslintConfigRoots: [],
         eslintProjectionKind: "mjs",
+        target: undefined,
         conventions: { conventions: DEFAULT_CONVENTIONS, declared: [] },
       },
     },
@@ -119,6 +122,7 @@ describe("settingsFileOf", () => {
         eslintConfigLookup: { lookup: "detected" },
         eslintConfigRoots: [],
         eslintProjectionKind: "mjs",
+        target: undefined,
         conventions: { conventions: DEFAULT_CONVENTIONS, declared: [] },
       },
     },
@@ -136,6 +140,7 @@ describe("settingsFileOf", () => {
         eslintConfigLookup: { lookup: "detected" },
         eslintConfigRoots: [],
         eslintProjectionKind: "mjs",
+        target: undefined,
         conventions: { conventions: DEFAULT_CONVENTIONS, declared: [] },
       },
     },
@@ -153,6 +158,7 @@ describe("settingsFileOf", () => {
         eslintConfigLookup: { lookup: "detected" },
         eslintConfigRoots: [],
         eslintProjectionKind: "mjs",
+        target: undefined,
         conventions: { conventions: DEFAULT_CONVENTIONS, declared: [] },
       },
     },
@@ -170,6 +176,7 @@ describe("settingsFileOf", () => {
         eslintConfigLookup: { lookup: "detected" },
         eslintConfigRoots: [],
         eslintProjectionKind: "mjs",
+        target: undefined,
         conventions: { conventions: DEFAULT_CONVENTIONS, declared: [] },
       },
     },
@@ -187,6 +194,7 @@ describe("settingsFileOf", () => {
         eslintConfigLookup: { lookup: "detected" },
         eslintConfigRoots: [],
         eslintProjectionKind: "mjs",
+        target: undefined,
         conventions: { conventions: DEFAULT_CONVENTIONS, declared: [] },
       },
     },
@@ -204,6 +212,7 @@ describe("settingsFileOf", () => {
         eslintConfigLookup: { lookup: "declared", value: "nearest-to-file" },
         eslintConfigRoots: [],
         eslintProjectionKind: "mjs",
+        target: undefined,
         conventions: { conventions: DEFAULT_CONVENTIONS, declared: [] },
       },
     },
@@ -211,6 +220,11 @@ describe("settingsFileOf", () => {
       name: "the explicit mjs projection kind",
       document: { version: 2, ruleSets: {}, checks: {}, eslintProjectionKind: "mjs" },
       file: SMALLEST_FILE,
+    },
+    {
+      name: "the target",
+      document: { version: 2, ruleSets: {}, checks: {}, target: "origin/main" },
+      file: { ...SMALLEST_FILE, target: "origin/main" },
     },
     {
       name: "the ts projection kind",
@@ -231,6 +245,7 @@ describe("settingsFileOf", () => {
         eslintConfigLookup: { lookup: "detected" },
         eslintConfigRoots: [repoPathOf("web")],
         eslintProjectionKind: "mjs",
+        target: undefined,
         conventions: { conventions: DEFAULT_CONVENTIONS, declared: [] },
       },
     },
@@ -238,6 +253,17 @@ describe("settingsFileOf", () => {
     const read = settingsFileOf({ document });
 
     expect(read).toEqual({ outcome: "ok", value: file });
+  });
+
+  it("refuses an empty target as malformed", () => {
+    const document = { version: 2, ruleSets: {}, checks: {}, target: "" };
+
+    const read = settingsFileOf({ document });
+
+    expect(read).toEqual({
+      outcome: "failed",
+      error: { kind: "malformed", detail: expect.any(String) },
+    });
   });
 
   it("refuses a projection kind it does not know as malformed", () => {
@@ -546,6 +572,7 @@ const FULL_FILE: VersionTwoSettingsFile = {
   eslintConfigLookup: { lookup: "declared", value: "nearest-to-file" },
   eslintConfigRoots: [repoPathOf("web")],
   eslintProjectionKind: "ts",
+  target: "origin/main",
   conventions: {
     conventions: {
       generated: [{ files: ["generated/*.ts"], outsideParty: "codegen" }],
@@ -638,6 +665,7 @@ describe("settingsWireOf", () => {
       checkEditions: "latest",
       eslintConfigLookup: "nearest-to-file",
       eslintProjectionKind: "ts",
+      target: "origin/main",
       generated: [{ files: ["generated/*.ts"], outsideParty: "codegen" }],
       layers: [
         { name: "domain", role: "domain", folders: ["src/domain"] },

@@ -86,6 +86,7 @@ describe("runLayersListUpgrade", () => {
           eslintConfigLookup: { lookup: "detected" },
           eslintConfigRoots: [],
           eslintProjectionKind: "ts",
+          target: undefined,
           conventions: { conventions: DEFAULT_CONVENTIONS, declared: [] },
         },
       }),

@@ -66,7 +66,11 @@ const settingsFor = (
   const settings = readNamedSettingsFile({
     ...request,
     path: request.settingsPath,
-    file: { ...mapped.value.settings, eslintProjectionKind: WRITTEN_PROJECTION_KIND },
+    file: {
+      ...mapped.value.settings,
+      eslintProjectionKind: WRITTEN_PROJECTION_KIND,
+      target: undefined,
+    },
   });
   return settings.outcome === "failed"
     ? refused(`could not read the version one check bindings: ${settings.error.kind}`)

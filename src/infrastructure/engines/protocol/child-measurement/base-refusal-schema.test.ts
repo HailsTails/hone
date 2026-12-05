@@ -4,6 +4,9 @@ import { baseRefusalSchema } from "./base-refusal-schema.ts";
 
 describe("baseRefusalSchema", () => {
   it.each([
+    { kind: "target-unreadable", target: "origin/main" },
+    { kind: "target-without-merge-base", target: "origin/main" },
+    { kind: "target-git-failed", target: "origin/main", gitMessage: "fatal: bad object" },
     { kind: "default-branch-unreadable", remote: "upstream" },
     { kind: "default-branch-without-merge-base", remote: "upstream" },
     { kind: "default-branch-git-failed", remote: "upstream", gitMessage: "fatal: bad object" },
@@ -28,9 +31,12 @@ describe("baseRefusalSchema", () => {
           discriminator: "kind",
           errors: [],
           message:
-            "Invalid discriminator value. Expected 'default-branch-unreadable' | 'default-branch-without-merge-base' | 'default-branch-git-failed' | 'landing-outside-history' | 'base-required' | 'revision-without-merge-base'",
+            "Invalid discriminator value. Expected 'target-unreadable' | 'target-without-merge-base' | 'target-git-failed' | 'default-branch-unreadable' | 'default-branch-without-merge-base' | 'default-branch-git-failed' | 'landing-outside-history' | 'base-required' | 'revision-without-merge-base'",
           note: "No matching discriminator",
           options: [
+            "target-unreadable",
+            "target-without-merge-base",
+            "target-git-failed",
             "default-branch-unreadable",
             "default-branch-without-merge-base",
             "default-branch-git-failed",
