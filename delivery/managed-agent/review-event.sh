@@ -4,7 +4,7 @@ map_review_to_event() {
     echo COMMENT
     return
   fi
-  verdict=$(grep -m1 -v '^[[:space:]]*$' "$summary" || true)
+  verdict=$(grep -m1 -v '^[[:space:]]*$' "$summary" | tr -d '\r' | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//' || true)
   case "$verdict" in
     'Verdict: approve') echo APPROVE ;;
     'Verdict: request changes') echo REQUEST_CHANGES ;;

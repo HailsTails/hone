@@ -24,6 +24,7 @@ env:
   NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
   AGENT_BRANCH: agent/issue-${{ github.event.issue.number }}
   CHECKOUT_BRANCH: ${{ github.event.pull_request.head.ref || 'main' }}
+  HEAD_SHA: ${{ github.event.pull_request.head.sha }}
   HANDBACK_LIMIT: '2'
   STARTED_BY_LABEL: ${{ github.event.action == 'labeled' }}
 
@@ -88,10 +89,13 @@ jobs:
             echo "$id"
           }
           workspace="/workspace/$REPOSITORY_NAME"
-          checkout="$CHECKOUT_BRANCH"
+          checkout=$(jq -cn --arg name "$CHECKOUT_BRANCH" '{type: "branch", name: $name}')
+          if [ "$MODE" = claude-review ]; then
+            checkout=$(jq -cn --arg sha "$HEAD_SHA" '{type: "commit", sha: $sha}')
+          fi
           follow_up_pr=""
           if [ "$MODE" = claude ] && gh api "repos/$GITHUB_REPOSITORY/branches/$AGENT_BRANCH" > /dev/null 2>&1; then
-            checkout="$AGENT_BRANCH"
+            checkout=$(jq -cn --arg name "$AGENT_BRANCH" '{type: "branch", name: $name}')
             follow_up_pr=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$AGENT_BRANCH" --state open --json number --jq '.[0].number // empty')
           fi
           echo "follow_up_pr=$follow_up_pr" >> "$GITHUB_OUTPUT"
@@ -106,7 +110,7 @@ jobs:
                 run_note="Push your work to the branch $AGENT_BRANCH."
               fi ;;
             claude-triage) agent_name="Hone triager"; kind=Issue; run_note="" ;;
-            claude-review) agent_name="Hone reviewer"; kind="Pull request"; run_note="Its branch $CHECKOUT_BRANCH is checked out." ;;
+            claude-review) agent_name="Hone reviewer"; kind="Pull request"; run_note="Its branch $CHECKOUT_BRANCH is checked out at commit $HEAD_SHA." ;;
           esac
           anthropic_get agents
           agent_id=$(resource_id agents "$agent_name")
@@ -115,12 +119,12 @@ jobs:
           payload=$(jq -n \
             --arg agent "$agent_id" --arg environment "$environment_id" \
             --arg url "$REPOSITORY_URL" --arg mount "$workspace" --arg token "$PUSH_TOKEN" \
-            --arg branch "$checkout" --arg budget "$BUDGET_CENTS" \
+            --argjson checkout "$checkout" --arg budget "$BUDGET_CENTS" \
             --arg kind "$kind" --arg number "$NUMBER" --arg title "$TITLE" --arg body "$BODY" --arg note "$run_note" \
             '{
               agent: $agent,
               environment_id: $environment,
-              resources: [{type: "github_repository", url: $url, mount_path: $mount, authorization_token: $token, checkout: {type: "branch", name: $branch}}],
+              resources: [{type: "github_repository", url: $url, mount_path: $mount, authorization_token: $token, checkout: $checkout}],
               budget: {type: "limit", max_list_cost: {amount: $budget, currency: "USD"}},
               initial_events: [{type: "user.message", content: [{type: "text", text: ($kind + " #" + $number + ": " + $title + "\n\n" + $body + (if $note == "" then "" else "\n\n" + $note end))}]}]
             }')
@@ -228,7 +232,7 @@ jobs:
             { echo "$heading"; echo; cat "$RUNNER_TEMP/summary.md"; echo; cat "$RUNNER_TEMP/errors.txt"; echo; echo "$outcome"; } > "$comment_file"
             if [ "$MODE" = claude-review ] && [ -n "$REVIEWER_TOKEN" ]; then
               GH_TOKEN="$REVIEWER_TOKEN" gh api --method POST "repos/$GH_REPO/pulls/$NUMBER/reviews" \
-                -f event="$review_event" -F body=@"$comment_file" > /dev/null || post_status=$?
+                -f event="$review_event" -f commit_id="$HEAD_SHA" -F body=@"$comment_file" > /dev/null || post_status=$?
             else
               gh issue comment "$NUMBER" --body-file "$comment_file"
             fi

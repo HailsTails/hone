@@ -16,6 +16,21 @@ printf 'Verdict: request changes\nsrc/a.ts:3 breaks layer direction.\n' > "$summ
 event=$(map_review_to_event "$summary" "$errors" end_turn)
 [[ $event == REQUEST_CHANGES ]]
 
+printf 'Verdict: approve\r\nNo blocking findings.\r\n' > "$summary"
+: > "$errors"
+event=$(map_review_to_event "$summary" "$errors" end_turn)
+[[ $event == APPROVE ]]
+
+printf 'Verdict: request changes\r\nsrc/a.ts:3 breaks layer direction.\r\n' > "$summary"
+: > "$errors"
+event=$(map_review_to_event "$summary" "$errors" end_turn)
+[[ $event == REQUEST_CHANGES ]]
+
+printf '  Verdict: request changes   \nsrc/a.ts:3 breaks layer direction.\n' > "$summary"
+: > "$errors"
+event=$(map_review_to_event "$summary" "$errors" end_turn)
+[[ $event == REQUEST_CHANGES ]]
+
 printf 'src/a.ts:3 breaks layer direction.\nVerdict: approve\n' > "$summary"
 : > "$errors"
 event=$(map_review_to_event "$summary" "$errors" end_turn)
