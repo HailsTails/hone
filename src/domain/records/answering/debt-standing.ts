@@ -17,14 +17,11 @@ export const mapRecordToDebtStanding = (request: { readonly record: HoneRecord }
   }
 };
 
-export const filterUnheldDebt = <
+export const mapAnsweredToObservedDebt = <
   Answered extends { readonly by: readonly PlacedRecord[] },
 >(request: {
   readonly answered: readonly Answered[];
 }): readonly Answered[] =>
   request.answered.filter(({ by }) =>
-    by.every(
-      ({ record }) =>
-        record.kind !== "debt" && mapRecordToDebtStanding({ record }) === "answers-beside-debt",
-    ),
+    by.every(({ record }) => mapRecordToDebtStanding({ record }) === "answers-beside-debt"),
   );
