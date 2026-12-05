@@ -1,7 +1,7 @@
 # Decomposition lens
 
-A reusable audit method, not a ruleset. The rules it enforces are **data**: load
-every rule whose `lenses` fact or `Review lens` line names `decomposition`
+A reusable audit method, not a rule set. The rules it enforces are **data**: load
+every rule whose `lenses` fact names `decomposition`
 from the codebase under review and treat their text as authoritative. This file
 describes only *how* the lens reads code — the concept, the inspection
 procedure, and the output shape. It names no specific rule numbers, file paths,
@@ -31,18 +31,18 @@ than its altitude warrants. It defends three related ideas:
   return; the contract is enforced at the input/output boundary.
 
 Across codebases the concept recurs under different names (a complexity ceiling,
-a "small functions" rule, a guard-clause / early-exit convention, an
+a "small functions" rule, a guard-first / early-exit convention, an
 immutability or no-side-effect-on-args rule). The loaded rules tell you this
 codebase's exact shape: which module class counts as an orchestrator, the
 closed carve-outs to the early-return rule, and what mutation forms are
 forbidden. Read them first; they override any default intuition.
 
-## Loading the ruleset
+## Loading the rules
 
-1. Resolve the rules: the rule and principle items, `rules/rules/*.md` and `rules/principles/*.md`, in the Hone install (the folder holding `core/` and `rules/`), and the rule pages, `rules/*/README.md`, in each rule set the repository's `disciplines.json` names under `ruleSets`.
-2. Keep the items whose `lenses` fact names `decomposition`, and the rule-set pages whose `Review lens` line names it. **If no rule pages can be read at all, STOP and return CANNOT-REVIEW naming the rule-page paths you resolved** — an unloadable ruleset is never a codebase without discipline, and reviewing zero rules would emit a PASS that means nothing.
-3. Read each kept page in full together with its check pages (for a Hone item, `rules/typescript/symptoms/<symptom>/<check>.md` of each symptom that may indicate it; for a rule set's page, its sibling `CHECKS.md` with its `## Exceptions` section) and the repository's `discipline-exceptions.json` entries for that discipline: those recorded exceptions (authorised locations and carve-outs) are the closed exception list — anything outside them is a finding. Where a clause lists a deterministic check (a lint rule, an audit script) on its check pages, treat that as a partial mechanical floor: the enforcer catches the obvious cases, but the structural read on diff-touched functions is the lens's job and is not mechanically covered.
-4. If no item or rule page names this lens, report that the codebase declares no decomposition discipline and produce an empty finding set — do not invent rules or thresholds.
+1. Resolve the rules: the rule and principle items, `rules/rules/*.md` and `rules/principles/*.md`, in the Hone install (the folder holding `rules/` and `methods/`), and the same items under `rules/` in each team rule set folder the repository's `hone.config.json` names under `ruleSets`.
+2. Keep the items whose `lenses` fact names `decomposition`. **If no rule items can be read at all, STOP and return CANNOT-REVIEW naming the paths you resolved** — an unloadable rule set is never a codebase without rules, and reviewing zero rules would emit a PASS that means nothing.
+3. Read each kept item in full together with its check pages, `rules/typescript/symptoms/<symptom>/<check>.md` of each symptom that may indicate it (a team rule set's sit under its own folder's `rules/`), and the repository's records under `hone-records/` (a team rule set's sit in its own folder there): the authorised locations, `authorised-locations/<symptom>.json`, and the deviations, `deviations/<recipe>.json`, are the closed list of answered sites, and anything outside them is a finding. Debt, `debt/<symptom>.json`, answers nothing: it is a known breach, forfeited in any file the change touches. Where a rule's symptoms have a deterministic check (a lint rule, an audit script) on its check pages, treat that as a partial mechanical floor: the enforcer catches the obvious cases, but the structural read on diff-touched functions is the lens's job and is not mechanically covered.
+4. If no item names this lens, report that the codebase declares no decomposition rules and produce an empty finding set — do not invent rules or thresholds.
 
 ## Inspection procedure
 
@@ -131,7 +131,7 @@ are other lenses' lanes). When any anti-case applies, raise the upstream-problem
 signal instead of filing a half-designed split.
 
 For each candidate, decide finding vs non-finding strictly against the loaded
-rules and their carve-outs — never against this file's prose or a remembered
+rules and the repository's records — never against this file's prose or a remembered
 version of some other codebase's thresholds.
 
 ## Letter-vs-intent
@@ -153,7 +153,7 @@ Produce the counts the review asks for: files inspected, functions
 inspected, complexity/length ceilings crossed by type, orchestrator-purity
 violations, early-return inversions, parameter-mutation findings (split by
 script-confirmed vs code-review category), and untracked suppressions. Every
-finding is `file:line | quoted code | <rule-id> | defect-named`, citing the
-loaded rule by its name and the clause address [Every numbered discipline](../../rules/numbers.md#every-numbered-discipline) gives it (for example `CD-9#result-failures`, a review clause of [Failures are values](../../rules/rules/failures-are-values.md)), and — where extraction is
+finding is `file:line | quoted code | <rule> | defect-named`, citing the
+loaded rule by its name, with the symptom and check that see the site where one does (for example the rule [Failures are values](../../rules/rules/failures-are-values.md) and the check `throw-between-our-units#throw-statement`), and — where extraction is
 recommended — the suggested split per the four questions above. State the
-rule-page paths you resolved and which rule ids you loaded under this lens.
+rule paths you resolved and which rule names you loaded under this lens.

@@ -1,7 +1,7 @@
 # Naming lens
 
-A reusable audit method, not a ruleset. The rules it enforces are **data**: load
-every rule whose `lenses` fact or `Review lens` line names `naming` from the
+A reusable audit method, not a rule set. The rules it enforces are **data**: load
+every rule whose `lenses` fact names `naming` from the
 codebase under review and treat their text as authoritative. This file describes
 only *how* the lens reads code — the concept, the inspection procedure, and the
 output shape. It names no specific rule numbers, file paths, type names, or tool
@@ -39,12 +39,12 @@ filenames and folders are categorical, which annotation forms are permitted and
 their required tracker format, and the case shape filenames must follow. Read them
 first; they override any default intuition.
 
-## Loading the ruleset
+## Loading the rules
 
-1. Resolve the rules: the rule and principle items, `rules/rules/*.md` and `rules/principles/*.md`, in the Hone install (the folder holding `core/` and `rules/`), and the rule pages, `rules/*/README.md`, in each rule set the repository's `disciplines.json` names under `ruleSets`.
-2. Keep the items whose `lenses` fact names `naming`, and the rule-set pages whose `Review lens` line names it. **If no rule pages can be read at all, STOP and return CANNOT-REVIEW naming the rule-page paths you resolved.** That is an unloadable ruleset, never a codebase without discipline. Reviewing zero rules would emit a PASS that means nothing.
-3. Read each kept page in full together with its check pages (for a Hone item, `rules/typescript/symptoms/<symptom>/<check>.md` of each symptom that may indicate it; for a rule set's page, its sibling `CHECKS.md` with its `## Exceptions` section) and the repository's `discipline-exceptions.json` entries for that discipline: those recorded exceptions (authorised locations and carve-outs) are the closed exception list — anything outside them is a finding. Carve-outs that name an exact permitted token (the single allowed single-character name), an exact permitted file (the one allowed barrel root), or a version history are load-bearing: a carve-out the current rule page reinstated or reverted changes the finding count, so cite the version when one is in play.
-4. If no item or rule page names this lens, report that the codebase declares no naming discipline and produce an empty finding set — do not invent rules.
+1. Resolve the rules: the rule and principle items, `rules/rules/*.md` and `rules/principles/*.md`, in the Hone install (the folder holding `rules/` and `methods/`), and the same items under `rules/` in each team rule set folder the repository's `hone.config.json` names under `ruleSets`.
+2. Keep the items whose `lenses` fact names `naming`. **If no rule items can be read at all, STOP and return CANNOT-REVIEW naming the paths you resolved.** That is an unloadable rule set, never a codebase without rules. Reviewing zero rules would emit a PASS that means nothing.
+3. Read each kept item in full together with its check pages, `rules/typescript/symptoms/<symptom>/<check>.md` of each symptom that may indicate it (a team rule set's sit under its own folder's `rules/`), and the repository's records under `hone-records/` (a team rule set's sit in its own folder there): the authorised locations, `authorised-locations/<symptom>.json`, and the deviations, `deviations/<recipe>.json`, are the closed list of answered sites, and anything outside them is a finding. Debt, `debt/<symptom>.json`, answers nothing: it is a known breach, forfeited in any file the change touches. Where a rule names an exact permitted token (the single allowed single-character name) or an exact permitted file (the one allowed barrel root), that is the only permitted one.
+4. If no item names this lens, report that the codebase declares no naming rules and produce an empty finding set — do not invent rules.
 
 ## Inspection procedure
 
@@ -91,14 +91,14 @@ Walk every added or renamed identifier, comment, file, and folder in the diff.
     subset) nor retires, while it had the opportunity, is the finding — cite the
     override's recorded retirement spec/condition when one exists.
   - A newly-introduced override scope is a finding by default; it is admissible
-    only with an accompanying exception record in `discipline-exceptions.json` naming a retirement
-    spec or condition. An override with no retirement plan is not admissible.
+    only with an authorised location in `hone-records/` whose why-chain root
+    names the condition that would retire it.
   - A per-file suppression of the filenaming rule still carries the
     tracker-reference requirement — a bare one is a finding under the comment /
     annotation strand above.
 
 For each candidate, decide finding vs non-finding strictly against the loaded
-rules and their carve-outs — never against this file's prose or a remembered
+rules and the repository's records — never against this file's prose or a remembered
 version of some other codebase's rule.
 
 ## Letter-vs-intent
@@ -120,8 +120,8 @@ absent tracker.
 Produce the counts the review asks for (e.g. shorthand identifiers,
 filler-word identifiers, categorical filenames, categorical folders, untracked or
 forbidden annotations, scoped overrides to narrow/retire). Every finding is
-`file:line | quoted code | <rule-id> | defect-named`, citing the loaded rule by
-its name and the clause address [Every numbered discipline](../../rules/numbers.md#every-numbered-discipline) gives it (for example `CD-9#result-failures`, a review clause of [Failures are values](../../rules/rules/failures-are-values.md)) and naming the expected replacement (the
+`file:line | quoted code | <rule> | defect-named`, citing the loaded rule by
+its name, with the symptom and check that see the site where one does (for example the rule [Failures are values](../../rules/rules/failures-are-values.md) and the check `throw-between-our-units#throw-statement`) and naming the expected replacement (the
 domain-meaningful identifier, the re-derived abstraction filename, or the
-tracker-completed annotation). State the rule-page paths you resolved and
-which rule ids you loaded under this lens.
+tracker-completed annotation). State the rule paths you resolved and
+which rule names you loaded under this lens.

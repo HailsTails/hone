@@ -1,7 +1,7 @@
 # Test-discipline lens
 
-A reusable audit method, not a ruleset. The rules it enforces are **data**: load
-every rule whose `lenses` fact or `Review lens` line names `test-discipline`
+A reusable audit method, not a rule set. The rules it enforces are **data**: load
+every rule whose `lenses` fact names `test-discipline`
 from the codebase under review and treat their text as authoritative. This file
 describes only *how* the lens reads code — the concept, the inspection
 procedure, and the output shape. It names no specific rule numbers, file paths,
@@ -10,7 +10,7 @@ codebase.
 
 ## Concept
 
-This lens defends **structural test discipline** as a load-bearing floor — the
+This lens defends **the structure of the test suite** as a load-bearing floor — the
 shape of the test suite, not the truth of any domain assertion. Six strands
 recur across codebases under different names:
 
@@ -38,18 +38,18 @@ convention, the closed list of banned test-body constructs, the matcher idioms,
 and which backings count as "real" at the integration layer. Read them first;
 they override any default intuition.
 
-## Loading the ruleset
+## Loading the rules
 
-1. Resolve the rules: the rule and principle items, `rules/rules/*.md` and `rules/principles/*.md`, in the Hone install (the folder holding `core/` and `rules/`), and the rule pages, `rules/*/README.md`, in each rule set the repository's `disciplines.json` names under `ruleSets`.
-2. Keep the items whose `lenses` fact names `test-discipline`, and the rule-set pages whose `Review lens` line names it. **If no rule pages can be read at all, STOP and return CANNOT-REVIEW naming the rule-page paths you resolved** — an unloadable ruleset is never a codebase without discipline, and reviewing zero rules would emit a PASS that means nothing.
-3. Read each kept page in full together with its check pages (for a Hone item, `rules/typescript/symptoms/<symptom>/<check>.md` of each symptom that may indicate it; for a rule set's page, its sibling `CHECKS.md` with its `## Exceptions` section), any in-body exception clause, and the repository's `discipline-exceptions.json` entries for that discipline: those recorded exceptions (authorised locations and carve-outs) are the closed exception list — anything outside them is a finding. If a rule names exact allowed constructs, idioms, or excluded file kinds, those are the only ones permitted.
-4. If no item or rule page names this lens, report that the codebase declares no test-discipline rules and produce an empty finding set — do not invent rules.
+1. Resolve the rules: the rule and principle items, `rules/rules/*.md` and `rules/principles/*.md`, in the Hone install (the folder holding `rules/` and `methods/`), and the same items under `rules/` in each team rule set folder the repository's `hone.config.json` names under `ruleSets`.
+2. Keep the items whose `lenses` fact names `test-discipline`. **If no rule items can be read at all, STOP and return CANNOT-REVIEW naming the paths you resolved** — an unloadable rule set is never a codebase without rules, and reviewing zero rules would emit a PASS that means nothing.
+3. Read each kept item in full together with its check pages, `rules/typescript/symptoms/<symptom>/<check>.md` of each symptom that may indicate it (a team rule set's sit under its own folder's `rules/`), any exception the rule's own text states, and the repository's records under `hone-records/` (a team rule set's sit in its own folder there): the authorised locations, `authorised-locations/<symptom>.json`, and the deviations, `deviations/<recipe>.json`, are the closed list of answered sites, and anything outside them is a finding. Debt, `debt/<symptom>.json`, answers nothing: it is a known breach, forfeited in any file the change touches. If a rule names exact allowed constructs, idioms, or excluded file kinds, those are the only ones permitted.
+4. If no item names this lens, report that the codebase declares no test-discipline rules and produce an empty finding set — do not invent rules.
 
 ## Inspection procedure
 
 Walk the test files and the authored files in the diff. The strands below are
 the generic detection insight; each maps to a loaded rule, which you cite by
-its name and the clause address [Every numbered discipline](../../rules/numbers.md#every-numbered-discipline) gives it (for example `CD-9#result-failures`, a review clause of [Failures are values](../../rules/rules/failures-are-values.md)).
+its name, with the symptom and check that see the site where one does (for example the rule [Failures are values](../../rules/rules/failures-are-values.md) and the check `throw-between-our-units#throw-statement`).
 
 ### Sibling floor
 
@@ -137,7 +137,7 @@ is mere fixture setup and the test exercises our transform — not a finding.
 For each test, state the behavioural case it proves in one line. If the case is a declaration's type, a constant's own value, or a guarantee the compiler or a dependency already enforces, the test has no value: a finding, fixed by deleting it. If several hand-written tests differ only in their inputs and expected values, they are one case written N times: a finding, fixed by one parameterised test over the rows.
 
 For each candidate across all strands, decide finding vs non-finding strictly
-against the loaded rules and their carve-outs — never against this file's prose
+against the loaded rules and the repository's records — never against this file's prose
 or a remembered version of some other codebase's rule.
 
 ## Letter-vs-intent
@@ -162,7 +162,7 @@ Produce the counts the review asks for (e.g. production files
 inspected, siblings present vs missing, test files inspected, zero-logic
 construct violations, vague-matcher assertions, delegation leaks, mis-scoped
 tests by direction, tautological-act tests, valueless tests, uniform cases written out by hand). Every finding is
-`file:line | quoted code | <rule-id> | defect-named`, citing the loaded rule by
-its name and the clause address [Every numbered discipline](../../rules/numbers.md#every-numbered-discipline) gives it (for example `CD-9#result-failures`, a review clause of [Failures are values](../../rules/rules/failures-are-values.md)), and — for a mis-scope, delegation, or act
+`file:line | quoted code | <rule> | defect-named`, citing the loaded rule by
+its name, with the symptom and check that see the site where one does (for example the rule [Failures are values](../../rules/rules/failures-are-values.md) and the check `throw-between-our-units#throw-statement`), and — for a mis-scope, delegation, or act
 finding — naming what fixes it (the layer to move to, the call-shape assertion
-to use, or the upstream bound that deletes the test). State the rule-page paths you resolved and which rule ids you loaded under this lens.
+to use, or the upstream bound that deletes the test). State the rule paths you resolved and which rule names you loaded under this lens.
