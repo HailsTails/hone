@@ -367,6 +367,7 @@ describe("parseRecordDebtArguments", () => {
 
     expect(parsed).toEqual(invalid({ detail: argumentProblemText({ problem }) }));
   });
+
   it.each([
     {
       given: ["--repo", "/work/repo", "--target", "origin/main"],

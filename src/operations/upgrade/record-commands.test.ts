@@ -281,6 +281,42 @@ describe("createRecordCommands", () => {
     });
   });
 
+  it("asks for no base when removing carried records, though hone.config.json names a target", async () => {
+    const stages = stagesHolding({ records: [], run: CURRENT_ESLINT_RUN });
+    vi.mocked(stages.settings).mockReturnValue({
+      outcome: "ok",
+      value: { ...SETTINGS, target: "origin/main" },
+    });
+    const commands = createRecordCommands({
+      reach: () => ({
+        stages,
+        recordsSourceFor: () => ({
+          read: vi.fn<RecordsSource["read"]>().mockReturnValue({ outcome: "ok", value: [] }),
+        }),
+      }),
+      repoRoot: absoluteRootOf("/repo"),
+      recordsReader: { recordsReadingOf: vi.fn() },
+      recordsEditor: {
+        documentsWithAdded: vi.fn<RecordsEditor["documentsWithAdded"]>(),
+        placeOfAddition: vi.fn<RecordsEditor["placeOfAddition"]>(),
+        documentsWithRepointed: vi.fn<RecordsEditor["documentsWithRepointed"]>(),
+        documentsWithRecounted: vi.fn<RecordsEditor["documentsWithRecounted"]>(),
+        documentsWithRemoved: vi.fn<RecordsEditor["documentsWithRemoved"]>(),
+        replaceRecord: vi.fn<RecordsEditor["replaceRecord"]>(),
+      },
+      settingsText: { read: vi.fn<SettingsText["read"]>(), write: vi.fn<SettingsText["write"]>() },
+      excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
+      projectCommand: PROJECT_COMMAND,
+    });
+
+    const removed = await commands.removeCarried({ written: [] });
+
+    expect({ removed, base: vi.mocked(stages.base).mock.calls }).toEqual({
+      removed: { outcome: "ok", value: { changes: { write: [], remove: [] }, done: [] } },
+      base: [[{ request: { kind: "none" } }]],
+    });
+  });
+
   it("refuses to judge carried records when the run leaves something unmeasured, reading no records", async () => {
     const read = vi.fn<RecordsSource["read"]>();
     const commands = createRecordCommands({
