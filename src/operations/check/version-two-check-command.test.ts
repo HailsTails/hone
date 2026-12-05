@@ -292,15 +292,17 @@ it("plans no-new-findings against the target key's branch point when no option n
     arguments: { forfeiture: undefined, reportOutput: undefined },
   });
 
-  expect(run).toMatchObject({
-    outcome: "ok",
-    value: { request: { kind: "target", target: "origin/main" } },
+  assert(run.outcome === "ok");
+  const [[measured]] = touched.mock.calls;
+  expect({
+    request: run.value.request,
+    base: vi.mocked(stages.base).mock.calls,
+    scope: measured.scope,
+  }).toEqual({
+    request: { kind: "target", target: "origin/main" },
+    base: [[{ request: { kind: "target", target: "origin/main" } }]],
+    scope: { forfeiture: "no-new-findings", landing: { kind: "verified" } },
   });
-  expect(touched).toHaveBeenCalledWith(
-    expect.objectContaining({
-      scope: { forfeiture: "no-new-findings", landing: { kind: "verified" } },
-    }),
-  );
 });
 
 it("plans the landing of no-new-findings outside HEAD's history when the landing commit is outside it", async () => {
