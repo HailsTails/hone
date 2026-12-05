@@ -12,7 +12,10 @@ import { absolutePathSchema } from "../../../content-files/absolute-path.ts";
 import { createDefaultPathPort } from "../../../node/path-port.ts";
 import { createProjectionPlan } from "./projection/project.ts";
 import { createOxlintRunner } from "./runner.ts";
-import type { runConfiguredOxlint } from "./toolchain/configured-oxlint.ts";
+import type {
+  ConfiguredOxlintResult,
+  runConfiguredOxlint,
+} from "./toolchain/configured-oxlint.ts";
 import type { RunOxlint } from "./toolchain/oxlint-port.ts";
 import type { readOxlintToolchain } from "./toolchain/oxlint-toolchain.ts";
 
@@ -63,6 +66,25 @@ const NAMING_BINDINGS = [
     edition: editionOf("1"),
   },
 ] satisfies readonly CheckBinding[];
+
+const PLAIN_RUN_REQUEST = {
+  repoRoot: absoluteRootOf("/repo"),
+  installRoot: INSTALL_ROOT,
+  files: [repoPathOf("src/value.ts")],
+  trackedPaths: [repoPathOf(".oxlintrc.json"), repoPathOf("src/value.ts")],
+  answered: [],
+  declaredConfigRoots: [],
+  declaredConfigLookup: undefined,
+  testFiles: DEFAULT_TEST_FILES,
+  bindings: BINDINGS,
+};
+
+const INCLUDED_WITH_ONE_SITE = {
+  state: "included",
+  linted: ["src/value.ts"],
+  sites: [{ rule: "typescript/no-explicit-any", index: 0, line: 1, column: 11 }],
+  disables: [],
+} satisfies ConfiguredOxlintResult;
 
 describe("createOxlintRunner", () => {
   it("supplies the reason an unconfigured scope could not be measured", async () => {
@@ -277,19 +299,8 @@ describe("createOxlintRunner", () => {
     });
   });
 
-  it("reads the toolchain with no peer folder, so typescript-eslint is not required, when a run selects no check that reuses its rules", async () => {
-    const file = repoPathOf("src/value.ts");
-    const request = {
-      repoRoot: absoluteRootOf("/repo"),
-      installRoot: INSTALL_ROOT,
-      files: [file],
-      trackedPaths: [repoPathOf(".oxlintrc.json"), file],
-      answered: [],
-      declaredConfigRoots: [],
-      declaredConfigLookup: undefined,
-      testFiles: DEFAULT_TEST_FILES,
-      bindings: BINDINGS,
-    };
+  it("reads the toolchain with no peer folder, so typescript-eslint is not required, and reports the run's findings, when a run selects no check that reuses its rules", async () => {
+    const request = PLAIN_RUN_REQUEST;
     const plan = createProjectionPlan(request);
     assert(plan.outcome === "ok");
     const [projection] = plan.value.entries;
@@ -302,38 +313,51 @@ describe("createOxlintRunner", () => {
       lint: vi.fn<RunOxlint>(),
       configured: vi
         .fn<typeof runConfiguredOxlint>()
-        .mockReturnValue({ outcome: "ok", value: { state: "not-included" } }),
+        .mockReturnValue({ outcome: "ok", value: INCLUDED_WITH_ONE_SITE }),
       readToolchain,
       fileText: {
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
         read: vi
           .fn<FileTextPort["read"]>()
           .mockReturnValueOnce({ outcome: "ok", value: projection.text })
-          .mockReturnValueOnce({ outcome: "ok", value: "const value = 1;" }),
+          .mockReturnValueOnce({ outcome: "ok", value: "let value: any;" }),
       },
     });
 
     const report = await runner.run(request);
 
-    expect({ outcome: report.outcome, toolchain: readToolchain.mock.calls }).toEqual({
-      outcome: "ok",
+    expect({ report, toolchain: readToolchain.mock.calls }).toEqual({
+      report: {
+        outcome: "ok",
+        value: {
+          projection: "current",
+          projectionFile: "hone.oxlint.json",
+          slices: [],
+          nestedConfigurations: [],
+          unprojectedFolders: [],
+          misnamedRuleIds: [],
+          hits: [
+            {
+              check: "untyped-value#explicit-any",
+              file: "src/value.ts",
+              anchor: { line: 1, column: 11 },
+              snippet: "let value: any;",
+            },
+          ],
+          measured: [
+            { check: "untyped-value#explicit-any", file: "src/value.ts" },
+            { check: "positional-parameters#parameter-count", file: "src/value.ts" },
+          ],
+          inapplicable: [],
+          nativeExceptions: [],
+        },
+      },
       toolchain: [[{ folder: "/repo", peerFolders: [] }]],
     });
   });
 
   it("fails before Oxlint starts when a run selects a check that reuses typescript-eslint and its toolchain is unavailable", async () => {
-    const file = repoPathOf("src/value.ts");
-    const request = {
-      repoRoot: absoluteRootOf("/repo"),
-      installRoot: INSTALL_ROOT,
-      files: [file],
-      trackedPaths: [repoPathOf(".oxlintrc.json"), file],
-      answered: [],
-      declaredConfigRoots: [],
-      declaredConfigLookup: undefined,
-      testFiles: DEFAULT_TEST_FILES,
-      bindings: NAMING_BINDINGS,
-    };
+    const request = { ...PLAIN_RUN_REQUEST, bindings: NAMING_BINDINGS };
     const plan = createProjectionPlan(request);
     assert(plan.outcome === "ok");
     const [projection] = plan.value.entries;
