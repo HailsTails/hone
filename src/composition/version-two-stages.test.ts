@@ -520,7 +520,9 @@ describe("versionTwoStagesOver", () => {
   });
 
   it("fails as a catalogue not read, absent, when the install holds nothing", () => {
-    expect(stagesOver({ git: GIT_LISTING_NOTHING, baseRevision: undefined }).catalogue()).toEqual({
+    const staged = stagesOver({ git: GIT_LISTING_NOTHING, baseRevision: undefined }).catalogue();
+
+    expect(staged).toEqual({
       outcome: "failed",
       error: {
         context: "shared",
@@ -534,11 +536,11 @@ describe("versionTwoStagesOver", () => {
   });
 
   it("fails as config absent when the repository holds no hone.config.json", () => {
-    expect(
-      stagesOver({ git: GIT_LISTING_NOTHING, baseRevision: undefined }).settings({
-        catalogue: REPORT_CATALOGUE,
-      }),
-    ).toEqual({
+    const staged = stagesOver({ git: GIT_LISTING_NOTHING, baseRevision: undefined }).settings({
+      catalogue: REPORT_CATALOGUE,
+    });
+
+    expect(staged).toEqual({
       outcome: "failed",
       error: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
     });
@@ -563,7 +565,9 @@ describe("versionTwoStagesOver", () => {
         baseRevision: undefined,
       },
     });
-    expect(stages.settings({ catalogue: REPORT_CATALOGUE })).toEqual({
+    const staged = stages.settings({ catalogue: REPORT_CATALOGUE });
+
+    expect(staged).toEqual({
       outcome: "failed",
       error: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
     });
@@ -579,11 +583,11 @@ describe("versionTwoStagesOver", () => {
   });
 
   it("reads no records, and says no base revision was given, when the repository holds no hone-records folder and none was passed", () => {
-    expect(
-      stagesOver({ git: GIT_LISTING_NOTHING, baseRevision: undefined }).records({
-        catalogue: REPORT_CATALOGUE,
-      }),
-    ).toEqual({
+    const staged = stagesOver({ git: GIT_LISTING_NOTHING, baseRevision: undefined }).records({
+      catalogue: REPORT_CATALOGUE,
+    });
+
+    expect(staged).toEqual({
       outcome: "ok",
       value: {
         records: [],
@@ -601,9 +605,11 @@ describe("versionTwoStagesOver", () => {
         error: { kind: "git-failed", command: "git ls-files", detail: "not a repository" },
       }),
     });
-    expect(
-      stagesOver({ git: failing, baseRevision: undefined }).tree({ settings: SETTINGS }),
-    ).toEqual({
+    const staged = stagesOver({ git: failing, baseRevision: undefined }).tree({
+      settings: SETTINGS,
+    });
+
+    expect(staged).toEqual({
       outcome: "failed",
       error: {
         context: "shared",
@@ -623,7 +629,9 @@ describe("versionTwoStagesOver", () => {
         ],
       ]),
     });
-    expect(stagesOver({ git, baseRevision: "origin/main" }).renamed()).toEqual({
+    const staged = stagesOver({ git, baseRevision: "origin/main" }).renamed();
+
+    expect(staged).toEqual({
       measured: "yes",
       renamed: new Map([
         [
@@ -646,19 +654,23 @@ describe("versionTwoStagesOver", () => {
       notes: [],
       base: { measured: "yes", placements: [] },
     };
-    expect(
-      stagesOver({ git, baseRevision: "origin/main" }).touched({
-        scope: { baseScope: "merge-base", measuring: "when-debt-held" },
-        records,
-        renamed: { measured: "yes", renamed: new Map() },
-      }),
-    ).toEqual({ measured: "yes", paths: new Set() });
+    const staged = stagesOver({ git, baseRevision: "origin/main" }).touched({
+      scope: { baseScope: "merge-base", measuring: "when-debt-held" },
+      records,
+      renamed: { measured: "yes", renamed: new Map() },
+    });
+
+    expect(staged).toEqual({ measured: "yes", paths: new Set() });
     expect(vi.mocked(git.changedSince).mock.calls).toEqual([]);
   });
 
   it("measures the files changed since the base revision when a record is debt", () => {
     const git = gitListing({ tracked: vi.fn<GitPort["trackedPaths"]>() });
     vi.mocked(git.changedSince).mockReturnValue({ outcome: "ok", value: [repoPathOf("src/a.ts")] });
+    vi.mocked(git.textInBase).mockReturnValue({
+      outcome: "ok",
+      value: { presence: "present-in-base", text: "{}" },
+    });
     const records: RecordsReading = {
       records: [
         {
@@ -676,13 +688,13 @@ describe("versionTwoStagesOver", () => {
       notes: [],
       base: { measured: "yes", placements: [] },
     };
-    expect(
-      stagesOver({ git, baseRevision: "origin/main" }).touched({
-        scope: { baseScope: "merge-base", measuring: "when-debt-held" },
-        records,
-        renamed: { measured: "yes", renamed: new Map() },
-      }),
-    ).toEqual({
+    const staged = stagesOver({ git, baseRevision: "origin/main" }).touched({
+      scope: { baseScope: "merge-base", measuring: "when-debt-held" },
+      records,
+      renamed: { measured: "yes", renamed: new Map() },
+    });
+
+    expect(staged).toEqual({
       measured: "yes",
       paths: new Set([repoPathOf("src/a.ts")]),
     });

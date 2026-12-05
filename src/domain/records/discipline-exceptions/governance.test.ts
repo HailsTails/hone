@@ -196,14 +196,14 @@ const nothingGoverned = {
 
 describe("applyGovernance with no records", () => {
   it("keeps every finding and lists nothing else", () => {
-    expect(
-      applyGovernance({
-        findings: [noClassInA],
-        records: [],
-        touched: nothingTouched,
-        runs: [quietWalker],
-      }),
-    ).toEqual({ ...nothingGoverned, findings: [noClassInA] });
+    const governed = applyGovernance({
+      findings: [noClassInA],
+      records: [],
+      touched: nothingTouched,
+      runs: [quietWalker],
+    });
+
+    expect(governed).toEqual({ ...nothingGoverned, findings: [noClassInA] });
   });
 });
 
@@ -222,70 +222,71 @@ describe("applyGovernance with provenance-only inherited debt", () => {
       },
     };
 
-    expect(
-      applyGovernance({
-        findings: [noClassInA],
-        records: [inheritedDebt],
-        touched: nothingTouched,
-        runs: [quietWalker],
-      }),
-    ).toEqual({
-      ...nothingGoverned,
-      exempted: [{ finding: noClassInA, by: [inheritedDebt] }],
-    });
-    expect(
-      applyGovernance({
-        findings: [noClassInA],
-        records: [inheritedDebt],
-        touched: fileATouched,
-        runs: [quietWalker],
-      }),
-    ).toEqual({
-      ...nothingGoverned,
+    const governedUntouched = applyGovernance({
       findings: [noClassInA],
-      forfeited: [inheritedDebt],
+      records: [inheritedDebt],
+      touched: nothingTouched,
+      runs: [quietWalker],
+    });
+    const governedTouched = applyGovernance({
+      findings: [noClassInA],
+      records: [inheritedDebt],
+      touched: fileATouched,
+      runs: [quietWalker],
+    });
+
+    expect({ governedUntouched, governedTouched }).toEqual({
+      governedUntouched: {
+        ...nothingGoverned,
+        exempted: [{ finding: noClassInA, by: [inheritedDebt] }],
+      },
+      governedTouched: {
+        ...nothingGoverned,
+        findings: [noClassInA],
+        forfeited: [inheritedDebt],
+      },
     });
   });
 });
 
 describe("applyGovernance rule 3, exempt", () => {
   it("exempts a finding whose clause and file an authorised location names, and leaves it out of findings", () => {
-    expect(
-      applyGovernance({
-        findings: [noClassInA],
-        records: [locatedNoClassInA],
-        touched: nothingTouched,
-        runs: [quietWalker],
-      }),
-    ).toEqual({
+    const governed = applyGovernance({
+      findings: [noClassInA],
+      records: [locatedNoClassInA],
+      touched: nothingTouched,
+      runs: [quietWalker],
+    });
+
+    expect(governed).toEqual({
       ...nothingGoverned,
       exempted: [{ finding: noClassInA, by: [locatedNoClassInA] }],
     });
   });
 
   it("exempts a finding whose clause and file an untouched file carve-out names", () => {
-    expect(
-      applyGovernance({
-        findings: [noClassInA],
-        records: [carvedNoClassInA],
-        touched: nothingTouched,
-        runs: [quietWalker],
-      }),
-    ).toEqual({
+    const governed = applyGovernance({
+      findings: [noClassInA],
+      records: [carvedNoClassInA],
+      touched: nothingTouched,
+      runs: [quietWalker],
+    });
+
+    expect(governed).toEqual({
       ...nothingGoverned,
       exempted: [{ finding: noClassInA, by: [carvedNoClassInA] }],
     });
   });
 
   it("exempts a finding in any file whose clause a clause-wide carve-out names", () => {
-    expect(
-      applyGovernance({
-        findings: [noClassInA, noClassInB],
-        records: [carvedNoClassEverywhere],
-        touched: nothingTouched,
-        runs: [quietWalker],
-      }),
-    ).toEqual({
+    const governed = applyGovernance({
+      findings: [noClassInA, noClassInB],
+      records: [carvedNoClassEverywhere],
+      touched: nothingTouched,
+      runs: [quietWalker],
+    });
+
+    expect(governed).toEqual({
       ...nothingGoverned,
       exempted: [
         { finding: noClassInA, by: [carvedNoClassEverywhere] },
@@ -341,14 +342,14 @@ describe("applyGovernance rule 3, exempt", () => {
 
 describe("applyGovernance rule 1, forfeit", () => {
   it("forfeits a file carve-out whose file was touched, and it exempts nothing", () => {
-    expect(
-      applyGovernance({
-        findings: [noClassInA],
-        records: [carvedNoClassInA],
-        touched: fileATouched,
-        runs: [quietWalker],
-      }),
-    ).toEqual({
+    const governed = applyGovernance({
+      findings: [noClassInA],
+      records: [carvedNoClassInA],
+      touched: fileATouched,
+      runs: [quietWalker],
+    });
+
+    expect(governed).toEqual({
       ...nothingGoverned,
       findings: [noClassInA],
       forfeited: [carvedNoClassInA],
@@ -356,42 +357,42 @@ describe("applyGovernance rule 1, forfeit", () => {
   });
 
   it("does not forfeit an authorised location whose file was touched", () => {
-    expect(
-      applyGovernance({
-        findings: [noClassInA],
-        records: [locatedNoClassInA],
-        touched: fileATouched,
-        runs: [quietWalker],
-      }),
-    ).toEqual({
+    const governed = applyGovernance({
+      findings: [noClassInA],
+      records: [locatedNoClassInA],
+      touched: fileATouched,
+      runs: [quietWalker],
+    });
+
+    expect(governed).toEqual({
       ...nothingGoverned,
       exempted: [{ finding: noClassInA, by: [locatedNoClassInA] }],
     });
   });
 
   it("does not forfeit a clause-wide carve-out when a file it covers was touched", () => {
-    expect(
-      applyGovernance({
-        findings: [noClassInA],
-        records: [carvedNoClassEverywhere],
-        touched: fileATouched,
-        runs: [quietWalker],
-      }),
-    ).toEqual({
+    const governed = applyGovernance({
+      findings: [noClassInA],
+      records: [carvedNoClassEverywhere],
+      touched: fileATouched,
+      runs: [quietWalker],
+    });
+
+    expect(governed).toEqual({
       ...nothingGoverned,
       exempted: [{ finding: noClassInA, by: [carvedNoClassEverywhere] }],
     });
   });
 
   it("forfeits nothing when the touched set is unmeasured, so the file carve-out still exempts", () => {
-    expect(
-      applyGovernance({
-        findings: [noClassInA],
-        records: [carvedNoClassInA],
-        touched: unmeasured,
-        runs: [quietWalker],
-      }),
-    ).toEqual({
+    const governed = applyGovernance({
+      findings: [noClassInA],
+      records: [carvedNoClassInA],
+      touched: unmeasured,
+      runs: [quietWalker],
+    });
+
+    expect(governed).toEqual({
       ...nothingGoverned,
       exempted: [{ finding: noClassInA, by: [carvedNoClassInA] }],
     });
@@ -400,14 +401,28 @@ describe("applyGovernance rule 1, forfeit", () => {
 
 describe("applyGovernance rule 1, forfeiture assessed elsewhere", () => {
   it("forfeits nothing when the touched set is measured elsewhere, so the file carve-out still exempts", () => {
-    expect(
-      applyGovernance({
-        findings: [noClassInA],
-        records: [carvedNoClassInA],
-        touched: { measured: "elsewhere" },
-        runs: [quietWalker],
-      }),
-    ).toEqual({
+    const governed = applyGovernance({
+      findings: [noClassInA],
+      records: [carvedNoClassInA],
+      touched: { measured: "elsewhere" },
+      runs: [quietWalker],
+    });
+
+    expect(governed).toEqual({
+      ...nothingGoverned,
+      exempted: [{ finding: noClassInA, by: [carvedNoClassInA] }],
+    });
+  });
+
+  it("forfeits nothing when the touched set is left to a later change, so the file carve-out still exempts", () => {
+    const governed = applyGovernance({
+      findings: [noClassInA],
+      records: [carvedNoClassInA],
+      touched: { measured: "later-change" },
+      runs: [quietWalker],
+    });
+
+    expect(governed).toEqual({
       ...nothingGoverned,
       exempted: [{ finding: noClassInA, by: [carvedNoClassInA] }],
     });
@@ -416,14 +431,14 @@ describe("applyGovernance rule 1, forfeiture assessed elsewhere", () => {
 
 describe("applyGovernance rule 2, doubly held", () => {
   it("lists a clause and file held by both an authorised location and a file carve-out, and neither exempts", () => {
-    expect(
-      applyGovernance({
-        findings: [noClassInA],
-        records: [locatedNoClassInA, carvedNoClassInA],
-        touched: nothingTouched,
-        runs: [quietWalker],
-      }),
-    ).toEqual({
+    const governed = applyGovernance({
+      findings: [noClassInA],
+      records: [locatedNoClassInA, carvedNoClassInA],
+      touched: nothingTouched,
+      runs: [quietWalker],
+    });
+
+    expect(governed).toEqual({
       ...nothingGoverned,
       findings: [noClassInA],
       doublyHeld: [{ clause: noClass, file: fileA, mechanism: audit }],
@@ -431,28 +446,28 @@ describe("applyGovernance rule 2, doubly held", () => {
   });
 
   it("lists a doubly-held clause and file that no finding hits", () => {
-    expect(
-      applyGovernance({
-        findings: [],
-        records: [locatedNoClassInA, carvedNoClassInA],
-        touched: nothingTouched,
-        runs: [quietWalker],
-      }),
-    ).toEqual({
+    const governed = applyGovernance({
+      findings: [],
+      records: [locatedNoClassInA, carvedNoClassInA],
+      touched: nothingTouched,
+      runs: [quietWalker],
+    });
+
+    expect(governed).toEqual({
       ...nothingGoverned,
       doublyHeld: [{ clause: noClass, file: fileA, mechanism: audit }],
     });
   });
 
   it("does not list a pair whose file carve-out was forfeited, and the authorised location exempts", () => {
-    expect(
-      applyGovernance({
-        findings: [noClassInA],
-        records: [locatedNoClassInA, carvedNoClassInA],
-        touched: fileATouched,
-        runs: [quietWalker],
-      }),
-    ).toEqual({
+    const governed = applyGovernance({
+      findings: [noClassInA],
+      records: [locatedNoClassInA, carvedNoClassInA],
+      touched: fileATouched,
+      runs: [quietWalker],
+    });
+
+    expect(governed).toEqual({
       ...nothingGoverned,
       exempted: [{ finding: noClassInA, by: [locatedNoClassInA] }],
       forfeited: [carvedNoClassInA],
@@ -462,14 +477,14 @@ describe("applyGovernance rule 2, doubly held", () => {
 
 describe("applyGovernance rule 4, stale", () => {
   it("lists a record in force that is credited for no finding", () => {
-    expect(
-      applyGovernance({
-        findings: [noClassInB],
-        records: [locatedNoClassInA],
-        touched: nothingTouched,
-        runs: [quietWalker],
-      }),
-    ).toEqual({
+    const governed = applyGovernance({
+      findings: [noClassInB],
+      records: [locatedNoClassInA],
+      touched: nothingTouched,
+      runs: [quietWalker],
+    });
+
+    expect(governed).toEqual({
       ...nothingGoverned,
       findings: [noClassInB],
       stale: [locatedNoClassInA],
@@ -756,25 +771,25 @@ describe("applyGovernance rule 5, unrecorded", () => {
 
 describe("applyGovernance rule 5, inline disables a file record holds", () => {
   it("records an inline disable that a file carve-out on its clause and file holds", () => {
-    expect(
-      applyGovernance({
-        findings: [],
-        records: [carvedNoClassInA],
-        touched: nothingTouched,
-        runs: [inlineRun({ nativeExceptions: [expectationInA] })],
-      }),
-    ).toEqual(nothingGoverned);
+    const governed = applyGovernance({
+      findings: [],
+      records: [carvedNoClassInA],
+      touched: nothingTouched,
+      runs: [inlineRun({ nativeExceptions: [expectationInA] })],
+    });
+
+    expect(governed).toEqual(nothingGoverned);
   });
 
   it("records an inline disable that an authorised location on its clause and file holds", () => {
-    expect(
-      applyGovernance({
-        findings: [],
-        records: [locatedNoClassInA],
-        touched: nothingTouched,
-        runs: [inlineRun({ nativeExceptions: [expectationInA] })],
-      }),
-    ).toEqual(nothingGoverned);
+    const governed = applyGovernance({
+      findings: [],
+      records: [locatedNoClassInA],
+      touched: nothingTouched,
+      runs: [inlineRun({ nativeExceptions: [expectationInA] })],
+    });
+
+    expect(governed).toEqual(nothingGoverned);
   });
 
   it("records an inline disable naming no rule once a file record holds it for each clause it escapes", () => {
@@ -806,14 +821,14 @@ describe("applyGovernance rule 5, inline disables a file record holds", () => {
 
 describe("applyGovernance rule 5, inline disables no file record holds", () => {
   it("lists an inline disable that only a clause-wide carve-out matches, and lists that carve-out as stale", () => {
-    expect(
-      applyGovernance({
-        findings: [],
-        records: [carvedNoClassEverywhere],
-        touched: nothingTouched,
-        runs: [inlineRun({ nativeExceptions: [expectationInA] })],
-      }),
-    ).toEqual({
+    const governed = applyGovernance({
+      findings: [],
+      records: [carvedNoClassEverywhere],
+      touched: nothingTouched,
+      runs: [inlineRun({ nativeExceptions: [expectationInA] })],
+    });
+
+    expect(governed).toEqual({
       ...nothingGoverned,
       stale: [carvedNoClassEverywhere],
       unrecorded: [{ ...expectationInA, mechanism: audit }],
@@ -845,14 +860,14 @@ describe("applyGovernance rule 5, inline disables no file record holds", () => {
 
 describe("applyGovernance rule 5, an inline disable added after adoption", () => {
   it("fails the run as unrecorded when the file has no record", () => {
-    expect(
-      applyGovernance({
-        findings: [noClassInA],
-        records: [],
-        touched: fileATouched,
-        runs: [inlineRun({ nativeExceptions: [expectationInA] })],
-      }),
-    ).toEqual({
+    const governed = applyGovernance({
+      findings: [noClassInA],
+      records: [],
+      touched: fileATouched,
+      runs: [inlineRun({ nativeExceptions: [expectationInA] })],
+    });
+
+    expect(governed).toEqual({
       ...nothingGoverned,
       findings: [noClassInA],
       unrecorded: [{ ...expectationInA, mechanism: audit }],
@@ -860,14 +875,14 @@ describe("applyGovernance rule 5, an inline disable added after adoption", () =>
   });
 
   it("fails the run as forfeited when the file is carved out, and lists every directive the forfeited carve-out held", () => {
-    expect(
-      applyGovernance({
-        findings: [noClassInA],
-        records: [carvedNoClassInA],
-        touched: fileATouched,
-        runs: [inlineRun({ nativeExceptions: [expectationInA, { ...expectationInA, line: 9 }] })],
-      }),
-    ).toEqual({
+    const governed = applyGovernance({
+      findings: [noClassInA],
+      records: [carvedNoClassInA],
+      touched: fileATouched,
+      runs: [inlineRun({ nativeExceptions: [expectationInA, { ...expectationInA, line: 9 }] })],
+    });
+
+    expect(governed).toEqual({
       ...nothingGoverned,
       findings: [noClassInA],
       forfeited: [carvedNoClassInA],
@@ -881,23 +896,23 @@ describe("applyGovernance rule 5, an inline disable added after adoption", () =>
 
 describe("applyGovernance rule 5, doubly held", () => {
   it("records a native exception whose clause and file a doubly-held pair names", () => {
-    expect(
-      applyGovernance({
-        findings: [],
-        records: [
-          { ...locatedNoClassInA, mechanism: eslint },
-          { ...carvedNoClassInA, mechanism: eslint },
-        ],
-        touched: nothingTouched,
-        runs: [
-          {
-            mechanism: eslint,
-            nativeExceptions: [{ kind: "config-override", clause: noClass, file: fileA }],
-            coverableKinds: ["config-override"],
-          },
-        ],
-      }),
-    ).toEqual({
+    const governed = applyGovernance({
+      findings: [],
+      records: [
+        { ...locatedNoClassInA, mechanism: eslint },
+        { ...carvedNoClassInA, mechanism: eslint },
+      ],
+      touched: nothingTouched,
+      runs: [
+        {
+          mechanism: eslint,
+          nativeExceptions: [{ kind: "config-override", clause: noClass, file: fileA }],
+          coverableKinds: ["config-override"],
+        },
+      ],
+    });
+
+    expect(governed).toEqual({
       ...nothingGoverned,
       doublyHeld: [{ clause: noClass, file: fileA, mechanism: eslint }],
     });
