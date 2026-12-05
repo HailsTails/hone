@@ -9,8 +9,10 @@ import {
   type EslintToolchainPeers,
   eslintBoundaryFor,
   loadEslintToolchain,
+  readInstalledReusedRules,
 } from "./eslint-toolchain.ts";
 import { reusedEslintRules } from "./reused-eslint-rules.ts";
+import type { ReusedRuleModules } from "./reused-rule-sources.ts";
 
 const DEVELOPMENT_PEERS: EslintToolchainPeers = defaultEslintToolchainPeers({
   installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -249,5 +251,55 @@ describe("defaultEslintToolchainModules", () => {
     const rules = await defaultEslintToolchainModules.eslintRules();
 
     expect(rules).toBe(reusedEslintRules);
+  });
+});
+
+describe("readInstalledReusedRules", () => {
+  it("loads from each source only the rule that is read", async () => {
+    const loadReassignment = vi
+      .fn<() => unknown>()
+      .mockReturnValue({ meta: { type: "suggestion" }, create: () => ({}) });
+    const loadShadow = vi.fn<() => unknown>();
+    const loadMaxParams = vi.fn<() => unknown>();
+    const modules: ReusedRuleModules = {
+      eslintRules: vi.fn<ReusedRuleModules["eslintRules"]>().mockResolvedValue({
+        rules: Object.defineProperties(
+          {},
+          {
+            "no-param-reassign": { enumerable: true, get: loadReassignment },
+            "no-shadow": { enumerable: true, get: loadShadow },
+          },
+        ),
+      }),
+      typescriptEslintPlugin: vi
+        .fn<ReusedRuleModules["typescriptEslintPlugin"]>()
+        .mockResolvedValue({
+          default: {
+            meta: { version: "8.73.0" },
+            rules: Object.defineProperties(
+              {},
+              { "max-params": { enumerable: true, get: loadMaxParams } },
+            ),
+          },
+        }),
+    };
+    const port = await readInstalledReusedRules(modules);
+
+    const rule = port.read({ reuses: "eslint", rule: "no-param-reassign" });
+
+    expect({
+      rule,
+      reassignment: loadReassignment.mock.calls,
+      shadow: loadShadow.mock.calls,
+      maxParams: loadMaxParams.mock.calls,
+    }).toEqual({
+      rule: {
+        outcome: "ok",
+        value: { meta: { type: "suggestion" }, create: expect.any(Function) },
+      },
+      reassignment: [[]],
+      shadow: [],
+      maxParams: [],
+    });
   });
 });
