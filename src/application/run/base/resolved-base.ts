@@ -3,7 +3,10 @@ import {
   type BaseRequest,
   mapRemoteToDefaultBranch,
 } from "../../../domain/repository/base-request.ts";
+import type { Commit } from "../../../domain/repository/commit-types.ts";
 import { createGitFailedAvailability } from "../../../domain/repository/git-failed-availability.ts";
+import type { GitFailure } from "../../../domain/repository/git-failure.ts";
+import type { MergeBaseFailure } from "../../../domain/repository/merge-base-failure.ts";
 import type { MeasuredBase, ResolvedBase } from "../../../domain/repository/resolved-base.ts";
 import type { TargetRefusal } from "../../../domain/repository/target-refusal.ts";
 import type { Result } from "../../../domain/result.ts";
@@ -11,33 +14,49 @@ import type { GitCommitPort } from "../../ports/git-commit-port.ts";
 
 type Resolving = { readonly git: GitCommitPort; readonly repoRoot: AbsolutePath };
 
-const createCommitBase = (request: Resolving & { readonly revision: string }): ResolvedBase => {
+type MergeBaseReading = { readonly commit: Commit; readonly mergeBase: Commit };
+
+type MergeBaseRefused =
+  | { readonly step: "commit"; readonly failure: GitFailure }
+  | { readonly step: "merge-base"; readonly failure: MergeBaseFailure };
+
+const readMergeBaseWithHead = (
+  request: Resolving & { readonly revision: string },
+): Result<MergeBaseReading, MergeBaseRefused> => {
   const { git, repoRoot, revision } = request;
   const commit = git.readCommit({ repoRoot, revision });
   if (commit.outcome === "failed") {
-    return {
-      measured: "no",
-      base: createGitFailedAvailability({ revision, failure: commit.error }),
-    };
+    return { outcome: "failed", error: { step: "commit", failure: commit.error } };
   }
   const mergeBase = git.readMergeBase({ repoRoot, commit: commit.value });
-  if (mergeBase.outcome === "failed") {
-    return {
-      measured: "no",
-      base: createGitFailedAvailability({ revision, failure: mergeBase.error }),
-    };
+  return mergeBase.outcome === "failed"
+    ? { outcome: "failed", error: { step: "merge-base", failure: mergeBase.error } }
+    : { outcome: "ok", value: { commit: commit.value, mergeBase: mergeBase.value } };
+};
+
+const mapRefusedToAvailability = (request: {
+  readonly revision: string;
+  readonly refused: MergeBaseRefused;
+}): ResolvedBase => {
+  const { revision } = request;
+  const { failure } = request.refused;
+  return failure.kind === "no-merge-base"
+    ? { measured: "no", base: { state: "without-merge-base", revision } }
+    : { measured: "no", base: createGitFailedAvailability({ revision, failure }) };
+};
+
+const createCommitBase = (request: Resolving & { readonly revision: string }): ResolvedBase => {
+  const read = readMergeBaseWithHead(request);
+  if (read.outcome === "failed") {
+    return mapRefusedToAvailability({ revision: request.revision, refused: read.error });
   }
-  return mergeBase.value === commit.value
-    ? {
-        measured: "yes",
-        changesSince: commit.value,
-        recordsAt: commit.value,
-        provenance: "in-history",
-      }
+  const { commit, mergeBase } = read.value;
+  return mergeBase === commit
+    ? { measured: "yes", changesSince: commit, recordsAt: commit, provenance: "in-history" }
     : {
         measured: "yes",
-        changesSince: mergeBase.value,
-        recordsAt: commit.value,
+        changesSince: mergeBase,
+        recordsAt: commit,
         provenance: "outside-history",
       };
 };
@@ -50,23 +69,24 @@ type BranchPointRefusals = {
 const createBranchPoint = (
   request: Resolving & { readonly target: string; readonly refusals: BranchPointRefusals },
 ): Result<MeasuredBase, TargetRefusal> => {
-  const { git, repoRoot, target, refusals } = request;
-  const commit = git.readCommit({ repoRoot, revision: target });
-  if (commit.outcome === "failed") {
-    return { outcome: "failed", error: refusals.unreadable };
+  const { refusals } = request;
+  const read = readMergeBaseWithHead({ ...request, revision: request.target });
+  if (read.outcome === "failed") {
+    return {
+      outcome: "failed",
+      error: read.error.step === "commit" ? refusals.unreadable : refusals.withoutMergeBase,
+    };
   }
-  const mergeBase = git.readMergeBase({ repoRoot, commit: commit.value });
-  return mergeBase.outcome === "failed"
-    ? { outcome: "failed", error: refusals.withoutMergeBase }
-    : {
-        outcome: "ok",
-        value: {
-          measured: "yes",
-          changesSince: mergeBase.value,
-          recordsAt: mergeBase.value,
-          provenance: "branch-point",
-        },
-      };
+  const { mergeBase } = read.value;
+  return {
+    outcome: "ok",
+    value: {
+      measured: "yes",
+      changesSince: mergeBase,
+      recordsAt: mergeBase,
+      provenance: "branch-point",
+    },
+  };
 };
 
 export const createResolvedBase = (

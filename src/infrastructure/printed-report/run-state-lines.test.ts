@@ -148,6 +148,21 @@ describe("unmeasuredLine", () => {
     );
   });
 
+  it("asks a shallow clone for more history when the base shares no history with HEAD", () => {
+    const line = unmeasuredLine({
+      projectCommand: PROJECT_COMMAND,
+      unmeasured: {
+        kind: "forfeiture-unmeasured",
+        base: { state: "without-merge-base", revision: "origin/main" },
+      },
+      problems: [],
+    });
+
+    expect(line).toBe(
+      'forfeiture-unmeasured base-without-merge-base "origin/main": that revision shares no history with HEAD in this clone, so debt cannot be checked for forfeiture; a shallow clone needs more history, such as from git fetch --unshallow',
+    );
+  });
+
   it("points at the engine's slice problems when projection-problems names any", () => {
     const line = unmeasuredLine({
       projectCommand: PROJECT_COMMAND,

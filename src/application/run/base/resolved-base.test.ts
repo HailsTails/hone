@@ -157,6 +157,44 @@ describe("createResolvedBase", () => {
     });
   });
 
+  it("leaves the base unmeasured as sharing no history with HEAD when git finds no merge base", () => {
+    const givenCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(givenCommit.outcome === "ok");
+
+    const resolved = createResolvedBase({
+      baseRequest: { kind: "commit", revision: "origin/main" },
+      git: {
+        readCommit: () => ({ outcome: "ok", value: givenCommit.value }),
+        readMergeBase: () => ({ outcome: "failed", error: { kind: "no-merge-base" } }),
+      },
+      repoRoot: absoluteRootOf("/work/shop"),
+    });
+
+    expect(resolved).toEqual({
+      outcome: "ok",
+      value: { measured: "no", base: { state: "without-merge-base", revision: "origin/main" } },
+    });
+  });
+
+  it("refuses a target that shares no history with HEAD", () => {
+    const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
+    assert(givenCommit.outcome === "ok");
+
+    const resolved = createResolvedBase({
+      baseRequest: { kind: "target", target: "origin/main" },
+      git: {
+        readCommit: () => ({ outcome: "ok", value: givenCommit.value }),
+        readMergeBase: () => ({ outcome: "failed", error: { kind: "no-merge-base" } }),
+      },
+      repoRoot: absoluteRootOf("/work/shop"),
+    });
+
+    expect(resolved).toEqual({
+      outcome: "failed",
+      error: { kind: "target-without-merge-base", target: "origin/main" },
+    });
+  });
+
   it("measures a target from its branch point with HEAD for both changes and records", () => {
     const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
     assert(givenCommit.outcome === "ok");

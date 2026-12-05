@@ -32,6 +32,17 @@ describe("createRunLoadFailure, a base the change refuses", () => {
     });
   });
 
+  it("tags a revision with no merge base with HEAD as the change's", () => {
+    const tagged = createRunLoadFailure({
+      source: { kind: "revision-without-merge-base", revision: "origin/main" },
+    });
+
+    expect(tagged).toEqual({
+      context: "change",
+      failure: { kind: "revision-without-merge-base", revision: "origin/main" },
+    });
+  });
+
   it("tags a run given no base as the change's", () => {
     const tagged = createRunLoadFailure({ source: { kind: "base-required" } });
 

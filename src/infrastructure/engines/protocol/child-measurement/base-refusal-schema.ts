@@ -11,6 +11,7 @@ export const baseRefusalSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("default-branch-without-merge-base"), remote: z.string() }),
   z.strictObject({ kind: z.literal("landing-outside-history"), revision: commitSchema }),
   z.strictObject({ kind: z.literal("base-required") }),
+  z.strictObject({ kind: z.literal("revision-without-merge-base"), revision: z.string() }),
 ]);
 
 export const isBaseRefusalSchemaEqual: Equal<

@@ -1244,6 +1244,33 @@ describe("hone record-debt over a run's unanswered findings", () => {
     expect(apply).not.toHaveBeenCalled();
   });
 
+  it("fails naming the revision that shares no history with HEAD", () => {
+    const { apply, store } = storeOf();
+
+    const recorded = recordDebtOf({
+      ports: {
+        catalogue: REPORT_CATALOGUE,
+        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+        recordsReader: READER_HOLDING_NOTHING,
+        recordsEditor: editorAdding({ added: [] }),
+        source: sourceOf({ documents: [] }),
+        store,
+      },
+      run: {
+        ...request,
+        touched: { measured: "no", base: { state: "without-merge-base", revision: "origin/main" } },
+      },
+    });
+
+    expect({ recorded, stored: apply.mock.calls }).toEqual({
+      recorded: {
+        outcome: "failed",
+        error: { kind: "revision-without-merge-base", revision: "origin/main" },
+      },
+      stored: [],
+    });
+  });
+
   it("fails asking for a base when the run was given none", () => {
     const { apply, store } = storeOf();
 

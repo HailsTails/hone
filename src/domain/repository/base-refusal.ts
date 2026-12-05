@@ -8,4 +8,13 @@ export type LandingOutsideHistory = {
 
 export type BaseRequired = { readonly kind: "base-required" };
 
-export type BaseRefusal = TargetRefusal | LandingOutsideHistory | BaseRequired;
+export type RevisionWithoutMergeBase = {
+  readonly kind: "revision-without-merge-base";
+  readonly revision: string;
+};
+
+export type BaseRefusal =
+  | TargetRefusal
+  | LandingOutsideHistory
+  | BaseRequired
+  | RevisionWithoutMergeBase;

@@ -14,6 +14,7 @@ import type {
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import type { Commit } from "../../domain/repository/commit-types.ts";
 import type { GitFailure } from "../../domain/repository/git-failure.ts";
+import type { MergeBaseFailure } from "../../domain/repository/merge-base-failure.ts";
 import type { RenamedPath, RenamedPaths } from "../../domain/repository/renamed-path.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";
@@ -62,6 +63,8 @@ const REPOSITORY_LOCATION_VARIABLES: readonly string[] = [
 const LARGEST_GIT_OUTPUT_BYTES = 256 * 1024 * 1024;
 
 const SUCCESSFUL_EXIT_STATUS = 0;
+
+const NO_MERGE_BASE_EXIT_STATUS = 1;
 
 export const createEnvironmentOutsideRepository = (request: {
   readonly ambientEnvironment: GitEnvironment;
@@ -123,20 +126,32 @@ const parsedRepoPaths = (request: {
   };
 };
 
-const gitOutput = (request: {
+type GitInvocation = {
   readonly spawn: GitSpawn;
   readonly environment: GitEnvironment;
   readonly repoRoot: AbsolutePath;
   readonly gitArguments: readonly string[];
-}): Result<{ readonly command: string; readonly stdout: string }, GitFailure> => {
+};
+
+type GitRan = { readonly command: string; readonly run: GitRun };
+
+type GitOutput = Result<{ readonly command: string; readonly stdout: string }, GitFailure>;
+
+const runGit = (request: GitInvocation): GitRan => {
   const fullArguments = ["-C", request.repoRoot, ...request.gitArguments];
-  const command = `git ${fullArguments.join(" ")}`;
-  const run = request.spawn({
-    file: "git",
-    arguments: fullArguments,
-    maxBuffer: LARGEST_GIT_OUTPUT_BYTES,
-    environment: request.environment,
-  });
+  return {
+    command: `git ${fullArguments.join(" ")}`,
+    run: request.spawn({
+      file: "git",
+      arguments: fullArguments,
+      maxBuffer: LARGEST_GIT_OUTPUT_BYTES,
+      environment: request.environment,
+    }),
+  };
+};
+
+const mapRanToOutput = (request: GitRan): GitOutput => {
+  const { command, run } = request;
   if (run.outcome === "errored") {
     return {
       outcome: "failed",
@@ -151,6 +166,8 @@ const gitOutput = (request: {
   }
   return { outcome: "ok", value: { command, stdout: run.stdout } };
 };
+
+const gitOutput = (request: GitInvocation): GitOutput => mapRanToOutput(runGit(request));
 
 const gitPaths = (request: {
   readonly spawn: GitSpawn;
@@ -214,10 +231,7 @@ const changedPaths = (
   };
 };
 
-const gitCommit = (
-  request: GitContext & { readonly gitArguments: readonly string[] },
-): Result<Commit, GitFailure> => {
-  const output = gitOutput(request);
+const mapOutputToCommit = (output: GitOutput): Result<Commit, GitFailure> => {
   if (output.outcome === "failed") {
     return output;
   }
@@ -232,6 +246,19 @@ const gitCommit = (
           detail: "git did not return one complete lowercase commit name",
         },
       };
+};
+
+const readCommitName = (request: GitInvocation): Result<Commit, GitFailure> =>
+  mapOutputToCommit(gitOutput(request));
+
+const readMergeBaseName = (request: GitInvocation): Result<Commit, MergeBaseFailure> => {
+  const ran = runGit(request);
+  const { run } = ran;
+  return run.outcome === "exited" &&
+    run.status === NO_MERGE_BASE_EXIT_STATUS &&
+    run.stderr.trim() === ""
+    ? { outcome: "failed", error: { kind: "no-merge-base" } }
+    : mapOutputToCommit(mapRanToOutput(ran));
 };
 
 type PushRequest = GitContext & GitPrePushQuery;
@@ -463,14 +490,14 @@ export const createGitCommitPort = (options: {
   });
   return {
     readCommit: (request) =>
-      gitCommit({
+      readCommitName({
         spawn: options.spawn,
         environment,
         repoRoot: request.repoRoot,
         gitArguments: ["rev-parse", "--verify", "--end-of-options", `${request.revision}^{commit}`],
       }),
     readMergeBase: (request) =>
-      gitCommit({
+      readMergeBaseName({
         spawn: options.spawn,
         environment,
         repoRoot: request.repoRoot,

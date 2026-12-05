@@ -3,6 +3,9 @@ import { mapRemoteToDefaultBranch } from "../../../domain/repository/base-reques
 import { BASE_REVISION_OPTION } from "../../command-line/arguments/command-line.ts";
 import { type FailureFieldsTable, mapFailureToFields } from "./failure-fields-table.ts";
 
+const SHALLOW_CLONE_NEEDS_HISTORY =
+  "shares no history with HEAD in this clone; a shallow clone needs more history, such as from git fetch --unshallow";
+
 const BASE_REFUSAL_FIELDS: FailureFieldsTable<BaseRefusal, object> = {
   "target-unreadable": ({ failure }) => [
     failure.kind,
@@ -12,7 +15,7 @@ const BASE_REFUSAL_FIELDS: FailureFieldsTable<BaseRefusal, object> = {
   "target-without-merge-base": ({ failure }) => [
     failure.kind,
     failure.target,
-    "shares no history with HEAD in this clone; in a shallow clone, fetch its full history",
+    SHALLOW_CLONE_NEEDS_HISTORY,
   ],
   "default-branch-unreadable": ({ failure }) => [
     failure.kind,
@@ -28,6 +31,11 @@ const BASE_REFUSAL_FIELDS: FailureFieldsTable<BaseRefusal, object> = {
     failure.kind,
     failure.revision,
     `is not in HEAD's history, so no-new-findings cannot hold debt to its count there; give ${BASE_REVISION_OPTION.name} the commit this change lands on`,
+  ],
+  "revision-without-merge-base": ({ failure }) => [
+    failure.kind,
+    failure.revision,
+    SHALLOW_CLONE_NEEDS_HISTORY,
   ],
   "base-required": ({ failure }) => [
     failure.kind,

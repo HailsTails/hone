@@ -223,6 +223,46 @@ describe("createGitCommitPort", () => {
     });
   });
 
+  it("finds no merge base when git exits 1 saying nothing", () => {
+    const baseCommit = createCommit(commit);
+    assert(baseCommit.outcome === "ok");
+    const spawn = vi.fn<GitSpawn>().mockReturnValue({
+      outcome: "exited",
+      status: 1,
+      stdout: "",
+      stderr: "",
+    });
+    const git = createGitCommitPort({ spawn, ambientEnvironment: AMBIENT_ENVIRONMENT });
+
+    const read = git.readMergeBase({ repoRoot: REPO_ROOT, commit: baseCommit.value });
+
+    expect(read).toEqual({ outcome: "failed", error: { kind: "no-merge-base" } });
+  });
+
+  it("returns git-failed carrying stderr when git merge-base exits 1 with something to say", () => {
+    const baseCommit = createCommit(commit);
+    assert(baseCommit.outcome === "ok");
+    const spawn = vi.fn<GitSpawn>().mockReturnValue({
+      outcome: "exited",
+      status: 1,
+      stdout: "",
+      stderr: "fatal: Not a valid commit name",
+    });
+    const git = createGitCommitPort({ spawn, ambientEnvironment: AMBIENT_ENVIRONMENT });
+
+    const read = git.readMergeBase({ repoRoot: REPO_ROOT, commit: baseCommit.value });
+
+    expect(read).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "git-failed",
+        command:
+          "git -C /repo merge-base --end-of-options cccccccccccccccccccccccccccccccccccccccc HEAD",
+        detail: "fatal: Not a valid commit name",
+      },
+    });
+  });
+
   it("returns git-failed carrying stderr when git cannot read the revision", () => {
     const spawn = vi.fn<GitSpawn>().mockReturnValue({
       ...EXITED_NOT_A_REPOSITORY,

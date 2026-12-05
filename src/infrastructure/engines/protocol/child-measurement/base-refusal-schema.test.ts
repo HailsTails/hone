@@ -10,6 +10,7 @@ describe("baseRefusalSchema", () => {
     { kind: "default-branch-without-merge-base", remote: "upstream" },
     { kind: "landing-outside-history", revision: "1234567890abcdef1234567890abcdef12345678" },
     { kind: "base-required" },
+    { kind: "revision-without-merge-base", revision: "origin/main" },
   ])("reads back a base refused as $kind", (refusal) => {
     const parsed = baseRefusalSchema.safeParse(refusal);
 
@@ -28,7 +29,7 @@ describe("baseRefusalSchema", () => {
           discriminator: "kind",
           errors: [],
           message:
-            "Invalid discriminator value. Expected 'target-unreadable' | 'target-without-merge-base' | 'default-branch-unreadable' | 'default-branch-without-merge-base' | 'landing-outside-history' | 'base-required'",
+            "Invalid discriminator value. Expected 'target-unreadable' | 'target-without-merge-base' | 'default-branch-unreadable' | 'default-branch-without-merge-base' | 'landing-outside-history' | 'base-required' | 'revision-without-merge-base'",
           note: "No matching discriminator",
           options: [
             "target-unreadable",
@@ -37,6 +38,7 @@ describe("baseRefusalSchema", () => {
             "default-branch-without-merge-base",
             "landing-outside-history",
             "base-required",
+            "revision-without-merge-base",
           ],
           path: ["kind"],
         },

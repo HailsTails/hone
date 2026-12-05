@@ -25,7 +25,7 @@ describe("mapBaseRefusalToFields", () => {
       fields: [
         "target-without-merge-base",
         "refs/remotes/origin/HEAD",
-        "shares no history with HEAD in this clone; in a shallow clone, fetch its full history",
+        "shares no history with HEAD in this clone; a shallow clone needs more history, such as from git fetch --unshallow",
       ],
     },
     {
@@ -44,6 +44,15 @@ describe("mapBaseRefusalToFields", () => {
         "default-branch-without-merge-base",
         "refs/remotes/upstream/HEAD",
         "shares no history with HEAD in this clone; in a shallow clone, run git fetch --unshallow upstream, then push again",
+      ],
+    },
+    {
+      name: "a revision with no merge base with HEAD",
+      failure: { kind: "revision-without-merge-base", revision: "origin/main" },
+      fields: [
+        "revision-without-merge-base",
+        "origin/main",
+        "shares no history with HEAD in this clone; a shallow clone needs more history, such as from git fetch --unshallow",
       ],
     },
     {

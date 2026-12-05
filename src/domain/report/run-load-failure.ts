@@ -4,6 +4,7 @@ import type {
   BaseRefusal,
   BaseRequired,
   LandingOutsideHistory,
+  RevisionWithoutMergeBase,
 } from "../repository/base-refusal.ts";
 import type { RepoPath } from "../repository/repo-path-types.ts";
 import type { EngineFailure } from "../runner/engine-failure.ts";
@@ -56,6 +57,7 @@ export type RunLoadFailureSource =
   | VersionTwoLoadFailure
   | LandingOutsideHistory
   | BaseRequired
+  | RevisionWithoutMergeBase
   | CheckChoiceRefusal
   | HoneRecordsFailure
   | CatalogueNotRead
@@ -118,6 +120,7 @@ export const createRunLoadFailure = (request: {
       return { context: "shared", failure: source };
     case "landing-outside-history":
     case "base-required":
+    case "revision-without-merge-base":
       return { context: "change", failure: source };
     case "selection-absent":
     case "unknown-discipline":
