@@ -1,5 +1,5 @@
+import type { BranchPointRefusal } from "./branch-point-refusal.ts";
 import type { Commit } from "./commit-types.ts";
-import type { TargetRefusal } from "./target-refusal.ts";
 
 export type LandingOutsideHistory = {
   readonly kind: "landing-outside-history";
@@ -14,7 +14,7 @@ export type RevisionWithoutMergeBase = {
 };
 
 export type BaseRefusal =
-  | TargetRefusal
+  | BranchPointRefusal
   | LandingOutsideHistory
   | BaseRequired
   | RevisionWithoutMergeBase;

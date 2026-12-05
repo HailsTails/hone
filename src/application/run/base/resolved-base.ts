@@ -3,12 +3,15 @@ import {
   type BaseRequest,
   mapRemoteToDefaultBranch,
 } from "../../../domain/repository/base-request.ts";
+import type { BranchPointRefusal } from "../../../domain/repository/branch-point-refusal.ts";
 import type { Commit } from "../../../domain/repository/commit-types.ts";
-import { createGitFailedAvailability } from "../../../domain/repository/git-failed-availability.ts";
+import {
+  createGitFailedAvailability,
+  mapGitFailureToFirstLine,
+} from "../../../domain/repository/git-failed-availability.ts";
 import type { GitFailure } from "../../../domain/repository/git-failure.ts";
 import type { MergeBaseFailure } from "../../../domain/repository/merge-base-failure.ts";
 import type { MeasuredBase, ResolvedBase } from "../../../domain/repository/resolved-base.ts";
-import type { TargetRefusal } from "../../../domain/repository/target-refusal.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { GitCommitPort } from "../../ports/git-commit-port.ts";
 
@@ -61,37 +64,42 @@ const createCommitBase = (request: Resolving & { readonly revision: string }): R
       };
 };
 
-type BranchPointRefusals = {
-  readonly unreadable: TargetRefusal;
-  readonly withoutMergeBase: TargetRefusal;
-};
-
-const createBranchPoint = (
-  request: Resolving & { readonly target: string; readonly refusals: BranchPointRefusals },
-): Result<MeasuredBase, TargetRefusal> => {
-  const { refusals } = request;
-  const read = readMergeBaseWithHead({ ...request, revision: request.target });
-  if (read.outcome === "failed") {
+const createDefaultBranchPoint = (
+  request: Resolving & { readonly remote: string },
+): Result<MeasuredBase, BranchPointRefusal> => {
+  const { remote } = request;
+  const read = readMergeBaseWithHead({ ...request, revision: mapRemoteToDefaultBranch(request) });
+  if (read.outcome === "ok") {
+    const { mergeBase } = read.value;
     return {
-      outcome: "failed",
-      error: read.error.step === "commit" ? refusals.unreadable : refusals.withoutMergeBase,
+      outcome: "ok",
+      value: {
+        measured: "yes",
+        changesSince: mergeBase,
+        recordsAt: mergeBase,
+        provenance: "branch-point",
+      },
     };
   }
-  const { mergeBase } = read.value;
-  return {
-    outcome: "ok",
-    value: {
-      measured: "yes",
-      changesSince: mergeBase,
-      recordsAt: mergeBase,
-      provenance: "branch-point",
-    },
-  };
+  const { error } = read;
+  if (error.step === "commit") {
+    return { outcome: "failed", error: { kind: "default-branch-unreadable", remote } };
+  }
+  return error.failure.kind === "no-merge-base"
+    ? { outcome: "failed", error: { kind: "default-branch-without-merge-base", remote } }
+    : {
+        outcome: "failed",
+        error: {
+          kind: "default-branch-git-failed",
+          remote,
+          gitMessage: mapGitFailureToFirstLine({ failure: error.failure }),
+        },
+      };
 };
 
 export const createResolvedBase = (
   request: Resolving & { readonly baseRequest: BaseRequest },
-): Result<ResolvedBase, TargetRefusal> => {
+): Result<ResolvedBase, BranchPointRefusal> => {
   const { baseRequest } = request;
   switch (baseRequest.kind) {
     case "none":
@@ -101,26 +109,7 @@ export const createResolvedBase = (
         outcome: "ok",
         value: createCommitBase({ ...request, revision: baseRequest.revision }),
       };
-    case "target":
-      return createBranchPoint({
-        ...request,
-        target: baseRequest.target,
-        refusals: {
-          unreadable: { kind: "target-unreadable", target: baseRequest.target },
-          withoutMergeBase: { kind: "target-without-merge-base", target: baseRequest.target },
-        },
-      });
     case "default-branch":
-      return createBranchPoint({
-        ...request,
-        target: mapRemoteToDefaultBranch(baseRequest),
-        refusals: {
-          unreadable: { kind: "default-branch-unreadable", remote: baseRequest.remote },
-          withoutMergeBase: {
-            kind: "default-branch-without-merge-base",
-            remote: baseRequest.remote,
-          },
-        },
-      });
+      return createDefaultBranchPoint({ ...request, remote: baseRequest.remote });
   }
 };

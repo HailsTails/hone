@@ -549,6 +549,16 @@ it("names a landing outside HEAD's history while its base is unavailable", () =>
   });
 });
 
+it("names a base that shares no history with HEAD while its base is unavailable", () => {
+  const compared = compareDebt({
+    ...MEASURED_INPUT,
+    answered: createFindingCounts({ findings: MEASURED_INPUT.findings }),
+    touched: { measured: "no", base: { state: "without-merge-base", revision: "origin/main" } },
+  });
+
+  expect(compared).toEqual({ revision: "origin/main", issues: [{ kind: "base-unavailable" }] });
+});
+
 it("refuses an external rule set or changed settings", () => {
   const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
   assert(landingRevisionCommit.outcome === "ok");

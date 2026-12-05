@@ -32,9 +32,9 @@ describe("runLoadFailureLine", () => {
       name: "a refused base",
       failure: {
         context: "change",
-        failure: { kind: "target-unreadable", target: "refs/remotes/origin/HEAD" },
+        failure: { kind: "default-branch-unreadable", remote: "origin" },
       },
-      line: "load failure: target-unreadable refs/remotes/origin/HEAD is not a commit in this clone; fetch it",
+      line: "load failure: default-branch-unreadable refs/remotes/origin/HEAD is not a commit in this clone; fetch origin and run git remote set-head origin --auto, then push again",
     },
     {
       name: "a settings failure",

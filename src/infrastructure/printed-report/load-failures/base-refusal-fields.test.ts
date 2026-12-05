@@ -11,24 +11,6 @@ describe("mapBaseRefusalToFields", () => {
     readonly fields: readonly string[];
   }>([
     {
-      name: "a target that is not a commit in the clone",
-      failure: { kind: "target-unreadable", target: "refs/remotes/origin/HEAD" },
-      fields: [
-        "target-unreadable",
-        "refs/remotes/origin/HEAD",
-        "is not a commit in this clone; fetch it",
-      ],
-    },
-    {
-      name: "a target with no merge base with HEAD",
-      failure: { kind: "target-without-merge-base", target: "refs/remotes/origin/HEAD" },
-      fields: [
-        "target-without-merge-base",
-        "refs/remotes/origin/HEAD",
-        "shares no history with HEAD in this clone; a shallow clone needs more history, such as from git fetch --unshallow",
-      ],
-    },
-    {
       name: "a remote's default branch that is not a commit in the clone",
       failure: { kind: "default-branch-unreadable", remote: "upstream" },
       fields: [
@@ -44,6 +26,19 @@ describe("mapBaseRefusalToFields", () => {
         "default-branch-without-merge-base",
         "refs/remotes/upstream/HEAD",
         "shares no history with HEAD in this clone; in a shallow clone, run git fetch --unshallow upstream, then push again",
+      ],
+    },
+    {
+      name: "a remote's default branch whose branch point git could not find",
+      failure: {
+        kind: "default-branch-git-failed",
+        remote: "upstream",
+        gitMessage: "fatal: unable to read tree 1234567",
+      },
+      fields: [
+        "default-branch-git-failed",
+        "refs/remotes/upstream/HEAD",
+        'git could not find its branch point with HEAD and said "fatal: unable to read tree 1234567"',
       ],
     },
     {

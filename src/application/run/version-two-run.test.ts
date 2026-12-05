@@ -715,7 +715,7 @@ describe("versionTwoRunOver", () => {
     });
   });
 
-  it("fails with the target the base stage refused, and reads nothing at a base", () => {
+  it("fails with the base the base stage refused, and reads nothing at a base", () => {
     const reads = vi.fn<VersionTwoStages["reads"]>();
     const records = vi.fn<VersionTwoStages["records"]>();
     const stages: VersionTwoStages = {
@@ -723,7 +723,7 @@ describe("versionTwoRunOver", () => {
       settings: () => ({ outcome: "ok", value: SETTINGS }),
       base: () => ({
         outcome: "failed",
-        error: { kind: "target-unreadable", target: "refs/remotes/origin/HEAD" },
+        error: { kind: "default-branch-unreadable", remote: "origin" },
       }),
       reads,
       records,
@@ -736,7 +736,7 @@ describe("versionTwoRunOver", () => {
 
     const inputs = versionTwoInputsOf({
       stages,
-      request: { kind: "target", target: "refs/remotes/origin/HEAD" },
+      request: { kind: "default-branch", remote: "origin" },
     });
 
     expect({ inputs, reads: reads.mock.calls, records: records.mock.calls }).toEqual({
@@ -744,7 +744,7 @@ describe("versionTwoRunOver", () => {
         outcome: "failed",
         error: {
           context: "change",
-          failure: { kind: "target-unreadable", target: "refs/remotes/origin/HEAD" },
+          failure: { kind: "default-branch-unreadable", remote: "origin" },
         },
       },
       reads: [],
@@ -780,7 +780,7 @@ describe("versionTwoRunOver", () => {
     };
     const inputs = versionTwoInputsOf({
       stages,
-      request: { kind: "target", target: "refs/remotes/origin/HEAD" },
+      request: { kind: "default-branch", remote: "origin" },
     });
     assert(inputs.outcome === "ok", "inputs are available");
 

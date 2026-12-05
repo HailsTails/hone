@@ -797,7 +797,7 @@ describe("createBaseStage", () => {
     });
   });
 
-  it("resolves a target through the commit port to its branch point with HEAD", () => {
+  it("resolves a remote's default branch through the commit port to its branch point with HEAD", () => {
     const targetCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
     assert(targetCommit.outcome === "ok");
     const mergeBaseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
@@ -812,7 +812,7 @@ describe("createBaseStage", () => {
     });
     const baseStage = createBaseStage({ git: { readCommit, readMergeBase }, repoRoot: REPO });
 
-    const base = baseStage({ request: { kind: "target", target: "refs/remotes/origin/HEAD" } });
+    const base = baseStage({ request: { kind: "default-branch", remote: "origin" } });
 
     expect({
       base,

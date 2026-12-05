@@ -165,7 +165,7 @@ describe("runLoadFailureSchema, a failure a context owns", () => {
   it("reads a refused base back under the change", () => {
     const failure = {
       context: "change",
-      failure: { kind: "target-unreadable", target: "refs/remotes/origin/HEAD" },
+      failure: { kind: "default-branch-unreadable", remote: "origin" },
     };
 
     const parsed = runLoadFailureSchema.safeParse(failure);

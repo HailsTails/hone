@@ -1,7 +1,7 @@
 import type { BaseRevisionAvailability } from "./base-revision-availability.ts";
 import type { GitFailure } from "./git-failure.ts";
 
-const mapGitFailureToFirstLine = (request: { readonly failure: GitFailure }): string =>
+export const mapGitFailureToFirstLine = (request: { readonly failure: GitFailure }): string =>
   request.failure.detail
     .split("\n")
     .map((line) => line.trim())

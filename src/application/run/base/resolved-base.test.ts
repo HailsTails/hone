@@ -129,7 +129,7 @@ describe("createResolvedBase", () => {
     });
   });
 
-  it("leaves the base unmeasured, naming the given revision, when git finds no merge base", () => {
+  it("leaves the base unmeasured, naming the given revision and git's words, when git merge-base fails", () => {
     const givenCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(givenCommit.outcome === "ok");
 
@@ -173,106 +173,6 @@ describe("createResolvedBase", () => {
     expect(resolved).toEqual({
       outcome: "ok",
       value: { measured: "no", base: { state: "without-merge-base", revision: "origin/main" } },
-    });
-  });
-
-  it("refuses a target that shares no history with HEAD", () => {
-    const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
-    assert(givenCommit.outcome === "ok");
-
-    const resolved = createResolvedBase({
-      baseRequest: { kind: "target", target: "origin/main" },
-      git: {
-        readCommit: () => ({ outcome: "ok", value: givenCommit.value }),
-        readMergeBase: () => ({ outcome: "failed", error: { kind: "no-merge-base" } }),
-      },
-      repoRoot: absoluteRootOf("/work/shop"),
-    });
-
-    expect(resolved).toEqual({
-      outcome: "failed",
-      error: { kind: "target-without-merge-base", target: "origin/main" },
-    });
-  });
-
-  it("measures a target from its branch point with HEAD for both changes and records", () => {
-    const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
-    assert(givenCommit.outcome === "ok");
-    const mergeBaseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
-    assert(mergeBaseCommit.outcome === "ok");
-
-    const readCommit = vi.fn<GitCommitPort["readCommit"]>().mockReturnValue({
-      outcome: "ok",
-      value: givenCommit.value,
-    });
-
-    const resolved = createResolvedBase({
-      baseRequest: { kind: "target", target: "refs/remotes/origin/HEAD" },
-      git: {
-        readCommit,
-        readMergeBase: () => ({
-          outcome: "ok",
-          value: mergeBaseCommit.value,
-        }),
-      },
-      repoRoot: absoluteRootOf("/work/shop"),
-    });
-
-    expect({ resolved, readCommit: readCommit.mock.calls }).toEqual({
-      resolved: {
-        outcome: "ok",
-        value: {
-          measured: "yes",
-          changesSince: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
-          recordsAt: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
-          provenance: "branch-point",
-        },
-      },
-      readCommit: [[{ repoRoot: "/work/shop", revision: "refs/remotes/origin/HEAD" }]],
-    });
-  });
-
-  it("refuses a target git cannot read as a commit", () => {
-    const resolved = createResolvedBase({
-      baseRequest: { kind: "target", target: "refs/remotes/origin/HEAD" },
-      git: {
-        readCommit: () => ({
-          outcome: "failed",
-          error: { kind: "git-failed", command: "git rev-parse", detail: "fatal: bad revision" },
-        }),
-        readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>(),
-      },
-      repoRoot: absoluteRootOf("/work/shop"),
-    });
-
-    expect(resolved).toEqual({
-      outcome: "failed",
-      error: { kind: "target-unreadable", target: "refs/remotes/origin/HEAD" },
-    });
-  });
-
-  it("refuses a target with no merge base with HEAD", () => {
-    const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
-    assert(givenCommit.outcome === "ok");
-
-    const resolved = createResolvedBase({
-      baseRequest: { kind: "target", target: "refs/remotes/origin/HEAD" },
-      git: {
-        readCommit: () => ({
-          outcome: "ok",
-          value: givenCommit.value,
-        }),
-        readMergeBase: () => ({
-          outcome: "failed",
-          error: { kind: "git-failed", command: "git merge-base", detail: "exit 1" },
-        }),
-      },
-      repoRoot: absoluteRootOf("/work/shop"),
-    });
-
-    expect(resolved).toEqual({
-      outcome: "failed",
-      error: { kind: "target-without-merge-base", target: "refs/remotes/origin/HEAD" },
     });
   });
 
@@ -336,10 +236,7 @@ describe("createResolvedBase", () => {
       baseRequest: { kind: "default-branch", remote: "upstream" },
       git: {
         readCommit: () => ({ outcome: "ok", value: givenCommit.value }),
-        readMergeBase: () => ({
-          outcome: "failed",
-          error: { kind: "git-failed", command: "git merge-base", detail: "exit 1" },
-        }),
+        readMergeBase: () => ({ outcome: "failed", error: { kind: "no-merge-base" } }),
       },
       repoRoot: absoluteRootOf("/work/shop"),
     });
@@ -347,6 +244,36 @@ describe("createResolvedBase", () => {
     expect(resolved).toEqual({
       outcome: "failed",
       error: { kind: "default-branch-without-merge-base", remote: "upstream" },
+    });
+  });
+
+  it("refuses a remote's default branch with git's own words when git merge-base fails", () => {
+    const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
+    assert(givenCommit.outcome === "ok");
+
+    const resolved = createResolvedBase({
+      baseRequest: { kind: "default-branch", remote: "upstream" },
+      git: {
+        readCommit: () => ({ outcome: "ok", value: givenCommit.value }),
+        readMergeBase: () => ({
+          outcome: "failed",
+          error: {
+            kind: "git-failed",
+            command: "git merge-base",
+            detail: "fatal: unable to read tree 1234567\n",
+          },
+        }),
+      },
+      repoRoot: absoluteRootOf("/work/shop"),
+    });
+
+    expect(resolved).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "default-branch-git-failed",
+        remote: "upstream",
+        gitMessage: "fatal: unable to read tree 1234567",
+      },
     });
   });
 });

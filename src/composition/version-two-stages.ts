@@ -32,9 +32,9 @@ import { createRunFailure } from "../domain/report/run-failure.ts";
 import type { RunLoadFailure } from "../domain/report/run-load-failure.ts";
 import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
 import type { BaseRequest } from "../domain/repository/base-request.ts";
+import type { BranchPointRefusal } from "../domain/repository/branch-point-refusal.ts";
 import type { CheckedTreeReading } from "../domain/repository/checked-tree.ts";
 import type { ResolvedBase } from "../domain/repository/resolved-base.ts";
-import type { TargetRefusal } from "../domain/repository/target-refusal.ts";
 import type { Result } from "../domain/result.ts";
 import { createBoundCatalogueOf } from "../infrastructure/content-files/symptom-catalogues/bound-catalogue.ts";
 import { SETTINGS_FILE_FORMAT } from "../infrastructure/hone-config-file/settings-file.ts";
@@ -68,7 +68,7 @@ export type StagesOver = (request: StagesRequest) => RepositoryStages;
 
 export const createBaseStage =
   (resolving: { readonly git: GitCommitPort; readonly repoRoot: AbsolutePath }) =>
-  (stage: { readonly request: BaseRequest }): Result<ResolvedBase, TargetRefusal> =>
+  (stage: { readonly request: BaseRequest }): Result<ResolvedBase, BranchPointRefusal> =>
     createResolvedBase({ baseRequest: stage.request, ...resolving });
 
 const settingsStage = (

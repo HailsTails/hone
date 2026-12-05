@@ -170,27 +170,6 @@ describe("createPlannedAssessment", () => {
     },
   );
 
-  it("verifies the landing of no-new-findings against a target's branch point", () => {
-    const branchPointCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
-    assert(branchPointCommit.outcome === "ok");
-
-    const planned = createPlannedAssessment({
-      assessment: { forfeiture: "no-new-findings" },
-      baseRequest: { kind: "target", target: "refs/remotes/origin/HEAD" },
-      base: {
-        measured: "yes",
-        changesSince: branchPointCommit.value,
-        recordsAt: branchPointCommit.value,
-        provenance: "branch-point",
-      },
-    });
-
-    expect(planned).toEqual({
-      outcome: "ok",
-      value: { forfeiture: "no-new-findings", landing: { kind: "verified" } },
-    });
-  });
-
   it("refuses no-new-findings with no base given", () => {
     const planned = createPlannedAssessment({
       assessment: { forfeiture: "no-new-findings" },

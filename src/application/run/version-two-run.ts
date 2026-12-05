@@ -18,12 +18,12 @@ import { createRunFailure } from "../../domain/report/run-failure.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import type { RunReport } from "../../domain/report/run-report.ts";
 import type { BaseRequest } from "../../domain/repository/base-request.ts";
+import type { BranchPointRefusal } from "../../domain/repository/branch-point-refusal.ts";
 import { createChangedPaths } from "../../domain/repository/changed-paths.ts";
 import type { CheckedTree, CheckedTreeReading } from "../../domain/repository/checked-tree.ts";
 import type { RenamedPaths, RenamedSinceBase } from "../../domain/repository/renamed-path.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { ResolvedBase } from "../../domain/repository/resolved-base.ts";
-import type { TargetRefusal } from "../../domain/repository/target-refusal.ts";
 import type { TouchedSet } from "../../domain/repository/touched-set.ts";
 import type { Result } from "../../domain/result.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
@@ -68,7 +68,7 @@ export type VersionTwoStages = {
   }) => Result<NamedSettingsReading, RunLoadFailure>;
   readonly base: (request: {
     readonly request: BaseRequest;
-  }) => Result<ResolvedBase, TargetRefusal>;
+  }) => Result<ResolvedBase, BranchPointRefusal>;
   readonly reads: (request: { readonly base: ResolvedBase }) => BaseReads;
   readonly records: (request: {
     readonly catalogue: SymptomCatalogue;

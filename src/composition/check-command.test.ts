@@ -789,7 +789,7 @@ describe("versionTwoCheckCommandOf", () => {
     });
     const readMergeBase: GitCommitPort["readMergeBase"] = () => ({
       outcome: "failed",
-      error: { kind: "git-failed", command: "git merge-base", detail: "" },
+      error: { kind: "no-merge-base" },
     });
     const invoked = commandOf({
       tool: check,

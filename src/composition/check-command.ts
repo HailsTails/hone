@@ -128,7 +128,6 @@ const mapBaseToPruneRevision = (request: {
       return undefined;
     case "commit":
       return baseRequest.revision;
-    case "target":
     case "default-branch":
       return base.measured === "yes" ? base.changesSince : undefined;
   }
