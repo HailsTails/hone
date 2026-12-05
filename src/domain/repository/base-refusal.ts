@@ -1,8 +1,11 @@
+import type { Commit } from "./commit-types.ts";
 import type { TargetRefusal } from "./target-refusal.ts";
 
 export type LandingOutsideHistory = {
   readonly kind: "landing-outside-history";
-  readonly revision: string;
+  readonly revision: Commit;
 };
 
-export type BaseRefusal = TargetRefusal | LandingOutsideHistory;
+export type BaseRequired = { readonly kind: "base-required" };
+
+export type BaseRefusal = TargetRefusal | LandingOutsideHistory | BaseRequired;

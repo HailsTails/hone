@@ -129,6 +129,7 @@ const mapBaseToPruneRevision = (request: {
     case "commit":
       return baseRequest.revision;
     case "target":
+    case "default-branch":
       return base.measured === "yes" ? base.changesSince : undefined;
   }
 };
@@ -262,7 +263,7 @@ export const createVersionTwoCheck = (
       ...request,
       located: located.value,
       kind: "pre-push",
-      baseRequest: { kind: "target", target: `refs/remotes/${parsed.prePushRemote}/HEAD` },
+      baseRequest: { kind: "default-branch", remote: parsed.prePushRemote },
     });
   },
   print: (request) => {

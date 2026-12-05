@@ -765,7 +765,7 @@ describe("versionTwoCheckCommandOf", () => {
       writes: [
         [
           {
-            text: "load failure: target-unreadable refs/remotes/upstream/HEAD is not a commit in this clone; fetch it, and for a remote's default branch run git remote set-head <remote> --auto\n",
+            text: "load failure: default-branch-unreadable refs/remotes/upstream/HEAD is not a commit in this clone; fetch upstream and run git remote set-head upstream --auto, then push again\n",
           },
         ],
       ],
@@ -814,7 +814,7 @@ describe("versionTwoCheckCommandOf", () => {
       writes: [
         [
           {
-            text: "load failure: target-without-merge-base refs/remotes/upstream/HEAD shares no history with HEAD in this clone; in a shallow clone, run git fetch --unshallow <remote>\n",
+            text: "load failure: default-branch-without-merge-base refs/remotes/upstream/HEAD shares no history with HEAD in this clone; in a shallow clone, run git fetch --unshallow upstream, then push again\n",
           },
         ],
       ],

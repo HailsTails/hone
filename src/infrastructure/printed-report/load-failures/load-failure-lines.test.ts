@@ -34,7 +34,7 @@ describe("runLoadFailureLine", () => {
         context: "change",
         failure: { kind: "target-unreadable", target: "refs/remotes/origin/HEAD" },
       },
-      line: "load failure: target-unreadable refs/remotes/origin/HEAD is not a commit in this clone; fetch it, and for a remote's default branch run git remote set-head <remote> --auto",
+      line: "load failure: target-unreadable refs/remotes/origin/HEAD is not a commit in this clone; fetch it",
     },
     {
       name: "a settings failure",

@@ -1,21 +1,37 @@
 import type { BaseRefusal } from "../../../domain/repository/base-refusal.ts";
+import { mapRemoteToDefaultBranch } from "../../../domain/repository/base-request.ts";
+import { BASE_REVISION_OPTION } from "../../command-line/arguments/command-line.ts";
 import { type FailureFieldsTable, mapFailureToFields } from "./failure-fields-table.ts";
 
 const BASE_REFUSAL_FIELDS: FailureFieldsTable<BaseRefusal, object> = {
   "target-unreadable": ({ failure }) => [
     failure.kind,
     failure.target,
-    "is not a commit in this clone; fetch it, and for a remote's default branch run git remote set-head <remote> --auto",
+    "is not a commit in this clone; fetch it",
   ],
   "target-without-merge-base": ({ failure }) => [
     failure.kind,
     failure.target,
-    "shares no history with HEAD in this clone; in a shallow clone, run git fetch --unshallow <remote>",
+    "shares no history with HEAD in this clone; in a shallow clone, fetch its full history",
+  ],
+  "default-branch-unreadable": ({ failure }) => [
+    failure.kind,
+    mapRemoteToDefaultBranch(failure),
+    `is not a commit in this clone; fetch ${failure.remote} and run git remote set-head ${failure.remote} --auto, then push again`,
+  ],
+  "default-branch-without-merge-base": ({ failure }) => [
+    failure.kind,
+    mapRemoteToDefaultBranch(failure),
+    `shares no history with HEAD in this clone; in a shallow clone, run git fetch --unshallow ${failure.remote}, then push again`,
   ],
   "landing-outside-history": ({ failure }) => [
     failure.kind,
     failure.revision,
-    "is not in HEAD's history, so no-new-findings cannot hold debt to its count there; give --base-revision the commit this change lands on",
+    `is not in HEAD's history, so no-new-findings cannot hold debt to its count there; give ${BASE_REVISION_OPTION.name} the commit this change lands on`,
+  ],
+  "base-required": ({ failure }) => [
+    failure.kind,
+    `give ${BASE_REVISION_OPTION.name} the commit this change lands on`,
   ],
 };
 

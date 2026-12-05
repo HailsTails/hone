@@ -237,4 +237,78 @@ describe("createResolvedBase", () => {
       error: { kind: "target-without-merge-base", target: "refs/remotes/origin/HEAD" },
     });
   });
+
+  it("measures a remote's default branch from its branch point with HEAD", () => {
+    const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
+    assert(givenCommit.outcome === "ok");
+    const mergeBaseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(mergeBaseCommit.outcome === "ok");
+    const readCommit = vi.fn<GitCommitPort["readCommit"]>().mockReturnValue({
+      outcome: "ok",
+      value: givenCommit.value,
+    });
+
+    const resolved = createResolvedBase({
+      baseRequest: { kind: "default-branch", remote: "upstream" },
+      git: {
+        readCommit,
+        readMergeBase: () => ({ outcome: "ok", value: mergeBaseCommit.value }),
+      },
+      repoRoot: absoluteRootOf("/work/shop"),
+    });
+
+    expect({ resolved, readCommit: readCommit.mock.calls }).toEqual({
+      resolved: {
+        outcome: "ok",
+        value: {
+          measured: "yes",
+          changesSince: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
+          recordsAt: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
+          provenance: "branch-point",
+        },
+      },
+      readCommit: [[{ repoRoot: "/work/shop", revision: "refs/remotes/upstream/HEAD" }]],
+    });
+  });
+
+  it("refuses a remote's default branch git cannot read, naming the remote", () => {
+    const resolved = createResolvedBase({
+      baseRequest: { kind: "default-branch", remote: "upstream" },
+      git: {
+        readCommit: () => ({
+          outcome: "failed",
+          error: { kind: "git-failed", command: "git rev-parse", detail: "fatal: bad revision" },
+        }),
+        readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>(),
+      },
+      repoRoot: absoluteRootOf("/work/shop"),
+    });
+
+    expect(resolved).toEqual({
+      outcome: "failed",
+      error: { kind: "default-branch-unreadable", remote: "upstream" },
+    });
+  });
+
+  it("refuses a remote's default branch with no merge base with HEAD, naming the remote", () => {
+    const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
+    assert(givenCommit.outcome === "ok");
+
+    const resolved = createResolvedBase({
+      baseRequest: { kind: "default-branch", remote: "upstream" },
+      git: {
+        readCommit: () => ({ outcome: "ok", value: givenCommit.value }),
+        readMergeBase: () => ({
+          outcome: "failed",
+          error: { kind: "git-failed", command: "git merge-base", detail: "exit 1" },
+        }),
+      },
+      repoRoot: absoluteRootOf("/work/shop"),
+    });
+
+    expect(resolved).toEqual({
+      outcome: "failed",
+      error: { kind: "default-branch-without-merge-base", remote: "upstream" },
+    });
+  });
 });

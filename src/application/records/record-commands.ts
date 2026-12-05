@@ -29,7 +29,7 @@ import type {
 import { namedRecordsFileOf } from "../../domain/records/hone-records/records-layout.ts";
 import { symptomNameOf } from "../../domain/records/record-address.ts";
 import type { RunReport } from "../../domain/report/run-report.ts";
-import type { LandingOutsideHistory } from "../../domain/repository/base-refusal.ts";
+import type { BaseRequired, LandingOutsideHistory } from "../../domain/repository/base-refusal.ts";
 import type { BaseRevisionAvailability } from "../../domain/repository/base-revision-availability.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { TouchedSet } from "../../domain/repository/touched-set.ts";
@@ -47,6 +47,7 @@ export type RecordCommandFailure =
   | HoneRecordsFailure
   | RecordsUnwritable
   | LandingOutsideHistory
+  | BaseRequired
   | { readonly kind: "git-failed"; readonly detail: string };
 
 export type RecordDebtPorts = {
@@ -113,7 +114,7 @@ const mapUnmeasuredBaseToFailure = (request: {
   const { base } = request;
   switch (base.state) {
     case "not-given":
-      return { kind: "git-failed", detail: "no base revision was given" };
+      return { kind: "base-required" };
     case "git-failed":
       return { kind: "git-failed", detail: base.gitMessage };
     case "landing-outside-history":

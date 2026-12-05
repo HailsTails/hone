@@ -30,6 +30,7 @@ const createNoNewFindingsScope = (request: {
   const { base, baseRequest } = request;
   switch (baseRequest.kind) {
     case "target":
+    case "default-branch":
       return {
         outcome: "ok",
         value: { forfeiture: "no-new-findings", landing: createLandingVerification({ base }) },

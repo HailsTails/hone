@@ -34,19 +34,17 @@ describe("createPlannedAssessment", () => {
     expect(planned).toEqual({ outcome: "ok", value: { forfeiture: "elsewhere" } });
   });
 
-  it("verifies the landing of no-new-findings against a full commit measured as a branch point", () => {
-    const changesSinceCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
-    assert(changesSinceCommit.outcome === "ok");
-    const recordsAtCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
-    assert(recordsAtCommit.outcome === "ok");
+  it("verifies the landing of no-new-findings against a remote's default branch point", () => {
+    const branchPointCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(branchPointCommit.outcome === "ok");
 
     const planned = createPlannedAssessment({
       assessment: { forfeiture: "no-new-findings" },
-      baseRequest: { kind: "commit", revision: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e" },
+      baseRequest: { kind: "default-branch", remote: "upstream" },
       base: {
         measured: "yes",
-        changesSince: changesSinceCommit.value,
-        recordsAt: recordsAtCommit.value,
+        changesSince: branchPointCommit.value,
+        recordsAt: branchPointCommit.value,
         provenance: "branch-point",
       },
     });

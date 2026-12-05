@@ -1,5 +1,8 @@
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
-import type { BaseRequest } from "../../../domain/repository/base-request.ts";
+import {
+  type BaseRequest,
+  mapRemoteToDefaultBranch,
+} from "../../../domain/repository/base-request.ts";
 import { createGitFailedAvailability } from "../../../domain/repository/git-failed-availability.ts";
 import type { MeasuredBase, ResolvedBase } from "../../../domain/repository/resolved-base.ts";
 import type { TargetRefusal } from "../../../domain/repository/target-refusal.ts";
@@ -39,17 +42,22 @@ const createCommitBase = (request: Resolving & { readonly revision: string }): R
       };
 };
 
+type BranchPointRefusals = {
+  readonly unreadable: TargetRefusal;
+  readonly withoutMergeBase: TargetRefusal;
+};
+
 const createBranchPoint = (
-  request: Resolving & { readonly target: string },
+  request: Resolving & { readonly target: string; readonly refusals: BranchPointRefusals },
 ): Result<MeasuredBase, TargetRefusal> => {
-  const { git, repoRoot, target } = request;
+  const { git, repoRoot, target, refusals } = request;
   const commit = git.readCommit({ repoRoot, revision: target });
   if (commit.outcome === "failed") {
-    return { outcome: "failed", error: { kind: "target-unreadable", target } };
+    return { outcome: "failed", error: refusals.unreadable };
   }
   const mergeBase = git.readMergeBase({ repoRoot, commit: commit.value });
   return mergeBase.outcome === "failed"
-    ? { outcome: "failed", error: { kind: "target-without-merge-base", target } }
+    ? { outcome: "failed", error: refusals.withoutMergeBase }
     : {
         outcome: "ok",
         value: {
@@ -74,6 +82,25 @@ export const createResolvedBase = (
         value: createCommitBase({ ...request, revision: baseRequest.revision }),
       };
     case "target":
-      return createBranchPoint({ ...request, target: baseRequest.target });
+      return createBranchPoint({
+        ...request,
+        target: baseRequest.target,
+        refusals: {
+          unreadable: { kind: "target-unreadable", target: baseRequest.target },
+          withoutMergeBase: { kind: "target-without-merge-base", target: baseRequest.target },
+        },
+      });
+    case "default-branch":
+      return createBranchPoint({
+        ...request,
+        target: mapRemoteToDefaultBranch(baseRequest),
+        refusals: {
+          unreadable: { kind: "default-branch-unreadable", remote: baseRequest.remote },
+          withoutMergeBase: {
+            kind: "default-branch-without-merge-base",
+            remote: baseRequest.remote,
+          },
+        },
+      });
   }
 };
