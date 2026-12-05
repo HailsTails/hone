@@ -15,20 +15,32 @@ describe("reusedEslintRules", () => {
 });
 
 describe("createRulesLoadedOnAccess", () => {
-  it("names every rule of the map and loads from it only the rule that is read", () => {
+  it("holds every rule of the map under its id", () => {
+    const ruleMap = new Map([
+      ["no-param-reassign", { meta: { type: "suggestion" } }],
+      ["no-shadow", { meta: { type: "problem" } }],
+    ]);
+
+    const { rules } = createRulesLoadedOnAccess({ ruleMap });
+
+    expect(rules).toEqual({
+      "no-param-reassign": { meta: { type: "suggestion" } },
+      "no-shadow": { meta: { type: "problem" } },
+    });
+  });
+
+  it("loads from the map only the rule that is read", () => {
     const reassignment = { meta: { type: "suggestion" } };
     const ruleMap = new Map([
       ["no-param-reassign", reassignment],
       ["no-shadow", { meta: { type: "suggestion" } }],
     ]);
     const loaded = vi.spyOn(ruleMap, "get");
-    const { rules } = createRulesLoadedOnAccess(ruleMap);
+    const { rules } = createRulesLoadedOnAccess({ ruleMap });
 
-    const names = Object.keys(rules);
     const read = rules["no-param-reassign"];
 
-    expect({ names, read, loaded: loaded.mock.calls }).toEqual({
-      names: ["no-param-reassign", "no-shadow"],
+    expect({ read, loaded: loaded.mock.calls }).toEqual({
       read: reassignment,
       loaded: [["no-param-reassign"]],
     });
