@@ -1,8 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import type { Engine } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { RunProjectionProblem, RunUnmeasured } from "../../domain/report/run-report.ts";
 import type { BaseRevisionAvailability } from "../../domain/repository/base-revision-availability.ts";
+import { createCommit } from "../../domain/repository/commit.ts";
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
 import type { UnreadConventionKey } from "../../domain/settings/settings-note.ts";
 import {
@@ -124,33 +125,49 @@ describe("unmeasuredLine", () => {
       line: "engine-not-run eslint not-included: the engine requires its projected rules last",
     },
   ])("prints $name", ({ unmeasured, line }) => {
-    expect(
-      unmeasuredLine({
-        projectCommand: PROJECT_COMMAND,
-        unmeasured,
-        problems: [],
-      }),
-    ).toBe(line);
+    const printed = unmeasuredLine({ projectCommand: PROJECT_COMMAND, unmeasured, problems: [] });
+
+    expect(printed).toBe(line);
+  });
+
+  it("prints forfeiture whose landing commit is outside HEAD's history", () => {
+    const landingCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
+    assert(landingCommit.outcome === "ok");
+
+    const line = unmeasuredLine({
+      projectCommand: PROJECT_COMMAND,
+      unmeasured: {
+        kind: "forfeiture-unmeasured",
+        base: { state: "landing-outside-history", revision: landingCommit.value },
+      },
+      problems: [],
+    });
+
+    expect(line).toBe(
+      'forfeiture-unmeasured landing-outside-history "1234567890abcdef1234567890abcdef12345678": that commit is not in HEAD\'s history, so debt cannot be checked for forfeiture; pass --base-revision the commit this change lands on',
+    );
   });
 
   it("points at the engine's slice problems when projection-problems names any", () => {
-    expect(
-      unmeasuredLine({
-        projectCommand: PROJECT_COMMAND,
-        unmeasured: NESTED_NOT_INCLUDED,
-        problems: [ESLINT_SLICE_PROBLEM],
-      }),
-    ).toBe(`${NOT_INCLUDED_TEXT}${SLICES_NOTE}${NESTED_NOTE}`);
+    const line = unmeasuredLine({
+      projectCommand: PROJECT_COMMAND,
+      unmeasured: NESTED_NOT_INCLUDED,
+      problems: [ESLINT_SLICE_PROBLEM],
+    });
+
+    expect(line).toBe(
+      "engine-not-run eslint not-included: the eslint configuration leaves the projection out of effect for a file under check; spread the default export of hone.eslint.mjs, or of a package's own hone.eslint.mjs in that package, last in the configuration that file loads, after every other block (an import placed last without the spread applies nothing), or, where a tool such as sku generates the configuration, last in the configuration the tool takes; the eslint lines under projection-problems name the package slices involved; packages/legacy hold their own hone.config.json, and nested Hone configurations are not supported yet (https://github.com/HailsTails/hone/issues/72): to govern such a folder from this repository, remove its hone.config.json and keep its records here, then run node /work/shop/node_modules/@hailstails/hone/src/hone.js project --repo /work/shop, which writes its slice",
+    );
   });
 
   it("does not point at another engine's slice problems", () => {
-    expect(
-      unmeasuredLine({
-        projectCommand: PROJECT_COMMAND,
-        unmeasured: NOT_INCLUDED,
-        problems: [WALKER_SLICE_PROBLEM],
-      }),
-    ).toBe(NOT_INCLUDED_TEXT);
+    const line = unmeasuredLine({
+      projectCommand: PROJECT_COMMAND,
+      unmeasured: NOT_INCLUDED,
+      problems: [WALKER_SLICE_PROBLEM],
+    });
+
+    expect(line).toBe(NOT_INCLUDED_TEXT);
   });
 
   it("names the typed projection to spread when the repository projects the ts kind", () => {
@@ -251,7 +268,9 @@ describe("projectionProblemLine", () => {
       },
     ],
   )("prints $name", ({ problem, line }) => {
-    expect(projectionProblemLine({ projectCommand: PROJECT_COMMAND, problem })).toBe(line);
+    const printed = projectionProblemLine({ projectCommand: PROJECT_COMMAND, problem });
+
+    expect(printed).toBe(line);
   });
 
   it("names the typed projection when the repository projects the ts kind and it is out of date", () => {
@@ -266,24 +285,24 @@ describe("projectionProblemLine", () => {
     });
 
     expect(line).toBe(
-      `eslint out-of-date: hone.eslint.ts differs from what hone project writes now; run ${PROJECT_COMMAND} and commit every file it writes`,
+      "eslint out-of-date: hone.eslint.ts differs from what hone project writes now; run node /work/shop/node_modules/@hailstails/hone/src/hone.js project --repo /work/shop and commit every file it writes",
     );
   });
 });
 
 describe("projectionMissingLine", () => {
   it("names the engine whose projection is not written and the project command", () => {
-    expect(
-      projectionMissingLine({
-        unmeasured: {
-          kind: "engine-not-run",
-          engine: ESLINT_ENGINE,
-          projection: "missing",
-          file: repoPathOf("hone.eslint.mjs"),
-        },
-        projectCommand: "node /tool/hone.js project --repo /repo",
-      }),
-    ).toBe(
+    const line = projectionMissingLine({
+      unmeasured: {
+        kind: "engine-not-run",
+        engine: ESLINT_ENGINE,
+        projection: "missing",
+        file: repoPathOf("hone.eslint.mjs"),
+      },
+      projectCommand: "node /tool/hone.js project --repo /repo",
+    });
+
+    expect(line).toBe(
       "engine-not-run eslint missing: hone.eslint.mjs is not written; run node /tool/hone.js project --repo /repo and commit every file it writes",
     );
   });
@@ -307,11 +326,13 @@ describe("projectionMissingLine", () => {
 
 describe("assessmentLine", () => {
   it("names nested folders where the parent projection does not apply", () => {
-    expect(
-      assessmentLine({
-        partial: { concern: "nested-projection", engine: ESLINT_ENGINE, folders: [LEGACY] },
-      }),
-    ).toContain("packages/legacy");
+    const line = assessmentLine({
+      partial: { concern: "nested-projection", engine: ESLINT_ENGINE, folders: [LEGACY] },
+    });
+
+    expect(line).toBe(
+      "eslint not-included: the parent projection is out of effect under packages/legacy, where this run found local hone.config.json files",
+    );
   });
 
   it.each([
@@ -324,9 +345,11 @@ describe("assessmentLine", () => {
       line: "forfeiture elsewhere: 3 debt records not checked for forfeiture in this run",
     },
   ])("counts $debts debt records left to another run", ({ debts, line }) => {
-    expect(
-      assessmentLine({ partial: { concern: "forfeiture", assessedBy: "elsewhere", debts } }),
-    ).toBe(line);
+    const printed = assessmentLine({
+      partial: { concern: "forfeiture", assessedBy: "elsewhere", debts },
+    });
+
+    expect(printed).toBe(line);
   });
 
   it.each([
@@ -339,11 +362,11 @@ describe("assessmentLine", () => {
       line: "carried standing elsewhere: 4 carried records not checked against the base in this run",
     },
   ])("counts $carried carried records left to a run that has a base", ({ carried, line }) => {
-    expect(
-      assessmentLine({
-        partial: { concern: "carried-standing", assessedBy: "elsewhere", carried },
-      }),
-    ).toBe(line);
+    const printed = assessmentLine({
+      partial: { concern: "carried-standing", assessedBy: "elsewhere", carried },
+    });
+
+    expect(printed).toBe(line);
   });
 });
 
@@ -352,7 +375,9 @@ describe("settingsNoteLine", () => {
     { key: "generated", line: "generated is declared; no check reads it yet" },
     { key: "layers", line: "layers is declared; no check reads it yet" },
   ])("says $key is declared and read by no check yet", ({ key, line }) => {
-    expect(settingsNoteLine({ note: { kind: "declared-not-read", key } })).toBe(line);
+    const printed = settingsNoteLine({ note: { kind: "declared-not-read", key } });
+
+    expect(printed).toBe(line);
   });
 });
 
@@ -361,6 +386,8 @@ describe("settingsNoteText", () => {
     { key: "generated", text: "generated is declared; no check reads it yet" },
     { key: "layers", text: "layers is declared; no check reads it yet" },
   ])("writes $text", ({ key, text }) => {
-    expect(settingsNoteText({ note: { kind: "declared-not-read", key } })).toBe(text);
+    const written = settingsNoteText({ note: { kind: "declared-not-read", key } });
+
+    expect(written).toBe(text);
   });
 });
