@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { repoPathOf } from "../../repository/repo-path-of.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
 import type { PlacedRecord } from "../hone-records/hone-record.ts";
-import { filterUnheldDebt, mapRecordToDebtStanding } from "./debt-standing.ts";
+import { mapAnsweredToObservedDebt, mapRecordToDebtStanding } from "./debt-standing.ts";
 
 const CARRIED_UNJUDGED_LOCATION: PlacedRecord = {
   place: { file: repoPathOf("hone-records/authorised-locations/claimed-type.json"), index: 0 },
@@ -70,16 +70,20 @@ describe("mapRecordToDebtStanding", () => {
   });
 });
 
-describe("filterUnheldDebt", () => {
-  it("keeps the findings answered only beside debt with no debt record holding them", () => {
+describe("mapAnsweredToObservedDebt", () => {
+  it("keeps the answered findings with no answerer in debt's place, a debt record among them included", () => {
     const answered = [
       { finding: "beside-only", by: [CARRIED_UNJUDGED_LOCATION] },
       { finding: "beside-and-debt", by: [CARRIED_UNJUDGED_LOCATION, HELD_DEBT] },
       { finding: "in-debts-place", by: [CARRIED_ESTABLISHED_LOCATION] },
+      { finding: "in-place-and-debt", by: [CARRIED_ESTABLISHED_LOCATION, HELD_DEBT] },
     ];
 
-    const unheld = filterUnheldDebt({ answered });
+    const observed = mapAnsweredToObservedDebt({ answered });
 
-    expect(unheld).toEqual([{ finding: "beside-only", by: [CARRIED_UNJUDGED_LOCATION] }]);
+    expect(observed).toEqual([
+      { finding: "beside-only", by: [CARRIED_UNJUDGED_LOCATION] },
+      { finding: "beside-and-debt", by: [CARRIED_UNJUDGED_LOCATION, HELD_DEBT] },
+    ]);
   });
 });

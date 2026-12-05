@@ -42,7 +42,7 @@ import {
   type OverCountedDebt,
 } from "./debt-counts.ts";
 import { debtForfeitureAt } from "./debt-forfeiture.ts";
-import { mapRecordToDebtStanding } from "./debt-standing.ts";
+import { mapAnsweredToObservedDebt, mapRecordToDebtStanding } from "./debt-standing.ts";
 import { createFindingCounts, type FindingCounts } from "./finding-counts.ts";
 import {
   createResolvedSite,
@@ -459,9 +459,7 @@ const mapAnsweringToDebtFindings = (request: {
   readonly answered: readonly AnsweredFinding[];
 }): readonly CheckFinding[] => [
   ...request.findings,
-  ...request.answered.flatMap(({ finding, by }) =>
-    answersInDebtsPlace({ records: by }).length === 0 ? [finding] : [],
-  ),
+  ...mapAnsweredToObservedDebt({ answered: request.answered }).map(({ finding }) => finding),
 ];
 
 export const filterFindingsForDebtComparison = (
@@ -471,10 +469,9 @@ export const filterFindingsForDebtComparison = (
     readonly landing: readonly PlacedRecord[];
   },
 ): Result<readonly CheckFinding[], SymptomUnheld> => {
+  const observed = new Set(mapAnsweredToObservedDebt({ answered: request.answered }));
   const answered = new Set(
-    request.answered.flatMap(({ finding, by }) =>
-      answersInDebtsPlace({ records: by }).length === 0 ? [] : [finding],
-    ),
+    request.answered.flatMap((entry) => (observed.has(entry) ? [] : [entry.finding])),
   );
   const landing = findingHoldings({
     ...request,
