@@ -1,6 +1,6 @@
 import type { RenamedSinceBase } from "../../../domain/repository/renamed-path.ts";
 import { type TouchedSet, withoutPureMoves } from "../../../domain/repository/touched-set.ts";
-import type { ChangesSinceBase } from "../version-two-run.ts";
+import type { ChangesSinceBase } from "../../ports/base-reads.ts";
 import type { TouchedScope } from "./touched-scope.ts";
 
 type MeasuredScope = Exclude<TouchedScope, { readonly forfeiture: "elsewhere" }>;

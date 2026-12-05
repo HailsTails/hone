@@ -1,5 +1,6 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
+import type { BaseReads } from "../application/ports/base-reads.ts";
 import type { CommandRequest } from "../application/ports/command-request.ts";
 import type { NamedEngineRun } from "../application/ports/engine/engine-run.ts";
 import type { DirectoryPort } from "../application/ports/file-system/directory-port.ts";
@@ -12,7 +13,7 @@ import type { ExceptionRepositoryOf } from "../application/ports/records/excepti
 import type { RecordsSourceOf } from "../application/ports/records/records-source-of.ts";
 import type { SettingsSourcesOf } from "../application/ports/settings-sources.ts";
 import type { NamedSettingsReading } from "../application/run/settings/read-settings.ts";
-import type { BaseReads, VersionTwoStages } from "../application/run/version-two-run.ts";
+import type { VersionTwoStages } from "../application/run/version-two-run.ts";
 import { createCheckEngines, createRuleContent } from "../domain/language-layer/rule-content.ts";
 import type {
   Case,

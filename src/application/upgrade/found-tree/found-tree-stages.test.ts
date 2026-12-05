@@ -3,9 +3,9 @@ import { describe, expect, it, vi } from "vitest";
 import type { SymptomCatalogue } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { RecordsReading } from "../../../domain/records/hone-records/hone-record.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import type { BaseReads } from "../../ports/base-reads.ts";
 import type { RecordsReader } from "../../ports/records/records-reader.ts";
 import type { FoundTreeRecordsSource } from "../../ports/records/records-source.ts";
-import type { BaseReads } from "../../run/version-two-run.ts";
 import { createFoundTreeStages } from "./found-tree-stages.ts";
 
 const CATALOGUE: SymptomCatalogue = {
