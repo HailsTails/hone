@@ -9,7 +9,8 @@ import { disciplineIdOf } from "../../rule-set/discipline-id-of.ts";
 import { ruleSetNameOf } from "../../rule-set/rule-set-name-of.ts";
 import {
   createBaseEntryStanding,
-  mapMappingToBaseEntryStanding,
+  createBaseStandingRecords,
+  mapMappedRecordsToBaseEntryStanding,
   mapStandingsToHeldDocuments,
   mapStandingsToUnmappedEntries,
 } from "./base-standing-documents.ts";
@@ -182,11 +183,11 @@ describe("createBaseEntryStanding", () => {
   });
 });
 
-describe("mapMappingToBaseEntryStanding", () => {
+describe("mapMappedRecordsToBaseEntryStanding", () => {
   it("keeps an entry the mapping refuses as not held, naming the entry", () => {
     const entry = { kind: "authorised-location", clause: "CD-15#loops" };
 
-    const standing = mapMappingToBaseEntryStanding({
+    const standing = mapMappedRecordsToBaseEntryStanding({
       confined: "listed",
       mapped: {
         outcome: "failed",
@@ -201,7 +202,7 @@ describe("mapMappingToBaseEntryStanding", () => {
   it("holds every mapped document when the base's confinement is listed", () => {
     const entry = { kind: "authorised-location", clause: "CD-19#import-boundaries" };
 
-    const standing = mapMappingToBaseEntryStanding({
+    const standing = mapMappedRecordsToBaseEntryStanding({
       confined: "listed",
       mapped: {
         outcome: "ok",
@@ -250,7 +251,7 @@ describe("mapMappingToBaseEntryStanding", () => {
   it("holds only the records that need no party when the base's confinement is unreadable", () => {
     const entry = { kind: "authorised-location", clause: "CD-15#loops" };
 
-    const standing = mapMappingToBaseEntryStanding({
+    const standing = mapMappedRecordsToBaseEntryStanding({
       confined: "unreadable",
       mapped: {
         outcome: "ok",
@@ -291,7 +292,7 @@ describe("mapMappingToBaseEntryStanding", () => {
   it("keeps an entry whose records all need a party as not held when the base's confinement is unreadable", () => {
     const entry = { kind: "authorised-location", clause: "CD-19#import-boundaries" };
 
-    const standing = mapMappingToBaseEntryStanding({
+    const standing = mapMappedRecordsToBaseEntryStanding({
       confined: "unreadable",
       mapped: {
         outcome: "ok",
@@ -401,5 +402,119 @@ describe("mapStandingsToUnmappedEntries", () => {
     });
 
     expect(entries).toEqual([unknown, gone]);
+  });
+});
+
+describe("createBaseStandingRecords", () => {
+  it("adds the documents of the entries held at base after the base's own", () => {
+    const loops = {
+      ruleSet: TOOL_RULE_SET,
+      discipline: disciplineIdOf("CD-15"),
+      clause: clauseIdOf("loops"),
+    };
+    const loopKeywordLoops: Check = {
+      name: "loops",
+      symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
+      page: "loop-keyword/loops.md",
+      clause: loops,
+      engines: [{ name: "walker" }],
+      forms: [],
+      findingSpecifics: [],
+    };
+    const loopKeyword: Symptom = {
+      ruleSet: TOOL_RULE_SET,
+      name: "loop-keyword",
+      title: "Loop keyword",
+      seen: "`for` or `while`.",
+      mayIndicate: [],
+      breachUsuallySits: "in the unit",
+      recipes: [],
+      correctUses: [],
+    };
+    const entry = { kind: "authorised-location", clause: "CD-15#loops" };
+    const held = { file: repoPathOf("hone-records/debt/rebinding.json"), document: "held" };
+
+    const records = createBaseStandingRecords({
+      base: { documents: [held], unmapped: [] },
+      selection: { presence: "unreadable-in-base" },
+      inputs: [
+        {
+          kind: "authorised-location",
+          record: { clause: loops, file: repoPathOf("src/a.ts") },
+          entry,
+          answer: { reach: "whole-clause" },
+        },
+      ],
+      unreadable: [],
+      debt: { documents: [], unmapped: [] },
+      clauseChecks: new Map([["CD-15#loops", [loopKeywordLoops]]]),
+      content: createRuleContent({
+        catalogues: [
+          { ruleSet: TOOL_RULE_SET, catalogue: { ...NO_CONTENT, symptoms: [loopKeyword] } },
+        ],
+      }),
+    });
+
+    expect(records.documents).toEqual([
+      held,
+      {
+        file: "hone-records/authorised-locations/loop-keyword.json",
+        document: {
+          version: 2,
+          records: [{ answers: "loop-keyword#loops", file: "src/a.ts", carried: entry }],
+        },
+      },
+    ]);
+  });
+
+  it("leaves a debt file the base already holds as the base holds it, adding the other debt files after the base's own", () => {
+    const held = { file: repoPathOf("hone-records/debt/loop-keyword.json"), document: "held" };
+    const written = {
+      file: repoPathOf("hone-records/debt/loop-keyword.json"),
+      document: "written",
+    };
+    const other = { file: repoPathOf("hone-records/debt/rebinding.json"), document: "other" };
+
+    const records = createBaseStandingRecords({
+      base: { documents: [held], unmapped: [] },
+      selection: { presence: "absent-from-base" },
+      inputs: [],
+      unreadable: [],
+      debt: { documents: [written, other], unmapped: [] },
+      clauseChecks: new Map(),
+      content: createRuleContent({ catalogues: [] }),
+    });
+
+    expect(records.documents).toEqual([held, other]);
+  });
+
+  it("keeps as unmapped the base's own, then the unreadable entries, then the entries not held at base, then the debt's", () => {
+    const notHeld = { kind: "authorised-location", clause: "CD-15#loops" };
+
+    const records = createBaseStandingRecords({
+      base: { documents: [], unmapped: ["base"] },
+      selection: { presence: "absent-from-base" },
+      inputs: [
+        {
+          kind: "authorised-location",
+          record: {
+            clause: {
+              ruleSet: TOOL_RULE_SET,
+              discipline: disciplineIdOf("CD-15"),
+              clause: clauseIdOf("loops"),
+            },
+            file: repoPathOf("src/a.ts"),
+          },
+          entry: notHeld,
+          answer: { reach: "whole-clause" },
+        },
+      ],
+      unreadable: ["unreadable"],
+      debt: { documents: [], unmapped: ["debt"] },
+      clauseChecks: new Map(),
+      content: createRuleContent({ catalogues: [] }),
+    });
+
+    expect(records).toEqual({ documents: [], unmapped: ["base", "unreadable", notHeld, "debt"] });
   });
 });
