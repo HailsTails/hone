@@ -501,67 +501,88 @@ describe("writePublishedPackage", () => {
   it("stages core's code and the files the bundler reads", async () => {
     const ports = createPorts({});
 
-    await writePublishedPackage({ ports, packageRoot: "/package", outputRoot: "/out" });
+    const packaged = await writePublishedPackage({
+      ports,
+      packageRoot: "/package",
+      outputRoot: "/out",
+    });
 
     const staged = vi.mocked(ports.stageTree).mock.calls;
-    expect(staged).toEqual([
-      [
-        {
-          from: "/package/src",
-          to: "/tmp/hailstails-hone-package-stage-1/source/src",
-          disposition: mapEntryToStagedDisposition,
-        },
+    expect({ packaged, staged }).toEqual({
+      packaged: { outcome: "ok", value: { outputRoot: "/out", files: SHIPPED_FILES } },
+      staged: [
+        [
+          {
+            from: "/package/src",
+            to: "/tmp/hailstails-hone-package-stage-1/source/src",
+            disposition: mapEntryToStagedDisposition,
+          },
+        ],
+        [
+          {
+            from: "/package/rules",
+            to: "/tmp/hailstails-hone-package-stage-1/source/rules",
+            disposition: mapEntryToStagedDisposition,
+          },
+        ],
       ],
-      [
-        {
-          from: "/package/rules",
-          to: "/tmp/hailstails-hone-package-stage-1/source/rules",
-          disposition: mapEntryToStagedDisposition,
-        },
-      ],
-    ]);
+    });
   });
 
   it("writes the manifest and both tsconfig files into the stage for the bundler", async () => {
     const ports = createPorts({});
 
-    await writePublishedPackage({ ports, packageRoot: "/package", outputRoot: "/out" });
+    const packaged = await writePublishedPackage({
+      ports,
+      packageRoot: "/package",
+      outputRoot: "/out",
+    });
 
     const written = vi.mocked(ports.writeStagedSource).mock.calls;
-    expect(written).toEqual([
-      [{ path: "/tmp/hailstails-hone-package-stage-1/source/package.json", text: "{}" }],
-      [{ path: "/tmp/hailstails-hone-package-stage-1/source/tsconfig.json", text: "{}" }],
-      [{ path: "/tmp/hailstails-hone-package-stage-1/source/tsconfig.base.json", text: "{}" }],
-    ]);
+    expect({ packaged, written }).toEqual({
+      packaged: { outcome: "ok", value: { outputRoot: "/out", files: SHIPPED_FILES } },
+      written: [
+        [{ path: "/tmp/hailstails-hone-package-stage-1/source/package.json", text: "{}" }],
+        [{ path: "/tmp/hailstails-hone-package-stage-1/source/tsconfig.json", text: "{}" }],
+        [{ path: "/tmp/hailstails-hone-package-stage-1/source/tsconfig.base.json", text: "{}" }],
+      ],
+    });
   });
 
   it("bundles the command, the public entries, the runners and the shipped piece modules with each peer and dependency external", async () => {
     const ports = createPorts({});
 
-    await writePublishedPackage({ ports, packageRoot: "/package", outputRoot: "/out" });
+    const packaged = await writePublishedPackage({
+      ports,
+      packageRoot: "/package",
+      outputRoot: "/out",
+    });
 
     const bundled = vi.mocked(ports.bundler.bundle).mock.calls;
-    expect(bundled).toEqual([
-      [
-        {
-          sourceRoot: "/tmp/hailstails-hone-package-stage-1/source",
-          entryPoints: [
-            "src/hone.ts",
-            "src/eslint-plugin.ts",
-            "src/namespace-plugin.ts",
-            "src/reused-eslint-rules.ts",
-            "src/reused-typescript-eslint-rules.ts",
-            "src/rule-set.ts",
-            "src/testing.ts",
-            "src/walker.ts",
-            "src/infrastructure/engines/typescript-compiler/runner/runner.ts",
-            "src/infrastructure/engines/typescript-compiler/CD-15/loops.ts",
-          ],
-          external: ["eslint", "eslint/*", "typescript", "typescript/*", "zod", "zod/*"],
-          target: "node22.18",
-        },
+    expect({ packaged, bundled }).toEqual({
+      packaged: { outcome: "ok", value: { outputRoot: "/out", files: SHIPPED_FILES } },
+      bundled: [
+        [
+          {
+            sourceRoot: "/tmp/hailstails-hone-package-stage-1/source",
+            entryPoints: [
+              "src/hone.ts",
+              "src/eslint-plugin.ts",
+              "src/namespace-plugin.ts",
+              "src/reused-eslint-rules.ts",
+              "src/reused-typescript-eslint-rules.ts",
+              "src/rule-set.ts",
+              "src/testing.ts",
+              "src/walker.ts",
+              "src/infrastructure/engines/typescript-compiler/runner/runner.ts",
+              "src/infrastructure/engines/typescript-compiler/CD-15/loops.ts",
+            ],
+            external: ["eslint", "eslint/*", "typescript", "typescript/*", "zod", "zod/*"],
+            target: "node22.18",
+          },
+        ],
       ],
-    ]);
+    });
   });
 
   it("removes the stage once the package is written", async () => {
