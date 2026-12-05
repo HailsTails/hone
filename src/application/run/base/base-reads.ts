@@ -21,13 +21,13 @@ export const createBaseReads = (request: {
     };
   }
   return {
-    records: ({ source }) => readRecordsAtBase({ source, recordsAt: base.recordsAt }),
-    renamed: () => readRenamedSinceBase({ repoRoot, since: base.changesSince, git }),
+    records: ({ source }) => readRecordsAtBase({ source, recordsAt: base.commit }),
+    renamed: () => readRenamedSinceBase({ repoRoot, since: base.commit, git }),
     changes: () => {
-      const changed = readDiffSinceCommit({ repoRoot, since: base.changesSince, git });
+      const changed = readDiffSinceCommit({ repoRoot, since: base.commit, git });
       return changed.measured === "no"
         ? changed
-        : { measured: "yes", paths: changed.paths, landingRevision: base.recordsAt };
+        : { measured: "yes", paths: changed.paths, landingRevision: base.commit };
     },
   };
 };

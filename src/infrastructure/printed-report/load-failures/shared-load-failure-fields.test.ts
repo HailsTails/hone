@@ -93,6 +93,15 @@ describe("mapSharedLoadFailureToFields, failures worded under their own kind", (
       ],
     },
     {
+      name: "base-revision-outside-history",
+      failure: { kind: "base-revision-outside-history", revision: "origin/release" },
+      fields: [
+        "base-revision-outside-history",
+        "origin/release",
+        "is not in this branch's history; give --target origin/release to measure from where this branch leaves it",
+      ],
+    },
+    {
       name: "arguments-invalid",
       failure: { kind: "arguments-invalid", detail: "--repo needs a value" },
       fields: ["arguments-invalid", "--repo needs a value"],

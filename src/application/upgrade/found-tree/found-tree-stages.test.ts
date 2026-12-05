@@ -195,7 +195,7 @@ describe("createFoundTreeStages", () => {
     });
 
     const touched = stages.touched({
-      scope: { forfeiture: "no-new-findings", landing: { kind: "unmeasured" } },
+      scope: { forfeiture: "no-new-findings" },
       records: READING,
       renamed: { measured: "yes", renamed: new Map() },
       changes: vi.fn<BaseReads["changes"]>(),

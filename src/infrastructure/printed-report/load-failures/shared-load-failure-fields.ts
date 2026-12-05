@@ -144,6 +144,11 @@ const SHARED_LOAD_FAILURE_FIELDS: FailureFieldsTable<SharedLoadFailure, UpgradeW
   ],
   "target-unreadable": mapTargetRefusalToFields,
   "target-without-merge-base": mapTargetRefusalToFields,
+  "base-revision-outside-history": ({ failure }) => [
+    failure.kind,
+    failure.revision,
+    `is not in this branch's history; give ${TARGET_OPTION.name} ${failure.revision} to measure from where this branch leaves it`,
+  ],
   "projection-stale": ({ failure }) => [
     failure.kind,
     "scope" in failure.problem

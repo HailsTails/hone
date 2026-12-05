@@ -33,7 +33,7 @@ import type { Commit } from "../../domain/repository/commit-types.ts";
 import type { RenamedPaths, RenamedSinceBase } from "../../domain/repository/renamed-path.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { ResolvedBase } from "../../domain/repository/resolved-base.ts";
-import type { TargetRefusal } from "../../domain/repository/target-refusal.ts";
+import type { BaseRefusal } from "../../domain/repository/target-refusal.ts";
 import type { TouchedSet } from "../../domain/repository/touched-set.ts";
 import type { Result } from "../../domain/result.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
@@ -98,9 +98,7 @@ export type VersionTwoStages = {
   readonly settings: (request: {
     readonly catalogue: SymptomCatalogue;
   }) => Result<NamedSettingsReading, RunLoadFailure>;
-  readonly base: (request: {
-    readonly request: BaseRequest;
-  }) => Result<ResolvedBase, TargetRefusal>;
+  readonly base: (request: { readonly request: BaseRequest }) => Result<ResolvedBase, BaseRefusal>;
   readonly reads: (request: { readonly base: ResolvedBase }) => BaseReads;
   readonly records: (request: {
     readonly catalogue: SymptomCatalogue;

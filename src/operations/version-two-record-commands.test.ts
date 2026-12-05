@@ -557,16 +557,13 @@ describe("versionTwoPruneDebtOf, debt the run answers fewer findings with", () =
 
 describe("versionTwoRecordDebtOf, against a given base", () => {
   it("resolves the base it is given, follows renames from it and measures the touched set from it", async () => {
-    const changesSinceCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
-    assert(changesSinceCommit.outcome === "ok");
-    const recordsAtCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
-    assert(recordsAtCommit.outcome === "ok");
+    const measuredCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(measuredCommit.outcome === "ok");
 
     const input = inputAnsweringAcrossARename();
     const landing: ResolvedBase = {
       measured: "yes",
-      changesSince: changesSinceCommit.value,
-      recordsAt: recordsAtCommit.value,
+      commit: measuredCommit.value,
       provenance: "in-history",
     };
     const reads: BaseReads = {
@@ -630,16 +627,13 @@ describe("versionTwoRecordDebtOf, against a given base", () => {
 
 describe("versionTwoPruneDebtOf, against a given base", () => {
   it("resolves the base it is given and measures the touched set from it", async () => {
-    const changesSinceCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
-    assert(changesSinceCommit.outcome === "ok");
-    const recordsAtCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
-    assert(recordsAtCommit.outcome === "ok");
+    const measuredCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(measuredCommit.outcome === "ok");
 
     const input = inputAnsweringAcrossARename();
     const landing: ResolvedBase = {
       measured: "yes",
-      changesSince: changesSinceCommit.value,
-      recordsAt: recordsAtCommit.value,
+      commit: measuredCommit.value,
       provenance: "in-history",
     };
     const reads: BaseReads = {

@@ -94,6 +94,7 @@ const sharedLoadFailureSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("base-required") }),
   z.strictObject({ kind: z.literal("target-unreadable"), target: z.string() }),
   z.strictObject({ kind: z.literal("target-without-merge-base"), target: z.string() }),
+  z.strictObject({ kind: z.literal("base-revision-outside-history"), revision: z.string() }),
   z.strictObject({
     kind: z.literal("projection-stale"),
     problem: projectionProblemSchema,

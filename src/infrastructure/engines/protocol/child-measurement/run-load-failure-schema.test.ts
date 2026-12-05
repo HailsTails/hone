@@ -44,6 +44,17 @@ describe("runLoadFailureSchema, a failure no context owns yet", () => {
     });
   });
 
+  it("reads a refused base revision back with the revision it names", () => {
+    const failure = {
+      context: "shared",
+      failure: { kind: "base-revision-outside-history", revision: "origin/release" },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({ success: true, data: failure });
+  });
+
   it("reads a stale projection back with the project command and the file", () => {
     const failure = {
       context: "shared",

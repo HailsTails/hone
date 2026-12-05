@@ -442,8 +442,7 @@ const stagesGiving = ({
     outcome: "ok",
     value: {
       measured: "yes",
-      changesSince: baseCommit,
-      recordsAt: baseCommit,
+      commit: baseCommit,
       provenance: "in-history",
     },
   }),
@@ -471,7 +470,7 @@ const CONFIGURED_PLAN: VersionTwoPlan = {
 };
 
 const PLAN_COMPARING_COUNTS: VersionTwoPlan = {
-  assessment: { forfeiture: "no-new-findings", landing: { kind: "verified" } },
+  assessment: { forfeiture: "no-new-findings" },
   reportOutput: "actionable",
   measuring: "when-debt-held",
 };
@@ -647,8 +646,7 @@ describe("versionTwoRunOver", () => {
           {
             base: {
               measured: "yes",
-              changesSince: baseCommit.value,
-              recordsAt: baseCommit.value,
+              commit: baseCommit.value,
               provenance: "in-history",
             },
           },
@@ -805,10 +803,7 @@ describe("versionTwoRunOver", () => {
       stages,
       inputs: inputs.value,
       plan: {
-        assessment: {
-          forfeiture: "no-new-findings",
-          landing: { kind: "unverified", revision: "1234567890abcdef1234567890abcdef12345678" },
-        },
+        assessment: { forfeiture: "no-new-findings" },
         reportOutput: "actionable",
         measuring: "when-debt-held",
       },
@@ -822,10 +817,7 @@ describe("versionTwoRunOver", () => {
       touched: [
         [
           {
-            scope: {
-              forfeiture: "no-new-findings",
-              landing: { kind: "unverified", revision: "1234567890abcdef1234567890abcdef12345678" },
-            },
+            scope: { forfeiture: "no-new-findings" },
             records: RECORDS,
             renamed: { measured: "yes", renamed: new Map() },
             changes: BASE_READS.changes,
@@ -950,8 +942,7 @@ describe("measureEngines", () => {
         request: { kind: "commit", revision: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e" },
         base: {
           measured: "yes",
-          changesSince: baseCommit.value,
-          recordsAt: baseCommit.value,
+          commit: baseCommit.value,
           provenance: "in-history",
         },
         reads: BASE_READS,

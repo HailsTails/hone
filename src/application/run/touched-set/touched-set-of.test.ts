@@ -152,7 +152,7 @@ describe("touchedSetOf", () => {
     assert(landingRevisionCommit.outcome === "ok");
 
     const touched = touchedSetOf({
-      scope: { forfeiture: "no-new-findings", landing: { kind: "verified" } },
+      scope: { forfeiture: "no-new-findings" },
       records: [],
       changes: vi.fn<() => ChangesSinceBase>().mockReturnValue({
         measured: "yes",
