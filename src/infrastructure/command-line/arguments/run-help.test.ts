@@ -64,9 +64,9 @@ options:
   --repo <dir>
       the folder that holds hone.config.json, usually the repository root
   --base-revision <revision>
-      the revision the change is measured from; without it no debt can be forfeited and no carried record is checked against it
+      the commit the change is measured from; overrides target in hone.config.json, and is not given with --target; without a base, from this, --target or target in hone.config.json, no debt can be forfeited and no carried record is checked against it
   --target <ref>
-      the branch this change lands on, such as origin/main; the change is measured from its branch point with HEAD, over target in hone.config.json; not with --base-revision
+      the branch this change lands on, such as origin/main; the change is measured from its branch point with HEAD; overrides target in hone.config.json
   --pre-push <remote>
       read Git pre-push updates from standard input and measure from the branch point of --target, target in hone.config.json, or else the remote's default branch
   --report-output <full|actionable|counts|verdict-only>
@@ -112,6 +112,32 @@ exit codes:
     );
   });
 
+  it("describes record-debt's --base-revision as an explicit commit, pointing a branch at --target", () => {
+    const help = runHelpText({ topic: "record-debt" });
+
+    expect(help)
+      .toBe(`usage: hone record-debt --repo <dir> [--base-revision <revision>] [--target <ref>] [--leave <path>]...
+
+add debt to hone-records for each symptom and file the check finds, printing each and what was done
+
+options:
+  --repo <dir>
+      the folder that holds hone.config.json, usually the repository root
+  --base-revision <revision>
+      an explicit commit to measure from, overriding target in hone.config.json; for a branch, give --target origin/main or set target in hone.config.json instead; a file it does not hold gets no debt; record-debt needs a base from one of these
+  --target <ref>
+      the branch this change lands on, such as origin/main; the change is measured from its branch point with HEAD; overrides target in hone.config.json
+  --leave <path>
+      a file or folder, relative to --repo, that gets no debt because a person records it as an authorised location; give it once for each path
+  --help, -h
+      print this help
+
+exit codes:
+  0  every debt needed was written, or none was needed
+  2  a load failure: an input could not be loaded, an engine failed, the records could not be written, or Hone failed unexpectedly
+`);
+  });
+
   it("prints prune-debt's help with its exit code 0 agreeing with its summary", () => {
     const help = runHelpText({ topic: "prune-debt" });
 
@@ -124,9 +150,9 @@ options:
   --repo <dir>
       the folder that holds hone.config.json, usually the repository root
   --base-revision <revision>
-      the revision the change is measured from; without it no debt can be forfeited and no carried record is checked against it
+      the commit the change is measured from; overrides target in hone.config.json, and is not given with --target; without a base, from this, --target or target in hone.config.json, no debt can be forfeited and no carried record is checked against it
   --target <ref>
-      the branch this change lands on, such as origin/main; the change is measured from its branch point with HEAD, over target in hone.config.json; not with --base-revision
+      the branch this change lands on, such as origin/main; the change is measured from its branch point with HEAD; overrides target in hone.config.json
   --forfeiture <this-run|elsewhere|no-new-findings>
       check debt for forfeiture in this run, leave it to another, or hold debt to its count at the branch point of --target or target in hone.config.json, over forfeiture in hone.config.json; this-run when neither is set
   --help, -h

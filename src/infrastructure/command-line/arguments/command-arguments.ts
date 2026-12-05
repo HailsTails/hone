@@ -247,8 +247,7 @@ const mapOptionValuesToBaseOptions = (request: {
         outcome: "failed",
         error: {
           kind: "arguments-invalid",
-          detail:
-            "Give --target or --base-revision, not both. --target measures from the branch point with HEAD; --base-revision from the revision itself.",
+          detail: `Give ${TARGET_OPTION.name} or ${BASE_REVISION_OPTION.name}, not both. ${TARGET_OPTION.name} measures from the branch point with HEAD; ${BASE_REVISION_OPTION.name} from the revision itself.`,
         },
       }
     : { outcome: "ok", value: { baseRevision, target } };
@@ -307,7 +306,7 @@ const checkArgumentsOf = <Output extends string>(request: {
           outcome: "failed",
           error: {
             kind: "arguments-invalid",
-            detail: "Give --pre-push or --base-revision. The pre-push hook resolves its own base.",
+            detail: `Give ${PRE_PUSH_OPTION.name} or ${BASE_REVISION_OPTION.name}. The pre-push hook resolves its own base.`,
           },
         };
   }

@@ -101,23 +101,22 @@ export const VERSION_ONE_REPO_OPTION: ValueOption = {
   summary: "the folder that holds disciplines.json, usually the repository root",
 };
 
-export const BASE_REVISION_OPTION: ValueOption = {
-  takes: "value",
-  name: "--base-revision",
-  value: "<revision>",
-  need: "optional",
-  occurrence: "once",
-  summary:
-    "the revision the change is measured from; without it no file carve-out can be forfeited",
-};
-
 export const TARGET_OPTION: ValueOption = {
   takes: "value",
   name: "--target",
   value: "<ref>",
   need: "optional",
   occurrence: "once",
-  summary: `the branch this change lands on, such as origin/main; the change is measured from its branch point with HEAD, over target in ${SETTINGS_FILE_NAME}; not with --base-revision`,
+  summary: `the branch this change lands on, such as origin/main; the change is measured from its branch point with HEAD; overrides target in ${SETTINGS_FILE_NAME}`,
+};
+
+export const BASE_REVISION_OPTION: ValueOption = {
+  takes: "value",
+  name: "--base-revision",
+  value: "<revision>",
+  need: "optional",
+  occurrence: "once",
+  summary: `the commit the change is measured from; overrides target in ${SETTINGS_FILE_NAME}, and is not given with ${TARGET_OPTION.name}; without a base, from this, ${TARGET_OPTION.name} or target in ${SETTINGS_FILE_NAME}, no file carve-out can be forfeited`,
 };
 
 export const PRE_PUSH_OPTION: ValueOption = {
@@ -154,7 +153,7 @@ export const ADOPTION_BASE_REVISION_OPTION: ValueOption = {
   value: "<revision>",
   need: "optional",
   occurrence: "once",
-  summary: `the branch's base, the revision the run that assesses decay is given, such as origin/main; a file it does not hold gets no record; record-debt needs a base from this option, --target or target in ${SETTINGS_FILE_NAME}`,
+  summary: `an explicit commit to measure from, overriding target in ${SETTINGS_FILE_NAME}; for a branch, give ${TARGET_OPTION.name} origin/main or set target in ${SETTINGS_FILE_NAME} instead; a file it does not hold gets no record; record-debt needs a base from one of these`,
 };
 
 export const LEAVE_OPTION: ValueOption = {

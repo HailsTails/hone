@@ -1,4 +1,5 @@
 import type { ResolvedBase } from "../../domain/repository/resolved-base.ts";
+import { TARGET_OPTION } from "../command-line/arguments/command-line.ts";
 
 export const mapResolvedBaseToLines = (request: {
   readonly base: ResolvedBase;
@@ -12,7 +13,7 @@ export const mapResolvedBaseToLines = (request: {
       return [`base: ${base.changesSince} (branch point with ${base.target})`];
     case "outside-history":
       return [
-        `base: ${base.recordsAt} (${base.revision} is outside this branch's history; --target ${base.revision} measures from the branch point)`,
+        `base: ${base.recordsAt} (${base.revision} is outside this branch's history; ${TARGET_OPTION.name} ${base.revision} measures from the branch point)`,
       ];
     case "in-history":
       return [];
