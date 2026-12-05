@@ -1,18 +1,17 @@
 import type { AuthorisedLocation, CatalogueNote } from "./hone-record.ts";
 
 const mapReachToCatalogueNotes = (request: {
-  readonly record: AuthorisedLocation;
-}): readonly CatalogueNote[] => {
-  const { record } = request;
-  return record.reach.reaches === "unknown-check"
-    ? [{ kind: "unknown-check", symptom: record.symptom, check: record.reach.check }]
+  readonly symptom: AuthorisedLocation["symptom"];
+  readonly reach: AuthorisedLocation["reach"];
+}): readonly CatalogueNote[] =>
+  request.reach.reaches === "unknown-check"
+    ? [{ kind: "unknown-check", symptom: request.symptom, check: request.reach.check }]
     : [];
-};
 
 const mapHoldingToCatalogueNotes = (request: {
-  readonly record: AuthorisedLocation;
+  readonly holding: AuthorisedLocation["holding"];
 }): readonly CatalogueNote[] => {
-  const { holding } = request.record;
+  const { holding } = request;
   return holding.held === "stated" && holding.owing.matches === "not-the-catalogue"
     ? [holding.owing.note]
     : [];
@@ -20,7 +19,10 @@ const mapHoldingToCatalogueNotes = (request: {
 
 export const mapAuthorisedLocationToCatalogueNotes = (request: {
   readonly record: AuthorisedLocation;
-}): readonly CatalogueNote[] => [
-  ...mapReachToCatalogueNotes(request),
-  ...mapHoldingToCatalogueNotes(request),
-];
+}): readonly CatalogueNote[] => {
+  const { symptom, reach, holding } = request.record;
+  return [
+    ...mapReachToCatalogueNotes({ symptom, reach }),
+    ...mapHoldingToCatalogueNotes({ holding }),
+  ];
+};

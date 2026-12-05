@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import type { ClauseChecks } from "../../domain/language-layer/clause-checks.ts";
-import type { Check, Engine, Symptom } from "../../domain/language-layer/symptom-catalogue.ts";
-import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
-import type { ClauseAddress } from "../../domain/rule-set/clause-address-types.ts";
-import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
-import { clauseIdOf } from "../../domain/rule-set/clause-id-of.ts";
-import { disciplineIdOf } from "../../domain/rule-set/discipline-id-of.ts";
-import { ruleSetNameOf } from "../../domain/rule-set/rule-set-name-of.ts";
-import { createCarriedDebtAtBase } from "./carried-debt-at-base.ts";
-import type { VersionOneEntry } from "./version-one-entries.ts";
+import type { ClauseChecks } from "../../language-layer/clause-checks.ts";
+import type { Check, Engine, Symptom } from "../../language-layer/symptom-catalogue.ts";
+import { repoPathOf } from "../../repository/repo-path-of.ts";
+import type { ClauseAddress } from "../../rule-set/clause-address-types.ts";
+import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
+import { clauseIdOf } from "../../rule-set/clause-id-of.ts";
+import { disciplineIdOf } from "../../rule-set/discipline-id-of.ts";
+import { ruleSetNameOf } from "../../rule-set/rule-set-name-of.ts";
+import { type CarriedCarveOut, createCarriedDebtAtBase } from "./carried-debt-at-base.ts";
+import type { CarriedEntry } from "./records-mapping.ts";
 
 const WALKER: Engine = { name: "walker" };
 
@@ -79,7 +79,7 @@ const LOOP_KEYWORD_DEBT = repoPathOf("hone-records/debt/loop-keyword.json");
 
 const REBINDING_DEBT = repoPathOf("hone-records/debt/rebinding.json");
 
-const CARVE_OUT: VersionOneEntry = {
+const CARVE_OUT: CarriedEntry = {
   kind: "file-carve-out",
   clause: "CD-15#loops",
   file: "src/a.ts",
@@ -87,16 +87,23 @@ const CARVE_OUT: VersionOneEntry = {
   whyChain: ["a", "b", "c", "d", "e"],
 };
 
-const TEST_BODY_CARVE_OUT: VersionOneEntry = { ...CARVE_OUT, clause: "CD-27#test-body-logic" };
+const TEST_BODY_CARVE_OUT: CarriedEntry = { ...CARVE_OUT, clause: "CD-27#test-body-logic" };
 
-const debtAtBase = (request: { readonly entries: readonly VersionOneEntry[] }) =>
-  createCarriedDebtAtBase({ entries: request.entries, clauseChecks: CLAUSE_CHECKS });
+const LOOPS_READ: CarriedCarveOut = {
+  carveOut: "read",
+  clause: LOOPS_CLAUSE,
+  file: repoPathOf("src/a.ts"),
+  entry: CARVE_OUT,
+};
+
+const debtAtBase = (request: { readonly carveOuts: readonly CarriedCarveOut[] }) =>
+  createCarriedDebtAtBase({ carveOuts: request.carveOuts, clauseChecks: CLAUSE_CHECKS });
 
 describe("createCarriedDebtAtBase writing the debt the base's file carve-outs would have been carried as", () => {
   it("writes the debt at the one check of the clause, in that symptom's debt file, carrying the entry word for word", () => {
-    const entries = [CARVE_OUT];
+    const carveOuts = [LOOPS_READ];
 
-    const atBase = debtAtBase({ entries });
+    const atBase = debtAtBase({ carveOuts });
 
     expect(atBase).toEqual({
       documents: [
@@ -113,9 +120,11 @@ describe("createCarriedDebtAtBase writing the debt the base's file carve-outs wo
   });
 
   it("writes the debt at each check of a two-check clause, in the debt file of each check's symptom", () => {
-    const entries = [TEST_BODY_CARVE_OUT];
+    const carveOuts: readonly CarriedCarveOut[] = [
+      { ...LOOPS_READ, clause: TEST_BODY_CLAUSE, entry: TEST_BODY_CARVE_OUT },
+    ];
 
-    const atBase = debtAtBase({ entries });
+    const atBase = debtAtBase({ carveOuts });
 
     expect(atBase).toEqual({
       documents: [
@@ -143,9 +152,13 @@ describe("createCarriedDebtAtBase writing the debt the base's file carve-outs wo
   });
 
   it("writes one document for the debts of the same symptom, in the order the entries were read", () => {
-    const other: VersionOneEntry = { ...CARVE_OUT, file: "src/b.ts" };
+    const other: CarriedEntry = { ...CARVE_OUT, file: "src/b.ts" };
+    const carveOuts: readonly CarriedCarveOut[] = [
+      LOOPS_READ,
+      { ...LOOPS_READ, file: repoPathOf("src/b.ts"), entry: other },
+    ];
 
-    const atBase = debtAtBase({ entries: [CARVE_OUT, other] });
+    const atBase = debtAtBase({ carveOuts });
 
     expect(atBase).toEqual({
       documents: [
@@ -169,10 +182,10 @@ describe("createCarriedDebtAtBase writing the debt the base's file carve-outs wo
     const clause: ClauseAddress = { ...LOOPS_CLAUSE, ruleSet: acme };
     const symptom: Symptom = { ...LOOP_KEYWORD, ruleSet: acme };
     const check: Check = { ...LOOP_KEYWORD_LOOPS, symptom, clause };
-    const entry: VersionOneEntry = { ...CARVE_OUT, clause: "acme/CD-15#loops" };
+    const entry: CarriedEntry = { ...CARVE_OUT, clause: "acme/CD-15#loops" };
 
     const atBase = createCarriedDebtAtBase({
-      entries: [entry],
+      carveOuts: [{ ...LOOPS_READ, clause, entry }],
       clauseChecks: new Map([["acme/CD-15#loops", [check]]]),
     });
 
@@ -190,26 +203,22 @@ describe("createCarriedDebtAtBase writing the debt the base's file carve-outs wo
     });
   });
 
-  it("writes nothing and keeps nothing for an authorised location or a clause-wide carve-out", () => {
-    const entries: readonly VersionOneEntry[] = [
-      { kind: "authorised-location", clause: "CD-15#loops", file: "src/a.ts", reason: "kept" },
+  it("keeps a carve-out whose clause has no check in the run's catalogues as unmapped, beside the debt of those that map", () => {
+    const unknown: CarriedEntry = { ...CARVE_OUT, clause: "CD-99#unknown" };
+    const carveOuts: readonly CarriedCarveOut[] = [
       {
-        kind: "clause-wide-carve-out",
-        clause: "CD-15#loops",
-        reason: "generated",
-        whyChain: ["a"],
+        ...LOOPS_READ,
+        clause: {
+          ...LOOPS_CLAUSE,
+          discipline: disciplineIdOf("CD-99"),
+          clause: clauseIdOf("unknown"),
+        },
+        entry: unknown,
       },
+      LOOPS_READ,
     ];
 
-    const atBase = debtAtBase({ entries });
-
-    expect(atBase).toEqual({ documents: [], unmapped: [] });
-  });
-
-  it("keeps a carve-out whose clause has no check in the run's catalogues as unmapped, beside the debt of those that map", () => {
-    const unknown: VersionOneEntry = { ...CARVE_OUT, clause: "CD-99#unknown" };
-
-    const atBase = debtAtBase({ entries: [unknown, CARVE_OUT] });
+    const atBase = debtAtBase({ carveOuts });
 
     expect(atBase).toEqual({
       documents: [
@@ -225,17 +234,17 @@ describe("createCarriedDebtAtBase writing the debt the base's file carve-outs wo
     });
   });
 
-  it("keeps a carve-out whose clause or file does not parse as unmapped", () => {
-    const badClause: VersionOneEntry = { ...CARVE_OUT, clause: "not a clause" };
-    const badFile: VersionOneEntry = { ...CARVE_OUT, file: "/absolute.ts" };
+  it("keeps an unreadable carve-out as unmapped, in the order the entries were read", () => {
+    const unreadable: CarriedEntry = { ...CARVE_OUT, clause: "not a clause" };
+    const carveOuts: readonly CarriedCarveOut[] = [{ carveOut: "unreadable", entry: unreadable }];
 
-    const atBase = debtAtBase({ entries: [badClause, badFile] });
+    const atBase = debtAtBase({ carveOuts });
 
-    expect(atBase).toEqual({ documents: [], unmapped: [badClause, badFile] });
+    expect(atBase).toEqual({ documents: [], unmapped: [unreadable] });
   });
 
-  it("writes and keeps nothing when the base held no entries", () => {
-    const atBase = debtAtBase({ entries: [] });
+  it("writes and keeps nothing when the base held no carve-outs", () => {
+    const atBase = debtAtBase({ carveOuts: [] });
 
     expect(atBase).toEqual({ documents: [], unmapped: [] });
   });

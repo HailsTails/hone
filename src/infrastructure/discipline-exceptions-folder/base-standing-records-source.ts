@@ -11,7 +11,7 @@ import type { AbsolutePath } from "../../domain/repository/absolute-path-types.t
 import type { Result } from "../../domain/result.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { repoPathSchema } from "../hone-records-folder/repo-path.ts";
-import { createCarriedDebtAtBase } from "./carried-debt-at-base.ts";
+import { mapEntriesToCarveOuts } from "./carve-out-entries.ts";
 import { clauseAddressSchema } from "./clause-address.ts";
 import {
   type BaseEntry,
@@ -64,7 +64,6 @@ export const createBaseStandingDocuments = (request: {
   if (selection.outcome === "failed") {
     return selection;
   }
-  const clauseChecks = createClauseChecks({ catalogues: [request.catalogue] });
   const locations = entries.value.map((each) => createLocationEntry({ base: each }));
   return {
     outcome: "ok",
@@ -73,11 +72,8 @@ export const createBaseStandingDocuments = (request: {
       selection: selection.value,
       inputs: locations.flatMap((each) => (each.location === "input" ? [each.input] : [])),
       unreadable: locations.flatMap((each) => (each.location === "unreadable" ? [each.entry] : [])),
-      debt: createCarriedDebtAtBase({
-        entries: entries.value.map(({ carried }) => carried),
-        clauseChecks,
-      }),
-      clauseChecks,
+      carveOuts: mapEntriesToCarveOuts({ entries: entries.value.map(({ carried }) => carried) }),
+      clauseChecks: createClauseChecks({ catalogues: [request.catalogue] }),
       content: createRuleContent({
         catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: request.catalogue }],
       }),
