@@ -813,11 +813,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/discipline-exceptions-folder/base-standing-records-source.test.ts",
-      "findings": 22
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/discipline-exceptions-folder/clause-address.test.ts",
       "findings": 5
     },
