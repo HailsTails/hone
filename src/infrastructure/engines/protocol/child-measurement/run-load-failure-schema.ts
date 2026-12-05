@@ -13,6 +13,7 @@ import { repoPathSchema } from "../../../hone-records-folder/repo-path.ts";
 import { createChecksSliceProblemSchema } from "../checks/checks-runner-module-schema.ts";
 import { engineFailureSchema } from "../runner-module/engine-failure-schema.ts";
 import type { DeepReadonlyKeepingTuples, Equal } from "../runner-module/type-equality.ts";
+import { baseRefusalSchema } from "./base-refusal-schema.ts";
 import { checkChoiceRefusalSchema } from "./check-choice-refusal-schema.ts";
 import { recordsFailureSchema } from "./records-failure-schema.ts";
 
@@ -91,9 +92,6 @@ const sharedLoadFailureSchema = z.discriminatedUnion("kind", [
     what: z.strictObject({ thing: z.literal("command"), command: z.string() }),
   }),
   z.strictObject({ kind: z.literal("landing-revision-required") }),
-  z.strictObject({ kind: z.literal("landing-outside-history"), revision: z.string() }),
-  z.strictObject({ kind: z.literal("target-unreadable"), target: z.string() }),
-  z.strictObject({ kind: z.literal("target-without-merge-base"), target: z.string() }),
   z.strictObject({
     kind: z.literal("projection-stale"),
     problem: projectionProblemSchema,
@@ -122,6 +120,7 @@ export const runLoadFailureSchema = z.discriminatedUnion("context", [
   z.strictObject({ context: z.literal("records"), failure: recordsFailureSchema }),
   z.strictObject({ context: z.literal("settings"), failure: checkChoiceRefusalSchema }),
   z.strictObject({ context: z.literal("engines"), failure: engineFailureSchema }),
+  z.strictObject({ context: z.literal("change"), failure: baseRefusalSchema }),
   z.strictObject({ context: z.literal("shared"), failure: sharedLoadFailureSchema }),
 ]);
 

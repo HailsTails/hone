@@ -160,7 +160,7 @@ export const versionTwoInputsOf = (request: {
   }
   const base = request.stages.base({ request: request.request });
   if (base.outcome === "failed") {
-    return { outcome: "failed", error: { context: "shared", failure: base.error } };
+    return { outcome: "failed", error: { context: "change", failure: base.error } };
   }
   const reads = request.stages.reads({ base: base.value });
   const records = request.stages.records({

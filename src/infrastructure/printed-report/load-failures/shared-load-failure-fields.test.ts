@@ -67,36 +67,6 @@ describe("mapSharedLoadFailureToFields, failures worded under their own kind", (
       ],
     },
     {
-      name: "target-unreadable",
-      failure: { kind: "target-unreadable", target: "refs/remotes/origin/HEAD" },
-      fields: [
-        "target-unreadable",
-        "refs/remotes/origin/HEAD",
-        "is not a commit in this clone; fetch it, and for a remote's default branch run git remote set-head <remote> --auto",
-      ],
-    },
-    {
-      name: "target-without-merge-base",
-      failure: { kind: "target-without-merge-base", target: "refs/remotes/origin/HEAD" },
-      fields: [
-        "target-without-merge-base",
-        "refs/remotes/origin/HEAD",
-        "shares no history with HEAD in this clone; in a shallow clone, run git fetch --unshallow <remote>",
-      ],
-    },
-    {
-      name: "landing-outside-history",
-      failure: {
-        kind: "landing-outside-history",
-        revision: "1234567890abcdef1234567890abcdef12345678",
-      },
-      fields: [
-        "landing-outside-history",
-        "1234567890abcdef1234567890abcdef12345678",
-        "is not in HEAD's history, so no-new-findings cannot hold debt to its count there; give --base-revision the commit this change lands on",
-      ],
-    },
-    {
       name: "arguments-invalid",
       failure: { kind: "arguments-invalid", detail: "--repo needs a value" },
       fields: ["arguments-invalid", "--repo needs a value"],

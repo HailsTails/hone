@@ -22,7 +22,7 @@ describe("createRunLoadFailure, a failure no context owns yet", () => {
         revision: "1234567890abcdef1234567890abcdef12345678",
       },
       failure: {
-        context: "shared",
+        context: "change",
         failure: {
           kind: "landing-outside-history",
           revision: "1234567890abcdef1234567890abcdef12345678",

@@ -743,7 +743,7 @@ describe("versionTwoRunOver", () => {
       inputs: {
         outcome: "failed",
         error: {
-          context: "shared",
+          context: "change",
           failure: { kind: "target-unreadable", target: "refs/remotes/origin/HEAD" },
         },
       },
