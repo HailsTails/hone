@@ -51,4 +51,24 @@ describe("readOxlintToolchain", () => {
       },
     });
   });
+
+  it("reads only Oxlint, and needs no typescript-eslint package, when no peer folder is given", () => {
+    const readManifest = vi
+      .fn<PackageManifestPort["read"]>()
+      .mockReturnValue({ outcome: "ok", value: "/repo/node_modules/oxlint/package.json" });
+    const read = vi
+      .fn<FileTextPort["read"]>()
+      .mockReturnValue({ outcome: "ok", value: '{"version":"1.95.0"}' });
+    const readToolchain = createReadOxlintToolchain({
+      text: { read },
+      manifests: { read: readManifest },
+    });
+
+    const toolchain = readToolchain({ folder: "/repo", peerFolders: [] });
+
+    expect({ toolchain, manifests: readManifest.mock.calls }).toEqual({
+      toolchain: { outcome: "ok", value: expect.stringMatching(/oxlint[/\\]bin[/\\]oxlint$/u) },
+      manifests: [[{ folder: "/repo", packageName: "oxlint" }]],
+    });
+  });
 });

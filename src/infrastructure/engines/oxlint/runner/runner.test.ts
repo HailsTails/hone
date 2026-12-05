@@ -6,6 +6,7 @@ import { repoPathOf } from "../../../../domain/repository/repo-path-of.ts";
 import { TOOL_RULE_SET } from "../../../../domain/rule-set/clause-address.ts";
 import { editionOf } from "../../../../domain/rule-set/edition-of.ts";
 import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
+import type { RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
 import { DEFAULT_TEST_FILES } from "../../../../domain/settings/test-files.ts";
 import { absolutePathSchema } from "../../../content-files/absolute-path.ts";
 import { createDefaultPathPort } from "../../../node/path-port.ts";
@@ -253,6 +254,81 @@ describe("createOxlintRunner", () => {
           options: ["conditional-and-todo"],
         },
       ],
+    });
+  });
+
+  it("reads the toolchain with no peer folder, so typescript-eslint is not required, when no selected check reuses its rules", async () => {
+    const readToolchain = vi
+      .fn<typeof readOxlintToolchain>()
+      .mockReturnValue({ outcome: "ok", value: "/oxlint" });
+    const lint = vi.fn<RunOxlint>().mockResolvedValue({ outcome: "ok", value: [] });
+    const runner = createOxlintRunner({
+      lint,
+      configured: vi.fn<typeof runConfiguredOxlint>(),
+      readToolchain,
+      fileText: {
+        read: vi.fn<FileTextPort["read"]>(),
+        exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
+      },
+    });
+    const [binding] = BINDINGS;
+
+    const report = await runner.conform({ binding, cases: [] });
+
+    expect({ report, toolchain: readToolchain.mock.calls }).toEqual({
+      report: { outcome: "ok", value: [] },
+      toolchain: [[{ folder: expect.any(String), peerFolders: [] }]],
+    });
+  });
+
+  it("fails as toolchain-unavailable before Oxlint starts when a selected check reuses typescript-eslint and the plugin is missing", async () => {
+    const unavailable: RunnerFailure = {
+      kind: "toolchain-unavailable",
+      peers: [
+        {
+          packageName: "@typescript-eslint/eslint-plugin",
+          peer: "optional",
+          supported: "^8.73.0",
+          found: "not installed",
+        },
+      ],
+    };
+    const readToolchain = vi
+      .fn<typeof readOxlintToolchain>()
+      .mockReturnValue({ outcome: "failed", error: unavailable });
+    const lint = vi.fn<RunOxlint>();
+    const runner = createOxlintRunner({
+      lint,
+      configured: vi.fn<typeof runConfiguredOxlint>(),
+      readToolchain,
+      fileText: {
+        read: vi.fn<FileTextPort["read"]>(),
+        exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
+      },
+    });
+    const binding: CheckBinding = {
+      address: "name-off-its-casing#naming-convention",
+      checkOptions: { kind: "none" },
+      ruleSet: TOOL_RULE_SET,
+      engine: "oxlint",
+      anchor: { kind: "keyword", keyword: "identifier" },
+      pieceRoot: "/hone/naming-convention",
+      settings: {
+        rule: "naming-convention",
+        module: "naming-plugin.ts",
+        pluginNamespace: "hone-name-off-its-casing-naming-convention",
+        peer: "typescript-eslint",
+      },
+      checkSettings: {},
+      edition: editionOf("1"),
+    };
+
+    const report = await runner.conform({ binding, cases: [] });
+
+    expect({ report, toolchain: readToolchain.mock.calls, lint: lint.mock.calls }).toEqual({
+      report: { outcome: "failed", error: unavailable },
+      toolchain: [[{ folder: expect.any(String), peerFolders: ["/hone/naming-convention"] }]],
+      lint: [],
     });
   });
 
