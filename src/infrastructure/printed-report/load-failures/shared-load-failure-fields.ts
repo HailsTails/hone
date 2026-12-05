@@ -8,6 +8,7 @@ import {
   SETTINGS_FILE_NAME,
   VERSION_ONE_SETTINGS_FILE_NAME,
 } from "../../../domain/settings/settings-file.ts";
+import { BASE_REVISION_OPTION, TARGET_OPTION } from "../../command-line/arguments/command-line.ts";
 import { projectionMissingLine, projectionProblemLine } from "../run-state-lines.ts";
 import { symptomUnheldText } from "../symptoms/symptom-lines.ts";
 import { mapConfigRootUntrackedToFields } from "./config-root-untracked-fields.ts";

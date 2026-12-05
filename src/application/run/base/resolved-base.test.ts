@@ -95,6 +95,7 @@ describe("createResolvedBase", () => {
         changesSince: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
         recordsAt: "1234567890abcdef1234567890abcdef12345678",
         provenance: "outside-history",
+        revision: "1234567890abcdef1234567890abcdef12345678",
       },
     });
   });
@@ -226,12 +227,15 @@ describe("createResolvedBase", () => {
           changesSince: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
           recordsAt: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
           provenance: "branch-point",
+          target: "refs/remotes/origin/HEAD",
         },
       },
       readCommit: [[{ repoRoot: "/work/shop", revision: "refs/remotes/origin/HEAD" }]],
     });
   });
+});
 
+describe("createBranchPoint", () => {
   it("refuses a target git cannot read as a commit", () => {
     const resolved = createResolvedBase({
       baseRequest: { kind: "target", target: "refs/remotes/origin/HEAD" },
@@ -303,6 +307,7 @@ describe("createResolvedBase", () => {
           changesSince: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
           recordsAt: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
           provenance: "branch-point",
+          target: "refs/remotes/upstream/HEAD",
         },
       },
       readCommit: [[{ repoRoot: "/work/shop", revision: "refs/remotes/upstream/HEAD" }]],

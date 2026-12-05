@@ -58,7 +58,10 @@ describe("mapBaseRefusalToFields", () => {
     {
       name: "a run given no base",
       failure: { kind: "base-required" },
-      fields: ["base-required", "give --base-revision the commit this change lands on"],
+      fields: [
+        "base-required",
+        "give --base-revision or --target, or set target in hone.config.json",
+      ],
     },
   ])("names $name", ({ failure, fields }) => {
     const mapped = mapBaseRefusalToFields({ failure });

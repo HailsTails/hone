@@ -15,7 +15,9 @@ describe("subcommandOf", () => {
     { given: "lint", expected: undefined },
     { given: undefined, expected: undefined },
   ])("reads $given as $expected", ({ given, expected }) => {
-    expect(subcommandOf({ given })).toBe(expected);
+    const subcommand = subcommandOf({ given });
+
+    expect(subcommand).toBe(expected);
   });
 });
 
@@ -24,6 +26,7 @@ describe("COMMANDS", () => {
     expect(COMMANDS.check.options).toMatchObject([
       { name: "--repo", value: "<dir>", need: "required" },
       { name: "--base-revision", value: "<revision>", need: "optional" },
+      { name: "--target", value: "<ref>", need: "optional" },
       { name: "--pre-push", value: "<remote>", need: "optional", occurrence: "once" },
       {
         name: "--report-output",

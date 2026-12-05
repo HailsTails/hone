@@ -5,9 +5,8 @@ import type { RecordsEditor } from "../../application/ports/records/records-edit
 import type { RecordsSource } from "../../application/ports/records/records-source.ts";
 import type { ExcludeEntriesEditor } from "../../application/ports/settings/exclude-entries-editor.ts";
 import type { SettingsText } from "../../application/ports/settings/settings-text.ts";
-import type { BaseReads } from "../../application/run/base/base-reads.ts";
 import type { NamedSettingsReading } from "../../application/run/settings/read-settings.ts";
-import type { VersionTwoStages } from "../../application/run/version-two-run.ts";
+import type { BaseReads, VersionTwoStages } from "../../application/run/version-two-run.ts";
 import type {
   RecordKind,
   Symptom,
@@ -57,6 +56,7 @@ const SETTINGS: NamedSettingsReading = {
   runSettings: { reportOutput: "actionable", assessment: { forfeiture: "this-run" } },
   eslintConfigLookup: { lookup: "detected" },
   eslintProjectionKind: "mjs",
+  target: undefined,
   conventions: DEFAULT_CONVENTIONS,
   notes: [],
 };

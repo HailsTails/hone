@@ -46,6 +46,28 @@ describe("createPlannedAssessment", () => {
         changesSince: branchPointCommit.value,
         recordsAt: branchPointCommit.value,
         provenance: "branch-point",
+        target: "refs/remotes/origin/HEAD",
+      },
+    });
+
+    expect(planned).toEqual({
+      outcome: "ok",
+      value: { forfeiture: "no-new-findings", landing: { kind: "verified" } },
+    });
+  });
+
+  it("verifies the landing of no-new-findings against a target's branch point", () => {
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
+    const planned = createPlannedAssessment({
+      assessment: { forfeiture: "no-new-findings" },
+      baseRequest: { kind: "target", target: "refs/remotes/origin/HEAD" },
+      base: {
+        measured: "yes",
+        changesSince: baseCommit.value,
+        recordsAt: baseCommit.value,
+        provenance: "branch-point",
+        target: "refs/remotes/origin/HEAD",
       },
     });
 
@@ -122,6 +144,7 @@ describe("createPlannedAssessment", () => {
         changesSince: changesSinceCommit.value,
         recordsAt: recordsAtCommit.value,
         provenance: "outside-history",
+        revision: "origin/main",
       },
     });
 
@@ -182,6 +205,7 @@ describe("createPlannedAssessment", () => {
         changesSince: branchPointCommit.value,
         recordsAt: branchPointCommit.value,
         provenance: "branch-point",
+        target: "refs/remotes/origin/HEAD",
       },
     });
 

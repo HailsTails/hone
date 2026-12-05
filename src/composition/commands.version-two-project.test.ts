@@ -10,9 +10,8 @@ import type { ModuleLoaderPort } from "../application/ports/host/module-loader-p
 import type { ProcessPort } from "../application/ports/host/process-port.ts";
 import type { RecordsSourceOf } from "../application/ports/records/records-source-of.ts";
 import type { SettingsSourcesOf } from "../application/ports/settings-sources.ts";
-import type { BaseReads } from "../application/run/base/base-reads.ts";
 import type { NamedSettingsReading } from "../application/run/settings/read-settings.ts";
-import type { VersionTwoStages } from "../application/run/version-two-run.ts";
+import type { BaseReads, VersionTwoStages } from "../application/run/version-two-run.ts";
 import type {
   Case,
   Check,
@@ -336,6 +335,7 @@ const SETTINGS: NamedSettingsReading = {
   runSettings: { reportOutput: "actionable", assessment: { forfeiture: "this-run" } },
   eslintConfigLookup: { lookup: "detected" },
   eslintProjectionKind: "mjs",
+  target: undefined,
   conventions: DEFAULT_CONVENTIONS,
   notes: [],
 };
@@ -557,6 +557,43 @@ describe("versionTwoProjectCommandOf", () => {
         },
       }),
     );
+  });
+
+  it("asks git to resolve no commit when the settings name a target", async () => {
+    const stages = stagesProjecting({ projected: { outcome: "ok", value: [] } });
+    const readCommit = vi.fn<GitCommitPort["readCommit"]>();
+    const processPort = processWith({ arguments: ["--repo", "/repo"] });
+
+    await ranVersionTwoProject({
+      ports: {
+        fileRemoval: { remove: vi.fn<FileRemovalPort["remove"]>() },
+        namedEngine: { load: vi.fn() },
+        gitCommit: { readCommit, readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>() },
+        gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
+        directory: {
+          list: vi.fn<DirectoryPort["list"]>(),
+          create: vi.fn<DirectoryPort["create"]>(),
+        },
+        recordsSourceOf: vi.fn<RecordsSourceOf>(),
+        settingsSourcesOf: vi.fn<SettingsSourcesOf>(),
+        stagesOver: vi.fn<StagesOver>().mockReturnValue({
+          ...stages,
+          settings: vi
+            .fn<VersionTwoStages["settings"]>()
+            .mockReturnValue({ outcome: "ok", value: { ...SETTINGS, target: "origin/main" } }),
+        }),
+      },
+      command: commandWith({
+        process: processPort,
+        moduleUrl: ENTRY_URL,
+        fileText: fileTextAbsent(),
+      }),
+    });
+
+    expect({
+      readCommit: readCommit.mock.calls,
+      exits: vi.mocked(processPort.exitWith).mock.calls,
+    }).toEqual({ readCommit: [], exits: [[{ code: 0 }]] });
   });
 
   it("prints the failure of the engine's runner and exits 2", async () => {

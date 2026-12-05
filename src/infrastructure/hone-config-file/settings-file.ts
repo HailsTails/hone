@@ -134,6 +134,7 @@ const settingsFileWireSchema = z.strictObject({
     refusal: "an eslintConfigRoots entry is a repository folder, not a glob",
   }),
   eslintProjectionKind: z.enum(["mjs", "ts"]).default(DEFAULT_PROJECTION_KIND),
+  target: z.string().min(1).optional(),
   generated: z.unknown().optional(),
   layers: z.unknown().optional(),
   testFiles: z.unknown().optional(),
@@ -192,6 +193,7 @@ const settingsFileOfWire = (request: {
   eslintConfigLookup: eslintConfigLookupOf({ declared: request.wire.eslintConfigLookup }),
   eslintConfigRoots: request.wire.eslintConfigRoots,
   eslintProjectionKind: request.wire.eslintProjectionKind,
+  target: request.wire.target,
   conventions: request.conventions,
 });
 
@@ -209,6 +211,7 @@ export type SettingsWire = {
   readonly checkEditions?: CheckEditions;
   readonly eslintConfigLookup?: EslintConfigLookup;
   readonly eslintProjectionKind?: ProjectionKind;
+  readonly target?: string;
 } & ConventionsWire;
 
 const byKey = <Value>(request: {
@@ -284,6 +287,7 @@ const settingsWireOfDefaults = (request: {
       ? { eslintConfigLookup: settings.eslintConfigLookup.value }
       : {}),
     ...(eslintProjectionKind === undefined ? {} : { eslintProjectionKind }),
+    ...(settings.target === undefined ? {} : { target: settings.target }),
     ...conventionsWireOf({ reading: settings.conventions }),
   };
 };

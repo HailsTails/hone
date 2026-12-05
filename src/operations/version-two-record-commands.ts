@@ -33,8 +33,9 @@ import type { RecountedDebt } from "../domain/records/debt/recounted-debt.ts";
 import type { RecordRepointing } from "../domain/records/hone-records/records-edit.ts";
 import { type RunLoadFailure, createRunLoadFailure } from "../domain/report/run-load-failure.ts";
 import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
-import type { BaseRequest } from "../domain/repository/base-request.ts";
+import type { RequestedBase } from "../domain/repository/base-request.ts";
 import type { RepoPath } from "../domain/repository/repo-path-types.ts";
+import type { ResolvedBase } from "../domain/repository/resolved-base.ts";
 import type { Result } from "../domain/result.ts";
 import { assessmentInEffect, type ForfeitureAssessment } from "../domain/settings/assessment.ts";
 
@@ -46,12 +47,23 @@ export type RecordedDebt = {
   readonly outcomes: readonly DebtOutcome[];
   readonly moved: readonly RecordRepointing[];
   readonly recounted: readonly RecountedDebt[];
+  readonly base: ResolvedBase;
+};
+
+export type PrunedDebtRun = PruneOutcome & { readonly base: ResolvedBase };
+
+const BASE_REQUIRED: Result<never, RunLoadFailure> = {
+  outcome: "failed",
+  error: {
+    context: "change",
+    failure: { kind: "base-required" },
+  },
 };
 
 export type VersionTwoRecordInput = {
   readonly stages: VersionTwoStages;
   readonly repoRoot: AbsolutePath;
-  readonly base: BaseRequest;
+  readonly requested: RequestedBase;
   readonly recordsSourceFor: RecordsSourceFor;
   readonly recordsStoreOf: RecordsStoreOf;
   readonly recordsReader: RecordsReader;
@@ -107,12 +119,15 @@ export const versionTwoRecordDebtOf = async (
       readonly leave: readonly RepoPath[];
     },
 ): Promise<Result<RecordedDebt, RunLoadFailure>> => {
-  const inputs = versionTwoInputsOf({ stages: request.stages, request: request.base });
+  const inputs = versionTwoInputsOf(request);
   if (inputs.outcome === "failed") return inputs;
+  if (request.requested.kind === "configured" && inputs.value.request.kind === "none") {
+    return BASE_REQUIRED;
+  }
   const configured = inputs.value.settings.runSettings;
   const planned = createPlannedAssessment({
     assessment: configured.assessment,
-    baseRequest: request.base,
+    baseRequest: inputs.value.request,
     base: inputs.value.base,
   });
   if (planned.outcome === "failed") return planned;
@@ -149,7 +164,7 @@ export const versionTwoRecordDebtOf = async (
   });
   return recorded.outcome === "failed"
     ? recorded
-    : { outcome: "ok", value: { ...recorded.value, moved } };
+    : { outcome: "ok", value: { ...recorded.value, moved, base: run.value.base } };
 };
 
 export const versionTwoPruneDebtOf = async (
@@ -159,13 +174,13 @@ export const versionTwoPruneDebtOf = async (
       readonly settingsText: SettingsText;
       readonly excludeEntriesEditor: ExcludeEntriesEditor;
     },
-): Promise<Result<PruneOutcome, RunLoadFailure>> => {
-  const inputs = versionTwoInputsOf({ stages: request.stages, request: request.base });
+): Promise<Result<PrunedDebtRun, RunLoadFailure>> => {
+  const inputs = versionTwoInputsOf(request);
   if (inputs.outcome === "failed") return inputs;
   const configured = inputs.value.settings.runSettings;
   const planned = createPlannedAssessment({
     assessment: assessmentInEffect({ requested: request, configured: configured.assessment }),
-    baseRequest: request.base,
+    baseRequest: inputs.value.request,
     base: inputs.value.base,
   });
   if (planned.outcome === "failed") return planned;
@@ -205,7 +220,10 @@ export const versionTwoPruneDebtOf = async (
   });
   return excludes.outcome === "failed"
     ? { outcome: "failed", error: createRunLoadFailure({ source: excludes.error }) }
-    : { outcome: "ok", value: { ...pruned.value, excludes: excludes.value } };
+    : {
+        outcome: "ok",
+        value: { ...pruned.value, excludes: excludes.value, base: run.value.base },
+      };
 };
 
 export const versionTwoAuthoriseOf = (

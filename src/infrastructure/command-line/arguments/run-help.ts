@@ -14,6 +14,7 @@ import {
   REPOINT_OPTION,
   SPLIT_RECORDS_SUBCOMMAND,
   type Subcommand,
+  TARGET_OPTION,
   UPGRADE_SUBCOMMAND,
   type ValueOption,
   VERSION_FLAG,
@@ -96,9 +97,9 @@ const ADOPTION_BASE_REVISION_OPTION: ValueOption = {
   takes: "value",
   name: "--base-revision",
   value: "<revision>",
-  need: "required",
+  need: "optional",
   occurrence: "once",
-  summary: "the branch's base, such as origin/main; a file it does not hold gets no debt",
+  summary: `the branch's base, such as origin/main; a file it does not hold gets no debt; record-debt needs it, --target or target in ${SETTINGS_FILE_NAME}`,
 };
 
 const LEAVE_OPTION: ValueOption = {
@@ -117,6 +118,7 @@ export const RUN_COMMANDS: Readonly<Record<Subcommand, CommandSpec>> = {
     options: [
       REPO_OPTION,
       BASE_REVISION_OPTION,
+      TARGET_OPTION,
       PRE_PUSH_OPTION,
       REPORT_OUTPUT_OPTION,
       FORFEITURE_OPTION,
@@ -138,7 +140,7 @@ export const RUN_COMMANDS: Readonly<Record<Subcommand, CommandSpec>> = {
   },
   "record-debt": {
     summary: `add debt to ${RECORDS_FOLDER} for each symptom and file the check finds, printing each and what was done`,
-    options: [REPO_OPTION, ADOPTION_BASE_REVISION_OPTION, LEAVE_OPTION],
+    options: [REPO_OPTION, ADOPTION_BASE_REVISION_OPTION, TARGET_OPTION, LEAVE_OPTION],
     exits: [
       { code: 0, meaning: "every debt needed was written, or none was needed" },
       {
@@ -149,7 +151,7 @@ export const RUN_COMMANDS: Readonly<Record<Subcommand, CommandSpec>> = {
   },
   "prune-debt": {
     summary: `remove from ${RECORDS_FOLDER} the debt a run shows is paid or forfeited and every record it shows is stale, printing each record removed`,
-    options: [REPO_OPTION, BASE_REVISION_OPTION, FORFEITURE_OPTION],
+    options: [REPO_OPTION, BASE_REVISION_OPTION, TARGET_OPTION, FORFEITURE_OPTION],
     exits: [
       {
         code: 0,

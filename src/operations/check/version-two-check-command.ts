@@ -7,7 +7,7 @@ import {
   versionTwoRunOver,
 } from "../../application/run/version-two-run.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
-import type { BaseRequest } from "../../domain/repository/base-request.ts";
+import type { RequestedBase } from "../../domain/repository/base-request.ts";
 import type { Result } from "../../domain/result.ts";
 import { assessmentInEffect } from "../../domain/settings/assessment.ts";
 import {
@@ -17,14 +17,14 @@ import {
 
 export type VersionTwoCheckInput = {
   readonly stages: VersionTwoStages;
-  readonly base: BaseRequest;
+  readonly requested: RequestedBase;
   readonly arguments: Pick<CheckArguments<VersionTwoReportOutput>, "forfeiture" | "reportOutput">;
 };
 
 export const versionTwoCheckOf = async (
   request: VersionTwoCheckInput,
 ): Promise<Result<VersionTwoRun, RunLoadFailure>> => {
-  const inputs = versionTwoInputsOf({ stages: request.stages, request: request.base });
+  const inputs = versionTwoInputsOf(request);
   if (inputs.outcome === "failed") return inputs;
   const configured = inputs.value.settings.runSettings;
   const planned = createPlannedAssessment({
@@ -32,7 +32,7 @@ export const versionTwoCheckOf = async (
       requested: request.arguments,
       configured: configured.assessment,
     }),
-    baseRequest: request.base,
+    baseRequest: inputs.value.request,
     base: inputs.value.base,
   });
   if (planned.outcome === "failed") return planned;
