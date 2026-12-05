@@ -23,7 +23,7 @@ export const touchedSetOf = (request: {
   readonly records: readonly PlacedRecord[];
   readonly repoRoot: AbsolutePath;
   readonly baseRevision: string | undefined;
-  readonly git: Pick<GitPort, "changedSince">;
+  readonly git: Pick<GitPort, "changedSince" | "textInBase">;
   readonly renamed: RenamedSinceBase;
 }): TouchedSet => {
   const { scope } = request;

@@ -178,28 +178,13 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/run/run-report-of.test.ts",
-      "findings": 25
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/application/run/tool-catalogue.test.ts",
-      "findings": 5
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/run/touched-set/forfeiture-touched-set.test.ts",
       "findings": 5
     },
     {
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/application/run/touched-set/renamed-since-base.test.ts",
       "findings": 3
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/run/touched-set/touched-set-of.test.ts",
-      "findings": 6
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -348,11 +333,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/composition/version-two-stages.test.ts",
-      "findings": 8
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/failure-detail.test.ts",
       "findings": 2
     },
@@ -395,11 +375,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/records/answering/answering.test.ts",
       "findings": 65
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/answering/debt-forfeiture.test.ts",
-      "findings": 4
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -455,11 +430,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/records/discipline-exceptions/exception-baseline.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/discipline-exceptions/governance.test.ts",
-      "findings": 21
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -550,11 +520,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/repository/repo-path.test.ts",
       "findings": 4
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/repository/touched-set.test.ts",
-      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -1430,11 +1395,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/printed-report/run-report-text.test.ts",
       "findings": 14
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/printed-report/run-state-lines.test.ts",
-      "findings": 10
     },
     {
       "answers": "call-inside-an-assertion#test-body",

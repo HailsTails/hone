@@ -131,6 +131,7 @@ describe("createRecountedDebt", () => {
     ["touched by the change", { measured: "yes", paths: new Set([ORDER]) }],
     ["unmeasured", { measured: "no", base: { state: "not-given" } }],
     ["left to another run", { measured: "elsewhere" }],
+    ["left to a later change", { measured: "later-change" }],
   ])("writes no missing count on a file %s", (_case, touched) => {
     const debtCounts: readonly DebtCount[] = [
       { place: { file: LEDGER, index: 0 }, debt: UNCOUNTED_DEBT, answered: 1 },

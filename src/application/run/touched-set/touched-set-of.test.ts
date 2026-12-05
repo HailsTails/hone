@@ -70,97 +70,120 @@ const DEBT: PlacedRecord = {
 
 const gitChanging = (request: {
   readonly files: readonly RepoPath[];
-}): Pick<GitPort, "changedSince"> => ({
+}): Pick<GitPort, "changedSince" | "textInBase"> => ({
   changedSince: vi
     .fn<GitPort["changedSince"]>()
     .mockReturnValue({ outcome: "ok", value: request.files }),
+  textInBase: vi
+    .fn<GitPort["textInBase"]>()
+    .mockReturnValue({ outcome: "ok", value: { presence: "present-in-base", text: "{}" } }),
 });
 
 describe("touchedSetOf", () => {
   it("leaves the touched set to another run when forfeiture is assessed elsewhere, without asking git", () => {
     const git = gitChanging({ files: [FILE_A] });
-    expect(
-      touchedSetOf({
-        scope: { baseScope: "elsewhere" },
-        records: [DEBT],
-        repoRoot: REPO,
-        baseRevision: "origin/main",
-        git,
-        renamed: { measured: "yes", renamed: new Map() },
-      }),
-    ).toEqual({ measured: "elsewhere" });
+    const measuredTouched = touchedSetOf({
+      scope: { baseScope: "elsewhere" },
+      records: [DEBT],
+      repoRoot: REPO,
+      baseRevision: "origin/main",
+      git,
+      renamed: { measured: "yes", renamed: new Map() },
+    });
+
+    expect(measuredTouched).toEqual({ measured: "elsewhere" });
     expect(vi.mocked(git.changedSince).mock.calls).toEqual([]);
   });
 
   it("measures the files changed since the base revision when records hold debt", () => {
-    expect(
-      touchedSetOf({
-        scope: { baseScope: "merge-base", measuring: "when-debt-held" },
-        records: [DEBT],
-        repoRoot: REPO,
-        baseRevision: "origin/main",
-        git: gitChanging({ files: [FILE_A] }),
-        renamed: { measured: "yes", renamed: new Map() },
-      }),
-    ).toEqual({ measured: "yes", paths: new Set([FILE_A]) });
+    const measuredTouched = touchedSetOf({
+      scope: { baseScope: "merge-base", measuring: "when-debt-held" },
+      records: [DEBT],
+      repoRoot: REPO,
+      baseRevision: "origin/main",
+      git: gitChanging({ files: [FILE_A] }),
+      renamed: { measured: "yes", renamed: new Map() },
+    });
+
+    expect(measuredTouched).toEqual({ measured: "yes", paths: new Set([FILE_A]) });
   });
 
   it("says no base revision was given when records hold debt and none was passed", () => {
-    expect(
-      touchedSetOf({
-        scope: { baseScope: "merge-base", measuring: "when-debt-held" },
-        records: [DEBT],
-        repoRoot: REPO,
-        baseRevision: undefined,
-        git: gitChanging({ files: [] }),
-        renamed: { measured: "yes", renamed: new Map() },
-      }),
-    ).toEqual({
+    const measuredTouched = touchedSetOf({
+      scope: { baseScope: "merge-base", measuring: "when-debt-held" },
+      records: [DEBT],
+      repoRoot: REPO,
+      baseRevision: undefined,
+      git: gitChanging({ files: [] }),
+      renamed: { measured: "yes", renamed: new Map() },
+    });
+
+    expect(measuredTouched).toEqual({
       measured: "no",
       base: { state: "not-given" },
     });
   });
 
+  it("is left to a later change, naming the base, when records hold debt and the base holds no hone.config.json", () => {
+    const touched = touchedSetOf({
+      scope: { baseScope: "merge-base", measuring: "when-debt-held" },
+      records: [DEBT],
+      repoRoot: REPO,
+      baseRevision: "origin/main",
+      git: {
+        changedSince: vi
+          .fn<GitPort["changedSince"]>()
+          .mockReturnValue({ outcome: "ok", value: [FILE_A] }),
+        textInBase: vi
+          .fn<GitPort["textInBase"]>()
+          .mockReturnValue({ outcome: "ok", value: { presence: "absent-from-base" } }),
+      },
+      renamed: { measured: "yes", renamed: new Map() },
+    });
+
+    expect(touched).toEqual({ measured: "later-change" });
+  });
+
   it("touches nothing, without asking git, when no record is debt", () => {
     const git = gitChanging({ files: [FILE_A] });
-    expect(
-      touchedSetOf({
-        scope: { baseScope: "merge-base", measuring: "when-debt-held" },
-        records: [],
-        repoRoot: REPO,
-        baseRevision: "origin/main",
-        git,
-        renamed: { measured: "yes", renamed: new Map() },
-      }),
-    ).toEqual({ measured: "yes", paths: new Set() });
+    const measuredTouched = touchedSetOf({
+      scope: { baseScope: "merge-base", measuring: "when-debt-held" },
+      records: [],
+      repoRoot: REPO,
+      baseRevision: "origin/main",
+      git,
+      renamed: { measured: "yes", renamed: new Map() },
+    });
+
+    expect(measuredTouched).toEqual({ measured: "yes", paths: new Set() });
     expect(vi.mocked(git.changedSince).mock.calls).toEqual([]);
   });
 
   it("measures the changed files even when no record is debt, for a command that records debt", () => {
-    expect(
-      touchedSetOf({
-        scope: { baseScope: "merge-base", measuring: "always" },
-        records: [],
-        repoRoot: REPO,
-        baseRevision: "origin/main",
-        git: gitChanging({ files: [FILE_A] }),
-        renamed: { measured: "yes", renamed: new Map() },
-      }),
-    ).toEqual({ measured: "yes", paths: new Set([FILE_A]) });
+    const measuredTouched = touchedSetOf({
+      scope: { baseScope: "merge-base", measuring: "always" },
+      records: [],
+      repoRoot: REPO,
+      baseRevision: "origin/main",
+      git: gitChanging({ files: [FILE_A] }),
+      renamed: { measured: "yes", renamed: new Map() },
+    });
+
+    expect(measuredTouched).toEqual({ measured: "yes", paths: new Set([FILE_A]) });
   });
 
   it("still leaves the touched set to another run, without asking git, for a command that records debt", () => {
     const git = gitChanging({ files: [FILE_A] });
-    expect(
-      touchedSetOf({
-        scope: { baseScope: "elsewhere" },
-        records: [],
-        repoRoot: REPO,
-        baseRevision: "origin/main",
-        git,
-        renamed: { measured: "yes", renamed: new Map() },
-      }),
-    ).toEqual({ measured: "elsewhere" });
+    const measuredTouched = touchedSetOf({
+      scope: { baseScope: "elsewhere" },
+      records: [],
+      repoRoot: REPO,
+      baseRevision: "origin/main",
+      git,
+      renamed: { measured: "yes", renamed: new Map() },
+    });
+
+    expect(measuredTouched).toEqual({ measured: "elsewhere" });
     expect(vi.mocked(git.changedSince).mock.calls).toEqual([]);
   });
 });

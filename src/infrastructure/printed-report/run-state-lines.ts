@@ -158,11 +158,24 @@ export const projectionProblemLine = (
   }
 };
 
+const forfeitureAssessmentLine = (request: {
+  readonly partial: Extract<RunAssessment, { readonly concern: "forfeiture" }>;
+}): string => {
+  const { partial } = request;
+  const unchecked = `${counted({ count: partial.debts, noun: "debt record" })} not checked for forfeiture in this run`;
+  switch (partial.assessedBy) {
+    case "elsewhere":
+      return `forfeiture elsewhere: ${unchecked}`;
+    case "later-change":
+      return `forfeiture later-change: ${unchecked}, because the base revision holds no ${SETTINGS_FILE_NAME}; a later change whose base holds it checks them`;
+  }
+};
+
 export const assessmentLine = (request: { readonly partial: RunAssessment }): string => {
   const { partial } = request;
   switch (partial.concern) {
     case "forfeiture":
-      return `forfeiture ${partial.assessedBy}: ${counted({ count: partial.debts, noun: "debt record" })} not checked for forfeiture in this run`;
+      return forfeitureAssessmentLine({ partial });
     case "carried-standing":
       return `carried standing ${partial.assessedBy}: ${counted({ count: partial.carried, noun: "carried record" })} not checked against the base in this run`;
     case "nested-projection":
