@@ -692,6 +692,7 @@ describe("renderRunReportText", () => {
     const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
     assert(editions.outcome === "ok");
     const everySection = createEverySection(editions.value);
+
     const text = rendered({ report: everySection, output: "full" });
 
     expect(text).toBe(
@@ -703,6 +704,7 @@ describe("renderRunReportText", () => {
     const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
     assert(editions.outcome === "ok");
     const everySection = createEverySection(editions.value);
+
     const text = rendered({ report: everySection, output: "actionable" });
 
     expect(text).toBe(
@@ -714,6 +716,7 @@ describe("renderRunReportText", () => {
     const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
     assert(editions.outcome === "ok");
     const everySection = createEverySection(editions.value);
+
     const text = rendered({ report: everySection, output: "counts" });
 
     expect(text).toBe(
@@ -725,6 +728,7 @@ describe("renderRunReportText", () => {
     const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
     assert(editions.outcome === "ok");
     const everySection = createEverySection(editions.value);
+
     const text = rendered({ report: everySection, output: "verdict-only" });
 
     expect(text).toBe(

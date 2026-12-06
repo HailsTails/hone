@@ -929,6 +929,7 @@ describe("the lines that name a check", () => {
     const editions = everyOk({ entries: ["2", "3"] as const, resolve: createEdition });
     assert(editions.outcome === "ok");
     const [edition, latest] = editions.value;
+
     const line = editionLine({
       reading: { check: CLOCK_CHECK, engine: { name: "walker" }, edition, latest },
     });
