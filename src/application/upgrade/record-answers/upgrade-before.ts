@@ -3,7 +3,6 @@ import type { ExceptionRecord } from "../../../domain/records/discipline-excepti
 import type { CheckReport } from "../../../domain/report/check-report.ts";
 import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { CheckedTree } from "../../../domain/repository/checked-tree.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import { clauseAddressText } from "../../../domain/rule-set/clause-address.ts";
@@ -47,12 +46,12 @@ type BeforeInput = Pick<
 > & {
   readonly check: VersionOneCheckInput;
   readonly projection: VersionOneProjectionPort;
+  readonly projectionFile: RepoPath;
 };
 
 type Ready = { readonly selected: SelectionReading; readonly tree: CheckedTree };
 
 const ESLINT = "eslint";
-const PROJECTION = repoPathOf("disciplines.eslint.mjs");
 
 const readyOf = (check: VersionOneCheckInput): Result<Ready, LoadFailure> => {
   const read = check.selectionRepository.read();
@@ -122,8 +121,8 @@ const checkedProjectionOf = async (
     outcome: "ok",
     value: {
       settingsFile: VERSION_ONE_SETTINGS_FILE_NAME,
-      projectionFile: PROJECTION,
-      packageFiles: inspected.value.files.filter((file) => file !== PROJECTION),
+      projectionFile: request.projectionFile,
+      packageFiles: inspected.value.files.filter((file) => file !== request.projectionFile),
       rules: new Map(rules.value),
     },
   };

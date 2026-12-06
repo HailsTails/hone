@@ -122,6 +122,8 @@ export type UpgradeInput = {
   readonly settingsText: SettingsText;
   readonly excludeEntriesEditor: ExcludeEntriesEditor;
   readonly pointers: CheckReportPointers;
+  readonly settingsFile: RepoPath;
+  readonly versionOneProjectionFile: RepoPath;
 };
 
 type Prepared = {
@@ -266,7 +268,7 @@ const createReachOverLayout =
 const createUpgradeRecordCommands = (
   request: Pick<
     UpgradeInput,
-    "located" | "ports" | "pointers" | "settingsText" | "excludeEntriesEditor"
+    "located" | "ports" | "pointers" | "settingsText" | "excludeEntriesEditor" | "settingsFile"
   > &
     Pick<RecordCommandsRequest, "reach">,
 ): RecordCommands =>
@@ -276,6 +278,7 @@ const createUpgradeRecordCommands = (
     recordsReader: request.ports.recordsReader,
     recordsEditor: request.ports.recordsEditor,
     settingsText: request.settingsText,
+    settingsFile: request.settingsFile,
     excludeEntriesEditor: request.excludeEntriesEditor,
     projectCommand: request.pointers.projectCommand,
   });
@@ -286,7 +289,9 @@ type PreparedInput = Pick<UpgradeInput, "command" | "ports" | "located"> & {
 
 const createVersionOneBefore = (
   request: PreparedInput &
-    Pick<UpgradeInput, "measureVersionOne"> & { readonly projectionFileText: FileTextPort },
+    Pick<UpgradeInput, "measureVersionOne" | "versionOneProjectionFile"> & {
+      readonly projectionFileText: FileTextPort;
+    },
 ): UpgradeBefore => {
   const { ports, command, located, prepared } = request;
   const at = {
@@ -313,6 +318,7 @@ const createVersionOneBefore = (
       modules: command.modules,
     }),
     loadFailureDetail: ports.loadFailureDetail,
+    projectionFile: request.versionOneProjectionFile,
   });
 };
 
@@ -385,6 +391,7 @@ const proofRequestOf = (
     trackedPaths: prepared.trackedPaths,
     projectionFilesOf: projectionFilesFor(request),
     settingsFormat: ports.settingsFormat,
+    settingsFile: request.settingsFile,
     versionOneProjectionsOf: createVersionOneProjections({
       ...request,
       before,
