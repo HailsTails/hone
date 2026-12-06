@@ -26,9 +26,11 @@ const runWith = (request: { readonly arguments: readonly string[] }) => {
 
 describe("runReleaseTag confirming the release's tag", () => {
   it("exits 0 when the remote's tag names this run's commit", () => {
-    expect(
-      runWith({ arguments: ["v0.1.0-pre.7", COMMIT, `${COMMIT}\trefs/tags/v0.1.0-pre.7`] }),
-    ).toEqual({
+    const output = runWith({
+      arguments: ["v0.1.0-pre.7", COMMIT, `${COMMIT}\trefs/tags/v0.1.0-pre.7`],
+    });
+
+    expect(output).toEqual({
       writes: [],
       errors: [
         [
@@ -42,14 +44,16 @@ describe("runReleaseTag confirming the release's tag", () => {
   });
 
   it("exits 1 and says what to do when the remote's tag names another commit", () => {
-    expect(
-      runWith({ arguments: ["v0.1.0-pre.7", COMMIT, `${OTHER_COMMIT}\trefs/tags/v0.1.0-pre.7`] }),
-    ).toEqual({
+    const output = runWith({
+      arguments: ["v0.1.0-pre.7", COMMIT, `${OTHER_COMMIT}\trefs/tags/v0.1.0-pre.7`],
+    });
+
+    expect(output).toEqual({
       writes: [],
       errors: [
         [
           {
-            text: `release-tag: the remote's tag v0.1.0-pre.7 names ${OTHER_COMMIT}, not this run's commit ${COMMIT}: the tag was made outside this workflow while it ran, and the GitHub release v0.1.0-pre.7 now holds this run's tarball on it. Nothing is staged on npm. Delete the GitHub release v0.1.0-pre.7, then release a new version with a new release pull request rather than re-running this run.\n`,
+            text: `release-tag: the remote's tag v0.1.0-pre.7 names 5c9edb1f0e0b2f5a0d6f3c1e9a8b7c6d5e4f3a2b, not this run's commit d32d2530312c64d2938aeab5753737e89f972e48: the tag was made outside this workflow while it ran, and the GitHub release v0.1.0-pre.7 now holds this run's tarball on it. Nothing is staged on npm. Delete the GitHub release v0.1.0-pre.7, then release a new version with a new release pull request rather than re-running this run.\n`,
           },
         ],
       ],
@@ -58,9 +62,11 @@ describe("runReleaseTag confirming the release's tag", () => {
   });
 
   it("exits 1 when the remote has no such tag", () => {
-    expect(
-      runWith({ arguments: ["v0.1.0-pre.7", COMMIT, `${COMMIT}\trefs/tags/v0.1.0-pre.6`] }),
-    ).toEqual({
+    const output = runWith({
+      arguments: ["v0.1.0-pre.7", COMMIT, `${COMMIT}\trefs/tags/v0.1.0-pre.6`],
+    });
+
+    expect(output).toEqual({
       writes: [],
       errors: [
         [
@@ -76,7 +82,9 @@ describe("runReleaseTag confirming the release's tag", () => {
 
 describe("runReleaseTag refusing its input", () => {
   it("exits 1 when it cannot read the remote's tags", () => {
-    expect(runWith({ arguments: ["v0.1.0-pre.7", COMMIT, "v0.1.0-pre.7"] })).toEqual({
+    const output = runWith({ arguments: ["v0.1.0-pre.7", COMMIT, "v0.1.0-pre.7"] });
+
+    expect(output).toEqual({
       writes: [],
       errors: [
         [
@@ -90,9 +98,11 @@ describe("runReleaseTag refusing its input", () => {
   });
 
   it("exits 2 with its usage when the commit is empty", () => {
-    expect(
-      runWith({ arguments: ["v0.1.0-pre.7", "", `${COMMIT}\trefs/tags/v0.1.0-pre.7`] }),
-    ).toEqual({
+    const output = runWith({
+      arguments: ["v0.1.0-pre.7", "", `${COMMIT}\trefs/tags/v0.1.0-pre.7`],
+    });
+
+    expect(output).toEqual({
       writes: [],
       errors: [[{ text: USAGE }]],
       exits: [[{ code: 2 }]],
@@ -100,7 +110,9 @@ describe("runReleaseTag refusing its input", () => {
   });
 
   it("exits 2 with its usage when an argument is missing", () => {
-    expect(runWith({ arguments: ["v0.1.0-pre.7", COMMIT] })).toEqual({
+    const output = runWith({ arguments: ["v0.1.0-pre.7", COMMIT] });
+
+    expect(output).toEqual({
       writes: [],
       errors: [[{ text: USAGE }]],
       exits: [[{ code: 2 }]],
