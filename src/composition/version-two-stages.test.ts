@@ -713,6 +713,7 @@ describe("createVersionTwoStages", () => {
       records,
       renamed: { measured: "yes", renamed: new Map() },
       changes: reads.changes,
+      comparability: reads.comparability,
     });
 
     expect(touched).toEqual({ measured: "yes", paths: new Set() });
@@ -730,6 +731,10 @@ describe("createVersionTwoStages", () => {
     };
     const git = createGitListing({ tracked: vi.fn<GitPort["trackedPaths"]>() });
     vi.mocked(git.changedSince).mockReturnValue({ outcome: "ok", value: [repoPathOf("src/a.ts")] });
+    vi.mocked(git.textInBase).mockReturnValue({
+      outcome: "ok",
+      value: { presence: "present-in-base", text: "{}" },
+    });
     const records: RecordsReading = {
       records: [
         {
@@ -755,6 +760,7 @@ describe("createVersionTwoStages", () => {
       records,
       renamed: { measured: "yes", renamed: new Map() },
       changes: reads.changes,
+      comparability: reads.comparability,
     });
 
     expect(touched).toEqual({

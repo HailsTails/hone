@@ -88,8 +88,15 @@ export type CarriedStandingElsewhere = {
 
 export type AssessmentLeftElsewhere = ForfeitureElsewhere | CarriedStandingElsewhere;
 
+export type ForfeitureAtLaterChange = {
+  readonly concern: "forfeiture";
+  readonly assessedBy: "later-change";
+  readonly debts: number;
+};
+
 export type RunAssessment =
   | AssessmentLeftElsewhere
+  | ForfeitureAtLaterChange
   | {
       readonly concern: "nested-projection";
       readonly engine: Engine;
