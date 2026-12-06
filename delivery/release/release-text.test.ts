@@ -29,19 +29,23 @@ const outputOf = (request: { readonly process: ProcessPort }) => ({
 
 describe("releaseTextOf", () => {
   it("titles the release with the tool's name and the tag", () => {
-    expect(releaseTextOf({ identity: IDENTITY, tag: "v0.1.0-pre.1", part: "title" })).toBe(
-      "Tool v0.1.0-pre.1",
-    );
+    const releaseText = releaseTextOf({ identity: IDENTITY, tag: "v0.1.0-pre.1", part: "title" });
+
+    expect(releaseText).toBe("Tool v0.1.0-pre.1");
   });
 
   it("notes, without naming the version, how to install a pre-release from npm or the attached tarball and the command it provides", () => {
-    expect(releaseTextOf({ identity: IDENTITY, tag: "v0.1.0-pre.1", part: "notes" })).toBe(
+    const releaseText = releaseTextOf({ identity: IDENTITY, tag: "v0.1.0-pre.1", part: "notes" });
+
+    expect(releaseText).toBe(
       "Install it with `npm install --save-dev tooled@next` once it is approved on npm, or install the attached tarball. The package is tooled, not the unscoped tool, which is an unrelated npm package; it provides the command tool.",
     );
   });
 
   it("notes a stable release's install under the latest dist-tag", () => {
-    expect(releaseTextOf({ identity: IDENTITY, tag: "v1.0.0", part: "notes" })).toBe(
+    const releaseText = releaseTextOf({ identity: IDENTITY, tag: "v1.0.0", part: "notes" });
+
+    expect(releaseText).toBe(
       "Install it with `npm install --save-dev tooled@latest` once it is approved on npm, or install the attached tarball. The package is tooled, not the unscoped tool, which is an unrelated npm package; it provides the command tool.",
     );
   });
@@ -57,14 +61,20 @@ describe("distTagOf", () => {
   ] as const)(
     "publishes %s under %s, reading a pre-release only from the part before build metadata",
     (tag, distTag) => {
-      expect(distTagOf({ tag })).toBe(distTag);
+      const publishedUnder = distTagOf({ tag });
+
+      expect(publishedUnder).toBe(distTag);
     },
   );
 
   it("is the release text part dist-tag", () => {
-    expect(releaseTextOf({ identity: IDENTITY, tag: "v1.0.0+build-1", part: "dist-tag" })).toBe(
-      "latest",
-    );
+    const releaseText = releaseTextOf({
+      identity: IDENTITY,
+      tag: "v1.0.0+build-1",
+      part: "dist-tag",
+    });
+
+    expect(releaseText).toBe("latest");
   });
 });
 
@@ -74,7 +84,9 @@ describe("runReleaseText", () => {
 
     runReleaseText({ process: processPort, identity: IDENTITY });
 
-    expect(outputOf({ process: processPort })).toEqual({
+    const output = outputOf({ process: processPort });
+
+    expect(output).toEqual({
       writes: [[{ text: "Tool v0.1.0-pre.1" }]],
       errors: [],
       exits: [[{ code: 0 }]],
@@ -86,7 +98,9 @@ describe("runReleaseText", () => {
 
     runReleaseText({ process: processPort, identity: IDENTITY });
 
-    expect(outputOf({ process: processPort })).toEqual({
+    const output = outputOf({ process: processPort });
+
+    expect(output).toEqual({
       writes: [],
       errors: [[{ text: "usage: release-text <title|notes|dist-tag> <tag>\n" }]],
       exits: [[{ code: 2 }]],
@@ -98,7 +112,9 @@ describe("runReleaseText", () => {
 
     runReleaseText({ process: processPort, identity: IDENTITY });
 
-    expect(outputOf({ process: processPort })).toEqual({
+    const output = outputOf({ process: processPort });
+
+    expect(output).toEqual({
       writes: [],
       errors: [[{ text: "usage: release-text <title|notes|dist-tag> <tag>\n" }]],
       exits: [[{ code: 2 }]],
