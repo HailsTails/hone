@@ -3,11 +3,6 @@
   "records": [
     {
       "answers": "claimed-type#unlisted-cast-site",
-      "file": "src/domain/repository/absolute-root-of.ts",
-      "findings": 1
-    },
-    {
-      "answers": "claimed-type#unlisted-cast-site",
       "file": "src/domain/repository/absolute-within.ts",
       "findings": 1
     },
