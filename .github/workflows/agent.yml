@@ -26,6 +26,8 @@ env:
   CHECKOUT_BRANCH: ${{ github.event.pull_request.head.ref || 'main' }}
   HEAD_SHA: ${{ github.event.pull_request.head.sha }}
   HANDBACK_LIMIT: '2'
+  AUTHOR_BOT_ID: '290898977'
+  REVIEWER_BOT_ID: '290899144'
   STARTED_BY_LABEL: ${{ github.event.action == 'labeled' }}
 
 jobs:
@@ -33,11 +35,11 @@ jobs:
     name: Managed agent
     if: >-
       github.repository == 'HailsTails/hone' && github.ref == 'refs/heads/main' &&
-      (github.event.sender.login == github.repository_owner || github.event.sender.login == 'rin-author[bot]') &&
+      (github.event.sender.id == github.repository_owner_id || github.event.sender.id == 290898977) &&
       ((github.event_name == 'issues' &&
         (github.event.label.name == 'claude-triage' ||
           (github.event.label.name == 'claude' &&
-            (github.event.issue.user.login == github.repository_owner || github.event.issue.user.login == 'rin-author[bot]')))) ||
+            (github.event.issue.user.id == github.repository_owner_id || github.event.issue.user.id == 290898977)))) ||
       (github.event_name == 'pull_request_target' &&
         github.event.pull_request.head.repo.full_name == github.repository &&
         ((!contains(github.event.pull_request.labels.*.name, 'agent-detached') &&
@@ -105,8 +107,8 @@ jobs:
             claude)
               agent_name="Hone builder"; kind=Issue
               if [ -n "$follow_up_pr" ]; then
-                review=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$follow_up_pr/reviews" --jq '[.[] | select(.body | startswith("**Agent review**"))] | last | .body // ""')
-                [ -n "$review" ] || review=$(gh api "repos/$GITHUB_REPOSITORY/issues/$follow_up_pr/comments" --jq '[.[] | select(.body | startswith("**Agent review**"))] | last | .body // ""')
+                review=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$follow_up_pr/reviews?per_page=100" --jq "[.[] | select(.user.id == $REVIEWER_BOT_ID and (.body | startswith(\"**Agent review**\")))] | last | .body // \"\"")
+                [ -n "$review" ] || review=$(gh api "repos/$GITHUB_REPOSITORY/issues/$follow_up_pr/comments?per_page=100" --jq "[.[] | select(.user.id == $AUTHOR_BOT_ID and (.body | startswith(\"**Agent review**\")))] | last | .body // \"\"")
                 run_note="This is follow-up work. The branch $AGENT_BRANCH, open as pull request #$follow_up_pr, is checked out instead of main. Continue on it: address the review below, keep pnpm run check green, and push to the same branch."$'\n\n'"$review"
               else
                 run_note="Push your work to the branch $AGENT_BRANCH."
@@ -244,7 +246,7 @@ jobs:
           fi
           if [ "$MODE" = claude-review ] && [[ "$CHECKOUT_BRANCH" =~ ^agent/issue-([0-9]+)$ ]]; then
             issue="${BASH_REMATCH[1]}"
-            handbacks=$(gh api "repos/$GH_REPO/issues/$NUMBER/comments" --jq '[.[] | select(.body | startswith("**Builder follow-up**"))] | length')
+            handbacks=$(gh api "repos/$GH_REPO/issues/$NUMBER/comments?per_page=100" --jq "[.[] | select(.user.id == $AUTHOR_BOT_ID and (.body | startswith(\"**Builder follow-up**\")))] | length")
             detached=$(gh api "repos/$GH_REPO/issues/$NUMBER/labels" --jq 'any(.[]; .name == "agent-detached")')
             if [ "$review_event" = REQUEST_CHANGES ] && [ "$detached" = false ] && (( handbacks < HANDBACK_LIMIT )); then
               gh issue edit "$issue" --add-label claude
