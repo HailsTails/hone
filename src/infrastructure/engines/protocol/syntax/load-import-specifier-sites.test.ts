@@ -2,14 +2,16 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { ModuleLoaderPort } from "../../../../application/ports/host/module-loader-port.ts";
 import { absoluteRootOf } from "../../../../domain/repository/absolute-root-of.ts";
-import { repoPathOf } from "../../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
 import { createPathPort } from "../../../node/path-port.ts";
 import { createImportSpecifierSitesLoader } from "./load-import-specifier-sites.ts";
 
-const SCRATCH = { file: repoPathOf("acme/scratch.ts"), text: 'import "./a.ts";\n' };
+const SCRATCH_TEXT = 'import "./a.ts";\n';
 
 describe("createImportSpecifierSitesLoader", () => {
   it("loads the installed walker runner's sites reader and hands back the sites it reads", async () => {
+    const scratch = createRepoPath("acme/scratch.ts");
+    assert(scratch.outcome === "ok");
     const readSites = vi
       .fn()
       .mockReturnValue([{ site: "literal", text: "./a.ts", start: 8, end: 14, line: 1 }]);
@@ -30,7 +32,7 @@ describe("createImportSpecifierSitesLoader", () => {
 
     assert(loaded.outcome === "ok");
     expect({
-      sites: loaded.value(SCRATCH),
+      sites: loaded.value({ file: scratch.value, text: SCRATCH_TEXT }),
       loadedFrom: load.mock.calls,
     }).toStrictEqual({
       sites: [{ site: "literal", text: "./a.ts", start: 8, end: 14, line: 1 }],
@@ -39,6 +41,8 @@ describe("createImportSpecifierSitesLoader", () => {
   });
 
   it("refuses sites that do not have the site shape when they are read", async () => {
+    const scratch = createRepoPath("acme/scratch.ts");
+    assert(scratch.outcome === "ok");
     const load = vi.fn<ModuleLoaderPort["load"]>().mockResolvedValue({
       outcome: "ok",
       value: {
@@ -58,7 +62,7 @@ describe("createImportSpecifierSitesLoader", () => {
     const loaded = await loadSites();
 
     assert(loaded.outcome === "ok");
-    expect(() => loaded.value(SCRATCH)).toThrow();
+    expect(() => loaded.value({ file: scratch.value, text: SCRATCH_TEXT })).toThrow();
   });
 
   it("gives the runner's failure to load TypeScript as the walker's load failure", async () => {

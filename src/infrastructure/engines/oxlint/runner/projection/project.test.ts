@@ -1,24 +1,25 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import { absoluteRootOf } from "../../../../../domain/repository/absolute-root-of.ts";
-import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
 import { createProjectionPlan } from "./project.ts";
 
 describe("createProjectionPlan", () => {
   it("writes only for configured roots when the repo has a package config and a former projection", () => {
-    const packageFile = repoPathOf("packages/app/index.ts");
+    const packageFile = createRepoPath("packages/app/index.ts");
+    assert(packageFile.outcome === "ok");
+    const packageConfig = createRepoPath("packages/app/.oxlintrc.json");
+    assert(packageConfig.outcome === "ok");
+    const formerProjection = createRepoPath("packages/former/hone.oxlint.json");
+    assert(formerProjection.outcome === "ok");
 
     const planned = createProjectionPlan({
       repoRoot: absoluteRootOf("/repo"),
       installRoot: absolutePathSchema.parse("/install"),
-      trackedPaths: [
-        repoPathOf("packages/app/.oxlintrc.json"),
-        repoPathOf("packages/former/hone.oxlint.json"),
-        packageFile,
-      ],
-      files: [packageFile],
+      trackedPaths: [packageConfig.value, formerProjection.value, packageFile.value],
+      files: [packageFile.value],
       answered: [],
       declaredConfigRoots: [],
       declaredConfigLookup: undefined,

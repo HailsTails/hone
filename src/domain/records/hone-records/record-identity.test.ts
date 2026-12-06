@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import type { Check, Symptom } from "../../language-layer/symptom-catalogue.ts";
-import { repoPathOf } from "../../repository/repo-path-of.ts";
+import { createRepoPath } from "../../repository/repo-path.ts";
 import { ruleSetNameOf } from "../../rule-set/rule-set-name-of.ts";
 import type {
   AuthorisedLocation,
@@ -26,11 +26,14 @@ const SYMPTOM: Symptom = {
 
 describe("mapRecordToIdentityPlace", () => {
   it("places a debt at its file", () => {
+    const aFile = createRepoPath("src/a.ts");
+    assert(aFile.outcome === "ok");
+
     const record: Debt = {
       kind: "debt",
       symptom: SYMPTOM,
       reach: { reaches: "whole-symptom" },
-      file: repoPathOf("src/a.ts"),
+      file: aFile.value,
       holding: { held: "stated" },
     };
 
@@ -54,30 +57,43 @@ describe("mapRecordToIdentityPlace", () => {
 });
 
 describe("sameRecordIdentity", () => {
-  const DEBT: Debt = {
+  const DEBT = {
     kind: "debt",
     symptom: SYMPTOM,
     reach: { reaches: "whole-symptom" },
-    file: repoPathOf("src/a.ts"),
     holding: { held: "stated" },
-  };
+  } satisfies Omit<Debt, "file">;
 
   it("holds two debts on the same symptom of the same rule set at one file to be the same", () => {
-    const sameness = sameRecordIdentity({ left: DEBT, right: { ...DEBT } });
+    const aFile = createRepoPath("src/a.ts");
+    assert(aFile.outcome === "ok");
+    const sameness = sameRecordIdentity({
+      left: { ...DEBT, file: aFile.value },
+      right: { ...DEBT, file: aFile.value },
+    });
 
     expect(sameness).toBe("same");
   });
 
   it("holds a team's debt different from Hone's on a symptom of the same name at one file", () => {
+    const aFile = createRepoPath("src/a.ts");
+    assert(aFile.outcome === "ok");
     const sameness = sameRecordIdentity({
-      left: DEBT,
-      right: { ...DEBT, symptom: { ...SYMPTOM, ruleSet: { name: ruleSetNameOf("acme") } } },
+      left: { ...DEBT, file: aFile.value },
+      right: {
+        ...DEBT,
+        file: aFile.value,
+        symptom: { ...SYMPTOM, ruleSet: { name: ruleSetNameOf("acme") } },
+      },
     });
 
     expect(sameness).toBe("different");
   });
 
   it("holds a team's deviation different from Hone's from a recipe of the same name at one file", () => {
+    const aFile = createRepoPath("src/a.ts");
+    assert(aFile.outcome === "ok");
+
     const deviation: Deviation = {
       kind: "deviation",
       recipe: {
@@ -87,7 +103,7 @@ describe("sameRecordIdentity", () => {
         standing: "accepted",
         reason: { text: "Reason.", standing: "accepted" },
       },
-      file: repoPathOf("src/a.ts"),
+      file: aFile.value,
       reasonFails: "Fails.",
       evidence: "Evidence.",
       ruleHolds: "Holds.",
@@ -124,11 +140,10 @@ describe("sameRecordIdentity, an authorised location bound to an outside party",
     standing: { judgement: "unjudged", cause: "base-not-measured" },
   };
 
-  const ZOD_LOCATION: AuthorisedLocation = {
+  const ZOD_LOCATION = {
     kind: "authorised-location",
     symptom: IMPORTS,
     reach: { reaches: "one-check", check: IMPORT_CHECK },
-    file: repoPathOf("src/adapters/schemas.ts"),
     holding: {
       binding: { "outside-party": { kind: "package", dependency: "zod" } },
       held: "carried",
@@ -136,39 +151,54 @@ describe("sameRecordIdentity, an authorised location bound to an outside party",
       lacks: ["case", "owes", "whyChain"],
       standing: { judgement: "unjudged", cause: "base-not-measured" },
     },
-  };
+  } satisfies Omit<AuthorisedLocation, "file">;
 
   it("holds two with the same answers and file and different parties to be different", () => {
+    const schemasFile = createRepoPath("src/adapters/schemas.ts");
+    assert(schemasFile.outcome === "ok");
     const uuidLocation: AuthorisedLocation = {
       ...ZOD_LOCATION,
+      file: schemasFile.value,
       holding: {
         ...ZOD_HOLDING,
         binding: { "outside-party": { kind: "package", dependency: "uuid" } },
       },
     };
 
-    const sameness = sameRecordIdentity({ left: ZOD_LOCATION, right: uuidLocation });
+    const sameness = sameRecordIdentity({
+      left: { ...ZOD_LOCATION, file: schemasFile.value },
+      right: uuidLocation,
+    });
 
     expect(sameness).toBe("different");
   });
 
   it("holds two with the same answers, file and party to be the same", () => {
+    const schemasFile = createRepoPath("src/adapters/schemas.ts");
+    assert(schemasFile.outcome === "ok");
     const restated: AuthorisedLocation = {
       ...ZOD_LOCATION,
+      file: schemasFile.value,
       holding: {
         ...ZOD_HOLDING,
         binding: { "outside-party": { kind: "package", dependency: "zod" } },
       },
     };
 
-    const sameness = sameRecordIdentity({ left: ZOD_LOCATION, right: restated });
+    const sameness = sameRecordIdentity({
+      left: { ...ZOD_LOCATION, file: schemasFile.value },
+      right: restated,
+    });
 
     expect(sameness).toBe("same");
   });
 
   it("holds a scheme different from a module of that scheme", () => {
+    const schemasFile = createRepoPath("src/adapters/schemas.ts");
+    assert(schemasFile.outcome === "ok");
     const scheme: AuthorisedLocation = {
       ...ZOD_LOCATION,
+      file: schemasFile.value,
       holding: {
         ...ZOD_HOLDING,
         binding: { "outside-party": { kind: "scheme", scheme: "node:" } },
@@ -176,6 +206,7 @@ describe("sameRecordIdentity, an authorised location bound to an outside party",
     };
     const module: AuthorisedLocation = {
       ...ZOD_LOCATION,
+      file: schemasFile.value,
       holding: {
         ...ZOD_HOLDING,
         binding: { "outside-party": { kind: "scheme-module", specifier: "node:fs" } },
@@ -196,12 +227,16 @@ describe("sameRecordIdentity, an authorised location bound to an outside party",
     },
     { name: "RowShape and none", right: {}, sameness: "different" },
   ] as const)("holds two bound to target types $name to be $sameness", ({ right, sameness }) => {
+    const schemasFile = createRepoPath("src/adapters/schemas.ts");
+    assert(schemasFile.outcome === "ok");
     const leftLocation: AuthorisedLocation = {
       ...ZOD_LOCATION,
+      file: schemasFile.value,
       holding: { ...ZOD_HOLDING, binding: { "target-type": "RowShape" } },
     };
     const rightLocation: AuthorisedLocation = {
       ...ZOD_LOCATION,
+      file: schemasFile.value,
       holding: { ...ZOD_HOLDING, binding: right },
     };
 
@@ -209,16 +244,22 @@ describe("sameRecordIdentity, an authorised location bound to an outside party",
 
     expect(held).toBe(sameness);
   });
+
   it("holds an authorised location different from debt on the same check and file", () => {
+    const schemasFile = createRepoPath("src/adapters/schemas.ts");
+    assert(schemasFile.outcome === "ok");
     const debt: Debt = {
       kind: "debt",
       symptom: IMPORTS,
       reach: { reaches: "one-check", check: IMPORT_CHECK },
-      file: ZOD_LOCATION.file,
+      file: schemasFile.value,
       holding: { held: "stated" },
     };
 
-    const sameness = sameRecordIdentity({ left: ZOD_LOCATION, right: debt });
+    const sameness = sameRecordIdentity({
+      left: { ...ZOD_LOCATION, file: schemasFile.value },
+      right: debt,
+    });
 
     expect(sameness).toBe("different");
   });

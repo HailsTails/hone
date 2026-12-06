@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import type {
   Check,
@@ -10,11 +10,12 @@ import type {
   AuthorisedLocationKind,
   UnboundRecordKind,
 } from "../../language-layer/symptom-catalogue.ts";
-import { repoPathOf } from "../../repository/repo-path-of.ts";
+import type { RepoPath } from "../../repository/repo-path-types.ts";
+import { createRepoPath } from "../../repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
 import { clauseIdOf } from "../../rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../rule-set/discipline-id-of.ts";
-import type { HoneRecord } from "../hone-records/hone-record.ts";
+import type { Debt } from "../hone-records/hone-record.ts";
 import { holdsAt, type ResolvedSite } from "./record-reach.ts";
 
 const NO_HIDDEN_EFFECTS: Principle = { name: "no-hidden-effects", title: "No hidden effects" };
@@ -138,33 +139,37 @@ const SETTINGS_CATALOGUE: SymptomCatalogue = {
   namedBans: [],
 };
 
-const SRC_A = repoPathOf("src/a.ts");
+const SRC_A = "src/a.ts";
 
-const WRITTEN_DEBT: HoneRecord = {
+const WRITTEN_DEBT = {
   kind: "debt",
   symptom: LOOP_KEYWORD_LOOPS.symptom,
   reach: {
     reaches: "one-check",
     check: { name: "loops", symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } },
   },
-  file: SRC_A,
   note: "legacy loop",
   holding: { held: "stated" },
-};
+} satisfies Omit<Debt, "file">;
 
-const siteWith = (request: { readonly specifics: ResolvedSite["specifics"] }): ResolvedSite => ({
+const siteWith = (request: {
+  readonly file: RepoPath;
+  readonly specifics: ResolvedSite["specifics"];
+}): ResolvedSite => ({
   symptom: LOOP_KEYWORD_LOOPS.symptom,
   check: LOOP_KEYWORD_LOOPS,
-  file: SRC_A,
+  file: request.file,
   specifics: request.specifics,
   recipes: [],
 });
 
 describe("a debt the upgrade writes, which names no outside party", () => {
   it("still holds a site whose party the run reports as a specifier", () => {
+    const srcA = createRepoPath(SRC_A);
+    assert(srcA.outcome === "ok");
     const holding = holdsAt({
-      record: WRITTEN_DEBT,
-      site: siteWith({ specifics: { "outside-party": "lodash" } }),
+      record: { ...WRITTEN_DEBT, file: srcA.value },
+      site: siteWith({ file: srcA.value, specifics: { "outside-party": "lodash" } }),
       catalogue: SETTINGS_CATALOGUE,
     });
 
@@ -172,9 +177,11 @@ describe("a debt the upgrade writes, which names no outside party", () => {
   });
 
   it("holds a site whose party is not reported", () => {
+    const srcA = createRepoPath(SRC_A);
+    assert(srcA.outcome === "ok");
     const holding = holdsAt({
-      record: WRITTEN_DEBT,
-      site: siteWith({ specifics: {} }),
+      record: { ...WRITTEN_DEBT, file: srcA.value },
+      site: siteWith({ file: srcA.value, specifics: {} }),
       catalogue: SETTINGS_CATALOGUE,
     });
 
