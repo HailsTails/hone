@@ -39,7 +39,7 @@ const conformingWith = (returned: unknown) => ({
   conform: vi.fn<RunnerCall>().mockResolvedValue(returned),
 });
 
-const conformanceOf = (
+const createConformance = (
   request: Pick<Parameters<NamedConformancePort["conform"]>[0], "runner"> & {
     readonly edition: Edition;
   },
@@ -54,7 +54,7 @@ describe("namedCheckConformance", () => {
   it("has no failures when every case's flagged lines equal its expected lines", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const conformance = await conformanceOf({
+    const conformance = await createConformance({
       edition: firstEdition.value,
       runner: conformingWith({
         outcome: "ok",
@@ -81,7 +81,7 @@ describe("namedCheckConformance", () => {
     });
     const run = vi.fn();
     const engine = { ...runner, run };
-    const conformance = await conformanceOf({ runner: engine, edition: firstEdition.value });
+    const conformance = await createConformance({ runner: engine, edition: firstEdition.value });
     expect({
       conformance,
       conformCalls: vi.mocked(runner.conform).mock.calls,
@@ -96,7 +96,7 @@ describe("namedCheckConformance", () => {
   it("compares flagged lines as a set, ignoring their order", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const conformance = await conformanceOf({
+    const conformance = await createConformance({
       edition: firstEdition.value,
       runner: conformingWith({
         outcome: "ok",
@@ -113,7 +113,7 @@ describe("namedCheckConformance", () => {
   it("compares flagged lines as a set, tolerating a line flagged twice", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const conformance = await conformanceOf({
+    const conformance = await createConformance({
       edition: firstEdition.value,
       runner: conformingWith({
         outcome: "ok",
@@ -130,7 +130,7 @@ describe("namedCheckConformance", () => {
   it("reports a case whose flagged lines miss an expected line", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const conformance = await conformanceOf({
+    const conformance = await createConformance({
       edition: firstEdition.value,
       runner: conformingWith({
         outcome: "ok",
@@ -157,7 +157,7 @@ describe("namedCheckConformance", () => {
   it("reports an allow case whose runner flagged a line", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const conformance = await conformanceOf({
+    const conformance = await createConformance({
       edition: firstEdition.value,
       runner: conformingWith({
         outcome: "ok",
@@ -210,7 +210,7 @@ describe("namedCheckConformance", () => {
   it("is runner-invalid-output when the verdicts miss a case", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const conformance = await conformanceOf({
+    const conformance = await createConformance({
       edition: firstEdition.value,
       runner: conformingWith({
         outcome: "ok",
@@ -230,7 +230,7 @@ describe("namedCheckConformance", () => {
   it("is runner-invalid-output when two verdicts name the same case", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const conformance = await conformanceOf({
+    const conformance = await createConformance({
       edition: firstEdition.value,
       runner: conformingWith({
         outcome: "ok",
@@ -254,7 +254,7 @@ describe("namedCheckConformance", () => {
   it("is runner-invalid-output when a verdict names an unknown case", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const conformance = await conformanceOf({
+    const conformance = await createConformance({
       edition: firstEdition.value,
       runner: conformingWith({
         outcome: "ok",
@@ -278,7 +278,7 @@ describe("namedCheckConformance", () => {
   it("is runner-invalid-output when a verdict flags line 0", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const conformance = await conformanceOf({
+    const conformance = await createConformance({
       edition: firstEdition.value,
       runner: conformingWith({
         outcome: "ok",
@@ -305,7 +305,7 @@ describe("namedCheckConformance", () => {
       ...conformingWith({ outcome: "ok", value: [] }),
       conform: vi.fn<RunnerCall>().mockThrow(new Error("the runner threw")),
     };
-    const conformance = await conformanceOf({ runner, edition: firstEdition.value });
+    const conformance = await createConformance({ runner, edition: firstEdition.value });
 
     expect(conformance).toMatchObject({
       outcome: "failed",
@@ -323,7 +323,7 @@ describe("namedCheckConformance", () => {
       ...conformingWith({ outcome: "ok", value: [] }),
       conform: vi.fn<RunnerCall>().mockRejectedValue(new Error("the runner rejected")),
     };
-    const conformance = await conformanceOf({ runner, edition: firstEdition.value });
+    const conformance = await createConformance({ runner, edition: firstEdition.value });
 
     expect(conformance).toMatchObject({
       outcome: "failed",
@@ -337,7 +337,7 @@ describe("namedCheckConformance", () => {
   it("passes the runner's own failure through unchanged", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const conformance = await conformanceOf({
+    const conformance = await createConformance({
       edition: firstEdition.value,
       runner: conformingWith({
         outcome: "failed",

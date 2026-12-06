@@ -2054,9 +2054,7 @@ describe("checksRunnerOver, over a team's check whose piece reuses an outside ru
     settings: { pluginNamespace: "acme", reuses: "typescript-eslint", rule: "max-params" },
   } satisfies Omit<LintCheckBinding, "edition">;
 
-  it("lints with the rule the reused rules port gives, under the team's namespace", async () => {
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
+  const runReusingCheck = async (edition: Edition) => {
     const read = vi
       .fn<ReusedRulePort["read"]>()
       .mockReturnValue({ outcome: "ok", value: reusedRule });
@@ -2100,67 +2098,33 @@ describe("checksRunnerOver, over a team's check whose piece reuses an outside ru
       },
     });
 
-    const bindings = [{ ...reusingBinding, edition: firstEdition.value }];
+    const outcome = await reusingRunner.run({
+      ...reusingRequest,
+      bindings: [{ ...reusingBinding, edition }],
+    });
+    return { outcome, read, readSources, createGovernanceInstance, load };
+  };
 
-    const outcome = await reusingRunner.run({ ...reusingRequest, bindings });
+  it("lints with the rule the reused rules port gives, under the team's namespace", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
 
-    expect(outcome).toMatchObject({ outcome: "ok", value: { projection: "out-of-date" } });
-    expect(readSources.mock.calls).toEqual([[{ sources: ["eslint"] }]]);
-    expect(read.mock.calls).toEqual([[{ reuses: "eslint", rule: "no-param-reassign" }]]);
+    const run = await runReusingCheck(firstEdition.value);
+
+    expect(run.outcome).toMatchObject({ outcome: "ok", value: { projection: "out-of-date" } });
+    expect(run.readSources.mock.calls).toEqual([[{ sources: ["eslint"] }]]);
+    expect(run.read.mock.calls).toEqual([[{ reuses: "eslint", rule: "no-param-reassign" }]]);
   });
 
   it("governs with the reused rule under the team's namespace and loads no plugin module", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const read = vi
-      .fn<ReusedRulePort["read"]>()
-      .mockReturnValue({ outcome: "ok", value: reusedRule });
-    const readSources = vi
-      .fn<ReusedRuleSourcesPort["read"]>()
-      .mockResolvedValue({ outcome: "ok", value: { read } });
-    const createGovernanceInstance = vi
-      .fn<EslintPort["createGovernanceInstance"]>()
-      .mockReturnValue(lintingNothing());
-    const reusingEslint: EslintPort = {
-      ...eslint,
-      reusedRuleSources: {
-        readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
-        read: readSources,
-      },
-      createQueryInstance: vi
-        .fn<EslintPort["createQueryInstance"]>()
-        .mockReturnValue(queryInstanceOver(CONFIGURED_ON)),
-      createGovernanceInstance,
-    };
-    const load = vi.fn<ModuleLoaderPort["load"]>();
-    const reusingRunner = checksRunnerOver({
-      ports: {
-        repositoryAt: vi
-          .fn<ChecksRunnerPorts["repositoryAt"]>()
-          .mockReturnValue(repositoryHolding(rootOnly(PROJECTION_THAT_DIFFERS))),
-        coreInstall: vi
-          .fn<ChecksRunnerPorts["coreInstall"]>()
-          .mockReturnValue({ outcome: "ok", value: { form: "source" } }),
-        modules: { load },
-        path,
-        eslint: reusingEslint,
-      },
-      platform: {
-        fileText: createDefaultFileTextPort({}),
-        fileRemoval: createDefaultFileRemovalPort({}),
-        modules: { load },
-        path,
-        eslint: reusingEslint,
-        moduleExtension: ".ts",
-      },
-    });
 
-    const bindings = [{ ...reusingBinding, edition: firstEdition.value }];
+    const run = await runReusingCheck(firstEdition.value);
 
-    const outcome = await reusingRunner.run({ ...reusingRequest, bindings });
-
-    expect(load).not.toHaveBeenCalled();
-    expect(createGovernanceInstance).toHaveBeenCalledExactlyOnceWith(
+    expect(run.outcome).toMatchObject({ outcome: "ok" });
+    expect(run.load).not.toHaveBeenCalled();
+    expect(run.createGovernanceInstance).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         plugins: expect.objectContaining({ acme: { rules: { "no-param-reassign": reusedRule } } }),
       }),
