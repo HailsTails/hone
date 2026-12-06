@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { mapFilesToTargetPackageManager } from "./target-package-manager.ts";
+import { mapFilesToTargetPackageManager, SUPPORTED_LOCKFILES } from "./target-package-manager.ts";
 
 describe("mapFilesToTargetPackageManager", () => {
   it("installs with bun when the target locks with bun", () => {
@@ -52,5 +52,13 @@ describe("mapFilesToTargetPackageManager", () => {
     const manager = mapFilesToTargetPackageManager({ files });
 
     expect(manager).toEqual({ outcome: "failed", error: { kind: "lockfile-missing" } });
+  });
+
+  it("names every lockfile it accepts, in the order it prefers them", () => {
+    const preferred = ["pnpm-lock.yaml", "bun.lock", "bun.lockb"];
+
+    const named = SUPPORTED_LOCKFILES;
+
+    expect(named).toEqual(preferred);
   });
 });
