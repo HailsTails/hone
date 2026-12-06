@@ -1,6 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
-import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { FileTextPort } from "../../ports/file-system/file-text-port.ts";
@@ -8,7 +8,7 @@ import type { GitPort } from "../../ports/git-port.ts";
 import type { PathPort } from "../../ports/host/path-port.ts";
 import { createFoundTreeText, createFoundTreeGit } from "./found-tree-git.ts";
 
-const REPO_ROOT = absoluteRootOf("/repo");
+const REPO_ROOT = "/repo";
 
 const FILE = repoPathOf("src/a.ts");
 
@@ -57,14 +57,16 @@ const foundTreeOver = (request: {
   };
 };
 
-const QUERY = { repoRoot: REPO_ROOT, file: FILE };
+const QUERY = { file: FILE };
 
 describe("createFoundTreeText, the text of a file in the tree the upgrade found", () => {
   it("reads a file's text from the working tree, at the file's place in the repository", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const fileText = treeHolding({ text: "export const a = 1;\n" });
     const found = createFoundTreeText({ fileText, path: PATH });
 
-    const text = found.readText(QUERY);
+    const text = found.readText({ ...QUERY, repoRoot: repoRoot.value });
 
     expect({ text, read: vi.mocked(fileText.read).mock.calls }).toEqual({
       text: {
@@ -76,17 +78,21 @@ describe("createFoundTreeText, the text of a file in the tree the upgrade found"
   });
 
   it("reports a file the working tree lacks as absent", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const found = createFoundTreeText({ fileText: treeLacking(), path: PATH });
 
-    const text = found.readText(QUERY);
+    const text = found.readText({ ...QUERY, repoRoot: repoRoot.value });
 
     expect(text).toEqual({ outcome: "ok", value: { presence: "absent-from-tree" } });
   });
 
   it("fails, naming the tree, when a file the working tree holds cannot be read, rather than calling it absent", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const found = createFoundTreeText({ fileText: treeUnreadable(), path: PATH });
 
-    const text = found.readText(QUERY);
+    const text = found.readText({ ...QUERY, repoRoot: repoRoot.value });
 
     expect(text).toEqual({
       outcome: "failed",
@@ -97,18 +103,22 @@ describe("createFoundTreeText, the text of a file in the tree the upgrade found"
 
 describe("createFoundTreeGit, the files tracked once the upgrade is committed", () => {
   it("leaves the tracked paths to the git it wraps when the upgrade has written nothing", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const { found } = foundTreeOver({ written: [], removed: [] });
-    const tracked = found.trackedPaths({ repoRoot: REPO_ROOT });
+    const tracked = found.trackedPaths({ repoRoot: repoRoot.value });
 
     expect(tracked).toEqual({ outcome: "ok", value: [FILE] });
   });
 
   it("counts each file the upgrade wrote as tracked, once, as committing the upgrade will", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const { found } = foundTreeOver({
       written: [WRITTEN, FILE],
       removed: [],
     });
-    const tracked = found.trackedPaths({ repoRoot: REPO_ROOT });
+    const tracked = found.trackedPaths({ repoRoot: repoRoot.value });
 
     expect(tracked).toEqual({
       outcome: "ok",
@@ -117,6 +127,8 @@ describe("createFoundTreeGit, the files tracked once the upgrade is committed", 
   });
 
   it("leaves out what the upgrade removes, then adds what it writes, so a file in both stays", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const moved = repoPathOf("rules/acme/old.ts");
     const { found, git } = foundTreeOver({
       written: [WRITTEN, FILE],
@@ -124,12 +136,14 @@ describe("createFoundTreeGit, the files tracked once the upgrade is committed", 
     });
     vi.mocked(git.trackedPaths).mockReturnValue({ outcome: "ok", value: [moved, FILE] });
 
-    const tracked = found.trackedPaths({ repoRoot: REPO_ROOT });
+    const tracked = found.trackedPaths({ repoRoot: repoRoot.value });
 
     expect(tracked).toEqual({ outcome: "ok", value: [WRITTEN, FILE] });
   });
 
   it("hands back the wrapped git's failure to list tracked paths, adding nothing", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const { found, git } = foundTreeOver({
       written: [WRITTEN],
       removed: [],
@@ -139,7 +153,7 @@ describe("createFoundTreeGit, the files tracked once the upgrade is committed", 
       error: { kind: "git-failed", command: "git ls-files", detail: "not a repository" },
     } as const;
     vi.mocked(git.trackedPaths).mockReturnValue(failure);
-    const tracked = found.trackedPaths({ repoRoot: REPO_ROOT });
+    const tracked = found.trackedPaths({ repoRoot: repoRoot.value });
 
     expect(tracked).toEqual(failure);
   });

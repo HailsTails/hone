@@ -1,6 +1,6 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { createCommit } from "../../../domain/repository/commit.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import type { GitPort } from "../../ports/git-port.ts";
@@ -8,6 +8,8 @@ import { readRenamedSinceBase } from "./renamed-since-base.ts";
 
 describe("readRenamedSinceBase", () => {
   it("gives the renames git saw since the commit given", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const sinceCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(sinceCommit.outcome === "ok");
 
@@ -22,7 +24,7 @@ describe("readRenamedSinceBase", () => {
     });
 
     const renamed = readRenamedSinceBase({
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: repoRoot.value,
       since: sinceCommit.value,
       git: { renamedSince },
     });
@@ -40,7 +42,7 @@ describe("readRenamedSinceBase", () => {
       asked: [
         [
           {
-            repoRoot: absoluteRootOf("/repo"),
+            repoRoot: repoRoot.value,
             since: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
           },
         ],
@@ -49,11 +51,13 @@ describe("readRenamedSinceBase", () => {
   });
 
   it("leaves the base unmeasured, naming the commit and carrying git's message, when git cannot list the renames", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const sinceCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(sinceCommit.outcome === "ok");
 
     const renamed = readRenamedSinceBase({
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: repoRoot.value,
       since: sinceCommit.value,
       git: {
         renamedSince: vi.fn<GitPort["renamedSince"]>().mockReturnValue({

@@ -13,18 +13,8 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/projection/apply-projection-entries.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/application/records/authorising.test.ts",
       "findings": 9
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/run/checked-tree-of.test.ts",
-      "findings": 5
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -33,58 +23,13 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/run/tool-catalogue.test.ts",
-      "findings": 5
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/command/version-one-projections.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/application/upgrade/mapping/written-reach.test.ts",
-      "findings": 6
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/mentions/version-one-mentions.test.ts",
-      "findings": 6
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/proof-writes/applied-effects.test.ts",
-      "findings": 5
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/proof-writes/proof-writes.test.ts",
-      "findings": 12
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/proof-writes/recorded-file-text.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/proof-writes/version-one-removal.test.ts",
       "findings": 6
     },
     {
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/application/upgrade/proof/projection-replacements.test.ts",
       "findings": 10
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/proof/team-config-finder.test.ts",
-      "findings": 9
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/proof/version-one-projections-reading.test.ts",
-      "findings": 5
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -110,11 +55,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/application/upgrade/record-answers/version-one-proof-report.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/team-layout/team-layout-proof.test.ts",
-      "findings": 4
     },
     {
       "answers": "call-inside-an-assertion#test-body",

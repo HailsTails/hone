@@ -6,7 +6,8 @@ import type {
   RecordsReading,
   SymptomReach,
 } from "../../../domain/records/hone-records/hone-record.ts";
-import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
+import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
+import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import type { Result } from "../../../domain/result.ts";
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
@@ -14,6 +15,7 @@ import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
 import type { CheckBinding, LintCheckBinding } from "../../../domain/runner/check-binding.ts";
 import type { ProjectedFile } from "../../../domain/runner/checks-run-report.ts";
 import { DEFAULT_CONVENTIONS } from "../../../domain/settings/conventions.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { LoadedEngine, NamedEnginePort } from "../../ports/engine/engine-port.ts";
 import type {
   EngineCheck,
@@ -30,9 +32,9 @@ import {
   runNamedEngines,
 } from "./named-engines-run.ts";
 
-const REPO = absoluteRootOf("/repo");
+const REPO = "/repo";
 
-const INSTALL = absoluteRootOf("/install");
+const INSTALL = "/install";
 
 const A = repoPathOf("src/a.ts");
 
@@ -130,6 +132,8 @@ const UNUSED_PATH: Pick<PathPort, "join"> = { join: vi.fn<PathPort["join"]>() };
 
 const MODULES: ModuleLoaderPort = { load: vi.fn<ModuleLoaderPort["load"]>() };
 
+const LOADED_FROM_THE_INSTALL = { moduleExtension: ".ts", modules: MODULES, path: UNUSED_PATH };
+
 const AUDIT_RUN: NamedEngineRun = {
   mechanism: AUDIT,
   hits: [],
@@ -165,6 +169,8 @@ const createEngineStub = () => {
 const DETECTED: NamedSettingsReading["eslintConfigLookup"] = { lookup: "detected" };
 
 const createEnginesRequest = (request: {
+  readonly installRoot: AbsolutePath;
+  readonly repoRoot: AbsolutePath;
   readonly selected: NamedSettingsReading["selection"]["selected"];
   readonly lookup: NamedSettingsReading["eslintConfigLookup"];
   readonly engine: NamedEnginePort;
@@ -173,8 +179,8 @@ const createEnginesRequest = (request: {
   settings: settingsBinding(request),
   answered: answeredFilesOf({ records: DEBT_ON_A.records }),
   tree: { tracked: [A, README], declaredConfigRoots: [] },
-  repoRoot: REPO,
-  installRoot: INSTALL,
+  repoRoot: request.repoRoot,
+  installRoot: request.installRoot,
   moduleExtension: ".ts",
   path: UNUSED_PATH,
   engine: request.engine,
@@ -182,8 +188,6 @@ const createEnginesRequest = (request: {
 });
 
 const ESLINT_RUN_REQUEST = {
-  repoRoot: REPO,
-  installRoot: INSTALL,
   files: [A],
   trackedPaths: [A, README],
   checks: [CAST_ENGINE_CHECK],
@@ -191,7 +195,7 @@ const ESLINT_RUN_REQUEST = {
   declaredConfigRoots: [],
   declaredConfigLookup: undefined,
   testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
-} satisfies Omit<NamedEngineRunRequest, "bindings">;
+} satisfies Omit<NamedEngineRunRequest, "bindings" | "repoRoot" | "installRoot">;
 
 const RUNNER_INVALID: Result<LoadedEngine, RunnerInvalid> = {
   outcome: "failed",
@@ -200,6 +204,9 @@ const RUNNER_INVALID: Result<LoadedEngine, RunnerInvalid> = {
 
 describe("runNamedEngines", () => {
   it("runs each mechanism the selection binds once, loading its engine from the install", async () => {
+    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repo, install] = roots.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const walkerBinding: CheckBinding = { ...WALKER_BINDING, edition: firstEdition.value };
@@ -223,6 +230,8 @@ describe("runNamedEngines", () => {
 
     const run = await runNamedEngines(
       createEnginesRequest({
+        installRoot: install,
+        repoRoot: repo,
         selected: [selectedOn(walkerBinding), selectedOn(eslintBinding), selectedOn(walkerBinding)],
         lookup: DETECTED,
         engine: { load },
@@ -236,20 +245,16 @@ describe("runNamedEngines", () => {
         [
           expect.objectContaining({
             mechanism: AUDIT,
-            installRoot: INSTALL,
-            moduleExtension: ".ts",
-            modules: MODULES,
-            path: UNUSED_PATH,
+            installRoot: install,
+            ...LOADED_FROM_THE_INSTALL,
           }),
         ],
         [
           expect.objectContaining({
             mechanism: ESLINT,
             projectionKind: "mjs",
-            installRoot: INSTALL,
-            moduleExtension: ".ts",
-            modules: MODULES,
-            path: UNUSED_PATH,
+            installRoot: install,
+            ...LOADED_FROM_THE_INSTALL,
           }),
         ],
       ],
@@ -257,11 +262,16 @@ describe("runNamedEngines", () => {
   });
 
   it("asks the engine to run its checks with the TypeScript files, the tracked paths, the catalogue's checks, the bindings and the files records answer", async () => {
+    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repo, install] = roots.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const eslintBinding: CheckBinding = { ...ESLINT_BINDING, edition: firstEdition.value };
     const eslintRunRequest: NamedEngineRunRequest = {
       ...ESLINT_RUN_REQUEST,
+      repoRoot: repo,
+      installRoot: install,
       bindings: [eslintBinding],
     };
     const engine = createEngineStub();
@@ -269,6 +279,8 @@ describe("runNamedEngines", () => {
     engine.runChecks.mockResolvedValueOnce({ outcome: "ok", value: ESLINT_RUN });
     await runNamedEngines(
       createEnginesRequest({
+        installRoot: install,
+        repoRoot: repo,
         selected: [selectedOn(eslintBinding)],
         lookup: DETECTED,
         engine: engine.port,
@@ -278,11 +290,16 @@ describe("runNamedEngines", () => {
   });
 
   it("projects the full request and runs the engine with projected paths removed", async () => {
+    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repo, install] = roots.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const eslintBinding: CheckBinding = { ...ESLINT_BINDING, edition: firstEdition.value };
     const eslintRunRequest: NamedEngineRunRequest = {
       ...ESLINT_RUN_REQUEST,
+      repoRoot: repo,
+      installRoot: install,
       bindings: [eslintBinding],
     };
     const file = repoPathOf("hone.eslint.d.mts");
@@ -294,6 +311,8 @@ describe("runNamedEngines", () => {
     });
     engine.runChecks.mockResolvedValueOnce({ outcome: "ok", value: ESLINT_RUN });
     const request = createEnginesRequest({
+      installRoot: install,
+      repoRoot: repo,
       selected: [selectedOn(eslintBinding)],
       lookup: DETECTED,
       engine: engine.port,
@@ -317,11 +336,16 @@ describe("runNamedEngines", () => {
   });
 
   it("passes the ESLint config lookup the settings declare, and none when the settings leave it to be detected", async () => {
+    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repo, install] = roots.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const eslintBinding: CheckBinding = { ...ESLINT_BINDING, edition: firstEdition.value };
     const eslintRunRequest: NamedEngineRunRequest = {
       ...ESLINT_RUN_REQUEST,
+      repoRoot: repo,
+      installRoot: install,
       bindings: [eslintBinding],
     };
     const engine = createEngineStub();
@@ -329,6 +353,8 @@ describe("runNamedEngines", () => {
     engine.runChecks.mockResolvedValueOnce({ outcome: "ok", value: ESLINT_RUN });
     await runNamedEngines(
       createEnginesRequest({
+        installRoot: install,
+        repoRoot: repo,
         selected: [selectedOn(eslintBinding)],
         lookup: { lookup: "declared", value: "repository-root" },
         engine: engine.port,
@@ -340,6 +366,9 @@ describe("runNamedEngines", () => {
   });
 
   it("fails as an invalid runner, naming the mechanism whose runner cannot be loaded", async () => {
+    const roots = everyOk({ entries: [INSTALL, REPO] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [install, repo] = roots.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const eslintBinding: CheckBinding = { ...ESLINT_BINDING, edition: firstEdition.value };
@@ -348,6 +377,8 @@ describe("runNamedEngines", () => {
 
     const engineRun = await runNamedEngines(
       createEnginesRequest({
+        installRoot: install,
+        repoRoot: repo,
         selected: [selectedOn(eslintBinding)],
         lookup: DETECTED,
         engine: engine.port,
@@ -365,6 +396,9 @@ describe("runNamedEngines", () => {
   });
 
   it("fails as an engine that failed, naming the engine, when its runner fails", async () => {
+    const roots = everyOk({ entries: [INSTALL, REPO] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [install, repo] = roots.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const eslintBinding: CheckBinding = { ...ESLINT_BINDING, edition: firstEdition.value };
@@ -381,6 +415,8 @@ describe("runNamedEngines", () => {
 
     const engineRun = await runNamedEngines(
       createEnginesRequest({
+        installRoot: install,
+        repoRoot: repo,
         selected: [selectedOn(eslintBinding)],
         lookup: DETECTED,
         engine: engine.port,
@@ -398,10 +434,19 @@ describe("runNamedEngines", () => {
   });
 
   it("runs nothing when the selection binds no mechanism", async () => {
+    const roots = everyOk({ entries: [INSTALL, REPO] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [install, repo] = roots.value;
     const engine = createEngineStub();
     expect({
       run: await runNamedEngines(
-        createEnginesRequest({ selected: [], lookup: DETECTED, engine: engine.port }),
+        createEnginesRequest({
+          installRoot: install,
+          repoRoot: repo,
+          selected: [],
+          lookup: DETECTED,
+          engine: engine.port,
+        }),
       ),
       loaded: engine.load.mock.calls,
     }).toEqual({ run: { outcome: "ok", value: [] }, loaded: [] });
@@ -416,6 +461,9 @@ const WRITTEN_PROJECTION: ProjectedFile = {
 
 describe("projectNamedEngines", () => {
   it("gives the files the checks runner wrote", async () => {
+    const roots = everyOk({ entries: [INSTALL, REPO] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [install, repo] = roots.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const eslintBinding: CheckBinding = { ...ESLINT_BINDING, edition: firstEdition.value };
@@ -425,6 +473,8 @@ describe("projectNamedEngines", () => {
 
     const projection = await projectNamedEngines(
       createEnginesRequest({
+        installRoot: install,
+        repoRoot: repo,
         selected: [selectedOn(eslintBinding)],
         lookup: DETECTED,
         engine: engine.port,
@@ -438,6 +488,9 @@ describe("projectNamedEngines", () => {
   });
 
   it("writes nothing for an engine that projects no file", async () => {
+    const roots = everyOk({ entries: [INSTALL, REPO] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [install, repo] = roots.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const walkerBinding: CheckBinding = { ...WALKER_BINDING, edition: firstEdition.value };
@@ -447,6 +500,8 @@ describe("projectNamedEngines", () => {
 
     const projection = await projectNamedEngines(
       createEnginesRequest({
+        installRoot: install,
+        repoRoot: repo,
         selected: [selectedOn(walkerBinding)],
         lookup: DETECTED,
         engine: engine.port,
@@ -460,16 +515,28 @@ describe("projectNamedEngines", () => {
   });
 
   it("writes nothing when the selection binds no mechanism", async () => {
+    const roots = everyOk({ entries: [INSTALL, REPO] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [install, repo] = roots.value;
     const engine = createEngineStub();
     expect({
       projected: await projectNamedEngines(
-        createEnginesRequest({ selected: [], lookup: DETECTED, engine: engine.port }),
+        createEnginesRequest({
+          installRoot: install,
+          repoRoot: repo,
+          selected: [],
+          lookup: DETECTED,
+          engine: engine.port,
+        }),
       ),
       loaded: engine.load.mock.calls,
     }).toEqual({ projected: { outcome: "ok", value: [] }, loaded: [] });
   });
 
   it("fails as an invalid runner, naming the mechanism whose runner cannot be loaded", async () => {
+    const roots = everyOk({ entries: [INSTALL, REPO] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [install, repo] = roots.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const eslintBinding: CheckBinding = { ...ESLINT_BINDING, edition: firstEdition.value };
@@ -478,6 +545,8 @@ describe("projectNamedEngines", () => {
 
     const projection = await projectNamedEngines(
       createEnginesRequest({
+        installRoot: install,
+        repoRoot: repo,
         selected: [selectedOn(eslintBinding)],
         lookup: DETECTED,
         engine: engine.port,
@@ -495,6 +564,9 @@ describe("projectNamedEngines", () => {
   });
 
   it("fails as an engine that failed, naming the engine, when the checks runner fails", async () => {
+    const roots = everyOk({ entries: [INSTALL, REPO] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [install, repo] = roots.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const eslintBinding: CheckBinding = { ...ESLINT_BINDING, edition: firstEdition.value };
@@ -511,6 +583,8 @@ describe("projectNamedEngines", () => {
 
     const projection = await projectNamedEngines(
       createEnginesRequest({
+        installRoot: install,
+        repoRoot: repo,
         selected: [selectedOn(eslintBinding)],
         lookup: DETECTED,
         engine: engine.port,

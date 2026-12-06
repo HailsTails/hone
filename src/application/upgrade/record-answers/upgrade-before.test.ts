@@ -8,13 +8,15 @@ import type {
   UnboundRecordKind,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { LoadFailure } from "../../../domain/report/load-failure.ts";
-import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
+import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
+import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
 import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
 import type { Edition } from "../../../domain/rule-set/edition-types.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { ConsumerSelectionFile } from "../../../domain/settings/selection/selection-file.ts";
 import type { SelectionReading } from "../../../domain/settings/selection/selection.ts";
 import type { LoadedEngine, NamedEnginePort } from "../../ports/engine/engine-port.ts";
@@ -22,8 +24,8 @@ import type { SelectionRepository } from "../../ports/selection/selection-reposi
 import type { VersionOneProjectionInspection } from "../../ports/upgrade/version-one-projection-port.ts";
 import { createUpgradeBefore } from "./upgrade-before.ts";
 
-const REPO = absoluteRootOf("/repo");
-const INSTALL = absoluteRootOf("/install");
+const REPO = "/repo";
+const INSTALL = "/install";
 const SELECTION: ConsumerSelectionFile = {
   version: 1,
   ruleSets: [],
@@ -175,14 +177,16 @@ const VERSION_ONE_TEXT =
 
 const VERSION_TWO_TEXT = 'import piece0 from "@hailstails/hone/reused-rules/eslint";\n';
 
-const inputsWith = (
-  read: SelectionRepository["read"],
-): Parameters<typeof createUpgradeBefore>[0] => ({
+const createUpgradeInputs = (request: {
+  readonly read: SelectionRepository["read"];
+  readonly repoRoot: AbsolutePath;
+  readonly installRoot: AbsolutePath;
+}): Parameters<typeof createUpgradeBefore>[0] => ({
   selection: SELECTION,
   catalogues: [],
   check: {
-    repoRoot: REPO,
-    installRoot: INSTALL,
+    repoRoot: request.repoRoot,
+    installRoot: request.installRoot,
     moduleExtension: ".ts",
     assessment: SELECTION.assessment,
     fileText: { exists: vi.fn(), read: vi.fn() },
@@ -208,7 +212,7 @@ const inputsWith = (
       importedEntriesIn: vi.fn(),
       importSourcesOf: vi.fn(),
     },
-    selectionRepository: { read },
+    selectionRepository: { read: request.read },
   },
   measureVersionOne: vi.fn(),
   engine: { load: vi.fn() },
@@ -220,10 +224,13 @@ const inputsWith = (
 
 describe("createUpgradeBefore", () => {
   it("reads the version one selection once, at first use, and shares the refusal across its calls", async () => {
+    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const read = vi
       .fn<SelectionRepository["read"]>()
       .mockReturnValue({ outcome: "failed", error: ABSENT });
-    const input = inputsWith(read);
+    const input = createUpgradeInputs({ read, repoRoot, installRoot });
     const before = createUpgradeBefore(input);
     expect(read).not.toHaveBeenCalled();
 
@@ -252,6 +259,9 @@ describe("createUpgradeBefore", () => {
   });
 
   it("measures version 1 under every projection file and rule id the inspection names", async () => {
+    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const piece = createPiece(firstEdition.value);
@@ -259,7 +269,7 @@ describe("createUpgradeBefore", () => {
       outcome: "ok",
       value: createEslintSelection(firstEdition.value),
     });
-    const input = inputsWith(read);
+    const input = createUpgradeInputs({ read, repoRoot, installRoot });
     const measureVersionOne = vi
       .fn<typeof input.measureVersionOne>()
       .mockResolvedValue({ outcome: "ok", value: ESLINT_MEASURED });
@@ -307,21 +317,22 @@ describe("createUpgradeBefore", () => {
       },
     });
     expect(measureVersionOne).toHaveBeenCalledExactlyOnceWith({
-      run: expect.objectContaining({
-        bindings: [expect.objectContaining({ engine: "eslint" })],
-      }),
+      run: expect.objectContaining({ bindings: [expect.objectContaining({ engine: "eslint" })] }),
       projection: MEASURED_PROJECTION,
     });
   });
 
   it("asks the engine to map a version 1 projection's imports for the version 1 ESLint selection", async () => {
+    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const read = vi.fn<SelectionRepository["read"]>().mockReturnValue({
       outcome: "ok",
       value: createEslintSelection(firstEdition.value),
     });
-    const input = inputsWith(read);
+    const input = createUpgradeInputs({ read, repoRoot, installRoot });
     const mapImportsToVersionTwo = vi
       .fn<typeof input.projection.mapImportsToVersionTwo>()
       .mockResolvedValue({ outcome: "ok", value: VERSION_TWO_TEXT });
@@ -346,8 +357,8 @@ describe("createUpgradeBefore", () => {
     expect(mapped).toEqual({ outcome: "ok", value: VERSION_TWO_TEXT });
     expect(mapImportsToVersionTwo).toHaveBeenCalledExactlyOnceWith({
       projection: {
-        repoRoot: REPO,
-        installRoot: INSTALL,
+        repoRoot,
+        installRoot,
         declaredConfigRoots: [],
         trackedPaths: [],
         clauses: [
@@ -368,13 +379,16 @@ describe("createUpgradeBefore", () => {
   });
 
   it("names the ESLint runner when the engine cannot map a version 1 projection's imports", async () => {
+    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const read = vi.fn<SelectionRepository["read"]>().mockReturnValue({
       outcome: "ok",
       value: createEslintSelection(firstEdition.value),
     });
-    const input = inputsWith(read);
+    const input = createUpgradeInputs({ read, repoRoot, installRoot });
     const failure = {
       kind: "tool-failed",
       detail:
@@ -411,13 +425,16 @@ describe("createUpgradeBefore", () => {
   });
 
   it("measures the exception baseline from the tree the upgrade found, asking git for no base", async () => {
+    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const read = vi.fn<SelectionRepository["read"]>().mockReturnValue({
       outcome: "ok",
       value: createEslintSelection(firstEdition.value),
     });
-    const input = inputsWith(read);
+    const input = createUpgradeInputs({ read, repoRoot, installRoot });
     const parseExceptionEntries = vi.fn().mockReturnValue({ records: [], invalid: [] });
     const before = createUpgradeBefore({
       ...input,

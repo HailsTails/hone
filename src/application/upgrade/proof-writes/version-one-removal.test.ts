@@ -1,8 +1,10 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
-import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
+import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
+import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { absoluteWithin } from "../../../domain/repository/absolute-within.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { FileTextPort } from "../../ports/file-system/file-text-port.ts";
 import type { PathPort, RelativeLocation } from "../../ports/host/path-port.ts";
 import type { ProofEffects } from "../../ports/upgrade/proof-effect.ts";
@@ -15,56 +17,43 @@ import {
   type VersionOneRemoval,
 } from "./version-one-removal.ts";
 
-const ROOT = absoluteRootOf("/repo/discipline-exceptions");
+const ROOT = "/repo/discipline-exceptions";
 
-const AUTHORISED_FOLDER = absoluteRootOf("/repo/discipline-exceptions/authorised-locations");
+const AUTHORISED_FOLDER = "/repo/discipline-exceptions/authorised-locations";
 
-const CARVE_OUT_FILE = absoluteRootOf("/repo/discipline-exceptions/file-carve-outs/cd-15.json");
+const CARVE_OUT_FILE = "/repo/discipline-exceptions/file-carve-outs/cd-15.json";
 
-const CARVE_OUT_FOLDER = absoluteRootOf("/repo/discipline-exceptions/file-carve-outs");
+const CARVE_OUT_FOLDER = "/repo/discipline-exceptions/file-carve-outs";
 
-const AUTHORISED_FILE = absoluteRootOf(
-  "/repo/discipline-exceptions/authorised-locations/cd-15.json",
-);
+const AUTHORISED_FILE = "/repo/discipline-exceptions/authorised-locations/cd-15.json";
 
-const PROJECTION = absoluteRootOf("/repo/disciplines.eslint.mjs");
+const PROJECTION = "/repo/disciplines.eslint.mjs";
 
-const SETTINGS = absoluteRootOf("/repo/disciplines.json");
+const SETTINGS = "/repo/disciplines.json";
 
-const REMOVAL: VersionOneRemoval = {
-  recordsFiles: [CARVE_OUT_FILE, AUTHORISED_FILE],
-  recordsFolders: [],
-  recordsRoot: { kind: "folder", path: ROOT },
-  projections: [PROJECTION],
-  declarations: [],
-  settings: SETTINGS,
-  ruleSetFiles: [],
-  ruleSetFolders: [],
-};
+const TEAM_RULE = "/repo/tools/acme/rules/ACME-1/discipline.json";
 
-const TEAM_RULE = absoluteRootOf("/repo/tools/acme/rules/ACME-1/discipline.json");
+const TEAM_MODULE = "/repo/tools/acme/mechanisms/audit/ACME-1/scratch.ts";
 
-const TEAM_MODULE = absoluteRootOf("/repo/tools/acme/mechanisms/audit/ACME-1/scratch.ts");
+const TEAM_RULE_FOLDER = "/repo/tools/acme/rules/ACME-1";
 
-const TEAM_RULE_FOLDER = absoluteRootOf("/repo/tools/acme/rules/ACME-1");
+const TEAM_MECHANISMS_FOLDER = "/repo/tools/acme/mechanisms";
 
-const TEAM_MECHANISMS_FOLDER = absoluteRootOf("/repo/tools/acme/mechanisms");
+const DECLARATION = "/repo/disciplines.eslint.d.mts";
 
-const DECLARATION = absoluteRootOf("/repo/disciplines.eslint.d.mts");
+const SLICE_DECLARATION = "/repo/packages/a/disciplines.eslint.d.mts";
 
-const SLICE_DECLARATION = absoluteRootOf("/repo/packages/a/disciplines.eslint.d.mts");
+const SLICE = "/repo/packages/a/disciplines.eslint.mjs";
 
-const SLICE = absoluteRootOf("/repo/packages/a/disciplines.eslint.mjs");
+const DIRECT = "/repo/discipline-exceptions/records.json";
 
-const DIRECT = absoluteRootOf("/repo/discipline-exceptions/records.json");
+const SINGLE = "/repo/discipline-exceptions.json";
 
-const SINGLE = absoluteRootOf("/repo/discipline-exceptions.json");
+const REPOSITORY = "/repo";
 
-const REPOSITORY = absoluteRootOf("/repo");
+const OUTSIDE = "/repo/tools/x.json";
 
-const OUTSIDE = absoluteRootOf("/repo/tools/x.json");
-
-const OTHER_CASE = absoluteRootOf("/repo/Discipline-Exceptions/file-carve-outs/cd-15.json");
+const OTHER_CASE = "/repo/Discipline-Exceptions/file-carve-outs/cd-15.json";
 
 const IN_CARVE_OUT_FOLDER: RelativeLocation = {
   relation: "within-root",
@@ -76,13 +65,52 @@ const IN_AUTHORISED_FOLDER: RelativeLocation = {
   path: "authorised-locations/cd-15.json",
 };
 
+const createRemoval = (paths: {
+  readonly root: AbsolutePath;
+  readonly carveOutFile: AbsolutePath;
+  readonly authorisedFile: AbsolutePath;
+  readonly projection: AbsolutePath;
+  readonly settings: AbsolutePath;
+}): VersionOneRemoval => ({
+  recordsFiles: [paths.carveOutFile, paths.authorisedFile],
+  recordsFolders: [],
+  recordsRoot: { kind: "folder", path: paths.root },
+  projections: [paths.projection],
+  declarations: [],
+  settings: paths.settings,
+  ruleSetFiles: [],
+  ruleSetFolders: [],
+});
+
 describe("removalEffectsOf", () => {
   it("removes the records files, then tries the folders deepest first, the records folder last of them, then the projection, and the settings file last", () => {
+    const built = everyOk({
+      entries: [
+        ROOT,
+        AUTHORISED_FOLDER,
+        CARVE_OUT_FILE,
+        CARVE_OUT_FOLDER,
+        AUTHORISED_FILE,
+        PROJECTION,
+        SETTINGS,
+      ] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(built.outcome === "ok");
+    const [
+      root,
+      authorisedFolder,
+      carveOutFile,
+      carveOutFolder,
+      authorisedFile,
+      projection,
+      settings,
+    ] = built.value;
     const path = {
       join: vi
         .fn<PathPort["join"]>()
-        .mockReturnValueOnce(CARVE_OUT_FOLDER)
-        .mockReturnValueOnce(AUTHORISED_FOLDER),
+        .mockReturnValueOnce(carveOutFolder)
+        .mockReturnValueOnce(authorisedFolder),
       relative: vi
         .fn<PathPort["relative"]>()
         .mockReturnValueOnce(IN_CARVE_OUT_FOLDER)
@@ -91,35 +119,58 @@ describe("removalEffectsOf", () => {
 
     const effects = removalEffectsOf({
       path,
-      removal: REMOVAL,
+      removal: createRemoval({ root, carveOutFile, authorisedFile, projection, settings }),
     });
 
     expect(effects).toEqual([
-      { kind: "remove-file", path: CARVE_OUT_FILE },
-      { kind: "remove-file", path: AUTHORISED_FILE },
-      { kind: "remove-directory-if-empty", path: AUTHORISED_FOLDER },
-      { kind: "remove-directory-if-empty", path: CARVE_OUT_FOLDER },
-      { kind: "remove-directory-if-empty", path: ROOT },
-      { kind: "remove-file", path: PROJECTION },
-      { kind: "remove-file", path: SETTINGS },
+      { kind: "remove-file", path: carveOutFile },
+      { kind: "remove-file", path: authorisedFile },
+      { kind: "remove-directory-if-empty", path: authorisedFolder },
+      { kind: "remove-directory-if-empty", path: carveOutFolder },
+      { kind: "remove-directory-if-empty", path: root },
+      { kind: "remove-file", path: projection },
+      { kind: "remove-file", path: settings },
     ]);
   });
 
   it("tries the folders listed with no records file, deepest first, the records folder last", () => {
+    const built = everyOk({
+      entries: [
+        ROOT,
+        CARVE_OUT_FILE,
+        CARVE_OUT_FOLDER,
+        AUTHORISED_FILE,
+        PROJECTION,
+        SETTINGS,
+      ] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(built.outcome === "ok");
+    const [root, carveOutFile, carveOutFolder, authorisedFile, projection, settings] = built.value;
     const effects = removalEffectsOf({
       path: { join: vi.fn<PathPort["join"]>(), relative: vi.fn<PathPort["relative"]>() },
-      removal: { ...REMOVAL, recordsFiles: [], recordsFolders: [ROOT, CARVE_OUT_FOLDER] },
+      removal: {
+        ...createRemoval({ root, carveOutFile, authorisedFile, projection, settings }),
+        recordsFiles: [],
+        recordsFolders: [root, carveOutFolder],
+      },
     });
 
     expect(effects).toEqual([
-      { kind: "remove-directory-if-empty", path: CARVE_OUT_FOLDER },
-      { kind: "remove-directory-if-empty", path: ROOT },
-      { kind: "remove-file", path: PROJECTION },
-      { kind: "remove-file", path: SETTINGS },
+      { kind: "remove-directory-if-empty", path: carveOutFolder },
+      { kind: "remove-directory-if-empty", path: root },
+      { kind: "remove-file", path: projection },
+      { kind: "remove-file", path: settings },
     ]);
   });
 
   it("tries only the records folder for a records file directly under it", () => {
+    const built = everyOk({
+      entries: [ROOT, CARVE_OUT_FILE, AUTHORISED_FILE, PROJECTION, SETTINGS, DIRECT] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(built.outcome === "ok");
+    const [root, carveOutFile, authorisedFile, projection, settings, direct] = built.value;
     const path = {
       join: vi.fn<PathPort["join"]>(),
       relative: vi
@@ -129,17 +180,36 @@ describe("removalEffectsOf", () => {
 
     const effects = removalEffectsOf({
       path,
-      removal: { ...REMOVAL, recordsFiles: [DIRECT], projections: [] },
+      removal: {
+        ...createRemoval({ root, carveOutFile, authorisedFile, projection, settings }),
+        recordsFiles: [direct],
+        projections: [],
+      },
     });
 
     expect(effects).toEqual([
-      { kind: "remove-file", path: DIRECT },
-      { kind: "remove-directory-if-empty", path: ROOT },
-      { kind: "remove-file", path: SETTINGS },
+      { kind: "remove-file", path: direct },
+      { kind: "remove-directory-if-empty", path: root },
+      { kind: "remove-file", path: settings },
     ]);
   });
 
   it("tries no folder for a records file at the repository root, since the root is not a records folder", () => {
+    const built = everyOk({
+      entries: [
+        ROOT,
+        CARVE_OUT_FILE,
+        AUTHORISED_FILE,
+        PROJECTION,
+        SETTINGS,
+        SINGLE,
+        REPOSITORY,
+      ] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(built.outcome === "ok");
+    const [root, carveOutFile, authorisedFile, projection, settings, single, repository] =
+      built.value;
     const path = {
       join: vi.fn<PathPort["join"]>(),
       relative: vi
@@ -150,46 +220,68 @@ describe("removalEffectsOf", () => {
     const effects = removalEffectsOf({
       path,
       removal: {
-        ...REMOVAL,
-        recordsFiles: [SINGLE],
-        recordsRoot: { kind: "repository", path: REPOSITORY },
+        ...createRemoval({ root, carveOutFile, authorisedFile, projection, settings }),
+        recordsFiles: [single],
+        recordsRoot: { kind: "repository", path: repository },
       },
     });
 
     expect(effects).toEqual([
-      { kind: "remove-file", path: SINGLE },
-      { kind: "remove-file", path: PROJECTION },
-      { kind: "remove-file", path: SETTINGS },
+      { kind: "remove-file", path: single },
+      { kind: "remove-file", path: projection },
+      { kind: "remove-file", path: settings },
     ]);
   });
 
   it("removes every projection, then each declaration file, after the records and before the settings file", () => {
+    const built = everyOk({
+      entries: [
+        ROOT,
+        CARVE_OUT_FILE,
+        AUTHORISED_FILE,
+        PROJECTION,
+        SETTINGS,
+        DECLARATION,
+        SLICE,
+      ] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(built.outcome === "ok");
+    const [root, carveOutFile, authorisedFile, projection, settings, declaration, slice] =
+      built.value;
     const effects = removalEffectsOf({
       path: { join: vi.fn<PathPort["join"]>(), relative: vi.fn<PathPort["relative"]>() },
       removal: {
-        ...REMOVAL,
+        ...createRemoval({ root, carveOutFile, authorisedFile, projection, settings }),
         recordsFiles: [],
-        projections: [PROJECTION, SLICE],
-        declarations: [DECLARATION],
+        projections: [projection, slice],
+        declarations: [declaration],
       },
     });
 
     expect(effects).toEqual([
-      { kind: "remove-file", path: PROJECTION },
-      { kind: "remove-file", path: SLICE },
-      { kind: "remove-file", path: DECLARATION },
-      { kind: "remove-file", path: SETTINGS },
+      { kind: "remove-file", path: projection },
+      { kind: "remove-file", path: slice },
+      { kind: "remove-file", path: declaration },
+      { kind: "remove-file", path: settings },
     ]);
   });
 
   it("removes a records file given with backslashes under a Windows records folder, and tries its folder", () => {
-    const windowsRoot = absoluteRootOf("C:\\repo\\discipline-exceptions");
+    const built = everyOk({
+      entries: [ROOT, CARVE_OUT_FILE, AUTHORISED_FILE, PROJECTION, SETTINGS] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(built.outcome === "ok");
+    const [root, carveOutFile, authorisedFile, projection, settings] = built.value;
+    const windowsRoot = createAbsoluteRoot("C:\\repo\\discipline-exceptions");
+    assert(windowsRoot.outcome === "ok");
     const windowsFolder = absoluteWithin({
-      root: windowsRoot,
+      root: windowsRoot.value,
       file: repoPathOf("file-carve-outs"),
     });
     const windowsFile = absoluteWithin({
-      root: windowsRoot,
+      root: windowsRoot.value,
       file: repoPathOf("file-carve-outs/cd-15.json"),
     });
     const path = {
@@ -202,9 +294,9 @@ describe("removalEffectsOf", () => {
     const effects = removalEffectsOf({
       path,
       removal: {
-        ...REMOVAL,
+        ...createRemoval({ root, carveOutFile, authorisedFile, projection, settings }),
         recordsFiles: [windowsFile],
-        recordsRoot: { kind: "folder", path: windowsRoot },
+        recordsRoot: { kind: "folder", path: windowsRoot.value },
         projections: [],
       },
     });
@@ -212,80 +304,121 @@ describe("removalEffectsOf", () => {
     expect(effects).toEqual([
       { kind: "remove-file", path: windowsFile },
       { kind: "remove-directory-if-empty", path: windowsFolder },
-      { kind: "remove-directory-if-empty", path: windowsRoot },
-      { kind: "remove-file", path: SETTINGS },
+      { kind: "remove-directory-if-empty", path: windowsRoot.value },
+      { kind: "remove-file", path: settings },
     ]);
   });
 
   it("removes a team rule set's version 1 files after the settings file, then tries each listed folder in the order given", () => {
+    const built = everyOk({
+      entries: [
+        ROOT,
+        CARVE_OUT_FILE,
+        AUTHORISED_FILE,
+        PROJECTION,
+        SETTINGS,
+        TEAM_RULE,
+        TEAM_MODULE,
+        TEAM_RULE_FOLDER,
+        TEAM_MECHANISMS_FOLDER,
+      ] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(built.outcome === "ok");
+    const [
+      root,
+      carveOutFile,
+      authorisedFile,
+      projection,
+      settings,
+      teamRule,
+      teamModule,
+      teamRuleFolder,
+      teamMechanismsFolder,
+    ] = built.value;
     const effects = removalEffectsOf({
       path: { join: vi.fn<PathPort["join"]>(), relative: vi.fn<PathPort["relative"]>() },
       removal: {
-        ...REMOVAL,
+        ...createRemoval({ root, carveOutFile, authorisedFile, projection, settings }),
         recordsFiles: [],
-        ruleSetFiles: [TEAM_RULE, TEAM_MODULE],
-        ruleSetFolders: [TEAM_RULE_FOLDER, TEAM_MECHANISMS_FOLDER],
+        ruleSetFiles: [teamRule, teamModule],
+        ruleSetFolders: [teamRuleFolder, teamMechanismsFolder],
       },
     });
 
     expect(effects).toEqual([
-      { kind: "remove-file", path: PROJECTION },
-      { kind: "remove-file", path: SETTINGS },
-      { kind: "remove-file", path: TEAM_RULE },
-      { kind: "remove-file", path: TEAM_MODULE },
-      { kind: "remove-directory-if-empty", path: TEAM_RULE_FOLDER },
-      { kind: "remove-directory-if-empty", path: TEAM_MECHANISMS_FOLDER },
+      { kind: "remove-file", path: projection },
+      { kind: "remove-file", path: settings },
+      { kind: "remove-file", path: teamRule },
+      { kind: "remove-file", path: teamModule },
+      { kind: "remove-directory-if-empty", path: teamRuleFolder },
+      { kind: "remove-directory-if-empty", path: teamMechanismsFolder },
     ]);
   });
 });
 
 describe("removalOutcomeOf", () => {
   it("names each file and folder it removed, leaving out a folder it kept", () => {
-    expect(
-      removalOutcomeOf({
-        applied: {
-          outcome: "all-applied",
-          settled: [
-            {
-              effect: { kind: "remove-file", path: CARVE_OUT_FILE },
-              outcome: "applied",
-            },
-            {
-              effect: { kind: "remove-directory-if-empty", path: CARVE_OUT_FOLDER },
-              outcome: "kept",
-            },
-            { effect: { kind: "remove-directory-if-empty", path: ROOT }, outcome: "applied" },
-          ],
-        },
-      }),
-    ).toEqual({ outcome: "ok", value: { files: [CARVE_OUT_FILE], folders: [ROOT] } });
+    const built = everyOk({
+      entries: [ROOT, CARVE_OUT_FILE, CARVE_OUT_FOLDER] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(built.outcome === "ok");
+    const [root, carveOutFile, carveOutFolder] = built.value;
+    const outcome = removalOutcomeOf({
+      applied: {
+        outcome: "all-applied",
+        settled: [
+          {
+            effect: { kind: "remove-file", path: carveOutFile },
+            outcome: "applied",
+          },
+          {
+            effect: { kind: "remove-directory-if-empty", path: carveOutFolder },
+            outcome: "kept",
+          },
+          { effect: { kind: "remove-directory-if-empty", path: root }, outcome: "applied" },
+        ],
+      },
+    });
+
+    expect(outcome).toEqual({
+      outcome: "ok",
+      value: { files: [carveOutFile], folders: [root] },
+    });
   });
 
   it("names the effect it stopped at, with its own detail, and what it had removed before it", () => {
-    expect(
-      removalOutcomeOf({
-        applied: {
-          outcome: "stopped",
-          settled: [
-            {
-              effect: { kind: "remove-file", path: CARVE_OUT_FILE },
-              outcome: "applied",
-            },
-          ],
-          stopped: {
-            effect: { kind: "remove-directory-if-empty", path: AUTHORISED_FOLDER },
-            outcome: "failed",
-            detail: "EACCES",
+    const built = everyOk({
+      entries: [AUTHORISED_FOLDER, CARVE_OUT_FILE] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(built.outcome === "ok");
+    const [authorisedFolder, carveOutFile] = built.value;
+    const outcome = removalOutcomeOf({
+      applied: {
+        outcome: "stopped",
+        settled: [
+          {
+            effect: { kind: "remove-file", path: carveOutFile },
+            outcome: "applied",
           },
+        ],
+        stopped: {
+          effect: { kind: "remove-directory-if-empty", path: authorisedFolder },
+          outcome: "failed",
+          detail: "EACCES",
         },
-      }),
-    ).toEqual({
+      },
+    });
+
+    expect(outcome).toEqual({
       outcome: "failed",
       error: {
         kind: "unremovable",
-        path: AUTHORISED_FOLDER,
+        path: authorisedFolder,
         detail: "EACCES",
-        removed: { files: [CARVE_OUT_FILE], folders: [] },
+        removed: { files: [carveOutFile], folders: [] },
       },
     });
   });
@@ -293,12 +426,18 @@ describe("removalOutcomeOf", () => {
 
 describe("removedVersionOneFiles", () => {
   it("applies the removal and names what it removed", () => {
+    const built = everyOk({
+      entries: [ROOT, CARVE_OUT_FILE, AUTHORISED_FILE, PROJECTION, SETTINGS, DIRECT] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(built.outcome === "ok");
+    const [root, carveOutFile, authorisedFile, projection, settings, direct] = built.value;
     const apply = vi.fn<ProofEffects["apply"]>().mockReturnValueOnce({
       outcome: "all-applied",
       settled: [
-        { effect: { kind: "remove-file", path: DIRECT }, outcome: "applied" },
-        { effect: { kind: "remove-directory-if-empty", path: ROOT }, outcome: "applied" },
-        { effect: { kind: "remove-file", path: SETTINGS }, outcome: "applied" },
+        { effect: { kind: "remove-file", path: direct }, outcome: "applied" },
+        { effect: { kind: "remove-directory-if-empty", path: root }, outcome: "applied" },
+        { effect: { kind: "remove-file", path: settings }, outcome: "applied" },
       ],
     });
     const path = {
@@ -311,20 +450,24 @@ describe("removedVersionOneFiles", () => {
     const removed = removedVersionOneFiles({
       path,
       effects: { apply },
-      removal: { ...REMOVAL, recordsFiles: [DIRECT], projections: [] },
+      removal: {
+        ...createRemoval({ root, carveOutFile, authorisedFile, projection, settings }),
+        recordsFiles: [direct],
+        projections: [],
+      },
     });
 
     expect(removed).toEqual({
       outcome: "ok",
-      value: { files: [DIRECT, SETTINGS], folders: [ROOT] },
+      value: { files: [direct, settings], folders: [root] },
     });
     expect(apply.mock.calls).toEqual([
       [
         {
           effects: [
-            { kind: "remove-file", path: DIRECT },
-            { kind: "remove-directory-if-empty", path: ROOT },
-            { kind: "remove-file", path: SETTINGS },
+            { kind: "remove-file", path: direct },
+            { kind: "remove-directory-if-empty", path: root },
+            { kind: "remove-file", path: settings },
           ],
         },
       ],
@@ -332,6 +475,12 @@ describe("removedVersionOneFiles", () => {
   });
 
   it("refuses, before removing anything, a records file that is not under the records folder", () => {
+    const built = everyOk({
+      entries: [ROOT, CARVE_OUT_FILE, AUTHORISED_FILE, PROJECTION, SETTINGS, OUTSIDE] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(built.outcome === "ok");
+    const [root, carveOutFile, authorisedFile, projection, settings, outside] = built.value;
     const apply = vi.fn<ProofEffects["apply"]>();
     const path = {
       join: vi.fn<PathPort["join"]>(),
@@ -344,17 +493,26 @@ describe("removedVersionOneFiles", () => {
     const removed = removedVersionOneFiles({
       path,
       effects: { apply },
-      removal: { ...REMOVAL, recordsFiles: [CARVE_OUT_FILE, OUTSIDE] },
+      removal: {
+        ...createRemoval({ root, carveOutFile, authorisedFile, projection, settings }),
+        recordsFiles: [carveOutFile, outside],
+      },
     });
 
     expect(removed).toEqual({
       outcome: "failed",
-      error: { kind: "records-file-outside-root", path: OUTSIDE, root: ROOT },
+      error: { kind: "records-file-outside-root", path: outside, root: root },
     });
     expect(apply).not.toHaveBeenCalled();
   });
 
   it("refuses a records file whose path differs from the records folder's only in case", () => {
+    const built = everyOk({
+      entries: [ROOT, CARVE_OUT_FILE, AUTHORISED_FILE, PROJECTION, SETTINGS, OTHER_CASE] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(built.outcome === "ok");
+    const [root, carveOutFile, authorisedFile, projection, settings, otherCase] = built.value;
     const apply = vi.fn<ProofEffects["apply"]>();
     const path = {
       join: vi.fn<PathPort["join"]>(),
@@ -367,17 +525,26 @@ describe("removedVersionOneFiles", () => {
     const removed = removedVersionOneFiles({
       path,
       effects: { apply },
-      removal: { ...REMOVAL, recordsFiles: [OTHER_CASE] },
+      removal: {
+        ...createRemoval({ root, carveOutFile, authorisedFile, projection, settings }),
+        recordsFiles: [otherCase],
+      },
     });
 
     expect(removed).toEqual({
       outcome: "failed",
-      error: { kind: "records-file-outside-root", path: OTHER_CASE, root: ROOT },
+      error: { kind: "records-file-outside-root", path: otherCase, root: root },
     });
     expect(apply).not.toHaveBeenCalled();
   });
 
   it("refuses the records folder itself listed as a records file", () => {
+    const built = everyOk({
+      entries: [ROOT, CARVE_OUT_FILE, AUTHORISED_FILE, PROJECTION, SETTINGS] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(built.outcome === "ok");
+    const [root, carveOutFile, authorisedFile, projection, settings] = built.value;
     const apply = vi.fn<ProofEffects["apply"]>();
     const path = {
       join: vi.fn<PathPort["join"]>(),
@@ -389,12 +556,15 @@ describe("removedVersionOneFiles", () => {
     const removed = removedVersionOneFiles({
       path,
       effects: { apply },
-      removal: { ...REMOVAL, recordsFiles: [ROOT] },
+      removal: {
+        ...createRemoval({ root, carveOutFile, authorisedFile, projection, settings }),
+        recordsFiles: [root],
+      },
     });
 
     expect(removed).toEqual({
       outcome: "failed",
-      error: { kind: "records-file-outside-root", path: ROOT, root: ROOT },
+      error: { kind: "records-file-outside-root", path: root, root: root },
     });
     expect(apply).not.toHaveBeenCalled();
   });
@@ -402,56 +572,96 @@ describe("removedVersionOneFiles", () => {
 
 describe("projectionDeclarationsOf", () => {
   it("names the declaration file beside each projection that has one, and skips those that do not", () => {
+    const built = everyOk({
+      entries: [PROJECTION, DECLARATION, SLICE_DECLARATION, SLICE] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(built.outcome === "ok");
+    const [projection, declaration, sliceDeclaration, slice] = built.value;
     const exists = vi
       .fn<FileTextPort["exists"]>()
       .mockReturnValueOnce("present")
       .mockReturnValueOnce("absent");
 
-    expect(
-      projectionDeclarationsOf({ projections: [PROJECTION, SLICE], fileText: { exists } }),
-    ).toEqual([DECLARATION]);
-    expect(exists.mock.calls).toEqual([[{ path: DECLARATION }], [{ path: SLICE_DECLARATION }]]);
+    const declarations = projectionDeclarationsOf({
+      projections: [projection, slice],
+      fileText: { exists },
+    });
+
+    expect(declarations).toEqual([declaration]);
+    expect(exists.mock.calls).toEqual([[{ path: declaration }], [{ path: sliceDeclaration }]]);
   });
 
   it("looks for no declaration beside a projection that is not an .mjs module", () => {
+    const js = createAbsoluteRoot("/repo/disciplines.eslint.js");
+    assert(js.outcome === "ok");
     const exists = vi.fn<FileTextPort["exists"]>().mockReturnValue("present");
 
-    expect(
-      projectionDeclarationsOf({
-        projections: [absoluteRootOf("/repo/disciplines.eslint.js")],
-        fileText: { exists },
-      }),
-    ).toEqual([]);
+    const declarations = projectionDeclarationsOf({
+      projections: [js.value],
+      fileText: { exists },
+    });
+
+    expect(declarations).toEqual([]);
     expect(exists).not.toHaveBeenCalled();
   });
 });
 
 describe("filesStillPresentOf", () => {
   it("names a declaration file the removal stopped before", () => {
-    expect(
-      filesStillPresentOf({
-        removal: { ...REMOVAL, recordsFiles: [], declarations: [DECLARATION] },
-        failure: {
-          kind: "unremovable",
-          path: DECLARATION,
-          detail: "EBUSY",
-          removed: { files: [PROJECTION], folders: [] },
-        },
-      }),
-    ).toEqual([DECLARATION, SETTINGS]);
+    const built = everyOk({
+      entries: [ROOT, CARVE_OUT_FILE, AUTHORISED_FILE, PROJECTION, SETTINGS, DECLARATION] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(built.outcome === "ok");
+    const [root, carveOutFile, authorisedFile, projection, settings, declaration] = built.value;
+    const stillPresent = filesStillPresentOf({
+      removal: {
+        ...createRemoval({ root, carveOutFile, authorisedFile, projection, settings }),
+        recordsFiles: [],
+        declarations: [declaration],
+      },
+      failure: {
+        kind: "unremovable",
+        path: declaration,
+        detail: "EBUSY",
+        removed: { files: [projection], folders: [] },
+      },
+    });
+
+    expect(stillPresent).toEqual([declaration, settings]);
   });
 
   it("names a team rule set file the removal stopped before", () => {
-    expect(
-      filesStillPresentOf({
-        removal: { ...REMOVAL, recordsFiles: [], ruleSetFiles: [TEAM_RULE, TEAM_MODULE] },
-        failure: {
-          kind: "unremovable",
-          path: TEAM_MODULE,
-          detail: "EBUSY",
-          removed: { files: [PROJECTION, SETTINGS, TEAM_RULE], folders: [] },
-        },
-      }),
-    ).toEqual([TEAM_MODULE]);
+    const built = everyOk({
+      entries: [
+        ROOT,
+        CARVE_OUT_FILE,
+        AUTHORISED_FILE,
+        PROJECTION,
+        SETTINGS,
+        TEAM_RULE,
+        TEAM_MODULE,
+      ] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(built.outcome === "ok");
+    const [root, carveOutFile, authorisedFile, projection, settings, teamRule, teamModule] =
+      built.value;
+    const stillPresent = filesStillPresentOf({
+      removal: {
+        ...createRemoval({ root, carveOutFile, authorisedFile, projection, settings }),
+        recordsFiles: [],
+        ruleSetFiles: [teamRule, teamModule],
+      },
+      failure: {
+        kind: "unremovable",
+        path: teamModule,
+        detail: "EBUSY",
+        removed: { files: [projection, settings, teamRule], folders: [] },
+      },
+    });
+
+    expect(stillPresent).toEqual([teamModule]);
   });
 });
