@@ -1,6 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
-import { repoPathOf } from "../../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
 import type { SourceCase } from "../../../../domain/rule-set/rule-set-types.ts";
 import { absolutePathSchema } from "../../../content-files/absolute-path.ts";
 import { eslintPluginModuleSchema } from "../../eslint/runner/pieces/eslint-plugin-schema.ts";
@@ -23,115 +23,117 @@ const PEERS = defaultEslintToolchainPeers({
 
 const loadedToolchain = await loadEslintToolchain({ peers: PEERS });
 
-const focusedFlagCases: readonly SourceCase[] = [
+const focusedFlagCases = [
   {
     name: "a chained modifier before only",
-    fileName: repoPathOf("concurrent-only.ts"),
+    fileName: "concurrent-only.ts",
     source: 'import { test } from "vitest";\ntest.concurrent.only("runs alone", () => {});\n',
     expectedLines: [2],
   },
   {
     name: "a bracketed only member",
-    fileName: repoPathOf("bracketed-only.ts"),
+    fileName: "bracketed-only.ts",
     source: 'import { it } from "vitest";\nit["only"]("runs alone", () => {});\n',
     expectedLines: [2],
   },
   {
     name: "an f-prefixed bare call",
-    fileName: repoPathOf("bare-fit.ts"),
+    fileName: "bare-fit.ts",
     source:
       'declare const fit: (name: string, run: () => void) => void;\nfit("runs alone", () => {});\n',
     expectedLines: [2],
   },
   {
     name: "a suite root",
-    fileName: repoPathOf("suite-only.ts"),
+    fileName: "suite-only.ts",
     source: 'import { suite } from "vitest";\nsuite.only("runs alone", () => {});\n',
     expectedLines: [2],
   },
-];
+] as const satisfies readonly (Omit<SourceCase, "fileName"> & { readonly fileName: string })[];
 
-const focusedAllowCases: readonly SourceCase[] = [
+const focusedAllowCases = [
   {
     name: "only on an unrelated object",
-    fileName: repoPathOf("unrelated-only.ts"),
+    fileName: "unrelated-only.ts",
     source: "declare const queue: { only: () => void };\nqueue.only();\n",
     expectedLines: [],
   },
   {
     name: "a skip modifier is not a focus",
-    fileName: repoPathOf("skip-modifier.ts"),
+    fileName: "skip-modifier.ts",
     source: 'import { it } from "vitest";\nit.skip("is parked", () => {});\n',
     expectedLines: [],
   },
   {
     name: "each called before the test body",
-    fileName: repoPathOf("each-call.ts"),
+    fileName: "each-call.ts",
     source: 'import { test } from "vitest";\ntest.each([1, 2])("runs %i", () => {});\n',
     expectedLines: [],
   },
   {
     name: "an identifier that only resembles a focus",
-    fileName: repoPathOf("onlyfn.ts"),
+    fileName: "onlyfn.ts",
     source: "declare const onlyFn: () => void;\nonlyFn();\n",
     expectedLines: [],
   },
-];
+] as const satisfies readonly (Omit<SourceCase, "fileName"> & { readonly fileName: string })[];
 
-const skippedFlagCases: readonly SourceCase[] = [
+const skippedFlagCases = [
   {
     name: "a chained modifier before skip",
-    fileName: repoPathOf("concurrent-skip.ts"),
+    fileName: "concurrent-skip.ts",
     source: 'import { test } from "vitest";\ntest.concurrent.skip("is parked", () => {});\n',
     expectedLines: [2],
   },
   {
     name: "a bracketed skip member",
-    fileName: repoPathOf("bracketed-skip.ts"),
+    fileName: "bracketed-skip.ts",
     source: 'import { it } from "vitest";\nit["skip"]("is parked", () => {});\n',
     expectedLines: [2],
   },
   {
     name: "an x-prefixed bare call",
-    fileName: repoPathOf("bare-xit.ts"),
+    fileName: "bare-xit.ts",
     source:
       'declare const xit: (name: string, run: () => void) => void;\nxit("is parked", () => {});\n',
     expectedLines: [2],
   },
   {
     name: "a fixme modifier",
-    fileName: repoPathOf("fixme-modifier.ts"),
+    fileName: "fixme-modifier.ts",
     source: 'import { test } from "vitest";\ntest.fixme("is broken", () => {});\n',
     expectedLines: [2],
   },
-];
+] as const satisfies readonly (Omit<SourceCase, "fileName"> & { readonly fileName: string })[];
 
-const skippedAllowCases: readonly SourceCase[] = [
+const skippedAllowCases = [
   {
     name: "skip on an unrelated object",
-    fileName: repoPathOf("unrelated-skip.ts"),
+    fileName: "unrelated-skip.ts",
     source: "declare const cursor: { skip: (count: number) => void };\ncursor.skip(3);\n",
     expectedLines: [],
   },
   {
     name: "an only modifier is not a skip",
-    fileName: repoPathOf("only-modifier.ts"),
+    fileName: "only-modifier.ts",
     source: 'import { it } from "vitest";\nit.only("runs alone", () => {});\n',
     expectedLines: [],
   },
   {
     name: "an f-prefixed call is not a skip",
-    fileName: repoPathOf("bare-fit-skipped.ts"),
+    fileName: "bare-fit-skipped.ts",
     source:
       'declare const fit: (name: string, run: () => void) => void;\nfit("runs alone", () => {});\n',
     expectedLines: [],
   },
-];
+] as const satisfies readonly (Omit<SourceCase, "fileName"> & { readonly fileName: string })[];
 
 describe("focused-tests rule through the ESLint runner's lintSourceCases", () => {
   it.each([...focusedFlagCases, ...focusedAllowCases])(
     "flags exactly the expected lines of the case $name",
-    async (sourceCase) => {
+    async ({ fileName, ...sourceCase }) => {
+      const path = createRepoPath(fileName);
+      assert(path.outcome === "ok");
       assert(loadedToolchain.outcome === "ok");
       const eslint = createEslintPort({
         toolchain: loadedToolchain.value,
@@ -143,7 +145,7 @@ describe("focused-tests rule through the ESLint runner's lintSourceCases", () =>
         pluginNamespace: "hone-cd27",
         rule: "focused-tests",
         options: [],
-        cases: [sourceCase],
+        cases: [{ ...sourceCase, fileName: path.value }],
       });
 
       expect(findings).toEqual({
@@ -157,7 +159,9 @@ describe("focused-tests rule through the ESLint runner's lintSourceCases", () =>
 describe("skipped-tests rule through the ESLint runner's lintSourceCases", () => {
   it.each([...skippedFlagCases, ...skippedAllowCases])(
     "flags exactly the expected lines of the case $name",
-    async (sourceCase) => {
+    async ({ fileName, ...sourceCase }) => {
+      const path = createRepoPath(fileName);
+      assert(path.outcome === "ok");
       assert(loadedToolchain.outcome === "ok");
       const eslint = createEslintPort({
         toolchain: loadedToolchain.value,
@@ -169,7 +173,7 @@ describe("skipped-tests rule through the ESLint runner's lintSourceCases", () =>
         pluginNamespace: "hone-cd27",
         rule: "skipped-tests",
         options: [],
-        cases: [sourceCase],
+        cases: [{ ...sourceCase, fileName: path.value }],
       });
 
       expect(findings).toEqual({
@@ -185,9 +189,11 @@ describe("the skipped-tests conditional and todo option", () => {
     { edition: "1", options: [], expectedLines: [6, 7, 8] },
     { edition: "2", options: ["conditional-and-todo"], expectedLines: [1, 2, 3, 6, 7, 8] },
   ])("reports the expected skip forms in edition $edition", async ({ options, expectedLines }) => {
+    const path = createRepoPath("conditional.test.ts");
+    assert(path.outcome === "ok");
     const sourceCase: SourceCase = {
       name: "conditionally skipped and deferred tests",
-      fileName: repoPathOf("conditional.test.ts"),
+      fileName: path.value,
       source:
         'it.todo("later");\nit.skipIf(isWindows)("elsewhere", () => {});\nsuite.runIf(hasDatabase)("live", () => {});\nit.each([1])("x", () => {});\nit.concurrent("parallel", () => {});\nit.skip("disabled", () => {});\nit.fixme("broken", () => {});\nxit("disabled", () => {});',
       expectedLines,
