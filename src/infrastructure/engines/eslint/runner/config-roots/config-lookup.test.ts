@@ -41,17 +41,18 @@ const fileTextAnswering = (request: {
   readonly eslintPackage: FileReadResult;
   readonly packageManifest: FileReadResult;
   readonly rootConfig: FilePresence;
-}): FileTextPort => ({
-  read: vi
-    .fn<FileTextPort["read"]>()
-    .mockReturnValueOnce(request.eslintPackage)
-    .mockReturnValueOnce(request.packageManifest),
-  exists: vi
-    .fn<FileTextPort["exists"]>()
-    .mockReturnValueOnce("absent")
-    .mockReturnValue(request.rootConfig),
-  write: vi.fn<FileTextPort["write"]>(),
-});
+}) =>
+  ({
+    read: vi
+      .fn<FileTextPort["read"]>()
+      .mockReturnValueOnce(request.eslintPackage)
+      .mockReturnValueOnce(request.packageManifest),
+    exists: vi
+      .fn<FileTextPort["exists"]>()
+      .mockReturnValueOnce("absent")
+      .mockReturnValue(request.rootConfig),
+    write: vi.fn<FileTextPort["write"]>(),
+  }) satisfies FileTextPort;
 
 const lookupDeclaring = (request: {
   readonly fileText: FileTextPort;
@@ -151,6 +152,14 @@ describe("teamConfigLookupFor", () => {
     });
 
     expect(lookup).toEqual(ROOT_LOOKUP);
+    expect(fileText.read.mock.calls).toEqual([
+      [{ path: "/repo/node_modules/eslint/package.json" }],
+      [{ path: "/repo/package.json" }],
+    ]);
+    expect(fileText.exists.mock.calls).toEqual([
+      [{ path: "/repo/eslint.config.js" }],
+      [{ path: "/repo/eslint.config.mjs" }],
+    ]);
   });
 
   it("fails as an unloadable team config when ESLint 9 would find no root config", () => {
