@@ -11,8 +11,7 @@ describe("mapResolvedBaseToLines", () => {
     const lines = mapResolvedBaseToLines({
       base: {
         measured: "yes",
-        changesSince: baseCommit.value,
-        recordsAt: baseCommit.value,
+        commit: baseCommit.value,
         provenance: "branch-point",
         target: "origin/main",
       },
@@ -23,27 +22,6 @@ describe("mapResolvedBaseToLines", () => {
     ]);
   });
 
-  it("says a revision outside the branch's history is outside it, pointing at --target", () => {
-    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
-    assert(baseCommit.outcome === "ok");
-    const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
-    assert(givenCommit.outcome === "ok");
-
-    const lines = mapResolvedBaseToLines({
-      base: {
-        measured: "yes",
-        changesSince: baseCommit.value,
-        recordsAt: givenCommit.value,
-        provenance: "outside-history",
-        revision: "origin/main",
-      },
-    });
-
-    expect(lines).toEqual([
-      "base: 1234567890abcdef1234567890abcdef12345678 (origin/main is outside this branch's history; --target origin/main measures from the branch point)",
-    ]);
-  });
-
   it("prints nothing for a revision in the branch's history", () => {
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
@@ -51,8 +29,7 @@ describe("mapResolvedBaseToLines", () => {
     const lines = mapResolvedBaseToLines({
       base: {
         measured: "yes",
-        changesSince: baseCommit.value,
-        recordsAt: baseCommit.value,
+        commit: baseCommit.value,
         provenance: "in-history",
       },
     });
