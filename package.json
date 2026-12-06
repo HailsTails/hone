@@ -20,7 +20,8 @@
     "format": "oxfmt && oxfmt",
     "test": "vitest run --config vitest.config.ts",
     "test:managed-agent-auth": "bash delivery/managed-agent/anthropic-request.test.sh",
-    "check": "pnpm run typecheck && oxfmt --check && vitest run --config vitest.config.ts",
+    "test:managed-agent-review": "bash delivery/managed-agent/review-event.test.sh",
+    "check": "pnpm run typecheck && oxfmt --check && vitest run --config vitest.config.ts && pnpm run test:managed-agent-auth && pnpm run test:managed-agent-review",
     "self-check": "node delivery/self-check/self-check.ts check --repo .",
     "prune-debt": "node src/hone.ts prune-debt --repo .",
     "record-debt": "node src/hone.ts record-debt --repo .",
@@ -50,7 +51,7 @@
     "oxlint": "1.95.0",
     "typescript": "6.0.3",
     "typescript-floor": "npm:typescript@4.8.4",
-    "vitest": "4.1.11"
+    "vitest": "4.1.12"
   },
   "peerDependencies": {
     "@typescript-eslint/eslint-plugin": "^8.73.0",

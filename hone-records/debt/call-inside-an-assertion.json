@@ -73,11 +73,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/packaging/published-manifest/published-manifest.test.ts",
-      "findings": 9
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "delivery/packaging/shipped-files/shipped-data.test.ts",
       "findings": 1
     },

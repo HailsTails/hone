@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  dependencyRangesOf,
+  mapManifestToDependencyPins,
   mapPinsToPublishedRanges,
   packageVersionOf,
   peerKindsOf,
@@ -312,7 +312,9 @@ describe("publishManifestOf", () => {
   });
 
   it("names the development manifest invalid when it is not JSON", () => {
-    expect(published("{")).toMatchObject({
+    const manifest = published("{");
+
+    expect(manifest).toMatchObject({
       outcome: "failed",
       error: { kind: "manifest-invalid" },
     });
@@ -321,14 +323,18 @@ describe("publishManifestOf", () => {
 
 describe("peerNamesOf", () => {
   it("names each declared peer", () => {
-    expect(peerNamesOf({ developmentManifest: DEVELOPMENT_MANIFEST })).toEqual({
+    const peers = peerNamesOf({ developmentManifest: DEVELOPMENT_MANIFEST });
+
+    expect(peers).toEqual({
       outcome: "ok",
       value: ["eslint", "typescript"],
     });
   });
 
   it("names the development manifest invalid when it declares no peers", () => {
-    expect(peerNamesOf({ developmentManifest: "{}" })).toMatchObject({
+    const peers = peerNamesOf({ developmentManifest: "{}" });
+
+    expect(peers).toMatchObject({
       outcome: "failed",
       error: { kind: "manifest-invalid" },
     });
@@ -337,38 +343,46 @@ describe("peerNamesOf", () => {
 
 describe("peerKindsOf", () => {
   it("names each declared peer optional when its meta marks it so, and required otherwise", () => {
-    expect(peerKindsOf({ developmentManifest: DEVELOPMENT_MANIFEST })).toEqual({
+    const kinds = peerKindsOf({ developmentManifest: DEVELOPMENT_MANIFEST });
+
+    expect(kinds).toEqual({
       outcome: "ok",
       value: { eslint: "optional", typescript: "required" },
     });
   });
 
   it("names every declared peer required when the manifest has no peer metadata", () => {
-    expect(
-      peerKindsOf({ developmentManifest: '{ "peerDependencies": { "typescript": ">=4.8.4" } }' }),
-    ).toEqual({
+    const kinds = peerKindsOf({
+      developmentManifest: '{ "peerDependencies": { "typescript": ">=4.8.4" } }',
+    });
+
+    expect(kinds).toEqual({
       outcome: "ok",
       value: { typescript: "required" },
     });
   });
 
   it("names the development manifest invalid when it declares no peers", () => {
-    expect(peerKindsOf({ developmentManifest: "{}" })).toMatchObject({
+    const kinds = peerKindsOf({ developmentManifest: "{}" });
+
+    expect(kinds).toMatchObject({
       outcome: "failed",
       error: { kind: "manifest-invalid" },
     });
   });
 });
 
-describe("dependencyRangesOf", () => {
+describe("mapManifestToDependencyPins", () => {
   it("reads each runtime dependency at the version the development manifest pins, leaving out development ones", () => {
-    const pins = dependencyRangesOf({ developmentManifest: DEVELOPMENT_MANIFEST });
+    const pins = mapManifestToDependencyPins({ developmentManifest: DEVELOPMENT_MANIFEST });
 
     expect(pins).toEqual({ outcome: "ok", value: { zod: "4.4.3" } });
   });
 
   it("names the development manifest invalid when it declares no dependencies", () => {
-    expect(dependencyRangesOf({ developmentManifest: "{}" })).toMatchObject({
+    const pins = mapManifestToDependencyPins({ developmentManifest: "{}" });
+
+    expect(pins).toMatchObject({
       outcome: "failed",
       error: { kind: "manifest-invalid" },
     });
@@ -387,14 +401,18 @@ describe("mapPinsToPublishedRanges", () => {
 
 describe("packageVersionOf", () => {
   it("reads the version the package is built at", () => {
-    expect(packageVersionOf({ developmentManifest: DEVELOPMENT_MANIFEST })).toEqual({
+    const version = packageVersionOf({ developmentManifest: DEVELOPMENT_MANIFEST });
+
+    expect(version).toEqual({
       outcome: "ok",
       value: "0.0.0",
     });
   });
 
   it("names the development manifest invalid when it declares no version", () => {
-    expect(packageVersionOf({ developmentManifest: "{}" })).toMatchObject({
+    const version = packageVersionOf({ developmentManifest: "{}" });
+
+    expect(version).toMatchObject({
       outcome: "failed",
       error: { kind: "manifest-invalid" },
     });
