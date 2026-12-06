@@ -68,12 +68,6 @@ const TEST_BODY_CLAUSE: ClauseAddress = {
   clause: clauseIdOf("test-body-logic"),
 };
 
-const LAYERING_CLAUSE: ClauseAddress = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-13"),
-  clause: clauseIdOf("layering"),
-};
-
 const LOOP_KEYWORD_LOOPS: Check = {
   name: "loops",
   symptom: LOOP_KEYWORD,
@@ -927,7 +921,6 @@ describe("mappedRecords carrying an authorised location on outside imports", () 
     const srcA = createRepoPath(SRC_A);
     assert(srcA.outcome === "ok");
 
-    const clauseChecks: ClauseChecks = new Map([["CD-19#import-or-require", [IMPORT_CHECK]]]);
     const noCheckClause: ClauseAddress = {
       ruleSet: TOOL_RULE_SET,
       discipline: disciplineIdOf("CD-14"),

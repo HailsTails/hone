@@ -6,7 +6,6 @@ import type {
   Check,
   Engine,
   Recipe,
-  RecordKind,
   Symptom,
   SymptomAddress,
   SymptomCatalogue,
@@ -38,7 +37,6 @@ import {
   filterFindingsForDebtComparison,
   type StaleReason,
   type StaleRecord,
-  type UnjudgedRecord,
 } from "./answering.ts";
 import { createFindingCounts } from "./finding-counts.ts";
 

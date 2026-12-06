@@ -5,7 +5,6 @@ import type {
   Case,
   Check,
   Recipe,
-  RecordKind,
   Symptom,
   SymptomAddress,
   SymptomCatalogue,

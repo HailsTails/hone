@@ -3,7 +3,6 @@ import { assert, describe, expect, it } from "vitest";
 import type { Check, Recipe, SymptomAddress } from "../../language-layer/symptom-catalogue.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
-import type { RuleSetIdentity } from "../../rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
 import { clauseIdOf } from "../../rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../rule-set/discipline-id-of.ts";
@@ -17,7 +16,7 @@ import type {
   PlacedRecord,
   SymptomReach,
 } from "../hone-records/hone-record.ts";
-import type { Holding, ResolvedSite } from "./record-reach.ts";
+import type { ResolvedSite } from "./record-reach.ts";
 import {
   answeredAt,
   answeredByPlaceOf,
