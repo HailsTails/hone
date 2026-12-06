@@ -452,14 +452,17 @@ const REQUEST: RunReportRequest = {
   runs: [],
   tracked: [FILE_A, FILE_B],
   unmatchedExcludes: [],
-  content: {
-    ...createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-    symptoms: new Map([
-      ["date-used-directly", DATE_USED_DIRECTLY],
-      ["branch-in-a-test", BRANCH_IN_A_TEST],
-      ["claimed-type", CLAIMED_TYPE],
-    ]),
-  },
+  content: createCheckEngines({
+    catalogues: [
+      {
+        checks: [
+          { ...CLOCK_CHECK, heldSymptom: DATE_USED_DIRECTLY },
+          { ...TEST_BODY_CHECK, heldSymptom: BRANCH_IN_A_TEST },
+          { ...CAST_CHECK, heldSymptom: CLAIMED_TYPE },
+        ],
+      },
+    ],
+  }),
 };
 
 const EMPTY_REPORT: RunReport = {
@@ -495,85 +498,64 @@ describe("namedRunReportOf, findings and records", () => {
     "names the nested folder once when the %s projection measured nothing",
     (projection) => {
       const nested = repoPathOf("packages/web");
-      expect(
-        namedRunReportOf({
-          ...REQUEST,
-          runs: [{ ...eslintRunOf({ hits: [], projection }), nestedConfigurations: [nested] }],
-        }),
-      ).toMatchObject({
-        outcome: "ok",
-        value: {
-          unmeasured: [
-            {
-              kind: "engine-not-run",
-              engine: { name: ESLINT },
-              projection: "not-included",
-              file: repoPathOf("hone.eslint.mjs"),
-              nestedConfigurations: [nested],
-              recovery: { kind: "include-projection" },
-            },
-          ],
-          assessment: [],
-        },
+
+      const report = namedRunReportOf({
+        ...REQUEST,
+        runs: [{ ...eslintRunOf({ hits: [], projection }), nestedConfigurations: [nested] }],
+      });
+
+      expect(report).toMatchObject({
+        unmeasured: [
+          {
+            kind: "engine-not-run",
+            engine: { name: ESLINT },
+            projection: "not-included",
+            file: repoPathOf("hone.eslint.mjs"),
+            nestedConfigurations: [nested],
+            recovery: { kind: "include-projection" },
+          },
+        ],
+        assessment: [],
       });
     },
   );
 
   it("keeps a nested projection gap as a partial assessment beside parent findings", () => {
     const nested = repoPathOf("packages/web");
-    expect(
-      namedRunReportOf({
-        ...REQUEST,
-        selection: SELECTS_CAST,
-        runs: [
-          {
-            ...eslintRunOf({ hits: [CAST_HIT], projection: "current" }),
-            measured: [{ check: CAST_HIT.check, file: FILE_A }],
-            nestedConfigurations: [nested],
-          },
-        ],
-      }),
-    ).toEqual({
-      outcome: "ok",
-      value: {
-        ...EMPTY_REPORT,
-        findings: [CAST_FINDING],
-        debtFindingCounts: createFindingCounts({ findings: [CAST_FINDING] }),
-        symptoms: [CLAIMED_TYPE],
-        assessment: [{ concern: "nested-projection", engine: { name: ESLINT }, folders: [nested] }],
-      },
+
+    const report = namedRunReportOf({
+      ...REQUEST,
+      selection: SELECTS_CAST,
+      runs: [
+        {
+          ...eslintRunOf({ hits: [CAST_HIT], projection: "current" }),
+          measured: [{ check: CAST_HIT.check, file: FILE_A }],
+          nestedConfigurations: [nested],
+        },
+      ],
+    });
+
+    expect(report).toEqual({
+      ...EMPTY_REPORT,
+      findings: [CAST_FINDING],
+      debtFindingCounts: createFindingCounts({ findings: [CAST_FINDING] }),
+      symptoms: [CLAIMED_TYPE],
+      assessment: [{ concern: "nested-projection", engine: { name: ESLINT }, folders: [nested] }],
     });
   });
 
   it("reports a finding no record answers, naming its mechanism, with the note of its symptom", () => {
-    expect(
-      namedRunReportOf({
-        ...REQUEST,
-        selection: SELECTS_CAST,
-        runs: [eslintRunOf({ hits: [CAST_HIT], projection: "current" })],
-      }),
-    ).toEqual({
-      outcome: "ok",
-      value: {
-        ...EMPTY_REPORT,
-        findings: [CAST_FINDING],
-        debtFindingCounts: createFindingCounts({ findings: [CAST_FINDING] }),
-        symptoms: [CLAIMED_TYPE],
-      },
+    const report = namedRunReportOf({
+      ...REQUEST,
+      selection: SELECTS_CAST,
+      runs: [eslintRunOf({ hits: [CAST_HIT], projection: "current" })],
     });
-  });
 
-  it("fails naming the symptom when the content does not hold a finding's symptom", () => {
-    expect(
-      namedRunReportOf({
-        ...REQUEST,
-        selection: SELECTS_CAST,
-        content: { ...createCheckEngines({ catalogues: [REPORT_CATALOGUE] }), symptoms: new Map() },
-        runs: [eslintRunOf({ hits: [CAST_HIT], projection: "current" })],
-      }),
-    ).toEqual({
-      outcome: "failed",
-      error: { kind: "symptom-unheld", symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" } },
+    expect(report).toEqual({
+      ...EMPTY_REPORT,
+      findings: [CAST_FINDING],
+      debtFindingCounts: createFindingCounts({ findings: [CAST_FINDING] }),
+      symptoms: [CLAIMED_TYPE],
     });
   });
 
@@ -609,22 +591,22 @@ describe("namedRunReportOf, findings and records", () => {
         symptoms: [CLAIMED_TYPE, teamClaimedType],
         checks: [CAST_CHECK, teamCastCheck],
       },
-      content: {
-        ...createCheckEngines({ catalogues: [{ checks: [CAST_CHECK, teamCastCheck] }] }),
-        symptoms: new Map([
-          ["claimed-type", CLAIMED_TYPE],
-          ["acme/claimed-type", teamClaimedType],
-        ]),
-      },
+      content: createCheckEngines({
+        catalogues: [
+          {
+            checks: [
+              { ...CAST_CHECK, heldSymptom: CLAIMED_TYPE },
+              { ...teamCastCheck, heldSymptom: teamClaimedType },
+            ],
+          },
+        ],
+      }),
       runs: [eslintRunOf({ hits: [{ ...CAST_HIT, ruleSet: acme }], projection: "current" })],
     });
 
     expect(report).toMatchObject({
-      outcome: "ok",
-      value: {
-        findings: [{ ...CAST_FINDING, ruleSet: acme }],
-        symptoms: [teamClaimedType],
-      },
+      findings: [{ ...CAST_FINDING, ruleSet: acme }],
+      symptoms: [teamClaimedType],
     });
   });
 
@@ -636,64 +618,60 @@ describe("namedRunReportOf, findings and records", () => {
       anchor: { line: 2, column: 0 },
       snippet: "startedAt",
     };
-    expect(
-      namedRunReportOf({
-        ...REQUEST,
-        selection: {
-          ...SELECTS_CAST,
-          selected: [
-            {
-              address: { ruleSet: TOOL_RULE_SET, check: "date-used-directly#clock-sources" },
-              check: CLOCK_CHECK,
-              exceptions: "allowed",
-              binding: {
-                address: "date-used-directly#clock-sources",
-                ruleSet: TOOL_RULE_SET,
-                engine: AUDIT,
-                anchor: { kind: "file" },
-                pieceRoot: "/install/pieces",
-                settings: {},
-                checkSettings: {},
-                edition: editionOf("1"),
-              },
-              editions: {
-                declared: [editionOf("1")],
-                default: editionOf("1"),
-                latest: editionOf("1"),
-              },
+
+    const report = namedRunReportOf({
+      ...REQUEST,
+      selection: {
+        ...SELECTS_CAST,
+        selected: [
+          {
+            address: { ruleSet: TOOL_RULE_SET, check: "date-used-directly#clock-sources" },
+            check: CLOCK_CHECK,
+            exceptions: "allowed",
+            binding: {
+              address: "date-used-directly#clock-sources",
+              ruleSet: TOOL_RULE_SET,
+              engine: AUDIT,
+              anchor: { kind: "file" },
+              pieceRoot: "/install/pieces",
+              settings: {},
+              checkSettings: {},
+              edition: editionOf("1"),
             },
-          ],
-        },
-        runs: [{ ...eslintRunOf({ hits: [clockHit], projection: "current" }), mechanism: AUDIT }],
-      }),
-    ).toEqual({
-      outcome: "ok",
-      value: {
-        ...EMPTY_REPORT,
-        findings: [{ ...clockHit, mechanism: AUDIT, ruleSet: TOOL_RULE_SET }],
-        debtFindingCounts: createFindingCounts({ findings: [clockHit] }),
-        symptoms: [DATE_USED_DIRECTLY],
+            editions: {
+              declared: [editionOf("1")],
+              default: editionOf("1"),
+              latest: editionOf("1"),
+            },
+          },
+        ],
       },
+      runs: [{ ...eslintRunOf({ hits: [clockHit], projection: "current" }), mechanism: AUDIT }],
+    });
+
+    expect(report).toEqual({
+      ...EMPTY_REPORT,
+      findings: [{ ...clockHit, mechanism: AUDIT, ruleSet: TOOL_RULE_SET }],
+      debtFindingCounts: createFindingCounts({ findings: [clockHit] }),
+      symptoms: [DATE_USED_DIRECTLY],
     });
   });
 
   it("reports a finding a record answers as answered, the record as not stale, and the findings the debt answers as its count", () => {
     const debt = debtAt({ file: FILE_A, index: 0 });
-    expect(
-      namedRunReportOf({
-        ...REQUEST,
-        selection: SELECTS_CAST,
-        records: { ...NO_RECORDS, records: [debt] },
-        runs: [eslintRunOf({ hits: [CAST_HIT], projection: "current" })],
-      }),
-    ).toEqual({
-      outcome: "ok",
-      value: {
-        ...EMPTY_REPORT,
-        answered: [{ finding: CAST_FINDING, by: [debt] }],
-        debtCounts: [{ place: debt.place, debt: debt.record, answered: 1 }],
-        debtFindingCounts: createFindingCounts({ findings: [CAST_FINDING] }),
-      },
+
+    const report = namedRunReportOf({
+      ...REQUEST,
+      selection: SELECTS_CAST,
+      records: { ...NO_RECORDS, records: [debt] },
+      runs: [eslintRunOf({ hits: [CAST_HIT], projection: "current" })],
+    });
+
+    expect(report).toEqual({
+      ...EMPTY_REPORT,
+      answered: [{ finding: CAST_FINDING, by: [debt] }],
+      debtCounts: [{ place: debt.place, debt: debt.record, answered: 1 }],
+      debtFindingCounts: createFindingCounts({ findings: [CAST_FINDING] }),
     });
   });
 
@@ -708,31 +686,29 @@ describe("namedRunReportOf, findings and records", () => {
       text: "// eslint-disable-next-line",
       reach: "one-check",
     };
-    expect(
-      namedRunReportOf({
-        ...REQUEST,
-        records: { ...NO_RECORDS, records: [location] },
-        runs: [
-          {
-            ...eslintRunOf({ hits: [], projection: "current" }),
-            nativeExceptions: [disable],
-          },
-        ],
-      }),
-    ).toEqual({
-      outcome: "ok",
-      value: {
-        ...EMPTY_REPORT,
-        held: [{ exception: { ...disable, mechanism: ESLINT }, by: [location] }],
-        unjudged: [{ placed: location, cause: "base-not-measured" }],
-        carried: [
-          {
-            place: location.place,
-            lacks: [],
-            standing: { judgement: "unjudged", cause: "base-not-measured" },
-          },
-        ],
-      },
+
+    const report = namedRunReportOf({
+      ...REQUEST,
+      records: { ...NO_RECORDS, records: [location] },
+      runs: [
+        {
+          ...eslintRunOf({ hits: [], projection: "current" }),
+          nativeExceptions: [disable],
+        },
+      ],
+    });
+
+    expect(report).toEqual({
+      ...EMPTY_REPORT,
+      held: [{ exception: { ...disable, mechanism: ESLINT }, by: [location] }],
+      unjudged: [{ placed: location, cause: "base-not-measured" }],
+      carried: [
+        {
+          place: location.place,
+          lacks: [],
+          standing: { judgement: "unjudged", cause: "base-not-measured" },
+        },
+      ],
     });
   });
 
@@ -756,40 +732,34 @@ describe("namedRunReportOf, findings and records", () => {
     });
 
     expect(report).toEqual({
-      outcome: "ok",
-      value: {
-        ...EMPTY_REPORT,
-        findings: [CAST_FINDING],
-        debtFindingCounts: createFindingCounts({ findings: [CAST_FINDING] }),
-        stale: [
-          { kind: "record", record: { placed: debt, reason: "credited-nothing" } },
-          { kind: "exclude", exclude: repoPathOf("dist") },
-          { kind: "exclude", exclude: repoPathOf("coverage") },
-        ],
-        symptoms: [CLAIMED_TYPE],
-      },
+      ...EMPTY_REPORT,
+      findings: [CAST_FINDING],
+      debtFindingCounts: createFindingCounts({ findings: [CAST_FINDING] }),
+      stale: [
+        { kind: "record", record: { placed: debt, reason: "credited-nothing" } },
+        { kind: "exclude", exclude: repoPathOf("dist") },
+        { kind: "exclude", exclude: repoPathOf("coverage") },
+      ],
+      symptoms: [CLAIMED_TYPE],
     });
   });
 
   it("reports each authorised location whose binding lacks a specific its findings report as stale, after the exclude entries", () => {
     const location = carriedLocationAt({ file: FILE_A, index: 0 });
     const answer: FindingAssessment = () => ({
-      outcome: "ok",
-      value: {
-        judged: "touched-debt",
-        unmeasured: [],
-        findings: [CAST_FINDING],
-        answered: [],
-        held: [],
-        stale: [],
-        lacking: [{ placed: location, lacking: ["target-type"] }],
-        unjudged: [],
-        forfeited: [],
-        paid: [],
-        unrecorded: [],
-        debtCounts: [],
-        debtFindingCounts: createFindingCounts({ findings: [] }),
-      },
+      judged: "touched-debt",
+      unmeasured: [],
+      findings: [CAST_FINDING],
+      answered: [],
+      held: [],
+      stale: [],
+      lacking: [{ placed: location, lacking: ["target-type"] }],
+      unjudged: [],
+      forfeited: [],
+      paid: [],
+      unrecorded: [],
+      debtCounts: [],
+      debtFindingCounts: createFindingCounts({ findings: [] }),
     });
 
     const report = namedRunReportOf({
@@ -801,75 +771,68 @@ describe("namedRunReportOf, findings and records", () => {
     });
 
     expect(report).toMatchObject({
-      outcome: "ok",
-      value: {
-        stale: [
-          { kind: "exclude", exclude: repoPathOf("dist") },
-          { kind: "lacking-binding", lacking: { placed: location, lacking: ["target-type"] } },
-        ],
-      },
+      stale: [
+        { kind: "exclude", exclude: repoPathOf("dist") },
+        { kind: "lacking-binding", lacking: { placed: location, lacking: ["target-type"] } },
+      ],
     });
   });
 
   it("reports a record that answers nothing as stale", () => {
     const debt = debtAt({ file: FILE_B, index: 0 });
-    expect(
-      namedRunReportOf({
-        ...REQUEST,
-        selection: SELECTS_CAST,
-        records: { ...NO_RECORDS, records: [debt] },
-        runs: [
-          {
-            ...eslintRunOf({ hits: [CAST_HIT], projection: "current" }),
-            measured: [
-              { check: CAST_HIT.check, file: FILE_A },
-              { check: CAST_HIT.check, file: FILE_B },
-            ],
-          },
-        ],
-      }),
-    ).toEqual({
-      outcome: "ok",
-      value: {
-        ...EMPTY_REPORT,
-        findings: [CAST_FINDING],
-        debtFindingCounts: createFindingCounts({ findings: [CAST_FINDING] }),
-        stale: [{ kind: "record", record: { placed: debt, reason: "credited-nothing" } }],
-        symptoms: [CLAIMED_TYPE],
-      },
+
+    const report = namedRunReportOf({
+      ...REQUEST,
+      selection: SELECTS_CAST,
+      records: { ...NO_RECORDS, records: [debt] },
+      runs: [
+        {
+          ...eslintRunOf({ hits: [CAST_HIT], projection: "current" }),
+          measured: [
+            { check: CAST_HIT.check, file: FILE_A },
+            { check: CAST_HIT.check, file: FILE_B },
+          ],
+        },
+      ],
+    });
+
+    expect(report).toEqual({
+      ...EMPTY_REPORT,
+      findings: [CAST_FINDING],
+      debtFindingCounts: createFindingCounts({ findings: [CAST_FINDING] }),
+      stale: [{ kind: "record", record: { placed: debt, reason: "credited-nothing" } }],
+      symptoms: [CLAIMED_TYPE],
     });
   });
 
   it("calls a record unjudged for its file, not stale, when the engine measuring its check was not in effect, since nothing was measured", () => {
     const debt = debtAt({ file: FILE_A, index: 0 });
-    expect(
-      namedRunReportOf({
-        ...REQUEST,
-        selection: SELECTS_CAST,
-        records: { ...NO_RECORDS, records: [debt] },
-        runs: [
-          eslintRunOf({
-            hits: [],
-            projection: "not-included",
-          }),
-        ],
-      }),
-    ).toEqual({
-      outcome: "ok",
-      value: {
-        ...EMPTY_REPORT,
-        unjudged: [{ placed: debt, cause: "file-not-measured" }],
-        unmeasured: [
-          {
-            kind: "engine-not-run",
-            engine: ESLINT_ENGINE,
-            projection: "not-included",
-            file: repoPathOf("hone.eslint.mjs"),
-            nestedConfigurations: [],
-            recovery: { kind: "include-projection" },
-          },
-        ],
-      },
+
+    const report = namedRunReportOf({
+      ...REQUEST,
+      selection: SELECTS_CAST,
+      records: { ...NO_RECORDS, records: [debt] },
+      runs: [
+        eslintRunOf({
+          hits: [],
+          projection: "not-included",
+        }),
+      ],
+    });
+
+    expect(report).toEqual({
+      ...EMPTY_REPORT,
+      unjudged: [{ placed: debt, cause: "file-not-measured" }],
+      unmeasured: [
+        {
+          kind: "engine-not-run",
+          engine: ESLINT_ENGINE,
+          projection: "not-included",
+          file: repoPathOf("hone.eslint.mjs"),
+          nestedConfigurations: [],
+          recovery: { kind: "include-projection" },
+        },
+      ],
     });
   });
 
@@ -879,169 +842,158 @@ describe("namedRunReportOf, findings and records", () => {
       file: repoPathOf("packages/a/hone.eslint.mjs"),
       state: "missing",
     };
-    expect(
-      namedRunReportOf({
-        ...REQUEST,
-        selection: SELECTS_CAST,
-        records: { ...NO_RECORDS, records: [debt] },
-        runs: [{ ...eslintRunOf({ hits: [], projection: "current" }), slices: [missingSlice] }],
-      }),
-    ).toEqual({
-      outcome: "ok",
-      value: {
-        ...EMPTY_REPORT,
-        unjudged: [{ placed: debt, cause: "file-not-measured" }],
-        unmeasured: [
-          { kind: "engine-not-run", engine: ESLINT_ENGINE, projection: "measured-nothing" },
-        ],
-        "projection-problems": [
-          { scope: "slice", engine: ESLINT_ENGINE, state: "missing", file: missingSlice.file },
-        ],
-      },
+
+    const report = namedRunReportOf({
+      ...REQUEST,
+      selection: SELECTS_CAST,
+      records: { ...NO_RECORDS, records: [debt] },
+      runs: [{ ...eslintRunOf({ hits: [], projection: "current" }), slices: [missingSlice] }],
+    });
+
+    expect(report).toEqual({
+      ...EMPTY_REPORT,
+      unjudged: [{ placed: debt, cause: "file-not-measured" }],
+      unmeasured: [
+        { kind: "engine-not-run", engine: ESLINT_ENGINE, projection: "measured-nothing" },
+      ],
+      "projection-problems": [
+        { scope: "slice", engine: ESLINT_ENGINE, state: "missing", file: missingSlice.file },
+      ],
     });
   });
 
   it("calls a record unjudged for its file, not stale, when the projection is out of date and the engine linted nothing, and says the engine measured nothing beside the out-of-date problem", () => {
     const debt = debtAt({ file: FILE_A, index: 0 });
-    expect(
-      namedRunReportOf({
-        ...REQUEST,
-        selection: SELECTS_CAST,
-        records: { ...NO_RECORDS, records: [debt] },
-        runs: [eslintRunOf({ hits: [], projection: "out-of-date" })],
-      }),
-    ).toEqual({
-      outcome: "ok",
-      value: {
-        ...EMPTY_REPORT,
-        unjudged: [{ placed: debt, cause: "file-not-measured" }],
-        unmeasured: [
-          { kind: "engine-not-run", engine: ESLINT_ENGINE, projection: "measured-nothing" },
-        ],
-        "projection-problems": [
-          {
-            scope: "projection",
-            engine: ESLINT_ENGINE,
-            state: "out-of-date",
-            file: repoPathOf("hone.eslint.mjs"),
-          },
-        ],
-      },
+
+    const report = namedRunReportOf({
+      ...REQUEST,
+      selection: SELECTS_CAST,
+      records: { ...NO_RECORDS, records: [debt] },
+      runs: [eslintRunOf({ hits: [], projection: "out-of-date" })],
+    });
+
+    expect(report).toEqual({
+      ...EMPTY_REPORT,
+      unjudged: [{ placed: debt, cause: "file-not-measured" }],
+      unmeasured: [
+        { kind: "engine-not-run", engine: ESLINT_ENGINE, projection: "measured-nothing" },
+      ],
+      "projection-problems": [
+        {
+          scope: "projection",
+          engine: ESLINT_ENGINE,
+          state: "out-of-date",
+          file: repoPathOf("hone.eslint.mjs"),
+        },
+      ],
     });
   });
 
   it("calls a record stale once the engine measured its check at its file and nothing credited it", () => {
     const debt = debtAt({ file: FILE_B, index: 0 });
-    expect(
-      namedRunReportOf({
-        ...REQUEST,
-        selection: SELECTS_CAST,
-        records: { ...NO_RECORDS, records: [debt] },
-        runs: [
-          {
-            ...eslintRunOf({ hits: [], projection: "current" }),
-            measured: [{ check: "claimed-type#cast-expressions", file: FILE_B }],
-          },
-        ],
-      }),
-    ).toEqual({
-      outcome: "ok",
-      value: {
-        ...EMPTY_REPORT,
-        stale: [{ kind: "record", record: { placed: debt, reason: "credited-nothing" } }],
-      },
+
+    const report = namedRunReportOf({
+      ...REQUEST,
+      selection: SELECTS_CAST,
+      records: { ...NO_RECORDS, records: [debt] },
+      runs: [
+        {
+          ...eslintRunOf({ hits: [], projection: "current" }),
+          measured: [{ check: "claimed-type#cast-expressions", file: FILE_B }],
+        },
+      ],
+    });
+
+    expect(report).toEqual({
+      ...EMPTY_REPORT,
+      stale: [{ kind: "record", record: { placed: debt, reason: "credited-nothing" } }],
     });
   });
 
   it("calls a record stale when its file is no longer in the tree, since no run can measure a file that is gone", () => {
     const debt = debtAt({ file: FILE_A, index: 0 });
-    expect(
-      namedRunReportOf({
-        ...REQUEST,
-        selection: SELECTS_CAST,
-        tracked: [FILE_B],
-        records: { ...NO_RECORDS, records: [debt] },
-        runs: [
-          {
-            ...eslintRunOf({ hits: [], projection: "current" }),
-            measured: [{ check: "claimed-type#cast-expressions", file: FILE_B }],
-          },
-        ],
-      }),
-    ).toEqual({
-      outcome: "ok",
-      value: {
-        ...EMPTY_REPORT,
-        stale: [{ kind: "record", record: { placed: debt, reason: "file-gone" } }],
-      },
+
+    const report = namedRunReportOf({
+      ...REQUEST,
+      selection: SELECTS_CAST,
+      tracked: [FILE_B],
+      records: { ...NO_RECORDS, records: [debt] },
+      runs: [
+        {
+          ...eslintRunOf({ hits: [], projection: "current" }),
+          measured: [{ check: "claimed-type#cast-expressions", file: FILE_B }],
+        },
+      ],
+    });
+
+    expect(report).toEqual({
+      ...EMPTY_REPORT,
+      stale: [{ kind: "record", record: { placed: debt, reason: "file-gone" } }],
     });
   });
 
   it("calls a record stale when the settings exclude its file, which is still in the repository but out of what is checked", () => {
     const debt = debtAt({ file: FILE_A, index: 0 });
-    expect(
-      namedRunReportOf({
-        ...REQUEST,
-        selection: SELECTS_CAST,
-        excluded: [FILE_A],
-        tracked: [FILE_B],
-        records: { ...NO_RECORDS, records: [debt] },
-        runs: [
-          {
-            ...eslintRunOf({ hits: [], projection: "current" }),
-            measured: [{ check: "claimed-type#cast-expressions", file: FILE_B }],
-          },
-        ],
-      }),
-    ).toEqual({
-      outcome: "ok",
-      value: {
-        ...EMPTY_REPORT,
-        excluded: [FILE_A],
-        stale: [{ kind: "record", record: { placed: debt, reason: "file-excluded" } }],
-      },
+
+    const report = namedRunReportOf({
+      ...REQUEST,
+      selection: SELECTS_CAST,
+      excluded: [FILE_A],
+      tracked: [FILE_B],
+      records: { ...NO_RECORDS, records: [debt] },
+      runs: [
+        {
+          ...eslintRunOf({ hits: [], projection: "current" }),
+          measured: [{ check: "claimed-type#cast-expressions", file: FILE_B }],
+        },
+      ],
+    });
+
+    expect(report).toEqual({
+      ...EMPTY_REPORT,
+      excluded: [FILE_A],
+      stale: [{ kind: "record", record: { placed: debt, reason: "file-excluded" } }],
     });
   });
 
   it("calls a record unjudged for its file, not stale, when the engine measured other files but not its file", () => {
     const debt = debtAt({ file: FILE_B, index: 0 });
-    expect(
-      namedRunReportOf({
-        ...REQUEST,
-        selection: SELECTS_CAST,
-        records: { ...NO_RECORDS, records: [debt] },
-        runs: [
-          {
-            ...eslintRunOf({ hits: [], projection: "current" }),
-            measured: [{ check: "claimed-type#cast-expressions", file: FILE_A }],
-          },
-        ],
-      }),
-    ).toEqual({
-      outcome: "ok",
-      value: { ...EMPTY_REPORT, unjudged: [{ placed: debt, cause: "file-not-measured" }] },
+
+    const report = namedRunReportOf({
+      ...REQUEST,
+      selection: SELECTS_CAST,
+      records: { ...NO_RECORDS, records: [debt] },
+      runs: [
+        {
+          ...eslintRunOf({ hits: [], projection: "current" }),
+          measured: [{ check: "claimed-type#cast-expressions", file: FILE_A }],
+        },
+      ],
+    });
+
+    expect(report).toEqual({
+      ...EMPTY_REPORT,
+      unjudged: [{ placed: debt, cause: "file-not-measured" }],
     });
   });
 
   it("reports debt on a file the change touched as forfeited, and the finding it held as unanswered", () => {
     const debt = debtAt({ file: FILE_A, index: 0 });
-    expect(
-      namedRunReportOf({
-        ...REQUEST,
-        selection: SELECTS_CAST,
-        touched: { measured: "yes", paths: new Set([FILE_A]) },
-        records: { ...NO_RECORDS, records: [debt] },
-        runs: [eslintRunOf({ hits: [CAST_HIT], projection: "current" })],
-      }),
-    ).toEqual({
-      outcome: "ok",
-      value: {
-        ...EMPTY_REPORT,
-        findings: [CAST_FINDING],
-        debtFindingCounts: createFindingCounts({ findings: [CAST_FINDING] }),
-        forfeited: [debt],
-        symptoms: [CLAIMED_TYPE],
-      },
+
+    const report = namedRunReportOf({
+      ...REQUEST,
+      selection: SELECTS_CAST,
+      touched: { measured: "yes", paths: new Set([FILE_A]) },
+      records: { ...NO_RECORDS, records: [debt] },
+      runs: [eslintRunOf({ hits: [CAST_HIT], projection: "current" })],
+    });
+
+    expect(report).toEqual({
+      ...EMPTY_REPORT,
+      findings: [CAST_FINDING],
+      debtFindingCounts: createFindingCounts({ findings: [CAST_FINDING] }),
+      forfeited: [debt],
+      symptoms: [CLAIMED_TYPE],
     });
   });
 
@@ -1060,141 +1012,129 @@ describe("namedRunReportOf, findings and records", () => {
       place: { file: DEBT_FILE, index: 1 },
       refusals: [{ kind: "carried-changed-since-base" }],
     };
-    expect(
-      namedRunReportOf({
-        ...REQUEST,
-        records: {
-          records: [carried],
-          refused: [refused],
-          notes: [],
-          base: { measured: "yes", placements: [] },
-        },
-      }),
-    ).toMatchObject({
-      outcome: "ok",
-      value: {
+
+    const report = namedRunReportOf({
+      ...REQUEST,
+      records: {
+        records: [carried],
         refused: [refused],
-        carried: [
-          {
-            place: { file: DEBT_FILE, index: 3 },
-            lacks: [],
-            standing: { judgement: "established" },
-          },
-        ],
+        notes: [],
+        base: { measured: "yes", placements: [] },
       },
+    });
+
+    expect(report).toMatchObject({
+      refused: [refused],
+      carried: [
+        {
+          place: { file: DEBT_FILE, index: 3 },
+          lacks: [],
+          standing: { judgement: "established" },
+        },
+      ],
     });
   });
 });
 
 describe("namedRunReportOf, what the run could not measure", () => {
   it("lists unmeasured forfeiture before unmeasured carryover and a missing engine projection", () => {
-    expect(
-      namedRunReportOf({
-        ...REQUEST,
-        touched: { measured: "no", base: { state: "not-given" } },
-        records: {
-          ...NO_RECORDS,
-          base: { measured: "no", base: { state: "not-given" } },
-          records: [
-            debtAt({ file: FILE_B, index: 0 }),
-            carriedLocationAt({ file: FILE_A, index: 1 }),
-          ],
-        },
-        runs: [eslintRunOf({ hits: [], projection: "missing" })],
-      }),
-    ).toMatchObject({
-      outcome: "ok",
-      value: {
-        unmeasured: [
-          { kind: "forfeiture-unmeasured", base: { state: "not-given" } },
-          { kind: "import-unmeasured", base: { state: "not-given" } },
-          {
-            kind: "engine-not-run",
-            engine: ESLINT_ENGINE,
-            projection: "missing",
-            file: repoPathOf("hone.eslint.mjs"),
-          },
+    const report = namedRunReportOf({
+      ...REQUEST,
+      touched: { measured: "no", base: { state: "not-given" } },
+      records: {
+        ...NO_RECORDS,
+        base: { measured: "no", base: { state: "not-given" } },
+        records: [
+          debtAt({ file: FILE_B, index: 0 }),
+          carriedLocationAt({ file: FILE_A, index: 1 }),
         ],
       },
+      runs: [eslintRunOf({ hits: [], projection: "missing" })],
+    });
+
+    expect(report).toMatchObject({
+      unmeasured: [
+        { kind: "forfeiture-unmeasured", base: { state: "not-given" } },
+        { kind: "import-unmeasured", base: { state: "not-given" } },
+        {
+          kind: "engine-not-run",
+          engine: ESLINT_ENGINE,
+          projection: "missing",
+          file: repoPathOf("hone.eslint.mjs"),
+        },
+      ],
     });
   });
 
   it("lists a projection that differs from what project writes now as a projection problem", () => {
-    expect(
-      namedRunReportOf({
-        ...REQUEST,
-        runs: [eslintRunOf({ hits: [], projection: "out-of-date" })],
-      }),
-    ).toMatchObject({
-      outcome: "ok",
-      value: {
-        "projection-problems": [
-          {
-            scope: "projection",
-            engine: ESLINT_ENGINE,
-            state: "out-of-date",
-            file: repoPathOf("hone.eslint.mjs"),
-          },
-        ],
-      },
+    const report = namedRunReportOf({
+      ...REQUEST,
+      runs: [eslintRunOf({ hits: [], projection: "out-of-date" })],
+    });
+
+    expect(report).toMatchObject({
+      "projection-problems": [
+        {
+          scope: "projection",
+          engine: ESLINT_ENGINE,
+          state: "out-of-date",
+          file: repoPathOf("hone.eslint.mjs"),
+        },
+      ],
     });
   });
 
   it("counts the debt records not checked for forfeiture when forfeiture is left elsewhere", () => {
-    expect(
-      namedRunReportOf({
-        ...REQUEST,
-        touched: { measured: "elsewhere" },
-        records: {
-          ...NO_RECORDS,
-          records: [debtAt({ file: FILE_A, index: 0 }), debtAt({ file: FILE_B, index: 1 })],
-        },
-      }),
-    ).toMatchObject({
-      outcome: "ok",
-      value: { assessment: [{ concern: "forfeiture", assessedBy: "elsewhere", debts: 2 }] },
+    const report = namedRunReportOf({
+      ...REQUEST,
+      touched: { measured: "elsewhere" },
+      records: {
+        ...NO_RECORDS,
+        records: [debtAt({ file: FILE_A, index: 0 }), debtAt({ file: FILE_B, index: 1 })],
+      },
+    });
+
+    expect(report).toMatchObject({
+      assessment: [{ concern: "forfeiture", assessedBy: "elsewhere", debts: 2 }],
     });
   });
 
   it("counts the carried records left to another run when forfeiture is left elsewhere and no base was measured, listing each both unjudged for its base and stale", () => {
-    expect(
-      namedRunReportOf({
-        ...REQUEST,
-        touched: { measured: "elsewhere" },
-        records: {
-          ...NO_RECORDS,
-          base: { measured: "no", base: { state: "not-given" } },
-          records: [carriedLocationAt({ file: FILE_A, index: 0 })],
-        },
-      }),
-    ).toEqual({
-      outcome: "ok",
-      value: {
-        ...EMPTY_REPORT,
-        stale: [
-          {
-            kind: "record",
-            record: {
-              placed: carriedLocationAt({ file: FILE_A, index: 0 }),
-              reason: "credited-nothing",
-            },
-          },
-        ],
-        unjudged: [
-          { placed: carriedLocationAt({ file: FILE_A, index: 0 }), cause: "base-not-measured" },
-        ],
-        assessment: [
-          { concern: "forfeiture", assessedBy: "elsewhere", debts: 0 },
-          { concern: "carried-standing", assessedBy: "elsewhere", carried: 1 },
-        ],
-        carried: [
-          {
-            place: { file: LOCATION_FILE, index: 0 },
-            lacks: [],
-            standing: { judgement: "unjudged", cause: "base-not-measured" },
-          },
-        ],
+    const report = namedRunReportOf({
+      ...REQUEST,
+      touched: { measured: "elsewhere" },
+      records: {
+        ...NO_RECORDS,
+        base: { measured: "no", base: { state: "not-given" } },
+        records: [carriedLocationAt({ file: FILE_A, index: 0 })],
       },
+    });
+
+    expect(report).toEqual({
+      ...EMPTY_REPORT,
+      stale: [
+        {
+          kind: "record",
+          record: {
+            placed: carriedLocationAt({ file: FILE_A, index: 0 }),
+            reason: "credited-nothing",
+          },
+        },
+      ],
+      unjudged: [
+        { placed: carriedLocationAt({ file: FILE_A, index: 0 }), cause: "base-not-measured" },
+      ],
+      assessment: [
+        { concern: "forfeiture", assessedBy: "elsewhere", debts: 0 },
+        { concern: "carried-standing", assessedBy: "elsewhere", carried: 1 },
+      ],
+      carried: [
+        {
+          place: { file: LOCATION_FILE, index: 0 },
+          lacks: [],
+          standing: { judgement: "unjudged", cause: "base-not-measured" },
+        },
+      ],
     });
   });
 
@@ -1204,35 +1144,32 @@ describe("namedRunReportOf, what the run could not measure", () => {
       revision: "origin/main",
       gitMessage: "fatal: bad object",
     } as const;
-    expect(
-      namedRunReportOf({
-        ...REQUEST,
-        touched: { measured: "elsewhere" },
-        records: {
-          ...NO_RECORDS,
-          base: { measured: "no", base: gitFailed },
-          records: [carriedLocationAt({ file: FILE_A, index: 0 })],
-        },
-      }),
-    ).toMatchObject({
-      outcome: "ok",
-      value: {
-        unmeasured: [{ kind: "import-unmeasured", base: gitFailed }],
-        assessment: [{ concern: "forfeiture", assessedBy: "elsewhere", debts: 0 }],
+
+    const report = namedRunReportOf({
+      ...REQUEST,
+      touched: { measured: "elsewhere" },
+      records: {
+        ...NO_RECORDS,
+        base: { measured: "no", base: gitFailed },
+        records: [carriedLocationAt({ file: FILE_A, index: 0 })],
       },
+    });
+
+    expect(report).toMatchObject({
+      unmeasured: [{ kind: "import-unmeasured", base: gitFailed }],
+      assessment: [{ concern: "forfeiture", assessedBy: "elsewhere", debts: 0 }],
     });
   });
 
   it("counts no carried records left to another run when forfeiture is left elsewhere but the base was measured", () => {
-    expect(
-      namedRunReportOf({
-        ...REQUEST,
-        touched: { measured: "elsewhere" },
-        records: { ...NO_RECORDS, records: [carriedLocationAt({ file: FILE_A, index: 0 })] },
-      }),
-    ).toMatchObject({
-      outcome: "ok",
-      value: { assessment: [{ concern: "forfeiture", assessedBy: "elsewhere", debts: 0 }] },
+    const report = namedRunReportOf({
+      ...REQUEST,
+      touched: { measured: "elsewhere" },
+      records: { ...NO_RECORDS, records: [carriedLocationAt({ file: FILE_A, index: 0 })] },
+    });
+
+    expect(report).toMatchObject({
+      assessment: [{ concern: "forfeiture", assessedBy: "elsewhere", debts: 0 }],
     });
   });
 });
@@ -1240,64 +1177,62 @@ describe("namedRunReportOf, what the run could not measure", () => {
 describe("namedRunReportOf, the selection and the settings", () => {
   it("lists the named choices, available checks, editions, excluded paths, and settings notes", () => {
     const available: Check = { ...CAST_CHECK, name: "syntax" };
-    expect(
-      namedRunReportOf({
-        ...REQUEST,
-        selection: {
-          ...SELECTS_CAST,
-          selected: [
-            {
-              address: { ruleSet: TOOL_RULE_SET, check: "claimed-type#cast-expressions" },
-              check: CAST_CHECK,
-              exceptions: "allowed",
-              binding: {
-                address: "claimed-type#cast-expressions",
-                ruleSet: TOOL_RULE_SET,
-                engine: "eslint",
-                checkOptions: { kind: "none" },
-                anchor: { kind: "file" },
-                pieceRoot: "/install/pieces",
-                settings: {},
-                checkSettings: {},
-                edition: editionOf("1"),
-              },
-              editions: {
-                declared: [editionOf("1"), editionOf("2")],
-                default: editionOf("1"),
-                latest: editionOf("2"),
-              },
+
+    const report = namedRunReportOf({
+      ...REQUEST,
+      selection: {
+        ...SELECTS_CAST,
+        selected: [
+          {
+            address: { ruleSet: TOOL_RULE_SET, check: "claimed-type#cast-expressions" },
+            check: CAST_CHECK,
+            exceptions: "allowed",
+            binding: {
+              address: "claimed-type#cast-expressions",
+              ruleSet: TOOL_RULE_SET,
+              engine: "eslint",
+              checkOptions: { kind: "none" },
+              anchor: { kind: "file" },
+              pieceRoot: "/install/pieces",
+              settings: {},
+              checkSettings: {},
+              edition: editionOf("1"),
             },
-          ],
-          notAdopted: [
-            {
-              address: { ruleSet: TOOL_RULE_SET, check: "date-used-directly#clock-sources" },
-              check: CLOCK_CHECK,
-              choice: { state: "not-adopted" },
+            editions: {
+              declared: [editionOf("1"), editionOf("2")],
+              default: editionOf("1"),
+              latest: editionOf("2"),
             },
-          ],
-          notRun: [
-            {
-              address: { ruleSet: TOOL_RULE_SET, check: "branch-in-a-test#test-body" },
-              check: TEST_BODY_CHECK,
-              choice: { state: "not-run" },
-            },
-          ],
-        },
-        excluded: [repoPathOf("dist")],
-        notes: [{ kind: "declared-not-read", key: "layers" }],
-        available: [available],
-      }),
-    ).toEqual({
-      outcome: "ok",
-      value: {
-        ...EMPTY_REPORT,
-        excluded: ["dist"],
-        "not-adopted": [CLOCK_CHECK],
-        "not-run": [TEST_BODY_CHECK],
-        editions: [{ check: CAST_CHECK, engine: ESLINT_ENGINE, edition: "1", latest: "2" }],
-        available: [available],
-        "settings-notes": [{ kind: "declared-not-read", key: "layers" }],
+          },
+        ],
+        notAdopted: [
+          {
+            address: { ruleSet: TOOL_RULE_SET, check: "date-used-directly#clock-sources" },
+            check: CLOCK_CHECK,
+            choice: { state: "not-adopted" },
+          },
+        ],
+        notRun: [
+          {
+            address: { ruleSet: TOOL_RULE_SET, check: "branch-in-a-test#test-body" },
+            check: TEST_BODY_CHECK,
+            choice: { state: "not-run" },
+          },
+        ],
       },
+      excluded: [repoPathOf("dist")],
+      notes: [{ kind: "declared-not-read", key: "layers" }],
+      available: [available],
+    });
+
+    expect(report).toEqual({
+      ...EMPTY_REPORT,
+      excluded: ["dist"],
+      "not-adopted": [CLOCK_CHECK],
+      "not-run": [TEST_BODY_CHECK],
+      editions: [{ check: CAST_CHECK, engine: ESLINT_ENGINE, edition: "1", latest: "2" }],
+      available: [available],
+      "settings-notes": [{ kind: "declared-not-read", key: "layers" }],
     });
   });
 
@@ -1310,14 +1245,13 @@ describe("namedRunReportOf, the selection and the settings", () => {
       text: "// eslint-disable-next-line hone/no-class-authoring",
       replacedBy: ["hone/authored-class-or-this#class-keyword"],
     };
-    expect(
-      namedRunReportOf({
-        ...REQUEST,
-        runs: [
-          { ...eslintRunOf({ hits: [], projection: "current" }), misnamedRuleIds: [misnamed] },
-        ],
-      }),
-    ).toMatchObject({ outcome: "ok", value: { misnamed: [misnamed] } });
+
+    const report = namedRunReportOf({
+      ...REQUEST,
+      runs: [{ ...eslintRunOf({ hits: [], projection: "current" }), misnamedRuleIds: [misnamed] }],
+    });
+
+    expect(report).toMatchObject({ misnamed: [misnamed] });
   });
 });
 
@@ -1332,8 +1266,7 @@ it("reports unavailable landing records in the no-new-findings assessment", () =
   const report = namedRunReportOf(request);
 
   expect(report).toMatchObject({
-    outcome: "ok",
-    value: { debtComparison: { revision: "pinned", issues: [{ kind: "base-unavailable" }] } },
+    debtComparison: { revision: "pinned", issues: [{ kind: "base-unavailable" }] },
   });
 });
 
@@ -1376,16 +1309,13 @@ it("totals a changed file's finding held only by the proposal against a landing 
   const report = namedRunReportOf(request);
 
   expect(report).toMatchObject({
-    outcome: "ok",
-    value: {
-      findings: [],
-      judged: "counted-debt",
-      checkTotals: [{ check: CAST_HIT.check, landing: 0, observed: 1, files: [FILE_A] }],
-      debtComparison: {
-        issues: [
-          { kind: "increased", check: CAST_HIT.check, files: [FILE_A], ceiling: 0, observed: 1 },
-        ],
-      },
+    findings: [],
+    judged: "counted-debt",
+    checkTotals: [{ check: CAST_HIT.check, landing: 0, observed: 1, files: [FILE_A] }],
+    debtComparison: {
+      issues: [
+        { kind: "increased", check: CAST_HIT.check, files: [FILE_A], ceiling: 0, observed: 1 },
+      ],
     },
   });
 });
@@ -1403,8 +1333,9 @@ it("leaves out of the totals a finding answered by a landing location", () => {
   const report = namedRunReportOf(request);
 
   expect(report).toMatchObject({
-    outcome: "ok",
-    value: { judged: "counted-debt", checkTotals: [], debtComparison: { issues: [] } },
+    judged: "counted-debt",
+    checkTotals: [],
+    debtComparison: { issues: [] },
   });
 });
 
@@ -1437,13 +1368,9 @@ it("refuses unmeasured files in the engine's verified scope and stale projection
   });
 
   expect(unknown).toMatchObject({
-    outcome: "ok",
-    value: { debtComparison: { issues: [{ kind: "unmeasured", file: config }] } },
+    debtComparison: { issues: [{ kind: "unmeasured", file: config }] },
   });
-  expect(stale).toMatchObject({
-    outcome: "ok",
-    value: { debtComparison: { issues: [{ kind: "projection-unmeasured" }] } },
-  });
+  expect(stale).toMatchObject({ debtComparison: { issues: [{ kind: "projection-unmeasured" }] } });
 });
 
 it("refuses a counted report when a child run did not report candidate scope", () => {
@@ -1463,10 +1390,7 @@ it("refuses a counted report when a child run did not report candidate scope", (
   });
 
   expect(report).toMatchObject({
-    outcome: "ok",
-    value: {
-      judged: "counted-debt",
-      debtComparison: { issues: [{ kind: "coverage-unavailable", engines: [ESLINT] }] },
-    },
+    judged: "counted-debt",
+    debtComparison: { issues: [{ kind: "coverage-unavailable", engines: [ESLINT] }] },
   });
 });

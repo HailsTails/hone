@@ -653,7 +653,10 @@ describe("versionTwoRunOver", () => {
         .fn<VersionTwoStages["catalogue"]>()
         .mockReturnValue({ outcome: "failed", error: CATALOGUE_UNREAD }),
     });
-    expect(versionTwoInputsOf({ stages })).toEqual({
+
+    const inputs = versionTwoInputsOf({ stages });
+
+    expect(inputs).toEqual({
       outcome: "failed",
       error: CATALOGUE_UNREAD,
     });
@@ -666,7 +669,10 @@ describe("versionTwoRunOver", () => {
         .fn<VersionTwoStages["settings"]>()
         .mockReturnValue({ outcome: "failed", error: SETTINGS_ABSENT }),
     });
-    expect(versionTwoInputsOf({ stages })).toEqual({
+
+    const inputs = versionTwoInputsOf({ stages });
+
+    expect(inputs).toEqual({
       outcome: "failed",
       error: SETTINGS_ABSENT,
     });
@@ -686,7 +692,10 @@ describe("versionTwoRunOver", () => {
         .fn<VersionTwoStages["records"]>()
         .mockReturnValue({ outcome: "failed", error: refused }),
     });
-    expect(versionTwoInputsOf({ stages })).toEqual({
+
+    const inputs = versionTwoInputsOf({ stages });
+
+    expect(inputs).toEqual({
       outcome: "failed",
       error: refused,
     });
@@ -771,6 +780,11 @@ describe("measureEngines", () => {
           pointsOfSymptom: expect.any(Function),
           checksOfSymptom: expect.any(Function),
           examplesOfForm: expect.any(Function),
+          checks: [
+            { ...CLOCK_CHECK, heldSymptom: DATE_USED_DIRECTLY },
+            { ...TEST_BODY_CHECK, heldSymptom: BRANCH_IN_A_TEST },
+            { ...CAST_CHECK, heldSymptom: CLAIMED_TYPE },
+          ],
           checkWithEngines: expect.any(Function),
           checkOnEngine: expect.any(Function),
         },
@@ -819,7 +833,10 @@ describe("settledCatalogueOf", () => {
         value: { ...SETTINGS, externalCatalogues: [{ ruleSet: acme, catalogue: teamCatalogue }] },
       }),
     });
-    expect(settledCatalogueOf({ stages })).toMatchObject({
+
+    const settled = settledCatalogueOf({ stages });
+
+    expect(settled).toMatchObject({
       outcome: "ok",
       value: { catalogue: { symptoms: [...REPORT_CATALOGUE.symptoms, teamSymptom] } },
     });

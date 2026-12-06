@@ -154,7 +154,7 @@ const WRITTEN_DEBT: HoneRecord = {
 
 const siteWith = (request: { readonly specifics: ResolvedSite["specifics"] }): ResolvedSite => ({
   symptom: LOOP_KEYWORD_LOOPS.symptom,
-  check: { found: "check", check: LOOP_KEYWORD_LOOPS },
+  check: LOOP_KEYWORD_LOOPS,
   file: SRC_A,
   specifics: request.specifics,
   recipes: [],
@@ -162,22 +162,22 @@ const siteWith = (request: { readonly specifics: ResolvedSite["specifics"] }): R
 
 describe("a debt the upgrade writes, which names no outside party", () => {
   it("still holds a site whose party the run reports as a specifier", () => {
-    expect(
-      holdsAt({
-        record: WRITTEN_DEBT,
-        site: siteWith({ specifics: { "outside-party": "lodash" } }),
-        catalogue: SETTINGS_CATALOGUE,
-      }),
-    ).toBe("holds");
+    const holding = holdsAt({
+      record: WRITTEN_DEBT,
+      site: siteWith({ specifics: { "outside-party": "lodash" } }),
+      catalogue: SETTINGS_CATALOGUE,
+    });
+
+    expect(holding).toBe("holds");
   });
 
   it("holds a site whose party is not reported", () => {
-    expect(
-      holdsAt({
-        record: WRITTEN_DEBT,
-        site: siteWith({ specifics: {} }),
-        catalogue: SETTINGS_CATALOGUE,
-      }),
-    ).toBe("holds");
+    const holding = holdsAt({
+      record: WRITTEN_DEBT,
+      site: siteWith({ specifics: {} }),
+      catalogue: SETTINGS_CATALOGUE,
+    });
+
+    expect(holding).toBe("holds");
   });
 });
