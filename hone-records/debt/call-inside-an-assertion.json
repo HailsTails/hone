@@ -8,11 +8,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/architecture/layer-directions.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/application/conformance/check-conformance.test.ts",
       "findings": 5
     },
