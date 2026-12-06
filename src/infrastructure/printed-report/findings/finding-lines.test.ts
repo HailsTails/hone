@@ -513,15 +513,15 @@ const ACME_REMEDY_CATALOGUE: SymptomCatalogue = {
 
 describe("findingLine", () => {
   it("leads with the check address and engine, then the place, the snippet and what the symptom may indicate", () => {
-    expect(
-      findingLine({
-        content: CONTENT,
-        finding: CLOCK_FINDING,
-        symptomPage: SYMPTOM_PAGE,
-        showPage: ({ target }) => target,
-      }),
-    ).toBe(
-      `date-used-directly#clock-sources walker src/orders/charge-order.ts:14:0 const chargedAt = clock.now(); symptom: date-used-directly (${SYMPTOM_PAGE}#date-used-directly) may indicate: ports-declared-inside, written-out-answers, doer-or-orchestrator`,
+    const line = findingLine({
+      content: CONTENT,
+      finding: CLOCK_FINDING,
+      symptomPage: SYMPTOM_PAGE,
+      showPage: ({ target }) => target,
+    });
+
+    expect(line).toBe(
+      "date-used-directly#clock-sources walker src/orders/charge-order.ts:14:0 const chargedAt = clock.now(); symptom: date-used-directly (node_modules/@hailstails/hone/rules/typescript/symptoms.md#date-used-directly) may indicate: ports-declared-inside, written-out-answers, doer-or-orchestrator",
     );
   });
 
@@ -540,20 +540,20 @@ describe("findingLine", () => {
     });
 
     expect(line).toBe(
-      `date-used-directly#clock-sources walker src/orders/charge-order.ts:14:0 rows as ReadonlyArray<RowShape> target-type: ReadonlyArray<RowShape> symptom: date-used-directly (${SYMPTOM_PAGE}#date-used-directly) may indicate: ports-declared-inside, written-out-answers, doer-or-orchestrator`,
+      "date-used-directly#clock-sources walker src/orders/charge-order.ts:14:0 rows as ReadonlyArray<RowShape> target-type: ReadonlyArray<RowShape> symptom: date-used-directly (node_modules/@hailstails/hone/rules/typescript/symptoms.md#date-used-directly) may indicate: ports-declared-inside, written-out-answers, doer-or-orchestrator",
     );
   });
 
   it("ends with the form and its check's page, then the fix, when no recipe example answers the form, and keeps a line break in the snippet on one line", () => {
-    expect(
-      findingLine({
-        content: CONTENT,
-        finding: BRANCH_FINDING,
-        symptomPage: SYMPTOM_PAGE,
-        showPage: ({ target }) => target,
-      }),
-    ).toBe(
-      `branch-in-a-test#test-body walker src/orders/charge-order.test.ts:22:2 if (result.ok) {\\n  return; symptom: branch-in-a-test (${SYMPTOM_PAGE}#branch-in-a-test) may indicate: straight-through-tests, no-hidden-effects form: branching-with-if (branch-in-a-test/test-body.md#branching-with-if) fix: write one test per case, or one it.each table`,
+    const line = findingLine({
+      content: CONTENT,
+      finding: BRANCH_FINDING,
+      symptomPage: SYMPTOM_PAGE,
+      showPage: ({ target }) => target,
+    });
+
+    expect(line).toBe(
+      "branch-in-a-test#test-body walker src/orders/charge-order.test.ts:22:2 if (result.ok) {\\n  return; symptom: branch-in-a-test (node_modules/@hailstails/hone/rules/typescript/symptoms.md#branch-in-a-test) may indicate: straight-through-tests, no-hidden-effects form: branching-with-if (branch-in-a-test/test-body.md#branching-with-if) fix: write one test per case, or one it.each table",
     );
   });
 
@@ -592,7 +592,7 @@ describe("findingLine", () => {
       [{ target: "/installed/rules/typescript/recipes/it-each-over-typed-rows.md" }],
     ]);
     expect(line).toBe(
-      `branch-in-a-test#test-body walker src/orders/charge-order.test.ts:22:2 if (result.ok) {\\n  return; symptom: branch-in-a-test (${SYMPTOM_PAGE}#branch-in-a-test) may indicate: straight-through-tests, no-hidden-effects form: branching-with-if (node_modules/@hailstails/hone/rules/typescript/symptoms/branch-in-a-test/test-body.md#branching-with-if) fix: write one test per case, or one it.each table (node_modules/@hailstails/hone/rules/typescript/recipes/assert-to-narrow.md#an-if, node_modules/@hailstails/hone/rules/typescript/recipes/it-each-over-typed-rows.md#branching)`,
+      "branch-in-a-test#test-body walker src/orders/charge-order.test.ts:22:2 if (result.ok) {\\n  return; symptom: branch-in-a-test (node_modules/@hailstails/hone/rules/typescript/symptoms.md#branch-in-a-test) may indicate: straight-through-tests, no-hidden-effects form: branching-with-if (node_modules/@hailstails/hone/rules/typescript/symptoms/branch-in-a-test/test-body.md#branching-with-if) fix: write one test per case, or one it.each table (node_modules/@hailstails/hone/rules/typescript/recipes/assert-to-narrow.md#an-if, node_modules/@hailstails/hone/rules/typescript/recipes/it-each-over-typed-rows.md#branching)",
     );
   });
 
@@ -655,7 +655,7 @@ describe("findingLine", () => {
     });
 
     expect(line).toBe(
-      `branch-in-a-test#test-body walker src/orders/charge-order.test.ts:22:2 if (result.ok) {\\n  return; symptom: branch-in-a-test (${SYMPTOM_PAGE}#branch-in-a-test) may indicate: straight-through-tests, no-hidden-effects form: branching-with-if (branch-in-a-test/test-body.md#branching-with-if) fix: write one test per case, or one it.each table`,
+      "branch-in-a-test#test-body walker src/orders/charge-order.test.ts:22:2 if (result.ok) {\\n  return; symptom: branch-in-a-test (node_modules/@hailstails/hone/rules/typescript/symptoms.md#branch-in-a-test) may indicate: straight-through-tests, no-hidden-effects form: branching-with-if (branch-in-a-test/test-body.md#branching-with-if) fix: write one test per case, or one it.each table",
     );
   });
 
@@ -748,30 +748,30 @@ describe("findingLine", () => {
       symptoms: [symptom],
     };
 
-    expect(
-      findingLine({
-        content: {
-          ...createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] }),
-          ...createCheckEngines({ catalogues: [{ checks: [{ ...check, heldSymptom: symptom }] }] }),
-        },
-        finding: { ...TEAM_FINDING, ruleSet: symptom.ruleSet },
-        symptomPage: SYMPTOM_PAGE,
-        showPage: ({ target }) => target,
-      }),
-    ).toBe(
+    const line = findingLine({
+      content: {
+        ...createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] }),
+        ...createCheckEngines({ catalogues: [{ checks: [{ ...check, heldSymptom: symptom }] }] }),
+      },
+      finding: { ...TEAM_FINDING, ruleSet: symptom.ruleSet },
+      symptomPage: SYMPTOM_PAGE,
+      showPage: ({ target }) => target,
+    });
+
+    expect(line).toBe(
       "acme/outside-import-past-a-boundary#no-moment eslint src/orders/charge-order.ts:1:0 moment() symptom: outside-import-past-a-boundary (rules/team/symptoms/outside-import-past-a-boundary.md) may indicate: ports-declared-inside, written-out-answers, doer-or-orchestrator",
     );
   });
 
   it("leads with the check address and mechanism when the catalogue has no check for the finding, and names no symptom", () => {
-    expect(
-      findingLine({
-        content: UNSITED_CONTENT,
-        finding: TEAM_FINDING,
-        symptomPage: SYMPTOM_PAGE,
-        showPage: ({ target }) => target,
-      }),
-    ).toBe(
+    const line = findingLine({
+      content: UNSITED_CONTENT,
+      finding: TEAM_FINDING,
+      symptomPage: SYMPTOM_PAGE,
+      showPage: ({ target }) => target,
+    });
+
+    expect(line).toBe(
       "outside-import-past-a-boundary#no-moment eslint src/orders/charge-order.ts:1:0 moment()",
     );
   });
@@ -813,37 +813,38 @@ describe("answeredLine", () => {
         },
       },
     };
-    expect(
-      answeredLine({
-        content: CONTENT,
-        showPage: ({ target }) => target,
-        answered: { finding: CLOCK_FINDING, by: [DEBT, clockLocation] },
-      }),
-    ).toBe(
+
+    const line = answeredLine({
+      content: CONTENT,
+      showPage: ({ target }) => target,
+      answered: { finding: CLOCK_FINDING, by: [DEBT, clockLocation] },
+    });
+
+    expect(line).toBe(
       "date-used-directly#clock-sources walker src/orders/charge-order.ts:14:0 const chargedAt = clock.now(); answered by debt answered by authorised-location carried",
     );
   });
 
   it("names the form and the fix before the records when any answering record is a debt and the check names one, and names no indications", () => {
-    expect(
-      answeredLine({
-        content: CONTENT,
-        showPage: ({ target }) => target,
-        answered: { finding: BRANCH_FINDING, by: [NOTED_TEST_BODY_LOCATION, TEST_BODY_DEBT] },
-      }),
-    ).toBe(
+    const line = answeredLine({
+      content: CONTENT,
+      showPage: ({ target }) => target,
+      answered: { finding: BRANCH_FINDING, by: [NOTED_TEST_BODY_LOCATION, TEST_BODY_DEBT] },
+    });
+
+    expect(line).toBe(
       `branch-in-a-test#test-body walker src/orders/charge-order.test.ts:22:2 if (result.ok) {\\n  return; form: branching-with-if (branch-in-a-test/test-body.md#branching-with-if) fix: write one test per case, or one it.each table answered by authorised-location carried note: the catalogue has no check "test-bodies" of branch-in-a-test answered by debt`,
     );
   });
 
   it("names no fix when no debt answers the finding", () => {
-    expect(
-      answeredLine({
-        content: CONTENT,
-        showPage: ({ target }) => target,
-        answered: { finding: BRANCH_FINDING, by: [NOTED_TEST_BODY_LOCATION] },
-      }),
-    ).toBe(
+    const line = answeredLine({
+      content: CONTENT,
+      showPage: ({ target }) => target,
+      answered: { finding: BRANCH_FINDING, by: [NOTED_TEST_BODY_LOCATION] },
+    });
+
+    expect(line).toBe(
       'branch-in-a-test#test-body walker src/orders/charge-order.test.ts:22:2 if (result.ok) {\\n  return; answered by authorised-location carried note: the catalogue has no check "test-bodies" of branch-in-a-test',
     );
   });
@@ -870,24 +871,25 @@ describe("heldLine", () => {
         },
       },
     };
-    expect(
-      heldLine({
-        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        held: {
-          exception: {
-            ruleSet: "hone",
-            kind: "inline-disable",
-            check: "claimed-type#cast-expressions",
-            file: WEBHOOK_FILE,
-            line: 8,
-            text: "// eslint-disable-next-line @typescript-eslint/consistent-type-assertions",
-            reach: "one-check",
-            mechanism: ESLINT,
-          },
-          by: [DEBT, clockLocation],
+
+    const line = heldLine({
+      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+      held: {
+        exception: {
+          ruleSet: "hone",
+          kind: "inline-disable",
+          check: "claimed-type#cast-expressions",
+          file: WEBHOOK_FILE,
+          line: 8,
+          text: "// eslint-disable-next-line @typescript-eslint/consistent-type-assertions",
+          reach: "one-check",
+          mechanism: ESLINT,
         },
-      }),
-    ).toBe(
+        by: [DEBT, clockLocation],
+      },
+    });
+
+    expect(line).toBe(
       "claimed-type#cast-expressions eslint inline-disable src/adapters/stripe-webhook.ts:8 // eslint-disable-next-line @typescript-eslint/consistent-type-assertions held by debt held by authorised-location carried",
     );
   });
@@ -912,24 +914,25 @@ describe("heldLine", () => {
         },
       },
     };
-    expect(
-      heldLine({
-        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        held: {
-          exception: {
-            ruleSet: "hone",
-            kind: "inline-disable",
-            check: "claimed-type#cast-expressions",
-            file: WEBHOOK_FILE,
-            line: 8,
-            text: "// eslint-disable-next-line",
-            reach: "every-selected-check",
-            mechanism: ESLINT,
-          },
-          by: [DEBT, clockLocation],
+
+    const line = heldLine({
+      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+      held: {
+        exception: {
+          ruleSet: "hone",
+          kind: "inline-disable",
+          check: "claimed-type#cast-expressions",
+          file: WEBHOOK_FILE,
+          line: 8,
+          text: "// eslint-disable-next-line",
+          reach: "every-selected-check",
+          mechanism: ESLINT,
         },
-      }),
-    ).toBe(
+        by: [DEBT, clockLocation],
+      },
+    });
+
+    expect(line).toBe(
       "claimed-type#cast-expressions eslint inline-disable src/adapters/stripe-webhook.ts:8 // eslint-disable-next-line names no rule and escapes every selected check held by debt held by authorised-location carried",
     );
   });
@@ -937,26 +940,28 @@ describe("heldLine", () => {
 
 describe("the lines that name a check", () => {
   it("prints an edition by its check, engine, the edition that ran and the latest", () => {
-    expect(
-      editionLine({
-        reading: {
-          check: CLOCK_CHECK,
-          engine: { name: "walker" },
-          edition: editionOf("2"),
-          latest: editionOf("3"),
-        },
-      }),
-    ).toBe("date-used-directly#clock-sources walker edition 2 of 3");
+    const line = editionLine({
+      reading: {
+        check: CLOCK_CHECK,
+        engine: { name: "walker" },
+        edition: editionOf("2"),
+        latest: editionOf("3"),
+      },
+    });
+
+    expect(line).toBe("date-used-directly#clock-sources walker edition 2 of 3");
   });
 
   it("prints a check by its address", () => {
-    expect(checkLine({ check: TEST_BODY_CHECK })).toBe("branch-in-a-test#test-body");
+    const line = checkLine({ check: TEST_BODY_CHECK });
+
+    expect(line).toBe("branch-in-a-test#test-body");
   });
 
   it("prints a check that is adopted and not run as enforced by review", () => {
-    expect(notRunLine({ check: TEST_BODY_CHECK })).toBe(
-      "branch-in-a-test#test-body adopted, engine not run: enforced by review",
-    );
+    const line = notRunLine({ check: TEST_BODY_CHECK });
+
+    expect(line).toBe("branch-in-a-test#test-body adopted, engine not run: enforced by review");
   });
 });
 
@@ -1102,43 +1107,45 @@ describe("unrecordedLines", () => {
       line: "claimed-type#cast-expressions eslint command-line-option package.json lint eslint 'x: the script uses unreadable shell syntax, so Hone cannot read what the script passes to eslint or tell what that does to the files under check; rewrite the script without that form",
     },
   ])("prints $name led by the check it suppresses", ({ exception, line }) => {
-    expect(
-      unrecordedLines({
-        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        exception,
-      }),
-    ).toEqual([line]);
+    const lines = unrecordedLines({
+      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+      exception,
+    });
+
+    expect(lines).toEqual([line]);
   });
 
   it("prints an unregistered suppression by its check address and engine", () => {
-    expect(
-      unrecordedLines({
-        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        exception: {
-          ruleSet: "hone",
-          kind: "ignore",
-          check: "outside-import-past-a-boundary#no-moment",
-          file: ORDER_FILE,
-          mechanism: ESLINT,
-        },
-      }),
-    ).toEqual([
+    const lines = unrecordedLines({
+      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+      exception: {
+        ruleSet: "hone",
+        kind: "ignore",
+        check: "outside-import-past-a-boundary#no-moment",
+        file: ORDER_FILE,
+        mechanism: ESLINT,
+      },
+    });
+
+    expect(lines).toEqual([
       "outside-import-past-a-boundary#no-moment eslint ignore src/orders/charge-order.ts",
     ]);
   });
 
   it("gives a suppression the line for its check when another check shares the symptom", () => {
-    expect(
-      unrecordedLines({
-        engines: createCheckEngines({ catalogues: [{ checks: [CAST_CHECK, SECOND_CAST_CHECK] }] }),
-        exception: {
-          ruleSet: "hone",
-          kind: "ignore",
-          check: "claimed-type#cast-walker",
-          file: WEBHOOK_FILE,
-          mechanism: ESLINT,
-        },
-      }),
-    ).toEqual(["claimed-type#cast-walker eslint ignore src/adapters/stripe-webhook.ts"]);
+    const lines = unrecordedLines({
+      engines: createCheckEngines({ catalogues: [{ checks: [CAST_CHECK, SECOND_CAST_CHECK] }] }),
+      exception: {
+        ruleSet: "hone",
+        kind: "ignore",
+        check: "claimed-type#cast-walker",
+        file: WEBHOOK_FILE,
+        mechanism: ESLINT,
+      },
+    });
+
+    expect(lines).toEqual([
+      "claimed-type#cast-walker eslint ignore src/adapters/stripe-webhook.ts",
+    ]);
   });
 });

@@ -647,23 +647,31 @@ describe("mapRunReportToFailingLines", () => {
 
 describe("renderRunReportText", () => {
   it("prints only the verdict for a run with nothing to report", () => {
-    expect(rendered({ report: EMPTY_REPORT, output: "full" })).toBe("verdict: pass\n");
+    const text = rendered({ report: EMPTY_REPORT, output: "full" });
+
+    expect(text).toBe("verdict: pass\n");
   });
 
   it("prints every non-empty section in order, each headed by its count, then the verdict", () => {
-    expect(rendered({ report: EVERY_SECTION, output: "full" })).toBe(
-      `excluded (1)\n${LINES.excluded}\nnot-adopted (1)\n${LINES.notAdopted}\nnot-run (1)\n${LINES.notRun}\neditions (1)\n${LINES.editions}\nfindings (1)\n${LINES.findings}\nanswered (1)\n${LINES.answered}\nheld (1)\n${LINES.held}\navailable (1)\n${LINES.available}\nstale (1)\n${LINES.stale}\nunjudged (1)\n${LINES.unjudged}\nforfeited (1)\n${LINES.forfeited}\nunrecorded (1)\n${LINES.unrecorded}\nmisnamed (1)\n${LINES.misnamed}\npaid (1)\n${LINES.paid}\nrefused (1)\n${LINES.refused}\nunmeasured (1)\n${LINES.unmeasured}\nprojection-problems (1)\n${LINES.projectionProblems}\nassessment (1)\n${LINES.assessment}\nsettings-notes (1)\n${LINES.notes}\nrecord-notes (1)\n${LINES.recordNotes}\ncarried (1)\n${LINES.carried}\nsymptoms (1)\n${LINES.symptoms}\nfindings for date-used-directly#clock-sources: 1\nverdict: fail (partial assessment)\n`,
+    const text = rendered({ report: EVERY_SECTION, output: "full" });
+
+    expect(text).toBe(
+      'excluded (1)\ndist\nnot-adopted (1)\nclaimed-type#cast-expressions\nnot-run (1)\nbranch-in-a-test#test-body adopted, engine not run: enforced by review\neditions (1)\ndate-used-directly#clock-sources walker edition 1 of 2\nfindings (1)\ndate-used-directly#clock-sources walker src/orders/charge-order.ts:14:0 clock.now() symptom: date-used-directly (node_modules/@hailstails/hone/rules/typescript/symptoms.md#date-used-directly) may indicate: ports-declared-inside, written-out-answers, doer-or-orchestrator\nanswered (1)\nclaimed-type#cast-expressions eslint src/adapters/stripe-webhook.ts:4:9 body as Event answered by authorised-location note: gives-a-value-its-type does not owe "written-out-answers"\nheld (1)\nclaimed-type#cast-expressions eslint inline-disable src/adapters/stripe-webhook.ts:8 // eslint-disable-next-line @typescript-eslint/consistent-type-assertions held by authorised-location note: gives-a-value-its-type does not owe "written-out-answers"\navailable (1)\ndate-used-directly#clock-sources\nstale (1)\nclaimed-type#cast-expressions authorised-location src/adapters/stripe-webhook.ts note: gives-a-value-its-type does not owe "written-out-answers"; nothing it holds is found: run node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop to remove it\nunjudged (1)\nclaimed-type#cast-expressions file-not-measured: hone-records/authorised-locations/claimed-type.json records[0]\nforfeited (1)\nclaimed-type debt src/adapters/stripe-webhook.ts; this change touched its file, so it no longer answers: fix what it held, then run node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop to remove it\nunrecorded (1)\nclaimed-type#cast-expressions eslint ignore src/adapters/stripe-webhook.ts\nmisnamed (1)\nsrc/adapters/stripe-webhook.ts:3 version-1-id hone/no-class-authoring write hone/authored-class-or-this#class-keyword // eslint-disable-next-line hone/no-class-authoring\npaid (1)\nclaimed-type debt src/adapters/stripe-webhook.ts answered by authorised-location note: gives-a-value-its-type does not owe "written-out-answers"; run node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop to remove the paid debt\nrefused (1)\nhone-records/authorised-locations/claimed-type.json records[1] carried-changed-since-base\nunmeasured (1)\nforfeiture-unmeasured no-base-revision: no --base-revision was given, so debt cannot be checked for forfeiture; pass --base-revision with the branch\'s base, such as origin/main, or leave forfeiture to another run with "forfeiture": "elsewhere" in hone.config.json or --forfeiture elsewhere\nprojection-problems (1)\neslint out-of-date: hone.eslint.mjs differs from what hone project writes now; run node /work/shop/node_modules/@hailstails/hone/src/hone.js project --repo /work/shop and commit every file it writes\nassessment (1)\nforfeiture elsewhere: 2 debt records not checked for forfeiture in this run\nsettings-notes (1)\nlayers is declared; no check reads it yet\nrecord-notes (1)\nhone-records/authorised-locations/claimed-type.json records[0] owes-not-owed: gives-a-value-its-type does not owe "written-out-answers"\ncarried (1)\nhone-records/authorised-locations/claimed-type.json records[2] established lacks case\nsymptoms (1)\ndate-used-directly: Date used directly. May indicate: needs the current time, a random value, a new id or an outside ordering → Ports declared inside, Written-out answers; does one job → Doer or orchestrator. The breach usually sits in the unit that should be passed the time, often a doer doing two jobs. Recipe: World values through a port. Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#date-used-directly\nfindings for date-used-directly#clock-sources: 1\nverdict: fail (partial assessment)\n',
     );
   });
 
   it("leaves out the informational sections when it prints failures only, and keeps paid debt, whose next step a hook must see", () => {
-    expect(rendered({ report: EVERY_SECTION, output: "actionable" })).toBe(
-      `findings (1)\n${LINES.findings}\nstale (1)\n${LINES.stale}\nforfeited (1)\n${LINES.forfeited}\nunrecorded (1)\n${LINES.unrecorded}\nmisnamed (1)\n${LINES.misnamed}\npaid (1)\n${LINES.paid}\nrefused (1)\n${LINES.refused}\nunmeasured (1)\n${LINES.unmeasured}\nprojection-problems (1)\n${LINES.projectionProblems}\nsymptoms (1)\n${LINES.symptoms}\nfindings for date-used-directly#clock-sources: 1\nverdict: fail (partial assessment)\n`,
+    const text = rendered({ report: EVERY_SECTION, output: "actionable" });
+
+    expect(text).toBe(
+      'findings (1)\ndate-used-directly#clock-sources walker src/orders/charge-order.ts:14:0 clock.now() symptom: date-used-directly (node_modules/@hailstails/hone/rules/typescript/symptoms.md#date-used-directly) may indicate: ports-declared-inside, written-out-answers, doer-or-orchestrator\nstale (1)\nclaimed-type#cast-expressions authorised-location src/adapters/stripe-webhook.ts note: gives-a-value-its-type does not owe "written-out-answers"; nothing it holds is found: run node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop to remove it\nforfeited (1)\nclaimed-type debt src/adapters/stripe-webhook.ts; this change touched its file, so it no longer answers: fix what it held, then run node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop to remove it\nunrecorded (1)\nclaimed-type#cast-expressions eslint ignore src/adapters/stripe-webhook.ts\nmisnamed (1)\nsrc/adapters/stripe-webhook.ts:3 version-1-id hone/no-class-authoring write hone/authored-class-or-this#class-keyword // eslint-disable-next-line hone/no-class-authoring\npaid (1)\nclaimed-type debt src/adapters/stripe-webhook.ts answered by authorised-location note: gives-a-value-its-type does not owe "written-out-answers"; run node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop to remove the paid debt\nrefused (1)\nhone-records/authorised-locations/claimed-type.json records[1] carried-changed-since-base\nunmeasured (1)\nforfeiture-unmeasured no-base-revision: no --base-revision was given, so debt cannot be checked for forfeiture; pass --base-revision with the branch\'s base, such as origin/main, or leave forfeiture to another run with "forfeiture": "elsewhere" in hone.config.json or --forfeiture elsewhere\nprojection-problems (1)\neslint out-of-date: hone.eslint.mjs differs from what hone project writes now; run node /work/shop/node_modules/@hailstails/hone/src/hone.js project --repo /work/shop and commit every file it writes\nsymptoms (1)\ndate-used-directly: Date used directly. May indicate: needs the current time, a random value, a new id or an outside ordering → Ports declared inside, Written-out answers; does one job → Doer or orchestrator. The breach usually sits in the unit that should be passed the time, often a doer doing two jobs. Recipe: World values through a port. Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#date-used-directly\nfindings for date-used-directly#clock-sources: 1\nverdict: fail (partial assessment)\n',
     );
   });
 
   it("prints each section's heading alone, naming the role of each that does not fail the run, when it prints counts", () => {
-    expect(rendered({ report: EVERY_SECTION, output: "counts" })).toBe(
+    const text = rendered({ report: EVERY_SECTION, output: "counts" });
+
+    expect(text).toBe(
       `excluded (1) informational\nnot-adopted (1) informational\nnot-run (1) informational\neditions (1) informational\nfindings (1)\nanswered (1) informational\nheld (1) informational\navailable (1) informational\nstale (1)\nunjudged (1) informational\nforfeited (1)\nunrecorded (1)\nmisnamed (1)\npaid (1) next-step\nrefused (1)\nunmeasured (1)\nprojection-problems (1)\nassessment (1) informational\nsettings-notes (1) informational\nrecord-notes (1) informational\ncarried (1) informational\nsymptoms (1) guidance\nfindings for date-used-directly#clock-sources: 1\nverdict: fail (partial assessment)\n`,
     );
   });
@@ -677,52 +685,59 @@ describe("renderRunReportText", () => {
   });
 
   it("passes a run whose answered finding and held inline disable carry a catalogue note, with its notes, carried records and symptoms", () => {
-    expect(
-      rendered({
-        report: {
-          ...EMPTY_REPORT,
-          answered: EVERY_SECTION.answered,
-          held: EVERY_SECTION.held,
-          "settings-notes": EVERY_SECTION["settings-notes"],
-          carried: EVERY_SECTION.carried,
-          symptoms: EVERY_SECTION.symptoms,
-        },
-        output: "verdict-only",
-      }),
-    ).toBe("verdict: pass\n");
+    const text = rendered({
+      report: {
+        ...EMPTY_REPORT,
+        answered: EVERY_SECTION.answered,
+        held: EVERY_SECTION.held,
+        "settings-notes": EVERY_SECTION["settings-notes"],
+        carried: EVERY_SECTION.carried,
+        symptoms: EVERY_SECTION.symptoms,
+      },
+      output: "verdict-only",
+    });
+
+    expect(text).toBe("verdict: pass\n");
   });
 
   it("prints a record's catalogue note under record-notes though the record answers no finding, and passes the run", () => {
-    expect(
-      rendered({
-        report: { ...EMPTY_REPORT, "record-notes": EVERY_SECTION["record-notes"] },
-        output: "full",
-      }),
-    ).toBe(`record-notes (1)\n${LINES.recordNotes}\nverdict: pass\n`);
+    const text = rendered({
+      report: { ...EMPTY_REPORT, "record-notes": EVERY_SECTION["record-notes"] },
+      output: "full",
+    });
+
+    expect(text).toBe(
+      'record-notes (1)\nhone-records/authorised-locations/claimed-type.json records[0] owes-not-owed: gives-a-value-its-type does not owe "written-out-answers"\nverdict: pass\n',
+    );
   });
 
   it("passes a run whose only entry is paid debt, and prints it with its next step when it prints failures only", () => {
-    expect(
-      rendered({ report: { ...EMPTY_REPORT, paid: EVERY_SECTION.paid }, output: "actionable" }),
-    ).toBe(`paid (1)\n${LINES.paid}\nverdict: pass\n`);
+    const text = rendered({
+      report: { ...EMPTY_REPORT, paid: EVERY_SECTION.paid },
+      output: "actionable",
+    });
+
+    expect(text).toBe(
+      'paid (1)\nclaimed-type debt src/adapters/stripe-webhook.ts answered by authorised-location note: gives-a-value-its-type does not owe "written-out-answers"; run node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop to remove the paid debt\nverdict: pass\n',
+    );
   });
 
   it("passes a run with a partial assessment and says so", () => {
-    expect(
-      rendered({
-        report: { ...EMPTY_REPORT, assessment: EVERY_SECTION.assessment },
-        output: "verdict-only",
-      }),
-    ).toBe("verdict: pass (partial assessment)\n");
+    const text = rendered({
+      report: { ...EMPTY_REPORT, assessment: EVERY_SECTION.assessment },
+      output: "verdict-only",
+    });
+
+    expect(text).toBe("verdict: pass (partial assessment)\n");
   });
 
   it("fails a run whose only entry is an exclude entry matching no tracked file, and says how to remove it", () => {
-    expect(
-      rendered({
-        report: { ...EMPTY_REPORT, stale: [{ kind: "exclude", exclude: repoPathOf("dist") }] },
-        output: "full",
-      }),
-    ).toBe(
+    const text = rendered({
+      report: { ...EMPTY_REPORT, stale: [{ kind: "exclude", exclude: repoPathOf("dist") }] },
+      output: "full",
+    });
+
+    expect(text).toBe(
       "stale (1)\nhone.config.json exclude dist; it matches no tracked file, and a run reads only tracked files, so it has no effect: run node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop to remove it\nverdict: fail\n",
     );
   });
@@ -741,68 +756,71 @@ describe("renderRunReportText", () => {
     const text = rendered({ report, output: "full" });
 
     expect(text).toBe(
-      `stale (1)
-claimed-type#cast-expressions authorised-location src/adapters/stripe-webhook.ts ${NOTE}; its findings report target-type, which it does not bind: authorise each one it should answer
-verdict: fail
-`,
+      'stale (1)\nclaimed-type#cast-expressions authorised-location src/adapters/stripe-webhook.ts note: gives-a-value-its-type does not owe "written-out-answers"; its findings report target-type, which it does not bind: authorise each one it should answer\nverdict: fail\n',
     );
   });
 
   it("fails a run with a refused record and nothing else", () => {
-    expect(
-      rendered({
-        report: { ...EMPTY_REPORT, refused: EVERY_SECTION.refused },
-        output: "verdict-only",
-      }),
-    ).toBe("verdict: fail\n");
+    const text = rendered({
+      report: { ...EMPTY_REPORT, refused: EVERY_SECTION.refused },
+      output: "verdict-only",
+    });
+
+    expect(text).toBe("verdict: fail\n");
   });
 });
 
 describe("renderRunSectionsText", () => {
   it("prints every non-empty section in order without a verdict line", () => {
-    expect(
-      renderRunSectionsText({
-        report: {
-          ...EMPTY_REPORT,
-          findings: EVERY_SECTION.findings,
-          refused: EVERY_SECTION.refused,
-        },
-        output: "full",
-        catalogue: REPORT_CATALOGUE,
-        content: CONTENT,
-        symptomPage: SYMPTOM_PAGE,
-        showPage: ({ target }) => target,
-        projectCommand: PROJECT_COMMAND,
-        pruneCommand: PRUNE_COMMAND,
-      }),
-    ).toBe(`findings (1)\n${LINES.findings}\nrefused (1)\n${LINES.refused}\n`);
+    const text = renderRunSectionsText({
+      report: {
+        ...EMPTY_REPORT,
+        findings: EVERY_SECTION.findings,
+        refused: EVERY_SECTION.refused,
+      },
+      output: "full",
+      catalogue: REPORT_CATALOGUE,
+      content: CONTENT,
+      symptomPage: SYMPTOM_PAGE,
+      showPage: ({ target }) => target,
+      projectCommand: PROJECT_COMMAND,
+      pruneCommand: PRUNE_COMMAND,
+    });
+
+    expect(text).toBe(
+      "findings (1)\ndate-used-directly#clock-sources walker src/orders/charge-order.ts:14:0 clock.now() symptom: date-used-directly (node_modules/@hailstails/hone/rules/typescript/symptoms.md#date-used-directly) may indicate: ports-declared-inside, written-out-answers, doer-or-orchestrator\nrefused (1)\nhone-records/authorised-locations/claimed-type.json records[1] carried-changed-since-base\n",
+    );
   });
 
   it("prints nothing for a run with nothing to report", () => {
-    expect(
-      renderRunSectionsText({
-        report: EMPTY_REPORT,
-        output: "full",
-        catalogue: REPORT_CATALOGUE,
-        content: CONTENT,
-        symptomPage: SYMPTOM_PAGE,
-        showPage: ({ target }) => target,
-        projectCommand: PROJECT_COMMAND,
-        pruneCommand: PRUNE_COMMAND,
-      }),
-    ).toBe("");
+    const text = renderRunSectionsText({
+      report: EMPTY_REPORT,
+      output: "full",
+      catalogue: REPORT_CATALOGUE,
+      content: CONTENT,
+      symptomPage: SYMPTOM_PAGE,
+      showPage: ({ target }) => target,
+      projectCommand: PROJECT_COMMAND,
+      pruneCommand: PRUNE_COMMAND,
+    });
+
+    expect(text).toBe("");
   });
 });
 
 describe("assessmentScopeOf", () => {
   it("marks nothing when the whole assessment ran here", () => {
-    expect(assessmentScopeOf({ report: EMPTY_REPORT })).toBe("");
+    const scope = assessmentScopeOf({ report: EMPTY_REPORT });
+
+    expect(scope).toBe("");
   });
 
   it("marks a partial assessment when part of it was left to another run", () => {
-    expect(
-      assessmentScopeOf({ report: { ...EMPTY_REPORT, assessment: EVERY_SECTION.assessment } }),
-    ).toBe(" (partial assessment)");
+    const scope = assessmentScopeOf({
+      report: { ...EMPTY_REPORT, assessment: EVERY_SECTION.assessment },
+    });
+
+    expect(scope).toBe(" (partial assessment)");
   });
 });
 

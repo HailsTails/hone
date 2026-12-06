@@ -335,30 +335,31 @@ describe("throws in production", () => {
       forms: [],
       findingSpecifics: [],
     };
-    expect(
-      holdsAt({
-        record: {
-          kind: "authorised-location",
-          symptom: { ruleSet: "hone", name: "throw-between-our-units" },
-          file: ADAPTER_FILE,
-          reach: { reaches: "one-check", check: throwStatement },
-          holding: {
-            held: "carried",
-            entry: { reason: "The caller expects exceptions." },
-            lacks: ["case", "owes", "whyChain"],
-            standing: { judgement: "established" },
-            binding: {},
-          },
+
+    const holding = holdsAt({
+      record: {
+        kind: "authorised-location",
+        symptom: { ruleSet: "hone", name: "throw-between-our-units" },
+        file: ADAPTER_FILE,
+        reach: { reaches: "one-check", check: throwStatement },
+        holding: {
+          held: "carried",
+          entry: { reason: "The caller expects exceptions." },
+          lacks: ["case", "owes", "whyChain"],
+          standing: { judgement: "established" },
+          binding: {},
         },
-        site: {
-          file: ADAPTER_FILE,
-          symptom: { ruleSet: "hone", name: "throw-between-our-units" },
-          recipes: [],
-          check: throwStatement,
-          specifics: {},
-        },
-        catalogue: CATALOGUE,
-      }),
-    ).toBe("holds");
+      },
+      site: {
+        file: ADAPTER_FILE,
+        symptom: { ruleSet: "hone", name: "throw-between-our-units" },
+        recipes: [],
+        check: throwStatement,
+        specifics: {},
+      },
+      catalogue: CATALOGUE,
+    });
+
+    expect(holding).toBe("holds");
   });
 });
