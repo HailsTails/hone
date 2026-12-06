@@ -181,6 +181,18 @@ const createEnginesRequest = (request: {
   modules: MODULES,
 });
 
+const ESLINT_RUN_REQUEST = {
+  repoRoot: REPO,
+  installRoot: INSTALL,
+  files: [A],
+  trackedPaths: [A, README],
+  checks: [CAST_ENGINE_CHECK],
+  answered: [{ ruleSet: "hone", symptom: "claimed-type", file: A }],
+  declaredConfigRoots: [],
+  declaredConfigLookup: undefined,
+  testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
+} satisfies Omit<NamedEngineRunRequest, "bindings">;
+
 const RUNNER_INVALID: Result<LoadedEngine, RunnerInvalid> = {
   outcome: "failed",
   error: { kind: "runner-invalid", mechanism: ESLINT, detail: "Cannot find module" },
@@ -249,16 +261,8 @@ describe("runNamedEngines", () => {
     assert(firstEdition.outcome === "ok");
     const eslintBinding: CheckBinding = { ...ESLINT_BINDING, edition: firstEdition.value };
     const eslintRunRequest: NamedEngineRunRequest = {
-      repoRoot: REPO,
-      installRoot: INSTALL,
-      files: [A],
-      trackedPaths: [A, README],
-      checks: [CAST_ENGINE_CHECK],
+      ...ESLINT_RUN_REQUEST,
       bindings: [eslintBinding],
-      answered: [{ ruleSet: "hone", symptom: "claimed-type", file: A }],
-      declaredConfigRoots: [],
-      declaredConfigLookup: undefined,
-      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
     };
     const engine = createEngineStub();
     engine.load.mockResolvedValueOnce({ outcome: "ok", value: engine.loaded });
@@ -278,16 +282,8 @@ describe("runNamedEngines", () => {
     assert(firstEdition.outcome === "ok");
     const eslintBinding: CheckBinding = { ...ESLINT_BINDING, edition: firstEdition.value };
     const eslintRunRequest: NamedEngineRunRequest = {
-      repoRoot: REPO,
-      installRoot: INSTALL,
-      files: [A],
-      trackedPaths: [A, README],
-      checks: [CAST_ENGINE_CHECK],
+      ...ESLINT_RUN_REQUEST,
       bindings: [eslintBinding],
-      answered: [{ ruleSet: "hone", symptom: "claimed-type", file: A }],
-      declaredConfigRoots: [],
-      declaredConfigLookup: undefined,
-      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
     };
     const file = repoPathOf("hone.eslint.d.mts");
     const engine = createEngineStub();
@@ -325,16 +321,8 @@ describe("runNamedEngines", () => {
     assert(firstEdition.outcome === "ok");
     const eslintBinding: CheckBinding = { ...ESLINT_BINDING, edition: firstEdition.value };
     const eslintRunRequest: NamedEngineRunRequest = {
-      repoRoot: REPO,
-      installRoot: INSTALL,
-      files: [A],
-      trackedPaths: [A, README],
-      checks: [CAST_ENGINE_CHECK],
+      ...ESLINT_RUN_REQUEST,
       bindings: [eslintBinding],
-      answered: [{ ruleSet: "hone", symptom: "claimed-type", file: A }],
-      declaredConfigRoots: [],
-      declaredConfigLookup: undefined,
-      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
     };
     const engine = createEngineStub();
     engine.load.mockResolvedValueOnce({ outcome: "ok", value: engine.loaded });

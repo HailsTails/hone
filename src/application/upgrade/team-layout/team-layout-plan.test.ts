@@ -16,7 +16,7 @@ import type {
 } from "../../ports/upgrade/version-one-team-layout.ts";
 import { teamLayoutPlanOf } from "./team-layout-plan.ts";
 
-const titleText: ItemTextOf = ({ title }) => title;
+const mapTitleToItemText: ItemTextOf = ({ title }) => title;
 
 const importsRewritten = vi
   .fn<ImportsRewrittenOf>()
@@ -186,7 +186,7 @@ describe("teamLayoutPlanOf", () => {
     const plan = teamLayoutPlanOf({
       layouts: [layout],
       toolChecks: [],
-      itemTextOf: titleText,
+      itemTextOf: mapTitleToItemText,
       importsRewrittenOf: importsRewritten,
     });
 
@@ -290,7 +290,7 @@ describe("teamLayoutPlanOf", () => {
     const plan = teamLayoutPlanOf({
       layouts: [{ ...LAYOUT, location: { location: "repo-root" }, clauses: [] }],
       toolChecks: [],
-      itemTextOf: titleText,
+      itemTextOf: mapTitleToItemText,
       importsRewrittenOf: importsRewritten,
     });
 

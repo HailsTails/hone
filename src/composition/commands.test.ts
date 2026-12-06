@@ -1298,7 +1298,7 @@ const STALE_LOCATION: PlacedRecord = {
 };
 
 describe("versionTwoPruneDebtCommandOf", () => {
-  const heldDebtStages = (edition: Edition) =>
+  const createHeldDebtStages = (edition: Edition) =>
     stagesGiving({
       edition,
       records: vi
@@ -1322,7 +1322,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
     const ran = await ranWith({
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo", "/repo"],
-      stages: heldDebtStages(firstEdition.value),
+      stages: createHeldDebtStages(firstEdition.value),
       held: debtHeld({
         text: '{\n  "version": 2,\n  "records": [\n    {\n      "answers": "claimed-type",\n      "file": "src/a.ts"\n    }\n  ]\n}\n',
       }),
