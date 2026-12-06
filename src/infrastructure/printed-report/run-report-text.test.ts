@@ -670,8 +670,7 @@ describe("renderRunReportText", () => {
         pruneCommand: PRUNE_COMMAND,
         base: {
           measured: "yes",
-          changesSince: baseCommit.value,
-          recordsAt: baseCommit.value,
+          commit: baseCommit.value,
           provenance: "branch-point",
           target: "origin/main",
         },
@@ -682,35 +681,6 @@ describe("renderRunReportText", () => {
       );
     },
   );
-
-  it("heads a passing run from a revision outside the branch's history with its base line, still ending in a plain pass", () => {
-    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
-    assert(baseCommit.outcome === "ok");
-    const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
-    assert(givenCommit.outcome === "ok");
-
-    const text = renderRunReportText({
-      report: EMPTY_REPORT,
-      output: "full",
-      catalogue: REPORT_CATALOGUE,
-      content: CONTENT,
-      symptomPage: SYMPTOM_PAGE,
-      showPage: ({ target }) => target,
-      projectCommand: PROJECT_COMMAND,
-      pruneCommand: PRUNE_COMMAND,
-      base: {
-        measured: "yes",
-        changesSince: baseCommit.value,
-        recordsAt: givenCommit.value,
-        provenance: "outside-history",
-        revision: "origin/main",
-      },
-    });
-
-    expect(text).toBe(
-      "base: 1234567890abcdef1234567890abcdef12345678 (origin/main is outside this branch's history; --target origin/main measures from the branch point)\nverdict: pass\n",
-    );
-  });
 
   it("prints every non-empty section in order, each headed by its count, then the verdict", () => {
     const text = renderReport({ report: EVERY_SECTION, output: "full" });

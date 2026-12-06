@@ -17,7 +17,7 @@ corepack pnpm install --frozen-lockfile
 
 ```bash
 corepack pnpm run check
-corepack pnpm run self-check --base-revision origin/main
+corepack pnpm run self-check --target origin/main
 ```
 
 `check` runs the type check, the oxfmt formatting check and the tests; `format` writes the formatting. `self-check` runs Hone's own disciplines on this repository against the base revision.

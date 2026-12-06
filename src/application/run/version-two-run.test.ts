@@ -442,8 +442,7 @@ const createStubStages = ({
     outcome: "ok",
     value: {
       measured: "yes",
-      changesSince: baseCommit,
-      recordsAt: baseCommit,
+      commit: baseCommit,
       provenance: "in-history",
     },
   }),
@@ -471,7 +470,7 @@ const CONFIGURED_PLAN: VersionTwoPlan = {
 };
 
 const PLAN_COMPARING_COUNTS: VersionTwoPlan = {
-  assessment: { forfeiture: "no-new-findings", landing: { kind: "verified" } },
+  assessment: { forfeiture: "no-new-findings" },
   reportOutput: "actionable",
   measuring: "when-debt-held",
 };
@@ -698,8 +697,7 @@ describe("runVersionTwo", () => {
           {
             base: {
               measured: "yes",
-              changesSince: baseCommit.value,
-              recordsAt: baseCommit.value,
+              commit: baseCommit.value,
               provenance: "in-history",
             },
           },
@@ -814,8 +812,7 @@ describe("runVersionTwo", () => {
         outcome: "ok",
         value: {
           measured: "yes",
-          changesSince: baseCommit.value,
-          recordsAt: baseCommit.value,
+          commit: baseCommit.value,
           provenance: "branch-point",
           target: "refs/remotes/origin/HEAD",
         },
@@ -842,8 +839,7 @@ describe("runVersionTwo", () => {
     assert(run.outcome === "ok", "the run completes");
     expect(run.value.base).toEqual({
       measured: "yes",
-      changesSince: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
-      recordsAt: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
+      commit: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
       provenance: "branch-point",
       target: "refs/remotes/origin/HEAD",
     });
@@ -927,11 +923,9 @@ describe("runVersionTwo", () => {
     });
   });
 
-  it("follows renames from the resolved base and measures the touched set from it under the planned landing", async () => {
+  it("follows renames from the resolved base and measures the touched set from it under no-new-findings", async () => {
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
-    const landingCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
-    assert(landingCommit.outcome === "ok");
     const touched = vi.fn<VersionTwoStages["touched"]>().mockReturnValue({ measured: "elsewhere" });
     const stages = createStubStages({ touched, baseCommit: baseCommit.value });
     const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
@@ -941,10 +935,7 @@ describe("runVersionTwo", () => {
       stages,
       inputs: inputs.value,
       plan: {
-        assessment: {
-          forfeiture: "no-new-findings",
-          landing: { kind: "outside-history", revision: landingCommit.value },
-        },
+        assessment: { forfeiture: "no-new-findings" },
         reportOutput: "actionable",
         measuring: "when-debt-held",
       },
@@ -958,13 +949,7 @@ describe("runVersionTwo", () => {
       touched: [
         [
           {
-            scope: {
-              forfeiture: "no-new-findings",
-              landing: {
-                kind: "outside-history",
-                revision: "1234567890abcdef1234567890abcdef12345678",
-              },
-            },
+            scope: { forfeiture: "no-new-findings" },
             records: RECORDS,
             renamed: { measured: "yes", renamed: new Map() },
             changes: BASE_READS.changes,
@@ -1091,8 +1076,7 @@ describe("measureEngines", () => {
         request: { kind: "commit", revision: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e" },
         base: {
           measured: "yes",
-          changesSince: baseCommit.value,
-          recordsAt: baseCommit.value,
+          commit: baseCommit.value,
           provenance: "in-history",
         },
         reads: BASE_READS,
