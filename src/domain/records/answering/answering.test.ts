@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import type { CheckFinding, NamedGovernedRun } from "../../finding/governance.ts";
 import { createCheckEngines, type SymptomUnheld } from "../../language-layer/rule-content.ts";
@@ -13,8 +13,8 @@ import type {
   AuthorisedLocationKind,
   UnboundRecordKind,
 } from "../../language-layer/symptom-catalogue.ts";
-import { repoPathOf } from "../../repository/repo-path-of.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
+import { createRepoPath } from "../../repository/repo-path.ts";
 import type { TouchedSet } from "../../repository/touched-set.ts";
 import type { Result } from "../../result.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
@@ -27,6 +27,8 @@ import type {
   PlacedRecord,
   StatedDebt,
   SymptomReach,
+  Deviation,
+  DependencyRecord,
 } from "../hone-records/hone-record.ts";
 import type { RunMeasurement } from "../measurement/measured-at.ts";
 import type { WhyChain } from "../why-chain.ts";
@@ -219,119 +221,104 @@ const CATALOGUE: SymptomCatalogue = {
   namedBans: [{ outsideDependency: "lodash" }],
 };
 
-const FILE_A = repoPathOf("src/a.ts");
+const FILE_A = "src/a.ts";
 
-const FILE_B = repoPathOf("src/b.ts");
+const FILE_B = "src/b.ts";
 
-const IDS_ADAPTER = repoPathOf("src/adapters/ids/make-id.ts");
+const IDS_ADAPTER = "src/adapters/ids/make-id.ts";
 
-const PACKAGE_JSON = repoPathOf("package.json");
+const PACKAGE_JSON = "package.json";
 
-const DEBT_FILE = repoPathOf("hone-records/debt/authored-class-or-this.json");
+const DEBT_FILE = "hone-records/debt/authored-class-or-this.json";
 
-const AUTHORISED_FILE = repoPathOf("hone-records/authorised-locations/authored-class-or-this.json");
+const AUTHORISED_FILE = "hone-records/authorised-locations/authored-class-or-this.json";
 
-const IMPORT_LOCATIONS_FILE = repoPathOf(
-  "hone-records/authorised-locations/outside-import-past-a-boundary.json",
-);
+const IMPORT_LOCATIONS_FILE =
+  "hone-records/authorised-locations/outside-import-past-a-boundary.json";
 
-const DEVIATIONS_FILE = repoPathOf("hone-records/deviations/adapter-per-outside-party.json");
+const DEVIATIONS_FILE = "hone-records/deviations/adapter-per-outside-party.json";
 
-const DEPENDENCIES_FILE = repoPathOf("hone-records/dependency-records.json");
+const DEPENDENCIES_FILE = "hone-records/dependency-records.json";
 
-const NO_CLASS_IN_A: CheckFinding = {
+const NO_CLASS_IN_A = {
   ruleSet: TOOL_RULE_SET,
   check: "authored-class-or-this#class-syntax",
-  file: FILE_A,
   anchor: { line: 3, column: 5 },
   snippet: "class A {}",
   mechanism: AUDIT,
-};
+} satisfies Omit<CheckFinding, "file">;
 
-const NO_CLASS_IN_B: CheckFinding = {
+const NO_CLASS_IN_B = {
   ruleSet: TOOL_RULE_SET,
   check: "authored-class-or-this#class-syntax",
-  file: FILE_B,
   anchor: { line: 8, column: 1 },
   snippet: "class B {}",
   mechanism: AUDIT,
-};
+} satisfies Omit<CheckFinding, "file">;
 
-const NO_THIS_IN_A: CheckFinding = {
+const NO_THIS_IN_A = {
   ruleSet: TOOL_RULE_SET,
   check: "authored-class-or-this#this-keyword",
-  file: FILE_A,
   anchor: { line: 4, column: 7 },
   snippet: "this.total",
   mechanism: AUDIT,
-};
+} satisfies Omit<CheckFinding, "file">;
 
-const NO_CLASS_IN_A_BY_ESLINT: CheckFinding = { ...NO_CLASS_IN_A, mechanism: ESLINT };
+const NO_CLASS_IN_A_BY_ESLINT = { ...NO_CLASS_IN_A, mechanism: ESLINT } satisfies Omit<
+  CheckFinding,
+  "file"
+>;
 
-const FOR_OF_IN_A: CheckFinding = {
+const FOR_OF_IN_A = {
   ruleSet: TOOL_RULE_SET,
   check: "loop-keyword#for-of",
-  file: FILE_A,
   anchor: { line: 9, column: 2 },
   snippet: "a loop over the orders",
   mechanism: AUDIT,
-};
+} satisfies Omit<CheckFinding, "file">;
 
-const UNCATALOGUED_IN_A: CheckFinding = {
+const UNCATALOGUED_IN_A = {
   ruleSet: TOOL_RULE_SET,
   check: "unknown-symptom#nowhere",
-  file: FILE_A,
   anchor: { line: 1, column: 0 },
   snippet: "nowhere",
   mechanism: AUDIT,
-};
+} satisfies Omit<CheckFinding, "file">;
 
-const UUID_IMPORT_IN_IDS: CheckFinding = {
+const UUID_IMPORT_IN_IDS = {
   ruleSet: TOOL_RULE_SET,
   check: "outside-import-past-a-boundary#import-or-require",
-  file: IDS_ADAPTER,
   anchor: { line: 1, column: 0 },
   snippet: "banned third-party import: uuid — use its recorded wrapping boundary",
   mechanism: AUDIT,
-};
+} satisfies Omit<CheckFinding, "file">;
 
-const LODASH_IMPORT_IN_A: CheckFinding = {
+const LODASH_IMPORT_IN_A = {
   ruleSet: TOOL_RULE_SET,
   check: "outside-import-past-a-boundary#import-or-require",
-  file: FILE_A,
   anchor: { line: 1, column: 0 },
   snippet: "banned third-party import: lodash — use its recorded wrapping boundary",
   mechanism: AUDIT,
-};
+} satisfies Omit<CheckFinding, "file">;
 
-const CLASS_DEBT_IN_A: Debt = {
+const CLASS_DEBT_IN_A = {
   kind: "debt",
   symptom: AUTHORED_CLASS,
   reach: WHOLE_SYMPTOM,
-  file: FILE_A,
   holding: { held: "stated" },
-};
+} satisfies Omit<Debt, "file">;
 
-const DEBT_ON_CLASS_IN_A: PlacedRecord = {
-  place: { file: DEBT_FILE, index: 0 },
-  record: CLASS_DEBT_IN_A,
-};
+const DEBT_ON_CLASS_IN_B = { ...CLASS_DEBT_IN_A } satisfies Omit<Debt, "file">;
 
-const DEBT_ON_CLASS_IN_B: PlacedRecord = {
-  place: { file: DEBT_FILE, index: 1 },
-  record: { ...CLASS_DEBT_IN_A, file: FILE_B },
-};
+const DEBT_ON_CLASS_SYNTAX_IN_A = {
+  ...CLASS_DEBT_IN_A,
+  reach: { reaches: "one-check", check: CLASS_SYNTAX },
+} satisfies Omit<Debt, "file">;
 
-const DEBT_ON_CLASS_SYNTAX_IN_A: PlacedRecord = {
-  place: { file: DEBT_FILE, index: 2 },
-  record: { ...CLASS_DEBT_IN_A, reach: { reaches: "one-check", check: CLASS_SYNTAX } },
-};
-
-const CLASS_LOCATION_IN_A: AuthorisedLocation = {
+const CLASS_LOCATION_IN_A = {
   kind: "authorised-location",
   symptom: AUTHORED_CLASS,
   reach: { reaches: "one-check", check: CLASS_SYNTAX },
-  file: FILE_A,
   holding: {
     binding: {},
     held: "stated",
@@ -341,133 +328,132 @@ const CLASS_LOCATION_IN_A: AuthorisedLocation = {
     },
     whyChain: CAUSAL_WHY_CHAIN,
   },
-};
+} satisfies Omit<AuthorisedLocation, "file">;
 
-const LOCATED_CLASS_IN_A: PlacedRecord = {
-  place: { file: AUTHORISED_FILE, index: 0 },
-  record: CLASS_LOCATION_IN_A,
-};
+const CARRIED_CLASS_IN_A = {
+  ...CLASS_LOCATION_IN_A,
+  holding: {
+    binding: {},
+    held: "carried",
+    entry: { reason: "The parser's class is wrapped here." },
+    lacks: ["case", "owes", "whyChain"],
+    standing: { judgement: "unjudged", cause: "base-not-measured" },
+  },
+} satisfies Omit<AuthorisedLocation, "file">;
 
-const CARRIED_CLASS_IN_A: PlacedRecord = {
-  place: { file: AUTHORISED_FILE, index: 1 },
-  record: {
-    ...CLASS_LOCATION_IN_A,
-    holding: {
-      binding: {},
-      held: "carried",
-      entry: { reason: "The parser's class is wrapped here." },
-      lacks: ["case", "owes", "whyChain"],
-      standing: { judgement: "unjudged", cause: "base-not-measured" },
+const ESTABLISHED_CLASS_IN_A = {
+  ...CLASS_LOCATION_IN_A,
+  holding: {
+    binding: {},
+    held: "carried",
+    entry: { reason: "The parser's class is wrapped here." },
+    lacks: ["case", "owes", "whyChain"],
+    standing: { judgement: "established" },
+  },
+} satisfies Omit<AuthorisedLocation, "file">;
+
+const LOCATED_CLASS_SYNTAX_IN_A = {
+  ...CLASS_LOCATION_IN_A,
+  reach: { reaches: "one-check", check: CLASS_SYNTAX },
+} satisfies Omit<AuthorisedLocation, "file">;
+
+const LOCATED_THIS_KEYWORD_IN_A = {
+  ...CLASS_LOCATION_IN_A,
+  reach: { reaches: "one-check", check: THIS_KEYWORD },
+} satisfies Omit<AuthorisedLocation, "file">;
+
+const LOCATED_UNKNOWN_CHECK_IN_A = {
+  ...CLASS_LOCATION_IN_A,
+  reach: { reaches: "unknown-check", check: "class-keyword" },
+} satisfies Omit<AuthorisedLocation, "file">;
+
+const DEBT_ON_IMPORTS_IN_IDS = {
+  kind: "debt",
+  symptom: OUTSIDE_IMPORT,
+  reach: WHOLE_SYMPTOM,
+  holding: { held: "stated" },
+} satisfies Omit<Debt, "file">;
+
+const LOCATED_UUID_IN_IDS = {
+  kind: "authorised-location",
+  symptom: OUTSIDE_IMPORT,
+  reach: { reaches: "one-check", check: IMPORT_OR_REQUIRE },
+  holding: {
+    binding: { "outside-party": { kind: "package", dependency: "uuid" } },
+    held: "carried",
+    entry: { reason: "uuid stays here." },
+    lacks: ["case", "owes", "whyChain"],
+    standing: { judgement: "established" },
+  },
+} satisfies Omit<AuthorisedLocation, "file">;
+
+const STATED_UUID_LOCATION = {
+  kind: "authorised-location",
+  symptom: OUTSIDE_IMPORT,
+  reach: { reaches: "one-check", check: IMPORT_OR_REQUIRE },
+  holding: {
+    binding: { "outside-party": { kind: "package", dependency: "uuid" } },
+    held: "stated",
+    owing: {
+      matches: "not-the-catalogue",
+      note: { kind: "unknown-case", case: "meets-an-outside-party", owes: "no-leak" },
     },
+    whyChain: CAUSAL_WHY_CHAIN,
   },
-};
+} satisfies Omit<AuthorisedLocation, "file">;
 
-const ESTABLISHED_CLASS_IN_A: PlacedRecord = {
-  place: { file: AUTHORISED_FILE, index: 2 },
-  record: {
-    ...CLASS_LOCATION_IN_A,
-    holding: {
-      binding: {},
-      held: "carried",
-      entry: { reason: "The parser's class is wrapped here." },
-      lacks: ["case", "owes", "whyChain"],
-      standing: { judgement: "established" },
-    },
-  },
-};
+const CLASS_SYNTAX_DEBT = {
+  kind: "debt",
+  symptom: AUTHORED_CLASS,
+  reach: { reaches: "one-check", check: CLASS_SYNTAX },
+  holding: { held: "stated" },
+} satisfies Omit<StatedDebt, "file" | "findings">;
 
-const LOCATED_CLASS_SYNTAX_IN_A: PlacedRecord = {
-  place: { file: AUTHORISED_FILE, index: 3 },
-  record: { ...CLASS_LOCATION_IN_A, reach: { reaches: "one-check", check: CLASS_SYNTAX } },
-};
+const IMPORT_DEBT = {
+  kind: "debt",
+  symptom: OUTSIDE_IMPORT,
+  reach: { reaches: "one-check", check: IMPORT_OR_REQUIRE },
+  holding: { held: "stated" },
+} satisfies Omit<Debt, "file">;
 
-const LOCATED_THIS_KEYWORD_IN_A: PlacedRecord = {
-  place: { file: AUTHORISED_FILE, index: 4 },
-  record: { ...CLASS_LOCATION_IN_A, reach: { reaches: "one-check", check: THIS_KEYWORD } },
-};
+const ADAPTER_DEVIATION_IN_A = {
+  kind: "deviation",
+  recipe: ADAPTER_PER_OUTSIDE_PARTY,
+  reasonFails: "The import is used once, in a script.",
+  evidence: "src/a.ts:1.",
+  ruleHolds: "Nothing past the script sees it.",
+} satisfies Omit<Deviation, "file">;
 
-const LOCATED_UNKNOWN_CHECK_IN_A: PlacedRecord = {
-  place: { file: AUTHORISED_FILE, index: 5 },
-  record: { ...CLASS_LOCATION_IN_A, reach: { reaches: "unknown-check", check: "class-keyword" } },
-};
-
-const DEBT_ON_IMPORTS_IN_IDS: PlacedRecord = {
-  place: { file: repoPathOf("hone-records/debt/outside-import-past-a-boundary.json"), index: 0 },
-  record: {
-    kind: "debt",
-    symptom: OUTSIDE_IMPORT,
-    reach: WHOLE_SYMPTOM,
-    file: IDS_ADAPTER,
-    holding: { held: "stated" },
-  },
-};
-
-const LOCATED_UUID_IN_IDS: PlacedRecord = {
-  place: { file: IMPORT_LOCATIONS_FILE, index: 0 },
-  record: {
-    kind: "authorised-location",
-    symptom: OUTSIDE_IMPORT,
-    reach: { reaches: "one-check", check: IMPORT_OR_REQUIRE },
-    file: IDS_ADAPTER,
-    holding: {
-      binding: { "outside-party": { kind: "package", dependency: "uuid" } },
-      held: "carried",
-      entry: { reason: "uuid stays here." },
-      lacks: ["case", "owes", "whyChain"],
-      standing: { judgement: "established" },
-    },
-  },
-};
-
-const ADAPTER_DEVIATION_IN_A: PlacedRecord = {
-  place: { file: DEVIATIONS_FILE, index: 0 },
-  record: {
-    kind: "deviation",
-    recipe: ADAPTER_PER_OUTSIDE_PARTY,
-    file: FILE_A,
-    reasonFails: "The import is used once, in a script.",
-    evidence: "src/a.ts:1.",
-    ruleHolds: "Nothing past the script sees it.",
-  },
-};
-
-const ZOD_DEPENDENCY: PlacedRecord = {
-  place: { file: DEPENDENCIES_FILE, index: 0 },
-  record: {
-    kind: "dependency-record",
-    dependency: "zod",
-    nativeWay: "hand-written parsing",
-    whyNotEnough: "Each adapter would repeat its checks.",
-  },
-};
+const ZOD_DEPENDENCY = {
+  kind: "dependency-record",
+  dependency: "zod",
+  nativeWay: "hand-written parsing",
+  whyNotEnough: "Each adapter would repeat its checks.",
+} satisfies DependencyRecord;
 
 const NOTHING_TOUCHED: TouchedSet = { measured: "yes", paths: new Set() };
-
-const FILE_A_TOUCHED: TouchedSet = { measured: "yes", paths: new Set([FILE_A]) };
 
 const UNMEASURED: TouchedSet = { measured: "no", base: { state: "not-given" } };
 
 const ELSEWHERE: TouchedSet = { measured: "elsewhere" };
 
-const DISABLE_IN_A: BoundCheckException = {
+const DISABLE_IN_A = {
   ruleSet: "hone",
   kind: "inline-disable",
   check: "authored-class-or-this#class-syntax",
-  file: FILE_A,
   line: 4,
   text: "// eslint-disable-next-line",
   reach: "one-check",
-};
+} satisfies Omit<Extract<BoundCheckException, { kind: "inline-disable" }>, "file">;
 
-const SCRIPT_RULE_OFF: BoundCheckException = {
+const SCRIPT_RULE_OFF = {
   ruleSet: "hone",
   kind: "command-line-option",
   check: "authored-class-or-this#class-syntax",
-  location: PACKAGE_JSON,
   script: "lint",
   option: "--rule no-class:off",
   cause: { kind: "weakens-run" },
-};
+} satisfies Omit<Extract<BoundCheckException, { kind: "command-line-option" }>, "location">;
 
 const inlineRun = (request: {
   readonly nativeExceptions: readonly BoundCheckException[];
@@ -505,27 +491,30 @@ const NOTHING_ANSWERED = {
 
 describe("answerFindings with no records", () => {
   it("keeps every finding and lists nothing else", () => {
-    expect(
-      answerFindings({
-        catalogue: CATALOGUE,
-        content: {
-          ...createCheckEngines({ catalogues: [CATALOGUE] }),
-          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-        },
-        records: [],
-        findings: [NO_CLASS_IN_A],
-        touched: NOTHING_TOUCHED,
-        runs: [],
-        measurements: { runs: [], tracked: [], excluded: [] },
-      }),
-    ).toEqual({
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+
+    const answered = answerFindings({
+      catalogue: CATALOGUE,
+      content: {
+        ...createCheckEngines({ catalogues: [CATALOGUE] }),
+        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+      },
+      records: [],
+      findings: [{ ...NO_CLASS_IN_A, file: fileA.value }],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: { runs: [], tracked: [], excluded: [] },
+    });
+
+    expect(answered).toEqual({
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
         debtFindingCounts: createFindingCounts({
-          findings: [{ check: "authored-class-or-this#class-syntax", file: FILE_A }],
+          findings: [{ check: "authored-class-or-this#class-syntax", file: fileA.value }],
         }),
-        findings: [NO_CLASS_IN_A],
+        findings: [{ ...NO_CLASS_IN_A, file: fileA.value }],
       },
     });
   });
@@ -533,17 +522,19 @@ describe("answerFindings with no records", () => {
 
 describe("answerFindings, symptom not held", () => {
   it("fails naming the symptom when the content does not hold a finding's symptom", () => {
-    expect(
-      answerFindings({
-        catalogue: CATALOGUE,
-        content: { ...createCheckEngines({ catalogues: [CATALOGUE] }), symptoms: new Map() },
-        records: [],
-        findings: [NO_CLASS_IN_A],
-        touched: NOTHING_TOUCHED,
-        runs: [],
-        measurements: { runs: [], tracked: [], excluded: [] },
-      }),
-    ).toEqual({
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const answered = answerFindings({
+      catalogue: CATALOGUE,
+      content: { ...createCheckEngines({ catalogues: [CATALOGUE] }), symptoms: new Map() },
+      records: [],
+      findings: [{ ...NO_CLASS_IN_A, file: fileA.value }],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: { runs: [], tracked: [], excluded: [] },
+    });
+
+    expect(answered).toEqual({
       outcome: "failed",
       error: {
         kind: "symptom-unheld",
@@ -554,155 +545,258 @@ describe("answerFindings, symptom not held", () => {
 });
 
 describe("answerFindings, answer", () => {
-  it.each<{
-    readonly placed: PlacedRecord;
-    readonly unjudged: readonly UnjudgedRecord[];
-    readonly debtFindings: readonly CheckFinding[];
-  }>([
-    { placed: DEBT_ON_CLASS_IN_A, unjudged: [], debtFindings: [NO_CLASS_IN_A] },
-    { placed: LOCATED_CLASS_IN_A, unjudged: [], debtFindings: [] },
-    {
-      placed: CARRIED_CLASS_IN_A,
-      unjudged: [{ placed: CARRIED_CLASS_IN_A, cause: "base-not-measured" }],
-      debtFindings: [NO_CLASS_IN_A],
-    },
-  ])(
-    "answers a finding whose symptom and file the $placed.record.kind at $placed.place.file names, and leaves it out of findings",
-    ({ placed, unjudged, debtFindings }) => {
-      expect(
-        answerFindings({
-          catalogue: CATALOGUE,
-          content: {
-            ...createCheckEngines({ catalogues: [CATALOGUE] }),
-            symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-          },
-          records: [placed],
-          findings: [NO_CLASS_IN_A],
-          touched: NOTHING_TOUCHED,
-          runs: [],
-          measurements: { runs: [], tracked: [], excluded: [] },
-        }),
-      ).toEqual({
-        outcome: "ok",
-        value: {
-          ...NOTHING_ANSWERED,
-          answered: [{ finding: NO_CLASS_IN_A, by: [placed] }],
-          unjudged,
-          debtFindingCounts: createFindingCounts({ findings: debtFindings }),
-        },
-      });
-    },
-  );
-
-  it("answers by a deviation from a recipe of the finding's symptom at its file", () => {
-    const uuidInA: CheckFinding = {
-      ...UUID_IMPORT_IN_IDS,
-      file: FILE_A,
-      specifics: { "outside-party": "uuid" },
+  it("answers a finding whose symptom and file the debt at its debt file names, and leaves it out of findings", () => {
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const debtOnClassInA: PlacedRecord = {
+      place: { file: debtFile.value, index: 0 },
+      record: { ...CLASS_DEBT_IN_A, file: fileA.value },
     };
-    expect(
-      answerFindings({
-        catalogue: CATALOGUE,
-        content: {
-          ...createCheckEngines({ catalogues: [CATALOGUE] }),
-          symptoms: new Map([
-            ["authored-class-or-this", { recipes: [] }],
-            ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
-          ]),
-        },
-        records: [ADAPTER_DEVIATION_IN_A],
-        findings: [uuidInA],
-        touched: NOTHING_TOUCHED,
-        runs: [],
-        measurements: { runs: [], tracked: [], excluded: [] },
-      }),
-    ).toEqual({
+    const finding = { ...NO_CLASS_IN_A, file: fileA.value };
+
+    const answered = answerFindings({
+      catalogue: CATALOGUE,
+      content: {
+        ...createCheckEngines({ catalogues: [CATALOGUE] }),
+        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+      },
+      records: [debtOnClassInA],
+      findings: [finding],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: { runs: [], tracked: [], excluded: [] },
+    });
+
+    expect(answered).toEqual({
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
-        answered: [{ finding: uuidInA, by: [ADAPTER_DEVIATION_IN_A] }],
+        answered: [{ finding, by: [debtOnClassInA] }],
+        unjudged: [],
+        debtFindingCounts: createFindingCounts({ findings: [finding] }),
+      },
+    });
+  });
+
+  it("answers a finding whose symptom and file the authorised location at its authorised locations file names, and leaves it out of findings", () => {
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const locatedClassInA: PlacedRecord = {
+      place: { file: authorisedFile.value, index: 0 },
+      record: { ...CLASS_LOCATION_IN_A, file: fileA.value },
+    };
+    const finding = { ...NO_CLASS_IN_A, file: fileA.value };
+
+    const answered = answerFindings({
+      catalogue: CATALOGUE,
+      content: {
+        ...createCheckEngines({ catalogues: [CATALOGUE] }),
+        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+      },
+      records: [locatedClassInA],
+      findings: [finding],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: { runs: [], tracked: [], excluded: [] },
+    });
+
+    expect(answered).toEqual({
+      outcome: "ok",
+      value: {
+        ...NOTHING_ANSWERED,
+        answered: [{ finding, by: [locatedClassInA] }],
+        unjudged: [],
+        debtFindingCounts: createFindingCounts({ findings: [] }),
+      },
+    });
+  });
+
+  it("answers a finding whose symptom and file the carried authorised location at its authorised locations file names, and leaves it out of findings", () => {
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const carriedClassInA: PlacedRecord = {
+      place: { file: authorisedFile.value, index: 1 },
+      record: { ...CARRIED_CLASS_IN_A, file: fileA.value },
+    };
+    const finding = { ...NO_CLASS_IN_A, file: fileA.value };
+
+    const answered = answerFindings({
+      catalogue: CATALOGUE,
+      content: {
+        ...createCheckEngines({ catalogues: [CATALOGUE] }),
+        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+      },
+      records: [carriedClassInA],
+      findings: [finding],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: { runs: [], tracked: [], excluded: [] },
+    });
+
+    expect(answered).toEqual({
+      outcome: "ok",
+      value: {
+        ...NOTHING_ANSWERED,
+        answered: [{ finding, by: [carriedClassInA] }],
+        unjudged: [{ placed: carriedClassInA, cause: "base-not-measured" }],
+        debtFindingCounts: createFindingCounts({ findings: [finding] }),
+      },
+    });
+  });
+
+  it("answers by a deviation from a recipe of the finding's symptom at its file", () => {
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const deviationsFile = createRepoPath(DEVIATIONS_FILE);
+    assert(deviationsFile.outcome === "ok");
+    const adapterDeviationInA: PlacedRecord = {
+      place: { file: deviationsFile.value, index: 0 },
+      record: { ...ADAPTER_DEVIATION_IN_A, file: fileA.value },
+    };
+
+    const uuidInA: CheckFinding = {
+      ...UUID_IMPORT_IN_IDS,
+      file: fileA.value,
+      specifics: { "outside-party": "uuid" },
+    };
+    const answered = answerFindings({
+      catalogue: CATALOGUE,
+      content: {
+        ...createCheckEngines({ catalogues: [CATALOGUE] }),
+        symptoms: new Map([
+          ["authored-class-or-this", { recipes: [] }],
+          ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
+        ]),
+      },
+      records: [adapterDeviationInA],
+      findings: [uuidInA],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: { runs: [], tracked: [], excluded: [] },
+    });
+
+    expect(answered).toEqual({
+      outcome: "ok",
+      value: {
+        ...NOTHING_ANSWERED,
+        answered: [{ finding: uuidInA, by: [adapterDeviationInA] }],
       },
     });
   });
 
   it("does not answer a finding raised by a banned import by a deviation, and lists the deviation as stale", () => {
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const deviationsFile = createRepoPath(DEVIATIONS_FILE);
+    assert(deviationsFile.outcome === "ok");
+    const adapterDeviationInA: PlacedRecord = {
+      place: { file: deviationsFile.value, index: 0 },
+      record: { ...ADAPTER_DEVIATION_IN_A, file: fileA.value },
+    };
+
     const lodashSubpath: CheckFinding = {
       ...LODASH_IMPORT_IN_A,
+      file: fileA.value,
       specifics: { "outside-party": "lodash/fp" },
     };
-    expect(
-      answerFindings({
-        catalogue: CATALOGUE,
-        content: {
-          ...createCheckEngines({ catalogues: [CATALOGUE] }),
-          symptoms: new Map([
-            ["authored-class-or-this", { recipes: [] }],
-            ["loop-keyword", { recipes: [] }],
-            ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
-          ]),
-        },
-        records: [ADAPTER_DEVIATION_IN_A],
-        findings: [lodashSubpath],
-        touched: NOTHING_TOUCHED,
-        runs: [],
-        measurements: { runs: [], tracked: [], excluded: [] },
-      }),
-    ).toEqual({
+    const answered = answerFindings({
+      catalogue: CATALOGUE,
+      content: {
+        ...createCheckEngines({ catalogues: [CATALOGUE] }),
+        symptoms: new Map([
+          ["authored-class-or-this", { recipes: [] }],
+          ["loop-keyword", { recipes: [] }],
+          ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
+        ]),
+      },
+      records: [adapterDeviationInA],
+      findings: [lodashSubpath],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: { runs: [], tracked: [], excluded: [] },
+    });
+
+    expect(answered).toEqual({
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
         debtFindingCounts: createFindingCounts({
-          findings: [{ check: "outside-import-past-a-boundary#import-or-require", file: FILE_A }],
+          findings: [
+            { check: "outside-import-past-a-boundary#import-or-require", file: fileA.value },
+          ],
         }),
         findings: [lodashSubpath],
-        stale: [creditedNothing(ADAPTER_DEVIATION_IN_A)],
+        stale: [creditedNothing(adapterDeviationInA)],
       },
     });
   });
 
   it("does not answer an import finding whose outside party is not reported by a deviation, since it may be a named ban", () => {
-    expect(
-      answerFindings({
-        catalogue: CATALOGUE,
-        content: {
-          ...createCheckEngines({ catalogues: [CATALOGUE] }),
-          symptoms: new Map([
-            ["authored-class-or-this", { recipes: [] }],
-            ["loop-keyword", { recipes: [] }],
-            ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
-          ]),
-        },
-        records: [ADAPTER_DEVIATION_IN_A],
-        findings: [LODASH_IMPORT_IN_A],
-        touched: NOTHING_TOUCHED,
-        runs: [],
-        measurements: { runs: [], tracked: [], excluded: [] },
-      }),
-    ).toEqual({
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const deviationsFile = createRepoPath(DEVIATIONS_FILE);
+    assert(deviationsFile.outcome === "ok");
+    const adapterDeviationInA: PlacedRecord = {
+      place: { file: deviationsFile.value, index: 0 },
+      record: { ...ADAPTER_DEVIATION_IN_A, file: fileA.value },
+    };
+
+    const answered = answerFindings({
+      catalogue: CATALOGUE,
+      content: {
+        ...createCheckEngines({ catalogues: [CATALOGUE] }),
+        symptoms: new Map([
+          ["authored-class-or-this", { recipes: [] }],
+          ["loop-keyword", { recipes: [] }],
+          ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
+        ]),
+      },
+      records: [adapterDeviationInA],
+      findings: [{ ...LODASH_IMPORT_IN_A, file: fileA.value }],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: { runs: [], tracked: [], excluded: [] },
+    });
+
+    expect(answered).toEqual({
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
         debtFindingCounts: createFindingCounts({
-          findings: [{ check: "outside-import-past-a-boundary#import-or-require", file: FILE_A }],
+          findings: [
+            { check: "outside-import-past-a-boundary#import-or-require", file: fileA.value },
+          ],
         }),
-        findings: [LODASH_IMPORT_IN_A],
-        stale: [creditedNothing(ADAPTER_DEVIATION_IN_A)],
+        findings: [{ ...LODASH_IMPORT_IN_A, file: fileA.value }],
+        stale: [creditedNothing(adapterDeviationInA)],
       },
     });
   });
 
   it("answers by an authorised location bound to an outside party an import of that party, by its subpath too", () => {
+    const importLocationsFile = createRepoPath(IMPORT_LOCATIONS_FILE);
+    assert(importLocationsFile.outcome === "ok");
+    const idsAdapter = createRepoPath(IDS_ADAPTER);
+    assert(idsAdapter.outcome === "ok");
+
     const uuidSubpath: CheckFinding = {
       ...UUID_IMPORT_IN_IDS,
+      file: idsAdapter.value,
       specifics: { "outside-party": "uuid/v4" },
     };
     const uuidLocationInIds: PlacedRecord = {
-      place: { file: IMPORT_LOCATIONS_FILE, index: 1 },
+      place: { file: importLocationsFile.value, index: 1 },
       record: {
         kind: "authorised-location",
         symptom: OUTSIDE_IMPORT,
         reach: { reaches: "one-check", check: IMPORT_OR_REQUIRE },
-        file: IDS_ADAPTER,
+        file: idsAdapter.value,
         holding: {
           binding: { "outside-party": { kind: "package", dependency: "uuid" } },
           held: "stated",
@@ -714,23 +808,23 @@ describe("answerFindings, answer", () => {
         },
       },
     };
-    expect(
-      answerFindings({
-        catalogue: CATALOGUE,
-        content: {
-          ...createCheckEngines({ catalogues: [CATALOGUE] }),
-          symptoms: new Map([
-            ["authored-class-or-this", { recipes: [] }],
-            ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
-          ]),
-        },
-        records: [uuidLocationInIds],
-        findings: [uuidSubpath],
-        touched: NOTHING_TOUCHED,
-        runs: [],
-        measurements: { runs: [], tracked: [], excluded: [] },
-      }),
-    ).toEqual({
+    const answered = answerFindings({
+      catalogue: CATALOGUE,
+      content: {
+        ...createCheckEngines({ catalogues: [CATALOGUE] }),
+        symptoms: new Map([
+          ["authored-class-or-this", { recipes: [] }],
+          ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
+        ]),
+      },
+      records: [uuidLocationInIds],
+      findings: [uuidSubpath],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: { runs: [], tracked: [], excluded: [] },
+    });
+
+    expect(answered).toEqual({
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
@@ -740,13 +834,18 @@ describe("answerFindings, answer", () => {
   });
 
   it("does not answer by an authorised location bound to an outside party an import of another party in its file, and lists it stale", () => {
+    const importLocationsFile = createRepoPath(IMPORT_LOCATIONS_FILE);
+    assert(importLocationsFile.outcome === "ok");
+    const idsAdapter = createRepoPath(IDS_ADAPTER);
+    assert(idsAdapter.outcome === "ok");
+
     const uuidLocationInIds: PlacedRecord = {
-      place: { file: IMPORT_LOCATIONS_FILE, index: 1 },
+      place: { file: importLocationsFile.value, index: 1 },
       record: {
         kind: "authorised-location",
         symptom: OUTSIDE_IMPORT,
         reach: { reaches: "one-check", check: IMPORT_OR_REQUIRE },
-        file: IDS_ADAPTER,
+        file: idsAdapter.value,
         holding: {
           binding: { "outside-party": { kind: "package", dependency: "uuid" } },
           held: "stated",
@@ -760,32 +859,33 @@ describe("answerFindings, answer", () => {
     };
     const lodashInIds: CheckFinding = {
       ...UUID_IMPORT_IN_IDS,
+      file: idsAdapter.value,
       snippet: "banned third-party import: lodash — use its recorded wrapping boundary",
       specifics: { "outside-party": "lodash" },
     };
-    expect(
-      answerFindings({
-        catalogue: CATALOGUE,
-        content: {
-          ...createCheckEngines({ catalogues: [CATALOGUE] }),
-          symptoms: new Map([
-            ["authored-class-or-this", { recipes: [] }],
-            ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
-          ]),
-        },
-        records: [uuidLocationInIds],
-        findings: [lodashInIds],
-        touched: NOTHING_TOUCHED,
-        runs: [],
-        measurements: { runs: [], tracked: [], excluded: [] },
-      }),
-    ).toEqual({
+    const answered = answerFindings({
+      catalogue: CATALOGUE,
+      content: {
+        ...createCheckEngines({ catalogues: [CATALOGUE] }),
+        symptoms: new Map([
+          ["authored-class-or-this", { recipes: [] }],
+          ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
+        ]),
+      },
+      records: [uuidLocationInIds],
+      findings: [lodashInIds],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: { runs: [], tracked: [], excluded: [] },
+    });
+
+    expect(answered).toEqual({
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
         debtFindingCounts: createFindingCounts({
           findings: [
-            { check: "outside-import-past-a-boundary#import-or-require", file: IDS_ADAPTER },
+            { check: "outside-import-past-a-boundary#import-or-require", file: idsAdapter.value },
           ],
         }),
         findings: [lodashInIds],
@@ -795,17 +895,27 @@ describe("answerFindings, answer", () => {
   });
 
   it("credits every record that holds the finding, in the records' order", () => {
+    const importLocationsFile = createRepoPath(IMPORT_LOCATIONS_FILE);
+    assert(importLocationsFile.outcome === "ok");
+    const idsAdapter = createRepoPath(IDS_ADAPTER);
+    assert(idsAdapter.outcome === "ok");
+    const locatedUuidInIds: PlacedRecord = {
+      place: { file: importLocationsFile.value, index: 0 },
+      record: { ...LOCATED_UUID_IN_IDS, file: idsAdapter.value },
+    };
+
     const uuidImport: CheckFinding = {
       ...UUID_IMPORT_IN_IDS,
+      file: idsAdapter.value,
       specifics: { "outside-party": "uuid" },
     };
     const uuidLocationInIds: PlacedRecord = {
-      place: { file: IMPORT_LOCATIONS_FILE, index: 1 },
+      place: { file: importLocationsFile.value, index: 1 },
       record: {
         kind: "authorised-location",
         symptom: OUTSIDE_IMPORT,
         reach: { reaches: "one-check", check: IMPORT_OR_REQUIRE },
-        file: IDS_ADAPTER,
+        file: idsAdapter.value,
         holding: {
           binding: { "outside-party": { kind: "package", dependency: "uuid" } },
           held: "stated",
@@ -817,39 +927,44 @@ describe("answerFindings, answer", () => {
         },
       },
     };
-    expect(
-      answerFindings({
-        catalogue: CATALOGUE,
-        content: {
-          ...createCheckEngines({ catalogues: [CATALOGUE] }),
-          symptoms: new Map([
-            ["authored-class-or-this", { recipes: [] }],
-            ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
-          ]),
-        },
-        records: [LOCATED_UUID_IN_IDS, uuidLocationInIds],
-        findings: [uuidImport],
-        touched: NOTHING_TOUCHED,
-        runs: [],
-        measurements: { runs: [], tracked: [], excluded: [] },
-      }),
-    ).toEqual({
+    const answered = answerFindings({
+      catalogue: CATALOGUE,
+      content: {
+        ...createCheckEngines({ catalogues: [CATALOGUE] }),
+        symptoms: new Map([
+          ["authored-class-or-this", { recipes: [] }],
+          ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
+        ]),
+      },
+      records: [locatedUuidInIds, uuidLocationInIds],
+      findings: [uuidImport],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: { runs: [], tracked: [], excluded: [] },
+    });
+
+    expect(answered).toEqual({
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
-        answered: [{ finding: uuidImport, by: [LOCATED_UUID_IN_IDS, uuidLocationInIds] }],
+        answered: [{ finding: uuidImport, by: [locatedUuidInIds, uuidLocationInIds] }],
       },
     });
   });
 
   it("does not answer by a location that binds none of what the finding reports, and lists what its binding lacks", () => {
+    const importLocationsFile = createRepoPath(IMPORT_LOCATIONS_FILE);
+    assert(importLocationsFile.outcome === "ok");
+    const idsAdapter = createRepoPath(IDS_ADAPTER);
+    assert(idsAdapter.outcome === "ok");
+
     const fileWideLocation: PlacedRecord = {
-      place: { file: IMPORT_LOCATIONS_FILE, index: 0 },
+      place: { file: importLocationsFile.value, index: 0 },
       record: {
         kind: "authorised-location",
         symptom: OUTSIDE_IMPORT,
         reach: { reaches: "one-check", check: IMPORT_OR_REQUIRE },
-        file: IDS_ADAPTER,
+        file: idsAdapter.value,
         holding: {
           binding: {},
           held: "carried",
@@ -861,6 +976,7 @@ describe("answerFindings, answer", () => {
     };
     const uuidImport: CheckFinding = {
       ...UUID_IMPORT_IN_IDS,
+      file: idsAdapter.value,
       specifics: { "outside-party": "uuid" },
     };
 
@@ -885,7 +1001,7 @@ describe("answerFindings, answer", () => {
         ...NOTHING_ANSWERED,
         debtFindingCounts: createFindingCounts({
           findings: [
-            { check: "outside-import-past-a-boundary#import-or-require", file: IDS_ADAPTER },
+            { check: "outside-import-past-a-boundary#import-or-require", file: idsAdapter.value },
           ],
         }),
         findings: [uuidImport],
@@ -895,86 +1011,115 @@ describe("answerFindings, answer", () => {
   });
 
   it("does not answer a finding in a file the record does not name", () => {
-    expect(
-      answerFindings({
-        catalogue: CATALOGUE,
-        content: {
-          ...createCheckEngines({ catalogues: [CATALOGUE] }),
-          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-        },
-        records: [DEBT_ON_CLASS_IN_A],
-        findings: [NO_CLASS_IN_B],
-        touched: NOTHING_TOUCHED,
-        runs: [],
-        measurements: { runs: [], tracked: [], excluded: [] },
-      }),
-    ).toEqual({
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtOnClassInA: PlacedRecord = {
+      place: { file: debtFile.value, index: 0 },
+      record: { ...CLASS_DEBT_IN_A, file: fileA.value },
+    };
+
+    const answered = answerFindings({
+      catalogue: CATALOGUE,
+      content: {
+        ...createCheckEngines({ catalogues: [CATALOGUE] }),
+        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+      },
+      records: [debtOnClassInA],
+      findings: [{ ...NO_CLASS_IN_B, file: fileB.value }],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: { runs: [], tracked: [], excluded: [] },
+    });
+
+    expect(answered).toEqual({
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
         debtFindingCounts: createFindingCounts({
-          findings: [{ check: "authored-class-or-this#class-syntax", file: FILE_B }],
+          findings: [{ check: "authored-class-or-this#class-syntax", file: fileB.value }],
         }),
-        findings: [NO_CLASS_IN_B],
-        stale: [creditedNothing(DEBT_ON_CLASS_IN_A)],
+        findings: [{ ...NO_CLASS_IN_B, file: fileB.value }],
+        stale: [creditedNothing(debtOnClassInA)],
       },
     });
   });
 
   it("does not answer a finding of a symptom the record does not name", () => {
-    expect(
-      answerFindings({
-        catalogue: CATALOGUE,
-        content: {
-          ...createCheckEngines({ catalogues: [CATALOGUE] }),
-          symptoms: new Map([
-            ["authored-class-or-this", { recipes: [] }],
-            ["loop-keyword", { recipes: [] }],
-            ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
-          ]),
-        },
-        records: [DEBT_ON_CLASS_IN_A],
-        findings: [FOR_OF_IN_A],
-        touched: NOTHING_TOUCHED,
-        runs: [],
-        measurements: { runs: [], tracked: [], excluded: [] },
-      }),
-    ).toEqual({
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const debtOnClassInA: PlacedRecord = {
+      place: { file: debtFile.value, index: 0 },
+      record: { ...CLASS_DEBT_IN_A, file: fileA.value },
+    };
+
+    const answered = answerFindings({
+      catalogue: CATALOGUE,
+      content: {
+        ...createCheckEngines({ catalogues: [CATALOGUE] }),
+        symptoms: new Map([
+          ["authored-class-or-this", { recipes: [] }],
+          ["loop-keyword", { recipes: [] }],
+          ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
+        ]),
+      },
+      records: [debtOnClassInA],
+      findings: [{ ...FOR_OF_IN_A, file: fileA.value }],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: { runs: [], tracked: [], excluded: [] },
+    });
+
+    expect(answered).toEqual({
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
         debtFindingCounts: createFindingCounts({
-          findings: [{ check: "loop-keyword#for-of", file: FILE_A }],
+          findings: [{ check: "loop-keyword#for-of", file: fileA.value }],
         }),
-        findings: [FOR_OF_IN_A],
-        stale: [creditedNothing(DEBT_ON_CLASS_IN_A)],
+        findings: [{ ...FOR_OF_IN_A, file: fileA.value }],
+        stale: [creditedNothing(debtOnClassInA)],
       },
     });
   });
 
   it("does not answer a finding whose check the catalogue names no symptom for", () => {
-    expect(
-      answerFindings({
-        catalogue: CATALOGUE,
-        content: {
-          ...createCheckEngines({ catalogues: [CATALOGUE] }),
-          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-        },
-        records: [DEBT_ON_CLASS_IN_A],
-        findings: [UNCATALOGUED_IN_A],
-        touched: NOTHING_TOUCHED,
-        runs: [],
-        measurements: { runs: [], tracked: [], excluded: [] },
-      }),
-    ).toEqual({
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const debtOnClassInA: PlacedRecord = {
+      place: { file: debtFile.value, index: 0 },
+      record: { ...CLASS_DEBT_IN_A, file: fileA.value },
+    };
+
+    const answered = answerFindings({
+      catalogue: CATALOGUE,
+      content: {
+        ...createCheckEngines({ catalogues: [CATALOGUE] }),
+        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+      },
+      records: [debtOnClassInA],
+      findings: [{ ...UNCATALOGUED_IN_A, file: fileA.value }],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: { runs: [], tracked: [], excluded: [] },
+    });
+
+    expect(answered).toEqual({
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
         debtFindingCounts: createFindingCounts({
-          findings: [{ check: "unknown-symptom#nowhere", file: FILE_A }],
+          findings: [{ check: "unknown-symptom#nowhere", file: fileA.value }],
         }),
-        findings: [UNCATALOGUED_IN_A],
-        stale: [creditedNothing(DEBT_ON_CLASS_IN_A)],
+        findings: [{ ...UNCATALOGUED_IN_A, file: fileA.value }],
+        stale: [creditedNothing(debtOnClassInA)],
       },
     });
   });
@@ -982,77 +1127,103 @@ describe("answerFindings, answer", () => {
 
 describe("answerFindings, forfeit", () => {
   it("forfeits debt whose file was touched, and it answers nothing", () => {
-    expect(
-      answerFindings({
-        catalogue: CATALOGUE,
-        content: {
-          ...createCheckEngines({ catalogues: [CATALOGUE] }),
-          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-        },
-        records: [DEBT_ON_CLASS_IN_A],
-        findings: [NO_CLASS_IN_A],
-        touched: FILE_A_TOUCHED,
-        runs: [],
-        measurements: { runs: [], tracked: [], excluded: [] },
-      }),
-    ).toEqual({
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const debtOnClassInA: PlacedRecord = {
+      place: { file: debtFile.value, index: 0 },
+      record: { ...CLASS_DEBT_IN_A, file: fileA.value },
+    };
+
+    const answered = answerFindings({
+      catalogue: CATALOGUE,
+      content: {
+        ...createCheckEngines({ catalogues: [CATALOGUE] }),
+        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+      },
+      records: [debtOnClassInA],
+      findings: [{ ...NO_CLASS_IN_A, file: fileA.value }],
+      touched: { measured: "yes", paths: new Set([fileA.value]) },
+      runs: [],
+      measurements: { runs: [], tracked: [], excluded: [] },
+    });
+
+    expect(answered).toEqual({
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
         debtFindingCounts: createFindingCounts({
-          findings: [{ check: "authored-class-or-this#class-syntax", file: FILE_A }],
+          findings: [{ check: "authored-class-or-this#class-syntax", file: fileA.value }],
         }),
-        findings: [NO_CLASS_IN_A],
-        forfeited: [DEBT_ON_CLASS_IN_A],
+        findings: [{ ...NO_CLASS_IN_A, file: fileA.value }],
+        forfeited: [debtOnClassInA],
       },
     });
   });
 
   it("answers by debt whose file was touched when another run assesses forfeiture", () => {
-    expect(
-      answerFindings({
-        catalogue: CATALOGUE,
-        content: {
-          ...createCheckEngines({ catalogues: [CATALOGUE] }),
-          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-        },
-        records: [DEBT_ON_CLASS_IN_A],
-        findings: [NO_CLASS_IN_A],
-        touched: ELSEWHERE,
-        runs: [],
-        measurements: { runs: [], tracked: [], excluded: [] },
-      }),
-    ).toEqual({
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const debtOnClassInA: PlacedRecord = {
+      place: { file: debtFile.value, index: 0 },
+      record: { ...CLASS_DEBT_IN_A, file: fileA.value },
+    };
+
+    const answered = answerFindings({
+      catalogue: CATALOGUE,
+      content: {
+        ...createCheckEngines({ catalogues: [CATALOGUE] }),
+        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+      },
+      records: [debtOnClassInA],
+      findings: [{ ...NO_CLASS_IN_A, file: fileA.value }],
+      touched: ELSEWHERE,
+      runs: [],
+      measurements: { runs: [], tracked: [], excluded: [] },
+    });
+
+    expect(answered).toEqual({
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
         debtFindingCounts: createFindingCounts({
-          findings: [{ check: "authored-class-or-this#class-syntax", file: FILE_A }],
+          findings: [{ check: "authored-class-or-this#class-syntax", file: fileA.value }],
         }),
-        answered: [{ finding: NO_CLASS_IN_A, by: [DEBT_ON_CLASS_IN_A] }],
+        answered: [{ finding: { ...NO_CLASS_IN_A, file: fileA.value }, by: [debtOnClassInA] }],
       },
     });
   });
 
   it("does not forfeit an authorised location whose file was touched", () => {
-    expect(
-      answerFindings({
-        catalogue: CATALOGUE,
-        content: {
-          ...createCheckEngines({ catalogues: [CATALOGUE] }),
-          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-        },
-        records: [LOCATED_CLASS_IN_A],
-        findings: [NO_CLASS_IN_A],
-        touched: FILE_A_TOUCHED,
-        runs: [],
-        measurements: { runs: [], tracked: [], excluded: [] },
-      }),
-    ).toEqual({
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const locatedClassInA: PlacedRecord = {
+      place: { file: authorisedFile.value, index: 0 },
+      record: { ...CLASS_LOCATION_IN_A, file: fileA.value },
+    };
+    const answered = answerFindings({
+      catalogue: CATALOGUE,
+      content: {
+        ...createCheckEngines({ catalogues: [CATALOGUE] }),
+        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+      },
+      records: [locatedClassInA],
+      findings: [{ ...NO_CLASS_IN_A, file: fileA.value }],
+      touched: { measured: "yes", paths: new Set([fileA.value]) },
+      runs: [],
+      measurements: { runs: [], tracked: [], excluded: [] },
+    });
+
+    expect(answered).toEqual({
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
-        answered: [{ finding: NO_CLASS_IN_A, by: [LOCATED_CLASS_IN_A] }],
+        answered: [{ finding: { ...NO_CLASS_IN_A, file: fileA.value }, by: [locatedClassInA] }],
       },
     });
   });
@@ -1066,26 +1237,36 @@ describe("answerFindings, forfeit", () => {
   ])(
     "forfeits nothing when the touched set is measured $touched.measured, so the debt still answers",
     ({ touched, unmeasured }) => {
-      expect(
-        answerFindings({
-          catalogue: CATALOGUE,
-          content: {
-            ...createCheckEngines({ catalogues: [CATALOGUE] }),
-            symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-          },
-          records: [DEBT_ON_CLASS_IN_A],
-          findings: [NO_CLASS_IN_A],
-          touched,
-          runs: [],
-          measurements: { runs: [], tracked: [], excluded: [] },
-        }),
-      ).toEqual({
+      const fileA = createRepoPath(FILE_A);
+      assert(fileA.outcome === "ok");
+      const debtFile = createRepoPath(DEBT_FILE);
+      assert(debtFile.outcome === "ok");
+      const debtOnClassInA: PlacedRecord = {
+        place: { file: debtFile.value, index: 0 },
+        record: { ...CLASS_DEBT_IN_A, file: fileA.value },
+      };
+      const answered = answerFindings({
+        catalogue: CATALOGUE,
+        content: {
+          ...createCheckEngines({ catalogues: [CATALOGUE] }),
+          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+        },
+        records: [debtOnClassInA],
+        findings: [{ ...NO_CLASS_IN_A, file: fileA.value }],
+        touched,
+        runs: [],
+        measurements: { runs: [], tracked: [], excluded: [] },
+      });
+
+      expect(answered).toEqual({
         outcome: "ok",
         value: {
           ...NOTHING_ANSWERED,
           unmeasured,
-          answered: [{ finding: NO_CLASS_IN_A, by: [DEBT_ON_CLASS_IN_A] }],
-          debtFindingCounts: createFindingCounts({ findings: [NO_CLASS_IN_A] }),
+          answered: [{ finding: { ...NO_CLASS_IN_A, file: fileA.value }, by: [debtOnClassInA] }],
+          debtFindingCounts: createFindingCounts({
+            findings: [{ ...NO_CLASS_IN_A, file: fileA.value }],
+          }),
         },
       });
     },
@@ -1094,81 +1275,122 @@ describe("answerFindings, forfeit", () => {
 
 describe("answerFindings, a record naming one check", () => {
   it("answers by an authorised location naming one check only that check's findings, and the debt on the whole symptom answers the rest", () => {
-    expect(
-      answerFindings({
-        catalogue: CATALOGUE,
-        content: {
-          ...createCheckEngines({ catalogues: [CATALOGUE] }),
-          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-        },
-        records: [DEBT_ON_CLASS_IN_A, LOCATED_CLASS_SYNTAX_IN_A],
-        findings: [NO_CLASS_IN_A, NO_THIS_IN_A],
-        touched: NOTHING_TOUCHED,
-        runs: [],
-        measurements: { runs: [], tracked: [], excluded: [] },
-      }),
-    ).toEqual({
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const debtOnClassInA: PlacedRecord = {
+      place: { file: debtFile.value, index: 0 },
+      record: { ...CLASS_DEBT_IN_A, file: fileA.value },
+    };
+    const locatedClassSyntaxInA: PlacedRecord = {
+      place: { file: authorisedFile.value, index: 3 },
+      record: { ...LOCATED_CLASS_SYNTAX_IN_A, file: fileA.value },
+    };
+
+    const answered = answerFindings({
+      catalogue: CATALOGUE,
+      content: {
+        ...createCheckEngines({ catalogues: [CATALOGUE] }),
+        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+      },
+      records: [debtOnClassInA, locatedClassSyntaxInA],
+      findings: [
+        { ...NO_CLASS_IN_A, file: fileA.value },
+        { ...NO_THIS_IN_A, file: fileA.value },
+      ],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: { runs: [], tracked: [], excluded: [] },
+    });
+
+    expect(answered).toEqual({
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
         debtFindingCounts: createFindingCounts({
-          findings: [{ check: "authored-class-or-this#this-keyword", file: FILE_A }],
+          findings: [{ check: "authored-class-or-this#this-keyword", file: fileA.value }],
         }),
         answered: [
-          { finding: NO_CLASS_IN_A, by: [LOCATED_CLASS_SYNTAX_IN_A] },
-          { finding: NO_THIS_IN_A, by: [DEBT_ON_CLASS_IN_A] },
+          { finding: { ...NO_CLASS_IN_A, file: fileA.value }, by: [locatedClassSyntaxInA] },
+          { finding: { ...NO_THIS_IN_A, file: fileA.value }, by: [debtOnClassInA] },
         ],
       },
     });
   });
 
   it("does not answer by either reach when the finding names a check its engine does not measure", () => {
-    expect(
-      answerFindings({
-        catalogue: CATALOGUE,
-        content: {
-          ...createCheckEngines({ catalogues: [CATALOGUE] }),
-          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-        },
-        records: [LOCATED_CLASS_SYNTAX_IN_A, DEBT_ON_CLASS_IN_A],
-        findings: [NO_CLASS_IN_A_BY_ESLINT],
-        touched: NOTHING_TOUCHED,
-        runs: [],
-        measurements: { runs: [], tracked: [], excluded: [] },
-      }),
-    ).toEqual({
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const locatedClassSyntaxInA: PlacedRecord = {
+      place: { file: authorisedFile.value, index: 3 },
+      record: { ...LOCATED_CLASS_SYNTAX_IN_A, file: fileA.value },
+    };
+    const debtOnClassInA: PlacedRecord = {
+      place: { file: debtFile.value, index: 0 },
+      record: { ...CLASS_DEBT_IN_A, file: fileA.value },
+    };
+
+    const answered = answerFindings({
+      catalogue: CATALOGUE,
+      content: {
+        ...createCheckEngines({ catalogues: [CATALOGUE] }),
+        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+      },
+      records: [locatedClassSyntaxInA, debtOnClassInA],
+      findings: [{ ...NO_CLASS_IN_A_BY_ESLINT, file: fileA.value }],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: { runs: [], tracked: [], excluded: [] },
+    });
+
+    expect(answered).toEqual({
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
         debtFindingCounts: createFindingCounts({
-          findings: [{ check: "authored-class-or-this#class-syntax", file: FILE_A }],
+          findings: [{ check: "authored-class-or-this#class-syntax", file: fileA.value }],
         }),
-        findings: [NO_CLASS_IN_A_BY_ESLINT],
-        stale: [creditedNothing(LOCATED_CLASS_SYNTAX_IN_A), creditedNothing(DEBT_ON_CLASS_IN_A)],
+        findings: [{ ...NO_CLASS_IN_A_BY_ESLINT, file: fileA.value }],
+        stale: [creditedNothing(locatedClassSyntaxInA), creditedNothing(debtOnClassInA)],
       },
     });
   });
 
   it("lists an inline disable of a check that an authorised location on another check of its symptom does not name", () => {
-    expect(
-      answerFindings({
-        catalogue: CATALOGUE,
-        content: {
-          ...createCheckEngines({ catalogues: [CATALOGUE] }),
-          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-        },
-        records: [LOCATED_THIS_KEYWORD_IN_A],
-        findings: [],
-        touched: NOTHING_TOUCHED,
-        runs: [inlineRun({ nativeExceptions: [DISABLE_IN_A] })],
-        measurements: { runs: [], tracked: [], excluded: [] },
-      }),
-    ).toEqual({
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const locatedThisKeywordInA: PlacedRecord = {
+      place: { file: authorisedFile.value, index: 4 },
+      record: { ...LOCATED_THIS_KEYWORD_IN_A, file: fileA.value },
+    };
+    const answered = answerFindings({
+      catalogue: CATALOGUE,
+      content: {
+        ...createCheckEngines({ catalogues: [CATALOGUE] }),
+        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+      },
+      records: [locatedThisKeywordInA],
+      findings: [],
+      touched: NOTHING_TOUCHED,
+      runs: [inlineRun({ nativeExceptions: [{ ...DISABLE_IN_A, file: fileA.value }] })],
+      measurements: { runs: [], tracked: [], excluded: [] },
+    });
+
+    expect(answered).toEqual({
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
-        stale: [creditedNothing(LOCATED_THIS_KEYWORD_IN_A)],
-        unrecorded: [{ ...DISABLE_IN_A, mechanism: AUDIT }],
+        stale: [creditedNothing(locatedThisKeywordInA)],
+        unrecorded: [{ ...DISABLE_IN_A, file: fileA.value, mechanism: AUDIT }],
       },
     });
   });
@@ -1176,247 +1398,404 @@ describe("answerFindings, a record naming one check", () => {
 
 describe("answerFindings, paid debt", () => {
   it("lists debt as paid where an authorised location also holds its symptom and file, with the authorised location answering in its place", () => {
-    expect(
-      answerFindings({
-        catalogue: CATALOGUE,
-        content: {
-          ...createCheckEngines({ catalogues: [CATALOGUE] }),
-          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-        },
-        records: [LOCATED_CLASS_IN_A, DEBT_ON_CLASS_IN_A],
-        findings: [NO_CLASS_IN_A],
-        touched: NOTHING_TOUCHED,
-        runs: [],
-        measurements: { runs: [], tracked: [], excluded: [] },
-      }),
-    ).toEqual({
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const locatedClassInA: PlacedRecord = {
+      place: { file: authorisedFile.value, index: 0 },
+      record: { ...CLASS_LOCATION_IN_A, file: fileA.value },
+    };
+    const debtOnClassInA: PlacedRecord = {
+      place: { file: debtFile.value, index: 0 },
+      record: { ...CLASS_DEBT_IN_A, file: fileA.value },
+    };
+    const answered = answerFindings({
+      catalogue: CATALOGUE,
+      content: {
+        ...createCheckEngines({ catalogues: [CATALOGUE] }),
+        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+      },
+      records: [locatedClassInA, debtOnClassInA],
+      findings: [{ ...NO_CLASS_IN_A, file: fileA.value }],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: { runs: [], tracked: [], excluded: [] },
+    });
+
+    expect(answered).toEqual({
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
-        answered: [{ finding: NO_CLASS_IN_A, by: [LOCATED_CLASS_IN_A] }],
-        paid: [{ debt: DEBT_ON_CLASS_IN_A, answeredBy: [LOCATED_CLASS_IN_A] }],
+        answered: [{ finding: { ...NO_CLASS_IN_A, file: fileA.value }, by: [locatedClassInA] }],
+        paid: [{ debt: debtOnClassInA, answeredBy: [locatedClassInA] }],
       },
     });
   });
 
   it("does not pay debt on a file where nothing is found, and lists it stale beside the authorised location", () => {
-    expect(
-      answerFindings({
-        catalogue: CATALOGUE,
-        content: {
-          ...createCheckEngines({ catalogues: [CATALOGUE] }),
-          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-        },
-        records: [DEBT_ON_CLASS_IN_A, LOCATED_CLASS_IN_A],
-        findings: [],
-        touched: NOTHING_TOUCHED,
-        runs: [],
-        measurements: { runs: [], tracked: [], excluded: [] },
-      }),
-    ).toEqual({
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const debtOnClassInA: PlacedRecord = {
+      place: { file: debtFile.value, index: 0 },
+      record: { ...CLASS_DEBT_IN_A, file: fileA.value },
+    };
+    const locatedClassInA: PlacedRecord = {
+      place: { file: authorisedFile.value, index: 0 },
+      record: { ...CLASS_LOCATION_IN_A, file: fileA.value },
+    };
+    const answered = answerFindings({
+      catalogue: CATALOGUE,
+      content: {
+        ...createCheckEngines({ catalogues: [CATALOGUE] }),
+        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+      },
+      records: [debtOnClassInA, locatedClassInA],
+      findings: [],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: { runs: [], tracked: [], excluded: [] },
+    });
+
+    expect(answered).toEqual({
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
-        stale: [creditedNothing(DEBT_ON_CLASS_IN_A), creditedNothing(LOCATED_CLASS_IN_A)],
+        stale: [creditedNothing(debtOnClassInA), creditedNothing(locatedClassInA)],
       },
     });
   });
 
   it("does not pay debt whose file holds findings only of another symptom, and lists it stale", () => {
-    expect(
-      answerFindings({
-        catalogue: CATALOGUE,
-        content: {
-          ...createCheckEngines({ catalogues: [CATALOGUE] }),
-          symptoms: new Map([
-            ["authored-class-or-this", { recipes: [] }],
-            ["loop-keyword", { recipes: [] }],
-            ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
-          ]),
-        },
-        records: [DEBT_ON_CLASS_IN_A, LOCATED_CLASS_IN_A],
-        findings: [FOR_OF_IN_A],
-        touched: NOTHING_TOUCHED,
-        runs: [],
-        measurements: { runs: [], tracked: [], excluded: [] },
-      }),
-    ).toEqual({
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const debtOnClassInA: PlacedRecord = {
+      place: { file: debtFile.value, index: 0 },
+      record: { ...CLASS_DEBT_IN_A, file: fileA.value },
+    };
+    const locatedClassInA: PlacedRecord = {
+      place: { file: authorisedFile.value, index: 0 },
+      record: { ...CLASS_LOCATION_IN_A, file: fileA.value },
+    };
+
+    const answered = answerFindings({
+      catalogue: CATALOGUE,
+      content: {
+        ...createCheckEngines({ catalogues: [CATALOGUE] }),
+        symptoms: new Map([
+          ["authored-class-or-this", { recipes: [] }],
+          ["loop-keyword", { recipes: [] }],
+          ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
+        ]),
+      },
+      records: [debtOnClassInA, locatedClassInA],
+      findings: [{ ...FOR_OF_IN_A, file: fileA.value }],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: { runs: [], tracked: [], excluded: [] },
+    });
+
+    expect(answered).toEqual({
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
         debtFindingCounts: createFindingCounts({
-          findings: [{ check: "loop-keyword#for-of", file: FILE_A }],
+          findings: [{ check: "loop-keyword#for-of", file: fileA.value }],
         }),
-        findings: [FOR_OF_IN_A],
-        stale: [creditedNothing(DEBT_ON_CLASS_IN_A), creditedNothing(LOCATED_CLASS_IN_A)],
+        findings: [{ ...FOR_OF_IN_A, file: fileA.value }],
+        stale: [creditedNothing(debtOnClassInA), creditedNothing(locatedClassInA)],
       },
     });
   });
 
   it("does not pay debt by an authorised location naming a check its symptom does not have, which answers nothing", () => {
-    expect(
-      answerFindings({
-        catalogue: CATALOGUE,
-        content: {
-          ...createCheckEngines({ catalogues: [CATALOGUE] }),
-          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-        },
-        records: [DEBT_ON_CLASS_IN_A, LOCATED_UNKNOWN_CHECK_IN_A],
-        findings: [NO_CLASS_IN_A],
-        touched: NOTHING_TOUCHED,
-        runs: [],
-        measurements: { runs: [], tracked: [], excluded: [] },
-      }),
-    ).toEqual({
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const debtOnClassInA: PlacedRecord = {
+      place: { file: debtFile.value, index: 0 },
+      record: { ...CLASS_DEBT_IN_A, file: fileA.value },
+    };
+    const locatedUnknownCheckInA: PlacedRecord = {
+      place: { file: authorisedFile.value, index: 5 },
+      record: { ...LOCATED_UNKNOWN_CHECK_IN_A, file: fileA.value },
+    };
+
+    const answered = answerFindings({
+      catalogue: CATALOGUE,
+      content: {
+        ...createCheckEngines({ catalogues: [CATALOGUE] }),
+        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+      },
+      records: [debtOnClassInA, locatedUnknownCheckInA],
+      findings: [{ ...NO_CLASS_IN_A, file: fileA.value }],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: { runs: [], tracked: [], excluded: [] },
+    });
+
+    expect(answered).toEqual({
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
         debtFindingCounts: createFindingCounts({
-          findings: [{ check: "authored-class-or-this#class-syntax", file: FILE_A }],
+          findings: [{ check: "authored-class-or-this#class-syntax", file: fileA.value }],
         }),
-        answered: [{ finding: NO_CLASS_IN_A, by: [DEBT_ON_CLASS_IN_A] }],
-        stale: [creditedNothing(LOCATED_UNKNOWN_CHECK_IN_A)],
+        answered: [{ finding: { ...NO_CLASS_IN_A, file: fileA.value }, by: [debtOnClassInA] }],
+        stale: [creditedNothing(locatedUnknownCheckInA)],
       },
     });
   });
 
   it("names every record that answers in paid debt's place, in the records' order", () => {
-    expect(
-      answerFindings({
-        catalogue: CATALOGUE,
-        content: {
-          ...createCheckEngines({ catalogues: [CATALOGUE] }),
-          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-        },
-        records: [DEBT_ON_CLASS_IN_A, LOCATED_CLASS_IN_A, ESTABLISHED_CLASS_IN_A],
-        findings: [NO_CLASS_IN_A],
-        touched: NOTHING_TOUCHED,
-        runs: [],
-        measurements: { runs: [], tracked: [], excluded: [] },
-      }),
-    ).toEqual({
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const debtOnClassInA: PlacedRecord = {
+      place: { file: debtFile.value, index: 0 },
+      record: { ...CLASS_DEBT_IN_A, file: fileA.value },
+    };
+    const locatedClassInA: PlacedRecord = {
+      place: { file: authorisedFile.value, index: 0 },
+      record: { ...CLASS_LOCATION_IN_A, file: fileA.value },
+    };
+    const establishedClassInA: PlacedRecord = {
+      place: { file: authorisedFile.value, index: 2 },
+      record: { ...ESTABLISHED_CLASS_IN_A, file: fileA.value },
+    };
+    const answered = answerFindings({
+      catalogue: CATALOGUE,
+      content: {
+        ...createCheckEngines({ catalogues: [CATALOGUE] }),
+        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+      },
+      records: [debtOnClassInA, locatedClassInA, establishedClassInA],
+      findings: [{ ...NO_CLASS_IN_A, file: fileA.value }],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: { runs: [], tracked: [], excluded: [] },
+    });
+
+    expect(answered).toEqual({
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
-        answered: [{ finding: NO_CLASS_IN_A, by: [LOCATED_CLASS_IN_A, ESTABLISHED_CLASS_IN_A] }],
-        paid: [
-          { debt: DEBT_ON_CLASS_IN_A, answeredBy: [LOCATED_CLASS_IN_A, ESTABLISHED_CLASS_IN_A] },
+        answered: [
+          {
+            finding: { ...NO_CLASS_IN_A, file: fileA.value },
+            by: [locatedClassInA, establishedClassInA],
+          },
         ],
+        paid: [{ debt: debtOnClassInA, answeredBy: [locatedClassInA, establishedClassInA] }],
       },
     });
   });
 
   it("does not pay debt that a carried authorised location unjudged at the base also holds, and both answer, the location listed unjudged", () => {
-    expect(
-      answerFindings({
-        catalogue: CATALOGUE,
-        content: {
-          ...createCheckEngines({ catalogues: [CATALOGUE] }),
-          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-        },
-        records: [CARRIED_CLASS_IN_A, DEBT_ON_CLASS_IN_A],
-        findings: [NO_CLASS_IN_A],
-        touched: NOTHING_TOUCHED,
-        runs: [],
-        measurements: { runs: [], tracked: [], excluded: [] },
-      }),
-    ).toEqual({
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const carriedClassInA: PlacedRecord = {
+      place: { file: authorisedFile.value, index: 1 },
+      record: { ...CARRIED_CLASS_IN_A, file: fileA.value },
+    };
+    const debtOnClassInA: PlacedRecord = {
+      place: { file: debtFile.value, index: 0 },
+      record: { ...CLASS_DEBT_IN_A, file: fileA.value },
+    };
+
+    const answered = answerFindings({
+      catalogue: CATALOGUE,
+      content: {
+        ...createCheckEngines({ catalogues: [CATALOGUE] }),
+        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+      },
+      records: [carriedClassInA, debtOnClassInA],
+      findings: [{ ...NO_CLASS_IN_A, file: fileA.value }],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: { runs: [], tracked: [], excluded: [] },
+    });
+
+    expect(answered).toEqual({
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
         debtFindingCounts: createFindingCounts({
-          findings: [{ check: "authored-class-or-this#class-syntax", file: FILE_A }],
+          findings: [{ check: "authored-class-or-this#class-syntax", file: fileA.value }],
         }),
-        answered: [{ finding: NO_CLASS_IN_A, by: [CARRIED_CLASS_IN_A, DEBT_ON_CLASS_IN_A] }],
-        unjudged: [{ placed: CARRIED_CLASS_IN_A, cause: "base-not-measured" }],
+        answered: [
+          {
+            finding: { ...NO_CLASS_IN_A, file: fileA.value },
+            by: [carriedClassInA, debtOnClassInA],
+          },
+        ],
+        unjudged: [{ placed: carriedClassInA, cause: "base-not-measured" }],
       },
     });
   });
 
   it("pays debt that a carried authorised location established at the base also holds", () => {
-    expect(
-      answerFindings({
-        catalogue: CATALOGUE,
-        content: {
-          ...createCheckEngines({ catalogues: [CATALOGUE] }),
-          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-        },
-        records: [ESTABLISHED_CLASS_IN_A, DEBT_ON_CLASS_IN_A],
-        findings: [NO_CLASS_IN_A],
-        touched: NOTHING_TOUCHED,
-        runs: [],
-        measurements: { runs: [], tracked: [], excluded: [] },
-      }),
-    ).toEqual({
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const establishedClassInA: PlacedRecord = {
+      place: { file: authorisedFile.value, index: 2 },
+      record: { ...ESTABLISHED_CLASS_IN_A, file: fileA.value },
+    };
+    const debtOnClassInA: PlacedRecord = {
+      place: { file: debtFile.value, index: 0 },
+      record: { ...CLASS_DEBT_IN_A, file: fileA.value },
+    };
+    const answered = answerFindings({
+      catalogue: CATALOGUE,
+      content: {
+        ...createCheckEngines({ catalogues: [CATALOGUE] }),
+        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+      },
+      records: [establishedClassInA, debtOnClassInA],
+      findings: [{ ...NO_CLASS_IN_A, file: fileA.value }],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: { runs: [], tracked: [], excluded: [] },
+    });
+
+    expect(answered).toEqual({
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
-        answered: [{ finding: NO_CLASS_IN_A, by: [ESTABLISHED_CLASS_IN_A] }],
-        paid: [{ debt: DEBT_ON_CLASS_IN_A, answeredBy: [ESTABLISHED_CLASS_IN_A] }],
+        answered: [{ finding: { ...NO_CLASS_IN_A, file: fileA.value }, by: [establishedClassInA] }],
+        paid: [{ debt: debtOnClassInA, answeredBy: [establishedClassInA] }],
       },
     });
   });
 
   it("pays debt on one check that an authorised location on the whole symptom also holds", () => {
-    expect(
-      answerFindings({
-        catalogue: CATALOGUE,
-        content: {
-          ...createCheckEngines({ catalogues: [CATALOGUE] }),
-          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-        },
-        records: [DEBT_ON_CLASS_SYNTAX_IN_A, LOCATED_CLASS_IN_A],
-        findings: [NO_CLASS_IN_A],
-        touched: NOTHING_TOUCHED,
-        runs: [],
-        measurements: { runs: [], tracked: [], excluded: [] },
-      }),
-    ).toEqual({
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const debtOnClassSyntaxInA: PlacedRecord = {
+      place: { file: debtFile.value, index: 2 },
+      record: { ...DEBT_ON_CLASS_SYNTAX_IN_A, file: fileA.value },
+    };
+    const locatedClassInA: PlacedRecord = {
+      place: { file: authorisedFile.value, index: 0 },
+      record: { ...CLASS_LOCATION_IN_A, file: fileA.value },
+    };
+    const answered = answerFindings({
+      catalogue: CATALOGUE,
+      content: {
+        ...createCheckEngines({ catalogues: [CATALOGUE] }),
+        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+      },
+      records: [debtOnClassSyntaxInA, locatedClassInA],
+      findings: [{ ...NO_CLASS_IN_A, file: fileA.value }],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: { runs: [], tracked: [], excluded: [] },
+    });
+
+    expect(answered).toEqual({
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
-        answered: [{ finding: NO_CLASS_IN_A, by: [LOCATED_CLASS_IN_A] }],
-        paid: [{ debt: DEBT_ON_CLASS_SYNTAX_IN_A, answeredBy: [LOCATED_CLASS_IN_A] }],
+        answered: [{ finding: { ...NO_CLASS_IN_A, file: fileA.value }, by: [locatedClassInA] }],
+        paid: [{ debt: debtOnClassSyntaxInA, answeredBy: [locatedClassInA] }],
       },
     });
   });
 
   it("pays debt on the whole symptom when every finding it held was answered by an authorised location on one check, which holds only part of its reach", () => {
-    expect(
-      answerFindings({
-        catalogue: CATALOGUE,
-        content: {
-          ...createCheckEngines({ catalogues: [CATALOGUE] }),
-          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-        },
-        records: [DEBT_ON_CLASS_IN_A, LOCATED_CLASS_SYNTAX_IN_A],
-        findings: [NO_CLASS_IN_A],
-        touched: NOTHING_TOUCHED,
-        runs: [],
-        measurements: { runs: [], tracked: [], excluded: [] },
-      }),
-    ).toEqual({
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const debtOnClassInA: PlacedRecord = {
+      place: { file: debtFile.value, index: 0 },
+      record: { ...CLASS_DEBT_IN_A, file: fileA.value },
+    };
+    const locatedClassSyntaxInA: PlacedRecord = {
+      place: { file: authorisedFile.value, index: 3 },
+      record: { ...LOCATED_CLASS_SYNTAX_IN_A, file: fileA.value },
+    };
+    const answered = answerFindings({
+      catalogue: CATALOGUE,
+      content: {
+        ...createCheckEngines({ catalogues: [CATALOGUE] }),
+        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+      },
+      records: [debtOnClassInA, locatedClassSyntaxInA],
+      findings: [{ ...NO_CLASS_IN_A, file: fileA.value }],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: { runs: [], tracked: [], excluded: [] },
+    });
+
+    expect(answered).toEqual({
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
-        answered: [{ finding: NO_CLASS_IN_A, by: [LOCATED_CLASS_SYNTAX_IN_A] }],
-        paid: [{ debt: DEBT_ON_CLASS_IN_A, answeredBy: [LOCATED_CLASS_SYNTAX_IN_A] }],
+        answered: [
+          { finding: { ...NO_CLASS_IN_A, file: fileA.value }, by: [locatedClassSyntaxInA] },
+        ],
+        paid: [{ debt: debtOnClassInA, answeredBy: [locatedClassSyntaxInA] }],
       },
     });
   });
 
   it("pays debt on imports when every import it held was of the outside party an authorised location is bound to", () => {
+    const importLocationsFile = createRepoPath(IMPORT_LOCATIONS_FILE);
+    assert(importLocationsFile.outcome === "ok");
+    const idsAdapter = createRepoPath(IDS_ADAPTER);
+    assert(idsAdapter.outcome === "ok");
+    const outsideImportPastABoundaryFile = createRepoPath(
+      "hone-records/debt/outside-import-past-a-boundary.json",
+    );
+    assert(outsideImportPastABoundaryFile.outcome === "ok");
+    const debtOnImportsInIds: PlacedRecord = {
+      place: { file: outsideImportPastABoundaryFile.value, index: 0 },
+      record: { ...DEBT_ON_IMPORTS_IN_IDS, file: idsAdapter.value },
+    };
+
     const uuidImport: CheckFinding = {
       ...UUID_IMPORT_IN_IDS,
+      file: idsAdapter.value,
       specifics: { "outside-party": "uuid" },
     };
     const uuidLocationInIds: PlacedRecord = {
-      place: { file: IMPORT_LOCATIONS_FILE, index: 1 },
+      place: { file: importLocationsFile.value, index: 1 },
       record: {
         kind: "authorised-location",
         symptom: OUTSIDE_IMPORT,
         reach: { reaches: "one-check", check: IMPORT_OR_REQUIRE },
-        file: IDS_ADAPTER,
+        file: idsAdapter.value,
         holding: {
           binding: { "outside-party": { kind: "package", dependency: "uuid" } },
           held: "stated",
@@ -1428,58 +1807,79 @@ describe("answerFindings, paid debt", () => {
         },
       },
     };
-    expect(
-      answerFindings({
-        catalogue: CATALOGUE,
-        content: {
-          ...createCheckEngines({ catalogues: [CATALOGUE] }),
-          symptoms: new Map([
-            ["authored-class-or-this", { recipes: [] }],
-            ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
-          ]),
-        },
-        records: [DEBT_ON_IMPORTS_IN_IDS, uuidLocationInIds],
-        findings: [uuidImport],
-        touched: NOTHING_TOUCHED,
-        runs: [],
-        measurements: { runs: [], tracked: [], excluded: [] },
-      }),
-    ).toEqual({
+    const answered = answerFindings({
+      catalogue: CATALOGUE,
+      content: {
+        ...createCheckEngines({ catalogues: [CATALOGUE] }),
+        symptoms: new Map([
+          ["authored-class-or-this", { recipes: [] }],
+          ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
+        ]),
+      },
+      records: [debtOnImportsInIds, uuidLocationInIds],
+      findings: [uuidImport],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: { runs: [], tracked: [], excluded: [] },
+    });
+
+    expect(answered).toEqual({
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
         answered: [{ finding: uuidImport, by: [uuidLocationInIds] }],
-        paid: [{ debt: DEBT_ON_IMPORTS_IN_IDS, answeredBy: [uuidLocationInIds] }],
+        paid: [{ debt: debtOnImportsInIds, answeredBy: [uuidLocationInIds] }],
       },
     });
   });
 
   it("names every record that answered in paid debt's place across the findings it held, in the records' order", () => {
-    expect(
-      answerFindings({
-        catalogue: CATALOGUE,
-        content: {
-          ...createCheckEngines({ catalogues: [CATALOGUE] }),
-          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-        },
-        records: [DEBT_ON_CLASS_IN_A, LOCATED_THIS_KEYWORD_IN_A, LOCATED_CLASS_SYNTAX_IN_A],
-        findings: [NO_CLASS_IN_A, NO_THIS_IN_A],
-        touched: NOTHING_TOUCHED,
-        runs: [],
-        measurements: { runs: [], tracked: [], excluded: [] },
-      }),
-    ).toEqual({
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const debtOnClassInA: PlacedRecord = {
+      place: { file: debtFile.value, index: 0 },
+      record: { ...CLASS_DEBT_IN_A, file: fileA.value },
+    };
+    const locatedThisKeywordInA: PlacedRecord = {
+      place: { file: authorisedFile.value, index: 4 },
+      record: { ...LOCATED_THIS_KEYWORD_IN_A, file: fileA.value },
+    };
+    const locatedClassSyntaxInA: PlacedRecord = {
+      place: { file: authorisedFile.value, index: 3 },
+      record: { ...LOCATED_CLASS_SYNTAX_IN_A, file: fileA.value },
+    };
+    const answered = answerFindings({
+      catalogue: CATALOGUE,
+      content: {
+        ...createCheckEngines({ catalogues: [CATALOGUE] }),
+        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+      },
+      records: [debtOnClassInA, locatedThisKeywordInA, locatedClassSyntaxInA],
+      findings: [
+        { ...NO_CLASS_IN_A, file: fileA.value },
+        { ...NO_THIS_IN_A, file: fileA.value },
+      ],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: { runs: [], tracked: [], excluded: [] },
+    });
+
+    expect(answered).toEqual({
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
         answered: [
-          { finding: NO_CLASS_IN_A, by: [LOCATED_CLASS_SYNTAX_IN_A] },
-          { finding: NO_THIS_IN_A, by: [LOCATED_THIS_KEYWORD_IN_A] },
+          { finding: { ...NO_CLASS_IN_A, file: fileA.value }, by: [locatedClassSyntaxInA] },
+          { finding: { ...NO_THIS_IN_A, file: fileA.value }, by: [locatedThisKeywordInA] },
         ],
         paid: [
           {
-            debt: DEBT_ON_CLASS_IN_A,
-            answeredBy: [LOCATED_THIS_KEYWORD_IN_A, LOCATED_CLASS_SYNTAX_IN_A],
+            debt: debtOnClassInA,
+            answeredBy: [locatedThisKeywordInA, locatedClassSyntaxInA],
           },
         ],
       },
@@ -1487,114 +1887,149 @@ describe("answerFindings, paid debt", () => {
   });
 
   it("does not name a record that answered no finding the debt held among those that paid it", () => {
-    expect(
-      answerFindings({
-        catalogue: CATALOGUE,
-        content: {
-          ...createCheckEngines({ catalogues: [CATALOGUE] }),
-          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-        },
-        records: [DEBT_ON_CLASS_IN_A, LOCATED_CLASS_SYNTAX_IN_A, LOCATED_THIS_KEYWORD_IN_A],
-        findings: [NO_THIS_IN_A],
-        touched: NOTHING_TOUCHED,
-        runs: [],
-        measurements: { runs: [], tracked: [], excluded: [] },
-      }),
-    ).toEqual({
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const debtOnClassInA: PlacedRecord = {
+      place: { file: debtFile.value, index: 0 },
+      record: { ...CLASS_DEBT_IN_A, file: fileA.value },
+    };
+    const locatedClassSyntaxInA: PlacedRecord = {
+      place: { file: authorisedFile.value, index: 3 },
+      record: { ...LOCATED_CLASS_SYNTAX_IN_A, file: fileA.value },
+    };
+    const locatedThisKeywordInA: PlacedRecord = {
+      place: { file: authorisedFile.value, index: 4 },
+      record: { ...LOCATED_THIS_KEYWORD_IN_A, file: fileA.value },
+    };
+    const answered = answerFindings({
+      catalogue: CATALOGUE,
+      content: {
+        ...createCheckEngines({ catalogues: [CATALOGUE] }),
+        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+      },
+      records: [debtOnClassInA, locatedClassSyntaxInA, locatedThisKeywordInA],
+      findings: [{ ...NO_THIS_IN_A, file: fileA.value }],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: { runs: [], tracked: [], excluded: [] },
+    });
+
+    expect(answered).toEqual({
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
-        answered: [{ finding: NO_THIS_IN_A, by: [LOCATED_THIS_KEYWORD_IN_A] }],
-        stale: [creditedNothing(LOCATED_CLASS_SYNTAX_IN_A)],
-        paid: [{ debt: DEBT_ON_CLASS_IN_A, answeredBy: [LOCATED_THIS_KEYWORD_IN_A] }],
+        answered: [
+          { finding: { ...NO_THIS_IN_A, file: fileA.value }, by: [locatedThisKeywordInA] },
+        ],
+        stale: [creditedNothing(locatedClassSyntaxInA)],
+        paid: [{ debt: debtOnClassInA, answeredBy: [locatedThisKeywordInA] }],
       },
     });
   });
 
   it("answers by the authorised location its own outside party's imports and by the debt every other import", () => {
+    const importLocationsFile = createRepoPath(IMPORT_LOCATIONS_FILE);
+    assert(importLocationsFile.outcome === "ok");
+    const idsAdapter = createRepoPath(IDS_ADAPTER);
+    assert(idsAdapter.outcome === "ok");
+    const outsideImportPastABoundaryFile = createRepoPath(
+      "hone-records/debt/outside-import-past-a-boundary.json",
+    );
+    assert(outsideImportPastABoundaryFile.outcome === "ok");
+    const debtOnImportsInIds: PlacedRecord = {
+      place: { file: outsideImportPastABoundaryFile.value, index: 0 },
+      record: { ...DEBT_ON_IMPORTS_IN_IDS, file: idsAdapter.value },
+    };
+
     const uuidLocationInIds: PlacedRecord = {
-      place: { file: IMPORT_LOCATIONS_FILE, index: 1 },
-      record: {
-        kind: "authorised-location",
-        symptom: OUTSIDE_IMPORT,
-        reach: { reaches: "one-check", check: IMPORT_OR_REQUIRE },
-        file: IDS_ADAPTER,
-        holding: {
-          binding: { "outside-party": { kind: "package", dependency: "uuid" } },
-          held: "stated",
-          owing: {
-            matches: "not-the-catalogue",
-            note: { kind: "unknown-case", case: "meets-an-outside-party", owes: "no-leak" },
-          },
-          whyChain: CAUSAL_WHY_CHAIN,
-        },
-      },
+      place: { file: importLocationsFile.value, index: 1 },
+      record: { ...STATED_UUID_LOCATION, file: idsAdapter.value },
     };
     const lodashInIds: CheckFinding = {
       ...UUID_IMPORT_IN_IDS,
+      file: idsAdapter.value,
       anchor: { line: 2, column: 0 },
       snippet: "banned third-party import: lodash — use its recorded wrapping boundary",
     };
     const uuidImport: CheckFinding = {
       ...UUID_IMPORT_IN_IDS,
+      file: idsAdapter.value,
       specifics: { "outside-party": "uuid" },
     };
     const lodashImport: CheckFinding = { ...lodashInIds, specifics: { "outside-party": "lodash" } };
-    expect(
-      answerFindings({
-        catalogue: CATALOGUE,
-        content: {
-          ...createCheckEngines({ catalogues: [CATALOGUE] }),
-          symptoms: new Map([
-            ["authored-class-or-this", { recipes: [] }],
-            ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
-          ]),
-        },
-        records: [DEBT_ON_IMPORTS_IN_IDS, uuidLocationInIds],
-        findings: [uuidImport, lodashImport, lodashInIds],
-        touched: NOTHING_TOUCHED,
-        runs: [],
-        measurements: { runs: [], tracked: [], excluded: [] },
-      }),
-    ).toEqual({
+    const answered = answerFindings({
+      catalogue: CATALOGUE,
+      content: {
+        ...createCheckEngines({ catalogues: [CATALOGUE] }),
+        symptoms: new Map([
+          ["authored-class-or-this", { recipes: [] }],
+          ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
+        ]),
+      },
+      records: [debtOnImportsInIds, uuidLocationInIds],
+      findings: [uuidImport, lodashImport, lodashInIds],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: { runs: [], tracked: [], excluded: [] },
+    });
+
+    expect(answered).toEqual({
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
         debtFindingCounts: createFindingCounts({
           findings: [
-            { check: "outside-import-past-a-boundary#import-or-require", file: IDS_ADAPTER },
-            { check: "outside-import-past-a-boundary#import-or-require", file: IDS_ADAPTER },
+            { check: "outside-import-past-a-boundary#import-or-require", file: idsAdapter.value },
+            { check: "outside-import-past-a-boundary#import-or-require", file: idsAdapter.value },
           ],
         }),
         answered: [
           { finding: uuidImport, by: [uuidLocationInIds] },
-          { finding: lodashImport, by: [DEBT_ON_IMPORTS_IN_IDS] },
-          { finding: lodashInIds, by: [DEBT_ON_IMPORTS_IN_IDS] },
+          { finding: lodashImport, by: [debtOnImportsInIds] },
+          { finding: lodashInIds, by: [debtOnImportsInIds] },
         ],
       },
     });
   });
 
   it("does not pay debt that was forfeited, and the authorised location answers", () => {
-    expect(
-      answerFindings({
-        catalogue: CATALOGUE,
-        content: {
-          ...createCheckEngines({ catalogues: [CATALOGUE] }),
-          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-        },
-        records: [DEBT_ON_CLASS_IN_A, LOCATED_CLASS_IN_A],
-        findings: [NO_CLASS_IN_A],
-        touched: FILE_A_TOUCHED,
-        runs: [],
-        measurements: { runs: [], tracked: [], excluded: [] },
-      }),
-    ).toEqual({
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const debtOnClassInA: PlacedRecord = {
+      place: { file: debtFile.value, index: 0 },
+      record: { ...CLASS_DEBT_IN_A, file: fileA.value },
+    };
+    const locatedClassInA: PlacedRecord = {
+      place: { file: authorisedFile.value, index: 0 },
+      record: { ...CLASS_LOCATION_IN_A, file: fileA.value },
+    };
+    const answered = answerFindings({
+      catalogue: CATALOGUE,
+      content: {
+        ...createCheckEngines({ catalogues: [CATALOGUE] }),
+        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+      },
+      records: [debtOnClassInA, locatedClassInA],
+      findings: [{ ...NO_CLASS_IN_A, file: fileA.value }],
+      touched: { measured: "yes", paths: new Set([fileA.value]) },
+      runs: [],
+      measurements: { runs: [], tracked: [], excluded: [] },
+    });
+
+    expect(answered).toEqual({
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
-        answered: [{ finding: NO_CLASS_IN_A, by: [LOCATED_CLASS_IN_A] }],
-        forfeited: [DEBT_ON_CLASS_IN_A],
+        answered: [{ finding: { ...NO_CLASS_IN_A, file: fileA.value }, by: [locatedClassInA] }],
+        forfeited: [debtOnClassInA],
       },
     });
   });
@@ -1602,87 +2037,125 @@ describe("answerFindings, paid debt", () => {
 
 describe("answerFindings, stale", () => {
   it("lists a record in force that answers no finding", () => {
-    expect(
-      answerFindings({
-        catalogue: CATALOGUE,
-        content: {
-          ...createCheckEngines({ catalogues: [CATALOGUE] }),
-          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-        },
-        records: [LOCATED_CLASS_IN_A],
-        findings: [],
-        touched: NOTHING_TOUCHED,
-        runs: [],
-        measurements: { runs: [], tracked: [], excluded: [] },
-      }),
-    ).toEqual({
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const locatedClassInA: PlacedRecord = {
+      place: { file: authorisedFile.value, index: 0 },
+      record: { ...CLASS_LOCATION_IN_A, file: fileA.value },
+    };
+    const answered = answerFindings({
+      catalogue: CATALOGUE,
+      content: {
+        ...createCheckEngines({ catalogues: [CATALOGUE] }),
+        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+      },
+      records: [locatedClassInA],
+      findings: [],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: { runs: [], tracked: [], excluded: [] },
+    });
+
+    expect(answered).toEqual({
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
-        stale: [creditedNothing(LOCATED_CLASS_IN_A)],
+        stale: [creditedNothing(locatedClassInA)],
       },
     });
   });
 
   it("does not list a forfeited record as stale", () => {
-    expect(
-      answerFindings({
-        catalogue: CATALOGUE,
-        content: {
-          ...createCheckEngines({ catalogues: [CATALOGUE] }),
-          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-        },
-        records: [DEBT_ON_CLASS_IN_A],
-        findings: [],
-        touched: FILE_A_TOUCHED,
-        runs: [],
-        measurements: { runs: [], tracked: [], excluded: [] },
-      }),
-    ).toEqual({
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtOnClassInA: PlacedRecord = {
+      place: { file: debtFile.value, index: 0 },
+      record: { ...CLASS_DEBT_IN_A, file: fileA.value },
+    };
+    const answered = answerFindings({
+      catalogue: CATALOGUE,
+      content: {
+        ...createCheckEngines({ catalogues: [CATALOGUE] }),
+        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+      },
+      records: [debtOnClassInA],
+      findings: [],
+      touched: { measured: "yes", paths: new Set([fileA.value]) },
+      runs: [],
+      measurements: { runs: [], tracked: [], excluded: [] },
+    });
+
+    expect(answered).toEqual({
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
-        forfeited: [DEBT_ON_CLASS_IN_A],
+        forfeited: [debtOnClassInA],
       },
     });
   });
 
   it("does not list a dependency record as stale, since no check asks for one yet", () => {
-    expect(
-      answerFindings({
-        catalogue: CATALOGUE,
-        content: {
-          ...createCheckEngines({ catalogues: [CATALOGUE] }),
-          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-        },
-        records: [ZOD_DEPENDENCY],
-        findings: [],
-        touched: NOTHING_TOUCHED,
-        runs: [],
-        measurements: { runs: [], tracked: [], excluded: [] },
-      }),
-    ).toEqual({ outcome: "ok", value: NOTHING_ANSWERED });
+    const dependenciesFile = createRepoPath(DEPENDENCIES_FILE);
+    assert(dependenciesFile.outcome === "ok");
+    const zodDependency: PlacedRecord = {
+      place: { file: dependenciesFile.value, index: 0 },
+      record: ZOD_DEPENDENCY,
+    };
+    const answered = answerFindings({
+      catalogue: CATALOGUE,
+      content: {
+        ...createCheckEngines({ catalogues: [CATALOGUE] }),
+        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+      },
+      records: [zodDependency],
+      findings: [],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: { runs: [], tracked: [], excluded: [] },
+    });
+
+    expect(answered).toEqual({ outcome: "ok", value: NOTHING_ANSWERED });
   });
 
   it("keeps stale records in the records' order", () => {
-    expect(
-      answerFindings({
-        catalogue: CATALOGUE,
-        content: {
-          ...createCheckEngines({ catalogues: [CATALOGUE] }),
-          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-        },
-        records: [DEBT_ON_CLASS_IN_B, LOCATED_UUID_IN_IDS],
-        findings: [],
-        touched: NOTHING_TOUCHED,
-        runs: [],
-        measurements: { runs: [], tracked: [], excluded: [] },
-      }),
-    ).toEqual({
+    const importLocationsFile = createRepoPath(IMPORT_LOCATIONS_FILE);
+    assert(importLocationsFile.outcome === "ok");
+    const idsAdapter = createRepoPath(IDS_ADAPTER);
+    assert(idsAdapter.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
+    const debtOnClassInB: PlacedRecord = {
+      place: { file: debtFile.value, index: 1 },
+      record: { ...DEBT_ON_CLASS_IN_B, file: fileB.value },
+    };
+    const locatedUuidInIds: PlacedRecord = {
+      place: { file: importLocationsFile.value, index: 0 },
+      record: { ...LOCATED_UUID_IN_IDS, file: idsAdapter.value },
+    };
+    const answered = answerFindings({
+      catalogue: CATALOGUE,
+      content: {
+        ...createCheckEngines({ catalogues: [CATALOGUE] }),
+        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+      },
+      records: [debtOnClassInB, locatedUuidInIds],
+      findings: [],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: { runs: [], tracked: [], excluded: [] },
+    });
+
+    expect(answered).toEqual({
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
-        stale: [creditedNothing(DEBT_ON_CLASS_IN_B), creditedNothing(LOCATED_UUID_IN_IDS)],
+        stale: [creditedNothing(debtOnClassInB), creditedNothing(locatedUuidInIds)],
       },
     });
   });
@@ -1690,195 +2163,269 @@ describe("answerFindings, stale", () => {
 
 describe("answerFindings, natives held", () => {
   it("lists as held by debt, not unrecorded, an inline disable that debt on its check's symptom at its file holds, and the debt is not stale", () => {
-    expect(
-      answerFindings({
-        catalogue: CATALOGUE,
-        content: {
-          ...createCheckEngines({ catalogues: [CATALOGUE] }),
-          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-        },
-        records: [DEBT_ON_CLASS_IN_A],
-        findings: [],
-        touched: NOTHING_TOUCHED,
-        runs: [inlineRun({ nativeExceptions: [DISABLE_IN_A] })],
-        measurements: { runs: [], tracked: [], excluded: [] },
-      }),
-    ).toEqual({
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const debtOnClassInA: PlacedRecord = {
+      place: { file: debtFile.value, index: 0 },
+      record: { ...CLASS_DEBT_IN_A, file: fileA.value },
+    };
+    const answered = answerFindings({
+      catalogue: CATALOGUE,
+      content: {
+        ...createCheckEngines({ catalogues: [CATALOGUE] }),
+        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+      },
+      records: [debtOnClassInA],
+      findings: [],
+      touched: NOTHING_TOUCHED,
+      runs: [inlineRun({ nativeExceptions: [{ ...DISABLE_IN_A, file: fileA.value }] })],
+      measurements: { runs: [], tracked: [], excluded: [] },
+    });
+
+    expect(answered).toEqual({
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
-        held: [{ exception: { ...DISABLE_IN_A, mechanism: AUDIT }, by: [DEBT_ON_CLASS_IN_A] }],
+        held: [
+          {
+            exception: { ...DISABLE_IN_A, file: fileA.value, mechanism: AUDIT },
+            by: [debtOnClassInA],
+          },
+        ],
       },
     });
   });
 
   it("lists as held by the record answering in paid debt's place an inline disable that record holds, and that record is not stale", () => {
-    expect(
-      answerFindings({
-        catalogue: CATALOGUE,
-        content: {
-          ...createCheckEngines({ catalogues: [CATALOGUE] }),
-          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-        },
-        records: [DEBT_ON_CLASS_IN_A, LOCATED_CLASS_IN_A],
-        findings: [],
-        touched: NOTHING_TOUCHED,
-        measurements: { runs: [], tracked: [], excluded: [] },
-        runs: [inlineRun({ nativeExceptions: [DISABLE_IN_A] })],
-      }),
-    ).toEqual({
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const debtOnClassInA: PlacedRecord = {
+      place: { file: debtFile.value, index: 0 },
+      record: { ...CLASS_DEBT_IN_A, file: fileA.value },
+    };
+    const locatedClassInA: PlacedRecord = {
+      place: { file: authorisedFile.value, index: 0 },
+      record: { ...CLASS_LOCATION_IN_A, file: fileA.value },
+    };
+    const answered = answerFindings({
+      catalogue: CATALOGUE,
+      content: {
+        ...createCheckEngines({ catalogues: [CATALOGUE] }),
+        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+      },
+      records: [debtOnClassInA, locatedClassInA],
+      findings: [],
+      touched: NOTHING_TOUCHED,
+      measurements: { runs: [], tracked: [], excluded: [] },
+      runs: [inlineRun({ nativeExceptions: [{ ...DISABLE_IN_A, file: fileA.value }] })],
+    });
+
+    expect(answered).toEqual({
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
-        held: [{ exception: { ...DISABLE_IN_A, mechanism: AUDIT }, by: [LOCATED_CLASS_IN_A] }],
-        paid: [{ debt: DEBT_ON_CLASS_IN_A, answeredBy: [LOCATED_CLASS_IN_A] }],
+        held: [
+          {
+            exception: { ...DISABLE_IN_A, file: fileA.value, mechanism: AUDIT },
+            by: [locatedClassInA],
+          },
+        ],
+        paid: [{ debt: debtOnClassInA, answeredBy: [locatedClassInA] }],
       },
     });
   });
 
   it("does not list as held a config override that debt on its check's symptom at its file holds", () => {
-    expect(
-      answerFindings({
-        catalogue: CATALOGUE,
-        content: {
-          ...createCheckEngines({ catalogues: [CATALOGUE] }),
-          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const debtOnClassInA: PlacedRecord = {
+      place: { file: debtFile.value, index: 0 },
+      record: { ...CLASS_DEBT_IN_A, file: fileA.value },
+    };
+
+    const answered = answerFindings({
+      catalogue: CATALOGUE,
+      content: {
+        ...createCheckEngines({ catalogues: [CATALOGUE] }),
+        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+      },
+      records: [debtOnClassInA],
+      findings: [],
+      touched: NOTHING_TOUCHED,
+      measurements: { runs: [], tracked: [], excluded: [] },
+      runs: [
+        {
+          mechanism: AUDIT,
+          nativeExceptions: [
+            {
+              ruleSet: "hone",
+              kind: "config-override",
+              check: "authored-class-or-this#class-syntax",
+              file: fileA.value,
+            },
+          ],
+          coverableKinds: ["config-override"],
+          nestedConfigurations: [],
+          unprojectedFolders: [],
         },
-        records: [DEBT_ON_CLASS_IN_A],
-        findings: [],
-        touched: NOTHING_TOUCHED,
-        measurements: { runs: [], tracked: [], excluded: [] },
-        runs: [
-          {
-            mechanism: AUDIT,
-            nativeExceptions: [
-              {
-                ruleSet: "hone",
-                kind: "config-override",
-                check: "authored-class-or-this#class-syntax",
-                file: FILE_A,
-              },
-            ],
-            coverableKinds: ["config-override"],
-            nestedConfigurations: [],
-            unprojectedFolders: [],
-          },
-        ],
-      }),
-    ).toEqual({ outcome: "ok", value: NOTHING_ANSWERED });
+      ],
+    });
+
+    expect(answered).toEqual({ outcome: "ok", value: NOTHING_ANSWERED });
   });
 
   it("lists, attributed to its engine, an inline disable no record holds", () => {
-    expect(
-      answerFindings({
-        catalogue: CATALOGUE,
-        content: {
-          ...createCheckEngines({ catalogues: [CATALOGUE] }),
-          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-        },
-        records: [],
-        findings: [],
-        touched: NOTHING_TOUCHED,
-        runs: [inlineRun({ nativeExceptions: [DISABLE_IN_A] })],
-        measurements: { runs: [], tracked: [], excluded: [] },
-      }),
-    ).toEqual({
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const answered = answerFindings({
+      catalogue: CATALOGUE,
+      content: {
+        ...createCheckEngines({ catalogues: [CATALOGUE] }),
+        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+      },
+      records: [],
+      findings: [],
+      touched: NOTHING_TOUCHED,
+      runs: [inlineRun({ nativeExceptions: [{ ...DISABLE_IN_A, file: fileA.value }] })],
+      measurements: { runs: [], tracked: [], excluded: [] },
+    });
+
+    expect(answered).toEqual({
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
-        unrecorded: [{ ...DISABLE_IN_A, mechanism: AUDIT }],
+        unrecorded: [{ ...DISABLE_IN_A, file: fileA.value, mechanism: AUDIT }],
       },
     });
   });
 
   it("lists an inline disable whose record names another file", () => {
-    expect(
-      answerFindings({
-        catalogue: CATALOGUE,
-        content: {
-          ...createCheckEngines({ catalogues: [CATALOGUE] }),
-          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-        },
-        records: [DEBT_ON_CLASS_IN_B],
-        findings: [],
-        touched: NOTHING_TOUCHED,
-        runs: [inlineRun({ nativeExceptions: [DISABLE_IN_A] })],
-        measurements: { runs: [], tracked: [], excluded: [] },
-      }),
-    ).toEqual({
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
+    const debtOnClassInB: PlacedRecord = {
+      place: { file: debtFile.value, index: 1 },
+      record: { ...DEBT_ON_CLASS_IN_B, file: fileB.value },
+    };
+    const answered = answerFindings({
+      catalogue: CATALOGUE,
+      content: {
+        ...createCheckEngines({ catalogues: [CATALOGUE] }),
+        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+      },
+      records: [debtOnClassInB],
+      findings: [],
+      touched: NOTHING_TOUCHED,
+      runs: [inlineRun({ nativeExceptions: [{ ...DISABLE_IN_A, file: fileA.value }] })],
+      measurements: { runs: [], tracked: [], excluded: [] },
+    });
+
+    expect(answered).toEqual({
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
-        stale: [creditedNothing(DEBT_ON_CLASS_IN_B)],
-        unrecorded: [{ ...DISABLE_IN_A, mechanism: AUDIT }],
+        stale: [creditedNothing(debtOnClassInB)],
+        unrecorded: [{ ...DISABLE_IN_A, file: fileA.value, mechanism: AUDIT }],
       },
     });
   });
 
   it("lists a native exception of a kind its run does not make coverable, and the record matching it is stale", () => {
-    expect(
-      answerFindings({
-        catalogue: CATALOGUE,
-        content: {
-          ...createCheckEngines({ catalogues: [CATALOGUE] }),
-          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const debtOnClassInA: PlacedRecord = {
+      place: { file: debtFile.value, index: 0 },
+      record: { ...CLASS_DEBT_IN_A, file: fileA.value },
+    };
+    const answered = answerFindings({
+      catalogue: CATALOGUE,
+      content: {
+        ...createCheckEngines({ catalogues: [CATALOGUE] }),
+        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+      },
+      records: [debtOnClassInA],
+      findings: [],
+      touched: NOTHING_TOUCHED,
+      measurements: { runs: [], tracked: [], excluded: [] },
+      runs: [
+        {
+          mechanism: AUDIT,
+          nativeExceptions: [{ ...DISABLE_IN_A, file: fileA.value }],
+          coverableKinds: [],
+          nestedConfigurations: [],
+          unprojectedFolders: [],
         },
-        records: [DEBT_ON_CLASS_IN_A],
-        findings: [],
-        touched: NOTHING_TOUCHED,
-        measurements: { runs: [], tracked: [], excluded: [] },
-        runs: [
-          {
-            mechanism: AUDIT,
-            nativeExceptions: [DISABLE_IN_A],
-            coverableKinds: [],
-            nestedConfigurations: [],
-            unprojectedFolders: [],
-          },
-        ],
-      }),
-    ).toEqual({
+      ],
+    });
+
+    expect(answered).toEqual({
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
-        stale: [creditedNothing(DEBT_ON_CLASS_IN_A)],
-        unrecorded: [{ ...DISABLE_IN_A, mechanism: AUDIT }],
+        stale: [creditedNothing(debtOnClassInA)],
+        unrecorded: [{ ...DISABLE_IN_A, file: fileA.value, mechanism: AUDIT }],
       },
     });
   });
 
   it("lists an inline disable that only forfeited debt matches, since forfeited debt no longer holds it", () => {
-    expect(
-      answerFindings({
-        catalogue: CATALOGUE,
-        content: {
-          ...createCheckEngines({ catalogues: [CATALOGUE] }),
-          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-        },
-        records: [DEBT_ON_CLASS_IN_A],
-        findings: [],
-        touched: FILE_A_TOUCHED,
-        runs: [inlineRun({ nativeExceptions: [DISABLE_IN_A] })],
-        measurements: { runs: [], tracked: [], excluded: [] },
-      }),
-    ).toEqual({
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const debtOnClassInA: PlacedRecord = {
+      place: { file: debtFile.value, index: 0 },
+      record: { ...CLASS_DEBT_IN_A, file: fileA.value },
+    };
+    const answered = answerFindings({
+      catalogue: CATALOGUE,
+      content: {
+        ...createCheckEngines({ catalogues: [CATALOGUE] }),
+        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+      },
+      records: [debtOnClassInA],
+      findings: [],
+      touched: { measured: "yes", paths: new Set([fileA.value]) },
+      runs: [inlineRun({ nativeExceptions: [{ ...DISABLE_IN_A, file: fileA.value }] })],
+      measurements: { runs: [], tracked: [], excluded: [] },
+    });
+
+    expect(answered).toEqual({
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
-        forfeited: [DEBT_ON_CLASS_IN_A],
-        unrecorded: [{ ...DISABLE_IN_A, mechanism: AUDIT }],
+        forfeited: [debtOnClassInA],
+        unrecorded: [{ ...DISABLE_IN_A, file: fileA.value, mechanism: AUDIT }],
       },
     });
   });
 
   it("lists an inline disable on an import check in a file whose authorised location is bound to an outside party, since a suppression does not report its outside party", () => {
+    const importLocationsFile = createRepoPath(IMPORT_LOCATIONS_FILE);
+    assert(importLocationsFile.outcome === "ok");
+    const idsAdapter = createRepoPath(IDS_ADAPTER);
+    assert(idsAdapter.outcome === "ok");
+
     const uuidLocationInIds: PlacedRecord = {
-      place: { file: IMPORT_LOCATIONS_FILE, index: 1 },
+      place: { file: importLocationsFile.value, index: 1 },
       record: {
         kind: "authorised-location",
         symptom: OUTSIDE_IMPORT,
         reach: { reaches: "one-check", check: IMPORT_OR_REQUIRE },
-        file: IDS_ADAPTER,
+        file: idsAdapter.value,
         holding: {
           binding: { "outside-party": { kind: "package", dependency: "uuid" } },
           held: "stated",
@@ -1894,28 +2441,28 @@ describe("answerFindings, natives held", () => {
       ruleSet: "hone",
       kind: "inline-disable",
       check: "outside-import-past-a-boundary#import-or-require",
-      file: IDS_ADAPTER,
+      file: idsAdapter.value,
       line: 1,
       text: "// eslint-disable-next-line",
       reach: "one-check",
     };
-    expect(
-      answerFindings({
-        catalogue: CATALOGUE,
-        content: {
-          ...createCheckEngines({ catalogues: [CATALOGUE] }),
-          symptoms: new Map([
-            ["authored-class-or-this", { recipes: [] }],
-            ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
-          ]),
-        },
-        records: [uuidLocationInIds],
-        findings: [],
-        touched: NOTHING_TOUCHED,
-        runs: [inlineRun({ nativeExceptions: [disableInIds] })],
-        measurements: { runs: [], tracked: [], excluded: [] },
-      }),
-    ).toEqual({
+    const answered = answerFindings({
+      catalogue: CATALOGUE,
+      content: {
+        ...createCheckEngines({ catalogues: [CATALOGUE] }),
+        symptoms: new Map([
+          ["authored-class-or-this", { recipes: [] }],
+          ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
+        ]),
+      },
+      records: [uuidLocationInIds],
+      findings: [],
+      touched: NOTHING_TOUCHED,
+      runs: [inlineRun({ nativeExceptions: [disableInIds] })],
+      measurements: { runs: [], tracked: [], excluded: [] },
+    });
+
+    expect(answered).toEqual({
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
@@ -1926,126 +2473,162 @@ describe("answerFindings, natives held", () => {
   });
 
   it("lists an inline disable on an import check at a deviation's file, since the import it hides may be a named ban", () => {
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const deviationsFile = createRepoPath(DEVIATIONS_FILE);
+    assert(deviationsFile.outcome === "ok");
+    const adapterDeviationInA: PlacedRecord = {
+      place: { file: deviationsFile.value, index: 0 },
+      record: { ...ADAPTER_DEVIATION_IN_A, file: fileA.value },
+    };
+
     const disableInA: BoundCheckException = {
       ruleSet: "hone",
       kind: "inline-disable",
       check: "outside-import-past-a-boundary#import-or-require",
-      file: FILE_A,
+      file: fileA.value,
       line: 1,
       text: "// eslint-disable-next-line",
       reach: "one-check",
     };
-    expect(
-      answerFindings({
-        catalogue: CATALOGUE,
-        content: {
-          ...createCheckEngines({ catalogues: [CATALOGUE] }),
-          symptoms: new Map([
-            ["authored-class-or-this", { recipes: [] }],
-            ["loop-keyword", { recipes: [] }],
-            ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
-          ]),
-        },
-        records: [ADAPTER_DEVIATION_IN_A],
-        findings: [],
-        touched: NOTHING_TOUCHED,
-        runs: [inlineRun({ nativeExceptions: [disableInA] })],
-        measurements: { runs: [], tracked: [], excluded: [] },
-      }),
-    ).toEqual({
+    const answered = answerFindings({
+      catalogue: CATALOGUE,
+      content: {
+        ...createCheckEngines({ catalogues: [CATALOGUE] }),
+        symptoms: new Map([
+          ["authored-class-or-this", { recipes: [] }],
+          ["loop-keyword", { recipes: [] }],
+          ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
+        ]),
+      },
+      records: [adapterDeviationInA],
+      findings: [],
+      touched: NOTHING_TOUCHED,
+      runs: [inlineRun({ nativeExceptions: [disableInA] })],
+      measurements: { runs: [], tracked: [], excluded: [] },
+    });
+
+    expect(answered).toEqual({
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
-        stale: [creditedNothing(ADAPTER_DEVIATION_IN_A)],
+        stale: [creditedNothing(adapterDeviationInA)],
         unrecorded: [{ ...disableInA, mechanism: AUDIT }],
       },
     });
   });
 
   it("lists a command-line option even where its run makes the kind coverable, since no record names a file it sits in", () => {
-    expect(
-      answerFindings({
-        catalogue: CATALOGUE,
-        content: {
-          ...createCheckEngines({ catalogues: [CATALOGUE] }),
-          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-        },
-        records: [],
-        findings: [],
-        touched: NOTHING_TOUCHED,
-        runs: [inlineRun({ nativeExceptions: [SCRIPT_RULE_OFF] })],
-        measurements: { runs: [], tracked: [], excluded: [] },
-      }),
-    ).toEqual({
+    const packageJson = createRepoPath(PACKAGE_JSON);
+    assert(packageJson.outcome === "ok");
+    const answered = answerFindings({
+      catalogue: CATALOGUE,
+      content: {
+        ...createCheckEngines({ catalogues: [CATALOGUE] }),
+        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+      },
+      records: [],
+      findings: [],
+      touched: NOTHING_TOUCHED,
+      runs: [
+        inlineRun({ nativeExceptions: [{ ...SCRIPT_RULE_OFF, location: packageJson.value }] }),
+      ],
+      measurements: { runs: [], tracked: [], excluded: [] },
+    });
+
+    expect(answered).toEqual({
       outcome: "ok",
-      value: { ...NOTHING_ANSWERED, unrecorded: [{ ...SCRIPT_RULE_OFF, mechanism: AUDIT }] },
+      value: {
+        ...NOTHING_ANSWERED,
+        unrecorded: [{ ...SCRIPT_RULE_OFF, location: packageJson.value, mechanism: AUDIT }],
+      },
     });
   });
 
   it("lists an inline disable from an engine that runs no check of its clause, though a record on that check's symptom names its file", () => {
-    expect(
-      answerFindings({
-        catalogue: CATALOGUE,
-        content: {
-          ...createCheckEngines({ catalogues: [CATALOGUE] }),
-          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const debtOnClassInA: PlacedRecord = {
+      place: { file: debtFile.value, index: 0 },
+      record: { ...CLASS_DEBT_IN_A, file: fileA.value },
+    };
+    const answered = answerFindings({
+      catalogue: CATALOGUE,
+      content: {
+        ...createCheckEngines({ catalogues: [CATALOGUE] }),
+        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+      },
+      records: [debtOnClassInA],
+      findings: [],
+      touched: NOTHING_TOUCHED,
+      measurements: { runs: [], tracked: [], excluded: [] },
+      runs: [
+        {
+          mechanism: ESLINT,
+          nativeExceptions: [{ ...DISABLE_IN_A, file: fileA.value }],
+          coverableKinds: ["inline-disable"],
+          nestedConfigurations: [],
+          unprojectedFolders: [],
         },
-        records: [DEBT_ON_CLASS_IN_A],
-        findings: [],
-        touched: NOTHING_TOUCHED,
-        measurements: { runs: [], tracked: [], excluded: [] },
-        runs: [
-          {
-            mechanism: ESLINT,
-            nativeExceptions: [DISABLE_IN_A],
-            coverableKinds: ["inline-disable"],
-            nestedConfigurations: [],
-            unprojectedFolders: [],
-          },
-        ],
-      }),
-    ).toEqual({
+      ],
+    });
+
+    expect(answered).toEqual({
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
-        stale: [creditedNothing(DEBT_ON_CLASS_IN_A)],
-        unrecorded: [{ ...DISABLE_IN_A, mechanism: ESLINT }],
+        stale: [creditedNothing(debtOnClassInA)],
+        unrecorded: [{ ...DISABLE_IN_A, file: fileA.value, mechanism: ESLINT }],
       },
     });
   });
 
   it("keeps unrecorded native exceptions in the runs' order, then each run's own order", () => {
-    const disableInB: BoundCheckException = { ...DISABLE_IN_A, file: FILE_B };
-    expect(
-      answerFindings({
-        catalogue: CATALOGUE,
-        content: {
-          ...createCheckEngines({ catalogues: [CATALOGUE] }),
-          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const packageJson = createRepoPath(PACKAGE_JSON);
+    assert(packageJson.outcome === "ok");
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
+
+    const disableInB: BoundCheckException = { ...DISABLE_IN_A, file: fileB.value };
+    const answered = answerFindings({
+      catalogue: CATALOGUE,
+      content: {
+        ...createCheckEngines({ catalogues: [CATALOGUE] }),
+        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+      },
+      records: [],
+      findings: [],
+      touched: NOTHING_TOUCHED,
+      measurements: { runs: [], tracked: [], excluded: [] },
+      runs: [
+        {
+          mechanism: ESLINT,
+          nativeExceptions: [disableInB],
+          coverableKinds: [],
+          nestedConfigurations: [],
+          unprojectedFolders: [],
         },
-        records: [],
-        findings: [],
-        touched: NOTHING_TOUCHED,
-        measurements: { runs: [], tracked: [], excluded: [] },
-        runs: [
-          {
-            mechanism: ESLINT,
-            nativeExceptions: [disableInB],
-            coverableKinds: [],
-            nestedConfigurations: [],
-            unprojectedFolders: [],
-          },
-          inlineRun({ nativeExceptions: [DISABLE_IN_A, SCRIPT_RULE_OFF] }),
-        ],
-      }),
-    ).toEqual({
+        inlineRun({
+          nativeExceptions: [
+            { ...DISABLE_IN_A, file: fileA.value },
+            { ...SCRIPT_RULE_OFF, location: packageJson.value },
+          ],
+        }),
+      ],
+    });
+
+    expect(answered).toEqual({
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
         unrecorded: [
           { ...disableInB, mechanism: ESLINT },
-          { ...DISABLE_IN_A, mechanism: AUDIT },
-          { ...SCRIPT_RULE_OFF, mechanism: AUDIT },
+          { ...DISABLE_IN_A, file: fileA.value, mechanism: AUDIT },
+          { ...SCRIPT_RULE_OFF, location: packageJson.value, mechanism: AUDIT },
         ],
       },
     });
@@ -2064,128 +2647,171 @@ const TWO_CHECKS_ON_NO_CLASS: SymptomCatalogue = {
   checks: [...CATALOGUE.checks, CLASS_HERITAGE],
 };
 
-const LOCATED_CLASS_HERITAGE_IN_A: PlacedRecord = {
-  place: { file: AUTHORISED_FILE, index: 6 },
-  record: { ...CLASS_LOCATION_IN_A, reach: { reaches: "one-check", check: CLASS_HERITAGE } },
-};
+const LOCATED_CLASS_HERITAGE_IN_A = {
+  ...CLASS_LOCATION_IN_A,
+  reach: { reaches: "one-check", check: CLASS_HERITAGE },
+} satisfies Omit<AuthorisedLocation, "file">;
 
-const HERITAGE_FINDING_IN_A: CheckFinding = {
+const HERITAGE_FINDING_IN_A = {
   ...NO_CLASS_IN_A,
   check: "authored-class-or-this#class-heritage",
-};
+} satisfies Omit<CheckFinding, "file">;
 
-const MISNAMED_FINDING_IN_A: CheckFinding = {
+const MISNAMED_FINDING_IN_A = {
   ...NO_CLASS_IN_A,
   check: "authored-class-or-this#class-keyword",
-};
+} satisfies Omit<CheckFinding, "file">;
 
-const HERITAGE_DISABLE_IN_A: BoundCheckException = {
+const HERITAGE_DISABLE_IN_A = {
   ...DISABLE_IN_A,
   check: "authored-class-or-this#class-heritage",
-};
+} satisfies Omit<BoundCheckException, "file">;
 
 describe("answerFindings, a finding or exception that names its check", () => {
   it("answers a finding by the record naming that check and not by the record naming the other check of its symptom", () => {
-    expect(
-      answerFindings({
-        catalogue: TWO_CHECKS_ON_NO_CLASS,
-        content: {
-          ...createCheckEngines({ catalogues: [TWO_CHECKS_ON_NO_CLASS] }),
-          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-        },
-        records: [LOCATED_CLASS_SYNTAX_IN_A, LOCATED_CLASS_HERITAGE_IN_A],
-        findings: [HERITAGE_FINDING_IN_A],
-        touched: NOTHING_TOUCHED,
-        runs: [],
-        measurements: { runs: [], tracked: [], excluded: [] },
-      }),
-    ).toEqual({
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const locatedClassSyntaxInA: PlacedRecord = {
+      place: { file: authorisedFile.value, index: 3 },
+      record: { ...LOCATED_CLASS_SYNTAX_IN_A, file: fileA.value },
+    };
+    const locatedClassHeritageInA: PlacedRecord = {
+      place: { file: authorisedFile.value, index: 6 },
+      record: { ...LOCATED_CLASS_HERITAGE_IN_A, file: fileA.value },
+    };
+    const answered = answerFindings({
+      catalogue: TWO_CHECKS_ON_NO_CLASS,
+      content: {
+        ...createCheckEngines({ catalogues: [TWO_CHECKS_ON_NO_CLASS] }),
+        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+      },
+      records: [locatedClassSyntaxInA, locatedClassHeritageInA],
+      findings: [{ ...HERITAGE_FINDING_IN_A, file: fileA.value }],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: { runs: [], tracked: [], excluded: [] },
+    });
+
+    expect(answered).toEqual({
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
-        answered: [{ finding: HERITAGE_FINDING_IN_A, by: [LOCATED_CLASS_HERITAGE_IN_A] }],
-        stale: [creditedNothing(LOCATED_CLASS_SYNTAX_IN_A)],
+        answered: [
+          {
+            finding: { ...HERITAGE_FINDING_IN_A, file: fileA.value },
+            by: [locatedClassHeritageInA],
+          },
+        ],
+        stale: [creditedNothing(locatedClassSyntaxInA)],
       },
     });
   });
 
   it("does not answer a finding naming an unregistered check, even by a record on the whole symptom", () => {
-    expect(
-      answerFindings({
-        catalogue: TWO_CHECKS_ON_NO_CLASS,
-        content: {
-          ...createCheckEngines({ catalogues: [TWO_CHECKS_ON_NO_CLASS] }),
-          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-        },
-        records: [LOCATED_CLASS_IN_A],
-        findings: [MISNAMED_FINDING_IN_A],
-        touched: NOTHING_TOUCHED,
-        runs: [],
-        measurements: { runs: [], tracked: [], excluded: [] },
-      }),
-    ).toEqual({
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const locatedClassInA: PlacedRecord = {
+      place: { file: authorisedFile.value, index: 0 },
+      record: { ...CLASS_LOCATION_IN_A, file: fileA.value },
+    };
+
+    const answered = answerFindings({
+      catalogue: TWO_CHECKS_ON_NO_CLASS,
+      content: {
+        ...createCheckEngines({ catalogues: [TWO_CHECKS_ON_NO_CLASS] }),
+        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+      },
+      records: [locatedClassInA],
+      findings: [{ ...MISNAMED_FINDING_IN_A, file: fileA.value }],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: { runs: [], tracked: [], excluded: [] },
+    });
+
+    expect(answered).toEqual({
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
         debtFindingCounts: createFindingCounts({
-          findings: [{ check: "authored-class-or-this#class-keyword", file: FILE_A }],
+          findings: [{ check: "authored-class-or-this#class-keyword", file: fileA.value }],
         }),
-        findings: [MISNAMED_FINDING_IN_A],
-        stale: [creditedNothing(LOCATED_CLASS_IN_A)],
+        findings: [{ ...MISNAMED_FINDING_IN_A, file: fileA.value }],
+        stale: [creditedNothing(locatedClassInA)],
       },
     });
   });
 
   it("does not answer a finding naming a check that its mechanism's engine does not run, by a record naming that check", () => {
-    const heritageByEslint = { ...HERITAGE_FINDING_IN_A, mechanism: ESLINT };
-    expect(
-      answerFindings({
-        catalogue: TWO_CHECKS_ON_NO_CLASS,
-        content: {
-          ...createCheckEngines({ catalogues: [TWO_CHECKS_ON_NO_CLASS] }),
-          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-        },
-        records: [LOCATED_CLASS_HERITAGE_IN_A],
-        findings: [heritageByEslint],
-        touched: NOTHING_TOUCHED,
-        runs: [],
-        measurements: { runs: [], tracked: [], excluded: [] },
-      }),
-    ).toEqual({
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const locatedClassHeritageInA: PlacedRecord = {
+      place: { file: authorisedFile.value, index: 6 },
+      record: { ...LOCATED_CLASS_HERITAGE_IN_A, file: fileA.value },
+    };
+
+    const heritageByEslint = { ...HERITAGE_FINDING_IN_A, file: fileA.value, mechanism: ESLINT };
+    const answered = answerFindings({
+      catalogue: TWO_CHECKS_ON_NO_CLASS,
+      content: {
+        ...createCheckEngines({ catalogues: [TWO_CHECKS_ON_NO_CLASS] }),
+        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+      },
+      records: [locatedClassHeritageInA],
+      findings: [heritageByEslint],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: { runs: [], tracked: [], excluded: [] },
+    });
+
+    expect(answered).toEqual({
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
         debtFindingCounts: createFindingCounts({
-          findings: [{ check: "authored-class-or-this#class-heritage", file: FILE_A }],
+          findings: [{ check: "authored-class-or-this#class-heritage", file: fileA.value }],
         }),
         findings: [heritageByEslint],
-        stale: [creditedNothing(LOCATED_CLASS_HERITAGE_IN_A)],
+        stale: [creditedNothing(locatedClassHeritageInA)],
       },
     });
   });
 
   it("covers an inline disable naming a check by the record naming that check", () => {
-    expect(
-      answerFindings({
-        catalogue: TWO_CHECKS_ON_NO_CLASS,
-        content: {
-          ...createCheckEngines({ catalogues: [TWO_CHECKS_ON_NO_CLASS] }),
-          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-        },
-        records: [LOCATED_CLASS_HERITAGE_IN_A],
-        findings: [],
-        touched: NOTHING_TOUCHED,
-        measurements: { runs: [], tracked: [], excluded: [] },
-        runs: [inlineRun({ nativeExceptions: [HERITAGE_DISABLE_IN_A] })],
-      }),
-    ).toEqual({
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const locatedClassHeritageInA: PlacedRecord = {
+      place: { file: authorisedFile.value, index: 6 },
+      record: { ...LOCATED_CLASS_HERITAGE_IN_A, file: fileA.value },
+    };
+    const answered = answerFindings({
+      catalogue: TWO_CHECKS_ON_NO_CLASS,
+      content: {
+        ...createCheckEngines({ catalogues: [TWO_CHECKS_ON_NO_CLASS] }),
+        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+      },
+      records: [locatedClassHeritageInA],
+      findings: [],
+      touched: NOTHING_TOUCHED,
+      measurements: { runs: [], tracked: [], excluded: [] },
+      runs: [inlineRun({ nativeExceptions: [{ ...HERITAGE_DISABLE_IN_A, file: fileA.value }] })],
+    });
+
+    expect(answered).toEqual({
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
         held: [
           {
-            exception: { ...HERITAGE_DISABLE_IN_A, mechanism: AUDIT },
-            by: [LOCATED_CLASS_HERITAGE_IN_A],
+            exception: { ...HERITAGE_DISABLE_IN_A, file: fileA.value, mechanism: AUDIT },
+            by: [locatedClassHeritageInA],
           },
         ],
       },
@@ -2193,49 +2819,68 @@ describe("answerFindings, a finding or exception that names its check", () => {
   });
 
   it("lists an inline disable naming a check when only a record naming the other check of its clause exists", () => {
-    expect(
-      answerFindings({
-        catalogue: TWO_CHECKS_ON_NO_CLASS,
-        content: {
-          ...createCheckEngines({ catalogues: [TWO_CHECKS_ON_NO_CLASS] }),
-          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-        },
-        records: [LOCATED_CLASS_SYNTAX_IN_A],
-        findings: [],
-        touched: NOTHING_TOUCHED,
-        measurements: { runs: [], tracked: [], excluded: [] },
-        runs: [inlineRun({ nativeExceptions: [HERITAGE_DISABLE_IN_A] })],
-      }),
-    ).toEqual({
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const locatedClassSyntaxInA: PlacedRecord = {
+      place: { file: authorisedFile.value, index: 3 },
+      record: { ...LOCATED_CLASS_SYNTAX_IN_A, file: fileA.value },
+    };
+    const answered = answerFindings({
+      catalogue: TWO_CHECKS_ON_NO_CLASS,
+      content: {
+        ...createCheckEngines({ catalogues: [TWO_CHECKS_ON_NO_CLASS] }),
+        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+      },
+      records: [locatedClassSyntaxInA],
+      findings: [],
+      touched: NOTHING_TOUCHED,
+      measurements: { runs: [], tracked: [], excluded: [] },
+      runs: [inlineRun({ nativeExceptions: [{ ...HERITAGE_DISABLE_IN_A, file: fileA.value }] })],
+    });
+
+    expect(answered).toEqual({
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
-        stale: [creditedNothing(LOCATED_CLASS_SYNTAX_IN_A)],
-        unrecorded: [{ ...HERITAGE_DISABLE_IN_A, mechanism: AUDIT }],
+        stale: [creditedNothing(locatedClassSyntaxInA)],
+        unrecorded: [{ ...HERITAGE_DISABLE_IN_A, file: fileA.value, mechanism: AUDIT }],
       },
     });
   });
 
   it("covers an inline disable naming no check by a record naming either check of its clause", () => {
-    expect(
-      answerFindings({
-        catalogue: TWO_CHECKS_ON_NO_CLASS,
-        content: {
-          ...createCheckEngines({ catalogues: [TWO_CHECKS_ON_NO_CLASS] }),
-          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-        },
-        records: [LOCATED_CLASS_SYNTAX_IN_A],
-        findings: [],
-        touched: NOTHING_TOUCHED,
-        measurements: { runs: [], tracked: [], excluded: [] },
-        runs: [inlineRun({ nativeExceptions: [DISABLE_IN_A] })],
-      }),
-    ).toEqual({
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const locatedClassSyntaxInA: PlacedRecord = {
+      place: { file: authorisedFile.value, index: 3 },
+      record: { ...LOCATED_CLASS_SYNTAX_IN_A, file: fileA.value },
+    };
+    const answered = answerFindings({
+      catalogue: TWO_CHECKS_ON_NO_CLASS,
+      content: {
+        ...createCheckEngines({ catalogues: [TWO_CHECKS_ON_NO_CLASS] }),
+        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+      },
+      records: [locatedClassSyntaxInA],
+      findings: [],
+      touched: NOTHING_TOUCHED,
+      measurements: { runs: [], tracked: [], excluded: [] },
+      runs: [inlineRun({ nativeExceptions: [{ ...DISABLE_IN_A, file: fileA.value }] })],
+    });
+
+    expect(answered).toEqual({
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
         held: [
-          { exception: { ...DISABLE_IN_A, mechanism: AUDIT }, by: [LOCATED_CLASS_SYNTAX_IN_A] },
+          {
+            exception: { ...DISABLE_IN_A, file: fileA.value, mechanism: AUDIT },
+            by: [locatedClassSyntaxInA],
+          },
         ],
       },
     });
@@ -2280,8 +2925,6 @@ const MIXED_ENGINES: SymptomCatalogue = {
     },
   ],
 };
-
-const TRACKED: readonly RepoPath[] = [FILE_A, FILE_B, IDS_ADAPTER];
 
 const staleAmong = (request: {
   readonly record: PlacedRecord;
@@ -2335,29 +2978,56 @@ const ESLINT_SELECTED_MEASURING_NOTHING: RunMeasurement = {
 
 describe("answerFindings, what the runs measured", () => {
   it("lists a record as stale once every check it reaches was measured at its file and credited nothing", () => {
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
+    const idsAdapter = createRepoPath(IDS_ADAPTER);
+    assert(idsAdapter.outcome === "ok");
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const debtOnClassInA: PlacedRecord = {
+      place: { file: debtFile.value, index: 0 },
+      record: { ...CLASS_DEBT_IN_A, file: fileA.value },
+    };
+
     const eslintMeasured: RunMeasurement = {
       mechanism: ESLINT,
       selected: ["authored-class-or-this#class-in-types"],
-      measured: [{ check: "authored-class-or-this#class-in-types", file: FILE_A }],
+      measured: [{ check: "authored-class-or-this#class-in-types", file: fileA.value }],
     };
-    expect(
-      staleAmong({
-        tracked: TRACKED,
-        excluded: [],
-        record: DEBT_ON_CLASS_IN_A,
-        measurements: [walkerMeasured({ file: FILE_A }), eslintMeasured],
-      }),
-    ).toEqual({
+    const stale = staleAmong({
+      tracked: [fileA.value, fileB.value, idsAdapter.value],
+      excluded: [],
+      record: debtOnClassInA,
+      measurements: [walkerMeasured({ file: fileA.value }), eslintMeasured],
+    });
+
+    expect(stale).toEqual({
       outcome: "ok",
-      value: { ...NOTHING_ANSWERED, stale: [creditedNothing(DEBT_ON_CLASS_IN_A)] },
+      value: { ...NOTHING_ANSWERED, stale: [creditedNothing(debtOnClassInA)] },
     });
   });
 
   it("lists a carried record whose base entry could not be mapped as unjudged and, once its file was measured and it credited nothing, as stale too", () => {
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
+    const idsAdapter = createRepoPath(IDS_ADAPTER);
+    assert(idsAdapter.outcome === "ok");
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const carriedClassInA: PlacedRecord = {
+      place: { file: authorisedFile.value, index: 1 },
+      record: { ...CARRIED_CLASS_IN_A, file: fileA.value },
+    };
+
     const unmappedAtBase: PlacedRecord = {
-      ...CARRIED_CLASS_IN_A,
+      ...carriedClassInA,
       record: {
         ...CLASS_LOCATION_IN_A,
+        file: fileA.value,
         holding: {
           binding: {},
           held: "carried",
@@ -2370,14 +3040,14 @@ describe("answerFindings, what the runs measured", () => {
     const eslintMeasured: RunMeasurement = {
       mechanism: ESLINT,
       selected: ["authored-class-or-this#class-in-types"],
-      measured: [{ check: "authored-class-or-this#class-in-types", file: FILE_A }],
+      measured: [{ check: "authored-class-or-this#class-in-types", file: fileA.value }],
     };
 
     const answering = staleAmong({
-      tracked: TRACKED,
+      tracked: [fileA.value, fileB.value, idsAdapter.value],
       excluded: [],
       record: unmappedAtBase,
-      measurements: [walkerMeasured({ file: FILE_A }), eslintMeasured],
+      measurements: [walkerMeasured({ file: fileA.value }), eslintMeasured],
     });
 
     expect(answering).toEqual({
@@ -2391,171 +3061,293 @@ describe("answerFindings, what the runs measured", () => {
   });
 
   it("lists a record as unjudged for its file, not stale, when one check it reaches was measured and another, selected, was not", () => {
-    expect(
-      staleAmong({
-        tracked: TRACKED,
-        excluded: [],
-        record: DEBT_ON_CLASS_IN_A,
-        measurements: [walkerMeasured({ file: FILE_A }), ESLINT_SELECTED_MEASURING_NOTHING],
-      }),
-    ).toEqual({
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
+    const idsAdapter = createRepoPath(IDS_ADAPTER);
+    assert(idsAdapter.outcome === "ok");
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const debtOnClassInA: PlacedRecord = {
+      place: { file: debtFile.value, index: 0 },
+      record: { ...CLASS_DEBT_IN_A, file: fileA.value },
+    };
+
+    const stale = staleAmong({
+      tracked: [fileA.value, fileB.value, idsAdapter.value],
+      excluded: [],
+      record: debtOnClassInA,
+      measurements: [walkerMeasured({ file: fileA.value }), ESLINT_SELECTED_MEASURING_NOTHING],
+    });
+
+    expect(stale).toEqual({
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
-        unjudged: [{ placed: DEBT_ON_CLASS_IN_A, cause: "file-not-measured" }],
+        unjudged: [{ placed: debtOnClassInA, cause: "file-not-measured" }],
       },
     });
   });
 
   it("lists a record that reaches only a measured check as stale while an engine of another check measured nothing", () => {
-    expect(
-      staleAmong({
-        tracked: TRACKED,
-        excluded: [],
-        record: DEBT_ON_CLASS_SYNTAX_IN_A,
-        measurements: [walkerMeasured({ file: FILE_A }), ESLINT_SELECTED_MEASURING_NOTHING],
-      }),
-    ).toEqual({
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
+    const idsAdapter = createRepoPath(IDS_ADAPTER);
+    assert(idsAdapter.outcome === "ok");
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const debtOnClassSyntaxInA: PlacedRecord = {
+      place: { file: debtFile.value, index: 2 },
+      record: { ...DEBT_ON_CLASS_SYNTAX_IN_A, file: fileA.value },
+    };
+
+    const stale = staleAmong({
+      tracked: [fileA.value, fileB.value, idsAdapter.value],
+      excluded: [],
+      record: debtOnClassSyntaxInA,
+      measurements: [walkerMeasured({ file: fileA.value }), ESLINT_SELECTED_MEASURING_NOTHING],
+    });
+
+    expect(stale).toEqual({
       outcome: "ok",
-      value: { ...NOTHING_ANSWERED, stale: [creditedNothing(DEBT_ON_CLASS_SYNTAX_IN_A)] },
+      value: { ...NOTHING_ANSWERED, stale: [creditedNothing(debtOnClassSyntaxInA)] },
     });
   });
 
   it("lists a record as unjudged for its file, not stale, when the engine of a check it reaches measured only other files", () => {
-    expect(
-      staleAmong({
-        tracked: TRACKED,
-        excluded: [],
-        record: DEBT_ON_CLASS_SYNTAX_IN_A,
-        measurements: [walkerMeasured({ file: FILE_B })],
-      }),
-    ).toEqual({
+    const idsAdapter = createRepoPath(IDS_ADAPTER);
+    assert(idsAdapter.outcome === "ok");
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtOnClassSyntaxInA: PlacedRecord = {
+      place: { file: debtFile.value, index: 2 },
+      record: { ...DEBT_ON_CLASS_SYNTAX_IN_A, file: fileA.value },
+    };
+
+    const stale = staleAmong({
+      tracked: [fileA.value, fileB.value, idsAdapter.value],
+      excluded: [],
+      record: debtOnClassSyntaxInA,
+      measurements: [walkerMeasured({ file: fileB.value })],
+    });
+
+    expect(stale).toEqual({
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
-        unjudged: [{ placed: DEBT_ON_CLASS_SYNTAX_IN_A, cause: "file-not-measured" }],
+        unjudged: [{ placed: debtOnClassSyntaxInA, cause: "file-not-measured" }],
       },
     });
   });
 
   it("lists a record as stale when no run selected a check it reaches", () => {
-    expect(
-      staleAmong({ tracked: TRACKED, excluded: [], record: DEBT_ON_CLASS_IN_A, measurements: [] }),
-    ).toEqual({
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
+    const idsAdapter = createRepoPath(IDS_ADAPTER);
+    assert(idsAdapter.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtOnClassInA: PlacedRecord = {
+      place: { file: debtFile.value, index: 0 },
+      record: { ...CLASS_DEBT_IN_A, file: fileA.value },
+    };
+    const stale = staleAmong({
+      tracked: [fileA.value, fileB.value, idsAdapter.value],
+      excluded: [],
+      record: debtOnClassInA,
+      measurements: [],
+    });
+
+    expect(stale).toEqual({
       outcome: "ok",
-      value: { ...NOTHING_ANSWERED, stale: [creditedNothing(DEBT_ON_CLASS_IN_A)] },
+      value: { ...NOTHING_ANSWERED, stale: [creditedNothing(debtOnClassInA)] },
     });
   });
 
   it("lists a record as stale when its file is no longer in the tree, whatever the engines measured, since no run can measure a file that is gone", () => {
-    expect(
-      staleAmong({
-        tracked: [FILE_B],
-        excluded: [],
-        record: DEBT_ON_CLASS_IN_A,
-        measurements: [walkerMeasured({ file: FILE_B }), ESLINT_SELECTED_MEASURING_NOTHING],
-      }),
-    ).toEqual({
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtOnClassInA: PlacedRecord = {
+      place: { file: debtFile.value, index: 0 },
+      record: { ...CLASS_DEBT_IN_A, file: fileA.value },
+    };
+
+    const stale = staleAmong({
+      tracked: [fileB.value],
+      excluded: [],
+      record: debtOnClassInA,
+      measurements: [walkerMeasured({ file: fileB.value }), ESLINT_SELECTED_MEASURING_NOTHING],
+    });
+
+    expect(stale).toEqual({
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
-        stale: [staleFor({ placed: DEBT_ON_CLASS_IN_A, reason: "file-gone" })],
+        stale: [staleFor({ placed: debtOnClassInA, reason: "file-gone" })],
       },
     });
   });
 
   it("lists a record as stale when its file is excluded by the settings, which take it out of what is checked, though it is still in the repository", () => {
-    expect(
-      staleAmong({
-        tracked: [FILE_B],
-        excluded: [FILE_A],
-        record: DEBT_ON_CLASS_IN_A,
-        measurements: [walkerMeasured({ file: FILE_B }), ESLINT_SELECTED_MEASURING_NOTHING],
-      }),
-    ).toEqual({
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const debtOnClassInA: PlacedRecord = {
+      place: { file: debtFile.value, index: 0 },
+      record: { ...CLASS_DEBT_IN_A, file: fileA.value },
+    };
+
+    const stale = staleAmong({
+      tracked: [fileB.value],
+      excluded: [fileA.value],
+      record: debtOnClassInA,
+      measurements: [walkerMeasured({ file: fileB.value }), ESLINT_SELECTED_MEASURING_NOTHING],
+    });
+
+    expect(stale).toEqual({
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
-        stale: [staleFor({ placed: DEBT_ON_CLASS_IN_A, reason: "file-excluded" })],
+        stale: [staleFor({ placed: debtOnClassInA, reason: "file-excluded" })],
       },
     });
   });
 
   it("lists a record as stale when a folder the settings exclude holds its file", () => {
-    expect(
-      staleAmong({
-        tracked: [FILE_B],
-        excluded: [repoPathOf("src")],
-        record: DEBT_ON_CLASS_IN_A,
-        measurements: [walkerMeasured({ file: FILE_B }), ESLINT_SELECTED_MEASURING_NOTHING],
-      }),
-    ).toEqual({
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
+    const srcFolder = createRepoPath("src");
+    assert(srcFolder.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtOnClassInA: PlacedRecord = {
+      place: { file: debtFile.value, index: 0 },
+      record: { ...CLASS_DEBT_IN_A, file: fileA.value },
+    };
+
+    const stale = staleAmong({
+      tracked: [fileB.value],
+      excluded: [srcFolder.value],
+      record: debtOnClassInA,
+      measurements: [walkerMeasured({ file: fileB.value }), ESLINT_SELECTED_MEASURING_NOTHING],
+    });
+
+    expect(stale).toEqual({
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
-        stale: [staleFor({ placed: DEBT_ON_CLASS_IN_A, reason: "file-excluded" })],
+        stale: [staleFor({ placed: debtOnClassInA, reason: "file-excluded" })],
       },
     });
   });
 
   it("lists a record as unjudged for its file, not stale, when its file is in the tree and a check it reaches was not measured there", () => {
-    expect(
-      staleAmong({
-        tracked: [FILE_A],
-        excluded: [],
-        record: DEBT_ON_CLASS_IN_A,
-        measurements: [walkerMeasured({ file: FILE_A }), ESLINT_SELECTED_MEASURING_NOTHING],
-      }),
-    ).toEqual({
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const debtOnClassInA: PlacedRecord = {
+      place: { file: debtFile.value, index: 0 },
+      record: { ...CLASS_DEBT_IN_A, file: fileA.value },
+    };
+
+    const stale = staleAmong({
+      tracked: [fileA.value],
+      excluded: [],
+      record: debtOnClassInA,
+      measurements: [walkerMeasured({ file: fileA.value }), ESLINT_SELECTED_MEASURING_NOTHING],
+    });
+
+    expect(stale).toEqual({
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
-        unjudged: [{ placed: DEBT_ON_CLASS_IN_A, cause: "file-not-measured" }],
+        unjudged: [{ placed: debtOnClassInA, cause: "file-not-measured" }],
       },
     });
   });
 
   it("lists a deviation on an imported-party symptom as unjudged for its file, not stale, when an engine of a check it reaches measured nothing", () => {
-    expect(
-      staleAmong({
-        tracked: TRACKED,
-        excluded: [],
-        record: ADAPTER_DEVIATION_IN_A,
-        measurements: [walkerMeasured({ file: FILE_A }), ESLINT_SELECTED_MEASURING_NOTHING],
-      }),
-    ).toEqual({
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
+    const idsAdapter = createRepoPath(IDS_ADAPTER);
+    assert(idsAdapter.outcome === "ok");
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const deviationsFile = createRepoPath(DEVIATIONS_FILE);
+    assert(deviationsFile.outcome === "ok");
+    const adapterDeviationInA: PlacedRecord = {
+      place: { file: deviationsFile.value, index: 0 },
+      record: { ...ADAPTER_DEVIATION_IN_A, file: fileA.value },
+    };
+
+    const stale = staleAmong({
+      tracked: [fileA.value, fileB.value, idsAdapter.value],
+      excluded: [],
+      record: adapterDeviationInA,
+      measurements: [walkerMeasured({ file: fileA.value }), ESLINT_SELECTED_MEASURING_NOTHING],
+    });
+
+    expect(stale).toEqual({
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
-        unjudged: [{ placed: ADAPTER_DEVIATION_IN_A, cause: "file-not-measured" }],
+        unjudged: [{ placed: adapterDeviationInA, cause: "file-not-measured" }],
       },
     });
   });
 });
 
 it("retains touched debt and totals each check across the changed files when a finding comparison judges it", () => {
+  const fileA = createRepoPath(FILE_A);
+  assert(fileA.outcome === "ok");
+  const debtFile = createRepoPath(DEBT_FILE);
+  assert(debtFile.outcome === "ok");
+  const debtOnClassInA: PlacedRecord = {
+    place: { file: debtFile.value, index: 0 },
+    record: { ...CLASS_DEBT_IN_A, file: fileA.value },
+  };
+
   const request = {
     catalogue: CATALOGUE,
     content: {
       ...createCheckEngines({ catalogues: [CATALOGUE] }),
       symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
     },
-    records: [DEBT_ON_CLASS_IN_A],
-    findings: [NO_CLASS_IN_A],
-    touched: FILE_A_TOUCHED,
+    records: [debtOnClassInA],
+    findings: [{ ...NO_CLASS_IN_A, file: fileA.value }],
+    touched: { measured: "yes", paths: new Set([fileA.value]) },
     runs: [],
     measurements: { runs: [], tracked: [], excluded: [] },
     readComparison: () => ({
       base: {
         measured: "yes",
-        placements: [DEBT_ON_CLASS_IN_A],
+        placements: [debtOnClassInA],
       },
       ruleSets: ["hone"],
       coverage: { kind: "scoped", pairs: [], inapplicable: [] },
       measured: [],
       exceptions: [],
       projection: "current",
-      changed: new Set([FILE_A]),
+      changed: new Set([fileA.value]),
       renamed: new Map(),
     }),
   } satisfies Parameters<typeof answerCountedFindings>[0];
@@ -2568,25 +3360,32 @@ it("retains touched debt and totals each check across the changed files when a f
       judged: "counted-debt",
       unmeasured: [],
       forfeited: [],
-      answered: [{ finding: NO_CLASS_IN_A }],
-      checkTotals: [{ check: NO_CLASS_IN_A.check, landing: 0, observed: 1, files: [FILE_A] }],
+      answered: [{ finding: { ...NO_CLASS_IN_A, file: fileA.value } }],
+      checkTotals: [{ check: NO_CLASS_IN_A.check, landing: 0, observed: 1, files: [fileA.value] }],
       debtComparison: { issues: [{ kind: "base-unavailable" }] },
     },
   });
 });
 
 it("holds a head debt count to what it answers when an outside-party location held only at head answers one of its three findings, with the check's total held at landing", () => {
-  const debt: Debt = {
-    kind: "debt",
-    symptom: OUTSIDE_IMPORT,
-    reach: { reaches: "one-check", check: IMPORT_OR_REQUIRE },
-    file: IDS_ADAPTER,
-    holding: { held: "stated" },
-    findings: 2,
+  const fileB = createRepoPath(FILE_B);
+  assert(fileB.outcome === "ok");
+  const idsAdapter = createRepoPath(IDS_ADAPTER);
+  assert(idsAdapter.outcome === "ok");
+  const debtFile = createRepoPath(DEBT_FILE);
+  assert(debtFile.outcome === "ok");
+  const importLocationsFile = createRepoPath(IMPORT_LOCATIONS_FILE);
+  assert(importLocationsFile.outcome === "ok");
+  const locatedUuidInIds: PlacedRecord = {
+    place: { file: importLocationsFile.value, index: 0 },
+    record: { ...LOCATED_UUID_IN_IDS, file: idsAdapter.value },
   };
-  const head: PlacedRecord = { place: { file: DEBT_FILE, index: 0 }, record: debt };
+
+  const debt: Debt = { ...IMPORT_DEBT, file: idsAdapter.value, findings: 2 };
+  const head: PlacedRecord = { place: { file: debtFile.value, index: 0 }, record: debt };
   const landed: PlacedRecord = { ...head, record: { ...debt, findings: 3 } };
-  const pair = { check: UUID_IMPORT_IN_IDS.check, file: IDS_ADAPTER };
+  const importInIds: CheckFinding = { ...UUID_IMPORT_IN_IDS, file: idsAdapter.value };
+  const pair = { check: importInIds.check, file: idsAdapter.value };
 
   const answering = answerCountedFindings({
     catalogue: CATALOGUE,
@@ -2594,15 +3393,19 @@ it("holds a head debt count to what it answers when an outside-party location he
       ...createCheckEngines({ catalogues: [CATALOGUE] }),
       symptoms: new Map([["outside-import-past-a-boundary", { recipes: [] }]]),
     },
-    records: [head, LOCATED_UUID_IN_IDS],
+    records: [head, locatedUuidInIds],
     findings: [
-      { ...UUID_IMPORT_IN_IDS, specifics: { "outside-party": "uuid" } },
-      { ...UUID_IMPORT_IN_IDS, specifics: { "outside-party": "node:fs" } },
-      { ...UUID_IMPORT_IN_IDS, specifics: { "outside-party": "node:path" } },
+      { ...importInIds, specifics: { "outside-party": "uuid" } },
+      { ...importInIds, specifics: { "outside-party": "node:fs" } },
+      { ...importInIds, specifics: { "outside-party": "node:path" } },
     ],
-    touched: { measured: "pinned-ancestor", paths: new Set([IDS_ADAPTER]), landingRevision: "abc" },
+    touched: {
+      measured: "pinned-ancestor",
+      paths: new Set([idsAdapter.value]),
+      landingRevision: "abc",
+    },
     runs: [],
-    measurements: { runs: [], tracked: TRACKED, excluded: [] },
+    measurements: { runs: [], tracked: [fileB.value, idsAdapter.value], excluded: [] },
     readComparison: () => ({
       base: { measured: "yes", placements: [landed] },
       ruleSets: [TOOL_RULE_SET],
@@ -2610,7 +3413,7 @@ it("holds a head debt count to what it answers when an outside-party location he
       measured: [pair],
       exceptions: [],
       projection: "current",
-      changed: new Set([IDS_ADAPTER]),
+      changed: new Set([idsAdapter.value]),
       renamed: new Map(),
     }),
   });
@@ -2618,23 +3421,40 @@ it("holds a head debt count to what it answers when an outside-party location he
   expect(answering).toMatchObject({
     outcome: "ok",
     value: {
-      checkTotals: [{ check: pair.check, landing: 3, observed: 3, files: [IDS_ADAPTER] }],
+      checkTotals: [{ check: pair.check, landing: 3, observed: 3, files: [idsAdapter.value] }],
       debtComparison: { revision: "abc", issues: [] },
     },
   });
 });
 
 it("keeps findings reached only by a proposed broader outside-party location in the debt count", () => {
-  const fs = { ...UUID_IMPORT_IN_IDS, specifics: { "outside-party": "node:fs" } };
-  const path = { ...UUID_IMPORT_IN_IDS, specifics: { "outside-party": "node:path" } };
+  const idsAdapter = createRepoPath(IDS_ADAPTER);
+  assert(idsAdapter.outcome === "ok");
+  const importLocationsFile = createRepoPath(IMPORT_LOCATIONS_FILE);
+  assert(importLocationsFile.outcome === "ok");
+  const locatedUuidInIds: PlacedRecord = {
+    place: { file: importLocationsFile.value, index: 0 },
+    record: { ...LOCATED_UUID_IN_IDS, file: idsAdapter.value },
+  };
+
+  const fs = {
+    ...UUID_IMPORT_IN_IDS,
+    file: idsAdapter.value,
+    specifics: { "outside-party": "node:fs" },
+  };
+  const path = {
+    ...UUID_IMPORT_IN_IDS,
+    file: idsAdapter.value,
+    specifics: { "outside-party": "node:path" },
+  };
   const location: AuthorisedLocation = {
     ...CLASS_LOCATION_IN_A,
-    file: IDS_ADAPTER,
+    file: idsAdapter.value,
     symptom: OUTSIDE_IMPORT,
     reach: { reaches: "one-check", check: IMPORT_OR_REQUIRE },
   };
   const fromLanding: PlacedRecord = {
-    ...LOCATED_UUID_IN_IDS,
+    ...locatedUuidInIds,
     record: {
       ...location,
       holding: {
@@ -2644,7 +3464,7 @@ it("keeps findings reached only by a proposed broader outside-party location in 
     },
   };
   const fromHead: PlacedRecord = {
-    ...LOCATED_UUID_IN_IDS,
+    ...locatedUuidInIds,
     record: {
       ...location,
       holding: {
@@ -2673,15 +3493,16 @@ it("keeps findings reached only by a proposed broader outside-party location in 
   expect(compared).toEqual({ outcome: "ok", value: [path] });
 });
 
-it.each([
-  { landing: [], answered: [{ finding: NO_CLASS_IN_A, by: [LOCATED_CLASS_IN_A] }] },
-  { landing: [LOCATED_CLASS_IN_A], answered: [] },
-  {
-    landing: [CARRIED_CLASS_IN_A],
-    answered: [{ finding: NO_CLASS_IN_A, by: [LOCATED_CLASS_IN_A] }],
-  },
-])("counts head-only, removed and unjudged allowances as debt %#", ({ landing, answered }) => {
-  const findings = [NO_CLASS_IN_A];
+it("counts head-only allowances as debt", () => {
+  const fileA = createRepoPath(FILE_A);
+  assert(fileA.outcome === "ok");
+  const authorisedFile = createRepoPath(AUTHORISED_FILE);
+  assert(authorisedFile.outcome === "ok");
+  const locatedClassInA: PlacedRecord = {
+    place: { file: authorisedFile.value, index: 0 },
+    record: { ...CLASS_LOCATION_IN_A, file: fileA.value },
+  };
+  const finding = { ...NO_CLASS_IN_A, file: fileA.value };
   const content = {
     ...createCheckEngines({ catalogues: [CATALOGUE] }),
     symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
@@ -2690,12 +3511,68 @@ it.each([
   const compared = filterFindingsForDebtComparison({
     catalogue: CATALOGUE,
     content,
-    findings,
-    landing,
-    answered,
+    findings: [finding],
+    landing: [],
+    answered: [{ finding, by: [locatedClassInA] }],
   });
 
-  expect(compared).toEqual({ outcome: "ok", value: [NO_CLASS_IN_A] });
+  expect(compared).toEqual({ outcome: "ok", value: [finding] });
+});
+
+it("counts removed allowances as debt", () => {
+  const fileA = createRepoPath(FILE_A);
+  assert(fileA.outcome === "ok");
+  const authorisedFile = createRepoPath(AUTHORISED_FILE);
+  assert(authorisedFile.outcome === "ok");
+  const locatedClassInA: PlacedRecord = {
+    place: { file: authorisedFile.value, index: 0 },
+    record: { ...CLASS_LOCATION_IN_A, file: fileA.value },
+  };
+  const finding = { ...NO_CLASS_IN_A, file: fileA.value };
+  const content = {
+    ...createCheckEngines({ catalogues: [CATALOGUE] }),
+    symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+  };
+
+  const compared = filterFindingsForDebtComparison({
+    catalogue: CATALOGUE,
+    content,
+    findings: [finding],
+    landing: [locatedClassInA],
+    answered: [],
+  });
+
+  expect(compared).toEqual({ outcome: "ok", value: [finding] });
+});
+
+it("counts unjudged allowances as debt", () => {
+  const fileA = createRepoPath(FILE_A);
+  assert(fileA.outcome === "ok");
+  const authorisedFile = createRepoPath(AUTHORISED_FILE);
+  assert(authorisedFile.outcome === "ok");
+  const locatedClassInA: PlacedRecord = {
+    place: { file: authorisedFile.value, index: 0 },
+    record: { ...CLASS_LOCATION_IN_A, file: fileA.value },
+  };
+  const carriedClassInA: PlacedRecord = {
+    place: { file: authorisedFile.value, index: 1 },
+    record: { ...CARRIED_CLASS_IN_A, file: fileA.value },
+  };
+  const finding = { ...NO_CLASS_IN_A, file: fileA.value };
+  const content = {
+    ...createCheckEngines({ catalogues: [CATALOGUE] }),
+    symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
+  };
+
+  const compared = filterFindingsForDebtComparison({
+    catalogue: CATALOGUE,
+    content,
+    findings: [finding],
+    landing: [carriedClassInA],
+    answered: [{ finding, by: [locatedClassInA] }],
+  });
+
+  expect(compared).toEqual({ outcome: "ok", value: [finding] });
 });
 
 describe("answerFindings, debt counts", () => {
@@ -2709,24 +3586,37 @@ describe("answerFindings, debt counts", () => {
   };
 
   it("lists under stale a debt record whose count is above the findings it answers, with both counts, once every check it reaches was measured at its file", () => {
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
+    const idsAdapter = createRepoPath(IDS_ADAPTER);
+    assert(idsAdapter.outcome === "ok");
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+
     const debt: StatedDebt = {
       kind: "debt",
       symptom: AUTHORED_CLASS,
       reach: { reaches: "one-check", check: CLASS_SYNTAX },
-      file: FILE_A,
+      file: fileA.value,
       findings: 3,
       holding: { held: "stated" },
     };
-    const counted: PlacedRecord = { place: { file: DEBT_FILE, index: 0 }, record: debt };
+    const counted: PlacedRecord = { place: { file: debtFile.value, index: 0 }, record: debt };
 
     const answering = answerFindings({
       catalogue: MIXED_ENGINES,
       content,
       records: [counted],
-      findings: [NO_CLASS_IN_A],
+      findings: [{ ...NO_CLASS_IN_A, file: fileA.value }],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [walkerMeasured({ file: FILE_A })], tracked: TRACKED, excluded: [] },
+      measurements: {
+        runs: [walkerMeasured({ file: fileA.value })],
+        tracked: [fileA.value, fileB.value, idsAdapter.value],
+        excluded: [],
+      },
     });
 
     expect(answering).toEqual({
@@ -2734,9 +3624,9 @@ describe("answerFindings, debt counts", () => {
       value: {
         ...NOTHING_ANSWERED,
         debtFindingCounts: createFindingCounts({
-          findings: [{ check: "authored-class-or-this#class-syntax", file: FILE_A }],
+          findings: [{ check: "authored-class-or-this#class-syntax", file: fileA.value }],
         }),
-        answered: [{ finding: NO_CLASS_IN_A, by: [counted] }],
+        answered: [{ finding: { ...NO_CLASS_IN_A, file: fileA.value }, by: [counted] }],
         stale: [{ reason: "over-counted", place: counted.place, debt, recorded: 3, answered: 1 }],
         debtCounts: [{ place: counted.place, debt, answered: 1 }],
       },
@@ -2744,15 +3634,17 @@ describe("answerFindings, debt counts", () => {
   });
 
   it("judges the same over-count when the run compares counts against the landing", () => {
-    const debt: StatedDebt = {
-      kind: "debt",
-      symptom: AUTHORED_CLASS,
-      reach: { reaches: "one-check", check: CLASS_SYNTAX },
-      file: FILE_A,
-      findings: 2,
-      holding: { held: "stated" },
-    };
-    const counted: PlacedRecord = { place: { file: DEBT_FILE, index: 0 }, record: debt };
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
+    const idsAdapter = createRepoPath(IDS_ADAPTER);
+    assert(idsAdapter.outcome === "ok");
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+
+    const debt: StatedDebt = { ...CLASS_SYNTAX_DEBT, file: fileA.value, findings: 2 };
+    const counted: PlacedRecord = { place: { file: debtFile.value, index: 0 }, record: debt };
 
     const answering = answerCountedFindings({
       catalogue: MIXED_ENGINES,
@@ -2760,8 +3652,12 @@ describe("answerFindings, debt counts", () => {
       records: [counted],
       findings: [],
       touched: NOTHING_TOUCHED,
-      runs: [inlineRun({ nativeExceptions: [DISABLE_IN_A] })],
-      measurements: { runs: [walkerMeasured({ file: FILE_A })], tracked: TRACKED, excluded: [] },
+      runs: [inlineRun({ nativeExceptions: [{ ...DISABLE_IN_A, file: fileA.value }] })],
+      measurements: {
+        runs: [walkerMeasured({ file: fileA.value })],
+        tracked: [fileA.value, fileB.value, idsAdapter.value],
+        excluded: [],
+      },
       readComparison: () => ({
         base: { measured: "no", base: { state: "not-given" } },
         ruleSets: [],
@@ -2780,7 +3676,9 @@ describe("answerFindings, debt counts", () => {
         ...NOTHING_ANSWERED,
         judged: "counted-debt",
         checkTotals: [],
-        held: [{ exception: { ...DISABLE_IN_A, mechanism: AUDIT }, by: [counted] }],
+        held: [
+          { exception: { ...DISABLE_IN_A, file: fileA.value, mechanism: AUDIT }, by: [counted] },
+        ],
         stale: [{ reason: "over-counted", place: counted.place, debt, recorded: 2, answered: 0 }],
         debtCounts: [{ place: counted.place, debt, answered: 0 }],
         debtComparison: { revision: undefined, issues: [{ kind: "base-unavailable" }] },
@@ -2789,41 +3687,57 @@ describe("answerFindings, debt counts", () => {
   });
 
   it("counts every finding a debt answers beside a carried authorised location, so a count of all of them is not over-counted", () => {
-    const debt: StatedDebt = {
-      kind: "debt",
-      symptom: AUTHORED_CLASS,
-      reach: { reaches: "one-check", check: CLASS_SYNTAX },
-      file: FILE_A,
-      findings: 2,
-      holding: { held: "stated" },
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
+    const idsAdapter = createRepoPath(IDS_ADAPTER);
+    assert(idsAdapter.outcome === "ok");
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const carriedClassInA: PlacedRecord = {
+      place: { file: authorisedFile.value, index: 1 },
+      record: { ...CARRIED_CLASS_IN_A, file: fileA.value },
     };
-    const counted: PlacedRecord = { place: { file: DEBT_FILE, index: 0 }, record: debt };
-    const secondClass: CheckFinding = { ...NO_CLASS_IN_A, anchor: { line: 12, column: 1 } };
+
+    const debt: StatedDebt = { ...CLASS_SYNTAX_DEBT, file: fileA.value, findings: 2 };
+    const counted: PlacedRecord = { place: { file: debtFile.value, index: 0 }, record: debt };
+    const secondClass: CheckFinding = {
+      ...NO_CLASS_IN_A,
+      file: fileA.value,
+      anchor: { line: 12, column: 1 },
+    };
 
     const answering = answerFindings({
       catalogue: MIXED_ENGINES,
       content,
-      records: [CARRIED_CLASS_IN_A, counted],
-      findings: [NO_CLASS_IN_A, secondClass],
+      records: [carriedClassInA, counted],
+      findings: [{ ...NO_CLASS_IN_A, file: fileA.value }, secondClass],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [walkerMeasured({ file: FILE_A })], tracked: TRACKED, excluded: [] },
+      measurements: {
+        runs: [walkerMeasured({ file: fileA.value })],
+        tracked: [fileA.value, fileB.value, idsAdapter.value],
+        excluded: [],
+      },
     });
 
     expect(answering).toEqual({
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
-        unjudged: [{ placed: CARRIED_CLASS_IN_A, cause: "base-not-measured" }],
+        unjudged: [{ placed: carriedClassInA, cause: "base-not-measured" }],
         debtFindingCounts: createFindingCounts({
           findings: [
-            { check: "authored-class-or-this#class-syntax", file: FILE_A },
-            { check: "authored-class-or-this#class-syntax", file: FILE_A },
+            { check: "authored-class-or-this#class-syntax", file: fileA.value },
+            { check: "authored-class-or-this#class-syntax", file: fileA.value },
           ],
         }),
         answered: [
-          { finding: NO_CLASS_IN_A, by: [CARRIED_CLASS_IN_A, counted] },
-          { finding: secondClass, by: [CARRIED_CLASS_IN_A, counted] },
+          { finding: { ...NO_CLASS_IN_A, file: fileA.value }, by: [carriedClassInA, counted] },
+          { finding: secondClass, by: [carriedClassInA, counted] },
         ],
         debtCounts: [{ place: counted.place, debt, answered: 2 }],
       },
@@ -2831,14 +3745,25 @@ describe("answerFindings, debt counts", () => {
   });
 
   it("counts a debt that only a native exception other than an inline disable holds as answering no finding", () => {
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
+    const idsAdapter = createRepoPath(IDS_ADAPTER);
+    assert(idsAdapter.outcome === "ok");
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const eslintSuppressionsFile = createRepoPath("eslint-suppressions.json");
+    assert(eslintSuppressionsFile.outcome === "ok");
+
     const debt: StatedDebt = {
       kind: "debt",
       symptom: AUTHORED_CLASS,
       reach: { reaches: "one-check", check: CLASS_SYNTAX },
-      file: FILE_A,
+      file: fileA.value,
       holding: { held: "stated" },
     };
-    const uncounted: PlacedRecord = { place: { file: DEBT_FILE, index: 0 }, record: debt };
+    const uncounted: PlacedRecord = { place: { file: debtFile.value, index: 0 }, record: debt };
 
     const answering = answerFindings({
       catalogue: MIXED_ENGINES,
@@ -2854,8 +3779,8 @@ describe("answerFindings, debt counts", () => {
               ruleSet: "hone",
               kind: "suppression-entry",
               check: "authored-class-or-this#class-syntax",
-              file: FILE_A,
-              location: repoPathOf("eslint-suppressions.json"),
+              file: fileA.value,
+              location: eslintSuppressionsFile.value,
             },
           ],
           coverableKinds: ["suppression-entry"],
@@ -2863,7 +3788,11 @@ describe("answerFindings, debt counts", () => {
           unprojectedFolders: [],
         },
       ],
-      measurements: { runs: [walkerMeasured({ file: FILE_A })], tracked: TRACKED, excluded: [] },
+      measurements: {
+        runs: [walkerMeasured({ file: fileA.value })],
+        tracked: [fileA.value, fileB.value, idsAdapter.value],
+        excluded: [],
+      },
     });
 
     expect(answering).toEqual({
@@ -2876,19 +3805,33 @@ describe("answerFindings, debt counts", () => {
   });
 
   it("judges no count on a debt whose reached checks were not all measured at its file, so a whole-symptom debt is not over-counted by the checks that ran", () => {
-    const debt: StatedDebt = { ...CLASS_DEBT_IN_A, holding: { held: "stated" }, findings: 3 };
-    const counted: PlacedRecord = { place: { file: DEBT_FILE, index: 0 }, record: debt };
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
+    const idsAdapter = createRepoPath(IDS_ADAPTER);
+    assert(idsAdapter.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+
+    const debt: StatedDebt = {
+      ...CLASS_DEBT_IN_A,
+      file: fileA.value,
+      holding: { held: "stated" },
+      findings: 3,
+    };
+    const counted: PlacedRecord = { place: { file: debtFile.value, index: 0 }, record: debt };
 
     const answering = answerFindings({
       catalogue: MIXED_ENGINES,
       content,
       records: [counted],
-      findings: [NO_CLASS_IN_A],
+      findings: [{ ...NO_CLASS_IN_A, file: fileA.value }],
       touched: NOTHING_TOUCHED,
       runs: [],
       measurements: {
-        runs: [walkerMeasured({ file: FILE_A }), ESLINT_SELECTED_MEASURING_NOTHING],
-        tracked: TRACKED,
+        runs: [walkerMeasured({ file: fileA.value }), ESLINT_SELECTED_MEASURING_NOTHING],
+        tracked: [fileA.value, fileB.value, idsAdapter.value],
         excluded: [],
       },
     });
@@ -2898,32 +3841,45 @@ describe("answerFindings, debt counts", () => {
       value: {
         ...NOTHING_ANSWERED,
         debtFindingCounts: createFindingCounts({
-          findings: [{ check: "authored-class-or-this#class-syntax", file: FILE_A }],
+          findings: [{ check: "authored-class-or-this#class-syntax", file: fileA.value }],
         }),
-        answered: [{ finding: NO_CLASS_IN_A, by: [counted] }],
+        answered: [{ finding: { ...NO_CLASS_IN_A, file: fileA.value }, by: [counted] }],
       },
     });
   });
 
   it("judges no count on a forfeited debt", () => {
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
+    const idsAdapter = createRepoPath(IDS_ADAPTER);
+    assert(idsAdapter.outcome === "ok");
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+
     const debt: StatedDebt = {
       kind: "debt",
       symptom: AUTHORED_CLASS,
       reach: { reaches: "one-check", check: CLASS_SYNTAX },
-      file: FILE_A,
+      file: fileA.value,
       findings: 3,
       holding: { held: "stated" },
     };
-    const counted: PlacedRecord = { place: { file: DEBT_FILE, index: 0 }, record: debt };
+    const counted: PlacedRecord = { place: { file: debtFile.value, index: 0 }, record: debt };
 
     const answering = answerFindings({
       catalogue: MIXED_ENGINES,
       content,
       records: [counted],
       findings: [],
-      touched: FILE_A_TOUCHED,
+      touched: { measured: "yes", paths: new Set([fileA.value]) },
       runs: [],
-      measurements: { runs: [walkerMeasured({ file: FILE_A })], tracked: TRACKED, excluded: [] },
+      measurements: {
+        runs: [walkerMeasured({ file: fileA.value })],
+        tracked: [fileA.value, fileB.value, idsAdapter.value],
+        excluded: [],
+      },
     });
 
     expect(answering).toEqual({
@@ -2933,13 +3889,22 @@ describe("answerFindings, debt counts", () => {
   });
 
   it("judges no count on debt carried from version 1", () => {
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
+    const idsAdapter = createRepoPath(IDS_ADAPTER);
+    assert(idsAdapter.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+
     const counted: PlacedRecord = {
-      place: { file: DEBT_FILE, index: 0 },
+      place: { file: debtFile.value, index: 0 },
       record: {
         kind: "debt",
         symptom: AUTHORED_CLASS,
         reach: { reaches: "one-check", check: CLASS_SYNTAX },
-        file: FILE_A,
+        file: fileA.value,
         findings: 3,
         holding: { held: "carried", entry: {}, lacks: [], standing: { judgement: "established" } },
       },
@@ -2949,10 +3914,14 @@ describe("answerFindings, debt counts", () => {
       catalogue: MIXED_ENGINES,
       content,
       records: [counted],
-      findings: [NO_CLASS_IN_A],
+      findings: [{ ...NO_CLASS_IN_A, file: fileA.value }],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [walkerMeasured({ file: FILE_A })], tracked: TRACKED, excluded: [] },
+      measurements: {
+        runs: [walkerMeasured({ file: fileA.value })],
+        tracked: [fileA.value, fileB.value, idsAdapter.value],
+        excluded: [],
+      },
     });
 
     expect(answering).toEqual({
@@ -2960,45 +3929,61 @@ describe("answerFindings, debt counts", () => {
       value: {
         ...NOTHING_ANSWERED,
         debtFindingCounts: createFindingCounts({
-          findings: [{ check: "authored-class-or-this#class-syntax", file: FILE_A }],
+          findings: [{ check: "authored-class-or-this#class-syntax", file: fileA.value }],
         }),
-        answered: [{ finding: NO_CLASS_IN_A, by: [counted] }],
+        answered: [{ finding: { ...NO_CLASS_IN_A, file: fileA.value }, by: [counted] }],
       },
     });
   });
 });
 
 describe("answerCountedFindings, a count just written", () => {
+  const MIXED_CATALOGUE = {
+    catalogue: MIXED_ENGINES,
+    content: {
+      ...createCheckEngines({ catalogues: [MIXED_ENGINES] }),
+      symptoms: new Map([
+        ["authored-class-or-this", { recipes: [] }],
+        ["loop-keyword", { recipes: [] }],
+        ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
+      ]),
+    },
+  };
+
   it("finds a debt counted with every finding beside a carried authorised location neither over-counted nor increased, with nothing changed", () => {
-    const debt: StatedDebt = {
-      kind: "debt",
-      symptom: AUTHORED_CLASS,
-      reach: { reaches: "one-check", check: CLASS_SYNTAX },
-      file: FILE_A,
-      findings: 2,
-      holding: { held: "stated" },
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const carriedClassInA: PlacedRecord = {
+      place: { file: authorisedFile.value, index: 1 },
+      record: { ...CARRIED_CLASS_IN_A, file: fileA.value },
     };
-    const counted: PlacedRecord = { place: { file: DEBT_FILE, index: 0 }, record: debt };
-    const secondClass: CheckFinding = { ...NO_CLASS_IN_A, anchor: { line: 12, column: 1 } };
-    const pair: CheckMeasurement = { check: "authored-class-or-this#class-syntax", file: FILE_A };
+    const debt: StatedDebt = { ...CLASS_SYNTAX_DEBT, file: fileA.value, findings: 2 };
+    const counted: PlacedRecord = { place: { file: debtFile.value, index: 0 }, record: debt };
+    const classInA: CheckFinding = { ...NO_CLASS_IN_A, file: fileA.value };
+    const secondClass: CheckFinding = { ...classInA, anchor: { line: 12, column: 1 } };
+    const pair: CheckMeasurement = { check: classInA.check, file: fileA.value };
 
     const answering = answerCountedFindings({
-      catalogue: MIXED_ENGINES,
-      content: {
-        ...createCheckEngines({ catalogues: [MIXED_ENGINES] }),
-        symptoms: new Map([
-          ["authored-class-or-this", { recipes: [] }],
-          ["loop-keyword", { recipes: [] }],
-          ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
-        ]),
+      ...MIXED_CATALOGUE,
+      records: [carriedClassInA, counted],
+      findings: [classInA, secondClass],
+      touched: {
+        measured: "pinned-ancestor",
+        paths: new Set([fileA.value]),
+        landingRevision: "abc",
       },
-      records: [CARRIED_CLASS_IN_A, counted],
-      findings: [NO_CLASS_IN_A, secondClass],
-      touched: { measured: "pinned-ancestor", paths: new Set([FILE_A]), landingRevision: "abc" },
       runs: [],
-      measurements: { runs: [walkerMeasured({ file: FILE_A })], tracked: TRACKED, excluded: [] },
+      measurements: {
+        runs: [walkerMeasured({ file: fileA.value })],
+        tracked: [fileA.value],
+        excluded: [],
+      },
       readComparison: () => ({
-        base: { measured: "yes", placements: [CARRIED_CLASS_IN_A, counted] },
+        base: { measured: "yes", placements: [carriedClassInA, counted] },
         ruleSets: [TOOL_RULE_SET],
         coverage: { kind: "scoped", pairs: [pair], inapplicable: [] },
         measured: [pair],
@@ -3013,18 +3998,13 @@ describe("answerCountedFindings, a count just written", () => {
       outcome: "ok",
       value: {
         ...NOTHING_ANSWERED,
-        unjudged: [{ placed: CARRIED_CLASS_IN_A, cause: "base-not-measured" }],
-        debtFindingCounts: createFindingCounts({
-          findings: [
-            { check: "authored-class-or-this#class-syntax", file: FILE_A },
-            { check: "authored-class-or-this#class-syntax", file: FILE_A },
-          ],
-        }),
+        unjudged: [{ placed: carriedClassInA, cause: "base-not-measured" }],
+        debtFindingCounts: createFindingCounts({ findings: [pair, pair] }),
         judged: "counted-debt",
         checkTotals: [],
         answered: [
-          { finding: NO_CLASS_IN_A, by: [CARRIED_CLASS_IN_A, counted] },
-          { finding: secondClass, by: [CARRIED_CLASS_IN_A, counted] },
+          { finding: classInA, by: [carriedClassInA, counted] },
+          { finding: secondClass, by: [carriedClassInA, counted] },
         ],
         debtCounts: [{ place: counted.place, debt, answered: 2 }],
         debtComparison: { revision: "abc", issues: [] },
@@ -3033,33 +4013,32 @@ describe("answerCountedFindings, a count just written", () => {
   });
 
   it("observes for the comparison the same count it answers for a debt recorded below it, with nothing changed", () => {
-    const debt: StatedDebt = {
-      kind: "debt",
-      symptom: AUTHORED_CLASS,
-      reach: { reaches: "one-check", check: CLASS_SYNTAX },
-      file: FILE_A,
-      findings: 1,
-      holding: { held: "stated" },
-    };
-    const counted: PlacedRecord = { place: { file: DEBT_FILE, index: 0 }, record: debt };
-    const secondClass: CheckFinding = { ...NO_CLASS_IN_A, anchor: { line: 12, column: 1 } };
-    const pair: CheckMeasurement = { check: "authored-class-or-this#class-syntax", file: FILE_A };
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+
+    const debt: StatedDebt = { ...CLASS_SYNTAX_DEBT, file: fileA.value, findings: 1 };
+    const counted: PlacedRecord = { place: { file: debtFile.value, index: 0 }, record: debt };
+    const classInA: CheckFinding = { ...NO_CLASS_IN_A, file: fileA.value };
+    const secondClass: CheckFinding = { ...classInA, anchor: { line: 12, column: 1 } };
+    const pair: CheckMeasurement = { check: classInA.check, file: fileA.value };
 
     const answering = answerCountedFindings({
-      catalogue: MIXED_ENGINES,
-      content: {
-        ...createCheckEngines({ catalogues: [MIXED_ENGINES] }),
-        symptoms: new Map([
-          ["authored-class-or-this", { recipes: [] }],
-          ["loop-keyword", { recipes: [] }],
-          ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
-        ]),
-      },
+      ...MIXED_CATALOGUE,
       records: [counted],
-      findings: [NO_CLASS_IN_A, secondClass],
-      touched: { measured: "pinned-ancestor", paths: new Set([FILE_A]), landingRevision: "abc" },
+      findings: [classInA, secondClass],
+      touched: {
+        measured: "pinned-ancestor",
+        paths: new Set([fileA.value]),
+        landingRevision: "abc",
+      },
       runs: [],
-      measurements: { runs: [walkerMeasured({ file: FILE_A })], tracked: TRACKED, excluded: [] },
+      measurements: {
+        runs: [walkerMeasured({ file: fileA.value })],
+        tracked: [fileA.value],
+        excluded: [],
+      },
       readComparison: () => ({
         base: { measured: "yes", placements: [counted] },
         ruleSets: [TOOL_RULE_SET],
@@ -3067,7 +4046,7 @@ describe("answerCountedFindings, a count just written", () => {
         measured: [pair],
         exceptions: [],
         projection: "current",
-        changed: new Set([FILE_A]),
+        changed: new Set([fileA.value]),
         renamed: new Map(),
       }),
     });
@@ -3079,15 +4058,15 @@ describe("answerCountedFindings, a count just written", () => {
         debtFindingCounts: createFindingCounts({ findings: [pair, pair] }),
         judged: "counted-debt",
         answered: [
-          { finding: NO_CLASS_IN_A, by: [counted] },
+          { finding: classInA, by: [counted] },
           { finding: secondClass, by: [counted] },
         ],
         debtCounts: [{ place: counted.place, debt, answered: 2 }],
-        checkTotals: [{ check: pair.check, landing: 1, observed: 2, files: [FILE_A] }],
+        checkTotals: [{ check: pair.check, landing: 1, observed: 2, files: [fileA.value] }],
         debtComparison: {
           revision: "abc",
           issues: [
-            { kind: "increased", check: pair.check, files: [FILE_A], ceiling: 1, observed: 2 },
+            { kind: "increased", check: pair.check, files: [fileA.value], ceiling: 1, observed: 2 },
           ],
         },
       },
@@ -3095,18 +4074,23 @@ describe("answerCountedFindings, a count just written", () => {
   });
 
   it("holds a head debt count to the count it answers at head, which a location added at head pays, not to the landing-filtered count", () => {
-    const debt: StatedDebt = {
-      kind: "debt",
-      symptom: AUTHORED_CLASS,
-      reach: { reaches: "one-check", check: CLASS_SYNTAX },
-      file: FILE_A,
-      findings: 0,
-      holding: { held: "stated" },
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const locatedClassInA: PlacedRecord = {
+      place: { file: authorisedFile.value, index: 0 },
+      record: { ...CLASS_LOCATION_IN_A, file: fileA.value },
     };
-    const counted: PlacedRecord = { place: { file: DEBT_FILE, index: 0 }, record: debt };
+
+    const debt: StatedDebt = { ...CLASS_SYNTAX_DEBT, file: fileA.value, findings: 0 };
+    const counted: PlacedRecord = { place: { file: debtFile.value, index: 0 }, record: debt };
     const landed: PlacedRecord = { ...counted, record: { ...debt, findings: 2 } };
-    const secondClass: CheckFinding = { ...NO_CLASS_IN_A, anchor: { line: 12, column: 1 } };
-    const pair: CheckMeasurement = { check: "authored-class-or-this#class-syntax", file: FILE_A };
+    const classInA: CheckFinding = { ...NO_CLASS_IN_A, file: fileA.value };
+    const secondClass: CheckFinding = { ...classInA, anchor: { line: 12, column: 1 } };
+    const pair: CheckMeasurement = { check: classInA.check, file: fileA.value };
 
     const answering = answerCountedFindings({
       catalogue: MIXED_ENGINES,
@@ -3114,11 +4098,15 @@ describe("answerCountedFindings, a count just written", () => {
         ...createCheckEngines({ catalogues: [MIXED_ENGINES] }),
         symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
       },
-      records: [counted, LOCATED_CLASS_IN_A],
-      findings: [NO_CLASS_IN_A, secondClass],
+      records: [counted, locatedClassInA],
+      findings: [classInA, secondClass],
       touched: { measured: "pinned-ancestor", paths: new Set(), landingRevision: "abc" },
       runs: [],
-      measurements: { runs: [walkerMeasured({ file: FILE_A })], tracked: TRACKED, excluded: [] },
+      measurements: {
+        runs: [walkerMeasured({ file: fileA.value })],
+        tracked: [fileA.value],
+        excluded: [],
+      },
       readComparison: () => ({
         base: { measured: "yes", placements: [landed] },
         ruleSets: [TOOL_RULE_SET],
@@ -3137,10 +4125,10 @@ describe("answerCountedFindings, a count just written", () => {
         ...NOTHING_ANSWERED,
         judged: "counted-debt",
         answered: [
-          { finding: NO_CLASS_IN_A, by: [LOCATED_CLASS_IN_A] },
-          { finding: secondClass, by: [LOCATED_CLASS_IN_A] },
+          { finding: classInA, by: [locatedClassInA] },
+          { finding: secondClass, by: [locatedClassInA] },
         ],
-        paid: [{ debt: counted, answeredBy: [LOCATED_CLASS_IN_A] }],
+        paid: [{ debt: counted, answeredBy: [locatedClassInA] }],
         checkTotals: [],
         debtComparison: { revision: "abc", issues: [] },
       },

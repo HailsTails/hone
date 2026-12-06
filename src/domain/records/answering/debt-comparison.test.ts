@@ -1,56 +1,79 @@
-import { expect, it } from "vitest";
+import { assert, expect, it } from "vitest";
 
-import { repoPathOf } from "../../repository/repo-path-of.ts";
+import type { RepoPath } from "../../repository/repo-path-types.ts";
+import { createRepoPath } from "../../repository/repo-path.ts";
 import { ruleSetNameOf } from "../../rule-set/rule-set-name-of.ts";
 import type { CheckMeasurement } from "../../runner/check-observations.ts";
 import type { Debt } from "../hone-records/hone-record.ts";
 import { compareDebt, type DebtComparisonIssue } from "./debt-comparison.ts";
 import { createFindingCounts } from "./finding-counts.ts";
 
-const ORDER = repoPathOf("src/order.ts");
-const RECEIPT = repoPathOf("src/receipt.ts");
-const LEDGER = repoPathOf("hone-records/debt/loop-keyword.json");
-const ORDER_LOOP: CheckMeasurement = { check: "loop-keyword#loop-statement", file: ORDER };
-const RECEIPT_LOOP: CheckMeasurement = { check: ORDER_LOOP.check, file: RECEIPT };
-const UNCOUNTED_DEBT: Debt = {
+const ORDER = "src/order.ts";
+const RECEIPT = "src/receipt.ts";
+const LEDGER = "hone-records/debt/loop-keyword.json";
+const LOOP_STATEMENT: CheckMeasurement["check"] = "loop-keyword#loop-statement";
+const UNCOUNTED_DEBT = {
   kind: "debt",
-  file: ORDER,
   symptom: { ruleSet: "hone", name: "loop-keyword" },
   reach: {
     reaches: "one-check",
     check: { name: "loop-statement", symptom: { ruleSet: "hone", name: "loop-keyword" } },
   },
   holding: { held: "stated" },
-};
-const DEBT: Debt = { ...UNCOUNTED_DEBT, findings: 2 };
+} satisfies Omit<Debt, "file">;
 const compareWithoutAllowances = (request: Omit<Parameters<typeof compareDebt>[0], "answered">) =>
   compareDebt({ ...request, answered: createFindingCounts({ findings: request.findings }) });
 
-const DEBT_PLACEMENT = { place: { file: LEDGER, index: 0 }, record: DEBT };
-const SCOPE = {
-  kind: "scoped",
-  pairs: [ORDER_LOOP, RECEIPT_LOOP],
-  inapplicable: [],
-} satisfies Parameters<typeof compareDebt>[0]["coverage"];
-
-const MEASURED_INPUT: Parameters<typeof compareWithoutAllowances>[0] = {
-  base: { measured: "yes", placements: [DEBT_PLACEMENT] },
-  records: [DEBT_PLACEMENT],
-  touched: { measured: "pinned-ancestor", paths: new Set([ORDER]), landingRevision: "pinned" },
-  changed: new Set([ORDER]),
-  renamed: new Map(),
-  ruleSets: ["hone"],
-  coverage: SCOPE,
-  findings: [ORDER_LOOP, ORDER_LOOP],
-  measured: [ORDER_LOOP, RECEIPT_LOOP],
-  exceptions: [],
-  projection: "current",
-  totals: [{ check: ORDER_LOOP.check, landing: 2, observed: 2, files: [ORDER] }],
+const createComparisonInputs = (request: {
+  readonly order: RepoPath;
+  readonly receipt: RepoPath;
+  readonly ledger: RepoPath;
+}) => {
+  const orderLoop: CheckMeasurement = { check: LOOP_STATEMENT, file: request.order };
+  const receiptLoop: CheckMeasurement = { check: LOOP_STATEMENT, file: request.receipt };
+  const uncountedDebt: Debt = { ...UNCOUNTED_DEBT, file: request.order };
+  const debt: Debt = { ...uncountedDebt, findings: 2 };
+  const debtPlacement = { place: { file: request.ledger, index: 0 }, record: debt };
+  const scope = {
+    kind: "scoped",
+    pairs: [orderLoop, receiptLoop],
+    inapplicable: [],
+  } satisfies Parameters<typeof compareDebt>[0]["coverage"];
+  const measuredInput: Parameters<typeof compareWithoutAllowances>[0] = {
+    base: { measured: "yes", placements: [debtPlacement] },
+    records: [debtPlacement],
+    touched: {
+      measured: "pinned-ancestor",
+      paths: new Set([request.order]),
+      landingRevision: "pinned",
+    },
+    changed: new Set([request.order]),
+    renamed: new Map(),
+    ruleSets: ["hone"],
+    coverage: scope,
+    findings: [orderLoop, orderLoop],
+    measured: [orderLoop, receiptLoop],
+    exceptions: [],
+    projection: "current",
+    totals: [{ check: LOOP_STATEMENT, landing: 2, observed: 2, files: [request.order] }],
+  };
+  return { orderLoop, receiptLoop, uncountedDebt, debt, debtPlacement, scope, measuredInput };
 };
 
 it("holds the same number of findings with no anchor identity", () => {
-  const linesShifted = { ...ORDER_LOOP, anchor: { line: 20, column: 0 } };
-  const request = { ...MEASURED_INPUT, findings: [ORDER_LOOP, linesShifted] };
+  const order = createRepoPath(ORDER);
+  assert(order.outcome === "ok");
+  const receipt = createRepoPath(RECEIPT);
+  assert(receipt.outcome === "ok");
+  const ledger = createRepoPath(LEDGER);
+  assert(ledger.outcome === "ok");
+  const inputs = createComparisonInputs({
+    order: order.value,
+    receipt: receipt.value,
+    ledger: ledger.value,
+  });
+  const linesShifted = { ...inputs.orderLoop, anchor: { line: 20, column: 0 } };
+  const request = { ...inputs.measuredInput, findings: [inputs.orderLoop, linesShifted] };
 
   const compared = compareWithoutAllowances(request);
 
@@ -58,11 +81,24 @@ it("holds the same number of findings with no anchor identity", () => {
 });
 
 it("fails a check whose total across the changed files rises above its landing total", () => {
+  const order = createRepoPath(ORDER);
+  assert(order.outcome === "ok");
+  const receipt = createRepoPath(RECEIPT);
+  assert(receipt.outcome === "ok");
+  const ledger = createRepoPath(LEDGER);
+  assert(ledger.outcome === "ok");
+  const inputs = createComparisonInputs({
+    order: order.value,
+    receipt: receipt.value,
+    ledger: ledger.value,
+  });
   const request = {
-    ...MEASURED_INPUT,
-    changed: new Set([ORDER, RECEIPT]),
-    findings: [ORDER_LOOP, RECEIPT_LOOP, ORDER_LOOP],
-    totals: [{ check: ORDER_LOOP.check, landing: 2, observed: 3, files: [ORDER, RECEIPT] }],
+    ...inputs.measuredInput,
+    changed: new Set([order.value, receipt.value]),
+    findings: [inputs.orderLoop, inputs.receiptLoop, inputs.orderLoop],
+    totals: [
+      { check: LOOP_STATEMENT, landing: 2, observed: 3, files: [order.value, receipt.value] },
+    ],
   };
 
   const compared = compareWithoutAllowances(request);
@@ -70,8 +106,8 @@ it("fails a check whose total across the changed files rises above its landing t
   expect(compared.issues).toEqual([
     {
       kind: "increased",
-      check: ORDER_LOOP.check,
-      files: [ORDER, RECEIPT],
+      check: LOOP_STATEMENT,
+      files: [order.value, receipt.value],
       ceiling: 2,
       observed: 3,
     },
@@ -79,15 +115,31 @@ it("fails a check whose total across the changed files rises above its landing t
 });
 
 it("passes a split that keeps the check's total across the changed files at landing", () => {
+  const order = createRepoPath(ORDER);
+  assert(order.outcome === "ok");
+  const receipt = createRepoPath(RECEIPT);
+  assert(receipt.outcome === "ok");
+  const ledger = createRepoPath(LEDGER);
+  assert(ledger.outcome === "ok");
+  const inputs = createComparisonInputs({
+    order: order.value,
+    receipt: receipt.value,
+    ledger: ledger.value,
+  });
   const request = {
-    ...MEASURED_INPUT,
+    ...inputs.measuredInput,
     records: [
-      { place: { file: LEDGER, index: 0 }, record: { ...DEBT, findings: 1 } },
-      { place: { file: LEDGER, index: 1 }, record: { ...DEBT, file: RECEIPT, findings: 1 } },
+      { place: { file: ledger.value, index: 0 }, record: { ...inputs.debt, findings: 1 } },
+      {
+        place: { file: ledger.value, index: 1 },
+        record: { ...inputs.debt, file: receipt.value, findings: 1 },
+      },
     ],
-    changed: new Set([ORDER, RECEIPT]),
-    findings: [ORDER_LOOP, RECEIPT_LOOP],
-    totals: [{ check: ORDER_LOOP.check, landing: 2, observed: 2, files: [ORDER, RECEIPT] }],
+    changed: new Set([order.value, receipt.value]),
+    findings: [inputs.orderLoop, inputs.receiptLoop],
+    totals: [
+      { check: LOOP_STATEMENT, landing: 2, observed: 2, files: [order.value, receipt.value] },
+    ],
   };
 
   const compared = compareWithoutAllowances(request);
@@ -96,13 +148,26 @@ it("passes a split that keeps the check's total across the changed files at land
 });
 
 it("passes a pure move whose debt follows the file to its new path", () => {
+  const order = createRepoPath(ORDER);
+  assert(order.outcome === "ok");
+  const receipt = createRepoPath(RECEIPT);
+  assert(receipt.outcome === "ok");
+  const ledger = createRepoPath(LEDGER);
+  assert(ledger.outcome === "ok");
+  const inputs = createComparisonInputs({
+    order: order.value,
+    receipt: receipt.value,
+    ledger: ledger.value,
+  });
   const request = {
-    ...MEASURED_INPUT,
-    records: [{ place: { file: LEDGER, index: 0 }, record: { ...DEBT, file: RECEIPT } }],
+    ...inputs.measuredInput,
+    records: [
+      { place: { file: ledger.value, index: 0 }, record: { ...inputs.debt, file: receipt.value } },
+    ],
     touched: { measured: "pinned-ancestor", paths: new Set(), landingRevision: "pinned" },
-    changed: new Set([ORDER, RECEIPT]),
-    findings: [RECEIPT_LOOP, RECEIPT_LOOP],
-    totals: [{ check: ORDER_LOOP.check, landing: 2, observed: 2, files: [RECEIPT] }],
+    changed: new Set([order.value, receipt.value]),
+    findings: [inputs.receiptLoop, inputs.receiptLoop],
+    totals: [{ check: LOOP_STATEMENT, landing: 2, observed: 2, files: [receipt.value] }],
   } satisfies Parameters<typeof compareWithoutAllowances>[0];
 
   const compared = compareWithoutAllowances(request);
@@ -111,14 +176,31 @@ it("passes a pure move whose debt follows the file to its new path", () => {
 });
 
 it("passes an edited move that keeps its count while it answers fewer findings at the new path", () => {
+  const order = createRepoPath(ORDER);
+  assert(order.outcome === "ok");
+  const receipt = createRepoPath(RECEIPT);
+  assert(receipt.outcome === "ok");
+  const ledger = createRepoPath(LEDGER);
+  assert(ledger.outcome === "ok");
+  const inputs = createComparisonInputs({
+    order: order.value,
+    receipt: receipt.value,
+    ledger: ledger.value,
+  });
   const request = {
-    ...MEASURED_INPUT,
-    records: [{ place: { file: LEDGER, index: 0 }, record: { ...DEBT, file: RECEIPT } }],
-    touched: { measured: "pinned-ancestor", paths: new Set([RECEIPT]), landingRevision: "pinned" },
-    changed: new Set([ORDER, RECEIPT]),
-    renamed: new Map([[RECEIPT, { basePath: ORDER, content: "edited" }]]),
-    findings: [RECEIPT_LOOP],
-    totals: [{ check: ORDER_LOOP.check, landing: 2, observed: 1, files: [RECEIPT] }],
+    ...inputs.measuredInput,
+    records: [
+      { place: { file: ledger.value, index: 0 }, record: { ...inputs.debt, file: receipt.value } },
+    ],
+    touched: {
+      measured: "pinned-ancestor",
+      paths: new Set([receipt.value]),
+      landingRevision: "pinned",
+    },
+    changed: new Set([order.value, receipt.value]),
+    renamed: new Map([[receipt.value, { basePath: order.value, content: "edited" }]]),
+    findings: [inputs.receiptLoop],
+    totals: [{ check: LOOP_STATEMENT, landing: 2, observed: 1, files: [receipt.value] }],
   } satisfies Parameters<typeof compareWithoutAllowances>[0];
 
   const compared = compareWithoutAllowances(request);
@@ -126,79 +208,154 @@ it("passes an edited move that keeps its count while it answers fewer findings a
   expect(compared).toEqual({ revision: "pinned", issues: [] });
 });
 
-it.each<{
-  readonly name: string;
-  readonly findings: number;
-  readonly issues: readonly DebtComparisonIssue[];
-}>([
-  {
-    name: "fails while the new file's count is above what the run answers",
-    findings: 3,
-    issues: [{ ...RECEIPT_LOOP, kind: "head-record-changed", recorded: 3, answered: 2 }],
-  },
-  {
-    name: "passes once the new file's count is lowered to what the run answers",
-    findings: 2,
-    issues: [],
-  },
-])("in a split whose new file then lost a finding, $name", ({ findings, issues }) => {
+it("in a split whose new file then lost a finding, fails while the new file's count is above what the run answers", () => {
+  const order = createRepoPath(ORDER);
+  assert(order.outcome === "ok");
+  const receipt = createRepoPath(RECEIPT);
+  assert(receipt.outcome === "ok");
+  const ledger = createRepoPath(LEDGER);
+  assert(ledger.outcome === "ok");
+  const inputs = createComparisonInputs({
+    order: order.value,
+    receipt: receipt.value,
+    ledger: ledger.value,
+  });
   const request = {
-    ...MEASURED_INPUT,
+    ...inputs.measuredInput,
     base: {
       measured: "yes",
-      placements: [{ ...DEBT_PLACEMENT, record: { ...DEBT, findings: 5 } }],
+      placements: [{ ...inputs.debtPlacement, record: { ...inputs.debt, findings: 5 } }],
     },
     records: [
-      { place: { file: LEDGER, index: 0 }, record: { ...DEBT, findings: 2 } },
-      { place: { file: LEDGER, index: 1 }, record: { ...DEBT, file: RECEIPT, findings } },
+      { place: { file: ledger.value, index: 0 }, record: { ...inputs.debt, findings: 2 } },
+      {
+        place: { file: ledger.value, index: 1 },
+        record: { ...inputs.debt, file: receipt.value, findings: 3 },
+      },
     ],
-    changed: new Set([ORDER, RECEIPT]),
-    findings: [ORDER_LOOP, ORDER_LOOP, RECEIPT_LOOP, RECEIPT_LOOP],
-    totals: [{ check: ORDER_LOOP.check, landing: 5, observed: 4, files: [ORDER, RECEIPT] }],
+    changed: new Set([order.value, receipt.value]),
+    findings: [inputs.orderLoop, inputs.orderLoop, inputs.receiptLoop, inputs.receiptLoop],
+    totals: [
+      { check: LOOP_STATEMENT, landing: 5, observed: 4, files: [order.value, receipt.value] },
+    ],
   } satisfies Parameters<typeof compareWithoutAllowances>[0];
 
   const compared = compareWithoutAllowances(request);
 
-  expect(compared.issues).toEqual(issues);
+  expect(compared.issues).toEqual([
+    { ...inputs.receiptLoop, kind: "head-record-changed", recorded: 3, answered: 2 },
+  ]);
+});
+
+it("in a split whose new file then lost a finding, passes once the new file's count is lowered to what the run answers", () => {
+  const order = createRepoPath(ORDER);
+  assert(order.outcome === "ok");
+  const receipt = createRepoPath(RECEIPT);
+  assert(receipt.outcome === "ok");
+  const ledger = createRepoPath(LEDGER);
+  assert(ledger.outcome === "ok");
+  const inputs = createComparisonInputs({
+    order: order.value,
+    receipt: receipt.value,
+    ledger: ledger.value,
+  });
+  const request = {
+    ...inputs.measuredInput,
+    base: {
+      measured: "yes",
+      placements: [{ ...inputs.debtPlacement, record: { ...inputs.debt, findings: 5 } }],
+    },
+    records: [
+      { place: { file: ledger.value, index: 0 }, record: { ...inputs.debt, findings: 2 } },
+      {
+        place: { file: ledger.value, index: 1 },
+        record: { ...inputs.debt, file: receipt.value, findings: 2 },
+      },
+    ],
+    changed: new Set([order.value, receipt.value]),
+    findings: [inputs.orderLoop, inputs.orderLoop, inputs.receiptLoop, inputs.receiptLoop],
+    totals: [
+      { check: LOOP_STATEMENT, landing: 5, observed: 4, files: [order.value, receipt.value] },
+    ],
+  } satisfies Parameters<typeof compareWithoutAllowances>[0];
+
+  const compared = compareWithoutAllowances(request);
+
+  expect(compared.issues).toEqual([]);
 });
 
 it("fails a head count raised above landing even when it equals the count the record answers, and charges the findings against the landing total", () => {
+  const order = createRepoPath(ORDER);
+  assert(order.outcome === "ok");
+  const receipt = createRepoPath(RECEIPT);
+  assert(receipt.outcome === "ok");
+  const ledger = createRepoPath(LEDGER);
+  assert(ledger.outcome === "ok");
+  const inputs = createComparisonInputs({
+    order: order.value,
+    receipt: receipt.value,
+    ledger: ledger.value,
+  });
   const request = {
-    ...MEASURED_INPUT,
-    records: [{ place: { file: LEDGER, index: 0 }, record: { ...DEBT, findings: 3 } }],
-    findings: [ORDER_LOOP, ORDER_LOOP, ORDER_LOOP],
-    totals: [{ check: ORDER_LOOP.check, landing: 2, observed: 3, files: [ORDER] }],
+    ...inputs.measuredInput,
+    records: [{ place: { file: ledger.value, index: 0 }, record: { ...inputs.debt, findings: 3 } }],
+    findings: [inputs.orderLoop, inputs.orderLoop, inputs.orderLoop],
+    totals: [{ check: LOOP_STATEMENT, landing: 2, observed: 3, files: [order.value] }],
   };
 
   const compared = compareWithoutAllowances(request);
 
   expect(compared.issues).toEqual([
-    { ...ORDER_LOOP, kind: "head-record-changed", recorded: 3, answered: 3 },
-    { kind: "increased", check: ORDER_LOOP.check, files: [ORDER], ceiling: 2, observed: 3 },
+    { ...inputs.orderLoop, kind: "head-record-changed", recorded: 3, answered: 3 },
+    { kind: "increased", check: LOOP_STATEMENT, files: [order.value], ceiling: 2, observed: 3 },
   ]);
 });
 
 it("fails a head count raised above the findings the run answers", () => {
+  const order = createRepoPath(ORDER);
+  assert(order.outcome === "ok");
+  const receipt = createRepoPath(RECEIPT);
+  assert(receipt.outcome === "ok");
+  const ledger = createRepoPath(LEDGER);
+  assert(ledger.outcome === "ok");
+  const inputs = createComparisonInputs({
+    order: order.value,
+    receipt: receipt.value,
+    ledger: ledger.value,
+  });
   const request = {
-    ...MEASURED_INPUT,
-    records: [{ place: { file: LEDGER, index: 0 }, record: { ...DEBT, findings: 10 } }],
+    ...inputs.measuredInput,
+    records: [
+      { place: { file: ledger.value, index: 0 }, record: { ...inputs.debt, findings: 10 } },
+    ],
   };
 
   const compared = compareWithoutAllowances(request);
 
   expect(compared.issues).toEqual([
-    { ...ORDER_LOOP, kind: "head-record-changed", recorded: 10, answered: 2 },
+    { ...inputs.orderLoop, kind: "head-record-changed", recorded: 10, answered: 2 },
   ]);
 });
 
 it.each([1, 2])(
   "passes a head count of %s, kept at landing or lowered to what the run answers",
   (findings) => {
+    const order = createRepoPath(ORDER);
+    assert(order.outcome === "ok");
+    const receipt = createRepoPath(RECEIPT);
+    assert(receipt.outcome === "ok");
+    const ledger = createRepoPath(LEDGER);
+    assert(ledger.outcome === "ok");
+    const inputs = createComparisonInputs({
+      order: order.value,
+      receipt: receipt.value,
+      ledger: ledger.value,
+    });
     const request = {
-      ...MEASURED_INPUT,
-      records: [{ place: { file: LEDGER, index: 0 }, record: { ...DEBT, findings } }],
-      findings: [ORDER_LOOP],
-      totals: [{ check: ORDER_LOOP.check, landing: 2, observed: 1, files: [ORDER] }],
+      ...inputs.measuredInput,
+      records: [{ place: { file: ledger.value, index: 0 }, record: { ...inputs.debt, findings } }],
+      findings: [inputs.orderLoop],
+      totals: [{ check: LOOP_STATEMENT, landing: 2, observed: 1, files: [order.value] }],
     };
 
     const compared = compareWithoutAllowances(request);
@@ -207,55 +364,117 @@ it.each([1, 2])(
   },
 );
 
-it.each<{ readonly name: string; readonly current: Debt; readonly recorded: number | undefined }>([
-  { name: "removed", current: UNCOUNTED_DEBT, recorded: undefined },
-  { name: "lowered below what the run answers", current: { ...DEBT, findings: 0 }, recorded: 0 },
-])("fails a head count $name", ({ current, recorded }) => {
+it("fails a head count removed", () => {
+  const order = createRepoPath(ORDER);
+  assert(order.outcome === "ok");
+  const receipt = createRepoPath(RECEIPT);
+  assert(receipt.outcome === "ok");
+  const ledger = createRepoPath(LEDGER);
+  assert(ledger.outcome === "ok");
+  const inputs = createComparisonInputs({
+    order: order.value,
+    receipt: receipt.value,
+    ledger: ledger.value,
+  });
   const request = {
-    ...MEASURED_INPUT,
-    records: [{ place: { file: LEDGER, index: 0 }, record: current }],
-    findings: [ORDER_LOOP],
-    totals: [{ check: ORDER_LOOP.check, landing: 2, observed: 1, files: [ORDER] }],
+    ...inputs.measuredInput,
+    records: [{ place: { file: ledger.value, index: 0 }, record: inputs.uncountedDebt }],
+    findings: [inputs.orderLoop],
+    totals: [{ check: LOOP_STATEMENT, landing: 2, observed: 1, files: [order.value] }],
   };
 
   const compared = compareWithoutAllowances(request);
 
   expect(compared.issues).toEqual([
-    { ...ORDER_LOOP, kind: "head-record-changed", recorded, answered: 1 },
+    { ...inputs.orderLoop, kind: "head-record-changed", recorded: undefined, answered: 1 },
+  ]);
+});
+
+it("fails a head count lowered below what the run answers", () => {
+  const order = createRepoPath(ORDER);
+  assert(order.outcome === "ok");
+  const receipt = createRepoPath(RECEIPT);
+  assert(receipt.outcome === "ok");
+  const ledger = createRepoPath(LEDGER);
+  assert(ledger.outcome === "ok");
+  const inputs = createComparisonInputs({
+    order: order.value,
+    receipt: receipt.value,
+    ledger: ledger.value,
+  });
+  const request = {
+    ...inputs.measuredInput,
+    records: [{ place: { file: ledger.value, index: 0 }, record: { ...inputs.debt, findings: 0 } }],
+    findings: [inputs.orderLoop],
+    totals: [{ check: LOOP_STATEMENT, landing: 2, observed: 1, files: [order.value] }],
+  };
+
+  const compared = compareWithoutAllowances(request);
+
+  expect(compared.issues).toEqual([
+    { ...inputs.orderLoop, kind: "head-record-changed", recorded: 0, answered: 1 },
   ]);
 });
 
 it("refuses a missing landing count on a changed file even when the head fills it", () => {
+  const order = createRepoPath(ORDER);
+  assert(order.outcome === "ok");
+  const receipt = createRepoPath(RECEIPT);
+  assert(receipt.outcome === "ok");
+  const ledger = createRepoPath(LEDGER);
+  assert(ledger.outcome === "ok");
+  const inputs = createComparisonInputs({
+    order: order.value,
+    receipt: receipt.value,
+    ledger: ledger.value,
+  });
   const request = {
-    ...MEASURED_INPUT,
+    ...inputs.measuredInput,
     base: {
       measured: "yes",
-      placements: [{ place: { file: LEDGER, index: 0 }, record: UNCOUNTED_DEBT }],
+      placements: [{ place: { file: ledger.value, index: 0 }, record: inputs.uncountedDebt }],
     },
-    records: [DEBT_PLACEMENT],
-    totals: [{ check: ORDER_LOOP.check, landing: undefined, observed: 2, files: [ORDER] }],
+    records: [inputs.debtPlacement],
+    totals: [{ check: LOOP_STATEMENT, landing: undefined, observed: 2, files: [order.value] }],
   } satisfies Parameters<typeof compareWithoutAllowances>[0];
 
   const compared = compareWithoutAllowances(request);
 
-  expect(compared.issues).toEqual([{ ...ORDER_LOOP, kind: "base-count-missing" }]);
+  expect(compared.issues).toEqual([{ ...inputs.orderLoop, kind: "base-count-missing" }]);
 });
 
 it("takes an untouched file's head count as its baseline when it equals what the run answers", () => {
-  const uncountedReceipt = { ...UNCOUNTED_DEBT, file: RECEIPT };
+  const order = createRepoPath(ORDER);
+  assert(order.outcome === "ok");
+  const receipt = createRepoPath(RECEIPT);
+  assert(receipt.outcome === "ok");
+  const ledger = createRepoPath(LEDGER);
+  assert(ledger.outcome === "ok");
+  const inputs = createComparisonInputs({
+    order: order.value,
+    receipt: receipt.value,
+    ledger: ledger.value,
+  });
+  const uncountedReceipt = { ...inputs.uncountedDebt, file: receipt.value };
   const request = {
-    ...MEASURED_INPUT,
+    ...inputs.measuredInput,
     base: {
       measured: "yes",
-      placements: [DEBT_PLACEMENT, { place: { file: LEDGER, index: 1 }, record: uncountedReceipt }],
+      placements: [
+        inputs.debtPlacement,
+        { place: { file: ledger.value, index: 1 }, record: uncountedReceipt },
+      ],
     },
     records: [
-      DEBT_PLACEMENT,
-      { place: { file: LEDGER, index: 1 }, record: { ...uncountedReceipt, findings: 1 } },
-      { place: { file: LEDGER, index: 2 }, record: { ...DEBT, file: LEDGER, findings: 0 } },
+      inputs.debtPlacement,
+      { place: { file: ledger.value, index: 1 }, record: { ...uncountedReceipt, findings: 1 } },
+      {
+        place: { file: ledger.value, index: 2 },
+        record: { ...inputs.debt, file: ledger.value, findings: 0 },
+      },
     ],
-    findings: [ORDER_LOOP, ORDER_LOOP, RECEIPT_LOOP],
-    measured: [ORDER_LOOP, RECEIPT_LOOP, { check: ORDER_LOOP.check, file: LEDGER }],
+    findings: [inputs.orderLoop, inputs.orderLoop, inputs.receiptLoop],
+    measured: [inputs.orderLoop, inputs.receiptLoop, { check: LOOP_STATEMENT, file: ledger.value }],
   } satisfies Parameters<typeof compareWithoutAllowances>[0];
 
   const compared = compareWithoutAllowances(request);
@@ -264,77 +483,141 @@ it("takes an untouched file's head count as its baseline when it equals what the
 });
 
 it("fails an untouched file's head count that equals neither landing nor the count the record answers", () => {
+  const order = createRepoPath(ORDER);
+  assert(order.outcome === "ok");
+  const receipt = createRepoPath(RECEIPT);
+  assert(receipt.outcome === "ok");
+  const ledger = createRepoPath(LEDGER);
+  assert(ledger.outcome === "ok");
+  const inputs = createComparisonInputs({
+    order: order.value,
+    receipt: receipt.value,
+    ledger: ledger.value,
+  });
   const request = {
-    ...MEASURED_INPUT,
+    ...inputs.measuredInput,
     records: [
-      DEBT_PLACEMENT,
-      { place: { file: LEDGER, index: 1 }, record: { ...DEBT, file: RECEIPT, findings: 3 } },
+      inputs.debtPlacement,
+      {
+        place: { file: ledger.value, index: 1 },
+        record: { ...inputs.debt, file: receipt.value, findings: 3 },
+      },
     ],
-    findings: [ORDER_LOOP, ORDER_LOOP, RECEIPT_LOOP],
+    findings: [inputs.orderLoop, inputs.orderLoop, inputs.receiptLoop],
   };
 
   const compared = compareWithoutAllowances(request);
 
   expect(compared.issues).toEqual([
-    { ...RECEIPT_LOOP, kind: "head-record-changed", recorded: 3, answered: 1 },
+    { ...inputs.receiptLoop, kind: "head-record-changed", recorded: 3, answered: 1 },
   ]);
 });
 
 it("reports the coverage problem of an untouched head count it cannot read", () => {
+  const order = createRepoPath(ORDER);
+  assert(order.outcome === "ok");
+  const receipt = createRepoPath(RECEIPT);
+  assert(receipt.outcome === "ok");
+  const ledger = createRepoPath(LEDGER);
+  assert(ledger.outcome === "ok");
+  const inputs = createComparisonInputs({
+    order: order.value,
+    receipt: receipt.value,
+    ledger: ledger.value,
+  });
   const request = {
-    ...MEASURED_INPUT,
+    ...inputs.measuredInput,
     records: [
-      DEBT_PLACEMENT,
-      { place: { file: LEDGER, index: 1 }, record: { ...DEBT, file: RECEIPT, findings: 0 } },
+      inputs.debtPlacement,
+      {
+        place: { file: ledger.value, index: 1 },
+        record: { ...inputs.debt, file: receipt.value, findings: 0 },
+      },
     ],
-    exceptions: [{ ...RECEIPT_LOOP, kind: "ignore" }],
+    exceptions: [{ ...inputs.receiptLoop, kind: "ignore" }],
   } satisfies Parameters<typeof compareWithoutAllowances>[0];
 
   const compared = compareWithoutAllowances(request);
 
-  expect(compared.issues).toEqual([{ ...RECEIPT_LOOP, kind: "suppressed" }]);
+  expect(compared.issues).toEqual([{ ...inputs.receiptLoop, kind: "suppressed" }]);
 });
 
 it("judges missing and suppressed coverage only on changed files", () => {
+  const order = createRepoPath(ORDER);
+  assert(order.outcome === "ok");
+  const receipt = createRepoPath(RECEIPT);
+  assert(receipt.outcome === "ok");
+  const ledger = createRepoPath(LEDGER);
+  assert(ledger.outcome === "ok");
+  const inputs = createComparisonInputs({
+    order: order.value,
+    receipt: receipt.value,
+    ledger: ledger.value,
+  });
   const request: Parameters<typeof compareWithoutAllowances>[0] = {
-    ...MEASURED_INPUT,
+    ...inputs.measuredInput,
     findings: [],
-    measured: [ORDER_LOOP],
-    exceptions: [{ ...ORDER_LOOP, kind: "ignore" }],
-    totals: [{ check: ORDER_LOOP.check, landing: 2, observed: 0, files: [] }],
+    measured: [inputs.orderLoop],
+    exceptions: [{ ...inputs.orderLoop, kind: "ignore" }],
+    totals: [{ check: LOOP_STATEMENT, landing: 2, observed: 0, files: [] }],
   };
 
   const onlyOrder = compareWithoutAllowances(request);
-  const both = compareWithoutAllowances({ ...request, changed: new Set([ORDER, RECEIPT]) });
+  const both = compareWithoutAllowances({
+    ...request,
+    changed: new Set([order.value, receipt.value]),
+  });
 
-  expect(onlyOrder.issues).toEqual([{ ...ORDER_LOOP, kind: "suppressed" }]);
+  expect(onlyOrder.issues).toEqual([{ ...inputs.orderLoop, kind: "suppressed" }]);
   expect(both.issues).toEqual([
-    { ...ORDER_LOOP, kind: "suppressed" },
-    { ...RECEIPT_LOOP, kind: "unmeasured" },
+    { ...inputs.orderLoop, kind: "suppressed" },
+    { ...inputs.receiptLoop, kind: "unmeasured" },
   ]);
 });
 
 it("refuses presence-only debt even with a measured zero", () => {
-  const { findings: _count, ...presence } = DEBT;
+  const order = createRepoPath(ORDER);
+  assert(order.outcome === "ok");
+  const receipt = createRepoPath(RECEIPT);
+  assert(receipt.outcome === "ok");
+  const ledger = createRepoPath(LEDGER);
+  assert(ledger.outcome === "ok");
+  const inputs = createComparisonInputs({
+    order: order.value,
+    receipt: receipt.value,
+    ledger: ledger.value,
+  });
+  const { findings: _count, ...presence } = inputs.debt;
   const request: Parameters<typeof compareWithoutAllowances>[0] = {
-    ...MEASURED_INPUT,
+    ...inputs.measuredInput,
     base: {
       measured: "yes",
-      placements: [{ ...DEBT_PLACEMENT, record: presence }],
+      placements: [{ ...inputs.debtPlacement, record: presence }],
     },
-    records: [{ place: { file: LEDGER, index: 0 }, record: presence }],
+    records: [{ place: { file: ledger.value, index: 0 }, record: presence }],
     findings: [],
-    totals: [{ check: ORDER_LOOP.check, landing: undefined, observed: 0, files: [] }],
+    totals: [{ check: LOOP_STATEMENT, landing: undefined, observed: 0, files: [] }],
   };
 
   const compared = compareWithoutAllowances(request);
 
-  expect(compared.issues).toEqual([{ ...ORDER_LOOP, kind: "base-count-missing" }]);
+  expect(compared.issues).toEqual([{ ...inputs.orderLoop, kind: "base-count-missing" }]);
 });
 
 it("refuses stale projection coverage and partially read landing data", () => {
+  const order = createRepoPath(ORDER);
+  assert(order.outcome === "ok");
+  const receipt = createRepoPath(RECEIPT);
+  assert(receipt.outcome === "ok");
+  const ledger = createRepoPath(LEDGER);
+  assert(ledger.outcome === "ok");
+  const inputs = createComparisonInputs({
+    order: order.value,
+    receipt: receipt.value,
+    ledger: ledger.value,
+  });
   const request: Parameters<typeof compareWithoutAllowances>[0] = {
-    ...MEASURED_INPUT,
+    ...inputs.measuredInput,
     base: { measured: "partial", placements: [] },
     projection: "unmeasured",
   };
@@ -345,29 +628,53 @@ it("refuses stale projection coverage and partially read landing data", () => {
 });
 
 it("checks a finding even when the engine also marked its pair inapplicable", () => {
+  const order = createRepoPath(ORDER);
+  assert(order.outcome === "ok");
+  const receipt = createRepoPath(RECEIPT);
+  assert(receipt.outcome === "ok");
+  const ledger = createRepoPath(LEDGER);
+  assert(ledger.outcome === "ok");
+  const inputs = createComparisonInputs({
+    order: order.value,
+    receipt: receipt.value,
+    ledger: ledger.value,
+  });
   const request = {
-    ...MEASURED_INPUT,
-    coverage: { ...SCOPE, inapplicable: [ORDER_LOOP, RECEIPT_LOOP] },
+    ...inputs.measuredInput,
+    coverage: { ...inputs.scope, inapplicable: [inputs.orderLoop, inputs.receiptLoop] },
     measured: [],
   };
 
   const compared = compareWithoutAllowances(request);
 
-  expect(compared.issues).toEqual([{ ...ORDER_LOOP, kind: "unmeasured" }]);
+  expect(compared.issues).toEqual([{ ...inputs.orderLoop, kind: "unmeasured" }]);
 });
 
 it("refuses whole-check suppression even when the file check was inapplicable", () => {
+  const order = createRepoPath(ORDER);
+  assert(order.outcome === "ok");
+  const receipt = createRepoPath(RECEIPT);
+  assert(receipt.outcome === "ok");
+  const ledger = createRepoPath(LEDGER);
+  assert(ledger.outcome === "ok");
+  const packageJson = createRepoPath("package.json");
+  assert(packageJson.outcome === "ok");
+  const inputs = createComparisonInputs({
+    order: order.value,
+    receipt: receipt.value,
+    ledger: ledger.value,
+  });
   const request: Parameters<typeof compareWithoutAllowances>[0] = {
-    ...MEASURED_INPUT,
-    changed: new Set([ORDER, RECEIPT]),
+    ...inputs.measuredInput,
+    changed: new Set([order.value, receipt.value]),
     measured: [],
     findings: [],
-    coverage: { ...SCOPE, inapplicable: [ORDER_LOOP, RECEIPT_LOOP] },
+    coverage: { ...inputs.scope, inapplicable: [inputs.orderLoop, inputs.receiptLoop] },
     exceptions: [
       {
         kind: "command-line-option",
-        check: ORDER_LOOP.check,
-        location: repoPathOf("package.json"),
+        check: LOOP_STATEMENT,
+        location: packageJson.value,
         script: "typecheck",
         option: "--noCheck",
         cause: { kind: "weakens-run" },
@@ -379,25 +686,49 @@ it("refuses whole-check suppression even when the file check was inapplicable", 
   const compared = compareWithoutAllowances(request);
 
   expect(compared.issues).toEqual([
-    { ...ORDER_LOOP, kind: "suppressed" },
-    { ...RECEIPT_LOOP, kind: "suppressed" },
+    { ...inputs.orderLoop, kind: "suppressed" },
+    { ...inputs.receiptLoop, kind: "suppressed" },
   ]);
 });
 
 it("refuses measured changes without proof of the pinned landing", () => {
+  const order = createRepoPath(ORDER);
+  assert(order.outcome === "ok");
+  const receipt = createRepoPath(RECEIPT);
+  assert(receipt.outcome === "ok");
+  const ledger = createRepoPath(LEDGER);
+  assert(ledger.outcome === "ok");
+  const inputs = createComparisonInputs({
+    order: order.value,
+    receipt: receipt.value,
+    ledger: ledger.value,
+  });
   const compared = compareWithoutAllowances({
-    ...MEASURED_INPUT,
-    touched: { measured: "yes", paths: new Set([ORDER]) },
+    ...inputs.measuredInput,
+    touched: { measured: "yes", paths: new Set([order.value]) },
   });
   expect(compared.issues).toEqual([{ kind: "base-unavailable" }]);
 });
 
 it("refuses an external rule set or changed settings", () => {
+  const order = createRepoPath(ORDER);
+  assert(order.outcome === "ok");
+  const receipt = createRepoPath(RECEIPT);
+  assert(receipt.outcome === "ok");
+  const ledger = createRepoPath(LEDGER);
+  assert(ledger.outcome === "ok");
+  const settingsFile = createRepoPath("hone.config.json");
+  assert(settingsFile.outcome === "ok");
+  const inputs = createComparisonInputs({
+    order: order.value,
+    receipt: receipt.value,
+    ledger: ledger.value,
+  });
   const compared = compareWithoutAllowances({
-    ...MEASURED_INPUT,
+    ...inputs.measuredInput,
     touched: {
       measured: "pinned-ancestor",
-      paths: new Set([repoPathOf("hone.config.json")]),
+      paths: new Set([settingsFile.value]),
       landingRevision: "pinned",
     },
     ruleSets: [{ name: ruleSetNameOf("acme") }],
@@ -407,10 +738,21 @@ it("refuses an external rule set or changed settings", () => {
 });
 
 it("requires landing debt to be check-specific", () => {
-  const whole: Debt = { ...DEBT, reach: { reaches: "whole-symptom" } };
+  const order = createRepoPath(ORDER);
+  assert(order.outcome === "ok");
+  const receipt = createRepoPath(RECEIPT);
+  assert(receipt.outcome === "ok");
+  const ledger = createRepoPath(LEDGER);
+  assert(ledger.outcome === "ok");
+  const inputs = createComparisonInputs({
+    order: order.value,
+    receipt: receipt.value,
+    ledger: ledger.value,
+  });
+  const whole: Debt = { ...inputs.debt, reach: { reaches: "whole-symptom" } };
   const request: Parameters<typeof compareWithoutAllowances>[0] = {
-    ...MEASURED_INPUT,
-    base: { measured: "yes", placements: [{ ...DEBT_PLACEMENT, record: whole }] },
+    ...inputs.measuredInput,
+    base: { measured: "yes", placements: [{ ...inputs.debtPlacement, record: whole }] },
     records: [],
     findings: [],
     totals: [],
@@ -419,17 +761,31 @@ it("requires landing debt to be check-specific", () => {
   const compared = compareWithoutAllowances(request);
 
   expect(compared.issues).toEqual([
-    { kind: "whole-symptom", file: ORDER, symptom: "loop-keyword" },
+    { kind: "whole-symptom", file: order.value, symptom: "loop-keyword" },
   ]);
 });
 
 it("refuses ambiguous duplicate landing counts", () => {
-  const duplicate = { ...DEBT, findings: 4 };
+  const order = createRepoPath(ORDER);
+  assert(order.outcome === "ok");
+  const receipt = createRepoPath(RECEIPT);
+  assert(receipt.outcome === "ok");
+  const ledger = createRepoPath(LEDGER);
+  assert(ledger.outcome === "ok");
+  const inputs = createComparisonInputs({
+    order: order.value,
+    receipt: receipt.value,
+    ledger: ledger.value,
+  });
+  const duplicate = { ...inputs.debt, findings: 4 };
   const request: Parameters<typeof compareWithoutAllowances>[0] = {
-    ...MEASURED_INPUT,
+    ...inputs.measuredInput,
     base: {
       measured: "yes",
-      placements: [DEBT_PLACEMENT, { place: { file: LEDGER, index: 1 }, record: duplicate }],
+      placements: [
+        inputs.debtPlacement,
+        { place: { file: ledger.value, index: 1 }, record: duplicate },
+      ],
     },
   };
 
@@ -439,16 +795,30 @@ it("refuses ambiguous duplicate landing counts", () => {
 });
 
 it("passes a head count of 2 against a landing of 3 when the record answers 2 of the 3 findings, with the check's total of 3 held at its landing of 3", () => {
-  const landing = { place: { file: LEDGER, index: 0 }, record: { ...DEBT, findings: 3 } };
-  const head = { place: { file: LEDGER, index: 0 }, record: { ...DEBT, findings: 2 } };
+  const order = createRepoPath(ORDER);
+  assert(order.outcome === "ok");
+  const receipt = createRepoPath(RECEIPT);
+  assert(receipt.outcome === "ok");
+  const ledger = createRepoPath(LEDGER);
+  assert(ledger.outcome === "ok");
+  const inputs = createComparisonInputs({
+    order: order.value,
+    receipt: receipt.value,
+    ledger: ledger.value,
+  });
+  const landing = {
+    place: { file: ledger.value, index: 0 },
+    record: { ...inputs.debt, findings: 3 },
+  };
+  const head = { place: { file: ledger.value, index: 0 }, record: { ...inputs.debt, findings: 2 } };
 
   const compared = compareDebt({
-    ...MEASURED_INPUT,
+    ...inputs.measuredInput,
     base: { measured: "yes", placements: [landing] },
     records: [head],
-    findings: [ORDER_LOOP, ORDER_LOOP, ORDER_LOOP],
-    answered: createFindingCounts({ findings: [ORDER_LOOP, ORDER_LOOP] }),
-    totals: [{ check: ORDER_LOOP.check, landing: 3, observed: 3, files: [ORDER] }],
+    findings: [inputs.orderLoop, inputs.orderLoop, inputs.orderLoop],
+    answered: createFindingCounts({ findings: [inputs.orderLoop, inputs.orderLoop] }),
+    totals: [{ check: LOOP_STATEMENT, landing: 3, observed: 3, files: [order.value] }],
   });
 
   expect(compared).toEqual({ revision: "pinned", issues: [] });

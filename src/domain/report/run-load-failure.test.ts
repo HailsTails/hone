@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
-import { repoPathOf } from "../repository/repo-path-of.ts";
+import { createRepoPath } from "../repository/repo-path.ts";
 import {
   createRunLoadFailure,
   type RunLoadFailure,
@@ -76,14 +76,6 @@ describe("createRunLoadFailure, a failure no context owns yet", () => {
       },
     },
     {
-      name: "config-root-untracked",
-      source: { kind: "config-root-untracked", root: repoPathOf("packages/gone") },
-      failure: {
-        context: "shared",
-        failure: { kind: "config-root-untracked", root: repoPathOf("packages/gone") },
-      },
-    },
-    {
       name: "catalogue-not-read",
       source: {
         kind: "catalogue-not-read",
@@ -119,6 +111,19 @@ describe("createRunLoadFailure, a failure no context owns yet", () => {
     const tagged = createRunLoadFailure({ source });
 
     expect(tagged).toEqual(failure);
+  });
+
+  it("tags config-root-untracked as shared", () => {
+    const goneFolder = createRepoPath("packages/gone");
+    assert(goneFolder.outcome === "ok");
+    const source: RunLoadFailureSource = { kind: "config-root-untracked", root: goneFolder.value };
+
+    const tagged = createRunLoadFailure({ source });
+
+    expect(tagged).toEqual({
+      context: "shared",
+      failure: { kind: "config-root-untracked", root: goneFolder.value },
+    });
   });
 });
 
@@ -189,24 +194,24 @@ describe("createRunLoadFailure, records that could not be read", () => {
         },
       },
     },
-    {
-      name: "refused records documents",
-      source: {
-        kind: "records-documents",
-        refusals: [{ kind: "not-a-records-file", file: repoPathOf("hone-records/notes.md") }],
-      },
-      failure: {
-        context: "records",
-        failure: {
-          kind: "records-documents",
-          refusals: [{ kind: "not-a-records-file", file: repoPathOf("hone-records/notes.md") }],
-        },
-      },
-    },
   ])("tags $name as the records'", ({ source, failure }) => {
     const tagged = createRunLoadFailure({ source });
 
     expect(tagged).toEqual(failure);
+  });
+
+  it("tags refused records documents as the records'", () => {
+    const notesFile = createRepoPath("hone-records/notes.md");
+    assert(notesFile.outcome === "ok");
+    const refusals = [{ kind: "not-a-records-file", file: notesFile.value }] as const;
+    const source: RunLoadFailureSource = { kind: "records-documents", refusals };
+
+    const tagged = createRunLoadFailure({ source });
+
+    expect(tagged).toEqual({
+      context: "records",
+      failure: { kind: "records-documents", refusals },
+    });
   });
 });
 

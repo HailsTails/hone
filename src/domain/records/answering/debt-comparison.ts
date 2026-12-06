@@ -1,6 +1,5 @@
 import type { CheckAddressText } from "../../language-layer/check-address-text.ts";
 import { basePathOf, type RenamedPaths } from "../../repository/renamed-path.ts";
-import { repoPathOf } from "../../repository/repo-path-of.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { TouchedSet } from "../../repository/touched-set.ts";
 import type { EngineId } from "../../rule-set/identifier-types.ts";
@@ -246,7 +245,8 @@ export const compareDebt = (request: Comparing): DebtComparison => {
   const revision = touched.landingRevision;
   if (base.measured === "no") return { revision, issues: [{ kind: "base-unavailable" }] };
   const issues: DebtComparisonIssue[] = [];
-  if (touched.paths.has(repoPathOf(SETTINGS_FILE_NAME))) issues.push({ kind: "settings-changed" });
+  const touchedPaths: ReadonlySet<string> = touched.paths;
+  if (touchedPaths.has(SETTINGS_FILE_NAME)) issues.push({ kind: "settings-changed" });
   if (request.projection === "unmeasured") issues.push({ kind: "projection-unmeasured" });
   if (request.ruleSets.length === 0) issues.push({ kind: "no-checks" });
   if (request.ruleSets.some((ruleSet) => typeof ruleSet === "object"))

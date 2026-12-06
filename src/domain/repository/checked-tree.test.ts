@@ -15,8 +15,8 @@ describe("typescriptFilesOf", () => {
     assert(dCtsFile.outcome === "ok");
     const eFile = createRepoPath("src/e.js");
     assert(eFile.outcome === "ok");
-    const rEADMEFile = createRepoPath("README.md");
-    assert(rEADMEFile.outcome === "ok");
+    const readmeFile = createRepoPath("README.md");
+    assert(readmeFile.outcome === "ok");
 
     const typescriptFiles = typescriptFilesOf({
       tracked: [
@@ -25,7 +25,7 @@ describe("typescriptFilesOf", () => {
         cMtsFile.value,
         dCtsFile.value,
         eFile.value,
-        rEADMEFile.value,
+        readmeFile.value,
       ],
     });
 

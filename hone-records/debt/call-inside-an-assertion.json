@@ -343,16 +343,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/answering/answering.test.ts",
-      "findings": 65
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/answering/debt-forfeiture.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/records/answering/outside-dependency.test.ts",
       "findings": 4
     },
@@ -368,43 +358,8 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/debt/debt-effects.test.ts",
-      "findings": 15
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/debt/prunable-debt.test.ts",
-      "findings": 5
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/records/discipline-exceptions/exception-baseline.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/discipline-exceptions/governance.test.ts",
-      "findings": 21
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/discipline-exceptions/inherited-debt.test.ts",
-      "findings": 16
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/hone-records/records-following-renames.test.ts",
-      "findings": 6
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/measurement/measured-at.test.ts",
-      "findings": 8
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/measurement/records-unmeasured.test.ts",
-      "findings": 18
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -425,11 +380,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/repository/repo-path-of.test.ts",
       "findings": 4
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/repository/touched-set.test.ts",
-      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",
