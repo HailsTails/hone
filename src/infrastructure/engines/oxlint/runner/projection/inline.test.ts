@@ -1,12 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
 import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
-import { editionOf } from "../../../../../domain/rule-set/edition-of.ts";
+import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import { mapDisabledChecks } from "./inline.ts";
 
 describe("mapDisabledChecks", () => {
   it("recognizes the ESLint spelling of a native Oxlint rule in a scanned directive", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const text = "// eslint-disable-next-line @typescript-eslint/no-explicit-any -- justification";
     const file = repoPathOf("index.ts");
     const observed = mapDisabledChecks({
@@ -25,7 +27,7 @@ describe("mapDisabledChecks", () => {
             anchor: { kind: "keyword", keyword: "any" },
             settings: { rule: "typescript/no-explicit-any" },
             checkSettings: {},
-            edition: editionOf("1"),
+            edition: firstEdition.value,
           },
         },
       ],

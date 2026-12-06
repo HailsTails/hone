@@ -1,7 +1,7 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
-import { editionOf } from "../../../../../domain/rule-set/edition-of.ts";
+import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { SourceCase } from "../../../../../domain/rule-set/rule-set-types.ts";
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
@@ -39,6 +39,8 @@ describe("the class keyword check anchors at the class keyword's line in both th
   it.each(keywordAfterNodeStartCases)(
     "the audit flags the class keyword's line for the case $name",
     async (anchorCase) => {
+      const firstEdition = createEdition("1");
+      assert(firstEdition.outcome === "ok");
       const loadedParsePort = await loadParsePort({
         peers: defaultTypeScriptPeers({
           installRoot: `${import.meta.dirname}/../../../../..`,
@@ -71,7 +73,7 @@ describe("the class keyword check anchors at the class keyword's line in both th
             anchor: { kind: "keyword", keyword: "class" },
             pieceRoot: "/install/authored-class-or-this/class-keyword",
             checkSettings: {},
-            edition: editionOf("1"),
+            edition: firstEdition.value,
             settings: { module: "class-syntax.ts" },
           },
           cases: [anchorCase],

@@ -1,13 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import type { Check, Engine } from "../../../../../domain/language-layer/symptom-catalogue.ts";
 import { absoluteRootOf } from "../../../../../domain/repository/absolute-root-of.ts";
 import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../../../../domain/rule-set/clause-id-of.ts";
+import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import { disciplineIdOf } from "../../../../../domain/rule-set/discipline-id-of.ts";
-import { editionOf } from "../../../../../domain/rule-set/edition-of.ts";
 import { ruleSetNameOf } from "../../../../../domain/rule-set/rule-set-name-of.ts";
-import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
+import type { CheckBinding, LintCheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
 import { checksPluginImportOf, projectedNamedChecksOf } from "./projected-checks.ts";
 
@@ -82,7 +82,7 @@ const ESLINT = "eslint" as const;
 
 const AUDIT = "walker" as const;
 
-const PARAMETER_COUNT_BINDING: CheckBinding = {
+const PARAMETER_COUNT_BINDING = {
   address: "positional-parameters#parameter-count",
   ruleSet: TOOL_RULE_SET,
   engine: ESLINT,
@@ -95,10 +95,9 @@ const PARAMETER_COUNT_BINDING: CheckBinding = {
   },
   checkOptions: { kind: "parameter-count", maximumSlots: 2, voidReceiver: "count" },
   checkSettings: {},
-  edition: editionOf("1"),
-};
+} satisfies Omit<LintCheckBinding, "edition">;
 
-const SKIPPED_TESTS_BINDING: CheckBinding = {
+const SKIPPED_TESTS_BINDING = {
   checkOptions: { kind: "skipped-tests", coverage: "skips-and-fixmes" },
   address: "test-switched-off#skipped-tests",
   ruleSet: TOOL_RULE_SET,
@@ -111,8 +110,7 @@ const SKIPPED_TESTS_BINDING: CheckBinding = {
     rule: "skipped-tests",
   },
   checkSettings: {},
-  edition: editionOf("1"),
-};
+} satisfies Omit<LintCheckBinding, "edition">;
 
 const TEAM = { name: ruleSetNameOf("team") };
 
@@ -126,7 +124,7 @@ const TEAM_SKIPPED_TESTS_CHECK: Check = {
   },
 };
 
-const WALKER_BINDING: CheckBinding = {
+const WALKER_BINDING = {
   address: "rebinding#test-body",
   ruleSet: TOOL_RULE_SET,
   engine: AUDIT,
@@ -134,16 +132,26 @@ const WALKER_BINDING: CheckBinding = {
   pieceRoot: "/install/walker/rebinding/test-body",
   settings: { module: "test-body-logic.ts" },
   checkSettings: {},
-  edition: editionOf("1"),
-};
+} satisfies Omit<CheckBinding, "edition">;
 
 const PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/repo" });
 
 describe("projectedNamedChecksOf", () => {
   it("projects each ESLint binding's check under its rule id, with the piece's options, and no binding of another engine", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const skippedTestsBinding: CheckBinding = {
+      ...SKIPPED_TESTS_BINDING,
+      edition: firstEdition.value,
+    };
+    const walkerBinding: CheckBinding = { ...WALKER_BINDING, edition: firstEdition.value };
+    const parameterCountBinding: CheckBinding = {
+      ...PARAMETER_COUNT_BINDING,
+      edition: firstEdition.value,
+    };
     const projectedNamedChecks = projectedNamedChecksOf({
       checks: PLUGIN_CHECKS,
-      bindings: [SKIPPED_TESTS_BINDING, WALKER_BINDING, PARAMETER_COUNT_BINDING],
+      bindings: [skippedTestsBinding, walkerBinding, parameterCountBinding],
     });
 
     expect(projectedNamedChecks).toEqual({
@@ -168,9 +176,11 @@ describe("projectedNamedChecksOf", () => {
   });
 
   it("projects the options that belong to the selected ESLint edition", () => {
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
     const binding: CheckBinding = {
       ...SKIPPED_TESTS_BINDING,
-      edition: editionOf("2"),
+      edition: secondEdition.value,
       checkOptions: { kind: "skipped-tests", coverage: "including-conditional-and-todo" },
       settings: {
         pluginNamespace: "hone-cd27",
@@ -198,9 +208,15 @@ describe("projectedNamedChecksOf", () => {
   });
 
   it("refuses an ESLint binding whose settings are not an ESLint piece's, naming its piece", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const skippedTestsBinding: CheckBinding = {
+      ...SKIPPED_TESTS_BINDING,
+      edition: firstEdition.value,
+    };
     const projectedNamedChecks = projectedNamedChecksOf({
       checks: PLUGIN_CHECKS,
-      bindings: [{ ...SKIPPED_TESTS_BINDING, settings: { module: "skipped-tests.ts" } }],
+      bindings: [{ ...skippedTestsBinding, settings: { module: "skipped-tests.ts" } }],
     });
 
     expect(projectedNamedChecks).toMatchObject({
@@ -210,11 +226,14 @@ describe("projectedNamedChecksOf", () => {
   });
 
   it("refuses an ESLint binding for a check only Walker runs", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const walkerBinding: CheckBinding = { ...WALKER_BINDING, edition: firstEdition.value };
     const projectedNamedChecks = projectedNamedChecksOf({
       checks: PLUGIN_CHECKS,
       bindings: [
         {
-          ...WALKER_BINDING,
+          ...walkerBinding,
           ruleSet: TOOL_RULE_SET,
           engine: ESLINT,
           checkOptions: { kind: "none" },
@@ -230,11 +249,17 @@ describe("projectedNamedChecksOf", () => {
   });
 
   it("refuses a team’s attempt to occupy Hone’s reserved plugin namespace", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const skippedTestsBinding: CheckBinding = {
+      ...SKIPPED_TESTS_BINDING,
+      edition: firstEdition.value,
+    };
     const projectedNamedChecks = projectedNamedChecksOf({
       checks: [TEAM_SKIPPED_TESTS_CHECK],
       bindings: [
         {
-          ...SKIPPED_TESTS_BINDING,
+          ...skippedTestsBinding,
           ruleSet: TEAM,
           checkOptions: { kind: "piece" },
           settings: { pluginNamespace: "hone", pluginModule: "plugin.ts", rule: "no-skips" },
@@ -249,12 +274,18 @@ describe("projectedNamedChecksOf", () => {
   });
 
   it("projects a team's check and Hone's check that share an address, each from its own rule set", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const skippedTestsBinding: CheckBinding = {
+      ...SKIPPED_TESTS_BINDING,
+      edition: firstEdition.value,
+    };
     const projectedNamedChecks = projectedNamedChecksOf({
       checks: [SKIPPED_TESTS_CHECK, TEAM_SKIPPED_TESTS_CHECK],
       bindings: [
-        SKIPPED_TESTS_BINDING,
+        skippedTestsBinding,
         {
-          ...SKIPPED_TESTS_BINDING,
+          ...skippedTestsBinding,
           ruleSet: TEAM,
           checkOptions: { kind: "piece" },
           pieceRoot: "/repo/team",
@@ -273,11 +304,17 @@ describe("projectedNamedChecksOf", () => {
   });
 
   it("refuses a team binding at an address only Hone's catalogue holds", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const skippedTestsBinding: CheckBinding = {
+      ...SKIPPED_TESTS_BINDING,
+      edition: firstEdition.value,
+    };
     const projectedNamedChecks = projectedNamedChecksOf({
       checks: [SKIPPED_TESTS_CHECK],
       bindings: [
         {
-          ...SKIPPED_TESTS_BINDING,
+          ...skippedTestsBinding,
           ruleSet: TEAM,
           checkOptions: { kind: "piece" },
           settings: { pluginNamespace: "team", pluginModule: "plugin.ts", rule: "no-skips" },
@@ -292,6 +329,8 @@ describe("projectedNamedChecksOf", () => {
   });
 
   it("keeps a team's ESLint namespace and plugin module when projecting its named check", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const projectedNamedChecks = projectedNamedChecksOf({
       checks: [TEAM_SKIPPED_TESTS_CHECK],
       bindings: [
@@ -309,7 +348,7 @@ describe("projectedNamedChecksOf", () => {
             options: [{ allowed: ["warn"] }],
           },
           checkSettings: {},
-          edition: editionOf("1"),
+          edition: firstEdition.value,
         },
       ],
     });
@@ -335,6 +374,8 @@ describe("projectedNamedChecksOf", () => {
   });
 
   it("projects a team's check whose piece reuses an outside rule as a reused source, with no plugin module", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const projected = projectedNamedChecksOf({
       checks: [TEAM_SKIPPED_TESTS_CHECK],
       bindings: [
@@ -351,7 +392,7 @@ describe("projectedNamedChecksOf", () => {
             rule: "no-param-reassign",
           },
           checkSettings: {},
-          edition: editionOf("1"),
+          edition: firstEdition.value,
         },
       ],
     });
@@ -372,6 +413,8 @@ describe("projectedNamedChecksOf", () => {
   });
 
   it("projects a selected check that has no version one clause", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const projectedNamedChecks = projectedNamedChecksOf({
       checks: [
         {
@@ -400,7 +443,7 @@ describe("projectedNamedChecksOf", () => {
             options: [{ allowed: ["warn"] }],
           },
           checkSettings: {},
-          edition: editionOf("1"),
+          edition: firstEdition.value,
         },
       ],
     });

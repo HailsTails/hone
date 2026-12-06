@@ -1,11 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
-import { editionOf } from "../../../../../domain/rule-set/edition-of.ts";
+import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import { readEslintCheckOptions } from "./check-options.ts";
 
 describe("readEslintCheckOptions", () => {
   it("maps Hone's parameter policy to ESLint's rule arguments", () => {
-    const edition = editionOf("1");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const edition = firstEdition.value;
 
     const options = readEslintCheckOptions({
       edition,
