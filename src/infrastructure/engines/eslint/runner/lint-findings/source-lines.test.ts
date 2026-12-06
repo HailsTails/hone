@@ -1,12 +1,12 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../../../../application/ports/file-system/file-text-port.ts";
 import { absoluteRootOf } from "../../../../../domain/repository/absolute-root-of.ts";
-import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
 import { type LinesReader, linesReaderOf, sourceLinesFor } from "./source-lines.ts";
 
-const FILE = repoPathOf("src/a.ts");
+const FILE = "src/a.ts";
 
 const path = createPathPort({ flavour: "posix", workingDirectory: () => "/elsewhere" });
 
@@ -15,8 +15,12 @@ const readerAnswering = (answer: ReturnType<LinesReader>) =>
 
 describe("sourceLinesFor", () => {
   it("reads no source for a file with no rule hit", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const readLines = readerAnswering({ outcome: "ok", value: ["first;"] });
-    expect(sourceLinesFor({ file: FILE, ruleHits: [], readLines })).toEqual({
+    const lines = sourceLinesFor({ file: filePath.value, ruleHits: [], readLines });
+
+    expect(lines).toEqual({
       outcome: "ok",
       value: [],
     });
@@ -24,31 +28,46 @@ describe("sourceLinesFor", () => {
   });
 
   it("reads a file's source once however many rule hits it has", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const readLines = readerAnswering({ outcome: "ok", value: ["first;", "second;", "third;"] });
-    expect(
-      sourceLinesFor({
-        file: FILE,
-        ruleHits: [{ line: 1 }, { line: 2 }, { line: 3 }],
-        readLines,
-      }),
-    ).toEqual({ outcome: "ok", value: ["first;", "second;", "third;"] });
-    expect(readLines.mock.calls).toEqual([[{ file: FILE }]]);
+    const lines = sourceLinesFor({
+      file: filePath.value,
+      ruleHits: [{ line: 1 }, { line: 2 }, { line: 3 }],
+      readLines,
+    });
+
+    expect(lines).toEqual({
+      outcome: "ok",
+      value: ["first;", "second;", "third;"],
+    });
+    expect(readLines.mock.calls).toEqual([[{ file: filePath.value }]]);
   });
 
   it("passes on a source read that fails", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const readLines = readerAnswering({
       outcome: "failed",
-      error: { kind: "file-unreadable", file: FILE, detail: "EACCES" },
+      error: { kind: "file-unreadable", file: filePath.value, detail: "EACCES" },
     });
-    expect(sourceLinesFor({ file: FILE, ruleHits: [{ line: 1 }], readLines })).toEqual({
+    const lines = sourceLinesFor({
+      file: filePath.value,
+      ruleHits: [{ line: 1 }],
+      readLines,
+    });
+
+    expect(lines).toEqual({
       outcome: "failed",
-      error: { kind: "file-unreadable", file: FILE, detail: "EACCES" },
+      error: { kind: "file-unreadable", file: filePath.value, detail: "EACCES" },
     });
   });
 });
 
 describe("linesReaderOf", () => {
   it("reads the file under the repository root and splits it on every line break", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const read = vi.fn<FileTextPort["read"]>().mockReturnValue({
       outcome: "ok",
       value: "first;\r\nsecond;\nthird;\rfourth;\u2028fifth;\u2029sixth;",
@@ -59,7 +78,9 @@ describe("linesReaderOf", () => {
       write: vi.fn<FileTextPort["write"]>(),
     };
     const readLines = linesReaderOf({ fileText, path, repoRoot: absoluteRootOf("/repo") });
-    expect(readLines({ file: FILE })).toEqual({
+    const lines = readLines({ file: filePath.value });
+
+    expect(lines).toEqual({
       outcome: "ok",
       value: ["first;", "second;", "third;", "fourth;", "fifth;", "sixth;"],
     });
@@ -67,6 +88,8 @@ describe("linesReaderOf", () => {
   });
 
   it("reads a file it cannot read as file-unreadable, naming the file", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const fileText: FileTextPort = {
       read: vi.fn<FileTextPort["read"]>().mockReturnValue({
         outcome: "failed",
@@ -75,11 +98,13 @@ describe("linesReaderOf", () => {
       exists: vi.fn<FileTextPort["exists"]>(),
       write: vi.fn<FileTextPort["write"]>(),
     };
-    expect(
-      linesReaderOf({ fileText, path, repoRoot: absoluteRootOf("/repo") })({ file: FILE }),
-    ).toEqual({
+    const readLines = linesReaderOf({ fileText, path, repoRoot: absoluteRootOf("/repo") });
+
+    const linesReader = readLines({ file: filePath.value });
+
+    expect(linesReader).toEqual({
       outcome: "failed",
-      error: { kind: "file-unreadable", file: FILE, detail: "EACCES" },
+      error: { kind: "file-unreadable", file: filePath.value, detail: "EACCES" },
     });
   });
 });

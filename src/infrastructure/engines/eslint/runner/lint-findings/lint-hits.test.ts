@@ -1,10 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
-import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../../../../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../../../../domain/rule-set/discipline-id-of.ts";
-import { CUT_MARK } from "../../../protocol/runner-module/snippet.ts";
 import {
   hitsCutFrom,
   type LintedClause,
@@ -14,7 +13,7 @@ import {
   namedMessageReadingOf,
 } from "./lint-hits.ts";
 
-const FILE = repoPathOf("src/a.ts");
+const FILE = "src/a.ts";
 
 const classSyntax = {
   ruleSet: TOOL_RULE_SET,
@@ -49,71 +48,82 @@ const SAME_RULE_ON_ABSTRACT_SYNTAX: LintedClause = {
 
 describe("messageReadingOf", () => {
   it("reads a selected rule's message as a rule hit at its line and column", () => {
-    expect(
-      messageReadingOf({
-        file: FILE,
-        messages: [
-          {
-            ruleId: "hone/no-class-authoring",
-            line: 3,
-            column: 5,
-            message: "classes are not authored",
-          },
-        ],
-        selected: [CLASS_SYNTAX, ABSTRACT_SYNTAX],
-      }),
-    ).toEqual({
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
+    const messageReading = messageReadingOf({
+      file: filePath.value,
+      messages: [
+        {
+          ruleId: "hone/no-class-authoring",
+          line: 3,
+          column: 5,
+          message: "classes are not authored",
+        },
+      ],
+      selected: [CLASS_SYNTAX, ABSTRACT_SYNTAX],
+    });
+
+    expect(messageReading).toEqual({
       outcome: "ok",
       value: { ruleHits: [{ clause: classSyntax, line: 3, column: 5 }], nativeExceptions: [] },
     });
   });
 
   it("reads nothing from a rule no clause selects", () => {
-    expect(
-      messageReadingOf({
-        file: FILE,
-        messages: [{ ruleId: "no-unused-vars", line: 1, column: 1, message: "unused" }],
-        selected: [CLASS_SYNTAX],
-      }),
-    ).toEqual({ outcome: "ok", value: { ruleHits: [], nativeExceptions: [] } });
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
+    const messageReading = messageReadingOf({
+      file: filePath.value,
+      messages: [{ ruleId: "no-unused-vars", line: 1, column: 1, message: "unused" }],
+      selected: [CLASS_SYNTAX],
+    });
+
+    expect(messageReading).toEqual({
+      outcome: "ok",
+      value: { ruleHits: [], nativeExceptions: [] },
+    });
   });
 
   it("reads a rule that two clauses select as a hit for the first of them", () => {
-    expect(
-      messageReadingOf({
-        file: FILE,
-        messages: [
-          {
-            ruleId: "hone/no-class-authoring",
-            line: 2,
-            column: 1,
-            message: "classes are not authored",
-          },
-        ],
-        selected: [CLASS_SYNTAX, SAME_RULE_ON_ABSTRACT_SYNTAX],
-      }),
-    ).toEqual({
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
+    const messageReading = messageReadingOf({
+      file: filePath.value,
+      messages: [
+        {
+          ruleId: "hone/no-class-authoring",
+          line: 2,
+          column: 1,
+          message: "classes are not authored",
+        },
+      ],
+      selected: [CLASS_SYNTAX, SAME_RULE_ON_ABSTRACT_SYNTAX],
+    });
+
+    expect(messageReading).toEqual({
       outcome: "ok",
       value: { ruleHits: [{ clause: classSyntax, line: 2, column: 1 }], nativeExceptions: [] },
     });
   });
 
   it("reads an inline disable naming a rule as a native exception on that rule's clause", () => {
-    expect(
-      messageReadingOf({
-        file: FILE,
-        messages: [
-          {
-            ruleId: "hone-core/inline-config",
-            messageId: "inline-disable",
-            line: 4,
-            column: 1,
-            message: "// eslint-disable-next-line hone/no-class-authoring",
-          },
-        ],
-        selected: [CLASS_SYNTAX, ABSTRACT_SYNTAX],
-      }),
-    ).toEqual({
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
+    const messageReading = messageReadingOf({
+      file: filePath.value,
+      messages: [
+        {
+          ruleId: "hone-core/inline-config",
+          messageId: "inline-disable",
+          line: 4,
+          column: 1,
+          message: "// eslint-disable-next-line hone/no-class-authoring",
+        },
+      ],
+      selected: [CLASS_SYNTAX, ABSTRACT_SYNTAX],
+    });
+
+    expect(messageReading).toEqual({
       outcome: "ok",
       value: {
         ruleHits: [],
@@ -121,7 +131,7 @@ describe("messageReadingOf", () => {
           {
             kind: "inline-disable",
             clause: classSyntax,
-            file: FILE,
+            file: filePath.value,
             line: 4,
             text: "// eslint-disable-next-line hone/no-class-authoring",
             reach: "one-clause",
@@ -132,21 +142,23 @@ describe("messageReadingOf", () => {
   });
 
   it("reads an inline disable naming no rule as a native exception on every selected clause", () => {
-    expect(
-      messageReadingOf({
-        file: FILE,
-        messages: [
-          {
-            ruleId: "hone-core/inline-config",
-            messageId: "inline-disable",
-            line: 1,
-            column: 1,
-            message: "/* eslint-disable */",
-          },
-        ],
-        selected: [CLASS_SYNTAX, ABSTRACT_SYNTAX],
-      }),
-    ).toEqual({
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
+    const messageReading = messageReadingOf({
+      file: filePath.value,
+      messages: [
+        {
+          ruleId: "hone-core/inline-config",
+          messageId: "inline-disable",
+          line: 1,
+          column: 1,
+          message: "/* eslint-disable */",
+        },
+      ],
+      selected: [CLASS_SYNTAX, ABSTRACT_SYNTAX],
+    });
+
+    expect(messageReading).toEqual({
       outcome: "ok",
       value: {
         ruleHits: [],
@@ -154,7 +166,7 @@ describe("messageReadingOf", () => {
           {
             kind: "inline-disable",
             clause: classSyntax,
-            file: FILE,
+            file: filePath.value,
             line: 1,
             text: "/* eslint-disable */",
             reach: "every-selected-clause",
@@ -162,7 +174,7 @@ describe("messageReadingOf", () => {
           {
             kind: "inline-disable",
             clause: abstractSyntax,
-            file: FILE,
+            file: filePath.value,
             line: 1,
             text: "/* eslint-disable */",
             reach: "every-selected-clause",
@@ -173,21 +185,23 @@ describe("messageReadingOf", () => {
   });
 
   it("reads an inline rule configuration as a native exception on the configured rule's clause", () => {
-    expect(
-      messageReadingOf({
-        file: FILE,
-        messages: [
-          {
-            ruleId: "hone-core/inline-config",
-            messageId: "inline-rule-config",
-            line: 1,
-            column: 1,
-            message: '/* eslint hone/no-class-authoring: "off" */',
-          },
-        ],
-        selected: [CLASS_SYNTAX, ABSTRACT_SYNTAX],
-      }),
-    ).toEqual({
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
+    const messageReading = messageReadingOf({
+      file: filePath.value,
+      messages: [
+        {
+          ruleId: "hone-core/inline-config",
+          messageId: "inline-rule-config",
+          line: 1,
+          column: 1,
+          message: '/* eslint hone/no-class-authoring: "off" */',
+        },
+      ],
+      selected: [CLASS_SYNTAX, ABSTRACT_SYNTAX],
+    });
+
+    expect(messageReading).toEqual({
       outcome: "ok",
       value: {
         ruleHits: [],
@@ -195,7 +209,7 @@ describe("messageReadingOf", () => {
           {
             kind: "inline-rule-config",
             clause: classSyntax,
-            file: FILE,
+            file: filePath.value,
             line: 1,
             text: '/* eslint hone/no-class-authoring: "off" */',
           },
@@ -205,21 +219,23 @@ describe("messageReadingOf", () => {
   });
 
   it("fails as tool-failed on an inline-config message it cannot read, naming the file", () => {
-    expect(
-      messageReadingOf({
-        file: FILE,
-        messages: [
-          {
-            ruleId: "hone-core/inline-config",
-            messageId: "inline-config-unreadable",
-            line: 1,
-            column: 1,
-            message: "inline configuration comments could not be read",
-          },
-        ],
-        selected: [CLASS_SYNTAX],
-      }),
-    ).toEqual({
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
+    const messageReading = messageReadingOf({
+      file: filePath.value,
+      messages: [
+        {
+          ruleId: "hone-core/inline-config",
+          messageId: "inline-config-unreadable",
+          line: 1,
+          column: 1,
+          message: "inline configuration comments could not be read",
+        },
+      ],
+      selected: [CLASS_SYNTAX],
+    });
+
+    expect(messageReading).toEqual({
       outcome: "failed",
       error: {
         kind: "tool-failed",
@@ -229,23 +245,25 @@ describe("messageReadingOf", () => {
   });
 
   it("gathers rule hits and native exceptions across a file's messages in message order", () => {
-    expect(
-      messageReadingOf({
-        file: FILE,
-        messages: [
-          { ruleId: "hone/no-abstract-authoring", line: 1, column: 1, message: "abstract" },
-          {
-            ruleId: "hone-core/inline-config",
-            messageId: "inline-disable",
-            line: 2,
-            column: 1,
-            message: "// eslint-disable-next-line hone/no-class-authoring",
-          },
-          { ruleId: "hone/no-class-authoring", line: 5, column: 3, message: "class" },
-        ],
-        selected: [CLASS_SYNTAX, ABSTRACT_SYNTAX],
-      }),
-    ).toEqual({
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
+    const messageReading = messageReadingOf({
+      file: filePath.value,
+      messages: [
+        { ruleId: "hone/no-abstract-authoring", line: 1, column: 1, message: "abstract" },
+        {
+          ruleId: "hone-core/inline-config",
+          messageId: "inline-disable",
+          line: 2,
+          column: 1,
+          message: "// eslint-disable-next-line hone/no-class-authoring",
+        },
+        { ruleId: "hone/no-class-authoring", line: 5, column: 3, message: "class" },
+      ],
+      selected: [CLASS_SYNTAX, ABSTRACT_SYNTAX],
+    });
+
+    expect(messageReading).toEqual({
       outcome: "ok",
       value: {
         ruleHits: [
@@ -256,7 +274,7 @@ describe("messageReadingOf", () => {
           {
             kind: "inline-disable",
             clause: classSyntax,
-            file: FILE,
+            file: filePath.value,
             line: 2,
             text: "// eslint-disable-next-line hone/no-class-authoring",
             reach: "one-clause",
@@ -269,37 +287,44 @@ describe("messageReadingOf", () => {
 
 describe("lineSnippet", () => {
   it("trims a line within the snippet limit", () => {
-    expect(lineSnippet({ line: "    class Widget {}  ", column: 5 })).toBe("class Widget {}");
+    const snippet = lineSnippet({ line: "    class Widget {}  ", column: 5 });
+
+    expect(snippet).toBe("class Widget {}");
   });
 
   it("cuts a line past the snippet limit at the column, behind the cut mark", () => {
-    expect(lineSnippet({ line: `  ${LIMIT_LONG_LINE}class Flagged {}`, column: 203 })).toBe(
-      `${CUT_MARK}class Flagged {}`,
-    );
+    const snippet = lineSnippet({
+      line: `  ${LIMIT_LONG_LINE}class Flagged {}`,
+      column: 203,
+    });
+
+    expect(snippet).toBe("…class Flagged {}");
   });
 });
 
 describe("hitsCutFrom", () => {
   it("anchors each rule hit at its line and zero-based column, with the snippet cut from its line", () => {
-    expect(
-      hitsCutFrom({
-        file: FILE,
-        ruleHits: [
-          { clause: classSyntax, line: 1, column: 1 },
-          { clause: abstractSyntax, line: 2, column: 3 },
-        ],
-        lines: ["class Widget {}", "  abstract class Shape {}"],
-      }),
-    ).toEqual([
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
+    const hits = hitsCutFrom({
+      file: filePath.value,
+      ruleHits: [
+        { clause: classSyntax, line: 1, column: 1 },
+        { clause: abstractSyntax, line: 2, column: 3 },
+      ],
+      lines: ["class Widget {}", "  abstract class Shape {}"],
+    });
+
+    expect(hits).toEqual([
       {
         clause: classSyntax,
-        file: FILE,
+        file: filePath.value,
         anchor: { line: 1, column: 0 },
         snippet: "class Widget {}",
       },
       {
         clause: abstractSyntax,
-        file: FILE,
+        file: filePath.value,
         anchor: { line: 2, column: 2 },
         snippet: "abstract class Shape {}",
       },
@@ -307,28 +332,34 @@ describe("hitsCutFrom", () => {
   });
 
   it("cuts the empty snippet for a hit on a line past the end of the source", () => {
-    expect(
-      hitsCutFrom({
-        file: FILE,
-        ruleHits: [{ clause: classSyntax, line: 3, column: 1 }],
-        lines: ["first;"],
-      }),
-    ).toEqual([{ clause: classSyntax, file: FILE, anchor: { line: 3, column: 0 }, snippet: "" }]);
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
+    const hits = hitsCutFrom({
+      file: filePath.value,
+      ruleHits: [{ clause: classSyntax, line: 3, column: 1 }],
+      lines: ["first;"],
+    });
+
+    expect(hits).toEqual([
+      { clause: classSyntax, file: filePath.value, anchor: { line: 3, column: 0 }, snippet: "" },
+    ]);
   });
 });
 
 describe("namedMessageReadingOf", () => {
   it("keeps each selected rule’s named identity and leaves an unrelated rule out", () => {
-    expect(
-      namedMessageReadingOf({
-        file: FILE,
-        messages: [
-          { ruleId: CLASS_SYNTAX.ruleId, line: 2, column: 5, message: "class found" },
-          { ruleId: "no-console", line: 3, column: 1, message: "console found" },
-        ],
-        selected: [{ ruleId: CLASS_SYNTAX.ruleId, check: "authored-class-or-this#class-keyword" }],
-      }),
-    ).toEqual({
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
+    const namedMessageReading = namedMessageReadingOf({
+      file: filePath.value,
+      messages: [
+        { ruleId: CLASS_SYNTAX.ruleId, line: 2, column: 5, message: "class found" },
+        { ruleId: "no-console", line: 3, column: 1, message: "console found" },
+      ],
+      selected: [{ ruleId: CLASS_SYNTAX.ruleId, check: "authored-class-or-this#class-keyword" }],
+    });
+
+    expect(namedMessageReading).toEqual({
       outcome: "ok",
       value: {
         ruleHits: [{ check: "authored-class-or-this#class-keyword", line: 2, column: 5 }],
@@ -340,16 +371,18 @@ describe("namedMessageReadingOf", () => {
 
 describe("namedHitsCutFrom", () => {
   it("attaches the source line and zero-based column to the named hit", () => {
-    expect(
-      namedHitsCutFrom({
-        file: FILE,
-        ruleHits: [{ check: "authored-class-or-this#class-keyword", line: 2, column: 3 }],
-        lines: ["", "  class Example {}"],
-      }),
-    ).toEqual([
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
+    const hits = namedHitsCutFrom({
+      file: filePath.value,
+      ruleHits: [{ check: "authored-class-or-this#class-keyword", line: 2, column: 3 }],
+      lines: ["", "  class Example {}"],
+    });
+
+    expect(hits).toEqual([
       {
         check: "authored-class-or-this#class-keyword",
-        file: FILE,
+        file: filePath.value,
         anchor: { line: 2, column: 2 },
         snippet: "class Example {}",
       },

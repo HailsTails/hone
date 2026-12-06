@@ -468,43 +468,8 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/lint-findings/checks-lint-findings.test.ts",
-      "findings": 8
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/lint-findings/lint-hits.test.ts",
-      "findings": 14
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/eslint/runner/lint-findings/misnamed-disable-rule.test.ts",
       "findings": 5
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/lint-findings/misnamed-rule-ids.test.ts",
-      "findings": 6
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/lint-findings/source-lines.test.ts",
-      "findings": 5
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/native-exceptions/checks-queried-files.test.ts",
-      "findings": 13
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/native-exceptions/checks-rule-effects.test.ts",
-      "findings": 11
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/native-exceptions/checks-tracked-exceptions.test.ts",
-      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -515,21 +480,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/eslint/runner/native-exceptions/inline-config-parser.test.ts",
       "findings": 3
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/native-exceptions/package-script-scanner.test.ts",
-      "findings": 25
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/native-exceptions/script-option-effect.test.ts",
-      "findings": 14
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/native-exceptions/suppressions-scanner.test.ts",
-      "findings": 11
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -545,16 +495,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/eslint/runner/projection/core-install.test.ts",
       "findings": 3
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/projection/projection-holding.test.ts",
-      "findings": 7
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/projection/projection-states.test.ts",
-      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",

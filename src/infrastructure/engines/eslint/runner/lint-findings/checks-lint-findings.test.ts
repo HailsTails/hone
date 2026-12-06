@@ -1,7 +1,7 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import { absoluteRootOf } from "../../../../../domain/repository/absolute-root-of.ts";
-import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../../../../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../../../../domain/rule-set/discipline-id-of.ts";
@@ -44,14 +44,14 @@ const NO_MISNAMED: readonly MisnamedRuleId[] = [];
 
 describe("namedLintedFindingsOf", () => {
   it("gives a rule's message as a named hit at its line and column, cuts its source snippet, and measures the check", () => {
-    expect(
-      findingsOf({
-        linted: {
-          filePath: "/repo/src/a.ts",
-          messages: [{ ruleId: EXPLICIT_ANY.ruleId, line: 3, column: 10, message: "any" }],
-        },
-      }),
-    ).toEqual({
+    const findings = findingsOf({
+      linted: {
+        filePath: "/repo/src/a.ts",
+        messages: [{ ruleId: EXPLICIT_ANY.ruleId, line: 3, column: 10, message: "any" }],
+      },
+    });
+
+    expect(findings).toEqual({
       outcome: "ok",
       value: {
         hits: [
@@ -70,35 +70,37 @@ describe("namedLintedFindingsOf", () => {
   });
 
   it("measures nothing on a file with a message that names no rule", () => {
-    expect(
-      findingsOf({
-        linted: {
-          filePath: "/repo/src/a.ts",
-          messages: [{ ruleId: null, line: 1, column: 1, message: "odd" }],
-        },
-      }),
-    ).toEqual({
+    const findings = findingsOf({
+      linted: {
+        filePath: "/repo/src/a.ts",
+        messages: [{ ruleId: null, line: 1, column: 1, message: "odd" }],
+      },
+    });
+
+    expect(findings).toEqual({
       outcome: "ok",
       value: { hits: [], nativeExceptions: [], measured: [], misnamedRuleIds: NO_MISNAMED },
     });
   });
 
   it("fails as an unparseable file when a message is fatal", () => {
-    expect(
-      findingsOf({
-        linted: {
-          filePath: "/repo/src/a.ts",
-          messages: [{ ruleId: null, line: 1, column: 1, message: "Parsing error", fatal: true }],
-        },
-      }),
-    ).toEqual({
+    const findings = findingsOf({
+      linted: {
+        filePath: "/repo/src/a.ts",
+        messages: [{ ruleId: null, line: 1, column: 1, message: "Parsing error", fatal: true }],
+      },
+    });
+
+    expect(findings).toEqual({
       outcome: "failed",
       error: { kind: "file-unparseable", file: "src/a.ts", detail: "Parsing error" },
     });
   });
 
   it("fails when ESLint linted a file outside the repository", () => {
-    expect(findingsOf({ linted: { filePath: "/elsewhere/a.ts", messages: [] } })).toEqual({
+    const findings = findingsOf({ linted: { filePath: "/elsewhere/a.ts", messages: [] } });
+
+    expect(findings).toEqual({
       outcome: "failed",
       error: {
         kind: "tool-failed",
@@ -110,29 +112,29 @@ describe("namedLintedFindingsOf", () => {
 
 describe("parseableFile", () => {
   it("gives the repository path of a linted file with no fatal message", () => {
-    expect(
-      parseableFile({
-        linted: { filePath: "/repo/src/a.ts", messages: [] },
-        path: POSIX,
-        repoRoot: absoluteRootOf("/repo"),
-      }),
-    ).toEqual({
+    const parseable = parseableFile({
+      linted: { filePath: "/repo/src/a.ts", messages: [] },
+      path: POSIX,
+      repoRoot: absoluteRootOf("/repo"),
+    });
+
+    expect(parseable).toEqual({
       outcome: "ok",
       value: "src/a.ts",
     });
   });
 
   it("fails as unparseable, naming the file, on a fatal message", () => {
-    expect(
-      parseableFile({
-        linted: {
-          filePath: "/repo/src/a.ts",
-          messages: [{ ruleId: null, line: 1, column: 1, message: "Parsing error", fatal: true }],
-        },
-        path: POSIX,
-        repoRoot: absoluteRootOf("/repo"),
-      }),
-    ).toEqual({
+    const parseable = parseableFile({
+      linted: {
+        filePath: "/repo/src/a.ts",
+        messages: [{ ruleId: null, line: 1, column: 1, message: "Parsing error", fatal: true }],
+      },
+      path: POSIX,
+      repoRoot: absoluteRootOf("/repo"),
+    });
+
+    expect(parseable).toEqual({
       outcome: "failed",
       error: { kind: "file-unparseable", file: "src/a.ts", detail: "Parsing error" },
     });
@@ -141,25 +143,29 @@ describe("parseableFile", () => {
 
 describe("measuredOn", () => {
   it("measures each distinct clause once on the file", () => {
-    expect(
-      measuredOn({
-        file: repoPathOf("src/a.ts"),
-        linted: { filePath: "/repo/src/a.ts", messages: [] },
-        clauses: [CLAUSE, CLAUSE],
-      }),
-    ).toEqual([{ clause: CLAUSE, file: "src/a.ts" }]);
+    const srcA = createRepoPath("src/a.ts");
+    assert(srcA.outcome === "ok");
+    const measured = measuredOn({
+      file: srcA.value,
+      linted: { filePath: "/repo/src/a.ts", messages: [] },
+      clauses: [CLAUSE, CLAUSE],
+    });
+
+    expect(measured).toEqual([{ clause: CLAUSE, file: "src/a.ts" }]);
   });
 
   it("measures nothing when a message names no rule", () => {
-    expect(
-      measuredOn({
-        file: repoPathOf("src/a.ts"),
-        linted: {
-          filePath: "/repo/src/a.ts",
-          messages: [{ ruleId: null, line: 1, column: 1, message: "odd" }],
-        },
-        clauses: [CLAUSE],
-      }),
-    ).toEqual([]);
+    const srcA = createRepoPath("src/a.ts");
+    assert(srcA.outcome === "ok");
+    const measured = measuredOn({
+      file: srcA.value,
+      linted: {
+        filePath: "/repo/src/a.ts",
+        messages: [{ ruleId: null, line: 1, column: 1, message: "odd" }],
+      },
+      clauses: [CLAUSE],
+    });
+
+    expect(measured).toEqual([]);
   });
 });

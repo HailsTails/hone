@@ -5,11 +5,6 @@
       "answers": "text-past-its-reader#test-body",
       "file": "src/infrastructure/command-line/installation/installed-version.test.ts",
       "findings": 2
-    },
-    {
-      "answers": "text-past-its-reader#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/native-exceptions/suppressions-scanner.test.ts",
-      "findings": 8
     }
   ]
 }

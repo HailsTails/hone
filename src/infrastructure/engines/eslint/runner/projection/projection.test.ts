@@ -1,9 +1,9 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../../../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../../../application/ports/host/path-port.ts";
 import { absoluteRootOf } from "../../../../../domain/repository/absolute-root-of.ts";
-import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
 import type { CoreInstall } from "./core-install.ts";
 import {
@@ -16,7 +16,7 @@ import {
   writeProjection,
 } from "./projection.ts";
 
-const PROJECTION_PATH = repoPathOf("disciplines.eslint.mjs");
+const PROJECTION_PATH = "disciplines.eslint.mjs";
 
 const repoRoot = absoluteRootOf("/repo");
 const windowsRepoRoot = absoluteRootOf("C:\\repo");
@@ -374,6 +374,8 @@ describe("projectionState", () => {
 
 describe("currentProjection", () => {
   it("reads a projection with CRLF line endings as the same text with LF line endings", () => {
+    const projectionPath = createRepoPath(PROJECTION_PATH);
+    assert(projectionPath.outcome === "ok");
     const fileText: FileTextPort = {
       read: vi.fn().mockReturnValue({ outcome: "ok", value: "export default [\r\n];\r\n" }),
       exists: vi.fn().mockReturnValue("present"),
@@ -384,7 +386,7 @@ describe("currentProjection", () => {
       fileText,
       path: posixPath,
       repoRoot,
-      file: PROJECTION_PATH,
+      file: projectionPath.value,
     });
 
     expect(projection).toEqual({
@@ -396,6 +398,8 @@ describe("currentProjection", () => {
 
 describe("writeProjection", () => {
   it("leaves a projection that differs only by CRLF line endings alone, and reports it unchanged", () => {
+    const projectionPath = createRepoPath(PROJECTION_PATH);
+    assert(projectionPath.outcome === "ok");
     const write = vi.fn().mockReturnValue({ outcome: "ok", value: undefined });
     const fileText: FileTextPort = {
       read: vi.fn().mockReturnValue({ outcome: "ok", value: "export default [\r\n];\r\n" }),
@@ -408,7 +412,7 @@ describe("writeProjection", () => {
         fileText,
         path: posixPath,
         repoRoot,
-        file: PROJECTION_PATH,
+        file: projectionPath.value,
         text: "export default [\n];\n",
       }),
       writes: write.mock.calls,
@@ -419,6 +423,8 @@ describe("writeProjection", () => {
   });
 
   it("writes disciplines.eslint.mjs at the repo root when no projection exists, and reports it written", () => {
+    const projectionPath = createRepoPath(PROJECTION_PATH);
+    assert(projectionPath.outcome === "ok");
     const write = vi.fn().mockReturnValue({ outcome: "ok", value: undefined });
     const fileText: FileTextPort = {
       read: vi.fn(),
@@ -430,7 +436,7 @@ describe("writeProjection", () => {
       fileText,
       path: posixPath,
       repoRoot,
-      file: PROJECTION_PATH,
+      file: projectionPath.value,
       text: enablingOnlyProjection,
     });
 
@@ -445,6 +451,8 @@ describe("writeProjection", () => {
   });
 
   it("rewrites a projection whose bytes differ, and reports it written", () => {
+    const projectionPath = createRepoPath(PROJECTION_PATH);
+    assert(projectionPath.outcome === "ok");
     const write = vi.fn().mockReturnValue({ outcome: "ok", value: undefined });
     const fileText: FileTextPort = {
       read: vi.fn().mockReturnValue({ outcome: "ok", value: "export default [];\n" }),
@@ -456,7 +464,7 @@ describe("writeProjection", () => {
       fileText,
       path: posixPath,
       repoRoot,
-      file: PROJECTION_PATH,
+      file: projectionPath.value,
       text: enablingOnlyProjection,
     });
 
@@ -471,6 +479,8 @@ describe("writeProjection", () => {
   });
 
   it("leaves a byte-identical projection alone, and reports it unchanged", () => {
+    const projectionPath = createRepoPath(PROJECTION_PATH);
+    assert(projectionPath.outcome === "ok");
     const write = vi.fn().mockReturnValue({ outcome: "ok", value: undefined });
     const fileText: FileTextPort = {
       read: vi.fn().mockReturnValue({ outcome: "ok", value: enablingOnlyProjection }),
@@ -482,7 +492,7 @@ describe("writeProjection", () => {
       fileText,
       path: posixPath,
       repoRoot,
-      file: PROJECTION_PATH,
+      file: projectionPath.value,
       text: enablingOnlyProjection,
     });
 
@@ -494,6 +504,8 @@ describe("writeProjection", () => {
   });
 
   it("reports an existing projection it cannot read as file-unreadable", () => {
+    const projectionPath = createRepoPath(PROJECTION_PATH);
+    assert(projectionPath.outcome === "ok");
     const fileText: FileTextPort = {
       read: vi.fn().mockReturnValue({
         outcome: "failed",
@@ -507,7 +519,7 @@ describe("writeProjection", () => {
       fileText,
       path: posixPath,
       repoRoot,
-      file: PROJECTION_PATH,
+      file: projectionPath.value,
       text: enablingOnlyProjection,
     });
 
@@ -518,6 +530,8 @@ describe("writeProjection", () => {
   });
 
   it("reports a projection it cannot write as tool-failed carrying the port's detail", () => {
+    const projectionPath = createRepoPath(PROJECTION_PATH);
+    assert(projectionPath.outcome === "ok");
     const fileText: FileTextPort = {
       read: vi.fn(),
       exists: vi.fn().mockReturnValue("absent"),
@@ -531,7 +545,7 @@ describe("writeProjection", () => {
       fileText,
       path: posixPath,
       repoRoot,
-      file: PROJECTION_PATH,
+      file: projectionPath.value,
       text: enablingOnlyProjection,
     });
 
@@ -544,6 +558,8 @@ describe("writeProjection", () => {
 
 describe("projection file location on Windows", () => {
   it("asks the file port whether the projection exists, and reads it, at its Windows form under the repo root", () => {
+    const projectionPath = createRepoPath(PROJECTION_PATH);
+    assert(projectionPath.outcome === "ok");
     const exists = vi.fn().mockReturnValue("present");
     const read = vi.fn().mockReturnValue({ outcome: "ok", value: enablingOnlyProjection });
     const fileText: FileTextPort = { read, exists, write: vi.fn() };
@@ -552,7 +568,7 @@ describe("projection file location on Windows", () => {
       fileText,
       path: windowsPath,
       repoRoot: windowsRepoRoot,
-      file: PROJECTION_PATH,
+      file: projectionPath.value,
     });
 
     expect({ exists: exists.mock.calls, read: read.mock.calls }).toEqual({
@@ -562,6 +578,8 @@ describe("projection file location on Windows", () => {
   });
 
   it("writes the projection at its Windows form under the repo root", () => {
+    const projectionPath = createRepoPath(PROJECTION_PATH);
+    assert(projectionPath.outcome === "ok");
     const write = vi.fn().mockReturnValue({ outcome: "ok", value: undefined });
     const fileText: FileTextPort = {
       read: vi.fn(),
@@ -573,7 +591,7 @@ describe("projection file location on Windows", () => {
       fileText,
       path: windowsPath,
       repoRoot: windowsRepoRoot,
-      file: PROJECTION_PATH,
+      file: projectionPath.value,
       text: enablingOnlyProjection,
     });
 

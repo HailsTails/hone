@@ -1,7 +1,7 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
-import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import type { SelectedNamedCheck } from "../checks-runner/checks-run-types.ts";
 import { trackedNamedExceptionsOf } from "./checks-tracked-exceptions.ts";
 import type { PackageScriptsReader } from "./package-script-scanner.ts";
@@ -16,7 +16,7 @@ const EXPLICIT_ANY: SelectedNamedCheck = {
   options: [],
 };
 
-const SUPPRESSIONS = repoPathOf("eslint-suppressions.json");
+const SUPPRESSIONS = "eslint-suppressions.json";
 
 const SUPPRESSING_A = {
   "src/a.ts": { "hone/untyped-value#explicit-any": { count: 2 }, "no-console": { count: 1 } },
@@ -35,7 +35,11 @@ const trackedOver = (request: { readonly trackedPaths: readonly RepoPath[] }) =>
 
 describe("trackedNamedExceptionsOf", () => {
   it("reports a suppression entry for the check's rule, naming the check, and none for another plugin's rule", async () => {
-    expect(await trackedOver({ trackedPaths: [SUPPRESSIONS] })).toEqual({
+    const suppressionsPath = createRepoPath(SUPPRESSIONS);
+    assert(suppressionsPath.outcome === "ok");
+    const tracked = await trackedOver({ trackedPaths: [suppressionsPath.value] });
+
+    expect(tracked).toEqual({
       outcome: "ok",
       value: [
         {
@@ -49,13 +53,15 @@ describe("trackedNamedExceptionsOf", () => {
   });
 
   it("reports a package.json script option that weakens the whole run as a command-line-option naming the check", async () => {
+    const packageManifest = createRepoPath("package.json");
+    assert(packageManifest.outcome === "ok");
     const outcome = await trackedNamedExceptionsOf({
       packageScriptsAt: vi.fn<PackageScriptsReader>().mockReturnValue({
         outcome: "ok",
         value: { "lint:suppress": "eslint --suppress-all ." },
       }),
       suppressionsAt: vi.fn<SuppressionsReader>(),
-      trackedPaths: [repoPathOf("package.json")],
+      trackedPaths: [packageManifest.value],
       selected: [EXPLICIT_ANY],
       judge: vi
         .fn<ScriptOptionJudge>()
@@ -78,7 +84,11 @@ describe("trackedNamedExceptionsOf", () => {
   });
 
   it("reports nothing when no suppressions file or package.json is tracked", async () => {
-    expect(await trackedOver({ trackedPaths: [repoPathOf("src/a.ts")] })).toEqual({
+    const srcA = createRepoPath("src/a.ts");
+    assert(srcA.outcome === "ok");
+    const tracked = await trackedOver({ trackedPaths: [srcA.value] });
+
+    expect(tracked).toEqual({
       outcome: "ok",
       value: [],
     });

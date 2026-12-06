@@ -1,12 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import type { ExceptionRecord } from "../../../../../domain/records/discipline-exceptions/exception-record.ts";
 import type { VersionOneWhyChain } from "../../../../../domain/records/discipline-exceptions/version-one-why-chain.ts";
-import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../../../../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../../../../domain/rule-set/discipline-id-of.ts";
 import { ruleSetNameOf } from "../../../../../domain/rule-set/rule-set-name-of.ts";
+import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { type ProjectedPiece, projectionText } from "./projection-text.ts";
 
 const VERSION_ONE_CAUSAL_WHY_CHAIN: VersionOneWhyChain = {
@@ -82,7 +83,7 @@ const probePiece: ProjectedPiece = {
   clauses: [{ address: noTmpFiles, ruleId: "custom-lint/no-tmp-files", options: [] }],
 };
 
-const authorisedInB: ExceptionRecord = {
+const authorisedInB = {
   kind: "authorised-location",
   provenance: {
     kind: "existing-authorisation",
@@ -91,20 +92,18 @@ const authorisedInB: ExceptionRecord = {
   },
   clause: classSyntax,
   mechanism: eslint,
-  file: repoPathOf("src/b.ts"),
   reason: "Structural location for the vendor adapter",
-};
+} satisfies Omit<Extract<ExceptionRecord, { kind: "authorised-location" }>, "file">;
 
-const carveOutInA: ExceptionRecord = {
+const carveOutInA = {
   kind: "file-carve-out",
   clause: classSyntax,
   mechanism: eslint,
-  file: repoPathOf("src/a.ts"),
   reason: "Inherited class awaiting paydown",
   whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
-};
+} satisfies Omit<Extract<ExceptionRecord, { kind: "file-carve-out" }>, "file">;
 
-const authorisedRoute: ExceptionRecord = {
+const authorisedRoute = {
   kind: "authorised-location",
   provenance: {
     kind: "existing-authorisation",
@@ -113,9 +112,8 @@ const authorisedRoute: ExceptionRecord = {
   },
   clause: noTmpFiles,
   mechanism: eslint,
-  file: repoPathOf("route/[id].ts"),
   reason: "Route file named by the framework",
-};
+} satisfies Omit<Extract<ExceptionRecord, { kind: "authorised-location" }>, "file">;
 
 const clauseWideNoTmp: ExceptionRecord = {
   kind: "clause-wide-carve-out",
@@ -133,7 +131,10 @@ const clauseWideClassSyntax: ExceptionRecord = {
   whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
 };
 
-const authorisedInBUnderAudit: ExceptionRecord = { ...authorisedInB, mechanism: audit };
+const authorisedInBUnderAudit = { ...authorisedInB, mechanism: audit } satisfies Omit<
+  Extract<ExceptionRecord, { kind: "authorised-location" }>,
+  "file"
+>;
 
 const fullProjection = `import piece0 from "../team-rules/mechanisms/eslint/PD-1/plugin.ts";
 import piece1 from "./node_modules/@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts";
@@ -272,20 +273,22 @@ export default [
 ];
 `;
 
-const tmpFilesInA: ExceptionRecord = { ...authorisedRoute, file: repoPathOf("src/a.ts") };
-
-const carveOutInB: ExceptionRecord = { ...carveOutInA, file: repoPathOf("src/b.ts") };
-
 describe("projectionText", () => {
   it("generates the whole projection: piece blocks, then one block per set of clauses its files are excepted from, by that set's text, then clause-wide blocks by clause text", () => {
+    const paths = everyOk({
+      entries: ["src/b.ts", "src/a.ts", "route/[id].ts"] as const,
+      resolve: (text) => createRepoPath(text),
+    });
+    assert(paths.outcome === "ok");
+    const [b, a, id] = paths.value;
     const text = projectionText({
       namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
       selectedPieces: [cd14Piece, probePiece],
       records: [
-        authorisedInB,
+        { ...authorisedInB, file: b },
         clauseWideNoTmp,
-        carveOutInA,
-        authorisedRoute,
+        { ...carveOutInA, file: a },
+        { ...authorisedRoute, file: id },
         clauseWideClassSyntax,
       ],
     });
@@ -294,15 +297,21 @@ describe("projectionText", () => {
   });
 
   it("generates the same text whatever order the pieces and records arrive in", () => {
+    const paths = everyOk({
+      entries: ["src/b.ts", "src/a.ts", "route/[id].ts"] as const,
+      resolve: (text) => createRepoPath(text),
+    });
+    assert(paths.outcome === "ok");
+    const [b, a, id] = paths.value;
     const text = projectionText({
       namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
       selectedPieces: [probePiece, cd14Piece],
       records: [
         clauseWideClassSyntax,
-        authorisedRoute,
-        carveOutInA,
+        { ...authorisedRoute, file: id },
+        { ...carveOutInA, file: a },
         clauseWideNoTmp,
-        authorisedInB,
+        { ...authorisedInB, file: b },
       ],
     });
 
@@ -368,30 +377,43 @@ export default [
   });
 
   it("emits a file carve-out block whether or not the carve-out is forfeited, since the projection takes no touched set", () => {
+    const a = createRepoPath("src/a.ts");
+    assert(a.outcome === "ok");
     const text = projectionText({
       namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
       selectedPieces: [cd14Piece],
-      records: [carveOutInA],
+      records: [{ ...carveOutInA, file: a.value }],
     });
 
     expect(text).toBe(carveOutOnlyProjection);
   });
 
   it("emits the off block of a record whichever mechanism it carries", () => {
+    const b = createRepoPath("src/b.ts");
+    assert(b.outcome === "ok");
     const text = projectionText({
       namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
       selectedPieces: [cd14Piece],
-      records: [authorisedInBUnderAudit],
+      records: [{ ...authorisedInBUnderAudit, file: b.value }],
     });
 
     expect(text).toBe(authorisedInBOnlyProjection);
   });
 
   it("orders the files of a block by code unit, so src/B.ts precedes src/a.ts", () => {
+    const paths = everyOk({
+      entries: ["src/a.ts", "src/B.ts"] as const,
+      resolve: (text) => createRepoPath(text),
+    });
+    assert(paths.outcome === "ok");
+    const [srcA, b] = paths.value;
     const text = projectionText({
       namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
       selectedPieces: [cd14Piece],
-      records: [carveOutInA, { ...authorisedInB, file: repoPathOf("src/B.ts") }],
+      records: [
+        { ...carveOutInA, file: srcA },
+        { ...authorisedInB, file: b },
+      ],
     });
 
     expect(text)
@@ -417,30 +439,55 @@ export default [
   });
 
   it("gives a file excepted from several clauses one block turning all their rules off, apart from files excepted from fewer", () => {
+    const paths = everyOk({
+      entries: ["src/b.ts", "src/a.ts"] as const,
+      resolve: (text) => createRepoPath(text),
+    });
+    assert(paths.outcome === "ok");
+    const [b, a] = paths.value;
     const text = projectionText({
       namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
       selectedPieces: [cd14Piece, probePiece],
-      records: [carveOutInA, authorisedInB, tmpFilesInA],
+      records: [
+        { ...carveOutInA, file: a },
+        { ...authorisedInB, file: b },
+        { ...authorisedRoute, file: a },
+      ],
     });
 
     expect(text).toBe(sharedFileProjection);
   });
 
   it("groups the same files whatever order their records arrive in", () => {
+    const paths = everyOk({
+      entries: ["src/b.ts", "src/a.ts"] as const,
+      resolve: (text) => createRepoPath(text),
+    });
+    assert(paths.outcome === "ok");
+    const [b, a] = paths.value;
     const text = projectionText({
       namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
       selectedPieces: [probePiece, cd14Piece],
-      records: [tmpFilesInA, authorisedInB, carveOutInA],
+      records: [
+        { ...authorisedRoute, file: a },
+        { ...authorisedInB, file: b },
+        { ...carveOutInA, file: a },
+      ],
     });
 
     expect(text).toBe(sharedFileProjection);
   });
 
   it("lists a file once when both an authorised location and a carve-out except it from the same clause", () => {
+    const b = createRepoPath("src/b.ts");
+    assert(b.outcome === "ok");
     const text = projectionText({
       namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
       selectedPieces: [cd14Piece],
-      records: [authorisedInB, carveOutInB],
+      records: [
+        { ...authorisedInB, file: b.value },
+        { ...carveOutInA, file: b.value },
+      ],
     });
 
     expect(text).toBe(authorisedInBOnlyProjection);
