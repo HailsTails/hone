@@ -1,0 +1,81 @@
+name: Speed
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited, labeled]
+
+permissions:
+  contents: read
+
+jobs:
+  speed:
+    name: Whole-repo check speed against the last release or the merge base
+    if: "(github.event.action != 'edited' || github.event.changes.title) && (github.event.action != 'labeled' || github.event.label.name == 'speed-check' || github.event.label.name == 'speed-accepted') && (startsWith(github.event.pull_request.title, 'chore: release') || contains(github.event.pull_request.labels.*.name, 'speed-check'))"
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: speed-${{ github.ref }}
+      cancel-in-progress: true
+    timeout-minutes: 50
+    env:
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      RELEASE_PULL_REQUEST: "${{ startsWith(github.event.pull_request.title, 'chore: release') }}"
+      SAMPLE_SETTINGS: delivery/speed-baseline/sample-settings.json
+      TARGET_REPOSITORY: https://github.com/HailsTails/aidlc-workflows.git
+      TARGET_REVISION: bf77cb293be348a0a71dd74a28948594ad733577
+      COLD_CPU_ALLOWANCE: 8
+      COLD_WALL_ALLOWANCE: 7
+      WARM_CPU_ALLOWANCE: 6
+      WARM_WALL_ALLOWANCE: 6
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22.18.0
+      - name: Enable corepack
+        run: corepack enable
+      - name: Install bun for the target's lockfile
+        run: npm install --global bun@1.4.4
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Choose the baseline, the newest release holding the sample settings for a release pull request, else the merge base
+        id: baseline
+        run: |
+          if [ "$RELEASE_PULL_REQUEST" = "true" ]; then
+            revision="$(git tag --list 'v*' --sort=-v:refname | while read -r tag; do git cat-file -e "$tag:$SAMPLE_SETTINGS" 2>/dev/null && echo "$tag" && break; done)"
+          else
+            revision="$(git merge-base HEAD "$BASE_SHA")"
+          fi
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
+          [ -n "$revision" ] || echo "::notice::No release holds $SAMPLE_SETTINGS yet, so this release has nothing to be compared with"
+      - name: Fetch the target at its pinned revision
+        if: steps.baseline.outputs.revision != ''
+        run: |
+          git init --quiet "$RUNNER_TEMP/target"
+          git -C "$RUNNER_TEMP/target" fetch --quiet --depth 1 "$TARGET_REPOSITORY" "$TARGET_REVISION"
+          git -C "$RUNNER_TEMP/target" checkout --quiet --detach FETCH_HEAD
+      - name: Fail on a slowdown past the allowances, unless the pull request is labelled speed-accepted
+        if: steps.baseline.outputs.revision != ''
+        env:
+          BASELINE_REVISION: ${{ steps.baseline.outputs.revision }}
+          SPEED_ACCEPTED: ${{ contains(github.event.pull_request.labels.*.name, 'speed-accepted') }}
+        run: |
+          status=0
+          pnpm run speed-baseline \
+            --repo "$RUNNER_TEMP/target" \
+            --base-revision "$TARGET_REVISION" \
+            --baseline-revision "$BASELINE_REVISION" \
+            --cold-cpu-allowance "$COLD_CPU_ALLOWANCE" \
+            --cold-wall-allowance "$COLD_WALL_ALLOWANCE" \
+            --warm-cpu-allowance "$WARM_CPU_ALLOWANCE" \
+            --warm-wall-allowance "$WARM_WALL_ALLOWANCE" || status=$?
+          if [ "$status" -eq 1 ] && [ "$SPEED_ACCEPTED" = "true" ]; then
+            echo "::warning::The head is slower than the baseline past the allowance, accepted by the speed-accepted label"
+            exit 0
+          fi
+          exit "$status"
