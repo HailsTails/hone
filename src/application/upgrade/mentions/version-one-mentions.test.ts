@@ -1,7 +1,8 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
-import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { FileTextPort } from "../../ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../ports/host/path-port.ts";
 import { mentionsInText, versionOneMentionsOf } from "./version-one-mentions.ts";
@@ -10,48 +11,56 @@ const CI = repoPathOf(".github/workflows/ci.yml");
 
 describe("mentionsInText", () => {
   it("names each line that holds a version 1 file name, once, by its line number", () => {
-    expect(
-      mentionsInText({
-        file: CI,
-        text: "run: hone check\nrun: cat disciplines.json disciplines.eslint.mjs\nname: x\ncp discipline-exceptions/a.json .\n",
-      }),
-    ).toEqual([
+    const mentions = mentionsInText({
+      file: CI,
+      text: "run: hone check\nrun: cat disciplines.json disciplines.eslint.mjs\nname: x\ncp discipline-exceptions/a.json .\n",
+    });
+
+    expect(mentions).toEqual([
       { file: CI, line: 2 },
       { file: CI, line: 4 },
     ]);
   });
 
   it("names every version 1 ESLint file, its declaration file included", () => {
-    expect(
-      mentionsInText({
-        file: CI,
-        text: "ignores: ['disciplines.eslint.d.mts']\nimport './disciplines.eslint.mjs'\n",
-      }),
-    ).toEqual([
+    const mentions = mentionsInText({
+      file: CI,
+      text: "ignores: ['disciplines.eslint.d.mts']\nimport './disciplines.eslint.mjs'\n",
+    });
+
+    expect(mentions).toEqual([
       { file: CI, line: 1 },
       { file: CI, line: 2 },
     ]);
   });
 
   it("names the assessment page", () => {
-    expect(mentionsInText({ file: CI, text: "see disciplines.assessment.md" })).toEqual([
-      { file: CI, line: 1 },
-    ]);
+    const mentions = mentionsInText({ file: CI, text: "see disciplines.assessment.md" });
+
+    expect(mentions).toEqual([{ file: CI, line: 1 }]);
   });
 
   it("names nothing in a file holding a NUL character", () => {
-    expect(mentionsInText({ file: CI, text: "disciplines.json\u0000" })).toEqual([]);
+    const mentions = mentionsInText({ file: CI, text: "disciplines.json\u0000" });
+
+    expect(mentions).toEqual([]);
   });
 
   it("names nothing in a file that mentions only version 2 names", () => {
-    expect(mentionsInText({ file: CI, text: "hone.config.json\nhone-records\n" })).toEqual([]);
+    const mentions = mentionsInText({ file: CI, text: "hone.config.json\nhone-records\n" });
+
+    expect(mentions).toEqual([]);
   });
 });
 
 describe("versionOneMentionsOf", () => {
-  const REPO = absoluteRootOf("/repo");
-
   it("reads each tracked file, dot-folders included, drops a file the upgrade removed without reading it, and names a file it cannot read", () => {
+    const roots = everyOk({
+      entries: ["/repo", "/repo/disciplines.json"] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [repoRoot, disciplinesJson] = roots.value;
     const read = vi
       .fn<FileTextPort["read"]>()
       .mockReturnValueOnce({ outcome: "ok", value: '{ "files": ["disciplines.json"] }' })
@@ -70,20 +79,20 @@ describe("versionOneMentionsOf", () => {
       .mockReturnValueOnce("/repo/.claude/agents/reviewer.md")
       .mockReturnValueOnce("/repo/disciplines.json")
       .mockReturnValueOnce("/repo/vendor-sub");
-    expect(
-      versionOneMentionsOf({
-        tracked: [
-          repoPathOf("package.json"),
-          repoPathOf(".claude/agents/reviewer.md"),
-          repoPathOf("disciplines.json"),
-          repoPathOf("vendor-sub"),
-        ],
-        removed: [absoluteRootOf("/repo/disciplines.json")],
-        repoRoot: REPO,
-        fileText: { read },
-        path: { join },
-      }),
-    ).toEqual({
+    const mentions = versionOneMentionsOf({
+      tracked: [
+        repoPathOf("package.json"),
+        repoPathOf(".claude/agents/reviewer.md"),
+        repoPathOf("disciplines.json"),
+        repoPathOf("vendor-sub"),
+      ],
+      removed: [disciplinesJson],
+      repoRoot,
+      fileText: { read },
+      path: { join },
+    });
+
+    expect(mentions).toEqual({
       mentions: [
         { file: "package.json", line: 1 },
         { file: ".claude/agents/reviewer.md", line: 1 },

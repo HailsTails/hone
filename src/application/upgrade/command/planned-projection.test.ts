@@ -1,7 +1,8 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
-import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { PathPort } from "../../ports/host/path-port.ts";
 import type { VersionTwoSettingsFile } from "../../ports/settings/settings-file-format.ts";
 import type { BoundCatalogueOf } from "../../ports/symptom-catalogue-repository.ts";
@@ -101,11 +102,14 @@ describe("planProjectionEntries", () => {
 
 describe("plannedProjectionOf", () => {
   it("fails with the load failure itself when the tool's own symptom catalogue cannot be read", async () => {
+    const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const command = EMPTY_REPOSITORY_COMMAND;
     const plan = plannedProjectionOf({
       command,
-      repoRoot: absoluteRootOf("/repo"),
-      installRoot: absoluteRootOf("/install"),
+      repoRoot: repoRoot,
+      installRoot: installRoot,
       directory: { list: vi.fn(), create: vi.fn() },
       recordsReader: { recordsReadingOf: vi.fn() },
       boundCatalogueOf: NO_CATALOGUE,
@@ -135,11 +139,14 @@ describe("plannedProjectionOf", () => {
   });
 
   it("fails naming the symptom a check names and no catalogue holds, and loads no engine", async () => {
+    const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const load = vi.fn();
     const plan = plannedProjectionOf({
       command: EMPTY_REPOSITORY_COMMAND,
-      repoRoot: absoluteRootOf("/repo"),
-      installRoot: absoluteRootOf("/install"),
+      repoRoot: repoRoot,
+      installRoot: installRoot,
       directory: { list: vi.fn(), create: vi.fn() },
       recordsReader: { recordsReadingOf: vi.fn() },
       boundCatalogueOf: () => ({
@@ -186,10 +193,7 @@ describe("plannedProjectionOf", () => {
         kind: "projection-failed",
         failure: {
           context: "shared",
-          failure: {
-            kind: "symptom-unheld",
-            symptom: { ruleSet: "hone", name: "loop-keyword" },
-          },
+          failure: { kind: "symptom-unheld", symptom: { ruleSet: "hone", name: "loop-keyword" } },
         },
       },
     });

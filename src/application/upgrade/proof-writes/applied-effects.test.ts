@@ -1,6 +1,8 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
-import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
+import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
+import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { DirectoryPort } from "../../ports/file-system/directory-port.ts";
 import type { DirectoryRemovalPort } from "../../ports/file-system/directory-removal-port.ts";
 import type {
@@ -9,23 +11,19 @@ import type {
 } from "../../ports/file-system/file-creation-port.ts";
 import type { FileRemovalPort } from "../../ports/file-system/file-removal-port.ts";
 import type { FileTextPort } from "../../ports/file-system/file-text-port.ts";
-import type { Unrestored } from "../../ports/upgrade/proof-outcome.ts";
 import { appliedEffects, proofEffectsOver, undoneWrites } from "./applied-effects.ts";
 
-const FOLDER = absoluteRootOf("/repo/hone-records");
+const FOLDER = "/repo/hone-records";
 
-const FILE = absoluteRootOf("/repo/hone.config.json");
+const FILE = "/repo/hone.config.json";
 
 const ok = { outcome: "ok", value: undefined } as const;
 
-type RestoreRow = {
-  readonly name: string;
-  readonly failure: FileCreationFailure;
-  readonly unrestored: readonly Unrestored[];
-};
-
 describe("appliedEffects", () => {
   it("applies every effect through its port, in order, and says all were applied", () => {
+    const roots = everyOk({ entries: [FOLDER, FILE] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [folder, file] = roots.value;
     const create = vi.fn<DirectoryPort["create"]>().mockReturnValue(ok);
     const createNew = vi.fn<FileCreationPort["createNew"]>().mockReturnValue(ok);
     const write = vi.fn<FileTextPort["write"]>().mockReturnValue(ok);
@@ -38,37 +36,39 @@ describe("appliedEffects", () => {
       directoryRemoval: { removeEmpty: vi.fn<DirectoryRemovalPort["removeEmpty"]>() },
     };
 
-    expect(
-      appliedEffects({
-        ports,
-        effects: [
-          { kind: "create-directory", path: FOLDER },
-          { kind: "create-file", path: FILE, text: "settings" },
-          { kind: "replace-file", path: FILE, text: "new", original: "old" },
-          { kind: "remove-file", path: FILE },
-        ],
-      }),
-    ).toEqual({
+    const applied = appliedEffects({
+      ports,
+      effects: [
+        { kind: "create-directory", path: folder },
+        { kind: "create-file", path: file, text: "settings" },
+        { kind: "replace-file", path: file, text: "new", original: "old" },
+        { kind: "remove-file", path: file },
+      ],
+    });
+
+    expect(applied).toEqual({
       outcome: "all-applied",
       settled: [
-        { effect: { kind: "create-directory", path: FOLDER }, outcome: "applied" },
-        { effect: { kind: "create-file", path: FILE, text: "settings" }, outcome: "applied" },
+        { effect: { kind: "create-directory", path: folder }, outcome: "applied" },
+        { effect: { kind: "create-file", path: file, text: "settings" }, outcome: "applied" },
         {
-          effect: { kind: "replace-file", path: FILE, text: "new", original: "old" },
+          effect: { kind: "replace-file", path: file, text: "new", original: "old" },
           outcome: "applied",
         },
-        { effect: { kind: "remove-file", path: FILE }, outcome: "applied" },
+        { effect: { kind: "remove-file", path: file }, outcome: "applied" },
       ],
     });
     expect([create.mock.calls, createNew.mock.calls, write.mock.calls, remove.mock.calls]).toEqual([
-      [[{ path: FOLDER }]],
-      [[{ path: FILE, text: "settings" }]],
-      [[{ path: FILE, text: "new" }]],
-      [[{ path: FILE }]],
+      [[{ path: folder }]],
+      [[{ path: file, text: "settings" }]],
+      [[{ path: file, text: "new" }]],
+      [[{ path: file }]],
     ]);
   });
 
   it("removes a directory it finds empty, and keeps one that still holds entries", () => {
+    const folder = createAbsoluteRoot(FOLDER);
+    assert(folder.outcome === "ok");
     const list = vi
       .fn<DirectoryPort["list"]>()
       .mockReturnValueOnce({ outcome: "ok", value: [] })
@@ -82,99 +82,120 @@ describe("appliedEffects", () => {
       directoryRemoval: { removeEmpty },
     };
 
-    expect(
-      appliedEffects({
-        ports,
-        effects: [
-          { kind: "remove-directory-if-empty", path: FOLDER },
-          { kind: "remove-directory-if-empty", path: FOLDER },
-        ],
-      }),
-    ).toEqual({
-      outcome: "all-applied",
-      settled: [
-        { effect: { kind: "remove-directory-if-empty", path: FOLDER }, outcome: "applied" },
-        { effect: { kind: "remove-directory-if-empty", path: FOLDER }, outcome: "kept" },
+    const applied = appliedEffects({
+      ports,
+      effects: [
+        { kind: "remove-directory-if-empty", path: folder.value },
+        { kind: "remove-directory-if-empty", path: folder.value },
       ],
     });
-    expect(removeEmpty.mock.calls).toEqual([[{ path: FOLDER }]]);
+
+    expect(applied).toEqual({
+      outcome: "all-applied",
+      settled: [
+        { effect: { kind: "remove-directory-if-empty", path: folder.value }, outcome: "applied" },
+        { effect: { kind: "remove-directory-if-empty", path: folder.value }, outcome: "kept" },
+      ],
+    });
+    expect(removeEmpty.mock.calls).toEqual([[{ path: folder.value }]]);
   });
 
   it.each([
     {
       name: "a directory that cannot be created",
-      create: {
-        outcome: "failed",
-        error: { kind: "directory-uncreatable", path: FOLDER, detail: "EACCES" },
-      },
-      createNew: ok,
-      list: { outcome: "ok", value: [] },
-      effect: { kind: "create-directory", path: FOLDER },
+      over: (roots: { readonly folder: AbsolutePath; readonly file: AbsolutePath }) =>
+        ({
+          create: {
+            outcome: "failed",
+            error: { kind: "directory-uncreatable", path: roots.folder, detail: "EACCES" },
+          },
+          createNew: ok,
+          list: { outcome: "ok", value: [] },
+          effect: { kind: "create-directory", path: roots.folder },
+        }) as const,
       stopped: { outcome: "failed", detail: "EACCES" },
     },
     {
       name: "a name already taken",
-      create: ok,
-      createNew: { outcome: "failed", error: { kind: "already-exists", path: FILE } },
-      list: { outcome: "ok", value: [] },
-      effect: { kind: "create-file", path: FILE, text: "settings" },
+      over: (roots: { readonly folder: AbsolutePath; readonly file: AbsolutePath }) =>
+        ({
+          create: ok,
+          createNew: { outcome: "failed", error: { kind: "already-exists", path: roots.file } },
+          list: { outcome: "ok", value: [] },
+          effect: { kind: "create-file", path: roots.file, text: "settings" },
+        }) as const,
       stopped: { outcome: "already-exists", detail: "/repo/hone.config.json already exists" },
     },
     {
       name: "a file that cannot be created",
-      create: ok,
-      createNew: {
-        outcome: "failed",
-        error: { kind: "uncreatable", path: FILE, detail: "ENOSPC" },
-      },
-      list: { outcome: "ok", value: [] },
-      effect: { kind: "create-file", path: FILE, text: "settings" },
+      over: (roots: { readonly folder: AbsolutePath; readonly file: AbsolutePath }) =>
+        ({
+          create: ok,
+          createNew: {
+            outcome: "failed",
+            error: { kind: "uncreatable", path: roots.file, detail: "ENOSPC" },
+          },
+          list: { outcome: "ok", value: [] },
+          effect: { kind: "create-file", path: roots.file, text: "settings" },
+        }) as const,
       stopped: { outcome: "failed", detail: "ENOSPC" },
     },
     {
       name: "a directory that cannot be listed",
-      create: ok,
-      createNew: ok,
-      list: {
-        outcome: "failed",
-        error: { kind: "directory-unreadable", path: FOLDER, detail: "EACCES" },
-      },
-      effect: { kind: "remove-directory-if-empty", path: FOLDER },
+      over: (roots: { readonly folder: AbsolutePath; readonly file: AbsolutePath }) =>
+        ({
+          create: ok,
+          createNew: ok,
+          list: {
+            outcome: "failed",
+            error: { kind: "directory-unreadable", path: roots.folder, detail: "EACCES" },
+          },
+          effect: { kind: "remove-directory-if-empty", path: roots.folder },
+        }) as const,
       stopped: { outcome: "failed", detail: "EACCES" },
     },
-  ] as const)(
-    "stops at $name, applying nothing after it",
-    ({ create, createNew, list, effect, stopped }) => {
-      const ports = {
-        fileText: { write: vi.fn<FileTextPort["write"]>() },
-        fileCreation: {
-          createNew: vi.fn<FileCreationPort["createNew"]>().mockReturnValue(createNew),
-        },
-        fileRemoval: { remove: vi.fn<FileRemovalPort["remove"]>() },
-        directory: {
-          list: vi.fn<DirectoryPort["list"]>().mockReturnValue(list),
-          create: vi.fn<DirectoryPort["create"]>().mockReturnValue(create),
-        },
-        directoryRemoval: { removeEmpty: vi.fn<DirectoryRemovalPort["removeEmpty"]>() },
-      };
+  ] as const)("stops at $name, applying nothing after it", ({ over, stopped }) => {
+    const roots = everyOk({ entries: [FOLDER, FILE] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [folder, file] = roots.value;
+    const { create, createNew, list, effect } = over({ folder, file });
+    const ports = {
+      fileText: { write: vi.fn<FileTextPort["write"]>() },
+      fileCreation: {
+        createNew: vi.fn<FileCreationPort["createNew"]>().mockReturnValue(createNew),
+      },
+      fileRemoval: { remove: vi.fn<FileRemovalPort["remove"]>() },
+      directory: {
+        list: vi.fn<DirectoryPort["list"]>().mockReturnValue(list),
+        create: vi.fn<DirectoryPort["create"]>().mockReturnValue(create),
+      },
+      directoryRemoval: { removeEmpty: vi.fn<DirectoryRemovalPort["removeEmpty"]>() },
+    };
 
-      expect(
-        appliedEffects({
-          ports,
-          effects: [effect, { kind: "remove-file", path: FILE }],
-        }),
-      ).toEqual({ outcome: "stopped", settled: [], stopped: { effect, ...stopped } });
-      expect(ports.fileRemoval.remove).not.toHaveBeenCalled();
-    },
-  );
+    const applied = appliedEffects({
+      ports,
+      effects: [effect, { kind: "remove-file", path: file }],
+    });
+
+    expect(applied).toEqual({ outcome: "stopped", settled: [], stopped: { effect, ...stopped } });
+    expect(ports.fileRemoval.remove).not.toHaveBeenCalled();
+  });
 
   it.each([
-    { name: "creating a file", effect: { kind: "create-file", path: FILE, text: "settings" } },
+    {
+      name: "creating a file",
+      createEffect: (file: AbsolutePath) =>
+        ({ kind: "create-file", path: file, text: "settings" }) as const,
+    },
     {
       name: "replacing a file",
-      effect: { kind: "replace-file", path: FILE, text: "new", original: "old" },
+      createEffect: (file: AbsolutePath) =>
+        ({ kind: "replace-file", path: file, text: "new", original: "old" }) as const,
     },
-  ] as const)("stops at a port that throws while $name", ({ effect }) => {
+  ] as const)("stops at a port that throws while $name", ({ createEffect }) => {
+    const file = createAbsoluteRoot(FILE);
+    assert(file.outcome === "ok");
+    const effect = createEffect(file.value);
     const ports = {
       fileText: {
         write: vi.fn<FileTextPort["write"]>().mockThrowOnce(new Error("the write threw")),
@@ -189,7 +210,9 @@ describe("appliedEffects", () => {
       directoryRemoval: { removeEmpty: vi.fn<DirectoryRemovalPort["removeEmpty"]>() },
     };
 
-    expect(appliedEffects({ ports, effects: [effect] })).toEqual({
+    const applied = appliedEffects({ ports, effects: [effect] });
+
+    expect(applied).toEqual({
       outcome: "stopped",
       settled: [],
       stopped: { effect, outcome: "failed", detail: "the write threw" },
@@ -199,10 +222,13 @@ describe("appliedEffects", () => {
 
 describe("undoneWrites", () => {
   it("undoes each write through its port, going on past one that fails or throws, and names those", () => {
+    const roots = everyOk({ entries: [FOLDER, FILE] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [folder, file] = roots.value;
     const removeEmpty = vi.fn<DirectoryRemovalPort["removeEmpty"]>().mockReturnValue(ok);
     const remove = vi.fn<FileRemovalPort["remove"]>().mockReturnValue({
       outcome: "failed",
-      error: { kind: "unremovable", path: FILE, detail: "EBUSY" },
+      error: { kind: "unremovable", path: file, detail: "EBUSY" },
     });
     const write = vi.fn<FileTextPort["write"]>().mockThrowOnce(new Error("the write threw"));
     const ports = {
@@ -213,29 +239,31 @@ describe("undoneWrites", () => {
       directoryRemoval: { removeEmpty },
     };
 
-    expect(
-      undoneWrites({
-        ports,
-        writes: [
-          { kind: "file-replaced", path: FILE, original: "old" },
-          { kind: "file-created", path: FILE },
-          { kind: "directory-created", path: FOLDER },
-        ],
-      }),
-    ).toEqual([
-      { written: "file-replaced", path: FILE, detail: "the write threw" },
-      { written: "file-created", path: FILE, detail: "EBUSY" },
+    const undone = undoneWrites({
+      ports,
+      writes: [
+        { kind: "file-replaced", path: file, original: "old" },
+        { kind: "file-created", path: file },
+        { kind: "directory-created", path: folder },
+      ],
+    });
+
+    expect(undone).toEqual([
+      { written: "file-replaced", path: file, detail: "the write threw" },
+      { written: "file-created", path: file, detail: "EBUSY" },
     ]);
     expect([write.mock.calls, remove.mock.calls, removeEmpty.mock.calls]).toEqual([
-      [[{ path: FILE, text: "old" }]],
-      [[{ path: FILE }]],
-      [[{ path: FOLDER }]],
+      [[{ path: file, text: "old" }]],
+      [[{ path: file }]],
+      [[{ path: folder }]],
     ]);
   });
 });
 
 describe("undoneWrites of a removed file", () => {
   it("puts it back with its original text", () => {
+    const file = createAbsoluteRoot(FILE);
+    assert(file.outcome === "ok");
     const createNew = vi.fn<FileCreationPort["createNew"]>().mockReturnValue(ok);
     const ports = {
       fileText: { write: vi.fn<FileTextPort["write"]>() },
@@ -247,27 +275,37 @@ describe("undoneWrites of a removed file", () => {
 
     const undone = undoneWrites({
       ports,
-      writes: [{ kind: "file-removed", path: FILE, original: "old" }],
+      writes: [{ kind: "file-removed", path: file.value, original: "old" }],
     });
 
     expect(undone).toEqual([]);
-    expect(createNew).toHaveBeenCalledExactlyOnceWith({ path: FILE, text: "old" });
+    expect(createNew).toHaveBeenCalledExactlyOnceWith({ path: file.value, text: "old" });
   });
 
-  it.each<RestoreRow>([
+  it.each([
     {
       name: "it cannot be created",
-      failure: { kind: "uncreatable", path: FILE, detail: "EACCES" },
+      createFailure: (file: AbsolutePath): FileCreationFailure => ({
+        kind: "uncreatable",
+        path: file,
+        detail: "EACCES",
+      }),
       unrestored: [{ written: "file-removed", path: FILE, detail: "EACCES" }],
     },
     {
       name: "another file took its place",
-      failure: { kind: "already-exists", path: FILE },
+      createFailure: (file: AbsolutePath): FileCreationFailure => ({
+        kind: "already-exists",
+        path: file,
+      }),
       unrestored: [
         { written: "file-removed", path: FILE, detail: "/repo/hone.config.json already exists" },
       ],
     },
-  ])("names it when $name", ({ failure, unrestored }) => {
+  ] as const)("names it when $name", ({ createFailure, unrestored }) => {
+    const file = createAbsoluteRoot(FILE);
+    assert(file.outcome === "ok");
+    const failure = createFailure(file.value);
     const ports = {
       fileText: { write: vi.fn<FileTextPort["write"]>() },
       fileCreation: {
@@ -282,7 +320,7 @@ describe("undoneWrites of a removed file", () => {
 
     const undone = undoneWrites({
       ports,
-      writes: [{ kind: "file-removed", path: FILE, original: "old" }],
+      writes: [{ kind: "file-removed", path: file.value, original: "old" }],
     });
 
     expect(undone).toEqual(unrestored);
@@ -291,6 +329,8 @@ describe("undoneWrites of a removed file", () => {
 
 describe("appliedEffects on a restorable removal", () => {
   it("removes the file through the removal port", () => {
+    const file = createAbsoluteRoot(FILE);
+    assert(file.outcome === "ok");
     const remove = vi.fn<FileRemovalPort["remove"]>().mockReturnValue(ok);
     const ports = {
       fileText: { write: vi.fn<FileTextPort["write"]>() },
@@ -302,24 +342,26 @@ describe("appliedEffects on a restorable removal", () => {
 
     const applied = appliedEffects({
       ports,
-      effects: [{ kind: "remove-restorable-file", path: FILE, original: "old" }],
+      effects: [{ kind: "remove-restorable-file", path: file.value, original: "old" }],
     });
 
     expect(applied).toEqual({
       outcome: "all-applied",
       settled: [
         {
-          effect: { kind: "remove-restorable-file", path: FILE, original: "old" },
+          effect: { kind: "remove-restorable-file", path: file.value, original: "old" },
           outcome: "applied",
         },
       ],
     });
-    expect(remove).toHaveBeenCalledExactlyOnceWith({ path: FILE });
+    expect(remove).toHaveBeenCalledExactlyOnceWith({ path: file.value });
   });
 });
 
 describe("proofEffectsOver", () => {
   it("applies and undoes through the ports it was given", () => {
+    const file = createAbsoluteRoot(FILE);
+    assert(file.outcome === "ok");
     const remove = vi.fn<FileRemovalPort["remove"]>().mockReturnValue(ok);
     const effects = proofEffectsOver({
       fileText: { write: vi.fn<FileTextPort["write"]>() },
@@ -330,15 +372,15 @@ describe("proofEffectsOver", () => {
     });
 
     expect([
-      effects.apply({ effects: [{ kind: "remove-file", path: FILE }] }),
-      effects.undo({ writes: [{ kind: "file-created", path: FILE }] }),
+      effects.apply({ effects: [{ kind: "remove-file", path: file.value }] }),
+      effects.undo({ writes: [{ kind: "file-created", path: file.value }] }),
     ]).toEqual([
       {
         outcome: "all-applied",
-        settled: [{ effect: { kind: "remove-file", path: FILE }, outcome: "applied" }],
+        settled: [{ effect: { kind: "remove-file", path: file.value }, outcome: "applied" }],
       },
       [],
     ]);
-    expect(remove.mock.calls).toEqual([[{ path: FILE }], [{ path: FILE }]]);
+    expect(remove.mock.calls).toEqual([[{ path: file.value }], [{ path: file.value }]]);
   });
 });

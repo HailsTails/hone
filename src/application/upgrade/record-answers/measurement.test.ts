@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { ExceptionBaseline } from "../../../domain/records/discipline-exceptions/exception-baseline.ts";
 import type { StructuralExceptionEntry } from "../../../domain/records/discipline-exceptions/exception-entry.ts";
@@ -7,7 +7,7 @@ import type {
   LegacyWhyChain,
   VersionOneWhyChain,
 } from "../../../domain/records/discipline-exceptions/version-one-why-chain.ts";
-import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import type { GitFailure } from "../../../domain/repository/git-failure.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
@@ -27,7 +27,7 @@ import {
   unmeasuredOf,
 } from "./measurement.ts";
 
-const REPO_ROOT = absoluteRootOf("/repo");
+const REPO_ROOT = "/repo";
 
 const LEGACY_WHY = {
   why: "why is the exception taken",
@@ -474,6 +474,8 @@ describe("baselineNeedOf", () => {
 
 describe("baselineAtBase", () => {
   it("reads the entries and each source in the tree the upgrade found, keeping the sources present there", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const foundTree = foundTreeAnswering({
       outcome: "ok",
       value: { presence: "present-in-tree", text: "[]" },
@@ -481,7 +483,7 @@ describe("baselineAtBase", () => {
     const exceptions = exceptionsAnswering({ outcome: "ok", value: [CARVE_OUT_ENTRY] });
 
     const baseline = baselineAtBase({
-      reach: { repoRoot: REPO_ROOT, foundTree, exceptions },
+      reach: { repoRoot: repoRoot.value, foundTree, exceptions },
       sources: [LEGACY_SOURCE_FILE],
     });
 
@@ -497,14 +499,16 @@ describe("baselineAtBase", () => {
         basePathOfRenamed: new Map(),
       },
       readAt: [[]],
-      readText: [[{ repoRoot: REPO_ROOT, file: LEGACY_SOURCE_FILE }]],
+      readText: [[{ repoRoot: repoRoot.value, file: LEGACY_SOURCE_FILE }]],
     });
   });
 
   it("leaves out a source the tree does not hold", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const baseline = baselineAtBase({
       reach: {
-        repoRoot: REPO_ROOT,
+        repoRoot: repoRoot.value,
         foundTree: foundTreeAnswering({ outcome: "ok", value: { presence: "absent-from-tree" } }),
         exceptions: exceptionsAnswering({ outcome: "ok", value: [] }),
       },
@@ -520,11 +524,13 @@ describe("baselineAtBase", () => {
   });
 
   it("is measured from the entries alone when there is no source to read", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const foundTree: FoundTreeTextPort = { readText: vi.fn<FoundTreeTextPort["readText"]>() };
 
     const baseline = baselineAtBase({
       reach: {
-        repoRoot: REPO_ROOT,
+        repoRoot: repoRoot.value,
         foundTree,
         exceptions: exceptionsAnswering({ outcome: "ok", value: [LEGACY_CHAIN_ENTRY] }),
       },
@@ -543,9 +549,11 @@ describe("baselineAtBase", () => {
   });
 
   it("is unmeasured with the failure's message, naming the found tree, when the entries cannot be read", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const baseline = baselineAtBase({
       reach: {
-        repoRoot: REPO_ROOT,
+        repoRoot: repoRoot.value,
         foundTree: foundTreeAnswering({ outcome: "ok", value: { presence: "absent-from-tree" } }),
         exceptions: exceptionsAnswering({ outcome: "failed", error: GIT_FAILURE }),
       },
@@ -563,9 +571,11 @@ describe("baselineAtBase", () => {
   });
 
   it("is unmeasured with the failure's message, naming the found tree, when a source cannot be read", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const baseline = baselineAtBase({
       reach: {
-        repoRoot: REPO_ROOT,
+        repoRoot: repoRoot.value,
         foundTree: foundTreeAnswering({ outcome: "failed", error: SOURCE_FAILURE }),
         exceptions: exceptionsAnswering({ outcome: "ok", value: [] }),
       },
@@ -583,9 +593,11 @@ describe("baselineAtBase", () => {
   });
 
   it("reports the entries' failure, not a source's, when both cannot be read", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const baseline = baselineAtBase({
       reach: {
-        repoRoot: REPO_ROOT,
+        repoRoot: repoRoot.value,
         foundTree: foundTreeAnswering({ outcome: "failed", error: SOURCE_FAILURE }),
         exceptions: exceptionsAnswering({ outcome: "failed", error: GIT_FAILURE }),
       },
@@ -605,9 +617,11 @@ describe("baselineAtBase", () => {
 
 describe("exceptionBaselineOf", () => {
   it("is the baseline read in the tree the upgrade found when one is needed", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const baseline = exceptionBaselineOf({
       reach: {
-        repoRoot: REPO_ROOT,
+        repoRoot: repoRoot.value,
         foundTree: foundTreeAnswering({
           outcome: "ok",
           value: { presence: "present-in-tree", text: "[]" },
@@ -630,8 +644,14 @@ describe("exceptionBaselineOf", () => {
   });
 
   it("is the settled baseline, reading nothing, when none is needed", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const baseline = exceptionBaselineOf({
-      reach: { repoRoot: REPO_ROOT, foundTree: UNASKED_FOUND_TREE, exceptions: UNASKED_EXCEPTIONS },
+      reach: {
+        repoRoot: repoRoot.value,
+        foundTree: UNASKED_FOUND_TREE,
+        exceptions: UNASKED_EXCEPTIONS,
+      },
       exceptionEntryParser: NOTHING_IMPORTED,
       entries: [CARVE_OUT_ENTRY],
     });
