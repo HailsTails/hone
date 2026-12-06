@@ -1,7 +1,7 @@
 import { shownPathOfRepository } from "../infrastructure/command-line/installation/shown-path.ts";
 import { createBoundCatalogueOf } from "../infrastructure/content-files/symptom-catalogues/bound-catalogue.ts";
 import { createVersionOneAwareRecordsSourceOf } from "../infrastructure/discipline-exceptions-folder/base-standing-records-source.ts";
-import { exceptionRepositoryOf } from "../infrastructure/discipline-exceptions-folder/exception-layout.ts";
+import { createExceptionRepositories } from "../infrastructure/discipline-exceptions-folder/exception-layout.ts";
 import { exceptionEntryParser } from "../infrastructure/discipline-exceptions-folder/exception-records.ts";
 import { createFoundTreeRecordsSourceOf } from "../infrastructure/discipline-exceptions-folder/found-tree-records-source.ts";
 import { createChildEnginesStage } from "../infrastructure/engines/protocol/child-measurement/child-measurement.ts";
@@ -38,7 +38,9 @@ export type NodePorts = Pick<
 export const createToolPorts = (node: NodePorts & ToolPaths): ToolPorts => {
   const { measurementExecution, ...host } = node;
   const { recordsFolder, versionOneSettingsFile } = node;
-  const exceptionRepositories = exceptionRepositoryOf({
+  const exceptionRepositories = createExceptionRepositories({
+    exceptionsFile: node.exceptionsFile,
+    exceptionsFolder: node.exceptionsFolder,
     fileText: node.fileText,
     path: node.path,
     directory: node.directory,
