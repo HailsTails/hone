@@ -259,6 +259,59 @@ describe("createQueryInstance", () => {
     ]);
   });
 
+  it("asks ESLint for a file's configuration once, and reads each queried rule's state from it", async () => {
+    const calculateConfigForFile = vi
+      .fn<EslintSurface["calculateConfigForFile"]>()
+      .mockResolvedValue({ rules: { "cd/no-class": [2], "pd/no-tmp": [0, "strict"] } });
+    const queryInstance = portWith({
+      createEslint: vi
+        .fn<CreateEslint>()
+        .mockReturnValue({ ...idleSurface, calculateConfigForFile }),
+    }).createQueryInstance({ repoRoot });
+
+    const states = await Promise.all([
+      queryInstance.ruleState({ file: fileB, ruleId: "cd/no-class" }),
+      queryInstance.ruleState({ file: fileB, ruleId: "pd/no-tmp" }),
+      queryInstance.ruleState({ file: fileB, ruleId: "cd/no-function" }),
+    ]);
+
+    expect({ states, asked: calculateConfigForFile.mock.calls }).toEqual({
+      states: [
+        { outcome: "ok", value: { state: "configured", severity: 2, options: [] } },
+        { outcome: "ok", value: { state: "configured", severity: 0, options: ["strict"] } },
+        { outcome: "ok", value: { state: "rule-absent" } },
+      ],
+      asked: [[{ filePath: "src/b.ts" }]],
+    });
+  });
+
+  it("asks ESLint once for each file whose rules are queried", async () => {
+    const calculateConfigForFile = vi
+      .fn<EslintSurface["calculateConfigForFile"]>()
+      .mockResolvedValueOnce({ rules: { "cd/no-class": [2] } })
+      .mockResolvedValueOnce({ rules: { "cd/no-class": [0] } });
+    const queryInstance = portWith({
+      createEslint: vi
+        .fn<CreateEslint>()
+        .mockReturnValue({ ...idleSurface, calculateConfigForFile }),
+    }).createQueryInstance({ repoRoot });
+
+    const states = [
+      await queryInstance.ruleState({ file: fileA, ruleId: "cd/no-class" }),
+      await queryInstance.ruleState({ file: fileB, ruleId: "cd/no-class" }),
+      await queryInstance.ruleState({ file: fileA, ruleId: "cd/no-class" }),
+    ];
+
+    expect({ states, asked: calculateConfigForFile.mock.calls }).toEqual({
+      states: [
+        { outcome: "ok", value: { state: "configured", severity: 2, options: [] } },
+        { outcome: "ok", value: { state: "configured", severity: 0, options: [] } },
+        { outcome: "ok", value: { state: "configured", severity: 2, options: [] } },
+      ],
+      asked: [[{ filePath: "src/a.ts" }], [{ filePath: "src/b.ts" }]],
+    });
+  });
+
   it("reads an undefined resolved configuration as file-ignored", async () => {
     const ruleState = await portWith({
       createEslint: vi.fn<CreateEslint>().mockReturnValue(idleSurface),
