@@ -16,9 +16,6 @@ const outputOf = (request: { readonly process: ProcessPort }) => ({
   exits: vi.mocked(request.process.exitWith).mock.calls,
 });
 
-const EXPECTED_FORM =
-  "A pull request title is its squash commit's subject on main, so it must read type(scope)!: description, with an optional lowercase scope, ! only for a breaking change, and type one of feat, fix, perf, revert, docs, refactor, test, build, ci, chore, style.\n";
-
 describe("runPullRequestTitleCheck", () => {
   it("passes a conventional title and says what it reads", () => {
     const processPort = processWith({
@@ -27,7 +24,9 @@ describe("runPullRequestTitleCheck", () => {
 
     runPullRequestTitleCheck({ process: processPort });
 
-    expect(outputOf({ process: processPort })).toEqual({
+    const output = outputOf({ process: processPort });
+
+    expect(output).toEqual({
       writes: [[{ text: "pull request title: feat, release scope, breaking\n" }]],
       errors: [],
       exits: [[{ code: 0 }]],
@@ -39,7 +38,9 @@ describe("runPullRequestTitleCheck", () => {
 
     runPullRequestTitleCheck({ process: processPort });
 
-    expect(outputOf({ process: processPort })).toEqual({
+    const output = outputOf({ process: processPort });
+
+    expect(output).toEqual({
       writes: [[{ text: "pull request title: docs, no scope, compatible\n" }]],
       errors: [],
       exits: [[{ code: 0 }]],
@@ -51,12 +52,14 @@ describe("runPullRequestTitleCheck", () => {
 
     runPullRequestTitleCheck({ process: processPort });
 
-    expect(outputOf({ process: processPort })).toEqual({
+    const output = outputOf({ process: processPort });
+
+    expect(output).toEqual({
       writes: [],
       errors: [
         [
           {
-            text: `pull request title "Keep versions out of the docs" is not a conventional commit subject. ${EXPECTED_FORM}`,
+            text: 'pull request title "Keep versions out of the docs" is not a conventional commit subject. A pull request title is its squash commit\'s subject on main, so it must read type(scope)!: description, with an optional lowercase scope, ! only for a breaking change, and type one of feat, fix, perf, revert, docs, refactor, test, build, ci, chore, style.\n',
           },
         ],
       ],
@@ -69,12 +72,14 @@ describe("runPullRequestTitleCheck", () => {
 
     runPullRequestTitleCheck({ process: processPort });
 
-    expect(outputOf({ process: processPort })).toEqual({
+    const output = outputOf({ process: processPort });
+
+    expect(output).toEqual({
       writes: [],
       errors: [
         [
           {
-            text: `pull request title "feature: add a release script" has the unknown type feature. ${EXPECTED_FORM}`,
+            text: 'pull request title "feature: add a release script" has the unknown type feature. A pull request title is its squash commit\'s subject on main, so it must read type(scope)!: description, with an optional lowercase scope, ! only for a breaking change, and type one of feat, fix, perf, revert, docs, refactor, test, build, ci, chore, style.\n',
           },
         ],
       ],
@@ -89,7 +94,9 @@ describe("runPullRequestTitleCheck", () => {
 
       runPullRequestTitleCheck({ process: processPort });
 
-      expect(outputOf({ process: processPort })).toEqual({
+      const output = outputOf({ process: processPort });
+
+      expect(output).toEqual({
         writes: [],
         errors: [[{ text: "usage: pull-request-title <title>\n" }]],
         exits: [[{ code: 2 }]],
