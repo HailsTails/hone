@@ -31,6 +31,7 @@ import {
   createResolvedSite,
   type Holding,
   holdsAt,
+  mapRecordToAnsweredFiles,
   mapSiteToLackingSpecifics,
   placesReachedBy,
 } from "./record-reach.ts";
@@ -787,6 +788,61 @@ const HELD_IMPORT: HeldCheck<"recipes"> = {
   ...IMPORT_CHECK,
   heldSymptom: { recipes: [ADAPTER_PER_OUTSIDE_PARTY] },
 };
+
+describe("mapRecordToAnsweredFiles", () => {
+  it("answers every check of the symptom at the file for a debt on the whole symptom", () => {
+    const answers = mapRecordToAnsweredFiles({ record: DEBT });
+
+    expect(answers).toEqual([{ ruleSet: TOOL_RULE_SET, symptom: "claimed-type", file: ADAPTER }]);
+  });
+
+  it("answers the one check at the file for a debt that names it", () => {
+    const answers = mapRecordToAnsweredFiles({ record: CAST_DEBT });
+
+    expect(answers).toEqual([
+      { ruleSet: TOOL_RULE_SET, symptom: "claimed-type", check: "cast-expressions", file: ADAPTER },
+    ]);
+  });
+
+  it("answers the one check at the file for an authorised location that binds nothing", () => {
+    const answers = mapRecordToAnsweredFiles({ record: CAST_LOCATION });
+
+    expect(answers).toEqual([
+      { ruleSet: TOOL_RULE_SET, symptom: "claimed-type", check: "cast-expressions", file: ADAPTER },
+    ]);
+  });
+
+  it("answers nothing for an authorised location bound to an outside party, since the check still runs on the file's other imports", () => {
+    const answers = mapRecordToAnsweredFiles({ record: IMPORT_LOCATION });
+
+    expect(answers).toEqual([]);
+  });
+
+  it("answers nothing for an authorised location whose check its symptom does not have", () => {
+    const answers = mapRecordToAnsweredFiles({ record: UNKNOWN_CHECK_LOCATION });
+
+    expect(answers).toEqual([]);
+  });
+
+  it("answers nothing at a file for a deviation, which answers by recipe", () => {
+    const answers = mapRecordToAnsweredFiles({ record: DEVIATION });
+
+    expect(answers).toEqual([]);
+  });
+
+  it("answers nothing at a file for a dependency record", () => {
+    const answers = mapRecordToAnsweredFiles({
+      record: {
+        kind: "dependency-record",
+        dependency: "zod",
+        nativeWay: "parsing",
+        whyNotEnough: "Repeated.",
+      },
+    });
+
+    expect(answers).toEqual([]);
+  });
+});
 
 const HELD_CHECKS = [HELD_CAST, HELD_NON_NULL, HELD_IMPORT];
 

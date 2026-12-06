@@ -328,11 +328,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/answering/answered-files.test.ts",
-      "findings": 5
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/records/answering/debt-forfeiture.test.ts",
       "findings": 4
     },

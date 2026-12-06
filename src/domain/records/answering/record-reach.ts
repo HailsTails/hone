@@ -14,6 +14,7 @@ import {
 } from "../../language-layer/symptom-catalogue.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import { sameOwnedName } from "../../rule-set/rule-set-identity.ts";
+import type { AnsweredFile } from "../../runner/checks-run-report.ts";
 import type {
   AuthorisedBinding,
   BoundValues,
@@ -221,6 +222,39 @@ export const placesReachedBy = (
 ): readonly ReachedPlace[] => {
   const file = mapRecordToFile(request);
   return file === undefined ? [] : checksReachedBy(request).map((check) => ({ check, file }));
+};
+
+const mapReachToAnsweredFiles = (request: {
+  readonly symptom: SymptomAddress;
+  readonly reach: RecordReach;
+  readonly file: RepoPath;
+}): readonly AnsweredFile[] => {
+  const { symptom, reach, file } = request;
+  switch (reach.reaches) {
+    case "whole-symptom":
+      return [{ ruleSet: symptom.ruleSet, symptom: symptom.name, file }];
+    case "one-check":
+      return [{ ruleSet: symptom.ruleSet, symptom: symptom.name, check: reach.check.name, file }];
+    case "unknown-check":
+      return [];
+  }
+};
+
+export const mapRecordToAnsweredFiles = (request: {
+  readonly record: HoneRecord;
+}): readonly AnsweredFile[] => {
+  const { record } = request;
+  switch (record.kind) {
+    case "debt":
+      return mapReachToAnsweredFiles(record);
+    case "authorised-location":
+      return Object.values(record.holding.binding).length === 0
+        ? mapReachToAnsweredFiles(record)
+        : [];
+    case "deviation":
+    case "dependency-record":
+      return [];
+  }
 };
 
 const sitedAt = (request: {
