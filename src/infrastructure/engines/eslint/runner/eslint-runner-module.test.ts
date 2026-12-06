@@ -5,7 +5,7 @@ import type { FileRemovalPort } from "../../../../application/ports/file-system/
 import type { FileTextPort } from "../../../../application/ports/file-system/file-text-port.ts";
 import type { ModuleLoaderPort } from "../../../../application/ports/host/module-loader-port.ts";
 import { absoluteRootOf } from "../../../../domain/repository/absolute-root-of.ts";
-import { repoPathOf } from "../../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../domain/rule-set/create-edition.ts";
 import { ruleSetNameOf } from "../../../../domain/rule-set/rule-set-name-of.ts";
 import type { RunnerFailure, UnavailablePeer } from "../../../../domain/runner/runner-failure.ts";
@@ -55,6 +55,8 @@ describe("eslintRunnerModuleOver", () => {
   });
 
   it("gives the toolchain's load failure from a run under named configuration files", async () => {
+    const disciplinesEslint = createRepoPath("disciplines.eslint.mjs");
+    assert(disciplinesEslint.outcome === "ok");
     const runnerModule = eslintRunnerModuleOver({
       toolchain: Promise.resolve(UNLOADED),
       reusedRuleSources: UNREAD_SOURCES,
@@ -75,7 +77,7 @@ describe("eslintRunnerModuleOver", () => {
       },
       names: {
         settingsFile: "disciplines.json",
-        configuration: repoPathOf("disciplines.eslint.mjs"),
+        configuration: disciplinesEslint.value,
         ruleIds: new Map(),
         packageFiles: [],
       },
@@ -111,22 +113,22 @@ describe("eslintRunnerModuleOver", () => {
       peers: [ESLINT_PEER, PARSER_PEER],
     };
 
-    const RUN: NamedEslintRunRequest = {
+    const RUN = {
       repoRoot: absoluteRootOf("/repo"),
       installRoot: absoluteRootOf("/install"),
-      files: [repoPathOf("src/a.ts")],
-      trackedPaths: [repoPathOf("src/a.ts")],
       answered: [],
       declaredConfigRoots: [],
       declaredConfigLookup: undefined,
       testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
       projectionKind: "mjs",
       bindings: [],
-    };
+    } satisfies Omit<NamedEslintRunRequest, "files" | "trackedPaths">;
 
     it("names the typescript-eslint plugin too when a selected check's piece reuses it", async () => {
       const firstEdition = createEdition("1");
       assert(firstEdition.outcome === "ok");
+      const aFile = createRepoPath("src/a.ts");
+      assert(aFile.outcome === "ok");
       const readPeers = vi.fn<ReusedRuleSourcesPort["readPeers"]>().mockResolvedValue({
         outcome: "failed",
         error: { kind: "toolchain-unavailable", peers: [PLUGIN_PEER] },
@@ -138,6 +140,8 @@ describe("eslintRunnerModuleOver", () => {
       });
       const reusingRun: NamedEslintRunRequest = {
         ...RUN,
+        files: [aFile.value],
+        trackedPaths: [aFile.value],
         bindings: [
           {
             address: "team-only#max-params",
@@ -170,6 +174,8 @@ describe("eslintRunnerModuleOver", () => {
     it("names the typescript-eslint plugin too when a projection's check reuses it", async () => {
       const firstEdition = createEdition("1");
       assert(firstEdition.outcome === "ok");
+      const aFile = createRepoPath("src/a.ts");
+      assert(aFile.outcome === "ok");
       const readPeers = vi.fn<ReusedRuleSourcesPort["readPeers"]>().mockResolvedValue({
         outcome: "failed",
         error: { kind: "toolchain-unavailable", peers: [PLUGIN_PEER] },
@@ -181,6 +187,8 @@ describe("eslintRunnerModuleOver", () => {
       });
       const reusingRun: NamedEslintRunRequest = {
         ...RUN,
+        files: [aFile.value],
+        trackedPaths: [aFile.value],
         bindings: [
           {
             address: "team-only#max-params",
@@ -208,6 +216,8 @@ describe("eslintRunnerModuleOver", () => {
     });
 
     it("names only eslint and its parser when no check's piece reuses typescript-eslint", async () => {
+      const aFile = createRepoPath("src/a.ts");
+      assert(aFile.outcome === "ok");
       const readPeers = vi
         .fn<ReusedRuleSourcesPort["readPeers"]>()
         .mockResolvedValue({ outcome: "ok", value: null });
@@ -217,7 +227,11 @@ describe("eslintRunnerModuleOver", () => {
         platform: PLATFORM,
       });
 
-      const measured = await runnerModule.namedChecksRunner.run(RUN);
+      const measured = await runnerModule.namedChecksRunner.run({
+        ...RUN,
+        files: [aFile.value],
+        trackedPaths: [aFile.value],
+      });
 
       expect({ measured, asked: readPeers.mock.calls }).toEqual({
         measured: { outcome: "failed", error: ESLINT_AND_PARSER_UNAVAILABLE },
