@@ -23,61 +23,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/packaging/building/package-guards.test.ts",
-      "findings": 11
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/packaging/catalogue-pages/cases-page.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/packaging/catalogue-pages/catalogue-page.test.ts",
-      "findings": 31
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/packaging/catalogue-pages/check-today.test.ts",
-      "findings": 7
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/packaging/catalogue-pages/checks-page.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/packaging/catalogue-pages/principles-page.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/packaging/catalogue-pages/rules-page.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/packaging/catalogue-pages/symptoms-page.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/packaging/published-manifest/pnpm-lock.test.ts",
-      "findings": 6
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/packaging/shipped-files/shipped-data.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/packaging/type-declarations/typescript-declaration-port.test.ts",
-      "findings": 15
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "delivery/pull-request-title/pull-request-title.test.ts",
       "findings": 5
     },

@@ -112,18 +112,18 @@ const FILE: CatalogueFile = {
 
 describe("symptomsPageOf", () => {
   it("renders each symptom under its group with its facts, what it needs today, its checks, recipes and prose, leaving out facts it lacks", () => {
-    expect(
-      symptomsPageOf({
-        file: FILE,
-        path: PATH,
-        prose: new Map([
-          [
-            "typescript/symptoms/claimed-type.md",
-            "- **How it is seen:** syntax. See [the recipe](../recipes/fix-the-declaration.md).",
-          ],
-        ]),
-      }),
-    ).toEqual({
+    const symptomsPage = symptomsPageOf({
+      file: FILE,
+      path: PATH,
+      prose: new Map([
+        [
+          "typescript/symptoms/claimed-type.md",
+          "- **How it is seen:** syntax. See [the recipe](../recipes/fix-the-declaration.md).",
+        ],
+      ]),
+    });
+
+    expect(symptomsPage).toEqual({
       outcome: "ok",
       value: {
         path: "rules/typescript/symptoms.md",
@@ -149,7 +149,10 @@ describe("symptomsPageOf", () => {
         },
       ],
     };
-    expect(symptomsPageOf({ file, path: PATH, prose: new Map() })).toEqual({
+
+    const symptomsPage = symptomsPageOf({ file, path: PATH, prose: new Map() });
+
+    expect(symptomsPage).toEqual({
       outcome: "failed",
       error: "the cases hold no unheld-case",
     });
@@ -172,7 +175,10 @@ describe("symptomsPageOf", () => {
         },
       ],
     };
-    expect(symptomsPageOf({ file, path: PATH, prose: new Map() })).toEqual({
+
+    const symptomsPage = symptomsPageOf({ file, path: PATH, prose: new Map() });
+
+    expect(symptomsPage).toEqual({
       outcome: "failed",
       error: "the record kinds hold no deviation",
     });
@@ -199,7 +205,10 @@ describe("symptomsPageOf", () => {
         },
       ],
     };
-    expect(symptomsPageOf({ file, path: PATH, prose: new Map() })).toEqual({
+
+    const symptomsPage = symptomsPageOf({ file, path: PATH, prose: new Map() });
+
+    expect(symptomsPage).toEqual({
       outcome: "ok",
       value: {
         path: "rules/typescript/symptoms.md",
