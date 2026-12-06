@@ -2,7 +2,12 @@ import { assert, describe, expect, it } from "vitest";
 
 import { createCommit } from "./commit.ts";
 import { repoPathOf } from "./repo-path-of.ts";
-import { baseJudgementOf, type TouchedSet, withoutPureMoves } from "./touched-set.ts";
+import {
+  type BaseJudgement,
+  baseJudgementOf,
+  type TouchedSet,
+  withoutPureMoves,
+} from "./touched-set.ts";
 
 const A = repoPathOf("a.ts");
 
@@ -14,7 +19,7 @@ describe("baseJudgementOf", () => {
   it.each<{
     readonly name: string;
     readonly touched: TouchedSet;
-    readonly judgement: "in-this-run" | "left-to-another-run";
+    readonly judgement: BaseJudgement;
   }>([
     {
       name: "a touched set measured against a base",
@@ -25,6 +30,11 @@ describe("baseJudgementOf", () => {
       name: "a touched set that could not be measured",
       touched: { measured: "no", base: { state: "not-given" } },
       judgement: "in-this-run",
+    },
+    {
+      name: "a touched set left to a later change",
+      touched: { measured: "later-change" },
+      judgement: "left-to-a-later-change",
     },
     {
       name: "a touched set left to another run",
@@ -69,5 +79,14 @@ describe("withoutPureMoves", () => {
     });
 
     expect(changes).toEqual({ measured: "no", base: { state: "not-given" } });
+  });
+
+  it("keeps a touched set left to a later change as it is", () => {
+    const touched = withoutPureMoves({
+      touched: { measured: "later-change" },
+      renamed: new Map([[MOVED, { basePath: repoPathOf("src/b.ts"), content: "unchanged" }]]),
+    });
+
+    expect(touched).toEqual({ measured: "later-change" });
   });
 });

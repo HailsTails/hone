@@ -99,6 +99,7 @@ export type VersionTwoStages = {
     readonly records: RecordsReading;
     readonly renamed: RenamedSinceBase;
     readonly changes: BaseReads["changes"];
+    readonly comparability: BaseReads["comparability"];
   }) => TouchedSet;
 };
 
@@ -274,6 +275,7 @@ const createRecordsAfterRenames = (request: {
     records: followed,
     renamed,
     changes: reads.changes,
+    comparability: reads.comparability,
   });
   const renamedPaths: RenamedPaths = renamed.measured === "yes" ? renamed.renamed : new Map();
   const changed = createChangedPaths({ touched, renamed: renamedPaths });

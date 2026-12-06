@@ -331,6 +331,16 @@ describe("assessmentLine", () => {
     );
   });
 
+  it("names the base's missing settings file as the reason debt is left to a later change", () => {
+    const line = assessmentLine({
+      partial: { concern: "forfeiture", assessedBy: "later-change", debts: 73 },
+    });
+
+    expect(line).toBe(
+      "forfeiture later-change: 73 debt records not checked for forfeiture in this run, because the base revision holds no hone.config.json; a later change whose base holds it checks them",
+    );
+  });
+
   it.each([
     {
       debts: 1,

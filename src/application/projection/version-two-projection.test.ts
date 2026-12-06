@@ -95,6 +95,7 @@ const BASE_READS: BaseReads = {
   records: vi.fn<BaseReads["records"]>(),
   renamed: vi.fn<BaseReads["renamed"]>(),
   changes: vi.fn<BaseReads["changes"]>(),
+  comparability: vi.fn<BaseReads["comparability"]>(),
 };
 
 const stagesGiving = (request: Partial<VersionTwoStages>): VersionTwoStages => ({

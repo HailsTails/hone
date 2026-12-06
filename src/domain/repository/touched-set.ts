@@ -11,18 +11,31 @@ export type TouchedSet =
       readonly landingRevision: Commit;
     }
   | { readonly measured: "no"; readonly base: BaseRevisionAvailability }
-  | { readonly measured: "elsewhere" };
+  | { readonly measured: "elsewhere" }
+  | { readonly measured: "later-change" };
 
-export type BaseJudgement = "in-this-run" | "left-to-another-run";
+export type BaseJudgement = "in-this-run" | "left-to-another-run" | "left-to-a-later-change";
 
-export const baseJudgementOf = (request: { readonly touched: TouchedSet }): BaseJudgement =>
-  request.touched.measured === "elsewhere" ? "left-to-another-run" : "in-this-run";
+export const baseJudgementOf = (request: { readonly touched: TouchedSet }): BaseJudgement => {
+  switch (request.touched.measured) {
+    case "yes":
+    case "pinned-ancestor":
+    case "no":
+      return "in-this-run";
+    case "elsewhere":
+      return "left-to-another-run";
+    case "later-change":
+      return "left-to-a-later-change";
+  }
+};
 
 export const withoutPureMoves = (request: {
   readonly touched: TouchedSet;
   readonly renamed: RenamedPaths;
 }): TouchedSet =>
-  request.touched.measured === "no" || request.touched.measured === "elsewhere"
+  request.touched.measured === "no" ||
+  request.touched.measured === "elsewhere" ||
+  request.touched.measured === "later-change"
     ? request.touched
     : {
         ...request.touched,

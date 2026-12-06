@@ -2,7 +2,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import { createCommit } from "../../../domain/repository/commit.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
-import type { ChangesSinceBase } from "../../ports/base-reads.ts";
+import type { BaseComparability, ChangesSinceBase } from "../../ports/base-reads.ts";
 import { touchedSetUnder } from "./forfeiture-touched-set.ts";
 
 const ORDER_FILE = repoPathOf("src/orders/charge-order.ts");
@@ -23,6 +23,7 @@ describe("the change a run measures to assess forfeiture, by the forfeiture sett
         paths: new Set([ORDER_FILE]),
         landingRevision: landingRevisionCommit.value,
       }),
+      comparability: vi.fn<() => BaseComparability>().mockReturnValue({ comparable: "yes" }),
       renamed: { measured: "yes", renamed: new Map() },
     });
 
@@ -40,6 +41,7 @@ describe("the change a run measures to assess forfeiture, by the forfeiture sett
         paths: new Set([MOVED_BASKET, ORDER_FILE]),
         landingRevision: landingRevisionCommit.value,
       }),
+      comparability: vi.fn<() => BaseComparability>().mockReturnValue({ comparable: "yes" }),
       renamed: {
         measured: "yes",
         renamed: new Map([
@@ -63,6 +65,7 @@ describe("the change a run measures to assess forfeiture, by the forfeiture sett
         paths: new Set([ORDER_FILE]),
         landingRevision: landingRevisionCommit.value,
       }),
+      comparability: vi.fn<() => BaseComparability>().mockReturnValue({ comparable: "yes" }),
       renamed: {
         measured: "no",
         base: { state: "git-failed", revision: "origin/main", gitMessage: "fatal: bad revision" },
@@ -81,6 +84,7 @@ describe("the change a run measures to assess forfeiture, by the forfeiture sett
       changes: vi
         .fn<() => ChangesSinceBase>()
         .mockReturnValue({ measured: "no", base: { state: "not-given" } }),
+      comparability: vi.fn<() => BaseComparability>().mockReturnValue({ comparable: "yes" }),
       renamed: { measured: "no", base: { state: "not-given" } },
     });
 
@@ -98,6 +102,7 @@ describe("the change a run measures to assess forfeiture, by the forfeiture sett
         paths: new Set([MOVED_BASKET, ORDER_FILE]),
         landingRevision: landingRevisionCommit.value,
       }),
+      comparability: vi.fn<() => BaseComparability>().mockReturnValue({ comparable: "yes" }),
       renamed: {
         measured: "yes",
         renamed: new Map([[MOVED_BASKET, { basePath: BASKET, content: "unchanged" }]]),
@@ -108,6 +113,52 @@ describe("the change a run measures to assess forfeiture, by the forfeiture sett
       measured: "pinned-ancestor",
       paths: new Set([ORDER_FILE]),
       landingRevision: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
+    });
+  });
+
+  it("is left to a later change when the base holds no hone.config.json, after reading the changes", () => {
+    const landingRevisionCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(landingRevisionCommit.outcome === "ok");
+
+    const touched = touchedSetUnder({
+      scope: { forfeiture: "this-run", measuring: "always" },
+      changes: vi.fn<() => ChangesSinceBase>().mockReturnValue({
+        measured: "yes",
+        paths: new Set([ORDER_FILE]),
+        landingRevision: landingRevisionCommit.value,
+      }),
+      comparability: vi
+        .fn<() => BaseComparability>()
+        .mockReturnValue({ comparable: "no", touched: { measured: "later-change" } }),
+      renamed: { measured: "yes", renamed: new Map() },
+    });
+
+    expect(touched).toEqual({ measured: "later-change" });
+  });
+
+  it("measures a landing without asking whether its base holds hone.config.json, so the landing comparison judges it", () => {
+    const landingRevisionCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(landingRevisionCommit.outcome === "ok");
+    const comparability = vi.fn<() => BaseComparability>();
+
+    const touched = touchedSetUnder({
+      scope: { forfeiture: "no-new-findings" },
+      changes: vi.fn<() => ChangesSinceBase>().mockReturnValue({
+        measured: "yes",
+        paths: new Set([ORDER_FILE]),
+        landingRevision: landingRevisionCommit.value,
+      }),
+      comparability,
+      renamed: { measured: "yes", renamed: new Map() },
+    });
+
+    expect({ touched, asked: comparability.mock.calls }).toEqual({
+      touched: {
+        measured: "pinned-ancestor",
+        paths: new Set([ORDER_FILE]),
+        landingRevision: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
+      },
+      asked: [],
     });
   });
 });

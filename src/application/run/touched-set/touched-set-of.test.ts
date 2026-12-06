@@ -7,7 +7,7 @@ import type {
 } from "../../../domain/records/hone-records/hone-record.ts";
 import { createCommit } from "../../../domain/repository/commit.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
-import type { ChangesSinceBase } from "../../ports/base-reads.ts";
+import type { BaseComparability, ChangesSinceBase } from "../../ports/base-reads.ts";
 import { touchedSetOf } from "./touched-set-of.ts";
 
 const FILE_A = repoPathOf("src/a.ts");
@@ -73,6 +73,7 @@ describe("touchedSetOf", () => {
       scope: { forfeiture: "elsewhere" },
       records: [DEBT],
       changes,
+      comparability: vi.fn<() => BaseComparability>().mockReturnValue({ comparable: "yes" }),
       renamed: { measured: "yes", renamed: new Map() },
     });
 
@@ -94,6 +95,7 @@ describe("touchedSetOf", () => {
         paths: new Set([FILE_A]),
         landingRevision: landingRevisionCommit.value,
       }),
+      comparability: vi.fn<() => BaseComparability>().mockReturnValue({ comparable: "yes" }),
       renamed: { measured: "yes", renamed: new Map() },
     });
 
@@ -107,6 +109,7 @@ describe("touchedSetOf", () => {
       changes: vi
         .fn<() => ChangesSinceBase>()
         .mockReturnValue({ measured: "no", base: { state: "not-given" } }),
+      comparability: vi.fn<() => BaseComparability>().mockReturnValue({ comparable: "yes" }),
       renamed: { measured: "yes", renamed: new Map() },
     });
 
@@ -120,6 +123,7 @@ describe("touchedSetOf", () => {
       scope: { forfeiture: "this-run", measuring: "when-debt-held" },
       records: [],
       changes,
+      comparability: vi.fn<() => BaseComparability>().mockReturnValue({ comparable: "yes" }),
       renamed: { measured: "yes", renamed: new Map() },
     });
 
@@ -141,6 +145,7 @@ describe("touchedSetOf", () => {
         paths: new Set([FILE_A]),
         landingRevision: landingRevisionCommit.value,
       }),
+      comparability: vi.fn<() => BaseComparability>().mockReturnValue({ comparable: "yes" }),
       renamed: { measured: "yes", renamed: new Map() },
     });
 
@@ -159,6 +164,7 @@ describe("touchedSetOf", () => {
         paths: new Set([FILE_A]),
         landingRevision: landingRevisionCommit.value,
       }),
+      comparability: vi.fn<() => BaseComparability>().mockReturnValue({ comparable: "yes" }),
       renamed: { measured: "yes", renamed: new Map() },
     });
 
@@ -167,5 +173,26 @@ describe("touchedSetOf", () => {
       paths: new Set([FILE_A]),
       landingRevision: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
     });
+  });
+
+  it("is left to a later change when records hold debt and the base holds no hone.config.json", () => {
+    const landingRevisionCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(landingRevisionCommit.outcome === "ok");
+
+    const touched = touchedSetOf({
+      scope: { forfeiture: "this-run", measuring: "when-debt-held" },
+      records: [DEBT],
+      changes: vi.fn<() => ChangesSinceBase>().mockReturnValue({
+        measured: "yes",
+        paths: new Set([FILE_A]),
+        landingRevision: landingRevisionCommit.value,
+      }),
+      comparability: vi
+        .fn<() => BaseComparability>()
+        .mockReturnValue({ comparable: "no", touched: { measured: "later-change" } }),
+      renamed: { measured: "yes", renamed: new Map() },
+    });
+
+    expect(touched).toEqual({ measured: "later-change" });
   });
 });

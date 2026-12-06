@@ -426,6 +426,7 @@ const BASE_READS: BaseReads = {
   records: vi.fn<BaseReads["records"]>(),
   renamed: vi.fn<BaseReads["renamed"]>(),
   changes: vi.fn<BaseReads["changes"]>(),
+  comparability: vi.fn<BaseReads["comparability"]>(),
 };
 
 const stagesGiving = ({
@@ -523,6 +524,7 @@ describe("versionTwoRunOver", () => {
           records: RECORDS,
           renamed: { measured: "yes", renamed: new Map() },
           changes: BASE_READS.changes,
+          comparability: BASE_READS.comparability,
         },
       ],
     ]);
@@ -554,6 +556,7 @@ describe("versionTwoRunOver", () => {
           records: RECORDS,
           renamed: { measured: "yes", renamed: new Map() },
           changes: BASE_READS.changes,
+          comparability: BASE_READS.comparability,
         },
       ],
     ]);
@@ -949,6 +952,7 @@ describe("versionTwoRunOver", () => {
             records: RECORDS,
             renamed: { measured: "yes", renamed: new Map() },
             changes: BASE_READS.changes,
+            comparability: BASE_READS.comparability,
           },
         ],
       ],
