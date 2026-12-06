@@ -181,75 +181,102 @@ const BY_PLACE = recordsByPlaceOf({ records: RECORDS });
 
 describe("recordsReachingSites", () => {
   it("gives the records at the site's file that reach its symptom or its check, in record order", () => {
-    expect(
-      recordsReachingSites({ byPlace: BY_PLACE, sites: [castSiteAt({ file: ADAPTER })] }),
-    ).toEqual([ADAPTER_DEBT, ADAPTER_CAST_DEBT]);
+    const reaching = recordsReachingSites({
+      byPlace: BY_PLACE,
+      sites: [castSiteAt({ file: ADAPTER })],
+    });
+
+    expect(reaching).toEqual([ADAPTER_DEBT, ADAPTER_CAST_DEBT]);
   });
 
   it("gives only the records reaching the whole symptom for a site with no check", () => {
-    expect(
-      recordsReachingSites({
-        byPlace: BY_PLACE,
-        sites: [
-          siteAt({ file: ADAPTER, symptom: CLAIMED_TYPE, check: { found: "none" }, recipes: [] }),
-        ],
-      }),
-    ).toEqual([ADAPTER_DEBT]);
+    const reaching = recordsReachingSites({
+      byPlace: BY_PLACE,
+      sites: [
+        siteAt({ file: ADAPTER, symptom: CLAIMED_TYPE, check: { found: "none" }, recipes: [] }),
+      ],
+    });
+
+    expect(reaching).toEqual([ADAPTER_DEBT]);
   });
 
   it("gives an authorised location bound to an outside party for a site of its check at its file", () => {
-    expect(
-      recordsReachingSites({
-        byPlace: BY_PLACE,
-        sites: [
-          siteAt({
-            file: OTHER_ADAPTER,
-            symptom: OUTSIDE_IMPORT,
-            check: { found: "check", check: IMPORT_CHECK },
-            recipes: [],
-          }),
-        ],
-      }),
-    ).toEqual([OTHER_ADAPTER_UUID_LOCATION]);
+    const reaching = recordsReachingSites({
+      byPlace: BY_PLACE,
+      sites: [
+        siteAt({
+          file: OTHER_ADAPTER,
+          symptom: OUTSIDE_IMPORT,
+          check: { found: "check", check: IMPORT_CHECK },
+          recipes: [],
+        }),
+      ],
+    });
+
+    expect(reaching).toEqual([OTHER_ADAPTER_UUID_LOCATION]);
   });
 
   it("gives a deviation for a site whose symptom lists its recipe", () => {
-    expect(
-      recordsReachingSites({
-        byPlace: BY_PLACE,
-        sites: [
-          siteAt({
-            file: DOMAIN,
-            symptom: MOCKED,
-            check: { found: "none" },
-            recipes: [STUB_WITH_VIFN],
-          }),
-        ],
-      }),
-    ).toEqual([DOMAIN_DEVIATION]);
+    const reaching = recordsReachingSites({
+      byPlace: BY_PLACE,
+      sites: [
+        siteAt({
+          file: DOMAIN,
+          symptom: MOCKED,
+          check: { found: "none" },
+          recipes: [STUB_WITH_VIFN],
+        }),
+      ],
+    });
+
+    expect(reaching).toEqual([DOMAIN_DEVIATION]);
   });
 
   it("gives each record once, in record order, across sites", () => {
-    expect(
-      recordsReachingSites({
-        byPlace: BY_PLACE,
-        sites: [
-          castSiteAt({ file: OTHER_ADAPTER }),
-          castSiteAt({ file: ADAPTER }),
-          castSiteAt({ file: DOMAIN }),
-          castSiteAt({ file: ADAPTER }),
-        ],
-      }),
-    ).toEqual([DOMAIN_DEBT, ADAPTER_DEBT, ADAPTER_CAST_DEBT, OTHER_ADAPTER_DEBT]);
+    const reaching = recordsReachingSites({
+      byPlace: BY_PLACE,
+      sites: [
+        castSiteAt({ file: OTHER_ADAPTER }),
+        castSiteAt({ file: ADAPTER }),
+        castSiteAt({ file: DOMAIN }),
+        castSiteAt({ file: ADAPTER }),
+      ],
+    });
+
+    expect(reaching).toEqual([DOMAIN_DEBT, ADAPTER_DEBT, ADAPTER_CAST_DEBT, OTHER_ADAPTER_DEBT]);
+  });
+
+  it("gives nothing for a site of an authorised location whose check the catalogue does not know", () => {
+    const retiredCheckLocation = placedOf({
+      index: 0,
+      record: {
+        kind: "authorised-location",
+        symptom: CLAIMED_TYPE,
+        reach: { reaches: "unknown-check", check: "retired-casts" },
+        file: DOMAIN,
+        holding: {
+          binding: {},
+          held: "carried",
+          entry: { reason: "The cast stays here." },
+          lacks: ["case", "owes", "whyChain"],
+          standing: { judgement: "unjudged", cause: "base-not-measured" },
+        },
+      },
+    });
+    const byPlace = recordsByPlaceOf({ records: [retiredCheckLocation] });
+
+    const reaching = recordsReachingSites({ byPlace, sites: [castSiteAt({ file: DOMAIN })] });
+
+    expect(reaching).toEqual([]);
   });
 
   it("gives nothing for a file no record is placed at", () => {
-    expect(
-      recordsReachingSites({
-        byPlace: BY_PLACE,
-        sites: [castSiteAt({ file: repoPathOf("README.md") })],
-      }),
-    ).toEqual([]);
+    const reaching = recordsReachingSites({
+      byPlace: BY_PLACE,
+      sites: [castSiteAt({ file: repoPathOf("README.md") })],
+    });
+
+    expect(reaching).toEqual([]);
   });
 });
 
@@ -286,41 +313,44 @@ describe("recordsReachingSites, a team's symptom sharing a name with one of Hone
   const TEAM_BY_PLACE = recordsByPlaceOf({ records: [TEAM_DEBT, TEAM_CAST_DEBT] });
 
   it("gives the team's records for a site of the team's symptom", () => {
-    expect(
-      recordsReachingSites({
-        byPlace: TEAM_BY_PLACE,
-        sites: [
-          siteAt({
-            file: ADAPTER,
-            symptom: TEAM_CLAIMED_TYPE,
-            check: { found: "check", check: TEAM_CAST_CHECK },
-            recipes: [],
-          }),
-        ],
-      }),
-    ).toEqual([TEAM_DEBT, TEAM_CAST_DEBT]);
+    const reaching = recordsReachingSites({
+      byPlace: TEAM_BY_PLACE,
+      sites: [
+        siteAt({
+          file: ADAPTER,
+          symptom: TEAM_CLAIMED_TYPE,
+          check: { found: "check", check: TEAM_CAST_CHECK },
+          recipes: [],
+        }),
+      ],
+    });
+
+    expect(reaching).toEqual([TEAM_DEBT, TEAM_CAST_DEBT]);
   });
 
   it("gives none of the team's records for a site of Hone's symptom of the same name", () => {
-    expect(
-      recordsReachingSites({ byPlace: TEAM_BY_PLACE, sites: [castSiteAt({ file: ADAPTER })] }),
-    ).toEqual([]);
+    const reaching = recordsReachingSites({
+      byPlace: TEAM_BY_PLACE,
+      sites: [castSiteAt({ file: ADAPTER })],
+    });
+
+    expect(reaching).toEqual([]);
   });
 
   it("gives none of Hone's records for a site of the team's symptom of the same name", () => {
-    expect(
-      recordsReachingSites({
-        byPlace: BY_PLACE,
-        sites: [
-          siteAt({
-            file: ADAPTER,
-            symptom: TEAM_CLAIMED_TYPE,
-            check: { found: "check", check: TEAM_CAST_CHECK },
-            recipes: [],
-          }),
-        ],
-      }),
-    ).toEqual([]);
+    const reaching = recordsReachingSites({
+      byPlace: BY_PLACE,
+      sites: [
+        siteAt({
+          file: ADAPTER,
+          symptom: TEAM_CLAIMED_TYPE,
+          check: { found: "check", check: TEAM_CAST_CHECK },
+          recipes: [],
+        }),
+      ],
+    });
+
+    expect(reaching).toEqual([]);
   });
 
   it("gives no deviation from Hone's recipe for a site whose symptom lists a team's recipe of the same name", () => {
@@ -351,30 +381,30 @@ describe("recordsReachingSites, a team's symptom sharing a name with one of Hone
       ruleSet: { name: ruleSetNameOf("acme") },
       name: "outside-import-past-a-boundary",
     };
-    expect(
-      recordsReachingSites({
-        byPlace: BY_PLACE,
-        sites: [
-          siteAt({
-            file: OTHER_ADAPTER,
-            symptom: teamImport,
-            check: { found: "check", check: { ...IMPORT_CHECK, symptom: teamImport } },
-            recipes: [],
-          }),
-        ],
-      }),
-    ).toEqual([]);
+    const reaching = recordsReachingSites({
+      byPlace: BY_PLACE,
+      sites: [
+        siteAt({
+          file: OTHER_ADAPTER,
+          symptom: teamImport,
+          check: { found: "check", check: { ...IMPORT_CHECK, symptom: teamImport } },
+          recipes: [],
+        }),
+      ],
+    });
+
+    expect(reaching).toEqual([]);
   });
 });
 
 describe("placedInRecordOrder", () => {
   it("orders records by record order and leaves out records the index was not built from", () => {
-    expect(
-      placedInRecordOrder({
-        byPlace: recordsByPlaceOf({ records: [DOMAIN_DEBT, DEPENDENCY, OTHER_ADAPTER_DEBT] }),
-        records: [OTHER_ADAPTER_DEBT, ADAPTER_DEBT, DEPENDENCY, DOMAIN_DEBT],
-      }),
-    ).toEqual([DOMAIN_DEBT, DEPENDENCY, OTHER_ADAPTER_DEBT]);
+    const ordered = placedInRecordOrder({
+      byPlace: recordsByPlaceOf({ records: [DOMAIN_DEBT, DEPENDENCY, OTHER_ADAPTER_DEBT] }),
+      records: [OTHER_ADAPTER_DEBT, ADAPTER_DEBT, DEPENDENCY, DOMAIN_DEBT],
+    });
+
+    expect(ordered).toEqual([DOMAIN_DEBT, DEPENDENCY, OTHER_ADAPTER_DEBT]);
   });
 });
 
@@ -451,7 +481,9 @@ describe("answeredAt", () => {
   ])(
     "checks the answer for $address of $ruleSet in $file",
     ({ file, ruleSet, symptom, address, expected }) => {
-      expect(answeredAt({ byPlace, file, ruleSet, symptom, address })).toBe(expected);
+      const holding = answeredAt({ byPlace, file, ruleSet, symptom, address });
+
+      expect(holding).toBe(expected);
     },
   );
 });
