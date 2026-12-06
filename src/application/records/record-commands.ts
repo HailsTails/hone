@@ -32,7 +32,6 @@ import { symptomNameOf } from "../../domain/records/record-address.ts";
 import type { RunReport } from "../../domain/report/run-report.ts";
 import type {
   BaseRequired,
-  LandingOutsideHistory,
   RevisionWithoutMergeBase,
 } from "../../domain/repository/base-refusal.ts";
 import type { BaseRevisionAvailability } from "../../domain/repository/base-revision-availability.ts";
@@ -51,7 +50,6 @@ import { createRecordsEdit, type RecordsEditStep } from "./records-edit-steps.ts
 export type RecordCommandFailure =
   | HoneRecordsFailure
   | RecordsUnwritable
-  | LandingOutsideHistory
   | BaseRequired
   | RevisionWithoutMergeBase
   | { readonly kind: "git-failed"; readonly detail: string };
@@ -123,8 +121,6 @@ const mapUnmeasuredBaseToFailure = (request: {
       return { kind: "base-required" };
     case "git-failed":
       return { kind: "git-failed", detail: base.gitMessage };
-    case "landing-outside-history":
-      return { kind: "landing-outside-history", revision: base.revision };
     case "without-merge-base":
       return { kind: "revision-without-merge-base", revision: base.revision };
   }

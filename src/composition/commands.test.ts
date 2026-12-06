@@ -1641,7 +1641,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
     });
     expect(stages.touched).toHaveBeenCalledWith(
       expect.objectContaining({
-        scope: { forfeiture: "no-new-findings", landing: { kind: "unmeasured" } },
+        scope: { forfeiture: "no-new-findings" },
       }),
     );
   });

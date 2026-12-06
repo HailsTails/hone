@@ -1,6 +1,5 @@
-import { assert, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { createCommit } from "../repository/commit.ts";
 import { repoPathOf } from "../repository/repo-path-of.ts";
 import {
   createRunLoadFailure,
@@ -15,23 +14,6 @@ type TaggedRow = {
 };
 
 describe("createRunLoadFailure, a base the change refuses", () => {
-  it("tags a landing commit outside HEAD's history as the change's", () => {
-    const revision = createCommit("1234567890abcdef1234567890abcdef12345678");
-    assert(revision.outcome === "ok");
-
-    const tagged = createRunLoadFailure({
-      source: { kind: "landing-outside-history", revision: revision.value },
-    });
-
-    expect(tagged).toEqual({
-      context: "change",
-      failure: {
-        kind: "landing-outside-history",
-        revision: "1234567890abcdef1234567890abcdef12345678",
-      },
-    });
-  });
-
   it("tags a revision with no merge base with HEAD as the change's", () => {
     const tagged = createRunLoadFailure({
       source: { kind: "revision-without-merge-base", revision: "origin/main" },

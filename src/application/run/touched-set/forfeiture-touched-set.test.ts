@@ -87,12 +87,12 @@ describe("the change a run measures to assess forfeiture, by the forfeiture sett
     expect(touched).toEqual({ measured: "no", base: { state: "not-given" } });
   });
 
-  it("pins a verified landing at the commit the records are read at, after dropping an unchanged move", () => {
+  it("pins the landing at the base commit, after dropping an unchanged move", () => {
     const landingRevisionCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(landingRevisionCommit.outcome === "ok");
 
     const touched = touchedSetUnder({
-      scope: { forfeiture: "no-new-findings", landing: { kind: "verified" } },
+      scope: { forfeiture: "no-new-findings" },
       changes: vi.fn<() => ChangesSinceBase>().mockReturnValue({
         measured: "yes",
         paths: new Set([MOVED_BASKET, ORDER_FILE]),
@@ -108,32 +108,6 @@ describe("the change a run measures to assess forfeiture, by the forfeiture sett
       measured: "pinned-ancestor",
       paths: new Set([ORDER_FILE]),
       landingRevision: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
-    });
-  });
-
-  it("is unmeasured, naming the landing outside HEAD's history and measuring no changes", () => {
-    const landingCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
-    assert(landingCommit.outcome === "ok");
-    const changes = vi.fn<() => ChangesSinceBase>();
-
-    const touched = touchedSetUnder({
-      scope: {
-        forfeiture: "no-new-findings",
-        landing: { kind: "outside-history", revision: landingCommit.value },
-      },
-      changes,
-      renamed: { measured: "yes", renamed: new Map() },
-    });
-
-    expect({ touched, changes: changes.mock.calls }).toEqual({
-      touched: {
-        measured: "no",
-        base: {
-          state: "landing-outside-history",
-          revision: "1234567890abcdef1234567890abcdef12345678",
-        },
-      },
-      changes: [],
     });
   });
 });

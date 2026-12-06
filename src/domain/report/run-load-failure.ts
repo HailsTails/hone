@@ -3,7 +3,6 @@ import type { HoneRecordsFailure } from "../records/hone-records-failure.ts";
 import type {
   BaseRefusal,
   BaseRequired,
-  LandingOutsideHistory,
   RevisionWithoutMergeBase,
 } from "../repository/base-refusal.ts";
 import type { RepoPath } from "../repository/repo-path-types.ts";
@@ -55,7 +54,6 @@ export type UpgradeNeeded = {
 
 export type RunLoadFailureSource =
   | VersionTwoLoadFailure
-  | LandingOutsideHistory
   | BaseRequired
   | RevisionWithoutMergeBase
   | CheckChoiceRefusal
@@ -118,7 +116,6 @@ export const createRunLoadFailure = (request: {
     case "upgrade-needed":
     case "symptom-unheld":
       return { context: "shared", failure: source };
-    case "landing-outside-history":
     case "base-required":
     case "revision-without-merge-base":
       return { context: "change", failure: source };
