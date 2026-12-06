@@ -10,15 +10,14 @@ import type { SelectionRepository } from "../../application/ports/selection/sele
 import { UNMEASURED_EXCEPTION_BASELINE } from "../../domain/records/discipline-exceptions/exception-baseline.ts";
 import type { LoadFailure } from "../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
-import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";
 import { headRecordsOf } from "../discipline-exceptions-folder/head-records.ts";
 import { readSelectionFile, selectionFilePathOf } from "./selection-reader.ts";
 
-const VERSION_ONE_SETTINGS = repoPathOf("disciplines.json");
-
 export type VersionOneReadRequest = {
   readonly repoRoot: AbsolutePath;
+  readonly settingsFile: RepoPath;
   readonly fileText: FileTextPort;
   readonly path: PathPort;
   readonly selectionRepository: SelectionRepository;
@@ -26,7 +25,7 @@ export type VersionOneReadRequest = {
   readonly recordsOnDisk: RecordsOnDisk;
 };
 
-export const versionOneReadOf = (
+export const readVersionOne = (
   request: VersionOneReadRequest,
 ): Result<VersionOneRead, VersionOneReadFailure> => {
   const unreadable = (failure: LoadFailure): Result<never, VersionOneReadFailure> => ({
@@ -65,7 +64,7 @@ export const versionOneReadOf = (
         recordsFiles: request.recordsOnDisk.files,
         recordsFolders: request.recordsOnDisk.folders,
         recordsRoot: request.recordsOnDisk.root,
-        settings: VERSION_ONE_SETTINGS,
+        settings: request.settingsFile,
       },
     },
   };

@@ -22,6 +22,7 @@ import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../domain/rule-set/discipline-id-of.ts";
 import { ruleSetNameOf } from "../../domain/rule-set/rule-set-name-of.ts";
+import { everyOk } from "../../domain/settings/every-ok.ts";
 import {
   createFoundTreeRecordsSource,
   createFoundTreeRecordsSourceOf,
@@ -151,6 +152,8 @@ const ENTRY = {
 
 const HONE_RECORDS = repoPathOf("hone-records");
 
+const SELECTION_FILE = "disciplines.json";
+
 const FOUND_TREE = "the tree the upgrade found";
 
 const AUTHORISED_DOCUMENT: RecordsDocument = {
@@ -239,8 +242,11 @@ const IMPORT_BOUNDARY_CATALOGUE: SymptomCatalogue = {
 
 describe("createFoundTreeRecordsSource", () => {
   it("reads the records the working tree holds as they are", () => {
+    const selectionFile = createRepoPath(SELECTION_FILE);
+    assert(selectionFile.outcome === "ok");
     const source = createFoundTreeRecordsSource({
       recordsFolder: HONE_RECORDS,
+      selectionFile: selectionFile.value,
       source: sourceReading(),
       exceptions: entriesAtFoundTree(),
       git: {
@@ -258,6 +264,8 @@ describe("createFoundTreeRecordsSource", () => {
   });
 
   it("holds at the base the records the version 1 entries at the found tree become, and asks the records folder for nothing at the base", () => {
+    const selectionFile = createRepoPath("config/disciplines.json");
+    assert(selectionFile.outcome === "ok");
     const underlying = sourceReading();
     const exceptions = entriesAtFoundTree();
     const git: Pick<GitPort, "textInBase"> = {
@@ -268,6 +276,7 @@ describe("createFoundTreeRecordsSource", () => {
     const repoRoot = absoluteRootOf("/repo");
     const source = createFoundTreeRecordsSource({
       recordsFolder: HONE_RECORDS,
+      selectionFile: selectionFile.value,
       source: underlying,
       exceptions,
       git,
@@ -283,11 +292,13 @@ describe("createFoundTreeRecordsSource", () => {
       atBase: { outcome: "ok", value: { documents: [AUTHORISED_DOCUMENT], unmapped: [] } },
       askedRecords: [],
       askedEntries: [[{ revision: FOUND_TREE }]],
-      askedSelection: [[{ repoRoot, baseRevision: FOUND_TREE, file: "disciplines.json" }]],
+      askedSelection: [[{ repoRoot, baseRevision: FOUND_TREE, file: "config/disciplines.json" }]],
     });
   });
 
   it("holds at the base a team's location and carve-out at the check its catalogue names for their clause", () => {
+    const selectionFile = createRepoPath(SELECTION_FILE);
+    assert(selectionFile.outcome === "ok");
     const location: StructuralExceptionEntry = {
       kind: "authorised-location",
       clause: "acme/ACME-1#console-calls",
@@ -301,6 +312,7 @@ describe("createFoundTreeRecordsSource", () => {
     };
     const source = createFoundTreeRecordsSource({
       recordsFolder: HONE_RECORDS,
+      selectionFile: selectionFile.value,
       source: sourceReading(),
       exceptions: {
         readAt: vi
@@ -347,6 +359,8 @@ describe("createFoundTreeRecordsSource", () => {
   });
 
   it("holds at the base a record for each package the found tree's disciplines.json confined", () => {
+    const selectionFile = createRepoPath(SELECTION_FILE);
+    assert(selectionFile.outcome === "ok");
     const entry: StructuralExceptionEntry = {
       kind: "authorised-location",
       clause: "CD-19#import-boundaries",
@@ -355,6 +369,7 @@ describe("createFoundTreeRecordsSource", () => {
     };
     const source = createFoundTreeRecordsSource({
       recordsFolder: HONE_RECORDS,
+      selectionFile: selectionFile.value,
       source: sourceReading(),
       exceptions: {
         readAt: vi
@@ -409,11 +424,22 @@ describe("createFoundTreeRecordsSource", () => {
 
 describe("createFoundTreeRecordsSourceOf", () => {
   it("holds at the base the records the found tree's entries become, under the records folder it is handed", () => {
-    const recordsFolder = createRepoPath("config/records");
-    assert(recordsFolder.outcome === "ok");
-    const foundTreeRecordsSourceOf = createFoundTreeRecordsSourceOf({
-      recordsFolder: recordsFolder.value,
+    const paths = everyOk({
+      entries: ["config/records", "config/disciplines.json"] as const,
+      resolve: createRepoPath,
     });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, selectionFile] = paths.value;
+    const foundTreeRecordsSourceOf = createFoundTreeRecordsSourceOf({
+      recordsFolder,
+      selectionFile,
+    });
+    const repoRoot = absoluteRootOf("/repo");
+    const git: Pick<GitPort, "textInBase"> = {
+      textInBase: vi
+        .fn<GitPort["textInBase"]>()
+        .mockReturnValue({ outcome: "ok", value: { presence: "absent-from-base" } }),
+    };
     const recordsSourceOf = foundTreeRecordsSourceOf({
       recordsSourceOf: sourceReading,
       exceptionsOf: entriesAtFoundTree,
@@ -421,26 +447,28 @@ describe("createFoundTreeRecordsSourceOf", () => {
     const source = recordsSourceOf({
       fileText: { exists: vi.fn(), read: vi.fn() },
       directory: { list: vi.fn() },
-      git: {
-        textInBase: vi
-          .fn<GitPort["textInBase"]>()
-          .mockReturnValue({ outcome: "ok", value: { presence: "absent-from-base" } }),
-      },
+      git,
       gitTree: { pathsAt: vi.fn() },
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot,
       catalogue: SETTINGS_CATALOGUE,
     });
 
     const atBase = source.readAt({ revision: FOUND_TREE });
 
-    expect(atBase).toEqual({
-      outcome: "ok",
-      value: {
-        documents: [
-          { ...AUTHORISED_DOCUMENT, file: "config/records/authorised-locations/loop-keyword.json" },
-        ],
-        unmapped: [],
+    expect({ atBase, askedSelection: vi.mocked(git.textInBase).mock.calls }).toEqual({
+      atBase: {
+        outcome: "ok",
+        value: {
+          documents: [
+            {
+              ...AUTHORISED_DOCUMENT,
+              file: "config/records/authorised-locations/loop-keyword.json",
+            },
+          ],
+          unmapped: [],
+        },
       },
+      askedSelection: [[{ repoRoot, baseRevision: FOUND_TREE, file: "config/disciplines.json" }]],
     });
   });
 });

@@ -229,6 +229,9 @@ const fixturePorts = createToolPorts({
   entryKind: ABSENT_ENTRY_KIND,
   measurementExecution: { run: vi.fn<ExecutionPort<"passed-through", "opened">["run"]>() },
   recordsFolder: repoPathOf("hone-records"),
+  versionOneSettingsFile: repoPathOf("disciplines.json"),
+  exceptionsFile: repoPathOf("discipline-exceptions.json"),
+  exceptionsFolder: repoPathOf("discipline-exceptions"),
 });
 
 const checkOf = (request: { readonly eslint: ModuleLoad; readonly settings: string }) => {

@@ -468,11 +468,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/discipline-exceptions-folder/exception-records.test.ts",
-      "findings": 70
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/discipline-exceptions-folder/exceptions-text.test.ts",
       "findings": 16
     },
@@ -480,11 +475,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/discipline-exceptions-folder/head-records.test.ts",
       "findings": 8
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/discipline-exceptions-folder/version-one-entries.test.ts",
-      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -515,11 +505,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/disciplines-file/version-one-names.test.ts",
       "findings": 14
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/disciplines-file/version-one-reading.test.ts",
-      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",

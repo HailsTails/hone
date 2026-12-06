@@ -20,7 +20,7 @@ import {
   type BaseEntry,
   type VersionOneEntries,
   type VersionOneEntry,
-  versionOneEntriesOf,
+  createVersionOneEntries,
 } from "./version-one-entries.ts";
 
 type LocationInput = Extract<RecordInput, { readonly kind: "authorised-location" }>;
@@ -117,6 +117,7 @@ export const createBaseStandingRecordsSource = (request: {
 export const createVersionOneAwareRecordsSourceOf =
   (request: {
     readonly recordsFolder: RepoPath;
+    readonly selectionFile: RepoPath;
     readonly recordsSourceOf: RecordsSourceOf;
     readonly exceptionRepositoryOf: (request: {
       readonly repoRoot: AbsolutePath;
@@ -126,8 +127,9 @@ export const createVersionOneAwareRecordsSourceOf =
     createBaseStandingRecordsSource({
       recordsFolder: request.recordsFolder,
       source: request.recordsSourceOf(folder),
-      entries: versionOneEntriesOf({
+      entries: createVersionOneEntries({
         repository: request.exceptionRepositoryOf({ repoRoot: folder.repoRoot }),
+        selectionFile: request.selectionFile,
         git: folder.git,
         repoRoot: folder.repoRoot,
       }),

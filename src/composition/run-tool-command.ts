@@ -1,5 +1,11 @@
 import { RECORDS_FOLDER } from "../domain/records/hone-records/records-layout.ts";
 import type { Result } from "../domain/result.ts";
+import { everyOk } from "../domain/settings/every-ok.ts";
+import {
+  VERSION_ONE_EXCEPTIONS_FILE_NAME,
+  VERSION_ONE_EXCEPTIONS_FOLDER_NAME,
+  VERSION_ONE_SETTINGS_FILE_NAME,
+} from "../domain/settings/settings-file.ts";
 import { createDefaultMeasurementExecutionPort } from "../infrastructure/engines/protocol/child-measurement/child-measurement.ts";
 import { createDefaultGitPort, createDefaultGitTreePort } from "../infrastructure/git/git-port.ts";
 import { createDefaultDirectoryRemovalPort } from "../infrastructure/node/file-system/directory-removal-port.ts";
@@ -52,14 +58,29 @@ const NODE_PORTS: NodePorts = {
   measurementExecution: createDefaultMeasurementExecutionPort(),
 };
 
+const TOOL_PATHS = [
+  RECORDS_FOLDER,
+  VERSION_ONE_SETTINGS_FILE_NAME,
+  VERSION_ONE_EXCEPTIONS_FILE_NAME,
+  VERSION_ONE_EXCEPTIONS_FOLDER_NAME,
+] as const;
+
 const createInstalledPorts = (): Result<ToolPorts, WrittenRepoPathRefused> => {
-  const recordsFolder = createWrittenRepoPath(RECORDS_FOLDER);
-  return recordsFolder.outcome === "failed"
-    ? recordsFolder
-    : {
-        outcome: "ok",
-        value: createToolPorts({ ...NODE_PORTS, recordsFolder: recordsFolder.value }),
-      };
+  const paths = everyOk({ entries: TOOL_PATHS, resolve: createWrittenRepoPath });
+  if (paths.outcome === "failed") {
+    return paths;
+  }
+  const [recordsFolder, versionOneSettingsFile, exceptionsFile, exceptionsFolder] = paths.value;
+  return {
+    outcome: "ok",
+    value: createToolPorts({
+      ...NODE_PORTS,
+      recordsFolder,
+      versionOneSettingsFile,
+      exceptionsFile,
+      exceptionsFolder,
+    }),
+  };
 };
 
 export const INSTALLED_PORTS: Result<ToolPorts, WrittenRepoPathRefused> = createInstalledPorts();

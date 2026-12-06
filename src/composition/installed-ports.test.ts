@@ -14,6 +14,7 @@ import type { SymptomCatalogue } from "../domain/language-layer/symptom-catalogu
 import { absoluteRootOf } from "../domain/repository/absolute-root-of.ts";
 import { createRepoPath } from "../domain/repository/repo-path.ts";
 import { DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
+import { everyOk } from "../domain/settings/every-ok.ts";
 import type { ExecutionPort } from "../infrastructure/node/process/execution-port.ts";
 import { createToolPorts, type NodePorts } from "./installed-ports.ts";
 
@@ -51,6 +52,39 @@ const nodePorts = (): NodePorts => ({
   measurementExecution: { run: vi.fn<ExecutionPort<"passed-through", "opened">["run"]>() },
 });
 
+const TOOL_PATHS = [
+  "hone-records",
+  "disciplines.json",
+  "discipline-exceptions.json",
+  "discipline-exceptions",
+] as const;
+
+const MOVED_RECORDS_PATHS = [
+  "config/records",
+  "disciplines.json",
+  "discipline-exceptions.json",
+  "discipline-exceptions",
+] as const;
+
+const MOVED_VERSION_ONE_PATHS = [
+  "hone-records",
+  "config/disciplines.json",
+  "config/exceptions.json",
+  "config/exceptions",
+] as const;
+
+const NOTHING_SELECTED_STAGE: EngineStageRequest = {
+  settings: {
+    selection: { selected: [] },
+    eslintConfigLookup: { lookup: "detected" },
+    conventions: DEFAULT_CONVENTIONS,
+    eslintProjectionKind: "mjs",
+  },
+  records: { records: [] },
+  tree: { tracked: [], declaredConfigRoots: [] },
+  checks: [],
+};
+
 const EMPTY_CATALOGUE: SymptomCatalogue = {
   principles: [],
   rules: [],
@@ -71,8 +105,9 @@ const ZOD_RECORD = {
 
 describe("createToolPorts", () => {
   it("reads and judges the working records under the records folder it is handed", () => {
-    const recordsFolder = createRepoPath("config/records");
-    assert(recordsFolder.outcome === "ok");
+    const paths = everyOk({ entries: MOVED_RECORDS_PATHS, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, versionOneSettingsFile, exceptionsFile, exceptionsFolder] = paths.value;
     const node = nodePorts();
     vi.mocked(node.fileText.exists).mockReturnValue("present");
     vi.mocked(node.directory.list).mockReturnValue({
@@ -84,7 +119,13 @@ describe("createToolPorts", () => {
       value:
         '{ "version": 2, "records": [{ "dependency": "zod", "nativeWay": "hand-written parsing at each adapter", "whyNotEnough": "Each adapter would repeat its own checks." }] }',
     });
-    const ports = createToolPorts({ ...node, recordsFolder: recordsFolder.value });
+    const ports = createToolPorts({
+      ...node,
+      recordsFolder,
+      versionOneSettingsFile,
+      exceptionsFile,
+      exceptionsFolder,
+    });
     const source = ports.recordsSourceOf({
       ...node,
       repoRoot: absoluteRootOf("/repo"),
@@ -114,10 +155,17 @@ describe("createToolPorts", () => {
   });
 
   it("hands the node ports it is given on as the tool's own", () => {
-    const recordsFolder = createRepoPath("hone-records");
-    assert(recordsFolder.outcome === "ok");
+    const paths = everyOk({ entries: TOOL_PATHS, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, versionOneSettingsFile, exceptionsFile, exceptionsFolder] = paths.value;
     const node = nodePorts();
-    const ports = createToolPorts({ ...node, recordsFolder: recordsFolder.value });
+    const ports = createToolPorts({
+      ...node,
+      recordsFolder,
+      versionOneSettingsFile,
+      exceptionsFile,
+      exceptionsFolder,
+    });
     expect([
       ports.path,
       ports.fileText,
@@ -134,12 +182,66 @@ describe("createToolPorts", () => {
     ]).toEqual([node.fileCreation, node.fileRemoval, node.directoryRemoval, node.entryKind]);
   });
 
+  it("hands on the version 1 paths it is given as the tool's own", () => {
+    const paths = everyOk({ entries: MOVED_VERSION_ONE_PATHS, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, versionOneSettingsFile, exceptionsFile, exceptionsFolder] = paths.value;
+    const node = nodePorts();
+
+    const ports = createToolPorts({
+      ...node,
+      recordsFolder,
+      versionOneSettingsFile,
+      exceptionsFile,
+      exceptionsFolder,
+    });
+
+    expect([ports.versionOneSettingsFile, ports.exceptionsFile, ports.exceptionsFolder]).toEqual([
+      "config/disciplines.json",
+      "config/exceptions.json",
+      "config/exceptions",
+    ]);
+  });
+
+  it("reads the base's version 1 selection at the settings file it is handed", () => {
+    const paths = everyOk({ entries: MOVED_VERSION_ONE_PATHS, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, versionOneSettingsFile, exceptionsFile, exceptionsFolder] = paths.value;
+    const node = nodePorts();
+    vi.mocked(node.fileText.exists).mockReturnValue("absent");
+    vi.mocked(node.git.textInBase).mockReturnValue({
+      outcome: "ok",
+      value: { presence: "absent-from-base" },
+    });
+    const repoRoot = absoluteRootOf("/repo");
+    const source = createToolPorts({
+      ...node,
+      recordsFolder,
+      versionOneSettingsFile,
+      exceptionsFile,
+      exceptionsFolder,
+    }).recordsSourceOf({ ...node, repoRoot, catalogue: EMPTY_CATALOGUE });
+
+    source.readAt({ revision: "origin/main" });
+
+    expect(vi.mocked(node.git.textInBase).mock.calls).toContainEqual([
+      { repoRoot, baseRevision: "origin/main", file: "config/disciplines.json" },
+    ]);
+  });
+
   it("reads a repository's exceptions at a base revision through the node git tree it was given", () => {
-    const recordsFolder = createRepoPath("hone-records");
-    assert(recordsFolder.outcome === "ok");
+    const paths = everyOk({ entries: TOOL_PATHS, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, versionOneSettingsFile, exceptionsFile, exceptionsFolder] = paths.value;
     const node = nodePorts();
     const repoRoot = absoluteRootOf("/repo");
-    const read = createToolPorts({ ...node, recordsFolder: recordsFolder.value })
+    const read = createToolPorts({
+      ...node,
+      recordsFolder,
+      versionOneSettingsFile,
+      exceptionsFile,
+      exceptionsFolder,
+    })
       .exceptionRepositoryOf({ repoRoot })
       .readAt({ revision: "origin/main" });
     expect({ read, asked: vi.mocked(node.gitTree.pathsAt).mock.calls }).toEqual({
@@ -149,8 +251,9 @@ describe("createToolPorts", () => {
   });
 
   it("measures upgrade's engines from the installed measurement entry, over the node path it was given", async () => {
-    const recordsFolder = createRepoPath("hone-records");
-    assert(recordsFolder.outcome === "ok");
+    const paths = everyOk({ entries: TOOL_PATHS, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, versionOneSettingsFile, exceptionsFile, exceptionsFolder] = paths.value;
     const node = nodePorts();
     vi.mocked(node.path.join).mockReturnValue("/install/src/measure-engines.process.js");
     vi.mocked(node.measurementExecution.run).mockReturnValue({
@@ -164,7 +267,13 @@ describe("createToolPorts", () => {
         signal: undefined,
       },
     });
-    const ports = createToolPorts({ ...node, recordsFolder: recordsFolder.value });
+    const ports = createToolPorts({
+      ...node,
+      recordsFolder,
+      versionOneSettingsFile,
+      exceptionsFile,
+      exceptionsFolder,
+    });
     const stages = ports.childMeasuredStagesOver({
       ports,
       locations: {
@@ -174,19 +283,8 @@ describe("createToolPorts", () => {
         baseRevision: "origin/main",
       },
     });
-    const stage: EngineStageRequest = {
-      settings: {
-        selection: { selected: [] },
-        eslintConfigLookup: { lookup: "detected" },
-        conventions: DEFAULT_CONVENTIONS,
-        eslintProjectionKind: "mjs",
-      },
-      records: { records: [] },
-      tree: { tracked: [], declaredConfigRoots: [] },
-      checks: [],
-    };
 
-    const measured = await stages.engines(stage);
+    const measured = await stages.engines(NOTHING_SELECTED_STAGE);
 
     expect(measured).toEqual({
       outcome: "failed",

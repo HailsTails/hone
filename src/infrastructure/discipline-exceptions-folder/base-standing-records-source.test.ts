@@ -756,6 +756,8 @@ describe("createBaseStandingRecordsSource establishing the carried debt of the b
 describe("createVersionOneAwareRecordsSourceOf", () => {
   it("builds the source for a repository from the factory it wraps, the version 1 repository of the same root and the catalogue given", () => {
     const repoRoot = absoluteRootOf("/repo");
+    const selectionFile = createRepoPath("config/disciplines.json");
+    assert(selectionFile.outcome === "ok");
     const repository: Pick<ExceptionRepository, "readAt"> = {
       readAt: vi
         .fn<ExceptionRepository["readAt"]>()
@@ -768,17 +770,19 @@ describe("createVersionOneAwareRecordsSourceOf", () => {
       .mockReturnValue(repository);
     const createSource = createVersionOneAwareRecordsSourceOf({
       recordsFolder: HONE_RECORDS,
+      selectionFile: selectionFile.value,
       recordsSourceOf: () => sourceReadingBase({ base: NO_DOCUMENTS }),
       exceptionRepositoryOf,
     });
+    const git: Pick<GitPort, "textInBase"> = {
+      textInBase: vi
+        .fn<GitPort["textInBase"]>()
+        .mockReturnValue({ outcome: "ok", value: { presence: "absent-from-base" } }),
+    };
     const source = createSource({
       fileText: { exists: vi.fn(), read: vi.fn() },
       directory: { list: vi.fn() },
-      git: {
-        textInBase: vi
-          .fn<GitPort["textInBase"]>()
-          .mockReturnValue({ outcome: "ok", value: { presence: "absent-from-base" } }),
-      },
+      git,
       gitTree: { pathsAt: vi.fn() },
       repoRoot,
       catalogue: SETTINGS_CATALOGUE,
@@ -791,6 +795,9 @@ describe("createVersionOneAwareRecordsSourceOf", () => {
       value: { documents: [LOOPS_DOCUMENT], unmapped: [] },
     });
     expect(exceptionRepositoryOf).toHaveBeenCalledWith({ repoRoot });
+    expect(vi.mocked(git.textInBase).mock.calls).toEqual([
+      [{ repoRoot, baseRevision: "origin/main", file: "config/disciplines.json" }],
+    ]);
   });
 });
 

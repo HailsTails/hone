@@ -49,6 +49,9 @@ const PORTS = {
   namedEngine: { load: vi.fn() },
   versionOneProjectionOf: vi.fn(),
   recordsFolder: repoPathOf("hone-records"),
+  versionOneSettingsFile: repoPathOf("disciplines.json"),
+  exceptionsFile: repoPathOf("discipline-exceptions.json"),
+  exceptionsFolder: repoPathOf("discipline-exceptions"),
 };
 
 const CATALOGUE: SymptomCatalogue = {

@@ -1,4 +1,3 @@
-import type { RepoPath } from "../domain/repository/repo-path-types.ts";
 import { shownPathOfRepository } from "../infrastructure/command-line/installation/shown-path.ts";
 import { createBoundCatalogueOf } from "../infrastructure/content-files/symptom-catalogues/bound-catalogue.ts";
 import { createVersionOneAwareRecordsSourceOf } from "../infrastructure/discipline-exceptions-folder/base-standing-records-source.ts";
@@ -19,7 +18,7 @@ import type { ExecutionPort } from "../infrastructure/node/process/execution-por
 import { loadFailureDetail } from "../infrastructure/printed-report/load-failures/load-failure-text.ts";
 import { runnerEnginesOver } from "./runner-engines.ts";
 import { createDiskSelectionRepository } from "./selection-repository.ts";
-import type { ToolPorts } from "./tool-ports.ts";
+import type { ToolPaths, ToolPorts } from "./tool-ports.ts";
 import { createChildMeasuredStagesOver, versionTwoStagesOver } from "./version-two-stages.ts";
 
 export type NodePorts = Pick<
@@ -36,11 +35,9 @@ export type NodePorts = Pick<
   | "entryKind"
 > & { readonly measurementExecution: ExecutionPort<"passed-through", "opened"> };
 
-export const createToolPorts = (
-  node: NodePorts & { readonly recordsFolder: RepoPath },
-): ToolPorts => {
+export const createToolPorts = (node: NodePorts & ToolPaths): ToolPorts => {
   const { measurementExecution, ...host } = node;
-  const { recordsFolder } = node;
+  const { recordsFolder, versionOneSettingsFile } = node;
   const exceptionRepositories = exceptionRepositoryOf({
     fileText: node.fileText,
     path: node.path,
@@ -63,12 +60,16 @@ export const createToolPorts = (
     }),
     recordsSourceOf: createVersionOneAwareRecordsSourceOf({
       recordsFolder,
+      selectionFile: versionOneSettingsFile,
       recordsSourceOf: (request) => createRecordsFolder({ ...request, recordsFolder }),
       exceptionRepositoryOf: exceptionRepositories,
     }),
     recordsReader: createRecordsReader({ recordsFolder }),
     recordsEditor,
-    foundTreeRecordsSourceOf: createFoundTreeRecordsSourceOf({ recordsFolder }),
+    foundTreeRecordsSourceOf: createFoundTreeRecordsSourceOf({
+      recordsFolder,
+      selectionFile: versionOneSettingsFile,
+    }),
     loadFailureDetail,
     boundCatalogueOf: createBoundCatalogueOf({ directory: node.directory }),
     settingsFormat: SETTINGS_FILE_FORMAT,

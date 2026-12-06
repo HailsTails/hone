@@ -25,9 +25,9 @@ import { proofRunsOf } from "../infrastructure/command-line/proof-runs.ts";
 import { itemTextFrom } from "../infrastructure/content-files/item-folders/item-text.ts";
 import { shippedCataloguesOf } from "../infrastructure/content-files/symptom-catalogues/shipped-catalogues.ts";
 import { upgradeRuleSetCataloguesOf } from "../infrastructure/content-files/symptom-catalogues/upgrade-rule-set-catalogues.ts";
-import { recordsOnDiskOf } from "../infrastructure/discipline-exceptions-folder/version-one-records-on-disk.ts";
+import { readRecordsOnDisk } from "../infrastructure/discipline-exceptions-folder/version-one-records-on-disk.ts";
 import { readRunSettings } from "../infrastructure/disciplines-file/run-settings-reader.ts";
-import { versionOneReadOf } from "../infrastructure/disciplines-file/version-one-reading.ts";
+import { readVersionOne } from "../infrastructure/disciplines-file/version-one-reading.ts";
 import { createNamedConfigurationRunLoader } from "../infrastructure/engines/protocol/checks/load-named-configuration-run.ts";
 import { runnerModuleAt } from "../infrastructure/engines/protocol/runner-module/runner-module-at.ts";
 import { createImportSpecifierSitesLoader } from "../infrastructure/engines/protocol/syntax/load-import-specifier-sites.ts";
@@ -57,7 +57,7 @@ import {
   runFailed,
   type ToolCommand,
 } from "./composed-command.ts";
-import type { ToolInvocation, ToolPorts, VersionOneToolPorts } from "./tool-ports.ts";
+import type { ToolInvocation, ToolPaths, ToolPorts, VersionOneToolPorts } from "./tool-ports.ts";
 import {
   repositoryLocatedOf,
   stagesOverRepository,
@@ -69,7 +69,7 @@ export type UpgradeCommandPorts = VersionOneToolPorts &
   VersionTwoRepositoryPorts &
   Pick<
     ToolPorts,
-    keyof UpgradePorts | "foundTreeRecordsSourceOf" | "childMeasuredStagesOver" | "recordsFolder"
+    keyof UpgradePorts | keyof ToolPaths | "foundTreeRecordsSourceOf" | "childMeasuredStagesOver"
   >;
 
 type Placed = {
@@ -195,9 +195,9 @@ const createUpgradeInput = (
       }),
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
     }),
-    recordsOnDiskOf: ({ repoRoot }) =>
-      recordsOnDiskOf({ repoRoot, fileText, directory: ports.directory }),
-    versionOneReadOf: (read) => versionOneReadOf({ ...read, fileText, path }),
+    recordsOnDiskOf: ({ repoRoot }) => readRecordsOnDisk({ ...ports, repoRoot }),
+    versionOneReadOf: (read) =>
+      readVersionOne({ ...read, fileText, path, settingsFile: ports.versionOneSettingsFile }),
     proofRunsOf,
     proofOf: upgradeProof,
     foundTreeReach: (changes) => createFoundTreeReach({ ...request, ...changes }),
