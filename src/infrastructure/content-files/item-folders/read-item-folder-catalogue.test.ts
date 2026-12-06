@@ -1,8 +1,8 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { DirectoryPort } from "../../../application/ports/file-system/directory-port.ts";
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
-import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
@@ -11,7 +11,7 @@ import { createPathPort } from "../../node/path-port.ts";
 import type { HeldBesideItems } from "./item-document.ts";
 import { createItemFolderCatalogueRepository } from "./read-item-folder-catalogue.ts";
 
-const ROOT = absoluteRootOf("/content");
+const ROOT = "/content";
 
 const PATH = createPathPort({ flavour: "posix", workingDirectory: () => ROOT });
 
@@ -152,6 +152,8 @@ const ASSEMBLED_CONTENT = {
 
 describe("createItemFolderCatalogueRepository", () => {
   it("assembles a catalogue from the item files under its kind folders, each named by its file, titled by its heading and owned by the rule set it reads for, with each symptom, recipe and check placed by its file under the source prefix, reading no other file", () => {
+    const root = createAbsoluteRoot(ROOT);
+    assert(root.outcome === "ok");
     const fileText = fileTextReading(
       vi
         .fn<FileTextPort["read"]>()
@@ -174,7 +176,7 @@ describe("createItemFolderCatalogueRepository", () => {
       fileText,
       directory,
       path: PATH,
-      root: ROOT,
+      root: root.value,
       beside: BESIDE,
       symptomPages: "individual",
     }).read({});
@@ -194,6 +196,8 @@ describe("createItemFolderCatalogueRepository", () => {
   });
 
   it("holds none when the root holds no item, leaving whether the root is there to its caller", () => {
+    const root = createAbsoluteRoot(ROOT);
+    assert(root.outcome === "ok");
     const fileText = fileTextReading(vi.fn<FileTextPort["read"]>());
     const directory: DirectoryPort = {
       list: vi
@@ -208,7 +212,7 @@ describe("createItemFolderCatalogueRepository", () => {
       fileText,
       directory,
       path: PATH,
-      root: ROOT,
+      root: root.value,
       beside: NOTHING_BESIDE,
     }).read({});
 
@@ -220,10 +224,12 @@ describe("createItemFolderCatalogueRepository", () => {
   });
 
   it("fails naming the folder it could not list", () => {
+    const root = createAbsoluteRoot(ROOT);
+    assert(root.outcome === "ok");
     const directory: DirectoryPort = {
       list: vi.fn<DirectoryPort["list"]>().mockReturnValueOnce({
         outcome: "failed",
-        error: { kind: "directory-unreadable", path: ROOT, detail: "EACCES" },
+        error: { kind: "directory-unreadable", path: root.value, detail: "EACCES" },
       }),
       create: vi.fn<DirectoryPort["create"]>(),
     };
@@ -234,7 +240,7 @@ describe("createItemFolderCatalogueRepository", () => {
       fileText: fileTextReading(vi.fn<FileTextPort["read"]>()),
       directory,
       path: PATH,
-      root: ROOT,
+      root: root.value,
       beside: NOTHING_BESIDE,
     }).read({});
 
@@ -245,6 +251,8 @@ describe("createItemFolderCatalogueRepository", () => {
   });
 
   it("fails naming a file inside a kind folder that sits where no item is kept", () => {
+    const root = createAbsoluteRoot(ROOT);
+    assert(root.outcome === "ok");
     const directory: DirectoryPort = {
       list: vi
         .fn<DirectoryPort["list"]>()
@@ -262,7 +270,7 @@ describe("createItemFolderCatalogueRepository", () => {
       fileText: fileTextReading(vi.fn<FileTextPort["read"]>()),
       directory,
       path: PATH,
-      root: ROOT,
+      root: root.value,
       beside: NOTHING_BESIDE,
     }).read({});
 
@@ -277,6 +285,8 @@ describe("createItemFolderCatalogueRepository", () => {
   });
 
   it("fails naming a file with no json block", () => {
+    const root = createAbsoluteRoot(ROOT);
+    assert(root.outcome === "ok");
     const directory: DirectoryPort = {
       list: vi
         .fn<DirectoryPort["list"]>()
@@ -298,7 +308,7 @@ describe("createItemFolderCatalogueRepository", () => {
       ),
       directory,
       path: PATH,
-      root: ROOT,
+      root: root.value,
       beside: NOTHING_BESIDE,
     }).read({});
 
@@ -313,6 +323,8 @@ describe("createItemFolderCatalogueRepository", () => {
   });
 
   it("fails naming a file it cannot read", () => {
+    const root = createAbsoluteRoot(ROOT);
+    assert(root.outcome === "ok");
     const directory: DirectoryPort = {
       list: vi
         .fn<DirectoryPort["list"]>()
@@ -340,7 +352,7 @@ describe("createItemFolderCatalogueRepository", () => {
       fileText,
       directory,
       path: PATH,
-      root: ROOT,
+      root: root.value,
       beside: NOTHING_BESIDE,
     }).read({});
 
@@ -355,6 +367,8 @@ describe("createItemFolderCatalogueRepository", () => {
   });
 
   it("fails naming the root when the items name what the folder does not hold", () => {
+    const root = createAbsoluteRoot(ROOT);
+    assert(root.outcome === "ok");
     const directory: DirectoryPort = {
       list: vi
         .fn<DirectoryPort["list"]>()
@@ -376,7 +390,7 @@ describe("createItemFolderCatalogueRepository", () => {
       ),
       directory,
       path: PATH,
-      root: ROOT,
+      root: root.value,
       beside: NOTHING_BESIDE,
     }).read({});
 

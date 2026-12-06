@@ -1,54 +1,74 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, onTestFinished, vi } from "vitest";
 
-import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
-import { createFileCreationPort, type FileCreationSurface } from "./file-creation-port.ts";
+import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
+import { createDefaultPathPort } from "../path-port.ts";
+import { createDefaultDirectoryTreePort } from "./directory-tree-port.ts";
+import {
+  createDefaultFileCreationPort,
+  createFileCreationPort,
+  type FileCreationSurface,
+} from "./file-creation-port.ts";
+import { createDefaultFileTextPort } from "./file-system-port.ts";
+import { createTemporaryDirectoryOutside } from "./temporary-directory-port.ts";
 
-const FILE = absoluteRootOf("/repo/hone.eslint.mjs");
-
-const NAME_TAKEN = Object.assign(new Error("EEXIST: file already exists"), { code: "EEXIST" });
+const FILE = "/repo/hone.eslint.mjs";
 
 describe("createFileCreationPort", () => {
   it("creates the file through the surface, which refuses a name already taken", () => {
+    const file = createAbsoluteRoot(FILE);
+    assert(file.outcome === "ok");
     const createExclusively = vi.fn<FileCreationSurface["createExclusively"]>();
 
-    expect(
-      createFileCreationPort({ surface: { createExclusively } }).createNew({
-        path: FILE,
-        text: "projection",
-      }),
-    ).toEqual({ outcome: "ok", value: undefined });
-    expect(createExclusively).toHaveBeenCalledWith({ path: FILE, text: "projection" });
-  });
-
-  it("reports a name already taken, a link included, as already existing", () => {
-    const createExclusively = vi
-      .fn<FileCreationSurface["createExclusively"]>()
-      .mockThrow(NAME_TAKEN);
-
-    expect(
-      createFileCreationPort({ surface: { createExclusively } }).createNew({
-        path: FILE,
-        text: "projection",
-      }),
-    ).toEqual({
-      outcome: "failed",
-      error: { kind: "already-exists", path: FILE },
+    const created = createFileCreationPort({ surface: { createExclusively } }).createNew({
+      path: file.value,
+      text: "projection",
     });
+
+    expect(created).toEqual({ outcome: "ok", value: undefined });
+    expect(createExclusively).toHaveBeenCalledWith({ path: file.value, text: "projection" });
   });
 
   it("reports any other refusal as uncreatable with its detail", () => {
+    const file = createAbsoluteRoot(FILE);
+    assert(file.outcome === "ok");
     const createExclusively = vi
       .fn<FileCreationSurface["createExclusively"]>()
       .mockThrow(new Error("EACCES: permission denied"));
 
-    expect(
-      createFileCreationPort({ surface: { createExclusively } }).createNew({
-        path: FILE,
-        text: "projection",
-      }),
-    ).toEqual({
+    const created = createFileCreationPort({ surface: { createExclusively } }).createNew({
+      path: file.value,
+      text: "projection",
+    });
+
+    expect(created).toEqual({
       outcome: "failed",
-      error: { kind: "uncreatable", path: FILE, detail: "EACCES: permission denied" },
+      error: { kind: "uncreatable", path: file.value, detail: "EACCES: permission denied" },
+    });
+  });
+});
+
+describe("createDefaultFileCreationPort", () => {
+  it("reports a name already taken as already existing, from the code Node refuses it with", () => {
+    const testFolder = createDefaultPathPort({}).resolve({ path: import.meta.dirname });
+    assert(testFolder.outcome === "ok");
+    const scratch = createTemporaryDirectoryOutside({ outside: testFolder.value });
+    assert(scratch.outcome === "ok");
+    onTestFinished(() => {
+      createDefaultDirectoryTreePort({}).remove({ path: scratch.value });
+    });
+    const file = createDefaultPathPort({}).resolve({ path: `${scratch.value}/taken.txt` });
+    assert(file.outcome === "ok");
+    const written = createDefaultFileTextPort({}).write({ path: file.value, text: "taken" });
+    assert(written.outcome === "ok");
+
+    const created = createDefaultFileCreationPort({}).createNew({
+      path: file.value,
+      text: "projection",
+    });
+
+    expect(created).toEqual({
+      outcome: "failed",
+      error: { kind: "already-exists", path: file.value },
     });
   });
 });
