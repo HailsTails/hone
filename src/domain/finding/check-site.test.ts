@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createCheckEngines } from "../language-layer/rule-content.ts";
+import { createCheckEngines, type HeldCheck } from "../language-layer/rule-content.ts";
 import type {
   Case,
   Check,
@@ -362,28 +362,25 @@ const CAST_FINDING: CheckFinding = {
 
 describe("findingSiteOf, a finding that names its check", () => {
   it("names that check, not the first check of the symptom", () => {
-    expect(
-      findingSiteOf({
-        engines: createCheckEngines({ catalogues: [TWO_CAST_CHECKS] }),
-        finding: { ...CAST_FINDING, check: "claimed-type#angle-brackets" },
-      }),
-    ).toEqual({
+    const site = findingSiteOf({
+      engines: createCheckEngines({ catalogues: [TWO_CAST_CHECKS] }),
+      finding: { ...CAST_FINDING, check: "claimed-type#angle-brackets" },
+    });
+
+    expect(site).toEqual({
       sited: "check",
-      address: {
-        name: "angle-brackets",
-        symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
-      },
+      check: ANGLE_BRACKETS_CHECK,
       mechanism: ESLINT,
     });
   });
 
   it("names the address and mechanism when the catalogue has no such check", () => {
-    expect(
-      findingSiteOf({
-        engines: createCheckEngines({ catalogues: [TWO_CAST_CHECKS] }),
-        finding: { ...CAST_FINDING, check: "claimed-type#loops" },
-      }),
-    ).toEqual({
+    const site = findingSiteOf({
+      engines: createCheckEngines({ catalogues: [TWO_CAST_CHECKS] }),
+      finding: { ...CAST_FINDING, check: "claimed-type#loops" },
+    });
+
+    expect(site).toEqual({
       sited: "unchecked-check",
       address: "claimed-type#loops",
       mechanism: ESLINT,
@@ -393,106 +390,99 @@ describe("findingSiteOf, a finding that names its check", () => {
 
 describe("nativeSitesOf, an exception that names its check", () => {
   it("names only that check", () => {
-    expect(
-      nativeSitesOf({
-        engines: createCheckEngines({ catalogues: [TWO_CAST_CHECKS] }),
-        exception: {
-          ruleSet: "hone",
-          kind: "ignore",
-          file: FILE,
-          mechanism: ESLINT,
-          check: "claimed-type#angle-brackets",
-        },
-      }),
-    ).toEqual([
+    const sites = nativeSitesOf({
+      engines: createCheckEngines({ catalogues: [TWO_CAST_CHECKS] }),
+      exception: {
+        ruleSet: "hone",
+        kind: "ignore",
+        file: FILE,
+        mechanism: ESLINT,
+        check: "claimed-type#angle-brackets",
+      },
+    });
+
+    expect(sites).toEqual([
       {
         sited: "check",
-        address: {
-          name: "angle-brackets",
-          symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
-        },
+        check: ANGLE_BRACKETS_CHECK,
         mechanism: ESLINT,
       },
     ]);
   });
 
   it("limits an exception to its named check when another check shares its symptom", () => {
-    expect(
-      nativeSitesOf({
-        engines: createCheckEngines({ catalogues: [TWO_CAST_CHECKS] }),
-        exception: {
-          ruleSet: "hone",
-          kind: "ignore",
-          check: "claimed-type#cast-expressions",
-          file: FILE,
-          mechanism: ESLINT,
-        },
-      }),
-    ).toEqual([
+    const sites = nativeSitesOf({
+      engines: createCheckEngines({ catalogues: [TWO_CAST_CHECKS] }),
+      exception: {
+        ruleSet: "hone",
+        kind: "ignore",
+        check: "claimed-type#cast-expressions",
+        file: FILE,
+        mechanism: ESLINT,
+      },
+    });
+
+    expect(sites).toEqual([
       {
         sited: "check",
-        address: {
-          name: "cast-expressions",
-          symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
-        },
+        check: CAST_CHECK,
         mechanism: ESLINT,
       },
     ]);
   });
 
   it("names the address and mechanism when the catalogue has no such check", () => {
-    expect(
-      nativeSitesOf({
-        engines: createCheckEngines({ catalogues: [TWO_CAST_CHECKS] }),
-        exception: {
-          ruleSet: "hone",
-          kind: "ignore",
-          file: FILE,
-          mechanism: ESLINT,
-          check: "claimed-type#loops",
-        },
-      }),
-    ).toEqual([{ sited: "unchecked-check", address: "claimed-type#loops", mechanism: ESLINT }]);
+    const sites = nativeSitesOf({
+      engines: createCheckEngines({ catalogues: [TWO_CAST_CHECKS] }),
+      exception: {
+        ruleSet: "hone",
+        kind: "ignore",
+        file: FILE,
+        mechanism: ESLINT,
+        check: "claimed-type#loops",
+      },
+    });
+
+    expect(sites).toEqual([
+      { sited: "unchecked-check", address: "claimed-type#loops", mechanism: ESLINT },
+    ]);
   });
 });
 
 describe("findingSiteOf", () => {
   it("names the check and engine that saw a finding", () => {
-    expect(
-      findingSiteOf({
-        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        finding: CLOCK_FINDING,
-      }),
-    ).toEqual({
+    const site = findingSiteOf({
+      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+      finding: CLOCK_FINDING,
+    });
+
+    expect(site).toEqual({
       sited: "check",
-      address: {
-        name: "clock-sources",
-        symptom: { ruleSet: TOOL_RULE_SET, name: "date-used-directly" },
-      },
+      check: CLOCK_CHECK,
       mechanism: AUDIT,
     });
   });
 
   it("names the selected check when the finding carries a remedy", () => {
-    expect(
-      findingSiteOf({
-        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        finding: BRANCH_FINDING,
-      }),
-    ).toEqual({
+    const site = findingSiteOf({
+      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+      finding: BRANCH_FINDING,
+    });
+
+    expect(site).toEqual({
       sited: "check",
-      address: { name: "test-body", symptom: { ruleSet: TOOL_RULE_SET, name: "branch-in-a-test" } },
+      check: TEST_BODY_CHECK,
       mechanism: AUDIT,
     });
   });
 
   it("names the unregistered check on a known symptom", () => {
-    expect(
-      findingSiteOf({
-        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        finding: UNFORMED_FINDING,
-      }),
-    ).toEqual({
+    const site = findingSiteOf({
+      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+      finding: UNFORMED_FINDING,
+    });
+
+    expect(site).toEqual({
       sited: "unchecked-check",
       address: "branch-in-a-test#missing",
       mechanism: AUDIT,
@@ -500,12 +490,12 @@ describe("findingSiteOf", () => {
   });
 
   it("names the address and mechanism of a finding the catalogue has no check for", () => {
-    expect(
-      findingSiteOf({
-        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        finding: TEAM_FINDING,
-      }),
-    ).toEqual({
+    const site = findingSiteOf({
+      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+      finding: TEAM_FINDING,
+    });
+
+    expect(site).toEqual({
       sited: "unchecked-check",
       address: "outside-import-past-a-boundary#no-moment",
       mechanism: ESLINT,
@@ -513,12 +503,12 @@ describe("findingSiteOf", () => {
   });
 
   it("names the address and mechanism when the check runs on another engine", () => {
-    expect(
-      findingSiteOf({
-        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        finding: { ...CLOCK_FINDING, mechanism: ESLINT },
-      }),
-    ).toEqual({
+    const site = findingSiteOf({
+      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+      finding: { ...CLOCK_FINDING, mechanism: ESLINT },
+    });
+
+    expect(site).toEqual({
       sited: "unchecked-check",
       address: "date-used-directly#clock-sources",
       mechanism: ESLINT,
@@ -528,42 +518,39 @@ describe("findingSiteOf", () => {
 
 describe("nativeSitesOf", () => {
   it("names the check on the suppressing engine", () => {
-    expect(
-      nativeSitesOf({
-        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        exception: {
-          ruleSet: "hone",
-          kind: "ignore",
-          check: "claimed-type#cast-expressions",
-          file: FILE,
-          mechanism: ESLINT,
-        },
-      }),
-    ).toEqual([
+    const sites = nativeSitesOf({
+      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+      exception: {
+        ruleSet: "hone",
+        kind: "ignore",
+        check: "claimed-type#cast-expressions",
+        file: FILE,
+        mechanism: ESLINT,
+      },
+    });
+
+    expect(sites).toEqual([
       {
         sited: "check",
-        address: {
-          name: "cast-expressions",
-          symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
-        },
+        check: CAST_CHECK,
         mechanism: ESLINT,
       },
     ]);
   });
 
   it("names the address and mechanism when the exception is unregistered", () => {
-    expect(
-      nativeSitesOf({
-        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        exception: {
-          ruleSet: "hone",
-          kind: "ignore",
-          check: "outside-import-past-a-boundary#no-moment",
-          file: FILE,
-          mechanism: ESLINT,
-        },
-      }),
-    ).toEqual([
+    const sites = nativeSitesOf({
+      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+      exception: {
+        ruleSet: "hone",
+        kind: "ignore",
+        check: "outside-import-past-a-boundary#no-moment",
+        file: FILE,
+        mechanism: ESLINT,
+      },
+    });
+
+    expect(sites).toEqual([
       {
         sited: "unchecked-check",
         address: "outside-import-past-a-boundary#no-moment",
@@ -575,51 +562,42 @@ describe("nativeSitesOf", () => {
 
 describe("checkSiteText", () => {
   it("prints a check's address and its engine's name", () => {
-    expect(
-      checkSiteText({
-        site: {
-          sited: "check",
-          address: {
-            name: "test-body",
-            symptom: { ruleSet: TOOL_RULE_SET, name: "branch-in-a-test" },
-          },
-          mechanism: AUDIT,
-        },
-      }),
-    ).toBe("branch-in-a-test#test-body walker");
+    const text = checkSiteText({
+      site: {
+        sited: "check",
+        check: TEST_BODY_CHECK,
+        mechanism: AUDIT,
+      },
+    });
+
+    expect(text).toBe("branch-in-a-test#test-body walker");
   });
 
   it("prints the address and mechanism of an unregistered check", () => {
-    expect(
-      checkSiteText({
-        site: {
-          sited: "unchecked-check",
-          address: "outside-import-past-a-boundary#no-moment",
-          mechanism: ESLINT,
-        },
-      }),
-    ).toBe("outside-import-past-a-boundary#no-moment eslint");
+    const text = checkSiteText({
+      site: {
+        sited: "unchecked-check",
+        address: "outside-import-past-a-boundary#no-moment",
+        mechanism: ESLINT,
+      },
+    });
+
+    expect(text).toBe("outside-import-past-a-boundary#no-moment eslint");
   });
 });
 
 describe("locateRenderedFinding", () => {
-  it("sites a finding at the check its engine runs and keeps an unbound engine's finding unchecked", () => {
-    const engines = createCheckEngines({
-      catalogues: [
-        {
-          checks: [
-            {
-              name: "loops",
-              symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
-              page: "loop-keyword/loops.md",
-              forms: [],
-              findingSpecifics: [],
-              engines: [{ name: "walker" }],
-            },
-          ],
-        },
-      ],
-    });
+  it("sites a finding at the held check its engine runs and keeps an unbound engine's finding unchecked", () => {
+    const loops: HeldCheck<"title"> = {
+      name: "loops",
+      symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
+      page: "loop-keyword/loops.md",
+      forms: [],
+      findingSpecifics: [],
+      engines: [{ name: "walker" }],
+      heldSymptom: { title: "Loop keyword" },
+    };
+    const engines = createCheckEngines({ catalogues: [{ checks: [loops] }] });
 
     const bound = locateRenderedFinding({
       finding: { ruleSet: TOOL_RULE_SET, check: "loop-keyword#loops", mechanism: "walker" },
@@ -632,22 +610,8 @@ describe("locateRenderedFinding", () => {
 
     expect([bound, unbound]).toEqual([
       {
-        site: {
-          sited: "check",
-          address: { name: "loops", symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } },
-          mechanism: "walker",
-        },
-        check: {
-          outcome: "ok",
-          value: {
-            name: "loops",
-            symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
-            page: "loop-keyword/loops.md",
-            forms: [],
-            findingSpecifics: [],
-            engines: [{ name: "walker" }],
-          },
-        },
+        site: { sited: "check", check: loops, mechanism: "walker" },
+        check: { outcome: "ok", value: loops },
       },
       {
         site: { sited: "unchecked-check", address: "loop-keyword#loops", mechanism: "eslint" },

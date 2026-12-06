@@ -3,7 +3,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 import type { ModuleLoaderPort } from "../../../../application/ports/host/module-loader-port.ts";
 import { repoPathOf } from "../../../../domain/repository/repo-path-of.ts";
 import type { Result } from "../../../../domain/result.ts";
-import { editionOf } from "../../../../domain/rule-set/edition-of.ts";
+import { createEdition } from "../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
 import type { PieceFailure } from "../../../../domain/runner/piece-failure-types.ts";
 import { textsDisk } from "./pieces/walker-disk.ts";
@@ -30,38 +30,35 @@ const REPOSITORY: WalkerRepository = {
   testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
 };
 
-const FIRST_CLAUSE: CheckBinding = {
+const FIRST_CLAUSE = {
   address: "example#first-check",
   ruleSet: "hone",
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: PIECE_ROOT,
   checkSettings: {},
-  edition: editionOf("1"),
   settings: { module: "first.ts" },
-};
+} satisfies Omit<CheckBinding, "edition">;
 
-const SECOND_CLAUSE: CheckBinding = {
+const SECOND_CLAUSE = {
   address: "example#second-check",
   ruleSet: "hone",
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: PIECE_ROOT,
   checkSettings: {},
-  edition: editionOf("1"),
   settings: { module: "second.ts" },
-};
+} satisfies Omit<CheckBinding, "edition">;
 
-const THIRD_CLAUSE: CheckBinding = {
+const THIRD_CLAUSE = {
   address: "example#third-check",
   ruleSet: "hone",
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: PIECE_ROOT,
   checkSettings: {},
-  edition: editionOf("1"),
   settings: { module: "first.ts" },
-};
+} satisfies Omit<CheckBinding, "edition">;
 
 const preparedCheck = (): PreparedWalkerCheck => ({
   prepareFile: vi.fn<PreparedWalkerCheck["prepareFile"]>().mockReturnValue({
@@ -85,6 +82,11 @@ describe("prepareWalkerPieces", () => {
   });
 
   it("returns every prepared piece in first-module encounter order", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const firstClause: CheckBinding = { ...FIRST_CLAUSE, edition: firstEdition.value };
+    const secondClause: CheckBinding = { ...SECOND_CLAUSE, edition: firstEdition.value };
+    const thirdClause: CheckBinding = { ...THIRD_CLAUSE, edition: firstEdition.value };
     assert(loadedParsePort.outcome === "ok");
     const firstCheck = preparedCheck();
     const secondCheck = preparedCheck();
@@ -109,9 +111,9 @@ describe("prepareWalkerPieces", () => {
 
     const preparation = await prepareWalkerPieces({
       selected: [
-        { modulePath: FIRST_MODULE, binding: FIRST_CLAUSE },
-        { modulePath: SECOND_MODULE, binding: SECOND_CLAUSE },
-        { modulePath: FIRST_MODULE, binding: THIRD_CLAUSE },
+        { modulePath: FIRST_MODULE, binding: firstClause },
+        { modulePath: SECOND_MODULE, binding: secondClause },
+        { modulePath: FIRST_MODULE, binding: thirdClause },
       ],
       repository: REPOSITORY,
       syntaxApi: loadedParsePort.value.syntaxApi,
@@ -123,7 +125,7 @@ describe("prepareWalkerPieces", () => {
       value: [
         {
           modulePath: FIRST_MODULE,
-          bindings: [FIRST_CLAUSE, THIRD_CLAUSE],
+          bindings: [firstClause, thirdClause],
           check: {
             prepareFile: expect.any(Function),
             finish: expect.any(Function),
@@ -131,7 +133,7 @@ describe("prepareWalkerPieces", () => {
         },
         {
           modulePath: SECOND_MODULE,
-          bindings: [SECOND_CLAUSE],
+          bindings: [secondClause],
           check: {
             prepareFile: expect.any(Function),
             finish: expect.any(Function),
@@ -142,6 +144,8 @@ describe("prepareWalkerPieces", () => {
   });
 
   it("loads each distinct module once", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     assert(loadedParsePort.outcome === "ok");
     const firstCheck = preparedCheck();
     const secondCheck = preparedCheck();
@@ -166,9 +170,9 @@ describe("prepareWalkerPieces", () => {
 
     const preparation = await prepareWalkerPieces({
       selected: [
-        { modulePath: FIRST_MODULE, binding: FIRST_CLAUSE },
-        { modulePath: SECOND_MODULE, binding: SECOND_CLAUSE },
-        { modulePath: FIRST_MODULE, binding: THIRD_CLAUSE },
+        { modulePath: FIRST_MODULE, binding: { ...FIRST_CLAUSE, edition: firstEdition.value } },
+        { modulePath: SECOND_MODULE, binding: { ...SECOND_CLAUSE, edition: firstEdition.value } },
+        { modulePath: FIRST_MODULE, binding: { ...THIRD_CLAUSE, edition: firstEdition.value } },
       ],
       repository: REPOSITORY,
       syntaxApi: loadedParsePort.value.syntaxApi,
@@ -182,6 +186,11 @@ describe("prepareWalkerPieces", () => {
   });
 
   it("prepares each distinct module once with its ordered bindings", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const firstClause: CheckBinding = { ...FIRST_CLAUSE, edition: firstEdition.value };
+    const secondClause: CheckBinding = { ...SECOND_CLAUSE, edition: firstEdition.value };
+    const thirdClause: CheckBinding = { ...THIRD_CLAUSE, edition: firstEdition.value };
     assert(loadedParsePort.outcome === "ok");
     const firstCheck = preparedCheck();
     const secondCheck = preparedCheck();
@@ -206,9 +215,9 @@ describe("prepareWalkerPieces", () => {
 
     const preparation = await prepareWalkerPieces({
       selected: [
-        { modulePath: FIRST_MODULE, binding: FIRST_CLAUSE },
-        { modulePath: SECOND_MODULE, binding: SECOND_CLAUSE },
-        { modulePath: FIRST_MODULE, binding: THIRD_CLAUSE },
+        { modulePath: FIRST_MODULE, binding: firstClause },
+        { modulePath: SECOND_MODULE, binding: secondClause },
+        { modulePath: FIRST_MODULE, binding: thirdClause },
       ],
       repository: REPOSITORY,
       syntaxApi: loadedParsePort.value.syntaxApi,
@@ -219,7 +228,7 @@ describe("prepareWalkerPieces", () => {
     expect(firstPreparation.mock.calls).toEqual([
       [
         {
-          bindings: [FIRST_CLAUSE, THIRD_CLAUSE],
+          bindings: [firstClause, thirdClause],
           repository: REPOSITORY,
           syntaxApi: loadedParsePort.value.syntaxApi,
         },
@@ -228,7 +237,7 @@ describe("prepareWalkerPieces", () => {
     expect(secondPreparation.mock.calls).toEqual([
       [
         {
-          bindings: [SECOND_CLAUSE],
+          bindings: [secondClause],
           repository: REPOSITORY,
           syntaxApi: loadedParsePort.value.syntaxApi,
         },
@@ -237,6 +246,8 @@ describe("prepareWalkerPieces", () => {
   });
 
   it("reports an unloadable module as piece-invalid with its piece root and loader detail", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     assert(loadedParsePort.outcome === "ok");
     const load = vi.fn<ModuleLoaderPort["load"]>().mockResolvedValue({
       outcome: "failed",
@@ -248,7 +259,9 @@ describe("prepareWalkerPieces", () => {
     });
 
     const preparation = await prepareWalkerPieces({
-      selected: [{ modulePath: FIRST_MODULE, binding: FIRST_CLAUSE }],
+      selected: [
+        { modulePath: FIRST_MODULE, binding: { ...FIRST_CLAUSE, edition: firstEdition.value } },
+      ],
       repository: REPOSITORY,
       syntaxApi: loadedParsePort.value.syntaxApi,
       modules: { load },
@@ -271,6 +284,8 @@ describe("prepareWalkerPieces", () => {
       namespace: { check: { prepare: "prepare" } },
     },
   ])("reports a module with $name as piece-invalid", async ({ namespace }) => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     assert(loadedParsePort.outcome === "ok");
     const load = vi.fn<ModuleLoaderPort["load"]>().mockResolvedValue({
       outcome: "ok",
@@ -278,7 +293,9 @@ describe("prepareWalkerPieces", () => {
     });
 
     const preparation = await prepareWalkerPieces({
-      selected: [{ modulePath: FIRST_MODULE, binding: FIRST_CLAUSE }],
+      selected: [
+        { modulePath: FIRST_MODULE, binding: { ...FIRST_CLAUSE, edition: firstEdition.value } },
+      ],
       repository: REPOSITORY,
       syntaxApi: loadedParsePort.value.syntaxApi,
       modules: { load },
@@ -295,6 +312,8 @@ describe("prepareWalkerPieces", () => {
   });
 
   it("propagates a failed preparation Result without replacing its affected-input failure", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     assert(loadedParsePort.outcome === "ok");
     const failedPreparation: Result<PreparedWalkerCheck, PieceFailure> = {
       outcome: "failed",
@@ -311,7 +330,9 @@ describe("prepareWalkerPieces", () => {
     });
 
     const preparation = await prepareWalkerPieces({
-      selected: [{ modulePath: FIRST_MODULE, binding: FIRST_CLAUSE }],
+      selected: [
+        { modulePath: FIRST_MODULE, binding: { ...FIRST_CLAUSE, edition: firstEdition.value } },
+      ],
       repository: REPOSITORY,
       syntaxApi: loadedParsePort.value.syntaxApi,
       modules: { load },
@@ -328,6 +349,8 @@ describe("prepareWalkerPieces", () => {
   });
 
   it("refuses a malformed prepared check returned by an otherwise callable piece", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     assert(loadedParsePort.outcome === "ok");
     const load = vi.fn<ModuleLoaderPort["load"]>().mockResolvedValue({
       outcome: "ok",
@@ -342,7 +365,9 @@ describe("prepareWalkerPieces", () => {
     });
 
     const preparation = await prepareWalkerPieces({
-      selected: [{ modulePath: FIRST_MODULE, binding: FIRST_CLAUSE }],
+      selected: [
+        { modulePath: FIRST_MODULE, binding: { ...FIRST_CLAUSE, edition: firstEdition.value } },
+      ],
       repository: REPOSITORY,
       syntaxApi: loadedParsePort.value.syntaxApi,
       modules: { load },
@@ -355,6 +380,8 @@ describe("prepareWalkerPieces", () => {
   });
 
   it("attributes a thrown piece preparation to that piece", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     assert(loadedParsePort.outcome === "ok");
     const load = vi.fn<ModuleLoaderPort["load"]>().mockResolvedValue({
       outcome: "ok",
@@ -362,7 +389,9 @@ describe("prepareWalkerPieces", () => {
     });
 
     const preparation = await prepareWalkerPieces({
-      selected: [{ modulePath: FIRST_MODULE, binding: FIRST_CLAUSE }],
+      selected: [
+        { modulePath: FIRST_MODULE, binding: { ...FIRST_CLAUSE, edition: firstEdition.value } },
+      ],
       repository: REPOSITORY,
       syntaxApi: loadedParsePort.value.syntaxApi,
       modules: { load },

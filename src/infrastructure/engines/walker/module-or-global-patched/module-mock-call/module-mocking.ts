@@ -1,5 +1,5 @@
-import { editionOf } from "../../../../../domain/rule-set/edition-of.ts";
 import { editionReaches } from "../../../../../domain/rule-set/edition-reach.ts";
+import type { WrittenEdition } from "../../../../../domain/rule-set/edition-types.ts";
 import { mapNodeToModuleMock } from "../../runner/pieces/module-mock-call.ts";
 import { testFileEligibility } from "../../runner/pieces/source-scope.ts";
 import { sourceSnippetAt } from "../../runner/pieces/source-snippet.ts";
@@ -8,7 +8,7 @@ import type { SyntaxApi, SyntaxNode } from "../../runner/toolchain/typescript-pa
 
 type SyntaxRequest = { readonly syntaxApi: SyntaxApi; readonly node: SyntaxNode };
 
-const GLOBAL_PATCH_EDITION = editionOf("2");
+const GLOBAL_PATCH_EDITION: WrittenEdition = "2";
 const VITEST_GLOBAL_STUBS = new Set(["stubGlobal", "stubEnv"]);
 
 const memberOf = ({

@@ -2,7 +2,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
 import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
-import { editionOf } from "../../../../../domain/rule-set/edition-of.ts";
+import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
@@ -22,16 +22,15 @@ const loadedParsePort = await loadParsePort({
 });
 
 const ADDRESS: CheckAddressText = "drawer-path#drawer-names";
-const CLAUSE: CheckBinding = {
+const CLAUSE = {
   address: ADDRESS,
   ruleSet: "hone",
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/mechanisms/audit/CD-7",
   checkSettings: {},
-  edition: editionOf("1"),
   settings: { module: "categorical-paths.ts" },
-};
+} satisfies Omit<CheckBinding, "edition">;
 
 describe("CD-7 existing categorical path checks", () => {
   it("loads the typescript line from the development install", () => {
@@ -44,10 +43,12 @@ describe("CD-7 existing categorical path checks", () => {
   });
 
   it("completes both filename and first-folder findings in order without reading content", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const file = repoPathOf("src/common/helpers/types.ts");
     assert(loadedParsePort.outcome === "ok");
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [file],
         exists: vi.fn().mockReturnValue("present"),
@@ -96,6 +97,8 @@ describe("CD-7 existing categorical path checks", () => {
   it.each(["src/account-types.ts", "src/Types.ts", "src/types.tsx"])(
     "retains the exact filename gap for %s",
     (fileName) => {
+      const firstEdition = createEdition("1");
+      assert(firstEdition.outcome === "ok");
       const file = repoPathSchema.parse(fileName);
       const readText = vi.fn<WalkerFile["readText"]>().mockReturnValue({
         outcome: "failed",
@@ -104,7 +107,7 @@ describe("CD-7 existing categorical path checks", () => {
 
       assert(loadedParsePort.outcome === "ok");
       const prepared = check.prepare({
-        bindings: [CLAUSE],
+        bindings: [{ ...CLAUSE, edition: firstEdition.value }],
         repository: {
           files: [file],
           exists: vi.fn().mockReturnValue("present"),
@@ -280,6 +283,8 @@ describe("CD-7 existing categorical path checks", () => {
       expected: { outcome: "ok", value: { kind: "skipped" } },
     },
   ])("preserves path-family eligibility and findings for $name", ({ fileName, expected }) => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const file = repoPathSchema.parse(fileName);
     const readText = vi.fn<WalkerFile["readText"]>().mockReturnValue({
       outcome: "failed",
@@ -288,7 +293,7 @@ describe("CD-7 existing categorical path checks", () => {
 
     assert(loadedParsePort.outcome === "ok");
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [file],
         exists: vi.fn().mockReturnValue("present"),

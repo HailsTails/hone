@@ -1,20 +1,28 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
-import { editionOf } from "../../../../domain/rule-set/edition-of.ts";
+import { createEdition } from "../../../../domain/rule-set/create-edition.ts";
 import { optionsByEditionSchema, ruleOptionsOf } from "./rule-options.ts";
 
 describe("ruleOptionsOf", () => {
   it("uses the latest options the requested edition reaches", () => {
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
+    const tenthEdition = createEdition("10");
+    assert(tenthEdition.outcome === "ok");
+    const edition11 = createEdition("11");
+    assert(edition11.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const settings = {
       options: ["base"],
       optionsByEdition: new Map([
-        [editionOf("2"), ["edition-two"]],
-        [editionOf("10"), ["edition-ten"]],
+        [secondEdition.value, ["edition-two"]],
+        [tenthEdition.value, ["edition-ten"]],
       ]),
     };
 
-    const selected = ruleOptionsOf({ settings, edition: editionOf("11") });
-    const defaultOptions = ruleOptionsOf({ settings, edition: editionOf("1") });
+    const selected = ruleOptionsOf({ settings, edition: edition11.value });
+    const defaultOptions = ruleOptionsOf({ settings, edition: firstEdition.value });
 
     expect(selected).toEqual(["edition-ten"]);
     expect(defaultOptions).toEqual(["base"]);

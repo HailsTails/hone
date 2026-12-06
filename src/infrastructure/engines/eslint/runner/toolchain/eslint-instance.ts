@@ -17,7 +17,12 @@ import {
   type LoadedEslintPlugin,
 } from "../pieces/eslint-plugin-schema.ts";
 import type { ReusedRuleSourcesPort } from "../pieces/reused-rule-sources-port.ts";
-import { type RuleState, resolvedConfigSchema, ruleStateOf } from "./eslint-config-schema.ts";
+import {
+  type ResolvedConfig,
+  type RuleState,
+  resolvedConfigSchema,
+  ruleStateOf,
+} from "./eslint-config-schema.ts";
 import type { EslintMajorBoundary, NearestLookupOptions } from "./eslint-major-boundary.ts";
 
 export type { AST, Rule, SourceCode } from "eslint";
@@ -414,45 +419,65 @@ const ignoredStateOf = (request: {
     .isPathIgnored({ filePath: request.file })
     .then((ignored): IgnoredState => (ignored ? "ignored" : "checked"));
 
-const resolvedRuleState = (request: {
+type FileConfig = Result<ResolvedConfig, RunnerFailure>;
+
+const mapResolvedToFileConfig = (request: {
   readonly resolved: Result<unknown, RunnerFailure>;
-  readonly ruleId: string;
-}): Result<RuleState, RunnerFailure> => {
+}): FileConfig => {
   if (request.resolved.outcome === "failed") {
     return request.resolved;
   }
   const parsed = resolvedConfigSchema.safeParse(request.resolved.value);
-  if (!parsed.success) {
-    return {
-      outcome: "failed",
-      error: { kind: "runner-invalid-output", detail: z.prettifyError(parsed.error) },
-    };
-  }
-  return { outcome: "ok", value: ruleStateOf({ resolved: parsed.data, ruleId: request.ruleId }) };
+  return parsed.success
+    ? { outcome: "ok", value: parsed.data }
+    : {
+        outcome: "failed",
+        error: { kind: "runner-invalid-output", detail: z.prettifyError(parsed.error) },
+      };
+};
+
+const createFileConfigReader = (request: {
+  readonly surface: Promise<Result<EslintSurface, RunnerFailure>>;
+}): ((file: RepoPath) => Promise<FileConfig>) => {
+  const read = new Map<RepoPath, Promise<FileConfig>>();
+  return (file) => {
+    const previous = read.get(file);
+    if (previous !== undefined) return previous;
+    const config = onSurface({
+      surface: request.surface,
+      act: (eslint) => eslint.calculateConfigForFile({ filePath: file }),
+      onRejected: queryFailed,
+    }).then((resolved) => mapResolvedToFileConfig({ resolved }));
+    read.set(file, config);
+    return config;
+  };
 };
 
 const queryInstanceOf = (request: {
   readonly surface: Promise<Result<EslintSurface, RunnerFailure>>;
-}): QueryInstance => ({
-  ignoredState: (query) =>
-    onSurface({
-      surface: request.surface,
-      act: (eslint) => ignoredStateOf({ eslint, file: query.file }),
-      onRejected: queryFailed,
-    }),
-  ruleState: (query) =>
-    onSurface({
-      surface: request.surface,
-      act: (eslint) => eslint.calculateConfigForFile({ filePath: query.file }),
-      onRejected: queryFailed,
-    }).then((resolved) => resolvedRuleState({ resolved, ruleId: query.ruleId })),
-  configFileOf: (query) =>
-    onSurface({
-      surface: request.surface,
-      act: (eslint) => eslint.findConfigFile({ filePath: query.file }),
-      onRejected: toolFailed,
-    }).then((found) => searchedConfigFile({ found })),
-});
+}): QueryInstance => {
+  const readFileConfig = createFileConfigReader(request);
+  return {
+    ignoredState: (query) =>
+      onSurface({
+        surface: request.surface,
+        act: (eslint) => ignoredStateOf({ eslint, file: query.file }),
+        onRejected: queryFailed,
+      }),
+    ruleState: (query) =>
+      readFileConfig(query.file).then((config): Result<RuleState, RunnerFailure> =>
+        config.outcome === "failed"
+          ? config
+          : { outcome: "ok", value: ruleStateOf({ resolved: config.value, ruleId: query.ruleId }) },
+      ),
+    configFileOf: (query) =>
+      onSurface({
+        surface: request.surface,
+        act: (eslint) => eslint.findConfigFile({ filePath: query.file }),
+        onRejected: toolFailed,
+      }).then((found) => searchedConfigFile({ found })),
+  };
+};
 
 const lintedCaseOf = (request: {
   readonly eslint: EslintSurface;

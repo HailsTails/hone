@@ -560,6 +560,53 @@ describe("versionTwoRunOver", () => {
     ]);
   });
 
+  it("forfeits a touched file's debt in the report while the engines, and so the projection, still read it as answering the file", async () => {
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
+    const debt: RecordsReading = {
+      ...RECORDS,
+      records: [
+        {
+          place: { file: repoPathOf("hone-records/debt/claimed-type.json"), index: 0 },
+          record: {
+            kind: "debt",
+            symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
+            reach: { reaches: "whole-symptom" },
+            file: FILE_A,
+            holding: { held: "stated" },
+          },
+        },
+      ],
+    };
+    const engines = vi
+      .fn<VersionTwoStages["engines"]>()
+      .mockResolvedValue({ outcome: "ok", value: [RUN] });
+    const stages = stagesGiving({
+      records: vi.fn<VersionTwoStages["records"]>().mockReturnValue({ outcome: "ok", value: debt }),
+      engines,
+      touched: vi
+        .fn<VersionTwoStages["touched"]>()
+        .mockReturnValue({ measured: "yes", paths: new Set([FILE_A]) }),
+      baseCommit: baseCommit.value,
+    });
+    const inputs = versionTwoInputsOf({ stages, requested: GIVEN_BASE });
+    assert(inputs.outcome === "ok", "inputs are available");
+
+    const run = await versionTwoRunOver({ stages, inputs: inputs.value, plan: CONFIGURED_PLAN });
+
+    expect(engines.mock.calls).toMatchObject([[{ records: debt }]]);
+    expect(run).toMatchObject({
+      outcome: "ok",
+      value: {
+        report: {
+          findings: [{ ...HIT, mechanism: ESLINT, ruleSet: TOOL_RULE_SET }],
+          answered: [],
+          forfeited: debt.records,
+        },
+      },
+    });
+  });
+
   it("judges the records at the paths git moved them to, refusing each where it is held, counts both paths as changed, and measures with the files as they are", async () => {
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
@@ -807,6 +854,7 @@ describe("versionTwoRunOver", () => {
         .mockReturnValue({ outcome: "failed", error: CATALOGUE_UNREAD }),
       baseCommit: baseCommit.value,
     });
+
     const inputs = versionTwoInputsOf({ stages, requested: GIVEN_BASE });
 
     expect(inputs).toEqual({
@@ -931,6 +979,7 @@ describe("versionTwoRunOver", () => {
         .mockReturnValue({ outcome: "failed", error: SETTINGS_ABSENT }),
       baseCommit: baseCommit.value,
     });
+
     const inputs = versionTwoInputsOf({ stages, requested: GIVEN_BASE });
 
     expect(inputs).toEqual({
@@ -956,6 +1005,7 @@ describe("versionTwoRunOver", () => {
         .mockReturnValue({ outcome: "failed", error: refused }),
       baseCommit: baseCommit.value,
     });
+
     const inputs = versionTwoInputsOf({ stages, requested: GIVEN_BASE });
 
     expect(inputs).toEqual({
@@ -1047,11 +1097,7 @@ describe("measureEngines", () => {
         unmatchedExcludes: [],
         checks: STAGE_CHECKS,
         content: {
-          symptoms: new Map([
-            ["date-used-directly", DATE_USED_DIRECTLY],
-            ["branch-in-a-test", BRANCH_IN_A_TEST],
-            ["claimed-type", CLAIMED_TYPE],
-          ]),
+          symptom: expect.any(Function),
           check: expect.any(Function),
           recipe: expect.any(Function),
           case: expect.any(Function),
@@ -1059,6 +1105,11 @@ describe("measureEngines", () => {
           pointsOfSymptom: expect.any(Function),
           checksOfSymptom: expect.any(Function),
           examplesOfForm: expect.any(Function),
+          checks: [
+            { ...CLOCK_CHECK, heldSymptom: DATE_USED_DIRECTLY },
+            { ...TEST_BODY_CHECK, heldSymptom: BRANCH_IN_A_TEST },
+            { ...CAST_CHECK, heldSymptom: CLAIMED_TYPE },
+          ],
           checkWithEngines: expect.any(Function),
           checkOnEngine: expect.any(Function),
         },
@@ -1113,6 +1164,7 @@ describe("settledCatalogueOf", () => {
       }),
       baseCommit: baseCommit.value,
     });
+
     const catalogue = settledCatalogueOf({ stages });
 
     expect(catalogue).toMatchObject({

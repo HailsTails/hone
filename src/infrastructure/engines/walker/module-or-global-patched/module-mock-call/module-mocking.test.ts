@@ -3,7 +3,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 import type { Anchor } from "../../../../../domain/finding/anchor.ts";
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
 import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
-import { editionOf } from "../../../../../domain/rule-set/edition-of.ts";
+import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
@@ -24,16 +24,15 @@ const parsed = await loadParsePort({
 
 const FILE = repoPathOf("src/modules.test.ts");
 const ADDRESS: CheckAddressText = "module-or-global-patched#module-mock-call";
-const BINDING: CheckBinding = {
+const BINDING = {
   address: ADDRESS,
   ruleSet: "hone",
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/mechanisms/audit/CD-26",
   checkSettings: {},
-  edition: editionOf("1"),
   settings: { module: "module-mocking.ts" },
-};
+} satisfies Omit<CheckBinding, "edition">;
 
 describe("the typescript line", () => {
   it("loads TypeScript 6 from the development install", () => {
@@ -61,10 +60,12 @@ describe("Existing literal module-mock observations", () => {
     { name: "non-TypeScript test", fileName: "src/example.test.js", kind: "skipped" },
     { name: "declaration-like test name", fileName: "src/example.d.test.ts", kind: "syntax" },
   ])("preserves test-family eligibility without a read for $name", ({ fileName, kind }) => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const file = repoPathSchema.parse(fileName);
     assert(parsed.outcome === "ok");
     const prepared = check.prepare({
-      bindings: [BINDING],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [file],
         exists: vi.fn().mockReturnValue("present"),
@@ -93,6 +94,8 @@ describe("Existing literal module-mock observations", () => {
   });
 
   it("returns every literal module-mock call in order including zero arguments", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const repository: WalkerRepository = {
       files: [FILE],
       exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
@@ -103,7 +106,11 @@ describe("Existing literal module-mock observations", () => {
       "vi.mock('module');\nvi.mock();\nconst marker = 'abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz';\n";
     assert(parsed.outcome === "ok");
     const syntaxApi = parsed.value.syntaxApi;
-    const prepared = check.prepare({ bindings: [BINDING], repository, syntaxApi });
+    const prepared = check.prepare({
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
+      repository,
+      syntaxApi,
+    });
     assert(prepared.outcome === "ok");
     const readText = vi
       .fn<WalkerFile["readText"]>()
@@ -140,6 +147,22 @@ describe("Existing literal module-mock observations", () => {
       },
     ]);
     expect(anchorAt.mock.calls).toEqual([[{ position: 0 }], [{ position: 19 }]]);
+  });
+
+  it("finishes with nothing to report when it has observed no module-mock call", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const repository: WalkerRepository = {
+      files: [FILE],
+      exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
+      disk: EMPTY_DISK,
+      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
+    };
+    assert(parsed.outcome === "ok");
+    const syntaxApi = parsed.value.syntaxApi;
+    const bindings = [{ ...BINDING, edition: firstEdition.value }];
+    const prepared = check.prepare({ bindings, repository, syntaxApi });
+    assert(prepared.outcome === "ok");
 
     const finished = prepared.value.finish();
 
@@ -147,6 +170,8 @@ describe("Existing literal module-mock observations", () => {
   });
 
   it("retains the literal receiver match even when vi is locally shadowed", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const repository: WalkerRepository = {
       files: [FILE],
       exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
@@ -156,7 +181,11 @@ describe("Existing literal module-mock observations", () => {
     const source = "const vi = local;\nvi.mock('module');\n";
     assert(parsed.outcome === "ok");
     const syntaxApi = parsed.value.syntaxApi;
-    const prepared = check.prepare({ bindings: [BINDING], repository, syntaxApi });
+    const prepared = check.prepare({
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
+      repository,
+      syntaxApi,
+    });
     assert(prepared.outcome === "ok");
     const readText = vi
       .fn<WalkerFile["readText"]>()
@@ -183,6 +212,8 @@ describe("Existing literal module-mock observations", () => {
   });
 
   it("excludes aliases, computed members, other mocking methods and CD25 observations", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const repository: WalkerRepository = {
       files: [FILE],
       exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
@@ -193,7 +224,11 @@ describe("Existing literal module-mock observations", () => {
       "jest.mock('module');\nvitest.mock('module');\nvi['mock']('module');\nvi.doMock('module');\nvi.fn(() => 1);\nmock.mockImplementation(() => 1);\nvi.mock;\n";
     assert(parsed.outcome === "ok");
     const syntaxApi = parsed.value.syntaxApi;
-    const prepared = check.prepare({ bindings: [BINDING], repository, syntaxApi });
+    const prepared = check.prepare({
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
+      repository,
+      syntaxApi,
+    });
     assert(prepared.outcome === "ok");
     const readText = vi
       .fn<WalkerFile["readText"]>()
@@ -226,11 +261,13 @@ describe("Existing literal module-mock observations", () => {
 
 describe("Global patches in edition 2", () => {
   it.each([
-    { edition: editionOf("2"), source: "vi.stubGlobal('focus', value);" },
-    { edition: editionOf("3"), source: "vi.stubGlobal('focus', value);" },
-    { edition: editionOf("2"), source: "vi.stubEnv('MODE', 'test');" },
-    { edition: editionOf("3"), source: "vi['stubEnv']('MODE', 'test');" },
-  ])("reports $source in edition $edition", ({ edition, source }) => {
+    { edition: "2", source: "vi.stubGlobal('focus', value);" },
+    { edition: "3", source: "vi.stubGlobal('focus', value);" },
+    { edition: "2", source: "vi.stubEnv('MODE', 'test');" },
+    { edition: "3", source: "vi['stubEnv']('MODE', 'test');" },
+  ] as const)("reports $source in edition $edition", ({ edition, source }) => {
+    const rowEdition = createEdition(edition);
+    assert(rowEdition.outcome === "ok");
     assert(parsed.outcome === "ok");
     const repository: WalkerRepository = {
       files: [FILE],
@@ -239,7 +276,7 @@ describe("Global patches in edition 2", () => {
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
     };
     const syntaxApi = parsed.value.syntaxApi;
-    const bindings = [{ ...BINDING, edition }];
+    const bindings = [{ ...BINDING, edition: rowEdition.value }];
     const prepared = check.prepare({ bindings, repository, syntaxApi });
     assert(prepared.outcome === "ok");
     const readText = vi
@@ -267,6 +304,8 @@ describe("Global patches in edition 2", () => {
     { source: "++process.env.COUNT;" },
     { source: "process.env['COUNT']--;" },
   ])("reports the environment write $source", ({ source }) => {
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
     assert(parsed.outcome === "ok");
     const repository: WalkerRepository = {
       files: [FILE],
@@ -275,7 +314,7 @@ describe("Global patches in edition 2", () => {
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
     };
     const syntaxApi = parsed.value.syntaxApi;
-    const bindings = [{ ...BINDING, edition: editionOf("2") }];
+    const bindings = [{ ...BINDING, edition: secondEdition.value }];
     const prepared = check.prepare({ bindings, repository, syntaxApi });
     assert(prepared.outcome === "ok");
     const readText = vi
@@ -301,25 +340,27 @@ describe("Global patches in edition 2", () => {
   it.each([
     {
       name: "keeps a global stub out of edition 1",
-      edition: editionOf("1"),
+      edition: "1",
       source: "vi.stubGlobal('focus', value);",
     },
     {
       name: "keeps an environment stub out of edition 1",
-      edition: editionOf("1"),
+      edition: "1",
       source: "vi.stubEnv('MODE', 'test');",
     },
     {
       name: "does not follow a local environment alias",
-      edition: editionOf("2"),
+      edition: "2",
       source: "environment.MODE = 'test';",
     },
     {
       name: "leaves spyOn calls outside the patch check",
-      edition: editionOf("2"),
+      edition: "2",
       source: "vi.spyOn(globalThis, 'fetch');",
     },
-  ])("$name", ({ edition, source }) => {
+  ] as const)("$name", ({ edition, source }) => {
+    const rowEdition = createEdition(edition);
+    assert(rowEdition.outcome === "ok");
     assert(parsed.outcome === "ok");
     const repository: WalkerRepository = {
       files: [FILE],
@@ -328,7 +369,7 @@ describe("Global patches in edition 2", () => {
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
     };
     const syntaxApi = parsed.value.syntaxApi;
-    const bindings = [{ ...BINDING, edition }];
+    const bindings = [{ ...BINDING, edition: rowEdition.value }];
     const prepared = check.prepare({ bindings, repository, syntaxApi });
     assert(prepared.outcome === "ok");
     const readText = vi
@@ -358,10 +399,12 @@ describe("the repository's declared test files", () => {
     { fileName: "src/__tests__/order.ts", kind: "syntax" },
     { fileName: "src/order.test.ts", kind: "skipped" },
   ])("prepares $fileName as $kind under spec and __tests__", ({ fileName, kind }) => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const file = repoPathSchema.parse(fileName);
     assert(parsed.outcome === "ok");
     const prepared = check.prepare({
-      bindings: [BINDING],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [file],
         exists: () => "present",

@@ -248,11 +248,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/finding/check-site.test.ts",
-      "findings": 14
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/gathered-outcomes.test.ts",
       "findings": 5
     },
@@ -268,11 +263,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/answering/answered-files.test.ts",
-      "findings": 5
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/records/answering/debt-forfeiture.test.ts",
       "findings": 4
     },
@@ -280,11 +270,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/records/answering/outside-dependency.test.ts",
       "findings": 4
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/answering/written-debt-party.test.ts",
-      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -428,11 +413,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/rule-set/edition-reach.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/rule-set/engine-id.test.ts",
       "findings": 1
     },
@@ -453,16 +433,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/runner/checked-observations.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/runner/edition-runs.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/settings/assessment.test.ts",
       "findings": 1
     },
@@ -470,16 +440,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/settings/check-choices.test.ts",
       "findings": 8
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/settings/clause-settings/check-settings.test.ts",
-      "findings": 5
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/settings/clause-settings/clause-edition.test.ts",
-      "findings": 5
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -853,11 +813,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/runner.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/eslint/runner/same-json-value.test.ts",
       "findings": 2
     },
@@ -898,22 +853,12 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/protocol/conformance.test.ts",
-      "findings": 13
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/protocol/embedded/embedded-run-report-schema.test.ts",
       "findings": 22
     },
     {
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/protocol/plugin-rules/class-authoring.test.ts",
-      "findings": 8
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/protocol/plugin-settings/eslint-piece-settings-schema.test.ts",
       "findings": 8
     },
     {
@@ -1018,11 +963,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/runner/pieces/tracker-patterns.test.ts",
-      "findings": 10
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/walker/runner/pieces/type-directives.test.ts",
       "findings": 1
     },
@@ -1043,11 +983,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/runner/runner.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/walker/runner/toolchain/typescript-parse.test.ts",
       "findings": 2
     },
@@ -1065,11 +1000,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/walker/strictness-weakened/strict/typescript-compiler-options.test.ts",
       "findings": 16
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/throw-between-our-units/throw-statement/throws-in-production.test.ts",
-      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -1185,11 +1115,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/printed-report/check-locations.test.ts",
       "findings": 4
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/printed-report/findings/finding-lines.test.ts",
-      "findings": 15
     },
     {
       "answers": "call-inside-an-assertion#test-body",

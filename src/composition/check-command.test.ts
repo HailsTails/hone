@@ -14,7 +14,11 @@ import type { RecordsSourceOf } from "../application/ports/records/records-sourc
 import type { SettingsSourcesOf } from "../application/ports/settings-sources.ts";
 import type { NamedSettingsReading } from "../application/run/settings/read-settings.ts";
 import type { VersionTwoStages } from "../application/run/version-two-run.ts";
-import { createCheckEngines, createRuleContent } from "../domain/language-layer/rule-content.ts";
+import {
+  createCheckEngines,
+  createRuleContent,
+  type HeldCheck,
+} from "../domain/language-layer/rule-content.ts";
 import type {
   Case,
   Check,
@@ -1063,7 +1067,7 @@ describe("versionTwoReportRequestOf", () => {
           },
         ],
       }),
-      ...createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+      ...createCheckEngines<HeldCheck>({ catalogues: [] }),
     };
 
     const { showPage, ...report } = versionTwoReportRequestOf({

@@ -3,7 +3,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
 import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
 import type { Result } from "../../../../../domain/result.ts";
-import { editionOf } from "../../../../../domain/rule-set/edition-of.ts";
+import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { PieceFailure } from "../../../../../domain/runner/piece-failure-types.ts";
 import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
@@ -32,16 +32,15 @@ const loadedParsePort = await loadParsePort({
 
 const FILE = repoPathOf("src/profile.ts");
 const ADDRESS: CheckAddressText = "type-derived-from-code#factory-return-types";
-const CLAUSE: CheckBinding = {
+const CLAUSE = {
   address: ADDRESS,
   ruleSet: "hone",
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/mechanisms/audit/CD-7a",
   checkSettings: {},
-  edition: editionOf("1"),
   settings: { module: "factory-return-types.ts" },
-};
+} satisfies Omit<CheckBinding, "edition">;
 
 type EligibilityRow = {
   readonly name: string;
@@ -51,6 +50,8 @@ type EligibilityRow = {
 
 describe("CD-7a factory-type query check on code text", () => {
   it("compacts and caps a long finding snippet", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const codeLines: readonly CodeLine[] = [
       {
         source:
@@ -60,7 +61,7 @@ describe("CD-7a factory-type query check on code text", () => {
     ];
     assert(loadedParsePort.outcome === "ok");
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [FILE],
         exists: vi.fn().mockReturnValue("present"),
@@ -90,6 +91,8 @@ describe("CD-7a factory-type query check on code text", () => {
   });
 
   it("reports ordered line findings without reading text", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const codeLines: readonly CodeLine[] = [
       {
         source: "type First = ReturnType<typeof createFirst>;",
@@ -104,7 +107,7 @@ describe("CD-7a factory-type query check on code text", () => {
     const readText = vi.fn<WalkerFile["readText"]>();
     assert(loadedParsePort.outcome === "ok");
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [FILE],
         exists: vi.fn().mockReturnValue("present"),
@@ -138,6 +141,8 @@ describe("CD-7a factory-type query check on code text", () => {
   });
 
   it("reports one hit per line and ignores partial matches, comments, strings and owned types", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const codeLines: readonly CodeLine[] = [
       {
         source: "const literal = 'ReturnType<typeof create>';",
@@ -171,7 +176,7 @@ describe("CD-7a factory-type query check on code text", () => {
     ];
     assert(loadedParsePort.outcome === "ok");
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [FILE],
         exists: vi.fn().mockReturnValue("present"),
@@ -205,6 +210,8 @@ describe("CD-7a factory-type query check on code text", () => {
   });
 
   it("reports a real query followed by a comment on the same line", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const codeLines: readonly CodeLine[] = [
       {
         source: "type Stable = ReturnType<typeof create>; // ReturnType<typeof create>",
@@ -213,7 +220,7 @@ describe("CD-7a factory-type query check on code text", () => {
     ];
     assert(loadedParsePort.outcome === "ok");
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [FILE],
         exists: vi.fn().mockReturnValue("present"),
@@ -242,6 +249,8 @@ describe("CD-7a factory-type query check on code text", () => {
   });
 
   it("reports no query written inside a plain string literal", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const codeLines: readonly CodeLine[] = [
       {
         source: "const text = 'ReturnType<typeof create>';",
@@ -250,7 +259,7 @@ describe("CD-7a factory-type query check on code text", () => {
     ];
     assert(loadedParsePort.outcome === "ok");
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [FILE],
         exists: vi.fn().mockReturnValue("present"),
@@ -273,6 +282,8 @@ describe("CD-7a factory-type query check on code text", () => {
   });
 
   it("reports no query written inside a template literal", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const codeLines: readonly CodeLine[] = [
       {
         source: "const text = `ReturnType<typeof create>`;",
@@ -281,7 +292,7 @@ describe("CD-7a factory-type query check on code text", () => {
     ];
     assert(loadedParsePort.outcome === "ok");
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [FILE],
         exists: vi.fn().mockReturnValue("present"),
@@ -304,6 +315,8 @@ describe("CD-7a factory-type query check on code text", () => {
   });
 
   it("collapses line whitespace and adds ellipsis only above eighty characters", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const codeLines: readonly CodeLine[] = [
       {
         source:
@@ -318,7 +331,7 @@ describe("CD-7a factory-type query check on code text", () => {
     ];
     assert(loadedParsePort.outcome === "ok");
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [FILE],
         exists: vi.fn().mockReturnValue("present"),
@@ -396,11 +409,13 @@ describe("CD-7a factory-type query check on code text", () => {
   ])(
     "preserves composed source-family eligibility for $name without reading text",
     ({ fileName, expected }) => {
+      const firstEdition = createEdition("1");
+      assert(firstEdition.outcome === "ok");
       const file = repoPathSchema.parse(fileName);
       const readText = vi.fn<WalkerFile["readText"]>();
       assert(loadedParsePort.outcome === "ok");
       const prepared = check.prepare({
-        bindings: [CLAUSE],
+        bindings: [{ ...CLAUSE, edition: firstEdition.value }],
         repository: {
           files: [file],
           exists: vi.fn().mockReturnValue("present"),

@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import { TOOL_RULE_SET } from "../rule-set/clause-address.ts";
 import { ruleSetNameOf } from "../rule-set/rule-set-name-of.ts";
-import { createCheckEngines, createRuleContent, mapAddressToSymptom } from "./rule-content.ts";
+import {
+  createCheckEngines,
+  createHeldChecks,
+  createRuleContent,
+  type HeldCheck,
+} from "./rule-content.ts";
 import type { Case, Check, Symptom } from "./symptom-catalogue.ts";
 
 const ACME = { name: ruleSetNameOf("acme") };
@@ -49,7 +54,7 @@ const ACME_LOOPS: Check = {
   engines: [{ name: "walker" }],
 };
 
-describe("mapAddressToSymptom", () => {
+describe("symptom", () => {
   it("gives the symptom a catalogue holds at the address", () => {
     const content = createRuleContent({
       catalogues: [
@@ -77,10 +82,7 @@ describe("mapAddressToSymptom", () => {
       ],
     });
 
-    const symptom = mapAddressToSymptom({
-      content,
-      symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
-    });
+    const symptom = content.symptom({ ruleSet: TOOL_RULE_SET, name: "loop-keyword" });
 
     expect(symptom).toEqual({
       outcome: "ok",
@@ -100,10 +102,7 @@ describe("mapAddressToSymptom", () => {
   it("refuses an address no catalogue holds, naming it unheld", () => {
     const content = createRuleContent({ catalogues: [] });
 
-    const symptom = mapAddressToSymptom({
-      content,
-      symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
-    });
+    const symptom = content.symptom({ ruleSet: TOOL_RULE_SET, name: "loop-keyword" });
 
     expect(symptom).toEqual({
       outcome: "failed",
@@ -122,10 +121,7 @@ describe("mapAddressToSymptom", () => {
       ],
     });
 
-    const symptom = mapAddressToSymptom({
-      content,
-      symptom: { ruleSet: ACME, name: "loop-keyword" },
-    });
+    const symptom = content.symptom({ ruleSet: ACME, name: "loop-keyword" });
 
     expect(symptom).toEqual({ outcome: "ok", value: ACME_LOOP_KEYWORD });
   });
@@ -540,6 +536,73 @@ describe("createCheckEngines", () => {
         kind: "engine-unbound",
         observed: { ruleSet: TOOL_RULE_SET, check: "loop-keyword#loops", engine: "eslint" },
       },
+    });
+  });
+
+  it("lists every check it holds, across catalogues", () => {
+    const engines = createCheckEngines({
+      catalogues: [{ checks: [HONE_LOOPS] }, { checks: [ACME_LOOPS] }],
+    });
+
+    const checks = engines.checks;
+
+    expect(checks).toEqual([HONE_LOOPS, ACME_LOOPS]);
+  });
+
+  it("answers the held check it was given, with its held symptom", () => {
+    const held: HeldCheck<"title"> = {
+      ...ACME_LOOPS,
+      heldSymptom: { title: "Acme's loop keyword" },
+    };
+    const engines = createCheckEngines({ catalogues: [{ checks: [held] }] });
+
+    const team = engines.checkOnEngine({
+      ruleSet: ACME,
+      check: "loop-keyword#loops",
+      engine: "walker",
+    });
+
+    expect(team).toEqual({ outcome: "ok", value: held });
+  });
+});
+
+describe("createHeldChecks", () => {
+  it("holds each check with its own owner's symptom, apart from another owner's of the same name", () => {
+    const catalogues = [
+      {
+        ruleSet: TOOL_RULE_SET,
+        catalogue: { ...NO_CONTENT, symptoms: [HONE_LOOP_KEYWORD], checks: [HONE_LOOPS] },
+      },
+      {
+        ruleSet: ACME,
+        catalogue: { ...NO_CONTENT, symptoms: [ACME_LOOP_KEYWORD], checks: [ACME_LOOPS] },
+      },
+    ];
+
+    const held = createHeldChecks({ catalogues });
+
+    expect(held).toEqual({
+      outcome: "ok",
+      value: [
+        { ...HONE_LOOPS, heldSymptom: HONE_LOOP_KEYWORD },
+        { ...ACME_LOOPS, heldSymptom: ACME_LOOP_KEYWORD },
+      ],
+    });
+  });
+
+  it("fails naming the symptom a check names that no catalogue holds", () => {
+    const catalogues = [
+      {
+        ruleSet: ACME,
+        catalogue: { ...NO_CONTENT, symptoms: [HONE_LOOP_KEYWORD], checks: [ACME_LOOPS] },
+      },
+    ];
+
+    const held = createHeldChecks({ catalogues });
+
+    expect(held).toEqual({
+      outcome: "failed",
+      error: { kind: "symptom-unheld", symptom: ACME_LOOP_KEYWORD },
     });
   });
 });

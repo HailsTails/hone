@@ -40,9 +40,7 @@ export const siteAddressText = (request: { readonly site: SitePlace | OwnedSiteP
     : request.site.address;
 
 const addressOf = (request: { readonly site: Site }): string =>
-  request.site.check.found === "check"
-    ? checkAddressOf({ check: request.site.check.check })
-    : request.site.symptom.name;
+  checkAddressOf({ check: request.site.check });
 
 const siteKey = (request: { readonly site: SitePlace | UnrecordableSite }): string => {
   const { site } = request;
@@ -70,12 +68,10 @@ const mapSiteToFindingCount = (request: {
   readonly counts: FindingCounts;
 }): number => {
   const { site } = request;
-  return site.check.found === "check"
-    ? mapPlacesToFindingCount({
-        counts: request.counts,
-        places: [{ check: checkAddressOf({ check: site.check.check }), file: site.file }],
-      })
-    : 0;
+  return mapPlacesToFindingCount({
+    counts: request.counts,
+    places: [{ check: checkAddressOf({ check: site.check }), file: site.file }],
+  });
 };
 
 export const debtSiteOf = (request: {
