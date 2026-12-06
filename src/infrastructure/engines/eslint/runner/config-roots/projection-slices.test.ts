@@ -286,8 +286,6 @@ describe("nested configuration paths in a named repository", () => {
         "idle/eslint.config.mjs",
         "old/disciplines.json",
         "old/a.ts",
-        "pkg",
-        "pkg/lib",
       ] as const,
       resolve: (text) => createRepoPath(text),
     });
@@ -301,8 +299,6 @@ describe("nested configuration paths in a named repository", () => {
       idleEslintConfig,
       oldDisciplines,
       oldA,
-      pkgPath,
-      pkgLib,
     ] = paths.value;
     const request = {
       settingsFile: "hone.config.json",
@@ -318,12 +314,13 @@ describe("nested configuration paths in a named repository", () => {
       ],
       files: [libA, oldA],
     };
-    expect({
-      nested: nestedConfigurationFoldersOf(request),
-      unprojected: unprojectedFoldersOf({ ...request, lookup: "nearest-to-file" }),
-    }).toEqual({
-      nested: [pkgPath],
-      unprojected: [{ folder: pkgLib, selectionFolder: pkgPath }],
+
+    const nested = nestedConfigurationFoldersOf(request);
+    const unprojected = unprojectedFoldersOf({ ...request, lookup: "nearest-to-file" });
+
+    expect({ nested, unprojected }).toEqual({
+      nested: ["pkg"],
+      unprojected: [{ folder: "pkg/lib", selectionFolder: "pkg" }],
     });
   });
 });
