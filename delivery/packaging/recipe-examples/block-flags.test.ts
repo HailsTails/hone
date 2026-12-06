@@ -17,7 +17,8 @@ const ANY = {
 } satisfies Omit<LintCheckBinding, "edition">;
 
 const createAssertionSite = (edition: Edition): CheckBinding => ({
-  ...{ ...ANY, edition },
+  ...ANY,
+  edition,
   address: "assertion-outside-a-test-body#assertion-site",
   engine: "walker",
 });
