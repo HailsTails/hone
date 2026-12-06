@@ -40,8 +40,9 @@ import { repoPathOf } from "../domain/repository/repo-path-of.ts";
 import type { TouchedSet } from "../domain/repository/touched-set.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../domain/rule-set/clause-id-of.ts";
+import { createEdition } from "../domain/rule-set/create-edition.ts";
 import { disciplineIdOf } from "../domain/rule-set/discipline-id-of.ts";
-import { editionOf } from "../domain/rule-set/edition-of.ts";
+import type { Edition } from "../domain/rule-set/edition-types.ts";
 import { ruleSetNameOf } from "../domain/rule-set/rule-set-name-of.ts";
 import type { BoundCheckHit, BoundCheckException } from "../domain/runner/check-observations.ts";
 import type { ChecksSliceProblem } from "../domain/runner/checks-run-report.ts";
@@ -489,6 +490,7 @@ const FILE_A = repoPathOf("src/a.ts");
 
 const settingsWith = (request: {
   readonly forfeiture: ForfeitureAssessment;
+  readonly edition: Edition;
 }): NamedSettingsReading => ({
   available: [],
   selection: {
@@ -506,12 +508,12 @@ const settingsWith = (request: {
           settings: {},
           checkSettings: {},
           anchor: { kind: "file" },
-          edition: editionOf("1"),
+          edition: request.edition,
         },
         editions: {
-          declared: [editionOf("1")],
-          default: editionOf("1"),
-          latest: editionOf("1"),
+          declared: [request.edition],
+          default: request.edition,
+          latest: request.edition,
         },
       },
     ],
@@ -634,14 +636,19 @@ const runHoldingNatives = (request: {
 
 const stagesHoldingNatives = (request: {
   readonly nativeExceptions: readonly BoundCheckException[];
+  readonly edition: Edition;
 }): RepositoryStages =>
   stagesGiving({
+    edition: request.edition,
     engines: vi
       .fn<VersionTwoStages["engines"]>()
       .mockResolvedValue({ outcome: "ok", value: [runHoldingNatives(request)] }),
   });
 
-const settingsStageFor = (request: { readonly forfeiture: ForfeitureAssessment }) =>
+const settingsStageFor = (request: {
+  readonly forfeiture: ForfeitureAssessment;
+  readonly edition: Edition;
+}) =>
   vi
     .fn<VersionTwoStages["settings"]>()
     .mockReturnValue({ outcome: "ok", value: settingsWith(request) });
@@ -660,11 +667,14 @@ const BASE_READS: BaseReads = {
   comparability: vi.fn<BaseReads["comparability"]>(),
 };
 
-const stagesGiving = (request: Partial<RepositoryStages>): RepositoryStages => ({
+const stagesGiving = ({
+  edition,
+  ...request
+}: Partial<RepositoryStages> & { readonly edition: Edition }): RepositoryStages => ({
   catalogue: vi
     .fn<VersionTwoStages["catalogue"]>()
     .mockReturnValue({ outcome: "ok", value: REPORT_CATALOGUE }),
-  settings: settingsStageFor({ forfeiture: "this-run" }),
+  settings: settingsStageFor({ forfeiture: "this-run", edition }),
   reads: vi.fn<VersionTwoStages["reads"]>().mockReturnValue(BASE_READS),
   records: vi
     .fn<VersionTwoStages["records"]>()
@@ -744,11 +754,6 @@ const ARGUMENTS_INVALID_LINE =
 
 const RECORD_ARGUMENTS = ["--repo", "/repo", "--base-revision", "origin/main"] as const;
 
-const DEBT_FILE = "hone-records/debt/claimed-type.json";
-
-const PROJECT_LINE =
-  "run node /install/src/hone.ts project --repo /repo to put the recorded debt into effect\n";
-
 const DEBT_DOCUMENT =
   '{\n  "version": 2,\n  "records": [\n    {\n      "answers": "claimed-type#cast-expressions",\n      "file": "src/a.ts"\n    }\n  ]\n}\n';
 
@@ -760,7 +765,9 @@ const NO_FINDING_DEBT_DOCUMENT =
 
 describe("versionTwoRecordDebtCommandOf", () => {
   it("builds the stages over the repository, the install and the base revision given, and measures the change whether or not debt is held", async () => {
-    const stages = stagesGiving({});
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const stages = stagesGiving({ edition: firstEdition.value });
     const ran = await ranWith({
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
@@ -779,10 +786,12 @@ describe("versionTwoRecordDebtCommandOf", () => {
   });
 
   it("writes the debt the run found with its count of findings and prints it recorded, exit 0", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const ran = await ranWith({
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
-      stages: stagesGiving({}),
+      stages: stagesGiving({ edition: firstEdition.value }),
       held: nothingHeld(),
     });
     expect({ writes: ran.writes, exits: ran.exits }).toEqual({
@@ -801,11 +810,14 @@ describe("versionTwoRecordDebtCommandOf", () => {
   });
 
   it("repoints a record held at a path git moved, prints the repoint and the project command, and records nothing", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const cart = repoPathOf("src/cart.ts");
     const ran = await ranWith({
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages: stagesGiving({
+        edition: firstEdition.value,
         records: vi.fn<VersionTwoStages["records"]>().mockReturnValue({
           outcome: "ok",
           value: {
@@ -851,10 +863,13 @@ describe("versionTwoRecordDebtCommandOf", () => {
   });
 
   it("refuses debt on a touched file, printing the touched line, when the repository's own setting is this-run", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const touched = touchedStageGiving({ touched: FILE_A_CHANGED });
     const stages = stagesGiving({
+      edition: firstEdition.value,
       touched,
-      settings: settingsStageFor({ forfeiture: "this-run" }),
+      settings: settingsStageFor({ edition: firstEdition.value, forfeiture: "this-run" }),
     });
     const ran = await ranWith({
       handler: versionTwoRecordDebtCommandOf,
@@ -886,10 +901,13 @@ describe("versionTwoRecordDebtCommandOf", () => {
   });
 
   it("writes debt on a touched file, printing no touched line, when the repository's own setting is elsewhere", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const touched = touchedStageGiving({ touched: LEFT_TO_ANOTHER_RUN });
     const stages = stagesGiving({
+      edition: firstEdition.value,
       touched,
-      settings: settingsStageFor({ forfeiture: "elsewhere" }),
+      settings: settingsStageFor({ edition: firstEdition.value, forfeiture: "elsewhere" }),
     });
     const ran = await ranWith({
       handler: versionTwoRecordDebtCommandOf,
@@ -923,10 +941,12 @@ describe("versionTwoRecordDebtCommandOf", () => {
   });
 
   it("leaves a file the person records as an authorised location, printing it left", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const ran = await ranWith({
       handler: versionTwoRecordDebtCommandOf,
       arguments: [...RECORD_ARGUMENTS, "--leave", "src/a.ts"],
-      stages: stagesGiving({}),
+      stages: stagesGiving({ edition: firstEdition.value }),
       held: nothingHeld(),
     });
     expect(ran.writes).toEqual([
@@ -940,10 +960,12 @@ describe("versionTwoRecordDebtCommandOf", () => {
   });
 
   it("writes nothing the second time, printing the held debt as already recorded", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const ran = await ranWith({
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
-      stages: stagesGiving({}),
+      stages: stagesGiving({ edition: firstEdition.value }),
       held: debtHeld({ text: DEBT_DOCUMENT }),
     });
     expect(ran.writes).toEqual([
@@ -957,10 +979,15 @@ describe("versionTwoRecordDebtCommandOf", () => {
   });
 
   it("writes the debt an inline disable needs on its check and file with no findings counted when no finding is on that site, printing it recorded", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const ran = await ranWith({
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
-      stages: stagesHoldingNatives({ nativeExceptions: [INLINE_DISABLE] }),
+      stages: stagesHoldingNatives({
+        edition: firstEdition.value,
+        nativeExceptions: [INLINE_DISABLE],
+      }),
       held: nothingHeld(),
     });
     expect({ writes: ran.writes, exits: ran.exits }).toEqual({
@@ -979,7 +1006,10 @@ describe("versionTwoRecordDebtCommandOf", () => {
   });
 
   it("prints one line for a finding and an inline disable on the same check and file", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const stages = stagesGiving({
+      edition: firstEdition.value,
       engines: vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({
         outcome: "ok",
         value: [
@@ -1007,7 +1037,10 @@ describe("versionTwoRecordDebtCommandOf", () => {
   });
 
   it("writes nothing and names what to do instead for each exception no debt can hold", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const stages = stagesHoldingNatives({
+      edition: firstEdition.value,
       nativeExceptions: [IGNORE, INLINE_RULE_CONFIG, SUPPRESSION_ENTRY, COMMAND_LINE_OPTION],
     });
     const ran = await ranWith({
@@ -1034,7 +1067,12 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
   });
 
   it("never writes debt for a config override, naming the override as unrecordable and printing no project line", async () => {
-    const stages = stagesHoldingNatives({ nativeExceptions: [CONFIG_OVERRIDE] });
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const stages = stagesHoldingNatives({
+      edition: firstEdition.value,
+      nativeExceptions: [CONFIG_OVERRIDE],
+    });
     const ran = await ranWith({
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
@@ -1055,6 +1093,8 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
   });
 
   it("gives a script option the advice that matches why Hone could not judge it", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const wrapped: BoundCheckException = {
       ...COMMAND_LINE_OPTION,
       cause: { kind: "wrapped", command: "eslint", wrapper: "env" },
@@ -1062,7 +1102,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
     const ran = await ranWith({
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
-      stages: stagesHoldingNatives({ nativeExceptions: [wrapped] }),
+      stages: stagesHoldingNatives({ edition: firstEdition.value, nativeExceptions: [wrapped] }),
       held: nothingHeld(),
     });
     expect(ran.writes).toEqual([
@@ -1075,7 +1115,12 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
   });
 
   it("does not tell a touched file's inline disable to fix a finding that is not there", async () => {
-    const stages = stagesHoldingNatives({ nativeExceptions: [INLINE_DISABLE] });
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const stages = stagesHoldingNatives({
+      edition: firstEdition.value,
+      nativeExceptions: [INLINE_DISABLE],
+    });
     const ran = await ranWith({
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
@@ -1092,7 +1137,10 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
   });
 
   it("prints the load failure line and exits 2 when a stage fails", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const stages = stagesGiving({
+      edition: firstEdition.value,
       settings: vi
         .fn<VersionTwoStages["settings"]>()
         .mockReturnValue({ outcome: "failed", error: CONFIG_ABSENT }),
@@ -1110,10 +1158,13 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
   });
 
   it("refuses naming the project command, and writes no debt, when the projection is out of date", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const ran = await ranWith({
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages: stagesGiving({
+        edition: firstEdition.value,
         engines: vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({
           outcome: "ok",
           value: [
@@ -1141,6 +1192,8 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
   });
 
   it("lowers the count of debt its file now holds fewer findings for, with no finding to record, printing the new count and no project step", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const counted: PlacedRecord = {
       place: HELD_DEBT.place,
       record: {
@@ -1153,6 +1206,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
       },
     };
     const stages = stagesGiving({
+      edition: firstEdition.value,
       records: vi
         .fn<VersionTwoStages["records"]>()
         .mockReturnValue({ outcome: "ok", value: { ...NO_RECORDS, records: [counted] } }),
@@ -1185,10 +1239,12 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
   });
 
   it("refuses to record with no base option and no target key, naming both options and the key, and asks git nothing", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const ran = await ranWith({
       handler: versionTwoRecordDebtCommandOf,
       arguments: ["--repo", "/repo"],
-      stages: stagesGiving({}),
+      stages: stagesGiving({ edition: firstEdition.value }),
       held: nothingHeld(),
     });
 
@@ -1208,10 +1264,12 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
   });
 
   it("prints an arguments-invalid line and builds no stages when the arguments are not readable", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const ran = await ranWith({
       handler: versionTwoRecordDebtCommandOf,
       arguments: ["--repo"],
-      stages: stagesGiving({}),
+      stages: stagesGiving({ edition: firstEdition.value }),
       held: nothingHeld(),
     });
     expect({ writes: ran.writes, exits: ran.exits }).toEqual({
@@ -1240,27 +1298,31 @@ const STALE_LOCATION: PlacedRecord = {
 };
 
 describe("versionTwoPruneDebtCommandOf", () => {
-  const HELD_DEBT_STAGES = stagesGiving({
-    records: vi
-      .fn<VersionTwoStages["records"]>()
-      .mockReturnValue({ outcome: "ok", value: { ...NO_RECORDS, records: [HELD_DEBT] } }),
-    engines: vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({
-      outcome: "ok",
-      value: [
-        {
-          ...runOf({ hits: [] }),
-          coverage: { kind: "scoped", candidateFiles: [FILE_A], inapplicable: [] },
-          measured: [{ check: CAST.check, file: FILE_A }],
-        },
-      ],
-    }),
-  });
+  const heldDebtStages = (edition: Edition) =>
+    stagesGiving({
+      edition,
+      records: vi
+        .fn<VersionTwoStages["records"]>()
+        .mockReturnValue({ outcome: "ok", value: { ...NO_RECORDS, records: [HELD_DEBT] } }),
+      engines: vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({
+        outcome: "ok",
+        value: [
+          {
+            ...runOf({ hits: [] }),
+            coverage: { kind: "scoped", candidateFiles: [FILE_A], inapplicable: [] },
+            measured: [{ check: CAST.check, file: FILE_A }],
+          },
+        ],
+      }),
+    });
 
   it("removes the debt the run shows stale, printing each debt removed, and deletes the emptied records file", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const ran = await ranWith({
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo", "/repo"],
-      stages: HELD_DEBT_STAGES,
+      stages: heldDebtStages(firstEdition.value),
       held: debtHeld({
         text: '{\n  "version": 2,\n  "records": [\n    {\n      "answers": "claimed-type",\n      "file": "src/a.ts"\n    }\n  ]\n}\n',
       }),
@@ -1273,6 +1335,8 @@ describe("versionTwoPruneDebtCommandOf", () => {
   });
 
   it("lowers the count of debt its file now holds fewer findings for, printing the new count", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const counted: PlacedRecord = {
       place: HELD_DEBT.place,
       record: {
@@ -1285,6 +1349,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
       },
     };
     const stages = stagesGiving({
+      edition: firstEdition.value,
       records: vi
         .fn<VersionTwoStages["records"]>()
         .mockReturnValue({ outcome: "ok", value: { ...NO_RECORDS, records: [counted] } }),
@@ -1316,11 +1381,15 @@ describe("versionTwoPruneDebtCommandOf", () => {
     });
   });
 
-  const prunedWhileEngineRan = async (request: { readonly run: NamedEngineRun }) => {
+  const prunedWhileEngineRan = async (request: {
+    readonly run: NamedEngineRun;
+    readonly edition: Edition;
+  }) => {
     const ran = await ranWith({
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo", "/repo"],
       stages: stagesGiving({
+        edition: request.edition,
         records: vi
           .fn<VersionTwoStages["records"]>()
           .mockReturnValue({ outcome: "ok", value: { ...NO_RECORDS, records: [HELD_DEBT] } }),
@@ -1334,7 +1403,10 @@ describe("versionTwoPruneDebtCommandOf", () => {
   };
 
   it("keeps the debt, printing nothing, when the engine measuring its check was not in effect, since nothing was measured to show it stale", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const pruned = await prunedWhileEngineRan({
+      edition: firstEdition.value,
       run: {
         ...runOf({ hits: [] }),
         projection: "not-included",
@@ -1351,11 +1423,14 @@ describe("versionTwoPruneDebtCommandOf", () => {
   });
 
   it("refuses, keeping the debt, when a package slice is missing, naming the project command that writes it", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const missingSlice: ChecksSliceProblem = {
       file: repoPathOf("packages/a/hone.eslint.mjs"),
       state: "missing",
     };
     const pruned = await prunedWhileEngineRan({
+      edition: firstEdition.value,
       run: { ...runOf({ hits: [] }), slices: [missingSlice] },
     });
 
@@ -1373,13 +1448,17 @@ describe("versionTwoPruneDebtCommandOf", () => {
   });
 
   it("removes the debt on a file no longer in the tree, with no base revision, since nothing is left to measure", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const ran = await ranWith({
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo", "/repo"],
       stages: stagesGiving({
-        settings: vi
-          .fn<VersionTwoStages["settings"]>()
-          .mockReturnValue({ outcome: "ok", value: settingsWith({ forfeiture: "this-run" }) }),
+        edition: firstEdition.value,
+        settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
+          outcome: "ok",
+          value: settingsWith({ edition: firstEdition.value, forfeiture: "this-run" }),
+        }),
         records: vi
           .fn<VersionTwoStages["records"]>()
           .mockReturnValue({ outcome: "ok", value: { ...NO_RECORDS, records: [HELD_DEBT] } }),
@@ -1421,13 +1500,17 @@ describe("versionTwoPruneDebtCommandOf", () => {
   });
 
   it("removes an authorised location on a file no longer in the tree, printing it as an authorised location", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const ran = await ranWith({
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo", "/repo"],
       stages: stagesGiving({
-        settings: vi
-          .fn<VersionTwoStages["settings"]>()
-          .mockReturnValue({ outcome: "ok", value: settingsWith({ forfeiture: "this-run" }) }),
+        edition: firstEdition.value,
+        settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
+          outcome: "ok",
+          value: settingsWith({ edition: firstEdition.value, forfeiture: "this-run" }),
+        }),
         records: vi
           .fn<VersionTwoStages["records"]>()
           .mockReturnValue({ outcome: "ok", value: { ...NO_RECORDS, records: [STALE_LOCATION] } }),
@@ -1472,11 +1555,14 @@ describe("versionTwoPruneDebtCommandOf", () => {
   });
 
   it("removes the debt on a file the settings exclude, saying its file is excluded, as it did before engines reported what they measured", async () => {
-    const settings = settingsWith({ forfeiture: "this-run" });
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const settings = settingsWith({ edition: firstEdition.value, forfeiture: "this-run" });
     const ran = await ranWith({
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo", "/repo"],
       stages: stagesGiving({
+        edition: firstEdition.value,
         settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
           outcome: "ok",
           value: { ...settings, selection: { ...settings.selection, excluded: [FILE_A] } },
@@ -1516,11 +1602,13 @@ describe("versionTwoPruneDebtCommandOf", () => {
   });
 
   it("removes the debt once the engine measured its check at its file and found nothing", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const measured: NamedEngineRun = {
       ...runOf({ hits: [] }),
       measured: [{ check: "claimed-type#cast-expressions", file: FILE_A }],
     };
-    const pruned = await prunedWhileEngineRan({ run: measured });
+    const pruned = await prunedWhileEngineRan({ edition: firstEdition.value, run: measured });
 
     expect(pruned).toEqual({
       writes: [[{ text: "claimed-type removed src/a.ts: stale\n" }]],
@@ -1530,7 +1618,9 @@ describe("versionTwoPruneDebtCommandOf", () => {
   });
 
   it("measures the change only when debt is held, as the check does, and prints nothing when none is shown", async () => {
-    const stages = stagesGiving({});
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const stages = stagesGiving({ edition: firstEdition.value });
     const ran = await ranWith({
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo", "/repo"],
@@ -1547,6 +1637,8 @@ describe("versionTwoPruneDebtCommandOf", () => {
   });
 
   it("heads what it prints with the branch point of the target it is given", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
     assert(givenCommit.outcome === "ok");
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
@@ -1574,7 +1666,9 @@ describe("versionTwoPruneDebtCommandOf", () => {
       fileRemoval: held.fileRemoval,
       recordsSourceOf: createRecordsFolder,
       settingsSourcesOf: createSettingsSources,
-      stagesOver: vi.fn<StagesOver>().mockReturnValue(stagesGiving({})),
+      stagesOver: vi
+        .fn<StagesOver>()
+        .mockReturnValue(stagesGiving({ edition: firstEdition.value })),
       recordsReader,
       recordsEditor,
     });
@@ -1594,7 +1688,10 @@ describe("versionTwoPruneDebtCommandOf", () => {
   });
 
   it("removes each exclude entry that matches no tracked file from the settings file, printing each entry removed", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const stages = stagesGiving({
+      edition: firstEdition.value,
       tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
         outcome: "ok",
         value: {
@@ -1628,7 +1725,9 @@ describe("versionTwoPruneDebtCommandOf", () => {
   });
 
   it("measures from the landing commit it is given under no-new-findings", async () => {
-    const stages = stagesGiving({});
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const stages = stagesGiving({ edition: firstEdition.value });
     const landing = "1234567890abcdef1234567890abcdef12345678";
 
     const ran = await ranWith({
@@ -1650,7 +1749,9 @@ describe("versionTwoPruneDebtCommandOf", () => {
   });
 
   it("refuses no-new-findings given a branch name as its base, measuring nothing", async () => {
-    const stages = stagesGiving({});
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const stages = stagesGiving({ edition: firstEdition.value });
 
     const ran = await ranWith({
       handler: versionTwoPruneDebtCommandOf,
@@ -1680,7 +1781,10 @@ describe("versionTwoPruneDebtCommandOf", () => {
   });
 
   it("prints the load failure line and exits 2 when a stage fails", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const stages = stagesGiving({
+      edition: firstEdition.value,
       records: vi
         .fn<VersionTwoStages["records"]>()
         .mockReturnValue({ outcome: "failed", error: CONFIG_ABSENT }),
@@ -1698,10 +1802,12 @@ describe("versionTwoPruneDebtCommandOf", () => {
   });
 
   it("prints an arguments-invalid line and builds no stages when the arguments are not readable", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const ran = await ranWith({
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo"],
-      stages: stagesGiving({}),
+      stages: stagesGiving({ edition: firstEdition.value }),
       held: nothingHeld(),
     });
     expect({ writes: ran.writes, exits: ran.exits }).toEqual({
@@ -1759,11 +1865,11 @@ const REASONED_AGAIN_ARGUMENTS = [
   "--repoint",
 ];
 
-const AUTHORISED_FILE = "hone-records/authorised-locations/claimed-type.json";
-
 describe("versionTwoAuthoriseCommandOf", () => {
   it("reads the catalogue and the settings, never running the engines", async () => {
-    const stages = stagesGiving({});
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const stages = stagesGiving({ edition: firstEdition.value });
     await ranWith({
       handler: versionTwoAuthoriseCommandOf,
       arguments: ACCEPTED_ARGUMENTS,
@@ -1776,6 +1882,8 @@ describe("versionTwoAuthoriseCommandOf", () => {
   });
 
   it("writes a team's location under the team's records folder and prints its address after the rule set", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const acme = { name: ruleSetNameOf("acme") };
     const teamCast: Symptom = { ...CLAIMED_TYPE, ruleSet: acme, name: "team-cast" };
     const ran = await ranWith({
@@ -1788,10 +1896,11 @@ describe("versionTwoAuthoriseCommandOf", () => {
         owner: OWNER,
       }),
       stages: stagesGiving({
+        edition: firstEdition.value,
         settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
           outcome: "ok",
           value: {
-            ...settingsWith({ forfeiture: "this-run" }),
+            ...settingsWith({ edition: firstEdition.value, forfeiture: "this-run" }),
             externalCatalogues: [
               {
                 ruleSet: acme,
@@ -1818,10 +1927,12 @@ describe("versionTwoAuthoriseCommandOf", () => {
   });
 
   it("writes the location for the symptom and file given, and prints it authorised, exit 0", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const ran = await ranWith({
       handler: versionTwoAuthoriseCommandOf,
       arguments: ACCEPTED_ARGUMENTS,
-      stages: stagesGiving({}),
+      stages: stagesGiving({ edition: firstEdition.value }),
       held: nothingHeld(),
     });
     expect({ writes: ran.writes, exits: ran.exits }).toEqual({
@@ -1839,10 +1950,12 @@ describe("versionTwoAuthoriseCommandOf", () => {
   });
 
   it("prints the location already authorised, writing nothing, when the records hold it", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const first = await ranWith({
       handler: versionTwoAuthoriseCommandOf,
       arguments: ACCEPTED_ARGUMENTS,
-      stages: stagesGiving({}),
+      stages: stagesGiving({ edition: firstEdition.value }),
       held: nothingHeld(),
     });
     const firstWrite = first.written[0];
@@ -1850,7 +1963,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
     const second = await ranWith({
       handler: versionTwoAuthoriseCommandOf,
       arguments: ACCEPTED_ARGUMENTS,
-      stages: stagesGiving({}),
+      stages: stagesGiving({ edition: firstEdition.value }),
       held: authorisedLocationHeld({ text: firstWrite[0].text }),
     });
     expect(second.writes).toEqual([
@@ -1864,10 +1977,12 @@ describe("versionTwoAuthoriseCommandOf", () => {
   });
 
   it("with --repoint replaces the held location's evidence and prints it repointed", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const first = await ranWith({
       handler: versionTwoAuthoriseCommandOf,
       arguments: ACCEPTED_ARGUMENTS,
-      stages: stagesGiving({}),
+      stages: stagesGiving({ edition: firstEdition.value }),
       held: nothingHeld(),
     });
     const firstWrite = first.written[0];
@@ -1876,7 +1991,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
     const repointed = await ranWith({
       handler: versionTwoAuthoriseCommandOf,
       arguments: REPOINTED_ARGUMENTS,
-      stages: stagesGiving({}),
+      stages: stagesGiving({ edition: firstEdition.value }),
       held: authorisedLocationHeld({ text: firstWrite[0].text }),
     });
 
@@ -1895,10 +2010,12 @@ describe("versionTwoAuthoriseCommandOf", () => {
   });
 
   it("with --repoint refuses, writing nothing, when a field other than evidence differs", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const first = await ranWith({
       handler: versionTwoAuthoriseCommandOf,
       arguments: ACCEPTED_ARGUMENTS,
-      stages: stagesGiving({}),
+      stages: stagesGiving({ edition: firstEdition.value }),
       held: nothingHeld(),
     });
     const firstWrite = first.written[0];
@@ -1907,7 +2024,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
     const refused = await ranWith({
       handler: versionTwoAuthoriseCommandOf,
       arguments: REASONED_AGAIN_ARGUMENTS,
-      stages: stagesGiving({}),
+      stages: stagesGiving({ edition: firstEdition.value }),
       held: authorisedLocationHeld({ text: firstWrite[0].text }),
     });
 
@@ -1921,10 +2038,12 @@ describe("versionTwoAuthoriseCommandOf", () => {
   });
 
   it("with --repoint prints the location not held, writing nothing, when the records hold none", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const ran = await ranWith({
       handler: versionTwoAuthoriseCommandOf,
       arguments: REPOINTED_ARGUMENTS,
-      stages: stagesGiving({}),
+      stages: stagesGiving({ edition: firstEdition.value }),
       held: nothingHeld(),
     });
 
@@ -1936,10 +2055,12 @@ describe("versionTwoAuthoriseCommandOf", () => {
   });
 
   it("prints each refusal and exits 0, writing nothing, when the form refuses the chain", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const ran = await ranWith({
       handler: versionTwoAuthoriseCommandOf,
       arguments: REFUSED_ARGUMENTS,
-      stages: stagesGiving({}),
+      stages: stagesGiving({ edition: firstEdition.value }),
       held: nothingHeld(),
     });
     expect(ran.exits).toEqual([[{ code: 0 }]]);
@@ -1950,7 +2071,10 @@ describe("versionTwoAuthoriseCommandOf", () => {
   });
 
   it("prints the load failure line and exits 2 when the catalogue cannot be read", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const stages = stagesGiving({
+      edition: firstEdition.value,
       catalogue: vi
         .fn<VersionTwoStages["catalogue"]>()
         .mockReturnValue({ outcome: "failed", error: CONFIG_ABSENT }),
@@ -1968,10 +2092,12 @@ describe("versionTwoAuthoriseCommandOf", () => {
   });
 
   it("prints an arguments-invalid line and builds no stages when an option is missing a value", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const ran = await ranWith({
       handler: versionTwoAuthoriseCommandOf,
       arguments: ["--repo"],
-      stages: stagesGiving({}),
+      stages: stagesGiving({ edition: firstEdition.value }),
       held: nothingHeld(),
     });
     expect({ writes: ran.writes, exits: ran.exits }).toEqual({

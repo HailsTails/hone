@@ -3,8 +3,9 @@ import { assert, describe, expect, it, vi } from "vitest";
 import { createCatalogueName } from "../../../domain/language-layer/catalogue-name.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
+import { createEdition } from "../../../domain/rule-set/create-edition.ts";
 import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
-import { editionOf } from "../../../domain/rule-set/edition-of.ts";
+import type { Edition } from "../../../domain/rule-set/edition-types.ts";
 import { ruleSetNameOf } from "../../../domain/rule-set/rule-set-name-of.ts";
 import type {
   ImportsRewrittenOf,
@@ -15,7 +16,7 @@ import type {
 } from "../../ports/upgrade/version-one-team-layout.ts";
 import { teamLayoutPlanOf } from "./team-layout-plan.ts";
 
-const FIRST = editionOf("1");
+const titleText: ItemTextOf = ({ title }) => title;
 
 const importsRewritten = vi
   .fn<ImportsRewrittenOf>()
@@ -33,37 +34,38 @@ const DRAFT_CLAUSE = {
   clause: clauseIdOf("draft-calls"),
 };
 
-const CONSOLE = {
-  clause: CONSOLE_CLAUSE,
-  summary: "no direct console output",
-  anchor: { kind: "keyword", keyword: "console" },
-  exceptions: "allowed",
-  cases: {
-    flag: [
+const createConsole = (edition: Edition) =>
+  ({
+    clause: CONSOLE_CLAUSE,
+    summary: "no direct console output",
+    anchor: { kind: "keyword", keyword: "console" },
+    exceptions: "allowed",
+    cases: {
+      flag: [
+        {
+          name: "log",
+          fileName: repoPathOf("src/a.ts"),
+          source: "console.log(1);\n",
+          expectedLines: [1],
+        },
+      ],
+      allow: [],
+    },
+    pieces: [
       {
-        name: "log",
-        fileName: repoPathOf("src/a.ts"),
-        source: "console.log(1);\n",
-        expectedLines: [1],
+        mechanism: "eslint",
+        settings: { pluginNamespace: "acme", pluginModule: "plugin.ts", rule: "no-console" },
+        checkSettings: {},
+        editions: { declared: [edition], default: edition, latest: edition },
+        folder: repoPathOf("acme/mechanisms/eslint/ACME-1"),
+        module: repoPathOf("plugin.ts"),
+        files: [
+          { file: repoPathOf("plugin.ts"), text: "export default {};\n" },
+          { file: repoPathOf("helpers/names.ts"), text: "export const names = [];\n" },
+        ],
       },
     ],
-    allow: [],
-  },
-  pieces: [
-    {
-      mechanism: "eslint",
-      settings: { pluginNamespace: "acme", pluginModule: "plugin.ts", rule: "no-console" },
-      checkSettings: {},
-      editions: { declared: [FIRST], default: FIRST, latest: FIRST },
-      folder: repoPathOf("acme/mechanisms/eslint/ACME-1"),
-      module: repoPathOf("plugin.ts"),
-      files: [
-        { file: repoPathOf("plugin.ts"), text: "export default {};\n" },
-        { file: repoPathOf("helpers/names.ts"), text: "export const names = [];\n" },
-      ],
-    },
-  ],
-} satisfies Omit<VersionOneTeamClause, "naming">;
+  }) satisfies Omit<VersionOneTeamClause, "naming">;
 
 const DRAFT = {
   clause: DRAFT_CLAUSE,
@@ -125,20 +127,20 @@ const SHARED_FILES = [
   { file: repoPathOf("helpers/names.ts"), text: "export const names = [];\n" },
 ];
 
-const DRAFT_SHARING_PIECES: VersionOneTeamClause["pieces"] = [
+const createDraftSharingPieces = (edition: Edition): VersionOneTeamClause["pieces"] => [
   {
     mechanism: "eslint",
     settings: { pluginNamespace: "acme", pluginModule: "draft.ts", rule: "no-draft" },
     checkSettings: {},
-    editions: { declared: [FIRST], default: FIRST, latest: FIRST },
+    editions: { declared: [edition], default: edition, latest: edition },
     folder: SHARED_FOLDER,
     module: repoPathOf("draft.ts"),
     files: SHARED_FILES,
   },
 ];
 
-const CONSOLE_SHARING_PIECES: VersionOneTeamClause["pieces"] = [
-  { ...CONSOLE.pieces[0], files: SHARED_FILES },
+const createConsoleSharingPieces = (edition: Edition): VersionOneTeamClause["pieces"] => [
+  { ...createConsole(edition).pieces[0], files: SHARED_FILES },
 ];
 
 const MOVED = new Map([
@@ -162,7 +164,9 @@ const MOVED = new Map([
 
 describe("teamLayoutPlanOf", () => {
   it("writes the team's definitions, a page per check, the clauses' version 1 names, and each piece's folder through the import rewriter with its examples", () => {
-    const itemTextOf = vi.fn<ItemTextOf>().mockReturnValue("item text");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const console = createConsole(firstEdition.value);
     const directConsole = createCatalogueName("direct-console");
     assert(directConsole.outcome === "ok");
     const consoleCalls = createCatalogueName("console-calls");
@@ -174,7 +178,7 @@ describe("teamLayoutPlanOf", () => {
     const layout: VersionOneTeamLayout = {
       ...LAYOUT,
       clauses: [
-        { ...CONSOLE, naming: { ...CONSOLE_NAMING, check: consoleCheck } },
+        { ...console, naming: { ...CONSOLE_NAMING, check: consoleCheck } },
         { ...DRAFT, naming: { ...DRAFT_NAMING, check: draftCheck } },
       ],
     };
@@ -182,7 +186,7 @@ describe("teamLayoutPlanOf", () => {
     const plan = teamLayoutPlanOf({
       layouts: [layout],
       toolChecks: [],
-      itemTextOf,
+      itemTextOf: titleText,
       importsRewrittenOf: importsRewritten,
     });
 
@@ -190,22 +194,22 @@ describe("teamLayoutPlanOf", () => {
       outcome: "ok",
       value: {
         files: [
-          { file: "acme/rules/principles/repository-ready.md", text: "item text" },
+          { file: "acme/rules/principles/repository-ready.md", text: "Repository ready" },
           {
             file: "acme/rules/cases/changes-a-repository.md",
-            text: "item text",
+            text: "Changes a repository",
           },
           {
             file: "acme/rules/typescript/symptoms/direct-console.md",
-            text: "item text",
+            text: "Direct console",
           },
           {
             file: "acme/rules/typescript/symptoms/direct-console/console-calls.md",
-            text: "item text",
+            text: "Console calls",
           },
           {
             file: "acme/rules/typescript/symptoms/direct-console/draft-calls.md",
-            text: "item text",
+            text: "Draft calls",
           },
           {
             file: "acme/rules/version-one-names.json",
@@ -233,6 +237,9 @@ describe("teamLayoutPlanOf", () => {
   });
 
   it("removes the version 1 files and the folders they leave, deepest first", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const console = createConsole(firstEdition.value);
     const itemTextOf = vi.fn<ItemTextOf>().mockReturnValue("item text");
     const directConsole = createCatalogueName("direct-console");
     assert(directConsole.outcome === "ok");
@@ -245,7 +252,7 @@ describe("teamLayoutPlanOf", () => {
     const layout: VersionOneTeamLayout = {
       ...LAYOUT,
       clauses: [
-        { ...CONSOLE, naming: { ...CONSOLE_NAMING, check: consoleCheck } },
+        { ...console, naming: { ...CONSOLE_NAMING, check: consoleCheck } },
         { ...DRAFT, naming: { ...DRAFT_NAMING, check: draftCheck } },
       ],
     };
@@ -280,12 +287,10 @@ describe("teamLayoutPlanOf", () => {
   });
 
   it("places the layout of a rule set kept at the repository root at the root", () => {
-    const itemTextOf = vi.fn<ItemTextOf>().mockReturnValue("item text");
-
     const plan = teamLayoutPlanOf({
       layouts: [{ ...LAYOUT, location: { location: "repo-root" }, clauses: [] }],
       toolChecks: [],
-      itemTextOf,
+      itemTextOf: titleText,
       importsRewrittenOf: importsRewritten,
     });
 
@@ -293,7 +298,7 @@ describe("teamLayoutPlanOf", () => {
       outcome: "ok",
       value: {
         files: [
-          { file: "rules/principles/repository-ready.md", text: "item text" },
+          { file: "rules/principles/repository-ready.md", text: "Repository ready" },
           { file: "rules/cases/changes-a-repository.md" },
           { file: "rules/typescript/symptoms/direct-console.md" },
           {
@@ -306,6 +311,9 @@ describe("teamLayoutPlanOf", () => {
   });
 
   it("refuses every unnamed clause and every definition the named clauses need but the names file lacks, of every rule set, together", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const console = createConsole(firstEdition.value);
     const itemTextOf = vi.fn<ItemTextOf>().mockReturnValue("item text");
     const directConsole = createCatalogueName("direct-console");
     assert(directConsole.outcome === "ok");
@@ -321,7 +329,7 @@ describe("teamLayoutPlanOf", () => {
       layouts: [
         {
           ...LAYOUT,
-          clauses: [{ ...CONSOLE, naming: { naming: "unnamed" } }, draft],
+          clauses: [{ ...console, naming: { naming: "unnamed" } }, draft],
           definitions: [SYMPTOM],
         },
         {
@@ -360,6 +368,9 @@ describe("teamLayoutPlanOf", () => {
   });
 
   it("refuses a symptom a named clause sees that the names file does not define", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const console = createConsole(firstEdition.value);
     const itemTextOf = vi.fn<ItemTextOf>().mockReturnValue("item text");
     const directConsole = createCatalogueName("direct-console");
     assert(directConsole.outcome === "ok");
@@ -372,7 +383,7 @@ describe("teamLayoutPlanOf", () => {
     const layout: VersionOneTeamLayout = {
       ...LAYOUT,
       clauses: [
-        { ...CONSOLE, naming: { ...CONSOLE_NAMING, check: consoleCheck } },
+        { ...console, naming: { ...CONSOLE_NAMING, check: consoleCheck } },
         { ...DRAFT, naming: { ...DRAFT_NAMING, check: draftCheck } },
       ],
     };
@@ -400,6 +411,11 @@ describe("teamLayoutPlanOf", () => {
   });
 
   it("moves each clause's module and its test to the clause's own check, the rest of a shared piece folder once to the first clause by name, and rewrites the moved files' imports", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const draftSharingPieces = createDraftSharingPieces(firstEdition.value);
+    const console = createConsole(firstEdition.value);
+    const consoleSharingPieces = createConsoleSharingPieces(firstEdition.value);
     const itemTextOf = vi.fn<ItemTextOf>().mockReturnValue("item text");
     const directConsole = createCatalogueName("direct-console");
     assert(directConsole.outcome === "ok");
@@ -412,11 +428,11 @@ describe("teamLayoutPlanOf", () => {
     const sharingLayout: VersionOneTeamLayout = {
       ...LAYOUT,
       clauses: [
-        { ...DRAFT, naming: { ...DRAFT_NAMING, check: draftCheck }, pieces: DRAFT_SHARING_PIECES },
+        { ...DRAFT, naming: { ...DRAFT_NAMING, check: draftCheck }, pieces: draftSharingPieces },
         {
-          ...CONSOLE,
+          ...console,
           naming: { ...CONSOLE_NAMING, check: consoleCheck },
-          pieces: CONSOLE_SHARING_PIECES,
+          pieces: consoleSharingPieces,
         },
       ],
     };
@@ -464,6 +480,11 @@ describe("teamLayoutPlanOf", () => {
   });
 
   it("refuses a shared piece folder whose imports the rewriter cannot follow, naming the folder, the file and the line", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const draftSharingPieces = createDraftSharingPieces(firstEdition.value);
+    const console = createConsole(firstEdition.value);
+    const consoleSharingPieces = createConsoleSharingPieces(firstEdition.value);
     const itemTextOf = vi.fn<ItemTextOf>().mockReturnValue("item text");
     const directConsole = createCatalogueName("direct-console");
     assert(directConsole.outcome === "ok");
@@ -476,11 +497,11 @@ describe("teamLayoutPlanOf", () => {
     const sharingLayout: VersionOneTeamLayout = {
       ...LAYOUT,
       clauses: [
-        { ...DRAFT, naming: { ...DRAFT_NAMING, check: draftCheck }, pieces: DRAFT_SHARING_PIECES },
+        { ...DRAFT, naming: { ...DRAFT_NAMING, check: draftCheck }, pieces: draftSharingPieces },
         {
-          ...CONSOLE,
+          ...console,
           naming: { ...CONSOLE_NAMING, check: consoleCheck },
-          pieces: CONSOLE_SHARING_PIECES,
+          pieces: consoleSharingPieces,
         },
       ],
     };
@@ -509,6 +530,9 @@ describe("teamLayoutPlanOf", () => {
   });
 
   it("refuses a team check named with an address Hone's catalogue already holds", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const console = createConsole(firstEdition.value);
     const itemTextOf = vi.fn<ItemTextOf>().mockReturnValue("item text");
     const directConsole = createCatalogueName("direct-console");
     assert(directConsole.outcome === "ok");
@@ -521,7 +545,7 @@ describe("teamLayoutPlanOf", () => {
     const layout: VersionOneTeamLayout = {
       ...LAYOUT,
       clauses: [
-        { ...CONSOLE, naming: { ...CONSOLE_NAMING, check: consoleCheck } },
+        { ...console, naming: { ...CONSOLE_NAMING, check: consoleCheck } },
         { ...DRAFT, naming: { ...DRAFT_NAMING, check: draftCheck } },
       ],
     };
@@ -550,6 +574,9 @@ describe("teamLayoutPlanOf", () => {
   });
 
   it("hands each definition and check its title and facts, the symptom seeing its clauses' summaries", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const console = createConsole(firstEdition.value);
     const directConsole = createCatalogueName("direct-console");
     assert(directConsole.outcome === "ok");
     const consoleCalls = createCatalogueName("console-calls");
@@ -561,7 +588,7 @@ describe("teamLayoutPlanOf", () => {
     const layout: VersionOneTeamLayout = {
       ...LAYOUT,
       clauses: [
-        { ...CONSOLE, naming: { ...CONSOLE_NAMING, check: consoleCheck } },
+        { ...console, naming: { ...CONSOLE_NAMING, check: consoleCheck } },
         { ...DRAFT, naming: { ...DRAFT_NAMING, check: draftCheck } },
       ],
     };

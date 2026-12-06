@@ -16,8 +16,9 @@ import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
+import { createEdition } from "../../../domain/rule-set/create-edition.ts";
 import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
-import { editionOf } from "../../../domain/rule-set/edition-of.ts";
+import type { Edition } from "../../../domain/rule-set/edition-types.ts";
 import { ruleSetNameOf } from "../../../domain/rule-set/rule-set-name-of.ts";
 import { DEFAULT_CONVENTIONS } from "../../../domain/settings/conventions.ts";
 import type { ListedAddress } from "../../../domain/settings/listed-address.ts";
@@ -151,20 +152,44 @@ const SETTINGS_CATALOGUE: SymptomCatalogue = {
   namedBans: [],
 };
 
-const FIRST = editionOf("1");
-
-const SECOND = editionOf("2");
-
-const LOOPS_PIECE: PieceClause = {
+const createLoopsPiece = ({
+  first,
+  second,
+}: {
+  readonly first: Edition;
+  readonly second: Edition;
+}): PieceClause => ({
   exceptions: "allowed",
   anchor: { kind: "file" },
   pieceRoot: "/install/mechanisms/audit/CD-15",
   settings: { keywords: ["for", "while"] },
   declarations: {},
-  editions: { declared: [FIRST, SECOND], default: FIRST, latest: SECOND },
-};
+  editions: { declared: [first, second], default: first, latest: second },
+});
 
 const DOCUMENT = { version: 2 };
+
+const ACME = { name: ruleSetNameOf("acme") };
+
+const TEAM_LOOP_KEYWORD: Symptom = { ...LOOP_KEYWORD, ruleSet: ACME };
+
+const TEAM_LOOPS_CHECK = {
+  name: "team-loops",
+  symptom: { ruleSet: ACME, name: "loop-keyword" },
+  page: "loop-keyword/team-loops.md",
+  engines: [WALKER],
+  forms: [],
+  findingSpecifics: [],
+};
+
+const ACME_LOOPS_CHECK = {
+  name: "loops",
+  symptom: { ruleSet: ACME, name: "loop-keyword" },
+  page: "loop-keyword/loops.md",
+  engines: [WALKER],
+  forms: [],
+  findingSpecifics: [],
+};
 
 const LOOPS_ADDRESS: ListedAddress = { ruleSet: TOOL_RULE_SET, check: "loop-keyword#loops" };
 
@@ -216,6 +241,11 @@ const sourcesHolding = (request: { readonly document: unknown }): SettingsSource
 
 describe("readNamedSettings and the settings document", () => {
   it("gives the check choices, binding, edition, reporting settings, ESLint projection kind and target from the document", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
+    const loopsPiece = createLoopsPiece({ first: firstEdition.value, second: secondEdition.value });
     const settingsRead = readNamedSettings({
       settingsFormat: SETTINGS_FORMAT,
       sources: sourcesHolding({
@@ -223,7 +253,7 @@ describe("readNamedSettings and the settings document", () => {
       }),
       readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
         outcome: "ok",
-        value: { ...LOOPS_PIECE, forms: {} },
+        value: { ...loopsPiece, forms: {} },
       }),
     });
 
@@ -237,7 +267,7 @@ describe("readNamedSettings and the settings document", () => {
               address: LOOPS_ADDRESS,
               check: LOOP_KEYWORD_LOOPS,
               exceptions: "allowed",
-              editions: { declared: [FIRST, SECOND], default: FIRST, latest: SECOND },
+              editions: loopsPiece.editions,
               binding: {
                 address: "loop-keyword#loops",
                 ruleSet: TOOL_RULE_SET,
@@ -247,7 +277,7 @@ describe("readNamedSettings and the settings document", () => {
                 settings: { keywords: ["for", "while"] },
                 forms: {},
                 checkSettings: {},
-                edition: SECOND,
+                edition: secondEdition.value,
               },
             },
           ],
@@ -278,25 +308,35 @@ describe("readNamedSettings and the settings document", () => {
   });
 
   it("reads the settings file's document through the settings format", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
+    const loopsPiece = createLoopsPiece({ first: firstEdition.value, second: secondEdition.value });
     const settingsFormat = formatGiving({ outcome: "ok", value: SETTINGS_FILE });
     readNamedSettings({
       settingsFormat,
       sources: sourcesHolding({ document: DOCUMENT }),
       readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
         outcome: "ok",
-        value: { ...LOOPS_PIECE, forms: {} },
+        value: { ...loopsPiece, forms: {} },
       }),
     });
     expect(vi.mocked(settingsFormat.fileOf).mock.calls).toEqual([[{ document: DOCUMENT }]]);
   });
 
   it("asks for each selected named piece at its rule-set root", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
+    const loopsPiece = createLoopsPiece({ first: firstEdition.value, second: secondEdition.value });
     const sources = sourcesHolding({
       document: DOCUMENT,
     });
     const readPiece = vi.fn<CheckPieceSource>().mockReturnValue({
       outcome: "ok",
-      value: { ...LOOPS_PIECE, forms: {} },
+      value: { ...loopsPiece, forms: {} },
     });
     readNamedSettings({ settingsFormat: SETTINGS_FORMAT, sources, readPiece });
     expect(readPiece).toHaveBeenCalledExactlyOnceWith({
@@ -307,6 +347,11 @@ describe("readNamedSettings and the settings document", () => {
   });
 
   it("notes each declared convention no check reads yet, and not the test files the walker reads", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
+    const loopsPiece = createLoopsPiece({ first: firstEdition.value, second: secondEdition.value });
     const settingsRead = readNamedSettings({
       settingsFormat: formatGiving({
         outcome: "ok",
@@ -338,7 +383,7 @@ describe("readNamedSettings and the settings document", () => {
       }),
       readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
         outcome: "ok",
-        value: { ...LOOPS_PIECE, forms: {} },
+        value: { ...loopsPiece, forms: {} },
       }),
     });
 
@@ -361,6 +406,11 @@ describe("readNamedSettings and the settings document", () => {
   });
 
   it("refuses a file its wire refuses, naming the file", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
+    const loopsPiece = createLoopsPiece({ first: firstEdition.value, second: secondEdition.value });
     const settingsRead = readNamedSettings({
       settingsFormat: formatGiving({
         outcome: "failed",
@@ -375,7 +425,7 @@ describe("readNamedSettings and the settings document", () => {
       }),
       readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
         outcome: "ok",
-        value: { ...LOOPS_PIECE, forms: {} },
+        value: { ...loopsPiece, forms: {} },
       }),
     });
 
@@ -409,6 +459,11 @@ describe("readNamedSettings and the settings document", () => {
   });
 
   it("refuses a check the catalogue does not hold, in the new words", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
+    const loopsPiece = createLoopsPiece({ first: firstEdition.value, second: secondEdition.value });
     const settingsRead = readNamedSettings({
       settingsFormat: formatGiving({
         outcome: "ok",
@@ -428,7 +483,7 @@ describe("readNamedSettings and the settings document", () => {
       }),
       readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
         outcome: "ok",
-        value: { ...LOOPS_PIECE, forms: {} },
+        value: { ...loopsPiece, forms: {} },
       }),
     });
 
@@ -439,6 +494,11 @@ describe("readNamedSettings and the settings document", () => {
   });
 
   it("refuses an edition the piece does not declare, naming the check it was given on", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
+    const loopsPiece = createLoopsPiece({ first: firstEdition.value, second: secondEdition.value });
     const settingsRead = readNamedSettings({
       settingsFormat: formatGiving({
         outcome: "ok",
@@ -452,7 +512,7 @@ describe("readNamedSettings and the settings document", () => {
       }),
       readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
         outcome: "ok",
-        value: { ...LOOPS_PIECE, forms: {} },
+        value: { ...loopsPiece, forms: {} },
       }),
     });
 
@@ -487,6 +547,11 @@ describe("readNamedSettings and the settings document", () => {
 
 describe("readNamedSettings", () => {
   it("asks for each catalogue with the rule set it is read for", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
+    const loopsPiece = createLoopsPiece({ first: firstEdition.value, second: secondEdition.value });
     const sources = sourcesHolding({
       document: DOCUMENT,
     });
@@ -495,7 +560,7 @@ describe("readNamedSettings", () => {
       sources,
       readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
         outcome: "ok",
-        value: { ...LOOPS_PIECE, forms: {} },
+        value: { ...loopsPiece, forms: {} },
       }),
     });
     expect(sources.catalogue).toHaveBeenCalledExactlyOnceWith({
@@ -505,6 +570,11 @@ describe("readNamedSettings", () => {
   });
 
   it("binds a team's selected check to the team's rule set", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
+    const loopsPiece = createLoopsPiece({ first: firstEdition.value, second: secondEdition.value });
     const acme = { name: ruleSetNameOf("acme") };
     const teamLoop: Symptom = { ...LOOP_KEYWORD, ruleSet: acme, name: "team-loop" };
     const address: ListedAddress = { ruleSet: acme, check: "team-loop#loops" };
@@ -547,7 +617,7 @@ describe("readNamedSettings", () => {
       settingsFormat,
       readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
         outcome: "ok",
-        value: { ...LOOPS_PIECE, forms: {} },
+        value: { ...loopsPiece, forms: {} },
       }),
     });
 
@@ -618,6 +688,14 @@ describe("readNamedSettings", () => {
         },
       },
     ])("keeps the $entry location supplied by the catalogue", ({ catalogue }) => {
+      const firstEdition = createEdition("1");
+      assert(firstEdition.outcome === "ok");
+      const secondEdition = createEdition("2");
+      assert(secondEdition.outcome === "ok");
+      const loopsPiece = createLoopsPiece({
+        first: firstEdition.value,
+        second: secondEdition.value,
+      });
       const sources = {
         ...sourcesHolding({ document: DOCUMENT }),
         catalogue: vi.fn<SettingsSources["catalogue"]>().mockReturnValue({
@@ -647,7 +725,7 @@ describe("readNamedSettings", () => {
         settingsFormat,
         readPiece: vi
           .fn<CheckPieceSource>()
-          .mockReturnValue({ outcome: "ok", value: { ...LOOPS_PIECE, forms: {} } }),
+          .mockReturnValue({ outcome: "ok", value: { ...loopsPiece, forms: {} } }),
       });
 
       assert(read.outcome === "ok");
@@ -656,9 +734,12 @@ describe("readNamedSettings", () => {
   });
 
   it("binds a team's check under a symptom that shares its name with one of Hone's, beside Hone's own", () => {
-    const acme = { name: ruleSetNameOf("acme") };
-    const teamLoopKeyword: Symptom = { ...LOOP_KEYWORD, ruleSet: acme };
-    const teamAddress: ListedAddress = { ruleSet: acme, check: "loop-keyword#team-loops" };
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
+    const loopsPiece = createLoopsPiece({ first: firstEdition.value, second: secondEdition.value });
+    const teamAddress: ListedAddress = { ruleSet: ACME, check: "loop-keyword#team-loops" };
     const sources = {
       ...sourcesHolding({ document: DOCUMENT }),
       catalogue: vi
@@ -673,18 +754,9 @@ describe("readNamedSettings", () => {
             held: "catalogue",
             catalogue: {
               ...SETTINGS_CATALOGUE,
-              symptoms: [teamLoopKeyword],
+              symptoms: [TEAM_LOOP_KEYWORD],
               clauses: [],
-              checks: [
-                {
-                  name: "team-loops",
-                  symptom: { ruleSet: acme, name: "loop-keyword" },
-                  page: "loop-keyword/team-loops.md",
-                  engines: [WALKER],
-                  forms: [],
-                  findingSpecifics: [],
-                },
-              ],
+              checks: [TEAM_LOOPS_CHECK],
             },
           },
         }),
@@ -693,7 +765,7 @@ describe("readNamedSettings", () => {
       outcome: "ok",
       value: {
         ...SETTINGS_FILE,
-        ruleSets: [{ name: acme.name, location: { location: "repo-root" } }],
+        ruleSets: [{ name: ACME.name, location: { location: "repo-root" } }],
         checks: [
           { address: LOOPS_ADDRESS, state: { state: "run", engine: "walker" } },
           { address: teamAddress, state: { state: "run", engine: "walker" } },
@@ -707,7 +779,7 @@ describe("readNamedSettings", () => {
       settingsFormat,
       readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
         outcome: "ok",
-        value: { ...LOOPS_PIECE, forms: {} },
+        value: { ...loopsPiece, forms: {} },
       }),
     });
 
@@ -719,7 +791,7 @@ describe("readNamedSettings", () => {
             { address: LOOPS_ADDRESS, binding: { address: "loop-keyword#loops", ruleSet: "hone" } },
             {
               address: teamAddress,
-              binding: { address: "loop-keyword#team-loops", ruleSet: acme },
+              binding: { address: "loop-keyword#team-loops", ruleSet: ACME },
             },
           ],
         },
@@ -728,8 +800,11 @@ describe("readNamedSettings", () => {
   });
 
   it("refuses a team check whose address is also one of Hone's checks, naming both rule sets", () => {
-    const acme = { name: ruleSetNameOf("acme") };
-    const teamLoopKeyword: Symptom = { ...LOOP_KEYWORD, ruleSet: acme };
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
+    const loopsPiece = createLoopsPiece({ first: firstEdition.value, second: secondEdition.value });
     const sources = {
       ...sourcesHolding({ document: DOCUMENT }),
       catalogue: vi
@@ -744,18 +819,9 @@ describe("readNamedSettings", () => {
             held: "catalogue",
             catalogue: {
               ...SETTINGS_CATALOGUE,
-              symptoms: [teamLoopKeyword],
+              symptoms: [TEAM_LOOP_KEYWORD],
               clauses: [],
-              checks: [
-                {
-                  name: "loops",
-                  symptom: { ruleSet: acme, name: "loop-keyword" },
-                  page: "loop-keyword/loops.md",
-                  engines: [WALKER],
-                  forms: [],
-                  findingSpecifics: [],
-                },
-              ],
+              checks: [ACME_LOOPS_CHECK],
             },
           },
         }),
@@ -764,11 +830,11 @@ describe("readNamedSettings", () => {
       outcome: "ok",
       value: {
         ...SETTINGS_FILE,
-        ruleSets: [{ name: acme.name, location: { location: "repo-root" } }],
+        ruleSets: [{ name: ACME.name, location: { location: "repo-root" } }],
         checks: [
           { address: LOOPS_ADDRESS, state: { state: "run", engine: "walker" } },
           {
-            address: { ruleSet: acme, check: "loop-keyword#loops" },
+            address: { ruleSet: ACME, check: "loop-keyword#loops" },
             state: { state: "run", engine: "walker" },
           },
         ],
@@ -781,7 +847,7 @@ describe("readNamedSettings", () => {
       settingsFormat,
       readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
         outcome: "ok",
-        value: { ...LOOPS_PIECE, forms: {} },
+        value: { ...loopsPiece, forms: {} },
       }),
     });
 
@@ -796,6 +862,11 @@ describe("readNamedSettings", () => {
   });
 
   it("resolves an opt-in check which has no version one clause", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
+    const loopsPiece = createLoopsPiece({ first: firstEdition.value, second: secondEdition.value });
     const address: ListedAddress = { ruleSet: TOOL_RULE_SET, check: "loop-keyword#new-loop-check" };
     const catalogue: SymptomCatalogue = {
       ...SETTINGS_CATALOGUE,
@@ -818,7 +889,7 @@ describe("readNamedSettings", () => {
     };
     const readPiece = vi
       .fn<CheckPieceSource>()
-      .mockReturnValue({ outcome: "ok", value: { ...LOOPS_PIECE, forms: {} } });
+      .mockReturnValue({ outcome: "ok", value: { ...loopsPiece, forms: {} } });
     const settingsFormat = formatGiving({
       outcome: "ok",
       value: {
@@ -837,7 +908,11 @@ describe("readNamedSettings", () => {
           selected: [
             {
               address,
-              binding: { address: "loop-keyword#new-loop-check", engine: "walker", edition: FIRST },
+              binding: {
+                address: "loop-keyword#new-loop-check",
+                engine: "walker",
+                edition: firstEdition.value,
+              },
             },
           ],
         },
@@ -851,13 +926,18 @@ describe("readNamedSettings", () => {
   });
 
   it("loads the selected check's piece and keeps a sibling off even when both share a legacy clause", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
+    const loopsPiece = createLoopsPiece({ first: firstEdition.value, second: secondEdition.value });
     const source = sourcesHolding({
       document: DOCUMENT,
     });
     const readPiece = vi.fn<CheckPieceSource>().mockReturnValue({
       outcome: "ok",
       value: {
-        ...LOOPS_PIECE,
+        ...loopsPiece,
         pieceRoot: "/install/pieces/test-body",
         forms: { "a-let": "rebinding#test-body" },
       },
@@ -888,7 +968,7 @@ describe("readNamedSettings", () => {
               binding: {
                 address: "rebinding#test-body",
                 forms: { "a-let": "rebinding#test-body" },
-                edition: SECOND,
+                edition: secondEdition.value,
               },
             },
           ],

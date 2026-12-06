@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type {
   Check,
@@ -11,10 +11,11 @@ import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
+import { createEdition } from "../../../domain/rule-set/create-edition.ts";
 import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
-import { editionOf } from "../../../domain/rule-set/edition-of.ts";
+import type { Edition } from "../../../domain/rule-set/edition-types.ts";
 import { ruleSetNameOf } from "../../../domain/rule-set/rule-set-name-of.ts";
-import type { CheckBinding } from "../../../domain/runner/check-binding.ts";
+import type { CheckBinding, LintCheckBinding } from "../../../domain/runner/check-binding.ts";
 import { DEFAULT_TEST_FILES } from "../../../domain/settings/test-files.ts";
 import type { LoadedEngine, NamedEnginePort } from "../../ports/engine/engine-port.ts";
 import type { NamedEngineRun, NamedEngineRunRequest } from "../../ports/engine/engine-run.ts";
@@ -116,8 +117,6 @@ const PROJECTION = {
   rules: new Map(),
 };
 
-const FIRST = editionOf("1");
-
 const WALKER_MEASURED = {
   report: {
     mechanism: "walker",
@@ -136,15 +135,16 @@ const WALKER_MEASURED = {
   unappliedSlices: [],
 } as const;
 
-const WALKER_PIECE = {
-  exceptions: "allowed",
-  anchor: { kind: "file" },
-  pieceRoot: "/install/walker/loop-keyword/loops",
-  settings: {},
-  declarations: {},
-  forms: {},
-  editions: { declared: [FIRST], default: FIRST, latest: FIRST },
-} as const;
+const createWalkerPiece = (edition: Edition) =>
+  ({
+    exceptions: "allowed",
+    anchor: { kind: "file" },
+    pieceRoot: "/install/walker/loop-keyword/loops",
+    settings: {},
+    declarations: {},
+    forms: {},
+    editions: { declared: [edition], default: edition, latest: edition },
+  }) as const;
 
 const ACME = { name: ruleSetNameOf("acme") };
 
@@ -154,7 +154,19 @@ const TEAM_LOOP: Check = {
   clause: { ...CLAUSE, ruleSet: ACME },
 };
 
-const LOOP_BINDING: CheckBinding = {
+const TEAM_CATALOGUE: SymptomCatalogue = {
+  ...CATALOGUE,
+  symptoms: [{ ...LOOP_KEYWORD, ruleSet: ACME }],
+  clauses: [
+    {
+      clause: { ...CLAUSE, ruleSet: ACME },
+      sight: { kind: "one-symptom", symptom: TEAM_LOOP.symptom },
+    },
+  ],
+  checks: [TEAM_LOOP],
+};
+
+const LOOP_BINDING = {
   address: "loop-keyword#loops",
   ruleSet: TOOL_RULE_SET,
   engine: "walker",
@@ -163,8 +175,7 @@ const LOOP_BINDING: CheckBinding = {
   settings: {},
   forms: {},
   checkSettings: {},
-  edition: FIRST,
-};
+} satisfies Omit<CheckBinding, "edition">;
 
 const WALKER_LOCATION: RunnerLocation = {
   installRoot: INSTALL,
@@ -197,28 +208,25 @@ const ESLINT_INPUT: NamedVersionOnePassRequest = {
       value: { held: "catalogue", catalogue: ESLINT_CATALOGUE },
     }),
   },
-  readPiece: vi.fn().mockReturnValue({ outcome: "ok", value: WALKER_PIECE }),
 };
 
-const ESLINT_JUDGED_RUN: NamedEngineRunRequest = {
+const ESLINT_LOOP_BINDING = {
+  address: "loop-keyword#loops",
+  ruleSet: TOOL_RULE_SET,
+  engine: "eslint",
+  anchor: { kind: "file" },
+  pieceRoot: "/install/walker/loop-keyword/loops",
+  settings: {},
+  forms: {},
+  checkSettings: {},
+  checkOptions: { kind: "none" },
+} satisfies Omit<LintCheckBinding, "edition">;
+
+const ESLINT_JUDGED_RUN = {
   repoRoot: REPO,
   installRoot: INSTALL,
   files: [],
   trackedPaths: [],
-  bindings: [
-    {
-      address: "loop-keyword#loops",
-      ruleSet: TOOL_RULE_SET,
-      engine: "eslint",
-      anchor: { kind: "file" },
-      pieceRoot: "/install/walker/loop-keyword/loops",
-      settings: {},
-      forms: {},
-      checkSettings: {},
-      edition: FIRST,
-      checkOptions: { kind: "none" },
-    },
-  ],
   checks: [
     {
       name: "loops",
@@ -230,12 +238,14 @@ const ESLINT_JUDGED_RUN: NamedEngineRunRequest = {
   declaredConfigRoots: [],
   declaredConfigLookup: undefined,
   testFiles: DEFAULT_TEST_FILES,
-};
+} satisfies Omit<NamedEngineRunRequest, "bindings">;
 
 describe("createNamedVersionOneEnginePass", () => {
   it("refuses a legacy selection whose clause cannot be matched to a named check", async () => {
     const pass = createNamedVersionOneEnginePass(INPUT);
-    await expect(pass.findingsFor({ records: [] })).resolves.toEqual({
+    const found = await pass.findingsFor({ records: [] });
+
+    expect(found).toEqual({
       outcome: "failed",
       error: {
         kind: "version-one-run-failed",
@@ -247,6 +257,10 @@ describe("createNamedVersionOneEnginePass", () => {
   });
 
   it("runs a selected Walker check on the loaded Walker engine, leaving the version 1 measurement to ESLint", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const walkerPiece = createWalkerPiece(firstEdition.value);
+    const loopBinding: CheckBinding = { ...LOOP_BINDING, edition: firstEdition.value };
     const measureVersionOne = vi.fn<NamedVersionOnePassRequest["measureVersionOne"]>();
     const run = vi
       .fn<LoadedEngine["run"]>()
@@ -269,7 +283,7 @@ describe("createNamedVersionOneEnginePass", () => {
           value: { held: "catalogue", catalogue: CATALOGUE },
         }),
       },
-      readPiece: vi.fn().mockReturnValue({ outcome: "ok", value: WALKER_PIECE }),
+      readPiece: vi.fn().mockReturnValue({ outcome: "ok", value: walkerPiece }),
       checkProjection: vi.fn().mockResolvedValue({ outcome: "ok", value: PROJECTION }),
       measureVersionOne,
       engine: { load },
@@ -290,7 +304,7 @@ describe("createNamedVersionOneEnginePass", () => {
       installRoot: INSTALL,
       files: [],
       trackedPaths: [],
-      bindings: [LOOP_BINDING],
+      bindings: [loopBinding],
       checks: [
         {
           name: "loops",
@@ -306,6 +320,10 @@ describe("createNamedVersionOneEnginePass", () => {
   });
 
   it("leaves out of the run the files the loaded engines' projection would write", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const walkerPiece = createWalkerPiece(firstEdition.value);
+    const loopBinding: CheckBinding = { ...LOOP_BINDING, edition: firstEdition.value };
     const declaration = repoPathOf("hone.eslint.d.mts");
     const source = repoPathOf("src/a.ts");
     const run = vi
@@ -333,7 +351,7 @@ describe("createNamedVersionOneEnginePass", () => {
           value: { held: "catalogue", catalogue: CATALOGUE },
         }),
       },
-      readPiece: vi.fn().mockReturnValue({ outcome: "ok", value: WALKER_PIECE }),
+      readPiece: vi.fn().mockReturnValue({ outcome: "ok", value: walkerPiece }),
       checkProjection: vi.fn().mockResolvedValue({ outcome: "ok", value: PROJECTION }),
       engine: { load },
     });
@@ -345,7 +363,7 @@ describe("createNamedVersionOneEnginePass", () => {
       installRoot: INSTALL,
       files: [source],
       trackedPaths: [source],
-      bindings: [LOOP_BINDING],
+      bindings: [loopBinding],
       checks: [
         {
           name: "loops",
@@ -360,6 +378,10 @@ describe("createNamedVersionOneEnginePass", () => {
   });
 
   it("runs a team rule set's checks with their own rule set", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const walkerPiece = createWalkerPiece(firstEdition.value);
+    const loopBinding: CheckBinding = { ...LOOP_BINDING, edition: firstEdition.value };
     const run = vi
       .fn<LoadedEngine["run"]>()
       .mockResolvedValue({ outcome: "ok", value: WALKER_MEASURED.report });
@@ -374,20 +396,7 @@ describe("createNamedVersionOneEnginePass", () => {
       ...INPUT,
       catalogues: [
         { ruleSet: TOOL_RULE_SET, catalogue: CATALOGUE },
-        {
-          ruleSet: ACME,
-          catalogue: {
-            ...CATALOGUE,
-            symptoms: [{ ...LOOP_KEYWORD, ruleSet: ACME }],
-            clauses: [
-              {
-                clause: { ...CLAUSE, ruleSet: ACME },
-                sight: { kind: "one-symptom", symptom: TEAM_LOOP.symptom },
-              },
-            ],
-            checks: [TEAM_LOOP],
-          },
-        },
+        { ruleSet: ACME, catalogue: TEAM_CATALOGUE },
       ],
       sources: {
         ...INPUT.sources,
@@ -397,7 +406,7 @@ describe("createNamedVersionOneEnginePass", () => {
           value: { held: "catalogue", catalogue: CATALOGUE },
         }),
       },
-      readPiece: vi.fn().mockReturnValue({ outcome: "ok", value: WALKER_PIECE }),
+      readPiece: vi.fn().mockReturnValue({ outcome: "ok", value: walkerPiece }),
       checkProjection: vi.fn().mockResolvedValue({ outcome: "ok", value: PROJECTION }),
       engine: { load },
     });
@@ -409,7 +418,7 @@ describe("createNamedVersionOneEnginePass", () => {
       installRoot: INSTALL,
       files: [],
       trackedPaths: [],
-      bindings: [LOOP_BINDING],
+      bindings: [loopBinding],
       checks: [
         {
           name: "loops",
@@ -428,20 +437,14 @@ describe("createNamedVersionOneEnginePass", () => {
     });
   });
 
-  it.each([
-    {
-      projection: PROJECTION,
-      measuredBy: "the version 1 measurement",
-      measured: [[{ run: ESLINT_JUDGED_RUN, projection: PROJECTION }]],
-      ranLoaded: [],
-    },
-    {
-      projection: undefined,
-      measuredBy: "the loaded engine",
-      measured: [],
-      ranLoaded: [[ESLINT_JUDGED_RUN]],
-    },
-  ])("measures a selected ESLint check through $measuredBy", async (row) => {
+  it("measures a selected ESLint check through the version 1 measurement", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const walkerPiece = createWalkerPiece(firstEdition.value);
+    const judgedRun: NamedEngineRunRequest = {
+      ...ESLINT_JUDGED_RUN,
+      bindings: [{ ...ESLINT_LOOP_BINDING, edition: firstEdition.value }],
+    };
     const measureVersionOne = vi
       .fn<NamedVersionOnePassRequest["measureVersionOne"]>()
       .mockResolvedValue({ outcome: "ok", value: { report: ESLINT_REPORT, unappliedSlices: [] } });
@@ -457,7 +460,8 @@ describe("createNamedVersionOneEnginePass", () => {
     });
     const pass = createNamedVersionOneEnginePass({
       ...ESLINT_INPUT,
-      checkProjection: vi.fn().mockResolvedValue({ outcome: "ok", value: row.projection }),
+      readPiece: vi.fn().mockReturnValue({ outcome: "ok", value: walkerPiece }),
+      checkProjection: vi.fn().mockResolvedValue({ outcome: "ok", value: PROJECTION }),
       measureVersionOne,
       engine: { load },
     });
@@ -476,12 +480,63 @@ describe("createNamedVersionOneEnginePass", () => {
           runs: [{ mechanism: "eslint", coverableKinds: [], nativeExceptions: [] }],
         },
       },
-      measured: row.measured,
-      ranLoaded: row.ranLoaded,
+      measured: [[{ run: judgedRun, projection: PROJECTION }]],
+      ranLoaded: [],
+    });
+  });
+
+  it("measures a selected ESLint check through the loaded engine", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const walkerPiece = createWalkerPiece(firstEdition.value);
+    const judgedRun: NamedEngineRunRequest = {
+      ...ESLINT_JUDGED_RUN,
+      bindings: [{ ...ESLINT_LOOP_BINDING, edition: firstEdition.value }],
+    };
+    const measureVersionOne = vi
+      .fn<NamedVersionOnePassRequest["measureVersionOne"]>()
+      .mockResolvedValue({ outcome: "ok", value: { report: ESLINT_REPORT, unappliedSlices: [] } });
+    const run = vi
+      .fn<LoadedEngine["run"]>()
+      .mockResolvedValue({ outcome: "ok", value: ESLINT_REPORT });
+    const load = vi.fn<NamedEnginePort["load"]>().mockResolvedValue({
+      outcome: "ok",
+      value: {
+        run,
+        project: vi.fn<LoadedEngine["project"]>().mockResolvedValue({ outcome: "ok", value: [] }),
+      },
+    });
+    const pass = createNamedVersionOneEnginePass({
+      ...ESLINT_INPUT,
+      readPiece: vi.fn().mockReturnValue({ outcome: "ok", value: walkerPiece }),
+      checkProjection: vi.fn().mockResolvedValue({ outcome: "ok", value: undefined }),
+      measureVersionOne,
+      engine: { load },
+    });
+
+    const found = await pass.findingsFor({ records: [] });
+
+    expect({
+      found,
+      measured: measureVersionOne.mock.calls,
+      ranLoaded: run.mock.calls,
+    }).toEqual({
+      found: {
+        outcome: "ok",
+        value: {
+          findings: [],
+          runs: [{ mechanism: "eslint", coverableKinds: [], nativeExceptions: [] }],
+        },
+      },
+      measured: [],
+      ranLoaded: [[judgedRun]],
     });
   });
 
   it("refuses when a check names a symptom no catalogue holds", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const walkerPiece = createWalkerPiece(firstEdition.value);
     const loadFailureDetail = vi.fn().mockReturnValue("the symptom is unheld");
     const pass = createNamedVersionOneEnginePass({
       ...INPUT,
@@ -495,7 +550,7 @@ describe("createNamedVersionOneEnginePass", () => {
           value: { held: "catalogue", catalogue: { ...CATALOGUE, symptoms: [] } },
         }),
       },
-      readPiece: vi.fn().mockReturnValue({ outcome: "ok", value: WALKER_PIECE }),
+      readPiece: vi.fn().mockReturnValue({ outcome: "ok", value: walkerPiece }),
       checkProjection: vi.fn().mockResolvedValue({ outcome: "ok", value: PROJECTION }),
     });
     const found = await pass.findingsFor({ records: [] });
