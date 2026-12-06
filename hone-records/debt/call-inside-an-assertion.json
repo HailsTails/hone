@@ -358,11 +358,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/command-line/arguments/authorise-options.test.ts",
-      "findings": 9
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/command-line/arguments/command-arguments.test.ts",
       "findings": 20
     },
@@ -395,21 +390,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/command-line/installation/package-link.test.ts",
       "findings": 4
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/command-line/installation/shown-path.test.ts",
-      "findings": 8
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/command-line/outcomes/command-outcome.test.ts",
-      "findings": 8
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/command-line/outcomes/record-command-outcomes.test.ts",
-      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -988,21 +968,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/hone-records-folder/folder-layout/records-folder.test.ts",
-      "findings": 10
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/hone-records-folder/reading/record-resolution.test.ts",
-      "findings": 50
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/hone-records-folder/reading/records-reading.test.ts",
-      "findings": 18
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/hone-records-folder/records-wire.test.ts",
       "findings": 12
     },
@@ -1020,11 +985,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/hone-records-folder/why-chain.test.ts",
       "findings": 11
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/hone-records-folder/writing/records-store.test.ts",
-      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -1078,33 +1038,8 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/printed-report/load-failures/load-failure-text.test.ts",
-      "findings": 23
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/printed-report/misnamed-lines.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/printed-report/printed-text.test.ts",
       "findings": 3
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/printed-report/records/debt-lines.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/printed-report/records/record-command-lines.test.ts",
-      "findings": 9
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/printed-report/records/record-lines.test.ts",
-      "findings": 10
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -1130,11 +1065,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/printed-report/upgrade/mapping-refusal-text.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/printed-report/upgrade/upgrade-success-text.test.ts",
-      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import type {
   Case,
@@ -10,16 +10,21 @@ import type {
 } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type {
   CatalogueNote,
-  HoneRecord,
+  AuthorisedLocation,
+  Debt,
+  DependencyRecord,
+  Deviation,
   RecordRefusal,
   SymptomReach,
 } from "../../../domain/records/hone-records/hone-record.ts";
 import type { WhyChain } from "../../../domain/records/why-chain.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
 import { ruleSetNameOf } from "../../../domain/rule-set/rule-set-name-of.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
 import {
   carriedLine,
   recordNoteLine,
@@ -101,29 +106,36 @@ const CAUSAL_WHY_CHAIN: WhyChain = {
   owner: "capture 01a0b421",
 };
 
-const FILE = repoPathOf("src/adapters/stripe-webhook.ts");
+const FILE = "src/adapters/stripe-webhook.ts";
 
-const DEBT_FILE = repoPathOf("hone-records/debt/claimed-type.json");
+const DEBT_FILE = "hone-records/debt/claimed-type.json";
 
-const AUTHORISED_FILE = repoPathOf("hone-records/authorised-locations/claimed-type.json");
+const AUTHORISED_FILE = "hone-records/authorised-locations/claimed-type.json";
 
-const STATED_DEBT: HoneRecord = {
+const REFUSAL_FILES = [
+  AUTHORISED_FILE,
+  "hone-records/authorised-locations/date-used-directly.json",
+  "hone-records/authorised-locations",
+  "src/cart/cart.ts",
+] as const;
+
+const STATED_DEBT = {
   kind: "debt",
   symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
   reach: WHOLE_SYMPTOM,
   file: FILE,
   holding: { held: "stated" },
-};
+} as const satisfies Omit<Debt, "file"> & { readonly file: string };
 
-const CARRIED_DEBT: HoneRecord = {
+const CARRIED_DEBT = {
   kind: "debt",
   symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
   reach: WHOLE_SYMPTOM,
   file: FILE,
   holding: { held: "carried", entry: {}, lacks: [], standing: { judgement: "established" } },
-};
+} as const satisfies Omit<Debt, "file"> & { readonly file: string };
 
-const MATCHED_LOCATION: HoneRecord = {
+const MATCHED_LOCATION = {
   kind: "authorised-location",
   symptom: CLAIMED_TYPE,
   reach: { reaches: "one-check", check: CAST_CHECK },
@@ -138,9 +150,9 @@ const MATCHED_LOCATION: HoneRecord = {
     },
     whyChain: CAUSAL_WHY_CHAIN,
   },
-};
+} as const satisfies Omit<AuthorisedLocation, "file"> & { readonly file: string };
 
-const UNKNOWN_CASE_LOCATION: HoneRecord = {
+const UNKNOWN_CASE_LOCATION = {
   kind: "authorised-location",
   symptom: CLAIMED_TYPE,
   reach: { reaches: "one-check", check: CAST_CHECK },
@@ -154,9 +166,9 @@ const UNKNOWN_CASE_LOCATION: HoneRecord = {
     },
     whyChain: CAUSAL_WHY_CHAIN,
   },
-};
+} as const satisfies Omit<AuthorisedLocation, "file"> & { readonly file: string };
 
-const UNOWED_LOCATION: HoneRecord = {
+const UNOWED_LOCATION = {
   kind: "authorised-location",
   symptom: CLAIMED_TYPE,
   reach: { reaches: "one-check", check: CAST_CHECK },
@@ -170,9 +182,9 @@ const UNOWED_LOCATION: HoneRecord = {
     },
     whyChain: CAUSAL_WHY_CHAIN,
   },
-};
+} as const satisfies Omit<AuthorisedLocation, "file"> & { readonly file: string };
 
-const CARRIED_LOCATION: HoneRecord = {
+const CARRIED_LOCATION = {
   kind: "authorised-location",
   symptom: CLAIMED_TYPE,
   reach: { reaches: "one-check", check: CAST_CHECK },
@@ -184,25 +196,25 @@ const CARRIED_LOCATION: HoneRecord = {
     lacks: ["case", "owes", "whyChain"],
     standing: { judgement: "unjudged", cause: "base-not-measured" },
   },
-};
+} as const satisfies Omit<AuthorisedLocation, "file"> & { readonly file: string };
 
-const DEVIATION: HoneRecord = {
+const DEVIATION = {
   kind: "deviation",
   recipe: WORLD_VALUES_THROUGH_A_PORT,
   file: FILE,
   reasonFails: "Fails.",
   evidence: "Evidence.",
   ruleHolds: "Holds.",
-};
+} as const satisfies Omit<Deviation, "file"> & { readonly file: string };
 
-const DEPENDENCY: HoneRecord = {
+const DEPENDENCY = {
   kind: "dependency-record",
   dependency: "zod",
   nativeWay: "hand-written parsing",
   whyNotEnough: "Not enough.",
-};
+} satisfies DependencyRecord;
 
-const CAST_DEBT: HoneRecord = {
+const CAST_DEBT = {
   kind: "debt",
   symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
   reach: {
@@ -211,9 +223,9 @@ const CAST_DEBT: HoneRecord = {
   },
   file: FILE,
   holding: { held: "stated" },
-};
+} as const satisfies Omit<Debt, "file"> & { readonly file: string };
 
-const UNKNOWN_CHECK_LOCATION: HoneRecord = {
+const UNKNOWN_CHECK_LOCATION = {
   kind: "authorised-location",
   symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
   reach: { reaches: "unknown-check", check: "cast-old" },
@@ -228,9 +240,9 @@ const UNKNOWN_CHECK_LOCATION: HoneRecord = {
     },
     whyChain: CAUSAL_WHY_CHAIN,
   },
-};
+} as const satisfies Omit<AuthorisedLocation, "file"> & { readonly file: string };
 
-const CARRIED_UNKNOWN_CHECK_LOCATION: HoneRecord = {
+const CARRIED_UNKNOWN_CHECK_LOCATION = {
   kind: "authorised-location",
   symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
   reach: { reaches: "unknown-check", check: "cast-old" },
@@ -242,38 +254,44 @@ const CARRIED_UNKNOWN_CHECK_LOCATION: HoneRecord = {
     lacks: ["case", "owes", "whyChain"],
     standing: { judgement: "unjudged", cause: "base-not-measured" },
   },
-};
-
-type SubjectRow = { readonly name: string; readonly record: HoneRecord; readonly text: string };
+} as const satisfies Omit<AuthorisedLocation, "file"> & { readonly file: string };
 
 describe("recordPlaceText", () => {
   it("names a record by its records file and its index in that file's records", () => {
-    expect(recordPlaceText({ place: { file: DEBT_FILE, index: 3 } })).toBe(
-      "hone-records/debt/claimed-type.json records[3]",
-    );
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+
+    const placeText = recordPlaceText({ place: { file: debtFile.value, index: 3 } });
+
+    expect(placeText).toBe("hone-records/debt/claimed-type.json records[3]");
   });
 
   it.each([
     {
       name: "a space",
-      file: repoPathOf("hone-records/debt/claimed type.json"),
+      file: "hone-records/debt/claimed type.json",
       text: '"hone-records/debt/claimed type.json" records[3]',
     },
     {
       name: "a double quote",
-      file: repoPathOf('hone-records/debt/claimed"type.json'),
+      file: 'hone-records/debt/claimed"type.json',
       text: '"hone-records/debt/claimed\\"type.json" records[3]',
     },
-  ])(
+  ] as const)(
     "writes a records file whose name holds $name as a JSON string, so the file is always one field",
     ({ file, text }) => {
-      expect(recordPlaceText({ place: { file, index: 3 } })).toBe(text);
+      const recordsFile = createRepoPath(file);
+      assert(recordsFile.outcome === "ok");
+
+      const printed = recordPlaceText({ place: { file: recordsFile.value, index: 3 } });
+
+      expect(printed).toBe(text);
     },
   );
 });
 
 describe("recordSubjectText", () => {
-  it.each<SubjectRow>([
+  it.each([
     { name: "debt", record: STATED_DEBT, text: "claimed-type debt src/adapters/stripe-webhook.ts" },
     {
       name: "carried debt",
@@ -317,7 +335,7 @@ describe("recordSubjectText", () => {
             symptom: { ...CLAIMED_TYPE, name: "outside-import-past-a-boundary" },
           },
         },
-        file: repoPathOf("src/adapters/schemas.ts"),
+        file: "src/adapters/schemas.ts",
         holding: {
           binding: { "outside-party": { kind: "package", dependency: "zod" } },
           held: "stated",
@@ -354,7 +372,7 @@ describe("recordSubjectText", () => {
             symptom: { ...CLAIMED_TYPE, name: "outside-import-past-a-boundary" },
           },
         },
-        file: repoPathOf("src/adapters/schemas.ts"),
+        file: "src/adapters/schemas.ts",
         holding: {
           binding: { "outside-party": { kind: "scheme-module", specifier: "node:fs" } },
           held: "carried",
@@ -377,7 +395,7 @@ describe("recordSubjectText", () => {
             symptom: { ...CLAIMED_TYPE, name: "outside-import-past-a-boundary" },
           },
         },
-        file: repoPathOf("src/adapters/schemas.ts"),
+        file: "src/adapters/schemas.ts",
         holding: {
           binding: { "outside-party": { kind: "scheme", scheme: "node:" } },
           held: "carried",
@@ -388,7 +406,6 @@ describe("recordSubjectText", () => {
       },
       text: "outside-import-past-a-boundary#import-or-require authorised-location src/adapters/schemas.ts for node: carried",
     },
-    { name: "a dependency record", record: DEPENDENCY, text: "zod dependency-record" },
     {
       name: "debt on one check",
       record: CAST_DEBT,
@@ -467,13 +484,24 @@ describe("recordSubjectText", () => {
       },
       text: "acme/world-values-through-a-port deviation src/adapters/stripe-webhook.ts",
     },
-  ])("names $name by what it holds, its kind and its site", ({ record, text }) => {
-    expect(recordSubjectText({ record })).toBe(text);
+  ] as const)("names $name by what it holds, its kind and its site", ({ record, text }) => {
+    const file = createRepoPath(record.file);
+    assert(file.outcome === "ok");
+
+    const printed = recordSubjectText({ record: { ...record, file: file.value } });
+
+    expect(printed).toBe(text);
+  });
+
+  it("names a dependency record by what it holds and its kind", () => {
+    const printed = recordSubjectText({ record: DEPENDENCY });
+
+    expect(printed).toBe("zod dependency-record");
   });
 });
 
 describe("recordReferenceText", () => {
-  it.each<SubjectRow>([
+  it.each([
     { name: "debt", record: STATED_DEBT, text: "debt" },
     { name: "carried debt", record: CARRIED_DEBT, text: "debt carried" },
     {
@@ -498,7 +526,7 @@ describe("recordReferenceText", () => {
             symptom: { ...CLAIMED_TYPE, name: "outside-import-past-a-boundary" },
           },
         },
-        file: repoPathOf("src/adapters/schemas.ts"),
+        file: "src/adapters/schemas.ts",
         holding: {
           binding: { "outside-party": { kind: "package", dependency: "zod" } },
           held: "stated",
@@ -513,19 +541,27 @@ describe("recordReferenceText", () => {
       text: "authorised-location for zod",
     },
     { name: "a deviation", record: DEVIATION, text: "deviation world-values-through-a-port" },
-    { name: "a dependency record", record: DEPENDENCY, text: "dependency-record zod" },
     { name: "debt on one check", record: CAST_DEBT, text: "debt" },
     {
       name: "an authorised location naming a check its symptom does not have",
       record: UNKNOWN_CHECK_LOCATION,
       text: 'authorised-location note: the catalogue has no check "cast-old" of claimed-type',
     },
-  ])("names $name by its kind, beside the finding it answers", ({ record, text }) => {
-    expect(recordReferenceText({ record })).toBe(text);
+  ] as const)("names $name by its kind, beside the finding it answers", ({ record, text }) => {
+    const file = createRepoPath(record.file);
+    assert(file.outcome === "ok");
+
+    const printed = recordReferenceText({ record: { ...record, file: file.value } });
+
+    expect(printed).toBe(text);
+  });
+
+  it("names a dependency record by its kind, beside the finding it answers", () => {
+    const printed = recordReferenceText({ record: DEPENDENCY });
+
+    expect(printed).toBe("dependency-record zod");
   });
 });
-
-const PLACE = { file: AUTHORISED_FILE, index: 2 };
 
 describe("refusedLines", () => {
   it.each<{ readonly name: string; readonly refusal: RecordRefusal; readonly line: string }>([
@@ -595,67 +631,100 @@ describe("refusedLines", () => {
       line: "hone-records/authorised-locations/claimed-type.json records[2] scheme-party-stated node:, a whole scheme, which only an upgraded record holds",
     },
     {
-      name: "a misplaced record, by the file it belongs in",
-      refusal: {
-        kind: "misplaced",
-        belongsIn: repoPathOf("hone-records/authorised-locations/date-used-directly.json"),
-      },
-      line: "hone-records/authorised-locations/claimed-type.json records[2] misplaced hone-records/authorised-locations/date-used-directly.json",
-    },
-    {
-      name: "a name that names no records file",
-      refusal: {
-        kind: "not-a-records-name",
-        folder: repoPathOf("hone-records/authorised-locations"),
-        name: "../x",
-      },
-      line: 'hone-records/authorised-locations/claimed-type.json records[2] not-a-records-name hone-records/authorised-locations "../x"',
-    },
-    {
       name: "a carried record changed since the base",
       refusal: { kind: "carried-changed-since-base" },
       line: "hone-records/authorised-locations/claimed-type.json records[2] carried-changed-since-base",
     },
+  ])("prints $name", ({ refusal, line }) => {
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const place = { file: authorisedFile.value, index: 2 };
+
+    const printed = refusedLines({ refused: { place, refusals: [refusal] } });
+
+    expect(printed).toEqual([line]);
+  });
+
+  it.each([
+    {
+      name: "a misplaced record, by the file it belongs in",
+      refusalOver: (paths: { readonly belongsIn: RepoPath }): RecordRefusal => ({
+        kind: "misplaced",
+        belongsIn: paths.belongsIn,
+      }),
+      line: "hone-records/authorised-locations/claimed-type.json records[2] misplaced hone-records/authorised-locations/date-used-directly.json",
+    },
+    {
+      name: "a name that names no records file",
+      refusalOver: (paths: { readonly locationsFolder: RepoPath }): RecordRefusal => ({
+        kind: "not-a-records-name",
+        folder: paths.locationsFolder,
+        name: "../x",
+      }),
+      line: 'hone-records/authorised-locations/claimed-type.json records[2] not-a-records-name hone-records/authorised-locations "../x"',
+    },
     {
       name: "a record held at a path git saw moved, by the path to repoint it to",
-      refusal: { kind: "held-at-moved-path", movedTo: repoPathOf("src/cart/cart.ts") },
+      refusalOver: (paths: { readonly movedTo: RepoPath }): RecordRefusal => ({
+        kind: "held-at-moved-path",
+        movedTo: paths.movedTo,
+      }),
       line: "hone-records/authorised-locations/claimed-type.json records[2] held-at-moved-path src/cart/cart.ts: git moved its file there; run record-debt to repoint it",
     },
     {
       name: "a duplicate, by the record it repeats",
-      refusal: { kind: "duplicate", of: { file: AUTHORISED_FILE, index: 0 } },
+      refusalOver: (paths: { readonly authorisedFile: RepoPath }): RecordRefusal => ({
+        kind: "duplicate",
+        of: { file: paths.authorisedFile, index: 0 },
+      }),
       line: "hone-records/authorised-locations/claimed-type.json records[2] duplicate of hone-records/authorised-locations/claimed-type.json records[0]",
     },
-  ])("prints $name", ({ refusal, line }) => {
-    expect(refusedLines({ refused: { place: PLACE, refusals: [refusal] } })).toEqual([line]);
+  ] as const)("prints $name", ({ refusalOver, line }) => {
+    const paths = everyOk({ entries: REFUSAL_FILES, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [authorisedFile, belongsIn, locationsFolder, movedTo] = paths.value;
+    const refusal = refusalOver({ authorisedFile, belongsIn, locationsFolder, movedTo });
+    const place = { file: authorisedFile, index: 2 };
+
+    const printed = refusedLines({ refused: { place, refusals: [refusal] } });
+
+    expect(printed).toEqual([line]);
   });
 
   it("prints one line for each refusal of one record, in the order they were found", () => {
-    expect(
-      refusedLines({
-        refused: {
-          place: PLACE,
-          refusals: [
-            { kind: "unknown-symptom", symptom: "x" },
-            { kind: "carried-changed-since-base" },
-          ],
-        },
-      }),
-    ).toEqual([
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const place = { file: authorisedFile.value, index: 2 };
+
+    const lines = refusedLines({
+      refused: {
+        place,
+        refusals: [
+          { kind: "unknown-symptom", symptom: "x" },
+          { kind: "carried-changed-since-base" },
+        ],
+      },
+    });
+
+    expect(lines).toEqual([
       'hone-records/authorised-locations/claimed-type.json records[2] unknown-symptom "x"',
       "hone-records/authorised-locations/claimed-type.json records[2] carried-changed-since-base",
     ]);
   });
 
   it("prints a line break inside a refusal's text as \\n, so the refusal stays on one line", () => {
-    expect(
-      refusedLines({
-        refused: {
-          place: PLACE,
-          refusals: [{ kind: "unknown-symptom", symptom: "claimed\ntype" }],
-        },
-      }),
-    ).toEqual([
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const place = { file: authorisedFile.value, index: 2 };
+
+    const lines = refusedLines({
+      refused: {
+        place,
+        refusals: [{ kind: "unknown-symptom", symptom: "claimed\ntype" }],
+      },
+    });
+
+    expect(lines).toEqual([
       'hone-records/authorised-locations/claimed-type.json records[2] unknown-symptom "claimed\\ntype"',
     ]);
   });
@@ -685,35 +754,48 @@ describe("recordNoteLine", () => {
   ])(
     "names the record by its place, then the note's kind and words, for $name",
     ({ note, line }) => {
-      expect(recordNoteLine({ recordNote: { place: PLACE, note } })).toBe(line);
+      const authorisedFile = createRepoPath(AUTHORISED_FILE);
+      assert(authorisedFile.outcome === "ok");
+      const place = { file: authorisedFile.value, index: 2 };
+
+      const noteLine = recordNoteLine({ recordNote: { place, note } });
+
+      expect(noteLine).toBe(line);
     },
   );
 });
 
 describe("carriedLine", () => {
   it("names a carried record, its standing and what it lacks", () => {
-    expect(
-      carriedLine({
-        listing: {
-          place: PLACE,
-          lacks: ["case", "owes", "whyChain"],
-          standing: { judgement: "unjudged", cause: "base-not-measured" },
-        },
-      }),
-    ).toBe(
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+    const place = { file: authorisedFile.value, index: 2 };
+
+    const line = carriedLine({
+      listing: {
+        place,
+        lacks: ["case", "owes", "whyChain"],
+        standing: { judgement: "unjudged", cause: "base-not-measured" },
+      },
+    });
+
+    expect(line).toBe(
       "hone-records/authorised-locations/claimed-type.json records[2] unjudged lacks case, owes, whyChain",
     );
   });
 
   it("names a carried record that lacks nothing by its standing alone", () => {
-    expect(
-      carriedLine({
-        listing: {
-          place: { file: DEBT_FILE, index: 0 },
-          lacks: [],
-          standing: { judgement: "established" },
-        },
-      }),
-    ).toBe("hone-records/debt/claimed-type.json records[0] established");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+
+    const line = carriedLine({
+      listing: {
+        place: { file: debtFile.value, index: 0 },
+        lacks: [],
+        standing: { judgement: "established" },
+      },
+    });
+
+    expect(line).toBe("hone-records/debt/claimed-type.json records[0] established");
   });
 });

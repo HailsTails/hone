@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { EngineFailure } from "../../../domain/runner/engine-failure.ts";
 import { mapEngineFailureToFields } from "./engine-failure-fields.ts";
 
@@ -22,21 +22,29 @@ describe("mapEngineFailureToFields", () => {
       },
       fields: ["engine-failed", "eslint", "tool-failed", "ESLint exited 2"],
     },
-    {
-      failure: {
-        kind: "engine-failed",
-        engine: "walker",
-        failure: {
-          kind: "file-unparseable",
-          file: repoPathOf("src/a.ts"),
-          detail: "line 1\nline 2",
-        },
-      },
-      fields: ["engine-failed", "walker", "file-unparseable", "src/a.ts", "line 1\nline 2"],
-    },
   ])("words $failure.kind", ({ failure, fields }) => {
     const worded = mapEngineFailureToFields({ failure });
 
     expect(worded).toEqual(fields);
+  });
+
+  it("words engine-failed for a file it could not parse", () => {
+    const file = createRepoPath("src/a.ts");
+    assert(file.outcome === "ok");
+    const failure: EngineFailure = {
+      kind: "engine-failed",
+      engine: "walker",
+      failure: { kind: "file-unparseable", file: file.value, detail: "line 1\nline 2" },
+    };
+
+    const worded = mapEngineFailureToFields({ failure });
+
+    expect(worded).toEqual([
+      "engine-failed",
+      "walker",
+      "file-unparseable",
+      "src/a.ts",
+      "line 1\nline 2",
+    ]);
   });
 });

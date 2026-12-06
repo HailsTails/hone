@@ -1,11 +1,12 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { DirectoryPort } from "../../../application/ports/file-system/directory-port.ts";
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type { GitPort, GitTreePort } from "../../../application/ports/git-port.ts";
 import type { RecordsFolderPorts } from "../../../application/ports/records/records-source-of.ts";
 import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { createRecordsFolder } from "./records-folder.ts";
 
 const REPO = absoluteRootOf("/repo");
@@ -31,6 +32,14 @@ const UNUSED_BASE = {
   textInBase: vi.fn<GitPort["textInBase"]>(),
 };
 
+const A_TS = "src/a.ts";
+
+const CLAIMED_TYPE_JSON = "hone-records/debt/claimed-type.json";
+
+const CONSOLE_OUTPUT_JSON = "hone-records/acme/debt/console-output.json";
+
+const README_MD = "hone-records/README.md";
+
 describe("createRecordsFolder, read", () => {
   it("reads no documents when the repository has no records folder", () => {
     const folder = createRecordsFolder({
@@ -42,7 +51,9 @@ describe("createRecordsFolder, read", () => {
       }),
       repoRoot: REPO,
     });
-    expect(folder.read()).toEqual({ outcome: "ok", value: [] });
+    const reading = folder.read();
+
+    expect(reading).toEqual({ outcome: "ok", value: [] });
   });
 
   it("reads each records file under its repository path, in path order, as the JSON it holds", () => {
@@ -144,7 +155,9 @@ describe("createRecordsFolder, read", () => {
       }),
       repoRoot: REPO,
     });
-    expect(folder.read()).toEqual({
+    const reading = folder.read();
+
+    expect(reading).toEqual({
       outcome: "failed",
       error: { kind: "not-a-records-file", file: "hone-records/acme/dependency-records.json" },
     });
@@ -162,7 +175,9 @@ describe("createRecordsFolder, read", () => {
       }),
       repoRoot: REPO,
     });
-    expect(folder.read()).toEqual({
+    const reading = folder.read();
+
+    expect(reading).toEqual({
       outcome: "failed",
       error: { kind: "not-a-records-file", file: "hone-records/notes.md" },
     });
@@ -181,7 +196,9 @@ describe("createRecordsFolder, read", () => {
       }),
       repoRoot: REPO,
     });
-    expect(folder.read()).toEqual({
+    const reading = folder.read();
+
+    expect(reading).toEqual({
       outcome: "failed",
       error: { kind: "not-a-records-file", file: "hone-records/debt/team" },
     });
@@ -199,7 +216,9 @@ describe("createRecordsFolder, read", () => {
       }),
       repoRoot: REPO,
     });
-    expect(folder.read()).toEqual({
+    const reading = folder.read();
+
+    expect(reading).toEqual({
       outcome: "failed",
       error: { kind: "not-a-records-name", folder: "hone-records", name: ".." },
     });
@@ -222,7 +241,9 @@ describe("createRecordsFolder, read", () => {
       }),
       repoRoot: REPO,
     });
-    expect(folder.read()).toEqual({
+    const reading = folder.read();
+
+    expect(reading).toEqual({
       outcome: "failed",
       error: { kind: "records-folder-unreadable", folder: "hone-records", detail: "EACCES" },
     });
@@ -248,7 +269,9 @@ describe("createRecordsFolder, read", () => {
       }),
       repoRoot: REPO,
     });
-    expect(folder.read()).toEqual({
+    const reading = folder.read();
+
+    expect(reading).toEqual({
       outcome: "failed",
       error: {
         kind: "records-file-unreadable",
@@ -273,7 +296,9 @@ describe("createRecordsFolder, read", () => {
       }),
       repoRoot: REPO,
     });
-    expect(folder.read()).toEqual({
+    const reading = folder.read();
+
+    expect(reading).toEqual({
       outcome: "failed",
       error: {
         kind: "records-file-not-json",
@@ -286,14 +311,16 @@ describe("createRecordsFolder, read", () => {
 
 describe("createRecordsFolder, readAt", () => {
   it("reads the records files the base revision holds, a team's included, and nothing else it holds", () => {
+    const paths = everyOk({
+      entries: [A_TS, CLAIMED_TYPE_JSON, CONSOLE_OUTPUT_JSON, README_MD] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [aTs, claimedTypeJson, consoleOutputJson, readmeMd] = paths.value;
+
     const pathsAt = vi.fn<GitTreePort["pathsAt"]>().mockReturnValue({
       outcome: "ok",
-      value: [
-        repoPathOf("src/a.ts"),
-        repoPathOf("hone-records/debt/claimed-type.json"),
-        repoPathOf("hone-records/acme/debt/console-output.json"),
-        repoPathOf("hone-records/README.md"),
-      ],
+      value: [aTs, claimedTypeJson, consoleOutputJson, readmeMd],
     });
     const textInBase = vi
       .fn<GitPort["textInBase"]>()
@@ -361,13 +388,19 @@ describe("createRecordsFolder, readAt", () => {
       }),
       repoRoot: REPO,
     });
-    expect(folder.readAt({ revision: "nowhere" })).toEqual({
+
+    const at = folder.readAt({ revision: "nowhere" });
+
+    expect(at).toEqual({
       outcome: "failed",
       error: { kind: "git-failed", command: "git ls-tree", detail: "bad revision" },
     });
   });
 
   it("fails naming a base records file that is not JSON", () => {
+    const dependencyRecordsJson = createRepoPath("hone-records/dependency-records.json");
+    assert(dependencyRecordsJson.outcome === "ok");
+
     const folder = createRecordsFolder({
       ...portsWith({
         exists: vi.fn<FileTextPort["exists"]>(),
@@ -375,7 +408,7 @@ describe("createRecordsFolder, readAt", () => {
         list: vi.fn<DirectoryPort["list"]>(),
         pathsAt: vi.fn<GitTreePort["pathsAt"]>().mockReturnValue({
           outcome: "ok",
-          value: [repoPathOf("hone-records/dependency-records.json")],
+          value: [dependencyRecordsJson.value],
         }),
         textInBase: vi
           .fn<GitPort["textInBase"]>()
@@ -383,7 +416,10 @@ describe("createRecordsFolder, readAt", () => {
       }),
       repoRoot: REPO,
     });
-    expect(folder.readAt({ revision: "origin/main" })).toEqual({
+
+    const at = folder.readAt({ revision: "origin/main" });
+
+    expect(at).toEqual({
       outcome: "failed",
       error: {
         kind: "records-file-not-json",

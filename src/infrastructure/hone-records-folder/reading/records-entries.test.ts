@@ -1,12 +1,15 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { readEntries } from "./records-entries.ts";
 
 describe("readEntries", () => {
   it("gives the records a document holds", () => {
+    const claimedTypeJson = createRepoPath("hone-records/debt/claimed-type.json");
+    assert(claimedTypeJson.outcome === "ok");
+
     const document = {
-      file: repoPathOf("hone-records/debt/claimed-type.json"),
+      file: claimedTypeJson.value,
       document: {
         version: 2,
         records: [
@@ -28,8 +31,11 @@ describe("readEntries", () => {
   });
 
   it("refuses a document that is not a version 2 records document, naming its file", () => {
+    const claimedTypeJson = createRepoPath("hone-records/debt/claimed-type.json");
+    assert(claimedTypeJson.outcome === "ok");
+
     const document = {
-      file: repoPathOf("hone-records/debt/claimed-type.json"),
+      file: claimedTypeJson.value,
       document: { records: [{ answers: "claimed-type", file: "src/a.ts" }] },
     };
 
@@ -39,7 +45,7 @@ describe("readEntries", () => {
       outcome: "failed",
       error: {
         kind: "document-refused",
-        file: repoPathOf("hone-records/debt/claimed-type.json"),
+        file: claimedTypeJson.value,
         issues: [{ path: ["version"], message: expect.any(String) }],
       },
     });

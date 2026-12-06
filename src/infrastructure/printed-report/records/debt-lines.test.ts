@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import type { Recipe, Check, Symptom } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { StaleRecord } from "../../../domain/records/answering/answering.ts";
@@ -8,7 +8,9 @@ import type {
   SymptomReach,
 } from "../../../domain/records/hone-records/hone-record.ts";
 import type { WhyChain } from "../../../domain/records/why-chain.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { forfeitedLine, lackingBindingLine, paidLine, staleLine } from "./debt-lines.ts";
 
 const WHOLE_SYMPTOM: SymptomReach = { reaches: "whole-symptom" };
@@ -128,70 +130,86 @@ const CAUSAL_WHY_CHAIN: WhyChain = {
 const PRUNE_COMMAND =
   "node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop";
 
-const WEBHOOK_FILE = repoPathOf("src/adapters/stripe-webhook.ts");
+const WEBHOOK_FILE = "src/adapters/stripe-webhook.ts";
 
-const DEBT: PlacedRecord = {
-  place: { file: repoPathOf("hone-records/debt/claimed-type.json"), index: 0 },
-  record: {
-    kind: "debt",
-    symptom: CLAIMED_TYPE,
-    reach: WHOLE_SYMPTOM,
-    file: WEBHOOK_FILE,
-    holding: { held: "stated" },
-  },
-};
+const DEBT_FILE = "hone-records/debt/claimed-type.json";
 
-const CARRIED_DEBT: PlacedRecord = {
-  place: { file: repoPathOf("hone-records/debt/claimed-type.json"), index: 1 },
-  record: {
-    kind: "debt",
-    symptom: CLAIMED_TYPE,
-    reach: WHOLE_SYMPTOM,
-    file: WEBHOOK_FILE,
-    holding: { held: "carried", entry: {}, lacks: [], standing: { judgement: "established" } },
-  },
-};
+const LOCATION_FILE = "hone-records/authorised-locations/claimed-type.json";
 
-const LOCATION: PlacedRecord = {
-  place: { file: repoPathOf("hone-records/authorised-locations/claimed-type.json"), index: 0 },
-  record: {
-    kind: "authorised-location",
-    symptom: CLAIMED_TYPE,
-    reach: { reaches: "one-check", check: CAST_CHECK },
-    file: WEBHOOK_FILE,
-    holding: {
-      binding: {},
-      held: "stated",
-      owing: {
-        matches: "not-the-catalogue",
-        note: { kind: "unknown-case", case: "parses a webhook", owes: "declared-not-asserted" },
-      },
-      whyChain: CAUSAL_WHY_CHAIN,
+const DEVIATION_FILE = "hone-records/deviations/world-values-through-a-port.json";
+
+const PLACED_FILES = [DEBT_FILE, LOCATION_FILE, DEVIATION_FILE, WEBHOOK_FILE] as const;
+
+const createPlacedRecords = (paths: readonly RepoPath[]) => {
+  const [debtFile, locationFile, deviationFile, webhookFile] = paths;
+  const debt: PlacedRecord = {
+    place: { file: debtFile, index: 0 },
+    record: {
+      kind: "debt",
+      symptom: CLAIMED_TYPE,
+      reach: WHOLE_SYMPTOM,
+      file: webhookFile,
+      holding: { held: "stated" },
     },
-  },
-};
+  };
 
-const DEVIATION: PlacedRecord = {
-  place: { file: repoPathOf("hone-records/deviations/world-values-through-a-port.json"), index: 0 },
-  record: {
-    kind: "deviation",
-    recipe: WORLD_VALUES_THROUGH_A_PORT,
-    file: WEBHOOK_FILE,
-    reasonFails: "Fails.",
-    evidence: "Evidence.",
-    ruleHolds: "Holds.",
-  },
+  const carriedDebt: PlacedRecord = {
+    place: { file: debtFile, index: 1 },
+    record: {
+      kind: "debt",
+      symptom: CLAIMED_TYPE,
+      reach: WHOLE_SYMPTOM,
+      file: webhookFile,
+      holding: { held: "carried", entry: {}, lacks: [], standing: { judgement: "established" } },
+    },
+  };
+
+  const location: PlacedRecord = {
+    place: { file: locationFile, index: 0 },
+    record: {
+      kind: "authorised-location",
+      symptom: CLAIMED_TYPE,
+      reach: { reaches: "one-check", check: CAST_CHECK },
+      file: webhookFile,
+      holding: {
+        binding: {},
+        held: "stated",
+        owing: {
+          matches: "not-the-catalogue",
+          note: { kind: "unknown-case", case: "parses a webhook", owes: "declared-not-asserted" },
+        },
+        whyChain: CAUSAL_WHY_CHAIN,
+      },
+    },
+  };
+
+  const deviation: PlacedRecord = {
+    place: { file: deviationFile, index: 0 },
+    record: {
+      kind: "deviation",
+      recipe: WORLD_VALUES_THROUGH_A_PORT,
+      file: webhookFile,
+      reasonFails: "Fails.",
+      evidence: "Evidence.",
+      ruleHolds: "Holds.",
+    },
+  };
+  return { debt, carriedDebt, location, deviation };
 };
 
 describe("paidLine", () => {
   it("names the debt, each record answering in its place, then the command that removes it", () => {
-    expect(
-      paidLine({
-        paid: { debt: DEBT, answeredBy: [LOCATION, DEVIATION] },
-        pruneCommand: PRUNE_COMMAND,
-      }),
-    ).toBe(
-      `claimed-type debt src/adapters/stripe-webhook.ts answered by authorised-location note: the catalogue has no case "parses a webhook", owing "declared-not-asserted" answered by deviation world-values-through-a-port; run ${PRUNE_COMMAND} to remove the paid debt`,
+    const built = everyOk({ entries: PLACED_FILES, resolve: createRepoPath });
+    assert(built.outcome === "ok");
+    const records = createPlacedRecords(built.value);
+
+    const line = paidLine({
+      paid: { debt: records.debt, answeredBy: [records.location, records.deviation] },
+      pruneCommand: PRUNE_COMMAND,
+    });
+
+    expect(line).toBe(
+      'claimed-type debt src/adapters/stripe-webhook.ts answered by authorised-location note: the catalogue has no case "parses a webhook", owing "declared-not-asserted" answered by deviation world-values-through-a-port; run node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop to remove the paid debt',
     );
   });
 });
@@ -200,18 +218,25 @@ describe("staleLine", () => {
   it.each([
     {
       name: "debt",
-      placed: DEBT,
+      placed: "debt",
       line: `claimed-type debt src/adapters/stripe-webhook.ts; nothing it holds is found: run ${PRUNE_COMMAND} to remove it`,
     },
     {
       name: "carried debt",
-      placed: CARRIED_DEBT,
+      placed: "carriedDebt",
       line: `claimed-type debt src/adapters/stripe-webhook.ts carried; nothing it holds is found: run ${PRUNE_COMMAND} to remove it`,
     },
-  ])("ends $name with the command that removes it", ({ placed, line }) => {
-    expect(
-      staleLine({ stale: { placed, reason: "credited-nothing" }, pruneCommand: PRUNE_COMMAND }),
-    ).toBe(line);
+  ] as const)("ends $name with the command that removes it", ({ placed, line }) => {
+    const built = everyOk({ entries: PLACED_FILES, resolve: createRepoPath });
+    assert(built.outcome === "ok");
+    const records = createPlacedRecords(built.value);
+
+    const printed = staleLine({
+      stale: { placed: records[placed], reason: "credited-nothing" },
+      pruneCommand: PRUNE_COMMAND,
+    });
+
+    expect(printed).toBe(line);
   });
 
   it.each([
@@ -224,42 +249,59 @@ describe("staleLine", () => {
       line: `claimed-type debt src/adapters/stripe-webhook.ts; its file is excluded by the settings, so nothing there was checked: run ${PRUNE_COMMAND} to remove it`,
     },
   ] as const)("says why debt is stale when $reason", ({ reason, line }) => {
-    expect(staleLine({ stale: { placed: DEBT, reason }, pruneCommand: PRUNE_COMMAND })).toBe(line);
+    const built = everyOk({ entries: PLACED_FILES, resolve: createRepoPath });
+    assert(built.outcome === "ok");
+    const records = createPlacedRecords(built.value);
+    const printed = staleLine({
+      stale: { placed: records.debt, reason },
+      pruneCommand: PRUNE_COMMAND,
+    });
+
+    expect(printed).toBe(line);
   });
 
   it("gives an over-counted debt its recorded and answered counts and the command that lowers it", () => {
+    const built = everyOk({ entries: PLACED_FILES, resolve: createRepoPath });
+    assert(built.outcome === "ok");
+    const records = createPlacedRecords(built.value);
+    const webhookFile = createRepoPath(WEBHOOK_FILE);
+    assert(webhookFile.outcome === "ok");
+
     const debt: StatedDebt = {
       kind: "debt",
       symptom: CLAIMED_TYPE,
       reach: WHOLE_SYMPTOM,
-      file: WEBHOOK_FILE,
+      file: webhookFile.value,
       findings: 3,
       holding: { held: "stated" },
     };
 
     const line = staleLine({
-      stale: { reason: "over-counted", place: DEBT.place, debt, recorded: 3, answered: 1 },
+      stale: { reason: "over-counted", place: records.debt.place, debt, recorded: 3, answered: 1 },
       pruneCommand: PRUNE_COMMAND,
     });
 
     expect(line).toBe(
-      `claimed-type debt src/adapters/stripe-webhook.ts; it records 3 findings but answers 1: run ${PRUNE_COMMAND} to lower its count`,
+      "claimed-type debt src/adapters/stripe-webhook.ts; it records 3 findings but answers 1: run node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop to lower its count",
     );
   });
 
   it.each([
     {
       name: "an authorised location",
-      placed: LOCATION,
+      placed: "location",
       line: `claimed-type#cast-expressions authorised-location src/adapters/stripe-webhook.ts note: the catalogue has no case "parses a webhook", owing "declared-not-asserted"; nothing it holds is found: run ${PRUNE_COMMAND} to remove it`,
     },
     {
       name: "a deviation",
-      placed: DEVIATION,
+      placed: "deviation",
       line: `world-values-through-a-port deviation src/adapters/stripe-webhook.ts; nothing it holds is found: run ${PRUNE_COMMAND} to remove it`,
     },
-  ])("ends $name with the same command that removes stale debt", ({ placed, line }) => {
-    const stale: StaleRecord = { placed, reason: "credited-nothing" };
+  ] as const)("ends $name with the same command that removes stale debt", ({ placed, line }) => {
+    const built = everyOk({ entries: PLACED_FILES, resolve: createRepoPath });
+    assert(built.outcome === "ok");
+    const records = createPlacedRecords(built.value);
+    const stale: StaleRecord = { placed: records[placed], reason: "credited-nothing" };
 
     const printed = staleLine({ stale, pruneCommand: PRUNE_COMMAND });
 
@@ -267,19 +309,27 @@ describe("staleLine", () => {
   });
 
   it("says why an authorised location is stale when its file is gone", () => {
-    const stale: StaleRecord = { placed: LOCATION, reason: "file-gone" };
+    const built = everyOk({ entries: PLACED_FILES, resolve: createRepoPath });
+    assert(built.outcome === "ok");
+    const records = createPlacedRecords(built.value);
+    const stale: StaleRecord = { placed: records.location, reason: "file-gone" };
 
     const printed = staleLine({ stale, pruneCommand: PRUNE_COMMAND });
 
     expect(printed).toBe(
-      `claimed-type#cast-expressions authorised-location src/adapters/stripe-webhook.ts note: the catalogue has no case "parses a webhook", owing "declared-not-asserted"; its file is no longer in the repository: run ${PRUNE_COMMAND} to remove it`,
+      'claimed-type#cast-expressions authorised-location src/adapters/stripe-webhook.ts note: the catalogue has no case "parses a webhook", owing "declared-not-asserted"; its file is no longer in the repository: run node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop to remove it',
     );
   });
 });
 
 describe("lackingBindingLine", () => {
   it("says what an authorised location lacks when its findings report a specific it does not bind", () => {
-    const line = lackingBindingLine({ lacking: { placed: LOCATION, lacking: ["target-type"] } });
+    const built = everyOk({ entries: PLACED_FILES, resolve: createRepoPath });
+    assert(built.outcome === "ok");
+    const records = createPlacedRecords(built.value);
+    const line = lackingBindingLine({
+      lacking: { placed: records.location, lacking: ["target-type"] },
+    });
 
     expect(line).toBe(
       'claimed-type#cast-expressions authorised-location src/adapters/stripe-webhook.ts note: the catalogue has no case "parses a webhook", owing "declared-not-asserted"; its findings report target-type, which it does not bind: authorise each one it should answer',
@@ -289,8 +339,14 @@ describe("lackingBindingLine", () => {
 
 describe("forfeitedLine", () => {
   it("ends forfeited debt with what to do: pay what it held in this change, then remove it", () => {
-    expect(forfeitedLine({ placed: DEBT, pruneCommand: PRUNE_COMMAND })).toBe(
-      `claimed-type debt src/adapters/stripe-webhook.ts; this change touched its file, so it no longer answers: fix what it held, then run ${PRUNE_COMMAND} to remove it`,
+    const built = everyOk({ entries: PLACED_FILES, resolve: createRepoPath });
+    assert(built.outcome === "ok");
+    const records = createPlacedRecords(built.value);
+
+    const line = forfeitedLine({ placed: records.debt, pruneCommand: PRUNE_COMMAND });
+
+    expect(line).toBe(
+      "claimed-type debt src/adapters/stripe-webhook.ts; this change touched its file, so it no longer answers: fix what it held, then run node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop to remove it",
     );
   });
 });

@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { RunnerFailure } from "../../../domain/runner/runner-failure.ts";
 import { mapRunnerFailureToFields } from "./runner-failure-fields.ts";
 
@@ -18,9 +18,12 @@ describe("mapRunnerFailureToFields", () => {
   });
 
   it("gives a file failure's kind, file and detail", () => {
+    const aTs = createRepoPath("src/a.ts");
+    assert(aTs.outcome === "ok");
+
     const failure: RunnerFailure = {
       kind: "file-unparseable",
-      file: repoPathOf("src/a.ts"),
+      file: aTs.value,
       detail: "unexpected token",
     };
 
@@ -107,11 +110,21 @@ describe("mapRunnerFailureToFields", () => {
   });
 
   it.each([
-    { state: "out of range", found: "7.0.0" },
-    { state: "unloadable", found: "unloadable: Cannot find module './lib/typescript.js'" },
+    {
+      state: "out of range",
+      found: "7.0.0",
+      repair:
+        "typescript found 7.0.0, supported >=4.8.4 <7.0.0: add a supported version to the devDependencies of the repository root",
+    },
+    {
+      state: "unloadable",
+      found: "unloadable: Cannot find module './lib/typescript.js'",
+      repair:
+        "typescript found unloadable: Cannot find module './lib/typescript.js', supported >=4.8.4 <7.0.0: add a supported version to the devDependencies of the repository root",
+    },
   ])(
     "gives a required peer that is installed but $state the plain repair, not an incomplete install",
-    ({ found }) => {
+    ({ found, repair }) => {
       const failure: RunnerFailure = {
         kind: "toolchain-unavailable",
         peers: [
@@ -121,10 +134,7 @@ describe("mapRunnerFailureToFields", () => {
 
       const fields = mapRunnerFailureToFields({ failure });
 
-      expect(fields).toStrictEqual([
-        "toolchain-unavailable",
-        `typescript found ${found}, supported >=4.8.4 <7.0.0: add a supported version to the devDependencies of the repository root`,
-      ]);
+      expect(fields).toStrictEqual(["toolchain-unavailable", repair]);
     },
   );
 

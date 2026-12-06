@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { AUTHORISE_OPTIONS, authoriseRequestOf } from "./authorise-options.ts";
 
 const FULL_VALUES: readonly (readonly [string, readonly string[]])[] = [
@@ -25,11 +25,16 @@ const FULL_VALUES: readonly (readonly [string, readonly string[]])[] = [
 
 describe("the arguments of hone authorise, read as the record they write", () => {
   it("pairs each --why with the --because and --evidence given in the same position", () => {
-    expect(authoriseRequestOf({ values: new Map(FULL_VALUES) })).toEqual({
+    const stripeWebhookTs = createRepoPath("src/adapters/stripe-webhook.ts");
+    assert(stripeWebhookTs.outcome === "ok");
+
+    const authoriseRequest = authoriseRequestOf({ values: new Map(FULL_VALUES) });
+
+    expect(authoriseRequest).toEqual({
       outcome: "ok",
       value: {
         answers: { ruleSet: "hone", name: "claimed-type#cast-expressions" },
-        file: repoPathOf("src/adapters/stripe-webhook.ts"),
+        file: stripeWebhookTs.value,
         case: "gives-a-value-its-type",
         owes: "declared-not-asserted",
         whys: [
@@ -48,30 +53,37 @@ describe("the arguments of hone authorise, read as the record they write", () =>
   });
 
   it("needs each option, naming the first it lacks", () => {
-    expect(authoriseRequestOf({ values: new Map() })).toEqual({
+    const authoriseRequest = authoriseRequestOf({ values: new Map() });
+
+    expect(authoriseRequest).toEqual({
       outcome: "failed",
       error: { kind: "arguments-invalid", detail: "hone authorise needs --answers" },
     });
-    expect(
-      authoriseRequestOf({ values: new Map([[AUTHORISE_OPTIONS.answers, ["claimed-type"]]]) }),
-    ).toEqual({
+    const request = authoriseRequestOf({
+      values: new Map([[AUTHORISE_OPTIONS.answers, ["claimed-type"]]]),
+    });
+
+    expect(request).toEqual({
       outcome: "failed",
       error: { kind: "arguments-invalid", detail: "hone authorise needs --case" },
     });
   });
 
   it("takes each single option once", () => {
-    expect(
-      authoriseRequestOf({
-        values: new Map([...FULL_VALUES, [AUTHORISE_OPTIONS.owner, ["a", "b"]]]),
-      }),
-    ).toEqual({
+    const authoriseRequest = authoriseRequestOf({
+      values: new Map([...FULL_VALUES, [AUTHORISE_OPTIONS.owner, ["a", "b"]]]),
+    });
+
+    expect(authoriseRequest).toEqual({
       outcome: "failed",
       error: { kind: "arguments-invalid", detail: "hone authorise takes --owner once" },
     });
   });
 
   it("reads the outside party a person names with --outside-party", () => {
+    const stripeWebhookTs = createRepoPath("src/adapters/stripe-webhook.ts");
+    assert(stripeWebhookTs.outcome === "ok");
+
     const parsed = authoriseRequestOf({
       values: new Map([...FULL_VALUES, [AUTHORISE_OPTIONS.outsideParty, ["zod"]]]),
     });
@@ -80,7 +92,7 @@ describe("the arguments of hone authorise, read as the record they write", () =>
       outcome: "ok",
       value: {
         answers: { ruleSet: "hone", name: "claimed-type#cast-expressions" },
-        file: repoPathOf("src/adapters/stripe-webhook.ts"),
+        file: stripeWebhookTs.value,
         case: "gives-a-value-its-type",
         owes: "declared-not-asserted",
         whys: [
@@ -111,6 +123,9 @@ describe("the arguments of hone authorise, read as the record they write", () =>
   });
 
   it("reads the target type a person names with --target-type", () => {
+    const stripeWebhookTs = createRepoPath("src/adapters/stripe-webhook.ts");
+    assert(stripeWebhookTs.outcome === "ok");
+
     const parsed = authoriseRequestOf({
       values: new Map([
         ...FULL_VALUES,
@@ -122,7 +137,7 @@ describe("the arguments of hone authorise, read as the record they write", () =>
       outcome: "ok",
       value: {
         answers: { ruleSet: "hone", name: "claimed-type#cast-expressions" },
-        file: repoPathOf("src/adapters/stripe-webhook.ts"),
+        file: stripeWebhookTs.value,
         case: "gives-a-value-its-type",
         owes: "declared-not-asserted",
         whys: [
@@ -153,11 +168,11 @@ describe("the arguments of hone authorise, read as the record they write", () =>
   });
 
   it("needs --why, --because and --evidence the same number of times, so each why is whole", () => {
-    expect(
-      authoriseRequestOf({
-        values: new Map([...FULL_VALUES, [AUTHORISE_OPTIONS.evidence, ["only one"]]]),
-      }),
-    ).toEqual({
+    const authoriseRequest = authoriseRequestOf({
+      values: new Map([...FULL_VALUES, [AUTHORISE_OPTIONS.evidence, ["only one"]]]),
+    });
+
+    expect(authoriseRequest).toEqual({
       outcome: "failed",
       error: {
         kind: "arguments-invalid",
@@ -168,24 +183,24 @@ describe("the arguments of hone authorise, read as the record they write", () =>
   });
 
   it("refuses a --because or --evidence given without its --why, and never supplies the answer a person did not give", () => {
-    expect(
-      authoriseRequestOf({
-        values: new Map([
-          ...FULL_VALUES,
+    const authoriseRequest = authoriseRequestOf({
+      values: new Map([
+        ...FULL_VALUES,
+        [
+          AUTHORISE_OPTIONS.because,
           [
-            AUTHORISE_OPTIONS.because,
-            [
-              "because one",
-              "because two",
-              "because three",
-              "because four",
-              "because five",
-              "because six",
-            ],
+            "because one",
+            "because two",
+            "because three",
+            "because four",
+            "because five",
+            "because six",
           ],
-        ]),
-      }),
-    ).toEqual({
+        ],
+      ]),
+    });
+
+    expect(authoriseRequest).toEqual({
       outcome: "failed",
       error: {
         kind: "arguments-invalid",
@@ -196,11 +211,11 @@ describe("the arguments of hone authorise, read as the record they write", () =>
   });
 
   it("needs --file to be a path inside the repository", () => {
-    expect(
-      authoriseRequestOf({
-        values: new Map([...FULL_VALUES, [AUTHORISE_OPTIONS.file, ["../outside.ts"]]]),
-      }),
-    ).toEqual({
+    const authoriseRequest = authoriseRequestOf({
+      values: new Map([...FULL_VALUES, [AUTHORISE_OPTIONS.file, ["../outside.ts"]]]),
+    });
+
+    expect(authoriseRequest).toEqual({
       outcome: "failed",
       error: {
         kind: "arguments-invalid",
@@ -211,15 +226,18 @@ describe("the arguments of hone authorise, read as the record they write", () =>
   });
 
   it("reads a team's address as the team's rule set and the address within it", () => {
-    expect(
-      authoriseRequestOf({
-        values: new Map([...FULL_VALUES, [AUTHORISE_OPTIONS.answers, ["acme/loop-keyword#loops"]]]),
-      }),
-    ).toEqual({
+    const stripeWebhookTs = createRepoPath("src/adapters/stripe-webhook.ts");
+    assert(stripeWebhookTs.outcome === "ok");
+
+    const authoriseRequest = authoriseRequestOf({
+      values: new Map([...FULL_VALUES, [AUTHORISE_OPTIONS.answers, ["acme/loop-keyword#loops"]]]),
+    });
+
+    expect(authoriseRequest).toEqual({
       outcome: "ok",
       value: {
         answers: { ruleSet: { name: "acme" }, name: "loop-keyword#loops" },
-        file: repoPathOf("src/adapters/stripe-webhook.ts"),
+        file: stripeWebhookTs.value,
         case: "gives-a-value-its-type",
         owes: "declared-not-asserted",
         whys: [
@@ -238,11 +256,11 @@ describe("the arguments of hone authorise, read as the record they write", () =>
   });
 
   it("refuses an address whose rule set is not a rule set name", () => {
-    expect(
-      authoriseRequestOf({
-        values: new Map([...FULL_VALUES, [AUTHORISE_OPTIONS.answers, ["Acme/loop-keyword"]]]),
-      }),
-    ).toEqual({
+    const authoriseRequest = authoriseRequestOf({
+      values: new Map([...FULL_VALUES, [AUTHORISE_OPTIONS.answers, ["Acme/loop-keyword"]]]),
+    });
+
+    expect(authoriseRequest).toEqual({
       outcome: "failed",
       error: {
         kind: "arguments-invalid",

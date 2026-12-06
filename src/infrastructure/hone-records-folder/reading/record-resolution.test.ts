@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import type {
   Case,
@@ -7,7 +7,6 @@ import type {
   Recipe,
   Rule,
   Symptom,
-  SymptomAddress,
   SymptomCatalogue,
   AuthorisedLocationKind,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
@@ -17,8 +16,7 @@ import type {
   RecordsAtBase,
   SymptomReach,
 } from "../../../domain/records/hone-records/hone-record.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
-import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
@@ -187,8 +185,6 @@ const TEST_BODY_CHECK: Check = {
   findingSpecifics: [],
 };
 
-type DebtSymptomRow = { readonly symptom: SymptomAddress; readonly file: RepoPath };
-
 const WHOLE_SYMPTOM: SymptomReach = { reaches: "whole-symptom" };
 
 const ACME = { name: ruleSetNameOf("acme") };
@@ -236,13 +232,13 @@ const WHY_CHAIN = {
 
 const UNMEASURED: RecordsAtBase = { measured: "no", base: { state: "not-given" } };
 
-const DEBT_FILE = repoPathOf("hone-records/debt/text-past-its-reader.json");
+const DEBT_FILE = "hone-records/debt/text-past-its-reader.json";
 
-const AUTHORISED_FILE = repoPathOf("hone-records/authorised-locations/claimed-type.json");
+const AUTHORISED_FILE = "hone-records/authorised-locations/claimed-type.json";
 
-const DEVIATIONS_FILE = repoPathOf("hone-records/deviations/stub-with-vi-fn.json");
+const DEVIATIONS_FILE = "hone-records/deviations/stub-with-vi-fn.json";
 
-const DEPENDENCIES_FILE = repoPathOf("hone-records/dependency-records.json");
+const DEPENDENCIES_FILE = "hone-records/dependency-records.json";
 
 const STATED_AUTHORISED_LOCATION = {
   answers: "claimed-type#cast-expressions",
@@ -282,22 +278,25 @@ type HeldEntryRow = { readonly held: HeldAs; readonly entry: ReadonlyJsonValue }
 describe("recordOf, a team's records in its rule set's folder", () => {
   const TEAM_TEXT_PAST_ITS_READER: Symptom = { ...TEXT_PAST_ITS_READER, ruleSet: ACME };
 
-  const TEAM_DEBT_FILE = repoPathOf("hone-records/acme/debt/text-past-its-reader.json");
+  const TEAM_DEBT_FILE = "hone-records/acme/debt/text-past-its-reader.json";
 
   it("reads a team's debt as owed on the team's symptom, not Hone's of the same name", () => {
-    expect(
-      recordOf({
-        symptoms: [TEXT_PAST_ITS_READER, TEAM_TEXT_PAST_ITS_READER],
-        checks: [],
-        recipes: [],
-        cases: [],
-        namedBans: [],
-        base: UNMEASURED,
-        file: TEAM_DEBT_FILE,
-        filedUnder: { kind: "debt", ruleSet: ACME },
-        entry: { answers: "text-past-its-reader", file: "src/orders/charge-order.test.ts" },
-      }),
-    ).toEqual({
+    const teamDebtFile = createRepoPath(TEAM_DEBT_FILE);
+    assert(teamDebtFile.outcome === "ok");
+
+    const record = recordOf({
+      symptoms: [TEXT_PAST_ITS_READER, TEAM_TEXT_PAST_ITS_READER],
+      checks: [],
+      recipes: [],
+      cases: [],
+      namedBans: [],
+      base: UNMEASURED,
+      file: teamDebtFile.value,
+      filedUnder: { kind: "debt", ruleSet: ACME },
+      entry: { answers: "text-past-its-reader", file: "src/orders/charge-order.test.ts" },
+    });
+
+    expect(record).toEqual({
       outcome: "ok",
       value: {
         kind: "debt",
@@ -310,19 +309,22 @@ describe("recordOf, a team's records in its rule set's folder", () => {
   });
 
   it("refuses a team's debt on a symptom only Hone has, naming it unknown", () => {
-    expect(
-      recordOf({
-        symptoms: [TEXT_PAST_ITS_READER],
-        checks: [],
-        recipes: [],
-        cases: [],
-        namedBans: [],
-        base: UNMEASURED,
-        file: TEAM_DEBT_FILE,
-        filedUnder: { kind: "debt", ruleSet: ACME },
-        entry: { answers: "text-past-its-reader", file: "src/orders/charge-order.test.ts" },
-      }),
-    ).toEqual({
+    const teamDebtFile = createRepoPath(TEAM_DEBT_FILE);
+    assert(teamDebtFile.outcome === "ok");
+
+    const record = recordOf({
+      symptoms: [TEXT_PAST_ITS_READER],
+      checks: [],
+      recipes: [],
+      cases: [],
+      namedBans: [],
+      base: UNMEASURED,
+      file: teamDebtFile.value,
+      filedUnder: { kind: "debt", ruleSet: ACME },
+      entry: { answers: "text-past-its-reader", file: "src/orders/charge-order.test.ts" },
+    });
+
+    expect(record).toEqual({
       outcome: "failed",
       error: [{ kind: "unknown-symptom", symptom: "text-past-its-reader" }],
     });
@@ -331,19 +333,22 @@ describe("recordOf, a team's records in its rule set's folder", () => {
 
 describe("recordOf, debt", () => {
   it("reads the plan's debt record, which states the symptom and the site and nothing more", () => {
-    expect(
-      recordOf({
-        symptoms: [TEXT_PAST_ITS_READER],
-        checks: [],
-        recipes: [],
-        cases: [],
-        namedBans: [],
-        base: UNMEASURED,
-        file: DEBT_FILE,
-        filedUnder: { kind: "debt", ruleSet: TOOL_RULE_SET },
-        entry: { answers: "text-past-its-reader", file: "src/orders/charge-order.test.ts" },
-      }),
-    ).toEqual({
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+
+    const record = recordOf({
+      symptoms: [TEXT_PAST_ITS_READER],
+      checks: [],
+      recipes: [],
+      cases: [],
+      namedBans: [],
+      base: UNMEASURED,
+      file: debtFile.value,
+      filedUnder: { kind: "debt", ruleSet: TOOL_RULE_SET },
+      entry: { answers: "text-past-its-reader", file: "src/orders/charge-order.test.ts" },
+    });
+
+    expect(record).toEqual({
       outcome: "ok",
       value: {
         kind: "debt",
@@ -356,23 +361,26 @@ describe("recordOf, debt", () => {
   });
 
   it("keeps a debt record's optional note", () => {
-    expect(
-      recordOf({
-        symptoms: [TEXT_PAST_ITS_READER],
-        checks: [],
-        recipes: [],
-        cases: [],
-        namedBans: [],
-        base: UNMEASURED,
-        file: DEBT_FILE,
-        filedUnder: { kind: "debt", ruleSet: TOOL_RULE_SET },
-        entry: {
-          answers: "text-past-its-reader",
-          file: "src/orders/charge-order.test.ts",
-          note: "paid with the orders rewrite",
-        },
-      }),
-    ).toEqual({
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+
+    const record = recordOf({
+      symptoms: [TEXT_PAST_ITS_READER],
+      checks: [],
+      recipes: [],
+      cases: [],
+      namedBans: [],
+      base: UNMEASURED,
+      file: debtFile.value,
+      filedUnder: { kind: "debt", ruleSet: TOOL_RULE_SET },
+      entry: {
+        answers: "text-past-its-reader",
+        file: "src/orders/charge-order.test.ts",
+        note: "paid with the orders rewrite",
+      },
+    });
+
+    expect(record).toEqual({
       outcome: "ok",
       value: {
         kind: "debt",
@@ -385,101 +393,117 @@ describe("recordOf, debt", () => {
     });
   });
 
-  it.each<DebtSymptomRow>([
+  it.each([
     {
       symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
-      file: repoPathOf("hone-records/debt/claimed-type.json"),
+      file: "hone-records/debt/claimed-type.json",
     },
     {
       symptom: { ruleSet: TOOL_RULE_SET, name: "text-past-its-reader" },
-      file: repoPathOf("hone-records/debt/text-past-its-reader.json"),
+      file: "hone-records/debt/text-past-its-reader.json",
     },
     {
       symptom: { ruleSet: TOOL_RULE_SET, name: "branch-in-a-test" },
-      file: repoPathOf("hone-records/debt/branch-in-a-test.json"),
+      file: "hone-records/debt/branch-in-a-test.json",
     },
     {
       symptom: { ruleSet: TOOL_RULE_SET, name: "double-with-a-body" },
-      file: repoPathOf("hone-records/debt/double-with-a-body.json"),
+      file: "hone-records/debt/double-with-a-body.json",
     },
-  ])("accepts debt on $symptom.name, since every symptom accepts debt", ({ symptom, file }) => {
-    expect(
-      recordOf({
+  ] as const)(
+    "accepts debt on $symptom.name, since every symptom accepts debt",
+    ({ symptom, file }) => {
+      const recordsFile = createRepoPath(file);
+      assert(recordsFile.outcome === "ok");
+
+      const record = recordOf({
         symptoms: [CLAIMED_TYPE, TEXT_PAST_ITS_READER, BRANCH_IN_A_TEST, DOUBLE_WITH_A_BODY],
         checks: [],
         recipes: [],
         cases: [],
         namedBans: [],
         base: UNMEASURED,
-        file,
+        file: recordsFile.value,
         filedUnder: { kind: "debt", ruleSet: TOOL_RULE_SET },
         entry: { answers: symptom.name, file: "src/held.ts" },
-      }),
-    ).toEqual({
-      outcome: "ok",
-      value: {
-        kind: "debt",
-        symptom,
-        reach: WHOLE_SYMPTOM,
-        file: "src/held.ts",
-        holding: { held: "stated" },
-      },
-    });
-  });
+      });
+
+      expect(record).toEqual({
+        outcome: "ok",
+        value: {
+          kind: "debt",
+          symptom,
+          reach: WHOLE_SYMPTOM,
+          file: "src/held.ts",
+          holding: { held: "stated" },
+        },
+      });
+    },
+  );
 
   it("refuses debt on a symptom the catalogue does not hold", () => {
-    const file = repoPathOf("hone-records/debt/unheard-of.json");
-    expect(
-      recordOf({
-        symptoms: [CLAIMED_TYPE],
-        checks: [],
-        recipes: [],
-        cases: [],
-        namedBans: [],
-        base: UNMEASURED,
-        file,
-        filedUnder: { kind: "debt", ruleSet: TOOL_RULE_SET },
-        entry: { answers: "unheard-of", file: "src/held.ts" },
-      }),
-    ).toEqual({
+    const unheardOfJson = createRepoPath("hone-records/debt/unheard-of.json");
+    assert(unheardOfJson.outcome === "ok");
+
+    const file = unheardOfJson.value;
+
+    const record = recordOf({
+      symptoms: [CLAIMED_TYPE],
+      checks: [],
+      recipes: [],
+      cases: [],
+      namedBans: [],
+      base: UNMEASURED,
+      file,
+      filedUnder: { kind: "debt", ruleSet: TOOL_RULE_SET },
+      entry: { answers: "unheard-of", file: "src/held.ts" },
+    });
+
+    expect(record).toEqual({
       outcome: "failed",
       error: [{ kind: "unknown-symptom", symptom: "unheard-of" }],
     });
   });
 
   it("refuses debt filed under another symptom's file, naming the file it belongs in", () => {
-    expect(
-      recordOf({
-        symptoms: [CLAIMED_TYPE],
-        checks: [],
-        recipes: [],
-        cases: [],
-        namedBans: [],
-        base: UNMEASURED,
-        file: DEBT_FILE,
-        filedUnder: { kind: "debt", ruleSet: TOOL_RULE_SET },
-        entry: { answers: "claimed-type", file: "src/held.ts" },
-      }),
-    ).toEqual({
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+
+    const record = recordOf({
+      symptoms: [CLAIMED_TYPE],
+      checks: [],
+      recipes: [],
+      cases: [],
+      namedBans: [],
+      base: UNMEASURED,
+      file: debtFile.value,
+      filedUnder: { kind: "debt", ruleSet: TOOL_RULE_SET },
+      entry: { answers: "claimed-type", file: "src/held.ts" },
+    });
+
+    expect(record).toEqual({
       outcome: "failed",
       error: [{ kind: "misplaced", belongsIn: "hone-records/debt/claimed-type.json" }],
     });
   });
 
   it("refuses debt that names no site, with the form's issues as values", () => {
-    expect(
-      recordOf({
-        symptoms: [],
-        checks: [],
-        recipes: [],
-        cases: [],
-        namedBans: [],
-        base: UNMEASURED,
-        file: DEBT_FILE,
-        filedUnder: { kind: "debt", ruleSet: TOOL_RULE_SET },
-        entry: { answers: "text-past-its-reader" },
-      }),
-    ).toEqual({
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+
+    const record = recordOf({
+      symptoms: [],
+      checks: [],
+      recipes: [],
+      cases: [],
+      namedBans: [],
+      base: UNMEASURED,
+      file: debtFile.value,
+      filedUnder: { kind: "debt", ruleSet: TOOL_RULE_SET },
+      entry: { answers: "text-past-its-reader" },
+    });
+
+    expect(record).toEqual({
       outcome: "failed",
       error: [
         {
@@ -493,19 +517,22 @@ describe("recordOf, debt", () => {
 
 describe("recordOf, authorised locations", () => {
   it("reads the plan's authorised location, resolving its case and the rule that case owes", () => {
-    expect(
-      recordOf({
-        symptoms: [CLAIMED_TYPE],
-        checks: [CAST_CHECK],
-        recipes: [],
-        cases: [GIVES_A_VALUE_ITS_TYPE],
-        namedBans: [],
-        base: UNMEASURED,
-        file: AUTHORISED_FILE,
-        filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
-        entry: STATED_AUTHORISED_LOCATION,
-      }),
-    ).toEqual({
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+
+    const record = recordOf({
+      symptoms: [CLAIMED_TYPE],
+      checks: [CAST_CHECK],
+      recipes: [],
+      cases: [GIVES_A_VALUE_ITS_TYPE],
+      namedBans: [],
+      base: UNMEASURED,
+      file: authorisedFile.value,
+      filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
+      entry: STATED_AUTHORISED_LOCATION,
+    });
+
+    expect(record).toEqual({
       outcome: "ok",
       value: {
         kind: "authorised-location",
@@ -533,30 +560,40 @@ describe("recordOf, authorised locations", () => {
   });
 
   it("refuses a stated authorised location on a symptom the catalogue gives no authorised-location correct use", () => {
-    expect(
-      recordOf({
-        symptoms: [BRANCH_IN_A_TEST],
-        checks: [TEST_BODY_CHECK],
-        recipes: [],
-        cases: [],
-        namedBans: [],
-        base: UNMEASURED,
-        file: repoPathOf("hone-records/authorised-locations/branch-in-a-test.json"),
-        filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
-        entry: {
-          ...STATED_AUTHORISED_LOCATION,
-          answers: "branch-in-a-test#test-body",
-          case: "states-what-the-unit-gives-back-for-one-case-or-several",
-          owes: "straight-through-tests",
-        },
-      }),
-    ).toEqual({
+    const branchInATestJson = createRepoPath(
+      "hone-records/authorised-locations/branch-in-a-test.json",
+    );
+    assert(branchInATestJson.outcome === "ok");
+
+    const record = recordOf({
+      symptoms: [BRANCH_IN_A_TEST],
+      checks: [TEST_BODY_CHECK],
+      recipes: [],
+      cases: [],
+      namedBans: [],
+      base: UNMEASURED,
+      file: branchInATestJson.value,
+      filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
+      entry: {
+        ...STATED_AUTHORISED_LOCATION,
+        answers: "branch-in-a-test#test-body",
+        case: "states-what-the-unit-gives-back-for-one-case-or-several",
+        owes: "straight-through-tests",
+      },
+    });
+
+    expect(record).toEqual({
       outcome: "failed",
       error: [{ kind: "no-authorised-correct-use", symptom: "branch-in-a-test" }],
     });
   });
 
   it("reads a carried authorised location on a symptom the catalogue gives no authorised-location correct use as bound to its check and file", () => {
+    const branchInATestJson = createRepoPath(
+      "hone-records/authorised-locations/branch-in-a-test.json",
+    );
+    assert(branchInATestJson.outcome === "ok");
+
     const resolved = recordOf({
       symptoms: [BRANCH_IN_A_TEST],
       checks: [TEST_BODY_CHECK],
@@ -564,7 +601,7 @@ describe("recordOf, authorised locations", () => {
       cases: [],
       namedBans: [],
       base: UNMEASURED,
-      file: repoPathOf("hone-records/authorised-locations/branch-in-a-test.json"),
+      file: branchInATestJson.value,
       filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
       entry: { ...CARRIED_AUTHORISED_LOCATION, answers: "branch-in-a-test#test-body" },
     });
@@ -599,6 +636,9 @@ describe("recordOf, authorised locations", () => {
   ])(
     "refuses an authorised location that names its symptom and no check, as a $held record",
     ({ entry }) => {
+      const authorisedFile = createRepoPath(AUTHORISED_FILE);
+      assert(authorisedFile.outcome === "ok");
+
       const resolved = recordOf({
         symptoms: [CLAIMED_TYPE],
         checks: [],
@@ -606,7 +646,7 @@ describe("recordOf, authorised locations", () => {
         cases: [],
         namedBans: [],
         base: UNMEASURED,
-        file: AUTHORISED_FILE,
+        file: authorisedFile.value,
         filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
         entry,
       });
@@ -619,6 +659,9 @@ describe("recordOf, authorised locations", () => {
   );
 
   it("refuses an authorised location naming an outside party on a symptom that binds none", () => {
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+
     const resolved = recordOf({
       symptoms: [CLAIMED_TYPE],
       checks: [],
@@ -626,7 +669,7 @@ describe("recordOf, authorised locations", () => {
       cases: [],
       namedBans: [],
       base: UNMEASURED,
-      file: AUTHORISED_FILE,
+      file: authorisedFile.value,
       filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
       entry: { ...STATED_AUTHORISED_LOCATION, outsideParty: "zod" },
     });
@@ -638,6 +681,9 @@ describe("recordOf, authorised locations", () => {
   });
 
   it("reads the target type an authorised location names on a symptom that binds it, at a check that reports it", () => {
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+
     const claimedType: Symptom = {
       ...CLAIMED_TYPE,
       correctUses: [
@@ -657,7 +703,7 @@ describe("recordOf, authorised locations", () => {
       cases: [GIVES_A_VALUE_ITS_TYPE],
       namedBans: [],
       base: UNMEASURED,
-      file: AUTHORISED_FILE,
+      file: authorisedFile.value,
       filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
       entry: { ...STATED_AUTHORISED_LOCATION, targetType: "ReadonlyArray<RowShape>" },
     });
@@ -690,6 +736,9 @@ describe("recordOf, authorised locations", () => {
   });
 
   it("refuses a target type an authorised location names at a check whose findings do not report it", () => {
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+
     const claimedType: Symptom = {
       ...CLAIMED_TYPE,
       correctUses: [
@@ -708,7 +757,7 @@ describe("recordOf, authorised locations", () => {
       cases: [GIVES_A_VALUE_ITS_TYPE],
       namedBans: [],
       base: UNMEASURED,
-      file: AUTHORISED_FILE,
+      file: authorisedFile.value,
       filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
       entry: { ...STATED_AUTHORISED_LOCATION, targetType: "RowShape" },
     });
@@ -722,19 +771,22 @@ describe("recordOf, authorised locations", () => {
   });
 
   it("accepts an authorised location naming a case the catalogue does not hold, noting the case for the report", () => {
-    expect(
-      recordOf({
-        symptoms: [CLAIMED_TYPE],
-        checks: [CAST_CHECK],
-        recipes: [],
-        cases: [GIVES_A_VALUE_ITS_TYPE],
-        namedBans: [],
-        base: UNMEASURED,
-        file: AUTHORISED_FILE,
-        filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
-        entry: { ...STATED_AUTHORISED_LOCATION, case: "needs-it-here" },
-      }),
-    ).toEqual({
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+
+    const record = recordOf({
+      symptoms: [CLAIMED_TYPE],
+      checks: [CAST_CHECK],
+      recipes: [],
+      cases: [GIVES_A_VALUE_ITS_TYPE],
+      namedBans: [],
+      base: UNMEASURED,
+      file: authorisedFile.value,
+      filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
+      entry: { ...STATED_AUTHORISED_LOCATION, case: "needs-it-here" },
+    });
+
+    expect(record).toEqual({
       outcome: "ok",
       value: {
         kind: "authorised-location",
@@ -761,19 +813,22 @@ describe("recordOf, authorised locations", () => {
   });
 
   it("accepts an authorised location whose owes is not a rule or principle its case owes, noting the owes for the report", () => {
-    expect(
-      recordOf({
-        symptoms: [CLAIMED_TYPE],
-        checks: [CAST_CHECK],
-        recipes: [],
-        cases: [GIVES_A_VALUE_ITS_TYPE],
-        namedBans: [],
-        base: UNMEASURED,
-        file: AUTHORISED_FILE,
-        filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
-        entry: { ...STATED_AUTHORISED_LOCATION, owes: "written-out-answers" },
-      }),
-    ).toEqual({
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+
+    const record = recordOf({
+      symptoms: [CLAIMED_TYPE],
+      checks: [CAST_CHECK],
+      recipes: [],
+      cases: [GIVES_A_VALUE_ITS_TYPE],
+      namedBans: [],
+      base: UNMEASURED,
+      file: authorisedFile.value,
+      filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
+      entry: { ...STATED_AUTHORISED_LOCATION, owes: "written-out-answers" },
+    });
+
+    expect(record).toEqual({
       outcome: "ok",
       value: {
         kind: "authorised-location",
@@ -815,19 +870,22 @@ describe("recordOf, authorised locations", () => {
   ])(
     "accepts an authorised location whose case or owes is spelt $written, noting it however it is spelt",
     ({ written, note }) => {
-      expect(
-        recordOf({
-          symptoms: [CLAIMED_TYPE],
-          checks: [CAST_CHECK],
-          recipes: [],
-          cases: [GIVES_A_VALUE_ITS_TYPE],
-          namedBans: [],
-          base: UNMEASURED,
-          file: AUTHORISED_FILE,
-          filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
-          entry: { ...STATED_AUTHORISED_LOCATION, ...written },
-        }),
-      ).toEqual({
+      const authorisedFile = createRepoPath(AUTHORISED_FILE);
+      assert(authorisedFile.outcome === "ok");
+
+      const record = recordOf({
+        symptoms: [CLAIMED_TYPE],
+        checks: [CAST_CHECK],
+        recipes: [],
+        cases: [GIVES_A_VALUE_ITS_TYPE],
+        namedBans: [],
+        base: UNMEASURED,
+        file: authorisedFile.value,
+        filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
+        entry: { ...STATED_AUTHORISED_LOCATION, ...written },
+      });
+
+      expect(record).toEqual({
         outcome: "ok",
         value: {
           kind: "authorised-location",
@@ -852,25 +910,30 @@ describe("recordOf, authorised locations", () => {
   );
 
   it("OPEN TABLE, hone#206: accepts Text past its reader at one test site owing Written-out answers, which its indication points at but its case does not owe, with the note", () => {
-    expect(
-      recordOf({
-        symptoms: [TEXT_PAST_ITS_READER],
-        checks: [],
-        recipes: [],
-        cases: [STATES_WHAT_THE_UNIT_GIVES_BACK],
-        namedBans: [],
-        base: UNMEASURED,
-        file: repoPathOf("hone-records/authorised-locations/text-past-its-reader.json"),
-        filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
-        entry: {
-          ...STATED_AUTHORISED_LOCATION,
-          answers: "text-past-its-reader#json-parse",
-          file: "src/orders/charge-order.test.ts",
-          case: "states-what-the-unit-gives-back-for-one-case-or-several",
-          owes: "written-out-answers",
-        },
-      }),
-    ).toEqual({
+    const textPastItsReaderJson = createRepoPath(
+      "hone-records/authorised-locations/text-past-its-reader.json",
+    );
+    assert(textPastItsReaderJson.outcome === "ok");
+
+    const record = recordOf({
+      symptoms: [TEXT_PAST_ITS_READER],
+      checks: [],
+      recipes: [],
+      cases: [STATES_WHAT_THE_UNIT_GIVES_BACK],
+      namedBans: [],
+      base: UNMEASURED,
+      file: textPastItsReaderJson.value,
+      filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
+      entry: {
+        ...STATED_AUTHORISED_LOCATION,
+        answers: "text-past-its-reader#json-parse",
+        file: "src/orders/charge-order.test.ts",
+        case: "states-what-the-unit-gives-back-for-one-case-or-several",
+        owes: "written-out-answers",
+      },
+    });
+
+    expect(record).toEqual({
       outcome: "ok",
       value: {
         kind: "authorised-location",
@@ -895,22 +958,25 @@ describe("recordOf, authorised locations", () => {
   });
 
   it("refuses an authorised location whose why-chain does not hold, with the chain's issues as values", () => {
-    expect(
-      recordOf({
-        symptoms: [],
-        checks: [],
-        recipes: [],
-        cases: [],
-        namedBans: [],
-        base: UNMEASURED,
-        file: AUTHORISED_FILE,
-        filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
-        entry: {
-          ...STATED_AUTHORISED_LOCATION,
-          whyChain: { ...WHY_CHAIN, readback: "It is needed here." },
-        },
-      }),
-    ).toEqual({
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+
+    const record = recordOf({
+      symptoms: [],
+      checks: [],
+      recipes: [],
+      cases: [],
+      namedBans: [],
+      base: UNMEASURED,
+      file: authorisedFile.value,
+      filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
+      entry: {
+        ...STATED_AUTHORISED_LOCATION,
+        whyChain: { ...WHY_CHAIN, readback: "It is needed here." },
+      },
+    });
+
+    expect(record).toEqual({
       outcome: "failed",
       error: [
         {
@@ -925,26 +991,29 @@ describe("recordOf, authorised locations", () => {
 });
 
 describe("recordOf, a record naming one check of its symptom", () => {
-  const DEBT_ON_CLAIMED_TYPE_FILE = repoPathOf("hone-records/debt/claimed-type.json");
+  const DEBT_ON_CLAIMED_TYPE_FILE = "hone-records/debt/claimed-type.json";
 
   it("reads a counted debt on <symptom>#<check> in its symptom's file", () => {
-    expect(
-      recordOf({
-        symptoms: [CLAIMED_TYPE],
-        checks: [CAST_CHECK],
-        recipes: [],
-        cases: [],
-        namedBans: [],
-        base: UNMEASURED,
-        file: DEBT_ON_CLAIMED_TYPE_FILE,
-        filedUnder: { kind: "debt", ruleSet: TOOL_RULE_SET },
-        entry: {
-          answers: "claimed-type#cast-expressions",
-          file: "src/adapters/stripe-webhook.ts",
-          findings: 2,
-        },
-      }),
-    ).toEqual({
+    const debtOnClaimedTypeFile = createRepoPath(DEBT_ON_CLAIMED_TYPE_FILE);
+    assert(debtOnClaimedTypeFile.outcome === "ok");
+
+    const record = recordOf({
+      symptoms: [CLAIMED_TYPE],
+      checks: [CAST_CHECK],
+      recipes: [],
+      cases: [],
+      namedBans: [],
+      base: UNMEASURED,
+      file: debtOnClaimedTypeFile.value,
+      filedUnder: { kind: "debt", ruleSet: TOOL_RULE_SET },
+      entry: {
+        answers: "claimed-type#cast-expressions",
+        file: "src/adapters/stripe-webhook.ts",
+        findings: 2,
+      },
+    });
+
+    expect(record).toEqual({
       outcome: "ok",
       value: {
         kind: "debt",
@@ -964,19 +1033,22 @@ describe("recordOf, a record naming one check of its symptom", () => {
   });
 
   it("reads an authorised location on <symptom>#<check> as reaching that check, filed in its symptom's file", () => {
-    expect(
-      recordOf({
-        symptoms: [CLAIMED_TYPE],
-        checks: [CAST_CHECK],
-        recipes: [],
-        cases: [GIVES_A_VALUE_ITS_TYPE],
-        namedBans: [],
-        base: UNMEASURED,
-        file: AUTHORISED_FILE,
-        filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
-        entry: { ...STATED_AUTHORISED_LOCATION, answers: "claimed-type#cast-expressions" },
-      }),
-    ).toEqual({
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+
+    const record = recordOf({
+      symptoms: [CLAIMED_TYPE],
+      checks: [CAST_CHECK],
+      recipes: [],
+      cases: [GIVES_A_VALUE_ITS_TYPE],
+      namedBans: [],
+      base: UNMEASURED,
+      file: authorisedFile.value,
+      filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
+      entry: { ...STATED_AUTHORISED_LOCATION, answers: "claimed-type#cast-expressions" },
+    });
+
+    expect(record).toEqual({
       outcome: "ok",
       value: {
         kind: "authorised-location",
@@ -1004,19 +1076,22 @@ describe("recordOf, a record naming one check of its symptom", () => {
   });
 
   it("reads a carried authorised location on <symptom>#<check> as reaching that check", () => {
-    expect(
-      recordOf({
-        symptoms: [CLAIMED_TYPE],
-        checks: [CAST_CHECK],
-        recipes: [],
-        cases: [],
-        namedBans: [],
-        base: UNMEASURED,
-        file: AUTHORISED_FILE,
-        filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
-        entry: { ...CARRIED_AUTHORISED_LOCATION, answers: "claimed-type#cast-expressions" },
-      }),
-    ).toEqual({
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+
+    const record = recordOf({
+      symptoms: [CLAIMED_TYPE],
+      checks: [CAST_CHECK],
+      recipes: [],
+      cases: [],
+      namedBans: [],
+      base: UNMEASURED,
+      file: authorisedFile.value,
+      filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
+      entry: { ...CARRIED_AUTHORISED_LOCATION, answers: "claimed-type#cast-expressions" },
+    });
+
+    expect(record).toEqual({
       outcome: "ok",
       value: {
         kind: "authorised-location",
@@ -1048,38 +1123,44 @@ describe("recordOf, a record naming one check of its symptom", () => {
     },
     { name: "another symptom's check", answers: "claimed-type#test-body", check: "test-body" },
   ])("refuses debt naming $name for its symptom", ({ answers, check }) => {
-    expect(
-      recordOf({
-        symptoms: [CLAIMED_TYPE],
-        checks: [CAST_CHECK, TEST_BODY_CHECK],
-        recipes: [],
-        cases: [],
-        namedBans: [],
-        base: UNMEASURED,
-        file: DEBT_ON_CLAIMED_TYPE_FILE,
-        filedUnder: { kind: "debt", ruleSet: TOOL_RULE_SET },
-        entry: { answers, file: "src/adapters/stripe-webhook.ts" },
-      }),
-    ).toEqual({
+    const debtOnClaimedTypeFile = createRepoPath(DEBT_ON_CLAIMED_TYPE_FILE);
+    assert(debtOnClaimedTypeFile.outcome === "ok");
+
+    const record = recordOf({
+      symptoms: [CLAIMED_TYPE],
+      checks: [CAST_CHECK, TEST_BODY_CHECK],
+      recipes: [],
+      cases: [],
+      namedBans: [],
+      base: UNMEASURED,
+      file: debtOnClaimedTypeFile.value,
+      filedUnder: { kind: "debt", ruleSet: TOOL_RULE_SET },
+      entry: { answers, file: "src/adapters/stripe-webhook.ts" },
+    });
+
+    expect(record).toEqual({
       outcome: "failed",
       error: [{ kind: "unknown-check", symptom: "claimed-type", check }],
     });
   });
 
   it("accepts an authorised location naming a check its symptom does not have, reaching that unknown check and no other", () => {
-    expect(
-      recordOf({
-        symptoms: [CLAIMED_TYPE],
-        checks: [CAST_CHECK],
-        recipes: [],
-        cases: [GIVES_A_VALUE_ITS_TYPE],
-        namedBans: [],
-        base: UNMEASURED,
-        file: AUTHORISED_FILE,
-        filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
-        entry: { ...STATED_AUTHORISED_LOCATION, answers: "claimed-type#non-null-assertions" },
-      }),
-    ).toEqual({
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+
+    const record = recordOf({
+      symptoms: [CLAIMED_TYPE],
+      checks: [CAST_CHECK],
+      recipes: [],
+      cases: [GIVES_A_VALUE_ITS_TYPE],
+      namedBans: [],
+      base: UNMEASURED,
+      file: authorisedFile.value,
+      filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
+      entry: { ...STATED_AUTHORISED_LOCATION, answers: "claimed-type#non-null-assertions" },
+    });
+
+    expect(record).toEqual({
       outcome: "ok",
       value: {
         kind: "authorised-location",
@@ -1101,19 +1182,22 @@ describe("recordOf, a record naming one check of its symptom", () => {
   });
 
   it("accepts a carried authorised location naming another symptom's check, reaching that unknown check and no other", () => {
-    expect(
-      recordOf({
-        symptoms: [CLAIMED_TYPE],
-        checks: [TEST_BODY_CHECK],
-        recipes: [],
-        cases: [],
-        namedBans: [],
-        base: UNMEASURED,
-        file: AUTHORISED_FILE,
-        filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
-        entry: { ...CARRIED_AUTHORISED_LOCATION, answers: "claimed-type#test-body" },
-      }),
-    ).toEqual({
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+
+    const record = recordOf({
+      symptoms: [CLAIMED_TYPE],
+      checks: [TEST_BODY_CHECK],
+      recipes: [],
+      cases: [],
+      namedBans: [],
+      base: UNMEASURED,
+      file: authorisedFile.value,
+      filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
+      entry: { ...CARRIED_AUTHORISED_LOCATION, answers: "claimed-type#test-body" },
+    });
+
+    expect(record).toEqual({
       outcome: "ok",
       value: {
         kind: "authorised-location",
@@ -1132,50 +1216,59 @@ describe("recordOf, a record naming one check of its symptom", () => {
   });
 
   it("refuses debt naming a check filed in another symptom's file, naming its symptom's file", () => {
-    expect(
-      recordOf({
-        symptoms: [CLAIMED_TYPE],
-        checks: [],
-        recipes: [],
-        cases: [],
-        namedBans: [],
-        base: UNMEASURED,
-        file: DEBT_FILE,
-        filedUnder: { kind: "debt", ruleSet: TOOL_RULE_SET },
-        entry: { answers: "claimed-type#cast-expressions", file: "src/adapters/stripe-webhook.ts" },
-      }),
-    ).toEqual({
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+
+    const record = recordOf({
+      symptoms: [CLAIMED_TYPE],
+      checks: [],
+      recipes: [],
+      cases: [],
+      namedBans: [],
+      base: UNMEASURED,
+      file: debtFile.value,
+      filedUnder: { kind: "debt", ruleSet: TOOL_RULE_SET },
+      entry: { answers: "claimed-type#cast-expressions", file: "src/adapters/stripe-webhook.ts" },
+    });
+
+    expect(record).toEqual({
       outcome: "failed",
       error: [{ kind: "misplaced", belongsIn: "hone-records/debt/claimed-type.json" }],
     });
   });
 
   it("refuses debt naming a check of a symptom the catalogue does not hold by its symptom alone", () => {
-    expect(
-      recordOf({
-        symptoms: [CLAIMED_TYPE],
-        checks: [CAST_CHECK],
-        recipes: [],
-        cases: [],
-        namedBans: [],
-        base: UNMEASURED,
-        file: repoPathOf("hone-records/debt/unheard-of.json"),
-        filedUnder: { kind: "debt", ruleSet: TOOL_RULE_SET },
-        entry: { answers: "unheard-of#cast-expressions", file: "src/held.ts" },
-      }),
-    ).toEqual({ outcome: "failed", error: [{ kind: "unknown-symptom", symptom: "unheard-of" }] });
+    const unheardOfJson = createRepoPath("hone-records/debt/unheard-of.json");
+    assert(unheardOfJson.outcome === "ok");
+
+    const record = recordOf({
+      symptoms: [CLAIMED_TYPE],
+      checks: [CAST_CHECK],
+      recipes: [],
+      cases: [],
+      namedBans: [],
+      base: UNMEASURED,
+      file: unheardOfJson.value,
+      filedUnder: { kind: "debt", ruleSet: TOOL_RULE_SET },
+      entry: { answers: "unheard-of#cast-expressions", file: "src/held.ts" },
+    });
+
+    expect(record).toEqual({
+      outcome: "failed",
+      error: [{ kind: "unknown-symptom", symptom: "unheard-of" }],
+    });
   });
 });
 
 describe("owedBy", () => {
   it("finds a rule the case owes", () => {
-    expect(
-      owedBy({
-        cases: [GIVES_A_VALUE_ITS_TYPE],
-        case: "gives-a-value-its-type",
-        owes: "declared-not-asserted",
-      }),
-    ).toEqual({
+    const owing = owedBy({
+      cases: [GIVES_A_VALUE_ITS_TYPE],
+      case: "gives-a-value-its-type",
+      owes: "declared-not-asserted",
+    });
+
+    expect(owing).toEqual({
       matches: "the-catalogue",
       case: GIVES_A_VALUE_ITS_TYPE,
       owes: { kind: "rule", rule: DECLARED_NOT_ASSERTED },
@@ -1183,13 +1276,13 @@ describe("owedBy", () => {
   });
 
   it("finds a principle the case owes", () => {
-    expect(
-      owedBy({
-        cases: [GIVES_A_VALUE_ITS_TYPE],
-        case: "gives-a-value-its-type",
-        owes: "the-type-checker-proves-it",
-      }),
-    ).toEqual({
+    const owing = owedBy({
+      cases: [GIVES_A_VALUE_ITS_TYPE],
+      case: "gives-a-value-its-type",
+      owes: "the-type-checker-proves-it",
+    });
+
+    expect(owing).toEqual({
       matches: "the-catalogue",
       case: GIVES_A_VALUE_ITS_TYPE,
       owes: { kind: "principle", principle: THE_TYPE_CHECKER_PROVES_IT },
@@ -1197,13 +1290,13 @@ describe("owedBy", () => {
   });
 
   it("notes a rule that a symptom's indication points at but the case does not owe", () => {
-    expect(
-      owedBy({
-        cases: [STATES_WHAT_THE_UNIT_GIVES_BACK],
-        case: "states-what-the-unit-gives-back-for-one-case-or-several",
-        owes: "written-out-answers",
-      }),
-    ).toEqual({
+    const owing = owedBy({
+      cases: [STATES_WHAT_THE_UNIT_GIVES_BACK],
+      case: "states-what-the-unit-gives-back-for-one-case-or-several",
+      owes: "written-out-answers",
+    });
+
+    expect(owing).toEqual({
       matches: "not-the-catalogue",
       note: {
         kind: "owes-not-owed",
@@ -1214,13 +1307,13 @@ describe("owedBy", () => {
   });
 
   it("notes a case the catalogue does not hold", () => {
-    expect(
-      owedBy({
-        cases: [GIVES_A_VALUE_ITS_TYPE],
-        case: "needs-it-here",
-        owes: "declared-not-asserted",
-      }),
-    ).toEqual({
+    const owing = owedBy({
+      cases: [GIVES_A_VALUE_ITS_TYPE],
+      case: "needs-it-here",
+      owes: "declared-not-asserted",
+    });
+
+    expect(owing).toEqual({
       matches: "not-the-catalogue",
       note: { kind: "unknown-case", case: "needs-it-here", owes: "declared-not-asserted" },
     });
@@ -1229,19 +1322,22 @@ describe("owedBy", () => {
 
 describe("recordOf, carried records", () => {
   it("lists a carried authorised location with what it lacks, unjudged when the base revision is not measured", () => {
-    expect(
-      recordOf({
-        symptoms: [CLAIMED_TYPE],
-        checks: [CAST_CHECK],
-        recipes: [],
-        cases: [],
-        namedBans: [],
-        base: UNMEASURED,
-        file: AUTHORISED_FILE,
-        filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
-        entry: CARRIED_AUTHORISED_LOCATION,
-      }),
-    ).toEqual({
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+
+    const record = recordOf({
+      symptoms: [CLAIMED_TYPE],
+      checks: [CAST_CHECK],
+      recipes: [],
+      cases: [],
+      namedBans: [],
+      base: UNMEASURED,
+      file: authorisedFile.value,
+      filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
+      entry: CARRIED_AUTHORISED_LOCATION,
+    });
+
+    expect(record).toEqual({
       outcome: "ok",
       value: {
         kind: "authorised-location",
@@ -1266,28 +1362,31 @@ describe("recordOf, carried records", () => {
   });
 
   it("holds a carried record established when the base revision holds it word for word", () => {
-    expect(
-      recordOf({
-        symptoms: [CLAIMED_TYPE],
-        checks: [CAST_CHECK],
-        recipes: [],
-        cases: [],
-        namedBans: [],
-        base: {
-          measured: "yes",
-          unmapped: [],
-          documents: [
-            {
-              file: AUTHORISED_FILE,
-              document: { version: 2, records: [CARRIED_AUTHORISED_LOCATION] },
-            },
-          ],
-        },
-        file: AUTHORISED_FILE,
-        filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
-        entry: CARRIED_AUTHORISED_LOCATION,
-      }),
-    ).toEqual({
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+
+    const record = recordOf({
+      symptoms: [CLAIMED_TYPE],
+      checks: [CAST_CHECK],
+      recipes: [],
+      cases: [],
+      namedBans: [],
+      base: {
+        measured: "yes",
+        unmapped: [],
+        documents: [
+          {
+            file: authorisedFile.value,
+            document: { version: 2, records: [CARRIED_AUTHORISED_LOCATION] },
+          },
+        ],
+      },
+      file: authorisedFile.value,
+      filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
+      entry: CARRIED_AUTHORISED_LOCATION,
+    });
+
+    expect(record).toEqual({
       outcome: "ok",
       value: {
         kind: "authorised-location",
@@ -1312,34 +1411,40 @@ describe("recordOf, carried records", () => {
   });
 
   it("refuses a carried record whose words changed since the base revision", () => {
-    expect(
-      recordOf({
-        symptoms: [CLAIMED_TYPE],
-        checks: [CAST_CHECK],
-        recipes: [],
-        cases: [],
-        namedBans: [],
-        base: {
-          measured: "yes",
-          unmapped: [],
-          documents: [
-            {
-              file: AUTHORISED_FILE,
-              document: { version: 2, records: [CARRIED_AUTHORISED_LOCATION] },
-            },
-          ],
-        },
-        file: AUTHORISED_FILE,
-        filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
-        entry: {
-          ...CARRIED_AUTHORISED_LOCATION,
-          carried: { ...CARRIED_ENTRY, reason: "Reworded." },
-        },
-      }),
-    ).toEqual({ outcome: "failed", error: [{ kind: "carried-changed-since-base" }] });
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+
+    const record = recordOf({
+      symptoms: [CLAIMED_TYPE],
+      checks: [CAST_CHECK],
+      recipes: [],
+      cases: [],
+      namedBans: [],
+      base: {
+        measured: "yes",
+        unmapped: [],
+        documents: [
+          {
+            file: authorisedFile.value,
+            document: { version: 2, records: [CARRIED_AUTHORISED_LOCATION] },
+          },
+        ],
+      },
+      file: authorisedFile.value,
+      filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
+      entry: {
+        ...CARRIED_AUTHORISED_LOCATION,
+        carried: { ...CARRIED_ENTRY, reason: "Reworded." },
+      },
+    });
+
+    expect(record).toEqual({ outcome: "failed", error: [{ kind: "carried-changed-since-base" }] });
   });
 
   it("leaves a carried authorised location unjudged when the entry it carries is one the base could not map", () => {
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+
     const record = recordOf({
       symptoms: [CLAIMED_TYPE],
       checks: [CAST_CHECK],
@@ -1347,7 +1452,7 @@ describe("recordOf, carried records", () => {
       cases: [],
       namedBans: [],
       base: { measured: "yes", documents: [], unmapped: [CARRIED_ENTRY] },
-      file: AUTHORISED_FILE,
+      file: authorisedFile.value,
       filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
       entry: CARRIED_AUTHORISED_LOCATION,
     });
@@ -1377,6 +1482,9 @@ describe("recordOf, carried records", () => {
   });
 
   it("leaves a carried debt record unjudged when the entry it carries is one the base could not map", () => {
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+
     const entry = {
       kind: "file-carve-out",
       clause: "CD-27#test-body-logic",
@@ -1391,7 +1499,7 @@ describe("recordOf, carried records", () => {
       cases: [],
       namedBans: [],
       base: { measured: "yes", documents: [], unmapped: [entry] },
-      file: DEBT_FILE,
+      file: debtFile.value,
       filedUnder: { kind: "debt", ruleSet: TOOL_RULE_SET },
       entry: {
         answers: "text-past-its-reader",
@@ -1418,29 +1526,33 @@ describe("recordOf, carried records", () => {
   });
 
   it("holds a carried debt record as lacking nothing", () => {
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+
     const entry = {
       kind: "file-carve-out",
       clause: "CD-27#test-body-logic",
       file: "src/orders/charge-order.test.ts",
       provenance: { kind: "inherited-debt", source: "legacy.json", decision: "#3" },
     };
-    expect(
-      recordOf({
-        symptoms: [TEXT_PAST_ITS_READER],
-        checks: [],
-        recipes: [],
-        cases: [],
-        namedBans: [],
-        base: UNMEASURED,
-        file: DEBT_FILE,
-        filedUnder: { kind: "debt", ruleSet: TOOL_RULE_SET },
-        entry: {
-          answers: "text-past-its-reader",
-          file: "src/orders/charge-order.test.ts",
-          carried: entry,
-        },
-      }),
-    ).toEqual({
+
+    const record = recordOf({
+      symptoms: [TEXT_PAST_ITS_READER],
+      checks: [],
+      recipes: [],
+      cases: [],
+      namedBans: [],
+      base: UNMEASURED,
+      file: debtFile.value,
+      filedUnder: { kind: "debt", ruleSet: TOOL_RULE_SET },
+      entry: {
+        answers: "text-past-its-reader",
+        file: "src/orders/charge-order.test.ts",
+        carried: entry,
+      },
+    });
+
+    expect(record).toEqual({
       outcome: "ok",
       value: {
         kind: "debt",
@@ -1489,6 +1601,11 @@ describe("recordOf, an authorised location's outside party", () => {
     { outsideParty: "@scope/pkg", party: { kind: "package", dependency: "@scope/pkg" } },
     { outsideParty: "node:fs", party: { kind: "scheme-module", specifier: "node:fs" } },
   ])("reads a stated record bound to $outsideParty", ({ outsideParty, party }) => {
+    const outsideImportPastABoundaryJson = createRepoPath(
+      "hone-records/authorised-locations/outside-import-past-a-boundary.json",
+    );
+    assert(outsideImportPastABoundaryJson.outcome === "ok");
+
     const request: Parameters<typeof recordOf>[0] = {
       symptoms: [OUTSIDE_IMPORT_SYMPTOM],
       checks: [OUTSIDE_IMPORT_CHECK],
@@ -1496,7 +1613,7 @@ describe("recordOf, an authorised location's outside party", () => {
       cases: [GIVES_A_VALUE_ITS_TYPE],
       namedBans: [],
       base: UNMEASURED,
-      file: repoPathOf("hone-records/authorised-locations/outside-import-past-a-boundary.json"),
+      file: outsideImportPastABoundaryJson.value,
       filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
       entry: {
         ...STATED_AUTHORISED_LOCATION,
@@ -1535,6 +1652,11 @@ describe("recordOf, an authorised location's outside party", () => {
   });
 
   it("reads a carried record bound to a whole scheme", () => {
+    const outsideImportPastABoundaryJson = createRepoPath(
+      "hone-records/authorised-locations/outside-import-past-a-boundary.json",
+    );
+    assert(outsideImportPastABoundaryJson.outcome === "ok");
+
     const request: Parameters<typeof recordOf>[0] = {
       symptoms: [OUTSIDE_IMPORT_SYMPTOM],
       checks: [OUTSIDE_IMPORT_CHECK],
@@ -1542,7 +1664,7 @@ describe("recordOf, an authorised location's outside party", () => {
       cases: [],
       namedBans: [],
       base: UNMEASURED,
-      file: repoPathOf("hone-records/authorised-locations/outside-import-past-a-boundary.json"),
+      file: outsideImportPastABoundaryJson.value,
       filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
       entry: {
         ...CARRIED_AUTHORISED_LOCATION,
@@ -1578,6 +1700,11 @@ describe("recordOf, an authorised location's outside party", () => {
   });
 
   it("refuses a stated record bound to a whole scheme", () => {
+    const outsideImportPastABoundaryJson = createRepoPath(
+      "hone-records/authorised-locations/outside-import-past-a-boundary.json",
+    );
+    assert(outsideImportPastABoundaryJson.outcome === "ok");
+
     const outsideImportPastABoundary: Symptom = {
       ruleSet: TOOL_RULE_SET,
       name: "outside-import-past-a-boundary",
@@ -1602,29 +1729,35 @@ describe("recordOf, an authorised location's outside party", () => {
       forms: [],
       findingSpecifics: ["outside-party"],
     };
-    expect(
-      recordOf({
-        symptoms: [outsideImportPastABoundary],
-        checks: [importCheck],
-        recipes: [],
-        cases: [],
-        namedBans: [],
-        base: UNMEASURED,
-        file: repoPathOf("hone-records/authorised-locations/outside-import-past-a-boundary.json"),
-        filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
-        entry: {
-          ...STATED_AUTHORISED_LOCATION,
-          answers: "outside-import-past-a-boundary#import-or-require",
-          outsideParty: "node:",
-        },
-      }),
-    ).toEqual({
+
+    const record = recordOf({
+      symptoms: [outsideImportPastABoundary],
+      checks: [importCheck],
+      recipes: [],
+      cases: [],
+      namedBans: [],
+      base: UNMEASURED,
+      file: outsideImportPastABoundaryJson.value,
+      filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
+      entry: {
+        ...STATED_AUTHORISED_LOCATION,
+        answers: "outside-import-past-a-boundary#import-or-require",
+        outsideParty: "node:",
+      },
+    });
+
+    expect(record).toEqual({
       outcome: "failed",
       error: [{ kind: "scheme-party-stated", outsideParty: "node:" }],
     });
   });
 
   it("refuses an outside party that is no package, module or scheme", () => {
+    const outsideImportPastABoundaryJson = createRepoPath(
+      "hone-records/authorised-locations/outside-import-past-a-boundary.json",
+    );
+    assert(outsideImportPastABoundaryJson.outcome === "ok");
+
     const outsideImportPastABoundary: Symptom = {
       ruleSet: TOOL_RULE_SET,
       name: "outside-import-past-a-boundary",
@@ -1649,23 +1782,24 @@ describe("recordOf, an authorised location's outside party", () => {
       forms: [],
       findingSpecifics: ["outside-party"],
     };
-    expect(
-      recordOf({
-        symptoms: [outsideImportPastABoundary],
-        checks: [importCheck],
-        recipes: [],
-        cases: [],
-        namedBans: [],
-        base: UNMEASURED,
-        file: repoPathOf("hone-records/authorised-locations/outside-import-past-a-boundary.json"),
-        filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
-        entry: {
-          ...STATED_AUTHORISED_LOCATION,
-          answers: "outside-import-past-a-boundary#import-or-require",
-          outsideParty: "Not A Package",
-        },
-      }),
-    ).toEqual({
+
+    const record = recordOf({
+      symptoms: [outsideImportPastABoundary],
+      checks: [importCheck],
+      recipes: [],
+      cases: [],
+      namedBans: [],
+      base: UNMEASURED,
+      file: outsideImportPastABoundaryJson.value,
+      filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
+      entry: {
+        ...STATED_AUTHORISED_LOCATION,
+        answers: "outside-import-past-a-boundary#import-or-require",
+        outsideParty: "Not A Package",
+      },
+    });
+
+    expect(record).toEqual({
       outcome: "failed",
       error: [
         { kind: "form-refused", issues: [expect.objectContaining({ path: ["outsideParty"] })] },
@@ -1699,6 +1833,11 @@ describe("recordOf, an authorised location's outside party", () => {
   };
 
   it("reads Hone's own record on git-port.test.ts as bound to its check and file", () => {
+    const nameOffItsCasingJson = createRepoPath(
+      "hone-records/authorised-locations/name-off-its-casing.json",
+    );
+    assert(nameOffItsCasingJson.outcome === "ok");
+
     const request: Parameters<typeof recordOf>[0] = {
       symptoms: [NAMING_SYMPTOM],
       checks: [NAMING_CHECK],
@@ -1706,7 +1845,7 @@ describe("recordOf, an authorised location's outside party", () => {
       cases: [GIVES_A_VALUE_ITS_TYPE],
       namedBans: [],
       base: UNMEASURED,
-      file: repoPathOf("hone-records/authorised-locations/name-off-its-casing.json"),
+      file: nameOffItsCasingJson.value,
       filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
       entry: {
         answers: "name-off-its-casing#naming-convention",
@@ -1754,38 +1893,44 @@ describe("recordOf, a record's own text never stops the reader", () => {
     { answers: "claimed type" },
     { answers: "Claimed-Type" },
   ])("refuses debt whose address is written $answers as a form refusal", ({ answers }) => {
-    expect(
-      recordOf({
-        symptoms: [],
-        checks: [],
-        recipes: [],
-        cases: [],
-        namedBans: [],
-        base: UNMEASURED,
-        file: DEBT_FILE,
-        filedUnder: { kind: "debt", ruleSet: TOOL_RULE_SET },
-        entry: { answers, file: "src/held.ts" },
-      }),
-    ).toEqual({
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+
+    const record = recordOf({
+      symptoms: [],
+      checks: [],
+      recipes: [],
+      cases: [],
+      namedBans: [],
+      base: UNMEASURED,
+      file: debtFile.value,
+      filedUnder: { kind: "debt", ruleSet: TOOL_RULE_SET },
+      entry: { answers, file: "src/held.ts" },
+    });
+
+    expect(record).toEqual({
       outcome: "failed",
       error: [{ kind: "form-refused", issues: [expect.objectContaining({ path: ["answers"] })] }],
     });
   });
 
   it("refuses a deviation whose recipe holds a line break as a form refusal", () => {
-    expect(
-      recordOf({
-        symptoms: [],
-        checks: [],
-        recipes: [],
-        cases: [],
-        namedBans: [],
-        base: UNMEASURED,
-        file: DEVIATIONS_FILE,
-        filedUnder: { kind: "deviations", ruleSet: TOOL_RULE_SET },
-        entry: { ...DEVIATION, recipe: "stub-with-vi-fn\n" },
-      }),
-    ).toEqual({
+    const deviationsFile = createRepoPath(DEVIATIONS_FILE);
+    assert(deviationsFile.outcome === "ok");
+
+    const record = recordOf({
+      symptoms: [],
+      checks: [],
+      recipes: [],
+      cases: [],
+      namedBans: [],
+      base: UNMEASURED,
+      file: deviationsFile.value,
+      filedUnder: { kind: "deviations", ruleSet: TOOL_RULE_SET },
+      entry: { ...DEVIATION, recipe: "stub-with-vi-fn\n" },
+    });
+
+    expect(record).toEqual({
       outcome: "failed",
       error: [{ kind: "form-refused", issues: [expect.objectContaining({ path: ["recipe"] })] }],
     });
@@ -1794,19 +1939,22 @@ describe("recordOf, a record's own text never stops the reader", () => {
 
 describe("recordOf, deviations", () => {
   it("reads the plan's deviation, whose recipe reason is the catalogue's sentence exactly", () => {
-    expect(
-      recordOf({
-        symptoms: [],
-        checks: [],
-        recipes: [STUB_WITH_VIFN],
-        cases: [],
-        namedBans: [],
-        base: UNMEASURED,
-        file: DEVIATIONS_FILE,
-        filedUnder: { kind: "deviations", ruleSet: TOOL_RULE_SET },
-        entry: DEVIATION,
-      }),
-    ).toEqual({
+    const deviationsFile = createRepoPath(DEVIATIONS_FILE);
+    assert(deviationsFile.outcome === "ok");
+
+    const record = recordOf({
+      symptoms: [],
+      checks: [],
+      recipes: [STUB_WITH_VIFN],
+      cases: [],
+      namedBans: [],
+      base: UNMEASURED,
+      file: deviationsFile.value,
+      filedUnder: { kind: "deviations", ruleSet: TOOL_RULE_SET },
+      entry: DEVIATION,
+    });
+
+    expect(record).toEqual({
       outcome: "ok",
       value: {
         kind: "deviation",
@@ -1820,55 +1968,68 @@ describe("recordOf, deviations", () => {
   });
 
   it("reads a team's deviation as from the team's recipe, not Hone's of the same name", () => {
+    const stubWithViFnJson = createRepoPath("hone-records/acme/deviations/stub-with-vi-fn.json");
+    assert(stubWithViFnJson.outcome === "ok");
+
     const teamRecipe: Recipe = { ...STUB_WITH_VIFN, ruleSet: ACME };
-    expect(
-      recordOf({
-        symptoms: [],
-        checks: [],
-        recipes: [STUB_WITH_VIFN, teamRecipe],
-        cases: [],
-        namedBans: [],
-        base: UNMEASURED,
-        file: repoPathOf("hone-records/acme/deviations/stub-with-vi-fn.json"),
-        filedUnder: { kind: "deviations", ruleSet: ACME },
-        entry: DEVIATION,
-      }),
-    ).toMatchObject({ outcome: "ok", value: { kind: "deviation", recipe: teamRecipe } });
+
+    const record = recordOf({
+      symptoms: [],
+      checks: [],
+      recipes: [STUB_WITH_VIFN, teamRecipe],
+      cases: [],
+      namedBans: [],
+      base: UNMEASURED,
+      file: stubWithViFnJson.value,
+      filedUnder: { kind: "deviations", ruleSet: ACME },
+      entry: DEVIATION,
+    });
+
+    expect(record).toMatchObject({
+      outcome: "ok",
+      value: { kind: "deviation", recipe: teamRecipe },
+    });
   });
 
   it("refuses a team's deviation from a recipe only Hone has", () => {
-    expect(
-      recordOf({
-        symptoms: [],
-        checks: [],
-        recipes: [STUB_WITH_VIFN],
-        cases: [],
-        namedBans: [],
-        base: UNMEASURED,
-        file: repoPathOf("hone-records/acme/deviations/stub-with-vi-fn.json"),
-        filedUnder: { kind: "deviations", ruleSet: ACME },
-        entry: DEVIATION,
-      }),
-    ).toEqual({
+    const stubWithViFnJson = createRepoPath("hone-records/acme/deviations/stub-with-vi-fn.json");
+    assert(stubWithViFnJson.outcome === "ok");
+
+    const record = recordOf({
+      symptoms: [],
+      checks: [],
+      recipes: [STUB_WITH_VIFN],
+      cases: [],
+      namedBans: [],
+      base: UNMEASURED,
+      file: stubWithViFnJson.value,
+      filedUnder: { kind: "deviations", ruleSet: ACME },
+      entry: DEVIATION,
+    });
+
+    expect(record).toEqual({
       outcome: "failed",
       error: [{ kind: "unknown-recipe", recipe: "acme/stub-with-vi-fn" }],
     });
   });
 
   it("refuses a deviation whose recipe reason is not the catalogue's sentence", () => {
-    expect(
-      recordOf({
-        symptoms: [],
-        checks: [],
-        recipes: [STUB_WITH_VIFN],
-        cases: [],
-        namedBans: [],
-        base: UNMEASURED,
-        file: DEVIATIONS_FILE,
-        filedUnder: { kind: "deviations", ruleSet: TOOL_RULE_SET },
-        entry: { ...DEVIATION, recipeReason: "Stubs are simpler." },
-      }),
-    ).toEqual({
+    const deviationsFile = createRepoPath(DEVIATIONS_FILE);
+    assert(deviationsFile.outcome === "ok");
+
+    const record = recordOf({
+      symptoms: [],
+      checks: [],
+      recipes: [STUB_WITH_VIFN],
+      cases: [],
+      namedBans: [],
+      base: UNMEASURED,
+      file: deviationsFile.value,
+      filedUnder: { kind: "deviations", ruleSet: TOOL_RULE_SET },
+      entry: { ...DEVIATION, recipeReason: "Stubs are simpler." },
+    });
+
+    expect(record).toEqual({
       outcome: "failed",
       error: [
         {
@@ -1881,38 +2042,46 @@ describe("recordOf, deviations", () => {
   });
 
   it("refuses a deviation from a recipe the catalogue does not hold", () => {
-    expect(
-      recordOf({
-        symptoms: [],
-        checks: [],
-        recipes: [STUB_WITH_VIFN],
-        cases: [],
-        namedBans: [],
-        base: UNMEASURED,
-        file: repoPathOf("hone-records/deviations/hand-rolled-fakes.json"),
-        filedUnder: { kind: "deviations", ruleSet: TOOL_RULE_SET },
-        entry: { ...DEVIATION, recipe: "hand-rolled-fakes" },
-      }),
-    ).toEqual({
+    const handRolledFakesJson = createRepoPath("hone-records/deviations/hand-rolled-fakes.json");
+    assert(handRolledFakesJson.outcome === "ok");
+
+    const record = recordOf({
+      symptoms: [],
+      checks: [],
+      recipes: [STUB_WITH_VIFN],
+      cases: [],
+      namedBans: [],
+      base: UNMEASURED,
+      file: handRolledFakesJson.value,
+      filedUnder: { kind: "deviations", ruleSet: TOOL_RULE_SET },
+      entry: { ...DEVIATION, recipe: "hand-rolled-fakes" },
+    });
+
+    expect(record).toEqual({
       outcome: "failed",
       error: [{ kind: "unknown-recipe", recipe: "hand-rolled-fakes" }],
     });
   });
 
   it("refuses a deviation filed under another recipe's file", () => {
-    expect(
-      recordOf({
-        symptoms: [],
-        checks: [],
-        recipes: [STUB_WITH_VIFN],
-        cases: [],
-        namedBans: [],
-        base: UNMEASURED,
-        file: repoPathOf("hone-records/deviations/whole-written-out-expectation.json"),
-        filedUnder: { kind: "deviations", ruleSet: TOOL_RULE_SET },
-        entry: DEVIATION,
-      }),
-    ).toEqual({
+    const wholeWrittenOutExpectationJson = createRepoPath(
+      "hone-records/deviations/whole-written-out-expectation.json",
+    );
+    assert(wholeWrittenOutExpectationJson.outcome === "ok");
+
+    const record = recordOf({
+      symptoms: [],
+      checks: [],
+      recipes: [STUB_WITH_VIFN],
+      cases: [],
+      namedBans: [],
+      base: UNMEASURED,
+      file: wholeWrittenOutExpectationJson.value,
+      filedUnder: { kind: "deviations", ruleSet: TOOL_RULE_SET },
+      entry: DEVIATION,
+    });
+
+    expect(record).toEqual({
       outcome: "failed",
       error: [{ kind: "misplaced", belongsIn: "hone-records/deviations/stub-with-vi-fn.json" }],
     });
@@ -1921,23 +2090,26 @@ describe("recordOf, deviations", () => {
 
 describe("recordOf, dependency records", () => {
   it("reads the plan's dependency record", () => {
-    expect(
-      recordOf({
-        symptoms: [],
-        checks: [],
-        recipes: [],
-        cases: [],
-        namedBans: [{ outsideDependency: "lodash" }],
-        base: UNMEASURED,
-        file: DEPENDENCIES_FILE,
-        filedUnder: { kind: "dependency-records" },
-        entry: {
-          dependency: "zod",
-          nativeWay: "hand-written parsing at each adapter",
-          whyNotEnough: "Each adapter would repeat its own checks.",
-        },
-      }),
-    ).toEqual({
+    const dependenciesFile = createRepoPath(DEPENDENCIES_FILE);
+    assert(dependenciesFile.outcome === "ok");
+
+    const record = recordOf({
+      symptoms: [],
+      checks: [],
+      recipes: [],
+      cases: [],
+      namedBans: [{ outsideDependency: "lodash" }],
+      base: UNMEASURED,
+      file: dependenciesFile.value,
+      filedUnder: { kind: "dependency-records" },
+      entry: {
+        dependency: "zod",
+        nativeWay: "hand-written parsing at each adapter",
+        whyNotEnough: "Each adapter would repeat its own checks.",
+      },
+    });
+
+    expect(record).toEqual({
       outcome: "ok",
       value: {
         kind: "dependency-record",
@@ -1949,24 +2121,27 @@ describe("recordOf, dependency records", () => {
   });
 
   it("keeps a peer dependency's risk to whoever runs it", () => {
-    expect(
-      recordOf({
-        symptoms: [],
-        checks: [],
-        recipes: [],
-        cases: [],
-        namedBans: [{ outsideDependency: "lodash" }],
-        base: UNMEASURED,
-        file: DEPENDENCIES_FILE,
-        filedUnder: { kind: "dependency-records" },
-        entry: {
-          dependency: "eslint",
-          nativeWay: "a walker of our own",
-          whyNotEnough: "Teams already lint.",
-          peerRisk: "A team on an older ESLint line gets a load failure.",
-        },
-      }),
-    ).toEqual({
+    const dependenciesFile = createRepoPath(DEPENDENCIES_FILE);
+    assert(dependenciesFile.outcome === "ok");
+
+    const record = recordOf({
+      symptoms: [],
+      checks: [],
+      recipes: [],
+      cases: [],
+      namedBans: [{ outsideDependency: "lodash" }],
+      base: UNMEASURED,
+      file: dependenciesFile.value,
+      filedUnder: { kind: "dependency-records" },
+      entry: {
+        dependency: "eslint",
+        nativeWay: "a walker of our own",
+        whyNotEnough: "Teams already lint.",
+        peerRisk: "A team on an older ESLint line gets a load failure.",
+      },
+    });
+
+    expect(record).toEqual({
       outcome: "ok",
       value: {
         kind: "dependency-record",
@@ -1979,62 +2154,74 @@ describe("recordOf, dependency records", () => {
   });
 
   it("refuses a dependency record that would make a named ban correct", () => {
-    expect(
-      recordOf({
-        symptoms: [],
-        checks: [],
-        recipes: [],
-        cases: [],
-        namedBans: [{ outsideDependency: "lodash" }],
-        base: UNMEASURED,
-        file: DEPENDENCIES_FILE,
-        filedUnder: { kind: "dependency-records" },
-        entry: {
-          dependency: "lodash",
-          nativeWay: "Array methods",
-          whyNotEnough: "groupBy was missing.",
-        },
-      }),
-    ).toEqual({ outcome: "failed", error: [{ kind: "named-ban", dependency: "lodash" }] });
+    const dependenciesFile = createRepoPath(DEPENDENCIES_FILE);
+    assert(dependenciesFile.outcome === "ok");
+
+    const record = recordOf({
+      symptoms: [],
+      checks: [],
+      recipes: [],
+      cases: [],
+      namedBans: [{ outsideDependency: "lodash" }],
+      base: UNMEASURED,
+      file: dependenciesFile.value,
+      filedUnder: { kind: "dependency-records" },
+      entry: {
+        dependency: "lodash",
+        nativeWay: "Array methods",
+        whyNotEnough: "groupBy was missing.",
+      },
+    });
+
+    expect(record).toEqual({
+      outcome: "failed",
+      error: [{ kind: "named-ban", dependency: "lodash" }],
+    });
   });
 
   it.each([{ dependency: "Lodash" }, { dependency: "LODASH" }])(
     "refuses a dependency record on $dependency, since a ban is not beaten by case",
     ({ dependency }) => {
-      expect(
-        recordOf({
-          symptoms: [],
-          checks: [],
-          recipes: [],
-          cases: [],
-          namedBans: [{ outsideDependency: "lodash" }],
-          base: UNMEASURED,
-          file: DEPENDENCIES_FILE,
-          filedUnder: { kind: "dependency-records" },
-          entry: { dependency, nativeWay: "Array methods", whyNotEnough: "groupBy was missing." },
-        }),
-      ).toEqual({ outcome: "failed", error: [{ kind: "named-ban", dependency }] });
-    },
-  );
+      const dependenciesFile = createRepoPath(DEPENDENCIES_FILE);
+      assert(dependenciesFile.outcome === "ok");
 
-  it("reads a dependency record on a legacy package name with capitals", () => {
-    expect(
-      recordOf({
+      const record = recordOf({
         symptoms: [],
         checks: [],
         recipes: [],
         cases: [],
         namedBans: [{ outsideDependency: "lodash" }],
         base: UNMEASURED,
-        file: DEPENDENCIES_FILE,
+        file: dependenciesFile.value,
         filedUnder: { kind: "dependency-records" },
-        entry: {
-          dependency: "JSONStream",
-          nativeWay: "a hand-written stream parser",
-          whyNotEnough: "The payload is too large to hold.",
-        },
-      }),
-    ).toEqual({
+        entry: { dependency, nativeWay: "Array methods", whyNotEnough: "groupBy was missing." },
+      });
+
+      expect(record).toEqual({ outcome: "failed", error: [{ kind: "named-ban", dependency }] });
+    },
+  );
+
+  it("reads a dependency record on a legacy package name with capitals", () => {
+    const dependenciesFile = createRepoPath(DEPENDENCIES_FILE);
+    assert(dependenciesFile.outcome === "ok");
+
+    const record = recordOf({
+      symptoms: [],
+      checks: [],
+      recipes: [],
+      cases: [],
+      namedBans: [{ outsideDependency: "lodash" }],
+      base: UNMEASURED,
+      file: dependenciesFile.value,
+      filedUnder: { kind: "dependency-records" },
+      entry: {
+        dependency: "JSONStream",
+        nativeWay: "a hand-written stream parser",
+        whyNotEnough: "The payload is too large to hold.",
+      },
+    });
+
+    expect(record).toEqual({
       outcome: "ok",
       value: {
         kind: "dependency-record",
@@ -2053,19 +2240,22 @@ describe("recordOf, dependency records", () => {
   ])(
     "refuses a dependency written $dependency, which is not the name of one direct outside dependency",
     ({ dependency }) => {
-      expect(
-        recordOf({
-          symptoms: [],
-          checks: [],
-          recipes: [],
-          cases: [],
-          namedBans: [{ outsideDependency: "lodash" }],
-          base: UNMEASURED,
-          file: DEPENDENCIES_FILE,
-          filedUnder: { kind: "dependency-records" },
-          entry: { dependency, nativeWay: "Array methods", whyNotEnough: "groupBy was missing." },
-        }),
-      ).toEqual({
+      const dependenciesFile = createRepoPath(DEPENDENCIES_FILE);
+      assert(dependenciesFile.outcome === "ok");
+
+      const record = recordOf({
+        symptoms: [],
+        checks: [],
+        recipes: [],
+        cases: [],
+        namedBans: [{ outsideDependency: "lodash" }],
+        base: UNMEASURED,
+        file: dependenciesFile.value,
+        filedUnder: { kind: "dependency-records" },
+        entry: { dependency, nativeWay: "Array methods", whyNotEnough: "groupBy was missing." },
+      });
+
+      expect(record).toEqual({
         outcome: "failed",
         error: [
           { kind: "form-refused", issues: [expect.objectContaining({ path: ["dependency"] })] },
@@ -2075,23 +2265,26 @@ describe("recordOf, dependency records", () => {
   );
 
   it("reads a scoped dependency by its full name", () => {
-    expect(
-      recordOf({
-        symptoms: [],
-        checks: [],
-        recipes: [],
-        cases: [],
-        namedBans: [{ outsideDependency: "lodash" }],
-        base: UNMEASURED,
-        file: DEPENDENCIES_FILE,
-        filedUnder: { kind: "dependency-records" },
-        entry: {
-          dependency: "@typescript-eslint/parser",
-          nativeWay: "TypeScript's own parser",
-          whyNotEnough: "ESLint reads only an ESTree.",
-        },
-      }),
-    ).toEqual({
+    const dependenciesFile = createRepoPath(DEPENDENCIES_FILE);
+    assert(dependenciesFile.outcome === "ok");
+
+    const record = recordOf({
+      symptoms: [],
+      checks: [],
+      recipes: [],
+      cases: [],
+      namedBans: [{ outsideDependency: "lodash" }],
+      base: UNMEASURED,
+      file: dependenciesFile.value,
+      filedUnder: { kind: "dependency-records" },
+      entry: {
+        dependency: "@typescript-eslint/parser",
+        nativeWay: "TypeScript's own parser",
+        whyNotEnough: "ESLint reads only an ESTree.",
+      },
+    });
+
+    expect(record).toEqual({
       outcome: "ok",
       value: {
         kind: "dependency-record",
@@ -2105,19 +2298,22 @@ describe("recordOf, dependency records", () => {
 
 describe("recordOf, a named ban refuses no debt and no authorised location", () => {
   it("accepts debt at a site that uses a named ban", () => {
-    expect(
-      recordOf({
-        symptoms: [CLAIMED_TYPE],
-        checks: [],
-        recipes: [],
-        cases: [],
-        namedBans: [{ outsideDependency: "lodash" }],
-        base: UNMEASURED,
-        file: repoPathOf("hone-records/debt/claimed-type.json"),
-        filedUnder: { kind: "debt", ruleSet: TOOL_RULE_SET },
-        entry: { answers: "claimed-type", file: "src/collections/lodash-grouping.ts" },
-      }),
-    ).toEqual({
+    const claimedTypeJson = createRepoPath("hone-records/debt/claimed-type.json");
+    assert(claimedTypeJson.outcome === "ok");
+
+    const record = recordOf({
+      symptoms: [CLAIMED_TYPE],
+      checks: [],
+      recipes: [],
+      cases: [],
+      namedBans: [{ outsideDependency: "lodash" }],
+      base: UNMEASURED,
+      file: claimedTypeJson.value,
+      filedUnder: { kind: "debt", ruleSet: TOOL_RULE_SET },
+      entry: { answers: "claimed-type", file: "src/collections/lodash-grouping.ts" },
+    });
+
+    expect(record).toEqual({
       outcome: "ok",
       value: {
         kind: "debt",
@@ -2130,19 +2326,22 @@ describe("recordOf, a named ban refuses no debt and no authorised location", () 
   });
 
   it("accepts an authorised location at a site that uses a named ban", () => {
-    expect(
-      recordOf({
-        symptoms: [CLAIMED_TYPE],
-        checks: [CAST_CHECK],
-        recipes: [],
-        cases: [GIVES_A_VALUE_ITS_TYPE],
-        namedBans: [{ outsideDependency: "lodash" }],
-        base: UNMEASURED,
-        file: AUTHORISED_FILE,
-        filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
-        entry: { ...STATED_AUTHORISED_LOCATION, file: "src/collections/lodash-grouping.ts" },
-      }),
-    ).toEqual({
+    const authorisedFile = createRepoPath(AUTHORISED_FILE);
+    assert(authorisedFile.outcome === "ok");
+
+    const record = recordOf({
+      symptoms: [CLAIMED_TYPE],
+      checks: [CAST_CHECK],
+      recipes: [],
+      cases: [GIVES_A_VALUE_ITS_TYPE],
+      namedBans: [{ outsideDependency: "lodash" }],
+      base: UNMEASURED,
+      file: authorisedFile.value,
+      filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
+      entry: { ...STATED_AUTHORISED_LOCATION, file: "src/collections/lodash-grouping.ts" },
+    });
+
+    expect(record).toEqual({
       outcome: "ok",
       value: {
         kind: "authorised-location",
