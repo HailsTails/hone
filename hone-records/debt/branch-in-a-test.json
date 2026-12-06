@@ -28,11 +28,6 @@
     },
     {
       "answers": "branch-in-a-test#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/config-roots/config-lookup.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "branch-in-a-test#test-body",
       "file": "src/infrastructure/engines/walker/runner/pieces/type-directives.test.ts",
       "findings": 7
     },
