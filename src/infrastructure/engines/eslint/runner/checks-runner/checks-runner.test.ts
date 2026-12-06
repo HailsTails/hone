@@ -10,8 +10,10 @@ import { absoluteRootOf } from "../../../../../domain/repository/absolute-root-o
 import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
-import { editionOf } from "../../../../../domain/rule-set/edition-of.ts";
+import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
+import type { Edition } from "../../../../../domain/rule-set/edition-types.ts";
 import { ruleSetNameOf } from "../../../../../domain/rule-set/rule-set-name-of.ts";
+import type { LintCheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
 import { createDefaultFileRemovalPort } from "../../../../node/file-system/file-removal-port.ts";
@@ -181,33 +183,29 @@ const CURRENT_PROJECTION_TEXT = checksProjectionText({
   answered: [],
 });
 
-const CLASS_BINDINGS: NamedEslintRunRequest["bindings"] = [
-  {
-    address: "authored-class-or-this#class-keyword",
-    ruleSet: TOOL_RULE_SET,
-    engine: "eslint",
-    checkOptions: { kind: "none" },
-    pieceRoot: `${REAL_INSTALL_ROOT}/src/infrastructure/engines/eslint/authored-class-or-this/class-keyword`,
-    settings: ESLINT_CD_14_PIECE.settings,
-    anchor: { kind: "keyword", keyword: "class" },
-    checkSettings: {},
-    edition: editionOf("1"),
-  },
-];
+const CLASS_BINDING = {
+  address: "authored-class-or-this#class-keyword",
+  ruleSet: TOOL_RULE_SET,
+  engine: "eslint",
+  checkOptions: { kind: "none" },
+  pieceRoot: `${REAL_INSTALL_ROOT}/src/infrastructure/engines/eslint/authored-class-or-this/class-keyword`,
+  settings: ESLINT_CD_14_PIECE.settings,
+  anchor: { kind: "keyword", keyword: "class" },
+  checkSettings: {},
+} satisfies Omit<LintCheckBinding, "edition">;
 
-const SELECTING_THE_CLASS_CHECK: NamedEslintRunRequest = {
+const SELECTING_THE_CLASS_CHECK = {
   repoRoot: SCRATCH_REPO_ROOT,
   installRoot: REAL_INSTALL_ROOT,
   files: [repoPathOf("kept.ts")],
   trackedPaths: [repoPathOf("kept.ts")],
   checks: [CLASS_KEYWORD_CHECK],
-  bindings: CLASS_BINDINGS,
   answered: [],
   declaredConfigRoots: [],
   declaredConfigLookup: "nearest-to-file",
   projectionKind: "mjs",
   testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
-};
+} satisfies Omit<NamedEslintRunRequest, "bindings">;
 
 const CONFIGURED_ON: RuleState = { state: "configured", severity: 2, options: [] };
 
@@ -335,6 +333,8 @@ const runnerOverProjection = (stubs: {
 
 describe("createProjectedRun, run against a projection whose status the caller has read", () => {
   it("reports each given package file whose projection is not in effect separately from the check report", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const webSource = repoPathOf("packages/web/src/a.ts");
     const webProjection = repoPathOf("packages/web/disciplines.eslint.mjs");
     const projectedRun = createProjectedRun(
@@ -347,6 +347,7 @@ describe("createProjectedRun, run against a projection whose status the caller h
     );
     const run: NamedEslintRunRequest = {
       ...SELECTING_THE_CLASS_CHECK,
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
       files: [webSource],
       trackedPaths: [webSource],
     };
@@ -393,6 +394,8 @@ describe("createProjectedRun, run against a projection whose status the caller h
 
 describe("checksRunnerOver, reporting the state of hone.eslint.ts for the ts projection kind", () => {
   it("compares hone.eslint.ts alone, reports it current and lints the files it is given when it is what project would write", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const governance = lintingNothing();
     const currentOf = vi.fn<ProjectionFiles["currentOf"]>().mockReturnValue({
       outcome: "ok",
@@ -422,6 +425,7 @@ describe("checksRunnerOver, reporting the state of hone.eslint.ts for the ts pro
 
     const outcome = await runner.run({
       ...SELECTING_THE_CLASS_CHECK,
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
       projectionKind: "ts",
       files: [repoPathOf("kept.ts")],
       trackedPaths: [repoPathOf("kept.ts"), repoPathOf("hone.eslint.ts")],
@@ -452,6 +456,8 @@ describe("checksRunnerOver, reporting the state of hone.eslint.ts for the ts pro
   });
 
   it("reports hone.eslint.ts out of date when it differs from what project would write", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const governance = lintingNothing();
     const runner = runnerOverProjection({
       currents: new Map([
@@ -461,7 +467,11 @@ describe("checksRunnerOver, reporting the state of hone.eslint.ts for the ts pro
       governance,
     });
 
-    const outcome = await runner.run({ ...SELECTING_THE_CLASS_CHECK, projectionKind: "ts" });
+    const outcome = await runner.run({
+      ...SELECTING_THE_CLASS_CHECK,
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      projectionKind: "ts",
+    });
 
     expect(outcome).toEqual({
       outcome: "ok",
@@ -481,6 +491,8 @@ describe("checksRunnerOver, reporting the state of hone.eslint.ts for the ts pro
   });
 
   it("reports hone.eslint.ts missing, and lints nothing, when only the mjs kind's files are written", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const governance = lintingNothing();
     const runner = runnerOverProjection({
       currents: new Map([
@@ -491,7 +503,11 @@ describe("checksRunnerOver, reporting the state of hone.eslint.ts for the ts pro
       governance,
     });
 
-    const outcome = await runner.run({ ...SELECTING_THE_CLASS_CHECK, projectionKind: "ts" });
+    const outcome = await runner.run({
+      ...SELECTING_THE_CLASS_CHECK,
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      projectionKind: "ts",
+    });
 
     expect({ outcome, linted: vi.mocked(governance.lintFiles).mock.calls }).toEqual({
       outcome: {
@@ -516,12 +532,17 @@ describe("checksRunnerOver, reporting the state of hone.eslint.ts for the ts pro
 
 describe("checksRunnerOver, reporting the state of hone.eslint.mjs from the repository's reader", () => {
   it("reports a missing projection, and lints nothing, when hone.eslint.mjs is not written", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const governance = lintingNothing();
     const outcome = await runnerOverProjection({
       currents: rootOnly(PROJECTION_NOT_WRITTEN),
       ruleState: CONFIGURED_ON,
       governance,
-    }).run(SELECTING_THE_CLASS_CHECK);
+    }).run({
+      ...SELECTING_THE_CLASS_CHECK,
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+    });
     expect({ outcome, linted: vi.mocked(governance.lintFiles).mock.calls }).toEqual({
       outcome: {
         outcome: "ok",
@@ -543,12 +564,17 @@ describe("checksRunnerOver, reporting the state of hone.eslint.mjs from the repo
   });
 
   it("reports an out-of-date projection, and still lints the files, when hone.eslint.mjs differs from what project would write", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const governance = lintingNothing();
     const outcome = await runnerOverProjection({
       currents: rootOnly(PROJECTION_THAT_DIFFERS),
       ruleState: CONFIGURED_ON,
       governance,
-    }).run(SELECTING_THE_CLASS_CHECK);
+    }).run({
+      ...SELECTING_THE_CLASS_CHECK,
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+    });
     expect({ outcome, linted: vi.mocked(governance.lintFiles).mock.calls }).toEqual({
       outcome: {
         outcome: "ok",
@@ -570,12 +596,17 @@ describe("checksRunnerOver, reporting the state of hone.eslint.mjs from the repo
   });
 
   it("reports the projection current, and lints the files, when hone.eslint.mjs is what project would write and the team's config enables the check", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const governance = lintingNothing();
     const outcome = await runnerOverProjection({
       currents: rootOnly(PROJECTION_WRITTEN_AS_PROJECT_WOULD),
       ruleState: CONFIGURED_ON,
       governance,
-    }).run(SELECTING_THE_CLASS_CHECK);
+    }).run({
+      ...SELECTING_THE_CLASS_CHECK,
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+    });
     expect({ outcome, linted: vi.mocked(governance.lintFiles).mock.calls }).toEqual({
       outcome: {
         outcome: "ok",
@@ -596,6 +627,8 @@ describe("checksRunnerOver, reporting the state of hone.eslint.mjs from the repo
   });
 
   it("reports a suppression entry from eslint-suppressions.json in the report's native exceptions", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const outcome = await runnerOverQuery({
       currents: rootOnly(PROJECTION_WRITTEN_AS_PROJECT_WOULD),
       fileText: createDefaultFileTextPort({}),
@@ -609,6 +642,7 @@ describe("checksRunnerOver, reporting the state of hone.eslint.mjs from the repo
       },
     }).run({
       ...SELECTING_THE_CLASS_CHECK,
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
       trackedPaths: [repoPathOf("kept.ts"), repoPathOf("eslint-suppressions.json")],
     });
 
@@ -636,6 +670,8 @@ describe("checksRunnerOver, reporting the state of hone.eslint.mjs from the repo
   });
 
   it("builds Hone's plugin from Hone's own checks only, leaving a team rule set's check out", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const teamCheck: EngineCheck = {
       ...CLASS_KEYWORD_CHECK,
       symptom: { ruleSet: { name: ruleSetNameOf("acme") }, name: "team-only", title: "Team only" },
@@ -644,17 +680,26 @@ describe("checksRunnerOver, reporting the state of hone.eslint.mjs from the repo
       currents: rootOnly(PROJECTION_WRITTEN_AS_PROJECT_WOULD),
       ruleState: CONFIGURED_ON,
       governance: lintingNothing(),
-    }).run({ ...SELECTING_THE_CLASS_CHECK, checks: [CLASS_KEYWORD_CHECK, teamCheck] });
+    }).run({
+      ...SELECTING_THE_CLASS_CHECK,
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      checks: [CLASS_KEYWORD_CHECK, teamCheck],
+    });
     expect(outcome).toMatchObject({ outcome: "ok", value: { projection: "current" } });
   });
 
   it("reports the projection out of date, and lints nothing, when it differs from what project would write and the team's config leaves the check's rule out of a checked file", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const governance = lintingNothing();
     const outcome = await runnerOverProjection({
       currents: rootOnly(PROJECTION_THAT_DIFFERS),
       ruleState: RULE_ABSENT,
       governance,
-    }).run(SELECTING_THE_CLASS_CHECK);
+    }).run({
+      ...SELECTING_THE_CLASS_CHECK,
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+    });
     expect({ outcome, linted: vi.mocked(governance.lintFiles).mock.calls }).toEqual({
       outcome: {
         outcome: "ok",
@@ -676,12 +721,15 @@ describe("checksRunnerOver, reporting the state of hone.eslint.mjs from the repo
   });
 
   it("names the nested Hone folder when its nearest lint config leaves the projection out of effect", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const outcome = await runnerOverProjection({
       currents: rootOnly(PROJECTION_WRITTEN_AS_PROJECT_WOULD),
       ruleState: RULE_ABSENT,
       governance: lintingNothing(),
     }).run({
       ...SELECTING_THE_CLASS_CHECK,
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
       files: [NESTED_SOURCE],
       trackedPaths: [NESTED_SETTINGS, NESTED_ESLINT, NESTED_SOURCE],
     });
@@ -699,12 +747,17 @@ describe("checksRunnerOver, reporting the state of hone.eslint.mjs from the repo
   });
 
   it("reports the projection not included, and lints nothing, when the team's config leaves the check's rule out of a checked file", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const governance = lintingNothing();
     const outcome = await runnerOverProjection({
       currents: rootOnly(PROJECTION_WRITTEN_AS_PROJECT_WOULD),
       ruleState: RULE_ABSENT,
       governance,
-    }).run(SELECTING_THE_CLASS_CHECK);
+    }).run({
+      ...SELECTING_THE_CLASS_CHECK,
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+    });
     expect({ outcome, linted: vi.mocked(governance.lintFiles).mock.calls }).toEqual({
       outcome: {
         outcome: "ok",
@@ -727,6 +780,8 @@ describe("checksRunnerOver, reporting the state of hone.eslint.mjs from the repo
   });
 
   it("names nested reach and keeps the parent config-override when both configurations omit a rule", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const parent = repoPathOf("kept.ts");
     const overridden = repoPathOf("overridden.ts");
     const governance = lintingNothing();
@@ -748,6 +803,7 @@ describe("checksRunnerOver, reporting the state of hone.eslint.mjs from the repo
       governance,
     }).run({
       ...SELECTING_THE_CLASS_CHECK,
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
       files: [parent, NESTED_SOURCE, overridden],
       trackedPaths: [parent, NESTED_SETTINGS, NESTED_ESLINT, NESTED_SOURCE, overridden],
     });
@@ -772,6 +828,8 @@ describe("checksRunnerOver, reporting the state of hone.eslint.mjs from the repo
   });
 
   it("reports no nested projection reach when ESLint uses the repository root config", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const fileText = createDefaultFileTextPort({});
     const outcome = await runnerOverProjectionReading({
       currents: rootOnly(PROJECTION_WRITTEN_AS_PROJECT_WOULD),
@@ -783,6 +841,7 @@ describe("checksRunnerOver, reporting the state of hone.eslint.mjs from the repo
       },
     }).run({
       ...SELECTING_THE_CLASS_CHECK,
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
       declaredConfigLookup: "repository-root",
       projectionKind: "mjs",
       files: [NESTED_SOURCE],
@@ -820,10 +879,10 @@ const PACKAGE_PROJECTION_PRESENT: CurrentProjection = {
   text: PACKAGE_PROJECTION_TEXT,
 };
 
-const WITH_A_PACKAGE_CONFIG: NamedEslintRunRequest = {
+const WITH_A_PACKAGE_CONFIG = {
   ...SELECTING_THE_CLASS_CHECK,
   trackedPaths: [repoPathOf("kept.ts"), repoPathOf("packages/web/eslint.config.mjs")],
-};
+} satisfies Omit<NamedEslintRunRequest, "bindings">;
 
 const slicesHolding = (request: {
   readonly root: CurrentProjection;
@@ -839,16 +898,20 @@ const slicesHolding = (request: {
 const runOverSlices = (request: {
   readonly root: CurrentProjection;
   readonly web: CurrentProjection;
+  readonly edition: Edition;
 }) =>
   runnerOverProjection({
     currents: slicesHolding(request),
     ruleState: CONFIGURED_ON,
     governance: lintingNothing(),
-  }).run(WITH_A_PACKAGE_CONFIG);
+  }).run({ ...WITH_A_PACKAGE_CONFIG, bindings: [{ ...CLASS_BINDING, edition: request.edition }] });
 
 describe("checksRunnerOver, over a repository holding a package eslint.config.*", () => {
   it("reports the projection current, and no slice problem, when the root file and the package's file both hold what project writes", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const slicedRun = await runOverSlices({
+      edition: firstEdition.value,
       root: PROJECTION_WRITTEN_AS_PROJECT_WOULD,
       web: PACKAGE_PROJECTION_PRESENT,
     });
@@ -870,7 +933,10 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
   });
 
   it("names the package's file out of date, beside a current root file, when only the package's file differs", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const slicedRun = await runOverSlices({
+      edition: firstEdition.value,
       root: PROJECTION_WRITTEN_AS_PROJECT_WOULD,
       web: PROJECTION_THAT_DIFFERS,
     });
@@ -892,6 +958,8 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
   });
 
   it("names the package's file out of date, not the projection not included, and lints nothing, when only the package's file differs and the team's config leaves the rule out of a checked file", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const governance = lintingNothing();
     const outcome = await runnerOverProjection({
       currents: slicesHolding({
@@ -900,7 +968,10 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
       }),
       ruleState: RULE_ABSENT,
       governance,
-    }).run(WITH_A_PACKAGE_CONFIG);
+    }).run({
+      ...WITH_A_PACKAGE_CONFIG,
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+    });
     expect({ outcome, linted: vi.mocked(governance.lintFiles).mock.calls }).toEqual({
       outcome: {
         outcome: "ok",
@@ -921,7 +992,10 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
   });
 
   it("names the package's file missing, beside an out-of-date root file, when the package's file is not written and the root file differs", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const slicedRun = await runOverSlices({
+      edition: firstEdition.value,
       root: PROJECTION_THAT_DIFFERS,
       web: PROJECTION_NOT_WRITTEN,
     });
@@ -944,7 +1018,10 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
   });
 
   it("reports the root file out of date, and no slice problem, when the root file differs and the package's file is current", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const slicedRun = await runOverSlices({
+      edition: firstEdition.value,
       root: PROJECTION_THAT_DIFFERS,
       web: PACKAGE_PROJECTION_PRESENT,
     });
@@ -967,7 +1044,10 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
   });
 
   it("reports the root file missing, and the package's file current, when only the root file is not written", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const slicedRun = await runOverSlices({
+      edition: firstEdition.value,
       root: PROJECTION_NOT_WRITTEN,
       web: PACKAGE_PROJECTION_PRESENT,
     });
@@ -990,6 +1070,8 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
   });
 
   it("names the root declaration missing, and lints nothing, when only hone.eslint.d.mts is not written", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const governance = lintingNothing();
     const currents = new Map(
       slicesHolding({ root: PROJECTION_WRITTEN_AS_PROJECT_WOULD, web: PACKAGE_PROJECTION_PRESENT }),
@@ -998,7 +1080,10 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
       currents,
       ruleState: CONFIGURED_ON,
       governance,
-    }).run(WITH_A_PACKAGE_CONFIG);
+    }).run({
+      ...WITH_A_PACKAGE_CONFIG,
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+    });
     expect({ outcome, linted: vi.mocked(governance.lintFiles).mock.calls }).toEqual({
       outcome: {
         outcome: "ok",
@@ -1019,6 +1104,8 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
   });
 
   it("names a package's declaration out of date, and still lints the files, when it differs from what project writes", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const governance = lintingNothing();
     const currents = new Map(
       slicesHolding({ root: PROJECTION_WRITTEN_AS_PROJECT_WOULD, web: PACKAGE_PROJECTION_PRESENT }),
@@ -1030,7 +1117,10 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
       currents,
       ruleState: CONFIGURED_ON,
       governance,
-    }).run(WITH_A_PACKAGE_CONFIG);
+    }).run({
+      ...WITH_A_PACKAGE_CONFIG,
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+    });
     expect({ outcome, linted: vi.mocked(governance.lintFiles).mock.calls }).toEqual({
       outcome: {
         outcome: "ok",
@@ -1051,6 +1141,8 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
   });
 
   it("queries and lints every file it is given, whatever its name", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const authored = [
       repoPathOf("kept.ts"),
       repoPathOf("hone.walker.mts"),
@@ -1069,7 +1161,11 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
       governance,
     });
 
-    const outcome = await projecting.run({ ...WITH_A_PACKAGE_CONFIG, files: authored });
+    const outcome = await projecting.run({
+      ...WITH_A_PACKAGE_CONFIG,
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      files: authored,
+    });
 
     expect({
       outcome,
@@ -1095,6 +1191,8 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
   });
 
   it("names a declaration it compares out of date when it was altered, and lints it when it is given as an input", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const governance = lintingNothing();
     const currents = new Map(
       slicesHolding({ root: PROJECTION_WRITTEN_AS_PROJECT_WOULD, web: PACKAGE_PROJECTION_PRESENT }),
@@ -1103,6 +1201,7 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
 
     const outcome = await projecting.run({
       ...WITH_A_PACKAGE_CONFIG,
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
       files: [CHECKS_DECLARATION_PATH],
     });
 
@@ -1126,6 +1225,8 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
   });
 
   it("reports the projection current when it is given no file to check", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const governance = lintingNothing();
     const projecting = runnerOverProjection({
       currents: rootOnly(PROJECTION_WRITTEN_AS_PROJECT_WOULD),
@@ -1135,6 +1236,7 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
 
     const outcome = await projecting.run({
       ...SELECTING_THE_CLASS_CHECK,
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
       files: [],
       trackedPaths: [],
     });
@@ -1159,6 +1261,8 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
   });
 
   it("lints nothing when a package's file is not written, and names it", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const governance = lintingNothing();
     const outcome = await runnerOverProjection({
       currents: slicesHolding({
@@ -1167,7 +1271,10 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
       }),
       ruleState: CONFIGURED_ON,
       governance,
-    }).run(WITH_A_PACKAGE_CONFIG);
+    }).run({
+      ...WITH_A_PACKAGE_CONFIG,
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+    });
     expect({ outcome, linted: vi.mocked(governance.lintFiles).mock.calls }).toEqual({
       outcome: {
         outcome: "ok",
@@ -1188,6 +1295,8 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
   });
 
   it("still lints the files when a package's file is out of date, and names it", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const governance = lintingNothing();
     const outcome = await runnerOverProjection({
       currents: slicesHolding({
@@ -1196,7 +1305,10 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
       }),
       ruleState: CONFIGURED_ON,
       governance,
-    }).run(WITH_A_PACKAGE_CONFIG);
+    }).run({
+      ...WITH_A_PACKAGE_CONFIG,
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+    });
     expect({ outcome, linted: vi.mocked(governance.lintFiles).mock.calls }).toEqual({
       outcome: {
         outcome: "ok",
@@ -1217,8 +1329,11 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
   });
 
   it("names a declared folder's file missing, and unconfigured, when it holds no eslint.config.* on disk and its file is not written", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const request = {
       ...SELECTING_THE_CLASS_CHECK,
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
       declaredConfigRoots: [repoPathOf("packages/web")],
     };
     const outcome = await runnerOverProjection({
@@ -1253,9 +1368,12 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
   });
 
   it("names a declared folder's file unconfigured, and still lints, when the file is written but the folder holds no eslint.config.* on disk", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const governance = lintingNothing();
     const request = {
       ...SELECTING_THE_CLASS_CHECK,
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
       declaredConfigRoots: [repoPathOf("packages/web")],
     };
     const outcome = await runnerOverProjection({
@@ -1292,6 +1410,8 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
   });
 
   it("names no declared folder unconfigured when it holds an eslint.config.* on disk, whatever the lookup", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const present = {
       ...createDefaultFileTextPort({}),
       exists: vi
@@ -1302,6 +1422,7 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
     };
     const request = {
       ...SELECTING_THE_CLASS_CHECK,
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
       declaredConfigRoots: [repoPathOf("packages/web")],
     };
     const outcome = await runnerOverProjectionReading({
@@ -1330,7 +1451,10 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
   });
 
   it("names a folder unconfigured only when it is declared, not when a tracked eslint.config.* is merely absent from disk", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const outcome = await runOverSlices({
+      edition: firstEdition.value,
       root: PROJECTION_WRITTEN_AS_PROJECT_WOULD,
       web: PACKAGE_PROJECTION_PRESENT,
     });
@@ -1351,6 +1475,8 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
   });
 
   it("reads the installed ESLint version once for the whole run, not once for its slices and again for its query", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const declaring = createDefaultFileTextPort({});
     const detecting = createDefaultFileTextPort({});
     const declaringRead = vi.spyOn(declaring, "read");
@@ -1365,12 +1491,14 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
     };
     await runnerOverProjectionReading({ ...stubs, fileText: declaring }).run({
       ...WITH_A_PACKAGE_CONFIG,
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
       declaredConfigLookup: "nearest-to-file",
       projectionKind: "mjs",
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
     });
     await runnerOverProjectionReading({ ...stubs, fileText: detecting }).run({
       ...WITH_A_PACKAGE_CONFIG,
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
       declaredConfigLookup: undefined,
       projectionKind: "mjs",
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
@@ -1385,8 +1513,11 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
   });
 
   it("reads no slice for a declared folder that is a nested repository", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const request = {
       ...SELECTING_THE_CLASS_CHECK,
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
       declaredConfigRoots: [repoPathOf("vendor/lib")],
       trackedPaths: [repoPathOf("kept.ts"), repoPathOf("vendor/lib/hone.config.json")],
     };
@@ -1412,8 +1543,11 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
   });
 
   it("reads no slice for a nested repository's lint config, when the nested repository holds no file to check", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const request = {
       ...SELECTING_THE_CLASS_CHECK,
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
       trackedPaths: [
         repoPathOf("kept.ts"),
         repoPathOf("vendor/lib/hone.config.json"),
@@ -1478,6 +1612,8 @@ const fileTextWithPresence = (paths: ReadonlyMap<string, "present" | "absent">):
 
 describe("checksRunnerOver, removing alternate projection files", () => {
   it("returns removal entries only for existing alternate files in the selected config roots", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const { runnerOver } = projectingRunner(
       fileTextWithPresence(
         new Map([
@@ -1490,7 +1626,11 @@ describe("checksRunnerOver, removing alternate projection files", () => {
       ),
     );
 
-    const outcome = await runnerOver.project({ ...WITH_A_PACKAGE_CONFIG, projectionKind: "ts" });
+    const outcome = await runnerOver.project({
+      ...WITH_A_PACKAGE_CONFIG,
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      projectionKind: "ts",
+    });
 
     expect(outcome).toEqual({
       outcome: "ok",
@@ -1504,6 +1644,8 @@ describe("checksRunnerOver, removing alternate projection files", () => {
   });
 
   it("reports an obsolete projection file even without the file in the run request", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const runner = runnerOverProjectionReading({
       currents: rootOnly(PROJECTION_WRITTEN_AS_PROJECT_WOULD),
       ruleState: CONFIGURED_ON,
@@ -1513,7 +1655,10 @@ describe("checksRunnerOver, removing alternate projection files", () => {
       ),
     });
 
-    const outcome = await runner.run(SELECTING_THE_CLASS_CHECK);
+    const outcome = await runner.run({
+      ...SELECTING_THE_CLASS_CHECK,
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+    });
 
     expect(outcome).toEqual({
       outcome: "ok",
@@ -1534,9 +1679,14 @@ describe("checksRunnerOver, removing alternate projection files", () => {
 
 describe("checksRunnerOver, giving the projection as project", () => {
   it("gives exactly the text a run compares against, for hone.eslint.mjs, and touches no repository", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const { runnerOver, repositoryAt } = projectingRunner();
     expect({
-      outcome: await runnerOver.project(SELECTING_THE_CLASS_CHECK),
+      outcome: await runnerOver.project({
+        ...SELECTING_THE_CLASS_CHECK,
+        bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      }),
       touched: repositoryAt.mock.calls,
     }).toEqual({
       outcome: {
@@ -1551,11 +1701,17 @@ describe("checksRunnerOver, giving the projection as project", () => {
   });
 
   it("gives the same files when it projects again over a tree that holds what it projected", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const { runnerOver } = projectingRunner();
-    const first = await runnerOver.project(WITH_A_PACKAGE_CONFIG);
+    const first = await runnerOver.project({
+      ...WITH_A_PACKAGE_CONFIG,
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+    });
 
     const second = await runnerOver.project({
       ...WITH_A_PACKAGE_CONFIG,
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
       trackedPaths: [
         ...WITH_A_PACKAGE_CONFIG.trackedPaths,
         CHECKS_PROJECTION_PATH,
@@ -1569,6 +1725,8 @@ describe("checksRunnerOver, giving the projection as project", () => {
   });
 
   it("gives the answered files as off blocks, so records change the projection", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const { runnerOver } = projectingRunner();
     const answered = [
       {
@@ -1578,7 +1736,11 @@ describe("checksRunnerOver, giving the projection as project", () => {
         file: repoPathOf("kept.ts"),
       },
     ];
-    const projection = await runnerOver.project({ ...SELECTING_THE_CLASS_CHECK, answered });
+    const projection = await runnerOver.project({
+      ...SELECTING_THE_CLASS_CHECK,
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      answered,
+    });
 
     expect(projection).toEqual({
       outcome: "ok",
@@ -1600,7 +1762,12 @@ describe("checksRunnerOver, giving the projection as project", () => {
   });
 
   it("gives a file beside each package eslint.config.*, importing the plugin from its own folder, and the declaration of each file's type", async () => {
-    const projection = await projectingRunner().runnerOver.project(WITH_A_PACKAGE_CONFIG);
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const projection = await projectingRunner().runnerOver.project({
+      ...WITH_A_PACKAGE_CONFIG,
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+    });
 
     expect(projection).toEqual({
       outcome: "ok",
@@ -1614,6 +1781,8 @@ describe("checksRunnerOver, giving the projection as project", () => {
   });
 
   it("gives each package's file only the answers under that package, relative to it, and the root file all of them", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const answered = [
       {
         ruleSet: TOOL_RULE_SET,
@@ -1638,6 +1807,7 @@ describe("checksRunnerOver, giving the projection as project", () => {
     ];
     const projection = await projectingRunner().runnerOver.project({
       ...WITH_A_PACKAGE_CONFIG,
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
       answered,
     });
 
@@ -1673,8 +1843,11 @@ describe("checksRunnerOver, giving the projection as project", () => {
   });
 
   it("gives only the root file for a package config under a repository-root lookup", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const projection = await projectingRunner().runnerOver.project({
       ...WITH_A_PACKAGE_CONFIG,
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
       declaredConfigLookup: "repository-root",
       projectionKind: "mjs",
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
@@ -1690,6 +1863,8 @@ describe("checksRunnerOver, giving the projection as project", () => {
   });
 
   it("gives a team namespace drawn from two modules the namespace plugin created from the rules of both", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const acme = { name: ruleSetNameOf("acme") };
     const teamBinding = (check: string): NamedEslintRunRequest["bindings"][number] => ({
       address: `team-only#${check}`,
@@ -1700,7 +1875,7 @@ describe("checksRunnerOver, giving the projection as project", () => {
       settings: { pluginNamespace: "acme", pluginModule: `${check}.ts`, rule: `no-${check}` },
       anchor: { kind: "file" },
       checkSettings: {},
-      edition: editionOf("1"),
+      edition: firstEdition.value,
     });
     const teamCheck = (check: string): EngineCheck => ({
       name: check,
@@ -1733,8 +1908,11 @@ describe("checksRunnerOver, giving the projection as project", () => {
   });
 
   it("gives a file in a declared folder that holds no eslint.config.*, beside the root file", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const projection = await projectingRunner().runnerOver.project({
       ...SELECTING_THE_CLASS_CHECK,
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
       declaredConfigRoots: [repoPathOf("packages/web")],
     });
 
@@ -1750,8 +1928,11 @@ describe("checksRunnerOver, giving the projection as project", () => {
   });
 
   it("gives one file for a folder that is both declared and holds an eslint.config.*", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const projection = await projectingRunner().runnerOver.project({
       ...WITH_A_PACKAGE_CONFIG,
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
       declaredConfigRoots: [repoPathOf("packages/web")],
     });
 
@@ -1767,8 +1948,11 @@ describe("checksRunnerOver, giving the projection as project", () => {
   });
 
   it("gives no file for a declared folder that is a nested repository", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const projection = await projectingRunner().runnerOver.project({
       ...SELECTING_THE_CLASS_CHECK,
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
       declaredConfigRoots: [NESTED_FOLDER],
       files: [NESTED_SOURCE],
       trackedPaths: [NESTED_SETTINGS, NESTED_ESLINT, NESTED_SOURCE],
@@ -1784,8 +1968,13 @@ describe("checksRunnerOver, giving the projection as project", () => {
   });
 
   it("gives the text a run then reports as current, so the two read one source", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const governance = lintingNothing();
-    const projected = await projectingRunner().runnerOver.project(SELECTING_THE_CLASS_CHECK);
+    const projected = await projectingRunner().runnerOver.project({
+      ...SELECTING_THE_CLASS_CHECK,
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+    });
     assert(projected.outcome === "ok", "the projection is given");
     const [file, declaration] = projected.value;
     assert(file !== undefined, "the projection is given");
@@ -1800,7 +1989,10 @@ describe("checksRunnerOver, giving the projection as project", () => {
       currents,
       ruleState: CONFIGURED_ON,
       governance,
-    }).run(SELECTING_THE_CLASS_CHECK);
+    }).run({
+      ...SELECTING_THE_CLASS_CHECK,
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+    });
     expect(outcome).toEqual({
       outcome: "ok",
       value: {
@@ -1827,7 +2019,7 @@ describe("checksRunnerOver, over a team's check whose piece reuses an outside ru
     engines: [{ name: "eslint" }],
   };
 
-  const reusingBinding: NamedEslintRunRequest["bindings"][number] = {
+  const reusingBinding = {
     address: "team-only#no-reassign",
     ruleSet: acme,
     engine: "eslint",
@@ -1836,8 +2028,7 @@ describe("checksRunnerOver, over a team's check whose piece reuses an outside ru
     settings: { pluginNamespace: "acme", reuses: "eslint", rule: "no-param-reassign" },
     anchor: { kind: "file" },
     checkSettings: {},
-    edition: editionOf("1"),
-  };
+  } satisfies Omit<LintCheckBinding, "edition">;
 
   const PLUGIN_NOT_INSTALLED: RunnerFailure = {
     kind: "toolchain-unavailable",
@@ -1851,14 +2042,19 @@ describe("checksRunnerOver, over a team's check whose piece reuses an outside ru
     ],
   };
 
-  const reusingRequest: NamedEslintRunRequest = {
+  const reusingRequest = {
     ...SELECTING_THE_CLASS_CHECK,
     checks: [reusingCheck],
-    bindings: [reusingBinding],
-  };
+  } satisfies Omit<NamedEslintRunRequest, "bindings">;
 
-  it("lints with the rule the reused rules port gives, under the team's namespace", async () => {
-    const reusedRule: PieceRule = { meta: { type: "suggestion" }, create: () => ({}) };
+  const reusedRule: PieceRule = { meta: { type: "suggestion" }, create: () => ({}) };
+
+  const typescriptReusingBinding = {
+    ...reusingBinding,
+    settings: { pluginNamespace: "acme", reuses: "typescript-eslint", rule: "max-params" },
+  } satisfies Omit<LintCheckBinding, "edition">;
+
+  const runReusingCheck = async (edition: Edition) => {
     const read = vi
       .fn<ReusedRulePort["read"]>()
       .mockReturnValue({ outcome: "ok", value: reusedRule });
@@ -1902,13 +2098,33 @@ describe("checksRunnerOver, over a team's check whose piece reuses an outside ru
       },
     });
 
-    const outcome = await reusingRunner.run(reusingRequest);
+    const outcome = await reusingRunner.run({
+      ...reusingRequest,
+      bindings: [{ ...reusingBinding, edition }],
+    });
+    return { outcome, read, readSources, createGovernanceInstance, load };
+  };
 
-    expect(outcome).toMatchObject({ outcome: "ok", value: { projection: "out-of-date" } });
-    expect(readSources.mock.calls).toEqual([[{ sources: ["eslint"] }]]);
-    expect(read.mock.calls).toEqual([[{ reuses: "eslint", rule: "no-param-reassign" }]]);
-    expect(load).not.toHaveBeenCalled();
-    expect(createGovernanceInstance).toHaveBeenCalledExactlyOnceWith(
+  it("lints with the rule the reused rules port gives, under the team's namespace", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+
+    const run = await runReusingCheck(firstEdition.value);
+
+    expect(run.outcome).toMatchObject({ outcome: "ok", value: { projection: "out-of-date" } });
+    expect(run.readSources.mock.calls).toEqual([[{ sources: ["eslint"] }]]);
+    expect(run.read.mock.calls).toEqual([[{ reuses: "eslint", rule: "no-param-reassign" }]]);
+  });
+
+  it("governs with the reused rule under the team's namespace and loads no plugin module", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+
+    const run = await runReusingCheck(firstEdition.value);
+
+    expect(run.outcome).toMatchObject({ outcome: "ok" });
+    expect(run.load).not.toHaveBeenCalled();
+    expect(run.createGovernanceInstance).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         plugins: expect.objectContaining({ acme: { rules: { "no-param-reassign": reusedRule } } }),
       }),
@@ -1916,6 +2132,8 @@ describe("checksRunnerOver, over a team's check whose piece reuses an outside ru
   });
 
   it("fails naming the rule and its source when the reused rules port does not hold the rule", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const read = vi.fn<ReusedRulePort["read"]>().mockReturnValue({
       outcome: "failed",
       error: { kind: "rule-missing", reuses: "eslint", rule: "no-param-reassign" },
@@ -1958,7 +2176,9 @@ describe("checksRunnerOver, over a team's check whose piece reuses an outside ru
       },
     });
 
-    const outcome = await reusingRunner.run(reusingRequest);
+    const bindings = [{ ...reusingBinding, edition: firstEdition.value }];
+
+    const outcome = await reusingRunner.run({ ...reusingRequest, bindings });
 
     expect(outcome).toEqual({
       outcome: "failed",
@@ -1971,10 +2191,8 @@ describe("checksRunnerOver, over a team's check whose piece reuses an outside ru
   });
 
   it("asks only for the package its selected checks reuse, and fails the run as that package is unavailable", async () => {
-    const typescriptReusingBinding: NamedEslintRunRequest["bindings"][number] = {
-      ...reusingBinding,
-      settings: { pluginNamespace: "acme", reuses: "typescript-eslint", rule: "max-params" },
-    };
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const readSources = vi
       .fn<ReusedRuleSourcesPort["read"]>()
       .mockResolvedValue({ outcome: "failed", error: PLUGIN_NOT_INSTALLED });
@@ -2016,7 +2234,10 @@ describe("checksRunnerOver, over a team's check whose piece reuses an outside ru
     const outcome = await reusingRunner.run({
       ...SELECTING_THE_CLASS_CHECK,
       checks: [CLASS_KEYWORD_CHECK, reusingCheck],
-      bindings: [...CLASS_BINDINGS, typescriptReusingBinding],
+      bindings: [
+        { ...CLASS_BINDING, edition: firstEdition.value },
+        { ...typescriptReusingBinding, edition: firstEdition.value },
+      ],
     });
 
     expect({
@@ -2031,6 +2252,8 @@ describe("checksRunnerOver, over a team's check whose piece reuses an outside ru
   });
 
   it("asks for no reused package when no selected check reuses a rule", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const readSources = vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
       outcome: "ok",
       value: { read: () => ({ outcome: "ok", value: RULE_WITHOUT_SOURCE }) },
@@ -2071,13 +2294,18 @@ describe("checksRunnerOver, over a team's check whose piece reuses an outside ru
       },
     });
 
-    const outcome = await classRunner.run(SELECTING_THE_CLASS_CHECK);
+    const outcome = await classRunner.run({
+      ...SELECTING_THE_CLASS_CHECK,
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+    });
 
     expect(outcome).toMatchObject({ outcome: "ok", value: { projection: "out-of-date" } });
     expect(readSources.mock.calls).toEqual([[{ sources: [] }]]);
   });
 
   it("projects an import of the reused rules export of a package install", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const realModules = createDefaultModuleLoaderPort({});
     const projecting = checksRunnerOver({
       ports: {
@@ -2100,7 +2328,10 @@ describe("checksRunnerOver, over a team's check whose piece reuses an outside ru
       },
     });
 
-    const outcome = await projecting.project(reusingRequest);
+    const outcome = await projecting.project({
+      ...reusingRequest,
+      bindings: [{ ...reusingBinding, edition: firstEdition.value }],
+    });
 
     assert(outcome.outcome === "ok");
     expect(outcome.value[0]).toEqual({

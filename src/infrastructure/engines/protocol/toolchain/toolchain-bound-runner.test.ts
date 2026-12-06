@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { NamedEngineRunRequest } from "../../../../application/ports/engine/engine-run.ts";
 import type {
@@ -10,8 +10,8 @@ import { repoPathOf } from "../../../../domain/repository/repo-path-of.ts";
 import type { Result } from "../../../../domain/result.ts";
 import { TOOL_RULE_SET } from "../../../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../../../domain/rule-set/clause-id-of.ts";
+import { createEdition } from "../../../../domain/rule-set/create-edition.ts";
 import { disciplineIdOf } from "../../../../domain/rule-set/discipline-id-of.ts";
-import { editionOf } from "../../../../domain/rule-set/edition-of.ts";
 import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
 import type { ProjectedFile } from "../../../../domain/runner/checks-run-report.ts";
 import type { RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
@@ -47,7 +47,7 @@ const UNAVAILABLE: Result<string, RunnerFailure> = {
 
 const REPO = absoluteRootOf("/repo");
 
-const CLAUSE: RunnerClause = {
+const CLAUSE = {
   address: {
     ruleSet: TOOL_RULE_SET,
     discipline: disciplineIdOf("CD-14"),
@@ -56,26 +56,8 @@ const CLAUSE: RunnerClause = {
   anchor: { kind: "keyword", keyword: "class" },
   pieceRoot: "/install/mechanisms/eslint/CD-14",
   clauseSettings: {},
-  edition: editionOf("1"),
   settings: {},
-};
-
-const RUN: RunRequest = {
-  repoRoot: REPO,
-  installRoot: REPO,
-  files: [],
-  trackedPaths: [],
-  clauses: [CLAUSE],
-};
-
-const PROJECTION: ProjectionRequest = {
-  repoRoot: REPO,
-  installRoot: REPO,
-  declaredConfigRoots: [],
-  trackedPaths: [],
-  clauses: [CLAUSE],
-  records: [],
-};
+} satisfies Omit<RunnerClause, "edition">;
 
 const standaloneOver = (): StandaloneRunner => ({
   exceptionPath: "standalone",
@@ -101,12 +83,22 @@ const embeddedOver = (): EmbeddedRunner => ({
 
 describe("toolchainBoundStandaloneRunner", () => {
   it("builds the runner once from the loaded toolchain and delegates every run and conform to it", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const clause: RunnerClause = { ...CLAUSE, edition: firstEdition.value };
+    const run: RunRequest = {
+      repoRoot: REPO,
+      installRoot: REPO,
+      files: [],
+      trackedPaths: [],
+      clauses: [clause],
+    };
     const inner = standaloneOver();
     const runnerOf = vi.fn<(toolchain: string) => StandaloneRunner>().mockReturnValue(inner);
     const bound = toolchainBoundStandaloneRunner({ toolchain: Promise.resolve(LOADED), runnerOf });
-    await bound.run(RUN);
-    await bound.run(RUN);
-    await bound.conform({ clause: CLAUSE, cases: [] });
+    await bound.run(run);
+    await bound.run(run);
+    await bound.conform({ clause: clause, cases: [] });
     expect({
       exceptionPath: bound.exceptionPath,
       toolchains: runnerOf.mock.calls,
@@ -115,20 +107,30 @@ describe("toolchainBoundStandaloneRunner", () => {
     }).toEqual({
       exceptionPath: "standalone",
       toolchains: [["loaded-toolchain"]],
-      run: [[RUN], [RUN]],
-      conform: [[{ clause: CLAUSE, cases: [] }]],
+      run: [[run], [run]],
+      conform: [[{ clause: clause, cases: [] }]],
     });
   });
 
   it("answers run and conform with the toolchain failure and never builds the runner when the toolchain is unavailable", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const clause: RunnerClause = { ...CLAUSE, edition: firstEdition.value };
+    const run: RunRequest = {
+      repoRoot: REPO,
+      installRoot: REPO,
+      files: [],
+      trackedPaths: [],
+      clauses: [clause],
+    };
     const runnerOf = vi.fn<(toolchain: string) => StandaloneRunner>();
     const bound = toolchainBoundStandaloneRunner({
       toolchain: Promise.resolve(UNAVAILABLE),
       runnerOf,
     });
     expect({
-      run: await bound.run(RUN),
-      conform: await bound.conform({ clause: CLAUSE, cases: [] }),
+      run: await bound.run(run),
+      conform: await bound.conform({ clause: clause, cases: [] }),
       built: runnerOf.mock.calls.length,
     }).toEqual({ run: UNAVAILABLE, conform: UNAVAILABLE, built: 0 });
   });
@@ -136,6 +138,24 @@ describe("toolchainBoundStandaloneRunner", () => {
 
 describe("toolchainBoundEmbeddedRunner", () => {
   it("declares the projected kinds it is given and delegates run, conform and project to the runner built from the toolchain", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const clause: RunnerClause = { ...CLAUSE, edition: firstEdition.value };
+    const run: RunRequest = {
+      repoRoot: REPO,
+      installRoot: REPO,
+      files: [],
+      trackedPaths: [],
+      clauses: [clause],
+    };
+    const projection: ProjectionRequest = {
+      repoRoot: REPO,
+      installRoot: REPO,
+      declaredConfigRoots: [],
+      trackedPaths: [],
+      clauses: [clause],
+      records: [],
+    };
     const inner = embeddedOver();
     const runnerOf = vi.fn<(toolchain: string) => EmbeddedRunner>().mockReturnValue(inner);
     const bound = toolchainBoundEmbeddedRunner({
@@ -146,9 +166,9 @@ describe("toolchainBoundEmbeddedRunner", () => {
     expect({
       exceptionPath: bound.exceptionPath,
       projectedKinds: bound.projectedKinds,
-      run: await bound.run({ ...RUN, declaredConfigRoots: [], records: [] }),
-      conform: await bound.conform({ clause: CLAUSE, cases: [] }),
-      project: await bound.project(PROJECTION),
+      run: await bound.run({ ...run, declaredConfigRoots: [], records: [] }),
+      conform: await bound.conform({ clause: clause, cases: [] }),
+      project: await bound.project(projection),
       built: runnerOf.mock.calls.length,
     }).toEqual({
       exceptionPath: "embedded",
@@ -164,6 +184,24 @@ describe("toolchainBoundEmbeddedRunner", () => {
   });
 
   it("answers run, conform and project with the toolchain failure when the toolchain is unavailable", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const clause: RunnerClause = { ...CLAUSE, edition: firstEdition.value };
+    const run: RunRequest = {
+      repoRoot: REPO,
+      installRoot: REPO,
+      files: [],
+      trackedPaths: [],
+      clauses: [clause],
+    };
+    const projection: ProjectionRequest = {
+      repoRoot: REPO,
+      installRoot: REPO,
+      declaredConfigRoots: [],
+      trackedPaths: [],
+      clauses: [clause],
+      records: [],
+    };
     const runnerOf = vi.fn<(toolchain: string) => EmbeddedRunner>();
     const bound = toolchainBoundEmbeddedRunner({
       toolchain: Promise.resolve(UNAVAILABLE),
@@ -171,9 +209,9 @@ describe("toolchainBoundEmbeddedRunner", () => {
       runnerOf,
     });
     expect({
-      run: await bound.run({ ...RUN, declaredConfigRoots: [], records: [] }),
-      conform: await bound.conform({ clause: CLAUSE, cases: [] }),
-      project: await bound.project(PROJECTION),
+      run: await bound.run({ ...run, declaredConfigRoots: [], records: [] }),
+      conform: await bound.conform({ clause: clause, cases: [] }),
+      project: await bound.project(projection),
       built: runnerOf.mock.calls.length,
     }).toEqual({ run: UNAVAILABLE, conform: UNAVAILABLE, project: UNAVAILABLE, built: 0 });
   });
@@ -189,18 +227,6 @@ const CHECKS_RUN: NamedEngineRunRequest = {
   declaredConfigRoots: [],
   declaredConfigLookup: undefined,
   testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
-};
-
-const BINDING: CheckBinding = {
-  address: "authored-class-or-this#class-syntax",
-  ruleSet: TOOL_RULE_SET,
-  engine: "eslint",
-  checkOptions: { kind: "none" },
-  anchor: CLAUSE.anchor,
-  pieceRoot: "/install/eslint/authored-class-or-this/class-syntax",
-  checkSettings: {},
-  edition: CLAUSE.edition,
-  settings: {},
 };
 
 const CHECKS_REPORT: NamedChecksRunReport = {
@@ -271,6 +297,20 @@ describe("toolchainBoundNamedChecksRunner", () => {
   });
 
   it("delegates conform to the runner built once, and answers it with the toolchain failure, building nothing, when the toolchain is unavailable", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const clause: RunnerClause = { ...CLAUSE, edition: firstEdition.value };
+    const binding: CheckBinding = {
+      address: "authored-class-or-this#class-syntax",
+      ruleSet: TOOL_RULE_SET,
+      engine: "eslint",
+      checkOptions: { kind: "none" },
+      anchor: CLAUSE.anchor,
+      pieceRoot: "/install/eslint/authored-class-or-this/class-syntax",
+      checkSettings: {},
+      edition: clause.edition,
+      settings: {},
+    };
     const inner = checksOver();
     const runnerOf = vi.fn<(toolchain: string) => NamedChecksRunner>().mockReturnValue(inner);
     const bound = toolchainBoundNamedChecksRunner({
@@ -287,15 +327,15 @@ describe("toolchainBoundNamedChecksRunner", () => {
       runnerOf: unbuilt,
     });
     expect({
-      conformed: await bound.conform({ binding: BINDING, cases: [] }),
+      conformed: await bound.conform({ binding: binding, cases: [] }),
       built: runnerOf.mock.calls.length,
       delegated: vi.mocked(inner.conform).mock.calls,
-      refused: await unavailable.conform({ binding: BINDING, cases: [] }),
+      refused: await unavailable.conform({ binding: binding, cases: [] }),
       unbuilt: unbuilt.mock.calls.length,
     }).toEqual({
       conformed: { outcome: "ok", value: [] },
       built: 1,
-      delegated: [[{ binding: BINDING, cases: [] }]],
+      delegated: [[{ binding: binding, cases: [] }]],
       refused: UNAVAILABLE,
       unbuilt: 0,
     });

@@ -1,11 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import { TOOL_RULE_SET } from "../../../../domain/rule-set/clause-address.ts";
-import { editionOf } from "../../../../domain/rule-set/edition-of.ts";
+import { createEdition } from "../../../../domain/rule-set/create-edition.ts";
 import { readRule } from "./selected-rule.ts";
 
 describe("readRule", () => {
   it("uses the native binding without resolving an ESLint piece", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const selected = readRule({
       binding: {
         address: "positional-parameters#parameter-count",
@@ -16,7 +18,7 @@ describe("readRule", () => {
         settings: { rule: "eslint/max-params" },
         checkOptions: { kind: "parameter-count", maximumSlots: 2, voidReceiver: "count" },
         checkSettings: {},
-        edition: editionOf("1"),
+        edition: firstEdition.value,
       },
     });
 
@@ -31,6 +33,8 @@ describe("readRule", () => {
   });
 
   it("uses the selected edition and module from its own binding", () => {
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
     const selected = readRule({
       binding: {
         address: "test-switched-off#skipped-tests",
@@ -45,7 +49,7 @@ describe("readRule", () => {
           module: "oxlint-plugin.ts",
         },
         checkSettings: {},
-        edition: editionOf("2"),
+        edition: secondEdition.value,
       },
     });
 

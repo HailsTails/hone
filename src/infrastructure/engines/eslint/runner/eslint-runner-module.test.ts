@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { NamedEslintRunRequest } from "../../../../application/ports/engine/engine-run.ts";
 import type { FileRemovalPort } from "../../../../application/ports/file-system/file-removal-port.ts";
@@ -6,7 +6,7 @@ import type { FileTextPort } from "../../../../application/ports/file-system/fil
 import type { ModuleLoaderPort } from "../../../../application/ports/host/module-loader-port.ts";
 import { absoluteRootOf } from "../../../../domain/repository/absolute-root-of.ts";
 import { repoPathOf } from "../../../../domain/repository/repo-path-of.ts";
-import { editionOf } from "../../../../domain/rule-set/edition-of.ts";
+import { createEdition } from "../../../../domain/rule-set/create-edition.ts";
 import { ruleSetNameOf } from "../../../../domain/rule-set/rule-set-name-of.ts";
 import type { RunnerFailure, UnavailablePeer } from "../../../../domain/runner/runner-failure.ts";
 import { createPathPort } from "../../../node/path-port.ts";
@@ -125,6 +125,8 @@ describe("eslintRunnerModuleOver", () => {
     };
 
     it("names the typescript-eslint plugin too when a selected check's piece reuses it", async () => {
+      const firstEdition = createEdition("1");
+      assert(firstEdition.outcome === "ok");
       const readPeers = vi.fn<ReusedRuleSourcesPort["readPeers"]>().mockResolvedValue({
         outcome: "failed",
         error: { kind: "toolchain-unavailable", peers: [PLUGIN_PEER] },
@@ -146,7 +148,7 @@ describe("eslintRunnerModuleOver", () => {
             settings: { pluginNamespace: "acme", reuses: "typescript-eslint", rule: "max-params" },
             anchor: { kind: "file" },
             checkSettings: {},
-            edition: editionOf("1"),
+            edition: firstEdition.value,
           },
         ],
       };
@@ -166,6 +168,8 @@ describe("eslintRunnerModuleOver", () => {
     });
 
     it("names the typescript-eslint plugin too when a projection's check reuses it", async () => {
+      const firstEdition = createEdition("1");
+      assert(firstEdition.outcome === "ok");
       const readPeers = vi.fn<ReusedRuleSourcesPort["readPeers"]>().mockResolvedValue({
         outcome: "failed",
         error: { kind: "toolchain-unavailable", peers: [PLUGIN_PEER] },
@@ -187,7 +191,7 @@ describe("eslintRunnerModuleOver", () => {
             settings: { pluginNamespace: "acme", reuses: "typescript-eslint", rule: "max-params" },
             anchor: { kind: "file" },
             checkSettings: {},
-            edition: editionOf("1"),
+            edition: firstEdition.value,
           },
         ],
       };

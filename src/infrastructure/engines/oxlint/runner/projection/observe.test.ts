@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type {
   FileReadResult,
@@ -6,12 +6,18 @@ import type {
 } from "../../../../../application/ports/file-system/file-text-port.ts";
 import { absoluteRootOf } from "../../../../../domain/repository/absolute-root-of.ts";
 import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
-import { editionOf } from "../../../../../domain/rule-set/edition-of.ts";
+import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import { TOOL_IDENTITY } from "../../../../../domain/rule-set/tool-identity.ts";
 import { bindCheck } from "../../../../../domain/runner/check-binding.ts";
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
 import type { runConfiguredOxlint } from "../toolchain/configured-oxlint.ts";
 import { observeProjection } from "./observe.ts";
+
+const PACKAGE_REPO_ROOT = absoluteRootOf("C:/repo");
+
+const PATH = createDefaultPathPort({});
+
+const PARAMETER_COUNT = "positional-parameters#parameter-count";
 
 describe("observeProjection", () => {
   it("refuses a stale package projection even when the package has no checked files", () => {
@@ -42,18 +48,17 @@ describe("observeProjection", () => {
   });
 
   it("withholds measurement for the selected file and check in a package's native suppressions", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const projection = repoPathOf("packages/app/hone.oxlint.json");
     const file = repoPathOf("packages/app/src/value.ts");
     const location = repoPathOf("packages/app/oxlint-suppressions.json");
-    const repoRoot = absoluteRootOf("C:/repo");
-    const path = createDefaultPathPort({});
-    const check = "positional-parameters#parameter-count";
     const binding = bindCheck({
       ruleSet: TOOL_IDENTITY.ownRuleSet,
       engine: "oxlint",
-      address: check,
+      address: PARAMETER_COUNT,
       anchor: { kind: "keyword", keyword: "function" },
-      edition: editionOf("1"),
+      edition: firstEdition.value,
       pieceRoot: "/installed/parameter-count",
       settings: { rule: "eslint/max-params" },
       checkSettings: {},
@@ -63,12 +68,12 @@ describe("observeProjection", () => {
       value: { state: "included", linted: ["src/value.ts"], sites: [], disables: [] },
     });
     const contents: Record<string, FileReadResult> = {
-      [path.join({ segments: [repoRoot, projection] })]: { outcome: "ok", value: "{}\n" },
-      [path.join({ segments: [repoRoot, file] })]: {
+      [PATH.join({ segments: [PACKAGE_REPO_ROOT, projection] })]: { outcome: "ok", value: "{}\n" },
+      [PATH.join({ segments: [PACKAGE_REPO_ROOT, file] })]: {
         outcome: "ok",
         value: "export const value = 1;",
       },
-      [path.join({ segments: [repoRoot, location] })]: {
+      [PATH.join({ segments: [PACKAGE_REPO_ROOT, location] })]: {
         outcome: "ok",
         value: '{"src/value.ts":{"max-params":{"count":1}}}',
       },
@@ -82,7 +87,7 @@ describe("observeProjection", () => {
         files: [file],
         generated: { kind: "write", file: projection, text: "{}\n" },
       },
-      repoRoot,
+      repoRoot: PACKAGE_REPO_ROOT,
       rules: [{ binding, rule: { kind: "native", id: "eslint/max-params", options: [] } }],
       fileText: {
         read: ({ path }) => contents[path],
@@ -98,7 +103,7 @@ describe("observeProjection", () => {
       value: {
         state: "current",
         measured: [],
-        nativeExceptions: [{ kind: "suppression-entry", file, check, location }],
+        nativeExceptions: [{ kind: "suppression-entry", file, check: PARAMETER_COUNT, location }],
       },
     });
   });
