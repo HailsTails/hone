@@ -15,7 +15,7 @@ describe("runSpeedSample", () => {
       resolvedHone: "/work/head/node_modules/hone",
     };
     const writeSample = vi.fn<SampleStages["writeSample"]>().mockReturnValue({
-      kind: "prepared",
+      kind: "written",
       copy: absoluteRootOf("/work/head/samples/2"),
       temporaryFolder: absoluteRootOf("/work/head/samples/2/.tmp"),
       setUpMilliseconds: 2_000,
@@ -76,7 +76,7 @@ describe("runSpeedSample", () => {
     const sample = runSpeedSample({
       stages: {
         writeSample: vi.fn<SampleStages["writeSample"]>().mockReturnValue({
-          kind: "prepared",
+          kind: "written",
           copy: absoluteRootOf("/work/head/samples/0"),
           temporaryFolder: absoluteRootOf("/work/head/samples/0/.tmp"),
           setUpMilliseconds: 2_000,
@@ -122,7 +122,7 @@ describe("runSpeedSample", () => {
     const sample = runSpeedSample({
       stages: {
         writeSample: vi.fn<SampleStages["writeSample"]>().mockReturnValue({
-          kind: "unprepared",
+          kind: "unwritten",
           copy: absoluteRootOf("/work/head/samples/0"),
           refusal: {
             side: "head",
