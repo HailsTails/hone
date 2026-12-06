@@ -4,6 +4,7 @@ import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { FIRST_EDITION } from "../../../../content-files/edition.ts";
+import { mapVisitToCallOfACallSight } from "../../built-unit-called-in-place/call-of-a-call/call-of-a-call.ts";
 import { mapVisitToDebuggerSight } from "../../process-global-used-in-place/debugger-statement/debugger-statement.ts";
 import { observeWalkerFile } from "../observe-walker-file.ts";
 import { defaultTypeScriptPeers, loadParsePort } from "../toolchain/typescript-toolchain.ts";
@@ -34,6 +35,11 @@ const REPOSITORY = {
 const PIECE = syntaxNodeCheck({
   eligibility: typeScriptSourceEligibility,
   found: mapVisitToDebuggerSight,
+});
+
+const CALL_OF_A_CALL_PIECE = syntaxNodeCheck({
+  eligibility: typeScriptSourceEligibility,
+  found: mapVisitToCallOfACallSight,
 });
 
 const loadedParse = await loadParsePort({
@@ -74,6 +80,42 @@ describe("syntaxNodeCheck", () => {
             check: BINDING.address,
             anchor: { line: 2, column: 2 },
             snippet: "debugger",
+          },
+        ],
+      },
+    });
+  });
+
+  it("flattens and caps a long multi-line snippet the sight gives, at the sight's anchor", () => {
+    const sourceFile = createRepoPath("src/example.ts");
+    assert(sourceFile.outcome === "ok");
+    assert(loadedParse.outcome === "ok");
+    const prepared = CALL_OF_A_CALL_PIECE.prepare({
+      bindings: [BINDING],
+      repository: { ...REPOSITORY, files: [sourceFile.value] },
+      syntaxApi: loadedParse.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+    const source =
+      'const handler = registry\n    .customerReconciliationEntriesWaitingForTheNextScheduledBillingCycle\n    .create({ kind: "review" })(input);';
+
+    const observed = observeWalkerFile({
+      file: { file: sourceFile.value, readText: () => ({ outcome: "ok", value: source }) },
+      pieces: [{ modulePath: BINDING.pieceRoot, bindings: [BINDING], check: prepared.value }],
+      parse: loadedParse.value,
+      escapes: [],
+    });
+
+    expect(observed).toMatchObject({
+      outcome: "ok",
+      value: {
+        hits: [
+          {
+            file: "src/example.ts",
+            check: BINDING.address,
+            anchor: { line: 1, column: 16 },
+            snippet:
+              "registry .customerReconciliationEntriesWaitingForTheNextScheduledBillingCycle .c…",
           },
         ],
       },
