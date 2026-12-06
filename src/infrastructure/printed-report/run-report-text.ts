@@ -33,7 +33,7 @@ import {
 import { carriedLine, recordNoteLine, refusedLines } from "./records/record-lines.ts";
 import { mapUnjudgedToLines } from "./records/unjudged-lines.ts";
 import {
-  assessmentLine,
+  createAssessmentLine,
   projectionProblemLine,
   settingsNoteLine,
   unmeasuredLine,
@@ -122,7 +122,8 @@ const SECTION_LINES: Readonly<Record<RunSectionName, SectionLines>> = {
         problem,
       }),
     ),
-  assessment: (request) => request.report.assessment.map((partial) => assessmentLine({ partial })),
+  assessment: (request) =>
+    request.report.assessment.map((partial) => createAssessmentLine({ partial })),
   "settings-notes": (request) =>
     request.report["settings-notes"].map((note) => settingsNoteLine({ note })),
   "record-notes": (request) =>
