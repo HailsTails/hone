@@ -6,7 +6,7 @@ import type { BaseRevisionAvailability } from "../../domain/repository/base-revi
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
 import type { UnreadConventionKey } from "../../domain/settings/settings-note.ts";
 import {
-  assessmentLine,
+  createAssessmentLine,
   projectionMissingLine,
   projectionProblemLine,
   settingsNoteLine,
@@ -320,9 +320,9 @@ describe("projectionMissingLine", () => {
   });
 });
 
-describe("assessmentLine", () => {
+describe("createAssessmentLine", () => {
   it("names nested folders where the parent projection does not apply", () => {
-    const line = assessmentLine({
+    const line = createAssessmentLine({
       partial: { concern: "nested-projection", engine: ESLINT_ENGINE, folders: [LEGACY] },
     });
 
@@ -332,7 +332,7 @@ describe("assessmentLine", () => {
   });
 
   it("names the base's missing settings file as the reason debt is left to a later change", () => {
-    const line = assessmentLine({
+    const line = createAssessmentLine({
       partial: { concern: "forfeiture", assessedBy: "later-change", debts: 73 },
     });
 
@@ -351,7 +351,7 @@ describe("assessmentLine", () => {
       line: "forfeiture elsewhere: 3 debt records not checked for forfeiture in this run",
     },
   ])("counts $debts debt records left to another run", ({ debts, line }) => {
-    const printed = assessmentLine({
+    const printed = createAssessmentLine({
       partial: { concern: "forfeiture", assessedBy: "elsewhere", debts },
     });
 
@@ -368,7 +368,7 @@ describe("assessmentLine", () => {
       line: "carried standing elsewhere: 4 carried records not checked against the base in this run",
     },
   ])("counts $carried carried records left to a run that has a base", ({ carried, line }) => {
-    const printed = assessmentLine({
+    const printed = createAssessmentLine({
       partial: { concern: "carried-standing", assessedBy: "elsewhere", carried },
     });
 

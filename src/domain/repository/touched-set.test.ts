@@ -4,9 +4,9 @@ import { createCommit } from "./commit.ts";
 import { repoPathOf } from "./repo-path-of.ts";
 import {
   type BaseJudgement,
-  baseJudgementOf,
+  mapTouchedSetToBaseJudgement,
   type TouchedSet,
-  withoutPureMoves,
+  createTouchedSetWithoutPureMoves,
 } from "./touched-set.ts";
 
 const A = repoPathOf("a.ts");
@@ -15,7 +15,7 @@ const MOVED = repoPathOf("src/moved/b.ts");
 
 const EDITED = repoPathOf("src/edited/c.ts");
 
-describe("baseJudgementOf", () => {
+describe("mapTouchedSetToBaseJudgement", () => {
   it.each<{
     readonly name: string;
     readonly touched: TouchedSet;
@@ -42,18 +42,18 @@ describe("baseJudgementOf", () => {
       judgement: "left-to-another-run",
     },
   ])("judges what needs the base $judgement for $name", ({ touched, judgement }) => {
-    const judged = baseJudgementOf({ touched });
+    const judged = mapTouchedSetToBaseJudgement({ touched });
 
     expect(judged).toBe(judgement);
   });
 });
 
-describe("withoutPureMoves", () => {
+describe("createTouchedSetWithoutPureMoves", () => {
   it("keeps the landing evidence and edits while dropping unchanged moves", () => {
     const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
     assert(landingRevisionCommit.outcome === "ok");
 
-    const changes = withoutPureMoves({
+    const changes = createTouchedSetWithoutPureMoves({
       touched: {
         measured: "pinned-ancestor",
         paths: new Set([A, MOVED, EDITED]),
@@ -73,7 +73,7 @@ describe("withoutPureMoves", () => {
   });
 
   it("keeps a touched set that was not measured as it is", () => {
-    const changes = withoutPureMoves({
+    const changes = createTouchedSetWithoutPureMoves({
       touched: { measured: "no", base: { state: "not-given" } },
       renamed: new Map([[MOVED, { basePath: repoPathOf("src/b.ts"), content: "unchanged" }]]),
     });
@@ -82,7 +82,7 @@ describe("withoutPureMoves", () => {
   });
 
   it("keeps a touched set left to a later change as it is", () => {
-    const touched = withoutPureMoves({
+    const touched = createTouchedSetWithoutPureMoves({
       touched: { measured: "later-change" },
       renamed: new Map([[MOVED, { basePath: repoPathOf("src/b.ts"), content: "unchanged" }]]),
     });
