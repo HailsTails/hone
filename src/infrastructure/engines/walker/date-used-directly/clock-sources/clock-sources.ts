@@ -1,11 +1,10 @@
-import { editionOf } from "../../../../../domain/rule-set/edition-of.ts";
 import { editionReaches } from "../../../../../domain/rule-set/edition-reach.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { CodeLine } from "../../runner/pieces/code-text.ts";
 import { folderScope } from "../../runner/pieces/source-scope.ts";
 import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 
-const WHOLE_CLOCK_EDITION = editionOf("2");
+const WHOLE_CLOCK_EDITION = "2";
 
 const FIRST_EDITION_CLOCK_READS: readonly RegExp[] = [/\bDate\.now\(\)/, /\bnew\x20Date\b/];
 

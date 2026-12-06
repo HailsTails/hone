@@ -1,14 +1,15 @@
-import type { Edition, EditionReach } from "./edition-types.ts";
+import type { Edition, EditionReach, WrittenEdition } from "./edition-types.ts";
 
 export const EDITION_PATTERN = /^[1-9][0-9]*$/;
 
 export const isEdition = (text: string): text is Edition => EDITION_PATTERN.test(text);
 
-const ordinalOf = (request: { readonly edition: Edition }): number => Number(request.edition);
+const ordinalOf = (request: { readonly edition: Edition | WrittenEdition }): number =>
+  Number(request.edition);
 
 export const editionReaches = (request: {
   readonly edition: Edition;
-  readonly introducedIn: Edition;
+  readonly introducedIn: Edition | WrittenEdition;
 }): EditionReach =>
   ordinalOf({ edition: request.edition }) >= ordinalOf({ edition: request.introducedIn })
     ? "reached"

@@ -1,50 +1,106 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
-import { editionOf } from "./edition-of.ts";
+import { createEdition } from "./create-edition.ts";
 import { editionOrder, editionReaches, isEdition } from "./edition-reach.ts";
-import type { Edition, EditionReach } from "./edition-types.ts";
-
-const ONE = editionOf("1");
-const TWO = editionOf("2");
-const TEN = editionOf("10");
 
 describe("editionReaches", () => {
-  it.each<{ readonly ran: Edition; readonly introducedIn: Edition; readonly reach: EditionReach }>([
-    { ran: ONE, introducedIn: ONE, reach: "reached" },
-    { ran: TWO, introducedIn: ONE, reach: "reached" },
-    { ran: TEN, introducedIn: TWO, reach: "reached" },
-    { ran: ONE, introducedIn: TWO, reach: "not-reached" },
-    { ran: TWO, introducedIn: TEN, reach: "not-reached" },
-  ])(
-    "edition $ran against one introduced in $introducedIn is $reach",
+  it.each([
+    { ran: "1", introducedIn: "1", reach: "reached" },
+    { ran: "2", introducedIn: "1", reach: "reached" },
+    { ran: "10", introducedIn: "2", reach: "reached" },
+    { ran: "1", introducedIn: "2", reach: "not-reached" },
+    { ran: "2", introducedIn: "10", reach: "not-reached" },
+  ] as const)(
+    "edition $ran against one written as introduced in $introducedIn is $reach",
     ({ ran, introducedIn, reach }) => {
-      expect(editionReaches({ edition: ran, introducedIn })).toBe(reach);
+      const edition = createEdition(ran);
+      assert(edition.outcome === "ok");
+
+      const reached = editionReaches({ edition: edition.value, introducedIn });
+
+      expect(reached).toBe(reach);
     },
   );
+
+  it("measures against an edition introduced in a read edition", () => {
+    const ran = createEdition("10");
+    assert(ran.outcome === "ok");
+    const introducedIn = createEdition("2");
+    assert(introducedIn.outcome === "ok");
+
+    const reached = editionReaches({ edition: ran.value, introducedIn: introducedIn.value });
+
+    expect(reached).toBe("reached");
+  });
 });
 
 describe("editionOrder", () => {
-  it.each([
-    { name: "a single edition", editions: [ONE], order: "ascending" },
-    { name: "numerically ascending editions", editions: [ONE, TWO, TEN], order: "ascending" },
-    { name: "descending editions", editions: [TWO, ONE], order: "unordered" },
-    { name: "a repeated edition", editions: [ONE, ONE], order: "unordered" },
-    {
-      name: "editions ordered as text but not as numbers",
-      editions: [ONE, TEN, TWO],
-      order: "unordered",
-    },
-  ])("is $order for $name", ({ editions, order }) => {
-    expect(editionOrder({ editions })).toBe(order);
+  it("is ascending for a single edition", () => {
+    const one = createEdition("1");
+    assert(one.outcome === "ok");
+
+    const order = editionOrder({ editions: [one.value] });
+
+    expect(order).toBe("ascending");
+  });
+
+  it("is ascending for numerically ascending editions", () => {
+    const one = createEdition("1");
+    assert(one.outcome === "ok");
+    const two = createEdition("2");
+    assert(two.outcome === "ok");
+    const ten = createEdition("10");
+    assert(ten.outcome === "ok");
+
+    const order = editionOrder({ editions: [one.value, two.value, ten.value] });
+
+    expect(order).toBe("ascending");
+  });
+
+  it("is unordered for descending editions", () => {
+    const one = createEdition("1");
+    assert(one.outcome === "ok");
+    const two = createEdition("2");
+    assert(two.outcome === "ok");
+
+    const order = editionOrder({ editions: [two.value, one.value] });
+
+    expect(order).toBe("unordered");
+  });
+
+  it("is unordered for a repeated edition", () => {
+    const one = createEdition("1");
+    assert(one.outcome === "ok");
+
+    const order = editionOrder({ editions: [one.value, one.value] });
+
+    expect(order).toBe("unordered");
+  });
+
+  it("is unordered for editions ordered as text but not as numbers", () => {
+    const one = createEdition("1");
+    assert(one.outcome === "ok");
+    const two = createEdition("2");
+    assert(two.outcome === "ok");
+    const ten = createEdition("10");
+    assert(ten.outcome === "ok");
+
+    const order = editionOrder({ editions: [one.value, ten.value, two.value] });
+
+    expect(order).toBe("unordered");
   });
 });
 
 describe("isEdition", () => {
   it.each(["1", "2", "10"])("narrows %j to an edition", (text) => {
-    expect(isEdition(text)).toBe(true);
+    const narrowed = isEdition(text);
+
+    expect(narrowed).toBe(true);
   });
 
   it.each(["", "0", "01", "1.0", "v2", "latest"])("refuses %j", (text) => {
-    expect(isEdition(text)).toBe(false);
+    const narrowed = isEdition(text);
+
+    expect(narrowed).toBe(false);
   });
 });

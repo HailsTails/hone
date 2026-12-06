@@ -1,4 +1,3 @@
-import { editionOf } from "../../../../../domain/rule-set/edition-of.ts";
 import { editionReaches } from "../../../../../domain/rule-set/edition-reach.ts";
 import { builtInImportOf } from "../../runner/pieces/node-built-in-import.ts";
 import { sourceValueLookupOf } from "../../runner/pieces/source-bindings.ts";
@@ -15,7 +14,7 @@ type SyntaxRequest = {
 
 const PROCESS_MEMBERS = new Set(["env", "argv", "exit", "on"]);
 const DIALOGS = new Set(["alert", "confirm", "prompt"]);
-const FIRST_DIALOG_EDITION = editionOf("2");
+const FIRST_DIALOG_EDITION = "2";
 
 const processOrConsole = ({
   syntaxApi,

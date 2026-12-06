@@ -1,5 +1,4 @@
 import type { Anchor } from "../../../../../domain/finding/anchor.ts";
-import { editionOf } from "../../../../../domain/rule-set/edition-of.ts";
 import { editionReaches } from "../../../../../domain/rule-set/edition-reach.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import {
@@ -17,7 +16,7 @@ import { mapTypeNodeToTargetText } from "./cast-target.ts";
 
 const THROUGH_UNKNOWN_MESSAGE = "cast through unknown — check the value's shape at runtime instead";
 
-const TARGET_EDITION = editionOf("2");
+const TARGET_EDITION = "2";
 
 const sourceEligibility = (request: { readonly file: string }): "eligible" | "excluded" => {
   if (!request.file.endsWith(".ts") && !request.file.endsWith(".tsx")) return "excluded";

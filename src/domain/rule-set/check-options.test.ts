@@ -1,21 +1,26 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import { resolveCheckOptions } from "./check-options.ts";
 import { TOOL_RULE_SET } from "./clause-address.ts";
-import { editionOf } from "./edition-of.ts";
+import { createEdition } from "./create-edition.ts";
 import { ruleSetNameOf } from "./rule-set-name-of.ts";
 
 describe("resolveCheckOptions", () => {
   it("selects skipped-test coverage by edition", () => {
+    const first = createEdition("1");
+    assert(first.outcome === "ok");
+    const twelfth = createEdition("12");
+    assert(twelfth.outcome === "ok");
+
     const early = resolveCheckOptions({
       ruleSet: TOOL_RULE_SET,
       address: "test-switched-off#skipped-tests",
-      edition: editionOf("1"),
+      edition: first.value,
     });
     const later = resolveCheckOptions({
       ruleSet: TOOL_RULE_SET,
       address: "test-switched-off#skipped-tests",
-      edition: editionOf("12"),
+      edition: twelfth.value,
     });
 
     expect(early).toEqual({
@@ -30,11 +35,13 @@ describe("resolveCheckOptions", () => {
 
   it("leaves a team rule set's own parameter-count check to that rule set", () => {
     const ruleSet = { name: ruleSetNameOf("team") };
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
 
     const options = resolveCheckOptions({
       ruleSet,
       address: "positional-parameters#parameter-count",
-      edition: editionOf("1"),
+      edition: edition.value,
     });
 
     expect(options).toEqual({ ruleSet, checkOptions: { kind: "piece" } });
@@ -42,11 +49,13 @@ describe("resolveCheckOptions", () => {
 
   it("gives Hone's own rule set its fixed options for a check that has them", () => {
     const address = "rebinding#parameter-reassignment";
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
 
     const options = resolveCheckOptions({
       ruleSet: TOOL_RULE_SET,
       address,
-      edition: editionOf("1"),
+      edition: edition.value,
     });
 
     expect(options).toEqual({
@@ -57,11 +66,13 @@ describe("resolveCheckOptions", () => {
 
   it("gives Hone's own rule set no options for a check without them", () => {
     const address = "claimed-type#casts";
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
 
     const options = resolveCheckOptions({
       ruleSet: TOOL_RULE_SET,
       address,
-      edition: editionOf("1"),
+      edition: edition.value,
     });
 
     expect(options).toEqual({ ruleSet: TOOL_RULE_SET, checkOptions: { kind: "none" } });
