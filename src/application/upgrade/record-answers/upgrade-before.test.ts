@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type {
   AuthorisedLocationKind,
@@ -10,6 +10,7 @@ import type {
 import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
@@ -207,10 +208,11 @@ const inputsWith = (
   },
   measureVersionOne: vi.fn(),
   engine: { load: vi.fn() },
-  sources: { settingsFile: vi.fn(), ruleSetRoot: vi.fn(), catalogue: vi.fn() },
-  readPiece: vi.fn(),
+  sources: SOURCES,
+  readPiece: vi.fn().mockReturnValue({ outcome: "ok", value: PIECE }),
   projection: { inspect: vi.fn(), prepare: vi.fn(), mapImportsToVersionTwo: vi.fn() },
   loadFailureDetail: () => "selection is absent",
+  projectionFile: PROJECTION,
 });
 
 describe("createUpgradeBefore", () => {
@@ -246,7 +248,9 @@ describe("createUpgradeBefore", () => {
     expect(input.projection.mapImportsToVersionTwo).not.toHaveBeenCalled();
   });
 
-  it("measures version 1 under every projection file and rule id the inspection names", async () => {
+  it("measures version 1 under the projection file it is handed, naming every other file the inspection names as a package file", async () => {
+    const projectionFile = createRepoPath("packages/a/disciplines.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
     const read = vi.fn<SelectionRepository["read"]>().mockReturnValue({
       outcome: "ok",
       value: ESLINT_SELECTION,
@@ -266,8 +270,6 @@ describe("createUpgradeBefore", () => {
           trackedPaths: vi.fn().mockReturnValue({ outcome: "ok", value: [] }),
         },
       },
-      sources: SOURCES,
-      readPiece: vi.fn().mockReturnValue({ outcome: "ok", value: PIECE }),
       projection: {
         inspect: vi
           .fn<typeof input.projection.inspect>()
@@ -276,6 +278,7 @@ describe("createUpgradeBefore", () => {
         mapImportsToVersionTwo: vi.fn(),
       },
       measureVersionOne,
+      projectionFile: projectionFile.value,
       engine: {
         load: vi.fn<NamedEnginePort["load"]>().mockResolvedValue({
           outcome: "ok",
@@ -304,8 +307,8 @@ describe("createUpgradeBefore", () => {
       }),
       projection: {
         settingsFile: "disciplines.json",
-        projectionFile: "disciplines.eslint.mjs",
-        packageFiles: ["packages/a/disciplines.eslint.mjs"],
+        projectionFile: "packages/a/disciplines.eslint.mjs",
+        packageFiles: ["disciplines.eslint.mjs"],
         rules: new Map([["loop-keyword#loops", "hone/no-loops"]]),
       },
     });

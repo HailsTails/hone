@@ -93,6 +93,8 @@ const CURRENT_ESLINT_RUN: NamedEngineRun = {
 
 const PROJECT_COMMAND = "hone project --repo /repo";
 
+const DEBT_RECORDS_FILE = "hone-records/debt/loop-keyword.json";
+
 const PROJECTION_FILE = "hone.eslint.mjs";
 
 const CARRIED_LOOP_LOCATION = {
@@ -186,6 +188,7 @@ describe("createRecordCommands", () => {
         documentsWithRemoved: vi.fn<RecordsEditor["documentsWithRemoved"]>(),
       },
       settingsText: { read: vi.fn<SettingsText["read"]>(), write: vi.fn<SettingsText["write"]>() },
+      settingsFile: honeConfigJson,
       excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
       projectCommand: PROJECT_COMMAND,
     });
@@ -210,11 +213,12 @@ describe("createRecordCommands", () => {
         "hone-records/authorised-locations/loop-keyword.json",
         "src/a.ts",
         PROJECTION_FILE,
+        "hone.config.json",
       ] as const,
       resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
-    const [recordsFile, aTs, projection] = paths.value;
+    const [recordsFile, aTs, projection, honeConfigJson] = paths.value;
     const carried: PlacedRecord = {
       place: { file: recordsFile, index: 0 },
       record: { ...CARRIED_LOOP_LOCATION, file: aTs },
@@ -243,6 +247,7 @@ describe("createRecordCommands", () => {
         documentsWithRemoved,
       },
       settingsText: { read: vi.fn<SettingsText["read"]>(), write: vi.fn<SettingsText["write"]>() },
+      settingsFile: honeConfigJson,
       excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
       projectCommand: PROJECT_COMMAND,
     });
@@ -265,19 +270,23 @@ describe("createRecordCommands", () => {
   });
 
   it("refuses to judge carried records when the run leaves something unmeasured, reading no records", async () => {
-    const honeEslintMjs = createRepoPath("hone.eslint.mjs");
-    assert(honeEslintMjs.outcome === "ok");
+    const paths = everyOk({
+      entries: ["hone.eslint.mjs", "hone.config.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [honeEslintMjs, honeConfigJson] = paths.value;
 
     const read = vi.fn<RecordsSource["read"]>();
     const commands = createRecordCommands({
       reach: () => ({
         stages: stagesHolding({
-          projection: honeEslintMjs.value,
+          projection: honeEslintMjs,
           records: [],
           run: {
             ...CURRENT_ESLINT_RUN,
             projection: "missing",
-            projectionFile: honeEslintMjs.value,
+            projectionFile: honeEslintMjs,
           },
         }),
         recordsSourceFor: () => ({ read, readAt: vi.fn<RecordsSource["readAt"]>() }),
@@ -295,6 +304,7 @@ describe("createRecordCommands", () => {
         documentsWithRemoved: vi.fn<RecordsEditor["documentsWithRemoved"]>(),
       },
       settingsText: { read: vi.fn<SettingsText["read"]>(), write: vi.fn<SettingsText["write"]>() },
+      settingsFile: honeConfigJson,
       excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
       projectCommand: PROJECT_COMMAND,
     });
@@ -311,7 +321,7 @@ describe("createRecordCommands", () => {
               kind: "engine-not-run",
               engine: { name: "eslint" },
               projection: "missing",
-              file: honeEslintMjs.value,
+              file: honeEslintMjs,
             },
           ],
         },
@@ -322,11 +332,11 @@ describe("createRecordCommands", () => {
 
   it("gives the records edit prune-debt makes as files to write, without writing them, with both the debt it removed and the counts it lowered", async () => {
     const paths = everyOk({
-      entries: ["hone-records/debt/loop-keyword.json", "src/a.ts", PROJECTION_FILE] as const,
+      entries: [DEBT_RECORDS_FILE, "src/a.ts", PROJECTION_FILE, "hone.config.json"] as const,
       resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
-    const [recordsFile, aTs, projection] = paths.value;
+    const [recordsFile, aTs, projection, honeConfigJson] = paths.value;
     const debt: PlacedRecord = {
       place: { file: recordsFile, index: 0 },
       record: {
@@ -361,6 +371,7 @@ describe("createRecordCommands", () => {
           .mockReturnValue({ outcome: "ok", value: { write: [], remove: [recordsFile] } }),
       },
       settingsText: { read: vi.fn<SettingsText["read"]>(), write: vi.fn<SettingsText["write"]>() },
+      settingsFile: honeConfigJson,
       excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
       projectCommand: PROJECT_COMMAND,
     });
@@ -383,9 +394,9 @@ describe("createRecordCommands", () => {
     });
   });
 
-  it("gives the settings edit prune-debt makes for an exclude entry matching no tracked file as a file to write, without writing it", async () => {
+  it("gives the settings edit prune-debt makes for an exclude entry matching no tracked file as a write to the settings file it is handed, without writing it", async () => {
     const paths = everyOk({
-      entries: ["dist", "hone.config.json", PROJECTION_FILE] as const,
+      entries: ["dist", "config/hone.config.json", PROJECTION_FILE] as const,
       resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
@@ -423,6 +434,7 @@ describe("createRecordCommands", () => {
         documentsWithRecounted: vi.fn<RecordsEditor["documentsWithRecounted"]>(),
       },
       settingsText,
+      settingsFile: honeConfigJson,
       excludeEntriesEditor: {
         remove: vi.fn<ExcludeEntriesEditor["remove"]>().mockReturnValue('{ "exclude": [] }'),
       },
@@ -449,18 +461,22 @@ describe("createRecordCommands", () => {
   });
 
   it("refuses to record debt over a stale projection, naming the project command", async () => {
-    const honeEslintMjs = createRepoPath("hone.eslint.mjs");
-    assert(honeEslintMjs.outcome === "ok");
+    const paths = everyOk({
+      entries: ["hone.eslint.mjs", "hone.config.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [honeEslintMjs, honeConfigJson] = paths.value;
 
     const commands = createRecordCommands({
       reach: () => ({
         stages: stagesHolding({
-          projection: honeEslintMjs.value,
+          projection: honeEslintMjs,
           records: [],
           run: {
             ...CURRENT_ESLINT_RUN,
             projection: "out-of-date",
-            projectionFile: honeEslintMjs.value,
+            projectionFile: honeEslintMjs,
           },
         }),
         recordsSourceFor: vi.fn(),
@@ -478,6 +494,7 @@ describe("createRecordCommands", () => {
         documentsWithRemoved: vi.fn<RecordsEditor["documentsWithRemoved"]>(),
       },
       settingsText: { read: vi.fn<SettingsText["read"]>(), write: vi.fn<SettingsText["write"]>() },
+      settingsFile: honeConfigJson,
       excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
       projectCommand: PROJECT_COMMAND,
     });
@@ -496,7 +513,7 @@ describe("createRecordCommands", () => {
               scope: "projection",
               engine: { name: "eslint" },
               state: "out-of-date",
-              file: honeEslintMjs.value,
+              file: honeEslintMjs,
             },
             projectCommand: PROJECT_COMMAND,
           },

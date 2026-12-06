@@ -13,8 +13,15 @@ import {
 } from "../application/upgrade/settings-format/layers-list-upgrade.ts";
 import type { LoadFailure } from "../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
+import type { StaticRepoPath } from "../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../domain/repository/repo-path-types.ts";
+import { NOT_A_REPO_PATH, createRepoPath } from "../domain/repository/repo-path.ts";
 import type { Result } from "../domain/result.ts";
-import type { SettingsFileFault } from "../domain/settings/settings-file.ts";
+import {
+  SETTINGS_FILE_NAME,
+  type SettingsFileFault,
+  VERSION_ONE_PROJECTION_FILE_NAME,
+} from "../domain/settings/settings-file.ts";
 import { parseUpgradeArguments } from "../infrastructure/command-line/arguments/command-arguments.ts";
 import { proofRunsOf } from "../infrastructure/command-line/proof-runs.ts";
 import { itemTextFrom } from "../infrastructure/content-files/item-folders/item-text.ts";
@@ -138,8 +145,23 @@ const createUpgradeMeasurement = (request: Placed): MeasureVersionOneProjection 
   });
 };
 
+const createWrittenRepoPath = <Text extends string>(
+  text: StaticRepoPath<Text>,
+): Result<RepoPath, LoadFailure> => {
+  const path = createRepoPath(text);
+  return path.outcome === "ok"
+    ? path
+    : {
+        outcome: "failed",
+        error: { kind: "unexpected-error", detail: `${text}: ${NOT_A_REPO_PATH}` },
+      };
+};
+
 const upgradeInputOf = (
-  request: Placed & { readonly pointers: CheckReportPointers },
+  request: Placed &
+    Pick<UpgradeInput, "settingsFile" | "versionOneProjectionFile"> & {
+      readonly pointers: CheckReportPointers;
+    },
 ): UpgradeInput => {
   const { ports, command, located } = request;
   const { fileText, path } = ports;
@@ -192,6 +214,8 @@ const upgradeInputOf = (
     settingsText: createSettingsText({ fileText, path, repoRoot: located.repoRoot }),
     excludeEntriesEditor,
     pointers: request.pointers,
+    settingsFile: request.settingsFile,
+    versionOneProjectionFile: request.versionOneProjectionFile,
   };
 };
 
@@ -211,7 +235,22 @@ export const UPGRADE: ToolCommand<UpgradeArguments, Upgraded, UpgradeCommandPort
     if (pointers.outcome === "failed") {
       return loadFailed({ failure: pointers.error });
     }
-    const upgraded = await upgradeOf(upgradeInputOf({ ...placed, pointers: pointers.value }));
+    const settingsFile = createWrittenRepoPath(SETTINGS_FILE_NAME);
+    if (settingsFile.outcome === "failed") {
+      return loadFailed({ failure: settingsFile.error });
+    }
+    const versionOneProjectionFile = createWrittenRepoPath(VERSION_ONE_PROJECTION_FILE_NAME);
+    if (versionOneProjectionFile.outcome === "failed") {
+      return loadFailed({ failure: versionOneProjectionFile.error });
+    }
+    const upgraded = await upgradeOf(
+      upgradeInputOf({
+        ...placed,
+        pointers: pointers.value,
+        settingsFile: settingsFile.value,
+        versionOneProjectionFile: versionOneProjectionFile.value,
+      }),
+    );
     if (upgraded.outcome === "ok") {
       return { outcome: "ok", value: { located: located.value, carried: upgraded.value } };
     }

@@ -624,6 +624,7 @@ const createUpgrade = (files: readonly RepoPath[]) => {
     | "repoRoot"
     | "trackedPaths"
     | "settingsFormat"
+    | "settingsFile"
     | "ruleSetLayout"
     | "recordCommands"
     | "mapVersionOneImports"
@@ -650,6 +651,7 @@ const createUpgrade = (files: readonly RepoPath[]) => {
     trackedPaths: [],
     mapVersionOneImports: vi.fn<VersionOneImportsMapping>(),
     settingsFormat: SETTINGS_FORMAT,
+    settingsFile: paths.honeConfigJson,
     ruleSetLayout: { removed: [], folders: [] },
     recordCommands: createRecordCommands(),
   };

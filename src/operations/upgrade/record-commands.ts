@@ -19,9 +19,8 @@ import { type RecordsEdit, recordsTextOf } from "../../domain/records/hone-recor
 import { mapStaleRecordsToWrittenCarried } from "../../domain/records/upgrade/written-carried-stale.ts";
 import { createRunLoadFailure, type RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
-import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";
-import { SETTINGS_FILE_NAME } from "../../domain/settings/settings-file.ts";
 import {
   type RecordsSourceFor,
   type VersionTwoRecordInput,
@@ -40,6 +39,7 @@ export type RecordCommandsRequest = {
   readonly recordsReader: RecordsReader;
   readonly recordsEditor: RecordsEditor;
   readonly settingsText: SettingsText;
+  readonly settingsFile: RepoPath;
   readonly excludeEntriesEditor: ExcludeEntriesEditor;
   readonly projectCommand: string;
 };
@@ -222,7 +222,7 @@ const runPruneDebt = async (
         ...changes,
         write: [
           ...changes.write,
-          ...settings.written().map((text) => ({ file: repoPathOf(SETTINGS_FILE_NAME), text })),
+          ...settings.written().map((text) => ({ file: request.settingsFile, text })),
         ],
       },
       done: pruned.value,

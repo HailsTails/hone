@@ -23,11 +23,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/eslint-runner/version-one-engine-pass.integration.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "delivery/install-proof/install-proof-ports.test.ts",
       "findings": 6
     },
