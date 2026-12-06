@@ -4,14 +4,15 @@ export const EDITION_PATTERN = /^[1-9][0-9]*$/;
 
 export const isEdition = (text: string): text is Edition => EDITION_PATTERN.test(text);
 
-const ordinalOf = (request: { readonly edition: Edition | WrittenEdition }): number =>
+const mapEditionToOrdinal = (request: { readonly edition: Edition | WrittenEdition }): number =>
   Number(request.edition);
 
 export const editionReaches = (request: {
   readonly edition: Edition;
   readonly introducedIn: Edition | WrittenEdition;
 }): EditionReach =>
-  ordinalOf({ edition: request.edition }) >= ordinalOf({ edition: request.introducedIn })
+  mapEditionToOrdinal({ edition: request.edition }) >=
+  mapEditionToOrdinal({ edition: request.introducedIn })
     ? "reached"
     : "not-reached";
 
@@ -21,7 +22,9 @@ export const editionOrder = (request: {
   request.editions.every((edition, index) =>
     request.editions
       .slice(0, index)
-      .every((earlier) => ordinalOf({ edition: earlier }) < ordinalOf({ edition })),
+      .every(
+        (earlier) => mapEditionToOrdinal({ edition: earlier }) < mapEditionToOrdinal({ edition }),
+      ),
   )
     ? "ascending"
     : "unordered";
