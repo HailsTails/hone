@@ -1,3 +1,4 @@
+import { gatheredOutcomes } from "../gathered-outcomes.ts";
 import type { Result } from "../result.ts";
 import type { RuleSetIdentity } from "../rule-set/clause-address-types.ts";
 import type { EngineId } from "../rule-set/identifier-types.ts";
@@ -74,11 +75,14 @@ export type ObservedCheckMiss = {
   readonly observed: ObservedCheck;
 };
 
-export type CheckEngines = {
-  readonly checkWithEngines: (
-    address: QualifiedCheckAddress,
-  ) => Result<Check, QualifiedCheckUnheld>;
-  readonly checkOnEngine: (observed: ObservedCheck) => Result<Check, ObservedCheckMiss>;
+export type CheckEngines<Held extends Check = Check> = {
+  readonly checks: readonly Held[];
+  readonly checkWithEngines: (address: QualifiedCheckAddress) => Result<Held, QualifiedCheckUnheld>;
+  readonly checkOnEngine: (observed: ObservedCheck) => Result<Held, ObservedCheckMiss>;
+};
+
+export type HeldCheck<Field extends keyof Symptom = keyof Symptom> = Check & {
+  readonly heldSymptom: Pick<Symptom, Field>;
 };
 
 const createIndex = <Content>(request: {
@@ -248,16 +252,15 @@ export const createRuleContent = (request: {
   };
 };
 
-export const createCheckEngines = (request: {
-  readonly catalogues: readonly { readonly checks: readonly Check[] }[];
-}): CheckEngines => {
+export const createCheckEngines = <Held extends Check>(request: {
+  readonly catalogues: readonly { readonly checks: readonly Held[] }[];
+}): CheckEngines<Held> => {
+  const checks = request.catalogues.flatMap((catalogue) => catalogue.checks);
   const index = createIndex({
-    contents: request.catalogues.flatMap(({ checks }) => checks),
+    contents: checks,
     address: (check) => qualifiedCheckAddressOf({ check }),
   });
-  const checkWithEngines = (
-    address: QualifiedCheckAddress,
-  ): Result<Check, QualifiedCheckUnheld> => {
+  const checkWithEngines = (address: QualifiedCheckAddress): Result<Held, QualifiedCheckUnheld> => {
     const check = index.get(
       qualifiedAddressOf({ ruleSet: address.ruleSet, address: address.check }),
     );
@@ -266,6 +269,7 @@ export const createCheckEngines = (request: {
       : { outcome: "ok", value: check };
   };
   return {
+    checks,
     checkWithEngines,
     checkOnEngine: (observed) => {
       const check = checkWithEngines(observed);
@@ -287,4 +291,22 @@ export const mapAddressToSymptom = <Field extends keyof Symptom>(request: {
   return symptom === undefined
     ? { outcome: "failed", error: { kind: "symptom-unheld", symptom: request.symptom } }
     : { outcome: "ok", value: symptom };
+};
+
+export const createHeldChecks = (request: {
+  readonly catalogues: readonly (RuleSetContent & {
+    readonly catalogue: { readonly checks: readonly Check[] };
+  })[];
+}): Result<readonly HeldCheck[], SymptomUnheld> => {
+  const content = createRuleContent(request);
+  return gatheredOutcomes({
+    outcomes: request.catalogues
+      .flatMap(({ catalogue }) => catalogue.checks)
+      .map((check): Result<readonly HeldCheck[], SymptomUnheld> => {
+        const symptom = mapAddressToSymptom({ content, symptom: check.symptom });
+        return symptom.outcome === "failed"
+          ? symptom
+          : { outcome: "ok", value: [{ ...check, heldSymptom: symptom.value }] };
+      }),
+  });
 };

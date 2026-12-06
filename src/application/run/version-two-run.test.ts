@@ -771,6 +771,11 @@ describe("measureEngines", () => {
           pointsOfSymptom: expect.any(Function),
           checksOfSymptom: expect.any(Function),
           examplesOfForm: expect.any(Function),
+          checks: [
+            { ...CLOCK_CHECK, heldSymptom: DATE_USED_DIRECTLY },
+            { ...TEST_BODY_CHECK, heldSymptom: BRANCH_IN_A_TEST },
+            { ...CAST_CHECK, heldSymptom: CLAIMED_TYPE },
+          ],
           checkWithEngines: expect.any(Function),
           checkOnEngine: expect.any(Function),
         },

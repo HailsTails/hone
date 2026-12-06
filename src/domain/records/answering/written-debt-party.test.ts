@@ -154,7 +154,7 @@ const WRITTEN_DEBT: HoneRecord = {
 
 const siteWith = (request: { readonly specifics: ResolvedSite["specifics"] }): ResolvedSite => ({
   symptom: LOOP_KEYWORD_LOOPS.symptom,
-  check: { found: "check", check: LOOP_KEYWORD_LOOPS },
+  check: LOOP_KEYWORD_LOOPS,
   file: SRC_A,
   specifics: request.specifics,
   recipes: [],

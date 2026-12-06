@@ -354,7 +354,7 @@ describe("throws in production", () => {
           file: ADAPTER_FILE,
           symptom: { ruleSet: "hone", name: "throw-between-our-units" },
           recipes: [],
-          check: { found: "check", check: throwStatement },
+          check: throwStatement,
           specifics: {},
         },
         catalogue: CATALOGUE,

@@ -567,7 +567,17 @@ const LINES = {
 
 const CONTENT = {
   ...createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: REPORT_CATALOGUE }] }),
-  ...createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+  ...createCheckEngines({
+    catalogues: [
+      {
+        checks: [
+          { ...CLOCK_CHECK, heldSymptom: DATE_USED_DIRECTLY },
+          { ...TEST_BODY_CHECK, heldSymptom: BRANCH_IN_A_TEST },
+          { ...CAST_CHECK, heldSymptom: CLAIMED_TYPE },
+        ],
+      },
+    ],
+  }),
 };
 
 const rendered = (request: {

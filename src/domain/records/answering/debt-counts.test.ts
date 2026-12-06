@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { Check, SymptomCatalogue } from "../../language-layer/symptom-catalogue.ts";
+import type { HeldCheck } from "../../language-layer/rule-content.ts";
+import type { Check } from "../../language-layer/symptom-catalogue.ts";
 import { repoPathOf } from "../../repository/repo-path-of.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
 import type { PlacedRecord, StatedDebt } from "../hone-records/hone-record.ts";
@@ -25,19 +26,10 @@ const FOR_OF: Check = {
 
 const WHILE: Check = { ...FOR_OF, name: "while", page: "loop-keyword/while.md" };
 
-const CATALOGUE: SymptomCatalogue = {
-  principles: [],
-  rules: [],
-  cases: [],
-  recipes: [],
-  recordKinds: [],
-  symptoms: [],
-  clauses: [],
-  namedBans: [],
-  checks: [FOR_OF, WHILE],
-};
-
-const CONTENT = { symptoms: new Map([["loop-keyword", { recipes: [] }]]) };
+const CHECKS: readonly HeldCheck<"recipes">[] = [
+  { ...FOR_OF, heldSymptom: { recipes: [] } },
+  { ...WHILE, heldSymptom: { recipes: [] } },
+];
 
 describe("createDebtCounts", () => {
   it("counts a credited debt by the findings at every check it reaches on its file, once each was measured there", () => {
@@ -75,16 +67,12 @@ describe("createDebtCounts", () => {
 
     const debtCounts = createDebtCounts({
       credited: [credited],
-      catalogue: CATALOGUE,
-      content: CONTENT,
+      checks: CHECKS,
       measurements,
       counts,
     });
 
-    expect(debtCounts).toEqual({
-      outcome: "ok",
-      value: [{ place: credited.place, debt, answered: 2 }],
-    });
+    expect(debtCounts).toEqual([{ place: credited.place, debt, answered: 2 }]);
   });
 
   it("counts no debt with a reached check left unmeasured at its file", () => {
@@ -112,13 +100,12 @@ describe("createDebtCounts", () => {
 
     const debtCounts = createDebtCounts({
       credited: [{ place: { file: LEDGER, index: 0 }, record: debt }],
-      catalogue: CATALOGUE,
-      content: CONTENT,
+      checks: CHECKS,
       measurements,
       counts: createFindingCounts({ findings: [] }),
     });
 
-    expect(debtCounts).toEqual({ outcome: "ok", value: [] });
+    expect(debtCounts).toEqual([]);
   });
 
   it("counts no debt carried from version 1, though every check it reaches was measured", () => {
@@ -149,13 +136,12 @@ describe("createDebtCounts", () => {
 
     const debtCounts = createDebtCounts({
       credited: [carried],
-      catalogue: CATALOGUE,
-      content: CONTENT,
+      checks: CHECKS,
       measurements,
       counts: createFindingCounts({ findings: [] }),
     });
 
-    expect(debtCounts).toEqual({ outcome: "ok", value: [] });
+    expect(debtCounts).toEqual([]);
   });
 });
 

@@ -5,6 +5,7 @@ import type { AttributedCheckException, CheckFinding } from "../../../domain/fin
 import {
   createCheckEngines,
   createRuleContent,
+  type HeldCheck,
 } from "../../../domain/language-layer/rule-content.ts";
 import type {
   Case,
@@ -415,9 +416,15 @@ const NOTED_TEST_BODY_LOCATION: PlacedRecord = {
   },
 };
 
+const HELD_REPORT_CHECKS: readonly HeldCheck[] = [
+  { ...CLOCK_CHECK, heldSymptom: DATE_USED_DIRECTLY },
+  { ...TEST_BODY_CHECK, heldSymptom: BRANCH_IN_A_TEST },
+  { ...CAST_CHECK, heldSymptom: CLAIMED_TYPE },
+];
+
 const CONTENT = {
   ...createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: REPORT_CATALOGUE }] }),
-  ...createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+  ...createCheckEngines({ catalogues: [{ checks: HELD_REPORT_CHECKS }] }),
 };
 
 const UNSITED_CONTENT = {
@@ -429,7 +436,7 @@ const UNSITED_CONTENT = {
       },
     ],
   }),
-  ...createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+  ...createCheckEngines({ catalogues: [{ checks: HELD_REPORT_CHECKS }] }),
 };
 
 const HONE_REMEDY_CHECK: CheckAddress = {
@@ -451,15 +458,14 @@ const HONE_TYPED_ROWS_RECIPE: Recipe = {
     { anchor: "branching", answers: [{ check: HONE_REMEDY_CHECK, form: "branching-with-if" }] },
   ],
 };
+const HONE_REMEDY_TEST_BODY: Check = {
+  ...TEST_BODY_CHECK,
+  page: "/installed/rules/typescript/symptoms/branch-in-a-test/test-body.md",
+  forms: ["a-ternary", "branching-with-if"],
+};
 const HONE_REMEDY_CATALOGUE: SymptomCatalogue = {
   ...REPORT_CATALOGUE,
-  checks: [
-    {
-      ...TEST_BODY_CHECK,
-      page: "/installed/rules/typescript/symptoms/branch-in-a-test/test-body.md",
-      forms: ["a-ternary", "branching-with-if"],
-    },
-  ],
+  checks: [HONE_REMEDY_TEST_BODY],
   recipes: [HONE_NARROWING_RECIPE, HONE_TYPED_ROWS_RECIPE],
 };
 
@@ -570,7 +576,9 @@ describe("findingLine", () => {
         ...createRuleContent({
           catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: HONE_REMEDY_CATALOGUE }],
         }),
-        ...createCheckEngines({ catalogues: [HONE_REMEDY_CATALOGUE] }),
+        ...createCheckEngines({
+          catalogues: [{ checks: [{ ...HONE_REMEDY_TEST_BODY, heldSymptom: BRANCH_IN_A_TEST }] }],
+        }),
       },
       finding: BRANCH_FINDING,
       symptomPage: "/installed/rules/typescript/symptoms.md",
@@ -630,7 +638,16 @@ describe("findingLine", () => {
     const line = findingLine({
       content: {
         ...createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] }),
-        ...createCheckEngines({ catalogues: [catalogue] }),
+        ...createCheckEngines({
+          catalogues: [
+            {
+              checks: [
+                { ...TEST_BODY_CHECK, heldSymptom: BRANCH_IN_A_TEST },
+                { ...teamCheck, heldSymptom: teamSymptom },
+              ],
+            },
+          ],
+        }),
       },
       finding: BRANCH_FINDING,
       symptomPage: SYMPTOM_PAGE,
@@ -654,7 +671,9 @@ describe("findingLine", () => {
         ...createRuleContent({
           catalogues: [{ ruleSet: ACME_REMEDY_RULE_SET, catalogue: ACME_REMEDY_CATALOGUE }],
         }),
-        ...createCheckEngines({ catalogues: [ACME_REMEDY_CATALOGUE] }),
+        ...createCheckEngines({
+          catalogues: [{ checks: [{ ...ACME_REMEDY_CHECK, heldSymptom: ACME_REMEDY_SYMPTOM }] }],
+        }),
       },
       finding: { ...BRANCH_FINDING, ruleSet: ACME_REMEDY_RULE_SET },
       symptomPage: SYMPTOM_PAGE,
@@ -672,8 +691,6 @@ describe("findingLine", () => {
   });
 
   it("names no fix when the catalogue has no check for the finding", () => {
-    const catalogue = { ...REPORT_CATALOGUE, checks: [CLOCK_CHECK, CAST_CHECK] };
-
     const line = findingLine({
       content: {
         ...createRuleContent({
@@ -684,7 +701,16 @@ describe("findingLine", () => {
             },
           ],
         }),
-        ...createCheckEngines({ catalogues: [catalogue] }),
+        ...createCheckEngines({
+          catalogues: [
+            {
+              checks: [
+                { ...CLOCK_CHECK, heldSymptom: DATE_USED_DIRECTLY },
+                { ...CAST_CHECK, heldSymptom: CLAIMED_TYPE },
+              ],
+            },
+          ],
+        }),
       },
       finding: BRANCH_FINDING,
       symptomPage: SYMPTOM_PAGE,
@@ -726,7 +752,7 @@ describe("findingLine", () => {
       findingLine({
         content: {
           ...createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] }),
-          ...createCheckEngines({ catalogues: [catalogue] }),
+          ...createCheckEngines({ catalogues: [{ checks: [{ ...check, heldSymptom: symptom }] }] }),
         },
         finding: { ...TEAM_FINDING, ruleSet: symptom.ruleSet },
         symptomPage: SYMPTOM_PAGE,

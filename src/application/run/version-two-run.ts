@@ -1,9 +1,11 @@
 import type { NamedGovernedRun } from "../../domain/finding/governance.ts";
 import {
   createCheckEngines,
+  createHeldChecks,
   createRuleContent,
-  type RuleContent,
   type CheckEngines,
+  type HeldCheck,
+  type RuleContent,
 } from "../../domain/language-layer/rule-content.ts";
 import type { SymptomCatalogue } from "../../domain/language-layer/symptom-catalogue.ts";
 import {
@@ -14,7 +16,6 @@ import {
 import type { RecordsReading } from "../../domain/records/hone-records/hone-record.ts";
 import type { RecordRepointing } from "../../domain/records/hone-records/records-edit.ts";
 import { recordsAtMovedPathsOf } from "../../domain/records/hone-records/records-following-renames.ts";
-import { createRunFailure } from "../../domain/report/run-failure.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import type { RunReport } from "../../domain/report/run-report.ts";
 import { createChangedPaths } from "../../domain/repository/changed-paths.ts";
@@ -29,7 +30,7 @@ import type { Assessment } from "../../domain/settings/assessment.ts";
 import type { VersionTwoReportOutput } from "../../domain/settings/report-output.ts";
 import type { EngineCheck, NamedEngineRun } from "../ports/engine/engine-run.ts";
 import { readingFollowingRenames } from "../records/read-hone-records.ts";
-import { mapChecksToEngineChecks } from "./engines/engine-checks.ts";
+import { mapHeldChecksToEngineChecks } from "./engines/engine-checks.ts";
 import type { NamedEnginesRequest } from "./engines/named-engines-run.ts";
 import { namedRunReportOf } from "./run-report-of.ts";
 import {
@@ -38,10 +39,12 @@ import {
 } from "./settings/read-settings.ts";
 import type { TouchedMeasuring, TouchedScope } from "./touched-set/touched-set-of.ts";
 
+export type RunContent = RuleContent & CheckEngines<HeldCheck>;
+
 export type VersionTwoRun = {
   readonly report: RunReport;
   readonly catalogue: SymptomCatalogue;
-  readonly content: RuleContent & CheckEngines;
+  readonly content: RunContent;
   readonly touched: TouchedSet;
   readonly changed: ReadonlySet<RepoPath>;
   readonly output: VersionTwoReportOutput;
@@ -111,7 +114,7 @@ type ReadStageInputs = {
 };
 
 type Inputs = Omit<EngineStageRequest, "tree" | keyof ReadStageInputs> &
-  ReadStageInputs & { readonly content: RuleContent & CheckEngines };
+  ReadStageInputs & { readonly content: RunContent };
 
 export const settledCatalogueOf = (request: {
   readonly stages: Pick<VersionTwoStages, "catalogue" | "settings">;
@@ -146,18 +149,24 @@ export const versionTwoInputsOf = (request: {
   if (records.outcome === "failed") {
     return records;
   }
-  const { catalogue } = settled.value;
-  const content = {
-    ...createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] }),
-    ...createCheckEngines({ catalogues: [catalogue] }),
+  const catalogues = [{ ruleSet: TOOL_RULE_SET, catalogue: settled.value.catalogue }];
+  const held = createHeldChecks({ catalogues });
+  if (held.outcome === "failed") {
+    return { outcome: "failed", error: { context: "shared", failure: held.error } };
+  }
+  const content: RunContent = {
+    ...createRuleContent({ catalogues }),
+    ...createCheckEngines({ catalogues: [{ checks: held.value }] }),
   };
-  const checks = mapChecksToEngineChecks({ checks: catalogue.checks, content });
-  return checks.outcome === "failed"
-    ? { outcome: "failed", error: { context: "shared", failure: checks.error } }
-    : {
-        outcome: "ok",
-        value: { ...settled.value, records: records.value, content, checks: checks.value },
-      };
+  return {
+    outcome: "ok",
+    value: {
+      ...settled.value,
+      records: records.value,
+      content,
+      checks: mapHeldChecksToEngineChecks({ checks: held.value }),
+    },
+  };
 };
 
 type MeasuredEngines = Inputs & {
@@ -261,16 +270,10 @@ export const versionTwoRunOver = async (request: {
     available: settings.available,
     answer,
   });
-  if (report.outcome === "failed") {
-    return {
-      outcome: "failed",
-      error: createRunFailure({ source: report.error }),
-    };
-  }
   return {
     outcome: "ok",
     value: {
-      report: report.value,
+      report,
       catalogue,
       content,
       touched,

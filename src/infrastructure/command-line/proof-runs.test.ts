@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { ProofRunSources } from "../../application/ports/upgrade/proof-runs.ts";
-import { createCheckEngines, createRuleContent } from "../../domain/language-layer/rule-content.ts";
+import {
+  createCheckEngines,
+  createRuleContent,
+  type HeldCheck,
+} from "../../domain/language-layer/rule-content.ts";
 import type { SymptomCatalogue } from "../../domain/language-layer/symptom-catalogue.ts";
 import { createFindingCounts } from "../../domain/records/answering/finding-counts.ts";
 import type { CheckReport } from "../../domain/report/check-report.ts";
@@ -54,7 +58,7 @@ const CATALOGUE: SymptomCatalogue = {
 
 const CONTENT = {
   ...createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: CATALOGUE }] }),
-  ...createCheckEngines({ catalogues: [CATALOGUE] }),
+  ...createCheckEngines<HeldCheck>({ catalogues: [] }),
 };
 
 const POINTERS = {

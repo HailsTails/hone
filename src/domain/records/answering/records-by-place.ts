@@ -168,7 +168,7 @@ const siteKeysOf = (request: { readonly site: ResolvedSite }): readonly ReachKey
   const { symptom, check, recipes } = request.site;
   return [
     symptomKey({ symptom }),
-    ...(check.found === "check" ? [checkKey({ symptom, check: check.check.name })] : []),
+    checkKey({ symptom, check: check.name }),
     ...recipes.map((recipe) => recipeKey({ recipe })),
   ];
 };

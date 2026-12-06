@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createCheckEngines } from "../language-layer/rule-content.ts";
+import { createCheckEngines, type HeldCheck } from "../language-layer/rule-content.ts";
 import type {
   Case,
   Check,
@@ -369,10 +369,7 @@ describe("findingSiteOf, a finding that names its check", () => {
       }),
     ).toEqual({
       sited: "check",
-      address: {
-        name: "angle-brackets",
-        symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
-      },
+      check: ANGLE_BRACKETS_CHECK,
       mechanism: ESLINT,
     });
   });
@@ -407,10 +404,7 @@ describe("nativeSitesOf, an exception that names its check", () => {
     ).toEqual([
       {
         sited: "check",
-        address: {
-          name: "angle-brackets",
-          symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
-        },
+        check: ANGLE_BRACKETS_CHECK,
         mechanism: ESLINT,
       },
     ]);
@@ -431,10 +425,7 @@ describe("nativeSitesOf, an exception that names its check", () => {
     ).toEqual([
       {
         sited: "check",
-        address: {
-          name: "cast-expressions",
-          symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
-        },
+        check: CAST_CHECK,
         mechanism: ESLINT,
       },
     ]);
@@ -465,10 +456,7 @@ describe("findingSiteOf", () => {
       }),
     ).toEqual({
       sited: "check",
-      address: {
-        name: "clock-sources",
-        symptom: { ruleSet: TOOL_RULE_SET, name: "date-used-directly" },
-      },
+      check: CLOCK_CHECK,
       mechanism: AUDIT,
     });
   });
@@ -481,7 +469,7 @@ describe("findingSiteOf", () => {
       }),
     ).toEqual({
       sited: "check",
-      address: { name: "test-body", symptom: { ruleSet: TOOL_RULE_SET, name: "branch-in-a-test" } },
+      check: TEST_BODY_CHECK,
       mechanism: AUDIT,
     });
   });
@@ -542,10 +530,7 @@ describe("nativeSitesOf", () => {
     ).toEqual([
       {
         sited: "check",
-        address: {
-          name: "cast-expressions",
-          symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
-        },
+        check: CAST_CHECK,
         mechanism: ESLINT,
       },
     ]);
@@ -579,10 +564,7 @@ describe("checkSiteText", () => {
       checkSiteText({
         site: {
           sited: "check",
-          address: {
-            name: "test-body",
-            symptom: { ruleSet: TOOL_RULE_SET, name: "branch-in-a-test" },
-          },
+          check: TEST_BODY_CHECK,
           mechanism: AUDIT,
         },
       }),
@@ -603,23 +585,17 @@ describe("checkSiteText", () => {
 });
 
 describe("locateRenderedFinding", () => {
-  it("sites a finding at the check its engine runs and keeps an unbound engine's finding unchecked", () => {
-    const engines = createCheckEngines({
-      catalogues: [
-        {
-          checks: [
-            {
-              name: "loops",
-              symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
-              page: "loop-keyword/loops.md",
-              forms: [],
-              findingSpecifics: [],
-              engines: [{ name: "walker" }],
-            },
-          ],
-        },
-      ],
-    });
+  it("sites a finding at the held check its engine runs and keeps an unbound engine's finding unchecked", () => {
+    const loops: HeldCheck<"title"> = {
+      name: "loops",
+      symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
+      page: "loop-keyword/loops.md",
+      forms: [],
+      findingSpecifics: [],
+      engines: [{ name: "walker" }],
+      heldSymptom: { title: "Loop keyword" },
+    };
+    const engines = createCheckEngines({ catalogues: [{ checks: [loops] }] });
 
     const bound = locateRenderedFinding({
       finding: { ruleSet: TOOL_RULE_SET, check: "loop-keyword#loops", mechanism: "walker" },
@@ -632,22 +608,8 @@ describe("locateRenderedFinding", () => {
 
     expect([bound, unbound]).toEqual([
       {
-        site: {
-          sited: "check",
-          address: { name: "loops", symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } },
-          mechanism: "walker",
-        },
-        check: {
-          outcome: "ok",
-          value: {
-            name: "loops",
-            symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
-            page: "loop-keyword/loops.md",
-            forms: [],
-            findingSpecifics: [],
-            engines: [{ name: "walker" }],
-          },
-        },
+        site: { sited: "check", check: loops, mechanism: "walker" },
+        check: { outcome: "ok", value: loops },
       },
       {
         site: { sited: "unchecked-check", address: "loop-keyword#loops", mechanism: "eslint" },
