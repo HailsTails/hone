@@ -3,13 +3,14 @@ import type { ResolvedBase } from "../../../domain/repository/resolved-base.ts";
 import type { BaseReads, UnmeasuredSinceBase } from "../../ports/base-reads.ts";
 import type { GitPort } from "../../ports/git-port.ts";
 import { readRecordsAtBase } from "../../records/read-hone-records.ts";
+import { readBaseComparability } from "../touched-set/base-comparability.ts";
 import { readDiffSinceCommit } from "../touched-set/read-diff-since-commit.ts";
 import { readRenamedSinceBase } from "../touched-set/renamed-since-base.ts";
 
 export const createBaseReads = (request: {
   readonly base: ResolvedBase;
   readonly repoRoot: AbsolutePath;
-  readonly git: Pick<GitPort, "changedSince" | "renamedSince">;
+  readonly git: Pick<GitPort, "changedSince" | "renamedSince" | "textInBase">;
 }): BaseReads => {
   const { base, repoRoot, git } = request;
   if (base.measured === "no") {
@@ -18,6 +19,7 @@ export const createBaseReads = (request: {
       records: () => ({ outcome: "ok", value: unmeasured }),
       renamed: () => unmeasured,
       changes: () => unmeasured,
+      comparability: () => ({ comparable: "no", touched: unmeasured }),
     };
   }
   return {
@@ -29,5 +31,6 @@ export const createBaseReads = (request: {
         ? changed
         : { measured: "yes", paths: changed.paths, landingRevision: base.commit };
     },
+    comparability: () => readBaseComparability({ repoRoot, commit: base.commit, git }),
   };
 };

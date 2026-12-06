@@ -44,7 +44,7 @@ it("keeps a deleted file's path from the touched set", () => {
   expect(changed).toEqual(new Set([INVOICE]));
 });
 
-it("holds no paths when the change was not measured or is judged elsewhere", () => {
+it("holds no paths when the change was not measured or is judged elsewhere or by a later change", () => {
   const renamed: RenamedPaths = new Map([[RECEIPT, { basePath: LEDGER, content: "edited" }]]);
 
   const unmeasured = createChangedPaths({
@@ -52,6 +52,10 @@ it("holds no paths when the change was not measured or is judged elsewhere", () 
     renamed,
   });
   const elsewhere = createChangedPaths({ touched: { measured: "elsewhere" }, renamed });
+  const laterChange = createChangedPaths({
+    touched: { measured: "later-change" },
+    renamed,
+  });
 
-  expect([unmeasured, elsewhere]).toEqual([new Set(), new Set()]);
+  expect([unmeasured, elsewhere, laterChange]).toEqual([new Set(), new Set(), new Set()]);
 });
