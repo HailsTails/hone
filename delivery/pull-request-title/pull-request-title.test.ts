@@ -10,7 +10,7 @@ const createProcessPort = (request: { readonly arguments: readonly string[] }): 
   exitWith: vi.fn<ProcessPort["exitWith"]>(),
 });
 
-const outputOf = (request: { readonly process: ProcessPort }) => ({
+const mapProcessToOutput = (request: { readonly process: ProcessPort }) => ({
   writes: vi.mocked(request.process.writeOut).mock.calls,
   errors: vi.mocked(request.process.writeError).mock.calls,
   exits: vi.mocked(request.process.exitWith).mock.calls,
@@ -24,7 +24,7 @@ describe("runPullRequestTitleCheck", () => {
 
     runPullRequestTitleCheck({ process: processPort });
 
-    const output = outputOf({ process: processPort });
+    const output = mapProcessToOutput({ process: processPort });
 
     expect(output).toEqual({
       writes: [[{ text: "pull request title: feat, release scope, breaking\n" }]],
@@ -38,7 +38,7 @@ describe("runPullRequestTitleCheck", () => {
 
     runPullRequestTitleCheck({ process: processPort });
 
-    const output = outputOf({ process: processPort });
+    const output = mapProcessToOutput({ process: processPort });
 
     expect(output).toEqual({
       writes: [[{ text: "pull request title: docs, no scope, compatible\n" }]],
@@ -52,7 +52,7 @@ describe("runPullRequestTitleCheck", () => {
 
     runPullRequestTitleCheck({ process: processPort });
 
-    const output = outputOf({ process: processPort });
+    const output = mapProcessToOutput({ process: processPort });
 
     expect(output).toEqual({
       writes: [],
@@ -72,7 +72,7 @@ describe("runPullRequestTitleCheck", () => {
 
     runPullRequestTitleCheck({ process: processPort });
 
-    const output = outputOf({ process: processPort });
+    const output = mapProcessToOutput({ process: processPort });
 
     expect(output).toEqual({
       writes: [],
@@ -94,7 +94,7 @@ describe("runPullRequestTitleCheck", () => {
 
       runPullRequestTitleCheck({ process: processPort });
 
-      const output = outputOf({ process: processPort });
+      const output = mapProcessToOutput({ process: processPort });
 
       expect(output).toEqual({
         writes: [],
