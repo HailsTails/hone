@@ -3,11 +3,6 @@
   "records": [
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/adopter-repositories/hone-records-reader.integration.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "delivery/adopter-repositories/version-two-adopter.integration.test.ts",
       "findings": 2
     },
@@ -168,11 +163,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/composition/commands.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/composition/runner-engines.test.ts",
       "findings": 2
     },
@@ -180,11 +170,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/composition/version-two-repository.test.ts",
       "findings": 4
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/composition/version-two-stages.test.ts",
-      "findings": 8
     },
     {
       "answers": "call-inside-an-assertion#test-body",

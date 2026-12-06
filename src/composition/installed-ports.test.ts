@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { DirectoryPort } from "../application/ports/file-system/directory-port.ts";
 import type { DirectoryRemovalPort } from "../application/ports/file-system/directory-removal-port.ts";
@@ -11,6 +11,7 @@ import type { ModuleLoaderPort } from "../application/ports/host/module-loader-p
 import type { PathPort } from "../application/ports/host/path-port.ts";
 import type { EngineStageRequest } from "../application/run/version-two-run.ts";
 import { absoluteRootOf } from "../domain/repository/absolute-root-of.ts";
+import { createRepoPath } from "../domain/repository/repo-path.ts";
 import { DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
 import type { ExecutionPort } from "../infrastructure/node/process/execution-port.ts";
 import { installedPortsOver, type NodePorts } from "./installed-ports.ts";
@@ -50,9 +51,43 @@ const nodePorts = (): NodePorts => ({
 });
 
 describe("installedPortsOver", () => {
-  it("hands the node ports it is given on as the tool's own", () => {
+  it("reads the working records under the records folder it is handed", () => {
+    const recordsFolder = createRepoPath("config/records");
+    assert(recordsFolder.outcome === "ok");
     const node = nodePorts();
-    const ports = installedPortsOver(node);
+    vi.mocked(node.fileText.exists).mockReturnValue("absent");
+    const source = installedPortsOver({
+      ...node,
+      recordsFolder: recordsFolder.value,
+    }).recordsSourceOf({
+      ...node,
+      repoRoot: absoluteRootOf("/repo"),
+      catalogue: {
+        principles: [],
+        rules: [],
+        recordKinds: [],
+        clauses: [],
+        symptoms: [],
+        checks: [],
+        recipes: [],
+        cases: [],
+        namedBans: [],
+      },
+    });
+
+    const read = source.read();
+
+    expect({ read, asked: vi.mocked(node.fileText.exists).mock.calls }).toEqual({
+      read: { outcome: "ok", value: [] },
+      asked: [[{ path: "/repo/config/records" }]],
+    });
+  });
+
+  it("hands the node ports it is given on as the tool's own", () => {
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const node = nodePorts();
+    const ports = installedPortsOver({ ...node, recordsFolder: recordsFolder.value });
     expect([
       ports.path,
       ports.fileText,
@@ -70,9 +105,11 @@ describe("installedPortsOver", () => {
   });
 
   it("reads a repository's exceptions at a base revision through the node git tree it was given", () => {
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
     const node = nodePorts();
     const repoRoot = absoluteRootOf("/repo");
-    const read = installedPortsOver(node)
+    const read = installedPortsOver({ ...node, recordsFolder: recordsFolder.value })
       .exceptionRepositoryOf({ repoRoot })
       .readAt({ revision: "origin/main" });
     expect({ read, asked: vi.mocked(node.gitTree.pathsAt).mock.calls }).toEqual({
@@ -82,6 +119,8 @@ describe("installedPortsOver", () => {
   });
 
   it("measures upgrade's engines from the installed measurement entry, over the node path it was given", async () => {
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
     const node = nodePorts();
     vi.mocked(node.path.join).mockReturnValue("/install/src/measure-engines.process.js");
     vi.mocked(node.measurementExecution.run).mockReturnValue({
@@ -95,7 +134,7 @@ describe("installedPortsOver", () => {
         signal: undefined,
       },
     });
-    const ports = installedPortsOver(node);
+    const ports = installedPortsOver({ ...node, recordsFolder: recordsFolder.value });
     const stages = ports.childMeasuredStagesOver({
       ports,
       locations: {

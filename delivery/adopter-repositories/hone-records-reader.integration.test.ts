@@ -192,14 +192,16 @@ describe("Hone's records over a real hone-records folder with a real git base", 
       git: createDefaultGitPort(),
       gitTree: createDefaultGitTreePort(),
       repoRoot: repo,
+      recordsFolder: repoPathOf("hone-records"),
     });
-    expect(
-      readHoneRecords({
-        recordsReader,
-        source,
-        catalogue: holding.value.catalogue,
-        baseRevision: "HEAD",
-      }),
-    ).toMatchObject(BASE_JUDGED_READING);
+
+    const honeRecords = readHoneRecords({
+      recordsReader,
+      source,
+      catalogue: holding.value.catalogue,
+      baseRevision: "HEAD",
+    });
+
+    expect(honeRecords).toMatchObject(BASE_JUDGED_READING);
   });
 });

@@ -1,7 +1,7 @@
 import { assert, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import type { ProcessPort } from "../../src/application/ports/host/process-port.ts";
-import { INSTALLED_PORTS, runToolCommand } from "../../src/composition/run-tool-command.ts";
+import { runToolCommand } from "../../src/composition/run-tool-command.ts";
 import { repoPathOf } from "../../src/domain/repository/repo-path-of.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
 import {
@@ -10,6 +10,7 @@ import {
 } from "../../src/infrastructure/engines/protocol/child-measurement/child-measurement.ts";
 import { createDefaultDirectoryTreePort } from "../../src/infrastructure/node/file-system/directory-tree-port.ts";
 import { createDefaultFileTextPort } from "../../src/infrastructure/node/file-system/file-text-port.ts";
+import { createDefaultPathPort } from "../../src/infrastructure/node/path-port.ts";
 import { createDefaultCommandRunPort } from "../install-proof/command-run-port.ts";
 
 describe("an engines stage measured in a child process", () => {
@@ -40,7 +41,7 @@ describe("an engines stage measured in a child process", () => {
     fileText.write({ path: `${repo}/a.ts`, text: "export const a = (b: string[]) => b[0]!;\n" });
     await runToolCommand({ process: cli, moduleUrl: import.meta.resolve("../../src/hone.ts") });
     commands.run({ command: "git", arguments: ["add", "--all"], directory: repo });
-    const { path } = INSTALLED_PORTS;
+    const path = createDefaultPathPort({});
     const execution = createDefaultMeasurementExecutionPort();
     const located = { installRoot, repoRoot: repo, baseRevision: undefined, path };
     const engines = createChildEnginesStage({ ...located, execution, moduleExtension: ".ts" });
@@ -99,7 +100,7 @@ describe("an engines stage measured in a child process", () => {
     fileText.write({ path: `${repo}/a.ts`, text: "export const a = (b: string[]) => b[0]!;\n" });
     await runToolCommand({ process: cli, moduleUrl: import.meta.resolve("../../src/hone.ts") });
     commands.run({ command: "git", arguments: ["add", "--all"], directory: repo });
-    const { path } = INSTALLED_PORTS;
+    const path = createDefaultPathPort({});
     const execution = createDefaultMeasurementExecutionPort();
     const located = { installRoot, repoRoot: repo, baseRevision: undefined, path };
     const engines = createChildEnginesStage({ ...located, execution, moduleExtension: ".ts" });
