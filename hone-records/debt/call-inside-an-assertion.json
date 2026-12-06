@@ -263,11 +263,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/answering/debt-forfeiture.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/records/answering/outside-dependency.test.ts",
       "findings": 4
     },
@@ -305,11 +300,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/records/discipline-exceptions/exception-baseline.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/discipline-exceptions/governance.test.ts",
-      "findings": 21
     },
     {
       "answers": "call-inside-an-assertion#test-body",

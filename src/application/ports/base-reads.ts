@@ -4,6 +4,7 @@ import type { BaseRevisionAvailability } from "../../domain/repository/base-revi
 import type { Commit } from "../../domain/repository/commit-types.ts";
 import type { RenamedSinceBase } from "../../domain/repository/renamed-path.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
+import type { TouchedSet } from "../../domain/repository/touched-set.ts";
 import type { Result } from "../../domain/result.ts";
 import type { RecordsSource } from "./records/records-source.ts";
 
@@ -20,10 +21,18 @@ export type ChangesSinceBase =
     }
   | UnmeasuredSinceBase;
 
+export type BaseComparability =
+  | { readonly comparable: "yes" }
+  | {
+      readonly comparable: "no";
+      readonly touched: Extract<TouchedSet, { readonly measured: "no" | "later-change" }>;
+    };
+
 export type BaseReads = {
   readonly records: (request: {
     readonly source: Pick<RecordsSource, "readAt">;
   }) => Result<RecordsAtBase, HoneRecordsFailure>;
   readonly renamed: () => RenamedSinceBase;
   readonly changes: () => ChangesSinceBase;
+  readonly comparability: () => BaseComparability;
 };
