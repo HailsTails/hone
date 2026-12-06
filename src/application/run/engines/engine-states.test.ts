@@ -1,9 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import type { Engine } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { RunMeasurement } from "../../../domain/records/measurement/measured-at.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { CheckBinding } from "../../../domain/runner/check-binding.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { NamedEngineProjection, NamedEngineRun } from "../../ports/engine/engine-run.ts";
 import {
   engineMeasurementOf,
@@ -11,6 +12,10 @@ import {
   engineUnmeasuredOf,
   refreshableProjectionOf,
 } from "./engine-states.ts";
+
+const HONE_WALKER_D_MTS = "hone.walker.d.mts";
+
+const SLICE_PROJECTION_FILE = "packages/a/hone.eslint.mjs";
 
 const CAST = "claimed-type#cast-expressions";
 
@@ -20,7 +25,7 @@ const ESLINT = "eslint" as const;
 
 const ESLINT_ENGINE: Engine = { name: "eslint" };
 
-const PROJECTION_FILE = repoPathOf("hone.eslint.mjs");
+const PROJECTION_FILE = "hone.eslint.mjs";
 
 const ESLINT_RUN: NamedEngineRun = {
   mechanism: ESLINT,
@@ -39,124 +44,162 @@ const ESLINT_RUN: NamedEngineRun = {
 
 const WALKER_RUN: NamedEngineRun = { ...ESLINT_RUN, mechanism: AUDIT, projection: "none" };
 
-const MISSING_PROJECTION: NamedEngineRun = {
+const MISSING_PROJECTION = {
   ...ESLINT_RUN,
   projection: "missing",
-  projectionFile: PROJECTION_FILE,
-};
+} satisfies Omit<NamedEngineRun, "projectionFile">;
 
-const OUT_OF_DATE_PROJECTION: NamedEngineRun = {
+const OUT_OF_DATE_PROJECTION = {
   ...ESLINT_RUN,
   projection: "out-of-date",
-  projectionFile: PROJECTION_FILE,
-};
+} satisfies Omit<NamedEngineRun, "projectionFile">;
 
-const NOT_INCLUDED_PROJECTION: NamedEngineRun = {
+const NOT_INCLUDED_PROJECTION = {
   ...ESLINT_RUN,
   projection: "not-included",
-  projectionFile: PROJECTION_FILE,
   recovery: { kind: "engine-instructions", detail: "the projected rules must come last" },
-};
-
-const TRACKED = [repoPathOf("src/a.ts")];
+} satisfies Omit<
+  Extract<NamedEngineRun, { readonly projection: "not-included" }>,
+  "projectionFile"
+>;
 
 describe("engineUnmeasuredOf", () => {
   it("names the engine a run left out of effect because its projection is not written", () => {
-    expect(
-      engineUnmeasuredOf({
-        runs: [MISSING_PROJECTION],
-        tracked: TRACKED,
-        selected: [],
-      }),
-    ).toEqual([
+    const paths = everyOk({
+      entries: ["hone.eslint.mjs", FILE_A] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [honeEslintMjs, fileA] = paths.value;
+
+    const engineUnmeasured = engineUnmeasuredOf({
+      runs: [{ ...MISSING_PROJECTION, projectionFile: honeEslintMjs }],
+      tracked: [fileA],
+      selected: [],
+    });
+
+    expect(engineUnmeasured).toEqual([
       {
         kind: "engine-not-run",
         engine: ESLINT_ENGINE,
         projection: "missing",
-        file: repoPathOf("hone.eslint.mjs"),
+        file: honeEslintMjs,
       },
     ]);
   });
 
   it("names the engine a run left out of effect because the team's configuration does not include its projection", () => {
-    expect(
-      engineUnmeasuredOf({
-        runs: [NOT_INCLUDED_PROJECTION],
-        tracked: TRACKED,
-        selected: [],
-      }),
-    ).toEqual([
+    const paths = everyOk({
+      entries: ["hone.eslint.mjs", FILE_A] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [honeEslintMjs, fileA] = paths.value;
+
+    const engineUnmeasured = engineUnmeasuredOf({
+      runs: [{ ...NOT_INCLUDED_PROJECTION, projectionFile: honeEslintMjs }],
+      tracked: [fileA],
+      selected: [],
+    });
+
+    expect(engineUnmeasured).toEqual([
       {
         kind: "engine-not-run",
         engine: ESLINT_ENGINE,
         projection: "not-included",
-        file: repoPathOf("hone.eslint.mjs"),
+        file: honeEslintMjs,
         nestedConfigurations: [],
         recovery: { kind: "engine-instructions", detail: "the projected rules must come last" },
       },
     ]);
   });
 
-  it.each<NamedEngineRun>([
+  it.each([
     { ...NOT_INCLUDED_PROJECTION, recovery: { kind: "include-projection" } },
-    { ...ESLINT_RUN, projection: "current-with-file", projectionFile: PROJECTION_FILE },
+    { ...ESLINT_RUN, projection: "current-with-file" },
     OUT_OF_DATE_PROJECTION,
-  ])("names a nested folder beyond all measured coverage when projection is $projection", (run) => {
-    const folder = repoPathOf("pkg");
-    expect(
-      engineUnmeasuredOf({
+  ] as const)(
+    "names a nested folder beyond all measured coverage when projection is $projection",
+    (run) => {
+      const paths = everyOk({
+        entries: ["pkg", "hone.eslint.mjs", FILE_A] as const,
+        resolve: createRepoPath,
+      });
+      assert(paths.outcome === "ok");
+      const [pkg, honeEslintMjs, fileA] = paths.value;
+
+      const folder = pkg;
+
+      const engineUnmeasured = engineUnmeasuredOf({
         runs: [
           {
             ...run,
+            projectionFile: honeEslintMjs,
             nestedConfigurations: [folder],
           },
         ],
-        tracked: TRACKED,
+        tracked: [fileA],
         selected: [],
-      }),
-    ).toEqual([
-      {
-        kind: "engine-not-run",
-        engine: ESLINT_ENGINE,
-        projection: "not-included",
-        file: repoPathOf("hone.eslint.mjs"),
-        nestedConfigurations: [folder],
-        recovery: { kind: "include-projection" },
-      },
-    ]);
-  });
+      });
+
+      expect(engineUnmeasured).toEqual([
+        {
+          kind: "engine-not-run",
+          engine: ESLINT_ENGINE,
+          projection: "not-included",
+          file: honeEslintMjs,
+          nestedConfigurations: [folder],
+          recovery: { kind: "include-projection" },
+        },
+      ]);
+    },
+  );
 
   it("names Oxlint from its run when the projection is missing", () => {
-    expect(
-      engineUnmeasuredOf({
-        runs: [
-          {
-            ...MISSING_PROJECTION,
-            mechanism: "oxlint",
-            projectionFile: repoPathOf("hone.oxlint.json"),
-          },
-        ],
-        tracked: TRACKED,
-        selected: [],
-      }),
-    ).toEqual([
+    const paths = everyOk({
+      entries: ["hone.oxlint.json", FILE_A] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [honeOxlintJson, fileA] = paths.value;
+
+    const engineUnmeasured = engineUnmeasuredOf({
+      runs: [
+        {
+          ...MISSING_PROJECTION,
+          mechanism: "oxlint",
+          projectionFile: honeOxlintJson,
+        },
+      ],
+      tracked: [fileA],
+      selected: [],
+    });
+
+    expect(engineUnmeasured).toEqual([
       {
         kind: "engine-not-run",
         engine: { name: "oxlint" },
         projection: "missing",
-        file: repoPathOf("hone.oxlint.json"),
+        file: honeOxlintJson,
       },
     ]);
   });
 
   it("names nothing for a run whose projection is current, out of date or not needed", () => {
-    expect(
-      engineUnmeasuredOf({
-        runs: [ESLINT_RUN, OUT_OF_DATE_PROJECTION, WALKER_RUN],
-        tracked: TRACKED,
-        selected: [],
-      }),
-    ).toEqual([]);
+    const paths = everyOk({
+      entries: [PROJECTION_FILE, FILE_A] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [projectionFile, fileA] = paths.value;
+
+    const engineUnmeasured = engineUnmeasuredOf({
+      runs: [ESLINT_RUN, { ...OUT_OF_DATE_PROJECTION, projectionFile }, WALKER_RUN],
+      tracked: [fileA],
+      selected: [],
+    });
+
+    expect(engineUnmeasured).toEqual([]);
   });
 });
 
@@ -172,37 +215,51 @@ describe("engineUnmeasuredOf, an engine that measured nothing", () => {
   };
 
   it("names an engine with selected checks that measured no file under a current or out-of-date projection", () => {
-    expect(
-      engineUnmeasuredOf({
-        runs: [ESLINT_RUN, OUT_OF_DATE_PROJECTION],
-        tracked: TRACKED,
-        selected: SELECTED,
-      }),
-    ).toEqual([MEASURED_NOTHING, MEASURED_NOTHING]);
+    const paths = everyOk({
+      entries: [PROJECTION_FILE, FILE_A] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [projectionFile, fileA] = paths.value;
+
+    const engineUnmeasured = engineUnmeasuredOf({
+      runs: [ESLINT_RUN, { ...OUT_OF_DATE_PROJECTION, projectionFile }],
+      tracked: [fileA],
+      selected: SELECTED,
+    });
+
+    expect(engineUnmeasured).toEqual([MEASURED_NOTHING, MEASURED_NOTHING]);
   });
 
   it("names nothing for an engine with selected checks when the tree holds no TypeScript file to measure", () => {
-    expect(
-      engineUnmeasuredOf({
-        runs: [ESLINT_RUN],
-        tracked: [repoPathOf("README.md")],
-        selected: SELECTED,
-      }),
-    ).toEqual([]);
+    const readmeMd = createRepoPath("README.md");
+    assert(readmeMd.outcome === "ok");
+
+    const engineUnmeasured = engineUnmeasuredOf({
+      runs: [ESLINT_RUN],
+      tracked: [readmeMd.value],
+      selected: SELECTED,
+    });
+
+    expect(engineUnmeasured).toEqual([]);
   });
 
   it("names nothing when the only TypeScript files are the engine's own projection outputs", () => {
+    const paths = everyOk({
+      entries: ["hone.eslint.d.mts", "packages/a/hone.eslint.d.mts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [honeEslintDMts, aHoneEslintDMts] = paths.value;
+
     const unmeasured = engineUnmeasuredOf({
       runs: [
         {
           ...ESLINT_RUN,
-          comparedOutputs: [
-            repoPathOf("hone.eslint.d.mts"),
-            repoPathOf("packages/a/hone.eslint.d.mts"),
-          ],
+          comparedOutputs: [honeEslintDMts, aHoneEslintDMts],
         },
       ],
-      tracked: [repoPathOf("hone.eslint.d.mts"), repoPathOf("packages/a/hone.eslint.d.mts")],
+      tracked: [honeEslintDMts, aHoneEslintDMts],
       selected: SELECTED,
     });
 
@@ -210,31 +267,43 @@ describe("engineUnmeasuredOf, an engine that measured nothing", () => {
   });
 
   it("names nothing when the only TypeScript files are the engine's own typed projections", () => {
+    const paths = everyOk({
+      entries: ["hone.eslint.ts", "packages/a/hone.eslint.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [honeEslintTs, aHoneEslintTs] = paths.value;
+
     const unmeasured = engineUnmeasuredOf({
       runs: [
         {
           ...ESLINT_RUN,
-          comparedOutputs: [repoPathOf("hone.eslint.ts"), repoPathOf("packages/a/hone.eslint.ts")],
+          comparedOutputs: [honeEslintTs, aHoneEslintTs],
         },
       ],
-      tracked: [repoPathOf("hone.eslint.ts"), repoPathOf("packages/a/hone.eslint.ts")],
+      tracked: [honeEslintTs, aHoneEslintTs],
       selected: SELECTED,
     });
 
     expect(unmeasured).toEqual([]);
   });
 
-  it.each([repoPathOf("src/a.ts"), repoPathOf("hone.walker.d.mts")])(
+  it.each([FILE_A, HONE_WALKER_D_MTS] as const)(
     "names an engine that measured nothing when %s is tracked beside its own projection outputs",
-    (file) => {
+    (text) => {
+      const file = createRepoPath(text);
+      assert(file.outcome === "ok");
+      const honeEslintDMts = createRepoPath("hone.eslint.d.mts");
+      assert(honeEslintDMts.outcome === "ok");
+
       const unmeasured = engineUnmeasuredOf({
         runs: [
           {
             ...ESLINT_RUN,
-            comparedOutputs: [repoPathOf("hone.eslint.d.mts")],
+            comparedOutputs: [honeEslintDMts.value],
           },
         ],
-        tracked: [repoPathOf("hone.eslint.d.mts"), file],
+        tracked: [honeEslintDMts.value, file.value],
         selected: SELECTED,
       });
 
@@ -243,133 +312,190 @@ describe("engineUnmeasuredOf, an engine that measured nothing", () => {
   );
 
   it("names the missing projection and not the engine measuring nothing when both hold", () => {
-    expect(
-      engineUnmeasuredOf({
-        runs: [MISSING_PROJECTION],
-        tracked: TRACKED,
-        selected: SELECTED,
-      }),
-    ).toEqual([
+    const paths = everyOk({
+      entries: ["hone.eslint.mjs", FILE_A] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [honeEslintMjs, fileA] = paths.value;
+
+    const engineUnmeasured = engineUnmeasuredOf({
+      runs: [{ ...MISSING_PROJECTION, projectionFile: honeEslintMjs }],
+      tracked: [fileA],
+      selected: SELECTED,
+    });
+
+    expect(engineUnmeasured).toEqual([
       {
         kind: "engine-not-run",
         engine: ESLINT_ENGINE,
         projection: "missing",
-        file: repoPathOf("hone.eslint.mjs"),
+        file: honeEslintMjs,
       },
     ]);
   });
 
   it("names nothing for an engine that measured a file, one that needs no projection, or one with no selected check", () => {
-    expect(
-      engineUnmeasuredOf({
-        runs: [
-          {
-            ...ESLINT_RUN,
-            measured: [{ check: CAST, file: repoPathOf("src/a.ts") }],
-          },
-          WALKER_RUN,
-        ],
-        tracked: TRACKED,
-        selected: [...SELECTED, { address: CAST, engine: AUDIT }],
-      }),
-    ).toEqual([]);
-    expect(
-      engineUnmeasuredOf({
-        runs: [ESLINT_RUN],
-        tracked: TRACKED,
-        selected: [],
-      }),
-    ).toEqual([]);
+    const aTs = createRepoPath("src/a.ts");
+    assert(aTs.outcome === "ok");
+
+    const engineUnmeasured = engineUnmeasuredOf({
+      runs: [
+        {
+          ...ESLINT_RUN,
+          measured: [{ check: CAST, file: aTs.value }],
+        },
+        WALKER_RUN,
+      ],
+      tracked: [aTs.value],
+      selected: [...SELECTED, { address: CAST, engine: AUDIT }],
+    });
+
+    expect(engineUnmeasured).toEqual([]);
+    const unmeasuredWithNoneSelected = engineUnmeasuredOf({
+      runs: [ESLINT_RUN],
+      tracked: [aTs.value],
+      selected: [],
+    });
+
+    expect(unmeasuredWithNoneSelected).toEqual([]);
   });
 });
 
-const FILE_A = repoPathOf("src/a.ts");
+const FILE_A = "src/a.ts";
 
-const FILE_B = repoPathOf("src/b.ts");
+const FILE_B = "src/b.ts";
 
 const eslintRun = (request: Pick<RunMeasurement, "selected" | "measured">): RunMeasurement => ({
   mechanism: ESLINT,
   ...request,
 });
 
-const IN_REACH = [FILE_A, FILE_B];
-
 describe("engineMeasurementOf", () => {
   it("says measured-nothing for a run with selected checks that reported no measured pair", () => {
-    expect(
-      engineMeasurementOf({
-        run: eslintRun({ selected: [CAST], measured: [] }),
-        inReach: IN_REACH,
-      }),
-    ).toBe("measured-nothing");
+    const paths = everyOk({
+      entries: [FILE_A, FILE_B] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [fileA, fileB] = paths.value;
+
+    const engineMeasurement = engineMeasurementOf({
+      run: eslintRun({ selected: [CAST], measured: [] }),
+      inReach: [fileA, fileB],
+    });
+
+    expect(engineMeasurement).toBe("measured-nothing");
   });
 
   it("says measured-something for a run that reported a measured pair", () => {
-    expect(
-      engineMeasurementOf({
-        run: eslintRun({ selected: [CAST], measured: [{ check: CAST, file: FILE_A }] }),
-        inReach: IN_REACH,
-      }),
-    ).toBe("measured-something");
+    const paths = everyOk({
+      entries: [FILE_A, FILE_B] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [fileA, fileB] = paths.value;
+
+    const engineMeasurement = engineMeasurementOf({
+      run: eslintRun({ selected: [CAST], measured: [{ check: CAST, file: fileA }] }),
+      inReach: [fileA, fileB],
+    });
+
+    expect(engineMeasurement).toBe("measured-something");
   });
 
   it("says nothing-to-measure for a run with selected checks when no file is in its reach", () => {
-    expect(
-      engineMeasurementOf({ run: eslintRun({ selected: [CAST], measured: [] }), inReach: [] }),
-    ).toBe("nothing-to-measure");
+    const engineMeasurement = engineMeasurementOf({
+      run: eslintRun({ selected: [CAST], measured: [] }),
+      inReach: [],
+    });
+
+    expect(engineMeasurement).toBe("nothing-to-measure");
   });
 
   it("says nothing-selected for a run with no selected clause", () => {
-    expect(
-      engineMeasurementOf({ run: eslintRun({ selected: [], measured: [] }), inReach: IN_REACH }),
-    ).toBe("nothing-selected");
+    const paths = everyOk({
+      entries: [FILE_A, FILE_B] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [fileA, fileB] = paths.value;
+
+    const engineMeasurement = engineMeasurementOf({
+      run: eslintRun({ selected: [], measured: [] }),
+      inReach: [fileA, fileB],
+    });
+
+    expect(engineMeasurement).toBe("nothing-selected");
   });
 });
 
 describe("engineProblemsOf", () => {
   it("turns an obsolete runner output into a problem naming the file", () => {
-    const file = repoPathOf("hone.eslint.ts");
+    const honeEslintTs = createRepoPath("hone.eslint.ts");
+    assert(honeEslintTs.outcome === "ok");
 
-    expect(
-      engineProblemsOf({
-        runs: [
-          {
-            ...ESLINT_RUN,
-            slices: [{ state: "left-over", file }],
-          },
-        ],
-      }),
-    ).toEqual([{ scope: "file", engine: ESLINT_ENGINE, state: "left-over", file }]);
+    const file = honeEslintTs.value;
+
+    const engineProblems = engineProblemsOf({
+      runs: [
+        {
+          ...ESLINT_RUN,
+          slices: [{ state: "left-over", file }],
+        },
+      ],
+    });
+
+    expect(engineProblems).toEqual([
+      { scope: "file", engine: ESLINT_ENGINE, state: "left-over", file },
+    ]);
   });
   it("names the engine whose projection differs from what project writes now", () => {
-    expect(
-      engineProblemsOf({
-        runs: [OUT_OF_DATE_PROJECTION],
-      }),
-    ).toEqual([
+    const honeEslintMjs = createRepoPath("hone.eslint.mjs");
+    assert(honeEslintMjs.outcome === "ok");
+
+    const engineProblems = engineProblemsOf({
+      runs: [{ ...OUT_OF_DATE_PROJECTION, projectionFile: honeEslintMjs.value }],
+    });
+
+    expect(engineProblems).toEqual([
       {
         scope: "projection",
         engine: ESLINT_ENGINE,
         state: "out-of-date",
-        file: repoPathOf("hone.eslint.mjs"),
+        file: honeEslintMjs.value,
       },
     ]);
   });
 
   it("names each package file a run found missing, out of date or not loaded, beside a current root projection", () => {
+    const paths = everyOk({
+      entries: [
+        "packages/a/hone.eslint.mjs",
+        "packages/b/hone.eslint.mjs",
+        "packages/c/hone.eslint.mjs",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [aHoneEslintMjs, bHoneEslintMjs, cHoneEslintMjs] = paths.value;
+
     const run: NamedEngineRun = {
       ...ESLINT_RUN,
       slices: [
-        { file: repoPathOf("packages/a/hone.eslint.mjs"), state: "missing" },
-        { file: repoPathOf("packages/b/hone.eslint.mjs"), state: "out-of-date" },
+        { file: aHoneEslintMjs, state: "missing" },
+        { file: bHoneEslintMjs, state: "out-of-date" },
         {
-          file: repoPathOf("packages/c/hone.eslint.mjs"),
+          file: cHoneEslintMjs,
           state: "unconfigured",
           recovery: { kind: "generate-configuration" },
         },
       ],
     };
-    expect(engineProblemsOf({ runs: [run] })).toEqual([
+
+    const engineProblems = engineProblemsOf({ runs: [run] });
+
+    expect(engineProblems).toEqual([
       {
         scope: "slice",
         engine: ESLINT_ENGINE,
@@ -393,16 +519,27 @@ describe("engineProblemsOf", () => {
   });
 
   it("names the root projection first, then the package files, when both differ", () => {
+    const paths = everyOk({
+      entries: ["packages/a/hone.eslint.mjs", "hone.eslint.mjs"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [aHoneEslintMjs, honeEslintMjs] = paths.value;
+
     const run: NamedEngineRun = {
       ...OUT_OF_DATE_PROJECTION,
-      slices: [{ file: repoPathOf("packages/a/hone.eslint.mjs"), state: "out-of-date" }],
+      projectionFile: honeEslintMjs,
+      slices: [{ file: aHoneEslintMjs, state: "out-of-date" }],
     };
-    expect(engineProblemsOf({ runs: [run] })).toEqual([
+
+    const engineProblems = engineProblemsOf({ runs: [run] });
+
+    expect(engineProblems).toEqual([
       {
         scope: "projection",
         engine: ESLINT_ENGINE,
         state: "out-of-date",
-        file: repoPathOf("hone.eslint.mjs"),
+        file: honeEslintMjs,
       },
       {
         scope: "slice",
@@ -414,108 +551,146 @@ describe("engineProblemsOf", () => {
   });
 
   it("names nothing for a projection that is current, missing, not included or not needed", () => {
-    expect(
-      engineProblemsOf({
-        runs: [ESLINT_RUN, MISSING_PROJECTION, NOT_INCLUDED_PROJECTION, WALKER_RUN],
-      }),
-    ).toEqual([]);
+    const projectionFile = createRepoPath(PROJECTION_FILE);
+    assert(projectionFile.outcome === "ok");
+
+    const engineProblems = engineProblemsOf({
+      runs: [
+        ESLINT_RUN,
+        { ...MISSING_PROJECTION, projectionFile: projectionFile.value },
+        { ...NOT_INCLUDED_PROJECTION, projectionFile: projectionFile.value },
+        WALKER_RUN,
+      ],
+    });
+
+    expect(engineProblems).toEqual([]);
   });
 });
 
 describe("refreshableProjectionOf", () => {
   it("requires refreshing when an obsolete projection file is present", () => {
+    const honeEslintTs = createRepoPath("hone.eslint.ts");
+    assert(honeEslintTs.outcome === "ok");
+
     const problem = {
       scope: "file",
       engine: ESLINT_ENGINE,
       state: "left-over",
-      file: repoPathOf("hone.eslint.ts"),
+      file: honeEslintTs.value,
     } as const;
 
-    expect(refreshableProjectionOf({ problems: [problem], unmeasured: [] })).toEqual(problem);
+    const refreshableProjection = refreshableProjectionOf({ problems: [problem], unmeasured: [] });
+
+    expect(refreshableProjection).toEqual(problem);
   });
-  const SLICE = repoPathOf("packages/a/hone.eslint.mjs");
-
-  const MISSING_ROOT = {
-    kind: "engine-not-run",
-    engine: ESLINT_ENGINE,
-    projection: "missing",
-    file: repoPathOf("hone.eslint.mjs"),
-  } as const;
-
   it("is nothing when there are no problems and nothing unmeasured", () => {
-    expect(refreshableProjectionOf({ problems: [], unmeasured: [] })).toBeUndefined();
+    const refreshableProjection = refreshableProjectionOf({ problems: [], unmeasured: [] });
+
+    expect(refreshableProjection).toBeUndefined();
   });
 
   it("is nothing for a slice no configuration loads, which project does not repair", () => {
-    expect(
-      refreshableProjectionOf({
-        problems: [
-          {
-            scope: "slice",
-            engine: ESLINT_ENGINE,
-            state: "unconfigured",
-            recovery: { kind: "generate-configuration" },
-            file: SLICE,
-          },
-        ],
-        unmeasured: [],
-      }),
-    ).toBeUndefined();
+    const sliceProjectionFile = createRepoPath(SLICE_PROJECTION_FILE);
+    assert(sliceProjectionFile.outcome === "ok");
+
+    const refreshableProjection = refreshableProjectionOf({
+      problems: [
+        {
+          scope: "slice",
+          engine: ESLINT_ENGINE,
+          state: "unconfigured",
+          recovery: { kind: "generate-configuration" },
+          file: sliceProjectionFile.value,
+        },
+      ],
+      unmeasured: [],
+    });
+
+    expect(refreshableProjection).toBeUndefined();
   });
 
   it("is nothing for an engine that measured nothing or is not included, which project does not repair", () => {
-    expect(
-      refreshableProjectionOf({
-        problems: [],
-        unmeasured: [
-          { kind: "engine-not-run", engine: ESLINT_ENGINE, projection: "measured-nothing" },
-          {
-            kind: "engine-not-run",
-            engine: ESLINT_ENGINE,
-            projection: "not-included",
-            file: repoPathOf("hone.eslint.mjs"),
-            nestedConfigurations: [],
-            recovery: { kind: "include-projection" },
-          },
-        ],
-      }),
-    ).toBeUndefined();
+    const honeEslintMjs = createRepoPath("hone.eslint.mjs");
+    assert(honeEslintMjs.outcome === "ok");
+
+    const refreshableProjection = refreshableProjectionOf({
+      problems: [],
+      unmeasured: [
+        { kind: "engine-not-run", engine: ESLINT_ENGINE, projection: "measured-nothing" },
+        {
+          kind: "engine-not-run",
+          engine: ESLINT_ENGINE,
+          projection: "not-included",
+          file: honeEslintMjs.value,
+          nestedConfigurations: [],
+          recovery: { kind: "include-projection" },
+        },
+      ],
+    });
+
+    expect(refreshableProjection).toBeUndefined();
   });
 
   it("is the out-of-date root projection", () => {
+    const honeEslintMjs = createRepoPath("hone.eslint.mjs");
+    assert(honeEslintMjs.outcome === "ok");
+
     const problem = {
       scope: "projection",
       engine: ESLINT_ENGINE,
       state: "out-of-date",
-      file: repoPathOf("hone.eslint.mjs"),
+      file: honeEslintMjs.value,
     } as const;
 
-    expect(refreshableProjectionOf({ problems: [problem], unmeasured: [] })).toBe(problem);
+    const refreshableProjection = refreshableProjectionOf({ problems: [problem], unmeasured: [] });
+
+    expect(refreshableProjection).toBe(problem);
   });
 
   it("is the root projection that is not written", () => {
-    expect(refreshableProjectionOf({ problems: [], unmeasured: [MISSING_ROOT] })).toBe(
-      MISSING_ROOT,
-    );
+    const projectionFile = createRepoPath(PROJECTION_FILE);
+    assert(projectionFile.outcome === "ok");
+
+    const missingRoot = {
+      kind: "engine-not-run",
+      engine: ESLINT_ENGINE,
+      projection: "missing",
+      file: projectionFile.value,
+    } as const;
+
+    const refreshableProjection = refreshableProjectionOf({
+      problems: [],
+      unmeasured: [missingRoot],
+    });
+
+    expect(refreshableProjection).toBe(missingRoot);
   });
 
   it.each(["missing", "out-of-date"] as const)("is a slice that is %s", (state) => {
-    const problem = { scope: "slice", engine: ESLINT_ENGINE, state, file: SLICE } as const;
+    const sliceProjectionFile = createRepoPath(SLICE_PROJECTION_FILE);
+    assert(sliceProjectionFile.outcome === "ok");
 
-    expect(
-      refreshableProjectionOf({
-        problems: [
-          {
-            scope: "slice",
-            engine: ESLINT_ENGINE,
-            state: "unconfigured",
-            recovery: { kind: "generate-configuration" },
-            file: SLICE,
-          },
-          problem,
-        ],
-        unmeasured: [],
-      }),
-    ).toBe(problem);
+    const problem = {
+      scope: "slice",
+      engine: ESLINT_ENGINE,
+      state,
+      file: sliceProjectionFile.value,
+    } as const;
+
+    const refreshableProjection = refreshableProjectionOf({
+      problems: [
+        {
+          scope: "slice",
+          engine: ESLINT_ENGINE,
+          state: "unconfigured",
+          recovery: { kind: "generate-configuration" },
+          file: sliceProjectionFile.value,
+        },
+        problem,
+      ],
+      unmeasured: [],
+    });
+
+    expect(refreshableProjection).toBe(problem);
   });
 });

@@ -1,8 +1,10 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { ProjectionWrite } from "../../../domain/runner/runner-result-types.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { ProofWrites } from "../proof-writes/proof-writes.ts";
 import type { VersionOneProjection } from "./team-config-finder.ts";
 import {
@@ -10,20 +12,25 @@ import {
   versionOneProjectionsOver,
 } from "./version-one-projections-reading.ts";
 
-const ROOT_WRITE: ProjectionWrite = {
-  path: repoPathOf("disciplines.eslint.mjs"),
-  effect: "unchanged",
-};
+const DISCIPLINES_ESLINT_MJS = "disciplines.eslint.mjs";
 
-const SLICE_WRITE: ProjectionWrite = {
-  path: repoPathOf("packages/a/disciplines.eslint.mjs"),
-  effect: "unchanged",
-};
+const A_DISCIPLINES_ESLINT_MJS = "packages/a/disciplines.eslint.mjs";
 
-const REMOVED_WRITE: ProjectionWrite = {
-  path: repoPathOf("gone/disciplines.eslint.mjs"),
+const GONE_DISCIPLINES_ESLINT_MJS = "gone/disciplines.eslint.mjs";
+
+const ESLINT_CONFIG_MJS = "eslint.config.mjs";
+
+const ROOT_WRITE = {
+  effect: "unchanged",
+} satisfies Omit<ProjectionWrite, "path">;
+
+const SLICE_WRITE = {
+  effect: "unchanged",
+} satisfies Omit<ProjectionWrite, "path">;
+
+const REMOVED_WRITE = {
   effect: "removed",
-};
+} satisfies Omit<ProjectionWrite, "path">;
 
 const RECORDED: ProofWrites = [
   {
@@ -33,15 +40,22 @@ const RECORDED: ProofWrites = [
   },
 ];
 
-const FOUND: readonly VersionOneProjection[] = [
-  {
-    projection: repoPathOf("disciplines.eslint.mjs"),
-    teamConfigs: [{ file: repoPathOf("eslint.config.mjs"), text: "config" }],
-  },
-];
+const createFound = (paths: {
+  readonly disciplinesEslintMjs: RepoPath;
+  readonly eslintConfigMjs: RepoPath;
+}) => {
+  const found: readonly VersionOneProjection[] = [
+    {
+      projection: paths.disciplinesEslintMjs,
+      teamConfigs: [{ file: paths.eslintConfigMjs, text: "config" }],
+    },
+  ];
+  return found;
+};
 
 const sourcesOver = (request: {
   readonly writes: readonly ProjectionWrite[];
+  readonly found: readonly VersionOneProjection[];
 }): VersionOneProjectionSources => ({
   writes: vi.fn<VersionOneProjectionSources["writes"]>().mockReturnValue(RECORDED),
   project: vi
@@ -49,16 +63,33 @@ const sourcesOver = (request: {
     .mockResolvedValue({ outcome: "ok", value: request.writes }),
   teamConfigsOf: vi
     .fn<VersionOneProjectionSources["teamConfigsOf"]>()
-    .mockReturnValue({ outcome: "ok", value: FOUND }),
+    .mockReturnValue({ outcome: "ok", value: request.found }),
 });
 
 describe("versionOneProjectionsOver", () => {
   it("takes the projections from the files version 1 left unchanged and removed nothing", async () => {
-    const sources = sourcesOver({ writes: [ROOT_WRITE, SLICE_WRITE] });
-    expect(await versionOneProjectionsOver(sources)()).toEqual({
+    const paths = everyOk({
+      entries: [DISCIPLINES_ESLINT_MJS, ESLINT_CONFIG_MJS, A_DISCIPLINES_ESLINT_MJS] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [disciplinesEslintMjs, eslintConfigMjs, aDisciplinesEslintMjs] = paths.value;
+
+    const found = createFound({ disciplinesEslintMjs, eslintConfigMjs });
+
+    const sources = sourcesOver({
+      found,
+      writes: [
+        { ...ROOT_WRITE, path: disciplinesEslintMjs },
+        { ...SLICE_WRITE, path: aDisciplinesEslintMjs },
+      ],
+    });
+    const reading = await versionOneProjectionsOver(sources)();
+
+    expect(reading).toEqual({
       written: RECORDED,
       removed: [],
-      outcome: { outcome: "ok", value: FOUND },
+      outcome: { outcome: "ok", value: found },
     });
     expect(vi.mocked(sources.teamConfigsOf).mock.calls).toEqual([
       [{ projections: ["disciplines.eslint.mjs", "packages/a/disciplines.eslint.mjs"] }],
@@ -66,11 +97,28 @@ describe("versionOneProjectionsOver", () => {
   });
 
   it("names a slice version 1 removed, and does not list it as a projection", async () => {
-    const sources = sourcesOver({ writes: [ROOT_WRITE, REMOVED_WRITE] });
-    expect(await versionOneProjectionsOver(sources)()).toEqual({
+    const paths = everyOk({
+      entries: [DISCIPLINES_ESLINT_MJS, ESLINT_CONFIG_MJS, GONE_DISCIPLINES_ESLINT_MJS] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [disciplinesEslintMjs, eslintConfigMjs, goneDisciplinesEslintMjs] = paths.value;
+
+    const found = createFound({ disciplinesEslintMjs, eslintConfigMjs });
+
+    const sources = sourcesOver({
+      found,
+      writes: [
+        { ...ROOT_WRITE, path: disciplinesEslintMjs },
+        { ...REMOVED_WRITE, path: goneDisciplinesEslintMjs },
+      ],
+    });
+    const reading = await versionOneProjectionsOver(sources)();
+
+    expect(reading).toEqual({
       written: RECORDED,
       removed: ["gone/disciplines.eslint.mjs"],
-      outcome: { outcome: "ok", value: FOUND },
+      outcome: { outcome: "ok", value: found },
     });
     expect(vi.mocked(sources.teamConfigsOf).mock.calls).toEqual([
       [{ projections: ["disciplines.eslint.mjs"] }],
@@ -78,8 +126,28 @@ describe("versionOneProjectionsOver", () => {
   });
 
   it("takes the projections from the files version 1 rewrote or created as from those it left unchanged, naming what it recorded writing", async () => {
+    const paths = everyOk({
+      entries: [
+        DISCIPLINES_ESLINT_MJS,
+        ESLINT_CONFIG_MJS,
+        A_DISCIPLINES_ESLINT_MJS,
+        GONE_DISCIPLINES_ESLINT_MJS,
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [disciplinesEslintMjs, eslintConfigMjs, aDisciplinesEslintMjs, goneDisciplinesEslintMjs] =
+      paths.value;
+
+    const found = createFound({ disciplinesEslintMjs, eslintConfigMjs });
+
     const sources = sourcesOver({
-      writes: [{ ...ROOT_WRITE, effect: "written" }, SLICE_WRITE, REMOVED_WRITE],
+      found,
+      writes: [
+        { ...ROOT_WRITE, path: disciplinesEslintMjs, effect: "written" },
+        { ...SLICE_WRITE, path: aDisciplinesEslintMjs },
+        { ...REMOVED_WRITE, path: goneDisciplinesEslintMjs },
+      ],
     });
 
     const reading = await versionOneProjectionsOver(sources)();
@@ -87,7 +155,7 @@ describe("versionOneProjectionsOver", () => {
     expect(reading).toEqual({
       written: RECORDED,
       removed: ["gone/disciplines.eslint.mjs"],
-      outcome: { outcome: "ok", value: FOUND },
+      outcome: { outcome: "ok", value: found },
     });
     expect(vi.mocked(sources.teamConfigsOf).mock.calls).toEqual([
       [{ projections: ["disciplines.eslint.mjs", "packages/a/disciplines.eslint.mjs"] }],
@@ -95,14 +163,28 @@ describe("versionOneProjectionsOver", () => {
   });
 
   it("refuses naming each slice version 1 left in place, and still reports what it removed", async () => {
+    const paths = everyOk({
+      entries: [
+        "old/disciplines.eslint.mjs",
+        DISCIPLINES_ESLINT_MJS,
+        GONE_DISCIPLINES_ESLINT_MJS,
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [oldDisciplinesEslintMjs, disciplinesEslintMjs, goneDisciplinesEslintMjs] = paths.value;
+
     const sources = sourcesOver({
+      found: [],
       writes: [
-        ROOT_WRITE,
-        { path: repoPathOf("old/disciplines.eslint.mjs"), effect: "left-in-place" },
-        REMOVED_WRITE,
+        { ...ROOT_WRITE, path: disciplinesEslintMjs },
+        { path: oldDisciplinesEslintMjs, effect: "left-in-place" },
+        { ...REMOVED_WRITE, path: goneDisciplinesEslintMjs },
       ],
     });
-    expect(await versionOneProjectionsOver(sources)()).toEqual({
+    const reading = await versionOneProjectionsOver(sources)();
+
+    expect(reading).toEqual({
       written: RECORDED,
       removed: ["gone/disciplines.eslint.mjs"],
       outcome: {
@@ -114,20 +196,33 @@ describe("versionOneProjectionsOver", () => {
   });
 
   it("refuses with the team config refusal, still reporting what version 1 removed", async () => {
+    const paths = everyOk({
+      entries: ["disciplines.eslint.mjs", GONE_DISCIPLINES_ESLINT_MJS] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [disciplinesEslintMjs, goneDisciplinesEslintMjs] = paths.value;
+
     const sources: VersionOneProjectionSources = {
       writes: vi.fn<VersionOneProjectionSources["writes"]>().mockReturnValue(RECORDED),
-      project: vi
-        .fn<VersionOneProjectionSources["project"]>()
-        .mockResolvedValue({ outcome: "ok", value: [ROOT_WRITE, REMOVED_WRITE] }),
+      project: vi.fn<VersionOneProjectionSources["project"]>().mockResolvedValue({
+        outcome: "ok",
+        value: [
+          { ...ROOT_WRITE, path: disciplinesEslintMjs },
+          { ...REMOVED_WRITE, path: goneDisciplinesEslintMjs },
+        ],
+      }),
       teamConfigsOf: vi.fn<VersionOneProjectionSources["teamConfigsOf"]>().mockReturnValue({
         outcome: "failed",
         error: {
           kind: "no-file-imports-projection",
-          projection: repoPathOf("disciplines.eslint.mjs"),
+          projection: disciplinesEslintMjs,
         },
       }),
     };
-    expect(await versionOneProjectionsOver(sources)()).toEqual({
+    const reading = await versionOneProjectionsOver(sources)();
+
+    expect(reading).toEqual({
       written: RECORDED,
       removed: ["gone/disciplines.eslint.mjs"],
       outcome: {
@@ -148,7 +243,9 @@ describe("versionOneProjectionsOver", () => {
         .mockResolvedValue({ outcome: "failed", error: { detail: "disk full" } }),
       teamConfigsOf: vi.fn<VersionOneProjectionSources["teamConfigsOf"]>(),
     };
-    expect(await versionOneProjectionsOver(sources)()).toEqual({
+    const reading = await versionOneProjectionsOver(sources)();
+
+    expect(reading).toEqual({
       written: RECORDED,
       removed: [],
       outcome: { outcome: "failed", error: { kind: "project-failed", detail: "disk full" } },

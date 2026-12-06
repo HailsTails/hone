@@ -1,7 +1,8 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { EntryKindPort } from "../../ports/file-system/entry-kind-port.ts";
 import type { FileTextPort } from "../../ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../ports/host/path-port.ts";
@@ -9,8 +10,15 @@ import { mapChangesToEffects } from "./record-command-effects.ts";
 
 describe("mapChangesToEffects", () => {
   it("plans file creation after its parent and keeps the text of a removed file", () => {
-    const created = repoPathOf("hone-records/debt/loop-keyword.json");
-    const removed = repoPathOf("hone-records/debt/rebinding.json");
+    const paths = everyOk({
+      entries: ["hone-records/debt/loop-keyword.json", "hone-records/debt/rebinding.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [loopKeywordJson, rebindingJson] = paths.value;
+
+    const created = loopKeywordJson;
+    const removed = rebindingJson;
     const createdPath = absoluteRootOf("/repo/hone-records/debt/loop-keyword.json");
     const removedPath = absoluteRootOf("/repo/hone-records/debt/rebinding.json");
     const folder = absoluteRootOf("/repo/hone-records/debt");
@@ -61,9 +69,16 @@ describe("mapChangesToEffects", () => {
   });
 
   it("keeps the original text of a replacement and skips an unchanged file", () => {
-    const projection = repoPathOf("hone.eslint.mjs");
+    const paths = everyOk({
+      entries: ["hone.eslint.mjs", "hone.eslint.d.mts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [honeEslintMjs, honeEslintDMts] = paths.value;
+
+    const projection = honeEslintMjs;
     const projectionPath = absoluteRootOf("/repo/hone.eslint.mjs");
-    const declaration = repoPathOf("hone.eslint.d.mts");
+    const declaration = honeEslintDMts;
 
     const planned = mapChangesToEffects({
       queries: {
@@ -113,7 +128,10 @@ describe("mapChangesToEffects", () => {
   });
 
   it("refuses a file it would remove that cannot be read", () => {
-    const changes = { write: [], remove: [repoPathOf("hone-records/debt/rebinding.json")] };
+    const rebindingJson = createRepoPath("hone-records/debt/rebinding.json");
+    assert(rebindingJson.outcome === "ok");
+
+    const changes = { write: [], remove: [rebindingJson.value] };
 
     const planned = mapChangesToEffects({
       queries: {
@@ -157,9 +175,12 @@ describe("mapChangesToEffects", () => {
   });
 
   it("refuses a file that cannot be placed in the repository, reading nothing", () => {
+    const honeEslintMjs = createRepoPath("hone.eslint.mjs");
+    assert(honeEslintMjs.outcome === "ok");
+
     const read = vi.fn<FileTextPort["read"]>();
     const changes = {
-      write: [{ file: repoPathOf("hone.eslint.mjs"), text: "projection" }],
+      write: [{ file: honeEslintMjs.value, text: "projection" }],
       remove: [],
     };
 
@@ -182,7 +203,7 @@ describe("mapChangesToEffects", () => {
         outcome: "failed",
         error: {
           kind: "unplaceable-path",
-          file: repoPathOf("hone.eslint.mjs"),
+          file: honeEslintMjs.value,
           unrestored: [],
           removedByVersionOne: [],
         },

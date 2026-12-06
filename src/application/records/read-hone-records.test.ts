@@ -1,4 +1,4 @@
-import { describe, expect, it, type Mock, vi } from "vitest";
+import { assert, describe, expect, it, type Mock, vi } from "vitest";
 
 import type {
   RecordKind,
@@ -13,7 +13,9 @@ import type {
   RecordsReading,
 } from "../../domain/records/hone-records/hone-record.ts";
 import { absoluteRootOf } from "../../domain/repository/absolute-root-of.ts";
-import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../../domain/repository/repo-path.ts";
+import { everyOk } from "../../domain/settings/every-ok.ts";
 import type { GitPort } from "../ports/git-port.ts";
 import type { RecordsReader } from "../ports/records/records-reader.ts";
 import type { RecordsSource } from "../ports/records/records-source.ts";
@@ -56,7 +58,7 @@ const CATALOGUE: SymptomCatalogue = {
   namedBans: [],
 };
 
-const FILE = repoPathOf("hone-records/authorised-locations/claimed-type.json");
+const FILE = "hone-records/authorised-locations/claimed-type.json";
 
 const CARRIED = {
   answers: "claimed-type",
@@ -69,9 +71,12 @@ const CARRIED = {
   },
 };
 
-const DOCUMENTS: readonly RecordsDocument[] = [
-  { file: FILE, document: { version: 2, records: [CARRIED] } },
-];
+const createDocuments = (paths: { readonly file: RepoPath }) => {
+  const documents: readonly RecordsDocument[] = [
+    { file: paths.file, document: { version: 2, records: [CARRIED] } },
+  ];
+  return documents;
+};
 
 const sourceOf = (request: {
   readonly read: RecordsSource["read"];
@@ -93,12 +98,17 @@ const readerGiving = (
 
 describe("readHoneRecords", () => {
   it("judges carried records unjudged when no base revision is given, and reads nothing at a base", () => {
+    const file = createRepoPath(FILE);
+    assert(file.outcome === "ok");
+
+    const documents = createDocuments({ file: file.value });
+
     const readAt = vi.fn<RecordsSource["readAt"]>();
     const recordsReader = readerGiving({ outcome: "ok", value: READING });
     const reading = readHoneRecords({
       recordsReader,
       source: sourceOf({
-        read: vi.fn<RecordsSource["read"]>().mockReturnValue({ outcome: "ok", value: DOCUMENTS }),
+        read: vi.fn<RecordsSource["read"]>().mockReturnValue({ outcome: "ok", value: documents }),
         readAt,
       }),
       catalogue: CATALOGUE,
@@ -114,7 +124,7 @@ describe("readHoneRecords", () => {
       judged: [
         [
           {
-            documents: DOCUMENTS,
+            documents,
             catalogue: CATALOGUE,
             base: { measured: "no", base: { state: "not-given" } },
           },
@@ -124,15 +134,20 @@ describe("readHoneRecords", () => {
   });
 
   it("judges carried records against the records the base revision holds and the entries it could not map", () => {
+    const file = createRepoPath(FILE);
+    assert(file.outcome === "ok");
+
+    const documents = createDocuments({ file: file.value });
+
     const unmapped = [{ kind: "file-carve-out", clause: "CD-99#unknown", file: "src/a.ts" }];
     const readAt = vi
       .fn<RecordsSource["readAt"]>()
-      .mockReturnValue({ outcome: "ok", value: { documents: DOCUMENTS, unmapped } });
+      .mockReturnValue({ outcome: "ok", value: { documents, unmapped } });
     const recordsReader = readerGiving({ outcome: "ok", value: READING });
     const reading = readHoneRecords({
       recordsReader,
       source: sourceOf({
-        read: vi.fn<RecordsSource["read"]>().mockReturnValue({ outcome: "ok", value: DOCUMENTS }),
+        read: vi.fn<RecordsSource["read"]>().mockReturnValue({ outcome: "ok", value: documents }),
         readAt,
       }),
       catalogue: CATALOGUE,
@@ -148,9 +163,9 @@ describe("readHoneRecords", () => {
       judged: [
         [
           {
-            documents: DOCUMENTS,
+            documents,
             catalogue: CATALOGUE,
-            base: { measured: "yes", documents: DOCUMENTS, unmapped },
+            base: { measured: "yes", documents, unmapped },
           },
         ],
       ],
@@ -158,11 +173,16 @@ describe("readHoneRecords", () => {
   });
 
   it("judges carried records unjudged when git cannot read the base revision", () => {
+    const file = createRepoPath(FILE);
+    assert(file.outcome === "ok");
+
+    const documents = createDocuments({ file: file.value });
+
     const recordsReader = readerGiving({ outcome: "ok", value: READING });
     const reading = readHoneRecords({
       recordsReader,
       source: sourceOf({
-        read: vi.fn<RecordsSource["read"]>().mockReturnValue({ outcome: "ok", value: DOCUMENTS }),
+        read: vi.fn<RecordsSource["read"]>().mockReturnValue({ outcome: "ok", value: documents }),
         readAt: vi.fn<RecordsSource["readAt"]>().mockReturnValue({
           outcome: "failed",
           error: {
@@ -180,7 +200,7 @@ describe("readHoneRecords", () => {
       judged: [
         [
           {
-            documents: DOCUMENTS,
+            documents,
             catalogue: CATALOGUE,
             base: {
               measured: "no",
@@ -193,20 +213,23 @@ describe("readHoneRecords", () => {
   });
 
   it("fails with the folder's failure when the working records cannot be read", () => {
-    expect(
-      readHoneRecords({
-        recordsReader: readerGiving({ outcome: "ok", value: READING }),
-        source: sourceOf({
-          read: vi.fn<RecordsSource["read"]>().mockReturnValue({
-            outcome: "failed",
-            error: { kind: "not-a-records-file", file: repoPathOf("hone-records/notes.md") },
-          }),
-          readAt: vi.fn<RecordsSource["readAt"]>(),
+    const notesMd = createRepoPath("hone-records/notes.md");
+    assert(notesMd.outcome === "ok");
+
+    const honeRecords = readHoneRecords({
+      recordsReader: readerGiving({ outcome: "ok", value: READING }),
+      source: sourceOf({
+        read: vi.fn<RecordsSource["read"]>().mockReturnValue({
+          outcome: "failed",
+          error: { kind: "not-a-records-file", file: notesMd.value },
         }),
-        catalogue: CATALOGUE,
-        baseRevision: undefined,
+        readAt: vi.fn<RecordsSource["readAt"]>(),
       }),
-    ).toEqual({
+      catalogue: CATALOGUE,
+      baseRevision: undefined,
+    });
+
+    expect(honeRecords).toEqual({
       outcome: "failed",
       error: {
         kind: "records-folder",
@@ -216,49 +239,61 @@ describe("readHoneRecords", () => {
   });
 
   it("fails with the folder's failure when a base records file cannot be read", () => {
-    expect(
-      readHoneRecords({
-        recordsReader: readerGiving({ outcome: "ok", value: READING }),
-        source: sourceOf({
-          read: vi.fn<RecordsSource["read"]>().mockReturnValue({ outcome: "ok", value: DOCUMENTS }),
-          readAt: vi.fn<RecordsSource["readAt"]>().mockReturnValue({
-            outcome: "failed",
-            error: { kind: "records-file-not-json", file: FILE, detail: "Unexpected end" },
-          }),
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
+
+    const documents = createDocuments({ file: filePath.value });
+
+    const honeRecords = readHoneRecords({
+      recordsReader: readerGiving({ outcome: "ok", value: READING }),
+      source: sourceOf({
+        read: vi.fn<RecordsSource["read"]>().mockReturnValue({ outcome: "ok", value: documents }),
+        readAt: vi.fn<RecordsSource["readAt"]>().mockReturnValue({
+          outcome: "failed",
+          error: {
+            kind: "records-file-not-json",
+            file: filePath.value,
+            detail: "Unexpected end",
+          },
         }),
-        catalogue: CATALOGUE,
-        baseRevision: "origin/main",
       }),
-    ).toEqual({
+      catalogue: CATALOGUE,
+      baseRevision: "origin/main",
+    });
+
+    expect(honeRecords).toEqual({
       outcome: "failed",
       error: {
         kind: "records-folder",
-        failure: { kind: "records-file-not-json", file: FILE, detail: "Unexpected end" },
+        failure: { kind: "records-file-not-json", file: filePath.value, detail: "Unexpected end" },
       },
     });
   });
 
   it("fails with each document refused", () => {
-    expect(
-      readHoneRecords({
-        recordsReader: readerGiving({
-          outcome: "failed",
-          error: [{ kind: "document-refused", file: FILE, issues: [] }],
-        }),
-        source: sourceOf({
-          read: vi
-            .fn<RecordsSource["read"]>()
-            .mockReturnValue({ outcome: "ok", value: [{ file: FILE, document: [] }] }),
-          readAt: vi.fn<RecordsSource["readAt"]>(),
-        }),
-        catalogue: CATALOGUE,
-        baseRevision: undefined,
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
+
+    const honeRecords = readHoneRecords({
+      recordsReader: readerGiving({
+        outcome: "failed",
+        error: [{ kind: "document-refused", file: filePath.value, issues: [] }],
       }),
-    ).toEqual({
+      source: sourceOf({
+        read: vi
+          .fn<RecordsSource["read"]>()
+          .mockReturnValue({ outcome: "ok", value: [{ file: filePath.value, document: [] }] }),
+        readAt: vi.fn<RecordsSource["readAt"]>(),
+      }),
+      catalogue: CATALOGUE,
+      baseRevision: undefined,
+    });
+
+    expect(honeRecords).toEqual({
       outcome: "failed",
       error: {
         kind: "records-documents",
-        refusals: [{ kind: "document-refused", file: FILE, issues: [] }],
+        refusals: [{ kind: "document-refused", file: filePath.value, issues: [] }],
       },
     });
   });
@@ -266,46 +301,56 @@ describe("readHoneRecords", () => {
 
 const REPO_ROOT = absoluteRootOf("/work/shop");
 
-const DEBT_ON_A: PlacedRecord = {
-  place: { file: repoPathOf("hone-records/debt/claimed-type.json"), index: 0 },
-  record: {
-    kind: "debt",
-    symptom: CLAIMED_TYPE,
-    reach: { reaches: "whole-symptom" },
-    file: repoPathOf("src/a.ts"),
-    holding: { held: "stated" },
-  },
-};
+const DEBT_FILE = "hone-records/debt/claimed-type.json";
 
-const READING_DEBT_ON_A: RecordsReading = {
-  records: [DEBT_ON_A],
-  refused: [],
-  notes: [],
-  base: { measured: "yes", placements: [] },
+const SRC_A = "src/a.ts";
+
+const createDebtOnA = (paths: { readonly debtFile: RepoPath; readonly srcA: RepoPath }) => {
+  const debtOnA: PlacedRecord = {
+    place: { file: paths.debtFile, index: 0 },
+    record: {
+      kind: "debt",
+      symptom: CLAIMED_TYPE,
+      reach: { reaches: "whole-symptom" },
+      file: paths.srcA,
+      holding: { held: "stated" },
+    },
+  };
+  const readingDebtOnA: RecordsReading = {
+    records: [debtOnA],
+    refused: [],
+    notes: [],
+    base: { measured: "yes", placements: [] },
+  };
+  return { debtOnA, readingDebtOnA };
 };
 
 describe("readingFollowingRenames", () => {
   it("points each record on a file git saw renamed at the file's path now, and refuses it where it is held", () => {
-    expect(
-      readingFollowingRenames({
-        reading: READING_DEBT_ON_A,
-        renamed: {
-          measured: "yes",
-          renamed: new Map([
-            [
-              repoPathOf("src/moved/a.ts"),
-              { basePath: repoPathOf("src/a.ts"), content: "unchanged" },
-            ],
-          ]),
+    const paths = everyOk({
+      entries: ["src/moved/a.ts", "src/a.ts", "hone-records/debt/claimed-type.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [movedATs, srcATs, claimedTypeJson] = paths.value;
+
+    const reading = createDebtOnA({ debtFile: claimedTypeJson, srcA: srcATs });
+
+    const followed = readingFollowingRenames({
+      reading: reading.readingDebtOnA,
+      renamed: {
+        measured: "yes",
+        renamed: new Map([[movedATs, { basePath: srcATs, content: "unchanged" }]]),
+      },
+      moved: [
+        {
+          place: { file: claimedTypeJson, index: 0 },
+          file: movedATs,
         },
-        moved: [
-          {
-            place: { file: repoPathOf("hone-records/debt/claimed-type.json"), index: 0 },
-            file: repoPathOf("src/moved/a.ts"),
-          },
-        ],
-      }),
-    ).toEqual({
+      ],
+    });
+
+    expect(followed).toEqual({
       records: [
         {
           place: { file: "hone-records/debt/claimed-type.json", index: 0 },
@@ -330,17 +375,26 @@ describe("readingFollowingRenames", () => {
   });
 
   it("follows no rename and leaves the base unmeasured, carrying git's message, when the renames are unmeasured", () => {
-    expect(
-      readingFollowingRenames({
-        reading: READING_DEBT_ON_A,
-        renamed: {
-          measured: "no",
-          base: { state: "git-failed", revision: "origin/main", gitMessage: "fatal: bad object" },
-        },
-        moved: [],
-      }),
-    ).toEqual({
-      records: [DEBT_ON_A],
+    const paths = everyOk({
+      entries: [DEBT_FILE, SRC_A] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [debtFile, srcA] = paths.value;
+
+    const reading = createDebtOnA({ debtFile, srcA });
+
+    const followed = readingFollowingRenames({
+      reading: reading.readingDebtOnA,
+      renamed: {
+        measured: "no",
+        base: { state: "git-failed", revision: "origin/main", gitMessage: "fatal: bad object" },
+      },
+      moved: [],
+    });
+
+    expect(followed).toEqual({
+      records: [reading.debtOnA],
       refused: [],
       notes: [],
       base: {
@@ -351,16 +405,25 @@ describe("readingFollowingRenames", () => {
   });
 
   it("keeps the reading's own unmeasured base when no base revision was given", () => {
+    const paths = everyOk({
+      entries: [DEBT_FILE, SRC_A] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [debtFile, srcA] = paths.value;
+
+    const reading = createDebtOnA({ debtFile, srcA });
+
     const unmeasured: RecordsReading = {
-      ...READING_DEBT_ON_A,
+      ...reading.readingDebtOnA,
       base: { measured: "no", base: { state: "not-given" } },
     };
-    expect(
-      readingFollowingRenames({
-        reading: unmeasured,
-        renamed: { measured: "no", base: { state: "not-given" } },
-        moved: [],
-      }),
-    ).toEqual(unmeasured);
+    const followed = readingFollowingRenames({
+      reading: unmeasured,
+      renamed: { measured: "no", base: { state: "not-given" } },
+      moved: [],
+    });
+
+    expect(followed).toEqual(unmeasured);
   });
 });

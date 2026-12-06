@@ -133,21 +133,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/records/authorising.test.ts",
-      "findings": 9
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/records/read-hone-records.test.ts",
-      "findings": 6
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/run/engines/engine-states.test.ts",
-      "findings": 26
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/application/run/run-report-of.test.ts",
       "findings": 25
     },
@@ -178,38 +163,8 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/proof/projection-replacements.test.ts",
-      "findings": 10
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/proof/team-config-finder.test.ts",
-      "findings": 9
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/proof/version-one-projections-reading.test.ts",
-      "findings": 5
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/record-answers/measurement.test.ts",
-      "findings": 29
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/application/upgrade/record-answers/named-version-one-engine-pass.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/team-layout/team-layout-proof.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/writing/config-import-rewrite.test.ts",
-      "findings": 13
     },
     {
       "answers": "call-inside-an-assertion#test-body",
