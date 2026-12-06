@@ -46,7 +46,7 @@ import type { ForfeitureAssessment } from "../domain/settings/assessment.ts";
 import { DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
 import { createSettingsSources } from "../infrastructure/hone-config-file/settings-sources.ts";
 import { createRecordsFolder } from "../infrastructure/hone-records-folder/folder-layout/records-folder.ts";
-import { recordsReader } from "../infrastructure/hone-records-folder/reading/records-reading.ts";
+import { createRecordsReader } from "../infrastructure/hone-records-folder/reading/records-reading.ts";
 import { recordsEditor } from "../infrastructure/hone-records-folder/writing/records-edit.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
 import {
@@ -675,7 +675,7 @@ const stagesGiving = (request: Partial<VersionTwoStages>): VersionTwoStages => (
   ...request,
 });
 
-const ranWith = async (request: {
+const runRecordCommand = async (request: {
   readonly handler: typeof versionTwoRecordDebtCommandOf;
   readonly arguments: readonly string[];
   readonly stages: VersionTwoStages;
@@ -687,6 +687,7 @@ const ranWith = async (request: {
 }) => {
   const { held } = request;
   const stagesOver = vi.fn<StagesOver>().mockReturnValue(request.stages);
+  const recordsFolder = repoPathOf("hone-records");
   const process = {
     arguments: request.arguments,
     writeOut: vi.fn<ProcessPort["writeOut"]>(),
@@ -698,11 +699,10 @@ const ranWith = async (request: {
     gitTree: gitTreeStub(),
     directory: held.directory,
     fileRemoval: held.fileRemoval,
-    recordsSourceOf: (request) =>
-      createRecordsFolder({ ...request, recordsFolder: repoPathOf("hone-records") }),
+    recordsSourceOf: (request) => createRecordsFolder({ ...request, recordsFolder }),
     settingsSourcesOf: createSettingsSources,
     stagesOver,
-    recordsReader,
+    recordsReader: createRecordsReader({ recordsFolder }),
     recordsEditor,
   });
   await command(commandOver({ process, fileText: held.fileText }));
@@ -740,7 +740,7 @@ const NO_FINDING_DEBT_DOCUMENT =
 describe("versionTwoRecordDebtCommandOf", () => {
   it("builds the stages over the repository, the install and the base revision given, and measures the change whether or not debt is held", async () => {
     const stages = stagesGiving({});
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages,
@@ -762,7 +762,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
   });
 
   it("writes the debt the run found with its count of findings and prints it recorded, exit 0", async () => {
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages: stagesGiving({}),
@@ -785,7 +785,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
 
   it("repoints a record held at a path git moved, prints the repoint and the project command, and records nothing", async () => {
     const cart = repoPathOf("src/cart.ts");
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages: stagesGiving({
@@ -839,7 +839,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
       touched,
       settings: settingsStageFor({ forfeiture: "this-run" }),
     });
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages,
@@ -866,7 +866,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
       touched,
       settings: settingsStageFor({ forfeiture: "elsewhere" }),
     });
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages,
@@ -890,7 +890,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
   });
 
   it("leaves a file the person records as an authorised location, printing it left", async () => {
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoRecordDebtCommandOf,
       arguments: [...RECORD_ARGUMENTS, "--leave", "src/a.ts"],
       stages: stagesGiving({}),
@@ -907,7 +907,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
   });
 
   it("writes nothing the second time, printing the held debt as already recorded", async () => {
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages: stagesGiving({}),
@@ -924,7 +924,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
   });
 
   it("writes the debt an inline disable needs on its check and file with no findings counted when no finding is on that site, printing it recorded", async () => {
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages: stagesHoldingNatives({ nativeExceptions: [INLINE_DISABLE] }),
@@ -958,7 +958,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
         ],
       }),
     });
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages,
@@ -977,7 +977,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
     const stages = stagesHoldingNatives({
       nativeExceptions: [IGNORE, INLINE_RULE_CONFIG, SUPPRESSION_ENTRY, COMMAND_LINE_OPTION],
     });
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages,
@@ -1002,7 +1002,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
 
   it("never writes debt for a config override, naming the override as unrecordable and printing no project line", async () => {
     const stages = stagesHoldingNatives({ nativeExceptions: [CONFIG_OVERRIDE] });
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages,
@@ -1026,7 +1026,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
       ...COMMAND_LINE_OPTION,
       cause: { kind: "wrapped", command: "eslint", wrapper: "env" },
     };
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages: stagesHoldingNatives({ nativeExceptions: [wrapped] }),
@@ -1043,7 +1043,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
 
   it("does not tell a touched file's inline disable to fix a finding that is not there", async () => {
     const stages = stagesHoldingNatives({ nativeExceptions: [INLINE_DISABLE] });
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages: { ...stages, touched: touchedStageGiving({ touched: FILE_A_CHANGED }) },
@@ -1064,7 +1064,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
         .fn<VersionTwoStages["settings"]>()
         .mockReturnValue({ outcome: "failed", error: CONFIG_ABSENT }),
     });
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages,
@@ -1077,7 +1077,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
   });
 
   it("refuses naming the project command, and writes no debt, when the projection is out of date", async () => {
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages: stagesGiving({
@@ -1128,7 +1128,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
         .mockResolvedValue({ outcome: "ok", value: [runOf({ hits: [CAST] })] }),
     });
 
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages,
@@ -1152,7 +1152,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
   });
 
   it("prints an arguments-invalid line and builds no stages when the arguments are not readable", async () => {
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoRecordDebtCommandOf,
       arguments: ["--repo"],
       stages: stagesGiving({}),
@@ -1201,7 +1201,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
   });
 
   it("removes the debt the run shows stale, printing each debt removed, and deletes the emptied records file", async () => {
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo", "/repo"],
       stages: HELD_DEBT_STAGES,
@@ -1237,7 +1237,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
         .mockResolvedValue({ outcome: "ok", value: [runOf({ hits: [CAST] })] }),
     });
 
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo", "/repo"],
       stages,
@@ -1261,7 +1261,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
   });
 
   const prunedWhileEngineRan = async (request: { readonly run: NamedEngineRun }) => {
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo", "/repo"],
       stages: stagesGiving({
@@ -1317,7 +1317,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
   });
 
   it("removes the debt on a file no longer in the tree, with no base revision, since nothing is left to measure", async () => {
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo", "/repo"],
       stages: stagesGiving({
@@ -1365,7 +1365,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
   });
 
   it("removes an authorised location on a file no longer in the tree, printing it as an authorised location", async () => {
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo", "/repo"],
       stages: stagesGiving({
@@ -1417,7 +1417,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
 
   it("removes the debt on a file the settings exclude, saying its file is excluded, as it did before engines reported what they measured", async () => {
     const settings = settingsWith({ forfeiture: "this-run" });
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo", "/repo"],
       stages: stagesGiving({
@@ -1475,7 +1475,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
 
   it("measures the change only when debt is held, as the check does, and prints nothing when none is shown", async () => {
     const stages = stagesGiving({});
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo", "/repo"],
       stages,
@@ -1501,7 +1501,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
       }),
     });
 
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo", "/repo"],
       stages,
@@ -1528,7 +1528,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
     const stages = stagesGiving({});
     const landing = "1234567890abcdef1234567890abcdef12345678";
 
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo", "/repo", "--forfeiture", "no-new-findings", "--base-revision", landing],
       stages,
@@ -1547,7 +1547,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
   it("refuses no-new-findings given a branch name as its base, measuring nothing", async () => {
     const stages = stagesGiving({});
 
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoPruneDebtCommandOf,
       arguments: [
         "--repo",
@@ -1580,7 +1580,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
         .fn<VersionTwoStages["records"]>()
         .mockReturnValue({ outcome: "failed", error: CONFIG_ABSENT }),
     });
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo", "/repo"],
       stages,
@@ -1593,7 +1593,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
   });
 
   it("prints an arguments-invalid line and builds no stages when the arguments are not readable", async () => {
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo"],
       stages: stagesGiving({}),
@@ -1657,7 +1657,7 @@ const REASONED_AGAIN_ARGUMENTS = [
 describe("versionTwoAuthoriseCommandOf", () => {
   it("reads the catalogue and the settings, never running the engines", async () => {
     const stages = stagesGiving({});
-    await ranWith({
+    await runRecordCommand({
       handler: versionTwoAuthoriseCommandOf,
       arguments: ACCEPTED_ARGUMENTS,
       stages,
@@ -1671,7 +1671,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
   it("writes a team's location under the team's records folder and prints its address after the rule set", async () => {
     const acme = { name: ruleSetNameOf("acme") };
     const teamCast: Symptom = { ...CLAIMED_TYPE, ruleSet: acme, name: "team-cast" };
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoAuthoriseCommandOf,
       arguments: authoriseArgumentsFor({
         repo: "/repo",
@@ -1711,7 +1711,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
   });
 
   it("writes the location for the symptom and file given, and prints it authorised, exit 0", async () => {
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoAuthoriseCommandOf,
       arguments: ACCEPTED_ARGUMENTS,
       stages: stagesGiving({}),
@@ -1732,7 +1732,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
   });
 
   it("prints the location already authorised, writing nothing, when the records hold it", async () => {
-    const first = await ranWith({
+    const first = await runRecordCommand({
       handler: versionTwoAuthoriseCommandOf,
       arguments: ACCEPTED_ARGUMENTS,
       stages: stagesGiving({}),
@@ -1740,7 +1740,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
     });
     const firstWrite = first.written[0];
     assert.isDefined(firstWrite);
-    const second = await ranWith({
+    const second = await runRecordCommand({
       handler: versionTwoAuthoriseCommandOf,
       arguments: ACCEPTED_ARGUMENTS,
       stages: stagesGiving({}),
@@ -1757,7 +1757,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
   });
 
   it("with --repoint replaces the held location's evidence and prints it repointed", async () => {
-    const first = await ranWith({
+    const first = await runRecordCommand({
       handler: versionTwoAuthoriseCommandOf,
       arguments: ACCEPTED_ARGUMENTS,
       stages: stagesGiving({}),
@@ -1766,7 +1766,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
     const firstWrite = first.written[0];
     assert.isDefined(firstWrite);
 
-    const repointed = await ranWith({
+    const repointed = await runRecordCommand({
       handler: versionTwoAuthoriseCommandOf,
       arguments: REPOINTED_ARGUMENTS,
       stages: stagesGiving({}),
@@ -1788,7 +1788,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
   });
 
   it("with --repoint refuses, writing nothing, when a field other than evidence differs", async () => {
-    const first = await ranWith({
+    const first = await runRecordCommand({
       handler: versionTwoAuthoriseCommandOf,
       arguments: ACCEPTED_ARGUMENTS,
       stages: stagesGiving({}),
@@ -1797,7 +1797,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
     const firstWrite = first.written[0];
     assert.isDefined(firstWrite);
 
-    const refused = await ranWith({
+    const refused = await runRecordCommand({
       handler: versionTwoAuthoriseCommandOf,
       arguments: REASONED_AGAIN_ARGUMENTS,
       stages: stagesGiving({}),
@@ -1814,7 +1814,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
   });
 
   it("with --repoint prints the location not held, writing nothing, when the records hold none", async () => {
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoAuthoriseCommandOf,
       arguments: REPOINTED_ARGUMENTS,
       stages: stagesGiving({}),
@@ -1829,7 +1829,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
   });
 
   it("prints each refusal and exits 0, writing nothing, when the form refuses the chain", async () => {
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoAuthoriseCommandOf,
       arguments: REFUSED_ARGUMENTS,
       stages: stagesGiving({}),
@@ -1848,7 +1848,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
         .fn<VersionTwoStages["catalogue"]>()
         .mockReturnValue({ outcome: "failed", error: CONFIG_ABSENT }),
     });
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoAuthoriseCommandOf,
       arguments: ACCEPTED_ARGUMENTS,
       stages,
@@ -1861,7 +1861,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
   });
 
   it("prints an arguments-invalid line and builds no stages when an option is missing a value", async () => {
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoAuthoriseCommandOf,
       arguments: ["--repo"],
       stages: stagesGiving({}),

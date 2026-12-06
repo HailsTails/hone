@@ -10,11 +10,12 @@ import type { GitPort, GitTreePort } from "../application/ports/git-port.ts";
 import type { ModuleLoaderPort } from "../application/ports/host/module-loader-port.ts";
 import type { PathPort } from "../application/ports/host/path-port.ts";
 import type { EngineStageRequest } from "../application/run/version-two-run.ts";
+import type { SymptomCatalogue } from "../domain/language-layer/symptom-catalogue.ts";
 import { absoluteRootOf } from "../domain/repository/absolute-root-of.ts";
 import { createRepoPath } from "../domain/repository/repo-path.ts";
 import { DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
 import type { ExecutionPort } from "../infrastructure/node/process/execution-port.ts";
-import { installedPortsOver, type NodePorts } from "./installed-ports.ts";
+import { createToolPorts, type NodePorts } from "./installed-ports.ts";
 
 const nodePorts = (): NodePorts => ({
   path: {
@@ -50,36 +51,65 @@ const nodePorts = (): NodePorts => ({
   measurementExecution: { run: vi.fn<ExecutionPort<"passed-through", "opened">["run"]>() },
 });
 
-describe("installedPortsOver", () => {
-  it("reads the working records under the records folder it is handed", () => {
+const EMPTY_CATALOGUE: SymptomCatalogue = {
+  principles: [],
+  rules: [],
+  recordKinds: [],
+  clauses: [],
+  symptoms: [],
+  checks: [],
+  recipes: [],
+  cases: [],
+  namedBans: [],
+};
+
+const ZOD_RECORD = {
+  dependency: "zod",
+  nativeWay: "hand-written parsing at each adapter",
+  whyNotEnough: "Each adapter would repeat its own checks.",
+};
+
+describe("createToolPorts", () => {
+  it("reads and judges the working records under the records folder it is handed", () => {
     const recordsFolder = createRepoPath("config/records");
     assert(recordsFolder.outcome === "ok");
     const node = nodePorts();
-    vi.mocked(node.fileText.exists).mockReturnValue("absent");
-    const source = installedPortsOver({
-      ...node,
-      recordsFolder: recordsFolder.value,
-    }).recordsSourceOf({
+    vi.mocked(node.fileText.exists).mockReturnValue("present");
+    vi.mocked(node.directory.list).mockReturnValue({
+      outcome: "ok",
+      value: [{ name: "dependency-records.json", kind: "file" }],
+    });
+    vi.mocked(node.fileText.read).mockReturnValue({
+      outcome: "ok",
+      value:
+        '{ "version": 2, "records": [{ "dependency": "zod", "nativeWay": "hand-written parsing at each adapter", "whyNotEnough": "Each adapter would repeat its own checks." }] }',
+    });
+    const ports = createToolPorts({ ...node, recordsFolder: recordsFolder.value });
+    const source = ports.recordsSourceOf({
       ...node,
       repoRoot: absoluteRootOf("/repo"),
-      catalogue: {
-        principles: [],
-        rules: [],
-        recordKinds: [],
-        clauses: [],
-        symptoms: [],
-        checks: [],
-        recipes: [],
-        cases: [],
-        namedBans: [],
-      },
+      catalogue: EMPTY_CATALOGUE,
+    });
+    const read = source.read();
+    assert(read.outcome === "ok");
+
+    const reading = ports.recordsReader.recordsReadingOf({
+      documents: read.value,
+      catalogue: EMPTY_CATALOGUE,
+      base: { measured: "no", base: { state: "not-given" } },
     });
 
-    const read = source.read();
-
-    expect({ read, asked: vi.mocked(node.fileText.exists).mock.calls }).toEqual({
-      read: { outcome: "ok", value: [] },
-      asked: [[{ path: "/repo/config/records" }]],
+    expect(reading).toMatchObject({
+      outcome: "ok",
+      value: {
+        records: [
+          {
+            place: { file: "config/records/dependency-records.json", index: 0 },
+            record: { kind: "dependency-record", ...ZOD_RECORD },
+          },
+        ],
+        refused: [],
+      },
     });
   });
 
@@ -87,7 +117,7 @@ describe("installedPortsOver", () => {
     const recordsFolder = createRepoPath("hone-records");
     assert(recordsFolder.outcome === "ok");
     const node = nodePorts();
-    const ports = installedPortsOver({ ...node, recordsFolder: recordsFolder.value });
+    const ports = createToolPorts({ ...node, recordsFolder: recordsFolder.value });
     expect([
       ports.path,
       ports.fileText,
@@ -109,7 +139,7 @@ describe("installedPortsOver", () => {
     assert(recordsFolder.outcome === "ok");
     const node = nodePorts();
     const repoRoot = absoluteRootOf("/repo");
-    const read = installedPortsOver({ ...node, recordsFolder: recordsFolder.value })
+    const read = createToolPorts({ ...node, recordsFolder: recordsFolder.value })
       .exceptionRepositoryOf({ repoRoot })
       .readAt({ revision: "origin/main" });
     expect({ read, asked: vi.mocked(node.gitTree.pathsAt).mock.calls }).toEqual({
@@ -134,7 +164,7 @@ describe("installedPortsOver", () => {
         signal: undefined,
       },
     });
-    const ports = installedPortsOver({ ...node, recordsFolder: recordsFolder.value });
+    const ports = createToolPorts({ ...node, recordsFolder: recordsFolder.value });
     const stages = ports.childMeasuredStagesOver({
       ports,
       locations: {

@@ -8,6 +8,7 @@ import type { GitPort, GitPrePushPort, GitTreePort } from "../application/ports/
 import type { ModuleLoaderPort } from "../application/ports/host/module-loader-port.ts";
 import type { ProcessPort } from "../application/ports/host/process-port.ts";
 import type { ExceptionRepositoryOf } from "../application/ports/records/exception-repository.ts";
+import type { RecordsReader } from "../application/ports/records/records-reader.ts";
 import type { RecordsSourceOf } from "../application/ports/records/records-source-of.ts";
 import type { SettingsSourcesOf } from "../application/ports/settings-sources.ts";
 import type { NamedSettingsReading } from "../application/run/settings/read-settings.ts";
@@ -483,7 +484,7 @@ const commandWith = (request: {
 const stagesOverGiving = (request: { readonly stages: VersionTwoStages }) =>
   vi.fn<StagesOver>().mockReturnValue(request.stages);
 
-const ranWith = async (request: {
+const runCommand = async (request: {
   readonly arguments: readonly string[];
   readonly stagesOver: StagesOver;
   readonly moduleUrl: string;
@@ -498,6 +499,7 @@ const ranWith = async (request: {
         create: vi.fn<DirectoryPort["create"]>(),
       },
       recordsSourceOf: vi.fn<RecordsSourceOf>(),
+      recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
       settingsSourcesOf: vi.fn<SettingsSourcesOf>(),
       stagesOver: request.stagesOver,
     },
@@ -573,6 +575,7 @@ describe("versionTwoCheckCommandOf", () => {
         gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
         directory: { list: vi.fn(), create: vi.fn() },
         recordsSourceOf: vi.fn<RecordsSourceOf>(),
+        recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
         settingsSourcesOf: vi.fn<SettingsSourcesOf>(),
         stagesOver,
       },
@@ -591,7 +594,7 @@ describe("versionTwoCheckCommandOf", () => {
   });
 
   it("prints the report's verdict and exits 0 when the run is clean", async () => {
-    const ran = await ranWith({
+    const ran = await runCommand({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo"],
       stagesOver: stagesOverGiving({ stages: stagesGiving({}) }),
@@ -600,7 +603,7 @@ describe("versionTwoCheckCommandOf", () => {
   });
 
   it("prints the findings and the verdict, and exits 1, when the run fails", async () => {
-    const ran = await ranWith({
+    const ran = await runCommand({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo"],
       stagesOver: stagesOverGiving({ stages: FAILING_STAGES }),
@@ -614,7 +617,7 @@ describe("versionTwoCheckCommandOf", () => {
         .fn<VersionTwoStages["engines"]>()
         .mockResolvedValue({ outcome: "ok", value: [SLICES_RUN] }),
     });
-    const ran = await ranWith({
+    const ran = await runCommand({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo"],
       stagesOver: stagesOverGiving({ stages }),
@@ -637,7 +640,7 @@ verdict: fail
 
   it("builds the stages over the repository, the install the command runs from and the base revision given", async () => {
     const stagesOver = stagesOverGiving({ stages: stagesGiving({}) });
-    await ranWith({
+    await runCommand({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo", "--base-revision", "origin/main"],
       stagesOver,
@@ -660,7 +663,7 @@ verdict: fail
         .fn<VersionTwoStages["settings"]>()
         .mockReturnValue({ outcome: "failed", error: SETTINGS_ABSENT }),
     });
-    const ran = await ranWith({
+    const ran = await runCommand({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo"],
       stagesOver: stagesOverGiving({ stages }),
@@ -687,7 +690,7 @@ verdict: fail
         .fn<VersionTwoStages["records"]>()
         .mockReturnValue({ outcome: "failed", error: upgrade }),
     });
-    const ran = await ranWith({
+    const ran = await runCommand({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo"],
       stagesOver: stagesOverGiving({ stages }),
@@ -706,7 +709,7 @@ verdict: fail
 
   it("prints the install-root-unresolvable line as it is, and exits 2, when the command was not started from a file", async () => {
     const stagesOver = stagesOverGiving({ stages: stagesGiving({}) });
-    const ran = await ranWith({
+    const ran = await runCommand({
       moduleUrl: "https://example.com/tool-command.js",
       arguments: ["--repo", "/repo"],
       stagesOver,
@@ -717,14 +720,14 @@ verdict: fail
 
   it("prints an arguments-invalid line, exits 2 and builds no stages when the arguments are not readable", async () => {
     const stagesOver = stagesOverGiving({ stages: stagesGiving({}) });
-    const ran = await ranWith({ moduleUrl: ENTRY_URL, arguments: ["--repo"], stagesOver });
+    const ran = await runCommand({ moduleUrl: ENTRY_URL, arguments: ["--repo"], stagesOver });
     expect(ran).toEqual({ writes: [[{ text: ARGUMENTS_INVALID_LINE }]], exits: [[{ code: 2 }]] });
     expect(stagesOver).not.toHaveBeenCalled();
   });
 
   it("refuses --report-output failures-only, which version 2 calls actionable, building no stages", async () => {
     const stagesOver = stagesOverGiving({ stages: stagesGiving({}) });
-    const ran = await ranWith({
+    const ran = await runCommand({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo", "--report-output", "failures-only"],
       stagesOver,

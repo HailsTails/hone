@@ -21,6 +21,7 @@ import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
 import { ruleSetNameOf } from "../../../domain/rule-set/rule-set-name-of.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { ReadonlyJsonValue } from "../../../domain/settings/json-values/json-value.ts";
 import { owedBy, recordOf } from "./record-resolution.ts";
 
@@ -232,6 +233,8 @@ const WHY_CHAIN = {
 
 const UNMEASURED: RecordsAtBase = { measured: "no", base: { state: "not-given" } };
 
+const RECORDS_FOLDER = "hone-records";
+
 const DEBT_FILE = "hone-records/debt/text-past-its-reader.json";
 
 const AUTHORISED_FILE = "hone-records/authorised-locations/claimed-type.json";
@@ -281,10 +284,14 @@ describe("recordOf, a team's records in its rule set's folder", () => {
   const TEAM_DEBT_FILE = "hone-records/acme/debt/text-past-its-reader.json";
 
   it("reads a team's debt as owed on the team's symptom, not Hone's of the same name", () => {
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
     const teamDebtFile = createRepoPath(TEAM_DEBT_FILE);
     assert(teamDebtFile.outcome === "ok");
 
     const record = recordOf({
+      recordsFolder: recordsFolder.value,
       symptoms: [TEXT_PAST_ITS_READER, TEAM_TEXT_PAST_ITS_READER],
       checks: [],
       recipes: [],
@@ -309,10 +316,14 @@ describe("recordOf, a team's records in its rule set's folder", () => {
   });
 
   it("refuses a team's debt on a symptom only Hone has, naming it unknown", () => {
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
     const teamDebtFile = createRepoPath(TEAM_DEBT_FILE);
     assert(teamDebtFile.outcome === "ok");
 
     const record = recordOf({
+      recordsFolder: recordsFolder.value,
       symptoms: [TEXT_PAST_ITS_READER],
       checks: [],
       recipes: [],
@@ -333,10 +344,14 @@ describe("recordOf, a team's records in its rule set's folder", () => {
 
 describe("recordOf, debt", () => {
   it("reads the plan's debt record, which states the symptom and the site and nothing more", () => {
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
     const debtFile = createRepoPath(DEBT_FILE);
     assert(debtFile.outcome === "ok");
 
     const record = recordOf({
+      recordsFolder: recordsFolder.value,
       symptoms: [TEXT_PAST_ITS_READER],
       checks: [],
       recipes: [],
@@ -360,11 +375,39 @@ describe("recordOf, debt", () => {
     });
   });
 
+  it("reads a debt record filed under the records folder it is handed", () => {
+    const paths = everyOk({
+      entries: ["config/records", "config/records/debt/text-past-its-reader.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, debtFile] = paths.value;
+
+    const record = recordOf({
+      recordsFolder,
+      symptoms: [TEXT_PAST_ITS_READER],
+      checks: [],
+      recipes: [],
+      cases: [],
+      namedBans: [],
+      base: UNMEASURED,
+      file: debtFile,
+      filedUnder: { kind: "debt", ruleSet: TOOL_RULE_SET },
+      entry: { answers: "text-past-its-reader", file: "src/orders/charge-order.test.ts" },
+    });
+
+    expect(record).toMatchObject({ outcome: "ok", value: { kind: "debt" } });
+  });
+
   it("keeps a debt record's optional note", () => {
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
     const debtFile = createRepoPath(DEBT_FILE);
     assert(debtFile.outcome === "ok");
 
     const record = recordOf({
+      recordsFolder: recordsFolder.value,
       symptoms: [TEXT_PAST_ITS_READER],
       checks: [],
       recipes: [],
@@ -413,10 +456,14 @@ describe("recordOf, debt", () => {
   ] as const)(
     "accepts debt on $symptom.name, since every symptom accepts debt",
     ({ symptom, file }) => {
+      const recordsFolder = createRepoPath(RECORDS_FOLDER);
+      assert(recordsFolder.outcome === "ok");
+
       const recordsFile = createRepoPath(file);
       assert(recordsFile.outcome === "ok");
 
       const record = recordOf({
+        recordsFolder: recordsFolder.value,
         symptoms: [CLAIMED_TYPE, TEXT_PAST_ITS_READER, BRANCH_IN_A_TEST, DOUBLE_WITH_A_BODY],
         checks: [],
         recipes: [],
@@ -442,12 +489,16 @@ describe("recordOf, debt", () => {
   );
 
   it("refuses debt on a symptom the catalogue does not hold", () => {
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
     const unheardOfJson = createRepoPath("hone-records/debt/unheard-of.json");
     assert(unheardOfJson.outcome === "ok");
 
     const file = unheardOfJson.value;
 
     const record = recordOf({
+      recordsFolder: recordsFolder.value,
       symptoms: [CLAIMED_TYPE],
       checks: [],
       recipes: [],
@@ -466,10 +517,14 @@ describe("recordOf, debt", () => {
   });
 
   it("refuses debt filed under another symptom's file, naming the file it belongs in", () => {
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
     const debtFile = createRepoPath(DEBT_FILE);
     assert(debtFile.outcome === "ok");
 
     const record = recordOf({
+      recordsFolder: recordsFolder.value,
       symptoms: [CLAIMED_TYPE],
       checks: [],
       recipes: [],
@@ -488,10 +543,14 @@ describe("recordOf, debt", () => {
   });
 
   it("refuses debt that names no site, with the form's issues as values", () => {
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
     const debtFile = createRepoPath(DEBT_FILE);
     assert(debtFile.outcome === "ok");
 
     const record = recordOf({
+      recordsFolder: recordsFolder.value,
       symptoms: [],
       checks: [],
       recipes: [],
@@ -517,10 +576,14 @@ describe("recordOf, debt", () => {
 
 describe("recordOf, authorised locations", () => {
   it("reads the plan's authorised location, resolving its case and the rule that case owes", () => {
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
     const authorisedFile = createRepoPath(AUTHORISED_FILE);
     assert(authorisedFile.outcome === "ok");
 
     const record = recordOf({
+      recordsFolder: recordsFolder.value,
       symptoms: [CLAIMED_TYPE],
       checks: [CAST_CHECK],
       recipes: [],
@@ -560,12 +623,16 @@ describe("recordOf, authorised locations", () => {
   });
 
   it("refuses a stated authorised location on a symptom the catalogue gives no authorised-location correct use", () => {
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
     const branchInATestJson = createRepoPath(
       "hone-records/authorised-locations/branch-in-a-test.json",
     );
     assert(branchInATestJson.outcome === "ok");
 
     const record = recordOf({
+      recordsFolder: recordsFolder.value,
       symptoms: [BRANCH_IN_A_TEST],
       checks: [TEST_BODY_CHECK],
       recipes: [],
@@ -589,12 +656,16 @@ describe("recordOf, authorised locations", () => {
   });
 
   it("reads a carried authorised location on a symptom the catalogue gives no authorised-location correct use as bound to its check and file", () => {
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
     const branchInATestJson = createRepoPath(
       "hone-records/authorised-locations/branch-in-a-test.json",
     );
     assert(branchInATestJson.outcome === "ok");
 
     const resolved = recordOf({
+      recordsFolder: recordsFolder.value,
       symptoms: [BRANCH_IN_A_TEST],
       checks: [TEST_BODY_CHECK],
       recipes: [],
@@ -636,10 +707,14 @@ describe("recordOf, authorised locations", () => {
   ])(
     "refuses an authorised location that names its symptom and no check, as a $held record",
     ({ entry }) => {
+      const recordsFolder = createRepoPath(RECORDS_FOLDER);
+      assert(recordsFolder.outcome === "ok");
+
       const authorisedFile = createRepoPath(AUTHORISED_FILE);
       assert(authorisedFile.outcome === "ok");
 
       const resolved = recordOf({
+        recordsFolder: recordsFolder.value,
         symptoms: [CLAIMED_TYPE],
         checks: [],
         recipes: [],
@@ -659,10 +734,14 @@ describe("recordOf, authorised locations", () => {
   );
 
   it("refuses an authorised location naming an outside party on a symptom that binds none", () => {
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
     const authorisedFile = createRepoPath(AUTHORISED_FILE);
     assert(authorisedFile.outcome === "ok");
 
     const resolved = recordOf({
+      recordsFolder: recordsFolder.value,
       symptoms: [CLAIMED_TYPE],
       checks: [],
       recipes: [],
@@ -681,6 +760,9 @@ describe("recordOf, authorised locations", () => {
   });
 
   it("reads the target type an authorised location names on a symptom that binds it, at a check that reports it", () => {
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
     const authorisedFile = createRepoPath(AUTHORISED_FILE);
     assert(authorisedFile.outcome === "ok");
 
@@ -697,6 +779,7 @@ describe("recordOf, authorised locations", () => {
     const castCheck: Check = { ...CAST_CHECK, findingSpecifics: ["target-type"] };
 
     const resolved = recordOf({
+      recordsFolder: recordsFolder.value,
       symptoms: [claimedType],
       checks: [castCheck],
       recipes: [],
@@ -736,6 +819,9 @@ describe("recordOf, authorised locations", () => {
   });
 
   it("refuses a target type an authorised location names at a check whose findings do not report it", () => {
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
     const authorisedFile = createRepoPath(AUTHORISED_FILE);
     assert(authorisedFile.outcome === "ok");
 
@@ -751,6 +837,7 @@ describe("recordOf, authorised locations", () => {
     };
 
     const resolved = recordOf({
+      recordsFolder: recordsFolder.value,
       symptoms: [claimedType],
       checks: [CAST_CHECK],
       recipes: [],
@@ -771,10 +858,14 @@ describe("recordOf, authorised locations", () => {
   });
 
   it("accepts an authorised location naming a case the catalogue does not hold, noting the case for the report", () => {
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
     const authorisedFile = createRepoPath(AUTHORISED_FILE);
     assert(authorisedFile.outcome === "ok");
 
     const record = recordOf({
+      recordsFolder: recordsFolder.value,
       symptoms: [CLAIMED_TYPE],
       checks: [CAST_CHECK],
       recipes: [],
@@ -813,10 +904,14 @@ describe("recordOf, authorised locations", () => {
   });
 
   it("accepts an authorised location whose owes is not a rule or principle its case owes, noting the owes for the report", () => {
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
     const authorisedFile = createRepoPath(AUTHORISED_FILE);
     assert(authorisedFile.outcome === "ok");
 
     const record = recordOf({
+      recordsFolder: recordsFolder.value,
       symptoms: [CLAIMED_TYPE],
       checks: [CAST_CHECK],
       recipes: [],
@@ -870,10 +965,14 @@ describe("recordOf, authorised locations", () => {
   ])(
     "accepts an authorised location whose case or owes is spelt $written, noting it however it is spelt",
     ({ written, note }) => {
+      const recordsFolder = createRepoPath(RECORDS_FOLDER);
+      assert(recordsFolder.outcome === "ok");
+
       const authorisedFile = createRepoPath(AUTHORISED_FILE);
       assert(authorisedFile.outcome === "ok");
 
       const record = recordOf({
+        recordsFolder: recordsFolder.value,
         symptoms: [CLAIMED_TYPE],
         checks: [CAST_CHECK],
         recipes: [],
@@ -910,12 +1009,16 @@ describe("recordOf, authorised locations", () => {
   );
 
   it("OPEN TABLE, hone#206: accepts Text past its reader at one test site owing Written-out answers, which its indication points at but its case does not owe, with the note", () => {
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
     const textPastItsReaderJson = createRepoPath(
       "hone-records/authorised-locations/text-past-its-reader.json",
     );
     assert(textPastItsReaderJson.outcome === "ok");
 
     const record = recordOf({
+      recordsFolder: recordsFolder.value,
       symptoms: [TEXT_PAST_ITS_READER],
       checks: [],
       recipes: [],
@@ -958,10 +1061,14 @@ describe("recordOf, authorised locations", () => {
   });
 
   it("refuses an authorised location whose why-chain does not hold, with the chain's issues as values", () => {
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
     const authorisedFile = createRepoPath(AUTHORISED_FILE);
     assert(authorisedFile.outcome === "ok");
 
     const record = recordOf({
+      recordsFolder: recordsFolder.value,
       symptoms: [],
       checks: [],
       recipes: [],
@@ -994,10 +1101,14 @@ describe("recordOf, a record naming one check of its symptom", () => {
   const DEBT_ON_CLAIMED_TYPE_FILE = "hone-records/debt/claimed-type.json";
 
   it("reads a counted debt on <symptom>#<check> in its symptom's file", () => {
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
     const debtOnClaimedTypeFile = createRepoPath(DEBT_ON_CLAIMED_TYPE_FILE);
     assert(debtOnClaimedTypeFile.outcome === "ok");
 
     const record = recordOf({
+      recordsFolder: recordsFolder.value,
       symptoms: [CLAIMED_TYPE],
       checks: [CAST_CHECK],
       recipes: [],
@@ -1033,10 +1144,14 @@ describe("recordOf, a record naming one check of its symptom", () => {
   });
 
   it("reads an authorised location on <symptom>#<check> as reaching that check, filed in its symptom's file", () => {
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
     const authorisedFile = createRepoPath(AUTHORISED_FILE);
     assert(authorisedFile.outcome === "ok");
 
     const record = recordOf({
+      recordsFolder: recordsFolder.value,
       symptoms: [CLAIMED_TYPE],
       checks: [CAST_CHECK],
       recipes: [],
@@ -1076,10 +1191,14 @@ describe("recordOf, a record naming one check of its symptom", () => {
   });
 
   it("reads a carried authorised location on <symptom>#<check> as reaching that check", () => {
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
     const authorisedFile = createRepoPath(AUTHORISED_FILE);
     assert(authorisedFile.outcome === "ok");
 
     const record = recordOf({
+      recordsFolder: recordsFolder.value,
       symptoms: [CLAIMED_TYPE],
       checks: [CAST_CHECK],
       recipes: [],
@@ -1123,10 +1242,14 @@ describe("recordOf, a record naming one check of its symptom", () => {
     },
     { name: "another symptom's check", answers: "claimed-type#test-body", check: "test-body" },
   ])("refuses debt naming $name for its symptom", ({ answers, check }) => {
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
     const debtOnClaimedTypeFile = createRepoPath(DEBT_ON_CLAIMED_TYPE_FILE);
     assert(debtOnClaimedTypeFile.outcome === "ok");
 
     const record = recordOf({
+      recordsFolder: recordsFolder.value,
       symptoms: [CLAIMED_TYPE],
       checks: [CAST_CHECK, TEST_BODY_CHECK],
       recipes: [],
@@ -1145,10 +1268,14 @@ describe("recordOf, a record naming one check of its symptom", () => {
   });
 
   it("accepts an authorised location naming a check its symptom does not have, reaching that unknown check and no other", () => {
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
     const authorisedFile = createRepoPath(AUTHORISED_FILE);
     assert(authorisedFile.outcome === "ok");
 
     const record = recordOf({
+      recordsFolder: recordsFolder.value,
       symptoms: [CLAIMED_TYPE],
       checks: [CAST_CHECK],
       recipes: [],
@@ -1182,10 +1309,14 @@ describe("recordOf, a record naming one check of its symptom", () => {
   });
 
   it("accepts a carried authorised location naming another symptom's check, reaching that unknown check and no other", () => {
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
     const authorisedFile = createRepoPath(AUTHORISED_FILE);
     assert(authorisedFile.outcome === "ok");
 
     const record = recordOf({
+      recordsFolder: recordsFolder.value,
       symptoms: [CLAIMED_TYPE],
       checks: [TEST_BODY_CHECK],
       recipes: [],
@@ -1216,10 +1347,14 @@ describe("recordOf, a record naming one check of its symptom", () => {
   });
 
   it("refuses debt naming a check filed in another symptom's file, naming its symptom's file", () => {
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
     const debtFile = createRepoPath(DEBT_FILE);
     assert(debtFile.outcome === "ok");
 
     const record = recordOf({
+      recordsFolder: recordsFolder.value,
       symptoms: [CLAIMED_TYPE],
       checks: [],
       recipes: [],
@@ -1238,10 +1373,14 @@ describe("recordOf, a record naming one check of its symptom", () => {
   });
 
   it("refuses debt naming a check of a symptom the catalogue does not hold by its symptom alone", () => {
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
     const unheardOfJson = createRepoPath("hone-records/debt/unheard-of.json");
     assert(unheardOfJson.outcome === "ok");
 
     const record = recordOf({
+      recordsFolder: recordsFolder.value,
       symptoms: [CLAIMED_TYPE],
       checks: [CAST_CHECK],
       recipes: [],
@@ -1322,10 +1461,14 @@ describe("owedBy", () => {
 
 describe("recordOf, carried records", () => {
   it("lists a carried authorised location with what it lacks, unjudged when the base revision is not measured", () => {
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
     const authorisedFile = createRepoPath(AUTHORISED_FILE);
     assert(authorisedFile.outcome === "ok");
 
     const record = recordOf({
+      recordsFolder: recordsFolder.value,
       symptoms: [CLAIMED_TYPE],
       checks: [CAST_CHECK],
       recipes: [],
@@ -1362,10 +1505,14 @@ describe("recordOf, carried records", () => {
   });
 
   it("holds a carried record established when the base revision holds it word for word", () => {
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
     const authorisedFile = createRepoPath(AUTHORISED_FILE);
     assert(authorisedFile.outcome === "ok");
 
     const record = recordOf({
+      recordsFolder: recordsFolder.value,
       symptoms: [CLAIMED_TYPE],
       checks: [CAST_CHECK],
       recipes: [],
@@ -1411,10 +1558,14 @@ describe("recordOf, carried records", () => {
   });
 
   it("refuses a carried record whose words changed since the base revision", () => {
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
     const authorisedFile = createRepoPath(AUTHORISED_FILE);
     assert(authorisedFile.outcome === "ok");
 
     const record = recordOf({
+      recordsFolder: recordsFolder.value,
       symptoms: [CLAIMED_TYPE],
       checks: [CAST_CHECK],
       recipes: [],
@@ -1442,10 +1593,14 @@ describe("recordOf, carried records", () => {
   });
 
   it("leaves a carried authorised location unjudged when the entry it carries is one the base could not map", () => {
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
     const authorisedFile = createRepoPath(AUTHORISED_FILE);
     assert(authorisedFile.outcome === "ok");
 
     const record = recordOf({
+      recordsFolder: recordsFolder.value,
       symptoms: [CLAIMED_TYPE],
       checks: [CAST_CHECK],
       recipes: [],
@@ -1482,6 +1637,9 @@ describe("recordOf, carried records", () => {
   });
 
   it("leaves a carried debt record unjudged when the entry it carries is one the base could not map", () => {
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
     const debtFile = createRepoPath(DEBT_FILE);
     assert(debtFile.outcome === "ok");
 
@@ -1493,6 +1651,7 @@ describe("recordOf, carried records", () => {
     };
 
     const record = recordOf({
+      recordsFolder: recordsFolder.value,
       symptoms: [TEXT_PAST_ITS_READER],
       checks: [],
       recipes: [],
@@ -1526,6 +1685,9 @@ describe("recordOf, carried records", () => {
   });
 
   it("holds a carried debt record as lacking nothing", () => {
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
     const debtFile = createRepoPath(DEBT_FILE);
     assert(debtFile.outcome === "ok");
 
@@ -1537,6 +1699,7 @@ describe("recordOf, carried records", () => {
     };
 
     const record = recordOf({
+      recordsFolder: recordsFolder.value,
       symptoms: [TEXT_PAST_ITS_READER],
       checks: [],
       recipes: [],
@@ -1601,12 +1764,16 @@ describe("recordOf, an authorised location's outside party", () => {
     { outsideParty: "@scope/pkg", party: { kind: "package", dependency: "@scope/pkg" } },
     { outsideParty: "node:fs", party: { kind: "scheme-module", specifier: "node:fs" } },
   ])("reads a stated record bound to $outsideParty", ({ outsideParty, party }) => {
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
     const outsideImportPastABoundaryJson = createRepoPath(
       "hone-records/authorised-locations/outside-import-past-a-boundary.json",
     );
     assert(outsideImportPastABoundaryJson.outcome === "ok");
 
     const request: Parameters<typeof recordOf>[0] = {
+      recordsFolder: recordsFolder.value,
       symptoms: [OUTSIDE_IMPORT_SYMPTOM],
       checks: [OUTSIDE_IMPORT_CHECK],
       recipes: [],
@@ -1652,12 +1819,16 @@ describe("recordOf, an authorised location's outside party", () => {
   });
 
   it("reads a carried record bound to a whole scheme", () => {
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
     const outsideImportPastABoundaryJson = createRepoPath(
       "hone-records/authorised-locations/outside-import-past-a-boundary.json",
     );
     assert(outsideImportPastABoundaryJson.outcome === "ok");
 
     const request: Parameters<typeof recordOf>[0] = {
+      recordsFolder: recordsFolder.value,
       symptoms: [OUTSIDE_IMPORT_SYMPTOM],
       checks: [OUTSIDE_IMPORT_CHECK],
       recipes: [],
@@ -1700,6 +1871,9 @@ describe("recordOf, an authorised location's outside party", () => {
   });
 
   it("refuses a stated record bound to a whole scheme", () => {
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
     const outsideImportPastABoundaryJson = createRepoPath(
       "hone-records/authorised-locations/outside-import-past-a-boundary.json",
     );
@@ -1731,6 +1905,7 @@ describe("recordOf, an authorised location's outside party", () => {
     };
 
     const record = recordOf({
+      recordsFolder: recordsFolder.value,
       symptoms: [outsideImportPastABoundary],
       checks: [importCheck],
       recipes: [],
@@ -1753,6 +1928,9 @@ describe("recordOf, an authorised location's outside party", () => {
   });
 
   it("refuses an outside party that is no package, module or scheme", () => {
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
     const outsideImportPastABoundaryJson = createRepoPath(
       "hone-records/authorised-locations/outside-import-past-a-boundary.json",
     );
@@ -1784,6 +1962,7 @@ describe("recordOf, an authorised location's outside party", () => {
     };
 
     const record = recordOf({
+      recordsFolder: recordsFolder.value,
       symptoms: [outsideImportPastABoundary],
       checks: [importCheck],
       recipes: [],
@@ -1833,12 +2012,16 @@ describe("recordOf, an authorised location's outside party", () => {
   };
 
   it("reads Hone's own record on git-port.test.ts as bound to its check and file", () => {
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
     const nameOffItsCasingJson = createRepoPath(
       "hone-records/authorised-locations/name-off-its-casing.json",
     );
     assert(nameOffItsCasingJson.outcome === "ok");
 
     const request: Parameters<typeof recordOf>[0] = {
+      recordsFolder: recordsFolder.value,
       symptoms: [NAMING_SYMPTOM],
       checks: [NAMING_CHECK],
       recipes: [],
@@ -1893,10 +2076,14 @@ describe("recordOf, a record's own text never stops the reader", () => {
     { answers: "claimed type" },
     { answers: "Claimed-Type" },
   ])("refuses debt whose address is written $answers as a form refusal", ({ answers }) => {
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
     const debtFile = createRepoPath(DEBT_FILE);
     assert(debtFile.outcome === "ok");
 
     const record = recordOf({
+      recordsFolder: recordsFolder.value,
       symptoms: [],
       checks: [],
       recipes: [],
@@ -1915,10 +2102,14 @@ describe("recordOf, a record's own text never stops the reader", () => {
   });
 
   it("refuses a deviation whose recipe holds a line break as a form refusal", () => {
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
     const deviationsFile = createRepoPath(DEVIATIONS_FILE);
     assert(deviationsFile.outcome === "ok");
 
     const record = recordOf({
+      recordsFolder: recordsFolder.value,
       symptoms: [],
       checks: [],
       recipes: [],
@@ -1939,10 +2130,14 @@ describe("recordOf, a record's own text never stops the reader", () => {
 
 describe("recordOf, deviations", () => {
   it("reads the plan's deviation, whose recipe reason is the catalogue's sentence exactly", () => {
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
     const deviationsFile = createRepoPath(DEVIATIONS_FILE);
     assert(deviationsFile.outcome === "ok");
 
     const record = recordOf({
+      recordsFolder: recordsFolder.value,
       symptoms: [],
       checks: [],
       recipes: [STUB_WITH_VIFN],
@@ -1968,12 +2163,16 @@ describe("recordOf, deviations", () => {
   });
 
   it("reads a team's deviation as from the team's recipe, not Hone's of the same name", () => {
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
     const stubWithViFnJson = createRepoPath("hone-records/acme/deviations/stub-with-vi-fn.json");
     assert(stubWithViFnJson.outcome === "ok");
 
     const teamRecipe: Recipe = { ...STUB_WITH_VIFN, ruleSet: ACME };
 
     const record = recordOf({
+      recordsFolder: recordsFolder.value,
       symptoms: [],
       checks: [],
       recipes: [STUB_WITH_VIFN, teamRecipe],
@@ -1992,10 +2191,14 @@ describe("recordOf, deviations", () => {
   });
 
   it("refuses a team's deviation from a recipe only Hone has", () => {
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
     const stubWithViFnJson = createRepoPath("hone-records/acme/deviations/stub-with-vi-fn.json");
     assert(stubWithViFnJson.outcome === "ok");
 
     const record = recordOf({
+      recordsFolder: recordsFolder.value,
       symptoms: [],
       checks: [],
       recipes: [STUB_WITH_VIFN],
@@ -2014,10 +2217,14 @@ describe("recordOf, deviations", () => {
   });
 
   it("refuses a deviation whose recipe reason is not the catalogue's sentence", () => {
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
     const deviationsFile = createRepoPath(DEVIATIONS_FILE);
     assert(deviationsFile.outcome === "ok");
 
     const record = recordOf({
+      recordsFolder: recordsFolder.value,
       symptoms: [],
       checks: [],
       recipes: [STUB_WITH_VIFN],
@@ -2042,10 +2249,14 @@ describe("recordOf, deviations", () => {
   });
 
   it("refuses a deviation from a recipe the catalogue does not hold", () => {
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
     const handRolledFakesJson = createRepoPath("hone-records/deviations/hand-rolled-fakes.json");
     assert(handRolledFakesJson.outcome === "ok");
 
     const record = recordOf({
+      recordsFolder: recordsFolder.value,
       symptoms: [],
       checks: [],
       recipes: [STUB_WITH_VIFN],
@@ -2064,12 +2275,16 @@ describe("recordOf, deviations", () => {
   });
 
   it("refuses a deviation filed under another recipe's file", () => {
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
     const wholeWrittenOutExpectationJson = createRepoPath(
       "hone-records/deviations/whole-written-out-expectation.json",
     );
     assert(wholeWrittenOutExpectationJson.outcome === "ok");
 
     const record = recordOf({
+      recordsFolder: recordsFolder.value,
       symptoms: [],
       checks: [],
       recipes: [STUB_WITH_VIFN],
@@ -2090,10 +2305,14 @@ describe("recordOf, deviations", () => {
 
 describe("recordOf, dependency records", () => {
   it("reads the plan's dependency record", () => {
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
     const dependenciesFile = createRepoPath(DEPENDENCIES_FILE);
     assert(dependenciesFile.outcome === "ok");
 
     const record = recordOf({
+      recordsFolder: recordsFolder.value,
       symptoms: [],
       checks: [],
       recipes: [],
@@ -2121,10 +2340,14 @@ describe("recordOf, dependency records", () => {
   });
 
   it("keeps a peer dependency's risk to whoever runs it", () => {
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
     const dependenciesFile = createRepoPath(DEPENDENCIES_FILE);
     assert(dependenciesFile.outcome === "ok");
 
     const record = recordOf({
+      recordsFolder: recordsFolder.value,
       symptoms: [],
       checks: [],
       recipes: [],
@@ -2154,10 +2377,14 @@ describe("recordOf, dependency records", () => {
   });
 
   it("refuses a dependency record that would make a named ban correct", () => {
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
     const dependenciesFile = createRepoPath(DEPENDENCIES_FILE);
     assert(dependenciesFile.outcome === "ok");
 
     const record = recordOf({
+      recordsFolder: recordsFolder.value,
       symptoms: [],
       checks: [],
       recipes: [],
@@ -2182,10 +2409,14 @@ describe("recordOf, dependency records", () => {
   it.each([{ dependency: "Lodash" }, { dependency: "LODASH" }])(
     "refuses a dependency record on $dependency, since a ban is not beaten by case",
     ({ dependency }) => {
+      const recordsFolder = createRepoPath(RECORDS_FOLDER);
+      assert(recordsFolder.outcome === "ok");
+
       const dependenciesFile = createRepoPath(DEPENDENCIES_FILE);
       assert(dependenciesFile.outcome === "ok");
 
       const record = recordOf({
+        recordsFolder: recordsFolder.value,
         symptoms: [],
         checks: [],
         recipes: [],
@@ -2202,10 +2433,14 @@ describe("recordOf, dependency records", () => {
   );
 
   it("reads a dependency record on a legacy package name with capitals", () => {
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
     const dependenciesFile = createRepoPath(DEPENDENCIES_FILE);
     assert(dependenciesFile.outcome === "ok");
 
     const record = recordOf({
+      recordsFolder: recordsFolder.value,
       symptoms: [],
       checks: [],
       recipes: [],
@@ -2240,10 +2475,14 @@ describe("recordOf, dependency records", () => {
   ])(
     "refuses a dependency written $dependency, which is not the name of one direct outside dependency",
     ({ dependency }) => {
+      const recordsFolder = createRepoPath(RECORDS_FOLDER);
+      assert(recordsFolder.outcome === "ok");
+
       const dependenciesFile = createRepoPath(DEPENDENCIES_FILE);
       assert(dependenciesFile.outcome === "ok");
 
       const record = recordOf({
+        recordsFolder: recordsFolder.value,
         symptoms: [],
         checks: [],
         recipes: [],
@@ -2265,10 +2504,14 @@ describe("recordOf, dependency records", () => {
   );
 
   it("reads a scoped dependency by its full name", () => {
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
     const dependenciesFile = createRepoPath(DEPENDENCIES_FILE);
     assert(dependenciesFile.outcome === "ok");
 
     const record = recordOf({
+      recordsFolder: recordsFolder.value,
       symptoms: [],
       checks: [],
       recipes: [],
@@ -2298,10 +2541,14 @@ describe("recordOf, dependency records", () => {
 
 describe("recordOf, a named ban refuses no debt and no authorised location", () => {
   it("accepts debt at a site that uses a named ban", () => {
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
     const claimedTypeJson = createRepoPath("hone-records/debt/claimed-type.json");
     assert(claimedTypeJson.outcome === "ok");
 
     const record = recordOf({
+      recordsFolder: recordsFolder.value,
       symptoms: [CLAIMED_TYPE],
       checks: [],
       recipes: [],
@@ -2326,10 +2573,14 @@ describe("recordOf, a named ban refuses no debt and no authorised location", () 
   });
 
   it("accepts an authorised location at a site that uses a named ban", () => {
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
     const authorisedFile = createRepoPath(AUTHORISED_FILE);
     assert(authorisedFile.outcome === "ok");
 
     const record = recordOf({
+      recordsFolder: recordsFolder.value,
       symptoms: [CLAIMED_TYPE],
       checks: [CAST_CHECK],
       recipes: [],

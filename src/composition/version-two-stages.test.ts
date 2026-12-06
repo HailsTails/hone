@@ -6,6 +6,7 @@ import type { FileTextPort } from "../application/ports/file-system/file-text-po
 import type { GitPort, GitTreePort } from "../application/ports/git-port.ts";
 import type { ModuleLoaderPort } from "../application/ports/host/module-loader-port.ts";
 import type { PathPort } from "../application/ports/host/path-port.ts";
+import type { RecordsReader } from "../application/ports/records/records-reader.ts";
 import type { SettingsSources, SettingsSourcesOf } from "../application/ports/settings-sources.ts";
 import type { NamedSettingsReading } from "../application/run/settings/read-settings.ts";
 import type { EngineStageRequest, VersionTwoStages } from "../application/run/version-two-run.ts";
@@ -33,6 +34,7 @@ import { editionOf } from "../domain/rule-set/edition-of.ts";
 import { DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
 import { createSettingsSources } from "../infrastructure/hone-config-file/settings-sources.ts";
 import { createRecordsFolder } from "../infrastructure/hone-records-folder/folder-layout/records-folder.ts";
+import { createRecordsReader } from "../infrastructure/hone-records-folder/reading/records-reading.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
 import {
   createChildMeasuredStagesOver,
@@ -348,18 +350,21 @@ const gitListing = (request: { readonly tracked: GitPort["trackedPaths"] }): Git
     .mockReturnValue({ outcome: "ok", value: new Map() }),
 });
 
-const portsOver = (request: { readonly git: GitPort }): VersionTwoPorts => ({
-  fileText: { ...NOTHING_PRESENT, write: vi.fn<FileTextPort["write"]>() },
-  path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
-  namedEngine: { load: vi.fn() },
-  modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
-  git: request.git,
-  gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
-  directory: { list: vi.fn<DirectoryPort["list"]>(), create: vi.fn<DirectoryPort["create"]>() },
-  recordsSourceOf: (request) =>
-    createRecordsFolder({ ...request, recordsFolder: repoPathOf("hone-records") }),
-  settingsSourcesOf: createSettingsSources,
-});
+const createPorts = (request: { readonly git: GitPort }): VersionTwoPorts => {
+  const recordsFolder = repoPathOf("hone-records");
+  return {
+    fileText: { ...NOTHING_PRESENT, write: vi.fn<FileTextPort["write"]>() },
+    path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
+    namedEngine: { load: vi.fn() },
+    modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
+    git: request.git,
+    gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
+    directory: { list: vi.fn<DirectoryPort["list"]>(), create: vi.fn<DirectoryPort["create"]>() },
+    recordsSourceOf: (request) => createRecordsFolder({ ...request, recordsFolder }),
+    recordsReader: createRecordsReader({ recordsFolder }),
+    settingsSourcesOf: createSettingsSources,
+  };
+};
 
 const GIT_LISTING_NOTHING = gitListing({
   tracked: vi.fn<GitPort["trackedPaths"]>().mockReturnValue({ outcome: "ok", value: [] }),
@@ -370,7 +375,7 @@ const stagesOver = (request: {
   readonly baseRevision: string | undefined;
 }) =>
   versionTwoStagesOver({
-    ports: portsOver(request),
+    ports: createPorts(request),
     locations: {
       repoRoot: REPO,
       installRoot: INSTALL,
@@ -468,7 +473,7 @@ describe("versionTwoStagesOver", () => {
       value: { run, project: async () => ({ outcome: "ok", value: [] }) },
     });
     const stages = versionTwoStagesOver({
-      ports: { ...portsOver({ git: GIT_LISTING_NOTHING }), namedEngine: { load } },
+      ports: { ...createPorts({ git: GIT_LISTING_NOTHING }), namedEngine: { load } },
       locations: {
         repoRoot: REPO,
         installRoot: INSTALL,
@@ -548,7 +553,7 @@ describe("versionTwoStagesOver", () => {
   });
 
   it("reads the settings through the settings sources it is handed, over the repository and install", () => {
-    const ports = portsOver({ git: GIT_LISTING_NOTHING });
+    const ports = createPorts({ git: GIT_LISTING_NOTHING });
     const settingsSourcesOf = vi.fn<SettingsSourcesOf>().mockReturnValue({
       settingsFile: vi.fn<SettingsSources["settingsFile"]>().mockReturnValue({
         outcome: "failed",
@@ -596,6 +601,35 @@ describe("versionTwoStagesOver", () => {
         notes: [],
         base: { measured: "no", base: { state: "not-given" } },
       },
+    });
+  });
+
+  it("judges the records through the records reader it is handed", () => {
+    const recordsReadingOf = vi.fn<RecordsReader["recordsReadingOf"]>().mockReturnValue({
+      outcome: "ok",
+      value: {
+        records: [],
+        refused: [],
+        notes: [],
+        base: { measured: "no", base: { state: "not-given" } },
+      },
+    });
+    const stages = versionTwoStagesOver({
+      ports: { ...createPorts({ git: GIT_LISTING_NOTHING }), recordsReader: { recordsReadingOf } },
+      locations: {
+        repoRoot: REPO,
+        installRoot: INSTALL,
+        moduleExtension: ".ts",
+        baseRevision: undefined,
+      },
+    });
+
+    stages.records({ catalogue: REPORT_CATALOGUE });
+
+    expect(recordsReadingOf).toHaveBeenCalledExactlyOnceWith({
+      documents: [],
+      catalogue: REPORT_CATALOGUE,
+      base: { measured: "no", base: { state: "not-given" } },
     });
   });
 
@@ -709,7 +743,7 @@ describe("createChildMeasuredStagesOver", () => {
         ) => VersionTwoStages["engines"]
       >()
       .mockReturnValue(engines);
-    const ports = portsOver({ git: GIT_LISTING_NOTHING });
+    const ports = createPorts({ git: GIT_LISTING_NOTHING });
     const childMeasuredStagesOver = createChildMeasuredStagesOver({ createEngines });
     const stages = childMeasuredStagesOver({
       ports,

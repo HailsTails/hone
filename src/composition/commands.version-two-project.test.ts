@@ -7,6 +7,7 @@ import type { FileTextPort } from "../application/ports/file-system/file-text-po
 import type { GitPort, GitTreePort } from "../application/ports/git-port.ts";
 import type { ModuleLoaderPort } from "../application/ports/host/module-loader-port.ts";
 import type { ProcessPort } from "../application/ports/host/process-port.ts";
+import type { RecordsReader } from "../application/ports/records/records-reader.ts";
 import type { RecordsSourceOf } from "../application/ports/records/records-source-of.ts";
 import type { SettingsSourcesOf } from "../application/ports/settings-sources.ts";
 import type { NamedSettingsReading } from "../application/run/settings/read-settings.ts";
@@ -407,7 +408,7 @@ const commandWith = (request: {
   moduleUrl: request.moduleUrl,
 });
 
-const ranWith = async ({
+const runCommand = async ({
   fileRemoval = { remove: vi.fn<FileRemovalPort["remove"]>() },
   ...request
 }: {
@@ -429,6 +430,7 @@ const ranWith = async ({
         create: vi.fn<DirectoryPort["create"]>(),
       },
       recordsSourceOf: vi.fn<RecordsSourceOf>(),
+      recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
       settingsSourcesOf: vi.fn<SettingsSourcesOf>(),
       stagesOver: request.stagesOver,
     },
@@ -447,7 +449,7 @@ const stagesOverProjecting = (request: {
 describe("versionTwoProjectCommandOf", () => {
   it("writes each file the engines project into the repository, prints it as written, and exits 0", async () => {
     const fileText = fileTextAbsent();
-    const ran = await ranWith({
+    const ran = await runCommand({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo"],
       fileText,
@@ -463,7 +465,7 @@ describe("versionTwoProjectCommandOf", () => {
     const remove = vi
       .fn<FileRemovalPort["remove"]>()
       .mockReturnValue({ outcome: "ok", value: undefined });
-    const ran = await ranWith({
+    const ran = await runCommand({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo"],
       fileText: fileTextAbsent(),
@@ -484,7 +486,7 @@ describe("versionTwoProjectCommandOf", () => {
 
   it("prints a file already holding the projected text as unchanged, and writes nothing", async () => {
     const fileText = fileTextHolding({ current: "export default [];\n" });
-    const ran = await ranWith({
+    const ran = await runCommand({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo"],
       fileText,
@@ -504,7 +506,7 @@ describe("versionTwoProjectCommandOf", () => {
         error: { kind: "unwritable", path: "/repo/hone.eslint.mjs", detail: "ENOSPC" },
       }),
     };
-    const ran = await ranWith({
+    const ran = await runCommand({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo"],
       fileText,
@@ -517,7 +519,7 @@ describe("versionTwoProjectCommandOf", () => {
   });
 
   it("prints nothing and exits 0 when no engine has a file to project", async () => {
-    const ran = await ranWith({
+    const ran = await runCommand({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo"],
       fileText: fileTextAbsent(),
@@ -528,7 +530,7 @@ describe("versionTwoProjectCommandOf", () => {
 
   it("builds the stages over the repository and the install the command runs from, with no base revision", async () => {
     const stagesOver = stagesOverProjecting({ projected: { outcome: "ok", value: [] } });
-    await ranWith({
+    await runCommand({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo"],
       fileText: fileTextAbsent(),
@@ -555,7 +557,7 @@ describe("versionTwoProjectCommandOf", () => {
         failure: { kind: "tool-failed", detail: "disk full" },
       },
     };
-    const ran = await ranWith({
+    const ran = await runCommand({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo"],
       fileText: fileTextAbsent(),
@@ -569,7 +571,7 @@ describe("versionTwoProjectCommandOf", () => {
 
   it("prints the install-root-unresolvable line as it is, and exits 2, building no stages, when the command was not started from a file", async () => {
     const stagesOver = stagesOverProjecting({ projected: { outcome: "ok", value: [] } });
-    const ran = await ranWith({
+    const ran = await runCommand({
       moduleUrl: "https://example.com/tool-command.js",
       arguments: ["--repo", "/repo"],
       fileText: fileTextAbsent(),
@@ -590,7 +592,7 @@ describe("versionTwoProjectCommandOf", () => {
 
   it("prints an arguments-invalid line, exits 2 and builds no stages when the arguments are not readable", async () => {
     const stagesOver = stagesOverProjecting({ projected: { outcome: "ok", value: [] } });
-    const ran = await ranWith({
+    const ran = await runCommand({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo"],
       fileText: fileTextAbsent(),

@@ -13,7 +13,7 @@ import {
   createSettingsSources,
 } from "../infrastructure/hone-config-file/settings-sources.ts";
 import { createRecordsFolder } from "../infrastructure/hone-records-folder/folder-layout/records-folder.ts";
-import { recordsReader } from "../infrastructure/hone-records-folder/reading/records-reading.ts";
+import { createRecordsReader } from "../infrastructure/hone-records-folder/reading/records-reading.ts";
 import { recordsEditor } from "../infrastructure/hone-records-folder/writing/records-edit.ts";
 import type { ExecutionPort } from "../infrastructure/node/process/execution-port.ts";
 import { loadFailureDetail } from "../infrastructure/printed-report/load-failures/load-failure-text.ts";
@@ -36,7 +36,7 @@ export type NodePorts = Pick<
   | "entryKind"
 > & { readonly measurementExecution: ExecutionPort<"passed-through", "opened"> };
 
-export const installedPortsOver = (
+export const createToolPorts = (
   node: NodePorts & { readonly recordsFolder: RepoPath },
 ): ToolPorts => {
   const { measurementExecution, recordsFolder, ...host } = node;
@@ -64,7 +64,7 @@ export const installedPortsOver = (
       recordsSourceOf: (request) => createRecordsFolder({ ...request, recordsFolder }),
       exceptionRepositoryOf: exceptionRepositories,
     }),
-    recordsReader,
+    recordsReader: createRecordsReader({ recordsFolder }),
     recordsEditor,
     foundTreeRecordsSourceOf,
     loadFailureDetail,

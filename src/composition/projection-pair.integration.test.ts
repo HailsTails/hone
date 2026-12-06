@@ -2,6 +2,7 @@ import { afterAll, assert, describe, expect, it, vi } from "vitest";
 
 import type { GitPort, GitTreePort } from "../application/ports/git-port.ts";
 import type { ModuleLoaderPort } from "../application/ports/host/module-loader-port.ts";
+import type { RecordsReader } from "../application/ports/records/records-reader.ts";
 import type { RecordsSourceOf } from "../application/ports/records/records-source-of.ts";
 import type { ExceptionRecord } from "../domain/records/discipline-exceptions/exception-record.ts";
 import { repoPathOf } from "../domain/repository/repo-path-of.ts";
@@ -76,6 +77,7 @@ const VERSION_TWO_HOST = {
   directory,
   namedEngine: runnerEnginesOver({ runnerModuleOf: runnerModuleAt }).namedEngine,
   settingsSourcesOf: createSettingsSources,
+  recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
 };
 
 const PLUGIN_IMPORT = import.meta.resolve("../eslint-plugin.ts");

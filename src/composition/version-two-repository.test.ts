@@ -5,6 +5,7 @@ import type { FileTextPort } from "../application/ports/file-system/file-text-po
 import type { GitTreePort } from "../application/ports/git-port.ts";
 import type { PathPort } from "../application/ports/host/path-port.ts";
 import type { ProcessPort } from "../application/ports/host/process-port.ts";
+import type { RecordsReader } from "../application/ports/records/records-reader.ts";
 import type { RecordsSourceOf } from "../application/ports/records/records-source-of.ts";
 import type { SettingsSourcesOf } from "../application/ports/settings-sources.ts";
 import type { VersionOneCommandRequest } from "../application/ports/version-one-command-request.ts";
@@ -50,14 +51,18 @@ const UNRESOLVABLE_PATH: PathPort = {
 
 describe("repoRootOf", () => {
   it("resolves --repo against the working directory", () => {
-    expect(repoRootOf({ path: PATH, repo: "shop" })).toEqual({
+    const repoRoot = repoRootOf({ path: PATH, repo: "shop" });
+
+    expect(repoRoot).toEqual({
       outcome: "ok",
       value: "/work/shop",
     });
   });
 
   it("is an arguments-invalid failure naming --repo when it resolves to no absolute path", () => {
-    expect(repoRootOf({ path: UNRESOLVABLE_PATH, repo: "shop" })).toEqual({
+    const repoRoot = repoRootOf({ path: UNRESOLVABLE_PATH, repo: "shop" });
+
+    expect(repoRoot).toEqual({
       outcome: "failed",
       error: { kind: "arguments-invalid", detail: "--repo shop resolves to no absolute path" },
     });
@@ -66,20 +71,22 @@ describe("repoRootOf", () => {
 
 describe("repositoryLocatedOf", () => {
   it("gives the repository root and the install the command runs from", () => {
-    expect(repositoryLocatedOf({ path: PATH, moduleUrl: MODULE_URL, repo: "/repo" })).toEqual({
+    const located = repositoryLocatedOf({ path: PATH, moduleUrl: MODULE_URL, repo: "/repo" });
+
+    expect(located).toEqual({
       outcome: "ok",
       value: { repoRoot: "/repo", installRoot: "/install" },
     });
   });
 
   it("fails as the install-root failure when the command was not started from a file", () => {
-    expect(
-      repositoryLocatedOf({
-        path: PATH,
-        moduleUrl: "https://example.com/tool-command.js",
-        repo: "/repo",
-      }),
-    ).toMatchObject({
+    const located = repositoryLocatedOf({
+      path: PATH,
+      moduleUrl: "https://example.com/tool-command.js",
+      repo: "/repo",
+    });
+
+    expect(located).toMatchObject({
       outcome: "failed",
       error: { kind: "install-root-unresolvable" },
     });
@@ -129,6 +136,9 @@ describe("stagesOverRepository", () => {
     const command = commandRequestWithSpies();
     const gitTree: GitTreePort = { pathsAt: () => ({ outcome: "ok", value: [] }) };
     const recordsSourceOf = vi.fn<RecordsSourceOf>();
+    const recordsReader: RecordsReader = {
+      recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>(),
+    };
     const built = stagesOverRepository({
       ports: {
         ...command,
@@ -136,6 +146,7 @@ describe("stagesOverRepository", () => {
         gitTree,
         directory: memory.directory,
         recordsSourceOf,
+        recordsReader,
         settingsSourcesOf: vi.fn<SettingsSourcesOf>(),
         stagesOver,
       },
@@ -149,6 +160,7 @@ describe("stagesOverRepository", () => {
         gitTree,
         directory: memory.directory,
         recordsSourceOf,
+        recordsReader,
         fileText: memory.fileText,
         git: command.git,
       }),

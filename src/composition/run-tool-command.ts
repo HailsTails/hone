@@ -28,7 +28,7 @@ import {
   type Subcommands,
   toolCommandOf,
 } from "./composed-command.ts";
-import { installedPortsOver, type NodePorts } from "./installed-ports.ts";
+import { createToolPorts, type NodePorts } from "./installed-ports.ts";
 import type { ToolPorts } from "./tool-ports.ts";
 import { UPGRADE, VERSION_TWO_UPGRADE } from "./upgrade-command.ts";
 import {
@@ -58,7 +58,7 @@ const createInstalledPorts = (): Result<ToolPorts, WrittenRepoPathRefused> => {
     ? recordsFolder
     : {
         outcome: "ok",
-        value: installedPortsOver({ ...NODE_PORTS, recordsFolder: recordsFolder.value }),
+        value: createToolPorts({ ...NODE_PORTS, recordsFolder: recordsFolder.value }),
       };
 };
 
