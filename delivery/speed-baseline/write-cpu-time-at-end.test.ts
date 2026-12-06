@@ -17,11 +17,7 @@ describe("writeCpuTimeAtEnd", () => {
       registered: run.mock.calls,
       read: read.mock.calls,
       written: writeError.mock.calls,
-    }).toEqual({
-      registered: [[{ listener: expect.any(Function) }]],
-      read: [],
-      written: [],
-    });
+    }).toEqual({ registered: [[{ listener: expect.any(Function) }]], read: [], written: [] });
   });
 
   it("writes the user plus system CPU time in microseconds when the process ends", () => {

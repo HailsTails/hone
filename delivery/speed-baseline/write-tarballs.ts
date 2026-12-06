@@ -7,9 +7,14 @@ import type { SpeedBaselineMode } from "./speed-baseline-arguments-port.ts";
 import type { PreparationFailure, PreparationRefusal } from "./speed-baseline-outcome.ts";
 import type { SpeedSide } from "./speed-samples.ts";
 
+export type PackedSide = {
+  readonly tarball: AbsolutePath;
+  readonly root: AbsolutePath;
+};
+
 export type Tarballs = {
   readonly checkouts: readonly AbsolutePath[];
-  readonly tarballs: Result<Readonly<Record<SpeedSide, AbsolutePath>>, PreparationRefusal>;
+  readonly tarballs: Result<Readonly<Record<SpeedSide, PackedSide>>, PreparationRefusal>;
 };
 
 type TarballPorts = {
@@ -33,7 +38,7 @@ const writeBaselineTarball = (request: {
   readonly revision: string;
 }): {
   readonly checkouts: readonly AbsolutePath[];
-  readonly tarball: Result<AbsolutePath, PreparationRefusal>;
+  readonly tarball: Result<PackedSide, PreparationRefusal>;
 } => {
   const directory = request.ports.checkouts.read({ revision: request.revision });
   if (directory.outcome === "failed") {
@@ -58,7 +63,7 @@ const writeBaselineTarball = (request: {
     tarball:
       tarball.outcome === "failed"
         ? { outcome: "failed", error: { side: "baseline", failure: tarball.error } }
-        : tarball,
+        : { outcome: "ok", value: { tarball: tarball.value, root: directory.value } },
   };
 };
 
@@ -72,15 +77,27 @@ export const writeTarballs = (request: {
   if (baseline.tarball.outcome === "failed") {
     return { checkouts: baseline.checkouts, tarballs: baseline.tarball };
   }
-  const head =
-    request.mode === "calibrate"
-      ? baseline.tarball
-      : request.ports.packages.write({ honeRoot: request.headRoot });
+  if (request.mode === "calibrate") {
+    return {
+      checkouts: baseline.checkouts,
+      tarballs: {
+        outcome: "ok",
+        value: { baseline: baseline.tarball.value, head: baseline.tarball.value },
+      },
+    };
+  }
+  const head = request.ports.packages.write({ honeRoot: request.headRoot });
   return {
     checkouts: baseline.checkouts,
     tarballs:
       head.outcome === "failed"
         ? { outcome: "failed", error: { side: "head", failure: head.error } }
-        : { outcome: "ok", value: { baseline: baseline.tarball.value, head: head.value } },
+        : {
+            outcome: "ok",
+            value: {
+              baseline: baseline.tarball.value,
+              head: { tarball: head.value, root: request.headRoot },
+            },
+          },
   };
 };
