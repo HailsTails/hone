@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
-import { catalogueNameOf } from "../../../src/domain/language-layer/catalogue-name.ts";
+import { createCatalogueName } from "../../../src/domain/language-layer/catalogue-name.ts";
 import type { CatalogueFile } from "../../../src/infrastructure/content-files/symptom-catalogues/symptom-catalogue-wire.ts";
 import { createPathPort } from "../../../src/infrastructure/node/path-port.ts";
 import { recipesPageOf } from "./recipes-page.ts";
@@ -48,24 +48,30 @@ const FILE: CatalogueFile = {
 
 describe("recipesPageOf", () => {
   it("renders the recipes serving a principle, then those serving each of its rules, leaving out what no recipe serves", () => {
-    expect(
-      recipesPageOf({
-        file: FILE,
-        path: PATH,
-        prose: new Map([
-          [
-            "typescript/recipes/composition-root.md",
-            "- **Method:** One entry builds; see [the port](port-in-a-module-of-its-own.md).",
-          ],
-        ]),
-      }),
-    ).toEqual({
+    const page = recipesPageOf({
+      file: FILE,
+      path: PATH,
+      prose: new Map([
+        [
+          "typescript/recipes/composition-root.md",
+          "- **Method:** One entry builds; see [the port](port-in-a-module-of-its-own.md).",
+        ],
+      ]),
+    });
+
+    expect(page).toEqual({
       path: "rules/typescript/recipes.md",
       text: "# Recipes for TypeScript\n\n## One place decides\n\n### Seam\n\n- **Chosen because (proposed):** Seams split.\n\n### Doer or orchestrator\n\n#### Composition root\n\n- **Chosen because:** Adapters are built once.\n\n- **Method:** One entry builds; see [the port](recipes/port-in-a-module-of-its-own.md).\n",
     });
   });
 
   it("lists a recipe's examples by the check and form each answers, and nests its page's headings under its own", () => {
+    const rebinding = createCatalogueName("rebinding");
+    assert(rebinding.outcome === "ok");
+    const branchInATest = createCatalogueName("branch-in-a-test");
+    assert(branchInATest.outcome === "ok");
+    const testBody = createCatalogueName("test-body");
+    assert(testBody.outcome === "ok");
     const file: CatalogueFile = {
       ...FILE,
       recipes: [
@@ -81,15 +87,15 @@ describe("recipesPageOf", () => {
               answers: [
                 {
                   check: {
-                    symptom: catalogueNameOf("rebinding"),
-                    check: catalogueNameOf("test-body"),
+                    symptom: rebinding.value,
+                    check: testBody.value,
                   },
                   form: "a-let",
                 },
                 {
                   check: {
-                    symptom: catalogueNameOf("branch-in-a-test"),
-                    check: catalogueNameOf("test-body"),
+                    symptom: branchInATest.value,
+                    check: testBody.value,
                   },
                   form: "a-ternary",
                 },
@@ -100,8 +106,8 @@ describe("recipesPageOf", () => {
               answers: [
                 {
                   check: {
-                    symptom: catalogueNameOf("branch-in-a-test"),
-                    check: catalogueNameOf("test-body"),
+                    symptom: branchInATest.value,
+                    check: testBody.value,
                   },
                   form: "a-switch",
                 },
