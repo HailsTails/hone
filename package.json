@@ -50,7 +50,7 @@
     "oxlint": "1.95.0",
     "typescript": "6.0.3",
     "typescript-floor": "npm:typescript@4.8.4",
-    "vitest": "4.1.11"
+    "vitest": "4.1.12"
   },
   "peerDependencies": {
     "@typescript-eslint/eslint-plugin": "^8.73.0",
