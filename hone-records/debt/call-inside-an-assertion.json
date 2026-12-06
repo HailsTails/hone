@@ -203,11 +203,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/run/touched-set/touched-set.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/application/run/version-two-run.test.ts",
       "findings": 4
     },
