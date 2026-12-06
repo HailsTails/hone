@@ -766,6 +766,52 @@ describe("createVersionTwoStages", () => {
       paths: new Set([repoPathOf("src/a.ts")]),
     });
   });
+
+  it("leaves forfeiture to a later change when the base holds no hone.config.json", () => {
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
+    const base: ResolvedBase = {
+      measured: "yes",
+      commit: baseCommit.value,
+      provenance: "branch-point",
+      target: "refs/remotes/origin/HEAD",
+    };
+    const git = createGitListing({ tracked: vi.fn<GitPort["trackedPaths"]>() });
+    vi.mocked(git.changedSince).mockReturnValue({ outcome: "ok", value: [repoPathOf("src/a.ts")] });
+    vi.mocked(git.textInBase).mockReturnValue({
+      outcome: "ok",
+      value: { presence: "absent-from-base" },
+    });
+    const records: RecordsReading = {
+      records: [
+        {
+          place: { file: repoPathOf("hone-records/debt/claimed-type.json"), index: 0 },
+          record: {
+            kind: "debt",
+            symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
+            reach: WHOLE_SYMPTOM,
+            file: repoPathOf("src/a.ts"),
+            holding: { held: "stated" },
+          },
+        },
+      ],
+      refused: [],
+      notes: [],
+      base: { measured: "yes", placements: [] },
+    };
+    const stages = createStagesOverGit({ git });
+    const reads = stages.reads({ base });
+
+    const touched = stages.touched({
+      scope: { forfeiture: "this-run", measuring: "when-debt-held" },
+      records,
+      renamed: { measured: "yes", renamed: new Map() },
+      changes: reads.changes,
+      comparability: reads.comparability,
+    });
+
+    expect(touched).toEqual({ measured: "later-change" });
+  });
 });
 
 describe("createChildMeasuredStagesOver", () => {
