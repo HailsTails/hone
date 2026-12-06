@@ -9,7 +9,6 @@ import type {
   FileTextPort,
 } from "../../../application/ports/file-system/file-text-port.ts";
 import type { VersionOneTeamClause } from "../../../application/ports/upgrade/version-one-team-layout.ts";
-import { catalogueNameOf } from "../../../domain/language-layer/catalogue-name.ts";
 import type { RecordKind } from "../../../domain/language-layer/symptom-catalogue.ts";
 import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
