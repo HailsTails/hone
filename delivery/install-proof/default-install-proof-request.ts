@@ -11,7 +11,7 @@ import { PROOF_CASES } from "./install-proof-plan.ts";
 import { createDefaultScratchFilesPort } from "./install-proof-ports.ts";
 import type { InstallProofRequest } from "./run-install-proof.ts";
 
-export const defaultInstallProofRequestOf = (request: {
+export const createDefaultInstallProofRequest = (request: {
   readonly moduleUrl: string;
 }): InstallProofRequest => {
   const path = createDefaultPathPort({});
