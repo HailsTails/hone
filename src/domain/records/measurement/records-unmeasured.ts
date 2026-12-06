@@ -1,5 +1,5 @@
 import type { BaseRevisionAvailability } from "../../repository/base-revision-availability.ts";
-import { baseJudgementOf, type TouchedSet } from "../../repository/touched-set.ts";
+import { mapTouchedSetToBaseJudgement, type TouchedSet } from "../../repository/touched-set.ts";
 import type { BaseMeasurement, PlacedRecord } from "../hone-records/hone-record.ts";
 import { carriedListingOf } from "../hone-records/record-listings.ts";
 
@@ -36,7 +36,8 @@ export const createCarriedJudgement = (request: {
     return { judgement: "judged" };
   }
   const leftToAnotherRun =
-    request.base.base.state === "not-given" && baseJudgementOf(request) === "left-to-another-run";
+    request.base.base.state === "not-given" &&
+    mapTouchedSetToBaseJudgement(request) === "left-to-another-run";
   return leftToAnotherRun
     ? { judgement: "left-elsewhere", carried }
     : { judgement: "unmeasured", base: request.base.base };

@@ -3,7 +3,10 @@ import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { TouchedSet } from "../../repository/touched-set.ts";
 import { ownedNameText } from "../../rule-set/rule-set-identity.ts";
 import { type CheckTotal, mapTotalToStanding } from "../answering/check-totals.ts";
-import { type DebtForfeiture, debtForfeitureAt } from "../answering/debt-forfeiture.ts";
+import {
+  type DebtForfeiture,
+  mapTouchedSetToDebtForfeiture,
+} from "../answering/debt-forfeiture.ts";
 import type { Debt, PlacedRecord } from "../hone-records/hone-record.ts";
 import {
   type DebtOrigin,
@@ -87,7 +90,7 @@ const mapSiteToForfeiture = (request: {
 }): DebtForfeiture => {
   const { site, rest } = request;
   if (rest.touched.measured !== "pinned-ancestor") {
-    return debtForfeitureAt({ touched: rest.touched, file: site.file });
+    return mapTouchedSetToDebtForfeiture({ touched: rest.touched, file: site.file });
   }
   if (!rest.changed.has(site.file)) return "keeps";
   const total = rest.totals.find(({ check }) => check === site.address);

@@ -16,7 +16,9 @@ export type TouchedSet =
 
 export type BaseJudgement = "in-this-run" | "left-to-another-run" | "left-to-a-later-change";
 
-export const baseJudgementOf = (request: { readonly touched: TouchedSet }): BaseJudgement => {
+export const mapTouchedSetToBaseJudgement = (request: {
+  readonly touched: TouchedSet;
+}): BaseJudgement => {
   switch (request.touched.measured) {
     case "yes":
     case "pinned-ancestor":
@@ -29,19 +31,17 @@ export const baseJudgementOf = (request: { readonly touched: TouchedSet }): Base
   }
 };
 
-export const withoutPureMoves = (request: {
+export const createTouchedSetWithoutPureMoves = (request: {
   readonly touched: TouchedSet;
   readonly renamed: RenamedPaths;
 }): TouchedSet =>
-  request.touched.measured === "no" ||
-  request.touched.measured === "elsewhere" ||
-  request.touched.measured === "later-change"
-    ? request.touched
-    : {
+  "paths" in request.touched
+    ? {
         ...request.touched,
         paths: new Set(
           [...request.touched.paths].filter(
             (path) => request.renamed.get(path)?.content !== "unchanged",
           ),
         ),
-      };
+      }
+    : request.touched;

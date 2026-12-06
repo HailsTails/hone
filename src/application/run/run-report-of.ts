@@ -24,7 +24,10 @@ import type {
 import { excludeProjectionOutputs } from "../../domain/repository/projection-outputs.ts";
 import type { RenamedPaths } from "../../domain/repository/renamed-path.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
-import { baseJudgementOf, type TouchedSet } from "../../domain/repository/touched-set.ts";
+import {
+  mapTouchedSetToBaseJudgement,
+  type TouchedSet,
+} from "../../domain/repository/touched-set.ts";
 import { sameOwnedName } from "../../domain/rule-set/rule-set-identity.ts";
 import type { SettingsNote } from "../../domain/settings/settings-note.ts";
 import type { NamedEngineRun } from "../ports/engine/engine-run.ts";
@@ -67,7 +70,7 @@ const symptomsOf = (request: {
 
 const createForfeitureAssessment = (request: ReportInputs): readonly RunAssessment[] => {
   const debts = request.records.records.filter((placed) => placed.record.kind === "debt").length;
-  switch (baseJudgementOf({ touched: request.touched })) {
+  switch (mapTouchedSetToBaseJudgement({ touched: request.touched })) {
     case "in-this-run":
       return [];
     case "left-to-another-run":
