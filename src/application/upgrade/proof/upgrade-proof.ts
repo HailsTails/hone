@@ -68,6 +68,7 @@ export type UpgradeProofRequest = {
   readonly trackedPaths: readonly RepoPath[];
   readonly projectionFilesOf: ProjectionFilesOf;
   readonly settingsFormat: Pick<SettingsFileFormat, "textOf">;
+  readonly settingsFile: RepoPath;
   readonly versionOneProjectionsOf: VersionOneProjectionsOf;
   readonly mapVersionOneImports: VersionOneImportsMapping;
   readonly ruleSetLayout: RuleSetLayoutRemoval;
@@ -495,6 +496,7 @@ const provenOver = async (
     catalogues: request.catalogues,
     projectionFilesOf: request.projectionFilesOf,
     settingsFormat: request.settingsFormat,
+    settingsFile: request.settingsFile,
   });
   if (plan.outcome === "failed") {
     return {

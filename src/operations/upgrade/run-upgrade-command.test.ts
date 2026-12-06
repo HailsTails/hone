@@ -200,6 +200,8 @@ const createUpgradeInput = ({
     pruneCommand: "hone prune-debt --repo /repo",
     projectCommand: "hone project --repo /repo",
   },
+  settingsFile: repoPathOf("hone.config.json"),
+  versionOneProjectionFile: repoPathOf("disciplines.eslint.mjs"),
   ...request,
 });
 

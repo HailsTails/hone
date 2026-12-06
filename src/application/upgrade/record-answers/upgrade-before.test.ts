@@ -11,6 +11,7 @@ import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
@@ -194,7 +195,7 @@ const createUpgradeInputs = (request: {
       fromFileUrl: vi.fn(),
     },
     git: {
-      trackedPaths: vi.fn(),
+      trackedPaths: vi.fn().mockReturnValue({ outcome: "ok", value: [] }),
       changedSince: vi.fn(),
       textInBase: vi.fn(),
       renamedSince: vi.fn(),
@@ -213,6 +214,7 @@ const createUpgradeInputs = (request: {
   readPiece: vi.fn(),
   projection: { inspect: vi.fn(), prepare: vi.fn(), mapImportsToVersionTwo: vi.fn() },
   loadFailureDetail: () => "selection is absent",
+  projectionFile: PROJECTION,
 });
 
 describe("createUpgradeBefore", () => {
@@ -251,16 +253,12 @@ describe("createUpgradeBefore", () => {
     expect(input.projection.mapImportsToVersionTwo).not.toHaveBeenCalled();
   });
 
-  it("measures version 1 under every projection file and rule id the inspection names", async () => {
+  it("measures version 1 under the projection file it is handed, naming every other file the inspection names as a package file", async () => {
     const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
-    const measuredProjection = {
-      settingsFile: "disciplines.json",
-      projectionFile: "disciplines.eslint.mjs",
-      packageFiles: ["packages/a/disciplines.eslint.mjs"],
-      rules: new Map([["loop-keyword#loops", "hone/no-loops"]]),
-    };
+    const projectionFile = createRepoPath("packages/a/disciplines.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const piece = createPiece(firstEdition.value);
@@ -276,10 +274,6 @@ describe("createUpgradeBefore", () => {
       ...input,
       selection: { ...SELECTION, clauses: [[CLAUSE, { state: "run", mechanism: "eslint" }]] },
       catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: CATALOGUE }],
-      check: {
-        ...input.check,
-        git: { ...input.check.git, trackedPaths: () => ({ outcome: "ok", value: [] }) },
-      },
       sources: SOURCES,
       readPiece: vi.fn().mockReturnValue({ outcome: "ok", value: piece }),
       projection: {
@@ -288,6 +282,7 @@ describe("createUpgradeBefore", () => {
         mapImportsToVersionTwo: vi.fn(),
       },
       measureVersionOne,
+      projectionFile: projectionFile.value,
       engine: {
         load: vi.fn<NamedEnginePort["load"]>().mockResolvedValue({
           outcome: "ok",
@@ -312,7 +307,12 @@ describe("createUpgradeBefore", () => {
       run: expect.objectContaining({
         bindings: [expect.objectContaining({ engine: "eslint" })],
       }),
-      projection: measuredProjection,
+      projection: {
+        settingsFile: "disciplines.json",
+        projectionFile: "packages/a/disciplines.eslint.mjs",
+        packageFiles: ["disciplines.eslint.mjs"],
+        rules: new Map([["loop-keyword#loops", "hone/no-loops"]]),
+      },
     });
   });
 
@@ -332,13 +332,6 @@ describe("createUpgradeBefore", () => {
       .mockResolvedValue({ outcome: "ok", value: VERSION_TWO_TEXT });
     const before = createUpgradeBefore({
       ...input,
-      check: {
-        ...input.check,
-        git: {
-          ...input.check.git,
-          trackedPaths: vi.fn().mockReturnValue({ outcome: "ok", value: [] }),
-        },
-      },
       projection: { inspect: vi.fn(), prepare: vi.fn(), mapImportsToVersionTwo },
     });
 
@@ -390,13 +383,6 @@ describe("createUpgradeBefore", () => {
     } as const;
     const before = createUpgradeBefore({
       ...input,
-      check: {
-        ...input.check,
-        git: {
-          ...input.check.git,
-          trackedPaths: vi.fn().mockReturnValue({ outcome: "ok", value: [] }),
-        },
-      },
       projection: {
         inspect: vi.fn(),
         prepare: vi.fn(),
@@ -434,10 +420,6 @@ describe("createUpgradeBefore", () => {
       ...input,
       check: {
         ...input.check,
-        git: {
-          ...input.check.git,
-          trackedPaths: vi.fn().mockReturnValue({ outcome: "ok", value: [] }),
-        },
         exceptionRepository: { read: vi.fn().mockReturnValue({ outcome: "ok", value: [] }) },
         exceptionEntryParser: {
           parseExceptionEntries,
