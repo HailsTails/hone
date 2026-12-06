@@ -1,10 +1,6 @@
 import { checkAddressOf } from "../../language-layer/check-address.ts";
 import { type ClauseChecks, mapClauseToChecks } from "../../language-layer/clause-checks.ts";
-import {
-  mapAddressToSymptom,
-  type RuleContent,
-  type SymptomUnheld,
-} from "../../language-layer/rule-content.ts";
+import type { RuleContent, SymptomUnheld } from "../../language-layer/rule-content.ts";
 import { type Check, mapSymptomToAuthorisation } from "../../language-layer/symptom-catalogue.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { Result } from "../../result.ts";
@@ -47,7 +43,7 @@ export type RecordInput =
     }
   | { readonly kind: "clause-wide-carve-out"; readonly record: RecordOf<"clause-wide-carve-out"> };
 
-export type AuthorisationContent = Pick<RuleContent<"correctUses">, "symptoms">;
+export type AuthorisationContent = Pick<RuleContent<"correctUses">, "symptom">;
 
 export type RecordsMappingRequest = {
   readonly inputs: readonly RecordInput[];
@@ -279,7 +275,7 @@ const createLocationRecords = (request: {
   readonly confinedOutsideDependencies: readonly string[];
 }): Result<readonly WrittenRecord[], SymptomUnheld> => {
   const { check, file, entry } = request;
-  const symptom = mapAddressToSymptom({ content: request.content, symptom: check.symptom });
+  const symptom = request.content.symptom(check.symptom);
   if (symptom.outcome === "failed") {
     return symptom;
   }

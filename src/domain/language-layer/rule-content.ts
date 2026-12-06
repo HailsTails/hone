@@ -40,7 +40,7 @@ export type NamedBanUnheld = {
 export type ExampleAddress = { readonly recipe: OwnedName; readonly anchor: string };
 
 export type RuleContent<Field extends keyof Symptom = keyof Symptom> = {
-  readonly symptoms: ReadonlyMap<string, Pick<Symptom, Field>>;
+  readonly symptom: (address: SymptomAddress) => Result<Pick<Symptom, Field>, SymptomUnheld>;
   readonly check: (address: CheckAddress) => Result<CheckContent, CheckUnheld>;
   readonly recipe: (address: OwnedName) => Result<Recipe, RecipeUnheld>;
   readonly case: (address: OwnedName) => Result<Case, CaseUnheld>;
@@ -185,14 +185,20 @@ const createExamplesIndex = (request: {
     ),
   );
 
-const mapPointsIndexToAccessor =
-  (index: ReadonlyMap<string, readonly Pointed[]>) =>
-  (symptom: SymptomAddress): Result<readonly Pointed[], SymptomUnheld> => {
-    const points = index.get(ownedNameText(symptom));
-    return points === undefined
-      ? { outcome: "failed", error: { kind: "symptom-unheld", symptom } }
-      : { outcome: "ok", value: points };
-  };
+const createOwnedNameAccessor = <Content extends OwnedName, Miss>(request: {
+  readonly contents: readonly Content[];
+  readonly miss: (address: OwnedName) => Miss;
+}): ((address: OwnedName) => Result<Content, Miss>) =>
+  mapIndexToAccessor({
+    index: createIndex({ contents: request.contents, address: ownedNameText }),
+    address: (owned: OwnedName) => ownedNameText(owned),
+    miss: request.miss,
+  });
+
+const createSymptomUnheld = (symptom: SymptomAddress): SymptomUnheld => ({
+  kind: "symptom-unheld",
+  symptom,
+});
 
 export const createRuleContent = (request: {
   readonly catalogues: readonly RuleSetContent[];
@@ -201,13 +207,17 @@ export const createRuleContent = (request: {
   const checksOfSymptom = createChecksIndex({ catalogues });
   const examples = createExamplesIndex({ catalogues });
   return {
-    pointsOfSymptom: mapPointsIndexToAccessor(createPointsIndex({ catalogues })),
+    pointsOfSymptom: mapIndexToAccessor({
+      index: createPointsIndex({ catalogues }),
+      address: (symptom: SymptomAddress) => ownedNameText(symptom),
+      miss: createSymptomUnheld,
+    }),
     checksOfSymptom: (symptom) => checksOfSymptom.get(ownedNameText(symptom)) ?? [],
     examplesOfForm: ({ check, form }) =>
       examples.get(qualifiedCheckAddressOf({ check }))?.get(form) ?? [],
-    symptoms: createIndex({
+    symptom: createOwnedNameAccessor({
       contents: catalogues.flatMap(({ catalogue }) => catalogue.symptoms),
-      address: ownedNameText,
+      miss: createSymptomUnheld,
     }),
     check: mapIndexToAccessor({
       index: createIndex({
@@ -217,12 +227,8 @@ export const createRuleContent = (request: {
       address: (check: CheckAddress) => qualifiedCheckAddressOf({ check }),
       miss: (check): CheckUnheld => ({ kind: "check-unheld", check }),
     }),
-    recipe: mapIndexToAccessor({
-      index: createIndex({
-        contents: catalogues.flatMap(({ catalogue }) => catalogue.recipes),
-        address: ownedNameText,
-      }),
-      address: (recipe: OwnedName) => ownedNameText(recipe),
+    recipe: createOwnedNameAccessor({
+      contents: catalogues.flatMap(({ catalogue }) => catalogue.recipes),
       miss: (recipe): RecipeUnheld => ({ kind: "recipe-unheld", recipe }),
     }),
     case: mapIndexToAccessor({
@@ -283,16 +289,6 @@ export const createCheckEngines = <Held extends Check>(request: {
   };
 };
 
-export const mapAddressToSymptom = <Field extends keyof Symptom>(request: {
-  readonly content: Pick<RuleContent<Field>, "symptoms">;
-  readonly symptom: SymptomAddress;
-}): Result<Pick<Symptom, Field>, SymptomUnheld> => {
-  const symptom = request.content.symptoms.get(ownedNameText(request.symptom));
-  return symptom === undefined
-    ? { outcome: "failed", error: { kind: "symptom-unheld", symptom: request.symptom } }
-    : { outcome: "ok", value: symptom };
-};
-
 export const createHeldChecks = (request: {
   readonly catalogues: readonly (RuleSetContent & {
     readonly catalogue: { readonly checks: readonly Check[] };
@@ -303,7 +299,7 @@ export const createHeldChecks = (request: {
     outcomes: request.catalogues
       .flatMap(({ catalogue }) => catalogue.checks)
       .map((check): Result<readonly HeldCheck[], SymptomUnheld> => {
-        const symptom = mapAddressToSymptom({ content, symptom: check.symptom });
+        const symptom = content.symptom(check.symptom);
         return symptom.outcome === "failed"
           ? symptom
           : { outcome: "ok", value: [{ ...check, heldSymptom: symptom.value }] };

@@ -768,11 +768,7 @@ describe("measureEngines", () => {
         unmatchedExcludes: [],
         checks: STAGE_CHECKS,
         content: {
-          symptoms: new Map([
-            ["date-used-directly", DATE_USED_DIRECTLY],
-            ["branch-in-a-test", BRANCH_IN_A_TEST],
-            ["claimed-type", CLAIMED_TYPE],
-          ]),
+          symptom: expect.any(Function),
           check: expect.any(Function),
           recipe: expect.any(Function),
           case: expect.any(Function),
