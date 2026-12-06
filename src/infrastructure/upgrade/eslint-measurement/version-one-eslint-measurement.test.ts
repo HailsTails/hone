@@ -6,11 +6,13 @@ import type {
 } from "../../../application/ports/engine/engine-run.ts";
 import type { CheckedVersionOneProjection } from "../../../application/ports/upgrade/version-one-measurement.ts";
 import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
 import type { Edition } from "../../../domain/rule-set/edition-types.ts";
 import type { CheckBinding, LintCheckBinding } from "../../../domain/runner/check-binding.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { RunNamedConfiguration } from "../../engines/protocol/checks/load-named-configuration-run.ts";
 import { createVersionOneEslintMeasurement } from "./version-one-eslint-measurement.ts";
 
@@ -35,34 +37,62 @@ const WALKER_BINDING = {
   checkSettings: {},
 } satisfies Omit<CheckBinding, "edition">;
 
-const createRun = (edition: Edition): NamedEngineRunRequest => ({
+const MEASURED_PATHS = [
+  "src/a.ts",
+  "disciplines.eslint.mjs",
+  "packages/a/disciplines.eslint.mjs",
+  "packages/b",
+] as const;
+
+const createMeasuredPaths = ([
+  source,
+  projectionFile,
+  packageProjection,
+  unappliedSlice,
+]: readonly RepoPath[]) => ({
+  source,
+  projectionFile,
+  packageProjection,
+  unappliedSlice,
+});
+
+const createRun = (request: {
+  readonly edition: Edition;
+  readonly source: RepoPath;
+}): NamedEngineRunRequest => ({
   repoRoot: absoluteRootOf("/repo"),
   installRoot: absoluteRootOf("/install"),
-  files: [repoPathOf("src/a.ts")],
-  trackedPaths: [repoPathOf("src/a.ts")],
+  files: [request.source],
+  trackedPaths: [request.source],
   answered: [],
   declaredConfigRoots: [],
   declaredConfigLookup: undefined,
   testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
   bindings: [
-    { ...ESLINT_BINDING, edition },
-    { ...WALKER_BINDING, edition },
+    { ...ESLINT_BINDING, edition: request.edition },
+    { ...WALKER_BINDING, edition: request.edition },
   ],
 });
 
-const PROJECTION: CheckedVersionOneProjection = {
+const createProjection = (paths: {
+  readonly projectionFile: RepoPath;
+  readonly packageProjection: RepoPath;
+}): CheckedVersionOneProjection => ({
   settingsFile: "disciplines.json",
-  projectionFile: repoPathOf("disciplines.eslint.mjs"),
-  packageFiles: [repoPathOf("packages/a/disciplines.eslint.mjs")],
+  projectionFile: paths.projectionFile,
+  packageFiles: [paths.packageProjection],
   rules: new Map([["loop-keyword#loops", "hone/no-loops"]]),
-};
+});
 
-const ESLINT_RUN: NamedEngineRun = {
+const createEslintRun = (paths: {
+  readonly projectionFile: RepoPath;
+  readonly source: RepoPath;
+}): NamedEngineRun => ({
   mechanism: "eslint",
   coverableKinds: ["config-override", "inline-disable"],
   projection: "current-with-file",
-  projectionFile: repoPathOf("disciplines.eslint.mjs"),
-  coverage: { kind: "scoped", candidateFiles: [repoPathOf("src/a.ts")], inapplicable: [] },
+  projectionFile: paths.projectionFile,
+  coverage: { kind: "scoped", candidateFiles: [paths.source], inapplicable: [] },
   comparedOutputs: [],
   slices: [],
   nestedConfigurations: [],
@@ -71,28 +101,32 @@ const ESLINT_RUN: NamedEngineRun = {
   hits: [],
   nativeExceptions: [],
   measured: [],
-};
+});
 
 describe("createVersionOneEslintMeasurement", () => {
   it("runs ESLint's bindings under the version 1 projection's names and gives back the measurement", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = createRun(firstEdition.value);
+    const built = everyOk({ entries: MEASURED_PATHS, resolve: createRepoPath });
+    assert(built.outcome === "ok");
+    const paths = createMeasuredPaths(built.value);
+    const run = createRun({ edition: firstEdition.value, source: paths.source });
+    const eslintRun = createEslintRun(paths);
     const eslintBinding: CheckBinding = { ...ESLINT_BINDING, edition: firstEdition.value };
     const runNamedConfiguration = vi.fn<RunNamedConfiguration>().mockResolvedValue({
       outcome: "ok",
-      value: { report: ESLINT_RUN, unappliedSlices: [repoPathOf("packages/b")] },
+      value: { report: eslintRun, unappliedSlices: [paths.unappliedSlice] },
     });
     const measure = createVersionOneEslintMeasurement({
       loadNamedConfigurationRun: async () => ({ outcome: "ok", value: runNamedConfiguration }),
     });
 
-    const measured = await measure({ run, projection: PROJECTION });
+    const measured = await measure({ run, projection: createProjection(paths) });
 
     expect({ measured, calls: runNamedConfiguration.mock.calls }).toStrictEqual({
       measured: {
         outcome: "ok",
-        value: { report: ESLINT_RUN, unappliedSlices: ["packages/b"] },
+        value: { report: eslintRun, unappliedSlices: ["packages/b"] },
       },
       calls: [
         [
@@ -113,7 +147,10 @@ describe("createVersionOneEslintMeasurement", () => {
   it("gives back the ESLint runner's load failure", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = createRun(firstEdition.value);
+    const built = everyOk({ entries: MEASURED_PATHS, resolve: createRepoPath });
+    assert(built.outcome === "ok");
+    const paths = createMeasuredPaths(built.value);
+    const run = createRun({ edition: firstEdition.value, source: paths.source });
     const measure = createVersionOneEslintMeasurement({
       loadNamedConfigurationRun: async () => ({
         outcome: "failed",
@@ -121,7 +158,7 @@ describe("createVersionOneEslintMeasurement", () => {
       }),
     });
 
-    const measured = await measure({ run, projection: PROJECTION });
+    const measured = await measure({ run, projection: createProjection(paths) });
 
     expect(measured).toStrictEqual({
       outcome: "failed",

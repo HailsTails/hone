@@ -2,7 +2,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import { absoluteRootOf } from "../../domain/repository/absolute-root-of.ts";
 import { createCommit } from "../../domain/repository/commit.ts";
-import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import {
   createEnvironmentOutsideRepository,
   createEnvironmentWithoutGitVariables,
@@ -558,10 +558,12 @@ describe("createGitPort changedSince", () => {
   });
 });
 
-const CONTENT_FILE = repoPathOf("src/example.ts");
+const CONTENT_FILE = "src/example.ts";
 
 describe("createGitPort textInBase", () => {
   it("reads the file's text at the selected commit using option-safe arguments", () => {
+    const contentFile = createRepoPath(CONTENT_FILE);
+    assert(contentFile.outcome === "ok");
     const commit = createCommit("cccccccccccccccccccccccccccccccccccccccc");
     assert(commit.outcome === "ok");
 
@@ -573,7 +575,7 @@ describe("createGitPort textInBase", () => {
     const reading = gitOver(spawn).textInBase({
       repoRoot: REPO_ROOT,
       commit: commit.value,
-      file: CONTENT_FILE,
+      file: contentFile.value,
     });
 
     expect(reading).toEqual({
@@ -617,6 +619,8 @@ describe("createGitPort textInBase", () => {
   });
 
   it("is absent without reading a blob when the selected tree does not list the file", () => {
+    const contentFile = createRepoPath(CONTENT_FILE);
+    assert(contentFile.outcome === "ok");
     const commit = createCommit("cccccccccccccccccccccccccccccccccccccccc");
     assert(commit.outcome === "ok");
 
@@ -625,7 +629,7 @@ describe("createGitPort textInBase", () => {
     const reading = gitOver(spawn).textInBase({
       repoRoot: REPO_ROOT,
       commit: commit.value,
-      file: CONTENT_FILE,
+      file: contentFile.value,
     });
 
     expect(reading).toEqual({ outcome: "ok", value: { presence: "absent-from-base" } });
@@ -633,6 +637,8 @@ describe("createGitPort textInBase", () => {
   });
 
   it("preserves an invalid selected base as GitFailure rather than absent text", () => {
+    const contentFile = createRepoPath(CONTENT_FILE);
+    assert(contentFile.outcome === "ok");
     const commit = createCommit("cccccccccccccccccccccccccccccccccccccccc");
     assert(commit.outcome === "ok");
 
@@ -644,7 +650,7 @@ describe("createGitPort textInBase", () => {
     const reading = gitOver(spawn).textInBase({
       repoRoot: REPO_ROOT,
       commit: commit.value,
-      file: CONTENT_FILE,
+      file: contentFile.value,
     });
 
     expect(reading).toEqual({
