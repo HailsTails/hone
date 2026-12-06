@@ -35,6 +35,8 @@ describe("dataShippingOf", () => {
     },
     { path: "README.md", shipping: "not-shipped" },
   ])("$path is $shipping as data", ({ path, shipping }) => {
-    expect(dataShippingOf({ path })).toBe(shipping);
+    const dataShipping = dataShippingOf({ path });
+
+    expect(dataShipping).toBe(shipping);
   });
 });
