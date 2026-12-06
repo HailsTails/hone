@@ -13,11 +13,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/commit-subject/conventional-subject.test.ts",
-      "findings": 9
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "delivery/install-proof/install-proof-ports.test.ts",
       "findings": 6
     },
