@@ -1100,6 +1100,23 @@ describe("namedRunReportOf, what the run could not measure", () => {
     });
   });
 
+  it("counts the debt records left to a later change, listing nothing unmeasured, when the base holds no settings file", () => {
+    const report = namedRunReportOf({
+      ...REQUEST,
+      touched: { measured: "later-change" },
+      records: {
+        ...NO_RECORDS,
+        records: [debtAt({ file: FILE_A, index: 0 }), debtAt({ file: FILE_B, index: 1 })],
+      },
+    });
+
+    expect(report).toMatchObject({
+      unmeasured: [],
+      forfeited: [],
+      assessment: [{ concern: "forfeiture", assessedBy: "later-change", debts: 2 }],
+    });
+  });
+
   it("counts the carried records left to another run when forfeiture is left elsewhere and no base was measured, listing each both unjudged for its base and stale", () => {
     const report = namedRunReportOf({
       ...REQUEST,

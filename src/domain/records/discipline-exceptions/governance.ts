@@ -78,6 +78,7 @@ const forfeitedRecords = (request: {
   switch (request.touched.measured) {
     case "no":
     case "elsewhere":
+    case "later-change":
       return [];
     case "yes":
     case "pinned-ancestor": {
