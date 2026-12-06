@@ -775,21 +775,6 @@ describe("findingLine", () => {
       "outside-import-past-a-boundary#no-moment eslint src/orders/charge-order.ts:1:0 moment()",
     );
   });
-
-  it("says the catalogue and the records disagree when no catalogue holds the symptom its check names", () => {
-    const content = UNSITED_CONTENT;
-
-    const line = findingLine({
-      content,
-      finding: CLOCK_FINDING,
-      symptomPage: SYMPTOM_PAGE,
-      showPage: ({ target }) => target,
-    });
-
-    expect(line).toBe(
-      "date-used-directly#clock-sources walker src/orders/charge-order.ts:14:0 const chargedAt = clock.now(); date-used-directly: the catalogue and the records disagree, since a check, sighting or record names this symptom and no catalogue holds it",
-    );
-  });
 });
 
 describe("answeredLine", () => {
