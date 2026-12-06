@@ -381,8 +381,9 @@ describe("observeWalkerFile", () => {
     const readText = vi
       .fn<WalkerFile["readText"]>()
       .mockReturnValue({ outcome: "ok", value: SOURCE });
-    const { observe, recordAnchor, recordSource, first, complete, third } =
-      createSharedSourcePieces({ edition: firstEdition.value });
+    const { recordAnchor, recordSource, first, complete, third } = createSharedSourcePieces({
+      edition: firstEdition.value,
+    });
     const parse = parseFixture();
 
     const observed = observeWalkerFile({
