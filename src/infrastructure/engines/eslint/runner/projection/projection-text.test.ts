@@ -83,7 +83,7 @@ const probePiece: ProjectedPiece = {
   clauses: [{ address: noTmpFiles, ruleId: "custom-lint/no-tmp-files", options: [] }],
 };
 
-const authorisedInB = {
+const classSyntaxLocation = {
   kind: "authorised-location",
   provenance: {
     kind: "existing-authorisation",
@@ -95,7 +95,7 @@ const authorisedInB = {
   reason: "Structural location for the vendor adapter",
 } satisfies Omit<Extract<ExceptionRecord, { kind: "authorised-location" }>, "file">;
 
-const carveOutInA = {
+const classSyntaxCarveOut = {
   kind: "file-carve-out",
   clause: classSyntax,
   mechanism: eslint,
@@ -103,7 +103,7 @@ const carveOutInA = {
   whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
 } satisfies Omit<Extract<ExceptionRecord, { kind: "file-carve-out" }>, "file">;
 
-const authorisedRoute = {
+const noTmpFilesLocation = {
   kind: "authorised-location",
   provenance: {
     kind: "existing-authorisation",
@@ -131,7 +131,7 @@ const clauseWideClassSyntax: ExceptionRecord = {
   whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
 };
 
-const authorisedInBUnderAudit = { ...authorisedInB, mechanism: audit } satisfies Omit<
+const classSyntaxLocationUnderAudit = { ...classSyntaxLocation, mechanism: audit } satisfies Omit<
   Extract<ExceptionRecord, { kind: "authorised-location" }>,
   "file"
 >;
@@ -285,10 +285,10 @@ describe("projectionText", () => {
       namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
       selectedPieces: [cd14Piece, probePiece],
       records: [
-        { ...authorisedInB, file: b },
+        { ...classSyntaxLocation, file: b },
         clauseWideNoTmp,
-        { ...carveOutInA, file: a },
-        { ...authorisedRoute, file: id },
+        { ...classSyntaxCarveOut, file: a },
+        { ...noTmpFilesLocation, file: id },
         clauseWideClassSyntax,
       ],
     });
@@ -308,10 +308,10 @@ describe("projectionText", () => {
       selectedPieces: [probePiece, cd14Piece],
       records: [
         clauseWideClassSyntax,
-        { ...authorisedRoute, file: id },
-        { ...carveOutInA, file: a },
+        { ...noTmpFilesLocation, file: id },
+        { ...classSyntaxCarveOut, file: a },
         clauseWideNoTmp,
-        { ...authorisedInB, file: b },
+        { ...classSyntaxLocation, file: b },
       ],
     });
 
@@ -382,7 +382,7 @@ export default [
     const text = projectionText({
       namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
       selectedPieces: [cd14Piece],
-      records: [{ ...carveOutInA, file: a.value }],
+      records: [{ ...classSyntaxCarveOut, file: a.value }],
     });
 
     expect(text).toBe(carveOutOnlyProjection);
@@ -394,7 +394,7 @@ export default [
     const text = projectionText({
       namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
       selectedPieces: [cd14Piece],
-      records: [{ ...authorisedInBUnderAudit, file: b.value }],
+      records: [{ ...classSyntaxLocationUnderAudit, file: b.value }],
     });
 
     expect(text).toBe(authorisedInBOnlyProjection);
@@ -411,8 +411,8 @@ export default [
       namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
       selectedPieces: [cd14Piece],
       records: [
-        { ...carveOutInA, file: srcA },
-        { ...authorisedInB, file: b },
+        { ...classSyntaxCarveOut, file: srcA },
+        { ...classSyntaxLocation, file: b },
       ],
     });
 
@@ -449,9 +449,9 @@ export default [
       namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
       selectedPieces: [cd14Piece, probePiece],
       records: [
-        { ...carveOutInA, file: a },
-        { ...authorisedInB, file: b },
-        { ...authorisedRoute, file: a },
+        { ...classSyntaxCarveOut, file: a },
+        { ...classSyntaxLocation, file: b },
+        { ...noTmpFilesLocation, file: a },
       ],
     });
 
@@ -469,9 +469,9 @@ export default [
       namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
       selectedPieces: [probePiece, cd14Piece],
       records: [
-        { ...authorisedRoute, file: a },
-        { ...authorisedInB, file: b },
-        { ...carveOutInA, file: a },
+        { ...noTmpFilesLocation, file: a },
+        { ...classSyntaxLocation, file: b },
+        { ...classSyntaxCarveOut, file: a },
       ],
     });
 
@@ -485,8 +485,8 @@ export default [
       namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
       selectedPieces: [cd14Piece],
       records: [
-        { ...authorisedInB, file: b.value },
-        { ...carveOutInA, file: b.value },
+        { ...classSyntaxLocation, file: b.value },
+        { ...classSyntaxCarveOut, file: b.value },
       ],
     });
 
