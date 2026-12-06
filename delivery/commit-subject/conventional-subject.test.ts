@@ -46,7 +46,9 @@ describe("conventionalSubjectOf", () => {
     "chore",
     "style",
   ])("accepts the type %s", (type) => {
-    expect(conventionalSubjectOf({ subject: `${type}: change something` }).outcome).toBe("ok");
+    const conventionalSubject = conventionalSubjectOf({ subject: `${type}: change something` });
+
+    expect(conventionalSubject.outcome).toBe("ok");
   });
 
   it("refuses a type outside the list", () => {
