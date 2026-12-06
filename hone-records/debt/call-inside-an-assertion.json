@@ -168,73 +168,13 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/debt/debt-sites.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/debt/native-debt-sites.test.ts",
-      "findings": 7
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/debt/prunable-debt.test.ts",
-      "findings": 5
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/discipline-exceptions/debt-pair.test.ts",
-      "findings": 6
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/records/discipline-exceptions/exception-baseline.test.ts",
       "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/discipline-exceptions/inherited-debt.test.ts",
-      "findings": 16
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/hone-records/records-edit.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/hone-records/records-following-renames.test.ts",
-      "findings": 6
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/hone-records/records-layout.test.ts",
-      "findings": 6
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/measurement/measured-at.test.ts",
-      "findings": 8
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/measurement/records-unmeasured.test.ts",
-      "findings": 18
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/records/record-address.test.ts",
       "findings": 2
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/upgrade/records-mapping.test.ts",
-      "findings": 20
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/report/report-sections.test.ts",
-      "findings": 5
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -248,32 +188,7 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/repository/absolute-within.test.ts",
-      "findings": 7
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/repository/checked-tree.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/repository/exclusion.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/repository/renamed-path.test.ts",
-      "findings": 5
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/repository/repo-path-of.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/repository/repo-path.test.ts",
       "findings": 4
     },
     {

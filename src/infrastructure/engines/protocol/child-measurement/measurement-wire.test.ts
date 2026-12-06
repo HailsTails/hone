@@ -1,10 +1,11 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { NamedEngineRun } from "../../../../application/ports/engine/engine-run.ts";
 import type { ReplyPort } from "../../../../application/ports/host/reply-port.ts";
 import type { RequestPort } from "../../../../application/ports/host/request-port.ts";
 import { absoluteRootOf } from "../../../../domain/repository/absolute-root-of.ts";
-import { repoPathOf } from "../../../../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
 import {
   createMeasurementArguments,
   createMeasurementInput,
@@ -26,10 +27,16 @@ describe("createMeasurementArguments", () => {
 
 describe("createMeasurementInput", () => {
   it("writes the tree as JSON", () => {
+    const source = createRepoPath("src/a.ts");
+    assert(source.outcome === "ok");
+    const declarations = createRepoPath("hone.eslint.d.mts");
+    assert(declarations.outcome === "ok");
+    const packageRoot = createRepoPath("packages/a");
+    assert(packageRoot.outcome === "ok");
     const input = createMeasurementInput({
       tree: {
-        tracked: [repoPathOf("src/a.ts"), repoPathOf("hone.eslint.d.mts")],
-        declaredConfigRoots: [repoPathOf("packages/a")],
+        tracked: [source.value, declarations.value],
+        declaredConfigRoots: [packageRoot.value],
       },
     });
 
@@ -39,7 +46,10 @@ describe("createMeasurementInput", () => {
   });
 });
 
-const MEASURED_WITH_APPLICABILITY: NamedEngineRun = {
+const createMeasuredWithApplicability = (paths: {
+  readonly source: RepoPath;
+  readonly declarations: RepoPath;
+}): NamedEngineRun => ({
   mechanism: "eslint",
   coverableKinds: ["inline-disable"],
   projection: "current",
@@ -53,25 +63,29 @@ const MEASURED_WITH_APPLICABILITY: NamedEngineRun = {
       ruleSet: "hone",
       kind: "config-override",
       check: "claimed-type#non-null-assertions",
-      file: repoPathOf("src/a.ts"),
+      file: paths.source,
     },
   ],
-  measured: [{ check: "claimed-type#non-null-assertions", file: repoPathOf("src/a.ts") }],
+  measured: [{ check: "claimed-type#non-null-assertions", file: paths.source }],
   coverage: {
     kind: "scoped",
-    candidateFiles: [repoPathOf("src/a.ts"), repoPathOf("hone.eslint.d.mts")],
-    inapplicable: [
-      { check: "claimed-type#non-null-assertions", file: repoPathOf("hone.eslint.d.mts") },
-    ],
+    candidateFiles: [paths.source, paths.declarations],
+    inapplicable: [{ check: "claimed-type#non-null-assertions", file: paths.declarations }],
   },
   comparedOutputs: [],
-};
+});
 
 describe("runEnginesMeasurement", () => {
   it("measures over the roots and tree it was given, files the repository does not track included, replying with each engine's run", async () => {
+    const source = createRepoPath("src/a.ts");
+    assert(source.outcome === "ok");
+    const declarations = createRepoPath("hone.eslint.d.mts");
+    assert(declarations.outcome === "ok");
     const measure = vi.fn<MeasureEngines>().mockResolvedValue({
       outcome: "ok",
-      value: [MEASURED_WITH_APPLICABILITY],
+      value: [
+        createMeasuredWithApplicability({ source: source.value, declarations: declarations.value }),
+      ],
     });
     const request: RequestPort = {
       read: vi
@@ -99,8 +113,8 @@ describe("runEnginesMeasurement", () => {
             installRoot: absoluteRootOf("/install"),
             repoRoot: absoluteRootOf("/repo"),
             tree: {
-              tracked: [repoPathOf("src/a.ts"), repoPathOf("hone.eslint.d.mts")],
-              declaredConfigRoots: [repoPathOf("packages/a")],
+              tracked: ["src/a.ts", "hone.eslint.d.mts"],
+              declaredConfigRoots: ["packages/a"],
             },
           },
         ],
@@ -247,25 +261,29 @@ describe("decodeMeasuredRuns", () => {
               ruleSet: "hone",
               kind: "config-override",
               check: "claimed-type#non-null-assertions",
-              file: repoPathOf("src/a.ts"),
+              file: "src/a.ts",
             },
           ],
-          measured: [{ check: "claimed-type#non-null-assertions", file: repoPathOf("src/a.ts") }],
+          measured: [{ check: "claimed-type#non-null-assertions", file: "src/a.ts" }],
           projection: "out-of-date",
-          projectionFile: repoPathOf("hone.eslint.ts"),
+          projectionFile: "hone.eslint.ts",
           coverage: { kind: "scope-unavailable" },
-          comparedOutputs: [repoPathOf("hone.eslint.ts"), repoPathOf("hone.eslint.d.mts")],
+          comparedOutputs: ["hone.eslint.ts", "hone.eslint.d.mts"],
         },
       ],
     });
   });
 
   it("replies with the runs measured, eslint before walker", async () => {
+    const projectionFile = createRepoPath("hone.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
+    const source = createRepoPath("src/a.ts");
+    assert(source.outcome === "ok");
     const eslintRun: NamedEngineRun = {
       mechanism: "eslint",
       coverableKinds: ["inline-disable"],
       projection: "current-with-file",
-      projectionFile: repoPathOf("hone.eslint.mjs"),
+      projectionFile: projectionFile.value,
       coverage: { kind: "scoped", candidateFiles: [], inapplicable: [] },
       comparedOutputs: [],
       slices: [],
@@ -288,7 +306,7 @@ describe("decodeMeasuredRuns", () => {
       misnamedRuleIds: [],
       hits: [],
       nativeExceptions: [],
-      measured: [{ check: "claimed-type#non-null-assertions", file: repoPathOf("src/a.ts") }],
+      measured: [{ check: "claimed-type#non-null-assertions", file: source.value }],
     };
     const measure = vi
       .fn<MeasureEngines>()
@@ -329,7 +347,7 @@ describe("decodeMeasuredRuns", () => {
           mechanism: "eslint",
           coverableKinds: ["inline-disable"],
           projection: "current-with-file",
-          projectionFile: repoPathOf("hone.eslint.mjs"),
+          projectionFile: "hone.eslint.mjs",
           coverage: { kind: "scope-unavailable" },
           comparedOutputs: [],
           slices: [],
@@ -352,7 +370,7 @@ describe("decodeMeasuredRuns", () => {
           misnamedRuleIds: [],
           hits: [],
           nativeExceptions: [],
-          measured: [{ check: "claimed-type#non-null-assertions", file: repoPathOf("src/a.ts") }],
+          measured: [{ check: "claimed-type#non-null-assertions", file: "src/a.ts" }],
         },
       ],
     });

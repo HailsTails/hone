@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import type { Check, Symptom } from "../../language-layer/symptom-catalogue.ts";
-import { repoPathOf } from "../../repository/repo-path-of.ts";
+import type { RepoPath } from "../../repository/repo-path-types.ts";
+import { createRepoPath } from "../../repository/repo-path.ts";
 import type { ReachedPlace } from "../answering/record-reach.ts";
 import {
   type MeasurementIndex,
@@ -30,9 +31,9 @@ const CAST = "claimed-type#cast-expressions";
 
 const OTHER_CHECK = "claimed-type#non-null-assertions";
 
-const FILE_A = repoPathOf("src/a.ts");
+const FILE_A = "src/a.ts";
 
-const FILE_B = repoPathOf("src/b.ts");
+const FILE_B = "src/b.ts";
 
 const CHECK: Check = {
   name: "cast-expressions",
@@ -43,12 +44,15 @@ const CHECK: Check = {
   findingSpecifics: [],
 };
 
-const AT_FILE_A: ReachedPlace = { check: CHECK, file: FILE_A };
+const AT_FILE_A = { check: CHECK } satisfies Omit<ReachedPlace, "file">;
 
-const TRACKED = [FILE_A, FILE_B];
-
-const measurementsOf = (request: { readonly runs: readonly RunMeasurement[] }): MeasurementIndex =>
-  measurementIndexOf({ measurements: { runs: request.runs, tracked: TRACKED, excluded: [] } });
+const measurementsOf = (request: {
+  readonly runs: readonly RunMeasurement[];
+  readonly tracked: readonly RepoPath[];
+}): MeasurementIndex =>
+  measurementIndexOf({
+    measurements: { runs: request.runs, tracked: request.tracked, excluded: [] },
+  });
 
 const eslintRun = (request: Pick<RunMeasurement, "selected" | "measured">): RunMeasurement => ({
   mechanism: ESLINT,
@@ -57,108 +61,166 @@ const eslintRun = (request: Pick<RunMeasurement, "selected" | "measured">): RunM
 
 describe("measurementOf", () => {
   it("says measured when a run of an engine selected the check and reported it measured at the file", () => {
-    expect(
-      measurementOf({
-        measurements: measurementsOf({
-          runs: [eslintRun({ selected: [CAST], measured: [{ check: CAST, file: FILE_A }] })],
-        }),
-        reached: AT_FILE_A,
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
+
+    const measurement = measurementOf({
+      measurements: measurementsOf({
+        tracked: [fileA.value, fileB.value],
+        runs: [eslintRun({ selected: [CAST], measured: [{ check: CAST, file: fileA.value }] })],
       }),
-    ).toBe("measured");
+      reached: { ...AT_FILE_A, file: fileA.value },
+    });
+
+    expect(measurement).toBe("measured");
   });
 
   it("says not-measured when the run selected the check and measured it at other files only", () => {
-    expect(
-      measurementOf({
-        measurements: measurementsOf({
-          runs: [eslintRun({ selected: [CAST], measured: [{ check: CAST, file: FILE_B }] })],
-        }),
-        reached: AT_FILE_A,
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
+
+    const measurement = measurementOf({
+      measurements: measurementsOf({
+        tracked: [fileA.value, fileB.value],
+        runs: [eslintRun({ selected: [CAST], measured: [{ check: CAST, file: fileB.value }] })],
       }),
-    ).toBe("not-measured");
+      reached: { ...AT_FILE_A, file: fileA.value },
+    });
+
+    expect(measurement).toBe("not-measured");
   });
 
   it("says not-measured when the run measured the file for another check only", () => {
-    expect(
-      measurementOf({
-        measurements: measurementsOf({
-          runs: [eslintRun({ selected: [CAST], measured: [{ check: OTHER_CHECK, file: FILE_A }] })],
-        }),
-        reached: AT_FILE_A,
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
+
+    const measurement = measurementOf({
+      measurements: measurementsOf({
+        tracked: [fileA.value, fileB.value],
+        runs: [
+          eslintRun({ selected: [CAST], measured: [{ check: OTHER_CHECK, file: fileA.value }] }),
+        ],
       }),
-    ).toBe("not-measured");
+      reached: { ...AT_FILE_A, file: fileA.value },
+    });
+
+    expect(measurement).toBe("not-measured");
   });
 
   it("says not-run when no run of an engine selected the check", () => {
-    expect(
-      measurementOf({
-        measurements: measurementsOf({
-          runs: [
-            eslintRun({ selected: [OTHER_CHECK], measured: [] }),
-            { mechanism: WALKER, selected: [CAST], measured: [] },
-          ],
-        }),
-        reached: AT_FILE_A,
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
+    const measurement = measurementOf({
+      measurements: measurementsOf({
+        tracked: [fileA.value, fileB.value],
+        runs: [
+          eslintRun({ selected: [OTHER_CHECK], measured: [] }),
+          { mechanism: WALKER, selected: [CAST], measured: [] },
+        ],
       }),
-    ).toBe("not-run");
+      reached: { ...AT_FILE_A, file: fileA.value },
+    });
+
+    expect(measurement).toBe("not-run");
   });
 
   it("says gone when the run selected the check and the place is no longer in the tree", () => {
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
+
     const measurements: RunMeasurements = {
       runs: [eslintRun({ selected: [CAST], measured: [] })],
-      tracked: [FILE_B],
+      tracked: [fileB.value],
       excluded: [],
     };
-    expect(
-      measurementOf({ measurements: measurementIndexOf({ measurements }), reached: AT_FILE_A }),
-    ).toBe("gone");
+    const measurement = measurementOf({
+      measurements: measurementIndexOf({ measurements }),
+      reached: { ...AT_FILE_A, file: fileA.value },
+    });
+
+    expect(measurement).toBe("gone");
   });
 
   it("says excluded, not gone, when the settings exclude the file, which is also out of the tracked files", () => {
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+
     const measurements: RunMeasurements = {
       runs: [eslintRun({ selected: [CAST], measured: [] })],
-      tracked: [FILE_B],
-      excluded: [FILE_A],
+      tracked: [fileB.value],
+      excluded: [fileA.value],
     };
-    expect(
-      measurementOf({ measurements: measurementIndexOf({ measurements }), reached: AT_FILE_A }),
-    ).toBe("excluded");
+    const measurement = measurementOf({
+      measurements: measurementIndexOf({ measurements }),
+      reached: { ...AT_FILE_A, file: fileA.value },
+    });
+
+    expect(measurement).toBe("excluded");
   });
 
   it("says excluded for a file inside an excluded folder", () => {
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const srcFolder = createRepoPath("src");
+    assert(srcFolder.outcome === "ok");
+
     const measurements: RunMeasurements = {
       runs: [eslintRun({ selected: [CAST], measured: [] })],
-      tracked: [FILE_A],
-      excluded: [repoPathOf("src")],
+      tracked: [fileA.value],
+      excluded: [srcFolder.value],
     };
 
     const measurement = measurementOf({
       measurements: measurementIndexOf({ measurements }),
-      reached: AT_FILE_A,
+      reached: { ...AT_FILE_A, file: fileA.value },
     });
 
     expect(measurement).toBe("excluded");
   });
 
   it("says gone for a file when only files under a folder of its name are tracked", () => {
-    const beneath = repoPathOf("src/a.ts/inner.ts");
-    expect(
-      measurementOf({
-        measurements: measurementIndexOf({
-          measurements: {
-            runs: [eslintRun({ selected: [CAST], measured: [{ check: CAST, file: beneath }] })],
-            tracked: [beneath],
-            excluded: [],
-          },
-        }),
-        reached: AT_FILE_A,
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const innerFile = createRepoPath("src/a.ts/inner.ts");
+    assert(innerFile.outcome === "ok");
+
+    const beneath = innerFile.value;
+    const measurement = measurementOf({
+      measurements: measurementIndexOf({
+        measurements: {
+          runs: [eslintRun({ selected: [CAST], measured: [{ check: CAST, file: beneath }] })],
+          tracked: [beneath],
+          excluded: [],
+        },
       }),
-    ).toBe("gone");
+      reached: { ...AT_FILE_A, file: fileA.value },
+    });
+
+    expect(measurement).toBe("gone");
   });
 
   it("says not-run when there are no runs", () => {
-    expect(measurementOf({ measurements: measurementsOf({ runs: [] }), reached: AT_FILE_A })).toBe(
-      "not-run",
-    );
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
+    const measurement = measurementOf({
+      measurements: measurementsOf({ tracked: [fileA.value, fileB.value], runs: [] }),
+      reached: { ...AT_FILE_A, file: fileA.value },
+    });
+
+    expect(measurement).toBe("not-run");
   });
 });

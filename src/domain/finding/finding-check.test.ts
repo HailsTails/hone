@@ -19,7 +19,6 @@ import type {
   AuthorisedLocationKind,
   UnboundRecordKind,
 } from "../language-layer/symptom-catalogue.ts";
-import { repoPathOf } from "../repository/repo-path-of.ts";
 import type { Result } from "../result.ts";
 import { TOOL_RULE_SET } from "../rule-set/clause-address.ts";
 import { clauseIdOf } from "../rule-set/clause-id-of.ts";
@@ -297,13 +296,10 @@ const REPORT_CATALOGUE: SymptomCatalogue = {
   namedBans: [{ outsideDependency: "lodash" }],
 };
 
-const FILE = repoPathOf("src/orders/charge-order.ts");
-
 const findingOf = (
   request: Pick<CheckFinding, "check" | "mechanism" | "remedy">,
-): CheckFinding => ({
+): Omit<CheckFinding, "file"> => ({
   ruleSet: TOOL_RULE_SET,
-  file: FILE,
   anchor: { line: 3, column: 4 },
   snippet: "snippet",
   ...request,
@@ -329,15 +325,8 @@ const BRANCH_REMEDY: CheckFinding["remedy"] = {
   form: "branching-with-if",
 };
 
-type Row = {
-  readonly name: string;
-  readonly catalogue: SymptomCatalogue;
-  readonly finding: CheckFinding;
-  readonly resolved: Result<Check, ObservedCheckMiss>;
-};
-
 describe("resolveObservedCheck", () => {
-  it.each<Row>([
+  it.each([
     {
       name: "a finding naming a check its engine measures resolves to that check",
       catalogue: REPORT_CATALOGUE,

@@ -6,7 +6,8 @@ import type {
   RunRequest,
 } from "../../../../application/ports/engine/runner-module.ts";
 import { absoluteRootOf } from "../../../../domain/repository/absolute-root-of.ts";
-import { repoPathOf } from "../../../../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../../domain/result.ts";
 import { TOOL_RULE_SET } from "../../../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../../../domain/rule-set/clause-id-of.ts";
@@ -59,7 +60,7 @@ const CLAUSE = {
   settings: {},
 } satisfies Omit<RunnerClause, "edition">;
 
-const standaloneOver = (): StandaloneRunner => ({
+const createStandaloneRunner = (): StandaloneRunner => ({
   exceptionPath: "standalone",
   run: vi
     .fn<StandaloneRunner["run"]>()
@@ -67,7 +68,7 @@ const standaloneOver = (): StandaloneRunner => ({
   conform: vi.fn<StandaloneRunner["conform"]>().mockResolvedValue({ outcome: "ok", value: [] }),
 });
 
-const embeddedOver = (): EmbeddedRunner => ({
+const createEmbeddedRunner = (written: RepoPath): EmbeddedRunner => ({
   exceptionPath: "embedded",
   projectedKinds: ["config-override"],
   run: vi.fn<EmbeddedRunner["run"]>().mockResolvedValue({
@@ -77,7 +78,7 @@ const embeddedOver = (): EmbeddedRunner => ({
   conform: vi.fn<EmbeddedRunner["conform"]>().mockResolvedValue({ outcome: "ok", value: [] }),
   project: vi.fn<EmbeddedRunner["project"]>().mockResolvedValue({
     outcome: "ok",
-    value: [{ path: repoPathOf("disciplines.eslint.mjs"), effect: "written" }],
+    value: [{ path: written, effect: "written" }],
   }),
 });
 
@@ -93,7 +94,7 @@ describe("toolchainBoundStandaloneRunner", () => {
       trackedPaths: [],
       clauses: [clause],
     };
-    const inner = standaloneOver();
+    const inner = createStandaloneRunner();
     const runnerOf = vi.fn<(toolchain: string) => StandaloneRunner>().mockReturnValue(inner);
     const bound = toolchainBoundStandaloneRunner({ toolchain: Promise.resolve(LOADED), runnerOf });
     await bound.run(run);
@@ -156,7 +157,9 @@ describe("toolchainBoundEmbeddedRunner", () => {
       clauses: [clause],
       records: [],
     };
-    const inner = embeddedOver();
+    const written = createRepoPath("disciplines.eslint.mjs");
+    assert(written.outcome === "ok");
+    const inner = createEmbeddedRunner(written.value);
     const runnerOf = vi.fn<(toolchain: string) => EmbeddedRunner>().mockReturnValue(inner);
     const bound = toolchainBoundEmbeddedRunner({
       toolchain: Promise.resolve(LOADED),
@@ -241,23 +244,22 @@ const CHECKS_REPORT: NamedChecksRunReport = {
   misnamedRuleIds: [],
 };
 
-const WRITTEN: ProjectedFile = {
+const WRITTEN = {
   kind: "write",
-  file: repoPathOf("hone.eslint.mjs"),
   text: "export default [];\n",
-};
+} satisfies Omit<ProjectedFile, "file">;
 
-const checksOver = (): NamedChecksRunner => ({
+const createChecksRunner = (projected: readonly ProjectedFile[]): NamedChecksRunner => ({
   run: vi.fn<NamedChecksRunner["run"]>().mockResolvedValue({ outcome: "ok", value: CHECKS_REPORT }),
   conform: vi.fn<NamedChecksRunner["conform"]>().mockResolvedValue({ outcome: "ok", value: [] }),
   project: vi
     .fn<NamedChecksRunner["project"]>()
-    .mockResolvedValue({ outcome: "ok", value: [WRITTEN] }),
+    .mockResolvedValue({ outcome: "ok", value: projected }),
 });
 
 describe("toolchainBoundNamedChecksRunner", () => {
   it("declares the file scope and projected kinds it is given and delegates every run to the runner built once from the toolchain", async () => {
-    const inner = checksOver();
+    const inner = createChecksRunner([]);
     const runnerOf = vi.fn<(toolchain: string) => NamedChecksRunner>().mockReturnValue(inner);
     const bound = toolchainBoundNamedChecksRunner({
       toolchain: Promise.resolve(LOADED),
@@ -311,7 +313,7 @@ describe("toolchainBoundNamedChecksRunner", () => {
       edition: clause.edition,
       settings: {},
     };
-    const inner = checksOver();
+    const inner = createChecksRunner([]);
     const runnerOf = vi.fn<(toolchain: string) => NamedChecksRunner>().mockReturnValue(inner);
     const bound = toolchainBoundNamedChecksRunner({
       toolchain: Promise.resolve(LOADED),
@@ -342,7 +344,10 @@ describe("toolchainBoundNamedChecksRunner", () => {
   });
 
   it("delegates project to the runner built once, and answers it with the toolchain failure, building nothing, when the toolchain is unavailable", async () => {
-    const inner = checksOver();
+    const projectionFile = createRepoPath("hone.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
+    const written = { ...WRITTEN, file: projectionFile.value };
+    const inner = createChecksRunner([written]);
     const runnerOf = vi.fn<(toolchain: string) => NamedChecksRunner>().mockReturnValue(inner);
     const bound = toolchainBoundNamedChecksRunner({
       toolchain: Promise.resolve(LOADED),
@@ -364,7 +369,7 @@ describe("toolchainBoundNamedChecksRunner", () => {
       refused: await unavailable.project(CHECKS_RUN),
       unbuilt: unbuilt.mock.calls.length,
     }).toEqual({
-      projected: { outcome: "ok", value: [WRITTEN] },
+      projected: { outcome: "ok", value: [written] },
       built: 1,
       delegated: [[CHECKS_RUN]],
       refused: UNAVAILABLE,

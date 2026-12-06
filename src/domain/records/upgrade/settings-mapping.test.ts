@@ -1,8 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import type { ClauseChecks } from "../../language-layer/clause-checks.ts";
 import type { Check, Engine, Symptom } from "../../language-layer/symptom-catalogue.ts";
-import { repoPathOf } from "../../repository/repo-path-of.ts";
+import { createRepoPath } from "../../repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
 import { clauseIdOf } from "../../rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../rule-set/discipline-id-of.ts";
@@ -159,8 +159,11 @@ const okWith = (request: { readonly settings: Partial<SettingsFile> }) => ({
 
 describe("mappedSettings carrying the settings that keep their name", () => {
   it("keeps a declared rule set and its location", () => {
+    const teamRulesFolder = createRepoPath("team-rules");
+    assert(teamRulesFolder.outcome === "ok");
+
     const team = ruleSetNameOf("team");
-    const location = { location: "folder", path: repoPathOf("team-rules") } as const;
+    const location = { location: "folder", path: teamRulesFolder.value } as const;
 
     const mapped = mappedSettings({
       ...BASE_REQUEST,
@@ -171,7 +174,10 @@ describe("mappedSettings carrying the settings that keep their name", () => {
   });
 
   it("keeps the excluded paths", () => {
-    const vendor = repoPathOf("vendor");
+    const vendorFolder = createRepoPath("vendor");
+    assert(vendorFolder.outcome === "ok");
+
+    const vendor = vendorFolder.value;
 
     const mapped = mappedSettings({
       ...BASE_REQUEST,
@@ -393,12 +399,15 @@ describe("mappedSettings turning clauses into checks", () => {
 
 describe("mappedSettings carrying ESLint config roots", () => {
   it("carries a non-empty list over as it is", () => {
+    const aFolder = createRepoPath("packages/a");
+    assert(aFolder.outcome === "ok");
+
     const mapped = mappedSettings({
       ...BASE_REQUEST,
-      selection: { ...BASE_SELECTION, eslintConfigRoots: [repoPathOf("packages/a")] },
+      selection: { ...BASE_SELECTION, eslintConfigRoots: [aFolder.value] },
     });
 
-    expect(mapped).toEqual(okWith({ settings: { eslintConfigRoots: [repoPathOf("packages/a")] } }));
+    expect(mapped).toEqual(okWith({ settings: { eslintConfigRoots: [aFolder.value] } }));
   });
 
   it("writes an empty list when version 1 listed none", () => {
