@@ -737,8 +737,6 @@ describe("CD3 edition 1", () => {
 
 describe("CD3 edition 2 judging the options a tsconfig.json resolves to", () => {
   it("passes a tsconfig.json whose resolved configuration turns every selected option on", () => {
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
     const { resolutionOf } = resolvingTo({
@@ -767,8 +765,6 @@ describe("CD3 edition 2 judging the options a tsconfig.json resolves to", () => 
   });
 
   it("resolves the walked tsconfig.json once over the piece's syntax API and disk, however many bindings it judges", () => {
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
     const { resolve, resolutionOf } = resolvingTo({
@@ -1094,8 +1090,6 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
 
 describe("CD3 edition 2 over a tsconfig.json that compiles no files", () => {
   it("leaves the options of a solution-style tsconfig.json unjudged, since they apply to no file", () => {
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
     const { resolutionOf } = resolvingTo({ resolved: { kind: "compiles-nothing" } });
@@ -1120,8 +1114,6 @@ describe("CD3 edition 2 over a tsconfig.json that compiles no files", () => {
   });
 
   it("still flags an option such a tsconfig.json sets itself, as edition 1 does", () => {
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
     const { resolutionOf } = resolvingTo({ resolved: { kind: "compiles-nothing" } });
