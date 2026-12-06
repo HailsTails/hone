@@ -18,11 +18,6 @@
     },
     {
       "answers": "computed-value-in-a-test#test-body",
-      "file": "delivery/architecture/layer-directions.test.ts",
-      "findings": 18
-    },
-    {
-      "answers": "computed-value-in-a-test#test-body",
       "file": "src/infrastructure/engines/eslint/runner/config-roots/config-lookup.test.ts",
       "findings": 3
     },
