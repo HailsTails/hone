@@ -393,11 +393,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/answering/records-by-place.test.ts",
-      "findings": 12
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/records/answering/written-debt-party.test.ts",
       "findings": 2
     },
@@ -450,11 +445,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/records/discipline-exceptions/inherited-debt.test.ts",
       "findings": 16
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/hone-records/record-identity.test.ts",
-      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",

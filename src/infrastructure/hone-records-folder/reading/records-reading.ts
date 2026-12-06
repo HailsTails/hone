@@ -13,7 +13,8 @@ import type {
   RefusedRecord,
 } from "../../../domain/records/hone-records/hone-record.ts";
 import {
-  identityPlaceOf,
+  type IdentityPlace,
+  mapRecordToIdentityPlace,
   sameRecordIdentity,
 } from "../../../domain/records/hone-records/record-identity.ts";
 import { catalogueNotesOf } from "../../../domain/records/hone-records/record-listings.ts";
@@ -131,24 +132,27 @@ type Positioned = { readonly judged: Judged; readonly position: number };
 
 const recordsByIdentityPlace = (request: {
   readonly judged: readonly Judged[];
-}): ReadonlyMap<string, readonly Positioned[]> =>
+}): ReadonlyMap<IdentityPlace, readonly Positioned[]> =>
   Map.groupBy(
     request.judged.flatMap((judged, position) =>
       judged.placed === "record"
-        ? [{ judged, position, place: identityPlaceOf({ record: judged.record.record }) }]
+        ? [{ judged, position, place: mapRecordToIdentityPlace({ record: judged.record.record }) }]
         : [],
     ),
     ({ place }) => place,
   );
 
 const earlierAtPlace = (request: {
-  readonly byPlace: ReadonlyMap<string, readonly Positioned[]>;
+  readonly byPlace: ReadonlyMap<IdentityPlace, readonly Positioned[]>;
   readonly judged: Judged;
   readonly position: number;
 }): readonly Judged[] =>
   request.judged.placed === "refused"
     ? []
-    : (request.byPlace.get(identityPlaceOf({ record: request.judged.record.record })) ?? [])
+    : (
+        request.byPlace.get(mapRecordToIdentityPlace({ record: request.judged.record.record })) ??
+        []
+      )
         .filter(({ position }) => position < request.position)
         .map(({ judged }) => judged);
 
