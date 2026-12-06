@@ -32,53 +32,15 @@ describe("the TypeScript declaration port, emitting in memory with the repositor
 
     expect(entriesEmit.value.diagnostics).toEqual([]);
     expect(entriesEmit.value.declarations).toMatchObject([
-      {
-        path: "src/domain/records/hone-records/named-folder-kind.d.ts",
-        specifiers: [],
-        refusals: [],
-      },
-      {
-        path: "src/domain/records/hone-records/records-folder-name-types.d.ts",
-        specifiers: [],
-        refusals: [],
-      },
       { path: "src/domain/repository/branded.d.ts", specifiers: [], refusals: [] },
       {
-        path: "src/domain/repository/repo-path-of.d.ts",
-        specifiers: [
-          "../records/hone-records/named-folder-kind.js",
-          "../rule-set/identifier-types.js",
-          "./repo-path-types.js",
-        ],
-        refusals: [],
-      },
-      {
         path: "src/domain/repository/repo-path-types.d.ts",
-        specifiers: ["./branded.js", "./written-repo-path.js"],
-        refusals: [],
-      },
-      {
-        path: "src/domain/repository/written-repo-path.d.ts",
-        specifiers: [
-          "../records/hone-records/records-folder-name-types.js",
-          "../settings/settings-file-name-types.js",
-          "./repo-path-of.js",
-        ],
-        refusals: [],
-      },
-      {
-        path: "src/domain/rule-set/identifier-types.d.ts",
-        specifiers: ["../repository/branded.js"],
+        specifiers: ["./branded.js"],
         refusals: [],
       },
       {
         path: "src/domain/runner/piece-failure-types.d.ts",
         specifiers: ["../repository/repo-path-types.js"],
-        refusals: [],
-      },
-      {
-        path: "src/domain/settings/settings-file-name-types.d.ts",
-        specifiers: [],
         refusals: [],
       },
       {
@@ -150,9 +112,9 @@ describe("the TypeScript declaration port, emitting in memory with the repositor
   });
 
   it("reports a diagnostic for an entry that does not exist", async () => {
-    const missingEmit = emitted({ entryPoints: ["src/domain/repository/missing.ts"] });
-
-    await expect(missingEmit).resolves.toMatchObject({
+    await expect(
+      emitted({ entryPoints: ["src/domain/repository/missing.ts"] }),
+    ).resolves.toMatchObject({
       outcome: "ok",
       value: { diagnostics: [expect.stringContaining("missing.ts")] },
     });
@@ -162,47 +124,43 @@ describe("the TypeScript declaration port, emitting in memory with the repositor
 const loadedParsePort = await loadParsePort({
   peers: defaultTypeScriptPeers({ installRoot: REPO_ROOT, installForm: "source" }),
 });
+assert(loadedParsePort.outcome === "ok", "the typescript line loads from the development install");
+assert(
+  /^6\./.test(loadedParsePort.value.syntaxApi.version),
+  `the typescript line runs TypeScript ${loadedParsePort.value.syntaxApi.version}`,
+);
 
-describe("the typescript line publishedDeclarationText parses with", () => {
-  it("loads TypeScript 6 from the development install", () => {
-    assert(loadedParsePort.outcome === "ok");
+const syntaxApi = loadedParsePort.value.syntaxApi;
 
-    const version = loadedParsePort.value.syntaxApi.version;
+const ONLY_TYPES =
+  "a shipped declaration may hold only type declarations, type-only imports and type-only exports";
 
-    expect(version).toMatch(/^6\./);
-  });
-});
+const VALUE_RE_EXPORT = `a value re-export from ./other.js; ${ONLY_TYPES}`;
 
 describe("publishedDeclarationText, over declaration text parsed and printed with the repository's own TypeScript", () => {
   it("drops exported values and export assignments, and keeps types and private declarations", () => {
-    assert(loadedParsePort.outcome === "ok");
-    const { syntaxApi } = loadedParsePort.value;
-
-    const declarationText = publishedDeclarationText({
-      syntaxApi,
-      path: "entry.d.ts",
-      role: "internal",
-      text: "export declare const answer: 1;\nexport declare function ask(): void;\nexport declare class Asker {\n}\nexport declare enum Mood {\n    Calm = 0\n}\nexport default answer;\nexport type Answer = 1;\ndeclare const brand: unique symbol;\n",
-    });
-
-    expect(declarationText).toEqual({
+    expect(
+      publishedDeclarationText({
+        syntaxApi,
+        path: "entry.d.ts",
+        role: "internal",
+        text: "export declare const answer: 1;\nexport declare function ask(): void;\nexport declare class Asker {\n}\nexport declare enum Mood {\n    Calm = 0\n}\nexport default answer;\nexport type Answer = 1;\ndeclare const brand: unique symbol;\n",
+      }),
+    ).toEqual({
       text: "export type Answer = 1;\ndeclare const brand: unique symbol;\n",
       refusals: [],
     });
   });
 
   it("leaves a value out of a local export list, drops a list naming only values, and keeps the types beside them", () => {
-    assert(loadedParsePort.outcome === "ok");
-    const { syntaxApi } = loadedParsePort.value;
-
-    const declarationText = publishedDeclarationText({
-      syntaxApi,
-      path: "entry.d.ts",
-      role: "internal",
-      text: "declare const answer = 1;\ntype Answer = number;\nexport { answer, Answer };\nexport { answer as reply };\n",
-    });
-
-    expect(declarationText).toEqual({
+    expect(
+      publishedDeclarationText({
+        syntaxApi,
+        path: "entry.d.ts",
+        role: "internal",
+        text: "declare const answer = 1;\ntype Answer = number;\nexport { answer, Answer };\nexport { answer as reply };\n",
+      }),
+    ).toEqual({
       text: "declare const answer = 1;\ntype Answer = number;\nexport { Answer };\n",
       refusals: [],
     });
@@ -211,103 +169,77 @@ describe("publishedDeclarationText, over declaration text parsed and printed wit
 
 describe("publishedDeclarationText, for an entry declaration", () => {
   it("keeps the values an entry exports, typed by what it imports as types", () => {
-    assert(loadedParsePort.outcome === "ok");
-    const { syntaxApi } = loadedParsePort.value;
-
-    const declarationText = publishedDeclarationText({
-      syntaxApi,
-      path: "api/testing.d.ts",
-      role: "entry",
-      text: 'import type { Ask } from "./other.js";\nexport declare const ask: Ask;\nexport declare function reply(): void;\nexport type Answer = 1;\n',
-    });
-
-    expect(declarationText).toEqual({
+    expect(
+      publishedDeclarationText({
+        syntaxApi,
+        path: "api/testing.d.ts",
+        role: "entry",
+        text: 'import type { Ask } from "./other.js";\nexport declare const ask: Ask;\nexport declare function reply(): void;\nexport type Answer = 1;\n',
+      }),
+    ).toEqual({
       text: 'import type { Ask } from "./other.js";\nexport declare const ask: Ask;\nexport declare function reply(): void;\nexport type Answer = 1;\n',
       refusals: [],
     });
   });
 
   it("keeps a default export naming a private value, the module's runtime default now declared", () => {
-    assert(loadedParsePort.outcome === "ok");
-    const { syntaxApi } = loadedParsePort.value;
-
-    const declarationText = publishedDeclarationText({
-      syntaxApi,
-      path: "api/eslint-plugin.d.ts",
-      role: "entry",
-      text: "export type Plugin = 1;\ndeclare const plugin: Plugin;\nexport default plugin;\n",
-    });
-
-    expect(declarationText).toEqual({
+    expect(
+      publishedDeclarationText({
+        syntaxApi,
+        path: "api/eslint-plugin.d.ts",
+        role: "entry",
+        text: "export type Plugin = 1;\ndeclare const plugin: Plugin;\nexport default plugin;\n",
+      }),
+    ).toEqual({
       text: "export type Plugin = 1;\ndeclare const plugin: Plugin;\nexport default plugin;\n",
       refusals: [],
     });
   });
 
   it("drops an export equals naming a private value of the entry", () => {
-    assert(loadedParsePort.outcome === "ok");
-    const { syntaxApi } = loadedParsePort.value;
-
-    const declarationText = publishedDeclarationText({
-      syntaxApi,
-      path: "api/eslint-plugin.d.ts",
-      role: "entry",
-      text: "export type Plugin = 1;\ndeclare const plugin: Plugin;\nexport = plugin;\n",
-    });
-
-    expect(declarationText).toEqual({
-      text: "export type Plugin = 1;\ndeclare const plugin: Plugin;\n",
-      refusals: [],
-    });
+    expect(
+      publishedDeclarationText({
+        syntaxApi,
+        path: "api/eslint-plugin.d.ts",
+        role: "entry",
+        text: "export type Plugin = 1;\ndeclare const plugin: Plugin;\nexport = plugin;\n",
+      }),
+    ).toEqual({ text: "export type Plugin = 1;\ndeclare const plugin: Plugin;\n", refusals: [] });
   });
 
   it("drops a default export naming a private value of an internal file", () => {
-    assert(loadedParsePort.outcome === "ok");
-    const { syntaxApi } = loadedParsePort.value;
-
-    const declarationText = publishedDeclarationText({
-      syntaxApi,
-      path: "core/plugin.d.ts",
-      role: "internal",
-      text: "export type Plugin = 1;\ndeclare const plugin: Plugin;\nexport default plugin;\n",
-    });
-
-    expect(declarationText).toEqual({
-      text: "export type Plugin = 1;\ndeclare const plugin: Plugin;\n",
-      refusals: [],
-    });
+    expect(
+      publishedDeclarationText({
+        syntaxApi,
+        path: "core/plugin.d.ts",
+        role: "internal",
+        text: "export type Plugin = 1;\ndeclare const plugin: Plugin;\nexport default plugin;\n",
+      }),
+    ).toEqual({ text: "export type Plugin = 1;\ndeclare const plugin: Plugin;\n", refusals: [] });
   });
 
   it("drops a default export naming no private value of the entry", () => {
-    assert(loadedParsePort.outcome === "ok");
-    const { syntaxApi } = loadedParsePort.value;
-
-    const declarationText = publishedDeclarationText({
-      syntaxApi,
-      path: "api/eslint-plugin.d.ts",
-      role: "entry",
-      text: "export type Plugin = 1;\nexport default other;\n",
-    });
-
-    expect(declarationText).toEqual({ text: "export type Plugin = 1;\n", refusals: [] });
+    expect(
+      publishedDeclarationText({
+        syntaxApi,
+        path: "api/eslint-plugin.d.ts",
+        role: "entry",
+        text: "export type Plugin = 1;\nexport default other;\n",
+      }),
+    ).toEqual({ text: "export type Plugin = 1;\n", refusals: [] });
   });
 
   it("still refuses a value re-export, whose module declares no values", () => {
-    assert(loadedParsePort.outcome === "ok");
-    const { syntaxApi } = loadedParsePort.value;
-
-    const declarationText = publishedDeclarationText({
-      syntaxApi,
-      path: "api/audit.d.ts",
-      role: "entry",
-      text: 'export { answer } from "./other.js";\n',
-    });
-
-    expect(declarationText).toEqual({
+    expect(
+      publishedDeclarationText({
+        syntaxApi,
+        path: "api/audit.d.ts",
+        role: "entry",
+        text: 'export { answer } from "./other.js";\n',
+      }),
+    ).toEqual({
       text: "export {};\n",
-      refusals: [
-        "api/audit.d.ts: a value re-export from ./other.js; a shipped declaration may hold only type declarations, type-only imports and type-only exports",
-      ],
+      refusals: [`api/audit.d.ts: ${VALUE_RE_EXPORT}`],
     });
   });
 });
@@ -337,86 +269,74 @@ describe("the TypeScript declaration port, emitting a public entry that exports 
 
 describe("publishedDeclarationText, refusing what a shipped declaration may not hold", () => {
   it("refuses every value re-export from another module and keeps a type-only one", () => {
-    assert(loadedParsePort.outcome === "ok");
-    const { syntaxApi } = loadedParsePort.value;
-
-    const declarationText = publishedDeclarationText({
-      syntaxApi,
-      path: "entry.d.ts",
-      role: "internal",
-      text: 'export * from "./other.js";\nexport * as other from "./other.js";\nexport { answer } from "./other.js";\nexport type { Answer } from "./other.js";\n',
-    });
-
-    expect(declarationText).toEqual({
+    expect(
+      publishedDeclarationText({
+        syntaxApi,
+        path: "entry.d.ts",
+        role: "internal",
+        text: 'export * from "./other.js";\nexport * as other from "./other.js";\nexport { answer } from "./other.js";\nexport type { Answer } from "./other.js";\n',
+      }),
+    ).toEqual({
       text: 'export type { Answer } from "./other.js";\n',
       refusals: [
-        "entry.d.ts: a value re-export from ./other.js; a shipped declaration may hold only type declarations, type-only imports and type-only exports",
-        "entry.d.ts: a value re-export from ./other.js; a shipped declaration may hold only type declarations, type-only imports and type-only exports",
-        "entry.d.ts: a value re-export from ./other.js; a shipped declaration may hold only type declarations, type-only imports and type-only exports",
+        `entry.d.ts: ${VALUE_RE_EXPORT}`,
+        `entry.d.ts: ${VALUE_RE_EXPORT}`,
+        `entry.d.ts: ${VALUE_RE_EXPORT}`,
       ],
     });
   });
 
   it("refuses a value imported and exported again, and an import-equals, as it refuses a value re-export", () => {
-    assert(loadedParsePort.outcome === "ok");
-    const { syntaxApi } = loadedParsePort.value;
-
-    const declarationText = publishedDeclarationText({
-      syntaxApi,
-      path: "entry.d.ts",
-      role: "internal",
-      text: 'import { answer } from "./other.js";\nexport { answer };\nimport reply = require("./other.js");\nexport { reply };\n',
-    });
-
-    expect(declarationText).toEqual({
+    expect(
+      publishedDeclarationText({
+        syntaxApi,
+        path: "entry.d.ts",
+        role: "internal",
+        text: 'import { answer } from "./other.js";\nexport { answer };\nimport reply = require("./other.js");\nexport { reply };\n',
+      }),
+    ).toEqual({
       text: "export {};\n",
       refusals: [
-        "entry.d.ts: a value import from ./other.js; a shipped declaration may hold only type declarations, type-only imports and type-only exports",
-        'entry.d.ts: "answer" is exported but is not a type declared or imported as a type here; a shipped declaration may hold only type declarations, type-only imports and type-only exports',
-        'entry.d.ts: the import-equals "reply"; a shipped declaration may hold only type declarations, type-only imports and type-only exports',
-        'entry.d.ts: "reply" is exported but is not a type declared or imported as a type here; a shipped declaration may hold only type declarations, type-only imports and type-only exports',
+        `entry.d.ts: a value import from ./other.js; ${ONLY_TYPES}`,
+        `entry.d.ts: "answer" is exported but is not a type declared or imported as a type here; ${ONLY_TYPES}`,
+        `entry.d.ts: the import-equals "reply"; ${ONLY_TYPES}`,
+        `entry.d.ts: "reply" is exported but is not a type declared or imported as a type here; ${ONLY_TYPES}`,
       ],
     });
   });
 
   it("keeps a type imported as a type and exported again", () => {
-    assert(loadedParsePort.outcome === "ok");
-    const { syntaxApi } = loadedParsePort.value;
-
-    const declarationText = publishedDeclarationText({
-      syntaxApi,
-      path: "entry.d.ts",
-      role: "internal",
-      text: 'import type { Answer } from "./other.js";\nexport { Answer };\n',
-    });
-
-    expect(declarationText).toEqual({
+    expect(
+      publishedDeclarationText({
+        syntaxApi,
+        path: "entry.d.ts",
+        role: "internal",
+        text: 'import type { Answer } from "./other.js";\nexport { Answer };\n',
+      }),
+    ).toEqual({
       text: 'import type { Answer } from "./other.js";\nexport { Answer };\n',
       refusals: [],
     });
   });
 
   it("refuses namespaces, global and module augmentations, an exported import-equals and a global namespace export, exported or not", () => {
-    assert(loadedParsePort.outcome === "ok");
-    const { syntaxApi } = loadedParsePort.value;
-
-    const declarationText = publishedDeclarationText({
-      syntaxApi,
-      path: "entry.d.ts",
-      role: "internal",
-      text: 'export declare namespace Space {\n    const inner: 1;\n}\ndeclare namespace Hidden {\n}\nexport { Hidden };\ndeclare global {\n    var answer: 1;\n}\ndeclare module "other" {\n    export const answer: 1;\n}\nexport import Alias = Space;\nexport as namespace Hone;\n',
-    });
-
-    expect(declarationText).toEqual({
+    expect(
+      publishedDeclarationText({
+        syntaxApi,
+        path: "entry.d.ts",
+        role: "internal",
+        text: 'export declare namespace Space {\n    const inner: 1;\n}\ndeclare namespace Hidden {\n}\nexport { Hidden };\ndeclare global {\n    var answer: 1;\n}\ndeclare module "other" {\n    export const answer: 1;\n}\nexport import Alias = Space;\nexport as namespace Hone;\n',
+      }),
+    ).toEqual({
       text: "export {};\n",
       refusals: [
-        'entry.d.ts: the module declaration "Space"; a shipped declaration may hold only type declarations, type-only imports and type-only exports',
-        'entry.d.ts: the module declaration "Hidden"; a shipped declaration may hold only type declarations, type-only imports and type-only exports',
-        'entry.d.ts: "Hidden" is exported but is not a type declared or imported as a type here; a shipped declaration may hold only type declarations, type-only imports and type-only exports',
-        'entry.d.ts: the module declaration "global"; a shipped declaration may hold only type declarations, type-only imports and type-only exports',
-        'entry.d.ts: the module declaration "other"; a shipped declaration may hold only type declarations, type-only imports and type-only exports',
-        'entry.d.ts: the import-equals "Alias"; a shipped declaration may hold only type declarations, type-only imports and type-only exports',
-        'entry.d.ts: "export as namespace Hone"; a shipped declaration may hold only type declarations, type-only imports and type-only exports',
+        `entry.d.ts: the module declaration "Space"; ${ONLY_TYPES}`,
+        `entry.d.ts: the module declaration "Hidden"; ${ONLY_TYPES}`,
+        `entry.d.ts: "Hidden" is exported but is not a type declared or imported as a type here; ${ONLY_TYPES}`,
+        `entry.d.ts: the module declaration "global"; ${ONLY_TYPES}`,
+        `entry.d.ts: the module declaration "other"; ${ONLY_TYPES}`,
+        `entry.d.ts: the import-equals "Alias"; ${ONLY_TYPES}`,
+        `entry.d.ts: "export as namespace Hone"; ${ONLY_TYPES}`,
       ],
     });
   });
@@ -424,30 +344,24 @@ describe("publishedDeclarationText, refusing what a shipped declaration may not 
 
 describe("publishedDeclarationText, keeping a file a module", () => {
   it("marks a module whose every statement was dropped as a module still", () => {
-    assert(loadedParsePort.outcome === "ok");
-    const { syntaxApi } = loadedParsePort.value;
-
-    const declarationText = publishedDeclarationText({
-      syntaxApi,
-      path: "entry.d.ts",
-      role: "internal",
-      text: "export declare const answer: 1;\n",
-    });
-
-    expect(declarationText).toEqual({ text: "export {};\n", refusals: [] });
+    expect(
+      publishedDeclarationText({
+        syntaxApi,
+        path: "entry.d.ts",
+        role: "internal",
+        text: "export declare const answer: 1;\n",
+      }),
+    ).toEqual({ text: "export {};\n", refusals: [] });
   });
 
   it("keeps an empty module marker so a types-only file stays a module", () => {
-    assert(loadedParsePort.outcome === "ok");
-    const { syntaxApi } = loadedParsePort.value;
-
-    const declarationText = publishedDeclarationText({
-      syntaxApi,
-      path: "entry.d.ts",
-      role: "internal",
-      text: "type Local = 1;\nexport {};\n",
-    });
-
-    expect(declarationText).toEqual({ text: "type Local = 1;\nexport {};\n", refusals: [] });
+    expect(
+      publishedDeclarationText({
+        syntaxApi,
+        path: "entry.d.ts",
+        role: "internal",
+        text: "type Local = 1;\nexport {};\n",
+      }),
+    ).toEqual({ text: "type Local = 1;\nexport {};\n", refusals: [] });
   });
 });

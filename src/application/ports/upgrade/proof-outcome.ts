@@ -1,3 +1,4 @@
+import type { SettingsFileName } from "../../../domain/settings/settings-file-name-types.ts";
 import type { UnansweringRecord } from "../../../domain/records/answering/answering.ts";
 import type { DebtOutcome } from "../../../domain/records/debt/debt-effects.ts";
 import type { PrunableDebt } from "../../../domain/records/debt/prunable-debt.ts";
@@ -73,7 +74,7 @@ export type RecordCommandsDone = {
   readonly prunedDebt: readonly PrunableDebt[];
   readonly prunedRecords: readonly UnansweringRecord[];
   readonly recountedDebt: readonly RecountedDebt[];
-  readonly projected: readonly RepoPath[];
+  readonly projected: readonly (RepoPath | SettingsFileName)[];
 };
 
 export type ProofCarriedOver = {
@@ -85,8 +86,8 @@ export type ProofCarriedOver = {
 };
 
 export type AfterWriting = {
-  readonly written: readonly RepoPath[];
-  readonly replaced: readonly RepoPath[];
+  readonly written: readonly (RepoPath | SettingsFileName)[];
+  readonly replaced: readonly (RepoPath | SettingsFileName)[];
 };
 
 export type ProofRefusalBeforeRemoval = (
@@ -95,7 +96,7 @@ export type ProofRefusalBeforeRemoval = (
   | { readonly kind: "version-one-run-failed"; readonly failure: ProofRunFailure }
   | { readonly kind: "version-one-uncovered"; readonly clauses: readonly ClauseAddress[] }
   | { readonly kind: "version-one-project-failed"; readonly detail: string }
-  | { readonly kind: "unplaceable-path"; readonly file: RepoPath }
+  | { readonly kind: "unplaceable-path"; readonly file: RepoPath | SettingsFileName }
   | {
       readonly kind: "version-one-imports-unmapped";
       readonly file: RepoPath;

@@ -1,3 +1,4 @@
+import type { SettingsFileName } from "../../../domain/settings/settings-file-name-types.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ConfigImportRefusal } from "../../ports/upgrade/plan-refusal.ts";
@@ -5,17 +6,17 @@ import { directoryOf, relativeSpecifierOf, resolvedPathOf } from "./relative-spe
 
 export type ProjectionPair = {
   readonly versionOneProjection: RepoPath;
-  readonly versionTwoProjection: RepoPath;
+  readonly versionTwoProjection: RepoPath | SettingsFileName;
 };
 
 export type ConfigImportRewriteRequest = {
-  readonly file: RepoPath;
+  readonly file: RepoPath | SettingsFileName;
   readonly text: string;
   readonly pairs: readonly ProjectionPair[];
 };
 
 export type ProjectionImportingRequest = {
-  readonly file: RepoPath;
+  readonly file: RepoPath | SettingsFileName;
   readonly text: string;
   readonly versionOneProjection: RepoPath;
 };

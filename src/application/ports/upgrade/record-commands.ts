@@ -5,10 +5,11 @@ import type { RunLoadFailure } from "../../../domain/report/run-load-failure.ts"
 import type { RunUnmeasured } from "../../../domain/report/run-report.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
+import type { SettingsFileName } from "../../../domain/settings/settings-file-name-types.ts";
 
 export type RecordCommandName = "project" | "remove-carried" | "record-debt" | "prune-debt";
 
-export type ChangedFile = { readonly file: RepoPath; readonly text: string };
+export type ChangedFile = { readonly file: RepoPath | SettingsFileName; readonly text: string };
 
 export type RecordCommandChanges = {
   readonly write: readonly ChangedFile[];
@@ -24,7 +25,7 @@ export type RecordCommandDone<Done> = {
   readonly done: Done;
 };
 
-export type WrittenFiles = { readonly written: readonly RepoPath[] };
+export type WrittenFiles = { readonly written: readonly (RepoPath | SettingsFileName)[] };
 
 type RecordCommand<Done> = (request: WrittenFiles) => Promise<Result<Done, CommandRunFailure>>;
 

@@ -1,6 +1,8 @@
 import { z } from "zod";
 
-export const brandedTextSchema = <Brand extends string>(request: {
+import type { Branded } from "../../domain/repository/branded.ts";
+
+export const brandedTextSchema = <Brand extends Branded<string, string>>(request: {
   readonly text: z.ZodType<string, string>;
   readonly isBranded: (text: string) => text is Brand;
   readonly refusal: string;

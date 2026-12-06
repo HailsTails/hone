@@ -1,3 +1,4 @@
+import type { SettingsFileName } from "../../../domain/settings/settings-file-name-types.ts";
 import type { RuleContent, CheckEngines } from "../../../domain/language-layer/rule-content.ts";
 import type { SymptomCatalogue } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { CheckReport } from "../../../domain/report/check-report.ts";
@@ -10,7 +11,7 @@ import type { ShownPathOf } from "../installation/shown-path-of.ts";
 
 export type ProofRunFailure = { readonly kind: "run-failed"; readonly detail: string };
 
-export type ProofWritten = { readonly written: readonly RepoPath[] };
+export type ProofWritten = { readonly written: readonly (RepoPath | SettingsFileName)[] };
 
 export type ProofCheck = { readonly report: RunReport; readonly failing: readonly string[] };
 

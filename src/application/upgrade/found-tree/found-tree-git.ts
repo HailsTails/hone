@@ -1,3 +1,4 @@
+import type { SettingsFileName } from "../../../domain/settings/settings-file-name-types.ts";
 import type { GitFailure } from "../../../domain/repository/git-failure.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
@@ -6,7 +7,7 @@ import type { BaseFileText, GitContentQuery, GitPort } from "../../ports/git-por
 import type { PathPort } from "../../ports/host/path-port.ts";
 
 export type FoundTreeChanges = {
-  readonly written: readonly RepoPath[];
+  readonly written: readonly (RepoPath | SettingsFileName)[];
   readonly removed: readonly RepoPath[];
 };
 
@@ -42,7 +43,7 @@ const mapTrackedToUpgraded = (
   request: FoundTreeChanges & {
     readonly tracked: Result<readonly RepoPath[], GitFailure>;
   },
-): Result<readonly RepoPath[], GitFailure> => {
+): Result<readonly (RepoPath | SettingsFileName)[], GitFailure> => {
   if (request.tracked.outcome === "failed") {
     return request.tracked;
   }

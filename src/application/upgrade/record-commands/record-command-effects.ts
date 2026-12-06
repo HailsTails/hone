@@ -1,3 +1,4 @@
+import type { SettingsFileName } from "../../../domain/settings/settings-file-name-types.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { isAbsolutePath } from "../../../domain/repository/absolute-path.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
@@ -9,8 +10,8 @@ import { type ProofQueries, proofWriteEffectsOf } from "../proof-writes/proof-wr
 
 export type RecordCommandEffects = {
   readonly effects: readonly ProofEffect[];
-  readonly created: readonly RepoPath[];
-  readonly changed: readonly RepoPath[];
+  readonly created: readonly (RepoPath | SettingsFileName)[];
+  readonly changed: readonly (RepoPath | SettingsFileName)[];
   readonly removed: readonly RepoPath[];
 };
 
@@ -21,13 +22,13 @@ type Planning = {
   readonly repoRoot: AbsolutePath;
 };
 
-const unplaceable = (request: { readonly file: RepoPath }): Result<never, ProofRefusal> => ({
+const unplaceable = (request: { readonly file: RepoPath | SettingsFileName }): Result<never, ProofRefusal> => ({
   outcome: "failed",
   error: { kind: "unplaceable-path", file: request.file, unrestored: [], removedByVersionOne: [] },
 });
 
 const placeChange = <Change>(
-  request: Planning & { readonly change: Change; readonly file: RepoPath },
+  request: Planning & { readonly change: Change; readonly file: RepoPath | SettingsFileName },
 ): Result<Placed<Change>, ProofRefusal> => {
   const path = request.queries.path.join({ segments: [request.repoRoot, request.file] });
   return isAbsolutePath(path)
@@ -38,7 +39,7 @@ const placeChange = <Change>(
 const placeEvery = <Change>(
   request: Planning & {
     readonly changes: readonly Change[];
-    readonly fileOf: (change: Change) => RepoPath;
+    readonly fileOf: (change: Change) => RepoPath | SettingsFileName;
   },
 ): Result<readonly Placed<Change>[], ProofRefusal> => {
   const placed = request.changes.map((change) =>
@@ -99,7 +100,7 @@ const mapWritesToFiles = (request: {
   readonly effects: readonly ProofEffect[];
   readonly writes: readonly Placed<ChangedFile>[];
   readonly kind: "create-file" | "replace-file";
-}): readonly RepoPath[] =>
+}): readonly (RepoPath | SettingsFileName)[] =>
   request.writes
     .filter(({ path }) =>
       request.effects.some((effect) => effect.kind === request.kind && effect.path === path),

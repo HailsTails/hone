@@ -1,3 +1,4 @@
+import type { SettingsFileName } from "../../../domain/settings/settings-file-name-types.ts";
 import type { CheckNames } from "../../../domain/language-layer/check-address-text.ts";
 import type { UpgradeRefusal } from "../../../domain/records/upgrade/upgrade-refusal.ts";
 import type { RunLoadFailure } from "../../../domain/report/run-load-failure.ts";
@@ -8,22 +9,22 @@ import type { SpecifierRefusal, TeamDefinitionAddress } from "./version-one-team
 export type ConfigImportRefusal =
   | {
       readonly kind: "no-projection-import";
-      readonly file: RepoPath;
+      readonly file: RepoPath | SettingsFileName;
       readonly projection: RepoPath;
     }
-  | { readonly kind: "several-projection-imports"; readonly file: RepoPath; readonly count: number }
-  | { readonly kind: "projection-named-elsewhere"; readonly file: RepoPath };
+  | { readonly kind: "several-projection-imports"; readonly file: RepoPath | SettingsFileName; readonly count: number }
+  | { readonly kind: "projection-named-elsewhere"; readonly file: RepoPath | SettingsFileName };
 
 export type PairingRefusal =
   | {
       readonly kind: "version-one-projection-unpaired";
       readonly projection: RepoPath;
-      readonly config: RepoPath;
+      readonly config: RepoPath | SettingsFileName;
       readonly folder: string;
     }
   | {
       readonly kind: "version-two-projection-unpaired";
-      readonly file: RepoPath;
+      readonly file: RepoPath | SettingsFileName;
       readonly folder: string;
     };
 

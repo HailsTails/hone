@@ -1,3 +1,4 @@
+import type { SettingsFileName } from "../../../domain/settings/settings-file-name-types.ts";
 import { failureDetailOf } from "../../../domain/failure-detail.ts";
 import type { PruneOutcome } from "../../../domain/records/debt/prune-outcome.ts";
 import type { RecordedDebtEffects } from "../../../domain/records/debt/recorded-debt-effects.ts";
@@ -39,7 +40,7 @@ export type RecordCommandsUpgradeRequest = {
 
 export type RecordCommandsState = {
   readonly writes: ProofWrites;
-  readonly written: readonly RepoPath[];
+  readonly written: readonly (RepoPath | SettingsFileName)[];
   readonly commandsDone: RecordCommandsDone;
 };
 
@@ -74,7 +75,7 @@ const NO_COMMANDS_DONE: RecordCommandsDone = {
 
 type CommandRun = (request: {
   readonly commands: RecordCommands;
-  readonly written: readonly RepoPath[];
+  readonly written: readonly (RepoPath | SettingsFileName)[];
 }) => Promise<Result<CommandRan, CommandRunFailure>>;
 
 const COMMAND_RUNS: { readonly [Command in RecordCommandName]: CommandRun } = {
@@ -107,7 +108,7 @@ const COMMAND_RUNS: { readonly [Command in RecordCommandName]: CommandRun } = {
 const runCommand = async (request: {
   readonly commands: RecordCommands;
   readonly command: RecordCommandName;
-  readonly written: readonly RepoPath[];
+  readonly written: readonly (RepoPath | SettingsFileName)[];
 }): Promise<Result<CommandRan, CommandRunFailure>> => {
   try {
     return await COMMAND_RUNS[request.command](request);
@@ -252,7 +253,7 @@ const runRemainingCommands = async (
 export const runRecordCommands = (
   request: RecordCommandsUpgradeRequest & {
     readonly writes: ProofWrites;
-    readonly written: readonly RepoPath[];
+    readonly written: readonly (RepoPath | SettingsFileName)[];
   },
 ): Promise<Result<RecordCommandsState, ProofRefusal>> =>
   runRemainingCommands({

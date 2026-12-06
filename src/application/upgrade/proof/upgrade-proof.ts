@@ -1,3 +1,4 @@
+import type { SettingsFileName } from "../../../domain/settings/settings-file-name-types.ts";
 import { failureDetailOf } from "../../../domain/failure-detail.ts";
 import { runVerdictOf } from "../../../domain/report/report-sections.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
@@ -78,16 +79,16 @@ export type RuleSetLayoutRemoval = {
   readonly folders: readonly RepoPath[];
 };
 
-export type PlacedRepoFile = PlannedFile & { readonly file: RepoPath };
+export type PlacedRepoFile = PlannedFile & { readonly file: RepoPath | SettingsFileName };
 
 type Placed = {
   readonly files: readonly PlacedRepoFile[];
   readonly replacements: readonly PlannedFile[];
-  readonly replaced: readonly RepoPath[];
+  readonly replaced: readonly (RepoPath | SettingsFileName)[];
   readonly removal: VersionOneRemoval;
 };
 
-const unplaceable = (request: { readonly file: RepoPath }): ProofRefusal => ({
+const unplaceable = (request: { readonly file: RepoPath | SettingsFileName }): ProofRefusal => ({
   kind: "unplaceable-path",
   file: request.file,
   unrestored: [],
@@ -97,7 +98,7 @@ const unplaceable = (request: { readonly file: RepoPath }): ProofRefusal => ({
 const absoluteOf = (request: {
   readonly queries: ProofQueries;
   readonly repoRoot: AbsolutePath;
-  readonly file: RepoPath;
+  readonly file: RepoPath | SettingsFileName;
 }): Result<AbsolutePath, ProofRefusal> => {
   const joined = request.queries.path.join({ segments: [request.repoRoot, request.file] });
   return isAbsolutePath(joined)
@@ -268,7 +269,7 @@ type Written = {
 
 type CheckPasses = {
   readonly check: "passes";
-  readonly written: readonly RepoPath[];
+  readonly written: readonly (RepoPath | SettingsFileName)[];
   readonly commandsDone: RecordCommandsDone;
 };
 
