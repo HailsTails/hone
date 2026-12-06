@@ -94,32 +94,24 @@ const CLAUSE_WIDE: ExceptionRecord = {
 
 describe("projectionHolding", () => {
   it("is projected-off for the file an authorised location names, on its clause", () => {
-    const paths = everyOk({
-      entries: ["src/factory.ts", FACTORY] as const,
-      resolve: (text) => createRepoPath(text),
-    });
-    assert(paths.outcome === "ok");
-    const [srcFactory, factory] = paths.value;
+    const factory = createRepoPath(FACTORY);
+    assert(factory.outcome === "ok");
     const holding = projectionHolding({
-      records: [{ ...FACTORY_LOCATION, file: srcFactory }],
+      records: [{ ...FACTORY_LOCATION, file: factory.value }],
       clause: CLASS_SYNTAX,
-      file: factory,
+      file: factory.value,
     });
 
     expect(holding).toBe("projected-off");
   });
 
   it("is projected-off for the file a file carve-out names, on its clause", () => {
-    const paths = everyOk({
-      entries: ["src/factory.ts", FACTORY] as const,
-      resolve: (text) => createRepoPath(text),
-    });
-    assert(paths.outcome === "ok");
-    const [srcFactory, factory] = paths.value;
+    const factory = createRepoPath(FACTORY);
+    assert(factory.outcome === "ok");
     const holding = projectionHolding({
-      records: [{ ...FACTORY_CARVE_OUT, file: srcFactory }],
+      records: [{ ...FACTORY_CARVE_OUT, file: factory.value }],
       clause: CLASS_SYNTAX,
-      file: factory,
+      file: factory.value,
     });
 
     expect(holding).toBe("projected-off");
@@ -139,7 +131,7 @@ describe("projectionHolding", () => {
 
   it("is not-held for a file no record names", () => {
     const paths = everyOk({
-      entries: ["src/factory.ts", OTHER_FILE] as const,
+      entries: [FACTORY, OTHER_FILE] as const,
       resolve: (text) => createRepoPath(text),
     });
     assert(paths.outcome === "ok");
@@ -154,16 +146,12 @@ describe("projectionHolding", () => {
   });
 
   it("is not-held for a file whose record names another clause", () => {
-    const paths = everyOk({
-      entries: ["src/factory.ts", FACTORY] as const,
-      resolve: (text) => createRepoPath(text),
-    });
-    assert(paths.outcome === "ok");
-    const [srcFactory, factory] = paths.value;
+    const factory = createRepoPath(FACTORY);
+    assert(factory.outcome === "ok");
     const holding = projectionHolding({
-      records: [{ ...FACTORY_LOCATION, file: srcFactory }],
+      records: [{ ...FACTORY_LOCATION, file: factory.value }],
       clause: FOR_OF,
-      file: factory,
+      file: factory.value,
     });
 
     expect(holding).toBe("not-held");

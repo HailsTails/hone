@@ -143,7 +143,7 @@ describe("governanceConfig", () => {
   });
 
   it("sets each selected rule id and the inline-config rule to error, with no options", () => {
-    const governanceConfigOutcome = governanceConfig({
+    const rules = governanceConfig({
       plugins: { cd: classAndFunctionPlugin, pd: tmpFilePlugin },
       rules: [
         { ruleId: "cd/no-class", options: [] },
@@ -152,7 +152,7 @@ describe("governanceConfig", () => {
       parser: PARSER,
     }).rules;
 
-    expect(governanceConfigOutcome).toEqual({
+    expect(rules).toEqual({
       "cd/no-class": "error",
       "pd/no-tmp": "error",
       "hone-core/inline-config": "error",
@@ -160,20 +160,20 @@ describe("governanceConfig", () => {
   });
 
   it("sets a selected rule with options to an error entry followed by those options", () => {
-    const governanceConfigOutcome = governanceConfig({
+    const rules = governanceConfig({
       plugins: { cd: classAndFunctionPlugin },
       rules: [{ ruleId: "cd/no-class", options: [{ max: 2 }] }],
       parser: PARSER,
     }).rules;
 
-    expect(governanceConfigOutcome).toEqual({
+    expect(rules).toEqual({
       "cd/no-class": ["error", { max: 2 }],
       "hone-core/inline-config": "error",
     });
   });
 
   it("registers each plugin under its namespace beside the hone-core plugin carrying inline-config", () => {
-    const governanceConfigOutcome = governanceConfig({
+    const plugins = governanceConfig({
       plugins: { cd: classAndFunctionPlugin, pd: tmpFilePlugin },
       rules: [
         { ruleId: "cd/no-class", options: [] },
@@ -182,7 +182,7 @@ describe("governanceConfig", () => {
       parser: PARSER,
     }).plugins;
 
-    expect(governanceConfigOutcome).toEqual({
+    expect(plugins).toEqual({
       cd: classAndFunctionPlugin,
       pd: tmpFilePlugin,
       "hone-core": expect.objectContaining({

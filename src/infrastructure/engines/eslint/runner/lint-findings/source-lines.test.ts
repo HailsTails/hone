@@ -100,9 +100,9 @@ describe("linesReaderOf", () => {
     };
     const readLines = linesReaderOf({ fileText, path, repoRoot: absoluteRootOf("/repo") });
 
-    const linesReader = readLines({ file: filePath.value });
+    const lines = readLines({ file: filePath.value });
 
-    expect(linesReader).toEqual({
+    expect(lines).toEqual({
       outcome: "failed",
       error: { kind: "file-unreadable", file: filePath.value, detail: "EACCES" },
     });

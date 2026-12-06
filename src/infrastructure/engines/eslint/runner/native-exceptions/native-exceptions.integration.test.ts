@@ -614,12 +614,8 @@ describe.each(LINES)(
     });
 
     it("finds no projection in effect when a later team block sets a recorded file back to error", async () => {
-      const paths = everyOk({
-        entries: ["src/owned.ts", "src/owned.ts"] as const,
-        resolve: (text) => createRepoPath(text),
-      });
-      assert(paths.outcome === "ok");
-      const [ownedPath, srcOwned] = paths.value;
+      const owned = createRepoPath("src/owned.ts");
+      assert(owned.outcome === "ok");
       const repo = absolutePathSchema.parse(`${SCRATCH}/${line.line}-re-enabled-record`);
       expect([
         directoryTree.remove({ path: repo }),
@@ -633,10 +629,10 @@ describe.each(LINES)(
         repoRoot: repo,
         installRoot: INSTALL_ROOT,
         declaredConfigRoots: [],
-        files: [srcOwned],
-        trackedPaths: [srcOwned],
+        files: [owned.value],
+        trackedPaths: [owned.value],
         clauses: [ESLINT_CLAUSE],
-        records: [{ ...OWNED_AUTHORISED_LOCATION, file: ownedPath }],
+        records: [{ ...OWNED_AUTHORISED_LOCATION, file: owned.value }],
       });
 
       await expect(run).resolves.toEqual(RE_ENABLED_RECORD_RUN);
@@ -1278,8 +1274,6 @@ describe.each(LINES)(
   "real $line glob matching of the generated projection's record blocks, over a consumer repository",
   (line) => {
     it("matches route/[id].ts by its authorised location, leaving the projection current with no native exception", async () => {
-      const idPath = createRepoPath("route/[id].ts");
-      assert(idPath.outcome === "ok");
       const paths = everyOk({
         entries: ["route/[id].ts", "route/i.ts"] as const,
         resolve: (text) => createRepoPath(text),
@@ -1303,7 +1297,7 @@ describe.each(LINES)(
         files: [routeId, routeI],
         trackedPaths: [routeId, routeI],
         clauses: [ESLINT_CLAUSE],
-        records: [{ ...ROUTE_AUTHORISED_LOCATION, file: idPath.value }],
+        records: [{ ...ROUTE_AUTHORISED_LOCATION, file: routeId }],
       });
 
       await expect(run).resolves.toEqual(ROUTE_BRACKETS_RUN);
@@ -1437,8 +1431,6 @@ describe.each(LINES)(
     });
 
     it("reports no projection in effect when the piece's fragment is imported instead of the projection beside an authorised location", async () => {
-      const ownedPath = createRepoPath("src/owned.ts");
-      assert(ownedPath.outcome === "ok");
       const paths = everyOk({
         entries: ["src/owned.ts", "src/clean.ts"] as const,
         resolve: (text) => createRepoPath(text),
@@ -1462,7 +1454,7 @@ describe.each(LINES)(
         files: [srcOwned, srcClean],
         trackedPaths: [srcOwned, srcClean],
         clauses: [ESLINT_CLAUSE],
-        records: [{ ...OWNED_AUTHORISED_LOCATION, file: ownedPath.value }],
+        records: [{ ...OWNED_AUTHORISED_LOCATION, file: srcOwned }],
       });
 
       await expect(run).resolves.toEqual(FRAGMENT_NOT_PROJECTION_RUN);
