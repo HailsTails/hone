@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../../../application/ports/file-system/file-text-port.ts";
 import { absoluteRootOf } from "../../../../domain/repository/absolute-root-of.ts";
@@ -6,11 +6,13 @@ import { repoPathOf } from "../../../../domain/repository/repo-path-of.ts";
 import { TOOL_RULE_SET } from "../../../../domain/rule-set/clause-address.ts";
 import { editionOf } from "../../../../domain/rule-set/edition-of.ts";
 import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
+import type { RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
 import { DEFAULT_TEST_FILES } from "../../../../domain/settings/test-files.ts";
 import { absolutePathSchema } from "../../../content-files/absolute-path.ts";
 import { createDefaultPathPort } from "../../../node/path-port.ts";
+import { createProjectionPlan } from "./projection/project.ts";
 import { createOxlintRunner } from "./runner.ts";
-import type { runConfiguredOxlint } from "./toolchain/configured-oxlint.ts";
+import type { ConfiguredOxlintResult, runConfiguredOxlint } from "./toolchain/configured-oxlint.ts";
 import type { RunOxlint } from "./toolchain/oxlint-port.ts";
 import type { readOxlintToolchain } from "./toolchain/oxlint-toolchain.ts";
 
@@ -42,6 +44,44 @@ const BINDINGS = [
     settings: { rule: "eslint/max-params" },
   },
 ] satisfies readonly CheckBinding[];
+
+const NAMING_BINDINGS = [
+  {
+    address: "name-off-its-casing#naming-convention",
+    checkOptions: { kind: "none" },
+    ruleSet: TOOL_RULE_SET,
+    engine: "oxlint",
+    anchor: { kind: "keyword", keyword: "identifier" },
+    pieceRoot: "/hone/naming-convention",
+    settings: {
+      rule: "naming-convention",
+      module: "naming-plugin.ts",
+      pluginNamespace: "hone-name-off-its-casing-naming-convention",
+      peer: "typescript-eslint",
+    },
+    checkSettings: {},
+    edition: editionOf("1"),
+  },
+] satisfies readonly CheckBinding[];
+
+const PLAIN_RUN_REQUEST = {
+  repoRoot: absoluteRootOf("/repo"),
+  installRoot: INSTALL_ROOT,
+  files: [repoPathOf("src/value.ts")],
+  trackedPaths: [repoPathOf(".oxlintrc.json"), repoPathOf("src/value.ts")],
+  answered: [],
+  declaredConfigRoots: [],
+  declaredConfigLookup: undefined,
+  testFiles: DEFAULT_TEST_FILES,
+  bindings: BINDINGS,
+};
+
+const INCLUDED_WITH_ONE_SITE = {
+  state: "included",
+  linted: ["src/value.ts"],
+  sites: [{ rule: "typescript/no-explicit-any", index: 0, line: 1, column: 11 }],
+  disables: [],
+} satisfies ConfiguredOxlintResult;
 
 describe("createOxlintRunner", () => {
   it("supplies the reason an unconfigured scope could not be measured", async () => {
@@ -253,6 +293,111 @@ describe("createOxlintRunner", () => {
           options: ["conditional-and-todo"],
         },
       ],
+    });
+  });
+
+  it("reads the toolchain with no peer folder, so typescript-eslint is not required, and reports the run's findings, when a run selects no check that reuses its rules", async () => {
+    const request = PLAIN_RUN_REQUEST;
+    const plan = createProjectionPlan(request);
+    assert(plan.outcome === "ok");
+    const [projection] = plan.value.entries;
+    assert(projection !== undefined);
+    assert(projection.kind === "write");
+    const readToolchain = vi
+      .fn<typeof readOxlintToolchain>()
+      .mockReturnValue({ outcome: "ok", value: "/oxlint" });
+    const runner = createOxlintRunner({
+      lint: vi.fn<RunOxlint>(),
+      configured: vi
+        .fn<typeof runConfiguredOxlint>()
+        .mockReturnValue({ outcome: "ok", value: INCLUDED_WITH_ONE_SITE }),
+      readToolchain,
+      fileText: {
+        exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
+        read: vi
+          .fn<FileTextPort["read"]>()
+          .mockReturnValueOnce({ outcome: "ok", value: projection.text })
+          .mockReturnValueOnce({ outcome: "ok", value: "let value: any;" }),
+      },
+    });
+
+    const report = await runner.run(request);
+
+    expect({ report, toolchain: readToolchain.mock.calls }).toEqual({
+      report: {
+        outcome: "ok",
+        value: {
+          projection: "current",
+          projectionFile: "hone.oxlint.json",
+          slices: [],
+          nestedConfigurations: [],
+          unprojectedFolders: [],
+          misnamedRuleIds: [],
+          hits: [
+            {
+              check: "untyped-value#explicit-any",
+              file: "src/value.ts",
+              anchor: { line: 1, column: 11 },
+              snippet: "let value: any;",
+            },
+          ],
+          measured: [
+            { check: "untyped-value#explicit-any", file: "src/value.ts" },
+            { check: "positional-parameters#parameter-count", file: "src/value.ts" },
+          ],
+          inapplicable: [],
+          nativeExceptions: [],
+        },
+      },
+      toolchain: [[{ folder: "/repo", peerFolders: [] }]],
+    });
+  });
+
+  it("fails before Oxlint starts when a run selects a check that reuses typescript-eslint and its toolchain is unavailable", async () => {
+    const request = { ...PLAIN_RUN_REQUEST, bindings: NAMING_BINDINGS };
+    const plan = createProjectionPlan(request);
+    assert(plan.outcome === "ok");
+    const [projection] = plan.value.entries;
+    assert(projection !== undefined);
+    assert(projection.kind === "write");
+    const unavailable: RunnerFailure = {
+      kind: "toolchain-unavailable",
+      peers: [
+        {
+          packageName: "@typescript-eslint/eslint-plugin",
+          peer: "optional",
+          supported: "^8.73.0",
+          found: "not installed",
+        },
+      ],
+    };
+    const readToolchain = vi
+      .fn<typeof readOxlintToolchain>()
+      .mockReturnValue({ outcome: "failed", error: unavailable });
+    const configured = vi.fn<typeof runConfiguredOxlint>();
+    const runner = createOxlintRunner({
+      lint: vi.fn<RunOxlint>(),
+      configured,
+      readToolchain,
+      fileText: {
+        exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
+        read: vi
+          .fn<FileTextPort["read"]>()
+          .mockReturnValueOnce({ outcome: "ok", value: projection.text })
+          .mockReturnValueOnce({ outcome: "ok", value: "const value = 1;" }),
+      },
+    });
+
+    const report = await runner.run(request);
+
+    expect({
+      report,
+      toolchain: readToolchain.mock.calls,
+      configured: configured.mock.calls,
+    }).toEqual({
+      report: { outcome: "failed", error: unavailable },
+      toolchain: [[{ folder: "/repo", peerFolders: ["/hone/naming-convention"] }]],
+      configured: [],
     });
   });
 
