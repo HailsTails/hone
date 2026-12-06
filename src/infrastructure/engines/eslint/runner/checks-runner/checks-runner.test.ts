@@ -275,7 +275,7 @@ const SELECTING_THE_CLASS_CHECK = {
   testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
 } satisfies Omit<NamedEslintRunRequest, "bindings" | "files" | "trackedPaths">;
 
-const createClassCheckRequest = (paths: ReturnType<typeof createRunnerPaths>) => ({
+const createClassCheckRequest = (paths: { readonly kept: RepoPath }) => ({
   ...SELECTING_THE_CLASS_CHECK,
   files: [paths.kept],
   trackedPaths: [paths.kept],
@@ -295,12 +295,17 @@ const PROJECTION_THAT_DIFFERS: CurrentProjection = {
   text: `${CURRENT_PROJECTION_TEXT}\n`,
 };
 
+const TYPED_PROJECTION_PRESENT: CurrentProjection = {
+  presence: "present",
+  text: 'import hone from "../../src/eslint-plugin.ts";\nconst projection: {\n  name: string;\n  files: string[];\n  ignores?: string[];\n  plugins?: Record<string, object>;\n  rules: Record<string, "error" | "off" | ["error", ...unknown[]]>;\n}[] = [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.ts"], plugins: { hone }, rules: { "hone/authored-class-or-this#class-keyword": "error" } }];\nexport default projection;\n',
+};
+
 const PROJECTION_NOT_WRITTEN: CurrentProjection = { presence: "absent" };
 
 const DECLARATION_PRESENT: CurrentProjection = { presence: "present", text: DECLARATION_TEXT };
 
 const rootOnly = (request: {
-  readonly paths: ReturnType<typeof createRunnerPaths>;
+  readonly paths: { readonly checksDeclaration: RepoPath; readonly checksProjection: RepoPath };
   readonly current: CurrentProjection;
 }): ReadonlyMap<RepoPath, CurrentProjection> =>
   new Map([
@@ -480,15 +485,7 @@ describe("checksRunnerOver, reporting the state of hone.eslint.ts for the ts pro
     const governance = lintingNothing();
     const currentOf = vi.fn<ProjectionFiles["currentOf"]>().mockReturnValue({
       outcome: "ok",
-      value: new Map([
-        [
-          paths.typedProjection,
-          {
-            presence: "present",
-            text: 'import hone from "../../src/eslint-plugin.ts";\nconst projection: {\n  name: string;\n  files: string[];\n  ignores?: string[];\n  plugins?: Record<string, object>;\n  rules: Record<string, "error" | "off" | ["error", ...unknown[]]>;\n}[] = [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.ts"], plugins: { hone }, rules: { "hone/authored-class-or-this#class-keyword": "error" } }];\nexport default projection;\n',
-          },
-        ],
-      ]),
+      value: new Map([[paths.typedProjection, TYPED_PROJECTION_PRESENT]]),
     });
     const runner = runnerOverQuery({
       currents: new Map(),
@@ -996,13 +993,21 @@ const PACKAGE_PROJECTION_PRESENT: CurrentProjection = {
   text: PACKAGE_PROJECTION_TEXT,
 };
 
-const createPackageConfigRequest = (paths: ReturnType<typeof createRunnerPaths>) => ({
+const createPackageConfigRequest = (paths: {
+  readonly kept: RepoPath;
+  readonly webConfig: RepoPath;
+}) => ({
   ...createClassCheckRequest(paths),
   trackedPaths: [paths.kept, paths.webConfig],
 });
 
 const slicesHolding = (request: {
-  readonly paths: ReturnType<typeof createRunnerPaths>;
+  readonly paths: {
+    readonly checksDeclaration: RepoPath;
+    readonly checksProjection: RepoPath;
+    readonly packageDeclaration: RepoPath;
+    readonly packageSlice: RepoPath;
+  };
   readonly root: CurrentProjection;
   readonly web: CurrentProjection;
 }): ReadonlyMap<RepoPath, CurrentProjection> =>
@@ -1014,7 +1019,14 @@ const slicesHolding = (request: {
   ]);
 
 const runOverSlices = (request: {
-  readonly paths: ReturnType<typeof createRunnerPaths>;
+  readonly paths: {
+    readonly checksDeclaration: RepoPath;
+    readonly checksProjection: RepoPath;
+    readonly kept: RepoPath;
+    readonly packageDeclaration: RepoPath;
+    readonly packageSlice: RepoPath;
+    readonly webConfig: RepoPath;
+  };
   readonly root: CurrentProjection;
   readonly web: CurrentProjection;
   readonly edition: Edition;
@@ -2293,12 +2305,18 @@ describe("checksRunnerOver, over a team's check whose piece reuses an outside ru
     ],
   };
 
-  const reusingRequest = {
-    ...SELECTING_THE_CLASS_CHECK,
+  const createReusingRun = (request: {
+    readonly paths: { readonly kept: RepoPath };
+    readonly edition: Edition;
+  }) => ({
+    ...createClassCheckRequest(request.paths),
     checks: [reusingCheck],
-  } satisfies Omit<NamedEslintRunRequest, "bindings" | "files" | "trackedPaths">;
+    bindings: [{ ...reusingBinding, edition: request.edition }],
+  });
 
   const reusedRule: PieceRule = { meta: { type: "suggestion" }, create: () => ({}) };
+
+  const REUSED_RULE_READ = { outcome: "ok", value: reusedRule } as const;
 
   const typescriptReusingBinding = {
     ...reusingBinding,
@@ -2313,10 +2331,7 @@ describe("checksRunnerOver, over a team's check whose piece reuses an outside ru
       readonly checksProjection: RepoPath;
     };
   }) => {
-    const { paths } = request;
-    const read = vi
-      .fn<ReusedRulePort["read"]>()
-      .mockReturnValue({ outcome: "ok", value: reusedRule });
+    const read = vi.fn<ReusedRulePort["read"]>().mockReturnValue(REUSED_RULE_READ);
     const readSources = vi
       .fn<ReusedRuleSourcesPort["read"]>()
       .mockResolvedValue({ outcome: "ok", value: { read } });
@@ -2334,14 +2349,13 @@ describe("checksRunnerOver, over a team's check whose piece reuses an outside ru
         .mockReturnValue(queryInstanceOver(CONFIGURED_ON)),
       createGovernanceInstance,
     };
+    const repository = repositoryHolding(
+      rootOnly({ paths: request.paths, current: PROJECTION_THAT_DIFFERS }),
+    );
     const load = vi.fn<ModuleLoaderPort["load"]>();
     const reusingRunner = checksRunnerOver({
       ports: {
-        repositoryAt: vi
-          .fn<ChecksRunnerPorts["repositoryAt"]>()
-          .mockReturnValue(
-            repositoryHolding(rootOnly({ paths, current: PROJECTION_THAT_DIFFERS })),
-          ),
+        repositoryAt: vi.fn<ChecksRunnerPorts["repositoryAt"]>().mockReturnValue(repository),
         coreInstall: vi
           .fn<ChecksRunnerPorts["coreInstall"]>()
           .mockReturnValue({ outcome: "ok", value: { form: "source" } }),
@@ -2358,12 +2372,7 @@ describe("checksRunnerOver, over a team's check whose piece reuses an outside ru
         moduleExtension: ".ts",
       },
     });
-    const outcome = await reusingRunner.run({
-      ...reusingRequest,
-      files: [paths.kept],
-      trackedPaths: [paths.kept],
-      bindings: [{ ...reusingBinding, edition: request.edition }],
-    });
+    const outcome = await reusingRunner.run(createReusingRun(request));
     return { outcome, read, readSources, createGovernanceInstance, load };
   };
 
@@ -2374,7 +2383,7 @@ describe("checksRunnerOver, over a team's check whose piece reuses an outside ru
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
-    const run = await runReusingCheck({ edition: firstEdition.value, paths });
+    const run = await runReusingCheck({ paths, edition: firstEdition.value });
 
     expect(run.outcome).toMatchObject({ outcome: "ok", value: { projection: "out-of-date" } });
     expect(run.readSources.mock.calls).toEqual([[{ sources: ["eslint"] }]]);
@@ -2388,7 +2397,7 @@ describe("checksRunnerOver, over a team's check whose piece reuses an outside ru
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
-    const run = await runReusingCheck({ edition: firstEdition.value, paths });
+    const run = await runReusingCheck({ paths, edition: firstEdition.value });
 
     expect(run.outcome).toMatchObject({ outcome: "ok" });
     expect(run.load).not.toHaveBeenCalled();
@@ -2425,13 +2434,10 @@ describe("checksRunnerOver, over a team's check whose piece reuses an outside ru
       createGovernanceInstance,
     };
     const reusingModules: ModuleLoaderPort = { load: vi.fn<ModuleLoaderPort["load"]>() };
+    const repository = repositoryHolding(rootOnly({ paths, current: PROJECTION_THAT_DIFFERS }));
     const reusingRunner = checksRunnerOver({
       ports: {
-        repositoryAt: vi
-          .fn<ChecksRunnerPorts["repositoryAt"]>()
-          .mockReturnValue(
-            repositoryHolding(rootOnly({ paths, current: PROJECTION_THAT_DIFFERS })),
-          ),
+        repositoryAt: vi.fn<ChecksRunnerPorts["repositoryAt"]>().mockReturnValue(repository),
         coreInstall: vi
           .fn<ChecksRunnerPorts["coreInstall"]>()
           .mockReturnValue({ outcome: "ok", value: { form: "source" } }),
@@ -2449,14 +2455,9 @@ describe("checksRunnerOver, over a team's check whose piece reuses an outside ru
       },
     });
 
-    const bindings = [{ ...reusingBinding, edition: firstEdition.value }];
-
-    const outcome = await reusingRunner.run({
-      ...reusingRequest,
-      files: [paths.kept],
-      trackedPaths: [paths.kept],
-      bindings,
-    });
+    const outcome = await reusingRunner.run(
+      createReusingRun({ paths, edition: firstEdition.value }),
+    );
 
     expect(outcome).toEqual({
       outcome: "failed",
@@ -2490,13 +2491,10 @@ describe("checksRunnerOver, over a team's check whose piece reuses an outside ru
       createGovernanceInstance,
     };
     const reusingModules: ModuleLoaderPort = { load: vi.fn<ModuleLoaderPort["load"]>() };
+    const repository = repositoryHolding(rootOnly({ paths, current: PROJECTION_THAT_DIFFERS }));
     const reusingRunner = checksRunnerOver({
       ports: {
-        repositoryAt: vi
-          .fn<ChecksRunnerPorts["repositoryAt"]>()
-          .mockReturnValue(
-            repositoryHolding(rootOnly({ paths, current: PROJECTION_THAT_DIFFERS })),
-          ),
+        repositoryAt: vi.fn<ChecksRunnerPorts["repositoryAt"]>().mockReturnValue(repository),
         coreInstall: vi
           .fn<ChecksRunnerPorts["coreInstall"]>()
           .mockReturnValue({ outcome: "ok", value: { form: "source" } }),
@@ -2558,13 +2556,10 @@ describe("checksRunnerOver, over a team's check whose piece reuses an outside ru
         .mockReturnValue(lintingNothing()),
     };
     const classModules = createDefaultModuleLoaderPort({});
+    const repository = repositoryHolding(rootOnly({ paths, current: PROJECTION_THAT_DIFFERS }));
     const classRunner = checksRunnerOver({
       ports: {
-        repositoryAt: vi
-          .fn<ChecksRunnerPorts["repositoryAt"]>()
-          .mockReturnValue(
-            repositoryHolding(rootOnly({ paths, current: PROJECTION_THAT_DIFFERS })),
-          ),
+        repositoryAt: vi.fn<ChecksRunnerPorts["repositoryAt"]>().mockReturnValue(repository),
         coreInstall: vi
           .fn<ChecksRunnerPorts["coreInstall"]>()
           .mockReturnValue({ outcome: "ok", value: { form: "source" } }),
@@ -2619,12 +2614,9 @@ describe("checksRunnerOver, over a team's check whose piece reuses an outside ru
       },
     });
 
-    const outcome = await projecting.project({
-      ...reusingRequest,
-      files: [paths.kept],
-      trackedPaths: [paths.kept],
-      bindings: [{ ...reusingBinding, edition: firstEdition.value }],
-    });
+    const outcome = await projecting.project(
+      createReusingRun({ paths, edition: firstEdition.value }),
+    );
 
     assert(outcome.outcome === "ok");
     expect(outcome.value[0]).toEqual({
