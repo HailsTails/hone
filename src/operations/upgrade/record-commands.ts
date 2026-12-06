@@ -8,6 +8,7 @@ import type {
   RecordCommands,
   CommandRunFailure,
   WrittenFiles,
+  ChangedFile,
 } from "../../application/ports/upgrade/record-commands.ts";
 import { versionTwoProjectionOver } from "../../application/projection/version-two-projection.ts";
 import {
@@ -19,7 +20,6 @@ import { type RecordsEdit, recordsTextOf } from "../../domain/records/hone-recor
 import { mapStaleRecordsToWrittenCarried } from "../../domain/records/upgrade/written-carried-stale.ts";
 import { createRunLoadFailure, type RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
-import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
 import type { Result } from "../../domain/result.ts";
 import { SETTINGS_FILE_NAME } from "../../domain/settings/settings-file.ts";
 import {
@@ -222,7 +222,7 @@ const runPruneDebt = async (
         ...changes,
         write: [
           ...changes.write,
-          ...settings.written().map((text) => ({ file: repoPathOf(SETTINGS_FILE_NAME), text })),
+          ...settings.written().map((text): ChangedFile => ({ file: SETTINGS_FILE_NAME, text })),
         ],
       },
       done: pruned.value,

@@ -83,11 +83,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/packaging/type-declarations/typescript-declaration-port.test.ts",
-      "findings": 15
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "delivery/pull-request-title/pull-request-title.test.ts",
       "findings": 5
     },

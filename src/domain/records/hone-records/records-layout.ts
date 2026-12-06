@@ -8,10 +8,11 @@ import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
 import { createRuleSetFacts, createTeamRuleSet } from "../../rule-set/rule-set-facts.ts";
 import type { RecordsFolderKind } from "./hone-record.ts";
 import type { NamedFolderKind } from "./named-folder-kind.ts";
+import type { RecordsFolderName } from "./records-folder-name-types.ts";
 
 export const RECORDS_VERSION = 2;
 
-export const RECORDS_FOLDER = "hone-records";
+export const RECORDS_FOLDER: RecordsFolderName = "hone-records";
 
 export const RECORDS_FILE_EXTENSION = ".json";
 

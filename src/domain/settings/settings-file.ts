@@ -7,10 +7,14 @@ import type { ConventionsReading } from "./conventions.ts";
 import type { EslintConfigLookup } from "./eslint-config-lookup.ts";
 import type { ListedAddress } from "./listed-address.ts";
 import type { VersionTwoReportOutput } from "./report-output.ts";
+import type { SettingsFileName, VersionOneProjectionFileName } from "./settings-file-name-types.ts";
 
-export const SETTINGS_FILE_NAME = "hone.config.json";
+export const SETTINGS_FILE_NAME: SettingsFileName = "hone.config.json";
 
 export const VERSION_ONE_SETTINGS_FILE_NAME = "disciplines.json";
+
+export const VERSION_ONE_PROJECTION_FILE_NAME: VersionOneProjectionFileName =
+  "disciplines.eslint.mjs";
 
 export type RuleSetLocation =
   | { readonly location: "repo-root" }

@@ -10,7 +10,6 @@ import {
 import type { RecordsFolderFailure } from "../../../domain/records/records-folder-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { absoluteWithin } from "../../../domain/repository/absolute-within.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import { parsedJson } from "../../content-files/parsed-json.ts";
@@ -21,8 +20,6 @@ type FolderRequest = RecordsFolderPorts & { readonly repoRoot: AbsolutePath };
 type Listed = Result<readonly RepoPath[], RecordsFolderFailure>;
 
 type Documents = Result<readonly RecordsDocument[], RecordsFolderFailure>;
-
-const RECORDS_FOLDER_PATH = repoPathOf(RECORDS_FOLDER);
 
 const childOf = (request: {
   readonly folder: RepoPath;
@@ -130,7 +127,7 @@ const folderFiles = (
 const recordsFolderEntryFiles = (
   request: FolderRequest & { readonly entry: DirectoryEntry },
 ): Listed => {
-  const child = childOf({ folder: RECORDS_FOLDER_PATH, entry: request.entry });
+  const child = childOf({ folder: RECORDS_FOLDER, entry: request.entry });
   if (child.outcome === "failed") {
     return child;
   }
@@ -140,7 +137,7 @@ const recordsFolderEntryFiles = (
 };
 
 const recordsFolderFiles = (request: FolderRequest): Listed => {
-  const entries = entriesIn({ ...request, folder: RECORDS_FOLDER_PATH });
+  const entries = entriesIn({ ...request, folder: RECORDS_FOLDER });
   return entries.outcome === "failed"
     ? entries
     : joined({
@@ -193,7 +190,7 @@ const workingDocumentsAt = (request: FolderRequest & { readonly file: RepoPath }
 const workingDocuments = (request: FolderRequest): Documents => {
   if (
     request.fileText.exists({
-      path: absoluteWithin({ root: request.repoRoot, file: RECORDS_FOLDER_PATH }),
+      path: absoluteWithin({ root: request.repoRoot, file: RECORDS_FOLDER }),
     }) === "absent"
   ) {
     return { outcome: "ok", value: [] };

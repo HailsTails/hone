@@ -17,7 +17,6 @@ import {
   mapSelectionToConfinedPackages,
 } from "../../../domain/records/upgrade/selection-mapping.ts";
 import type { UpgradeRefusal } from "../../../domain/records/upgrade/upgrade-refusal.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import type { Result } from "../../../domain/result.ts";
 import { clauseAddressText } from "../../../domain/rule-set/clause-address.ts";
 import type { ProjectionEntry } from "../../../domain/runner/checks-run-report.ts";
@@ -35,8 +34,6 @@ import type { VersionOneReading } from "../../ports/upgrade/version-one-reading.
 import { reachBeyondEntriesOf } from "../mapping/written-reach.ts";
 import { recordInputsOf } from "../record-answers/record-inputs.ts";
 import type { PlannedRepoFile } from "./planned-repo-file.ts";
-
-const SETTINGS_FILE = repoPathOf(SETTINGS_FILE_NAME);
 
 export const WRITTEN_PROJECTION_KIND: ProjectionKind = "mjs";
 
@@ -157,7 +154,7 @@ export const upgradePlanOf = async (
       lines,
       files: [
         {
-          file: SETTINGS_FILE,
+          file: SETTINGS_FILE_NAME,
           text: request.settingsFormat.textOf({ settings }),
         },
         ...recordFilesOf({ documents }),

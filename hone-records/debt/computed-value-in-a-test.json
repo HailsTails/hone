@@ -48,11 +48,6 @@
     },
     {
       "answers": "computed-value-in-a-test#test-body",
-      "file": "delivery/packaging/type-declarations/typescript-declaration-port.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "computed-value-in-a-test#test-body",
       "file": "delivery/pull-request-title/pull-request-title.test.ts",
       "findings": 2
     },
