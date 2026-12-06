@@ -1,11 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
-import { editionOf } from "../rule-set/edition-of.ts";
+import { createEdition } from "../rule-set/create-edition.ts";
 import { bindCheck } from "./check-binding.ts";
 
 describe("bindCheck", () => {
   it("supplies Hone's own parameter-count options to the selected lint engine", () => {
-    const edition = editionOf("1");
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
 
     const binding = bindCheck({
       address: "positional-parameters#parameter-count",
@@ -15,7 +16,7 @@ describe("bindCheck", () => {
       pieceRoot: "/install/parameter-count",
       settings: { rule: "eslint/max-params" },
       checkSettings: {},
-      edition,
+      edition: edition.value,
     });
 
     expect(binding).toMatchObject({

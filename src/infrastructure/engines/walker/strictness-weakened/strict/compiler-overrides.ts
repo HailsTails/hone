@@ -1,9 +1,8 @@
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
-import { editionOf } from "../../../../../domain/rule-set/edition-of.ts";
 import { editionReaches } from "../../../../../domain/rule-set/edition-reach.ts";
-import type { Edition } from "../../../../../domain/rule-set/edition-types.ts";
+import type { Edition, WrittenEdition } from "../../../../../domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { PieceFailure } from "../../../../../domain/runner/piece-failure-types.ts";
 import {
@@ -22,9 +21,9 @@ import type {
 } from "./compiler-options-resolution.ts";
 import { typeScriptCompilerOptionsOf } from "./typescript-compiler-options.ts";
 
-const RESOLVING_EDITION: Edition = editionOf("2");
+const RESOLVING_EDITION: WrittenEdition = "2";
 
-const REFERENCING_EDITION: Edition = editionOf("3");
+const REFERENCING_EDITION: WrittenEdition = "3";
 
 const IMPLIED_BY_STRICT: readonly StrictOption[] = ["useUnknownInCatchVariables"];
 

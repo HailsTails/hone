@@ -23,11 +23,6 @@
     },
     {
       "answers": "type-declared-in-a-test#test-type-declaration",
-      "file": "src/domain/settings/clause-settings/check-settings.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "type-declared-in-a-test#test-type-declaration",
       "file": "src/domain/settings/every-ok.test.ts",
       "findings": 1
     },

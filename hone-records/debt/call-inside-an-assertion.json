@@ -488,11 +488,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/rule-set/edition-reach.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/rule-set/engine-id.test.ts",
       "findings": 1
     },
@@ -513,16 +508,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/runner/checked-observations.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/runner/edition-runs.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/settings/assessment.test.ts",
       "findings": 1
     },
@@ -530,16 +515,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/settings/check-choices.test.ts",
       "findings": 8
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/settings/clause-settings/check-settings.test.ts",
-      "findings": 5
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/settings/clause-settings/clause-edition.test.ts",
-      "findings": 5
     },
     {
       "answers": "call-inside-an-assertion#test-body",
