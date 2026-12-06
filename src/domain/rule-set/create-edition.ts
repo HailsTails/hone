@@ -8,7 +8,7 @@ type OnlyDigits<Text extends string> = Text extends ""
     ? OnlyDigits<Rest>
     : never;
 
-export type StaticEdition<Text extends string> = string extends Text
+type StaticEdition<Text extends string> = string extends Text
   ? never
   : Text extends `${NonZeroDigit}${infer Rest}`
     ? [OnlyDigits<Rest>] extends [never]

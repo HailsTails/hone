@@ -440,7 +440,7 @@ const BASE_READS: BaseReads = {
   comparability: vi.fn<BaseReads["comparability"]>(),
 };
 
-const stagesGiving = ({
+const createStages = ({
   baseCommit,
   edition,
   ...request
@@ -497,7 +497,7 @@ describe("versionTwoRunOver", () => {
     assert(baseCommit.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const stages = stagesGiving({ baseCommit: baseCommit.value, edition: firstEdition.value });
+    const stages = createStages({ baseCommit: baseCommit.value, edition: firstEdition.value });
     const inputs = versionTwoInputsOf({ stages, requested: GIVEN_BASE });
     assert(inputs.outcome === "ok", "inputs are available");
 
@@ -522,7 +522,7 @@ describe("versionTwoRunOver", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const touched = vi.fn<VersionTwoStages["touched"]>().mockReturnValue({ measured: "elsewhere" });
-    const stages = stagesGiving({
+    const stages = createStages({
       baseCommit: baseCommit.value,
       edition: firstEdition.value,
       touched,
@@ -560,7 +560,7 @@ describe("versionTwoRunOver", () => {
     assert(firstEdition.outcome === "ok");
     const measured = { measured: "yes", paths: new Set([FILE_A]) } as const;
     const touched = vi.fn<VersionTwoStages["touched"]>().mockReturnValue(measured);
-    const stages = stagesGiving({
+    const stages = createStages({
       baseCommit: baseCommit.value,
       edition: firstEdition.value,
       touched,
@@ -614,7 +614,7 @@ describe("versionTwoRunOver", () => {
     const engines = vi
       .fn<VersionTwoStages["engines"]>()
       .mockResolvedValue({ outcome: "ok", value: [RUN] });
-    const stages = stagesGiving({
+    const stages = createStages({
       edition: firstEdition.value,
       records: vi.fn<VersionTwoStages["records"]>().mockReturnValue({ outcome: "ok", value: debt }),
       engines,
@@ -662,7 +662,7 @@ describe("versionTwoRunOver", () => {
       records: [debtAtBase],
       base: { measured: "yes", placements: [debtAtBase] },
     };
-    const stages = stagesGiving({
+    const stages = createStages({
       edition: firstEdition.value,
       records: vi
         .fn<VersionTwoStages["records"]>()
@@ -708,7 +708,7 @@ describe("versionTwoRunOver", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const settings = createSettings(firstEdition.value);
-    const stages = stagesGiving({ baseCommit: baseCommit.value, edition: firstEdition.value });
+    const stages = createStages({ baseCommit: baseCommit.value, edition: firstEdition.value });
     const inputs = versionTwoInputsOf({ stages, requested: GIVEN_BASE });
     assert(inputs.outcome === "ok", "inputs are available");
 
@@ -756,7 +756,7 @@ describe("versionTwoRunOver", () => {
     assert(baseCommit.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const stages = stagesGiving({
+    const stages = createStages({
       edition: firstEdition.value,
       catalogue: vi.fn<VersionTwoStages["catalogue"]>().mockReturnValue({
         outcome: "ok",
@@ -890,7 +890,7 @@ describe("versionTwoRunOver", () => {
     assert(baseCommit.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const stages = stagesGiving({
+    const stages = createStages({
       edition: firstEdition.value,
       catalogue: vi
         .fn<VersionTwoStages["catalogue"]>()
@@ -912,7 +912,7 @@ describe("versionTwoRunOver", () => {
     assert(firstEdition.outcome === "ok");
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
-    const stages = stagesGiving({
+    const stages = createStages({
       edition: firstEdition.value,
       base: vi.fn<VersionTwoStages["base"]>().mockReturnValue({
         outcome: "failed",
@@ -946,7 +946,7 @@ describe("versionTwoRunOver", () => {
     assert(firstEdition.outcome === "ok");
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
-    const stages = stagesGiving({
+    const stages = createStages({
       edition: firstEdition.value,
       settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
         outcome: "ok",
@@ -979,7 +979,7 @@ describe("versionTwoRunOver", () => {
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
     const touched = vi.fn<VersionTwoStages["touched"]>().mockReturnValue({ measured: "elsewhere" });
-    const stages = stagesGiving({
+    const stages = createStages({
       edition: firstEdition.value,
       touched,
       baseCommit: baseCommit.value,
@@ -1021,7 +1021,7 @@ describe("versionTwoRunOver", () => {
     assert(baseCommit.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const stages = stagesGiving({
+    const stages = createStages({
       edition: firstEdition.value,
       settings: vi
         .fn<VersionTwoStages["settings"]>()
@@ -1050,7 +1050,7 @@ describe("versionTwoRunOver", () => {
         refusals: [{ kind: "not-a-records-file", file: repoPathOf("hone-records/notes.txt") }],
       },
     };
-    const stages = stagesGiving({
+    const stages = createStages({
       edition: firstEdition.value,
       records: vi
         .fn<VersionTwoStages["records"]>()
@@ -1075,7 +1075,7 @@ describe("versionTwoRunOver", () => {
       context: "shared",
       failure: { kind: "config-root-untracked", root: repoPathOf("packages/web") },
     };
-    const stages = stagesGiving({
+    const stages = createStages({
       edition: firstEdition.value,
       tree: vi
         .fn<VersionTwoStages["tree"]>()
@@ -1107,7 +1107,7 @@ describe("versionTwoRunOver", () => {
         failure: { kind: "tool-failed", detail: "ESLint could not check the file" },
       },
     };
-    const stages = stagesGiving({
+    const stages = createStages({
       edition: firstEdition.value,
       engines: vi
         .fn<VersionTwoStages["engines"]>()
@@ -1133,7 +1133,7 @@ describe("measureEngines", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const settings = createSettings(firstEdition.value);
-    const stages = stagesGiving({ baseCommit: baseCommit.value, edition: firstEdition.value });
+    const stages = createStages({ baseCommit: baseCommit.value, edition: firstEdition.value });
 
     const inputs = versionTwoInputsOf({ stages, requested: GIVEN_BASE });
     assert(inputs.outcome === "ok", "inputs are available");
@@ -1192,7 +1192,7 @@ describe("measureEngines", () => {
         failure: { kind: "team-config-unloadable", detail: "eslint.config.mjs threw" },
       },
     };
-    const stages = stagesGiving({
+    const stages = createStages({
       edition: firstEdition.value,
       engines: vi
         .fn<VersionTwoStages["engines"]>()
@@ -1223,7 +1223,7 @@ describe("settledCatalogueOf", () => {
       symptoms: [teamSymptom],
       checks: [],
     };
-    const stages = stagesGiving({
+    const stages = createStages({
       edition: firstEdition.value,
       settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
         outcome: "ok",
@@ -1254,7 +1254,7 @@ it("refuses to compare against settings changed by the proposal", async () => {
     paths: new Set([repoPathOf("hone.config.json")]),
     landingRevision: landingRevisionCommit.value,
   });
-  const stages = stagesGiving({
+  const stages = createStages({
     edition: firstEdition.value,
     touched,
     settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
@@ -1331,7 +1331,7 @@ it("refuses comparison for an externally supplied selected check", async () => {
     paths: new Set(),
     landingRevision: landingRevisionCommit.value,
   });
-  const stages = stagesGiving({ baseCommit: base.value, edition, settings, engines, touched });
+  const stages = createStages({ baseCommit: base.value, edition, settings, engines, touched });
   const inputs = versionTwoInputsOf({ stages, requested: GIVEN_BASE });
   assert(inputs.outcome === "ok", "inputs are available");
 
