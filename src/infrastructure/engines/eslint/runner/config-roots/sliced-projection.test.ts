@@ -558,18 +558,20 @@ describe("slicedProjectionWrites over the config roots", () => {
         }),
     };
 
+    const writes = slicedProjectionWrites({
+      clauses: [CLASS_CLAUSE],
+      records: [carveOutInLegacy],
+      origin: ORIGIN,
+      projectionFiles,
+      roots: [REPOSITORY, packageA],
+      trackedPaths: [],
+    });
+
     expect({
-      result: slicedProjectionWrites({
-        clauses: [CLASS_CLAUSE],
-        records: [carveOutInLegacy],
-        origin: ORIGIN,
-        projectionFiles,
-        roots: [REPOSITORY, packageA],
-        trackedPaths: [],
-      }),
+      writes,
       written: projectionFiles.writeAt.mock.calls,
     }).toEqual({
-      result: {
+      writes: {
         outcome: "ok",
         value: [
           { path: "disciplines.eslint.mjs", effect: "written" },
@@ -593,18 +595,20 @@ describe("slicedProjectionWrites over tracked slices outside every config root",
       states: new Map([[oldSliceFile, present(EMPTY_PACKAGE_SLICE)]]),
     });
 
+    const writes = slicedProjectionWrites({
+      clauses: [CLASS_CLAUSE],
+      records: [],
+      origin: ORIGIN,
+      projectionFiles,
+      roots: [REPOSITORY],
+      trackedPaths: [oldSliceFile],
+    });
+
     expect({
-      result: slicedProjectionWrites({
-        clauses: [CLASS_CLAUSE],
-        records: [],
-        origin: ORIGIN,
-        projectionFiles,
-        roots: [REPOSITORY],
-        trackedPaths: [oldSliceFile],
-      }),
+      writes,
       removed: projectionFiles.removeAt.mock.calls,
     }).toEqual({
-      result: {
+      writes: {
         outcome: "ok",
         value: [
           { path: "disciplines.eslint.mjs", effect: "written" },
@@ -623,18 +627,20 @@ describe("slicedProjectionWrites over tracked slices outside every config root",
       states: new Map([[oldSliceFile, present("export default [];\n")]]),
     });
 
+    const writes = slicedProjectionWrites({
+      clauses: [CLASS_CLAUSE],
+      records: [],
+      origin: ORIGIN,
+      projectionFiles,
+      roots: [REPOSITORY],
+      trackedPaths: [oldSliceFile],
+    });
+
     expect({
-      result: slicedProjectionWrites({
-        clauses: [CLASS_CLAUSE],
-        records: [],
-        origin: ORIGIN,
-        projectionFiles,
-        roots: [REPOSITORY],
-        trackedPaths: [oldSliceFile],
-      }),
+      writes,
       removed: projectionFiles.removeAt.mock.calls,
     }).toEqual({
-      result: {
+      writes: {
         outcome: "ok",
         value: [
           { path: "disciplines.eslint.mjs", effect: "written" },
