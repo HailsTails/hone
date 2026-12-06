@@ -245,6 +245,7 @@ const createUpgradeInput = ({
   ports: PORTS,
   measureVersionOne: vi.fn<UpgradeInput["measureVersionOne"]>(),
   located: { repoRoot, installRoot },
+  recordsFolder: repoPathOf("hone-records"),
   runSettingsOf: vi.fn<RunSettingsOf>().mockReturnValue(SETTINGS_READ),
   settingsText: { read: vi.fn<SettingsText["read"]>(), write: vi.fn<SettingsText["write"]>() },
   excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
@@ -987,6 +988,31 @@ describe("upgradeOf", () => {
         },
       ],
     ]);
+  });
+
+  it("hands the proof the records folder it is given", async () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const recordsFolder = createRepoPath("config/records");
+    assert(recordsFolder.outcome === "ok");
+    const proofOf = vi
+      .fn<UpgradeInput["proofOf"]>()
+      .mockResolvedValue({ outcome: "ok", value: EMPTY_PROOF });
+
+    await upgradeOf(
+      createUpgradeInput({
+        repoRoot,
+        installRoot,
+        git: gitListing({ tracked: TRACKED }),
+        proofOf,
+        recordsFolder: recordsFolder.value,
+      }),
+    );
+
+    expect(proofOf).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ recordsFolder: "config/records" }),
+    );
   });
 
   it("fails the record commands' projection with the found tree's own load failure", async () => {

@@ -70,7 +70,10 @@ import { createWrittenRepoPath, type WrittenRepoPathRefused } from "./written-re
 
 export type UpgradeCommandPorts = VersionOneToolPorts &
   VersionTwoRepositoryPorts &
-  Pick<ToolPorts, keyof UpgradePorts | "foundTreeRecordsSourceOf" | "childMeasuredStagesOver">;
+  Pick<
+    ToolPorts,
+    keyof UpgradePorts | "foundTreeRecordsSourceOf" | "childMeasuredStagesOver" | "recordsFolder"
+  >;
 
 type Placed = {
   readonly ports: UpgradeCommandPorts;
@@ -151,7 +154,7 @@ const createUpgradeMeasurement = (request: Placed): MeasureVersionOneProjection 
 
 type UpgradeFiles = Pick<UpgradeInput, "settingsFile" | "versionOneProjectionFile">;
 
-const upgradeInputOf = (
+const createUpgradeInput = (
   request: Placed &
     UpgradeFiles & {
       readonly pointers: CheckReportPointers;
@@ -210,6 +213,7 @@ const upgradeInputOf = (
     pointers: request.pointers,
     settingsFile,
     versionOneProjectionFile: request.versionOneProjectionFile,
+    recordsFolder: ports.recordsFolder,
   };
 };
 
@@ -246,7 +250,7 @@ export const UPGRADE: ToolCommand<UpgradeArguments, Upgraded, UpgradeCommandPort
       return loadFailed({ failure: files.error });
     }
     const upgraded = await upgradeOf(
-      upgradeInputOf({ ...placed, pointers: pointers.value, ...files.value }),
+      createUpgradeInput({ ...placed, pointers: pointers.value, ...files.value }),
     );
     if (upgraded.outcome === "ok") {
       return { outcome: "ok", value: { located: located.value, carried: upgraded.value } };

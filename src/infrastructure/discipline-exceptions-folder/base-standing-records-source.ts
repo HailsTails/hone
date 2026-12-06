@@ -8,6 +8,7 @@ import type { RecordsFolderFailure } from "../../domain/records/records-folder-f
 import { createBaseStandingRecords } from "../../domain/records/upgrade/base-standing-documents.ts";
 import type { RecordInput } from "../../domain/records/upgrade/records-mapping.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
+import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { repoPathSchema } from "../hone-records-folder/repo-path.ts";
@@ -48,6 +49,7 @@ const createLocationEntry = (request: { readonly base: BaseEntry }): LocationEnt
 };
 
 export const createBaseStandingDocuments = (request: {
+  readonly recordsFolder: RepoPath;
   readonly base: Result<RecordsAtRevision, RecordsFolderFailure>;
   readonly entries: VersionOneEntries;
   readonly catalogue: SymptomCatalogue;
@@ -68,6 +70,7 @@ export const createBaseStandingDocuments = (request: {
   return {
     outcome: "ok",
     value: createBaseStandingRecords({
+      recordsFolder: request.recordsFolder,
       base: base.value,
       selection: selection.value,
       inputs: locations.flatMap((each) => (each.location === "input" ? [each.input] : [])),
@@ -81,8 +84,9 @@ export const createBaseStandingDocuments = (request: {
   };
 };
 
-export const versionOneAwareRecordsSourceOf =
+export const createVersionOneAwareRecordsSourceOf =
   (request: {
+    readonly recordsFolder: RepoPath;
     readonly recordsSourceOf: RecordsSourceOf;
     readonly createExceptionBaseReader: CreateExceptionBaseReader;
   }): RecordsSourceOf =>
@@ -93,6 +97,7 @@ export const versionOneAwareRecordsSourceOf =
       read: source.read,
       readAt: ({ commit }) =>
         createBaseStandingDocuments({
+          recordsFolder: request.recordsFolder,
           base: source.readAt({ commit }),
           entries: versionOneEntriesOf({
             readEntries: () => baseReader.readAt({ commit }),

@@ -21,6 +21,7 @@ import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
 import { createCommit } from "../../domain/repository/commit.ts";
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import type { ClauseAddress } from "../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../domain/rule-set/clause-id-of.ts";
@@ -30,7 +31,7 @@ import type { ReadonlyJsonValue } from "../../domain/settings/json-values/json-v
 import { createCarriedStanding } from "../hone-records-folder/reading/carried-standing.ts";
 import {
   createBaseStandingDocuments,
-  versionOneAwareRecordsSourceOf,
+  createVersionOneAwareRecordsSourceOf,
 } from "./base-standing-records-source.ts";
 import type { VersionOneEntries } from "./version-one-entries.ts";
 
@@ -166,6 +167,11 @@ const LOOPS_DOCUMENT: RecordsDocument = {
   },
 };
 
+const HANDED_LOOPS_DOCUMENT: RecordsDocument = {
+  ...LOOPS_DOCUMENT,
+  file: repoPathOf("config/records/authorised-locations/loop-keyword.json"),
+};
+
 const NO_DOCUMENTS = { outcome: "ok", value: { documents: [], unmapped: [] } } as const;
 
 const sourceReadingBase = (request: {
@@ -184,11 +190,14 @@ const entriesAtBase = (request: {
     .mockReturnValue({ outcome: "ok", value: { presence: "absent-from-base" } }),
 });
 
+const HONE_RECORDS = repoPathOf("hone-records");
+
 const readAtBaseHolding = (request: {
   readonly entries: ReturnType<VersionOneEntries["atBase"]>;
   readonly base: ReturnType<RecordsSource["readAt"]>;
 }) =>
   createBaseStandingDocuments({
+    recordsFolder: HONE_RECORDS,
     base: request.base,
     entries: entriesAtBase({ read: request.entries }),
     catalogue: SETTINGS_CATALOGUE,
@@ -198,6 +207,39 @@ const readAtBaseWith = (request: { readonly entries: ReturnType<VersionOneEntrie
   readAtBaseHolding({ entries: request.entries, base: NO_DOCUMENTS });
 
 describe("createBaseStandingDocuments writing the records the base's version 1 entries would have become", () => {
+  it("writes the base's carried authorised locations and debt in the handed folder", () => {
+    const recordsFolder = createRepoPath("config/records");
+    assert(recordsFolder.outcome === "ok");
+    const carveOut = { ...LOOPS_ENTRY, kind: "file-carve-out" } as const;
+    const entries = entriesAtBase({
+      read: {
+        outcome: "ok",
+        value: [
+          { entry: LOOPS_ENTRY, carried: LOOPS_ENTRY },
+          { entry: carveOut, carried: carveOut },
+        ],
+      },
+    });
+
+    const read = createBaseStandingDocuments({
+      recordsFolder: recordsFolder.value,
+      base: NO_DOCUMENTS,
+      entries,
+      catalogue: SETTINGS_CATALOGUE,
+    });
+
+    expect(read).toMatchObject({
+      outcome: "ok",
+      value: {
+        documents: [
+          { file: "config/records/authorised-locations/loop-keyword.json" },
+          { file: "config/records/debt/loop-keyword.json" },
+        ],
+        unmapped: [],
+      },
+    });
+  });
+
   it("writes an authorised location as a record at the one check of its clause, carrying the entry word for word", () => {
     const read = readAtBaseWith({
       entries: { outcome: "ok", value: [{ entry: LOOPS_ENTRY, carried: LOOPS_ENTRY }] },
@@ -414,6 +456,7 @@ describe("createBaseStandingDocuments writing the records the base's version 1 e
       checks: [LOOP_KEYWORD_LOOPS],
     };
     const read = createBaseStandingDocuments({
+      recordsFolder: HONE_RECORDS,
       base: NO_DOCUMENTS,
       entries: entriesAtBase({
         read: { outcome: "ok", value: [{ entry: LOOPS_ENTRY, carried: LOOPS_ENTRY }] },
@@ -735,12 +778,16 @@ describe("createBaseStandingDocuments establishing the carried debt of the base'
   });
 });
 
-describe("versionOneAwareRecordsSourceOf", () => {
-  it("reads the base at the commit asked for, from the source it wraps, the version 1 repository of the same root and git, keeping the source's own read", () => {
-    const repoRoot = createAbsoluteRoot("/repo");
-    assert(repoRoot.outcome === "ok");
+describe("createVersionOneAwareRecordsSourceOf", () => {
+  it("reads the base at the commit asked for, from the source it wraps, the version 1 repository of the same root and git, under the records folder it is handed, keeping the source's own read", () => {
+    const repoRoot2 = createAbsoluteRoot("/repo");
+    assert(repoRoot2.outcome === "ok");
     const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(commit.outcome === "ok");
+    const recordsFolder = createRepoPath("config/records");
+    assert(recordsFolder.outcome === "ok");
+
+    const repoRoot = repoRoot2.value;
     const baseReader: ExceptionBaseReader = {
       readAt: vi
         .fn<ExceptionBaseReader["readAt"]>()
@@ -753,7 +800,8 @@ describe("versionOneAwareRecordsSourceOf", () => {
     const textInBase = vi
       .fn<GitPort["textInBase"]>()
       .mockReturnValue({ outcome: "ok", value: { presence: "absent-from-base" } });
-    const createSource = versionOneAwareRecordsSourceOf({
+    const createSource = createVersionOneAwareRecordsSourceOf({
+      recordsFolder: recordsFolder.value,
       recordsSourceOf: () => wrapped,
       createExceptionBaseReader,
     });
@@ -762,7 +810,7 @@ describe("versionOneAwareRecordsSourceOf", () => {
       directory: { list: vi.fn() },
       git: { textInBase },
       gitTree: { pathsAt: vi.fn() },
-      repoRoot: repoRoot.value,
+      repoRoot: repoRoot,
       catalogue: SETTINGS_CATALOGUE,
     });
 
@@ -778,13 +826,13 @@ describe("versionOneAwareRecordsSourceOf", () => {
         git: textInBase.mock.calls,
       },
     }).toEqual({
-      read: { outcome: "ok", value: { documents: [LOOPS_DOCUMENT], unmapped: [] } },
+      read: { outcome: "ok", value: { documents: [HANDED_LOOPS_DOCUMENT], unmapped: [] } },
       head: wrapped.read,
       asked: {
-        baseReaderFor: [[{ repoRoot: repoRoot.value }]],
+        baseReaderFor: [[{ repoRoot: repoRoot }]],
         source: [[{ commit: commit.value }]],
         baseReader: [[{ commit: commit.value }]],
-        git: [[{ repoRoot: repoRoot.value, commit: commit.value, file: "disciplines.json" }]],
+        git: [[{ repoRoot: repoRoot, commit: commit.value, file: "disciplines.json" }]],
       },
     });
   });
@@ -793,6 +841,7 @@ describe("versionOneAwareRecordsSourceOf", () => {
 describe("createBaseStandingDocuments carrying the outside parties the base's version 1 settings confined", () => {
   it("still writes the base's entries when its selection holds a clause the head removed", () => {
     const read = createBaseStandingDocuments({
+      recordsFolder: HONE_RECORDS,
       base: NO_DOCUMENTS,
       entries: {
         atBase: vi.fn<VersionOneEntries["atBase"]>().mockReturnValue({
@@ -908,6 +957,7 @@ describe("createBaseStandingDocuments carrying the outside parties the base's ve
       reason: "wraps uuid",
     } as const;
     const read = createBaseStandingDocuments({
+      recordsFolder: HONE_RECORDS,
       base: NO_DOCUMENTS,
       entries: {
         atBase: vi
@@ -998,6 +1048,7 @@ describe("createBaseStandingDocuments over a catalogue that holds a team's claus
 
   it("holds a team's location and carve-out at the team's check, in the team's records folder, and Hone's location where it was", () => {
     const read = createBaseStandingDocuments({
+      recordsFolder: HONE_RECORDS,
       base: NO_DOCUMENTS,
       entries: entriesAtBase({
         read: {
@@ -1051,6 +1102,7 @@ describe("createBaseStandingDocuments over a catalogue that holds a team's claus
       findingSpecifics: [],
     };
     const read = createBaseStandingDocuments({
+      recordsFolder: HONE_RECORDS,
       base: NO_DOCUMENTS,
       entries: entriesAtBase({
         read: {
@@ -1107,6 +1159,7 @@ describe("createBaseStandingDocuments over a catalogue that holds a team's claus
     },
   ])("refuses a team's carried record $name", ({ file, entry }) => {
     const base = createBaseStandingDocuments({
+      recordsFolder: HONE_RECORDS,
       base: NO_DOCUMENTS,
       entries: entriesAtBase({
         read: {

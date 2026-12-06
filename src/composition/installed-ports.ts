@@ -1,11 +1,11 @@
 import type { RepoPath } from "../domain/repository/repo-path-types.ts";
 import { shownPathOfRepository } from "../infrastructure/command-line/installation/shown-path.ts";
 import { createBoundCatalogueOf } from "../infrastructure/content-files/symptom-catalogues/bound-catalogue.ts";
-import { versionOneAwareRecordsSourceOf } from "../infrastructure/discipline-exceptions-folder/base-standing-records-source.ts";
+import { createVersionOneAwareRecordsSourceOf } from "../infrastructure/discipline-exceptions-folder/base-standing-records-source.ts";
 import { createExceptionBaseReader } from "../infrastructure/discipline-exceptions-folder/exception-base-reader.ts";
 import { exceptionRepositoryOf } from "../infrastructure/discipline-exceptions-folder/exception-layout.ts";
 import { exceptionEntryParser } from "../infrastructure/discipline-exceptions-folder/exception-records.ts";
-import { foundTreeRecordsSourceOf } from "../infrastructure/discipline-exceptions-folder/found-tree-records-source.ts";
+import { createFoundTreeRecordsSourceOf } from "../infrastructure/discipline-exceptions-folder/found-tree-records-source.ts";
 import { createChildEnginesStage } from "../infrastructure/engines/protocol/child-measurement/child-measurement.ts";
 import { runnerModuleAt } from "../infrastructure/engines/protocol/runner-module/runner-module-at.ts";
 import { SETTINGS_FILE_FORMAT } from "../infrastructure/hone-config-file/settings-file.ts";
@@ -41,7 +41,8 @@ export type NodePorts = Pick<
 export const createToolPorts = (
   node: NodePorts & { readonly recordsFolder: RepoPath },
 ): ToolPorts => {
-  const { measurementExecution, recordsFolder, ...host } = node;
+  const { measurementExecution, ...host } = node;
+  const { recordsFolder } = node;
   const exceptionRepositories = exceptionRepositoryOf({
     fileText: node.fileText,
     path: node.path,
@@ -60,7 +61,8 @@ export const createToolPorts = (
       createEngines: (locations) =>
         createChildEnginesStage({ ...locations, execution: measurementExecution }),
     }),
-    recordsSourceOf: versionOneAwareRecordsSourceOf({
+    recordsSourceOf: createVersionOneAwareRecordsSourceOf({
+      recordsFolder,
       recordsSourceOf: (request) => createRecordsFolder({ ...request, recordsFolder }),
       createExceptionBaseReader: createExceptionBaseReader({
         git: node.git,
@@ -69,7 +71,7 @@ export const createToolPorts = (
     }),
     recordsReader: createRecordsReader({ recordsFolder }),
     recordsEditor,
-    foundTreeRecordsSourceOf,
+    foundTreeRecordsSourceOf: createFoundTreeRecordsSourceOf({ recordsFolder }),
     loadFailureDetail,
     boundCatalogueOf: createBoundCatalogueOf({ directory: node.directory }),
     settingsFormat: SETTINGS_FILE_FORMAT,
