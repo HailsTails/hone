@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, it, onTestFinished, vi } from "vitest";
+import { afterAll, assert, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import type { RunnerModuleOf } from "../../src/application/ports/engine/runner-location.ts";
 import type { ProcessPort } from "../../src/application/ports/host/process-port.ts";
@@ -8,8 +8,9 @@ import {
   runToolCommand,
   toolSubcommandsOf,
 } from "../../src/composition/run-tool-command.ts";
-import { type RunnerEngines, runnerEnginesOver } from "../../src/composition/runner-engines.ts";
+import { runnerEnginesOver } from "../../src/composition/runner-engines.ts";
 import { createDiskSelectionRepository } from "../../src/composition/selection-repository.ts";
+import type { ToolPorts } from "../../src/composition/tool-ports.ts";
 import type { Subcommand } from "../../src/infrastructure/command-line/arguments/command-line.ts";
 import { shownPathOfRepository } from "../../src/infrastructure/command-line/installation/shown-path.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
@@ -186,7 +187,7 @@ const runCommandIn = async (request: {
   readonly repo: string;
   readonly subcommand: Subcommand;
   readonly options: readonly string[];
-  readonly engines: RunnerEngines;
+  readonly ports: ToolPorts;
 }) => {
   const processPort: ProcessPort = {
     arguments: ["--repo", request.repo, ...request.options],
@@ -206,7 +207,7 @@ const runCommandIn = async (request: {
     shownPathOfRepository,
     moduleUrl: ENTRY_URL,
   };
-  const subcommands = toolSubcommandsOf({ ...INSTALLED_PORTS, ...command, ...request.engines });
+  const subcommands = toolSubcommandsOf({ ...request.ports, ...command });
   await subcommands[request.subcommand](command);
   return {
     writes: vi.mocked(processPort.writeOut).mock.calls,
@@ -338,7 +339,8 @@ afterAll(() => {
 describe("hone upgrade over a real repository, through the real ports", () => {
   it("upgrades a version 1 repository, checks it with the projection current, and finds nothing left to upgrade", async () => {
     const repo = UPGRADED;
-    const engines = INSTALLED_PORTS;
+    assert(INSTALLED_PORTS.outcome === "ok");
+    const engines = INSTALLED_PORTS.value;
     expect([
       scratch.removeTree({ path: repo }),
       scratch.makeDirectory({ path: `${repo}/src` }),
@@ -351,15 +353,15 @@ describe("hone upgrade over a real repository, through the real ports", () => {
       commands.run({ command: "git", arguments: GIT_ADD, directory: repo }),
     ]).toEqual([DONE, DONE, WRITTEN, WRITTEN, WRITTEN, WRITTEN, WRITTEN, SUCCEEDED, SUCCEEDED]);
     expect([
-      await runCommandIn({ repo, subcommand: "upgrade", options: [], engines }),
+      await runCommandIn({ repo, subcommand: "upgrade", options: [], ports: engines }),
       commands.run({ command: "git", arguments: GIT_ADD, directory: repo }),
       await runCommandIn({
         repo,
         subcommand: "check",
         options: ["--forfeiture", "elsewhere"],
-        engines,
+        ports: engines,
       }),
-      await runCommandIn({ repo, subcommand: "upgrade", options: [], engines }),
+      await runCommandIn({ repo, subcommand: "upgrade", options: [], ports: engines }),
     ]).toEqual([
       { writes: [[{ text: UPGRADED_ROOT }]], exits: [[{ code: 0 }]] },
       SUCCEEDED,
@@ -370,7 +372,8 @@ describe("hone upgrade over a real repository, through the real ports", () => {
 
   it("upgrades a version 1 repository whose projection has drifted, and leaves a repository that passes the check", async () => {
     const repo = DRIFTED;
-    const engines = INSTALLED_PORTS;
+    assert(INSTALLED_PORTS.outcome === "ok");
+    const engines = INSTALLED_PORTS.value;
     const made = [
       scratch.removeTree({ path: repo }),
       scratch.makeDirectory({ path: `${repo}/src` }),
@@ -383,13 +386,18 @@ describe("hone upgrade over a real repository, through the real ports", () => {
       commands.run({ command: "git", arguments: GIT_ADD, directory: repo }),
     ];
 
-    const upgraded = await runCommandIn({ repo, subcommand: "upgrade", options: [], engines });
+    const upgraded = await runCommandIn({
+      repo,
+      subcommand: "upgrade",
+      options: [],
+      ports: engines,
+    });
     const added = commands.run({ command: "git", arguments: GIT_ADD, directory: repo });
     const checked = await runCommandIn({
       repo,
       subcommand: "check",
       options: ["--forfeiture", "elsewhere"],
-      engines,
+      ports: engines,
     });
 
     expect([made, upgraded, added, checked]).toEqual([
@@ -402,7 +410,8 @@ describe("hone upgrade over a real repository, through the real ports", () => {
 
   it("upgrades a version 1 repository whose projection is missing, and leaves a repository that passes the check", async () => {
     const repo = MISSING;
-    const engines = INSTALLED_PORTS;
+    assert(INSTALLED_PORTS.outcome === "ok");
+    const engines = INSTALLED_PORTS.value;
     const made = [
       scratch.removeTree({ path: repo }),
       scratch.makeDirectory({ path: `${repo}/src` }),
@@ -414,13 +423,18 @@ describe("hone upgrade over a real repository, through the real ports", () => {
       commands.run({ command: "git", arguments: GIT_ADD, directory: repo }),
     ];
 
-    const upgraded = await runCommandIn({ repo, subcommand: "upgrade", options: [], engines });
+    const upgraded = await runCommandIn({
+      repo,
+      subcommand: "upgrade",
+      options: [],
+      ports: engines,
+    });
     const added = commands.run({ command: "git", arguments: GIT_ADD, directory: repo });
     const checked = await runCommandIn({
       repo,
       subcommand: "check",
       options: ["--forfeiture", "elsewhere"],
-      engines,
+      ports: engines,
     });
 
     expect([made, upgraded, added, checked]).toEqual([
@@ -433,7 +447,8 @@ describe("hone upgrade over a real repository, through the real ports", () => {
 
   it("upgrades a version 1 repository whose only ESLint config is a package's, and leaves a repository that passes the check", async () => {
     const repo = PACKAGE_ONLY;
-    const engines = INSTALLED_PORTS;
+    assert(INSTALLED_PORTS.outcome === "ok");
+    const engines = INSTALLED_PORTS.value;
     const made = [
       scratch.removeTree({ path: repo }),
       scratch.makeDirectory({ path: `${repo}/packages/a` }),
@@ -453,13 +468,18 @@ describe("hone upgrade over a real repository, through the real ports", () => {
       commands.run({ command: "git", arguments: GIT_ADD, directory: repo }),
     ];
 
-    const upgraded = await runCommandIn({ repo, subcommand: "upgrade", options: [], engines });
+    const upgraded = await runCommandIn({
+      repo,
+      subcommand: "upgrade",
+      options: [],
+      ports: engines,
+    });
     const added = commands.run({ command: "git", arguments: GIT_ADD, directory: repo });
     const checked = await runCommandIn({
       repo,
       subcommand: "check",
       options: ["--forfeiture", "elsewhere"],
-      engines,
+      ports: engines,
     });
 
     expect([made, upgraded, added, checked]).toEqual([
@@ -536,7 +556,8 @@ describe("hone upgrade over a real repository, through the real ports", () => {
 
   it("records a clause-wide carve-out's findings as debt by file, and keeps the settings, the file carve-out and the authorised location on its clause, in a repository that passes the check at its version 1 base", async () => {
     const repo = `${INSTALL_ROOT}/artefacts/upgrade-command-clause-wide`;
-    const engines = INSTALLED_PORTS;
+    assert(INSTALLED_PORTS.outcome === "ok");
+    const engines = INSTALLED_PORTS.value;
     onTestFinished(() => {
       scratch.removeTree({ path: repo });
     });
@@ -551,7 +572,12 @@ describe("hone upgrade over a real repository, through the real ports", () => {
     commands.run({ command: "git", arguments: GIT_ADD, directory: repo });
     commands.run({ command: "git", arguments: GIT_COMMIT, directory: repo });
 
-    const upgraded = await runCommandIn({ repo, subcommand: "upgrade", options: [], engines });
+    const upgraded = await runCommandIn({
+      repo,
+      subcommand: "upgrade",
+      options: [],
+      ports: engines,
+    });
     commands.run({ command: "git", arguments: GIT_ADD, directory: repo });
     commands.run({ command: "git", arguments: GIT_COMMIT, directory: repo });
     const settings = fileText.read({ path: `${repo}/hone.config.json` });
@@ -562,7 +588,7 @@ describe("hone upgrade over a real repository, through the real ports", () => {
       repo,
       subcommand: "check",
       options: ["--base-revision", "HEAD~1"],
-      engines,
+      ports: engines,
     });
 
     expect({ upgraded, settings, debt, checked }).toEqual({
@@ -574,6 +600,7 @@ describe("hone upgrade over a real repository, through the real ports", () => {
   });
 
   it("refuses when the team config switches off a check the upgrade projects, as checking the committed upgrade would, and changes nothing", async () => {
+    assert(INSTALLED_PORTS.outcome === "ok");
     const repo = SWITCHED_OFF;
     expect([
       scratch.removeTree({ path: repo }),
@@ -602,12 +629,18 @@ describe("hone upgrade over a real repository, through the real ports", () => {
       SUCCEEDED,
     ]);
     expect([
-      await runCommandIn({ repo, subcommand: "upgrade", options: [], engines: INSTALLED_PORTS }),
+      await runCommandIn({
+        repo,
+        subcommand: "upgrade",
+        options: [],
+        ports: INSTALLED_PORTS.value,
+      }),
       commands.run({ command: "git", arguments: GIT_STATUS, directory: repo }),
     ]).toEqual([{ writes: [[{ text: REFUSED_SWITCHED_OFF }]], exits: [[{ code: 1 }]] }, UNCHANGED]);
   });
 
   it("puts back the drifted projection it regenerated when it refuses", async () => {
+    assert(INSTALLED_PORTS.outcome === "ok");
     const repo = DRIFTED_REFUSED;
     const made = [
       scratch.removeTree({ path: repo }),
@@ -632,7 +665,7 @@ describe("hone upgrade over a real repository, through the real ports", () => {
       repo,
       subcommand: "upgrade",
       options: [],
-      engines: INSTALLED_PORTS,
+      ports: INSTALLED_PORTS.value,
     });
     const left = fileText.read({ path: `${repo}/disciplines.eslint.mjs` });
     const status = commands.run({ command: "git", arguments: GIT_STATUS, directory: repo });
@@ -646,6 +679,7 @@ describe("hone upgrade over a real repository, through the real ports", () => {
   });
 
   it("deletes the missing projection it created when it refuses", async () => {
+    assert(INSTALLED_PORTS.outcome === "ok");
     const repo = MISSING_REFUSED;
     const made = [
       scratch.removeTree({ path: repo }),
@@ -666,7 +700,7 @@ describe("hone upgrade over a real repository, through the real ports", () => {
       repo,
       subcommand: "upgrade",
       options: [],
-      engines: INSTALLED_PORTS,
+      ports: INSTALLED_PORTS.value,
     });
     const left = fileText.exists({ path: `${repo}/disciplines.eslint.mjs` });
     const status = commands.run({ command: "git", arguments: GIT_STATUS, directory: repo });
@@ -685,11 +719,15 @@ describe.each(ESLINT_LINES)(
   ({ sliced, declared, runnerModule }) => {
     it("carries a package slice to version 2, rewrites the package config to import it, and leaves a repository that checks the same", async () => {
       const repo = sliced;
-      const engines = runnerEnginesOver({
-        runnerModuleOf: vi
-          .fn<RunnerModuleOf>()
-          .mockResolvedValue({ outcome: "ok", value: runnerModule }),
-      });
+      assert(INSTALLED_PORTS.outcome === "ok");
+      const engines = {
+        ...INSTALLED_PORTS.value,
+        ...runnerEnginesOver({
+          runnerModuleOf: vi
+            .fn<RunnerModuleOf>()
+            .mockResolvedValue({ outcome: "ok", value: runnerModule }),
+        }),
+      };
       expect([
         scratch.removeTree({ path: repo }),
         scratch.makeDirectory({ path: `${repo}/packages/a` }),
@@ -710,15 +748,15 @@ describe.each(ESLINT_LINES)(
         commands.run({ command: "git", arguments: GIT_ADD, directory: repo }),
       ]).toEqual(SLICED_MADE);
       expect([
-        await runCommandIn({ repo, subcommand: "upgrade", options: [], engines }),
+        await runCommandIn({ repo, subcommand: "upgrade", options: [], ports: engines }),
         commands.run({ command: "git", arguments: GIT_ADD, directory: repo }),
         await runCommandIn({
           repo,
           subcommand: "check",
           options: ["--forfeiture", "elsewhere"],
-          engines,
+          ports: engines,
         }),
-        await runCommandIn({ repo, subcommand: "upgrade", options: [], engines }),
+        await runCommandIn({ repo, subcommand: "upgrade", options: [], ports: engines }),
         commands.run({ command: "git", arguments: GIT_LIST, directory: repo }),
       ]).toEqual([
         { writes: [[{ text: UPGRADED_PACKAGE }]], exits: [[{ code: 0 }]] },
@@ -731,11 +769,15 @@ describe.each(ESLINT_LINES)(
 
     it("carries a declared eslintConfigRoots folder under the repository-root lookup, and checks it with the same findings answered", async () => {
       const repo = declared;
-      const engines = runnerEnginesOver({
-        runnerModuleOf: vi
-          .fn<RunnerModuleOf>()
-          .mockResolvedValue({ outcome: "ok", value: runnerModule }),
-      });
+      assert(INSTALLED_PORTS.outcome === "ok");
+      const engines = {
+        ...INSTALLED_PORTS.value,
+        ...runnerEnginesOver({
+          runnerModuleOf: vi
+            .fn<RunnerModuleOf>()
+            .mockResolvedValue({ outcome: "ok", value: runnerModule }),
+        }),
+      };
       expect([
         scratch.removeTree({ path: repo }),
         scratch.makeDirectory({ path: `${repo}/packages/a` }),
@@ -763,13 +805,13 @@ describe.each(ESLINT_LINES)(
         commands.run({ command: "git", arguments: GIT_ADD, directory: repo }),
       ]).toEqual(DECLARED_MADE);
       expect([
-        await runCommandIn({ repo, subcommand: "upgrade", options: [], engines }),
+        await runCommandIn({ repo, subcommand: "upgrade", options: [], ports: engines }),
         commands.run({ command: "git", arguments: GIT_ADD, directory: repo }),
         await runCommandIn({
           repo,
           subcommand: "check",
           options: ["--forfeiture", "elsewhere"],
-          engines,
+          ports: engines,
         }),
         fileText.read({ path: `${repo}/hone.config.json` }),
         commands.run({ command: "git", arguments: GIT_LIST, directory: repo }),

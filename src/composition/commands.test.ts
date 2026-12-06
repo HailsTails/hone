@@ -724,7 +724,8 @@ const ranWith = async (request: {
     gitTree: gitTreeStub(),
     directory: held.directory,
     fileRemoval: held.fileRemoval,
-    recordsSourceOf: createRecordsFolder,
+    recordsSourceOf: (request) =>
+      createRecordsFolder({ ...request, recordsFolder: repoPathOf("hone-records") }),
     settingsSourcesOf: createSettingsSources,
     stagesOver,
     recordsReader,
@@ -1712,7 +1713,8 @@ describe("versionTwoPruneDebtCommandOf", () => {
       gitTree: gitTreeStub(),
       directory: held.directory,
       fileRemoval: held.fileRemoval,
-      recordsSourceOf: createRecordsFolder,
+      recordsSourceOf: (request) =>
+        createRecordsFolder({ ...request, recordsFolder: repoPathOf("hone-records") }),
       settingsSourcesOf: createSettingsSources,
       stagesOver: vi
         .fn<StagesOver>()

@@ -367,7 +367,8 @@ const portsOver = (request: { readonly git: GitPort }): VersionTwoPorts => ({
   },
   gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
   directory: { list: vi.fn<DirectoryPort["list"]>(), create: vi.fn<DirectoryPort["create"]>() },
-  recordsSourceOf: createRecordsFolder,
+  recordsSourceOf: (request) =>
+    createRecordsFolder({ ...request, recordsFolder: repoPathOf("hone-records") }),
   settingsSourcesOf: createSettingsSources,
 });
 

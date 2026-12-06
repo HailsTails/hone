@@ -1,3 +1,4 @@
+import type { RepoPath } from "../domain/repository/repo-path-types.ts";
 import { shownPathOfRepository } from "../infrastructure/command-line/installation/shown-path.ts";
 import { createBoundCatalogueOf } from "../infrastructure/content-files/symptom-catalogues/bound-catalogue.ts";
 import { versionOneAwareRecordsSourceOf } from "../infrastructure/discipline-exceptions-folder/base-standing-records-source.ts";
@@ -37,8 +38,10 @@ export type NodePorts = Pick<
   | "entryKind"
 > & { readonly measurementExecution: ExecutionPort<"passed-through", "opened"> };
 
-export const installedPortsOver = (node: NodePorts): ToolPorts => {
-  const { measurementExecution, ...host } = node;
+export const installedPortsOver = (
+  node: NodePorts & { readonly recordsFolder: RepoPath },
+): ToolPorts => {
+  const { measurementExecution, recordsFolder, ...host } = node;
   const exceptionRepositories = exceptionRepositoryOf({
     fileText: node.fileText,
     path: node.path,
@@ -58,7 +61,7 @@ export const installedPortsOver = (node: NodePorts): ToolPorts => {
         createChildEnginesStage({ ...locations, execution: measurementExecution }),
     }),
     recordsSourceOf: versionOneAwareRecordsSourceOf({
-      recordsSourceOf: createRecordsFolder,
+      recordsSourceOf: (request) => createRecordsFolder({ ...request, recordsFolder }),
       createExceptionBaseReader: createExceptionBaseReader({
         git: node.git,
         gitTree: node.gitTree,
