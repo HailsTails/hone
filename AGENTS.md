@@ -10,7 +10,7 @@ Hone's customer is a tech lead and their engineers, and the AI agents working fo
 
 - Strict types, preferring the official types of the package that owns them. No `any`, no casts. A cast needs an authorised location, which is Helen's to approve.
 - No comments of any kind. Names and types carry the meaning.
-- Layers import inward only: domain → ports → application → infrastructure / operations → composition → entry files. `delivery/architecture/layer-directions.test.ts` holds it, with no allow-list.
+- Layers import inward only: domain → ports → application → infrastructure / operations → composition → entry files. `delivery/architecture/layer-directions.ts` holds it, with no allow-list.
 - Name the problem kind and two or three candidate patterns before choosing a design. Use their functional forms, not their OO forms. Reasons to change decide where code goes, and DRY and YAGNI both hold. A helper grouped by the kind of operation it performs is not a responsibility.
 - Currying only where one place binds a value and hands the function to another place. Never call `f(a)(b)` on one line.
 - Prefer static declarations (template literal types, closed unions) to runtime checks. Runtime parsing is for values crossing a boundary from outside.
