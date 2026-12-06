@@ -1,12 +1,19 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
-import { absoluteRootOf } from "../../src/domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts";
+import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import type { DirectoryRemovalPort } from "./directory-removal-port.ts";
 import { removeTargetCopy } from "./remove-sample.ts";
 import type { TargetCopyPort } from "./target-copy-port.ts";
 
 describe("removeTargetCopy", () => {
   it("unregisters the worktree and removes its folder", () => {
+    const roots = everyOk({
+      entries: ["/work/large-repo", "/work/head/samples/0"] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [repoRoot, firstSample] = roots.value;
     const copiesRemove = vi
       .fn<TargetCopyPort["remove"]>()
       .mockReturnValue({ outcome: "ok", value: null });
@@ -21,8 +28,8 @@ describe("removeTargetCopy", () => {
         },
         directories: { remove: directoriesRemove },
       },
-      repo: absoluteRootOf("/work/large-repo"),
-      copy: absoluteRootOf("/work/head/samples/0"),
+      repo: repoRoot,
+      copy: firstSample,
     });
 
     expect({
@@ -37,6 +44,12 @@ describe("removeTargetCopy", () => {
   });
 
   it("keeps the folder, and reports the one failure, when git still holds the worktree", () => {
+    const roots = everyOk({
+      entries: ["/work/sample", "/work/large-repo"] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [sample, repoRoot] = roots.value;
     const directoriesRemove = vi.fn<DirectoryRemovalPort["remove"]>();
 
     const leftovers = removeTargetCopy({
@@ -46,15 +59,15 @@ describe("removeTargetCopy", () => {
             outcome: "failed",
             error: {
               kind: "target-copy-unremoved",
-              directory: absoluteRootOf("/work/sample"),
+              directory: sample,
               command: { kind: "exited", status: 128, output: "fatal" },
             },
           }),
         },
         directories: { remove: directoriesRemove },
       },
-      repo: absoluteRootOf("/work/large-repo"),
-      copy: absoluteRootOf("/work/sample"),
+      repo: repoRoot,
+      copy: sample,
     });
 
     expect({ leftovers, removed: directoriesRemove.mock.calls }).toEqual({
@@ -70,6 +83,12 @@ describe("removeTargetCopy", () => {
   });
 
   it("reports the folder it could not remove once git let the worktree go", () => {
+    const roots = everyOk({
+      entries: ["/work/sample", "/work/large-repo"] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [sample, repoRoot] = roots.value;
     const leftovers = removeTargetCopy({
       ports: {
         copies: {
@@ -80,14 +99,14 @@ describe("removeTargetCopy", () => {
             outcome: "failed",
             error: {
               kind: "directory-unremoved",
-              directory: absoluteRootOf("/work/sample"),
+              directory: sample,
               detail: "EBUSY",
             },
           }),
         },
       },
-      repo: absoluteRootOf("/work/large-repo"),
-      copy: absoluteRootOf("/work/sample"),
+      repo: repoRoot,
+      copy: sample,
     });
 
     expect(leftovers).toEqual([
