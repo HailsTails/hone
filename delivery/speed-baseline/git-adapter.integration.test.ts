@@ -111,6 +111,68 @@ describe("readTargetTree, through real git", () => {
   });
 });
 
+describe("readTargetTree leaving out the formatted files, through real git", () => {
+  it("keeps the source files and drops records, settings and projections at any depth", () => {
+    const made = scratch.createTemporaryDirectory({ prefix: "hone-speed-" });
+    assert(made.outcome === "ok");
+    const repo = absolutePathSchema.parse(made.value);
+    onTestFinished(() => {
+      scratch.removeTree({ path: repo });
+    });
+    const hostDirectories = createDefaultDirectoryPort({});
+    git.run({ arguments: ["init", "--quiet", "--template="], cwd: repo });
+    git.run({ arguments: EMPTY_COMMIT, cwd: repo });
+    hostDirectories.create({
+      path: absolutePathSchema.parse(path.join({ segments: [repo, "hone-records", "debt"] })),
+    });
+    hostDirectories.create({
+      path: absolutePathSchema.parse(path.join({ segments: [repo, "packages", "app"] })),
+    });
+    fileText.write({ path: path.join({ segments: [repo, "unit.ts"] }), text: "unit" });
+    fileText.write({ path: path.join({ segments: [repo, "hone.config.json"] }), text: "{}" });
+    fileText.write({ path: path.join({ segments: [repo, "hone.eslint.mjs"] }), text: "" });
+    fileText.write({ path: path.join({ segments: [repo, "hone.eslint.d.mts"] }), text: "" });
+    fileText.write({
+      path: path.join({ segments: [repo, "hone-records", "debt", "claimed-type.json"] }),
+      text: "{}",
+    });
+    fileText.write({
+      path: path.join({ segments: [repo, "packages", "app", "hone.oxlint.json"] }),
+      text: "{}",
+    });
+    fileText.write({
+      path: path.join({ segments: [repo, "packages", "app", "hone.config.json"] }),
+      text: "{}",
+    });
+    fileText.write({
+      path: path.join({ segments: [repo, "packages", "app", "page.ts"] }),
+      text: "page",
+    });
+    const ports = {
+      temporaryFolders: createTemporaryFolderPort({
+        path,
+        directories: hostDirectories,
+        allocateOutside: createTemporaryDirectoryOutside,
+      }),
+      directories,
+      trees: createTargetTreePort({ git, path, createGit: createDefaultGitExecutionPort }),
+    };
+
+    const snapshot = readTargetTree({ ports, repo });
+
+    assert(snapshot.tree.outcome === "ok");
+    const listed = git.run({
+      arguments: ["ls-tree", "-r", "--name-only", snapshot.tree.value],
+      cwd: repo,
+    });
+
+    expect(listed).toMatchObject({
+      outcome: "ok",
+      value: { status: 0, stdout: "packages/app/page.ts\nunit.ts\n" },
+    });
+  });
+});
+
 describe("a failed baseline checkout, through real git", () => {
   it("reports the original hook failure and the worktree that became registered", () => {
     const made = scratch.createTemporaryDirectory({ prefix: "hone-speed-" });
@@ -129,14 +191,8 @@ describe("a failed baseline checkout, through real git", () => {
       arguments: ["update-index", "--add", "--chmod=+x", "--", "post-checkout"],
       cwd: repo,
     });
-    git.run({
-      arguments: ["checkout-index", "--force", "--", "post-checkout"],
-      cwd: repo,
-    });
-    git.run({
-      arguments: ["config", "--local", "core.hooksPath", repo],
-      cwd: repo,
-    });
+    git.run({ arguments: ["checkout-index", "--force", "--", "post-checkout"], cwd: repo });
+    git.run({ arguments: ["config", "--local", "core.hooksPath", repo], cwd: repo });
     const checkouts = createBaselineCheckoutPort({ git, path, repository: repo });
     const place = checkouts.read({ revision: "HEAD" });
     assert(place.outcome === "ok");
@@ -310,11 +366,7 @@ describe("createTargetCopyPort write, through real git", () => {
       outcome: "failed",
       error: {
         kind: "target-uncopied",
-        command: {
-          kind: "exited",
-          status: 128,
-          output: expect.stringContaining("already exists"),
-        },
+        command: { kind: "exited", status: 128, output: expect.stringContaining("already exists") },
       },
     });
   });
