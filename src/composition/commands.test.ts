@@ -50,7 +50,7 @@ import type { ForfeitureAssessment } from "../domain/settings/assessment.ts";
 import { DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
 import { createSettingsSources } from "../infrastructure/hone-config-file/settings-sources.ts";
 import { createRecordsFolder } from "../infrastructure/hone-records-folder/folder-layout/records-folder.ts";
-import { recordsReader } from "../infrastructure/hone-records-folder/reading/records-reading.ts";
+import { createRecordsReader } from "../infrastructure/hone-records-folder/reading/records-reading.ts";
 import { recordsEditor } from "../infrastructure/hone-records-folder/writing/records-edit.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
 import {
@@ -728,7 +728,7 @@ const ranWith = async (request: {
       createRecordsFolder({ ...request, recordsFolder: repoPathOf("hone-records") }),
     settingsSourcesOf: createSettingsSources,
     stagesOver,
-    recordsReader,
+    recordsReader: createRecordsReader({ recordsFolder: repoPathOf("hone-records") }),
     recordsEditor,
   });
   await command(commandOver({ process, fileText: held.fileText }));
@@ -1671,7 +1671,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
       stagesOver: vi
         .fn<StagesOver>()
         .mockReturnValue(createStages({ edition: firstEdition.value })),
-      recordsReader,
+      recordsReader: createRecordsReader({ recordsFolder: repoPathOf("hone-records") }),
       recordsEditor,
     });
 

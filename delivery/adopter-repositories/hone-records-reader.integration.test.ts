@@ -13,7 +13,7 @@ import {
   createDefaultGitTreePort,
 } from "../../src/infrastructure/git/git-port.ts";
 import { createRecordsFolder } from "../../src/infrastructure/hone-records-folder/folder-layout/records-folder.ts";
-import { recordsReader } from "../../src/infrastructure/hone-records-folder/reading/records-reading.ts";
+import { createRecordsReader } from "../../src/infrastructure/hone-records-folder/reading/records-reading.ts";
 import { createDefaultDirectoryPort } from "../../src/infrastructure/node/file-system/file-system-port.ts";
 import { createDefaultFileTextPort } from "../../src/infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultPathPort } from "../../src/infrastructure/node/path-port.ts";
@@ -201,7 +201,7 @@ describe("Hone's records over a real hone-records folder with a real git base", 
     const head = createDefaultGitCommitPort().readCommit({ repoRoot: repo, revision: "HEAD" });
     assert(head.outcome === "ok", "git reads HEAD as a commit");
     const records = readHoneRecords({
-      recordsReader,
+      recordsReader: createRecordsReader({ recordsFolder: repoPathOf("hone-records") }),
       source,
       readAtBase: () => readRecordsAtBase({ source, recordsAt: head.value }),
       catalogue: holding.value.catalogue,

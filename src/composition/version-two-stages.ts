@@ -7,6 +7,7 @@ import type { GitPort, GitTreePort } from "../application/ports/git-port.ts";
 import type { ModuleExtension } from "../application/ports/host/module-extension.ts";
 import type { ModuleLoaderPort } from "../application/ports/host/module-loader-port.ts";
 import type { PathPort } from "../application/ports/host/path-port.ts";
+import type { RecordsReader } from "../application/ports/records/records-reader.ts";
 import type { RecordsSourceOf } from "../application/ports/records/records-source-of.ts";
 import type { SettingsSourcesOf } from "../application/ports/settings-sources.ts";
 import { readHoneRecords } from "../application/records/read-hone-records.ts";
@@ -36,7 +37,6 @@ import type { Result } from "../domain/result.ts";
 import { createBoundCatalogueOf } from "../infrastructure/content-files/symptom-catalogues/bound-catalogue.ts";
 import { SETTINGS_FILE_FORMAT } from "../infrastructure/hone-config-file/settings-file.ts";
 import { createCheckPieceSource } from "../infrastructure/hone-config-file/settings-sources.ts";
-import { recordsReader } from "../infrastructure/hone-records-folder/reading/records-reading.ts";
 
 export type VersionTwoPorts = {
   readonly fileText: FileTextPort;
@@ -48,6 +48,7 @@ export type VersionTwoPorts = {
   readonly gitTree: GitTreePort;
   readonly directory: DirectoryPort;
   readonly recordsSourceOf: RecordsSourceOf;
+  readonly recordsReader: RecordsReader;
   readonly settingsSourcesOf: SettingsSourcesOf;
 };
 
@@ -95,7 +96,7 @@ const recordsStage = (
     readonly recordsAtBase: BaseReads["records"];
   },
 ): Result<RecordsReading, RunLoadFailure> => {
-  const { fileText, directory, git, gitTree, recordsSourceOf } = request.ports;
+  const { fileText, directory, git, gitTree, recordsSourceOf, recordsReader } = request.ports;
   const source = recordsSourceOf({
     fileText,
     directory,
