@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import type { UpgradeFailure } from "../../../application/ports/upgrade/upgrade-stop.ts";
-import { catalogueNameOf } from "../../../domain/language-layer/catalogue-name.ts";
+import { createCatalogueName } from "../../../domain/language-layer/catalogue-name.ts";
 import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
@@ -667,62 +667,6 @@ Nothing was changed.
       },
     },
     {
-      name: "team clauses and definitions have not been written",
-      failure: {
-        kind: "plan-refused",
-        refusal: {
-          kind: "team-names-missing",
-          missing: [
-            {
-              missing: "clause",
-              clause: {
-                ruleSet: { name: ruleSetNameOf("acme") },
-                discipline: disciplineIdOf("ACME-1"),
-                clause: clauseIdOf("console-calls"),
-              },
-              namesFile: repoPathOf("acme/version-two-names.json"),
-            },
-            {
-              missing: "own-check-name",
-              clause: {
-                ruleSet: { name: ruleSetNameOf("acme") },
-                discipline: disciplineIdOf("ACME-1"),
-                clause: clauseIdOf("loop-calls"),
-              },
-              check: { symptom: catalogueNameOf("loop-keyword"), check: catalogueNameOf("loops") },
-              namesFile: repoPathOf("acme/version-two-names.json"),
-            },
-            {
-              missing: "definition",
-              definition: { kind: "symptom", name: "direct-console" },
-              namesFile: repoPathOf("acme/version-two-names.json"),
-            },
-            {
-              missing: "definition",
-              definition: { kind: "case", name: "changes-a-repository" },
-              namesFile: repoPathOf("acme/version-two-names.json"),
-            },
-            {
-              missing: "definition",
-              definition: { kind: "principle", name: "repository-ready" },
-              namesFile: repoPathOf("acme/version-two-names.json"),
-            },
-            {
-              missing: "definition",
-              definition: { kind: "rule", name: "no-console" },
-              namesFile: repoPathOf("acme/version-two-names.json"),
-            },
-          ],
-        },
-        unrestored: [],
-        removedByVersionOne: [],
-      },
-      outcome: {
-        code: 1,
-        text: 'upgrade refused:\nthe version 2 layout needs names and definitions your team has not written, and these are judgements your team makes, so the upgrade does not write them:\n  acme/ACME-1#console-calls has no version 2 name: add ACME-1#console-calls with its check and title under "clauses" in acme/version-two-names.json\n  acme/ACME-1#loop-calls is named loop-keyword#loops, which is already one of Hone\'s checks: give it a check name of its own under "clauses" in acme/version-two-names.json\n  the symptom direct-console has no definition: add it under "symptoms" in acme/version-two-names.json\n  the case changes-a-repository has no definition: add it under "cases" in acme/version-two-names.json\n  the principle repository-ready has no definition: add it under "principles" in acme/version-two-names.json\n  the rule no-console has no definition: add it under "rules" in acme/version-two-names.json\nWrite each in the names file, with the facts docs/extending.md gives each kind, then run the upgrade again.\nNothing was changed.\n',
-      },
-    },
-    {
       name: "one version 1 module serves clauses that become separate checks",
       failure: {
         kind: "plan-refused",
@@ -823,5 +767,68 @@ Nothing was changed.
     const upgradeFailureOutcome = upgradeFailureOutcomeOf({ failure, placement: PLACEMENT });
 
     expect(upgradeFailureOutcome).toEqual(outcome);
+  });
+
+  it("says what to do when team clauses and definitions have not been written", () => {
+    const loopKeyword = createCatalogueName("loop-keyword");
+    assert(loopKeyword.outcome === "ok");
+    const loops = createCatalogueName("loops");
+    assert(loops.outcome === "ok");
+    const failure: UpgradeFailure = {
+      kind: "plan-refused",
+      refusal: {
+        kind: "team-names-missing",
+        missing: [
+          {
+            missing: "clause",
+            clause: {
+              ruleSet: { name: ruleSetNameOf("acme") },
+              discipline: disciplineIdOf("ACME-1"),
+              clause: clauseIdOf("console-calls"),
+            },
+            namesFile: repoPathOf("acme/version-two-names.json"),
+          },
+          {
+            missing: "own-check-name",
+            clause: {
+              ruleSet: { name: ruleSetNameOf("acme") },
+              discipline: disciplineIdOf("ACME-1"),
+              clause: clauseIdOf("loop-calls"),
+            },
+            check: { symptom: loopKeyword.value, check: loops.value },
+            namesFile: repoPathOf("acme/version-two-names.json"),
+          },
+          {
+            missing: "definition",
+            definition: { kind: "symptom", name: "direct-console" },
+            namesFile: repoPathOf("acme/version-two-names.json"),
+          },
+          {
+            missing: "definition",
+            definition: { kind: "case", name: "changes-a-repository" },
+            namesFile: repoPathOf("acme/version-two-names.json"),
+          },
+          {
+            missing: "definition",
+            definition: { kind: "principle", name: "repository-ready" },
+            namesFile: repoPathOf("acme/version-two-names.json"),
+          },
+          {
+            missing: "definition",
+            definition: { kind: "rule", name: "no-console" },
+            namesFile: repoPathOf("acme/version-two-names.json"),
+          },
+        ],
+      },
+      unrestored: [],
+      removedByVersionOne: [],
+    };
+
+    const upgradeFailureOutcome = upgradeFailureOutcomeOf({ failure, placement: PLACEMENT });
+
+    expect(upgradeFailureOutcome).toEqual({
+      code: 1,
+      text: 'upgrade refused:\nthe version 2 layout needs names and definitions your team has not written, and these are judgements your team makes, so the upgrade does not write them:\n  acme/ACME-1#console-calls has no version 2 name: add ACME-1#console-calls with its check and title under "clauses" in acme/version-two-names.json\n  acme/ACME-1#loop-calls is named loop-keyword#loops, which is already one of Hone\'s checks: give it a check name of its own under "clauses" in acme/version-two-names.json\n  the symptom direct-console has no definition: add it under "symptoms" in acme/version-two-names.json\n  the case changes-a-repository has no definition: add it under "cases" in acme/version-two-names.json\n  the principle repository-ready has no definition: add it under "principles" in acme/version-two-names.json\n  the rule no-console has no definition: add it under "rules" in acme/version-two-names.json\nWrite each in the names file, with the facts docs/extending.md gives each kind, then run the upgrade again.\nNothing was changed.\n',
+    });
   });
 });

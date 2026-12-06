@@ -1,6 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
-import { catalogueNameOf } from "../../../domain/language-layer/catalogue-name.ts";
+import { createCatalogueName } from "../../../domain/language-layer/catalogue-name.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
@@ -10,7 +10,7 @@ import type {
   ImportsRewrittenOf,
   VersionOnePiece,
 } from "../../ports/upgrade/version-one-team-layout.ts";
-import { type PieceMember, pieceFolderFilesOf } from "./piece-folders.ts";
+import { pieceFolderFilesOf } from "./piece-folders.ts";
 
 const FIRST = editionOf("1");
 
@@ -29,13 +29,12 @@ const PIECE: VersionOnePiece = {
   ],
 };
 
-const SCRATCH: PieceMember = {
+const SCRATCH = {
   clause: {
     ruleSet: ACME,
     discipline: disciplineIdOf("ACME-2"),
     clause: clauseIdOf("scratch-files"),
   },
-  check: { symptom: catalogueNameOf("scratch-file"), check: catalogueNameOf("scratch-files") },
   piece: PIECE,
 };
 
@@ -49,24 +48,31 @@ const DRAFTS_PIECE: VersionOnePiece = {
   ],
 };
 
-const DRAFTS: PieceMember = {
+const DRAFTS = {
   clause: {
     ruleSet: ACME,
     discipline: disciplineIdOf("ACME-2"),
     clause: clauseIdOf("draft-files"),
   },
-  check: { symptom: catalogueNameOf("scratch-file"), check: catalogueNameOf("draft-files") },
   piece: DRAFTS_PIECE,
 };
 
 describe("pieceFolderFilesOf", () => {
   it("moves a folder only one clause uses into that clause's check, each file through the import rewriter", () => {
+    const scratchFile = createCatalogueName("scratch-file");
+    assert(scratchFile.outcome === "ok");
+    const scratchFiles = createCatalogueName("scratch-files");
+    assert(scratchFiles.outcome === "ok");
     const importsRewrittenOf = vi
       .fn<ImportsRewrittenOf>()
       .mockReturnValue({ outcome: "ok", value: "rewritten\n" });
-    expect(
-      pieceFolderFilesOf({ rootSegments: ["acme"], members: [SCRATCH], importsRewrittenOf }),
-    ).toEqual({
+    const files = pieceFolderFilesOf({
+      rootSegments: ["acme"],
+      members: [{ ...SCRATCH, check: { symptom: scratchFile.value, check: scratchFiles.value } }],
+      importsRewrittenOf,
+    });
+
+    expect(files).toEqual({
       outcome: "ok",
       value: [
         { file: "acme/engines/walker/scratch-file/scratch-files/scratch.ts", text: "rewritten\n" },
@@ -95,21 +101,28 @@ describe("pieceFolderFilesOf", () => {
   });
 
   it("moves each clause's module to its own check and the shared files once to the clause first by name, with the moved files' imports rewritten", () => {
-    expect(
-      pieceFolderFilesOf({
-        rootSegments: ["acme"],
-        members: [
-          {
-            ...SCRATCH,
-            piece: { ...DRAFTS_PIECE, settings: PIECE.settings, module: PIECE.module },
-          },
-          DRAFTS,
-        ],
-        importsRewrittenOf: vi
-          .fn<ImportsRewrittenOf>()
-          .mockReturnValue({ outcome: "ok", value: "rewritten\n" }),
-      }),
-    ).toEqual({
+    const scratchFile = createCatalogueName("scratch-file");
+    assert(scratchFile.outcome === "ok");
+    const scratchFiles = createCatalogueName("scratch-files");
+    assert(scratchFiles.outcome === "ok");
+    const draftFiles = createCatalogueName("draft-files");
+    assert(draftFiles.outcome === "ok");
+    const files = pieceFolderFilesOf({
+      rootSegments: ["acme"],
+      members: [
+        {
+          ...SCRATCH,
+          check: { symptom: scratchFile.value, check: scratchFiles.value },
+          piece: { ...DRAFTS_PIECE, settings: PIECE.settings, module: PIECE.module },
+        },
+        { ...DRAFTS, check: { symptom: scratchFile.value, check: draftFiles.value } },
+      ],
+      importsRewrittenOf: vi
+        .fn<ImportsRewrittenOf>()
+        .mockReturnValue({ outcome: "ok", value: "rewritten\n" }),
+    });
+
+    expect(files).toEqual({
       outcome: "ok",
       value: [
         { file: "acme/engines/walker/scratch-file/scratch-files/scratch.ts", text: "rewritten\n" },
@@ -123,14 +136,23 @@ describe("pieceFolderFilesOf", () => {
   });
 
   it("refuses a folder whose one module serves several clauses, naming the module and the clauses", () => {
+    const scratchFile = createCatalogueName("scratch-file");
+    assert(scratchFile.outcome === "ok");
+    const scratchFiles = createCatalogueName("scratch-files");
+    assert(scratchFiles.outcome === "ok");
+    const draftFiles = createCatalogueName("draft-files");
+    assert(draftFiles.outcome === "ok");
     const importsRewrittenOf = vi.fn<ImportsRewrittenOf>();
-    expect(
-      pieceFolderFilesOf({
-        rootSegments: ["acme"],
-        members: [SCRATCH, { ...DRAFTS, piece: PIECE }],
-        importsRewrittenOf,
-      }),
-    ).toEqual({
+    const files = pieceFolderFilesOf({
+      rootSegments: ["acme"],
+      members: [
+        { ...SCRATCH, check: { symptom: scratchFile.value, check: scratchFiles.value } },
+        { ...DRAFTS, check: { symptom: scratchFile.value, check: draftFiles.value }, piece: PIECE },
+      ],
+      importsRewrittenOf,
+    });
+
+    expect(files).toEqual({
       outcome: "failed",
       error: {
         kind: "piece-folder-unsplittable",
@@ -146,16 +168,20 @@ describe("pieceFolderFilesOf", () => {
   });
 
   it("refuses a moved file whose imports the rewriter cannot follow, naming the file and line", () => {
-    expect(
-      pieceFolderFilesOf({
-        rootSegments: ["acme"],
-        members: [SCRATCH],
-        importsRewrittenOf: vi.fn<ImportsRewrittenOf>().mockReturnValue({
-          outcome: "failed",
-          error: { reason: "specifier-not-literal", line: 3 },
-        }),
+    const scratchFile = createCatalogueName("scratch-file");
+    assert(scratchFile.outcome === "ok");
+    const scratchFiles = createCatalogueName("scratch-files");
+    assert(scratchFiles.outcome === "ok");
+    const files = pieceFolderFilesOf({
+      rootSegments: ["acme"],
+      members: [{ ...SCRATCH, check: { symptom: scratchFile.value, check: scratchFiles.value } }],
+      importsRewrittenOf: vi.fn<ImportsRewrittenOf>().mockReturnValue({
+        outcome: "failed",
+        error: { reason: "specifier-not-literal", line: 3 },
       }),
-    ).toEqual({
+    });
+
+    expect(files).toEqual({
       outcome: "failed",
       error: {
         kind: "piece-folder-unsplittable",

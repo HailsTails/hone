@@ -3,7 +3,11 @@ import { describe, expect, it } from "vitest";
 import { repoPathOf } from "../../repository/repo-path-of.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
 import type { PlacedRecord } from "../hone-records/hone-record.ts";
-import { mapAnsweredToObservedDebt, mapRecordToDebtStanding } from "./debt-standing.ts";
+import {
+  mapAnsweredToObservedDebt,
+  mapRecordsToDebtStanding,
+  mapRecordToDebtStanding,
+} from "./debt-standing.ts";
 
 const CARRIED_UNJUDGED_LOCATION: PlacedRecord = {
   place: { file: repoPathOf("hone-records/authorised-locations/claimed-type.json"), index: 0 },
@@ -67,6 +71,26 @@ describe("mapRecordToDebtStanding", () => {
     const placedStanding = mapRecordToDebtStanding({ record: placed.record });
 
     expect(placedStanding).toBe(standing);
+  });
+});
+
+describe("mapRecordsToDebtStanding", () => {
+  it.each([
+    { name: "no records", records: [], standing: "answers-beside-debt" },
+    {
+      name: "records that all answer beside debt",
+      records: [CARRIED_UNJUDGED_LOCATION, HELD_DEBT],
+      standing: "answers-beside-debt",
+    },
+    {
+      name: "records with one answering in debt's place",
+      records: [CARRIED_UNJUDGED_LOCATION, CARRIED_ESTABLISHED_LOCATION, HELD_DEBT],
+      standing: "answers-in-debts-place",
+    },
+  ])("places $name", ({ records, standing }) => {
+    const setStanding = mapRecordsToDebtStanding({ records });
+
+    expect(setStanding).toBe(standing);
   });
 });
 

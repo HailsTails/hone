@@ -244,6 +244,30 @@ describe("recordsReachingSites", () => {
     expect(reaching).toEqual([DOMAIN_DEBT, ADAPTER_DEBT, ADAPTER_CAST_DEBT, OTHER_ADAPTER_DEBT]);
   });
 
+  it("gives nothing for a site of an authorised location whose check the catalogue does not know", () => {
+    const retiredCheckLocation = placedOf({
+      index: 0,
+      record: {
+        kind: "authorised-location",
+        symptom: CLAIMED_TYPE,
+        reach: { reaches: "unknown-check", check: "retired-casts" },
+        file: DOMAIN,
+        holding: {
+          binding: {},
+          held: "carried",
+          entry: { reason: "The cast stays here." },
+          lacks: ["case", "owes", "whyChain"],
+          standing: { judgement: "unjudged", cause: "base-not-measured" },
+        },
+      },
+    });
+    const byPlace = recordsByPlaceOf({ records: [retiredCheckLocation] });
+
+    const reaching = recordsReachingSites({ byPlace, sites: [castSiteAt({ file: DOMAIN })] });
+
+    expect(reaching).toEqual([]);
+  });
+
   it("gives nothing for a file no record is placed at", () => {
     const reaching = recordsReachingSites({
       byPlace: BY_PLACE,

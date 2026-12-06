@@ -17,11 +17,20 @@ export const mapRecordToDebtStanding = (request: { readonly record: HoneRecord }
   }
 };
 
+export const mapRecordsToDebtStanding = (request: {
+  readonly records: readonly PlacedRecord[];
+}): DebtStanding =>
+  request.records.some(
+    ({ record }) => mapRecordToDebtStanding({ record }) === "answers-in-debts-place",
+  )
+    ? "answers-in-debts-place"
+    : "answers-beside-debt";
+
 export const mapAnsweredToObservedDebt = <
   Answered extends { readonly by: readonly PlacedRecord[] },
 >(request: {
   readonly answered: readonly Answered[];
 }): readonly Answered[] =>
-  request.answered.filter(({ by }) =>
-    by.every(({ record }) => mapRecordToDebtStanding({ record }) === "answers-beside-debt"),
+  request.answered.filter(
+    ({ by }) => mapRecordsToDebtStanding({ records: by }) === "answers-beside-debt",
   );

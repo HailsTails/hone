@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
-import { catalogueNameOf } from "./catalogue-name.ts";
+import { createCatalogueName } from "./catalogue-name.ts";
 import {
   CHECK_ADDRESS_SEPARATOR,
   checkAddressOfNames,
@@ -10,11 +10,11 @@ import {
 
 describe("checkAddressTextOf", () => {
   it("spells a check's address as its symptom, the address separator and its name", () => {
-    expect(
-      checkAddressTextOf({
-        check: { name: "class-keyword", symptom: { name: "authored-class-or-this" } },
-      }),
-    ).toBe("authored-class-or-this#class-keyword");
+    const check = { name: "class-keyword", symptom: { name: "authored-class-or-this" } };
+
+    const address = checkAddressTextOf({ check });
+
+    expect(address).toBe("authored-class-or-this#class-keyword");
   });
 
   it("uses the one address separator", () => {
@@ -24,22 +24,29 @@ describe("checkAddressTextOf", () => {
 
 describe("checkNamesOf", () => {
   it("reads both names from a check address", () => {
-    expect(checkNamesOf({ text: "authored-class-or-this#class-keyword" })).toEqual({
-      symptom: "authored-class-or-this",
-      check: "class-keyword",
-    });
+    const text = "authored-class-or-this#class-keyword";
+
+    const names = checkNamesOf({ text });
+
+    expect(names).toEqual({ symptom: "authored-class-or-this", check: "class-keyword" });
   });
 
   it("formats the parsed names as a check address", () => {
-    expect(
-      checkAddressOfNames({
-        symptom: catalogueNameOf("authored-class-or-this"),
-        check: catalogueNameOf("class-keyword"),
-      }),
-    ).toBe("authored-class-or-this#class-keyword");
+    const symptom = createCatalogueName("authored-class-or-this");
+    assert(symptom.outcome === "ok");
+    const check = createCatalogueName("class-keyword");
+    assert(check.outcome === "ok");
+
+    const address = checkAddressOfNames({ symptom: symptom.value, check: check.value });
+
+    expect(address).toBe("authored-class-or-this#class-keyword");
   });
 
   it("refuses a trailing segment", () => {
-    expect(checkNamesOf({ text: "authored-class-or-this#class-keyword#extra" })).toBeUndefined();
+    const text = "authored-class-or-this#class-keyword#extra";
+
+    const names = checkNamesOf({ text });
+
+    expect(names).toBeUndefined();
   });
 });
