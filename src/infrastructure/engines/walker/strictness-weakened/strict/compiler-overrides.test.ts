@@ -2,7 +2,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
 import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
-import { editionOf } from "../../../../../domain/rule-set/edition-of.ts";
+import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { Edition } from "../../../../../domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { JsoncParsePort } from "../../../../content-files/jsonc-parse.ts";
@@ -44,84 +44,77 @@ const OVERRIDE: CheckAddressText = "strictness-weakened#no-implicit-override";
 const FALLTHROUGH: CheckAddressText = "strictness-weakened#no-fallthrough-cases-in-switch";
 const PROPERTY: CheckAddressText = "strictness-weakened#no-property-access-from-index-signature";
 const CATCH: CheckAddressText = "strictness-weakened#use-unknown-in-catch-variables";
-const STRICT_CLAUSE: CheckBinding = {
+const STRICT_CLAUSE = {
   address: STRICT,
   ruleSet: "hone",
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/mechanisms/audit/CD-3",
   checkSettings: {},
-  edition: editionOf("1"),
   settings: { module: "compiler-overrides.ts" },
-};
-const UNCHECKED_CLAUSE: CheckBinding = {
+} satisfies Omit<CheckBinding, "edition">;
+const UNCHECKED_CLAUSE = {
   address: UNCHECKED,
   ruleSet: "hone",
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/mechanisms/audit/CD-3",
   checkSettings: {},
-  edition: editionOf("1"),
   settings: { module: "compiler-overrides.ts" },
-};
-const EXACT_CLAUSE: CheckBinding = {
+} satisfies Omit<CheckBinding, "edition">;
+const EXACT_CLAUSE = {
   address: EXACT,
   ruleSet: "hone",
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/mechanisms/audit/CD-3",
   checkSettings: {},
-  edition: editionOf("1"),
   settings: { module: "compiler-overrides.ts" },
-};
-const OVERRIDE_CLAUSE: CheckBinding = {
+} satisfies Omit<CheckBinding, "edition">;
+const OVERRIDE_CLAUSE = {
   address: OVERRIDE,
   ruleSet: "hone",
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/mechanisms/audit/CD-3",
   checkSettings: {},
-  edition: editionOf("1"),
   settings: { module: "compiler-overrides.ts" },
-};
-const FALLTHROUGH_CLAUSE: CheckBinding = {
+} satisfies Omit<CheckBinding, "edition">;
+const FALLTHROUGH_CLAUSE = {
   address: FALLTHROUGH,
   ruleSet: "hone",
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/mechanisms/audit/CD-3",
   checkSettings: {},
-  edition: editionOf("1"),
   settings: { module: "compiler-overrides.ts" },
-};
-const PROPERTY_CLAUSE: CheckBinding = {
+} satisfies Omit<CheckBinding, "edition">;
+const PROPERTY_CLAUSE = {
   address: PROPERTY,
   ruleSet: "hone",
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/mechanisms/audit/CD-3",
   checkSettings: {},
-  edition: editionOf("1"),
   settings: { module: "compiler-overrides.ts" },
-};
-const CATCH_CLAUSE: CheckBinding = {
+} satisfies Omit<CheckBinding, "edition">;
+const CATCH_CLAUSE = {
   address: CATCH,
   ruleSet: "hone",
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/mechanisms/audit/CD-3",
   checkSettings: {},
-  edition: editionOf("1"),
   settings: { module: "compiler-overrides.ts" },
-};
-const CLAUSES: readonly CheckBinding[] = [
-  STRICT_CLAUSE,
-  UNCHECKED_CLAUSE,
-  EXACT_CLAUSE,
-  OVERRIDE_CLAUSE,
-  FALLTHROUGH_CLAUSE,
-  PROPERTY_CLAUSE,
-  CATCH_CLAUSE,
+} satisfies Omit<CheckBinding, "edition">;
+const createClauses = (edition: Edition): readonly CheckBinding[] => [
+  { ...STRICT_CLAUSE, edition },
+  { ...UNCHECKED_CLAUSE, edition },
+  { ...EXACT_CLAUSE, edition },
+  { ...OVERRIDE_CLAUSE, edition },
+  { ...FALLTHROUGH_CLAUSE, edition },
+  { ...PROPERTY_CLAUSE, edition },
+  { ...CATCH_CLAUSE, edition },
 ];
 
 const UNRESOLVING: CompilerOptionsResolutionOf = () => ({
@@ -162,6 +155,8 @@ describe("the syntax API these cases run over", () => {
 
 describe("CD3 existing explicit compiler overrides", () => {
   it("returns the selected flags in legacy policy order, not in binding or source order", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const source =
       '{"compilerOptions":{"useUnknownInCatchVariables":false,"noUncheckedIndexedAccess":false,"strict":true}}';
     const parse = vi.fn<JsoncParsePort<unknown>["parse"]>().mockReturnValue({
@@ -180,7 +175,11 @@ describe("CD3 existing explicit compiler overrides", () => {
     assert(loadedParsePort.outcome === "ok");
     const prepared = prepareCheck({
       jsonc: { parse },
-      bindings: [CATCH_CLAUSE, UNCHECKED_CLAUSE, STRICT_CLAUSE],
+      bindings: [
+        { ...CATCH_CLAUSE, edition: firstEdition.value },
+        { ...UNCHECKED_CLAUSE, edition: firstEdition.value },
+        { ...STRICT_CLAUSE, edition: firstEdition.value },
+      ],
       file: FILE,
       resolutionOf: UNRESOLVING,
       syntaxApi: loadedParsePort.value.syntaxApi,
@@ -215,6 +214,8 @@ describe("CD3 existing explicit compiler overrides", () => {
   });
 
   it("reads and parses the config once for every binding, and finishes with nothing left", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const source = '{"compilerOptions":{}}';
     const parse = vi
       .fn<JsoncParsePort<unknown>["parse"]>()
@@ -225,7 +226,7 @@ describe("CD3 existing explicit compiler overrides", () => {
     assert(loadedParsePort.outcome === "ok");
     const prepared = prepareCheck({
       jsonc: { parse },
-      bindings: CLAUSES,
+      bindings: createClauses(firstEdition.value),
       file: FILE,
       resolutionOf: UNRESOLVING,
       syntaxApi: loadedParsePort.value.syntaxApi,
@@ -242,6 +243,8 @@ describe("CD3 existing explicit compiler overrides", () => {
   });
 
   it("ignores an unselected present flag and a selected absent flag without evaluating inheritance", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const parse = vi.fn<JsoncParsePort<unknown>["parse"]>().mockReturnValue({
       outcome: "ok",
       value: {
@@ -255,7 +258,10 @@ describe("CD3 existing explicit compiler overrides", () => {
     assert(loadedParsePort.outcome === "ok");
     const prepared = prepareCheck({
       jsonc: { parse },
-      bindings: [STRICT_CLAUSE, UNCHECKED_CLAUSE],
+      bindings: [
+        { ...STRICT_CLAUSE, edition: firstEdition.value },
+        { ...UNCHECKED_CLAUSE, edition: firstEdition.value },
+      ],
       file: FILE,
       resolutionOf: UNRESOLVING,
       syntaxApi: loadedParsePort.value.syntaxApi,
@@ -282,6 +288,8 @@ describe("CD3 existing explicit compiler overrides", () => {
   });
 
   it("retains presence-only observations for arbitrary JSON option values", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const parse = vi.fn<JsoncParsePort<unknown>["parse"]>().mockReturnValue({
       outcome: "ok",
       value: {
@@ -300,7 +308,7 @@ describe("CD3 existing explicit compiler overrides", () => {
     assert(loadedParsePort.outcome === "ok");
     const prepared = prepareCheck({
       jsonc: { parse },
-      bindings: CLAUSES,
+      bindings: createClauses(firstEdition.value),
       file: FILE,
       resolutionOf: UNRESOLVING,
       syntaxApi: loadedParsePort.value.syntaxApi,
@@ -353,6 +361,8 @@ describe("CD3 existing explicit compiler overrides", () => {
       config: { compilerOptions: { outDir: "dist", declaration: true } },
     },
   ])("completes a valid config with $name without findings", ({ config }) => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const parse = vi
       .fn<JsoncParsePort<unknown>["parse"]>()
       .mockReturnValue({ outcome: "ok", value: config });
@@ -362,7 +372,7 @@ describe("CD3 existing explicit compiler overrides", () => {
     assert(loadedParsePort.outcome === "ok");
     const prepared = prepareCheck({
       jsonc: { parse },
-      bindings: CLAUSES,
+      bindings: createClauses(firstEdition.value),
       file: FILE,
       resolutionOf: UNRESOLVING,
       syntaxApi: loadedParsePort.value.syntaxApi,
@@ -380,6 +390,8 @@ describe("CD3 existing explicit compiler overrides", () => {
   });
 
   it("propagates an affected config read failure before parsing", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const failure = {
       outcome: "failed",
       error: { kind: "file-unreadable", file: FILE, detail: "fixture read refused" },
@@ -392,7 +404,7 @@ describe("CD3 existing explicit compiler overrides", () => {
     assert(loadedParsePort.outcome === "ok");
     const prepared = prepareCheck({
       jsonc: { parse },
-      bindings: CLAUSES,
+      bindings: createClauses(firstEdition.value),
       file: FILE,
       resolutionOf: UNRESOLVING,
       syntaxApi: loadedParsePort.value.syntaxApi,
@@ -407,6 +419,8 @@ describe("CD3 existing explicit compiler overrides", () => {
   });
 
   it("attributes a parser refusal to this config while preserving its detail", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const parse = vi.fn<JsoncParsePort<unknown>["parse"]>().mockReturnValue({
       outcome: "failed",
       error: { detail: "fixture parser refused original input" },
@@ -417,7 +431,7 @@ describe("CD3 existing explicit compiler overrides", () => {
     assert(loadedParsePort.outcome === "ok");
     const prepared = prepareCheck({
       jsonc: { parse },
-      bindings: CLAUSES,
+      bindings: createClauses(firstEdition.value),
       file: FILE,
       resolutionOf: UNRESOLVING,
       syntaxApi: loadedParsePort.value.syntaxApi,
@@ -445,6 +459,8 @@ describe("CD3 existing explicit compiler overrides", () => {
     { name: "array compilerOptions", config: { compilerOptions: [] } },
     { name: "scalar compilerOptions", config: { compilerOptions: "strict" } },
   ])("refuses $name as an affected unparseable file", ({ config }) => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const parse = vi
       .fn<JsoncParsePort<unknown>["parse"]>()
       .mockReturnValue({ outcome: "ok", value: config });
@@ -454,7 +470,7 @@ describe("CD3 existing explicit compiler overrides", () => {
     assert(loadedParsePort.outcome === "ok");
     const prepared = prepareCheck({
       jsonc: { parse },
-      bindings: CLAUSES,
+      bindings: createClauses(firstEdition.value),
       file: FILE,
       resolutionOf: UNRESOLVING,
       syntaxApi: loadedParsePort.value.syntaxApi,
@@ -476,6 +492,8 @@ describe("CD3 existing explicit compiler overrides", () => {
     { name: "physical script config", fileName: "scripts/tsconfig.json" },
     { name: "nested root-only directory config", fileName: "src/vendor/tsconfig.json" },
   ])("admits $name from the supplied candidate population", ({ fileName }) => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const file = repoPathSchema.parse(fileName);
     const parse = vi
       .fn<JsoncParsePort<unknown>["parse"]>()
@@ -486,7 +504,7 @@ describe("CD3 existing explicit compiler overrides", () => {
     assert(loadedParsePort.outcome === "ok");
     const prepared = prepareCheck({
       jsonc: { parse },
-      bindings: CLAUSES,
+      bindings: createClauses(firstEdition.value),
       file,
       resolutionOf: UNRESOLVING,
       syntaxApi: loadedParsePort.value.syntaxApi,
@@ -510,13 +528,15 @@ describe("CD3 existing explicit compiler overrides", () => {
     { name: "all-depth excluded directory", fileName: "src/node_modules/tsconfig.json" },
     { name: "root-only excluded directory", fileName: "vendor/tsconfig.json" },
   ])("excludes $name without reading or parsing", ({ fileName }) => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const file = repoPathSchema.parse(fileName);
     const parse = vi.fn<JsoncParsePort<unknown>["parse"]>();
     const readText = vi.fn<WalkerFile["readText"]>();
     assert(loadedParsePort.outcome === "ok");
     const prepared = prepareCheck({
       jsonc: { parse },
-      bindings: CLAUSES,
+      bindings: createClauses(firstEdition.value),
       file,
       resolutionOf: UNRESOLVING,
       syntaxApi: loadedParsePort.value.syntaxApi,
@@ -534,24 +554,7 @@ describe("CD3 existing explicit compiler overrides", () => {
   });
 });
 
-const SECOND_EDITION: Edition = editionOf("2");
-
 const JSONC = createDefaultJsoncParsePort({ trailingCommas: "refused" });
-
-const SECOND_EDITION_CLAUSES: readonly CheckBinding[] = [
-  { ...STRICT_CLAUSE, edition: SECOND_EDITION },
-  { ...UNCHECKED_CLAUSE, edition: SECOND_EDITION },
-  { ...EXACT_CLAUSE, edition: SECOND_EDITION },
-  { ...OVERRIDE_CLAUSE, edition: SECOND_EDITION },
-  { ...FALLTHROUGH_CLAUSE, edition: SECOND_EDITION },
-  { ...PROPERTY_CLAUSE, edition: SECOND_EDITION },
-  { ...CATCH_CLAUSE, edition: SECOND_EDITION },
-];
-
-const EITHER_EDITION = [
-  { edition: editionOf("1"), bindings: CLAUSES },
-  { edition: SECOND_EDITION, bindings: SECOND_EDITION_CLAUSES },
-];
 
 const UNSET: OptionSettings = {
   strict: "unset",
@@ -604,16 +607,18 @@ const EVERY_OPTION_SOURCE =
   '{ "compilerOptions": { "strict": true, "noUncheckedIndexedAccess": false, "exactOptionalPropertyTypes": true, "noImplicitOverride": true, "noFallthroughCasesInSwitch": true, "noPropertyAccessFromIndexSignature": true, "useUnknownInCatchVariables": true } }';
 
 describe("CD3 in either edition", () => {
-  it.each(EITHER_EDITION)(
+  it.each([{ edition: "1" }, { edition: "2" }] as const)(
     "flags each selected option a tsconfig.json sets itself under edition $edition",
-    ({ bindings }) => {
+    ({ edition }) => {
+      const rowEdition = createEdition(edition);
+      assert(rowEdition.outcome === "ok");
       const { resolve, resolutionOf } = resolvingTo({
         resolved: { kind: "resolved", effective: ALL_ON, bases: [] },
       });
       assert(loadedParsePort.outcome === "ok");
       const prepared = prepareCheck({
         jsonc: JSONC,
-        bindings,
+        bindings: createClauses(rowEdition.value),
         resolutionOf,
         file: FILE,
         syntaxApi: loadedParsePort.value.syntaxApi,
@@ -669,9 +674,11 @@ describe("CD3 in either edition", () => {
     },
   );
 
-  it.each(EITHER_EDITION)(
+  it.each([{ edition: "1" }, { edition: "2" }] as const)(
     "skips a config not named tsconfig.json without resolving it under edition $edition",
-    ({ bindings }) => {
+    ({ edition }) => {
+      const rowEdition = createEdition(edition);
+      assert(rowEdition.outcome === "ok");
       const { resolutionOf, resolve } = resolvingTo({
         resolved: { kind: "resolved", effective: ALL_OFF, bases: [] },
       });
@@ -679,7 +686,7 @@ describe("CD3 in either edition", () => {
       assert(loadedParsePort.outcome === "ok");
       const prepared = prepareCheck({
         jsonc: JSONC,
-        bindings,
+        bindings: createClauses(rowEdition.value),
         file,
         resolutionOf,
         syntaxApi: loadedParsePort.value.syntaxApi,
@@ -699,6 +706,8 @@ describe("CD3 in either edition", () => {
 
 describe("CD3 edition 1", () => {
   it("leaves an option a tsconfig.json inherits unjudged, whatever the base turns off", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const { resolve, resolutionOf } = resolvingTo({
       resolved: {
         kind: "resolved",
@@ -709,7 +718,7 @@ describe("CD3 edition 1", () => {
     assert(loadedParsePort.outcome === "ok");
     const prepared = prepareCheck({
       jsonc: JSONC,
-      bindings: CLAUSES,
+      bindings: createClauses(firstEdition.value),
       resolutionOf,
       file: FILE,
       syntaxApi: loadedParsePort.value.syntaxApi,
@@ -728,6 +737,10 @@ describe("CD3 edition 1", () => {
 
 describe("CD3 edition 2 judging the options a tsconfig.json resolves to", () => {
   it("passes a tsconfig.json whose resolved configuration turns every selected option on", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
     const { resolutionOf } = resolvingTo({
       resolved: {
         kind: "resolved",
@@ -738,7 +751,7 @@ describe("CD3 edition 2 judging the options a tsconfig.json resolves to", () => 
     assert(loadedParsePort.outcome === "ok");
     const prepared = prepareCheck({
       jsonc: JSONC,
-      bindings: SECOND_EDITION_CLAUSES,
+      bindings: createClauses(secondEdition.value),
       resolutionOf,
       file: FILE,
       syntaxApi: loadedParsePort.value.syntaxApi,
@@ -754,13 +767,17 @@ describe("CD3 edition 2 judging the options a tsconfig.json resolves to", () => 
   });
 
   it("resolves the walked tsconfig.json once over the piece's syntax API and disk, however many bindings it judges", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
     const { resolve, resolutionOf } = resolvingTo({
       resolved: { kind: "resolved", effective: ALL_ON, bases: [] },
     });
     assert(loadedParsePort.outcome === "ok");
     const prepared = prepareCheck({
       jsonc: JSONC,
-      bindings: SECOND_EDITION_CLAUSES,
+      bindings: createClauses(secondEdition.value),
       resolutionOf,
       file: FILE,
       syntaxApi: loadedParsePort.value.syntaxApi,
@@ -777,6 +794,8 @@ describe("CD3 edition 2 judging the options a tsconfig.json resolves to", () => 
   });
 
   it("names the bases that turn an inherited option off", () => {
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
     const { resolutionOf } = resolvingTo({
       resolved: {
         kind: "resolved",
@@ -790,7 +809,7 @@ describe("CD3 edition 2 judging the options a tsconfig.json resolves to", () => 
     assert(loadedParsePort.outcome === "ok");
     const prepared = prepareCheck({
       jsonc: JSONC,
-      bindings: [{ ...UNCHECKED_CLAUSE, edition: SECOND_EDITION }],
+      bindings: [{ ...UNCHECKED_CLAUSE, edition: secondEdition.value }],
       resolutionOf,
       file: FILE,
       syntaxApi: loadedParsePort.value.syntaxApi,
@@ -816,6 +835,8 @@ describe("CD3 edition 2 judging the options a tsconfig.json resolves to", () => 
   });
 
   it("names this file and every base an option is unset in when nothing turns it on", () => {
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
     const { resolutionOf } = resolvingTo({
       resolved: {
         kind: "resolved",
@@ -829,7 +850,7 @@ describe("CD3 edition 2 judging the options a tsconfig.json resolves to", () => 
     assert(loadedParsePort.outcome === "ok");
     const prepared = prepareCheck({
       jsonc: JSONC,
-      bindings: [{ ...EXACT_CLAUSE, edition: SECOND_EDITION }],
+      bindings: [{ ...EXACT_CLAUSE, edition: secondEdition.value }],
       resolutionOf,
       file: FILE,
       syntaxApi: loadedParsePort.value.syntaxApi,
@@ -857,6 +878,8 @@ describe("CD3 edition 2 judging the options a tsconfig.json resolves to", () => 
 
 describe("CD3 edition 2 naming where an option is left unset or turned off", () => {
   it("says a tsconfig.json that leaves an option unset extends no base", () => {
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
     const { resolutionOf } = resolvingTo({
       resolved: {
         kind: "resolved",
@@ -867,7 +890,7 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
     assert(loadedParsePort.outcome === "ok");
     const prepared = prepareCheck({
       jsonc: JSONC,
-      bindings: [{ ...OVERRIDE_CLAUSE, edition: SECOND_EDITION }],
+      bindings: [{ ...OVERRIDE_CLAUSE, edition: secondEdition.value }],
       resolutionOf,
       file: FILE,
       syntaxApi: loadedParsePort.value.syntaxApi,
@@ -894,6 +917,8 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
   });
 
   it("names the base whose strict = false turns useUnknownInCatchVariables off", () => {
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
     const { resolutionOf } = resolvingTo({
       resolved: {
         kind: "resolved",
@@ -904,7 +929,7 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
     assert(loadedParsePort.outcome === "ok");
     const prepared = prepareCheck({
       jsonc: JSONC,
-      bindings: [{ ...CATCH_CLAUSE, edition: SECOND_EDITION }],
+      bindings: [{ ...CATCH_CLAUSE, edition: secondEdition.value }],
       resolutionOf,
       file: FILE,
       syntaxApi: loadedParsePort.value.syntaxApi,
@@ -930,6 +955,8 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
   });
 
   it("names this file when its own strict = false turns useUnknownInCatchVariables off", () => {
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
     const { resolutionOf } = resolvingTo({
       resolved: {
         kind: "resolved",
@@ -941,8 +968,8 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
     const prepared = prepareCheck({
       jsonc: JSONC,
       bindings: [
-        { ...STRICT_CLAUSE, edition: SECOND_EDITION },
-        { ...CATCH_CLAUSE, edition: SECOND_EDITION },
+        { ...STRICT_CLAUSE, edition: secondEdition.value },
+        { ...CATCH_CLAUSE, edition: secondEdition.value },
       ],
       resolutionOf,
       file: FILE,
@@ -978,6 +1005,8 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
   });
 
   it("reports each option a tsconfig.json leaves out as unknown when its configuration cannot be resolved", () => {
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
     const { resolutionOf } = resolvingTo({
       resolved: { kind: "unresolved", detail: "TS5083 Cannot read file 'missing.json'." },
     });
@@ -985,8 +1014,8 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
     const prepared = prepareCheck({
       jsonc: JSONC,
       bindings: [
-        { ...STRICT_CLAUSE, edition: SECOND_EDITION },
-        { ...UNCHECKED_CLAUSE, edition: SECOND_EDITION },
+        { ...STRICT_CLAUSE, edition: secondEdition.value },
+        { ...UNCHECKED_CLAUSE, edition: secondEdition.value },
       ],
       resolutionOf,
       file: FILE,
@@ -1022,13 +1051,20 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
   });
 
   it("judges only the bindings selected under edition 2 when the editions differ", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
     const { resolutionOf } = resolvingTo({
       resolved: { kind: "resolved", effective: ALL_OFF, bases: [] },
     });
     assert(loadedParsePort.outcome === "ok");
     const prepared = prepareCheck({
       jsonc: JSONC,
-      bindings: [STRICT_CLAUSE, { ...UNCHECKED_CLAUSE, edition: SECOND_EDITION }],
+      bindings: [
+        { ...STRICT_CLAUSE, edition: firstEdition.value },
+        { ...UNCHECKED_CLAUSE, edition: secondEdition.value },
+      ],
       resolutionOf,
       file: FILE,
       syntaxApi: loadedParsePort.value.syntaxApi,
@@ -1058,11 +1094,15 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
 
 describe("CD3 edition 2 over a tsconfig.json that compiles no files", () => {
   it("leaves the options of a solution-style tsconfig.json unjudged, since they apply to no file", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
     const { resolutionOf } = resolvingTo({ resolved: { kind: "compiles-nothing" } });
     assert(loadedParsePort.outcome === "ok");
     const prepared = prepareCheck({
       jsonc: JSONC,
-      bindings: SECOND_EDITION_CLAUSES,
+      bindings: createClauses(secondEdition.value),
       resolutionOf,
       file: FILE,
       syntaxApi: loadedParsePort.value.syntaxApi,
@@ -1080,11 +1120,15 @@ describe("CD3 edition 2 over a tsconfig.json that compiles no files", () => {
   });
 
   it("still flags an option such a tsconfig.json sets itself, as edition 1 does", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
     const { resolutionOf } = resolvingTo({ resolved: { kind: "compiles-nothing" } });
     assert(loadedParsePort.outcome === "ok");
     const prepared = prepareCheck({
       jsonc: JSONC,
-      bindings: SECOND_EDITION_CLAUSES,
+      bindings: createClauses(secondEdition.value),
       resolutionOf,
       file: FILE,
       syntaxApi: loadedParsePort.value.syntaxApi,
@@ -1113,6 +1157,8 @@ describe("CD3 edition 2 over a tsconfig.json that compiles no files", () => {
 
 describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
   it("finds a weakened option in a referenced config, naming the root that reached it", () => {
+    const thirdEdition = createEdition("3");
+    assert(thirdEdition.outcome === "ok");
     assert(loadedParsePort.outcome === "ok");
     const { syntaxApi } = loadedParsePort.value;
     const readReferences = vi
@@ -1126,7 +1172,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
         .fn<CompilerOptionsResolutionOf>()
         .mockReturnValue({ resolve, readReferences }),
     }).prepare({
-      bindings: [{ ...STRICT_CLAUSE, edition: editionOf("3") }],
+      bindings: [{ ...STRICT_CLAUSE, edition: thirdEdition.value }],
       repository: {
         files: [repoPathOf("tsconfig.json"), repoPathOf("tsconfig.app.json")],
         exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
@@ -1166,6 +1212,8 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
   });
 
   it("passes a referenced config whose base turns every option on", () => {
+    const thirdEdition = createEdition("3");
+    assert(thirdEdition.outcome === "ok");
     assert(loadedParsePort.outcome === "ok");
     const { syntaxApi } = loadedParsePort.value;
     const prepared = createCompilerOverridesCheck({
@@ -1180,7 +1228,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
           .mockReturnValueOnce([]),
       }),
     }).prepare({
-      bindings: [{ ...STRICT_CLAUSE, edition: editionOf("3") }],
+      bindings: [{ ...STRICT_CLAUSE, edition: thirdEdition.value }],
       repository: {
         files: [repoPathOf("tsconfig.json"), repoPathOf("tsconfig.app.json")],
         exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
@@ -1204,6 +1252,8 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
   });
 
   it("flags each selected option as unknown on a config whose reference is missing", () => {
+    const thirdEdition = createEdition("3");
+    assert(thirdEdition.outcome === "ok");
     assert(loadedParsePort.outcome === "ok");
     const { syntaxApi } = loadedParsePort.value;
     const prepared = createCompilerOverridesCheck({
@@ -1218,8 +1268,8 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
       }),
     }).prepare({
       bindings: [
-        { ...STRICT_CLAUSE, edition: editionOf("3") },
-        { ...UNCHECKED_CLAUSE, edition: editionOf("3") },
+        { ...STRICT_CLAUSE, edition: thirdEdition.value },
+        { ...UNCHECKED_CLAUSE, edition: thirdEdition.value },
       ],
       repository: {
         files: [repoPathOf("tsconfig.json")],
@@ -1262,6 +1312,8 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
   });
 
   it("flags a selected option as unknown on the config whose reference closes a cycle", () => {
+    const thirdEdition = createEdition("3");
+    assert(thirdEdition.outcome === "ok");
     assert(loadedParsePort.outcome === "ok");
     const { syntaxApi } = loadedParsePort.value;
     const prepared = createCompilerOverridesCheck({
@@ -1276,7 +1328,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
           .mockReturnValueOnce([{ kind: "repository", file: repoPathOf("tsconfig.json") }]),
       }),
     }).prepare({
-      bindings: [{ ...STRICT_CLAUSE, edition: editionOf("3") }],
+      bindings: [{ ...STRICT_CLAUSE, edition: thirdEdition.value }],
       repository: {
         files: [repoPathOf("tsconfig.json"), repoPathOf("tsconfig.app.json")],
         exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
@@ -1320,6 +1372,8 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
   });
 
   it("skips a referenced config outside the checked set, without judging it or following it", () => {
+    const thirdEdition = createEdition("3");
+    assert(thirdEdition.outcome === "ok");
     assert(loadedParsePort.outcome === "ok");
     const { syntaxApi } = loadedParsePort.value;
     const readReferences = vi
@@ -1336,7 +1390,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
         readReferences,
       }),
     }).prepare({
-      bindings: [{ ...STRICT_CLAUSE, edition: editionOf("3") }],
+      bindings: [{ ...STRICT_CLAUSE, edition: thirdEdition.value }],
       repository: {
         files: [repoPathOf("tsconfig.json")],
         exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
@@ -1368,6 +1422,8 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
   });
 
   it("reads no references and leaves a referenced config unjudged under edition 2", () => {
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
     assert(loadedParsePort.outcome === "ok");
     const { syntaxApi } = loadedParsePort.value;
     const readReferences = vi.fn<CompilerOptionsResolution["readReferences"]>();
@@ -1378,7 +1434,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
         readReferences,
       }),
     }).prepare({
-      bindings: [{ ...STRICT_CLAUSE, edition: editionOf("2") }],
+      bindings: [{ ...STRICT_CLAUSE, edition: secondEdition.value }],
       repository: {
         files: [repoPathOf("tsconfig.json"), repoPathOf("tsconfig.app.json")],
         exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),

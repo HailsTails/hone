@@ -2,7 +2,8 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { Anchor } from "../../../../domain/finding/anchor.ts";
 import { repoPathOf } from "../../../../domain/repository/repo-path-of.ts";
-import { editionOf } from "../../../../domain/rule-set/edition-of.ts";
+import { createEdition } from "../../../../domain/rule-set/create-edition.ts";
+import type { Edition } from "../../../../domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
 import { observeWalkerFile } from "./observe-walker-file.ts";
 import type { CodeLine } from "./pieces/code-text.ts";
@@ -23,36 +24,33 @@ const TREE = SYNTAX_API.createSourceFile(FILE, SOURCE, SYNTAX_API.ScriptTarget.L
 const OUTER_BLOCK = TREE.getChildAt(0, TREE).getChildAt(0, TREE);
 const INNER_BLOCK = OUTER_BLOCK.getChildAt(1, TREE).getChildAt(0, TREE);
 
-const FIRST_CLAUSE: CheckBinding = {
+const FIRST_CLAUSE = {
   address: "example#first-check",
   ruleSet: "hone",
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/mechanisms/audit/XX-1",
   checkSettings: {},
-  edition: editionOf("1"),
   settings: { module: "first.ts" },
-};
-const SECOND_CLAUSE: CheckBinding = {
+} satisfies Omit<CheckBinding, "edition">;
+const SECOND_CLAUSE = {
   address: "example#second-check",
   ruleSet: "hone",
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/mechanisms/audit/XX-1",
   checkSettings: {},
-  edition: editionOf("1"),
   settings: { module: "second.ts" },
-};
-const THIRD_CLAUSE: CheckBinding = {
+} satisfies Omit<CheckBinding, "edition">;
+const THIRD_CLAUSE = {
   address: "example#third-check",
   ruleSet: "hone",
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/mechanisms/audit/XX-1",
   checkSettings: {},
-  edition: editionOf("1"),
   settings: { module: "third.ts" },
-};
+} satisfies Omit<CheckBinding, "edition">;
 const FIRST_HIT: PieceHit = {
   check: FIRST_CLAUSE.address,
   anchor: { line: 1, column: 2 },
@@ -176,13 +174,13 @@ const documentedSourceFixture = (): {
   };
 };
 
-const createSharedSourcePieces = () => {
+const createSharedSourcePieces = (request: { readonly edition: Edition }) => {
   const { observe, createObservers } = createObservationStream();
   const recordAnchor = vi.fn<(anchor: Anchor) => void>();
   const recordSource = vi.fn<(request: { readonly sourceFile: SyntaxTree }) => void>();
   const first = preparedPiece({
     modulePath: "first.ts",
-    bindings: [FIRST_CLAUSE],
+    bindings: [{ ...FIRST_CLAUSE, edition: request.edition }],
     prepareFile: () => ({
       outcome: "ok",
       value: {
@@ -203,14 +201,14 @@ const createSharedSourcePieces = () => {
   });
   const complete = preparedPiece({
     modulePath: "second.ts",
-    bindings: [SECOND_CLAUSE],
+    bindings: [{ ...SECOND_CLAUSE, edition: request.edition }],
     prepareFile: vi
       .fn()
       .mockReturnValue({ outcome: "ok", value: { kind: "complete", hits: [SECOND_HIT] } }),
   });
   const third = preparedPiece({
     modulePath: "third.ts",
-    bindings: [THIRD_CLAUSE],
+    bindings: [{ ...THIRD_CLAUSE, edition: request.edition }],
     prepareFile: () => ({
       outcome: "ok",
       value: {
@@ -238,20 +236,22 @@ it("loads TypeScript 6 from the development install", async () => {
 
 describe("observeWalkerFile", () => {
   it("completes path-only pieces and skips ineligible pieces without reading or parsing input", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const readText = vi.fn<WalkerFile["readText"]>().mockReturnValue({
       outcome: "failed",
       error: { kind: "file-unreadable", file: FILE, detail: "unexpected read" },
     });
     const first = preparedPiece({
       modulePath: "first.ts",
-      bindings: [FIRST_CLAUSE],
+      bindings: [{ ...FIRST_CLAUSE, edition: firstEdition.value }],
       prepareFile: vi
         .fn()
         .mockReturnValue({ outcome: "ok", value: { kind: "complete", hits: [FIRST_HIT] } }),
     });
     const skipped = preparedPiece({
       modulePath: "second.ts",
-      bindings: [SECOND_CLAUSE],
+      bindings: [{ ...SECOND_CLAUSE, edition: firstEdition.value }],
       prepareFile: vi.fn().mockReturnValue({ outcome: "ok", value: { kind: "skipped" } }),
     });
     const parse = parseFixture();
@@ -278,13 +278,15 @@ describe("observeWalkerFile", () => {
   });
 
   it("preserves an explicit prepareFile failure without reading or beginning syntax", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const readText = vi
       .fn<WalkerFile["readText"]>()
       .mockReturnValue({ outcome: "ok", value: SOURCE });
     const begin = vi.fn().mockReturnValue({ finish: () => [] });
     const first = preparedPiece({
       modulePath: "first.ts",
-      bindings: [FIRST_CLAUSE],
+      bindings: [{ ...FIRST_CLAUSE, edition: firstEdition.value }],
       prepareFile: vi.fn().mockReturnValue({
         outcome: "failed",
         error: { kind: "team-config-unloadable", detail: "invalid piece configuration" },
@@ -292,7 +294,7 @@ describe("observeWalkerFile", () => {
     });
     const second = preparedPiece({
       modulePath: "second.ts",
-      bindings: [SECOND_CLAUSE],
+      bindings: [{ ...SECOND_CLAUSE, edition: firstEdition.value }],
       prepareFile: vi.fn().mockReturnValue({ outcome: "ok", value: { kind: "syntax", begin } }),
     });
     const parse = parseFixture();
@@ -314,13 +316,16 @@ describe("observeWalkerFile", () => {
   });
 
   it("reuses text across complete pieces, excludes skipped bindings and emits every complete hit without parsing", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const secondClause: CheckBinding = { ...SECOND_CLAUSE, edition: firstEdition.value };
     const readText = vi.fn<WalkerFile["readText"]>().mockReturnValue({
       outcome: "ok",
       value: SOURCE,
     });
     const first = preparedPiece({
       modulePath: "first.ts",
-      bindings: [FIRST_CLAUSE, SECOND_CLAUSE],
+      bindings: [{ ...FIRST_CLAUSE, edition: firstEdition.value }, secondClause],
       prepareFile: ({ readText: read }) => {
         read();
         read();
@@ -329,12 +334,12 @@ describe("observeWalkerFile", () => {
     });
     const skipped = preparedPiece({
       modulePath: "skipped.ts",
-      bindings: [SECOND_CLAUSE],
+      bindings: [secondClause],
       prepareFile: vi.fn().mockReturnValue({ outcome: "ok", value: { kind: "skipped" } }),
     });
     const third = preparedPiece({
       modulePath: "third.ts",
-      bindings: [THIRD_CLAUSE],
+      bindings: [{ ...THIRD_CLAUSE, edition: firstEdition.value }],
       prepareFile: ({ readText: read }) => {
         read();
         return { outcome: "ok", value: { kind: "complete", hits: [THIRD_HIT] } };
@@ -370,12 +375,14 @@ describe("observeWalkerFile", () => {
     expect(third.check.finish).not.toHaveBeenCalled();
   });
 
-  it("shares one parse and nested semantic observation stream, deduplicates comments and finishes sources before assembling piece-ordered hits", () => {
+  it("shares one parse, finishes sources and assembles piece-ordered hits", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const readText = vi
       .fn<WalkerFile["readText"]>()
       .mockReturnValue({ outcome: "ok", value: SOURCE });
     const { observe, recordAnchor, recordSource, first, complete, third } =
-      createSharedSourcePieces();
+      createSharedSourcePieces({ edition: firstEdition.value });
     const parse = parseFixture();
 
     const observed = observeWalkerFile({
@@ -402,6 +409,26 @@ describe("observeWalkerFile", () => {
     expect(parse.parse).toHaveBeenCalledExactlyOnceWith({ fileName: FILE, source: SOURCE });
     expect(recordSource.mock.calls).toEqual([[{ sourceFile: TREE }]]);
     expect(recordAnchor.mock.calls).toEqual([[{ line: 1, column: 15 }]]);
+  });
+
+  it("streams nested semantic observations once per piece, with comments deduplicated", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const readText = vi
+      .fn<WalkerFile["readText"]>()
+      .mockReturnValue({ outcome: "ok", value: SOURCE });
+    const { observe, first, complete, third } = createSharedSourcePieces({
+      edition: firstEdition.value,
+    });
+    const parse = parseFixture();
+
+    observeWalkerFile({
+      file: { file: FILE, readText },
+      pieces: [first, complete, third],
+      parse,
+      escapes: [],
+    });
+
     expect(observe.mock.calls).toEqual([
       [{ piece: "first", phase: "enter", node: TREE }],
       [{ piece: "third", phase: "enter", node: TREE }],
@@ -429,6 +456,8 @@ describe("observeWalkerFile", () => {
   });
 
   it("caches a failed text read and returns its affected-input failure before parsing or beginning syntax", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const readText = vi.fn<WalkerFile["readText"]>().mockReturnValue({
       outcome: "failed",
       error: { kind: "file-unreadable", file: FILE, detail: "EACCES" },
@@ -436,7 +465,7 @@ describe("observeWalkerFile", () => {
     const begin = vi.fn().mockReturnValue({ finish: () => [] });
     const first = preparedPiece({
       modulePath: "first.ts",
-      bindings: [FIRST_CLAUSE],
+      bindings: [{ ...FIRST_CLAUSE, edition: firstEdition.value }],
       prepareFile: ({ readText: read }) => {
         read();
         read();
@@ -482,7 +511,13 @@ describe("observeWalkerFile", () => {
       }),
     },
   ])("refuses malformed actual output from $boundary as piece-invalid", ({ prepareFile }) => {
-    const first = preparedPiece({ modulePath: "first.ts", bindings: [FIRST_CLAUSE], prepareFile });
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const first = preparedPiece({
+      modulePath: "first.ts",
+      bindings: [{ ...FIRST_CLAUSE, edition: firstEdition.value }],
+      prepareFile,
+    });
     const readText = vi
       .fn<WalkerFile["readText"]>()
       .mockReturnValue({ outcome: "ok", value: SOURCE });
@@ -507,9 +542,11 @@ describe("observeWalkerFile", () => {
   it.each(["enter", "leave", "comment", "finish"])(
     "refuses a non-function %s observer as piece-invalid naming the observer",
     (observer) => {
+      const firstEdition = createEdition("1");
+      assert(firstEdition.outcome === "ok");
       const first = preparedPiece({
         modulePath: "first.ts",
-        bindings: [FIRST_CLAUSE],
+        bindings: [{ ...FIRST_CLAUSE, edition: firstEdition.value }],
         prepareFile: () => ({
           outcome: "ok",
           value: { kind: "syntax", begin: () => ({ finish: () => [], [observer]: 7 }) },
@@ -539,10 +576,12 @@ describe("observeWalkerFile", () => {
   );
 
   it("hands each observer the node the walk is visiting and publishes what finish returns", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const entered = vi.fn();
     const first = preparedPiece({
       modulePath: "first.ts",
-      bindings: [FIRST_CLAUSE],
+      bindings: [{ ...FIRST_CLAUSE, edition: firstEdition.value }],
       prepareFile: () => ({
         outcome: "ok",
         value: { kind: "syntax", begin: () => ({ enter: entered, finish: () => [FIRST_HIT] }) },
@@ -564,10 +603,12 @@ describe("observeWalkerFile", () => {
   });
 
   it("attributes a thrown observer to its piece and does not publish source completion", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const finish = vi.fn().mockReturnValue([FIRST_HIT]);
     const first = preparedPiece({
       modulePath: "first.ts",
-      bindings: [FIRST_CLAUSE],
+      bindings: [{ ...FIRST_CLAUSE, edition: firstEdition.value }],
       prepareFile: () => ({
         outcome: "ok",
         value: {
@@ -602,10 +643,12 @@ describe("observeWalkerFile", () => {
   });
 
   it("attributes a parser failure to the affected file before beginning any source observer", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const begin = vi.fn().mockReturnValue({ finish: () => [] });
     const first = preparedPiece({
       modulePath: "first.ts",
-      bindings: [FIRST_CLAUSE],
+      bindings: [{ ...FIRST_CLAUSE, edition: firstEdition.value }],
       prepareFile: () => ({ outcome: "ok", value: { kind: "syntax", begin } }),
     });
     const readText = vi
@@ -631,6 +674,8 @@ describe("observeWalkerFile", () => {
   });
 
   it("gives every code-lines piece the same code lines of the parsed file and publishes their hits", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const source = 'const a = "b";';
     const tree = SYNTAX_API.createSourceFile(FILE, source, SYNTAX_API.ScriptTarget.Latest, true);
     const parse: TypeScriptParsePort = {
@@ -641,13 +686,13 @@ describe("observeWalkerFile", () => {
     const received = vi.fn<(codeLines: readonly CodeLine[]) => void>();
     const first = createCodeLinesPiece({
       modulePath: "first.ts",
-      binding: FIRST_CLAUSE,
+      binding: { ...FIRST_CLAUSE, edition: firstEdition.value },
       hit: FIRST_HIT,
       received,
     });
     const second = createCodeLinesPiece({
       modulePath: "second.ts",
-      binding: SECOND_CLAUSE,
+      binding: { ...SECOND_CLAUSE, edition: firstEdition.value },
       hit: SECOND_HIT,
       received,
     });
@@ -686,9 +731,11 @@ describe("observeWalkerFile", () => {
   });
 
   it("attributes a throwing code-lines piece as piece-invalid", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const first = preparedPiece({
       modulePath: "first.ts",
-      bindings: [FIRST_CLAUSE],
+      bindings: [{ ...FIRST_CLAUSE, edition: firstEdition.value }],
       prepareFile: () => ({
         outcome: "ok",
         value: { kind: "code-lines", finish: () => assert.fail("code lines failed") },
@@ -716,10 +763,12 @@ describe("observeWalkerFile", () => {
   });
 
   it("attributes a parser failure to the affected file when only a code-lines piece applies", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const finish = vi.fn().mockReturnValue([]);
     const first = preparedPiece({
       modulePath: "first.ts",
-      bindings: [FIRST_CLAUSE],
+      bindings: [{ ...FIRST_CLAUSE, edition: firstEdition.value }],
       prepareFile: () => ({ outcome: "ok", value: { kind: "code-lines", finish } }),
     });
     const readText = vi
@@ -750,13 +799,15 @@ describe("observeWalkerFile", () => {
   ])(
     "refuses an ignored requested read failure even when a piece returns successful $kind",
     ({ completion }) => {
+      const firstEdition = createEdition("1");
+      assert(firstEdition.outcome === "ok");
       const readText = vi.fn<WalkerFile["readText"]>().mockReturnValue({
         outcome: "failed",
         error: { kind: "file-unreadable", file: FILE, detail: "EACCES" },
       });
       const first = preparedPiece({
         modulePath: "first.ts",
-        bindings: [FIRST_CLAUSE],
+        bindings: [{ ...FIRST_CLAUSE, edition: firstEdition.value }],
         prepareFile: ({ readText: read }) => {
           read();
           return { outcome: "ok", value: completion };
@@ -781,14 +832,16 @@ describe("observeWalkerFile", () => {
   );
 
   it("refuses a piece emitting another selected piece's clause", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const first = preparedPiece({
       modulePath: "first.ts",
-      bindings: [FIRST_CLAUSE],
+      bindings: [{ ...FIRST_CLAUSE, edition: firstEdition.value }],
       prepareFile: () => ({ outcome: "ok", value: { kind: "complete", hits: [SECOND_HIT] } }),
     });
     const second = preparedPiece({
       modulePath: "second.ts",
-      bindings: [SECOND_CLAUSE],
+      bindings: [{ ...SECOND_CLAUSE, edition: firstEdition.value }],
       prepareFile: () => ({ outcome: "ok", value: { kind: "complete", hits: [] } }),
     });
     const readText = vi
@@ -813,12 +866,14 @@ describe("observeWalkerFile", () => {
   });
 
   it("keeps JSDoc-only descendants outside semantic callbacks and supplies one-based anchors across CRLF", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const fixture = documentedSourceFixture();
     const enter = vi.fn<NonNullable<SourceObservers["enter"]>>();
     const recordAnchor = vi.fn<(anchor: Anchor) => void>();
     const first = preparedPiece({
       modulePath: "first.ts",
-      bindings: [FIRST_CLAUSE],
+      bindings: [{ ...FIRST_CLAUSE, edition: firstEdition.value }],
       prepareFile: () => ({
         outcome: "ok",
         value: {

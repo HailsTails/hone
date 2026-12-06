@@ -1093,11 +1093,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/runner/pieces/tracker-patterns.test.ts",
-      "findings": 10
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/walker/runner/pieces/type-directives.test.ts",
       "findings": 1
     },
@@ -1115,11 +1110,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/walker/runner/pieces/walker-disk.test.ts",
       "findings": 6
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/runner/runner.test.ts",
-      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",

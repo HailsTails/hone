@@ -2,7 +2,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
 import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
-import { editionOf } from "../../../../../domain/rule-set/edition-of.ts";
+import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import { observeWalkerFile } from "../../runner/observe-walker-file.ts";
@@ -24,16 +24,15 @@ const parsed = await loadParsePort({
 
 const FILE = repoPathOf("src/naming.ts");
 const ADDRESS: CheckAddressText = "shorthand-name#identifier-names";
-const CLAUSE: CheckBinding = {
+const CLAUSE = {
   address: ADDRESS,
   ruleSet: "hone",
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/mechanisms/audit/CD-6",
   checkSettings: {},
-  edition: editionOf("1"),
   settings: { module: "identifier-names.ts" },
-};
+} satisfies Omit<CheckBinding, "edition">;
 
 describe("the typescript line", () => {
   it("loads TypeScript 6 from the development install", () => {
@@ -60,10 +59,12 @@ describe("CD-6 existing binding-name capability", () => {
     { name: "physical scripts source", fileName: "scripts/task.ts", kind: "syntax" },
     { name: "non-TypeScript candidate", fileName: "src/example.js", kind: "skipped" },
   ])("preserves source eligibility without a read for $name", ({ fileName, kind }) => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const file = repoPathSchema.parse(fileName);
     assert(parsed.outcome === "ok");
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [file],
         exists: vi.fn().mockReturnValue("present"),
@@ -92,6 +93,9 @@ describe("CD-6 existing binding-name capability", () => {
   });
 
   it("returns all variable, named-function and parameter observations in order", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const clause: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
     const repository: WalkerRepository = {
       files: [FILE],
       exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
@@ -101,7 +105,7 @@ describe("CD-6 existing binding-name capability", () => {
     const source = "const data = 1;\nfunction cb(value: number) {}\n";
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
-    const prepared = check.prepare({ bindings: [CLAUSE], repository, syntaxApi });
+    const prepared = check.prepare({ bindings: [clause], repository, syntaxApi });
     assert(prepared.outcome === "ok");
     const readText = vi
       .fn<WalkerFile["readText"]>()
@@ -109,7 +113,7 @@ describe("CD-6 existing binding-name capability", () => {
     const pieces = [
       {
         modulePath: "/install/mechanisms/audit/CD-6/identifier-names.ts",
-        bindings: [CLAUSE],
+        bindings: [clause],
         check: prepared.value,
       },
     ];
@@ -147,6 +151,9 @@ describe("CD-6 existing binding-name capability", () => {
   });
 
   it("retains case-sensitive domain and unused names while excluding nonbinding identifiers", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const clause: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
     const repository: WalkerRepository = {
       files: [FILE],
       exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
@@ -157,7 +164,7 @@ describe("CD-6 existing binding-name capability", () => {
       "const Data = 1;\nconst _data = 2;\nfunction render(accountData: number) {}\nconst profile = { data: 1 };\nprofile.data;\n";
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
-    const prepared = check.prepare({ bindings: [CLAUSE], repository, syntaxApi });
+    const prepared = check.prepare({ bindings: [clause], repository, syntaxApi });
     assert(prepared.outcome === "ok");
     const readText = vi
       .fn<WalkerFile["readText"]>()
@@ -165,7 +172,7 @@ describe("CD-6 existing binding-name capability", () => {
     const pieces = [
       {
         modulePath: "/install/mechanisms/audit/CD-6/identifier-names.ts",
-        bindings: [CLAUSE],
+        bindings: [clause],
         check: prepared.value,
       },
     ];
@@ -182,6 +189,9 @@ describe("CD-6 existing binding-name capability", () => {
   });
 
   it("observes nested and rest binding names without treating property keys or omitted entries as bindings", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const clause: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
     const repository: WalkerRepository = {
       files: [FILE],
       exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
@@ -192,7 +202,7 @@ describe("CD-6 existing binding-name capability", () => {
       "const { data: accountData, profile: { body }, ...payload } = response;\nconst [, info, ...details] = records;\n";
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
-    const prepared = check.prepare({ bindings: [CLAUSE], repository, syntaxApi });
+    const prepared = check.prepare({ bindings: [clause], repository, syntaxApi });
     assert(prepared.outcome === "ok");
     const readText = vi
       .fn<WalkerFile["readText"]>()
@@ -200,7 +210,7 @@ describe("CD-6 existing binding-name capability", () => {
     const pieces = [
       {
         modulePath: "/install/mechanisms/audit/CD-6/identifier-names.ts",
-        bindings: [CLAUSE],
+        bindings: [clause],
         check: prepared.value,
       },
     ];
@@ -242,6 +252,9 @@ describe("CD-6 existing binding-name capability", () => {
   });
 
   it("preserves declaration grouping when a default initializer contains a nested declaration", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const clause: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
     const repository: WalkerRepository = {
       files: [FILE],
       exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
@@ -252,7 +265,7 @@ describe("CD-6 existing binding-name capability", () => {
       "const { data = (() => { const result = 1; return result; })(), body } = report;\n";
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
-    const prepared = check.prepare({ bindings: [CLAUSE], repository, syntaxApi });
+    const prepared = check.prepare({ bindings: [clause], repository, syntaxApi });
     assert(prepared.outcome === "ok");
     const readText = vi
       .fn<WalkerFile["readText"]>()
@@ -260,7 +273,7 @@ describe("CD-6 existing binding-name capability", () => {
     const pieces = [
       {
         modulePath: "/install/mechanisms/audit/CD-6/identifier-names.ts",
-        bindings: [CLAUSE],
+        bindings: [clause],
         check: prepared.value,
       },
     ];
@@ -291,6 +304,9 @@ describe("CD-6 existing binding-name capability", () => {
   });
 
   it("retains the existing eighty-character naming snippet and ellipsis", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const clause: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
     const repository: WalkerRepository = {
       files: [FILE],
       exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
@@ -301,7 +317,7 @@ describe("CD-6 existing binding-name capability", () => {
       "const data = 'abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz';\n";
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
-    const prepared = check.prepare({ bindings: [CLAUSE], repository, syntaxApi });
+    const prepared = check.prepare({ bindings: [clause], repository, syntaxApi });
     assert(prepared.outcome === "ok");
     const readText = vi
       .fn<WalkerFile["readText"]>()
@@ -309,7 +325,7 @@ describe("CD-6 existing binding-name capability", () => {
     const pieces = [
       {
         modulePath: "/install/mechanisms/audit/CD-6/identifier-names.ts",
-        bindings: [CLAUSE],
+        bindings: [clause],
         check: prepared.value,
       },
     ];
