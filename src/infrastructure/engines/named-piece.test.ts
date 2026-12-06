@@ -3,7 +3,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../application/ports/host/path-port.ts";
 import { createCatalogueName } from "../../domain/language-layer/catalogue-name.ts";
-import { editionOf } from "../../domain/rule-set/edition-of.ts";
+import { createEdition } from "../../domain/rule-set/create-edition.ts";
 import { readNamedPiece } from "./named-piece.ts";
 
 const PIECE_ROOT = "/install/src/infrastructure/engines/walker/ambient-randomness/direct-call";
@@ -19,6 +19,10 @@ const SUBJECT = {
 
 describe("readNamedPiece", () => {
   it("binds an audit check directly from its named declaration", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
     const ambientRandomness = createCatalogueName("ambient-randomness");
     assert(ambientRandomness.outcome === "ok");
     const directCall = createCatalogueName("direct-call");
@@ -49,9 +53,9 @@ describe("readNamedPiece", () => {
         settings: { module: "ambient-randomness.ts" },
         declarations: { limit: { default: 3 } },
         editions: {
-          declared: [editionOf("1"), editionOf("2")],
-          default: editionOf("1"),
-          latest: editionOf("2"),
+          declared: [firstEdition.value, secondEdition.value],
+          default: firstEdition.value,
+          latest: secondEdition.value,
         },
         pieceRoot: PIECE_ROOT,
         declarationPath: PIECE_PATH,

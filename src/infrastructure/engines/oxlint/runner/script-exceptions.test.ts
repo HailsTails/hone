@@ -1,9 +1,9 @@
-import { expect, it, vi } from "vitest";
+import { assert, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../../../application/ports/file-system/file-text-port.ts";
 import { repoPathOf } from "../../../../domain/repository/repo-path-of.ts";
 import { TOOL_RULE_SET } from "../../../../domain/rule-set/clause-address.ts";
-import { editionOf } from "../../../../domain/rule-set/edition-of.ts";
+import { createEdition } from "../../../../domain/rule-set/create-edition.ts";
 import { absolutePathSchema } from "../../../content-files/absolute-path.ts";
 import { createDefaultPathPort } from "../../../node/path-port.ts";
 import { readOxlintScriptExceptions } from "./script-exceptions.ts";
@@ -40,6 +40,8 @@ it.each([
     ],
   },
 ])("$name", ({ manifest, exceptions }) => {
+  const firstEdition = createEdition("1");
+  assert(firstEdition.outcome === "ok");
   const fileText = {
     read: vi.fn<FileTextPort["read"]>().mockReturnValue({
       outcome: "ok",
@@ -71,7 +73,7 @@ it.each([
           engine: "oxlint",
           pieceRoot: "/hone",
           checkSettings: {},
-          edition: editionOf("1"),
+          edition: firstEdition.value,
           checkOptions: { kind: "none" },
           anchor: { kind: "keyword", keyword: "function" },
           settings: { rule: "eslint/max-params" },

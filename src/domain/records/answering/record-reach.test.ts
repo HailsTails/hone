@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import type { HeldCheck } from "../../language-layer/rule-content.ts";
 import type {
   Case,
   Check,
@@ -27,9 +28,10 @@ import type {
 } from "../hone-records/hone-record.ts";
 import type { WhyChain } from "../why-chain.ts";
 import {
-  type FoundCheck,
+  createResolvedSite,
   type Holding,
   holdsAt,
+  mapRecordToAnsweredFiles,
   mapSiteToLackingSpecifics,
   placesReachedBy,
 } from "./record-reach.ts";
@@ -209,11 +211,14 @@ const IMPORT_CHECK: Check = {
   findingSpecifics: ["outside-party"],
 };
 
-const AT_CAST: FoundCheck = { found: "check", check: CAST_CHECK };
-
-const AT_NON_NULL: FoundCheck = { found: "check", check: NON_NULL_CHECK };
-
-const UNCHECKED: FoundCheck = { found: "none" };
+const DOUBLE_CHECK: Check = {
+  name: "function-double",
+  symptom: DOUBLE_WITH_A_BODY,
+  page: "double-with-a-body/function-double.md",
+  engines: [],
+  forms: [],
+  findingSpecifics: [],
+};
 
 const DEBT: Debt = {
   kind: "debt",
@@ -300,7 +305,7 @@ type HoldingRow = {
   readonly holding: Holding;
 };
 
-type FoundCheckRow = { readonly check: FoundCheck };
+type CheckRow = { readonly check: Check };
 
 describe("holdsAt, debt and authorised locations", () => {
   it.each([
@@ -311,7 +316,7 @@ describe("holdsAt, debt and authorised locations", () => {
     "holds a $record.kind on its check at its exact file, whatever it claims beyond that",
     ({ record }) => {
       const site = {
-        check: AT_CAST,
+        check: CAST_CHECK,
         symptom: CLAIMED_TYPE,
         file: ADAPTER,
         specifics: {},
@@ -328,7 +333,7 @@ describe("holdsAt, debt and authorised locations", () => {
     "does not hold a $record.kind on another symptom at its file",
     ({ record }) => {
       const site = {
-        check: UNCHECKED,
+        check: DOUBLE_CHECK,
         symptom: DOUBLE_WITH_A_BODY,
         file: ADAPTER,
         specifics: {},
@@ -350,7 +355,7 @@ describe("holdsAt, debt and authorised locations", () => {
     "does not hold a $record.kind at $file, since its file never widens to a folder or a prefix",
     ({ record, file }) => {
       const site = {
-        check: AT_CAST,
+        check: CAST_CHECK,
         symptom: CLAIMED_TYPE,
         file,
         specifics: {},
@@ -364,9 +369,8 @@ describe("holdsAt, debt and authorised locations", () => {
   );
 
   it("holds debt over a finding raised by an import of a named ban, since a ban never refuses debt", () => {
-    const atImport: FoundCheck = { found: "check", check: IMPORT_CHECK };
     const site = {
-      check: atImport,
+      check: IMPORT_CHECK,
       symptom: OUTSIDE_IMPORT,
       file: ADAPTER,
       specifics: { "outside-party": "lodash" },
@@ -384,7 +388,7 @@ describe("holdsAt, a team's symptom sharing a name with one of Hone's", () => {
 
   it("does not hold Hone's debt over the team's symptom of the same name", () => {
     const site = {
-      check: UNCHECKED,
+      check: { ...CAST_CHECK, symptom: { ...CLAIMED_TYPE, ruleSet: ACME } },
       symptom: { ...CLAIMED_TYPE, ruleSet: ACME },
       file: ADAPTER,
       specifics: {},
@@ -398,7 +402,13 @@ describe("holdsAt, a team's symptom sharing a name with one of Hone's", () => {
 
   it("holds the team's debt over the team's own symptom", () => {
     const symptom = { ...CLAIMED_TYPE, ruleSet: ACME };
-    const site = { check: UNCHECKED, symptom, file: ADAPTER, specifics: {}, recipes: [] };
+    const site = {
+      check: { ...CAST_CHECK, symptom },
+      symptom,
+      file: ADAPTER,
+      specifics: {},
+      recipes: [],
+    };
 
     const holding = holdsAt({ record: { ...DEBT, symptom }, site, catalogue: CATALOGUE });
 
@@ -406,9 +416,8 @@ describe("holdsAt, a team's symptom sharing a name with one of Hone's", () => {
   });
 
   it("does not hold Hone's authorised location bound to an outside party over the team's symptom of the same name", () => {
-    const atImport: FoundCheck = { found: "check", check: IMPORT_CHECK };
     const site = {
-      check: atImport,
+      check: IMPORT_CHECK,
       symptom: { ...OUTSIDE_IMPORT, ruleSet: ACME },
       file: ADAPTER,
       specifics: { "outside-party": "zod" },
@@ -424,7 +433,7 @@ describe("holdsAt, a team's symptom sharing a name with one of Hone's", () => {
 describe("holdsAt, deviations", () => {
   it("holds a deviation at its file on a symptom whose recipes include its recipe", () => {
     const site = {
-      check: UNCHECKED,
+      check: DOUBLE_CHECK,
       symptom: DOUBLE_WITH_A_BODY,
       file: ADAPTER,
       specifics: {},
@@ -438,7 +447,7 @@ describe("holdsAt, deviations", () => {
 
   it("does not hold a deviation on a symptom whose recipes do not include its recipe", () => {
     const site = {
-      check: UNCHECKED,
+      check: CAST_CHECK,
       symptom: CLAIMED_TYPE,
       file: ADAPTER,
       specifics: {},
@@ -453,7 +462,7 @@ describe("holdsAt, deviations", () => {
   it("does not hold Hone's deviation on a symptom whose recipes include only a team's recipe of the same name", () => {
     const acme = { name: ruleSetNameOf("acme") };
     const site = {
-      check: UNCHECKED,
+      check: { ...DOUBLE_CHECK, symptom: { ...DOUBLE_WITH_A_BODY, ruleSet: acme } },
       symptom: { ...DOUBLE_WITH_A_BODY, ruleSet: acme },
       file: ADAPTER,
       specifics: {},
@@ -467,7 +476,7 @@ describe("holdsAt, deviations", () => {
 
   it("does not hold a deviation at another file", () => {
     const site = {
-      check: UNCHECKED,
+      check: DOUBLE_CHECK,
       symptom: DOUBLE_WITH_A_BODY,
       file: OTHER_FILE,
       specifics: {},
@@ -480,9 +489,8 @@ describe("holdsAt, deviations", () => {
   });
 
   it("holds a deviation over a finding raised by an import of a dependency that is not banned", () => {
-    const atImport: FoundCheck = { found: "check", check: IMPORT_CHECK };
     const site = {
-      check: atImport,
+      check: IMPORT_CHECK,
       symptom: OUTSIDE_IMPORT,
       file: ADAPTER,
       specifics: { "outside-party": "uuid" },
@@ -502,9 +510,8 @@ describe("holdsAt, deviations", () => {
   ])(
     "does not hold a deviation over a finding raised by an import of $specifier, since no deviation makes a named ban correct",
     ({ specifier }) => {
-      const atImport: FoundCheck = { found: "check", check: IMPORT_CHECK };
       const site = {
-        check: atImport,
+        check: IMPORT_CHECK,
         symptom: OUTSIDE_IMPORT,
         file: ADAPTER,
         specifics: { "outside-party": specifier },
@@ -518,9 +525,8 @@ describe("holdsAt, deviations", () => {
   );
 
   it("does not hold a deviation over a check that names an outside party when the finding does not report it, since it may be a named ban", () => {
-    const atImport: FoundCheck = { found: "check", check: IMPORT_CHECK };
     const site = {
-      check: atImport,
+      check: IMPORT_CHECK,
       symptom: OUTSIDE_IMPORT,
       file: ADAPTER,
       specifics: {},
@@ -535,16 +541,13 @@ describe("holdsAt, deviations", () => {
   it("holds a deviation over a check that names no outside party", () => {
     const site = {
       check: {
-        found: "check",
-        check: {
-          name: "new-expression",
-          symptom: LIBRARY_CLASS,
-          page: "library-class-built-in-place/new-expression.md",
-          engines: [],
-          forms: [],
-          findingSpecifics: [],
-        },
-      } satisfies FoundCheck,
+        name: "new-expression",
+        symptom: LIBRARY_CLASS,
+        page: "library-class-built-in-place/new-expression.md",
+        engines: [],
+        forms: [],
+        findingSpecifics: [],
+      } satisfies Check,
       symptom: LIBRARY_CLASS,
       file: ADAPTER,
       specifics: {},
@@ -568,7 +571,6 @@ describe("holdsAt, an authorised location bound to an outside party", () => {
   ])(
     "holds one bound to a $party.kind party over an import of $specifier at its check and file",
     ({ party, specifier }) => {
-      const atImport: FoundCheck = { found: "check", check: IMPORT_CHECK };
       const record: AuthorisedLocation = {
         ...IMPORT_LOCATION,
         holding: {
@@ -577,7 +579,7 @@ describe("holdsAt, an authorised location bound to an outside party", () => {
         },
       };
       const site = {
-        check: atImport,
+        check: IMPORT_CHECK,
         symptom: OUTSIDE_IMPORT,
         file: ADAPTER,
         specifics: { "outside-party": specifier },
@@ -598,7 +600,6 @@ describe("holdsAt, an authorised location bound to an outside party", () => {
   ])(
     "does not hold one bound to a $party.kind party over an import of $specifier, another outside party",
     ({ party, specifier }) => {
-      const atImport: FoundCheck = { found: "check", check: IMPORT_CHECK };
       const record: AuthorisedLocation = {
         ...IMPORT_LOCATION,
         holding: {
@@ -607,7 +608,7 @@ describe("holdsAt, an authorised location bound to an outside party", () => {
         },
       };
       const site = {
-        check: atImport,
+        check: IMPORT_CHECK,
         symptom: OUTSIDE_IMPORT,
         file: ADAPTER,
         specifics: { "outside-party": specifier },
@@ -621,9 +622,8 @@ describe("holdsAt, an authorised location bound to an outside party", () => {
   );
 
   it("does not hold over an import whose outside party is not reported", () => {
-    const atImport: FoundCheck = { found: "check", check: IMPORT_CHECK };
     const site = {
-      check: atImport,
+      check: IMPORT_CHECK,
       symptom: OUTSIDE_IMPORT,
       file: ADAPTER,
       specifics: {},
@@ -636,9 +636,8 @@ describe("holdsAt, an authorised location bound to an outside party", () => {
   });
 
   it("does not hold over an import of its party in another file", () => {
-    const atImport: FoundCheck = { found: "check", check: IMPORT_CHECK };
     const site = {
-      check: atImport,
+      check: IMPORT_CHECK,
       symptom: OUTSIDE_IMPORT,
       file: OTHER_FILE,
       specifics: { "outside-party": "zod" },
@@ -653,16 +652,13 @@ describe("holdsAt, an authorised location bound to an outside party", () => {
   it("does not hold over an import of its party at another check", () => {
     const site = {
       check: {
-        found: "check",
-        check: {
-          name: "import-in-types",
-          symptom: OUTSIDE_IMPORT,
-          page: "outside-import-past-a-boundary/import-in-types.md",
-          engines: [],
-          forms: [],
-          findingSpecifics: [],
-        },
-      } satisfies FoundCheck,
+        name: "import-in-types",
+        symptom: OUTSIDE_IMPORT,
+        page: "outside-import-past-a-boundary/import-in-types.md",
+        engines: [],
+        forms: [],
+        findingSpecifics: [],
+      } satisfies Check,
       symptom: OUTSIDE_IMPORT,
       file: ADAPTER,
       specifics: { "outside-party": "zod" },
@@ -682,7 +678,6 @@ describe("holdsAt, an authorised location bound to an outside party", () => {
   ])(
     "answers an import of $specifier by a record for $recordParty in the same file only when the party is its own",
     ({ specifier, recordParty, holding }) => {
-      const atImport: FoundCheck = { found: "check", check: IMPORT_CHECK };
       const record: AuthorisedLocation = {
         ...IMPORT_LOCATION,
         holding: {
@@ -691,7 +686,7 @@ describe("holdsAt, an authorised location bound to an outside party", () => {
         },
       };
       const site = {
-        check: atImport,
+        check: IMPORT_CHECK,
         symptom: OUTSIDE_IMPORT,
         file: ADAPTER,
         specifics: { "outside-party": specifier },
@@ -707,7 +702,6 @@ describe("holdsAt, an authorised location bound to an outside party", () => {
 
 describe("holdsAt, dependency records", () => {
   it("holds nothing, since no check asks for a dependency record yet", () => {
-    const atImport: FoundCheck = { found: "check", check: IMPORT_CHECK };
     const record: HoneRecord = {
       kind: "dependency-record",
       dependency: "zod",
@@ -715,7 +709,7 @@ describe("holdsAt, dependency records", () => {
       whyNotEnough: "Each adapter would repeat its checks.",
     };
     const site = {
-      check: atImport,
+      check: IMPORT_CHECK,
       symptom: OUTSIDE_IMPORT,
       file: ADAPTER,
       specifics: { "outside-party": "zod" },
@@ -730,12 +724,10 @@ describe("holdsAt, dependency records", () => {
 
 describe("holdsAt, a record that names one check of its symptom", () => {
   it.each([
-    { record: CAST_DEBT, check: AT_NON_NULL },
-    { record: CAST_LOCATION, check: AT_NON_NULL },
-    { record: CAST_DEBT, check: UNCHECKED },
-    { record: CAST_LOCATION, check: UNCHECKED },
+    { record: CAST_DEBT, check: NON_NULL_CHECK },
+    { record: CAST_LOCATION, check: NON_NULL_CHECK },
   ])(
-    "does not hold a $record.kind naming one check over a site of the symptom found $check.found",
+    "does not hold a $record.kind naming one check over a site of the symptom found by $check.name",
     ({ record, check }) => {
       const site = {
         check,
@@ -751,8 +743,8 @@ describe("holdsAt, a record that names one check of its symptom", () => {
     },
   );
 
-  it.each<FoundCheckRow>([{ check: AT_CAST }, { check: AT_NON_NULL }, { check: UNCHECKED }])(
-    "holds debt naming no check over every site of its symptom, here one found $check.found",
+  it.each<CheckRow>([{ check: CAST_CHECK }, { check: NON_NULL_CHECK }])(
+    "holds debt naming no check over every site of its symptom, here one found by $check.name",
     ({ check }) => {
       const site = {
         check,
@@ -770,8 +762,8 @@ describe("holdsAt, a record that names one check of its symptom", () => {
 });
 
 describe("holdsAt, an authorised location naming a check its symptom does not have", () => {
-  it.each<FoundCheckRow>([{ check: AT_CAST }, { check: AT_NON_NULL }, { check: UNCHECKED }])(
-    "holds no site of its symptom, here one found $check.found, and never widens to the whole symptom",
+  it.each<CheckRow>([{ check: CAST_CHECK }, { check: NON_NULL_CHECK }])(
+    "holds no site of its symptom, here one found by $check.name, and never widens to the whole symptom",
     ({ check }) => {
       const site = {
         check,
@@ -788,83 +780,113 @@ describe("holdsAt, an authorised location naming a check its symptom does not ha
   );
 });
 
-const CATALOGUE_WITH_CHECKS: SymptomCatalogue = {
-  ...CATALOGUE,
-  checks: [CAST_CHECK, NON_NULL_CHECK, IMPORT_CHECK],
+const HELD_CAST: HeldCheck<"recipes"> = { ...CAST_CHECK, heldSymptom: { recipes: [] } };
+
+const HELD_NON_NULL: HeldCheck<"recipes"> = { ...NON_NULL_CHECK, heldSymptom: { recipes: [] } };
+
+const HELD_IMPORT: HeldCheck<"recipes"> = {
+  ...IMPORT_CHECK,
+  heldSymptom: { recipes: [ADAPTER_PER_OUTSIDE_PARTY] },
 };
+
+describe("mapRecordToAnsweredFiles", () => {
+  it("answers every check of the symptom at the file for a debt on the whole symptom", () => {
+    const answers = mapRecordToAnsweredFiles({ record: DEBT });
+
+    expect(answers).toEqual([{ ruleSet: TOOL_RULE_SET, symptom: "claimed-type", file: ADAPTER }]);
+  });
+
+  it("answers the one check at the file for a debt that names it", () => {
+    const answers = mapRecordToAnsweredFiles({ record: CAST_DEBT });
+
+    expect(answers).toEqual([
+      { ruleSet: TOOL_RULE_SET, symptom: "claimed-type", check: "cast-expressions", file: ADAPTER },
+    ]);
+  });
+
+  it("answers the one check at the file for an authorised location that binds nothing", () => {
+    const answers = mapRecordToAnsweredFiles({ record: CAST_LOCATION });
+
+    expect(answers).toEqual([
+      { ruleSet: TOOL_RULE_SET, symptom: "claimed-type", check: "cast-expressions", file: ADAPTER },
+    ]);
+  });
+
+  it("answers nothing for an authorised location bound to an outside party, since the check still runs on the file's other imports", () => {
+    const answers = mapRecordToAnsweredFiles({ record: IMPORT_LOCATION });
+
+    expect(answers).toEqual([]);
+  });
+
+  it("answers nothing for an authorised location whose check its symptom does not have", () => {
+    const answers = mapRecordToAnsweredFiles({ record: UNKNOWN_CHECK_LOCATION });
+
+    expect(answers).toEqual([]);
+  });
+
+  it("answers nothing at a file for a deviation, which answers by recipe", () => {
+    const answers = mapRecordToAnsweredFiles({ record: DEVIATION });
+
+    expect(answers).toEqual([]);
+  });
+
+  it("answers nothing at a file for a dependency record", () => {
+    const answers = mapRecordToAnsweredFiles({
+      record: {
+        kind: "dependency-record",
+        dependency: "zod",
+        nativeWay: "parsing",
+        whyNotEnough: "Repeated.",
+      },
+    });
+
+    expect(answers).toEqual([]);
+  });
+});
+
+const HELD_CHECKS = [HELD_CAST, HELD_NON_NULL, HELD_IMPORT];
+
+describe("createResolvedSite", () => {
+  it("gives the site with the recipes of its check's held symptom", () => {
+    const site = {
+      check: HELD_IMPORT,
+      symptom: OUTSIDE_IMPORT,
+      file: ADAPTER,
+      specifics: { "outside-party": "zod" },
+    };
+
+    const resolved = createResolvedSite({ site });
+
+    expect(resolved).toEqual({ ...site, recipes: [ADAPTER_PER_OUTSIDE_PARTY] });
+  });
+});
 
 describe("placesReachedBy", () => {
   it("places a debt on a whole symptom at its file for every check of the symptom", () => {
-    const content = { symptoms: new Map<string, { readonly recipes: readonly Recipe[] }>() };
+    const places = placesReachedBy({ record: DEBT, checks: HELD_CHECKS });
 
-    const places = placesReachedBy({ record: DEBT, catalogue: CATALOGUE_WITH_CHECKS, content });
-
-    expect(places).toEqual({
-      outcome: "ok",
-      value: [
-        { check: CAST_CHECK, file: ADAPTER },
-        { check: NON_NULL_CHECK, file: ADAPTER },
-      ],
-    });
+    expect(places).toEqual([
+      { check: HELD_CAST, file: ADAPTER },
+      { check: HELD_NON_NULL, file: ADAPTER },
+    ]);
   });
 
   it("places a debt that names one check at its file for that check alone", () => {
-    const content = { symptoms: new Map<string, { readonly recipes: readonly Recipe[] }>() };
+    const places = placesReachedBy({ record: CAST_DEBT, checks: HELD_CHECKS });
 
-    const places = placesReachedBy({
-      record: CAST_DEBT,
-      catalogue: CATALOGUE_WITH_CHECKS,
-      content,
-    });
-
-    expect(places).toEqual({ outcome: "ok", value: [{ check: CAST_CHECK, file: ADAPTER }] });
+    expect(places).toEqual([{ check: HELD_CAST, file: ADAPTER }]);
   });
 
   it("places an authorised location bound to an outside party at its file for its check alone", () => {
-    const content = { symptoms: new Map<string, { readonly recipes: readonly Recipe[] }>() };
+    const places = placesReachedBy({ record: IMPORT_LOCATION, checks: HELD_CHECKS });
 
-    const places = placesReachedBy({
-      record: IMPORT_LOCATION,
-      catalogue: CATALOGUE_WITH_CHECKS,
-      content,
-    });
-
-    expect(places).toEqual({ outcome: "ok", value: [{ check: IMPORT_CHECK, file: ADAPTER }] });
+    expect(places).toEqual([{ check: HELD_IMPORT, file: ADAPTER }]);
   });
 
-  it("places a deviation at its file for the checks of every symptom that has its recipe", () => {
-    const content = {
-      symptoms: new Map([
-        ["claimed-type", { recipes: [] }],
-        ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
-      ]),
-    };
+  it("places a deviation at its file for the checks whose held symptom has its recipe", () => {
+    const places = placesReachedBy({ record: ADAPTER_DEVIATION, checks: HELD_CHECKS });
 
-    const places = placesReachedBy({
-      record: ADAPTER_DEVIATION,
-      catalogue: CATALOGUE_WITH_CHECKS,
-      content,
-    });
-
-    expect(places).toEqual({ outcome: "ok", value: [{ check: IMPORT_CHECK, file: ADAPTER }] });
-  });
-
-  it("refuses to place a deviation when a check names a symptom the content does not hold", () => {
-    const content = { symptoms: new Map([["claimed-type", { recipes: [] }]]) };
-
-    const places = placesReachedBy({
-      record: ADAPTER_DEVIATION,
-      catalogue: CATALOGUE_WITH_CHECKS,
-      content,
-    });
-
-    expect(places).toEqual({
-      outcome: "failed",
-      error: {
-        kind: "symptom-unheld",
-        symptom: { ruleSet: TOOL_RULE_SET, name: "outside-import-past-a-boundary" },
-      },
-    });
+    expect(places).toEqual([{ check: HELD_IMPORT, file: ADAPTER }]);
   });
 
   it("places a dependency record nowhere", () => {
@@ -874,15 +896,10 @@ describe("placesReachedBy", () => {
       nativeWay: "by hand",
       whyNotEnough: "Each adapter would repeat its checks.",
     };
-    const content = { symptoms: new Map<string, { readonly recipes: readonly Recipe[] }>() };
 
-    const places = placesReachedBy({
-      record: dependency,
-      catalogue: CATALOGUE_WITH_CHECKS,
-      content,
-    });
+    const places = placesReachedBy({ record: dependency, checks: HELD_CHECKS });
 
-    expect(places).toEqual({ outcome: "ok", value: [] });
+    expect(places).toEqual([]);
   });
 });
 
@@ -926,7 +943,7 @@ describe("holdsAt, an authorised location on a cast check", () => {
         holding: { ...CARRIED_HOLDING, binding },
       };
       const site = {
-        check: AT_CAST,
+        check: CAST_CHECK,
         symptom: CLAIMED_TYPE,
         file: ADAPTER,
         specifics: reported,
@@ -943,7 +960,7 @@ describe("holdsAt, an authorised location on a cast check", () => {
 describe("mapSiteToLackingSpecifics", () => {
   it("names the target type a cast reports that a location at its check and file does not bind", () => {
     const site = {
-      check: AT_CAST,
+      check: CAST_CHECK,
       symptom: CLAIMED_TYPE,
       file: ADAPTER,
       specifics: { "target-type": "RowShape" },
@@ -961,7 +978,7 @@ describe("mapSiteToLackingSpecifics", () => {
 
   it("names nothing for a location in another file", () => {
     const site = {
-      check: AT_CAST,
+      check: CAST_CHECK,
       symptom: CLAIMED_TYPE,
       file: OTHER_FILE,
       specifics: { "target-type": "RowShape" },
@@ -979,7 +996,7 @@ describe("mapSiteToLackingSpecifics", () => {
 
   it("names nothing for a debt, which binds no specific", () => {
     const site = {
-      check: AT_CAST,
+      check: CAST_CHECK,
       symptom: CLAIMED_TYPE,
       file: ADAPTER,
       specifics: { "target-type": "RowShape" },

@@ -18,6 +18,7 @@ import type {
 import {
   createCheckEngines,
   createRuleContent,
+  type HeldCheck,
 } from "../../src/domain/language-layer/rule-content.ts";
 import type {
   RecordKind,
@@ -134,7 +135,7 @@ const producedOf = (request: {
       ...createRuleContent({
         catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: EMPTY_CATALOGUE }],
       }),
-      ...createCheckEngines({ catalogues: [EMPTY_CATALOGUE] }),
+      ...createCheckEngines<HeldCheck>({ catalogues: [] }),
     },
     touched: { measured: "yes", paths: new Set() },
     output: request.output,

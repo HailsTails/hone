@@ -1,6 +1,5 @@
-import { editionOf } from "../../../../../domain/rule-set/edition-of.ts";
 import { editionReaches } from "../../../../../domain/rule-set/edition-reach.ts";
-import type { Edition } from "../../../../../domain/rule-set/edition-types.ts";
+import type { WrittenEdition } from "../../../../../domain/rule-set/edition-types.ts";
 import { sourceValueLookupOf } from "../../runner/pieces/source-bindings.ts";
 import { testFileEligibility } from "../../runner/pieces/source-scope.ts";
 import { sourceSnippetAt } from "../../runner/pieces/source-snippet.ts";
@@ -20,7 +19,7 @@ type TestBodyFormName = keyof typeof piece.forms;
 type Remedy = NonNullable<PieceHit["remedy"]> & { readonly form: TestBodyFormName };
 
 export type TestBodyForm = {
-  readonly introducedIn: Edition;
+  readonly introducedIn: WrittenEdition;
   readonly describes: "logic" | "an-assertion-shape";
   readonly remedy: Remedy;
 };
@@ -34,10 +33,10 @@ type BodyRequest = FormRequest & {
   readonly readModuleOrigin: ReadModuleOrigin;
 };
 
-const SECOND_EDITION: Edition = editionOf("2");
+const SECOND_EDITION: WrittenEdition = "2";
 
 const firstEdition = (remedy: Remedy): TestBodyForm => ({
-  introducedIn: editionOf("1"),
+  introducedIn: "1",
   describes: "logic",
   remedy,
 });
@@ -49,7 +48,7 @@ const secondEdition = (remedy: Remedy): TestBodyForm => ({
 });
 
 const thirdEdition = (remedy: Remedy): TestBodyForm => ({
-  introducedIn: editionOf("3"),
+  introducedIn: "3",
   describes: "logic",
   remedy,
 });
@@ -135,7 +134,7 @@ const TEMPLATE_IN_EXPECTED_VALUE = thirdEdition({
   form: "building-an-expected-value-from-a-template",
 });
 const CALL_PASSED_TO_EXPECT: TestBodyForm = {
-  introducedIn: editionOf("1"),
+  introducedIn: "1",
   describes: "an-assertion-shape",
   remedy: {
     fix: "Acting inside the assertion hides what the test acted on. Bind the result to a name, then assert that name.",

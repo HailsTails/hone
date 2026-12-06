@@ -1,11 +1,12 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
+import type { NamedEngineRunRequest } from "../../../../application/ports/engine/engine-run.ts";
 import type { FileTextPort } from "../../../../application/ports/file-system/file-text-port.ts";
 import { absoluteRootOf } from "../../../../domain/repository/absolute-root-of.ts";
 import { repoPathOf } from "../../../../domain/repository/repo-path-of.ts";
 import { TOOL_RULE_SET } from "../../../../domain/rule-set/clause-address.ts";
-import { editionOf } from "../../../../domain/rule-set/edition-of.ts";
-import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
+import { createEdition } from "../../../../domain/rule-set/create-edition.ts";
+import type { LintCheckBinding } from "../../../../domain/runner/check-binding.ts";
 import type { RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
 import { DEFAULT_TEST_FILES } from "../../../../domain/settings/test-files.ts";
 import { absolutePathSchema } from "../../../content-files/absolute-path.ts";
@@ -20,49 +21,43 @@ const INSTALL_ROOT = absolutePathSchema.parse(
   createDefaultPathPort({}).join({ segments: [import.meta.dirname, "../../../../.."] }),
 );
 
-const BINDINGS = [
-  {
-    ruleSet: TOOL_RULE_SET,
-    engine: "oxlint",
-    pieceRoot: "/hone",
-    checkSettings: {},
-    edition: editionOf("1"),
-    address: "untyped-value#explicit-any",
-    checkOptions: { kind: "none" },
-    anchor: { kind: "keyword", keyword: "any" },
-    settings: { rule: "typescript/no-explicit-any" },
-  },
-  {
-    ruleSet: TOOL_RULE_SET,
-    engine: "oxlint",
-    pieceRoot: "/hone",
-    checkSettings: {},
-    edition: editionOf("1"),
-    address: "positional-parameters#parameter-count",
-    checkOptions: { kind: "parameter-count", maximumSlots: 2, voidReceiver: "count" },
-    anchor: { kind: "keyword", keyword: "function" },
-    settings: { rule: "eslint/max-params" },
-  },
-] satisfies readonly CheckBinding[];
+const EXPLICIT_ANY_BINDING = {
+  ruleSet: TOOL_RULE_SET,
+  engine: "oxlint",
+  pieceRoot: "/hone",
+  checkSettings: {},
+  address: "untyped-value#explicit-any",
+  checkOptions: { kind: "none" },
+  anchor: { kind: "keyword", keyword: "any" },
+  settings: { rule: "typescript/no-explicit-any" },
+} satisfies Omit<LintCheckBinding, "edition">;
 
-const NAMING_BINDINGS = [
-  {
-    address: "name-off-its-casing#naming-convention",
-    checkOptions: { kind: "none" },
-    ruleSet: TOOL_RULE_SET,
-    engine: "oxlint",
-    anchor: { kind: "keyword", keyword: "identifier" },
-    pieceRoot: "/hone/naming-convention",
-    settings: {
-      rule: "naming-convention",
-      module: "naming-plugin.ts",
-      pluginNamespace: "hone-name-off-its-casing-naming-convention",
-      peer: "typescript-eslint",
-    },
-    checkSettings: {},
-    edition: editionOf("1"),
+const PARAMETER_COUNT_BINDING = {
+  ruleSet: TOOL_RULE_SET,
+  engine: "oxlint",
+  pieceRoot: "/hone",
+  checkSettings: {},
+  address: "positional-parameters#parameter-count",
+  checkOptions: { kind: "parameter-count", maximumSlots: 2, voidReceiver: "count" },
+  anchor: { kind: "keyword", keyword: "function" },
+  settings: { rule: "eslint/max-params" },
+} satisfies Omit<LintCheckBinding, "edition">;
+
+const NAMING_BINDING = {
+  address: "name-off-its-casing#naming-convention",
+  checkOptions: { kind: "none" },
+  ruleSet: TOOL_RULE_SET,
+  engine: "oxlint",
+  anchor: { kind: "keyword", keyword: "identifier" },
+  pieceRoot: "/hone/naming-convention",
+  settings: {
+    rule: "naming-convention",
+    module: "naming-plugin.ts",
+    pluginNamespace: "hone-name-off-its-casing-naming-convention",
+    peer: "typescript-eslint",
   },
-] satisfies readonly CheckBinding[];
+  checkSettings: {},
+} satisfies Omit<LintCheckBinding, "edition">;
 
 const PLAIN_RUN_REQUEST = {
   repoRoot: absoluteRootOf("/repo"),
@@ -73,8 +68,7 @@ const PLAIN_RUN_REQUEST = {
   declaredConfigRoots: [],
   declaredConfigLookup: undefined,
   testFiles: DEFAULT_TEST_FILES,
-  bindings: BINDINGS,
-};
+} satisfies Omit<NamedEngineRunRequest, "bindings">;
 
 const INCLUDED_WITH_ONE_SITE = {
   state: "included",
@@ -85,6 +79,8 @@ const INCLUDED_WITH_ONE_SITE = {
 
 describe("createOxlintRunner", () => {
   it("supplies the reason an unconfigured scope could not be measured", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const file = repoPathOf("src/value.ts");
     const runner = createOxlintRunner({
       lint: vi.fn<RunOxlint>(),
@@ -105,7 +101,10 @@ describe("createOxlintRunner", () => {
       declaredConfigRoots: [],
       declaredConfigLookup: undefined,
       testFiles: DEFAULT_TEST_FILES,
-      bindings: BINDINGS,
+      bindings: [
+        { ...EXPLICIT_ANY_BINDING, edition: firstEdition.value },
+        { ...PARAMETER_COUNT_BINDING, edition: firstEdition.value },
+      ],
     });
 
     expect(report).toMatchObject({
@@ -167,6 +166,8 @@ describe("createOxlintRunner", () => {
       ],
     },
   ])("observes native script options in $manifest", async ({ manifest, exceptions }) => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const file = repoPathOf("src/value.ts");
     const packageFile = repoPathOf("package.json");
     const runner = createOxlintRunner({
@@ -191,15 +192,20 @@ describe("createOxlintRunner", () => {
       declaredConfigRoots: [],
       declaredConfigLookup: undefined,
       testFiles: DEFAULT_TEST_FILES,
-      bindings: BINDINGS,
+      bindings: [
+        { ...EXPLICIT_ANY_BINDING, edition: firstEdition.value },
+        { ...PARAMETER_COUNT_BINDING, edition: firstEdition.value },
+      ],
     });
 
     expect(report).toMatchObject({ outcome: "ok", value: { nativeExceptions: exceptions } });
   });
 
   it("maps Oxlint sites to named source cases by index", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const fileName = repoPathOf("src/value.ts");
-    const binding: CheckBinding = {
+    const binding: LintCheckBinding = {
       address: "untyped-value#explicit-any",
       checkOptions: { kind: "none" },
       ruleSet: TOOL_RULE_SET,
@@ -208,7 +214,7 @@ describe("createOxlintRunner", () => {
       pieceRoot: "/hone/explicit-any",
       settings: { rule: "typescript/no-explicit-any" },
       checkSettings: {},
-      edition: editionOf("1"),
+      edition: firstEdition.value,
     };
     const cases = [
       { name: "explicit", fileName, source: "let value: any;", expectedLines: [1] },
@@ -248,6 +254,8 @@ describe("createOxlintRunner", () => {
   });
 
   it("passes a shared lint rule and its requested edition to Oxlint", async () => {
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
     const lint = vi.fn<RunOxlint>().mockResolvedValue({ outcome: "ok", value: [] });
     const runner = createOxlintRunner({
       lint,
@@ -261,7 +269,7 @@ describe("createOxlintRunner", () => {
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
       },
     });
-    const binding: CheckBinding = {
+    const binding: LintCheckBinding = {
       address: "test-switched-off#skipped-tests",
       checkOptions: { kind: "skipped-tests", coverage: "including-conditional-and-todo" },
       engine: "oxlint",
@@ -274,7 +282,7 @@ describe("createOxlintRunner", () => {
         module: "oxlint-plugin.ts",
       },
       checkSettings: {},
-      edition: editionOf("2"),
+      edition: secondEdition.value,
     };
 
     const report = await runner.conform({ binding, cases: [] });
@@ -297,7 +305,15 @@ describe("createOxlintRunner", () => {
   });
 
   it("reads the toolchain with no peer folder, so typescript-eslint is not required, and reports the run's findings, when a run selects no check that reuses its rules", async () => {
-    const request = PLAIN_RUN_REQUEST;
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const request = {
+      ...PLAIN_RUN_REQUEST,
+      bindings: [
+        { ...EXPLICIT_ANY_BINDING, edition: firstEdition.value },
+        { ...PARAMETER_COUNT_BINDING, edition: firstEdition.value },
+      ],
+    };
     const plan = createProjectionPlan(request);
     assert(plan.outcome === "ok");
     const [projection] = plan.value.entries;
@@ -354,7 +370,12 @@ describe("createOxlintRunner", () => {
   });
 
   it("fails before Oxlint starts when a run selects a check that reuses typescript-eslint and its toolchain is unavailable", async () => {
-    const request = { ...PLAIN_RUN_REQUEST, bindings: NAMING_BINDINGS };
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const request = {
+      ...PLAIN_RUN_REQUEST,
+      bindings: [{ ...NAMING_BINDING, edition: firstEdition.value }],
+    };
     const plan = createProjectionPlan(request);
     assert(plan.outcome === "ok");
     const [projection] = plan.value.entries;
@@ -402,6 +423,8 @@ describe("createOxlintRunner", () => {
   });
 
   it("requires the generated projection before checking the configured files", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const file = repoPathOf("src/value.ts");
     const root = absoluteRootOf("/repo");
     const configured = vi.fn<typeof runConfiguredOxlint>();
@@ -431,7 +454,10 @@ describe("createOxlintRunner", () => {
       declaredConfigRoots: [],
       declaredConfigLookup: undefined,
       testFiles: DEFAULT_TEST_FILES,
-      bindings: BINDINGS,
+      bindings: [
+        { ...EXPLICIT_ANY_BINDING, edition: firstEdition.value },
+        { ...PARAMETER_COUNT_BINDING, edition: firstEdition.value },
+      ],
     });
 
     expect(configured).not.toHaveBeenCalled();

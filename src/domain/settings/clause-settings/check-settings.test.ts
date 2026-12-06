@@ -1,16 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
-import { editionOf } from "../../rule-set/edition-of.ts";
-import type { ClauseEditions } from "../../rule-set/edition-types.ts";
+import { createEdition } from "../../rule-set/create-edition.ts";
 import type { ClauseSettingDeclarations } from "../../rule-set/rule-set-types.ts";
 import type { GivenCheckSettings } from "../settings-file.ts";
 import { type SettledCheckSettings, settledCheckSettings } from "./check-settings.ts";
-
-const FIRST = editionOf("1");
-
-const SECOND = editionOf("2");
-
-const TWO_EDITIONS: ClauseEditions = { declared: [FIRST, SECOND], default: FIRST, latest: SECOND };
 
 const CONFINED: ClauseSettingDeclarations = { confinedOutsideDependencies: { default: [] } };
 
@@ -27,63 +20,107 @@ const givenOn = (values: GivenCheckSettings["values"]): GivenCheckSettings => ({
 
 describe("settledCheckSettings", () => {
   it("gives the piece's defaults and its default edition when no settings are given", () => {
-    expect(
-      settledCheckSettings({
-        given: undefined,
-        declarations: CONFINED,
-        editions: TWO_EDITIONS,
-        checkEditions: "pinned",
-      }),
-    ).toEqual<{ readonly outcome: "ok"; readonly value: SettledCheckSettings }>({
+    const first = createEdition("1");
+    assert(first.outcome === "ok");
+    const second = createEdition("2");
+    assert(second.outcome === "ok");
+    const editions = {
+      declared: [first.value, second.value],
+      default: first.value,
+      latest: second.value,
+    };
+
+    const settled = settledCheckSettings({
+      given: undefined,
+      declarations: CONFINED,
+      editions,
+      checkEditions: "pinned",
+    });
+
+    expect(settled).toEqual<{ readonly outcome: "ok"; readonly value: SettledCheckSettings }>({
       outcome: "ok",
-      value: { clauseSettings: { confinedOutsideDependencies: [] }, edition: FIRST },
+      value: { clauseSettings: { confinedOutsideDependencies: [] }, edition: first.value },
     });
   });
 
   it("gives the latest edition when the file takes the latest", () => {
-    expect(
-      settledCheckSettings({
-        given: undefined,
-        declarations: {},
-        editions: TWO_EDITIONS,
-        checkEditions: "latest",
-      }),
-    ).toEqual({ outcome: "ok", value: { clauseSettings: {}, edition: SECOND } });
-  });
+    const first = createEdition("1");
+    assert(first.outcome === "ok");
+    const second = createEdition("2");
+    assert(second.outcome === "ok");
+    const editions = {
+      declared: [first.value, second.value],
+      default: first.value,
+      latest: second.value,
+    };
 
-  it("pins the edition given and leaves it out of the piece's settings", () => {
-    expect(
-      settledCheckSettings({
-        given: givenOn({ edition: "2" }),
-        declarations: {},
-        editions: TWO_EDITIONS,
-        checkEditions: "pinned",
-      }),
-    ).toEqual({ outcome: "ok", value: { clauseSettings: {}, edition: SECOND } });
-  });
+    const settled = settledCheckSettings({
+      given: undefined,
+      declarations: {},
+      editions,
+      checkEditions: "latest",
+    });
 
-  it("hands the confined outside dependencies to the piece under the name it reads", () => {
-    expect(
-      settledCheckSettings({
-        given: givenOn({ confinedOutsideDependencies: ["uuid"] }),
-        declarations: CONFINED,
-        editions: TWO_EDITIONS,
-        checkEditions: "pinned",
-      }),
-    ).toEqual({
+    expect(settled).toEqual({
       outcome: "ok",
-      value: { clauseSettings: { confinedOutsideDependencies: ["uuid"] }, edition: FIRST },
+      value: { clauseSettings: {}, edition: second.value },
     });
   });
 
-  type RefusalRow = {
+  it("pins the edition given and leaves it out of the piece's settings", () => {
+    const first = createEdition("1");
+    assert(first.outcome === "ok");
+    const second = createEdition("2");
+    assert(second.outcome === "ok");
+    const editions = {
+      declared: [first.value, second.value],
+      default: first.value,
+      latest: second.value,
+    };
+
+    const settled = settledCheckSettings({
+      given: givenOn({ edition: "2" }),
+      declarations: {},
+      editions,
+      checkEditions: "pinned",
+    });
+
+    expect(settled).toEqual({
+      outcome: "ok",
+      value: { clauseSettings: {}, edition: second.value },
+    });
+  });
+
+  it("hands the confined outside dependencies to the piece under the name it reads", () => {
+    const first = createEdition("1");
+    assert(first.outcome === "ok");
+    const second = createEdition("2");
+    assert(second.outcome === "ok");
+    const editions = {
+      declared: [first.value, second.value],
+      default: first.value,
+      latest: second.value,
+    };
+
+    const settled = settledCheckSettings({
+      given: givenOn({ confinedOutsideDependencies: ["uuid"] }),
+      declarations: CONFINED,
+      editions,
+      checkEditions: "pinned",
+    });
+
+    expect(settled).toEqual({
+      outcome: "ok",
+      value: { clauseSettings: { confinedOutsideDependencies: ["uuid"] }, edition: first.value },
+    });
+  });
+
+  it.each<{
     readonly name: string;
     readonly given: { readonly [key: string]: string | readonly string[] | number };
     readonly declarations: ClauseSettingDeclarations;
     readonly refusal: string;
-  };
-
-  it.each<RefusalRow>([
+  }>([
     {
       name: "an edition the piece does not declare",
       given: { edition: "3" },
@@ -115,14 +152,24 @@ describe("settledCheckSettings", () => {
       refusal: `checkSettings for ${ADDRESS}: mode must be one of "strict", "loose"`,
     },
   ])("refuses $name", ({ given, declarations, refusal }) => {
-    expect(
-      settledCheckSettings({
-        given: givenOn(given),
-        declarations,
-        editions: TWO_EDITIONS,
-        checkEditions: "pinned",
-      }),
-    ).toEqual({
+    const first = createEdition("1");
+    assert(first.outcome === "ok");
+    const second = createEdition("2");
+    assert(second.outcome === "ok");
+    const editions = {
+      declared: [first.value, second.value],
+      default: first.value,
+      latest: second.value,
+    };
+
+    const settled = settledCheckSettings({
+      given: givenOn(given),
+      declarations,
+      editions,
+      checkEditions: "pinned",
+    });
+
+    expect(settled).toEqual({
       outcome: "failed",
       error: refusal,
     });

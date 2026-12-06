@@ -48,60 +48,60 @@ const placed = (request: {
 
 describe("answeredFilesOf", () => {
   it("names the symptom for debt on the whole symptom and the check too for debt on one check", () => {
-    expect(
-      answeredFilesOf({
-        records: [
-          placed({
-            index: 0,
-            record: {
-              kind: "debt",
-              symptom: CLAIMED_TYPE,
-              reach: { reaches: "whole-symptom" },
-              file: FILE_A,
-              holding: { held: "stated" },
-            },
-          }),
-          placed({
-            index: 1,
-            record: {
-              kind: "debt",
-              symptom: CLAIMED_TYPE,
-              reach: { reaches: "one-check", check: CAST_CHECK },
-              file: FILE_B,
-              holding: { held: "stated" },
-            },
-          }),
-        ],
-      }),
-    ).toEqual([
+    const answered = answeredFilesOf({
+      records: [
+        placed({
+          index: 0,
+          record: {
+            kind: "debt",
+            symptom: CLAIMED_TYPE,
+            reach: { reaches: "whole-symptom" },
+            file: FILE_A,
+            holding: { held: "stated" },
+          },
+        }),
+        placed({
+          index: 1,
+          record: {
+            kind: "debt",
+            symptom: CLAIMED_TYPE,
+            reach: { reaches: "one-check", check: CAST_CHECK },
+            file: FILE_B,
+            holding: { held: "stated" },
+          },
+        }),
+      ],
+    });
+
+    expect(answered).toEqual([
       { ruleSet: TOOL_RULE_SET, symptom: "claimed-type", file: FILE_A },
       { ruleSet: TOOL_RULE_SET, symptom: "claimed-type", check: "cast-expressions", file: FILE_B },
     ]);
   });
 
   it("names the check for an authorised location bound to its check and file", () => {
-    expect(
-      answeredFilesOf({
-        records: [
-          placed({
-            index: 0,
-            record: {
-              kind: "authorised-location",
-              symptom: CLAIMED_TYPE,
-              reach: { reaches: "one-check", check: CAST_CHECK },
-              file: FILE_A,
-              holding: {
-                binding: {},
-                held: "carried",
-                entry: {},
-                lacks: [],
-                standing: { judgement: "unjudged", cause: "base-not-measured" },
-              },
+    const answered = answeredFilesOf({
+      records: [
+        placed({
+          index: 0,
+          record: {
+            kind: "authorised-location",
+            symptom: CLAIMED_TYPE,
+            reach: { reaches: "one-check", check: CAST_CHECK },
+            file: FILE_A,
+            holding: {
+              binding: {},
+              held: "carried",
+              entry: {},
+              lacks: [],
+              standing: { judgement: "unjudged", cause: "base-not-measured" },
             },
-          }),
-        ],
-      }),
-    ).toEqual([
+          },
+        }),
+      ],
+    });
+
+    expect(answered).toEqual([
       { ruleSet: TOOL_RULE_SET, symptom: "claimed-type", check: "cast-expressions", file: FILE_A },
     ]);
   });
@@ -157,64 +157,90 @@ describe("answeredFilesOf", () => {
   });
   it("names a team symptom's file with the team's rule set", () => {
     const acme = { name: ruleSetNameOf("acme") };
-    expect(
-      answeredFilesOf({
-        records: [
-          placed({
-            index: 0,
-            record: {
-              kind: "debt",
-              symptom: { ...CLAIMED_TYPE, ruleSet: acme },
-              reach: { reaches: "whole-symptom" },
-              file: FILE_A,
-              holding: { held: "stated" },
-            },
-          }),
-        ],
-      }),
-    ).toEqual([{ ruleSet: acme, symptom: "claimed-type", file: FILE_A }]);
+    const answered = answeredFilesOf({
+      records: [
+        placed({
+          index: 0,
+          record: {
+            kind: "debt",
+            symptom: { ...CLAIMED_TYPE, ruleSet: acme },
+            reach: { reaches: "whole-symptom" },
+            file: FILE_A,
+            holding: { held: "stated" },
+          },
+        }),
+      ],
+    });
+
+    expect(answered).toEqual([{ ruleSet: acme, symptom: "claimed-type", file: FILE_A }]);
   });
 
   it("names nothing for an authorised location whose check its symptom does not have, since it answers nothing", () => {
-    expect(
-      answeredFilesOf({
-        records: [
-          placed({
-            index: 0,
-            record: {
-              kind: "authorised-location",
-              symptom: CLAIMED_TYPE,
-              reach: { reaches: "unknown-check", check: "no-such-check" },
-              file: FILE_A,
-              holding: {
-                binding: {},
-                held: "carried",
-                entry: {},
-                lacks: [],
-                standing: { judgement: "unjudged", cause: "base-not-measured" },
-              },
+    const answered = answeredFilesOf({
+      records: [
+        placed({
+          index: 0,
+          record: {
+            kind: "authorised-location",
+            symptom: CLAIMED_TYPE,
+            reach: { reaches: "unknown-check", check: "no-such-check" },
+            file: FILE_A,
+            holding: {
+              binding: {},
+              held: "carried",
+              entry: {},
+              lacks: [],
+              standing: { judgement: "unjudged", cause: "base-not-measured" },
             },
-          }),
-        ],
-      }),
-    ).toEqual([]);
+          },
+        }),
+      ],
+    });
+
+    expect(answered).toEqual([]);
+  });
+
+  it("names nothing for a deviation, which answers by recipe rather than by symptom", () => {
+    const answered = answeredFilesOf({
+      records: [
+        placed({
+          index: 0,
+          record: {
+            kind: "deviation",
+            recipe: {
+              ruleSet: TOOL_RULE_SET,
+              name: "assert-to-narrow",
+              title: "Assert to narrow",
+              standing: "accepted",
+              reason: { text: "it narrows the type", standing: "accepted" },
+            },
+            file: FILE_A,
+            reasonFails: "The parser proves the shape.",
+            evidence: "Line 12.",
+            ruleHolds: "The cast sits behind the parse.",
+          },
+        }),
+      ],
+    });
+
+    expect(answered).toEqual([]);
   });
 
   it("names nothing for a record that answers by dependency rather than by file and symptom", () => {
-    expect(
-      answeredFilesOf({
-        records: [
-          placed({
-            index: 0,
-            record: {
-              kind: "dependency-record",
-              dependency: "zod",
-              nativeWay: "parsing",
-              whyNotEnough: "Repeated.",
-            },
-          }),
-        ],
-      }),
-    ).toEqual([]);
+    const answered = answeredFilesOf({
+      records: [
+        placed({
+          index: 0,
+          record: {
+            kind: "dependency-record",
+            dependency: "zod",
+            nativeWay: "parsing",
+            whyNotEnough: "Repeated.",
+          },
+        }),
+      ],
+    });
+
+    expect(answered).toEqual([]);
   });
 });

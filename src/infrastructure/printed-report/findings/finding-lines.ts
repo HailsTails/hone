@@ -9,11 +9,11 @@ import {
 import type { AttributedCheckException, CheckFinding } from "../../../domain/finding/governance.ts";
 import { qualifiedCheckAddressOf } from "../../../domain/language-layer/check-address.ts";
 import {
-  type ExampleAddress,
-  mapAddressToSymptom,
-  type RuleContent,
   type CheckEngines,
+  type ExampleAddress,
+  type HeldCheck,
   type ObservedCheckMiss,
+  type RuleContent,
 } from "../../../domain/language-layer/rule-content.ts";
 import { mapSpecificsToReported } from "../../../domain/language-layer/specifics.ts";
 import {
@@ -31,7 +31,7 @@ import type { ScriptOptionCause } from "../../../domain/runner/runner-result-typ
 import { onOneLine } from "../printed-text.ts";
 import { referencesText } from "../records/record-lines.ts";
 import { scriptOptionAdviceOf } from "../records/script-option-advice.ts";
-import { symptomSourceOf, symptomUnheldText } from "../symptoms/symptom-lines.ts";
+import { symptomSourceOf } from "../symptoms/symptom-lines.ts";
 
 type CatalogueRequest = { readonly catalogue: SymptomCatalogue };
 
@@ -46,33 +46,26 @@ const locatedText = (request: {
 }): string =>
   `${checkSiteText(request)} ${request.finding.file}:${request.finding.anchor.line}:${request.finding.anchor.column} ${onOneLine({ text: request.finding.snippet })}${mapFindingToSpecificsText(request)}`;
 
-export type NotedContent = Pick<
-  RuleContent<"name" | "sourceFile">,
-  "symptoms" | "pointsOfSymptom" | "examplesOfForm" | "recipe"
-> &
-  CheckEngines;
+export type NotedContent = Pick<RuleContent, "examplesOfForm" | "recipe"> &
+  CheckEngines<HeldCheck<"name" | "sourceFile" | "mayIndicate">>;
 
 const symptomNote = (request: {
-  readonly site: CheckSite;
+  readonly site: CheckSite<HeldCheck<"name" | "sourceFile" | "mayIndicate">>;
   readonly symptomPage: string;
   readonly showPage: ShownPathOf;
   readonly content: NotedContent;
 }): string => {
   if (request.site.sited !== "check") return "";
-  const found = mapAddressToSymptom({
-    content: request.content,
-    symptom: request.site.address.symptom,
-  });
-  if (found.outcome === "failed") return ` ${symptomUnheldText({ failure: found.error })}`;
-  const points = request.content.pointsOfSymptom(request.site.address.symptom);
-  if (points.outcome === "failed") return ` ${symptomUnheldText({ failure: points.error })}`;
-  const symptom = found.value;
+  const { check } = request.site;
+  const symptom = check.heldSymptom;
   const source = symptomSourceOf({
     symptom,
     page: request.symptomPage,
     showPage: request.showPage,
   });
-  const indicated = mapPointsToNames({ points: points.value }).join(", ");
+  const indicated = mapPointsToNames({
+    points: symptom.mayIndicate.flatMap(({ points }) => points),
+  }).join(", ");
   return ` symptom: ${symptom.name} (${source}) may indicate: ${indicated}`;
 };
 

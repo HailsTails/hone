@@ -3,7 +3,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 import type { Anchor } from "../../../../../domain/finding/anchor.ts";
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
 import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
-import { editionOf } from "../../../../../domain/rule-set/edition-of.ts";
+import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
@@ -22,16 +22,15 @@ const parsed = await loadParsePort({
 });
 
 const ADDRESS: CheckAddressText = "throw-or-catch-in-a-test#throw-statement";
-const CLAUSE: CheckBinding = {
+const CLAUSE = {
   address: ADDRESS,
   ruleSet: "hone",
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/mechanisms/audit/CD-10",
   checkSettings: {},
-  edition: editionOf("1"),
   settings: { module: "throws-in-tests.ts" },
-};
+} satisfies Omit<CheckBinding, "edition">;
 
 describe("CD-10 existing test throw observation", () => {
   it("loads the TypeScript 6 line from the development install", () => {
@@ -40,12 +39,14 @@ describe("CD-10 existing test throw observation", () => {
   });
 
   it("reports every top-level throw in an eligible TSX test in observation order", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     assert(parsed.outcome === "ok");
     const syntaxApi = parsed.value.syntaxApi;
     const file = repoPathOf("src/example.test.tsx");
     const source = "throw first;\nthrow second;\n";
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [file],
         exists: vi.fn().mockReturnValue("present"),
@@ -88,12 +89,14 @@ describe("CD-10 existing test throw observation", () => {
   });
 
   it("allows the corrected assertion call without adding a throw finding", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     assert(parsed.outcome === "ok");
     const syntaxApi = parsed.value.syntaxApi;
     const file = repoPathOf("src/example.test.ts");
     const source = "assert.fail('failure');\n";
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [file],
         exists: vi.fn().mockReturnValue("present"),
@@ -129,12 +132,14 @@ describe("CD-10 existing test throw observation", () => {
   });
 
   it.each(["src/example.test.ts", "src/example.test.tsx"])("observes a throw in %s", (fileName) => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     assert(parsed.outcome === "ok");
     const syntaxApi = parsed.value.syntaxApi;
     const file = repoPathSchema.parse(fileName);
     const source = "throw failure;\n";
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [file],
         exists: vi.fn().mockReturnValue("present"),
@@ -179,10 +184,12 @@ describe("CD-10 existing test throw observation", () => {
     "src/node_modules/example.test.ts",
     "vendor/example.test.ts",
   ])("preserves the existing test-family exclusion for %s", (fileName) => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     assert(parsed.outcome === "ok");
     const file = repoPathSchema.parse(fileName);
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [file],
         exists: vi.fn().mockReturnValue("present"),
@@ -205,10 +212,12 @@ describe("CD-10 existing test throw observation", () => {
   });
 
   it("retains an eligible test under a nested root-only directory without reading during preparation", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     assert(parsed.outcome === "ok");
     const file = repoPathOf("src/vendor/example.test.ts");
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [file],
         exists: vi.fn().mockReturnValue("present"),
@@ -243,10 +252,12 @@ describe("the repository's declared test files", () => {
     { fileName: "src/__tests__/order.ts", kind: "syntax" },
     { fileName: "src/order.test.ts", kind: "skipped" },
   ])("prepares $fileName as $kind under spec and __tests__", ({ fileName, kind }) => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     assert(parsed.outcome === "ok");
     const file = repoPathSchema.parse(fileName);
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [file],
         exists: () => "present",

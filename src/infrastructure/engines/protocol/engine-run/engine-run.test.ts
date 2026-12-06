@@ -7,8 +7,8 @@ import type { RunnerCall } from "../../../../application/ports/engine/runner-mod
 import type { ModuleLoaderPort } from "../../../../application/ports/host/module-loader-port.ts";
 import { absoluteRootOf } from "../../../../domain/repository/absolute-root-of.ts";
 import { repoPathOf } from "../../../../domain/repository/repo-path-of.ts";
-import { editionOf } from "../../../../domain/rule-set/edition-of.ts";
-import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
+import { createEdition } from "../../../../domain/rule-set/create-edition.ts";
+import type { CheckBinding, LintCheckBinding } from "../../../../domain/runner/check-binding.ts";
 import { createPathPort } from "../../../node/path-port.ts";
 import type { NamedChecksRunReport } from "../checks/checks-runner-types.ts";
 import { createNamedEnginePort, createRunnerLoader, mapReportToEngineRun } from "./engine-run.ts";
@@ -93,7 +93,7 @@ describe("createRunnerLoader", () => {
   });
 });
 
-const BINDING: CheckBinding = {
+const BINDING = {
   address: "leftover-debugging#debug-call",
   ruleSet: "hone",
   engine: "walker",
@@ -101,30 +101,26 @@ const BINDING: CheckBinding = {
   pieceRoot: "/install/pieces/debug-call",
   settings: { module: "debug-call.ts" },
   checkSettings: {},
-  edition: editionOf("1"),
-};
+} satisfies Omit<CheckBinding, "edition">;
 
 const CONFIG = repoPathOf("tsconfig.json");
-const REQUEST: NamedEngineRunRequest = {
+const ESLINT_BINDING = {
+  ...BINDING,
+  ruleSet: "hone",
+  address: "leftover-debugging#debug-statement",
+  engine: "eslint",
+  checkOptions: { kind: "none" },
+} satisfies Omit<LintCheckBinding, "edition">;
+const REQUEST = {
   repoRoot: REPO,
   installRoot: INSTALL,
   files: [FILE_A],
   trackedPaths: [FILE_A, CONFIG],
-  bindings: [
-    BINDING,
-    {
-      ...BINDING,
-      ruleSet: "hone",
-      address: "leftover-debugging#debug-statement",
-      engine: "eslint",
-      checkOptions: { kind: "none" },
-    },
-  ],
   answered: [],
   declaredConfigRoots: [],
   declaredConfigLookup: undefined,
   testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
-};
+} satisfies Omit<NamedEngineRunRequest, "bindings">;
 
 describe("createNamedEnginePort", () => {
   it("returns the runner load failure for the requested engine", async () => {
@@ -143,6 +139,13 @@ describe("createNamedEnginePort", () => {
   });
 
   it("passes only the engine's named bindings and accepts a walker measurement on a tracked config file", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
+    const request: NamedEngineRunRequest = {
+      ...REQUEST,
+      bindings: [binding, { ...ESLINT_BINDING, edition: firstEdition.value }],
+    };
     const measured = [{ check: BINDING.address, file: CONFIG }];
     const inapplicable = [{ check: BINDING.address, file: FILE_A }];
     const report = {
@@ -173,7 +176,7 @@ describe("createNamedEnginePort", () => {
     const engine = await createNamedEnginePort({ runnerModuleOf }).load(LOCATION);
     assert(engine.outcome === "ok");
 
-    const measuredRun = await engine.value.run(REQUEST);
+    const measuredRun = await engine.value.run(request);
 
     expect(measuredRun).toEqual({
       outcome: "ok",
@@ -186,10 +189,17 @@ describe("createNamedEnginePort", () => {
       },
     });
     expect(runnerModuleOf).toHaveBeenCalledExactlyOnceWith(LOCATION);
-    expect(run).toHaveBeenCalledExactlyOnceWith({ ...REQUEST, bindings: [BINDING] });
+    expect(run).toHaveBeenCalledExactlyOnceWith({ ...REQUEST, bindings: [binding] });
   });
 
   it("honors the runner's TypeScript scope even when the mechanism is walker", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
+    const request: NamedEngineRunRequest = {
+      ...REQUEST,
+      bindings: [binding, { ...ESLINT_BINDING, edition: firstEdition.value }],
+    };
     const runner = {
       fileScope: "typescript",
       projectedKinds: [],
@@ -216,7 +226,7 @@ describe("createNamedEnginePort", () => {
     const engine = await createNamedEnginePort({ runnerModuleOf }).load(LOCATION);
     assert(engine.outcome === "ok");
 
-    const reported = await engine.value.run(REQUEST);
+    const reported = await engine.value.run(request);
 
     expect(reported).toMatchObject({
       outcome: "failed",
@@ -229,6 +239,13 @@ describe("createNamedEnginePort", () => {
   });
 
   it("refuses a version one slice result during a regular named run", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
+    const request: NamedEngineRunRequest = {
+      ...REQUEST,
+      bindings: [binding, { ...ESLINT_BINDING, edition: firstEdition.value }],
+    };
     const runner = {
       fileScope: "tracked",
       projectedKinds: [],
@@ -260,7 +277,7 @@ describe("createNamedEnginePort", () => {
     });
     assert(engine.outcome === "ok");
 
-    const reported = await engine.value.run(REQUEST);
+    const reported = await engine.value.run(request);
 
     expect(reported).toEqual({
       outcome: "failed",
@@ -276,6 +293,13 @@ describe("createNamedEnginePort", () => {
   });
 
   it("refuses a measurement for a check selected on a different engine", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
+    const request: NamedEngineRunRequest = {
+      ...REQUEST,
+      bindings: [binding, { ...ESLINT_BINDING, edition: firstEdition.value }],
+    };
     const report = {
       hits: [],
       nativeExceptions: [],
@@ -301,7 +325,7 @@ describe("createNamedEnginePort", () => {
     const engine = await createNamedEnginePort({ runnerModuleOf }).load(LOCATION);
     assert(engine.outcome === "ok");
 
-    const reported = await engine.value.run(REQUEST);
+    const reported = await engine.value.run(request);
 
     expect(reported).toEqual({
       outcome: "failed",
@@ -318,6 +342,13 @@ describe("createNamedEnginePort", () => {
   });
 
   it("refuses a finding outside the requested files", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
+    const request: NamedEngineRunRequest = {
+      ...REQUEST,
+      bindings: [binding, { ...ESLINT_BINDING, edition: firstEdition.value }],
+    };
     const runner = {
       ...namedRunner(),
       run: vi.fn().mockResolvedValue({
@@ -348,7 +379,7 @@ describe("createNamedEnginePort", () => {
     const engine = await createNamedEnginePort({ runnerModuleOf }).load(LOCATION);
     assert(engine.outcome === "ok");
 
-    const reported = await engine.value.run(REQUEST);
+    const reported = await engine.value.run(request);
 
     expect(reported).toMatchObject({
       outcome: "failed",
@@ -361,6 +392,13 @@ describe("createNamedEnginePort", () => {
   });
 
   it("rejects the retired configuration roots failure as invalid runner output", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
+    const request: NamedEngineRunRequest = {
+      ...REQUEST,
+      bindings: [binding, { ...ESLINT_BINDING, edition: firstEdition.value }],
+    };
     const notReady = {
       outcome: "failed",
       error: {
@@ -375,7 +413,7 @@ describe("createNamedEnginePort", () => {
     const engine = await createNamedEnginePort({ runnerModuleOf }).load(LOCATION);
     assert(engine.outcome === "ok");
 
-    const reported = await engine.value.run(REQUEST);
+    const reported = await engine.value.run(request);
 
     expect(reported).toMatchObject({
       outcome: "failed",
@@ -388,6 +426,13 @@ describe("createNamedEnginePort", () => {
   });
 
   it("reports a rejected runner call as invalid output", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
+    const request: NamedEngineRunRequest = {
+      ...REQUEST,
+      bindings: [binding, { ...ESLINT_BINDING, edition: firstEdition.value }],
+    };
     const runner = {
       ...namedRunner(),
       run: vi.fn().mockRejectedValue(new Error("engine crashed")),
@@ -398,7 +443,7 @@ describe("createNamedEnginePort", () => {
     const engine = await createNamedEnginePort({ runnerModuleOf }).load(LOCATION);
     assert(engine.outcome === "ok");
 
-    const reported = await engine.value.run(REQUEST);
+    const reported = await engine.value.run(request);
 
     expect(reported).toMatchObject({
       outcome: "failed",
@@ -414,6 +459,13 @@ describe("createNamedEnginePort", () => {
   });
 
   it("projects only the selected engine’s bindings and returns its requested writes", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
+    const request: NamedEngineRunRequest = {
+      ...REQUEST,
+      bindings: [binding, { ...ESLINT_BINDING, edition: firstEdition.value }],
+    };
     const response = {
       outcome: "ok",
       value: [{ kind: "write", file: CONFIG, text: "export default [];\n" }],
@@ -426,14 +478,21 @@ describe("createNamedEnginePort", () => {
     const engine = await createNamedEnginePort({ runnerModuleOf }).load(LOCATION);
     assert(engine.outcome === "ok");
 
-    const projectedFiles = await engine.value.project(REQUEST);
+    const projectedFiles = await engine.value.project(request);
 
     expect(projectedFiles).toEqual(response);
     expect(runnerModuleOf).toHaveBeenCalledExactlyOnceWith(LOCATION);
-    expect(project).toHaveBeenCalledExactlyOnceWith({ ...REQUEST, bindings: [BINDING] });
+    expect(project).toHaveBeenCalledExactlyOnceWith({ ...REQUEST, bindings: [binding] });
   });
 
   it("keeps the declared ESLint scope when no check is inapplicable", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
+    const request: NamedEngineRunRequest = {
+      ...REQUEST,
+      bindings: [binding, { ...ESLINT_BINDING, edition: firstEdition.value }],
+    };
     const report: NamedChecksRunReport = {
       projection: "current",
       slices: [],
@@ -457,7 +516,7 @@ describe("createNamedEnginePort", () => {
     });
     assert(engine.outcome === "ok");
 
-    const scopedRun = await engine.value.run(REQUEST);
+    const scopedRun = await engine.value.run(request);
 
     expect(scopedRun).toMatchObject({
       outcome: "ok",
@@ -466,6 +525,13 @@ describe("createNamedEnginePort", () => {
   });
 
   it("passes the required projection kind only into the named ESLint runner request", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
+    const request: NamedEngineRunRequest = {
+      ...REQUEST,
+      bindings: [binding, { ...ESLINT_BINDING, edition: firstEdition.value }],
+    };
     const project = vi.fn<RunnerCall>().mockResolvedValue({ outcome: "ok", value: [] });
     const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue({
       outcome: "ok",
@@ -478,18 +544,25 @@ describe("createNamedEnginePort", () => {
     });
     assert(engine.outcome === "ok");
 
-    const projected = await engine.value.project(REQUEST);
+    const projected = await engine.value.project(request);
 
     expect(projected).toEqual({ outcome: "ok", value: [] });
     expect(runnerModuleOf).toHaveBeenCalledExactlyOnceWith({ ...LOCATION, mechanism: "eslint" });
     expect(project).toHaveBeenCalledExactlyOnceWith({
       ...REQUEST,
-      bindings: [REQUEST.bindings[1]],
+      bindings: [request.bindings[1]],
       projectionKind: "ts",
     });
   });
 
   it("refuses a projection result that contains no file path", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
+    const request: NamedEngineRunRequest = {
+      ...REQUEST,
+      bindings: [binding, { ...ESLINT_BINDING, edition: firstEdition.value }],
+    };
     const project = vi.fn().mockResolvedValue({ outcome: "ok", value: [{ text: "no file" }] });
     const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue({
       outcome: "ok",
@@ -498,7 +571,7 @@ describe("createNamedEnginePort", () => {
     const engine = await createNamedEnginePort({ runnerModuleOf }).load(LOCATION);
     assert(engine.outcome === "ok");
 
-    const reported = await engine.value.project(REQUEST);
+    const reported = await engine.value.project(request);
 
     expect(reported).toMatchObject({
       outcome: "failed",

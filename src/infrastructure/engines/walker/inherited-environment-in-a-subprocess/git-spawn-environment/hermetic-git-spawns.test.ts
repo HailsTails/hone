@@ -2,7 +2,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
 import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
-import { editionOf } from "../../../../../domain/rule-set/edition-of.ts";
+import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
@@ -16,29 +16,30 @@ const { default: SYNTAX_API } = await defaultTypeScriptModules.typescript();
 const EMPTY_DISK = textsDisk({ root: "/repo", texts: {} });
 const FILE = repoPathOf("tests/git.test.ts");
 const ADDRESS: CheckAddressText = "inherited-environment-in-a-subprocess#git-spawn-environment";
-const CLAUSE: CheckBinding = {
+const CLAUSE = {
   address: ADDRESS,
   ruleSet: "hone",
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/mechanisms/audit/CD-47",
   checkSettings: {},
-  edition: editionOf("1"),
   settings: { module: "hermetic-git-spawns.ts" },
-};
-const PREPARED = check.prepare({
-  bindings: [CLAUSE],
-  repository: {
-    files: [FILE],
-    exists: () => "present",
-    disk: EMPTY_DISK,
-    testFiles: DEFAULT_TEST_FILES,
-  },
-  syntaxApi: SYNTAX_API,
-});
+} satisfies Omit<CheckBinding, "edition">;
 
 describe("CD-47 existing raw Git spawn guard", () => {
   it("returns ordered findings with full trimmed lines and one finding for multiple calls on a line", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const prepared = check.prepare({
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      repository: {
+        files: [FILE],
+        exists: () => "present",
+        disk: EMPTY_DISK,
+        testFiles: DEFAULT_TEST_FILES,
+      },
+      syntaxApi: SYNTAX_API,
+    });
     const codeLines: readonly CodeLine[] = [
       {
         source:
@@ -49,8 +50,8 @@ describe("CD-47 existing raw Git spawn guard", () => {
       { source: "  execFile('git', ['status']);  ", code: "  execFile('   ', ['      ']);  " },
     ];
     const readText = vi.fn<WalkerFile["readText"]>();
-    assert(PREPARED.outcome === "ok");
-    const selected = PREPARED.value.prepareFile({ file: FILE, readText });
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.prepareFile({ file: FILE, readText });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
@@ -73,6 +74,18 @@ describe("CD-47 existing raw Git spawn guard", () => {
   });
 
   it("accepts a recognized environment on the eighth line but not the ninth", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const prepared = check.prepare({
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      repository: {
+        files: [FILE],
+        exists: () => "present",
+        disk: EMPTY_DISK,
+        testFiles: DEFAULT_TEST_FILES,
+      },
+      syntaxApi: SYNTAX_API,
+    });
     const blankLine: CodeLine = { source: "", code: "" };
     const codeLines: readonly CodeLine[] = [
       { source: 'spawnSync("git", []);', code: 'spawnSync("   ", []);' },
@@ -93,8 +106,8 @@ describe("CD-47 existing raw Git spawn guard", () => {
       blankLine,
       { source: "env: repository.environment", code: "env: repository.environment" },
     ];
-    assert(PREPARED.outcome === "ok");
-    const selected = PREPARED.value.prepareFile({
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.prepareFile({
       file: FILE,
       readText: vi.fn<WalkerFile["readText"]>(),
     });
@@ -127,12 +140,24 @@ describe("CD-47 existing raw Git spawn guard", () => {
       ],
     },
   ])("preserves the lexical environment approximation for $name", ({ suffixLines, expected }) => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const prepared = check.prepare({
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      repository: {
+        files: [FILE],
+        exists: () => "present",
+        disk: EMPTY_DISK,
+        testFiles: DEFAULT_TEST_FILES,
+      },
+      syntaxApi: SYNTAX_API,
+    });
     const codeLines: readonly CodeLine[] = [
       { source: 'spawnSync("git", []);', code: 'spawnSync("   ", []);' },
       ...suffixLines,
     ];
-    assert(PREPARED.outcome === "ok");
-    const selected = PREPARED.value.prepareFile({
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.prepareFile({
       file: FILE,
       readText: vi.fn<WalkerFile["readText"]>(),
     });
@@ -145,6 +170,18 @@ describe("CD-47 existing raw Git spawn guard", () => {
   });
 
   it("reports only a spawn that starts in code, skipping strings and comments, and keeps split-call, alias and nonliteral gaps", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const prepared = check.prepare({
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      repository: {
+        files: [FILE],
+        exists: () => "present",
+        disk: EMPTY_DISK,
+        testFiles: DEFAULT_TEST_FILES,
+      },
+      syntaxApi: SYNTAX_API,
+    });
     const codeLines: readonly CodeLine[] = [
       {
         source: `const literal = "spawnSync('git', [])";`,
@@ -158,8 +195,8 @@ describe("CD-47 existing raw Git spawn guard", () => {
       { source: "spawnSync(command, []);", code: "spawnSync(command, []);" },
       { source: "execa(`git`, []);", code: "execa(`   `, []);" },
     ];
-    assert(PREPARED.outcome === "ok");
-    const selected = PREPARED.value.prepareFile({
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.prepareFile({
       file: FILE,
       readText: vi.fn<WalkerFile["readText"]>(),
     });
@@ -174,14 +211,26 @@ describe("CD-47 existing raw Git spawn guard", () => {
   });
 
   it("does not report a git spawn written inside a plain string literal", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const prepared = check.prepare({
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      repository: {
+        files: [FILE],
+        exists: () => "present",
+        disk: EMPTY_DISK,
+        testFiles: DEFAULT_TEST_FILES,
+      },
+      syntaxApi: SYNTAX_API,
+    });
     const codeLines: readonly CodeLine[] = [
       {
         source: `const example = 'spawnSync("git", [])';`,
         code: "const example = '                    ';",
       },
     ];
-    assert(PREPARED.outcome === "ok");
-    const selected = PREPARED.value.prepareFile({
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.prepareFile({
       file: FILE,
       readText: vi.fn<WalkerFile["readText"]>(),
     });
@@ -194,13 +243,25 @@ describe("CD-47 existing raw Git spawn guard", () => {
   });
 
   it("does not report a git spawn written inside template literal text", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const prepared = check.prepare({
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      repository: {
+        files: [FILE],
+        exists: () => "present",
+        disk: EMPTY_DISK,
+        testFiles: DEFAULT_TEST_FILES,
+      },
+      syntaxApi: SYNTAX_API,
+    });
     const codeLines: readonly CodeLine[] = [
       { source: "const example = `", code: "const example = `" },
       { source: 'spawnSync("git", [])', code: "                    " },
       { source: "`;", code: "`;" },
     ];
-    assert(PREPARED.outcome === "ok");
-    const selected = PREPARED.value.prepareFile({
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.prepareFile({
       file: FILE,
       readText: vi.fn<WalkerFile["readText"]>(),
     });
@@ -213,12 +274,24 @@ describe("CD-47 existing raw Git spawn guard", () => {
   });
 
   it("reports nothing for an eligible clean file", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const prepared = check.prepare({
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      repository: {
+        files: [FILE],
+        exists: () => "present",
+        disk: EMPTY_DISK,
+        testFiles: DEFAULT_TEST_FILES,
+      },
+      syntaxApi: SYNTAX_API,
+    });
     const codeLines: readonly CodeLine[] = [
       { source: "const fixed = 1;", code: "const fixed = 1;" },
     ];
     const readText = vi.fn<WalkerFile["readText"]>();
-    assert(PREPARED.outcome === "ok");
-    const selected = PREPARED.value.prepareFile({ file: FILE, readText });
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.prepareFile({ file: FILE, readText });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
@@ -260,9 +333,11 @@ describe("CD-47 existing raw Git spawn guard", () => {
       expected: { outcome: "ok", value: { kind: "skipped" } },
     },
   ])("preserves the distinct test population for $name", ({ fileName, expected }) => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const file = repoPathSchema.parse(fileName);
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [file],
         exists: () => "present",
@@ -287,9 +362,11 @@ describe("the repository's declared test files", () => {
     { fileName: "src/__tests__/order.ts", kind: "code-lines" },
     { fileName: "src/order.test.ts", kind: "skipped" },
   ])("prepares $fileName as $kind under spec and __tests__", ({ fileName, kind }) => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const file = repoPathSchema.parse(fileName);
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [file],
         exists: () => "present",

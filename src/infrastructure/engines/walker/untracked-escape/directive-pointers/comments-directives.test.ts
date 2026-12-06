@@ -3,7 +3,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 import type { Anchor } from "../../../../../domain/finding/anchor.ts";
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
 import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
-import { editionOf } from "../../../../../domain/rule-set/edition-of.ts";
+import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type {
   CheckSettingValues,
   CheckBinding,
@@ -13,12 +13,6 @@ import { textsDisk } from "../../runner/pieces/walker-disk.ts";
 import type { WalkerRepository } from "../../runner/pieces/walker-piece.ts";
 import { defaultTypeScriptModules } from "../../runner/toolchain/typescript-parse.ts";
 import { check } from "./comments-directives.ts";
-
-type ClauseCommentRow = {
-  readonly name: string;
-  readonly comment: string;
-  readonly clause: CheckBinding;
-};
 
 const FILE = repoPathOf("src/annotations.ts");
 const ADDRESS: CheckAddressText = "untracked-escape#directive-pointers";
@@ -32,17 +26,16 @@ const REPOSITORY: WalkerRepository = {
   testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
 };
 
-const CLAUSE_WITH_NO_SETTINGS: CheckBinding = {
+const CLAUSE_WITH_NO_SETTINGS = {
   address: ADDRESS,
   ruleSet: "hone",
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/mechanisms/audit/CD-5",
   checkSettings: {},
-  edition: editionOf("1"),
   settings: { module: "comments-directives.ts" },
-};
-const clauseWith = (request: { readonly checkSettings: CheckSettingValues }): CheckBinding => ({
+} satisfies Omit<CheckBinding, "edition">;
+const clauseWith = (request: { readonly checkSettings: CheckSettingValues }) => ({
   ...CLAUSE_WITH_NO_SETTINGS,
   checkSettings: request.checkSettings,
 });
@@ -68,9 +61,11 @@ describe("CD-5 existing annotation capability", () => {
     { name: "physical scripts source", fileName: "scripts/task.ts", kind: "syntax" },
     { name: "non-TypeScript candidate", fileName: "src/example.js", kind: "skipped" },
   ])("preserves source eligibility without a read for $name", ({ fileName, kind }) => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const file = repoPathSchema.parse(fileName);
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [file] },
       syntaxApi: typescript,
     });
@@ -87,10 +82,12 @@ describe("CD-5 existing annotation capability", () => {
   });
 
   it("returns every annotation in category order with supplied anchors", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const source =
       "// @ts-expect-error missing\n// biome-ignore lint/example: rationale\n// TODO first\n// TODO second\n";
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: REPOSITORY,
       syntaxApi: typescript,
     });
@@ -138,9 +135,11 @@ describe("CD-5 existing annotation capability", () => {
   });
 
   it("retains complete multiline directive snippets and refuses a tracker outside the comment", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const source = "/* eslint no-console: off\nreason */\nconst tracker = '(spec-099)';\n";
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: REPOSITORY,
       syntaxApi: typescript,
     });
@@ -181,8 +180,10 @@ describe("CD-5 existing annotation capability", () => {
       source: "const note = `\nfirst line\n// TODO later\n`;\n",
     },
   ])("does not report a task annotation inside $name", ({ source }) => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: REPOSITORY,
       syntaxApi: typescript,
     });
@@ -204,9 +205,11 @@ describe("CD-5 existing annotation capability", () => {
   });
 
   it("leaves ordinary comments and directive lookalikes in strings alone", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const source = "const note = '// eslint-disable no-alert';\n// ordinary explanation\n";
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: REPOSITORY,
       syntaxApi: typescript,
     });
@@ -244,9 +247,11 @@ describe("CD-5 type directives", () => {
     },
     { name: "an ignore without a space", comment: "//@ts-ignore" },
   ])("flags $name without a tracked reference", ({ comment }) => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const source = `${comment}\nexport const marker = 1;\n`;
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: REPOSITORY,
       syntaxApi: typescript,
     });
@@ -274,9 +279,11 @@ describe("CD-5 type directives", () => {
     { name: "an ignore in a block comment", comment: "/* @ts-ignore reason */" },
     { name: "an expectation in a doc comment", comment: "/** @ts-expect-error reason */" },
   ])("flags $name without a tracked reference", ({ comment }) => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const source = `${comment}\nexport const marker = 1;\n`;
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: REPOSITORY,
       syntaxApi: typescript,
     });
@@ -323,9 +330,11 @@ describe("CD-5 type directives", () => {
       comment: "// avoid @ts-ignore here",
     },
   ])("accepts $name", ({ comment }) => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const source = `${comment}\nexport const marker = 1;\n`;
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: REPOSITORY,
       syntaxApi: typescript,
     });
@@ -355,9 +364,11 @@ describe("CD-5 type directives", () => {
       comment: "/* @ts-ignore reason (#42) */",
     },
   ])("accepts $name", ({ comment }) => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const source = `${comment}\nexport const marker = 1;\n`;
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: REPOSITORY,
       syntaxApi: typescript,
     });
@@ -427,9 +438,11 @@ describe("CD-5 tracked references with the default patterns", () => {
       comment: "// TODO(https://tracker.example/issues/42) later",
     },
   ])("accepts $name", ({ comment }) => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const source = `${comment}\nexport const marker = 1;\n`;
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: REPOSITORY,
       syntaxApi: typescript,
     });
@@ -527,9 +540,11 @@ describe("CD-5 tracked references with the default patterns", () => {
       comment: "// TODO(#42 later",
     },
   ])("flags $name", ({ comment }) => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const source = `${comment}\nexport const marker = 1;\n`;
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: REPOSITORY,
       syntaxApi: typescript,
     });
@@ -562,9 +577,11 @@ describe("CD-5 task annotations", () => {
     },
     { name: "a reference after a space", comment: "// TODO (#42) later" },
   ])("accepts $name", ({ comment }) => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const source = `${comment}\nexport const marker = 1;\n`;
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: REPOSITORY,
       syntaxApi: typescript,
     });
@@ -596,9 +613,11 @@ describe("CD-5 task annotations", () => {
       comment: "// TODO later (#42)",
     },
   ])("flags $name", ({ comment }) => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const source = `${comment}\nexport const marker = 1;\n`;
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: REPOSITORY,
       syntaxApi: typescript,
     });
@@ -624,7 +643,7 @@ describe("CD-5 task annotations", () => {
 });
 
 describe("CD-5 configured tracker patterns", () => {
-  it.each<ClauseCommentRow>([
+  it.each([
     {
       name: "a reference the configured pattern chooses",
       comment: "// biome-ignore lint/example: rationale (spec-7)",
@@ -636,9 +655,11 @@ describe("CD-5 configured tracker patterns", () => {
       clause: SPEC_OR_ABC_CLAUSE,
     },
   ])("accepts $name", ({ comment, clause }) => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const source = `${comment}\nexport const marker = 1;\n`;
     const prepared = check.prepare({
-      bindings: [clause],
+      bindings: [{ ...clause, edition: firstEdition.value }],
       repository: REPOSITORY,
       syntaxApi: typescript,
     });
@@ -662,7 +683,7 @@ describe("CD-5 configured tracker patterns", () => {
     expect(hits).toEqual([]);
   });
 
-  it.each<ClauseCommentRow>([
+  it.each([
     {
       name: "a linter directive whose reference the configured pattern does not choose",
       comment: "// biome-ignore lint/example: rationale (#42)",
@@ -689,9 +710,11 @@ describe("CD-5 configured tracker patterns", () => {
       clause: ANY_TEXT_CLAUSE,
     },
   ])("flags $name", ({ comment, clause }) => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const source = `${comment}\nexport const marker = 1;\n`;
     const prepared = check.prepare({
-      bindings: [clause],
+      bindings: [{ ...clause, edition: firstEdition.value }],
       repository: REPOSITORY,
       syntaxApi: typescript,
     });
@@ -715,7 +738,7 @@ describe("CD-5 configured tracker patterns", () => {
     expect(hits).toEqual([{ check: ADDRESS, anchor: { line: 7, column: 2 }, snippet: comment }]);
   });
 
-  it.each<{ readonly name: string; readonly clause: CheckBinding; readonly detail: string }>([
+  it.each([
     {
       name: "no tracker patterns",
       clause: CLAUSE_WITH_NO_SETTINGS,
@@ -738,8 +761,10 @@ describe("CD-5 configured tracker patterns", () => {
         'the checkSettings of untracked-escape#directive-pointers are malformed: trackerPatterns entry "(spec-" is not a regular expression',
     },
   ])("refuses to prepare with $name, naming the clause", ({ clause, detail }) => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const prepared = check.prepare({
-      bindings: [clause],
+      bindings: [{ ...clause, edition: firstEdition.value }],
       repository: REPOSITORY,
       syntaxApi: typescript,
     });

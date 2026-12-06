@@ -1,7 +1,7 @@
 import { assert, describe, expect, it } from "vitest";
 
 import type { CheckFinding, NamedGovernedRun } from "../../finding/governance.ts";
-import { createCheckEngines, type SymptomUnheld } from "../../language-layer/rule-content.ts";
+import { createCheckEngines, type HeldCheck } from "../../language-layer/rule-content.ts";
 import type {
   Check,
   Engine,
@@ -17,7 +17,6 @@ import { createCommit } from "../../repository/commit.ts";
 import { repoPathOf } from "../../repository/repo-path-of.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { TouchedSet } from "../../repository/touched-set.ts";
-import type { Result } from "../../result.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
 import { clauseIdOf } from "../../rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../rule-set/discipline-id-of.ts";
@@ -179,6 +178,13 @@ const IMPORT_OR_REQUIRE: Check = {
   findingSpecifics: ["outside-party"],
 };
 
+const FOR_OF = checkOf({
+  name: "for-of",
+  symptom: LOOP_KEYWORD,
+  page: "loop-keyword/for-of.md",
+  clause: NO_FOR_OF,
+});
+
 const WHOLE_SYMPTOM: SymptomReach = { reaches: "whole-symptom" };
 
 const OUTSIDE_IMPORT_SYMPTOM: Symptom = {
@@ -206,19 +212,18 @@ const CATALOGUE: SymptomCatalogue = {
     { clause: NO_FOR_OF, sight: { kind: "one-symptom", symptom: LOOP_KEYWORD } },
     { clause: IMPORT_BOUNDARIES, sight: { kind: "one-symptom", symptom: OUTSIDE_IMPORT } },
   ],
-  checks: [
-    CLASS_SYNTAX,
-    THIS_KEYWORD,
-    checkOf({
-      name: "for-of",
-      symptom: LOOP_KEYWORD,
-      page: "loop-keyword/for-of.md",
-      clause: NO_FOR_OF,
-    }),
-    IMPORT_OR_REQUIRE,
-  ],
+  checks: [CLASS_SYNTAX, THIS_KEYWORD, FOR_OF, IMPORT_OR_REQUIRE],
   namedBans: [{ outsideDependency: "lodash" }],
 };
+
+const HELD_CHECKS: readonly HeldCheck<"recipes">[] = [
+  { ...CLASS_SYNTAX, heldSymptom: { recipes: [] } },
+  { ...THIS_KEYWORD, heldSymptom: { recipes: [] } },
+  { ...FOR_OF, heldSymptom: { recipes: [] } },
+  { ...IMPORT_OR_REQUIRE, heldSymptom: { recipes: [ADAPTER_PER_OUTSIDE_PARTY] } },
+];
+
+const CATALOGUE_ENGINES = createCheckEngines({ catalogues: [{ checks: HELD_CHECKS }] });
 
 const FILE_A = repoPathOf("src/a.ts");
 
@@ -508,10 +513,7 @@ describe("answerFindings with no records", () => {
   it("keeps every finding and lists nothing else", () => {
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: {
-        ...createCheckEngines({ catalogues: [CATALOGUE] }),
-        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-      },
+      content: CATALOGUE_ENGINES,
       records: [],
       findings: [NO_CLASS_IN_A],
       touched: NOTHING_TOUCHED,
@@ -520,36 +522,11 @@ describe("answerFindings with no records", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        debtFindingCounts: createFindingCounts({
-          findings: [{ check: "authored-class-or-this#class-syntax", file: FILE_A }],
-        }),
-        findings: [NO_CLASS_IN_A],
-      },
-    });
-  });
-});
-
-describe("answerFindings, symptom not held", () => {
-  it("fails naming the symptom when the content does not hold a finding's symptom", () => {
-    const answering = answerFindings({
-      catalogue: CATALOGUE,
-      content: { ...createCheckEngines({ catalogues: [CATALOGUE] }), symptoms: new Map() },
-      records: [],
+      ...NOTHING_ANSWERED,
+      debtFindingCounts: createFindingCounts({
+        findings: [{ check: "authored-class-or-this#class-syntax", file: FILE_A }],
+      }),
       findings: [NO_CLASS_IN_A],
-      touched: NOTHING_TOUCHED,
-      runs: [],
-      measurements: { runs: [], tracked: [], excluded: [] },
-    });
-
-    expect(answering).toEqual({
-      outcome: "failed",
-      error: {
-        kind: "symptom-unheld",
-        symptom: { ruleSet: TOOL_RULE_SET, name: "authored-class-or-this" },
-      },
     });
   });
 });
@@ -572,10 +549,7 @@ describe("answerFindings, answer", () => {
     ({ placed, unjudged, debtFindings }) => {
       const answering = answerFindings({
         catalogue: CATALOGUE,
-        content: {
-          ...createCheckEngines({ catalogues: [CATALOGUE] }),
-          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-        },
+        content: CATALOGUE_ENGINES,
         records: [placed],
         findings: [NO_CLASS_IN_A],
         touched: NOTHING_TOUCHED,
@@ -584,13 +558,10 @@ describe("answerFindings, answer", () => {
       });
 
       expect(answering).toEqual({
-        outcome: "ok",
-        value: {
-          ...NOTHING_ANSWERED,
-          answered: [{ finding: NO_CLASS_IN_A, by: [placed] }],
-          unjudged,
-          debtFindingCounts: createFindingCounts({ findings: debtFindings }),
-        },
+        ...NOTHING_ANSWERED,
+        answered: [{ finding: NO_CLASS_IN_A, by: [placed] }],
+        unjudged,
+        debtFindingCounts: createFindingCounts({ findings: debtFindings }),
       });
     },
   );
@@ -601,15 +572,10 @@ describe("answerFindings, answer", () => {
       file: FILE_A,
       specifics: { "outside-party": "uuid" },
     };
+
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: {
-        ...createCheckEngines({ catalogues: [CATALOGUE] }),
-        symptoms: new Map([
-          ["authored-class-or-this", { recipes: [] }],
-          ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
-        ]),
-      },
+      content: CATALOGUE_ENGINES,
       records: [ADAPTER_DEVIATION_IN_A],
       findings: [uuidInA],
       touched: NOTHING_TOUCHED,
@@ -618,11 +584,8 @@ describe("answerFindings, answer", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        answered: [{ finding: uuidInA, by: [ADAPTER_DEVIATION_IN_A] }],
-      },
+      ...NOTHING_ANSWERED,
+      answered: [{ finding: uuidInA, by: [ADAPTER_DEVIATION_IN_A] }],
     });
   });
 
@@ -631,16 +594,10 @@ describe("answerFindings, answer", () => {
       ...LODASH_IMPORT_IN_A,
       specifics: { "outside-party": "lodash/fp" },
     };
+
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: {
-        ...createCheckEngines({ catalogues: [CATALOGUE] }),
-        symptoms: new Map([
-          ["authored-class-or-this", { recipes: [] }],
-          ["loop-keyword", { recipes: [] }],
-          ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
-        ]),
-      },
+      content: CATALOGUE_ENGINES,
       records: [ADAPTER_DEVIATION_IN_A],
       findings: [lodashSubpath],
       touched: NOTHING_TOUCHED,
@@ -649,29 +606,19 @@ describe("answerFindings, answer", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        debtFindingCounts: createFindingCounts({
-          findings: [{ check: "outside-import-past-a-boundary#import-or-require", file: FILE_A }],
-        }),
-        findings: [lodashSubpath],
-        stale: [creditedNothing(ADAPTER_DEVIATION_IN_A)],
-      },
+      ...NOTHING_ANSWERED,
+      debtFindingCounts: createFindingCounts({
+        findings: [{ check: "outside-import-past-a-boundary#import-or-require", file: FILE_A }],
+      }),
+      findings: [lodashSubpath],
+      stale: [creditedNothing(ADAPTER_DEVIATION_IN_A)],
     });
   });
 
   it("does not answer an import finding whose outside party is not reported by a deviation, since it may be a named ban", () => {
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: {
-        ...createCheckEngines({ catalogues: [CATALOGUE] }),
-        symptoms: new Map([
-          ["authored-class-or-this", { recipes: [] }],
-          ["loop-keyword", { recipes: [] }],
-          ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
-        ]),
-      },
+      content: CATALOGUE_ENGINES,
       records: [ADAPTER_DEVIATION_IN_A],
       findings: [LODASH_IMPORT_IN_A],
       touched: NOTHING_TOUCHED,
@@ -680,15 +627,12 @@ describe("answerFindings, answer", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        debtFindingCounts: createFindingCounts({
-          findings: [{ check: "outside-import-past-a-boundary#import-or-require", file: FILE_A }],
-        }),
-        findings: [LODASH_IMPORT_IN_A],
-        stale: [creditedNothing(ADAPTER_DEVIATION_IN_A)],
-      },
+      ...NOTHING_ANSWERED,
+      debtFindingCounts: createFindingCounts({
+        findings: [{ check: "outside-import-past-a-boundary#import-or-require", file: FILE_A }],
+      }),
+      findings: [LODASH_IMPORT_IN_A],
+      stale: [creditedNothing(ADAPTER_DEVIATION_IN_A)],
     });
   });
 
@@ -715,15 +659,10 @@ describe("answerFindings, answer", () => {
         },
       },
     };
+
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: {
-        ...createCheckEngines({ catalogues: [CATALOGUE] }),
-        symptoms: new Map([
-          ["authored-class-or-this", { recipes: [] }],
-          ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
-        ]),
-      },
+      content: CATALOGUE_ENGINES,
       records: [uuidLocationInIds],
       findings: [uuidSubpath],
       touched: NOTHING_TOUCHED,
@@ -732,11 +671,8 @@ describe("answerFindings, answer", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        answered: [{ finding: uuidSubpath, by: [uuidLocationInIds] }],
-      },
+      ...NOTHING_ANSWERED,
+      answered: [{ finding: uuidSubpath, by: [uuidLocationInIds] }],
     });
   });
 
@@ -764,15 +700,10 @@ describe("answerFindings, answer", () => {
       snippet: "banned third-party import: lodash — use its recorded wrapping boundary",
       specifics: { "outside-party": "lodash" },
     };
+
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: {
-        ...createCheckEngines({ catalogues: [CATALOGUE] }),
-        symptoms: new Map([
-          ["authored-class-or-this", { recipes: [] }],
-          ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
-        ]),
-      },
+      content: CATALOGUE_ENGINES,
       records: [uuidLocationInIds],
       findings: [lodashInIds],
       touched: NOTHING_TOUCHED,
@@ -781,17 +712,14 @@ describe("answerFindings, answer", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        debtFindingCounts: createFindingCounts({
-          findings: [
-            { check: "outside-import-past-a-boundary#import-or-require", file: IDS_ADAPTER },
-          ],
-        }),
-        findings: [lodashInIds],
-        stale: [creditedNothing(uuidLocationInIds)],
-      },
+      ...NOTHING_ANSWERED,
+      debtFindingCounts: createFindingCounts({
+        findings: [
+          { check: "outside-import-past-a-boundary#import-or-require", file: IDS_ADAPTER },
+        ],
+      }),
+      findings: [lodashInIds],
+      stale: [creditedNothing(uuidLocationInIds)],
     });
   });
 
@@ -818,15 +746,10 @@ describe("answerFindings, answer", () => {
         },
       },
     };
+
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: {
-        ...createCheckEngines({ catalogues: [CATALOGUE] }),
-        symptoms: new Map([
-          ["authored-class-or-this", { recipes: [] }],
-          ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
-        ]),
-      },
+      content: CATALOGUE_ENGINES,
       records: [LOCATED_UUID_IN_IDS, uuidLocationInIds],
       findings: [uuidImport],
       touched: NOTHING_TOUCHED,
@@ -835,11 +758,8 @@ describe("answerFindings, answer", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        answered: [{ finding: uuidImport, by: [LOCATED_UUID_IN_IDS, uuidLocationInIds] }],
-      },
+      ...NOTHING_ANSWERED,
+      answered: [{ finding: uuidImport, by: [LOCATED_UUID_IN_IDS, uuidLocationInIds] }],
     });
   });
 
@@ -867,12 +787,7 @@ describe("answerFindings, answer", () => {
 
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: {
-        ...createCheckEngines({ catalogues: [CATALOGUE] }),
-        symptoms: new Map([
-          ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
-        ]),
-      },
+      content: CATALOGUE_ENGINES,
       records: [fileWideLocation],
       findings: [uuidImport],
       touched: NOTHING_TOUCHED,
@@ -881,27 +796,21 @@ describe("answerFindings, answer", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        debtFindingCounts: createFindingCounts({
-          findings: [
-            { check: "outside-import-past-a-boundary#import-or-require", file: IDS_ADAPTER },
-          ],
-        }),
-        findings: [uuidImport],
-        lacking: [{ placed: fileWideLocation, lacking: ["outside-party"] }],
-      },
+      ...NOTHING_ANSWERED,
+      debtFindingCounts: createFindingCounts({
+        findings: [
+          { check: "outside-import-past-a-boundary#import-or-require", file: IDS_ADAPTER },
+        ],
+      }),
+      findings: [uuidImport],
+      lacking: [{ placed: fileWideLocation, lacking: ["outside-party"] }],
     });
   });
 
   it("does not answer a finding in a file the record does not name", () => {
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: {
-        ...createCheckEngines({ catalogues: [CATALOGUE] }),
-        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-      },
+      content: CATALOGUE_ENGINES,
       records: [DEBT_ON_CLASS_IN_A],
       findings: [NO_CLASS_IN_B],
       touched: NOTHING_TOUCHED,
@@ -910,29 +819,19 @@ describe("answerFindings, answer", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        debtFindingCounts: createFindingCounts({
-          findings: [{ check: "authored-class-or-this#class-syntax", file: FILE_B }],
-        }),
-        findings: [NO_CLASS_IN_B],
-        stale: [creditedNothing(DEBT_ON_CLASS_IN_A)],
-      },
+      ...NOTHING_ANSWERED,
+      debtFindingCounts: createFindingCounts({
+        findings: [{ check: "authored-class-or-this#class-syntax", file: FILE_B }],
+      }),
+      findings: [NO_CLASS_IN_B],
+      stale: [creditedNothing(DEBT_ON_CLASS_IN_A)],
     });
   });
 
   it("does not answer a finding of a symptom the record does not name", () => {
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: {
-        ...createCheckEngines({ catalogues: [CATALOGUE] }),
-        symptoms: new Map([
-          ["authored-class-or-this", { recipes: [] }],
-          ["loop-keyword", { recipes: [] }],
-          ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
-        ]),
-      },
+      content: CATALOGUE_ENGINES,
       records: [DEBT_ON_CLASS_IN_A],
       findings: [FOR_OF_IN_A],
       touched: NOTHING_TOUCHED,
@@ -941,25 +840,19 @@ describe("answerFindings, answer", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        debtFindingCounts: createFindingCounts({
-          findings: [{ check: "loop-keyword#for-of", file: FILE_A }],
-        }),
-        findings: [FOR_OF_IN_A],
-        stale: [creditedNothing(DEBT_ON_CLASS_IN_A)],
-      },
+      ...NOTHING_ANSWERED,
+      debtFindingCounts: createFindingCounts({
+        findings: [{ check: "loop-keyword#for-of", file: FILE_A }],
+      }),
+      findings: [FOR_OF_IN_A],
+      stale: [creditedNothing(DEBT_ON_CLASS_IN_A)],
     });
   });
 
   it("does not answer a finding whose check the catalogue names no symptom for", () => {
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: {
-        ...createCheckEngines({ catalogues: [CATALOGUE] }),
-        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-      },
+      content: CATALOGUE_ENGINES,
       records: [DEBT_ON_CLASS_IN_A],
       findings: [UNCATALOGUED_IN_A],
       touched: NOTHING_TOUCHED,
@@ -968,15 +861,12 @@ describe("answerFindings, answer", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        debtFindingCounts: createFindingCounts({
-          findings: [{ check: "unknown-symptom#nowhere", file: FILE_A }],
-        }),
-        findings: [UNCATALOGUED_IN_A],
-        stale: [creditedNothing(DEBT_ON_CLASS_IN_A)],
-      },
+      ...NOTHING_ANSWERED,
+      debtFindingCounts: createFindingCounts({
+        findings: [{ check: "unknown-symptom#nowhere", file: FILE_A }],
+      }),
+      findings: [UNCATALOGUED_IN_A],
+      stale: [creditedNothing(DEBT_ON_CLASS_IN_A)],
     });
   });
 });
@@ -985,10 +875,7 @@ describe("answerFindings, forfeit", () => {
   it("forfeits debt whose file was touched, and it answers nothing", () => {
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: {
-        ...createCheckEngines({ catalogues: [CATALOGUE] }),
-        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-      },
+      content: CATALOGUE_ENGINES,
       records: [DEBT_ON_CLASS_IN_A],
       findings: [NO_CLASS_IN_A],
       touched: FILE_A_TOUCHED,
@@ -997,25 +884,19 @@ describe("answerFindings, forfeit", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        debtFindingCounts: createFindingCounts({
-          findings: [{ check: "authored-class-or-this#class-syntax", file: FILE_A }],
-        }),
-        findings: [NO_CLASS_IN_A],
-        forfeited: [DEBT_ON_CLASS_IN_A],
-      },
+      ...NOTHING_ANSWERED,
+      debtFindingCounts: createFindingCounts({
+        findings: [{ check: "authored-class-or-this#class-syntax", file: FILE_A }],
+      }),
+      findings: [NO_CLASS_IN_A],
+      forfeited: [DEBT_ON_CLASS_IN_A],
     });
   });
 
   it("answers by debt whose file was touched when another run assesses forfeiture", () => {
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: {
-        ...createCheckEngines({ catalogues: [CATALOGUE] }),
-        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-      },
+      content: CATALOGUE_ENGINES,
       records: [DEBT_ON_CLASS_IN_A],
       findings: [NO_CLASS_IN_A],
       touched: ELSEWHERE,
@@ -1024,24 +905,18 @@ describe("answerFindings, forfeit", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        debtFindingCounts: createFindingCounts({
-          findings: [{ check: "authored-class-or-this#class-syntax", file: FILE_A }],
-        }),
-        answered: [{ finding: NO_CLASS_IN_A, by: [DEBT_ON_CLASS_IN_A] }],
-      },
+      ...NOTHING_ANSWERED,
+      debtFindingCounts: createFindingCounts({
+        findings: [{ check: "authored-class-or-this#class-syntax", file: FILE_A }],
+      }),
+      answered: [{ finding: NO_CLASS_IN_A, by: [DEBT_ON_CLASS_IN_A] }],
     });
   });
 
   it("does not forfeit an authorised location whose file was touched", () => {
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: {
-        ...createCheckEngines({ catalogues: [CATALOGUE] }),
-        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-      },
+      content: CATALOGUE_ENGINES,
       records: [LOCATED_CLASS_IN_A],
       findings: [NO_CLASS_IN_A],
       touched: FILE_A_TOUCHED,
@@ -1050,11 +925,8 @@ describe("answerFindings, forfeit", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        answered: [{ finding: NO_CLASS_IN_A, by: [LOCATED_CLASS_IN_A] }],
-      },
+      ...NOTHING_ANSWERED,
+      answered: [{ finding: NO_CLASS_IN_A, by: [LOCATED_CLASS_IN_A] }],
     });
   });
 
@@ -1069,10 +941,7 @@ describe("answerFindings, forfeit", () => {
     ({ touched, unmeasured }) => {
       const answering = answerFindings({
         catalogue: CATALOGUE,
-        content: {
-          ...createCheckEngines({ catalogues: [CATALOGUE] }),
-          symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-        },
+        content: CATALOGUE_ENGINES,
         records: [DEBT_ON_CLASS_IN_A],
         findings: [NO_CLASS_IN_A],
         touched,
@@ -1081,13 +950,10 @@ describe("answerFindings, forfeit", () => {
       });
 
       expect(answering).toEqual({
-        outcome: "ok",
-        value: {
-          ...NOTHING_ANSWERED,
-          unmeasured,
-          answered: [{ finding: NO_CLASS_IN_A, by: [DEBT_ON_CLASS_IN_A] }],
-          debtFindingCounts: createFindingCounts({ findings: [NO_CLASS_IN_A] }),
-        },
+        ...NOTHING_ANSWERED,
+        unmeasured,
+        answered: [{ finding: NO_CLASS_IN_A, by: [DEBT_ON_CLASS_IN_A] }],
+        debtFindingCounts: createFindingCounts({ findings: [NO_CLASS_IN_A] }),
       });
     },
   );
@@ -1097,10 +963,7 @@ describe("answerFindings, a record naming one check", () => {
   it("answers by an authorised location naming one check only that check's findings, and the debt on the whole symptom answers the rest", () => {
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: {
-        ...createCheckEngines({ catalogues: [CATALOGUE] }),
-        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-      },
+      content: CATALOGUE_ENGINES,
       records: [DEBT_ON_CLASS_IN_A, LOCATED_CLASS_SYNTAX_IN_A],
       findings: [NO_CLASS_IN_A, NO_THIS_IN_A],
       touched: NOTHING_TOUCHED,
@@ -1109,27 +972,21 @@ describe("answerFindings, a record naming one check", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        debtFindingCounts: createFindingCounts({
-          findings: [{ check: "authored-class-or-this#this-keyword", file: FILE_A }],
-        }),
-        answered: [
-          { finding: NO_CLASS_IN_A, by: [LOCATED_CLASS_SYNTAX_IN_A] },
-          { finding: NO_THIS_IN_A, by: [DEBT_ON_CLASS_IN_A] },
-        ],
-      },
+      ...NOTHING_ANSWERED,
+      debtFindingCounts: createFindingCounts({
+        findings: [{ check: "authored-class-or-this#this-keyword", file: FILE_A }],
+      }),
+      answered: [
+        { finding: NO_CLASS_IN_A, by: [LOCATED_CLASS_SYNTAX_IN_A] },
+        { finding: NO_THIS_IN_A, by: [DEBT_ON_CLASS_IN_A] },
+      ],
     });
   });
 
   it("does not answer by either reach when the finding names a check its engine does not measure", () => {
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: {
-        ...createCheckEngines({ catalogues: [CATALOGUE] }),
-        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-      },
+      content: CATALOGUE_ENGINES,
       records: [LOCATED_CLASS_SYNTAX_IN_A, DEBT_ON_CLASS_IN_A],
       findings: [NO_CLASS_IN_A_BY_ESLINT],
       touched: NOTHING_TOUCHED,
@@ -1138,25 +995,19 @@ describe("answerFindings, a record naming one check", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        debtFindingCounts: createFindingCounts({
-          findings: [{ check: "authored-class-or-this#class-syntax", file: FILE_A }],
-        }),
-        findings: [NO_CLASS_IN_A_BY_ESLINT],
-        stale: [creditedNothing(LOCATED_CLASS_SYNTAX_IN_A), creditedNothing(DEBT_ON_CLASS_IN_A)],
-      },
+      ...NOTHING_ANSWERED,
+      debtFindingCounts: createFindingCounts({
+        findings: [{ check: "authored-class-or-this#class-syntax", file: FILE_A }],
+      }),
+      findings: [NO_CLASS_IN_A_BY_ESLINT],
+      stale: [creditedNothing(LOCATED_CLASS_SYNTAX_IN_A), creditedNothing(DEBT_ON_CLASS_IN_A)],
     });
   });
 
   it("lists an inline disable of a check that an authorised location on another check of its symptom does not name", () => {
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: {
-        ...createCheckEngines({ catalogues: [CATALOGUE] }),
-        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-      },
+      content: CATALOGUE_ENGINES,
       records: [LOCATED_THIS_KEYWORD_IN_A],
       findings: [],
       touched: NOTHING_TOUCHED,
@@ -1165,12 +1016,9 @@ describe("answerFindings, a record naming one check", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        stale: [creditedNothing(LOCATED_THIS_KEYWORD_IN_A)],
-        unrecorded: [{ ...DISABLE_IN_A, mechanism: AUDIT }],
-      },
+      ...NOTHING_ANSWERED,
+      stale: [creditedNothing(LOCATED_THIS_KEYWORD_IN_A)],
+      unrecorded: [{ ...DISABLE_IN_A, mechanism: AUDIT }],
     });
   });
 });
@@ -1179,10 +1027,7 @@ describe("answerFindings, paid debt", () => {
   it("lists debt as paid where an authorised location also holds its symptom and file, with the authorised location answering in its place", () => {
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: {
-        ...createCheckEngines({ catalogues: [CATALOGUE] }),
-        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-      },
+      content: CATALOGUE_ENGINES,
       records: [LOCATED_CLASS_IN_A, DEBT_ON_CLASS_IN_A],
       findings: [NO_CLASS_IN_A],
       touched: NOTHING_TOUCHED,
@@ -1191,22 +1036,16 @@ describe("answerFindings, paid debt", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        answered: [{ finding: NO_CLASS_IN_A, by: [LOCATED_CLASS_IN_A] }],
-        paid: [{ debt: DEBT_ON_CLASS_IN_A, answeredBy: [LOCATED_CLASS_IN_A] }],
-      },
+      ...NOTHING_ANSWERED,
+      answered: [{ finding: NO_CLASS_IN_A, by: [LOCATED_CLASS_IN_A] }],
+      paid: [{ debt: DEBT_ON_CLASS_IN_A, answeredBy: [LOCATED_CLASS_IN_A] }],
     });
   });
 
   it("does not pay debt on a file where nothing is found, and lists it stale beside the authorised location", () => {
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: {
-        ...createCheckEngines({ catalogues: [CATALOGUE] }),
-        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-      },
+      content: CATALOGUE_ENGINES,
       records: [DEBT_ON_CLASS_IN_A, LOCATED_CLASS_IN_A],
       findings: [],
       touched: NOTHING_TOUCHED,
@@ -1215,25 +1054,15 @@ describe("answerFindings, paid debt", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        stale: [creditedNothing(DEBT_ON_CLASS_IN_A), creditedNothing(LOCATED_CLASS_IN_A)],
-      },
+      ...NOTHING_ANSWERED,
+      stale: [creditedNothing(DEBT_ON_CLASS_IN_A), creditedNothing(LOCATED_CLASS_IN_A)],
     });
   });
 
   it("does not pay debt whose file holds findings only of another symptom, and lists it stale", () => {
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: {
-        ...createCheckEngines({ catalogues: [CATALOGUE] }),
-        symptoms: new Map([
-          ["authored-class-or-this", { recipes: [] }],
-          ["loop-keyword", { recipes: [] }],
-          ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
-        ]),
-      },
+      content: CATALOGUE_ENGINES,
       records: [DEBT_ON_CLASS_IN_A, LOCATED_CLASS_IN_A],
       findings: [FOR_OF_IN_A],
       touched: NOTHING_TOUCHED,
@@ -1242,25 +1071,19 @@ describe("answerFindings, paid debt", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        debtFindingCounts: createFindingCounts({
-          findings: [{ check: "loop-keyword#for-of", file: FILE_A }],
-        }),
-        findings: [FOR_OF_IN_A],
-        stale: [creditedNothing(DEBT_ON_CLASS_IN_A), creditedNothing(LOCATED_CLASS_IN_A)],
-      },
+      ...NOTHING_ANSWERED,
+      debtFindingCounts: createFindingCounts({
+        findings: [{ check: "loop-keyword#for-of", file: FILE_A }],
+      }),
+      findings: [FOR_OF_IN_A],
+      stale: [creditedNothing(DEBT_ON_CLASS_IN_A), creditedNothing(LOCATED_CLASS_IN_A)],
     });
   });
 
   it("does not pay debt by an authorised location naming a check its symptom does not have, which answers nothing", () => {
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: {
-        ...createCheckEngines({ catalogues: [CATALOGUE] }),
-        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-      },
+      content: CATALOGUE_ENGINES,
       records: [DEBT_ON_CLASS_IN_A, LOCATED_UNKNOWN_CHECK_IN_A],
       findings: [NO_CLASS_IN_A],
       touched: NOTHING_TOUCHED,
@@ -1269,25 +1092,19 @@ describe("answerFindings, paid debt", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        debtFindingCounts: createFindingCounts({
-          findings: [{ check: "authored-class-or-this#class-syntax", file: FILE_A }],
-        }),
-        answered: [{ finding: NO_CLASS_IN_A, by: [DEBT_ON_CLASS_IN_A] }],
-        stale: [creditedNothing(LOCATED_UNKNOWN_CHECK_IN_A)],
-      },
+      ...NOTHING_ANSWERED,
+      debtFindingCounts: createFindingCounts({
+        findings: [{ check: "authored-class-or-this#class-syntax", file: FILE_A }],
+      }),
+      answered: [{ finding: NO_CLASS_IN_A, by: [DEBT_ON_CLASS_IN_A] }],
+      stale: [creditedNothing(LOCATED_UNKNOWN_CHECK_IN_A)],
     });
   });
 
   it("names every record that answers in paid debt's place, in the records' order", () => {
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: {
-        ...createCheckEngines({ catalogues: [CATALOGUE] }),
-        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-      },
+      content: CATALOGUE_ENGINES,
       records: [DEBT_ON_CLASS_IN_A, LOCATED_CLASS_IN_A, ESTABLISHED_CLASS_IN_A],
       findings: [NO_CLASS_IN_A],
       touched: NOTHING_TOUCHED,
@@ -1296,24 +1113,18 @@ describe("answerFindings, paid debt", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        answered: [{ finding: NO_CLASS_IN_A, by: [LOCATED_CLASS_IN_A, ESTABLISHED_CLASS_IN_A] }],
-        paid: [
-          { debt: DEBT_ON_CLASS_IN_A, answeredBy: [LOCATED_CLASS_IN_A, ESTABLISHED_CLASS_IN_A] },
-        ],
-      },
+      ...NOTHING_ANSWERED,
+      answered: [{ finding: NO_CLASS_IN_A, by: [LOCATED_CLASS_IN_A, ESTABLISHED_CLASS_IN_A] }],
+      paid: [
+        { debt: DEBT_ON_CLASS_IN_A, answeredBy: [LOCATED_CLASS_IN_A, ESTABLISHED_CLASS_IN_A] },
+      ],
     });
   });
 
   it("does not pay debt that a carried authorised location unjudged at the base also holds, and both answer, the location listed unjudged", () => {
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: {
-        ...createCheckEngines({ catalogues: [CATALOGUE] }),
-        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-      },
+      content: CATALOGUE_ENGINES,
       records: [CARRIED_CLASS_IN_A, DEBT_ON_CLASS_IN_A],
       findings: [NO_CLASS_IN_A],
       touched: NOTHING_TOUCHED,
@@ -1322,25 +1133,19 @@ describe("answerFindings, paid debt", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        debtFindingCounts: createFindingCounts({
-          findings: [{ check: "authored-class-or-this#class-syntax", file: FILE_A }],
-        }),
-        answered: [{ finding: NO_CLASS_IN_A, by: [CARRIED_CLASS_IN_A, DEBT_ON_CLASS_IN_A] }],
-        unjudged: [{ placed: CARRIED_CLASS_IN_A, cause: "base-not-measured" }],
-      },
+      ...NOTHING_ANSWERED,
+      debtFindingCounts: createFindingCounts({
+        findings: [{ check: "authored-class-or-this#class-syntax", file: FILE_A }],
+      }),
+      answered: [{ finding: NO_CLASS_IN_A, by: [CARRIED_CLASS_IN_A, DEBT_ON_CLASS_IN_A] }],
+      unjudged: [{ placed: CARRIED_CLASS_IN_A, cause: "base-not-measured" }],
     });
   });
 
   it("pays debt that a carried authorised location established at the base also holds", () => {
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: {
-        ...createCheckEngines({ catalogues: [CATALOGUE] }),
-        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-      },
+      content: CATALOGUE_ENGINES,
       records: [ESTABLISHED_CLASS_IN_A, DEBT_ON_CLASS_IN_A],
       findings: [NO_CLASS_IN_A],
       touched: NOTHING_TOUCHED,
@@ -1349,22 +1154,16 @@ describe("answerFindings, paid debt", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        answered: [{ finding: NO_CLASS_IN_A, by: [ESTABLISHED_CLASS_IN_A] }],
-        paid: [{ debt: DEBT_ON_CLASS_IN_A, answeredBy: [ESTABLISHED_CLASS_IN_A] }],
-      },
+      ...NOTHING_ANSWERED,
+      answered: [{ finding: NO_CLASS_IN_A, by: [ESTABLISHED_CLASS_IN_A] }],
+      paid: [{ debt: DEBT_ON_CLASS_IN_A, answeredBy: [ESTABLISHED_CLASS_IN_A] }],
     });
   });
 
   it("pays debt on one check that an authorised location on the whole symptom also holds", () => {
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: {
-        ...createCheckEngines({ catalogues: [CATALOGUE] }),
-        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-      },
+      content: CATALOGUE_ENGINES,
       records: [DEBT_ON_CLASS_SYNTAX_IN_A, LOCATED_CLASS_IN_A],
       findings: [NO_CLASS_IN_A],
       touched: NOTHING_TOUCHED,
@@ -1373,22 +1172,16 @@ describe("answerFindings, paid debt", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        answered: [{ finding: NO_CLASS_IN_A, by: [LOCATED_CLASS_IN_A] }],
-        paid: [{ debt: DEBT_ON_CLASS_SYNTAX_IN_A, answeredBy: [LOCATED_CLASS_IN_A] }],
-      },
+      ...NOTHING_ANSWERED,
+      answered: [{ finding: NO_CLASS_IN_A, by: [LOCATED_CLASS_IN_A] }],
+      paid: [{ debt: DEBT_ON_CLASS_SYNTAX_IN_A, answeredBy: [LOCATED_CLASS_IN_A] }],
     });
   });
 
   it("pays debt on the whole symptom when every finding it held was answered by an authorised location on one check, which holds only part of its reach", () => {
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: {
-        ...createCheckEngines({ catalogues: [CATALOGUE] }),
-        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-      },
+      content: CATALOGUE_ENGINES,
       records: [DEBT_ON_CLASS_IN_A, LOCATED_CLASS_SYNTAX_IN_A],
       findings: [NO_CLASS_IN_A],
       touched: NOTHING_TOUCHED,
@@ -1397,12 +1190,9 @@ describe("answerFindings, paid debt", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        answered: [{ finding: NO_CLASS_IN_A, by: [LOCATED_CLASS_SYNTAX_IN_A] }],
-        paid: [{ debt: DEBT_ON_CLASS_IN_A, answeredBy: [LOCATED_CLASS_SYNTAX_IN_A] }],
-      },
+      ...NOTHING_ANSWERED,
+      answered: [{ finding: NO_CLASS_IN_A, by: [LOCATED_CLASS_SYNTAX_IN_A] }],
+      paid: [{ debt: DEBT_ON_CLASS_IN_A, answeredBy: [LOCATED_CLASS_SYNTAX_IN_A] }],
     });
   });
 
@@ -1429,15 +1219,10 @@ describe("answerFindings, paid debt", () => {
         },
       },
     };
+
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: {
-        ...createCheckEngines({ catalogues: [CATALOGUE] }),
-        symptoms: new Map([
-          ["authored-class-or-this", { recipes: [] }],
-          ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
-        ]),
-      },
+      content: CATALOGUE_ENGINES,
       records: [DEBT_ON_IMPORTS_IN_IDS, uuidLocationInIds],
       findings: [uuidImport],
       touched: NOTHING_TOUCHED,
@@ -1446,22 +1231,16 @@ describe("answerFindings, paid debt", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        answered: [{ finding: uuidImport, by: [uuidLocationInIds] }],
-        paid: [{ debt: DEBT_ON_IMPORTS_IN_IDS, answeredBy: [uuidLocationInIds] }],
-      },
+      ...NOTHING_ANSWERED,
+      answered: [{ finding: uuidImport, by: [uuidLocationInIds] }],
+      paid: [{ debt: DEBT_ON_IMPORTS_IN_IDS, answeredBy: [uuidLocationInIds] }],
     });
   });
 
   it("names every record that answered in paid debt's place across the findings it held, in the records' order", () => {
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: {
-        ...createCheckEngines({ catalogues: [CATALOGUE] }),
-        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-      },
+      content: CATALOGUE_ENGINES,
       records: [DEBT_ON_CLASS_IN_A, LOCATED_THIS_KEYWORD_IN_A, LOCATED_CLASS_SYNTAX_IN_A],
       findings: [NO_CLASS_IN_A, NO_THIS_IN_A],
       touched: NOTHING_TOUCHED,
@@ -1470,30 +1249,24 @@ describe("answerFindings, paid debt", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        answered: [
-          { finding: NO_CLASS_IN_A, by: [LOCATED_CLASS_SYNTAX_IN_A] },
-          { finding: NO_THIS_IN_A, by: [LOCATED_THIS_KEYWORD_IN_A] },
-        ],
-        paid: [
-          {
-            debt: DEBT_ON_CLASS_IN_A,
-            answeredBy: [LOCATED_THIS_KEYWORD_IN_A, LOCATED_CLASS_SYNTAX_IN_A],
-          },
-        ],
-      },
+      ...NOTHING_ANSWERED,
+      answered: [
+        { finding: NO_CLASS_IN_A, by: [LOCATED_CLASS_SYNTAX_IN_A] },
+        { finding: NO_THIS_IN_A, by: [LOCATED_THIS_KEYWORD_IN_A] },
+      ],
+      paid: [
+        {
+          debt: DEBT_ON_CLASS_IN_A,
+          answeredBy: [LOCATED_THIS_KEYWORD_IN_A, LOCATED_CLASS_SYNTAX_IN_A],
+        },
+      ],
     });
   });
 
   it("does not name a record that answered no finding the debt held among those that paid it", () => {
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: {
-        ...createCheckEngines({ catalogues: [CATALOGUE] }),
-        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-      },
+      content: CATALOGUE_ENGINES,
       records: [DEBT_ON_CLASS_IN_A, LOCATED_CLASS_SYNTAX_IN_A, LOCATED_THIS_KEYWORD_IN_A],
       findings: [NO_THIS_IN_A],
       touched: NOTHING_TOUCHED,
@@ -1502,13 +1275,10 @@ describe("answerFindings, paid debt", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        answered: [{ finding: NO_THIS_IN_A, by: [LOCATED_THIS_KEYWORD_IN_A] }],
-        stale: [creditedNothing(LOCATED_CLASS_SYNTAX_IN_A)],
-        paid: [{ debt: DEBT_ON_CLASS_IN_A, answeredBy: [LOCATED_THIS_KEYWORD_IN_A] }],
-      },
+      ...NOTHING_ANSWERED,
+      answered: [{ finding: NO_THIS_IN_A, by: [LOCATED_THIS_KEYWORD_IN_A] }],
+      stale: [creditedNothing(LOCATED_CLASS_SYNTAX_IN_A)],
+      paid: [{ debt: DEBT_ON_CLASS_IN_A, answeredBy: [LOCATED_THIS_KEYWORD_IN_A] }],
     });
   });
 
@@ -1541,15 +1311,10 @@ describe("answerFindings, paid debt", () => {
       specifics: { "outside-party": "uuid" },
     };
     const lodashImport: CheckFinding = { ...lodashInIds, specifics: { "outside-party": "lodash" } };
+
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: {
-        ...createCheckEngines({ catalogues: [CATALOGUE] }),
-        symptoms: new Map([
-          ["authored-class-or-this", { recipes: [] }],
-          ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
-        ]),
-      },
+      content: CATALOGUE_ENGINES,
       records: [DEBT_ON_IMPORTS_IN_IDS, uuidLocationInIds],
       findings: [uuidImport, lodashImport, lodashInIds],
       touched: NOTHING_TOUCHED,
@@ -1558,31 +1323,25 @@ describe("answerFindings, paid debt", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        debtFindingCounts: createFindingCounts({
-          findings: [
-            { check: "outside-import-past-a-boundary#import-or-require", file: IDS_ADAPTER },
-            { check: "outside-import-past-a-boundary#import-or-require", file: IDS_ADAPTER },
-          ],
-        }),
-        answered: [
-          { finding: uuidImport, by: [uuidLocationInIds] },
-          { finding: lodashImport, by: [DEBT_ON_IMPORTS_IN_IDS] },
-          { finding: lodashInIds, by: [DEBT_ON_IMPORTS_IN_IDS] },
+      ...NOTHING_ANSWERED,
+      debtFindingCounts: createFindingCounts({
+        findings: [
+          { check: "outside-import-past-a-boundary#import-or-require", file: IDS_ADAPTER },
+          { check: "outside-import-past-a-boundary#import-or-require", file: IDS_ADAPTER },
         ],
-      },
+      }),
+      answered: [
+        { finding: uuidImport, by: [uuidLocationInIds] },
+        { finding: lodashImport, by: [DEBT_ON_IMPORTS_IN_IDS] },
+        { finding: lodashInIds, by: [DEBT_ON_IMPORTS_IN_IDS] },
+      ],
     });
   });
 
   it("does not pay debt that was forfeited, and the authorised location answers", () => {
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: {
-        ...createCheckEngines({ catalogues: [CATALOGUE] }),
-        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-      },
+      content: CATALOGUE_ENGINES,
       records: [DEBT_ON_CLASS_IN_A, LOCATED_CLASS_IN_A],
       findings: [NO_CLASS_IN_A],
       touched: FILE_A_TOUCHED,
@@ -1591,12 +1350,9 @@ describe("answerFindings, paid debt", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        answered: [{ finding: NO_CLASS_IN_A, by: [LOCATED_CLASS_IN_A] }],
-        forfeited: [DEBT_ON_CLASS_IN_A],
-      },
+      ...NOTHING_ANSWERED,
+      answered: [{ finding: NO_CLASS_IN_A, by: [LOCATED_CLASS_IN_A] }],
+      forfeited: [DEBT_ON_CLASS_IN_A],
     });
   });
 });
@@ -1605,10 +1361,7 @@ describe("answerFindings, stale", () => {
   it("lists a record in force that answers no finding", () => {
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: {
-        ...createCheckEngines({ catalogues: [CATALOGUE] }),
-        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-      },
+      content: CATALOGUE_ENGINES,
       records: [LOCATED_CLASS_IN_A],
       findings: [],
       touched: NOTHING_TOUCHED,
@@ -1617,21 +1370,15 @@ describe("answerFindings, stale", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        stale: [creditedNothing(LOCATED_CLASS_IN_A)],
-      },
+      ...NOTHING_ANSWERED,
+      stale: [creditedNothing(LOCATED_CLASS_IN_A)],
     });
   });
 
   it("does not list a forfeited record as stale", () => {
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: {
-        ...createCheckEngines({ catalogues: [CATALOGUE] }),
-        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-      },
+      content: CATALOGUE_ENGINES,
       records: [DEBT_ON_CLASS_IN_A],
       findings: [],
       touched: FILE_A_TOUCHED,
@@ -1640,21 +1387,15 @@ describe("answerFindings, stale", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        forfeited: [DEBT_ON_CLASS_IN_A],
-      },
+      ...NOTHING_ANSWERED,
+      forfeited: [DEBT_ON_CLASS_IN_A],
     });
   });
 
   it("does not list a dependency record as stale, since no check asks for one yet", () => {
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: {
-        ...createCheckEngines({ catalogues: [CATALOGUE] }),
-        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-      },
+      content: CATALOGUE_ENGINES,
       records: [ZOD_DEPENDENCY],
       findings: [],
       touched: NOTHING_TOUCHED,
@@ -1662,16 +1403,13 @@ describe("answerFindings, stale", () => {
       measurements: { runs: [], tracked: [], excluded: [] },
     });
 
-    expect(answering).toEqual({ outcome: "ok", value: NOTHING_ANSWERED });
+    expect(answering).toEqual(NOTHING_ANSWERED);
   });
 
   it("keeps stale records in the records' order", () => {
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: {
-        ...createCheckEngines({ catalogues: [CATALOGUE] }),
-        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-      },
+      content: CATALOGUE_ENGINES,
       records: [DEBT_ON_CLASS_IN_B, LOCATED_UUID_IN_IDS],
       findings: [],
       touched: NOTHING_TOUCHED,
@@ -1680,11 +1418,8 @@ describe("answerFindings, stale", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        stale: [creditedNothing(DEBT_ON_CLASS_IN_B), creditedNothing(LOCATED_UUID_IN_IDS)],
-      },
+      ...NOTHING_ANSWERED,
+      stale: [creditedNothing(DEBT_ON_CLASS_IN_B), creditedNothing(LOCATED_UUID_IN_IDS)],
     });
   });
 });
@@ -1693,10 +1428,7 @@ describe("answerFindings, natives held", () => {
   it("lists as held by debt, not unrecorded, an inline disable that debt on its check's symptom at its file holds, and the debt is not stale", () => {
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: {
-        ...createCheckEngines({ catalogues: [CATALOGUE] }),
-        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-      },
+      content: CATALOGUE_ENGINES,
       records: [DEBT_ON_CLASS_IN_A],
       findings: [],
       touched: NOTHING_TOUCHED,
@@ -1705,21 +1437,15 @@ describe("answerFindings, natives held", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        held: [{ exception: { ...DISABLE_IN_A, mechanism: AUDIT }, by: [DEBT_ON_CLASS_IN_A] }],
-      },
+      ...NOTHING_ANSWERED,
+      held: [{ exception: { ...DISABLE_IN_A, mechanism: AUDIT }, by: [DEBT_ON_CLASS_IN_A] }],
     });
   });
 
   it("lists as held by the record answering in paid debt's place an inline disable that record holds, and that record is not stale", () => {
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: {
-        ...createCheckEngines({ catalogues: [CATALOGUE] }),
-        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-      },
+      content: CATALOGUE_ENGINES,
       records: [DEBT_ON_CLASS_IN_A, LOCATED_CLASS_IN_A],
       findings: [],
       touched: NOTHING_TOUCHED,
@@ -1728,22 +1454,16 @@ describe("answerFindings, natives held", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        held: [{ exception: { ...DISABLE_IN_A, mechanism: AUDIT }, by: [LOCATED_CLASS_IN_A] }],
-        paid: [{ debt: DEBT_ON_CLASS_IN_A, answeredBy: [LOCATED_CLASS_IN_A] }],
-      },
+      ...NOTHING_ANSWERED,
+      held: [{ exception: { ...DISABLE_IN_A, mechanism: AUDIT }, by: [LOCATED_CLASS_IN_A] }],
+      paid: [{ debt: DEBT_ON_CLASS_IN_A, answeredBy: [LOCATED_CLASS_IN_A] }],
     });
   });
 
   it("does not list as held a config override that debt on its check's symptom at its file holds", () => {
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: {
-        ...createCheckEngines({ catalogues: [CATALOGUE] }),
-        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-      },
+      content: CATALOGUE_ENGINES,
       records: [DEBT_ON_CLASS_IN_A],
       findings: [],
       touched: NOTHING_TOUCHED,
@@ -1766,16 +1486,13 @@ describe("answerFindings, natives held", () => {
       ],
     });
 
-    expect(answering).toEqual({ outcome: "ok", value: NOTHING_ANSWERED });
+    expect(answering).toEqual(NOTHING_ANSWERED);
   });
 
   it("lists, attributed to its engine, an inline disable no record holds", () => {
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: {
-        ...createCheckEngines({ catalogues: [CATALOGUE] }),
-        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-      },
+      content: CATALOGUE_ENGINES,
       records: [],
       findings: [],
       touched: NOTHING_TOUCHED,
@@ -1784,21 +1501,15 @@ describe("answerFindings, natives held", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        unrecorded: [{ ...DISABLE_IN_A, mechanism: AUDIT }],
-      },
+      ...NOTHING_ANSWERED,
+      unrecorded: [{ ...DISABLE_IN_A, mechanism: AUDIT }],
     });
   });
 
   it("lists an inline disable whose record names another file", () => {
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: {
-        ...createCheckEngines({ catalogues: [CATALOGUE] }),
-        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-      },
+      content: CATALOGUE_ENGINES,
       records: [DEBT_ON_CLASS_IN_B],
       findings: [],
       touched: NOTHING_TOUCHED,
@@ -1807,22 +1518,16 @@ describe("answerFindings, natives held", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        stale: [creditedNothing(DEBT_ON_CLASS_IN_B)],
-        unrecorded: [{ ...DISABLE_IN_A, mechanism: AUDIT }],
-      },
+      ...NOTHING_ANSWERED,
+      stale: [creditedNothing(DEBT_ON_CLASS_IN_B)],
+      unrecorded: [{ ...DISABLE_IN_A, mechanism: AUDIT }],
     });
   });
 
   it("lists a native exception of a kind its run does not make coverable, and the record matching it is stale", () => {
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: {
-        ...createCheckEngines({ catalogues: [CATALOGUE] }),
-        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-      },
+      content: CATALOGUE_ENGINES,
       records: [DEBT_ON_CLASS_IN_A],
       findings: [],
       touched: NOTHING_TOUCHED,
@@ -1839,22 +1544,16 @@ describe("answerFindings, natives held", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        stale: [creditedNothing(DEBT_ON_CLASS_IN_A)],
-        unrecorded: [{ ...DISABLE_IN_A, mechanism: AUDIT }],
-      },
+      ...NOTHING_ANSWERED,
+      stale: [creditedNothing(DEBT_ON_CLASS_IN_A)],
+      unrecorded: [{ ...DISABLE_IN_A, mechanism: AUDIT }],
     });
   });
 
   it("lists an inline disable that only forfeited debt matches, since forfeited debt no longer holds it", () => {
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: {
-        ...createCheckEngines({ catalogues: [CATALOGUE] }),
-        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-      },
+      content: CATALOGUE_ENGINES,
       records: [DEBT_ON_CLASS_IN_A],
       findings: [],
       touched: FILE_A_TOUCHED,
@@ -1863,12 +1562,9 @@ describe("answerFindings, natives held", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        forfeited: [DEBT_ON_CLASS_IN_A],
-        unrecorded: [{ ...DISABLE_IN_A, mechanism: AUDIT }],
-      },
+      ...NOTHING_ANSWERED,
+      forfeited: [DEBT_ON_CLASS_IN_A],
+      unrecorded: [{ ...DISABLE_IN_A, mechanism: AUDIT }],
     });
   });
 
@@ -1900,15 +1596,10 @@ describe("answerFindings, natives held", () => {
       text: "// eslint-disable-next-line",
       reach: "one-check",
     };
+
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: {
-        ...createCheckEngines({ catalogues: [CATALOGUE] }),
-        symptoms: new Map([
-          ["authored-class-or-this", { recipes: [] }],
-          ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
-        ]),
-      },
+      content: CATALOGUE_ENGINES,
       records: [uuidLocationInIds],
       findings: [],
       touched: NOTHING_TOUCHED,
@@ -1917,12 +1608,9 @@ describe("answerFindings, natives held", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        stale: [creditedNothing(uuidLocationInIds)],
-        unrecorded: [{ ...disableInIds, mechanism: AUDIT }],
-      },
+      ...NOTHING_ANSWERED,
+      stale: [creditedNothing(uuidLocationInIds)],
+      unrecorded: [{ ...disableInIds, mechanism: AUDIT }],
     });
   });
 
@@ -1936,16 +1624,10 @@ describe("answerFindings, natives held", () => {
       text: "// eslint-disable-next-line",
       reach: "one-check",
     };
+
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: {
-        ...createCheckEngines({ catalogues: [CATALOGUE] }),
-        symptoms: new Map([
-          ["authored-class-or-this", { recipes: [] }],
-          ["loop-keyword", { recipes: [] }],
-          ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
-        ]),
-      },
+      content: CATALOGUE_ENGINES,
       records: [ADAPTER_DEVIATION_IN_A],
       findings: [],
       touched: NOTHING_TOUCHED,
@@ -1954,22 +1636,16 @@ describe("answerFindings, natives held", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        stale: [creditedNothing(ADAPTER_DEVIATION_IN_A)],
-        unrecorded: [{ ...disableInA, mechanism: AUDIT }],
-      },
+      ...NOTHING_ANSWERED,
+      stale: [creditedNothing(ADAPTER_DEVIATION_IN_A)],
+      unrecorded: [{ ...disableInA, mechanism: AUDIT }],
     });
   });
 
   it("lists a command-line option even where its run makes the kind coverable, since no record names a file it sits in", () => {
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: {
-        ...createCheckEngines({ catalogues: [CATALOGUE] }),
-        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-      },
+      content: CATALOGUE_ENGINES,
       records: [],
       findings: [],
       touched: NOTHING_TOUCHED,
@@ -1978,18 +1654,15 @@ describe("answerFindings, natives held", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: { ...NOTHING_ANSWERED, unrecorded: [{ ...SCRIPT_RULE_OFF, mechanism: AUDIT }] },
+      ...NOTHING_ANSWERED,
+      unrecorded: [{ ...SCRIPT_RULE_OFF, mechanism: AUDIT }],
     });
   });
 
   it("lists an inline disable from an engine that runs no check of its clause, though a record on that check's symptom names its file", () => {
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: {
-        ...createCheckEngines({ catalogues: [CATALOGUE] }),
-        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-      },
+      content: CATALOGUE_ENGINES,
       records: [DEBT_ON_CLASS_IN_A],
       findings: [],
       touched: NOTHING_TOUCHED,
@@ -2006,23 +1679,18 @@ describe("answerFindings, natives held", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        stale: [creditedNothing(DEBT_ON_CLASS_IN_A)],
-        unrecorded: [{ ...DISABLE_IN_A, mechanism: ESLINT }],
-      },
+      ...NOTHING_ANSWERED,
+      stale: [creditedNothing(DEBT_ON_CLASS_IN_A)],
+      unrecorded: [{ ...DISABLE_IN_A, mechanism: ESLINT }],
     });
   });
 
   it("keeps unrecorded native exceptions in the runs' order, then each run's own order", () => {
     const disableInB: BoundCheckException = { ...DISABLE_IN_A, file: FILE_B };
+
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: {
-        ...createCheckEngines({ catalogues: [CATALOGUE] }),
-        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-      },
+      content: CATALOGUE_ENGINES,
       records: [],
       findings: [],
       touched: NOTHING_TOUCHED,
@@ -2040,15 +1708,12 @@ describe("answerFindings, natives held", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        unrecorded: [
-          { ...disableInB, mechanism: ESLINT },
-          { ...DISABLE_IN_A, mechanism: AUDIT },
-          { ...SCRIPT_RULE_OFF, mechanism: AUDIT },
-        ],
-      },
+      ...NOTHING_ANSWERED,
+      unrecorded: [
+        { ...disableInB, mechanism: ESLINT },
+        { ...DISABLE_IN_A, mechanism: AUDIT },
+        { ...SCRIPT_RULE_OFF, mechanism: AUDIT },
+      ],
     });
   });
 });
@@ -2064,6 +1729,10 @@ const TWO_CHECKS_ON_NO_CLASS: SymptomCatalogue = {
   ...CATALOGUE,
   checks: [...CATALOGUE.checks, CLASS_HERITAGE],
 };
+
+const TWO_CHECKS_ON_NO_CLASS_ENGINES = createCheckEngines({
+  catalogues: [{ checks: [...HELD_CHECKS, { ...CLASS_HERITAGE, heldSymptom: { recipes: [] } }] }],
+});
 
 const LOCATED_CLASS_HERITAGE_IN_A: PlacedRecord = {
   place: { file: AUTHORISED_FILE, index: 6 },
@@ -2089,10 +1758,7 @@ describe("answerFindings, a finding or exception that names its check", () => {
   it("answers a finding by the record naming that check and not by the record naming the other check of its symptom", () => {
     const answering = answerFindings({
       catalogue: TWO_CHECKS_ON_NO_CLASS,
-      content: {
-        ...createCheckEngines({ catalogues: [TWO_CHECKS_ON_NO_CLASS] }),
-        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-      },
+      content: TWO_CHECKS_ON_NO_CLASS_ENGINES,
       records: [LOCATED_CLASS_SYNTAX_IN_A, LOCATED_CLASS_HERITAGE_IN_A],
       findings: [HERITAGE_FINDING_IN_A],
       touched: NOTHING_TOUCHED,
@@ -2101,22 +1767,16 @@ describe("answerFindings, a finding or exception that names its check", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        answered: [{ finding: HERITAGE_FINDING_IN_A, by: [LOCATED_CLASS_HERITAGE_IN_A] }],
-        stale: [creditedNothing(LOCATED_CLASS_SYNTAX_IN_A)],
-      },
+      ...NOTHING_ANSWERED,
+      answered: [{ finding: HERITAGE_FINDING_IN_A, by: [LOCATED_CLASS_HERITAGE_IN_A] }],
+      stale: [creditedNothing(LOCATED_CLASS_SYNTAX_IN_A)],
     });
   });
 
   it("does not answer a finding naming an unregistered check, even by a record on the whole symptom", () => {
     const answering = answerFindings({
       catalogue: TWO_CHECKS_ON_NO_CLASS,
-      content: {
-        ...createCheckEngines({ catalogues: [TWO_CHECKS_ON_NO_CLASS] }),
-        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-      },
+      content: TWO_CHECKS_ON_NO_CLASS_ENGINES,
       records: [LOCATED_CLASS_IN_A],
       findings: [MISNAMED_FINDING_IN_A],
       touched: NOTHING_TOUCHED,
@@ -2125,26 +1785,21 @@ describe("answerFindings, a finding or exception that names its check", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        debtFindingCounts: createFindingCounts({
-          findings: [{ check: "authored-class-or-this#class-keyword", file: FILE_A }],
-        }),
-        findings: [MISNAMED_FINDING_IN_A],
-        stale: [creditedNothing(LOCATED_CLASS_IN_A)],
-      },
+      ...NOTHING_ANSWERED,
+      debtFindingCounts: createFindingCounts({
+        findings: [{ check: "authored-class-or-this#class-keyword", file: FILE_A }],
+      }),
+      findings: [MISNAMED_FINDING_IN_A],
+      stale: [creditedNothing(LOCATED_CLASS_IN_A)],
     });
   });
 
   it("does not answer a finding naming a check that its mechanism's engine does not run, by a record naming that check", () => {
     const heritageByEslint = { ...HERITAGE_FINDING_IN_A, mechanism: ESLINT };
+
     const answering = answerFindings({
       catalogue: TWO_CHECKS_ON_NO_CLASS,
-      content: {
-        ...createCheckEngines({ catalogues: [TWO_CHECKS_ON_NO_CLASS] }),
-        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-      },
+      content: TWO_CHECKS_ON_NO_CLASS_ENGINES,
       records: [LOCATED_CLASS_HERITAGE_IN_A],
       findings: [heritageByEslint],
       touched: NOTHING_TOUCHED,
@@ -2153,25 +1808,19 @@ describe("answerFindings, a finding or exception that names its check", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        debtFindingCounts: createFindingCounts({
-          findings: [{ check: "authored-class-or-this#class-heritage", file: FILE_A }],
-        }),
-        findings: [heritageByEslint],
-        stale: [creditedNothing(LOCATED_CLASS_HERITAGE_IN_A)],
-      },
+      ...NOTHING_ANSWERED,
+      debtFindingCounts: createFindingCounts({
+        findings: [{ check: "authored-class-or-this#class-heritage", file: FILE_A }],
+      }),
+      findings: [heritageByEslint],
+      stale: [creditedNothing(LOCATED_CLASS_HERITAGE_IN_A)],
     });
   });
 
   it("covers an inline disable naming a check by the record naming that check", () => {
     const answering = answerFindings({
       catalogue: TWO_CHECKS_ON_NO_CLASS,
-      content: {
-        ...createCheckEngines({ catalogues: [TWO_CHECKS_ON_NO_CLASS] }),
-        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-      },
+      content: TWO_CHECKS_ON_NO_CLASS_ENGINES,
       records: [LOCATED_CLASS_HERITAGE_IN_A],
       findings: [],
       touched: NOTHING_TOUCHED,
@@ -2180,26 +1829,20 @@ describe("answerFindings, a finding or exception that names its check", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        held: [
-          {
-            exception: { ...HERITAGE_DISABLE_IN_A, mechanism: AUDIT },
-            by: [LOCATED_CLASS_HERITAGE_IN_A],
-          },
-        ],
-      },
+      ...NOTHING_ANSWERED,
+      held: [
+        {
+          exception: { ...HERITAGE_DISABLE_IN_A, mechanism: AUDIT },
+          by: [LOCATED_CLASS_HERITAGE_IN_A],
+        },
+      ],
     });
   });
 
   it("lists an inline disable naming a check when only a record naming the other check of its clause exists", () => {
     const answering = answerFindings({
       catalogue: TWO_CHECKS_ON_NO_CLASS,
-      content: {
-        ...createCheckEngines({ catalogues: [TWO_CHECKS_ON_NO_CLASS] }),
-        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-      },
+      content: TWO_CHECKS_ON_NO_CLASS_ENGINES,
       records: [LOCATED_CLASS_SYNTAX_IN_A],
       findings: [],
       touched: NOTHING_TOUCHED,
@@ -2208,22 +1851,16 @@ describe("answerFindings, a finding or exception that names its check", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        stale: [creditedNothing(LOCATED_CLASS_SYNTAX_IN_A)],
-        unrecorded: [{ ...HERITAGE_DISABLE_IN_A, mechanism: AUDIT }],
-      },
+      ...NOTHING_ANSWERED,
+      stale: [creditedNothing(LOCATED_CLASS_SYNTAX_IN_A)],
+      unrecorded: [{ ...HERITAGE_DISABLE_IN_A, mechanism: AUDIT }],
     });
   });
 
   it("covers an inline disable naming no check by a record naming either check of its clause", () => {
     const answering = answerFindings({
       catalogue: TWO_CHECKS_ON_NO_CLASS,
-      content: {
-        ...createCheckEngines({ catalogues: [TWO_CHECKS_ON_NO_CLASS] }),
-        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-      },
+      content: TWO_CHECKS_ON_NO_CLASS_ENGINES,
       records: [LOCATED_CLASS_SYNTAX_IN_A],
       findings: [],
       touched: NOTHING_TOUCHED,
@@ -2232,13 +1869,8 @@ describe("answerFindings, a finding or exception that names its check", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        held: [
-          { exception: { ...DISABLE_IN_A, mechanism: AUDIT }, by: [LOCATED_CLASS_SYNTAX_IN_A] },
-        ],
-      },
+      ...NOTHING_ANSWERED,
+      held: [{ exception: { ...DISABLE_IN_A, mechanism: AUDIT }, by: [LOCATED_CLASS_SYNTAX_IN_A] }],
     });
   });
 });
@@ -2257,30 +1889,42 @@ const IMPORT_IN_TYPES = {
 
 const ESLINT_ENGINE: Engine = { name: "eslint" };
 
+const CLASS_IN_TYPES_CHECK: Check = {
+  name: "class-in-types",
+  symptom: AUTHORED_CLASS,
+  page: "authored-class-or-this/class-in-types.md",
+  clause: CLASS_IN_TYPES,
+  engines: [ESLINT_ENGINE],
+  forms: [],
+  findingSpecifics: [],
+};
+
+const IMPORT_IN_TYPES_CHECK: Check = {
+  name: "import-in-types",
+  symptom: OUTSIDE_IMPORT,
+  page: "outside-import-past-a-boundary/import-in-types.md",
+  clause: IMPORT_IN_TYPES,
+  engines: [ESLINT_ENGINE],
+  forms: [],
+  findingSpecifics: [],
+};
+
 const MIXED_ENGINES: SymptomCatalogue = {
   ...CATALOGUE,
-  checks: [
-    ...CATALOGUE.checks,
+  checks: [...CATALOGUE.checks, CLASS_IN_TYPES_CHECK, IMPORT_IN_TYPES_CHECK],
+};
+
+const MIXED_CHECK_ENGINES = createCheckEngines({
+  catalogues: [
     {
-      name: "class-in-types",
-      symptom: AUTHORED_CLASS,
-      page: "authored-class-or-this/class-in-types.md",
-      clause: CLASS_IN_TYPES,
-      engines: [ESLINT_ENGINE],
-      forms: [],
-      findingSpecifics: [],
-    },
-    {
-      name: "import-in-types",
-      symptom: OUTSIDE_IMPORT,
-      page: "outside-import-past-a-boundary/import-in-types.md",
-      clause: IMPORT_IN_TYPES,
-      engines: [ESLINT_ENGINE],
-      forms: [],
-      findingSpecifics: [],
+      checks: [
+        ...HELD_CHECKS,
+        { ...CLASS_IN_TYPES_CHECK, heldSymptom: { recipes: [] } },
+        { ...IMPORT_IN_TYPES_CHECK, heldSymptom: { recipes: [ADAPTER_PER_OUTSIDE_PARTY] } },
+      ],
     },
   ],
-};
+});
 
 const TRACKED: readonly RepoPath[] = [FILE_A, FILE_B, IDS_ADAPTER];
 
@@ -2289,17 +1933,10 @@ const staleAmong = (request: {
   readonly measurements: readonly RunMeasurement[];
   readonly tracked: readonly RepoPath[];
   readonly excluded: readonly RepoPath[];
-}): Result<Answering, SymptomUnheld> =>
+}): Answering =>
   answerFindings({
     catalogue: MIXED_ENGINES,
-    content: {
-      ...createCheckEngines({ catalogues: [MIXED_ENGINES] }),
-      symptoms: new Map([
-        ["authored-class-or-this", { recipes: [] }],
-        ["loop-keyword", { recipes: [] }],
-        ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
-      ]),
-    },
+    content: MIXED_CHECK_ENGINES,
     records: [request.record],
     findings: [],
     touched: NOTHING_TOUCHED,
@@ -2341,16 +1978,17 @@ describe("answerFindings, what the runs measured", () => {
       selected: ["authored-class-or-this#class-in-types"],
       measured: [{ check: "authored-class-or-this#class-in-types", file: FILE_A }],
     };
-    const stale = staleAmong({
+
+    const answering = staleAmong({
       tracked: TRACKED,
       excluded: [],
       record: DEBT_ON_CLASS_IN_A,
       measurements: [walkerMeasured({ file: FILE_A }), eslintMeasured],
     });
 
-    expect(stale).toEqual({
-      outcome: "ok",
-      value: { ...NOTHING_ANSWERED, stale: [creditedNothing(DEBT_ON_CLASS_IN_A)] },
+    expect(answering).toEqual({
+      ...NOTHING_ANSWERED,
+      stale: [creditedNothing(DEBT_ON_CLASS_IN_A)],
     });
   });
 
@@ -2382,159 +2020,135 @@ describe("answerFindings, what the runs measured", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        stale: [creditedNothing(unmappedAtBase)],
-        unjudged: [{ placed: unmappedAtBase, cause: "base-entry-unmapped" }],
-      },
+      ...NOTHING_ANSWERED,
+      stale: [creditedNothing(unmappedAtBase)],
+      unjudged: [{ placed: unmappedAtBase, cause: "base-entry-unmapped" }],
     });
   });
 
   it("lists a record as unjudged for its file, not stale, when one check it reaches was measured and another, selected, was not", () => {
-    const stale = staleAmong({
+    const answering = staleAmong({
       tracked: TRACKED,
       excluded: [],
       record: DEBT_ON_CLASS_IN_A,
       measurements: [walkerMeasured({ file: FILE_A }), ESLINT_SELECTED_MEASURING_NOTHING],
     });
 
-    expect(stale).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        unjudged: [{ placed: DEBT_ON_CLASS_IN_A, cause: "file-not-measured" }],
-      },
+    expect(answering).toEqual({
+      ...NOTHING_ANSWERED,
+      unjudged: [{ placed: DEBT_ON_CLASS_IN_A, cause: "file-not-measured" }],
     });
   });
 
   it("lists a record that reaches only a measured check as stale while an engine of another check measured nothing", () => {
-    const stale = staleAmong({
+    const answering = staleAmong({
       tracked: TRACKED,
       excluded: [],
       record: DEBT_ON_CLASS_SYNTAX_IN_A,
       measurements: [walkerMeasured({ file: FILE_A }), ESLINT_SELECTED_MEASURING_NOTHING],
     });
 
-    expect(stale).toEqual({
-      outcome: "ok",
-      value: { ...NOTHING_ANSWERED, stale: [creditedNothing(DEBT_ON_CLASS_SYNTAX_IN_A)] },
+    expect(answering).toEqual({
+      ...NOTHING_ANSWERED,
+      stale: [creditedNothing(DEBT_ON_CLASS_SYNTAX_IN_A)],
     });
   });
 
   it("lists a record as unjudged for its file, not stale, when the engine of a check it reaches measured only other files", () => {
-    const stale = staleAmong({
+    const answering = staleAmong({
       tracked: TRACKED,
       excluded: [],
       record: DEBT_ON_CLASS_SYNTAX_IN_A,
       measurements: [walkerMeasured({ file: FILE_B })],
     });
 
-    expect(stale).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        unjudged: [{ placed: DEBT_ON_CLASS_SYNTAX_IN_A, cause: "file-not-measured" }],
-      },
+    expect(answering).toEqual({
+      ...NOTHING_ANSWERED,
+      unjudged: [{ placed: DEBT_ON_CLASS_SYNTAX_IN_A, cause: "file-not-measured" }],
     });
   });
 
   it("lists a record as stale when no run selected a check it reaches", () => {
-    const stale = staleAmong({
+    const answering = staleAmong({
       tracked: TRACKED,
       excluded: [],
       record: DEBT_ON_CLASS_IN_A,
       measurements: [],
     });
 
-    expect(stale).toEqual({
-      outcome: "ok",
-      value: { ...NOTHING_ANSWERED, stale: [creditedNothing(DEBT_ON_CLASS_IN_A)] },
+    expect(answering).toEqual({
+      ...NOTHING_ANSWERED,
+      stale: [creditedNothing(DEBT_ON_CLASS_IN_A)],
     });
   });
 
   it("lists a record as stale when its file is no longer in the tree, whatever the engines measured, since no run can measure a file that is gone", () => {
-    const stale = staleAmong({
+    const answering = staleAmong({
       tracked: [FILE_B],
       excluded: [],
       record: DEBT_ON_CLASS_IN_A,
       measurements: [walkerMeasured({ file: FILE_B }), ESLINT_SELECTED_MEASURING_NOTHING],
     });
 
-    expect(stale).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        stale: [staleFor({ placed: DEBT_ON_CLASS_IN_A, reason: "file-gone" })],
-      },
+    expect(answering).toEqual({
+      ...NOTHING_ANSWERED,
+      stale: [staleFor({ placed: DEBT_ON_CLASS_IN_A, reason: "file-gone" })],
     });
   });
 
   it("lists a record as stale when its file is excluded by the settings, which take it out of what is checked, though it is still in the repository", () => {
-    const stale = staleAmong({
+    const answering = staleAmong({
       tracked: [FILE_B],
       excluded: [FILE_A],
       record: DEBT_ON_CLASS_IN_A,
       measurements: [walkerMeasured({ file: FILE_B }), ESLINT_SELECTED_MEASURING_NOTHING],
     });
 
-    expect(stale).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        stale: [staleFor({ placed: DEBT_ON_CLASS_IN_A, reason: "file-excluded" })],
-      },
+    expect(answering).toEqual({
+      ...NOTHING_ANSWERED,
+      stale: [staleFor({ placed: DEBT_ON_CLASS_IN_A, reason: "file-excluded" })],
     });
   });
 
   it("lists a record as stale when a folder the settings exclude holds its file", () => {
-    const stale = staleAmong({
+    const answering = staleAmong({
       tracked: [FILE_B],
       excluded: [repoPathOf("src")],
       record: DEBT_ON_CLASS_IN_A,
       measurements: [walkerMeasured({ file: FILE_B }), ESLINT_SELECTED_MEASURING_NOTHING],
     });
 
-    expect(stale).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        stale: [staleFor({ placed: DEBT_ON_CLASS_IN_A, reason: "file-excluded" })],
-      },
+    expect(answering).toEqual({
+      ...NOTHING_ANSWERED,
+      stale: [staleFor({ placed: DEBT_ON_CLASS_IN_A, reason: "file-excluded" })],
     });
   });
 
   it("lists a record as unjudged for its file, not stale, when its file is in the tree and a check it reaches was not measured there", () => {
-    const stale = staleAmong({
+    const answering = staleAmong({
       tracked: [FILE_A],
       excluded: [],
       record: DEBT_ON_CLASS_IN_A,
       measurements: [walkerMeasured({ file: FILE_A }), ESLINT_SELECTED_MEASURING_NOTHING],
     });
 
-    expect(stale).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        unjudged: [{ placed: DEBT_ON_CLASS_IN_A, cause: "file-not-measured" }],
-      },
+    expect(answering).toEqual({
+      ...NOTHING_ANSWERED,
+      unjudged: [{ placed: DEBT_ON_CLASS_IN_A, cause: "file-not-measured" }],
     });
   });
 
   it("lists a deviation on an imported-party symptom as unjudged for its file, not stale, when an engine of a check it reaches measured nothing", () => {
-    const stale = staleAmong({
+    const answering = staleAmong({
       tracked: TRACKED,
       excluded: [],
       record: ADAPTER_DEVIATION_IN_A,
       measurements: [walkerMeasured({ file: FILE_A }), ESLINT_SELECTED_MEASURING_NOTHING],
     });
 
-    expect(stale).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        unjudged: [{ placed: ADAPTER_DEVIATION_IN_A, cause: "file-not-measured" }],
-      },
+    expect(answering).toEqual({
+      ...NOTHING_ANSWERED,
+      unjudged: [{ placed: ADAPTER_DEVIATION_IN_A, cause: "file-not-measured" }],
     });
   });
 });
@@ -2542,10 +2156,7 @@ describe("answerFindings, what the runs measured", () => {
 it("retains touched debt and totals each check across the changed files when a finding comparison judges it", () => {
   const request = {
     catalogue: CATALOGUE,
-    content: {
-      ...createCheckEngines({ catalogues: [CATALOGUE] }),
-      symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-    },
+    content: CATALOGUE_ENGINES,
     records: [DEBT_ON_CLASS_IN_A],
     findings: [NO_CLASS_IN_A],
     touched: FILE_A_TOUCHED,
@@ -2569,21 +2180,19 @@ it("retains touched debt and totals each check across the changed files when a f
   const answered = answerCountedFindings(request);
 
   expect(answered).toMatchObject({
-    outcome: "ok",
-    value: {
-      judged: "counted-debt",
-      unmeasured: [],
-      forfeited: [],
-      answered: [{ finding: NO_CLASS_IN_A }],
-      checkTotals: [{ check: NO_CLASS_IN_A.check, landing: 0, observed: 1, files: [FILE_A] }],
-      debtComparison: { issues: [{ kind: "base-unavailable" }] },
-    },
+    judged: "counted-debt",
+    unmeasured: [],
+    forfeited: [],
+    answered: [{ finding: NO_CLASS_IN_A }],
+    checkTotals: [{ check: NO_CLASS_IN_A.check, landing: 0, observed: 1, files: [FILE_A] }],
+    debtComparison: { issues: [{ kind: "base-unavailable" }] },
   });
 });
 
 it("holds a head debt count to what it answers when an outside-party location held only at head answers one of its three findings, with the check's total held at landing", () => {
   const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
   assert(landingCommit.outcome === "ok");
+
   const debt: Debt = {
     kind: "debt",
     symptom: OUTSIDE_IMPORT,
@@ -2598,10 +2207,7 @@ it("holds a head debt count to what it answers when an outside-party location he
 
   const answering = answerCountedFindings({
     catalogue: CATALOGUE,
-    content: {
-      ...createCheckEngines({ catalogues: [CATALOGUE] }),
-      symptoms: new Map([["outside-import-past-a-boundary", { recipes: [] }]]),
-    },
+    content: CATALOGUE_ENGINES,
     records: [head, LOCATED_UUID_IN_IDS],
     findings: [
       { ...UUID_IMPORT_IN_IDS, specifics: { "outside-party": "uuid" } },
@@ -2628,11 +2234,8 @@ it("holds a head debt count to what it answers when an outside-party location he
   });
 
   expect(answering).toMatchObject({
-    outcome: "ok",
-    value: {
-      checkTotals: [{ check: pair.check, landing: 3, observed: 3, files: [IDS_ADAPTER] }],
-      debtComparison: { revision: landingCommit.value, issues: [] },
-    },
+    checkTotals: [{ check: pair.check, landing: 3, observed: 3, files: [IDS_ADAPTER] }],
+    debtComparison: { revision: landingCommit.value, issues: [] },
   });
 });
 
@@ -2665,10 +2268,7 @@ it("keeps findings reached only by a proposed broader outside-party location in 
       },
     },
   };
-  const content = {
-    ...createCheckEngines({ catalogues: [CATALOGUE] }),
-    symptoms: new Map([["outside-import-past-a-boundary", { recipes: [] }]]),
-  };
+  const content = CATALOGUE_ENGINES;
   const findings = [fs, path];
 
   const compared = filterFindingsForDebtComparison({
@@ -2682,7 +2282,7 @@ it("keeps findings reached only by a proposed broader outside-party location in 
     landing: [fromLanding],
   });
 
-  expect(compared).toEqual({ outcome: "ok", value: [path] });
+  expect(compared).toEqual([path]);
 });
 
 it.each([
@@ -2694,10 +2294,7 @@ it.each([
   },
 ])("counts head-only, removed and unjudged allowances as debt %#", ({ landing, answered }) => {
   const findings = [NO_CLASS_IN_A];
-  const content = {
-    ...createCheckEngines({ catalogues: [CATALOGUE] }),
-    symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-  };
+  const content = CATALOGUE_ENGINES;
 
   const compared = filterFindingsForDebtComparison({
     catalogue: CATALOGUE,
@@ -2707,18 +2304,11 @@ it.each([
     answered,
   });
 
-  expect(compared).toEqual({ outcome: "ok", value: [NO_CLASS_IN_A] });
+  expect(compared).toEqual([NO_CLASS_IN_A]);
 });
 
 describe("answerFindings, debt counts", () => {
-  const content = {
-    ...createCheckEngines({ catalogues: [MIXED_ENGINES] }),
-    symptoms: new Map([
-      ["authored-class-or-this", { recipes: [] }],
-      ["loop-keyword", { recipes: [] }],
-      ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
-    ]),
-  };
+  const content = MIXED_CHECK_ENGINES;
 
   it("lists under stale a debt record whose count is above the findings it answers, with both counts, once every check it reaches was measured at its file", () => {
     const debt: StatedDebt = {
@@ -2742,16 +2332,13 @@ describe("answerFindings, debt counts", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        debtFindingCounts: createFindingCounts({
-          findings: [{ check: "authored-class-or-this#class-syntax", file: FILE_A }],
-        }),
-        answered: [{ finding: NO_CLASS_IN_A, by: [counted] }],
-        stale: [{ reason: "over-counted", place: counted.place, debt, recorded: 3, answered: 1 }],
-        debtCounts: [{ place: counted.place, debt, answered: 1 }],
-      },
+      ...NOTHING_ANSWERED,
+      debtFindingCounts: createFindingCounts({
+        findings: [{ check: "authored-class-or-this#class-syntax", file: FILE_A }],
+      }),
+      answered: [{ finding: NO_CLASS_IN_A, by: [counted] }],
+      stale: [{ reason: "over-counted", place: counted.place, debt, recorded: 3, answered: 1 }],
+      debtCounts: [{ place: counted.place, debt, answered: 1 }],
     });
   });
 
@@ -2787,16 +2374,13 @@ describe("answerFindings, debt counts", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        judged: "counted-debt",
-        checkTotals: [],
-        held: [{ exception: { ...DISABLE_IN_A, mechanism: AUDIT }, by: [counted] }],
-        stale: [{ reason: "over-counted", place: counted.place, debt, recorded: 2, answered: 0 }],
-        debtCounts: [{ place: counted.place, debt, answered: 0 }],
-        debtComparison: { revision: undefined, issues: [{ kind: "base-unavailable" }] },
-      },
+      ...NOTHING_ANSWERED,
+      judged: "counted-debt",
+      checkTotals: [],
+      held: [{ exception: { ...DISABLE_IN_A, mechanism: AUDIT }, by: [counted] }],
+      stale: [{ reason: "over-counted", place: counted.place, debt, recorded: 2, answered: 0 }],
+      debtCounts: [{ place: counted.place, debt, answered: 0 }],
+      debtComparison: { revision: undefined, issues: [{ kind: "base-unavailable" }] },
     });
   });
 
@@ -2823,22 +2407,19 @@ describe("answerFindings, debt counts", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        unjudged: [{ placed: CARRIED_CLASS_IN_A, cause: "base-not-measured" }],
-        debtFindingCounts: createFindingCounts({
-          findings: [
-            { check: "authored-class-or-this#class-syntax", file: FILE_A },
-            { check: "authored-class-or-this#class-syntax", file: FILE_A },
-          ],
-        }),
-        answered: [
-          { finding: NO_CLASS_IN_A, by: [CARRIED_CLASS_IN_A, counted] },
-          { finding: secondClass, by: [CARRIED_CLASS_IN_A, counted] },
+      ...NOTHING_ANSWERED,
+      unjudged: [{ placed: CARRIED_CLASS_IN_A, cause: "base-not-measured" }],
+      debtFindingCounts: createFindingCounts({
+        findings: [
+          { check: "authored-class-or-this#class-syntax", file: FILE_A },
+          { check: "authored-class-or-this#class-syntax", file: FILE_A },
         ],
-        debtCounts: [{ place: counted.place, debt, answered: 2 }],
-      },
+      }),
+      answered: [
+        { finding: NO_CLASS_IN_A, by: [CARRIED_CLASS_IN_A, counted] },
+        { finding: secondClass, by: [CARRIED_CLASS_IN_A, counted] },
+      ],
+      debtCounts: [{ place: counted.place, debt, answered: 2 }],
     });
   });
 
@@ -2879,11 +2460,8 @@ describe("answerFindings, debt counts", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        debtCounts: [{ place: uncounted.place, debt, answered: 0 }],
-      },
+      ...NOTHING_ANSWERED,
+      debtCounts: [{ place: uncounted.place, debt, answered: 0 }],
     });
   });
 
@@ -2906,14 +2484,11 @@ describe("answerFindings, debt counts", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        debtFindingCounts: createFindingCounts({
-          findings: [{ check: "authored-class-or-this#class-syntax", file: FILE_A }],
-        }),
-        answered: [{ finding: NO_CLASS_IN_A, by: [counted] }],
-      },
+      ...NOTHING_ANSWERED,
+      debtFindingCounts: createFindingCounts({
+        findings: [{ check: "authored-class-or-this#class-syntax", file: FILE_A }],
+      }),
+      answered: [{ finding: NO_CLASS_IN_A, by: [counted] }],
     });
   });
 
@@ -2938,10 +2513,7 @@ describe("answerFindings, debt counts", () => {
       measurements: { runs: [walkerMeasured({ file: FILE_A })], tracked: TRACKED, excluded: [] },
     });
 
-    expect(answering).toEqual({
-      outcome: "ok",
-      value: { ...NOTHING_ANSWERED, forfeited: [counted] },
-    });
+    expect(answering).toEqual({ ...NOTHING_ANSWERED, forfeited: [counted] });
   });
 
   it("judges no count on debt carried from version 1", () => {
@@ -2968,137 +2540,20 @@ describe("answerFindings, debt counts", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        debtFindingCounts: createFindingCounts({
-          findings: [{ check: "authored-class-or-this#class-syntax", file: FILE_A }],
-        }),
-        answered: [{ finding: NO_CLASS_IN_A, by: [counted] }],
-      },
+      ...NOTHING_ANSWERED,
+      debtFindingCounts: createFindingCounts({
+        findings: [{ check: "authored-class-or-this#class-syntax", file: FILE_A }],
+      }),
+      answered: [{ finding: NO_CLASS_IN_A, by: [counted] }],
     });
   });
 });
 
 describe("answerCountedFindings, a count just written", () => {
-  it("answers every finding by the debt and the carried authorised location beside it, counting the debt at every finding", () => {
-    const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
-    assert(landingCommit.outcome === "ok");
-    const debt: StatedDebt = {
-      kind: "debt",
-      symptom: AUTHORED_CLASS,
-      reach: { reaches: "one-check", check: CLASS_SYNTAX },
-      file: FILE_A,
-      findings: 2,
-      holding: { held: "stated" },
-    };
-    const counted: PlacedRecord = { place: { file: DEBT_FILE, index: 0 }, record: debt };
-    const secondClass: CheckFinding = { ...NO_CLASS_IN_A, anchor: { line: 12, column: 1 } };
-    const pair: CheckMeasurement = { check: "authored-class-or-this#class-syntax", file: FILE_A };
-
-    const answering = answerCountedFindings({
-      catalogue: MIXED_ENGINES,
-      content: {
-        ...createCheckEngines({ catalogues: [MIXED_ENGINES] }),
-        symptoms: new Map([
-          ["authored-class-or-this", { recipes: [] }],
-          ["loop-keyword", { recipes: [] }],
-          ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
-        ]),
-      },
-      records: [CARRIED_CLASS_IN_A, counted],
-      findings: [NO_CLASS_IN_A, secondClass],
-      touched: {
-        measured: "pinned-ancestor",
-        paths: new Set([FILE_A]),
-        landingRevision: landingCommit.value,
-      },
-      runs: [],
-      measurements: { runs: [walkerMeasured({ file: FILE_A })], tracked: TRACKED, excluded: [] },
-      readComparison: () => ({
-        base: { measured: "yes", placements: [CARRIED_CLASS_IN_A, counted] },
-        ruleSets: [TOOL_RULE_SET],
-        coverage: { kind: "scoped", pairs: [pair], inapplicable: [] },
-        measured: [pair],
-        exceptions: [],
-        projection: "current",
-        changed: new Set(),
-        renamed: new Map(),
-      }),
-    });
-
-    expect(answering).toMatchObject({
-      outcome: "ok",
-      value: {
-        answered: [
-          { finding: NO_CLASS_IN_A, by: [CARRIED_CLASS_IN_A, counted] },
-          { finding: secondClass, by: [CARRIED_CLASS_IN_A, counted] },
-        ],
-        debtCounts: [{ place: counted.place, debt, answered: 2 }],
-      },
-    });
-  });
-
-  it("leaves the carried authorised location unjudged and totals nothing while the debt is counted at every finding", () => {
-    const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
-    assert(landingCommit.outcome === "ok");
-    const debt: StatedDebt = {
-      kind: "debt",
-      symptom: AUTHORED_CLASS,
-      reach: { reaches: "one-check", check: CLASS_SYNTAX },
-      file: FILE_A,
-      findings: 2,
-      holding: { held: "stated" },
-    };
-    const counted: PlacedRecord = { place: { file: DEBT_FILE, index: 0 }, record: debt };
-    const secondClass: CheckFinding = { ...NO_CLASS_IN_A, anchor: { line: 12, column: 1 } };
-    const pair: CheckMeasurement = { check: "authored-class-or-this#class-syntax", file: FILE_A };
-
-    const answering = answerCountedFindings({
-      catalogue: MIXED_ENGINES,
-      content: {
-        ...createCheckEngines({ catalogues: [MIXED_ENGINES] }),
-        symptoms: new Map([
-          ["authored-class-or-this", { recipes: [] }],
-          ["loop-keyword", { recipes: [] }],
-          ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
-        ]),
-      },
-      records: [CARRIED_CLASS_IN_A, counted],
-      findings: [NO_CLASS_IN_A, secondClass],
-      touched: {
-        measured: "pinned-ancestor",
-        paths: new Set([FILE_A]),
-        landingRevision: landingCommit.value,
-      },
-      runs: [],
-      measurements: { runs: [walkerMeasured({ file: FILE_A })], tracked: TRACKED, excluded: [] },
-      readComparison: () => ({
-        base: { measured: "yes", placements: [CARRIED_CLASS_IN_A, counted] },
-        ruleSets: [TOOL_RULE_SET],
-        coverage: { kind: "scoped", pairs: [pair], inapplicable: [] },
-        measured: [pair],
-        exceptions: [],
-        projection: "current",
-        changed: new Set(),
-        renamed: new Map(),
-      }),
-    });
-
-    expect(answering).toMatchObject({
-      outcome: "ok",
-      value: {
-        unjudged: [{ placed: CARRIED_CLASS_IN_A, cause: "base-not-measured" }],
-        debtFindingCounts: createFindingCounts({ findings: [pair, pair] }),
-        judged: "counted-debt",
-        checkTotals: [],
-      },
-    });
-  });
-
   it("finds a debt counted with every finding beside a carried authorised location neither over-counted nor increased, with nothing changed", () => {
     const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
     assert(landingCommit.outcome === "ok");
+
     const debt: StatedDebt = {
       kind: "debt",
       symptom: AUTHORED_CLASS,
@@ -3113,14 +2568,7 @@ describe("answerCountedFindings, a count just written", () => {
 
     const answering = answerCountedFindings({
       catalogue: MIXED_ENGINES,
-      content: {
-        ...createCheckEngines({ catalogues: [MIXED_ENGINES] }),
-        symptoms: new Map([
-          ["authored-class-or-this", { recipes: [] }],
-          ["loop-keyword", { recipes: [] }],
-          ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
-        ]),
-      },
+      content: MIXED_CHECK_ENGINES,
       records: [CARRIED_CLASS_IN_A, counted],
       findings: [NO_CLASS_IN_A, secondClass],
       touched: {
@@ -3142,73 +2590,30 @@ describe("answerCountedFindings, a count just written", () => {
       }),
     });
 
-    expect(answering).toMatchObject({
-      outcome: "ok",
-      value: { debtComparison: { revision: landingCommit.value, issues: [] } },
-    });
-  });
-
-  it("answers every finding by a debt recorded below the count it answers, observing the same count, with nothing changed", () => {
-    const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
-    assert(landingCommit.outcome === "ok");
-    const debt: StatedDebt = {
-      kind: "debt",
-      symptom: AUTHORED_CLASS,
-      reach: { reaches: "one-check", check: CLASS_SYNTAX },
-      file: FILE_A,
-      findings: 1,
-      holding: { held: "stated" },
-    };
-    const counted: PlacedRecord = { place: { file: DEBT_FILE, index: 0 }, record: debt };
-    const secondClass: CheckFinding = { ...NO_CLASS_IN_A, anchor: { line: 12, column: 1 } };
-    const pair: CheckMeasurement = { check: "authored-class-or-this#class-syntax", file: FILE_A };
-
-    const answering = answerCountedFindings({
-      catalogue: MIXED_ENGINES,
-      content: {
-        ...createCheckEngines({ catalogues: [MIXED_ENGINES] }),
-        symptoms: new Map([
-          ["authored-class-or-this", { recipes: [] }],
-          ["loop-keyword", { recipes: [] }],
-          ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
-        ]),
-      },
-      records: [counted],
-      findings: [NO_CLASS_IN_A, secondClass],
-      touched: {
-        measured: "pinned-ancestor",
-        paths: new Set([FILE_A]),
-        landingRevision: landingCommit.value,
-      },
-      runs: [],
-      measurements: { runs: [walkerMeasured({ file: FILE_A })], tracked: TRACKED, excluded: [] },
-      readComparison: () => ({
-        base: { measured: "yes", placements: [counted] },
-        ruleSets: [TOOL_RULE_SET],
-        coverage: { kind: "scoped", pairs: [pair], inapplicable: [] },
-        measured: [pair],
-        exceptions: [],
-        projection: "current",
-        changed: new Set([FILE_A]),
-        renamed: new Map(),
-      }),
-    });
-
-    expect(answering).toMatchObject({
-      outcome: "ok",
-      value: {
-        answered: [
-          { finding: NO_CLASS_IN_A, by: [counted] },
-          { finding: secondClass, by: [counted] },
+    expect(answering).toEqual({
+      ...NOTHING_ANSWERED,
+      unjudged: [{ placed: CARRIED_CLASS_IN_A, cause: "base-not-measured" }],
+      debtFindingCounts: createFindingCounts({
+        findings: [
+          { check: "authored-class-or-this#class-syntax", file: FILE_A },
+          { check: "authored-class-or-this#class-syntax", file: FILE_A },
         ],
-        debtCounts: [{ place: counted.place, debt, answered: 2 }],
-      },
+      }),
+      judged: "counted-debt",
+      checkTotals: [],
+      answered: [
+        { finding: NO_CLASS_IN_A, by: [CARRIED_CLASS_IN_A, counted] },
+        { finding: secondClass, by: [CARRIED_CLASS_IN_A, counted] },
+      ],
+      debtCounts: [{ place: counted.place, debt, answered: 2 }],
+      debtComparison: { revision: landingCommit.value, issues: [] },
     });
   });
 
-  it("totals the check at the landing count the debt recorded below it holds", () => {
+  it("observes for the comparison the same count it answers for a debt recorded below it, with nothing changed", () => {
     const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
     assert(landingCommit.outcome === "ok");
+
     const debt: StatedDebt = {
       kind: "debt",
       symptom: AUTHORED_CLASS,
@@ -3223,14 +2628,7 @@ describe("answerCountedFindings, a count just written", () => {
 
     const answering = answerCountedFindings({
       catalogue: MIXED_ENGINES,
-      content: {
-        ...createCheckEngines({ catalogues: [MIXED_ENGINES] }),
-        symptoms: new Map([
-          ["authored-class-or-this", { recipes: [] }],
-          ["loop-keyword", { recipes: [] }],
-          ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
-        ]),
-      },
+      content: MIXED_CHECK_ENGINES,
       records: [counted],
       findings: [NO_CLASS_IN_A, secondClass],
       touched: {
@@ -3252,71 +2650,21 @@ describe("answerCountedFindings, a count just written", () => {
       }),
     });
 
-    expect(answering).toMatchObject({
-      outcome: "ok",
-      value: {
-        debtFindingCounts: createFindingCounts({ findings: [pair, pair] }),
-        judged: "counted-debt",
-        checkTotals: [{ check: pair.check, landing: 1, observed: 2, files: [FILE_A] }],
-      },
-    });
-  });
-
-  it("fails the comparison of a debt recorded below the count it answers, as increased over its landing", () => {
-    const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
-    assert(landingCommit.outcome === "ok");
-    const debt: StatedDebt = {
-      kind: "debt",
-      symptom: AUTHORED_CLASS,
-      reach: { reaches: "one-check", check: CLASS_SYNTAX },
-      file: FILE_A,
-      findings: 1,
-      holding: { held: "stated" },
-    };
-    const counted: PlacedRecord = { place: { file: DEBT_FILE, index: 0 }, record: debt };
-    const secondClass: CheckFinding = { ...NO_CLASS_IN_A, anchor: { line: 12, column: 1 } };
-    const pair: CheckMeasurement = { check: "authored-class-or-this#class-syntax", file: FILE_A };
-
-    const answering = answerCountedFindings({
-      catalogue: MIXED_ENGINES,
-      content: {
-        ...createCheckEngines({ catalogues: [MIXED_ENGINES] }),
-        symptoms: new Map([
-          ["authored-class-or-this", { recipes: [] }],
-          ["loop-keyword", { recipes: [] }],
-          ["outside-import-past-a-boundary", { recipes: [ADAPTER_PER_OUTSIDE_PARTY] }],
-        ]),
-      },
-      records: [counted],
-      findings: [NO_CLASS_IN_A, secondClass],
-      touched: {
-        measured: "pinned-ancestor",
-        paths: new Set([FILE_A]),
-        landingRevision: landingCommit.value,
-      },
-      runs: [],
-      measurements: { runs: [walkerMeasured({ file: FILE_A })], tracked: TRACKED, excluded: [] },
-      readComparison: () => ({
-        base: { measured: "yes", placements: [counted] },
-        ruleSets: [TOOL_RULE_SET],
-        coverage: { kind: "scoped", pairs: [pair], inapplicable: [] },
-        measured: [pair],
-        exceptions: [],
-        projection: "current",
-        changed: new Set([FILE_A]),
-        renamed: new Map(),
-      }),
-    });
-
-    expect(answering).toMatchObject({
-      outcome: "ok",
-      value: {
-        debtComparison: {
-          revision: landingCommit.value,
-          issues: [
-            { kind: "increased", check: pair.check, files: [FILE_A], ceiling: 1, observed: 2 },
-          ],
-        },
+    expect(answering).toEqual({
+      ...NOTHING_ANSWERED,
+      debtFindingCounts: createFindingCounts({ findings: [pair, pair] }),
+      judged: "counted-debt",
+      answered: [
+        { finding: NO_CLASS_IN_A, by: [counted] },
+        { finding: secondClass, by: [counted] },
+      ],
+      debtCounts: [{ place: counted.place, debt, answered: 2 }],
+      checkTotals: [{ check: pair.check, landing: 1, observed: 2, files: [FILE_A] }],
+      debtComparison: {
+        revision: landingCommit.value,
+        issues: [
+          { kind: "increased", check: pair.check, files: [FILE_A], ceiling: 1, observed: 2 },
+        ],
       },
     });
   });
@@ -3324,6 +2672,7 @@ describe("answerCountedFindings, a count just written", () => {
   it("holds a head debt count to the count it answers at head, which a location added at head pays, not to the landing-filtered count", () => {
     const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
     assert(landingCommit.outcome === "ok");
+
     const debt: StatedDebt = {
       kind: "debt",
       symptom: AUTHORED_CLASS,
@@ -3339,10 +2688,7 @@ describe("answerCountedFindings, a count just written", () => {
 
     const answering = answerCountedFindings({
       catalogue: MIXED_ENGINES,
-      content: {
-        ...createCheckEngines({ catalogues: [MIXED_ENGINES] }),
-        symptoms: new Map([["authored-class-or-this", { recipes: [] }]]),
-      },
+      content: MIXED_CHECK_ENGINES,
       records: [counted, LOCATED_CLASS_IN_A],
       findings: [NO_CLASS_IN_A, secondClass],
       touched: {
@@ -3365,18 +2711,15 @@ describe("answerCountedFindings, a count just written", () => {
     });
 
     expect(answering).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_ANSWERED,
-        judged: "counted-debt",
-        answered: [
-          { finding: NO_CLASS_IN_A, by: [LOCATED_CLASS_IN_A] },
-          { finding: secondClass, by: [LOCATED_CLASS_IN_A] },
-        ],
-        paid: [{ debt: counted, answeredBy: [LOCATED_CLASS_IN_A] }],
-        checkTotals: [],
-        debtComparison: { revision: landingCommit.value, issues: [] },
-      },
+      ...NOTHING_ANSWERED,
+      judged: "counted-debt",
+      answered: [
+        { finding: NO_CLASS_IN_A, by: [LOCATED_CLASS_IN_A] },
+        { finding: secondClass, by: [LOCATED_CLASS_IN_A] },
+      ],
+      paid: [{ debt: counted, answeredBy: [LOCATED_CLASS_IN_A] }],
+      checkTotals: [],
+      debtComparison: { revision: landingCommit.value, issues: [] },
     });
   });
 });

@@ -4,7 +4,8 @@ import type { CheckAddressText } from "../../../../../domain/language-layer/chec
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
 import type { Result } from "../../../../../domain/result.ts";
-import { editionOf } from "../../../../../domain/rule-set/edition-of.ts";
+import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
+import type { Edition } from "../../../../../domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import { createDefaultEntryKindPort } from "../../../../node/file-system/file-system-port.ts";
@@ -62,6 +63,7 @@ const CATCH: CheckAddressText = "strictness-weakened#use-unknown-in-catch-variab
 const createCheckBinding = (request: {
   readonly address: CheckAddressText;
   readonly installRoot: AbsolutePath;
+  readonly edition: Edition;
 }): CheckBinding => ({
   address: request.address,
   ruleSet: "hone",
@@ -69,18 +71,21 @@ const createCheckBinding = (request: {
   anchor: { kind: "file" },
   pieceRoot: `${request.installRoot}/src/infrastructure/engines/walker/strictness-weakened/strict`,
   checkSettings: {},
-  edition: editionOf("2"),
+  edition: request.edition,
   settings: { module: "compiler-overrides.ts" },
 });
 
-const createCheckBindings = (installRoot: AbsolutePath): readonly CheckBinding[] => [
-  createCheckBinding({ address: STRICT, installRoot }),
-  createCheckBinding({ address: UNCHECKED, installRoot }),
-  createCheckBinding({ address: EXACT, installRoot }),
-  createCheckBinding({ address: OVERRIDE, installRoot }),
-  createCheckBinding({ address: FALLTHROUGH, installRoot }),
-  createCheckBinding({ address: PROPERTY, installRoot }),
-  createCheckBinding({ address: CATCH, installRoot }),
+const createCheckBindings = (request: {
+  readonly installRoot: AbsolutePath;
+  readonly edition: Edition;
+}): readonly CheckBinding[] => [
+  createCheckBinding({ address: STRICT, ...request }),
+  createCheckBinding({ address: UNCHECKED, ...request }),
+  createCheckBinding({ address: EXACT, ...request }),
+  createCheckBinding({ address: OVERRIDE, ...request }),
+  createCheckBinding({ address: FALLTHROUGH, ...request }),
+  createCheckBinding({ address: PROPERTY, ...request }),
+  createCheckBinding({ address: CATCH, ...request }),
 ];
 
 const AT_FILE = { line: 1, column: 0 } as const;
@@ -291,6 +296,8 @@ describe("CD-3 edition 2 over a real extends chain on disk, through the shipped 
   ] as const)(
     "judges each tsconfig.json by the options it resolves to on the $line line",
     async ({ line, version, peers, hits }) => {
+      const secondEdition = createEdition("2");
+      assert(secondEdition.outcome === "ok");
       const parsing = loadParsePort({ peers });
       const loaded = await parsing;
       assert(loaded.outcome === "ok", `the ${line} line loads from the development install`);
@@ -307,7 +314,7 @@ describe("CD-3 edition 2 over a real extends chain on disk, through the shipped 
         installRoot,
         files: [INHERITS, LOOSENED, UNSET, BROKEN, LAYERED, SOLUTION],
         trackedPaths: [INHERITS, LOOSENED, UNSET, BROKEN, LAYERED, SOLUTION],
-        bindings: createCheckBindings(installRoot),
+        bindings: createCheckBindings({ installRoot, edition: secondEdition.value }),
         answered: [],
         declaredConfigRoots: [],
         declaredConfigLookup: undefined,

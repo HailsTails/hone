@@ -1,29 +1,32 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import { repoPathOf } from "../repository/repo-path-of.ts";
-import { editionOf } from "../rule-set/edition-of.ts";
+import { createEdition } from "../rule-set/create-edition.ts";
 import { ruleSetNameOf } from "../rule-set/rule-set-name-of.ts";
 import type { CheckBinding } from "./check-binding.ts";
 import type { CheckHit, CheckMeasurement, CheckNativeException } from "./check-observations.ts";
 import { checkedObservations } from "./checked-observations.ts";
 
 const FILE = repoPathOf("src/sample.ts");
-const BINDING: CheckBinding = {
+const BINDING = {
   address: "rebinding#test-body",
   ruleSet: "hone",
   anchor: { kind: "file" },
   checkSettings: {},
   engine: "walker",
   settings: {},
-  edition: editionOf("1"),
   pieceRoot: "/install/test-body",
-};
-const REQUESTED = { files: [FILE], bindings: [BINDING] };
+} satisfies Omit<CheckBinding, "edition">;
 
 describe("checkedObservations", () => {
   it("keeps the selected rule-set owner of a hit and an inline exception", () => {
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
     const ruleSet = { name: ruleSetNameOf("acme") };
-    const requested = { files: [FILE], bindings: [{ ...BINDING, ruleSet }] };
+    const requested = {
+      files: [FILE],
+      bindings: [{ ...BINDING, ruleSet, edition: edition.value }],
+    };
     const hit: CheckHit = {
       check: BINDING.address,
       file: FILE,
@@ -54,14 +57,17 @@ describe("checkedObservations", () => {
   });
 
   it("refuses a measurement on an unrequested file", () => {
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
+    const requested = { files: [FILE], bindings: [{ ...BINDING, edition: edition.value }] };
     const measured: CheckMeasurement[] = [{ check: BINDING.address, file: repoPathOf("other.ts") }];
 
-    expect(
-      checkedObservations({
-        requested: REQUESTED,
-        report: { hits: [], measured, nativeExceptions: [], inapplicable: [] },
-      }),
-    ).toEqual({
+    const checked = checkedObservations({
+      requested,
+      report: { hits: [], measured, nativeExceptions: [], inapplicable: [] },
+    });
+
+    expect(checked).toEqual({
       outcome: "failed",
       error: {
         kind: "runner-invalid-output",
@@ -72,16 +78,19 @@ describe("checkedObservations", () => {
   });
 
   it("refuses an exception on another check from the same implementation", () => {
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
+    const requested = { files: [FILE], bindings: [{ ...BINDING, edition: edition.value }] };
     const nativeExceptions: CheckNativeException[] = [
       { kind: "ignore", check: "branch-in-a-test#test-body", file: FILE },
     ];
 
-    expect(
-      checkedObservations({
-        requested: REQUESTED,
-        report: { hits: [], measured: [], nativeExceptions, inapplicable: [] },
-      }),
-    ).toEqual({
+    const checked = checkedObservations({
+      requested,
+      report: { hits: [], measured: [], nativeExceptions, inapplicable: [] },
+    });
+
+    expect(checked).toEqual({
       outcome: "failed",
       error: {
         kind: "runner-invalid-output",
@@ -93,6 +102,9 @@ describe("checkedObservations", () => {
 });
 
 it("refuses an applicability claim outside the requested files", () => {
+  const edition = createEdition("1");
+  assert(edition.outcome === "ok");
+  const requested = { files: [FILE], bindings: [{ ...BINDING, edition: edition.value }] };
   const report = {
     hits: [],
     nativeExceptions: [],
@@ -100,7 +112,7 @@ it("refuses an applicability claim outside the requested files", () => {
     inapplicable: [{ check: BINDING.address, file: repoPathOf("outside.ts") }],
   };
 
-  const checked = checkedObservations({ requested: REQUESTED, report });
+  const checked = checkedObservations({ requested, report });
 
   expect(checked).toMatchObject({ outcome: "failed", error: { kind: "runner-invalid-output" } });
 });
