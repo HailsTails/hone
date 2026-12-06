@@ -13,11 +13,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/install-proof/install-proof-ports.test.ts",
-      "findings": 6
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/application/conformance/check-conformance.test.ts",
       "findings": 5
     },
