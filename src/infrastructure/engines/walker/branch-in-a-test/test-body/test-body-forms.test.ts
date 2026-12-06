@@ -2,7 +2,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
 import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
-import { editionOf } from "../../../../../domain/rule-set/edition-of.ts";
+import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { Edition } from "../../../../../domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { Remedy } from "../../../../../domain/runner/runner-result-types.ts";
@@ -22,13 +22,9 @@ const FILE = repoPathOf("src/form.test.ts");
 
 const ADDRESS: CheckAddressText = "branch-in-a-test#test-body";
 
-const FIRST_EDITION: Edition = editionOf("1");
-
-const SECOND_EDITION: Edition = editionOf("2");
-
 const PIECE_ROOT = "/install/walker/branch-in-a-test/test-body";
 
-const FIRST_EDITION_BINDING: CheckBinding = {
+const FIRST_EDITION_BINDING = {
   address: ADDRESS,
   ruleSet: "hone",
   engine: "walker",
@@ -57,11 +53,8 @@ const FIRST_EDITION_BINDING: CheckBinding = {
   anchor: { kind: "file" },
   pieceRoot: PIECE_ROOT,
   checkSettings: {},
-  edition: FIRST_EDITION,
   settings: { module: "test-body-logic.ts" },
-};
-
-const SECOND_EDITION_BINDING: CheckBinding = { ...FIRST_EDITION_BINDING, edition: SECOND_EDITION };
+} satisfies Omit<CheckBinding, "edition">;
 
 const REPOSITORY: WalkerRepository = {
   files: [repoPathOf("package.json"), repoPathOf("packages/paths/package.json"), FILE],
@@ -788,6 +781,12 @@ describe("the walker inside a function the test passes on", () => {
   it.each<SiteRow>(FIRST_EDITION_DOUBLE_SITES)(
     "names the passed-on function fix under the first edition for logic in $name",
     async ({ source, line, column, snippet }) => {
+      const firstEdition = createEdition("1");
+      assert(firstEdition.outcome === "ok");
+      const firstEditionBinding: CheckBinding = {
+        ...FIRST_EDITION_BINDING,
+        edition: firstEdition.value,
+      };
       const loaded = await loadParsePort({
         peers: defaultTypeScriptPeers({
           installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -796,7 +795,7 @@ describe("the walker inside a function the test passes on", () => {
       });
       assert(loaded.outcome === "ok");
       const prepared = check.prepare({
-        bindings: [FIRST_EDITION_BINDING],
+        bindings: [firstEditionBinding],
         repository: REPOSITORY,
         syntaxApi: loaded.value.syntaxApi,
       });
@@ -810,7 +809,7 @@ describe("the walker inside a function the test passes on", () => {
             .mockReturnValue({ outcome: "ok", value: source }),
         },
         pieces: [
-          { modulePath: PIECE_ROOT, bindings: [FIRST_EDITION_BINDING], check: prepared.value },
+          { modulePath: PIECE_ROOT, bindings: [firstEditionBinding], check: prepared.value },
         ],
         parse: loaded.value,
         escapes: [],
@@ -839,6 +838,12 @@ describe("the walker inside a function the test passes on", () => {
   it.each<SiteRow>(SECOND_EDITION_DOUBLE_SITES)(
     "names the passed-on function fix under the second edition for logic in $name",
     async ({ source, line, column, snippet }) => {
+      const secondEdition = createEdition("2");
+      assert(secondEdition.outcome === "ok");
+      const secondEditionBinding: CheckBinding = {
+        ...FIRST_EDITION_BINDING,
+        edition: secondEdition.value,
+      };
       const loaded = await loadParsePort({
         peers: defaultTypeScriptPeers({
           installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -847,7 +852,7 @@ describe("the walker inside a function the test passes on", () => {
       });
       assert(loaded.outcome === "ok");
       const prepared = check.prepare({
-        bindings: [SECOND_EDITION_BINDING],
+        bindings: [secondEditionBinding],
         repository: REPOSITORY,
         syntaxApi: loaded.value.syntaxApi,
       });
@@ -861,7 +866,7 @@ describe("the walker inside a function the test passes on", () => {
             .mockReturnValue({ outcome: "ok", value: source }),
         },
         pieces: [
-          { modulePath: PIECE_ROOT, bindings: [SECOND_EDITION_BINDING], check: prepared.value },
+          { modulePath: PIECE_ROOT, bindings: [secondEditionBinding], check: prepared.value },
         ],
         parse: loaded.value,
         escapes: [],
@@ -890,6 +895,12 @@ describe("the walker inside a function the test passes on", () => {
   it.each<SiteRow>(SECOND_EDITION_DOUBLE_SITES)(
     "names nothing under the first edition for second-edition logic in $name",
     async ({ source }) => {
+      const firstEdition = createEdition("1");
+      assert(firstEdition.outcome === "ok");
+      const firstEditionBinding: CheckBinding = {
+        ...FIRST_EDITION_BINDING,
+        edition: firstEdition.value,
+      };
       const loaded = await loadParsePort({
         peers: defaultTypeScriptPeers({
           installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -898,7 +909,7 @@ describe("the walker inside a function the test passes on", () => {
       });
       assert(loaded.outcome === "ok");
       const prepared = check.prepare({
-        bindings: [FIRST_EDITION_BINDING],
+        bindings: [firstEditionBinding],
         repository: REPOSITORY,
         syntaxApi: loaded.value.syntaxApi,
       });
@@ -912,7 +923,7 @@ describe("the walker inside a function the test passes on", () => {
             .mockReturnValue({ outcome: "ok", value: source }),
         },
         pieces: [
-          { modulePath: PIECE_ROOT, bindings: [FIRST_EDITION_BINDING], check: prepared.value },
+          { modulePath: PIECE_ROOT, bindings: [firstEditionBinding], check: prepared.value },
         ],
         parse: loaded.value,
         escapes: [],
@@ -928,6 +939,12 @@ describe("the walker inside a function the test passes on", () => {
   it.each<RemediedSiteRow>(OUTSIDE_DOUBLE_SITES)(
     "names the construct's own fix for logic in $name",
     async ({ source, line, column, snippet, remedy }) => {
+      const secondEdition = createEdition("2");
+      assert(secondEdition.outcome === "ok");
+      const secondEditionBinding: CheckBinding = {
+        ...FIRST_EDITION_BINDING,
+        edition: secondEdition.value,
+      };
       const loaded = await loadParsePort({
         peers: defaultTypeScriptPeers({
           installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -936,7 +953,7 @@ describe("the walker inside a function the test passes on", () => {
       });
       assert(loaded.outcome === "ok");
       const prepared = check.prepare({
-        bindings: [SECOND_EDITION_BINDING],
+        bindings: [secondEditionBinding],
         repository: REPOSITORY,
         syntaxApi: loaded.value.syntaxApi,
       });
@@ -950,7 +967,7 @@ describe("the walker inside a function the test passes on", () => {
             .mockReturnValue({ outcome: "ok", value: source }),
         },
         pieces: [
-          { modulePath: PIECE_ROOT, bindings: [SECOND_EDITION_BINDING], check: prepared.value },
+          { modulePath: PIECE_ROOT, bindings: [secondEditionBinding], check: prepared.value },
         ],
         parse: loaded.value,
         escapes: [],
@@ -1287,6 +1304,12 @@ describe("the walker on a listed method name that is the adopter's own API", () 
   it.each<{ readonly name: string; readonly source: string }>(RELEASED_OWN_API_CALLS)(
     "names no form for $name",
     async ({ source }) => {
+      const secondEdition = createEdition("2");
+      assert(secondEdition.outcome === "ok");
+      const secondEditionBinding: CheckBinding = {
+        ...FIRST_EDITION_BINDING,
+        edition: secondEdition.value,
+      };
       const loaded = await loadParsePort({
         peers: defaultTypeScriptPeers({
           installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -1295,7 +1318,7 @@ describe("the walker on a listed method name that is the adopter's own API", () 
       });
       assert(loaded.outcome === "ok");
       const prepared = check.prepare({
-        bindings: [SECOND_EDITION_BINDING],
+        bindings: [secondEditionBinding],
         repository: REPOSITORY,
         syntaxApi: loaded.value.syntaxApi,
       });
@@ -1309,7 +1332,7 @@ describe("the walker on a listed method name that is the adopter's own API", () 
             .mockReturnValue({ outcome: "ok", value: source }),
         },
         pieces: [
-          { modulePath: PIECE_ROOT, bindings: [SECOND_EDITION_BINDING], check: prepared.value },
+          { modulePath: PIECE_ROOT, bindings: [secondEditionBinding], check: prepared.value },
         ],
         parse: loaded.value,
         escapes: [],
@@ -1325,6 +1348,12 @@ describe("the walker on a listed method name that is the adopter's own API", () 
   it.each<RemediedSiteRow>(FLAGGED_LOOK_ALIKES)(
     "still names a first-edition form for $name",
     async ({ source, line, column, snippet, remedy }) => {
+      const firstEdition = createEdition("1");
+      assert(firstEdition.outcome === "ok");
+      const firstEditionBinding: CheckBinding = {
+        ...FIRST_EDITION_BINDING,
+        edition: firstEdition.value,
+      };
       const loaded = await loadParsePort({
         peers: defaultTypeScriptPeers({
           installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -1333,7 +1362,7 @@ describe("the walker on a listed method name that is the adopter's own API", () 
       });
       assert(loaded.outcome === "ok");
       const prepared = check.prepare({
-        bindings: [FIRST_EDITION_BINDING],
+        bindings: [firstEditionBinding],
         repository: REPOSITORY,
         syntaxApi: loaded.value.syntaxApi,
       });
@@ -1347,7 +1376,7 @@ describe("the walker on a listed method name that is the adopter's own API", () 
             .mockReturnValue({ outcome: "ok", value: source }),
         },
         pieces: [
-          { modulePath: PIECE_ROOT, bindings: [FIRST_EDITION_BINDING], check: prepared.value },
+          { modulePath: PIECE_ROOT, bindings: [firstEditionBinding], check: prepared.value },
         ],
         parse: loaded.value,
         escapes: [],
@@ -1432,6 +1461,14 @@ describe("the walker on a call passed to expect", () => {
   it.each(ASSERTED_CALL_SITES)(
     "reports $name under call-inside-an-assertion and never under logic-in-a-passed-function",
     async ({ source, column, snippet }) => {
+      const firstEdition = createEdition("1");
+      assert(firstEdition.outcome === "ok");
+      const thirdEdition = createEdition("3");
+      assert(thirdEdition.outcome === "ok");
+      const firstEditionBinding: CheckBinding = {
+        ...FIRST_EDITION_BINDING,
+        edition: firstEdition.value,
+      };
       const loaded = await loadParsePort({
         peers: defaultTypeScriptPeers({
           installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -1440,11 +1477,11 @@ describe("the walker on a call passed to expect", () => {
       });
       assert(loaded.outcome === "ok");
       const bindings: readonly CheckBinding[] = [
-        { ...FIRST_EDITION_BINDING, address: ASSERTION_ADDRESS, forms: ASSERTION_FORMS },
+        { ...firstEditionBinding, address: ASSERTION_ADDRESS, forms: ASSERTION_FORMS },
         {
-          ...FIRST_EDITION_BINDING,
+          ...firstEditionBinding,
           address: PASSED_ON_ADDRESS,
-          edition: editionOf("3"),
+          edition: thirdEdition.value,
           forms: ASSERTION_FORMS,
         },
       ];
@@ -1491,6 +1528,14 @@ describe("the walker on a call passed to expect", () => {
   );
 
   it.each(BOUND_RESULT_SITES)("names no form for $name", async ({ source }) => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const thirdEdition = createEdition("3");
+    assert(thirdEdition.outcome === "ok");
+    const firstEditionBinding: CheckBinding = {
+      ...FIRST_EDITION_BINDING,
+      edition: firstEdition.value,
+    };
     const loaded = await loadParsePort({
       peers: defaultTypeScriptPeers({
         installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -1499,11 +1544,11 @@ describe("the walker on a call passed to expect", () => {
     });
     assert(loaded.outcome === "ok");
     const bindings: readonly CheckBinding[] = [
-      { ...FIRST_EDITION_BINDING, address: ASSERTION_ADDRESS, forms: ASSERTION_FORMS },
+      { ...firstEditionBinding, address: ASSERTION_ADDRESS, forms: ASSERTION_FORMS },
       {
-        ...FIRST_EDITION_BINDING,
+        ...firstEditionBinding,
         address: PASSED_ON_ADDRESS,
-        edition: editionOf("3"),
+        edition: thirdEdition.value,
         forms: ASSERTION_FORMS,
       },
     ];

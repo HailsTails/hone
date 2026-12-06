@@ -3,7 +3,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 import type { Anchor } from "../../../../../domain/finding/anchor.ts";
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
 import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
-import { editionOf } from "../../../../../domain/rule-set/edition-of.ts";
+import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
@@ -24,16 +24,15 @@ const EMPTY_DISK = textsDisk({ root: "/repo", texts: {} });
 
 const FILE = repoPathOf("src/casts.ts");
 const ADDRESS: CheckAddressText = "claimed-type#cast-to-any";
-const CLAUSE: CheckBinding = {
+const CLAUSE = {
   address: ADDRESS,
   ruleSet: "hone",
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/mechanisms/audit/CD-1",
   checkSettings: {},
-  edition: editionOf("1"),
   settings: { module: "any-cast.ts" },
-};
+} satisfies Omit<CheckBinding, "edition">;
 
 describe("CD-1 existing any-cast capability", () => {
   it("runs TypeScript 6 from the development install", () => {
@@ -58,10 +57,12 @@ describe("CD-1 existing any-cast capability", () => {
     { name: "proof script source", fileName: "scripts/install-proof-plan.ts", kind: "syntax" },
     { name: "non-TypeScript union candidate", fileName: "src/example.test.js", kind: "skipped" },
   ])("preserves source-family eligibility for $name", ({ fileName, kind }) => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const file = repoPathSchema.parse(fileName);
     assert(parsed.outcome === "ok");
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [file],
         exists: vi.fn().mockReturnValue("present"),
@@ -87,12 +88,14 @@ describe("CD-1 existing any-cast capability", () => {
   });
 
   it("emits an any-cast using the supplied anchor and the existing eighty-character snippet", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const source =
       "candidate as any;\nconst description = 'abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz';\n";
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [FILE],
         exists: vi.fn().mockReturnValue("present"),
@@ -140,11 +143,13 @@ describe("CD-1 existing any-cast capability", () => {
   });
 
   it("returns every violating observation in order including an angle-bracket any assertion", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const source = "candidate as any;\n<any>other;\n";
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [FILE],
         exists: vi.fn().mockReturnValue("present"),
@@ -187,11 +192,13 @@ describe("CD-1 existing any-cast capability", () => {
   });
 
   it("leaves an any-free unknown widening to CD-2 and flags an any nested in a multi-argument generic", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const source = "candidate as unknown;\ncandidate as Map<string, any>;\n";
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [FILE],
         exists: vi.fn().mockReturnValue("present"),
@@ -236,11 +243,13 @@ describe("CD-1 existing any-cast capability", () => {
   });
 
   it("does not expand the cast-derived capability to a bare any keyword", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const source = "let value: any;\n";
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [FILE],
         exists: vi.fn().mockReturnValue("present"),
@@ -283,11 +292,13 @@ describe("CD-1 existing any-cast capability", () => {
   });
 
   it("does not attribute a later any annotation to an earlier any-free cast", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const source = "candidate as Profile;\nconst value: any = candidate;\nMODES as const;\n";
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [FILE],
         exists: vi.fn().mockReturnValue("present"),
@@ -346,10 +357,12 @@ describe("CD-1 existing any-cast capability", () => {
       snippet: "raw as { readonly rows: ReadonlyArray<any> }; ",
     },
   ])("flags $name, whatever CD-2 permits", ({ source, snippet }) => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [FILE],
         exists: vi.fn().mockReturnValue("present"),

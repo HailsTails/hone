@@ -4,7 +4,7 @@ import type { Anchor } from "../../../../../domain/finding/anchor.ts";
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
 import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
-import { editionOf } from "../../../../../domain/rule-set/edition-of.ts";
+import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type {
   CheckSettingValues,
   CheckBinding,
@@ -43,17 +43,16 @@ const CONFIGURED_PACKAGES: readonly string[] = [
   "uuid",
 ];
 
-const CLAUSE_WITH_NO_SETTINGS: CheckBinding = {
+const CLAUSE_WITH_NO_SETTINGS = {
   address: ADDRESS,
   ruleSet: "hone",
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/mechanisms/audit/CD-19",
   checkSettings: {},
-  edition: editionOf("1"),
   settings: { module: "import-boundaries.ts" },
-};
-const clauseWith = (request: { readonly checkSettings: CheckSettingValues }): CheckBinding => ({
+} satisfies Omit<CheckBinding, "edition">;
+const clauseWith = (request: { readonly checkSettings: CheckSettingValues }) => ({
   ...CLAUSE_WITH_NO_SETTINGS,
   checkSettings: request.checkSettings,
 });
@@ -118,8 +117,10 @@ const expressionAt = (request: { readonly tree: SyntaxTree; readonly index: numb
 
 describe("CD-19 existing third-party and redirected stdlib import observations", () => {
   it("preserves raw type-only and comment matches, per-line policy order, deduplication and known text gaps", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const source = `${IMPORT} type { Rule } ${FROM} "eslint";\r\nconst literal = " ${FROM} 'hono' ${FROM} 'winston' ${FROM} 'winston' ";\r\n${LINE_COMMENT} ${FROM} "uuid"\r\n${IMPORT} client ${FROM} "hono/client";\r\n${IMPORT} "winston"; ${REQUIRE}("winston"); ${IMPORT}("winston");\r\n${IMPORT} shape ${FROM}\r\n"pino";\r\n`;
-    const prepared = prepareCheck({ clause: CLAUSE });
+    const prepared = prepareCheck({ clause: { ...CLAUSE, edition: firstEdition.value } });
     assert(prepared.outcome === "ok");
     const readText = createUnreadableText(FILE);
     const file = prepared.value.prepareFile({ file: FILE, readText });
@@ -204,7 +205,9 @@ describe("CD-19 existing third-party and redirected stdlib import observations",
   ])(
     "finds the same per-line banned third-party imports as a scan of every line for $name",
     ({ source, hits }) => {
-      const prepared = prepareCheck({ clause: CLAUSE });
+      const firstEdition = createEdition("1");
+      assert(firstEdition.outcome === "ok");
+      const prepared = prepareCheck({ clause: { ...CLAUSE, edition: firstEdition.value } });
       assert(prepared.outcome === "ok");
       const readText = createUnreadableText(FILE);
       const file = prepared.value.prepareFile({ file: FILE, readText });
@@ -237,8 +240,10 @@ describe("CD-19 existing third-party and redirected stdlib import observations",
     { specifier: "zod-to-json-schema" },
     { specifier: "uuid" },
   ])("flags $specifier imported alone in a file", ({ specifier }) => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const source = `${IMPORT} a ${FROM} "${specifier}";\n`;
-    const prepared = prepareCheck({ clause: CLAUSE });
+    const prepared = prepareCheck({ clause: { ...CLAUSE, edition: firstEdition.value } });
     assert(prepared.outcome === "ok");
     const readText = createUnreadableText(FILE);
     const file = prepared.value.prepareFile({ file: FILE, readText });
@@ -254,8 +259,10 @@ describe("CD-19 existing third-party and redirected stdlib import observations",
   });
 
   it("returns every raw hit before earlier and later observed stdlib imports under the CD19 clause", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const source = `import fs ${FROM} "node:fs";\r\nimport logger ${FROM} "winston";\r\nexport * ${FROM} "node:path";\r\n`;
-    const prepared = prepareCheck({ clause: CLAUSE });
+    const prepared = prepareCheck({ clause: { ...CLAUSE, edition: firstEdition.value } });
     assert(prepared.outcome === "ok");
     const readText = createUnreadableText(FILE);
     const file = prepared.value.prepareFile({ file: FILE, readText });
@@ -291,8 +298,10 @@ describe("CD-19 existing third-party and redirected stdlib import observations",
   });
 
   it("retains import-type, external import-equals, dynamic import and literal require observations in supplied order", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const source = `type Stats = ${IMPORT}("node:fs").Stats;\n${IMPORT} path = ${REQUIRE}("node:path");\n${IMPORT}("node:url");\n${REQUIRE}("node:crypto");\n`;
-    const prepared = prepareCheck({ clause: CLAUSE });
+    const prepared = prepareCheck({ clause: { ...CLAUSE, edition: firstEdition.value } });
     assert(prepared.outcome === "ok");
     const readText = createUnreadableText(FILE);
     const file = prepared.value.prepareFile({ file: FILE, readText });
@@ -335,8 +344,10 @@ describe("CD-19 existing third-party and redirected stdlib import observations",
   });
 
   it("preserves shadowed require and first-argument quirks while excluding property calls, computed strings and unprefixed modules", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const source = `const ${REQUIRE} = loader;\n${REQUIRE}("node:fs", "ignored");\nloader.${REQUIRE}("node:path");\n${REQUIRE}(name);\n${REQUIRE}("fs");\n${IMPORT}(\`node:${TEMPLATE_SUBSTITUTION}\`);\n`;
-    const prepared = prepareCheck({ clause: CLAUSE });
+    const prepared = prepareCheck({ clause: { ...CLAUSE, edition: firstEdition.value } });
     assert(prepared.outcome === "ok");
     const readText = createUnreadableText(FILE);
     const file = prepared.value.prepareFile({ file: FILE, readText });
@@ -378,13 +389,15 @@ describe("CD-19 existing third-party and redirected stdlib import observations",
     { name: "physical script retained", fileName: "scripts/imports.ts", kind: "syntax" },
     { name: "non-TypeScript union candidate", fileName: "src/imports.js", kind: "skipped" },
   ])("preserves its own source population without reading for $name", ({ fileName, kind }) => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const file = repoPathSchema.parse(fileName);
     const readText = vi.fn<WalkerFile["readText"]>().mockReturnValue({
       outcome: "failed",
       error: { kind: "file-unreadable", file, detail: "unexpected piece read" },
     });
 
-    const prepared = prepareCheck({ file, clause: CLAUSE });
+    const prepared = prepareCheck({ file, clause: { ...CLAUSE, edition: firstEdition.value } });
     assert(prepared.outcome === "ok");
 
     const selected = prepared.value.prepareFile({ file, readText });
@@ -396,8 +409,10 @@ describe("CD-19 existing third-party and redirected stdlib import observations",
 
 describe("CD-19 confined packages come from the clause settings", () => {
   it("confines no third-party package by default while still flagging node: imports", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const source = `${IMPORT} a ${FROM} "eslint";\n${IMPORT} b ${FROM} "winston";\n${IMPORT} fs ${FROM} "node:fs";\n`;
-    const prepared = prepareCheck({ clause: NEUTRAL_CLAUSE });
+    const prepared = prepareCheck({ clause: { ...NEUTRAL_CLAUSE, edition: firstEdition.value } });
     assert(prepared.outcome === "ok");
     const readText = createUnreadableText(FILE);
     const file = prepared.value.prepareFile({ file: FILE, readText });
@@ -421,9 +436,14 @@ describe("CD-19 confined packages come from the clause settings", () => {
   });
 
   it("flags only the packages a repository confines", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const source = `${IMPORT} a ${FROM} "@acme/payments";\n${IMPORT} b ${FROM} "winston";\n`;
     const prepared = prepareCheck({
-      clause: clauseWith({ checkSettings: { confinedOutsideDependencies: ["@acme/payments"] } }),
+      clause: {
+        ...clauseWith({ checkSettings: { confinedOutsideDependencies: ["@acme/payments"] } }),
+        edition: firstEdition.value,
+      },
     });
     assert(prepared.outcome === "ok");
     const readText = createUnreadableText(FILE);
@@ -442,11 +462,16 @@ describe("CD-19 confined packages come from the clause settings", () => {
 
 describe("CD-19 names, as data on each hit, the import that raised it", () => {
   it("gives a confined package's specifier exactly as the source wrote it, subpath and scope included", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const source = `${IMPORT} fp ${FROM} "lodash/fp";\n${IMPORT} sub ${FROM} '@scope/pkg/sub';\n`;
     const prepared = prepareCheck({
-      clause: clauseWith({
-        checkSettings: { confinedOutsideDependencies: ["lodash", "@scope/pkg"] },
-      }),
+      clause: {
+        ...clauseWith({
+          checkSettings: { confinedOutsideDependencies: ["lodash", "@scope/pkg"] },
+        }),
+        edition: firstEdition.value,
+      },
     });
     assert(prepared.outcome === "ok");
     const readText = createUnreadableText(FILE);
@@ -482,9 +507,14 @@ describe("CD-19 package matching", () => {
       specifier: "@acme/payments/client",
     },
   ])("flags $name, reporting the imported specifier", ({ packageName, specifier }) => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const source = `${IMPORT} a ${FROM} "${specifier}";\n`;
     const prepared = prepareCheck({
-      clause: clauseWith({ checkSettings: { confinedOutsideDependencies: [packageName] } }),
+      clause: {
+        ...clauseWith({ checkSettings: { confinedOutsideDependencies: [packageName] } }),
+        edition: firstEdition.value,
+      },
     });
     assert(prepared.outcome === "ok");
     const readText = createUnreadableText(FILE);
@@ -524,9 +554,14 @@ describe("CD-19 package matching", () => {
     },
     { name: "the scope alone", packageName: "@acme/payments", specifier: "@acme" },
   ])("does not flag $name", ({ packageName, specifier }) => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const source = `${IMPORT} a ${FROM} "${specifier}";\n`;
     const prepared = prepareCheck({
-      clause: clauseWith({ checkSettings: { confinedOutsideDependencies: [packageName] } }),
+      clause: {
+        ...clauseWith({ checkSettings: { confinedOutsideDependencies: [packageName] } }),
+        edition: firstEdition.value,
+      },
     });
     assert(prepared.outcome === "ok");
     const readText = createUnreadableText(FILE);
@@ -545,9 +580,14 @@ describe("CD-19 package matching", () => {
 
 describe("CD-19 confined package settings", () => {
   it("matches a confined package holding regular expression characters literally", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const source = `${IMPORT} a ${FROM} "lib(x)+";\n${IMPORT} b ${FROM} "libxx";\n`;
     const prepared = prepareCheck({
-      clause: clauseWith({ checkSettings: { confinedOutsideDependencies: ["lib(x)+"] } }),
+      clause: {
+        ...clauseWith({ checkSettings: { confinedOutsideDependencies: ["lib(x)+"] } }),
+        edition: firstEdition.value,
+      },
     });
     assert(prepared.outcome === "ok");
     const readText = createUnreadableText(FILE);
@@ -563,7 +603,7 @@ describe("CD-19 confined package settings", () => {
     expect(finishedObservations).toEqual([bannedHit({ line: 1, specifier: "lib(x)+" })]);
   });
 
-  it.each<{ readonly name: string; readonly clause: CheckBinding }>([
+  it.each([
     { name: "no confined list", clause: CLAUSE_WITH_NO_SETTINGS },
     {
       name: "a package list that is not an array",
@@ -580,8 +620,11 @@ describe("CD-19 confined package settings", () => {
       }),
     },
   ])("refuses to prepare with $name, naming the clause", ({ clause }) => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+
     const prepared = check.prepare({
-      bindings: [clause],
+      bindings: [{ ...clause, edition: firstEdition.value }],
       repository: {
         files: [FILE],
         exists: vi.fn().mockReturnValue("present"),

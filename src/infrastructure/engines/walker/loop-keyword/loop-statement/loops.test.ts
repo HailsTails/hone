@@ -3,7 +3,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
 import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
 import type { Result } from "../../../../../domain/result.ts";
-import { editionOf } from "../../../../../domain/rule-set/edition-of.ts";
+import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { PieceFailure } from "../../../../../domain/runner/piece-failure-types.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
@@ -18,20 +18,22 @@ const EMPTY_DISK = textsDisk({ root: "/repo", texts: {} });
 const FILE = repoPathOf("src/items.ts");
 const ADDRESS: CheckAddressText = "loop-keyword#loop-statement";
 const { default: SYNTAX_API } = await defaultTypeScriptModules.typescript();
-const CLAUSE: CheckBinding = {
+const CLAUSE = {
   address: ADDRESS,
   ruleSet: "hone",
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/mechanisms/audit/CD-15",
   checkSettings: {},
-  edition: editionOf("1"),
   settings: { module: "loops.ts" },
-};
+} satisfies Omit<CheckBinding, "edition">;
 
-const prepareCheck = (request: { readonly file: WalkerFile["file"] }) =>
+const prepareCheck = (request: {
+  readonly file: WalkerFile["file"];
+  readonly binding: CheckBinding;
+}) =>
   check.prepare({
-    bindings: [CLAUSE],
+    bindings: [request.binding],
     repository: {
       files: [request.file],
       exists: vi.fn().mockReturnValue("present"),
@@ -49,6 +51,8 @@ type EligibilityRow = {
 
 describe("CD-15 loop observations on code text and counted-for redirect", () => {
   it("compacts and caps a long finding snippet", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const codeLines: readonly CodeLine[] = [
       {
         source:
@@ -56,7 +60,10 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
         code: "  for  (const entry of customerReconciliationEntriesWaitingForTheNextScheduledBillingCycleAndManualReview) visit(entry);",
       },
     ];
-    const prepared = prepareCheck({ file: FILE });
+    const prepared = prepareCheck({
+      file: FILE,
+      binding: { ...CLAUSE, edition: firstEdition.value },
+    });
     assert(prepared.outcome === "ok");
     const selected = prepared.value.prepareFile({ file: FILE, readText: vi.fn() });
     assert(selected.outcome === "ok");
@@ -75,6 +82,8 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
   });
 
   it("reports all ordered findings under selected CD15 without reading the file text", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const codeLines: readonly CodeLine[] = [
       {
         source: "for (const item of items) consume(item);",
@@ -91,7 +100,10 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
       { source: "while (ready) consume();", code: "while (ready) consume();" },
       { source: "do consume(); while (ready);", code: "do consume(); while (ready);" },
     ];
-    const prepared = prepareCheck({ file: FILE });
+    const prepared = prepareCheck({
+      file: FILE,
+      binding: { ...CLAUSE, edition: firstEdition.value },
+    });
     assert(prepared.outcome === "ok");
     const readText = vi.fn<WalkerFile["readText"]>();
     const selected = prepared.value.prepareFile({ file: FILE, readText });
@@ -131,6 +143,8 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
   });
 
   it("retains every matching kind on one line and one finding for repeated instances of the same kind", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const codeLines: readonly CodeLine[] = [
       {
         source: "for (x of xs); for (i=0;i<n;i++); while (ready);",
@@ -141,7 +155,10 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
         code: "for (x of xs); for (y of ys);",
       },
     ];
-    const prepared = prepareCheck({ file: FILE });
+    const prepared = prepareCheck({
+      file: FILE,
+      binding: { ...CLAUSE, edition: firstEdition.value },
+    });
     assert(prepared.outcome === "ok");
     const selected = prepared.value.prepareFile({ file: FILE, readText: vi.fn() });
     assert(selected.outcome === "ok");
@@ -174,6 +191,8 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
   });
 
   it("does not read literal or comment contents as code and ignores unsupported header gaps without cross-rule findings", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const codeLines: readonly CodeLine[] = [
       { source: "const literal = 'while (ready)';", code: "const literal = '             ';" },
       {
@@ -204,7 +223,10 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
         code: "switch (value) { default: otherRule; }",
       },
     ];
-    const prepared = prepareCheck({ file: FILE });
+    const prepared = prepareCheck({
+      file: FILE,
+      binding: { ...CLAUSE, edition: firstEdition.value },
+    });
     assert(prepared.outcome === "ok");
     const selected = prepared.value.prepareFile({ file: FILE, readText: vi.fn() });
     assert(selected.outcome === "ok");
@@ -216,6 +238,8 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
   });
 
   it("does not report a loop written inside a plain string literal", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const codeLines: readonly CodeLine[] = [
       {
         source: 'const text = "while (ready) consume();";',
@@ -226,7 +250,10 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
         code: "const other = '                                        ';",
       },
     ];
-    const prepared = prepareCheck({ file: FILE });
+    const prepared = prepareCheck({
+      file: FILE,
+      binding: { ...CLAUSE, edition: firstEdition.value },
+    });
     assert(prepared.outcome === "ok");
     const selected = prepared.value.prepareFile({ file: FILE, readText: vi.fn() });
     assert(selected.outcome === "ok");
@@ -238,6 +265,8 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
   });
 
   it("does not report a loop written inside template literal text", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const codeLines: readonly CodeLine[] = [
       {
         source: "const plain = `while (ready) consume();`;",
@@ -248,7 +277,10 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
         code: `const around = \`    \${label}                                             \`;`,
       },
     ];
-    const prepared = prepareCheck({ file: FILE });
+    const prepared = prepareCheck({
+      file: FILE,
+      binding: { ...CLAUSE, edition: firstEdition.value },
+    });
     assert(prepared.outcome === "ok");
     const selected = prepared.value.prepareFile({ file: FILE, readText: vi.fn() });
     assert(selected.outcome === "ok");
@@ -260,6 +292,8 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
   });
 
   it("collapses whole-line whitespace and truncates only above eighty characters", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const codeLines: readonly CodeLine[] = [
       {
         source:
@@ -272,7 +306,10 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
         code: "  while\t (ready)   { }   abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijk  ",
       },
     ];
-    const prepared = prepareCheck({ file: FILE });
+    const prepared = prepareCheck({
+      file: FILE,
+      binding: { ...CLAUSE, edition: firstEdition.value },
+    });
     assert(prepared.outcome === "ok");
     const selected = prepared.value.prepareFile({ file: FILE, readText: vi.fn() });
     assert(selected.outcome === "ok");
@@ -296,13 +333,18 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
   });
 
   it("returns no findings for an observed clean transformation", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const codeLines: readonly CodeLine[] = [
       {
         source: "const doubled = items.map(item => item * 2);",
         code: "const doubled = items.map(item => item * 2);",
       },
     ];
-    const prepared = prepareCheck({ file: FILE });
+    const prepared = prepareCheck({
+      file: FILE,
+      binding: { ...CLAUSE, edition: firstEdition.value },
+    });
     assert(prepared.outcome === "ok");
     const selected = prepared.value.prepareFile({ file: FILE, readText: vi.fn() });
     assert(selected.outcome === "ok");
@@ -314,7 +356,12 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
   });
 
   it("never reads the file text itself for an eligible file", () => {
-    const prepared = prepareCheck({ file: FILE });
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const prepared = prepareCheck({
+      file: FILE,
+      binding: { ...CLAUSE, edition: firstEdition.value },
+    });
     assert(prepared.outcome === "ok");
     const readText = vi.fn<WalkerFile["readText"]>();
 
@@ -369,8 +416,10 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
       expected: { outcome: "ok", value: { kind: "skipped" } },
     },
   ])("preserves composed source-family eligibility for $name", ({ fileName, expected }) => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const file = repoPathSchema.parse(fileName);
-    const prepared = prepareCheck({ file });
+    const prepared = prepareCheck({ file, binding: { ...CLAUSE, edition: firstEdition.value } });
     assert(prepared.outcome === "ok");
     const readText = vi.fn<WalkerFile["readText"]>();
 

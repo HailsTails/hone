@@ -4,7 +4,7 @@ import type { Anchor } from "../../../../../domain/finding/anchor.ts";
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
 import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
-import { editionOf } from "../../../../../domain/rule-set/edition-of.ts";
+import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
@@ -27,7 +27,7 @@ import { check } from "./test-body-logic.ts";
 const EMPTY_DISK = textsDisk({ root: "/repo", texts: {} });
 const FILE = repoPathOf("src/logic.test.ts");
 const ADDRESS: CheckAddressText = "test-body-forms#all";
-const CLAUSE: CheckBinding = {
+const CLAUSE = {
   address: ADDRESS,
   ruleSet: "hone",
   engine: "walker",
@@ -56,23 +56,26 @@ const CLAUSE: CheckBinding = {
   anchor: { kind: "file" },
   pieceRoot: "/install/mechanisms/audit/CD-27",
   checkSettings: {},
-  edition: editionOf("1"),
   settings: { module: "test-body-logic.ts" },
-};
+} satisfies Omit<CheckBinding, "edition">;
 
-const SECOND_EDITION_CLAUSE: CheckBinding = { ...CLAUSE, edition: editionOf("2") };
 const TEAM_ADDRESS: CheckAddressText = "branch-in-a-test#test-body";
-const TEAM_SECOND_EDITION_CLAUSE: CheckBinding = {
-  ...SECOND_EDITION_CLAUSE,
-  address: TEAM_ADDRESS,
-  forms: { "a-short-circuit": TEAM_ADDRESS },
-};
 
 const TEST_FILES: TestFiles = {
   suffixes: ["test", "spec"],
   folders: [],
   integrationSuffixes: ["integration"],
 };
+
+const PATHS_ALIAS_DISK = textsDisk({
+  root: "/repo",
+  texts: {
+    "tsconfig.json":
+      '{ "compilerOptions": { "paths": { "@/*": ["./src/*"], "vendor/*": ["./node_modules/vendor/*"] } } }',
+    "src/paths.ts": "",
+    "node_modules/vendor/paths.ts": "",
+  },
+});
 
 describe("the TypeScript line", () => {
   it("loads TypeScript 6 from the development install", async () => {
@@ -100,6 +103,8 @@ describe("CD-27 existing whole-test-file logic observations", () => {
   ])(
     "preserves own test-family eligibility without reading for $name",
     async ({ fileName, kind }) => {
+      const firstEdition = createEdition("1");
+      assert(firstEdition.outcome === "ok");
       const loaded = await loadParsePort({
         peers: defaultTypeScriptPeers({
           installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -110,7 +115,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
       const { syntaxApi } = loaded.value;
       const file = repoPathSchema.parse(fileName);
       const prepared = check.prepare({
-        bindings: [CLAUSE],
+        bindings: [{ ...CLAUSE, edition: firstEdition.value }],
         repository: {
           files: [file],
           exists: vi.fn().mockReturnValue("present"),
@@ -153,6 +158,8 @@ describe("CD-27 existing whole-test-file logic observations", () => {
       form: "a-try-block",
     },
   ])("emits $form for $name", async ({ source, snippet, form }) => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const loaded = await loadParsePort({
       peers: defaultTypeScriptPeers({
         installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -162,7 +169,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [FILE],
         exists: vi.fn().mockReturnValue("present"),
@@ -215,6 +222,8 @@ describe("CD-27 existing whole-test-file logic observations", () => {
       form: "a-method-that-mutates",
     },
   ])("emits $form for $name", async ({ source, snippet, form }) => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const loaded = await loadParsePort({
       peers: defaultTypeScriptPeers({
         installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -224,7 +233,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [FILE],
         exists: vi.fn().mockReturnValue("present"),
@@ -263,6 +272,8 @@ describe("CD-27 existing whole-test-file logic observations", () => {
   });
 
   it("emits observations in encounter order", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const source = "if(x)f();\ntry{}catch(e){}\n";
     const loaded = await loadParsePort({
       peers: defaultTypeScriptPeers({
@@ -273,7 +284,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [FILE],
         exists: vi.fn().mockReturnValue("present"),
@@ -322,7 +333,9 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     expect(anchorAt.mock.calls).toEqual([[{ position: 0 }], [{ position: 10 }]]);
   });
 
-  it("emits one finding for a multi-binding let statement and nothing at the end of the run", async () => {
+  it("emits one finding for a multi-binding let statement", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const source = "let a,b;\n";
     const loaded = await loadParsePort({
       peers: defaultTypeScriptPeers({
@@ -333,7 +346,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [FILE],
         exists: vi.fn().mockReturnValue("present"),
@@ -368,7 +381,6 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     enter({ node: firstBinding });
     enter({ node: secondBinding });
     const findings = observers.finish();
-    const ended = prepared.value.finish();
 
     expect(findings).toEqual([
       {
@@ -378,10 +390,38 @@ describe("CD-27 existing whole-test-file logic observations", () => {
         remedy: expect.objectContaining({ form: "a-let" }),
       },
     ]);
+  });
+
+  it("reports nothing at the end of the run", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const loaded = await loadParsePort({
+      peers: defaultTypeScriptPeers({
+        installRoot: `${import.meta.dirname}/../../../../../..`,
+        installForm: "source",
+      }),
+    });
+    assert(loaded.outcome === "ok");
+    const prepared = check.prepare({
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      repository: {
+        files: [FILE],
+        exists: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: TEST_FILES,
+      },
+      syntaxApi: loaded.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+
+    const ended = prepared.value.finish();
+
     expect(ended).toEqual({ outcome: "ok", value: [] });
   });
 
   it("retains a picking call inside a nested callback without a callback gate", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const source = "it('',()=>s.filter(f));\r\n";
     const loaded = await loadParsePort({
       peers: defaultTypeScriptPeers({
@@ -392,7 +432,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [FILE],
         exists: vi.fn().mockReturnValue("present"),
@@ -439,6 +479,8 @@ describe("CD-27 existing whole-test-file logic observations", () => {
   });
 
   it("keeps exactly eighty source characters whole without collapsing whitespace", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const loaded = await loadParsePort({
       peers: defaultTypeScriptPeers({
         installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -448,7 +490,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [FILE],
         exists: vi.fn().mockReturnValue("present"),
@@ -491,6 +533,8 @@ describe("CD-27 existing whole-test-file logic observations", () => {
   });
 
   it("preserves the declaration-list gaps without duplicating double-with-a-body, module-or-global-patched or throw-or-catch-in-a-test", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const loaded = await loadParsePort({
       peers: defaultTypeScriptPeers({
         installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -500,7 +544,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [FILE],
         exists: vi.fn().mockReturnValue("present"),
@@ -540,6 +584,8 @@ describe("CD-27 existing whole-test-file logic observations", () => {
   });
 
   it("preserves the computed and alias gaps without duplicating double-with-a-body, module-or-global-patched or throw-or-catch-in-a-test", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const loaded = await loadParsePort({
       peers: defaultTypeScriptPeers({
         installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -549,7 +595,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [FILE],
         exists: vi.fn().mockReturnValue("present"),
@@ -590,6 +636,8 @@ describe("CD-27 existing whole-test-file logic observations", () => {
   });
 
   it("preserves the conditional-type gap without duplicating double-with-a-body, module-or-global-patched or throw-or-catch-in-a-test", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const loaded = await loadParsePort({
       peers: defaultTypeScriptPeers({
         installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -599,7 +647,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [FILE],
         exists: vi.fn().mockReturnValue("present"),
@@ -669,6 +717,8 @@ describe("CD-27 second-edition logic observations", () => {
   it.each(SECOND_EDITION_EXPRESSIONS)(
     "flags $name under the second edition with the $form fix",
     async ({ source, form }) => {
+      const secondEdition = createEdition("2");
+      assert(secondEdition.outcome === "ok");
       const loaded = await loadParsePort({
         peers: defaultTypeScriptPeers({
           installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -678,7 +728,7 @@ describe("CD-27 second-edition logic observations", () => {
       assert(loaded.outcome === "ok");
       const { syntaxApi } = loaded.value;
       const prepared = check.prepare({
-        bindings: [SECOND_EDITION_CLAUSE],
+        bindings: [{ ...CLAUSE, edition: secondEdition.value }],
         repository: {
           files: [FILE],
           exists: vi.fn().mockReturnValue("present"),
@@ -721,6 +771,8 @@ describe("CD-27 second-edition logic observations", () => {
   it.each(SECOND_EDITION_EXPRESSIONS)(
     "keeps $name unflagged under the first edition",
     async ({ source }) => {
+      const firstEdition = createEdition("1");
+      assert(firstEdition.outcome === "ok");
       const loaded = await loadParsePort({
         peers: defaultTypeScriptPeers({
           installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -730,7 +782,7 @@ describe("CD-27 second-edition logic observations", () => {
       assert(loaded.outcome === "ok");
       const { syntaxApi } = loaded.value;
       const prepared = check.prepare({
-        bindings: [CLAUSE],
+        bindings: [{ ...CLAUSE, edition: firstEdition.value }],
         repository: {
           files: [FILE],
           exists: vi.fn().mockReturnValue("present"),
@@ -763,6 +815,8 @@ describe("CD-27 second-edition logic observations", () => {
   );
 
   it("flags a switch statement under the second edition", async () => {
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
     const loaded = await loadParsePort({
       peers: defaultTypeScriptPeers({
         installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -772,7 +826,7 @@ describe("CD-27 second-edition logic observations", () => {
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
     const prepared = check.prepare({
-      bindings: [SECOND_EDITION_CLAUSE],
+      bindings: [{ ...CLAUSE, edition: secondEdition.value }],
       repository: {
         files: [FILE],
         exists: vi.fn().mockReturnValue("present"),
@@ -811,6 +865,8 @@ describe("CD-27 second-edition logic observations", () => {
   });
 
   it("keeps a switch statement unflagged under the first edition", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const loaded = await loadParsePort({
       peers: defaultTypeScriptPeers({
         installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -820,7 +876,7 @@ describe("CD-27 second-edition logic observations", () => {
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [FILE],
         exists: vi.fn().mockReturnValue("present"),
@@ -852,6 +908,8 @@ describe("CD-27 second-edition logic observations", () => {
   });
 
   it("keeps flagging first-edition logic under the second edition", async () => {
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
     const loaded = await loadParsePort({
       peers: defaultTypeScriptPeers({
         installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -861,7 +919,7 @@ describe("CD-27 second-edition logic observations", () => {
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
     const prepared = check.prepare({
-      bindings: [SECOND_EDITION_CLAUSE],
+      bindings: [{ ...CLAUSE, edition: secondEdition.value }],
       repository: {
         files: [FILE],
         exists: vi.fn().mockReturnValue("present"),
@@ -901,6 +959,16 @@ describe("CD-27 second-edition logic observations", () => {
   });
 
   it("attributes a second-edition hit only to the bindings running the second edition", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
+    const secondEditionClause: CheckBinding = { ...CLAUSE, edition: secondEdition.value };
+    const teamSecondEditionClause: CheckBinding = {
+      ...secondEditionClause,
+      address: TEAM_ADDRESS,
+      forms: { "a-short-circuit": TEAM_ADDRESS },
+    };
     const loaded = await loadParsePort({
       peers: defaultTypeScriptPeers({
         installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -910,7 +978,7 @@ describe("CD-27 second-edition logic observations", () => {
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
     const prepared = check.prepare({
-      bindings: [CLAUSE, TEAM_SECOND_EDITION_CLAUSE],
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }, teamSecondEditionClause],
       repository: {
         files: [FILE],
         exists: vi.fn().mockReturnValue("present"),
@@ -961,6 +1029,8 @@ describe("CD-27 second-edition logic observations", () => {
     { name: "arithmetic", source: "a + b;" },
     { name: "a comparison", source: "a === b;" },
   ])("keeps $name unflagged under the second edition", async ({ source }) => {
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
     const loaded = await loadParsePort({
       peers: defaultTypeScriptPeers({
         installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -970,7 +1040,7 @@ describe("CD-27 second-edition logic observations", () => {
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
     const prepared = check.prepare({
-      bindings: [SECOND_EDITION_CLAUSE],
+      bindings: [{ ...CLAUSE, edition: secondEdition.value }],
       repository: {
         files: [FILE],
         exists: vi.fn().mockReturnValue("present"),
@@ -1004,6 +1074,8 @@ describe("CD-27 second-edition logic observations", () => {
 
 describe("own API imported through a package of the repository", () => {
   it("names no form for a port imported from a package the repository holds", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const loaded = await loadParsePort({
       peers: defaultTypeScriptPeers({
         installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -1014,7 +1086,7 @@ describe("own API imported through a package of the repository", () => {
     const { syntaxApi } = loaded.value;
     const source = 'import { paths } from "@app/paths";\npaths.join({ segments: ["a"] });';
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [repoPathOf("package.json"), repoPathOf("packages/paths/package.json"), FILE],
         exists: vi.fn().mockReturnValue("present"),
@@ -1055,6 +1127,8 @@ describe("own API imported through a package of the repository", () => {
   });
 
   it("names no form for a port imported through a subpath import", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const loaded = await loadParsePort({
       peers: defaultTypeScriptPeers({
         installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -1065,7 +1139,7 @@ describe("own API imported through a package of the repository", () => {
     const { syntaxApi } = loaded.value;
     const source = 'import { paths } from "#src/paths";\npaths.join({ segments: ["a"] });';
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [repoPathOf("package.json"), FILE],
         exists: vi.fn().mockReturnValue("present"),
@@ -1100,6 +1174,9 @@ describe("own API imported through a package of the repository", () => {
   });
 
   it("allows a receiver imported through a tsconfig paths alias into the repository and flags one into node_modules", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const clause: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
     const loaded = await loadParsePort({
       peers: defaultTypeScriptPeers({
         installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -1113,19 +1190,11 @@ import { kit } from "vendor/paths";
 it("own", () => { paths.join({ segments: ["own"] }); });
 it("vendor", () => { kit.join({ segments: ["vendor"] }); });`;
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [clause],
       repository: {
         files: [repoPathOf("tsconfig.json"), repoPathOf("src/paths.ts"), FILE],
         exists: vi.fn().mockReturnValue("present"),
-        disk: textsDisk({
-          root: "/repo",
-          texts: {
-            "tsconfig.json":
-              '{ "compilerOptions": { "paths": { "@/*": ["./src/*"], "vendor/*": ["./node_modules/vendor/*"] } } }',
-            "src/paths.ts": "",
-            "node_modules/vendor/paths.ts": "",
-          },
-        }),
+        disk: PATHS_ALIAS_DISK,
         testFiles: TEST_FILES,
       },
       syntaxApi: {
@@ -1143,7 +1212,7 @@ it("vendor", () => { kit.join({ segments: ["vendor"] }); });`;
         file: FILE,
         readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: source }),
       },
-      pieces: [{ modulePath: CLAUSE.pieceRoot, bindings: [CLAUSE], check: prepared.value }],
+      pieces: [{ modulePath: clause.pieceRoot, bindings: [clause], check: prepared.value }],
       parse: loaded.value,
       escapes: [],
     });
@@ -1168,6 +1237,9 @@ it("vendor", () => { kit.join({ segments: ["vendor"] }); });`;
   });
 
   it("flags the package receiver while allowing its name on a test-local port and parameter", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const clause: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
     const loaded = await loadParsePort({
       peers: defaultTypeScriptPeers({
         installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -1188,7 +1260,7 @@ it("package receiver", () => {
   paths.join({ segments: ["package"] });
 });`;
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [clause],
       repository: {
         files: [repoPathOf("package.json"), repoPathOf("packages/paths/package.json"), FILE],
         exists: vi.fn().mockReturnValue("present"),
@@ -1209,7 +1281,7 @@ it("package receiver", () => {
         file: FILE,
         readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: source }),
       },
-      pieces: [{ modulePath: CLAUSE.pieceRoot, bindings: [CLAUSE], check: prepared.value }],
+      pieces: [{ modulePath: clause.pieceRoot, bindings: [clause], check: prepared.value }],
       parse: loaded.value,
       escapes: [],
     });
@@ -1240,6 +1312,8 @@ describe("the repository's declared test files", () => {
     { fileName: "src/__tests__/order.ts", kind: "syntax" },
     { fileName: "src/order.test.ts", kind: "skipped" },
   ])("prepares $fileName as $kind under spec and __tests__", async ({ fileName, kind }) => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const loaded = await loadParsePort({
       peers: defaultTypeScriptPeers({
         installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -1250,7 +1324,7 @@ describe("the repository's declared test files", () => {
     const { syntaxApi } = loaded.value;
     const file = repoPathSchema.parse(fileName);
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [file],
         exists: () => "present",
@@ -1381,6 +1455,8 @@ describe("an expected value built from a template", () => {
   it.each(FLAGGED_EXPECTED_TEMPLATES)(
     "flags $name under the third edition",
     async ({ source, line, column, snippet }) => {
+      const thirdEdition = createEdition("3");
+      assert(thirdEdition.outcome === "ok");
       const loaded = await loadParsePort({
         peers: defaultTypeScriptPeers({
           installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -1392,7 +1468,7 @@ describe("an expected value built from a template", () => {
         ...CLAUSE,
         address: TEMPLATE_ADDRESS,
         forms: { "building-an-expected-value-from-a-template": TEMPLATE_ADDRESS },
-        edition: editionOf("3"),
+        edition: thirdEdition.value,
       };
       const prepared = check.prepare({
         bindings: [binding],
@@ -1408,7 +1484,13 @@ describe("an expected value built from a template", () => {
             .fn<WalkerFile["readText"]>()
             .mockReturnValue({ outcome: "ok", value: source }),
         },
-        pieces: [{ modulePath: CLAUSE.pieceRoot, bindings: [binding], check: prepared.value }],
+        pieces: [
+          {
+            modulePath: CLAUSE.pieceRoot,
+            bindings: [binding],
+            check: prepared.value,
+          },
+        ],
         parse: loaded.value,
         escapes: [],
       });
@@ -1434,6 +1516,8 @@ describe("an expected value built from a template", () => {
   );
 
   it.each(ALLOWED_TEMPLATES)("allows $name under the third edition", async ({ source }) => {
+    const thirdEdition = createEdition("3");
+    assert(thirdEdition.outcome === "ok");
     const loaded = await loadParsePort({
       peers: defaultTypeScriptPeers({
         installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -1445,7 +1529,7 @@ describe("an expected value built from a template", () => {
       ...CLAUSE,
       address: TEMPLATE_ADDRESS,
       forms: { "building-an-expected-value-from-a-template": TEMPLATE_ADDRESS },
-      edition: editionOf("3"),
+      edition: thirdEdition.value,
     };
     const prepared = check.prepare({
       bindings: [binding],
@@ -1459,7 +1543,13 @@ describe("an expected value built from a template", () => {
         file: FILE,
         readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: source }),
       },
-      pieces: [{ modulePath: CLAUSE.pieceRoot, bindings: [binding], check: prepared.value }],
+      pieces: [
+        {
+          modulePath: CLAUSE.pieceRoot,
+          bindings: [binding],
+          check: prepared.value,
+        },
+      ],
       parse: loaded.value,
       escapes: [],
     });
@@ -1471,6 +1561,8 @@ describe("an expected value built from a template", () => {
   });
 
   it("leaves a template in an expected value unflagged under the second edition", async () => {
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
     const loaded = await loadParsePort({
       peers: defaultTypeScriptPeers({
         installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -1482,7 +1574,7 @@ describe("an expected value built from a template", () => {
       ...CLAUSE,
       address: TEMPLATE_ADDRESS,
       forms: { "building-an-expected-value-from-a-template": TEMPLATE_ADDRESS },
-      edition: editionOf("2"),
+      edition: secondEdition.value,
     };
     const prepared = check.prepare({
       bindings: [binding],
@@ -1498,7 +1590,13 @@ describe("an expected value built from a template", () => {
           .fn<WalkerFile["readText"]>()
           .mockReturnValue({ outcome: "ok", value: "expect(line).toBe(`${MARKER} 1`);" }),
       },
-      pieces: [{ modulePath: CLAUSE.pieceRoot, bindings: [binding], check: prepared.value }],
+      pieces: [
+        {
+          modulePath: CLAUSE.pieceRoot,
+          bindings: [binding],
+          check: prepared.value,
+        },
+      ],
       parse: loaded.value,
       escapes: [],
     });
@@ -1510,6 +1608,8 @@ describe("an expected value built from a template", () => {
   });
 
   it("reads a written-out expected value on the TypeScript 4.8.4 floor, which has no satisfies", async () => {
+    const thirdEdition = createEdition("3");
+    assert(thirdEdition.outcome === "ok");
     const loaded = await loadParsePort({
       peers: typeScriptPeersNamed({
         installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -1522,7 +1622,7 @@ describe("an expected value built from a template", () => {
       ...CLAUSE,
       address: TEMPLATE_ADDRESS,
       forms: { "building-an-expected-value-from-a-template": TEMPLATE_ADDRESS },
-      edition: editionOf("3"),
+      edition: thirdEdition.value,
     };
     const prepared = check.prepare({
       bindings: [binding],
@@ -1538,7 +1638,13 @@ describe("an expected value built from a template", () => {
           .fn<WalkerFile["readText"]>()
           .mockReturnValue({ outcome: "ok", value: 'expect(line).toBe("row 1");' }),
       },
-      pieces: [{ modulePath: CLAUSE.pieceRoot, bindings: [binding], check: prepared.value }],
+      pieces: [
+        {
+          modulePath: CLAUSE.pieceRoot,
+          bindings: [binding],
+          check: prepared.value,
+        },
+      ],
       parse: loaded.value,
       escapes: [],
     });

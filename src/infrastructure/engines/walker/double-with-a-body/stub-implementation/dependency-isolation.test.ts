@@ -3,7 +3,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 import type { Anchor } from "../../../../../domain/finding/anchor.ts";
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
 import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
-import { editionOf } from "../../../../../domain/rule-set/edition-of.ts";
+import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
@@ -23,16 +23,15 @@ const parsed = await loadParsePort({
 
 const FILE = repoPathOf("src/isolation.test.ts");
 const ADDRESS: CheckAddressText = "double-with-a-body#stub-implementation";
-const CLAUSE: CheckBinding = {
+const CLAUSE = {
   address: ADDRESS,
   ruleSet: "hone",
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/mechanisms/audit/CD-25",
   checkSettings: {},
-  edition: editionOf("1"),
   settings: { module: "dependency-isolation.ts" },
-};
+} satisfies Omit<CheckBinding, "edition">;
 
 describe("CD-25 existing dependency-isolation observations", () => {
   it("runs TypeScript 6 from the development install", () => {
@@ -58,10 +57,12 @@ describe("CD-25 existing dependency-isolation observations", () => {
     { name: "non-TypeScript test", fileName: "src/example.test.js", kind: "skipped" },
     { name: "declaration-like test name", fileName: "src/example.d.test.ts", kind: "syntax" },
   ])("preserves test-family eligibility without a read for $name", ({ fileName, kind }) => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const file = repoPathSchema.parse(fileName);
     assert(parsed.outcome === "ok");
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [file],
         exists: vi.fn().mockReturnValue("present"),
@@ -87,12 +88,14 @@ describe("CD-25 existing dependency-isolation observations", () => {
   });
 
   it("attributes every implementation observation only to CD25 in order with eighty-character snippets", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const source =
       "vi.fn(() => 1);\ncustom.mockImplementation(() => 2);\nconst marker = 'abcdefghijklmnopqrstuvwxyz';\n";
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [FILE],
         exists: vi.fn().mockReturnValue("present"),
@@ -141,6 +144,28 @@ describe("CD-25 existing dependency-isolation observations", () => {
       },
     ]);
     expect(anchorAt.mock.calls).toEqual([[{ position: 0 }], [{ position: 16 }]]);
+  });
+
+  it("finishes a run of implementation observations with nothing left to report", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    assert(parsed.outcome === "ok");
+    const { syntaxApi } = parsed.value;
+    const prepared = check.prepare({
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      repository: {
+        files: [FILE],
+        exists: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
+      },
+      syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
 
     const finished = prepared.value.finish();
 
@@ -148,11 +173,13 @@ describe("CD-25 existing dependency-isolation observations", () => {
   });
 
   it("preserves non-function arguments and any receiver's zero-argument replacement quirk", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const source = "vi.fn(7);\nforeign.mockImplementation();\n";
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [FILE],
         exists: vi.fn().mockReturnValue("present"),
@@ -197,12 +224,14 @@ describe("CD-25 existing dependency-isolation observations", () => {
   });
 
   it("allows fixed-return fakes and preserves syntax gaps without reporting other disciplines", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const source =
       "vi.fn();\nvi.fn().mockReturnValue(1);\nvi.fn().mockResolvedValue(1);\nvi.fn().mockReturnValueOnce(1);\nmock.mockImplementationOnce(() => 1);\nvitest.fn(() => 1);\nvi['fn'](() => 1);\nvi.mock('module');\nrows.filter(predicate);\nthrow failure;\nvi.fn;\n";
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [FILE],
         exists: vi.fn().mockReturnValue("present"),
@@ -255,10 +284,12 @@ describe("the repository's declared test files", () => {
     { fileName: "src/__tests__/order.ts", kind: "syntax" },
     { fileName: "src/order.test.ts", kind: "skipped" },
   ])("prepares $fileName as $kind under spec and __tests__", ({ fileName, kind }) => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const file = repoPathSchema.parse(fileName);
     assert(parsed.outcome === "ok");
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [file],
         exists: () => "present",
