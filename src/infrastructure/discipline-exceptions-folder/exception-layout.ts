@@ -45,7 +45,7 @@ import {
 import {
   exceptionEntriesOfDocument,
   foreignKeysOfDocument,
-  placedInSingleFile,
+  mapEntriesToSingleFilePlaces,
 } from "./exception-records.ts";
 import {
   exceptionsTextWith,
@@ -316,7 +316,10 @@ const singleEntries = (request: DocumentReading): Result<readonly PlacedEntry[],
   const entries = documentEntries({ ...request, file: SINGLE_FILE });
   return entries.outcome === "failed"
     ? entries
-    : { outcome: "ok", value: placedInSingleFile({ entries: entries.value }) };
+    : {
+        outcome: "ok",
+        value: mapEntriesToSingleFilePlaces({ entries: entries.value, file: SINGLE_FILE }),
+      };
 };
 
 const workingEntries = (request: WorkingReading): Result<readonly PlacedEntry[], LoadFailure> => {
