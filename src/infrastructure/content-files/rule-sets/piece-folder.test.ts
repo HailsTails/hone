@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
-import { catalogueNameOf } from "../../../domain/language-layer/catalogue-name.ts";
+import { createCatalogueName } from "../../../domain/language-layer/catalogue-name.ts";
 import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
 import {
   createEnginesFolderSegments,
@@ -75,12 +75,16 @@ describe("createPieceFolderSegments", () => {
 
 describe("createNamedPieceFolderSegments", () => {
   it("locates a shipped check by its symptom and name", () => {
+    const ambientRandomness = createCatalogueName("ambient-randomness");
+    assert(ambientRandomness.outcome === "ok");
+    const directCall = createCatalogueName("direct-call");
+    assert(directCall.outcome === "ok");
     const piece = {
       ruleSetRoot: "/install",
       installRoot: "/install",
       mechanism: "walker" as const,
-      symptom: catalogueNameOf("ambient-randomness"),
-      check: catalogueNameOf("direct-call"),
+      symptom: ambientRandomness.value,
+      check: directCall.value,
     };
 
     const segments = createNamedPieceFolderSegments(piece);
@@ -97,12 +101,16 @@ describe("createNamedPieceFolderSegments", () => {
   });
 
   it("locates a team's check under its engines folder by its symptom and name", () => {
+    const scratchFile = createCatalogueName("scratch-file");
+    assert(scratchFile.outcome === "ok");
+    const scratchFiles = createCatalogueName("scratch-files");
+    assert(scratchFiles.outcome === "ok");
     const piece = {
       ruleSetRoot: "/team",
       installRoot: "/install",
       mechanism: "walker" as const,
-      symptom: catalogueNameOf("scratch-file"),
-      check: catalogueNameOf("scratch-files"),
+      symptom: scratchFile.value,
+      check: scratchFiles.value,
     };
 
     const segments = createNamedPieceFolderSegments(piece);

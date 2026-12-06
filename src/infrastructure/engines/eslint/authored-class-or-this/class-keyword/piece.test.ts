@@ -1,6 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
-import { catalogueNameOf } from "../../../../../domain/language-layer/catalogue-name.ts";
+import { createCatalogueName } from "../../../../../domain/language-layer/catalogue-name.ts";
 import { createDefaultFileTextPort } from "../../../../node/file-system/file-text-port.ts";
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
 import { readNamedPiece } from "../../../named-piece.ts";
@@ -22,6 +22,10 @@ describe("authored class ESLint declarations", () => {
   });
 
   it("reuses typescript-eslint's rule for the check for classes with only static members", () => {
+    const authoredClassOrThis = createCatalogueName("authored-class-or-this");
+    assert(authoredClassOrThis.outcome === "ok");
+    const staticMembersOnly = createCatalogueName("static-members-only");
+    assert(staticMembersOnly.outcome === "ok");
     const path = createDefaultPathPort({});
     const installRoot = path.join({ segments: [import.meta.dirname, "../../../../../../"] });
     const piece = readNamedPiece({
@@ -30,8 +34,8 @@ describe("authored class ESLint declarations", () => {
       path,
       installRoot,
       ruleSetRoot: installRoot,
-      symptom: catalogueNameOf("authored-class-or-this"),
-      check: catalogueNameOf("static-members-only"),
+      symptom: authoredClassOrThis.value,
+      check: staticMembersOnly.value,
     });
     assert(piece.outcome === "ok");
     const parsed = eslintPieceSettingsSchema.safeParse(piece.value.settings);
