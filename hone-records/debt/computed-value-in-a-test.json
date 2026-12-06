@@ -83,11 +83,6 @@
     },
     {
       "answers": "computed-value-in-a-test#test-body",
-      "file": "delivery/self-check/self-check-gate.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "computed-value-in-a-test#test-body",
       "file": "src/composition/commands.test.ts",
       "findings": 7
     },
@@ -143,11 +138,6 @@
     },
     {
       "answers": "computed-value-in-a-test#test-body",
-      "file": "src/infrastructure/printed-report/findings/finding-lines.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "computed-value-in-a-test#test-body",
       "file": "src/infrastructure/printed-report/load-failures/runner-failure-fields.test.ts",
       "findings": 1
     },
@@ -155,11 +145,6 @@
       "answers": "computed-value-in-a-test#test-body",
       "file": "src/infrastructure/printed-report/records/debt-lines.test.ts",
       "findings": 3
-    },
-    {
-      "answers": "computed-value-in-a-test#test-body",
-      "file": "src/infrastructure/printed-report/run-report-text.test.ts",
-      "findings": 5
     },
     {
       "answers": "computed-value-in-a-test#test-body",
