@@ -7,6 +7,7 @@ import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
 import { clauseIdOf } from "../../rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../rule-set/discipline-id-of.ts";
 import { ruleSetNameOf } from "../../rule-set/rule-set-name-of.ts";
+import { everyOk } from "../../settings/every-ok.ts";
 import {
   createBaseEntryStanding,
   createBaseStandingRecords,
@@ -28,10 +29,16 @@ const LOOP_KEYWORD: Symptom = {
   correctUses: [],
 };
 
+const PAGE_PATHS = ["config/records", "src/page.ts"] as const;
+
 describe("createBaseEntryStanding", () => {
   it("holds no record that needs a party at a base whose disciplines.json is unreadable, keeping the records that need none", () => {
-    const aFile = createRepoPath("src/a.ts");
-    assert(aFile.outcome === "ok");
+    const paths = everyOk({
+      entries: ["hone-records", "src/a.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, aFile] = paths.value;
 
     const loops = {
       ruleSet: TOOL_RULE_SET,
@@ -50,10 +57,11 @@ describe("createBaseEntryStanding", () => {
     const entry = { kind: "authorised-location", clause: "CD-15#loops" };
 
     const standing = createBaseEntryStanding({
+      recordsFolder,
       selection: { presence: "unreadable-in-base" },
       input: {
         kind: "authorised-location",
-        record: { clause: loops, file: aFile.value },
+        record: { clause: loops, file: aFile },
         entry,
         answer: { reach: "whole-clause" },
       },
@@ -77,9 +85,10 @@ describe("createBaseEntryStanding", () => {
     });
   });
 
-  it("holds an authorised location on a team rule set's check as its record in the team's records folder", () => {
-    const pageFile = createRepoPath("src/page.ts");
-    assert(pageFile.outcome === "ok");
+  it("holds an authorised location on a team rule set's check as its record in the team's folder under the records folder it is handed", () => {
+    const paths = everyOk({ entries: PAGE_PATHS, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, pageFile] = paths.value;
 
     const ui = { name: ruleSetNameOf("ui") };
     const clientScripts = {
@@ -113,10 +122,11 @@ describe("createBaseEntryStanding", () => {
     };
 
     const standing = createBaseEntryStanding({
+      recordsFolder,
       selection: { presence: "absent-from-base" },
       input: {
         kind: "authorised-location",
-        record: { clause: clientScripts, file: pageFile.value },
+        record: { clause: clientScripts, file: pageFile },
         entry,
         answer: { reach: "whole-clause" },
       },
@@ -130,7 +140,7 @@ describe("createBaseEntryStanding", () => {
       standing: "held-at-base",
       documents: [
         {
-          file: "hone-records/ui/authorised-locations/inline-script.json",
+          file: "config/records/ui/authorised-locations/inline-script.json",
           version: 2,
           records: [{ answers: "inline-script#script-tags", file: "src/page.ts", carried: entry }],
         },
@@ -139,12 +149,17 @@ describe("createBaseEntryStanding", () => {
   });
 
   it("holds nothing for an entry on a rule set not in effect for the run, keeping it only as its entry", () => {
-    const aFile = createRepoPath("src/a.ts");
-    assert(aFile.outcome === "ok");
+    const paths = everyOk({
+      entries: ["hone-records", "src/a.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, aFile] = paths.value;
 
     const entry = { kind: "authorised-location", clause: "gone/GONE-1#old", file: "src/a.ts" };
 
     const standing = createBaseEntryStanding({
+      recordsFolder,
       selection: { presence: "absent-from-base" },
       input: {
         kind: "authorised-location",
@@ -154,7 +169,7 @@ describe("createBaseEntryStanding", () => {
             discipline: disciplineIdOf("GONE-1"),
             clause: clauseIdOf("old"),
           },
-          file: aFile.value,
+          file: aFile,
         },
         entry,
         answer: { reach: "whole-clause" },
@@ -167,10 +182,15 @@ describe("createBaseEntryStanding", () => {
   });
 
   it("keeps an authorised location the records mapping refuses as not held, naming its entry", () => {
-    const aFile = createRepoPath("src/a.ts");
-    assert(aFile.outcome === "ok");
+    const paths = everyOk({
+      entries: ["hone-records", "src/a.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, aFile] = paths.value;
 
     const standing = createBaseEntryStanding({
+      recordsFolder,
       selection: { presence: "absent-from-base" },
       input: {
         kind: "authorised-location",
@@ -180,7 +200,7 @@ describe("createBaseEntryStanding", () => {
             discipline: disciplineIdOf("CD-15"),
             clause: clauseIdOf("loops"),
           },
-          file: aFile.value,
+          file: aFile,
         },
         entry: { kind: "authorised-location", clause: "CD-15#loops" },
         answer: { reach: "whole-clause" },
@@ -437,10 +457,12 @@ describe("mapStandingsToUnmappedEntries", () => {
 
 describe("createBaseStandingRecords", () => {
   it("adds the documents of the entries held at base after the base's own", () => {
-    const debtRebindingFile = createRepoPath("hone-records/debt/rebinding.json");
-    assert(debtRebindingFile.outcome === "ok");
-    const aFile = createRepoPath("src/a.ts");
-    assert(aFile.outcome === "ok");
+    const paths = everyOk({
+      entries: ["hone-records", "hone-records/debt/rebinding.json", "src/a.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, debtRebindingFile, aFile] = paths.value;
     const loops = {
       ruleSet: TOOL_RULE_SET,
       discipline: disciplineIdOf("CD-15"),
@@ -456,15 +478,16 @@ describe("createBaseStandingRecords", () => {
       findingSpecifics: [],
     };
     const entry = { kind: "authorised-location", clause: "CD-15#loops" };
-    const held = { file: debtRebindingFile.value, document: "held" };
+    const held = { file: debtRebindingFile, document: "held" };
 
     const records = createBaseStandingRecords({
+      recordsFolder,
       base: { documents: [held], unmapped: [] },
       selection: { presence: "unreadable-in-base" },
       inputs: [
         {
           kind: "authorised-location",
-          record: { clause: loops, file: aFile.value },
+          record: { clause: loops, file: aFile },
           entry,
           answer: { reach: "whole-clause" },
         },
@@ -492,10 +515,12 @@ describe("createBaseStandingRecords", () => {
   });
 
   it("leaves a debt file the base already holds as the base holds it", () => {
-    const debtLoopKeywordFile = createRepoPath("hone-records/debt/loop-keyword.json");
-    assert(debtLoopKeywordFile.outcome === "ok");
-    const aFile = createRepoPath("src/a.ts");
-    assert(aFile.outcome === "ok");
+    const paths = everyOk({
+      entries: ["hone-records", "hone-records/debt/loop-keyword.json", "src/a.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, debtLoopKeywordFile, aFile] = paths.value;
     const loops = {
       ruleSet: TOOL_RULE_SET,
       discipline: disciplineIdOf("CD-15"),
@@ -510,9 +535,10 @@ describe("createBaseStandingRecords", () => {
       forms: [],
       findingSpecifics: [],
     };
-    const held = { file: debtLoopKeywordFile.value, document: "held" };
+    const held = { file: debtLoopKeywordFile, document: "held" };
 
     const records = createBaseStandingRecords({
+      recordsFolder,
       base: { documents: [held], unmapped: [] },
       selection: { presence: "absent-from-base" },
       inputs: [],
@@ -521,7 +547,7 @@ describe("createBaseStandingRecords", () => {
         {
           carveOut: "read",
           clause: loops,
-          file: aFile.value,
+          file: aFile,
           entry: { kind: "file-carve-out" },
         },
       ],
@@ -533,11 +559,16 @@ describe("createBaseStandingRecords", () => {
   });
 
   it("keeps as unmapped the base's own, then the unreadable entries, then the entries not held at base, then the carve-outs that map to no debt", () => {
-    const aFile = createRepoPath("src/a.ts");
-    assert(aFile.outcome === "ok");
+    const paths = everyOk({
+      entries: ["hone-records", "src/a.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, aFile] = paths.value;
     const notHeld = { kind: "authorised-location", clause: "CD-15#loops" };
 
     const records = createBaseStandingRecords({
+      recordsFolder,
       base: { documents: [], unmapped: ["base"] },
       selection: { presence: "absent-from-base" },
       inputs: [
@@ -549,7 +580,7 @@ describe("createBaseStandingRecords", () => {
               discipline: disciplineIdOf("CD-15"),
               clause: clauseIdOf("loops"),
             },
-            file: aFile.value,
+            file: aFile,
           },
           entry: notHeld,
           answer: { reach: "whole-clause" },

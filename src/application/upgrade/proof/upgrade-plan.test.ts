@@ -19,6 +19,7 @@ import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
 import type { RuleSetCatalogue } from "../../../domain/settings/check-choices.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { ConsumerSelectionFile } from "../../../domain/settings/selection/selection-file.ts";
 import type { SettingsFileFormat } from "../../ports/settings/settings-file-format.ts";
 import type { FileCarveOutRecord } from "../../ports/upgrade/record-answer-oracle.ts";
@@ -27,7 +28,7 @@ import {
   type PlannedProjection,
   type ProjectionFilesOf,
   type UpgradePlanRequest,
-  upgradePlanOf,
+  createUpgradePlan,
 } from "./upgrade-plan.ts";
 
 const AUDIT = "walker" as const;
@@ -251,6 +252,8 @@ const PROJECTION_PLAN: PlannedProjection = {
 const projecting = (planned: PlannedProjection) =>
   vi.fn<ProjectionFilesOf>().mockResolvedValue({ outcome: "ok", value: planned });
 
+const HANDED_PATHS = ["config/hone.config.json", "config/records"] as const;
+
 const requestOver = (overrides: Partial<UpgradePlanRequest>): UpgradePlanRequest => ({
   reading: READING,
   answered: [FINDINGS_ON_LOOPS],
@@ -258,6 +261,7 @@ const requestOver = (overrides: Partial<UpgradePlanRequest>): UpgradePlanRequest
   projectionFilesOf: projecting(PROJECTION_PLAN),
   settingsFormat: settingsFormatWriting(),
   settingsFile: repoPathOf("hone.config.json"),
+  recordsFolder: repoPathOf("hone-records"),
   ...overrides,
 });
 
@@ -340,11 +344,11 @@ const IDS_ENTRY = {
   reason: "the ids adapter",
 } as const;
 
-describe("upgradePlanOf", () => {
+describe("createUpgradePlan", () => {
   it("plans a clause-wide carve-out with its check running and its settings kept, and the file carve-out on its clause as debt", async () => {
     const settingsFormat = settingsFormatWriting();
 
-    const planned = await upgradePlanOf(
+    const planned = await createUpgradePlan(
       requestOver({
         settingsFormat,
         reading: {
@@ -392,13 +396,14 @@ describe("upgradePlanOf", () => {
     });
   });
 
-  it("plans the settings at the settings file it is handed, the debt records and the projection for a repository that carries over, naming the projection it planned", async () => {
-    const settingsFile = createRepoPath("config/hone.config.json");
-    assert(settingsFile.outcome === "ok");
+  it("plans the settings at the settings file it is handed, the debt records in the records folder it is handed and the projection for a repository that carries over, naming the projection it planned", async () => {
+    const paths = everyOk({ entries: HANDED_PATHS, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [settingsFile, recordsFolder] = paths.value;
     const settingsFormat = settingsFormatWriting();
 
-    const planned = await upgradePlanOf(
-      requestOver({ settingsFormat, settingsFile: settingsFile.value }),
+    const planned = await createUpgradePlan(
+      requestOver({ settingsFormat, settingsFile, recordsFolder }),
     );
 
     expect({
@@ -410,7 +415,10 @@ describe("upgradePlanOf", () => {
         value: {
           inputs: [CARVE_OUT_INPUT],
           lines: [DEBT_LINE],
-          files: [{ file: "config/hone.config.json", text: SETTINGS_TEXT }, PLANNED_DEBT],
+          files: [
+            { file: "config/hone.config.json", text: SETTINGS_TEXT },
+            { ...PLANNED_DEBT, file: "config/records/debt/loop-keyword.json" },
+          ],
           projected: [PLANNED_PROJECTION],
           projectionEntries: [{ ...PLANNED_PROJECTION, kind: "write" }],
         },
@@ -421,7 +429,7 @@ describe("upgradePlanOf", () => {
 
   it("plans only the checks version 1 selected, leaving out the checks of an unselected discipline that share a symptom with a selected one", async () => {
     const settingsFormat = settingsFormatWriting();
-    const planned = await upgradePlanOf(
+    const planned = await createUpgradePlan(
       requestOver({
         settingsFormat,
         catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: SETTINGS_CATALOGUE }],
@@ -459,7 +467,7 @@ describe("upgradePlanOf", () => {
   it("carries the declared eslintConfigRoots into the settings it plans, and into the settings the projection is asked over", async () => {
     const projectionFilesOf = projecting(PROJECTION_PLAN);
     const settingsFormat = settingsFormatWriting();
-    const planned = await upgradePlanOf(
+    const planned = await createUpgradePlan(
       requestOver({
         projectionFilesOf,
         settingsFormat,
@@ -491,7 +499,7 @@ describe("upgradePlanOf", () => {
 
   it("asks for the projection files over the settings and the record documents it planned", async () => {
     const projectionFilesOf = projecting(PROJECTION_PLAN);
-    await upgradePlanOf(requestOver({ projectionFilesOf }));
+    await createUpgradePlan(requestOver({ projectionFilesOf }));
     expect(projectionFilesOf).toHaveBeenCalledExactlyOnceWith({
       settings: LOOPS_SETTINGS,
       documents: [
@@ -511,7 +519,7 @@ describe("upgradePlanOf", () => {
       carried: IDS_ENTRY,
     };
     const projectionFilesOf = projecting({ entries: [], projections: [] });
-    await upgradePlanOf(
+    await createUpgradePlan(
       requestOver({
         projectionFilesOf,
         catalogues: IMPORT_CATALOGUES,
@@ -562,7 +570,7 @@ describe("upgradePlanOf", () => {
       ],
     });
 
-    const plan = await upgradePlanOf(request);
+    const plan = await createUpgradePlan(request);
 
     expect(plan).toEqual({
       outcome: "failed",
@@ -574,7 +582,7 @@ describe("upgradePlanOf", () => {
   });
 
   it("plans no projection file when the engines project none", async () => {
-    const plan = upgradePlanOf(
+    const plan = createUpgradePlan(
       requestOver({ projectionFilesOf: projecting({ entries: [], projections: [] }) }),
     );
 
@@ -602,7 +610,7 @@ describe("upgradePlanOf", () => {
       },
     });
 
-    const plan = upgradePlanOf(requestOver({ projectionFilesOf: failed }));
+    const plan = createUpgradePlan(requestOver({ projectionFilesOf: failed }));
 
     await expect(plan).resolves.toEqual({
       outcome: "failed",
@@ -617,7 +625,7 @@ describe("upgradePlanOf", () => {
   });
 
   it("refuses a file carve-out the oracle gave no answer for", async () => {
-    const plan = upgradePlanOf(requestOver({ answered: [] }));
+    const plan = createUpgradePlan(requestOver({ answered: [] }));
 
     await expect(plan).resolves.toEqual({
       outcome: "failed",
@@ -644,7 +652,7 @@ describe("upgradePlanOf", () => {
       },
     };
 
-    const plan = upgradePlanOf(
+    const plan = createUpgradePlan(
       requestOver({ reading: { ...READING, heads: [head] }, answered: [] }),
     );
 
@@ -679,7 +687,7 @@ describe("upgradePlanOf", () => {
       },
     ];
 
-    const planned = await upgradePlanOf(
+    const planned = await createUpgradePlan(
       requestOver({
         catalogues: symptomUnheldCatalogues,
         reading: { ...READING, heads: [head] },
@@ -740,7 +748,7 @@ describe("upgradePlanOf", () => {
       ],
     });
 
-    const plan = await upgradePlanOf(request);
+    const plan = await createUpgradePlan(request);
 
     expect(plan).toEqual({
       outcome: "failed",
@@ -770,7 +778,7 @@ describe("upgradePlanOf", () => {
       reason: "the one place",
     };
 
-    const plan = await upgradePlanOf(
+    const plan = await createUpgradePlan(
       requestOver({
         reading: {
           ...READING,

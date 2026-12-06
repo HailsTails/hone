@@ -30,6 +30,7 @@ import type { LoadFailure } from "../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { clauseIdOf } from "../../domain/rule-set/clause-id-of.ts";
 import { createEdition } from "../../domain/rule-set/create-edition.ts";
 import { disciplineIdOf } from "../../domain/rule-set/discipline-id-of.ts";
@@ -179,6 +180,7 @@ const createUpgradeInput = ({
   ports: PORTS,
   measureVersionOne: vi.fn<UpgradeInput["measureVersionOne"]>(),
   located: { repoRoot, installRoot },
+  recordsFolder: repoPathOf("hone-records"),
   runSettingsOf: vi.fn<RunSettingsOf>().mockReturnValue(SETTINGS_READ),
   settingsText: { read: vi.fn<SettingsText["read"]>(), write: vi.fn<SettingsText["write"]>() },
   excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
@@ -921,6 +923,31 @@ describe("upgradeOf", () => {
         },
       ],
     ]);
+  });
+
+  it("hands the proof the records folder it is given", async () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const recordsFolder = createRepoPath("config/records");
+    assert(recordsFolder.outcome === "ok");
+    const proofOf = vi
+      .fn<UpgradeInput["proofOf"]>()
+      .mockResolvedValue({ outcome: "ok", value: EMPTY_PROOF });
+
+    await upgradeOf(
+      createUpgradeInput({
+        repoRoot,
+        installRoot,
+        git: gitListing({ tracked: TRACKED }),
+        proofOf,
+        recordsFolder: recordsFolder.value,
+      }),
+    );
+
+    expect(proofOf).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ recordsFolder: "config/records" }),
+    );
   });
 
   it("fails the record commands' projection with the found tree's own load failure", async () => {
