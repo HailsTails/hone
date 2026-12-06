@@ -8,9 +8,10 @@ import type {
   AuthorisedLocationLack,
   Carried,
   Debt,
+  DependencyRecord,
   Deviation,
 } from "./hone-record.ts";
-import { identityPlaceOf, sameRecordIdentity } from "./record-identity.ts";
+import { mapRecordToIdentityPlace, sameRecordIdentity } from "./record-identity.ts";
 
 const SYMPTOM: Symptom = {
   ruleSet: "hone",
@@ -23,27 +24,32 @@ const SYMPTOM: Symptom = {
   correctUses: [],
 };
 
-describe("identityPlaceOf", () => {
-  it("places a debt at its file and a dependency record at its dependency", () => {
-    expect([
-      identityPlaceOf({
-        record: {
-          kind: "debt",
-          symptom: SYMPTOM,
-          reach: { reaches: "whole-symptom" },
-          file: repoPathOf("src/a.ts"),
-          holding: { held: "stated" },
-        },
-      }),
-      identityPlaceOf({
-        record: {
-          kind: "dependency-record",
-          dependency: "zod",
-          nativeWay: "hand-written parsing",
-          whyNotEnough: "Each adapter would repeat its checks.",
-        },
-      }),
-    ]).toEqual(["src/a.ts", "zod"]);
+describe("mapRecordToIdentityPlace", () => {
+  it("places a debt at its file", () => {
+    const record: Debt = {
+      kind: "debt",
+      symptom: SYMPTOM,
+      reach: { reaches: "whole-symptom" },
+      file: repoPathOf("src/a.ts"),
+      holding: { held: "stated" },
+    };
+
+    const place = mapRecordToIdentityPlace({ record });
+
+    expect(place).toBe("file:src/a.ts");
+  });
+
+  it("places a dependency record at its dependency", () => {
+    const record: DependencyRecord = {
+      kind: "dependency-record",
+      dependency: "zod",
+      nativeWay: "hand-written parsing",
+      whyNotEnough: "Each adapter would repeat its checks.",
+    };
+
+    const place = mapRecordToIdentityPlace({ record });
+
+    expect(place).toBe("dependency:zod");
   });
 });
 
@@ -57,16 +63,18 @@ describe("sameRecordIdentity", () => {
   };
 
   it("holds two debts on the same symptom of the same rule set at one file to be the same", () => {
-    expect(sameRecordIdentity({ left: DEBT, right: { ...DEBT } })).toBe("same");
+    const sameness = sameRecordIdentity({ left: DEBT, right: { ...DEBT } });
+
+    expect(sameness).toBe("same");
   });
 
   it("holds a team's debt different from Hone's on a symptom of the same name at one file", () => {
-    expect(
-      sameRecordIdentity({
-        left: DEBT,
-        right: { ...DEBT, symptom: { ...SYMPTOM, ruleSet: { name: ruleSetNameOf("acme") } } },
-      }),
-    ).toBe("different");
+    const sameness = sameRecordIdentity({
+      left: DEBT,
+      right: { ...DEBT, symptom: { ...SYMPTOM, ruleSet: { name: ruleSetNameOf("acme") } } },
+    });
+
+    expect(sameness).toBe("different");
   });
 
   it("holds a team's deviation different from Hone's from a recipe of the same name at one file", () => {
@@ -84,15 +92,16 @@ describe("sameRecordIdentity", () => {
       evidence: "Evidence.",
       ruleHolds: "Holds.",
     };
-    expect(
-      sameRecordIdentity({
-        left: deviation,
-        right: {
-          ...deviation,
-          recipe: { ...deviation.recipe, ruleSet: { name: ruleSetNameOf("acme") } },
-        },
-      }),
-    ).toBe("different");
+
+    const sameness = sameRecordIdentity({
+      left: deviation,
+      right: {
+        ...deviation,
+        recipe: { ...deviation.recipe, ruleSet: { name: ruleSetNameOf("acme") } },
+      },
+    });
+
+    expect(sameness).toBe("different");
   });
 });
 

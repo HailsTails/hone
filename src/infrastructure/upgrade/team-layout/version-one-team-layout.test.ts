@@ -9,7 +9,6 @@ import type {
   FileTextPort,
 } from "../../../application/ports/file-system/file-text-port.ts";
 import type { VersionOneTeamClause } from "../../../application/ports/upgrade/version-one-team-layout.ts";
-import { catalogueNameOf } from "../../../domain/language-layer/catalogue-name.ts";
 import type { RecordKind } from "../../../domain/language-layer/symptom-catalogue.ts";
 import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
@@ -221,22 +220,26 @@ const LAYOUT = {
 
 describe("readVersionOneTeamLayout", () => {
   it("reads each mechanical clause with its name, summary, cases and piece, every file of the piece's folder, the team's definitions, and the version 1 files", () => {
-    expect(
-      readVersionOneTeamLayout({
-        ...sourcesHolding(
-          { ...FILES, "/repo/acme/version-two-names.json": { outcome: "ok", value: NAMES } },
-          { "/repo/acme/version-two-names.json": "present" },
-        ),
-        ruleSet: ACME,
-        root: ROOT,
-      }),
-    ).toEqual({ outcome: "ok", value: LAYOUT });
+    const layout = readVersionOneTeamLayout({
+      ...sourcesHolding(
+        { ...FILES, "/repo/acme/version-two-names.json": { outcome: "ok", value: NAMES } },
+        { "/repo/acme/version-two-names.json": "present" },
+      ),
+      ruleSet: ACME,
+      root: ROOT,
+    });
+
+    expect(layout).toEqual({ outcome: "ok", value: LAYOUT });
   });
 
   it("leaves a clause unnamed when the rule set holds no names file", () => {
-    expect(
-      readVersionOneTeamLayout({ ...sourcesHolding(FILES), ruleSet: ACME, root: ROOT }),
-    ).toEqual({
+    const layout = readVersionOneTeamLayout({
+      ...sourcesHolding(FILES),
+      ruleSet: ACME,
+      root: ROOT,
+    });
+
+    expect(layout).toEqual({
       outcome: "ok",
       value: {
         ...LAYOUT,
@@ -247,24 +250,24 @@ describe("readVersionOneTeamLayout", () => {
   });
 
   it("refuses a name given to no mechanical clause of the rule set", () => {
-    expect(
-      readVersionOneTeamLayout({
-        ...sourcesHolding(
-          {
-            ...FILES,
-            "/repo/acme/version-two-names.json": {
-              outcome: "ok",
-              value: NAMES_WITH(
-                '{ "ACME-1#scratch-files": { "check": "scratch-file#scratch-files", "title": "Scratch files" }, "ACME-1#naming": { "check": "naming#naming", "title": "Naming" } }',
-              ),
-            },
+    const layout = readVersionOneTeamLayout({
+      ...sourcesHolding(
+        {
+          ...FILES,
+          "/repo/acme/version-two-names.json": {
+            outcome: "ok",
+            value: NAMES_WITH(
+              '{ "ACME-1#scratch-files": { "check": "scratch-file#scratch-files", "title": "Scratch files" }, "ACME-1#naming": { "check": "naming#naming", "title": "Naming" } }',
+            ),
           },
-          { "/repo/acme/version-two-names.json": "present" },
-        ),
-        ruleSet: ACME,
-        root: ROOT,
-      }),
-    ).toEqual({
+        },
+        { "/repo/acme/version-two-names.json": "present" },
+      ),
+      ruleSet: ACME,
+      root: ROOT,
+    });
+
+    expect(layout).toEqual({
       outcome: "failed",
       error: {
         kind: "rule-set-invalid",
@@ -278,17 +281,17 @@ describe("readVersionOneTeamLayout", () => {
       '{ "version": 1, "id": "ACME-1", "clauses": [{ "kind": "mechanical", "id": "scratch-files", "summary": "no scratch file is committed", "mechanisms": ["audit"], "anchor": { "kind": "file" }, "cases": { "flag": [{ "name": "scratch", "fileName": "src/a.scratch.ts", "source": "x", "expectedLines": [1] }], "allow": [{ "name": "kept", "fileName": "src/a.ts", "source": "x", "expectedLines": [] }] } }, { "kind": "mechanical", "id": "draft-files", "summary": "no draft file is committed", "mechanisms": ["audit"], "anchor": { "kind": "file" }, "cases": { "flag": [{ "name": "scratch", "fileName": "src/a.scratch.ts", "source": "x", "expectedLines": [1] }], "allow": [{ "name": "kept", "fileName": "src/a.ts", "source": "x", "expectedLines": [] }] } }] }';
     const sharedPiece =
       '{ "version": 1, "discipline": "ACME-1", "mechanism": "audit", "clauses": [{ "clause": "scratch-files", "settings": { "module": "scratch.ts" } }, { "clause": "draft-files", "settings": { "module": "helpers/pattern.ts" } }] }';
-    expect(
-      readVersionOneTeamLayout({
-        ...sourcesHolding({
-          ...FILES,
-          "/repo/acme/rules/ACME-1/discipline.json": { outcome: "ok", value: sharing },
-          "/repo/acme/mechanisms/audit/ACME-1/piece.json": { outcome: "ok", value: sharedPiece },
-        }),
-        ruleSet: ACME,
-        root: ROOT,
+    const layout = readVersionOneTeamLayout({
+      ...sourcesHolding({
+        ...FILES,
+        "/repo/acme/rules/ACME-1/discipline.json": { outcome: "ok", value: sharing },
+        "/repo/acme/mechanisms/audit/ACME-1/piece.json": { outcome: "ok", value: sharedPiece },
       }),
-    ).toMatchObject({
+      ruleSet: ACME,
+      root: ROOT,
+    });
+
+    expect(layout).toMatchObject({
       outcome: "ok",
       value: {
         clauses: [
@@ -326,20 +329,20 @@ describe("readVersionOneTeamLayout", () => {
   });
 
   it("refuses a piece whose settings name no module", () => {
-    expect(
-      readVersionOneTeamLayout({
-        ...sourcesHolding({
-          ...FILES,
-          "/repo/acme/mechanisms/audit/ACME-1/piece.json": {
-            outcome: "ok",
-            value:
-              '{ "version": 1, "discipline": "ACME-1", "mechanism": "audit", "clauses": [{ "clause": "scratch-files", "settings": {} }] }',
-          },
-        }),
-        ruleSet: ACME,
-        root: ROOT,
+    const layout = readVersionOneTeamLayout({
+      ...sourcesHolding({
+        ...FILES,
+        "/repo/acme/mechanisms/audit/ACME-1/piece.json": {
+          outcome: "ok",
+          value:
+            '{ "version": 1, "discipline": "ACME-1", "mechanism": "audit", "clauses": [{ "clause": "scratch-files", "settings": {} }] }',
+        },
       }),
-    ).toEqual({
+      ruleSet: ACME,
+      root: ROOT,
+    });
+
+    expect(layout).toEqual({
       outcome: "failed",
       error: {
         kind: "rule-set-invalid",
@@ -365,49 +368,49 @@ const SELECTION: ConsumerSelectionFile = {
 
 describe("versionOneTeamLayoutsOf", () => {
   it("reads the layout of a used team rule set still in the version 1 layout", () => {
-    expect(
-      versionOneTeamLayoutsOf({
-        ...sourcesHolding(
-          { ...FILES, "/repo/acme/version-two-names.json": { outcome: "ok", value: NAMES } },
-          { "/repo/acme/version-two-names.json": "present" },
-        ),
-        selection: {
-          ...SELECTION,
-          clauses: [[SCRATCH_CLAUSE_ADDRESS, { state: "run", mechanism: "walker" }]],
-        },
-      }),
-    ).toEqual({ outcome: "ok", value: [LAYOUT] });
+    const layouts = versionOneTeamLayoutsOf({
+      ...sourcesHolding(
+        { ...FILES, "/repo/acme/version-two-names.json": { outcome: "ok", value: NAMES } },
+        { "/repo/acme/version-two-names.json": "present" },
+      ),
+      selection: {
+        ...SELECTION,
+        clauses: [[SCRATCH_CLAUSE_ADDRESS, { state: "run", mechanism: "walker" }]],
+      },
+    });
+
+    expect(layouts).toEqual({ outcome: "ok", value: [LAYOUT] });
   });
 
   it("refuses a used team rule set whose version 1 discipline files sit beside version 2 items, naming the files a stopped upgrade left", () => {
-    expect(
-      versionOneTeamLayoutsOf({
-        ...sourcesListing({
-          files: {
-            ...FILES,
-            "/repo/acme/rules/principles/repository-ready.md": {
-              outcome: "ok",
-              value: "# Repository ready\n\n```json\n{}\n```\n",
-            },
+    const layouts = versionOneTeamLayoutsOf({
+      ...sourcesListing({
+        files: {
+          ...FILES,
+          "/repo/acme/rules/principles/repository-ready.md": {
+            outcome: "ok",
+            value: "# Repository ready\n\n```json\n{}\n```\n",
           },
-          extraPresent: {
-            "/repo/acme/rules/principles": "present",
-            "/repo/acme/rules/principles/repository-ready.md": "present",
-          },
-          listings: {
-            "/repo/acme/rules": [
-              { name: "ACME-1", kind: "directory" },
-              { name: "principles", kind: "directory" },
-            ],
-            "/repo/acme/rules/principles": [{ name: "repository-ready.md", kind: "file" }],
-          },
-        }),
-        selection: {
-          ...SELECTION,
-          clauses: [[SCRATCH_CLAUSE_ADDRESS, { state: "run", mechanism: "walker" }]],
+        },
+        extraPresent: {
+          "/repo/acme/rules/principles": "present",
+          "/repo/acme/rules/principles/repository-ready.md": "present",
+        },
+        listings: {
+          "/repo/acme/rules": [
+            { name: "ACME-1", kind: "directory" },
+            { name: "principles", kind: "directory" },
+          ],
+          "/repo/acme/rules/principles": [{ name: "repository-ready.md", kind: "file" }],
         },
       }),
-    ).toEqual({
+      selection: {
+        ...SELECTION,
+        clauses: [[SCRATCH_CLAUSE_ADDRESS, { state: "run", mechanism: "walker" }]],
+      },
+    });
+
+    expect(layouts).toEqual({
       outcome: "failed",
       error: {
         kind: "rule-set-half-upgraded",
@@ -418,7 +421,9 @@ describe("versionOneTeamLayoutsOf", () => {
   });
 
   it("reads no team rule set the selection does not use", () => {
-    expect(versionOneTeamLayoutsOf({ ...sourcesHolding(FILES), selection: SELECTION })).toEqual({
+    const layouts = versionOneTeamLayoutsOf({ ...sourcesHolding(FILES), selection: SELECTION });
+
+    expect(layouts).toEqual({
       outcome: "ok",
       value: [],
     });
