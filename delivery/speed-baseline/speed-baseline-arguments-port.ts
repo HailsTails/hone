@@ -1,12 +1,21 @@
 import type { AbsolutePath } from "../../src/domain/repository/absolute-path-types.ts";
 import type { Result } from "../../src/domain/result.ts";
+import type { SpeedMeasure } from "./speed-samples.ts";
 
 export type SpeedBaselineMode = "compare" | "calibrate";
 
+export type SpeedMeasurement =
+  | {
+      readonly mode: "compare";
+      readonly allowancePercents: Readonly<Record<SpeedMeasure, number>>;
+    }
+  | { readonly mode: "calibrate" };
+
 export type SpeedBaselineArguments = {
   readonly repo: AbsolutePath;
-  readonly mode: SpeedBaselineMode;
   readonly targetBaseRevision: string;
+  readonly baselineRevision: string;
+  readonly measurement: SpeedMeasurement;
 };
 
 export type SpeedBaselineUsageRefusal = {

@@ -38,12 +38,8 @@ describe("removeSpeedSides", () => {
 
     const leftovers = removeSpeedSides({
       ports: {
-        copies: {
-          remove: copiesRemove,
-        },
-        checkouts: {
-          remove: checkoutsRemove,
-        },
+        copies: { remove: copiesRemove },
+        checkouts: { remove: checkoutsRemove },
         directories: { remove: directoriesRemove },
       },
       repo: repoRoot,
@@ -89,11 +85,7 @@ describe("removeSpeedSides", () => {
         directories: {
           remove: vi.fn<DirectoryRemovalPort["remove"]>().mockReturnValue({
             outcome: "failed",
-            error: {
-              kind: "directory-unremoved",
-              directory: baseline,
-              detail: "EBUSY",
-            },
+            error: { kind: "directory-unremoved", directory: baseline, detail: "EBUSY" },
           }),
         },
       },

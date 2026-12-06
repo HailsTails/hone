@@ -26,11 +26,7 @@ describe("createDirectoryRemovalPort remove", () => {
     assert(copy.outcome === "ok");
     const remove = vi.fn<DirectoryTreePort["remove"]>().mockReturnValue({
       outcome: "failed",
-      error: {
-        kind: "directory-tree-unremovable",
-        path: copy.value,
-        detail: "EBUSY",
-      },
+      error: { kind: "directory-tree-unremovable", path: copy.value, detail: "EBUSY" },
     });
     const directories = createDirectoryRemovalPort({ tree: { remove } });
 
