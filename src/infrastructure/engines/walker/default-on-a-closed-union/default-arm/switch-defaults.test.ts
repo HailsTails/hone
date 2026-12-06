@@ -1,7 +1,7 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
-import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
@@ -30,7 +30,7 @@ const loadedParsePort = await loadParsePort({
   }),
 });
 
-const FILE = repoPathOf("src/state.ts");
+const FILE = "src/state.ts";
 const ADDRESS: CheckAddressText = "default-on-a-closed-union#default-arm";
 const CLAUSE = {
   address: ADDRESS,
@@ -50,6 +50,8 @@ type EligibilityRow = {
 
 describe("CD-8 switch default arms on code text", () => {
   it("compacts and caps a long finding snippet", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const codeLines: readonly CodeLine[] = [
@@ -65,7 +67,7 @@ describe("CD-8 switch default arms on code text", () => {
     const prepared = check.prepare({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
-        files: [FILE],
+        files: [filePath.value],
         exists: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: TEST_FILES,
@@ -74,7 +76,7 @@ describe("CD-8 switch default arms on code text", () => {
     });
     assert(prepared.outcome === "ok");
     const selected = prepared.value.prepareFile({
-      file: FILE,
+      file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>(),
     });
     assert(selected.outcome === "ok");
@@ -93,6 +95,8 @@ describe("CD-8 switch default arms on code text", () => {
   });
 
   it("reports ordered findings without reading text", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const codeLines: readonly CodeLine[] = [
@@ -110,7 +114,7 @@ describe("CD-8 switch default arms on code text", () => {
     const prepared = check.prepare({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
-        files: [FILE],
+        files: [filePath.value],
         exists: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: TEST_FILES,
@@ -118,7 +122,7 @@ describe("CD-8 switch default arms on code text", () => {
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({ file: FILE, readText });
+    const selected = prepared.value.prepareFile({ file: filePath.value, readText });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
@@ -138,6 +142,8 @@ describe("CD-8 switch default arms on code text", () => {
   });
 
   it("preserves same-line opener ordering, one hit per line, numeric close depth and arm boundaries", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const codeLines: readonly CodeLine[] = [
@@ -160,7 +166,7 @@ describe("CD-8 switch default arms on code text", () => {
     const prepared = check.prepare({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
-        files: [FILE],
+        files: [filePath.value],
         exists: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: TEST_FILES,
@@ -169,7 +175,7 @@ describe("CD-8 switch default arms on code text", () => {
     });
     assert(prepared.outcome === "ok");
     const selected = prepared.value.prepareFile({
-      file: FILE,
+      file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>(),
     });
     assert(selected.outcome === "ok");
@@ -188,6 +194,8 @@ describe("CD-8 switch default arms on code text", () => {
   });
 
   it("ignores switch and default text inside comments without changing depth", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const codeLines: readonly CodeLine[] = [
@@ -213,7 +221,7 @@ describe("CD-8 switch default arms on code text", () => {
     const prepared = check.prepare({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
-        files: [FILE],
+        files: [filePath.value],
         exists: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: TEST_FILES,
@@ -222,7 +230,7 @@ describe("CD-8 switch default arms on code text", () => {
     });
     assert(prepared.outcome === "ok");
     const selected = prepared.value.prepareFile({
-      file: FILE,
+      file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>(),
     });
     assert(selected.outcome === "ok");
@@ -240,6 +248,8 @@ describe("CD-8 switch default arms on code text", () => {
   });
 
   it("reports a real switch default followed by a comment on the same line", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const codeLines: readonly CodeLine[] = [
@@ -252,7 +262,7 @@ describe("CD-8 switch default arms on code text", () => {
     const prepared = check.prepare({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
-        files: [FILE],
+        files: [filePath.value],
         exists: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: TEST_FILES,
@@ -261,7 +271,7 @@ describe("CD-8 switch default arms on code text", () => {
     });
     assert(prepared.outcome === "ok");
     const selected = prepared.value.prepareFile({
-      file: FILE,
+      file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>(),
     });
     assert(selected.outcome === "ok");
@@ -279,6 +289,8 @@ describe("CD-8 switch default arms on code text", () => {
   });
 
   it("does not track a switch keyword split from its parenthesis across lines", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const codeLines: readonly CodeLine[] = [
@@ -291,7 +303,7 @@ describe("CD-8 switch default arms on code text", () => {
     const prepared = check.prepare({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
-        files: [FILE],
+        files: [filePath.value],
         exists: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: TEST_FILES,
@@ -300,7 +312,7 @@ describe("CD-8 switch default arms on code text", () => {
     });
     assert(prepared.outcome === "ok");
     const selected = prepared.value.prepareFile({
-      file: FILE,
+      file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>(),
     });
     assert(selected.outcome === "ok");
@@ -312,6 +324,8 @@ describe("CD-8 switch default arms on code text", () => {
   });
 
   it("reports no default arm for a switch and default inside a string literal", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const codeLines: readonly CodeLine[] = [
@@ -324,7 +338,7 @@ describe("CD-8 switch default arms on code text", () => {
     const prepared = check.prepare({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
-        files: [FILE],
+        files: [filePath.value],
         exists: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: TEST_FILES,
@@ -333,7 +347,7 @@ describe("CD-8 switch default arms on code text", () => {
     });
     assert(prepared.outcome === "ok");
     const selected = prepared.value.prepareFile({
-      file: FILE,
+      file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>(),
     });
     assert(selected.outcome === "ok");
@@ -345,6 +359,8 @@ describe("CD-8 switch default arms on code text", () => {
   });
 
   it("reports no default arm for a switch and default inside a template literal", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const codeLines: readonly CodeLine[] = [
@@ -357,7 +373,7 @@ describe("CD-8 switch default arms on code text", () => {
     const prepared = check.prepare({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
-        files: [FILE],
+        files: [filePath.value],
         exists: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: TEST_FILES,
@@ -366,7 +382,7 @@ describe("CD-8 switch default arms on code text", () => {
     });
     assert(prepared.outcome === "ok");
     const selected = prepared.value.prepareFile({
-      file: FILE,
+      file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>(),
     });
     assert(selected.outcome === "ok");
@@ -378,6 +394,8 @@ describe("CD-8 switch default arms on code text", () => {
   });
 
   it("reports no default arm for default text held in string and template case labels of a real switch", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const codeLines: readonly CodeLine[] = [
@@ -390,7 +408,7 @@ describe("CD-8 switch default arms on code text", () => {
     const prepared = check.prepare({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
-        files: [FILE],
+        files: [filePath.value],
         exists: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: TEST_FILES,
@@ -399,7 +417,7 @@ describe("CD-8 switch default arms on code text", () => {
     });
     assert(prepared.outcome === "ok");
     const selected = prepared.value.prepareFile({
-      file: FILE,
+      file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>(),
     });
     assert(selected.outcome === "ok");
@@ -411,6 +429,8 @@ describe("CD-8 switch default arms on code text", () => {
   });
 
   it("collapses whole-line whitespace and truncates only above eighty characters", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const codeLines: readonly CodeLine[] = [
@@ -431,7 +451,7 @@ describe("CD-8 switch default arms on code text", () => {
     const prepared = check.prepare({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
-        files: [FILE],
+        files: [filePath.value],
         exists: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: TEST_FILES,
@@ -440,7 +460,7 @@ describe("CD-8 switch default arms on code text", () => {
     });
     assert(prepared.outcome === "ok");
     const selected = prepared.value.prepareFile({
-      file: FILE,
+      file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>(),
     });
     assert(selected.outcome === "ok");
@@ -464,6 +484,8 @@ describe("CD-8 switch default arms on code text", () => {
   });
 
   it("returns no findings for an explicit-case source", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const codeLines: readonly CodeLine[] = [
@@ -476,7 +498,7 @@ describe("CD-8 switch default arms on code text", () => {
     const prepared = check.prepare({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
-        files: [FILE],
+        files: [filePath.value],
         exists: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: TEST_FILES,
@@ -485,7 +507,7 @@ describe("CD-8 switch default arms on code text", () => {
     });
     assert(prepared.outcome === "ok");
     const selected = prepared.value.prepareFile({
-      file: FILE,
+      file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>(),
     });
     assert(selected.outcome === "ok");

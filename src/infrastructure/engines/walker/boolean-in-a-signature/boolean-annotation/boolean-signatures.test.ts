@@ -2,7 +2,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { Anchor } from "../../../../../domain/finding/anchor.ts";
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
-import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
@@ -22,7 +22,7 @@ const parsed = await loadParsePort({
   }),
 });
 
-const FILE = repoPathOf("src/signatures.ts");
+const FILE = "src/signatures.ts";
 const ADDRESS: CheckAddressText = "boolean-in-a-signature#boolean-annotation";
 const CLAUSE = {
   address: ADDRESS,
@@ -33,6 +33,12 @@ const CLAUSE = {
   checkSettings: {},
   settings: { module: "boolean-signatures.ts" },
 } satisfies Omit<CheckBinding, "edition">;
+
+const REPOSITORY = {
+  exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
+  disk: EMPTY_DISK,
+  testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
+} satisfies Omit<WalkerRepository, "files">;
 
 describe("the typescript line", () => {
   it("loads TypeScript 6 from the development install", () => {
@@ -118,14 +124,11 @@ describe("CD43 existing authored boolean signatures", () => {
   });
 
   it("emits the authored parent return before its parameter using supplied anchors and no repository repeat", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const repository: WalkerRepository = {
-      files: [FILE],
-      exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
-      disk: EMPTY_DISK,
-      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
-    };
+    const repository = { ...REPOSITORY, files: [filePath.value] };
     const source = "function f(flag: boolean): boolean {}\n";
     assert(parsed.outcome === "ok");
     const syntaxApi = parsed.value.syntaxApi;
@@ -138,7 +141,7 @@ describe("CD43 existing authored boolean signatures", () => {
     const readText = vi
       .fn<WalkerFile["readText"]>()
       .mockReturnValue({ outcome: "ok", value: source });
-    const file = prepared.value.prepareFile({ file: FILE, readText });
+    const file = prepared.value.prepareFile({ file: filePath.value, readText });
     assert(file.outcome === "ok");
     assert(file.value.kind === "syntax");
     const tree = syntaxApi.createSourceFile(FILE, source, syntaxApi.ScriptTarget.Latest, true);
@@ -176,14 +179,11 @@ describe("CD43 existing authored boolean signatures", () => {
   });
 
   it("retains a boolean with both nullish members on an authored property signature", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const repository: WalkerRepository = {
-      files: [FILE],
-      exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
-      disk: EMPTY_DISK,
-      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
-    };
+    const repository = { ...REPOSITORY, files: [filePath.value] };
     const source = "interface Input { enabled: boolean | null | undefined }";
     assert(parsed.outcome === "ok");
     const syntaxApi = parsed.value.syntaxApi;
@@ -196,7 +196,7 @@ describe("CD43 existing authored boolean signatures", () => {
     const readText = vi
       .fn<WalkerFile["readText"]>()
       .mockReturnValue({ outcome: "ok", value: source });
-    const file = prepared.value.prepareFile({ file: FILE, readText });
+    const file = prepared.value.prepareFile({ file: filePath.value, readText });
     assert(file.outcome === "ok");
     assert(file.value.kind === "syntax");
     const tree = syntaxApi.createSourceFile(FILE, source, syntaxApi.ScriptTarget.Latest, true);
@@ -227,14 +227,11 @@ describe("CD43 existing authored boolean signatures", () => {
   });
 
   it("retains explicit method and call-signature returns with a nullish boolean member", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const repository: WalkerRepository = {
-      files: [FILE],
-      exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
-      disk: EMPTY_DISK,
-      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
-    };
+    const repository = { ...REPOSITORY, files: [filePath.value] };
     const source = "interface Factory { enabled(): boolean; (value): boolean | undefined; }";
     assert(parsed.outcome === "ok");
     const syntaxApi = parsed.value.syntaxApi;
@@ -247,7 +244,7 @@ describe("CD43 existing authored boolean signatures", () => {
     const readText = vi
       .fn<WalkerFile["readText"]>()
       .mockReturnValue({ outcome: "ok", value: source });
-    const file = prepared.value.prepareFile({ file: FILE, readText });
+    const file = prepared.value.prepareFile({ file: filePath.value, readText });
     assert(file.outcome === "ok");
     assert(file.value.kind === "syntax");
     const tree = syntaxApi.createSourceFile(FILE, source, syntaxApi.ScriptTarget.Latest, true);
@@ -291,15 +288,12 @@ describe("CD43 existing authored boolean signatures", () => {
     { name: "boolean with another member", source: "function f(value: boolean | string) {}" },
     { name: "unresolved alias", source: "function f(value: Flag) {}" },
   ])("preserves the $name gap", ({ source }) => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     assert(parsed.outcome === "ok");
-    const repository: WalkerRepository = {
-      files: [FILE],
-      exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
-      disk: EMPTY_DISK,
-      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
-    };
+    const repository = { ...REPOSITORY, files: [filePath.value] };
     const syntaxApi = parsed.value.syntaxApi;
     const prepared = check.prepare({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
@@ -310,7 +304,7 @@ describe("CD43 existing authored boolean signatures", () => {
     const readText = vi
       .fn<WalkerFile["readText"]>()
       .mockReturnValue({ outcome: "ok", value: source });
-    const file = prepared.value.prepareFile({ file: FILE, readText });
+    const file = prepared.value.prepareFile({ file: filePath.value, readText });
     assert(file.outcome === "ok");
     assert(file.value.kind === "syntax");
     const tree = syntaxApi.createSourceFile(FILE, source, syntaxApi.ScriptTarget.Latest, true);
@@ -344,15 +338,12 @@ describe("CD43 existing authored boolean signatures", () => {
       source: "function isItem(value): value is Item { return true; }",
     },
   ])("$name", ({ source }) => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     assert(parsed.outcome === "ok");
-    const repository: WalkerRepository = {
-      files: [FILE],
-      exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
-      disk: EMPTY_DISK,
-      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
-    };
+    const repository = { ...REPOSITORY, files: [filePath.value] };
     const syntaxApi = parsed.value.syntaxApi;
     const prepared = check.prepare({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
@@ -363,7 +354,7 @@ describe("CD43 existing authored boolean signatures", () => {
     const readText = vi
       .fn<WalkerFile["readText"]>()
       .mockReturnValue({ outcome: "ok", value: source });
-    const file = prepared.value.prepareFile({ file: FILE, readText });
+    const file = prepared.value.prepareFile({ file: filePath.value, readText });
     assert(file.outcome === "ok");
     assert(file.value.kind === "syntax");
     const tree = syntaxApi.createSourceFile(FILE, source, syntaxApi.ScriptTarget.Latest, true);
@@ -386,14 +377,11 @@ describe("CD43 existing authored boolean signatures", () => {
   });
 
   it("preserves the exact eighty-character newline and ellipsis policy", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const repository: WalkerRepository = {
-      files: [FILE],
-      exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
-      disk: EMPTY_DISK,
-      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
-    };
+    const repository = { ...REPOSITORY, files: [filePath.value] };
     const source =
       "function f(): boolean {}\n0123456789012345678901234567890123456789012345678901234567890123456789";
     assert(parsed.outcome === "ok");
@@ -407,7 +395,7 @@ describe("CD43 existing authored boolean signatures", () => {
     const readText = vi
       .fn<WalkerFile["readText"]>()
       .mockReturnValue({ outcome: "ok", value: source });
-    const file = prepared.value.prepareFile({ file: FILE, readText });
+    const file = prepared.value.prepareFile({ file: filePath.value, readText });
     assert(file.outcome === "ok");
     assert(file.value.kind === "syntax");
     const tree = syntaxApi.createSourceFile(FILE, source, syntaxApi.ScriptTarget.Latest, true);
