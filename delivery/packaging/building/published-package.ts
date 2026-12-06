@@ -11,8 +11,8 @@ import type { CatalogueClausesPort } from "../catalogue-pages/catalogue-clauses-
 import { cataloguePagesOf } from "../catalogue-pages/catalogue-pages.ts";
 import { lockedDependenciesOf } from "../published-manifest/pnpm-lock.ts";
 import {
-  type DependencyRanges,
-  dependencyRangesOf,
+  type DependencyPins,
+  mapManifestToDependencyPins,
   packageVersionOf,
   peerKindsOf,
   peerNamesOf,
@@ -293,11 +293,11 @@ const failedOnProblems = (request: {
     ? { outcome: "ok", value: null }
     : failedWith({ label: request.label, detail: request.problems.join("; ") });
 
-type Declared = { readonly peers: readonly string[]; readonly ranges: DependencyRanges };
+type Declared = { readonly peers: readonly string[]; readonly pins: DependencyPins };
 
 const declaredPackagesOf = (request: Declared): readonly string[] => [
   ...request.peers,
-  ...Object.keys(request.ranges),
+  ...Object.keys(request.pins),
 ];
 
 const checkedBundle = (request: {
@@ -350,10 +350,10 @@ const bundleOf = (request: {
         : checkedBundle({ plan: request.plan, declared: request.declared, bundle: bundle.value }),
     );
 
-const lockedRangesOf = (request: {
+const mapPinsToLockedPins = (request: {
   readonly context: BuildContext;
-  readonly ranges: DependencyRanges;
-}): Built<DependencyRanges> => {
+  readonly pins: DependencyPins;
+}): Built<DependencyPins> => {
   const lockPath = sourceFile({ context: request.context, path: INSTALL_LOCK.join("/") });
   const lockText = readText({ read: request.context.readLock, path: lockPath });
   if (lockText.outcome === "failed") {
@@ -361,16 +361,16 @@ const lockedRangesOf = (request: {
   }
   const locked = lockedDependenciesOf({
     lockText: lockText.value,
-    dependencies: Object.keys(request.ranges),
+    dependencies: Object.keys(request.pins),
   });
   if (locked.outcome === "failed") {
     return failedWith({ label: `read ${lockPath}`, detail: locked.error });
   }
   const checked = failedOnProblems({
     label: `the root dependency pins are not the versions ${INSTALL_LOCK.join("/")} locks`,
-    problems: mapPinsToLockProblems({ pins: request.ranges, locked: locked.value }),
+    problems: mapPinsToLockProblems({ pins: request.pins, locked: locked.value }),
   });
-  return checked.outcome === "failed" ? checked : { outcome: "ok", value: request.ranges };
+  return checked.outcome === "failed" ? checked : { outcome: "ok", value: request.pins };
 };
 
 const bundledInStage = (request: {
@@ -573,11 +573,11 @@ const packageFilesOf = async (request: {
   if (peers.outcome === "failed") {
     return failedWith({ label: MANIFEST, detail: peers.error.detail });
   }
-  const ranges = dependencyRangesOf({ developmentManifest: developmentManifest.value });
-  if (ranges.outcome === "failed") {
-    return failedWith({ label: MANIFEST, detail: ranges.error.detail });
+  const pins = mapManifestToDependencyPins({ developmentManifest: developmentManifest.value });
+  if (pins.outcome === "failed") {
+    return failedWith({ label: MANIFEST, detail: pins.error.detail });
   }
-  const locked = lockedRangesOf({ context: request.context, ranges: ranges.value });
+  const locked = mapPinsToLockedPins({ context: request.context, pins: pins.value });
   if (locked.outcome === "failed") {
     return locked;
   }
@@ -588,7 +588,7 @@ const packageFilesOf = async (request: {
   const bundle = await stagedBundleOf({
     context: request.context,
     plan: plan.value,
-    declared: declaredPackagesOf({ peers: peers.value, ranges: locked.value }),
+    declared: declaredPackagesOf({ peers: peers.value, pins: locked.value }),
   });
   if (bundle.outcome === "failed") {
     return bundle;
