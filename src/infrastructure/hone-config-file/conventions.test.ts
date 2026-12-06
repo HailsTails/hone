@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
-import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
-import { type ConventionsReading, DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
+import { createRepoPath } from "../../domain/repository/repo-path.ts";
+import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
+import { everyOk } from "../../domain/settings/every-ok.ts";
 import { conventionsOf, conventionsWireOf } from "./conventions.ts";
 
 describe("conventionsOf", () => {
@@ -37,7 +38,7 @@ describe("conventionsOf", () => {
       },
     });
 
-    expect(read).toEqual<{ readonly outcome: "ok"; readonly value: ConventionsReading }>({
+    expect(read).toEqual({
       outcome: "ok",
       value: {
         conventions: {
@@ -48,17 +49,17 @@ describe("conventionsOf", () => {
             },
           ],
           layers: [
-            { name: "domain", role: "domain", folders: [repoPathOf("src/domain")], reaches: [] },
+            { name: "domain", role: "domain", folders: ["src/domain"], reaches: [] },
             {
               name: "application",
               role: "application",
-              folders: [repoPathOf("src/application")],
+              folders: ["src/application"],
               reaches: ["domain"],
             },
             {
               name: "adapters",
               role: "adapters",
-              folders: [repoPathOf("src/adapters"), repoPathOf("web/adapters")],
+              folders: ["src/adapters", "web/adapters"],
               reaches: ["domain"],
             },
           ],
@@ -286,18 +287,20 @@ describe("conventionsWireOf", () => {
   });
 
   it("writes the generated files, the layers and the test files that were declared, each under its own key", () => {
+    const folders = everyOk({
+      entries: ["src/domain", "src/adapters"] as const,
+      resolve: createRepoPath,
+    });
+    assert(folders.outcome === "ok");
+    const [domain, adapters] = folders.value;
+
     const wire = conventionsWireOf({
       reading: {
         conventions: {
           generated: [{ files: ["generated/*.ts"], outsideParty: "codegen" }],
           layers: [
-            { name: "domain", role: "domain", folders: [repoPathOf("src/domain")], reaches: [] },
-            {
-              name: "adapters",
-              role: "adapters",
-              folders: [repoPathOf("src/adapters")],
-              reaches: [],
-            },
+            { name: "domain", role: "domain", folders: [domain], reaches: [] },
+            { name: "adapters", role: "adapters", folders: [adapters], reaches: [] },
           ],
           testFiles: {
             suffixes: ["spec"],

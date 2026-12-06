@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
-import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import type { Layer } from "../../domain/settings/conventions.ts";
+import { everyOk } from "../../domain/settings/every-ok.ts";
 import { layersWireSchema, mapLayersToWire } from "./layers.ts";
 
 describe("layersWireSchema", () => {
@@ -133,20 +134,16 @@ describe("layersWireSchema refusals", () => {
 
 describe("mapLayersToWire", () => {
   it("writes reaches only where a layer leaves an earlier layer out", () => {
+    const folders = everyOk({
+      entries: ["src/domain", "src/application", "src/adapters"] as const,
+      resolve: createRepoPath,
+    });
+    assert(folders.outcome === "ok");
+    const [domain, application, adapters] = folders.value;
     const layers: readonly Layer[] = [
-      { name: "domain", role: "domain", folders: [repoPathOf("src/domain")], reaches: [] },
-      {
-        name: "application",
-        role: "application",
-        folders: [repoPathOf("src/application")],
-        reaches: ["domain"],
-      },
-      {
-        name: "adapters",
-        role: "adapters",
-        folders: [repoPathOf("src/adapters")],
-        reaches: ["domain"],
-      },
+      { name: "domain", role: "domain", folders: [domain], reaches: [] },
+      { name: "application", role: "application", folders: [application], reaches: ["domain"] },
+      { name: "adapters", role: "adapters", folders: [adapters], reaches: ["domain"] },
     ];
 
     const wire = mapLayersToWire(layers);

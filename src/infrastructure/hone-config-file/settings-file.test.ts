@@ -1,9 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import type { VersionTwoSettingsFile } from "../../application/ports/settings/settings-file-format.ts";
-import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { ruleSetNameOf } from "../../domain/rule-set/rule-set-name-of.ts";
 import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
+import { everyOk } from "../../domain/settings/every-ok.ts";
 import type { ReadonlyJsonValue } from "../../domain/settings/json-values/json-value.ts";
 import type { SettingsFileFault } from "../../domain/settings/settings-file.ts";
 import { settingsFileOf, settingsTextOf, settingsWireOf } from "./settings-file.ts";
@@ -40,92 +42,6 @@ describe("settingsFileOf", () => {
     readonly document: ReadonlyJsonValue;
     readonly file: VersionTwoSettingsFile;
   }>([
-    {
-      name: "an excluded path",
-      document: { version: 2, ruleSets: {}, checks: {}, exclude: ["vendor"] },
-      file: {
-        exclude: [repoPathOf("vendor")],
-        ruleSets: [],
-        checks: [],
-        checkSettings: [],
-        forfeiture: "this-run",
-        reportOutput: "full",
-        checkEditions: "pinned",
-        eslintConfigLookup: { lookup: "detected" },
-        eslintConfigRoots: [],
-        eslintProjectionKind: "mjs",
-        target: undefined,
-        conventions: { conventions: DEFAULT_CONVENTIONS, declared: [] },
-      },
-    },
-    {
-      name: "a rule set in a folder and one at the repository root",
-      document: { version: 2, ruleSets: { team: "tools/hone-rules", local: "." }, checks: {} },
-      file: {
-        exclude: [],
-        ruleSets: [
-          {
-            name: ruleSetNameOf("team"),
-            location: { location: "folder", path: repoPathOf("tools/hone-rules") },
-          },
-          { name: ruleSetNameOf("local"), location: { location: "repo-root" } },
-        ],
-        checks: [],
-        checkSettings: [],
-        forfeiture: "this-run",
-        reportOutput: "full",
-        checkEditions: "pinned",
-        eslintConfigLookup: { lookup: "detected" },
-        eslintConfigRoots: [],
-        eslintProjectionKind: "mjs",
-        target: undefined,
-        conventions: { conventions: DEFAULT_CONVENTIONS, declared: [] },
-      },
-    },
-    {
-      name: "a check run by an engine, one not run and one not adopted",
-      document: {
-        version: 2,
-        ruleSets: { team: "tools/hone-rules" },
-        checks: {
-          "date-used-directly#clock-sources": "walker",
-          "team/no-tmp-file#tmp-paths": "not-run",
-          "loop-keyword#loop-statement": "not-adopted",
-        },
-      },
-      file: {
-        exclude: [],
-        ruleSets: [
-          {
-            name: ruleSetNameOf("team"),
-            location: { location: "folder", path: repoPathOf("tools/hone-rules") },
-          },
-        ],
-        checks: [
-          {
-            address: { ruleSet: "hone", check: "date-used-directly#clock-sources" },
-            state: { state: "run", engine: "walker" },
-          },
-          {
-            address: { ruleSet: { name: ruleSetNameOf("team") }, check: "no-tmp-file#tmp-paths" },
-            state: { state: "not-run" },
-          },
-          {
-            address: { ruleSet: "hone", check: "loop-keyword#loop-statement" },
-            state: { state: "not-adopted" },
-          },
-        ],
-        checkSettings: [],
-        forfeiture: "this-run",
-        reportOutput: "full",
-        checkEditions: "pinned",
-        eslintConfigLookup: { lookup: "detected" },
-        eslintConfigRoots: [],
-        eslintProjectionKind: "mjs",
-        target: undefined,
-        conventions: { conventions: DEFAULT_CONVENTIONS, declared: [] },
-      },
-    },
     {
       name: "the forfeiture",
       document: { version: 2, ruleSets: {}, checks: {}, forfeiture: "elsewhere" },
@@ -231,10 +147,107 @@ describe("settingsFileOf", () => {
       document: { version: 2, ruleSets: {}, checks: {}, eslintProjectionKind: "ts" },
       file: { ...SMALLEST_FILE, eslintProjectionKind: "ts" },
     },
+  ])("reads $name", ({ document, file }) => {
+    const read = settingsFileOf({ document });
+
+    expect(read).toEqual({ outcome: "ok", value: file });
+  });
+
+  it.each([
+    {
+      name: "an excluded path",
+      document: { version: 2, ruleSets: {}, checks: {}, exclude: ["vendor"] },
+      path: "vendor",
+      fileAt: (path: RepoPath): VersionTwoSettingsFile => ({
+        exclude: [path],
+        ruleSets: [],
+        checks: [],
+        checkSettings: [],
+        forfeiture: "this-run",
+        reportOutput: "full",
+        checkEditions: "pinned",
+        eslintConfigLookup: { lookup: "detected" },
+        eslintConfigRoots: [],
+        eslintProjectionKind: "mjs",
+        target: undefined,
+        conventions: { conventions: DEFAULT_CONVENTIONS, declared: [] },
+      }),
+    },
+    {
+      name: "a rule set in a folder and one at the repository root",
+      document: { version: 2, ruleSets: { team: "tools/hone-rules", local: "." }, checks: {} },
+      path: "tools/hone-rules",
+      fileAt: (path: RepoPath): VersionTwoSettingsFile => ({
+        exclude: [],
+        ruleSets: [
+          {
+            name: ruleSetNameOf("team"),
+            location: { location: "folder", path },
+          },
+          { name: ruleSetNameOf("local"), location: { location: "repo-root" } },
+        ],
+        checks: [],
+        checkSettings: [],
+        forfeiture: "this-run",
+        reportOutput: "full",
+        checkEditions: "pinned",
+        eslintConfigLookup: { lookup: "detected" },
+        eslintConfigRoots: [],
+        eslintProjectionKind: "mjs",
+        target: undefined,
+        conventions: { conventions: DEFAULT_CONVENTIONS, declared: [] },
+      }),
+    },
+    {
+      name: "a check run by an engine, one not run and one not adopted",
+      document: {
+        version: 2,
+        ruleSets: { team: "tools/hone-rules" },
+        checks: {
+          "date-used-directly#clock-sources": "walker",
+          "team/no-tmp-file#tmp-paths": "not-run",
+          "loop-keyword#loop-statement": "not-adopted",
+        },
+      },
+      path: "tools/hone-rules",
+      fileAt: (path: RepoPath): VersionTwoSettingsFile => ({
+        exclude: [],
+        ruleSets: [
+          {
+            name: ruleSetNameOf("team"),
+            location: { location: "folder", path },
+          },
+        ],
+        checks: [
+          {
+            address: { ruleSet: "hone", check: "date-used-directly#clock-sources" },
+            state: { state: "run", engine: "walker" },
+          },
+          {
+            address: { ruleSet: { name: ruleSetNameOf("team") }, check: "no-tmp-file#tmp-paths" },
+            state: { state: "not-run" },
+          },
+          {
+            address: { ruleSet: "hone", check: "loop-keyword#loop-statement" },
+            state: { state: "not-adopted" },
+          },
+        ],
+        checkSettings: [],
+        forfeiture: "this-run",
+        reportOutput: "full",
+        checkEditions: "pinned",
+        eslintConfigLookup: { lookup: "detected" },
+        eslintConfigRoots: [],
+        eslintProjectionKind: "mjs",
+        target: undefined,
+        conventions: { conventions: DEFAULT_CONVENTIONS, declared: [] },
+      }),
+    },
     {
       name: "an ESLint config root",
       document: { version: 2, ruleSets: {}, checks: {}, eslintConfigRoots: ["web"] },
-      file: {
+      path: "web",
+      fileAt: (path: RepoPath): VersionTwoSettingsFile => ({
         exclude: [],
         ruleSets: [],
         checks: [],
@@ -243,16 +256,19 @@ describe("settingsFileOf", () => {
         reportOutput: "full",
         checkEditions: "pinned",
         eslintConfigLookup: { lookup: "detected" },
-        eslintConfigRoots: [repoPathOf("web")],
+        eslintConfigRoots: [path],
         eslintProjectionKind: "mjs",
         target: undefined,
         conventions: { conventions: DEFAULT_CONVENTIONS, declared: [] },
-      },
+      }),
     },
-  ])("reads $name", ({ document, file }) => {
+  ] as const)("reads $name", ({ document, path, fileAt }) => {
+    const built = createRepoPath(path);
+    assert(built.outcome === "ok");
+
     const read = settingsFileOf({ document });
 
-    expect(read).toEqual({ outcome: "ok", value: file });
+    expect(read).toEqual({ outcome: "ok", value: fileAt(built.value) });
   });
 
   it("refuses an empty target as malformed", () => {
@@ -532,13 +548,35 @@ describe("settingsFileOf", () => {
   });
 });
 
-const FULL_FILE: VersionTwoSettingsFile = {
-  exclude: [repoPathOf("vendor")],
+const FULL_FILE_PATHS = [
+  "vendor",
+  "tools/hone-rules",
+  "web",
+  "src/domain",
+  "src/adapters",
+] as const;
+
+const createFullFilePaths = ([vendor, teamRules, web, domain, adapters]: readonly RepoPath[]) => ({
+  vendor,
+  teamRules,
+  web,
+  domain,
+  adapters,
+});
+
+const createFullSettings = (paths: {
+  readonly vendor: RepoPath;
+  readonly teamRules: RepoPath;
+  readonly web: RepoPath;
+  readonly domain: RepoPath;
+  readonly adapters: RepoPath;
+}): VersionTwoSettingsFile => ({
+  exclude: [paths.vendor],
   ruleSets: [
     { name: ruleSetNameOf("local"), location: { location: "repo-root" } },
     {
       name: ruleSetNameOf("team"),
-      location: { location: "folder", path: repoPathOf("tools/hone-rules") },
+      location: { location: "folder", path: paths.teamRules },
     },
   ],
   checks: [
@@ -570,18 +608,18 @@ const FULL_FILE: VersionTwoSettingsFile = {
   reportOutput: "counts",
   checkEditions: "latest",
   eslintConfigLookup: { lookup: "declared", value: "nearest-to-file" },
-  eslintConfigRoots: [repoPathOf("web")],
+  eslintConfigRoots: [paths.web],
   eslintProjectionKind: "ts",
   target: "origin/main",
   conventions: {
     conventions: {
       generated: [{ files: ["generated/*.ts"], outsideParty: "codegen" }],
       layers: [
-        { name: "domain", role: "domain", folders: [repoPathOf("src/domain")], reaches: [] },
+        { name: "domain", role: "domain", folders: [paths.domain], reaches: [] },
         {
           name: "adapters",
           role: "adapters",
-          folders: [repoPathOf("src/adapters")],
+          folders: [paths.adapters],
           reaches: [],
         },
       ],
@@ -593,15 +631,12 @@ const FULL_FILE: VersionTwoSettingsFile = {
     },
     declared: ["generated", "layers", "testFiles"],
   },
-};
+});
 
-const UNSORTED_FILE: VersionTwoSettingsFile = {
+const createUnsortedFile = (teamRules: RepoPath): VersionTwoSettingsFile => ({
   ...SMALLEST_FILE,
   ruleSets: [
-    {
-      name: ruleSetNameOf("team"),
-      location: { location: "folder", path: repoPathOf("tools/hone-rules") },
-    },
+    { name: ruleSetNameOf("team"), location: { location: "folder", path: teamRules } },
     { name: ruleSetNameOf("local"), location: { location: "repo-root" } },
   ],
   checks: [
@@ -614,7 +649,7 @@ const UNSORTED_FILE: VersionTwoSettingsFile = {
       state: { state: "run", engine: "walker" },
     },
   ],
-};
+});
 
 const UNSORTED_TEXT = `{
   "version": 2,
@@ -641,7 +676,11 @@ describe("settingsWireOf", () => {
   });
 
   it("writes every field of a full settings file", () => {
-    const wire = settingsWireOf({ settings: FULL_FILE });
+    const built = everyOk({ entries: FULL_FILE_PATHS, resolve: createRepoPath });
+    assert(built.outcome === "ok");
+    const fullFile = createFullSettings(createFullFilePaths(built.value));
+
+    const wire = settingsWireOf({ settings: fullFile });
 
     expect(wire).toEqual({
       version: 2,
@@ -680,11 +719,15 @@ describe("settingsWireOf", () => {
   });
 
   it("is read back by settingsFileOf as the same full settings file", () => {
-    const read = settingsFileOf({ document: settingsWireOf({ settings: FULL_FILE }) });
+    const built = everyOk({ entries: FULL_FILE_PATHS, resolve: createRepoPath });
+    assert(built.outcome === "ok");
+    const fullFile = createFullSettings(createFullFilePaths(built.value));
+
+    const read = settingsFileOf({ document: settingsWireOf({ settings: fullFile }) });
 
     expect(read).toEqual({
       outcome: "ok",
-      value: FULL_FILE,
+      value: fullFile,
     });
   });
 
@@ -700,7 +743,10 @@ describe("settingsWireOf", () => {
 
 describe("settingsTextOf", () => {
   it("writes rule sets and checks in key order, indented by two spaces, with a closing newline", () => {
-    const text = settingsTextOf({ settings: UNSORTED_FILE });
+    const teamRules = createRepoPath("tools/hone-rules");
+    assert(teamRules.outcome === "ok");
+
+    const text = settingsTextOf({ settings: createUnsortedFile(teamRules.value) });
 
     expect(text).toBe(UNSORTED_TEXT);
   });
