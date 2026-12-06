@@ -30,6 +30,7 @@ import {
   type FoundCheck,
   type Holding,
   holdsAt,
+  mapRecordToFileAnswers,
   mapSiteToLackingSpecifics,
   placesReachedBy,
 } from "./record-reach.ts";
@@ -792,6 +793,57 @@ const CATALOGUE_WITH_CHECKS: SymptomCatalogue = {
   ...CATALOGUE,
   checks: [CAST_CHECK, NON_NULL_CHECK, IMPORT_CHECK],
 };
+
+describe("mapRecordToFileAnswers", () => {
+  it("answers every check of the symptom at the file for a debt on the whole symptom", () => {
+    const answers = mapRecordToFileAnswers({ record: DEBT });
+
+    expect(answers).toEqual([{ symptom: CLAIMED_TYPE, file: ADAPTER }]);
+  });
+
+  it("answers the one check at the file for a debt that names it", () => {
+    const answers = mapRecordToFileAnswers({ record: CAST_DEBT });
+
+    expect(answers).toEqual([{ symptom: CLAIMED_TYPE, check: "cast-expressions", file: ADAPTER }]);
+  });
+
+  it("answers the one check at the file for an authorised location that binds nothing", () => {
+    const answers = mapRecordToFileAnswers({ record: CAST_LOCATION });
+
+    expect(answers).toEqual([{ symptom: CLAIMED_TYPE, check: "cast-expressions", file: ADAPTER }]);
+  });
+
+  it("answers nothing for an authorised location bound to an outside party, since the check still runs on the file's other imports", () => {
+    const answers = mapRecordToFileAnswers({ record: IMPORT_LOCATION });
+
+    expect(answers).toEqual([]);
+  });
+
+  it("answers nothing for an authorised location whose check its symptom does not have", () => {
+    const answers = mapRecordToFileAnswers({ record: UNKNOWN_CHECK_LOCATION });
+
+    expect(answers).toEqual([]);
+  });
+
+  it("answers nothing at a file for a deviation, which answers by recipe", () => {
+    const answers = mapRecordToFileAnswers({ record: DEVIATION });
+
+    expect(answers).toEqual([]);
+  });
+
+  it("answers nothing at a file for a dependency record", () => {
+    const answers = mapRecordToFileAnswers({
+      record: {
+        kind: "dependency-record",
+        dependency: "zod",
+        nativeWay: "parsing",
+        whyNotEnough: "Repeated.",
+      },
+    });
+
+    expect(answers).toEqual([]);
+  });
+});
 
 describe("placesReachedBy", () => {
   it("places a debt on a whole symptom at its file for every check of the symptom", () => {

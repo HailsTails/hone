@@ -67,19 +67,37 @@ const sameSymptom = (request: {
   readonly right: SymptomAddress;
 }): Holding => (sameOwnedName(request) === "same" ? "holds" : "does-not-hold");
 
+type ReachedChecks =
+  | { readonly reached: "every-check" }
+  | { readonly reached: "one-check"; readonly name: string }
+  | { readonly reached: "no-check" };
+
+const mapReachToReachedChecks = (request: { readonly reach: RecordReach }): ReachedChecks => {
+  const { reach } = request;
+  switch (reach.reaches) {
+    case "whole-symptom":
+      return { reached: "every-check" };
+    case "one-check":
+      return { reached: "one-check", name: reach.check.name };
+    case "unknown-check":
+      return { reached: "no-check" };
+  }
+};
+
 const reachesCheck = (request: {
   readonly reach: RecordReach;
   readonly check: FoundCheck;
 }): Holding => {
-  const { reach, check } = request;
-  switch (reach.reaches) {
-    case "whole-symptom":
+  const { check } = request;
+  const reached = mapReachToReachedChecks(request);
+  switch (reached.reached) {
+    case "every-check":
       return "holds";
     case "one-check":
       return check.found === "check"
-        ? sameName({ left: check.check.name, right: reach.check.name })
+        ? sameName({ left: check.check.name, right: reached.name })
         : "does-not-hold";
-    case "unknown-check":
+    case "no-check":
       return "does-not-hold";
   }
 };
@@ -267,6 +285,46 @@ export const placesReachedBy = (
   return checks.outcome === "failed"
     ? checks
     : { outcome: "ok", value: checks.value.map((check) => ({ check, file })) };
+};
+
+export type FileAnswer = {
+  readonly symptom: SymptomAddress;
+  readonly check?: string;
+  readonly file: RepoPath;
+};
+
+const mapReachedChecksToFileAnswers = (request: {
+  readonly symptom: SymptomAddress;
+  readonly reach: RecordReach;
+  readonly file: RepoPath;
+}): readonly FileAnswer[] => {
+  const { symptom, file } = request;
+  const reached = mapReachToReachedChecks(request);
+  switch (reached.reached) {
+    case "every-check":
+      return [{ symptom, file }];
+    case "one-check":
+      return [{ symptom, check: reached.name, file }];
+    case "no-check":
+      return [];
+  }
+};
+
+export const mapRecordToFileAnswers = (request: {
+  readonly record: HoneRecord;
+}): readonly FileAnswer[] => {
+  const { record } = request;
+  switch (record.kind) {
+    case "debt":
+      return mapReachedChecksToFileAnswers(record);
+    case "authorised-location":
+      return Object.values(record.holding.binding).length === 0
+        ? mapReachedChecksToFileAnswers(record)
+        : [];
+    case "deviation":
+    case "dependency-record":
+      return [];
+  }
 };
 
 const sitedAt = (request: {

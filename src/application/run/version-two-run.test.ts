@@ -518,6 +518,50 @@ describe("versionTwoRunOver", () => {
     ]);
   });
 
+  it("forfeits a touched file's debt in the report while the engines, and so the projection, still read it as answering the file", async () => {
+    const debt: RecordsReading = {
+      ...RECORDS,
+      records: [
+        {
+          place: { file: repoPathOf("hone-records/debt/claimed-type.json"), index: 0 },
+          record: {
+            kind: "debt",
+            symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
+            reach: { reaches: "whole-symptom" },
+            file: FILE_A,
+            holding: { held: "stated" },
+          },
+        },
+      ],
+    };
+    const engines = vi
+      .fn<VersionTwoStages["engines"]>()
+      .mockResolvedValue({ outcome: "ok", value: [RUN] });
+    const stages = stagesGiving({
+      records: vi.fn<VersionTwoStages["records"]>().mockReturnValue({ outcome: "ok", value: debt }),
+      engines,
+      touched: vi
+        .fn<VersionTwoStages["touched"]>()
+        .mockReturnValue({ measured: "yes", paths: new Set([FILE_A]) }),
+    });
+    const inputs = versionTwoInputsOf({ stages });
+    assert(inputs.outcome === "ok", "inputs are available");
+
+    const run = await versionTwoRunOver({ stages, inputs: inputs.value, plan: CONFIGURED_PLAN });
+
+    expect(engines.mock.calls).toMatchObject([[{ records: debt }]]);
+    expect(run).toMatchObject({
+      outcome: "ok",
+      value: {
+        report: {
+          findings: [{ ...HIT, mechanism: ESLINT, ruleSet: TOOL_RULE_SET }],
+          answered: [],
+          forfeited: debt.records,
+        },
+      },
+    });
+  });
+
   it("judges the records at the paths git moved them to, refusing each where it is held, counts both paths as changed, and measures with the files as they are", async () => {
     const debtAtBase = {
       place: { file: repoPathOf("hone-records/debt/claimed-type.json"), index: 0 },
@@ -653,7 +697,9 @@ describe("versionTwoRunOver", () => {
         .fn<VersionTwoStages["catalogue"]>()
         .mockReturnValue({ outcome: "failed", error: CATALOGUE_UNREAD }),
     });
-    expect(versionTwoInputsOf({ stages })).toEqual({
+    const inputs = versionTwoInputsOf({ stages });
+
+    expect(inputs).toEqual({
       outcome: "failed",
       error: CATALOGUE_UNREAD,
     });
@@ -666,7 +712,9 @@ describe("versionTwoRunOver", () => {
         .fn<VersionTwoStages["settings"]>()
         .mockReturnValue({ outcome: "failed", error: SETTINGS_ABSENT }),
     });
-    expect(versionTwoInputsOf({ stages })).toEqual({
+    const inputs = versionTwoInputsOf({ stages });
+
+    expect(inputs).toEqual({
       outcome: "failed",
       error: SETTINGS_ABSENT,
     });
@@ -686,7 +734,9 @@ describe("versionTwoRunOver", () => {
         .fn<VersionTwoStages["records"]>()
         .mockReturnValue({ outcome: "failed", error: refused }),
     });
-    expect(versionTwoInputsOf({ stages })).toEqual({
+    const inputs = versionTwoInputsOf({ stages });
+
+    expect(inputs).toEqual({
       outcome: "failed",
       error: refused,
     });
@@ -819,7 +869,9 @@ describe("settledCatalogueOf", () => {
         value: { ...SETTINGS, externalCatalogues: [{ ruleSet: acme, catalogue: teamCatalogue }] },
       }),
     });
-    expect(settledCatalogueOf({ stages })).toMatchObject({
+    const settled = settledCatalogueOf({ stages });
+
+    expect(settled).toMatchObject({
       outcome: "ok",
       value: { catalogue: { symptoms: [...REPORT_CATALOGUE.symptoms, teamSymptom] } },
     });

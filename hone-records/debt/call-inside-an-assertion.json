@@ -188,11 +188,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/run/version-two-run.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/application/upgrade/command/version-one-projections.test.ts",
       "findings": 4
     },
@@ -345,11 +340,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/language-layer/symptom-catalogue.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/answering/answered-files.test.ts",
-      "findings": 5
     },
     {
       "answers": "call-inside-an-assertion#test-body",
