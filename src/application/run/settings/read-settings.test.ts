@@ -248,9 +248,7 @@ describe("readNamedSettings and the settings document", () => {
     const loopsPiece = createLoopsPiece({ first: firstEdition.value, second: secondEdition.value });
     const settingsRead = readNamedSettings({
       settingsFormat: SETTINGS_FORMAT,
-      sources: sourcesHolding({
-        document: DOCUMENT,
-      }),
+      sources: sourcesHolding({ document: DOCUMENT }),
       readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
         outcome: "ok",
         value: { ...loopsPiece, forms: {} },

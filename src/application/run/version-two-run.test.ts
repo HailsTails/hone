@@ -689,12 +689,7 @@ describe("versionTwoRunOver", () => {
     }).toEqual({
       moved: [{ place: debtAtBase.place, file: FILE_A }],
       changed: new Set([FILE_A, repoPathOf("src/basket.ts")]),
-      forfeited: [
-        {
-          place: debtAtBase.place,
-          record: { ...debtAtBase.record, file: FILE_A },
-        },
-      ],
+      forfeited: [{ place: debtAtBase.place, record: { ...debtAtBase.record, file: FILE_A } }],
       refused: [
         { place: debtAtBase.place, refusals: [{ kind: "held-at-moved-path", movedTo: FILE_A }] },
       ],
@@ -1293,12 +1288,13 @@ it("refuses to compare against settings changed by the proposal", async () => {
 });
 
 it("refuses comparison for an externally supplied selected check", async () => {
-  const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
-  assert(baseCommit.outcome === "ok");
+  const base = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+  assert(base.outcome === "ok");
   const landingRevisionCommit = createCommit("5e1f005e1f005e1f005e1f005e1f005e1f005e1f");
   assert(landingRevisionCommit.outcome === "ok");
   const firstEdition = createEdition("1");
   assert(firstEdition.outcome === "ok");
+  const edition = firstEdition.value;
   const ruleSet = { name: ruleSetNameOf("acme") };
   const selection: NamedSettingsReading["selection"] = {
     ...UNSELECTED_SETTINGS.selection,
@@ -1316,13 +1312,9 @@ it("refuses comparison for an externally supplied selected check", async () => {
           settings: {},
           checkSettings: {},
           checkOptions: { kind: "piece" },
-          edition: firstEdition.value,
+          edition,
         },
-        editions: {
-          declared: [firstEdition.value],
-          default: firstEdition.value,
-          latest: firstEdition.value,
-        },
+        editions: { declared: [edition], default: edition, latest: edition },
       },
     ],
   };
@@ -1330,24 +1322,16 @@ it("refuses comparison for an externally supplied selected check", async () => {
     outcome: "ok",
     value: { ...UNSELECTED_SETTINGS, selection },
   });
-
   const engines = vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({
     outcome: "ok",
     value: [{ ...RUN, measured: [HIT] }],
   });
-
   const touched = vi.fn<VersionTwoStages["touched"]>().mockReturnValue({
     measured: "pinned-ancestor",
     paths: new Set(),
     landingRevision: landingRevisionCommit.value,
   });
-  const stages = stagesGiving({
-    baseCommit: baseCommit.value,
-    edition: firstEdition.value,
-    settings,
-    engines,
-    touched,
-  });
+  const stages = stagesGiving({ baseCommit: base.value, edition, settings, engines, touched });
   const inputs = versionTwoInputsOf({ stages, requested: GIVEN_BASE });
   assert(inputs.outcome === "ok", "inputs are available");
 

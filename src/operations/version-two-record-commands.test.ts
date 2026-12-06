@@ -248,7 +248,7 @@ const MOVED_BASKET = repoPathOf("src/basket/basket.ts");
 
 const DEBT_FILE = repoPathOf("hone-records/debt/claimed-type.json");
 
-const DEBT_ON_BASKET: PlacedRecord = {
+const DEBT_ON_BASKET = {
   place: { file: DEBT_FILE, index: 0 },
   record: {
     kind: "debt",
@@ -257,7 +257,7 @@ const DEBT_ON_BASKET: PlacedRecord = {
     file: BASKET,
     holding: { held: "stated" },
   },
-};
+} satisfies PlacedRecord;
 
 const COUNTED_DEBT: PlacedRecord = {
   place: DEBT_ON_BASKET.place,
@@ -955,15 +955,8 @@ describe("versionTwoRecordDebtOf, a split under no-new-findings", () => {
       assert(firstEdition.outcome === "ok");
       const input = inputAnsweringAcrossARename(firstEdition.value);
       const counted: PlacedRecord = {
-        place: DEBT_ON_BASKET.place,
-        record: {
-          kind: "debt",
-          symptom: CLAIMED_TYPE,
-          reach: { reaches: "one-check", check: CAST_CHECK },
-          file: BASKET,
-          holding: { held: "stated" },
-          findings: landing,
-        },
+        ...DEBT_ON_BASKET,
+        record: { ...DEBT_ON_BASKET.record, findings: landing },
       };
       const records: RecordsReading = {
         ...RENAME_RECORDS,
