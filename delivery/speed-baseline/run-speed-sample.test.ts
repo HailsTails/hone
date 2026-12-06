@@ -94,13 +94,11 @@ describe("runSpeedSample", () => {
           outcome: "failed",
           error: { kind: "check-exited", status: 2, output: "crash" },
         }),
-        removeSample: vi.fn<SampleStages["removeSample"]>().mockReturnValue([
-          {
-            kind: "directory-unremoved",
-            directory: firstSample,
-            detail: "EBUSY",
-          },
-        ]),
+        removeSample: vi
+          .fn<SampleStages["removeSample"]>()
+          .mockReturnValue([
+            { kind: "directory-unremoved", directory: firstSample, detail: "EBUSY" },
+          ]),
       },
       repo: repoRoot,
       side: "head",

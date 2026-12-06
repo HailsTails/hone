@@ -4,14 +4,16 @@ import type { Result } from "../../src/domain/result.ts";
 import type { BaselineCheckoutFailure, BaselineRemovalFailure } from "./baseline-checkout-port.ts";
 import type { DirectoryRemovalFailure } from "./directory-removal-port.ts";
 import type { HoneCheckFailure } from "./hone-check-port.ts";
+import type { HoneCommandFailure } from "./hone-command-port.ts";
 import type { HoneDependenciesFailure } from "./hone-dependencies-port.ts";
 import type { HoneInstallFailure } from "./hone-install-check.ts";
 import type { HonePackageFailure } from "./hone-package-port.ts";
 import type { InstalledCommandFailure } from "./installed-command-port.ts";
 import type { LockfilesFailure } from "./lockfiles-port.ts";
+import type { SampleSettingsFailure } from "./sample-settings-port.ts";
 import type {
-  SpeedBaselineMode,
   SpeedBaselineUsageRefusal,
+  SpeedMeasurement,
 } from "./speed-baseline-arguments-port.ts";
 import type { PairTimesList, SampleTimes, SpeedMeasure, SpeedSide } from "./speed-samples.ts";
 import { createSpeedSpreads, type MeasureSpread } from "./speed-spread.ts";
@@ -38,7 +40,9 @@ export type PreparationFailure =
   | TargetPackageManagerFailure
   | TargetInstallFailure
   | InstalledCommandFailure
-  | TemporaryFolderFailure;
+  | TemporaryFolderFailure
+  | SampleSettingsFailure
+  | HoneCommandFailure;
 
 export type PreparationRefusal = {
   readonly side: SpeedSide | "target";
@@ -87,9 +91,8 @@ type MeasuredOutcome = Exclude<SpeedBaselineOutcome, { readonly kind: "usage-ref
 
 export const mapPairsRunToSpeedBaselineOutcome = (request: {
   readonly run: PairsRun;
-  readonly mode: SpeedBaselineMode;
+  readonly measurement: SpeedMeasurement;
   readonly repo: AbsolutePath;
-  readonly allowancePercents: Readonly<Record<SpeedMeasure, number>>;
   readonly setUpMilliseconds: readonly number[];
   readonly leftovers: readonly Leftover[];
   readonly createVerdict: (request: {
@@ -97,7 +100,7 @@ export const mapPairsRunToSpeedBaselineOutcome = (request: {
     readonly allowancePercents: Readonly<Record<SpeedMeasure, number>>;
   }) => SpeedVerdict;
 }): MeasuredOutcome => {
-  const { run, leftovers } = request;
+  const { run, leftovers, measurement } = request;
   const setUp: SetUpSummary = {
     medianMilliseconds: mapValuesToMedian({ values: request.setUpMilliseconds }),
     sampleCount: request.setUpMilliseconds.length,
@@ -108,7 +111,7 @@ export const mapPairsRunToSpeedBaselineOutcome = (request: {
     case "check-failed":
       return { kind: "check-failed", repo: request.repo, runs: run.runs, leftovers };
     case "measured":
-      return request.mode === "calibrate"
+      return measurement.mode === "calibrate"
         ? {
             kind: "calibrated",
             spreads: createSpeedSpreads({ pairs: run.pairs }),
@@ -119,7 +122,7 @@ export const mapPairsRunToSpeedBaselineOutcome = (request: {
             kind: "compared",
             verdict: request.createVerdict({
               pairs: run.pairs,
-              allowancePercents: request.allowancePercents,
+              allowancePercents: measurement.allowancePercents,
             }),
             setUp,
             leftovers,

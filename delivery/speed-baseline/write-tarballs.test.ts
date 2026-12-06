@@ -8,7 +8,7 @@ import type { HonePackagePort } from "./hone-package-port.ts";
 import { writeTarballs } from "./write-tarballs.ts";
 
 describe("writeTarballs", () => {
-  it("checks out and packs the baseline revision, then packs the head", () => {
+  it("checks out and packs the baseline revision, then packs the head, naming each side's root", () => {
     const roots = everyOk({
       entries: [
         "/work/baseline/b.tgz",
@@ -19,7 +19,8 @@ describe("writeTarballs", () => {
       resolve: createAbsoluteRoot,
     });
     assert(roots.outcome === "ok");
-    const [baselineTarball, headTarball, baseline, honeRoot] = roots.value;
+    const [baselineTarball, headTarball, baselineRoot, honeRoot] = roots.value;
+
     const checkoutsWrite = vi
       .fn<BaselineCheckoutPort["write"]>()
       .mockReturnValue({ outcome: "ok", value: null });
@@ -33,7 +34,7 @@ describe("writeTarballs", () => {
         checkouts: {
           read: vi
             .fn<BaselineCheckoutPort["read"]>()
-            .mockReturnValue({ outcome: "ok", value: baseline }),
+            .mockReturnValue({ outcome: "ok", value: baselineRoot }),
           write: checkoutsWrite,
         },
         dependencies: {
@@ -57,7 +58,10 @@ describe("writeTarballs", () => {
         checkouts: ["/work/baseline"],
         tarballs: {
           outcome: "ok",
-          value: { baseline: "/work/baseline/b.tgz", head: "/work/hone/h.tgz" },
+          value: {
+            baseline: { tarball: "/work/baseline/b.tgz", root: "/work/baseline" },
+            head: { tarball: "/work/hone/h.tgz", root: "/work/hone" },
+          },
         },
       },
       checkedOut: [[{ revision: "v2.0.0-pre.4", directory: "/work/baseline" }]],
@@ -65,13 +69,14 @@ describe("writeTarballs", () => {
     });
   });
 
-  it("gives the baseline's tarball to both sides, and packs nothing else, when calibrating", () => {
+  it("gives the baseline's tarball and root to both sides, and packs nothing else, when calibrating", () => {
     const roots = everyOk({
       entries: ["/work/baseline/b.tgz", "/work/baseline", "/work/hone"] as const,
       resolve: createAbsoluteRoot,
     });
     assert(roots.outcome === "ok");
-    const [baselineTarball, baseline, honeRoot] = roots.value;
+    const [baselineTarball, baselineRoot, honeRoot] = roots.value;
+
     const packages = vi
       .fn<HonePackagePort["write"]>()
       .mockReturnValue({ outcome: "ok", value: baselineTarball });
@@ -81,7 +86,7 @@ describe("writeTarballs", () => {
         checkouts: {
           read: vi
             .fn<BaselineCheckoutPort["read"]>()
-            .mockReturnValue({ outcome: "ok", value: baseline }),
+            .mockReturnValue({ outcome: "ok", value: baselineRoot }),
           write: vi
             .fn<BaselineCheckoutPort["write"]>()
             .mockReturnValue({ outcome: "ok", value: null }),
@@ -103,7 +108,10 @@ describe("writeTarballs", () => {
         checkouts: ["/work/baseline"],
         tarballs: {
           outcome: "ok",
-          value: { baseline: "/work/baseline/b.tgz", head: "/work/baseline/b.tgz" },
+          value: {
+            baseline: { tarball: "/work/baseline/b.tgz", root: "/work/baseline" },
+            head: { tarball: "/work/baseline/b.tgz", root: "/work/baseline" },
+          },
         },
       },
       packed: [[{ honeRoot: "/work/baseline" }]],
@@ -116,7 +124,8 @@ describe("writeTarballs", () => {
       resolve: createAbsoluteRoot,
     });
     assert(roots.outcome === "ok");
-    const [baseline, honeRoot] = roots.value;
+    const [baselineRoot, honeRoot] = roots.value;
+
     const packages = vi.fn<HonePackagePort["write"]>();
 
     const tarballs = writeTarballs({
@@ -124,7 +133,7 @@ describe("writeTarballs", () => {
         checkouts: {
           read: vi
             .fn<BaselineCheckoutPort["read"]>()
-            .mockReturnValue({ outcome: "ok", value: baseline }),
+            .mockReturnValue({ outcome: "ok", value: baselineRoot }),
           write: vi.fn<BaselineCheckoutPort["write"]>().mockReturnValue({
             outcome: "failed",
             error: {
@@ -165,13 +174,14 @@ describe("writeTarballs", () => {
       resolve: createAbsoluteRoot,
     });
     assert(roots.outcome === "ok");
-    const [baseline, honeRoot] = roots.value;
+    const [baselineRoot, honeRoot] = roots.value;
+
     const tarballs = writeTarballs({
       ports: {
         checkouts: {
           read: vi
             .fn<BaselineCheckoutPort["read"]>()
-            .mockReturnValue({ outcome: "ok", value: baseline }),
+            .mockReturnValue({ outcome: "ok", value: baselineRoot }),
           write: vi
             .fn<BaselineCheckoutPort["write"]>()
             .mockReturnValue({ outcome: "ok", value: null }),

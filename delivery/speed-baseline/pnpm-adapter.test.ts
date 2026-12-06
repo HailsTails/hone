@@ -21,9 +21,7 @@ describe("createHoneDependenciesPort write", () => {
     const read = vi.fn<EnvironmentVariablePort["read"]>().mockReturnValue("/tools/pnpm.cjs");
     const dependencies = createHoneDependenciesPort({ node: { run }, environment: { read } });
 
-    const written = dependencies.write({
-      honeRoot: baselineWorktree.value,
-    });
+    const written = dependencies.write({ honeRoot: baselineWorktree.value });
 
     expect({ written, named: read.mock.calls, node: run.mock.calls }).toEqual({
       written: { outcome: "ok", value: null },
@@ -153,10 +151,7 @@ describe("createPnpmTargetInstallPort write", () => {
     const read = vi.fn<EnvironmentVariablePort["read"]>().mockReturnValue("/tools/pnpm.cjs");
     const installers = createPnpmTargetInstallPort({ node: { run }, environment: { read } });
 
-    const written = installers.write({
-      directory: copy,
-      tarball: tarball,
-    });
+    const written = installers.write({ directory: copy, tarball: tarball });
 
     expect({ written, node: run.mock.calls }).toEqual({
       written: { outcome: "ok", value: null },

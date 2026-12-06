@@ -4,7 +4,6 @@ import type {
   SpeedBaselineArgumentsPort,
   SpeedBaselineMode,
 } from "./speed-baseline-arguments-port.ts";
-import type { SpeedBaselineConfiguration } from "./speed-baseline-configuration.ts";
 import {
   mapPairsRunToSpeedBaselineOutcome,
   type SpeedBaselineOutcome,
@@ -19,11 +18,12 @@ export type SpeedBaselinePhases = {
     readonly repo: AbsolutePath;
     readonly mode: SpeedBaselineMode;
     readonly revision: string;
+    readonly baseRevision: string;
   }) => SpeedSidesWrite;
   readonly measure: (request: {
     readonly repo: AbsolutePath;
     readonly installs: Readonly<Record<SpeedSide, SideInstall>>;
-    readonly tree: string;
+    readonly trees: Readonly<Record<SpeedSide, string>>;
     readonly baseRevision: string;
     readonly pairCount: number;
   }) => PairsResult;
@@ -33,13 +33,18 @@ export type SpeedBaselinePhases = {
 export const runSpeedBaseline = (request: {
   readonly ports: { readonly arguments: SpeedBaselineArgumentsPort };
   readonly phases: SpeedBaselinePhases;
-  readonly configuration: SpeedBaselineConfiguration;
+  readonly pairCount: number;
 }): SpeedBaselineOutcome => {
   const read = request.ports.arguments.read();
   if (read.outcome === "failed") return { kind: "usage-refused", refusal: read.error };
-  const { repo, mode, targetBaseRevision } = read.value;
-  const { phases, configuration } = request;
-  const sides = phases.prepare({ repo, mode, revision: configuration.baselineRevision });
+  const { repo, measurement, targetBaseRevision } = read.value;
+  const { phases } = request;
+  const sides = phases.prepare({
+    repo,
+    mode: measurement.mode,
+    revision: read.value.baselineRevision,
+    baseRevision: targetBaseRevision,
+  });
   if (sides.written.outcome === "failed") {
     return {
       kind: "unprepared",
@@ -47,20 +52,19 @@ export const runSpeedBaseline = (request: {
       leftovers: sides.leftovers,
     };
   }
-  const { installs, tree, made } = sides.written.value;
+  const { installs, trees, made } = sides.written.value;
   const pairs = phases.measure({
     repo,
     installs,
-    tree,
+    trees,
     baseRevision: targetBaseRevision,
-    pairCount: configuration.pairCount,
+    pairCount: request.pairCount,
   });
   const removed = phases.cleanUp({ repo, ...made });
   return mapPairsRunToSpeedBaselineOutcome({
-    mode,
+    measurement,
     repo,
     run: pairs.run,
-    allowancePercents: configuration.allowancePercents,
     setUpMilliseconds: pairs.setUpMilliseconds,
     leftovers: [...sides.leftovers, ...pairs.leftovers, ...removed],
     createVerdict: createSpeedVerdict,

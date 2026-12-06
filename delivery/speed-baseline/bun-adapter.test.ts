@@ -21,10 +21,7 @@ describe("createBunTargetInstallPort write", () => {
       .mockReturnValue({ outcome: "ok", value: { status: 0, stdout: "", stderr: "" } });
     const installers = createBunTargetInstallPort({ bun: { run } });
 
-    const written = installers.write({
-      directory: headWorktree,
-      tarball: tarball,
-    });
+    const written = installers.write({ directory: headWorktree, tarball: tarball });
 
     expect({ written, bun: run.mock.calls }).toEqual({
       written: { outcome: "ok", value: null },
@@ -58,10 +55,7 @@ describe("createBunTargetInstallPort write", () => {
     });
     const installers = createBunTargetInstallPort({ bun: { run } });
 
-    const written = installers.write({
-      directory: repoRoot,
-      tarball: tarball,
-    });
+    const written = installers.write({ directory: repoRoot, tarball: tarball });
 
     expect(written).toEqual({
       outcome: "failed",

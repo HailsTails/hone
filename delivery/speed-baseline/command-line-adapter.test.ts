@@ -3,10 +3,28 @@ import { describe, expect, it } from "vitest";
 import { createPathPort } from "../../src/infrastructure/node/path-port.ts";
 import { createCommandLineArgumentsPort } from "./command-line-adapter.ts";
 
+const USAGE =
+  "usage: corepack pnpm run speed-baseline --repo <dir> --base-revision <revision> --baseline-revision <revision> (--calibrate | --cold-cpu-allowance <percent> --cold-wall-allowance <percent> --warm-cpu-allowance <percent> --warm-wall-allowance <percent>)\n";
+
 describe("createCommandLineArgumentsPort read", () => {
-  it("reads the target as an absolute path, comparing by default", () => {
+  it("reads the target as an absolute path, the baseline revision and each measure's allowance when comparing", () => {
     const commandLine = createCommandLineArgumentsPort({
-      arguments: ["--repo", "large-repo", "--base-revision", "origin/main"],
+      arguments: [
+        "--repo",
+        "large-repo",
+        "--base-revision",
+        "a4af1c897",
+        "--baseline-revision",
+        "4b825dc6",
+        "--cold-cpu-allowance",
+        "8",
+        "--cold-wall-allowance",
+        "7",
+        "--warm-cpu-allowance",
+        "6",
+        "--warm-wall-allowance",
+        "6.5",
+      ],
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
     });
 
@@ -14,13 +32,29 @@ describe("createCommandLineArgumentsPort read", () => {
 
     expect(read).toEqual({
       outcome: "ok",
-      value: { repo: "/work/large-repo", mode: "compare", targetBaseRevision: "origin/main" },
+      value: {
+        repo: "/work/large-repo",
+        targetBaseRevision: "a4af1c897",
+        baselineRevision: "4b825dc6",
+        measurement: {
+          mode: "compare",
+          allowancePercents: { coldCpu: 8, coldWall: 7, warmCpu: 6, warmWall: 6.5 },
+        },
+      },
     });
   });
 
-  it("reads the calibration mode", () => {
+  it("reads the calibration mode, which takes no allowance", () => {
     const commandLine = createCommandLineArgumentsPort({
-      arguments: ["--base-revision", "HEAD~1", "--calibrate", "--repo", "/work/large-repo"],
+      arguments: [
+        "--base-revision",
+        "HEAD~1",
+        "--calibrate",
+        "--baseline-revision",
+        "origin/main",
+        "--repo",
+        "/work/large-repo",
+      ],
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
     });
 
@@ -28,50 +62,137 @@ describe("createCommandLineArgumentsPort read", () => {
 
     expect(read).toEqual({
       outcome: "ok",
-      value: { repo: "/work/large-repo", mode: "calibrate", targetBaseRevision: "HEAD~1" },
+      value: {
+        repo: "/work/large-repo",
+        targetBaseRevision: "HEAD~1",
+        baselineRevision: "origin/main",
+        measurement: { mode: "calibrate" },
+      },
     });
   });
 
   it.each([
-    { case: "a missing target", commandLine: ["--base-revision", "HEAD", "--calibrate"] },
+    {
+      case: "a missing target",
+      commandLine: ["--base-revision", "HEAD", "--baseline-revision", "main", "--calibrate"],
+    },
+    {
+      case: "a missing baseline revision",
+      commandLine: ["--repo", "/work/large-repo", "--base-revision", "HEAD", "--calibrate"],
+    },
     {
       case: "a missing revision value",
-      commandLine: ["--repo", "/work/large-repo", "--base-revision", "--calibrate"],
+      commandLine: [
+        "--repo",
+        "/work/large-repo",
+        "--baseline-revision",
+        "main",
+        "--base-revision",
+        "--calibrate",
+      ],
     },
     {
       case: "a repeated target revision",
       commandLine: [
         "--repo",
         "/work/large-repo",
+        "--baseline-revision",
+        "main",
         "--base-revision",
         "HEAD",
         "--base-revision",
         "HEAD~1",
+        "--calibrate",
       ],
     },
     {
-      case: "a per-run allowance",
-      commandLine: [
-        "--repo",
-        "/work/large-repo",
-        "--base-revision",
-        "HEAD",
-        "--allowance-percent",
-        "10",
-      ],
-    },
-    {
-      case: "a per-run baseline",
+      case: "a repeated baseline revision",
       commandLine: [
         "--repo",
         "/work/large-repo",
         "--base-revision",
         "HEAD",
         "--baseline-revision",
+        "main",
+        "--baseline-revision",
         "v2.0.0",
+        "--calibrate",
       ],
     },
-    { case: "a positional argument", commandLine: ["--base-revision", "HEAD", "/work/large-repo"] },
+    {
+      case: "a comparison missing one measure's allowance",
+      commandLine: [
+        "--repo",
+        "/work/large-repo",
+        "--base-revision",
+        "HEAD",
+        "--baseline-revision",
+        "main",
+        "--cold-cpu-allowance",
+        "8",
+        "--cold-wall-allowance",
+        "7",
+        "--warm-cpu-allowance",
+        "6",
+      ],
+    },
+    {
+      case: "an allowance that is not a positive number",
+      commandLine: [
+        "--repo",
+        "/work/large-repo",
+        "--base-revision",
+        "HEAD",
+        "--baseline-revision",
+        "main",
+        "--cold-cpu-allowance",
+        "eight",
+        "--cold-wall-allowance",
+        "7",
+        "--warm-cpu-allowance",
+        "6",
+        "--warm-wall-allowance",
+        "6",
+      ],
+    },
+    {
+      case: "an allowance given with the calibration",
+      commandLine: [
+        "--repo",
+        "/work/large-repo",
+        "--base-revision",
+        "HEAD",
+        "--baseline-revision",
+        "main",
+        "--calibrate",
+        "--cold-cpu-allowance",
+        "8",
+      ],
+    },
+    {
+      case: "one allowance for every measure",
+      commandLine: [
+        "--repo",
+        "/work/large-repo",
+        "--base-revision",
+        "HEAD",
+        "--baseline-revision",
+        "main",
+        "--allowance-percent",
+        "10",
+      ],
+    },
+    {
+      case: "a positional argument",
+      commandLine: [
+        "--base-revision",
+        "HEAD",
+        "--baseline-revision",
+        "main",
+        "--calibrate",
+        "/work/large-repo",
+      ],
+    },
   ])("refuses $case as usage, with the usage line", ({ commandLine }) => {
     const port = createCommandLineArgumentsPort({
       arguments: commandLine,
@@ -82,12 +203,7 @@ describe("createCommandLineArgumentsPort read", () => {
 
     expect(read).toEqual({
       outcome: "failed",
-      error: {
-        kind: "usage-refused",
-        detail: expect.any(String),
-        usage:
-          "usage: corepack pnpm run speed-baseline --repo <dir> --base-revision <revision> [--calibrate]\n",
-      },
+      error: { kind: "usage-refused", detail: expect.any(String), usage: USAGE },
     });
   });
 
@@ -105,8 +221,7 @@ describe("createCommandLineArgumentsPort read", () => {
         kind: "usage-refused",
         detail:
           'give --repo and its value as two arguments, as in --repo <dir>, not "--repo=/work/large-repo"',
-        usage:
-          "usage: corepack pnpm run speed-baseline --repo <dir> --base-revision <revision> [--calibrate]\n",
+        usage: USAGE,
       },
     });
   });

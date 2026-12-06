@@ -1,6 +1,7 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts";
+import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import type { SpeedBaselineOutcome } from "./speed-baseline-outcome.ts";
 import { mapSpeedBaselineOutcomeToReport } from "./speed-baseline-report.ts";
 
@@ -65,8 +66,10 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
   });
 
   it("exits 1 when a verdict fails, and names what it left behind", () => {
-    const copy = createAbsoluteRoot("/work/copy");
-    assert(copy.outcome === "ok");
+    const roots = everyOk({ entries: ["/work/copy"] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [sampleCopy] = roots.value;
+
     const outcome: SpeedBaselineOutcome = {
       kind: "compared",
       verdict: {
@@ -83,7 +86,7 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
         ],
       },
       setUp: { medianMilliseconds: 20_000, sampleCount: 1 },
-      leftovers: [{ kind: "directory-unremoved", directory: copy.value, detail: "EBUSY" }],
+      leftovers: [{ kind: "directory-unremoved", directory: sampleCopy, detail: "EBUSY" }],
     };
 
     const report = mapSpeedBaselineOutcomeToReport({ outcome });
@@ -122,15 +125,20 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
   });
 
   it("prints a registered checkout beside its original Git failure", () => {
-    const baseline = createAbsoluteRoot("/work/hone/baseline");
-    assert(baseline.outcome === "ok");
+    const roots = everyOk({
+      entries: ["/work/hone/baseline"] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [baselineCheckout] = roots.value;
+
     const outcome: SpeedBaselineOutcome = {
       kind: "unprepared",
       refusal: {
         side: "baseline",
         failure: {
           kind: "baseline-checkout-left-registered",
-          directory: baseline.value,
+          directory: baselineCheckout,
           command: { kind: "exited", status: 1, output: "hook refused\n" },
         },
       },
@@ -205,8 +213,13 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
   });
 
   it("refuses with exit 3 when a sample's Hone resolves to a different file from its side's install", () => {
-    const headInstall = createAbsoluteRoot("/work/hone-speed-head");
-    assert(headInstall.outcome === "ok");
+    const roots = everyOk({
+      entries: ["/work/hone-speed-head"] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [headTree] = roots.value;
+
     const outcome: SpeedBaselineOutcome = {
       kind: "unprepared",
       refusal: {
@@ -215,7 +228,7 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
           kind: "hone-outside-install",
           resolved: "/work/large-repo/node_modules/@hailstails/hone/package.json",
           installResolved: "/work/hone-speed-head/node_modules/@hailstails/hone/package.json",
-          install: headInstall.value,
+          install: headTree,
         },
       },
       leftovers: [],
@@ -254,12 +267,62 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
     });
   });
 
+  it("names which of the side's own hone commands failed on its install, and exits 3", () => {
+    const outcome: SpeedBaselineOutcome = {
+      kind: "unprepared",
+      refusal: {
+        side: "head",
+        failure: {
+          kind: "hone-command-failed",
+          subcommand: "record-debt",
+          command: { kind: "exited", status: 2, output: "load failure\n" },
+        },
+      },
+      leftovers: [],
+    };
+
+    const report = mapSpeedBaselineOutcomeToReport({ outcome });
+
+    expect(report).toEqual({
+      out: "",
+      error:
+        "speed-baseline: the head was not set up: the side's hone record-debt failed on its install: exited 2: load failure\n",
+      exitCode: 3,
+    });
+  });
+
+  it("names the sample settings a side could not read, and exits 3", () => {
+    const outcome: SpeedBaselineOutcome = {
+      kind: "unprepared",
+      refusal: {
+        side: "baseline",
+        failure: {
+          kind: "sample-settings-unread",
+          path: "/work/baseline/delivery/speed-baseline/sample-settings.json",
+          detail: "ENOENT",
+        },
+      },
+      leftovers: [],
+    };
+
+    const report = mapSpeedBaselineOutcomeToReport({ outcome });
+
+    expect(report).toEqual({
+      out: "",
+      error:
+        "speed-baseline: the baseline was not set up: the side's sample settings /work/baseline/delivery/speed-baseline/sample-settings.json could not be read: ENOENT\n",
+      exitCode: 3,
+    });
+  });
+
   it("exits 1 when only the head could not check", () => {
-    const repoRoot = createAbsoluteRoot("/work/large-repo");
-    assert(repoRoot.outcome === "ok");
+    const roots = everyOk({ entries: ["/work/large-repo"] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [targetRoot] = roots.value;
+
     const outcome: SpeedBaselineOutcome = {
       kind: "check-failed",
-      repo: repoRoot.value,
+      repo: targetRoot,
       runs: {
         baseline: {
           outcome: "ok",
@@ -282,12 +345,14 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
     });
   });
 
-  it("advises re-pinning and exits 3 when the baseline could not check and the head could", () => {
-    const repoRoot = createAbsoluteRoot("/work/large-repo");
-    assert(repoRoot.outcome === "ok");
+  it("says the baseline fails where the head passes, and exits 3, when only the baseline could not check", () => {
+    const roots = everyOk({ entries: ["/work/large-repo"] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [targetRoot] = roots.value;
+
     const outcome: SpeedBaselineOutcome = {
       kind: "check-failed",
-      repo: repoRoot.value,
+      repo: targetRoot,
       runs: {
         baseline: {
           outcome: "failed",
@@ -309,17 +374,19 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
     expect(report).toEqual({
       out: "",
       error:
-        "speed-baseline: the baseline could not check /work/large-repo: exited 2: old records\nre-pin the baseline\n",
+        "speed-baseline: the baseline could not check /work/large-repo: exited 2: old records\nthe baseline fails on the sample where the head passes\n",
       exitCode: 3,
     });
   });
 
   it("names one failure for both sides, and exits 3, when they exited with the same status", () => {
-    const repoRoot = createAbsoluteRoot("/work/large-repo");
-    assert(repoRoot.outcome === "ok");
+    const roots = everyOk({ entries: ["/work/large-repo"] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [targetRoot] = roots.value;
+
     const outcome: SpeedBaselineOutcome = {
       kind: "check-failed",
-      repo: repoRoot.value,
+      repo: targetRoot,
       runs: {
         baseline: {
           outcome: "failed",
@@ -343,11 +410,13 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
   });
 
   it("names each side's failure, and exits 3, when they failed differently", () => {
-    const repoRoot = createAbsoluteRoot("/work/large-repo");
-    assert(repoRoot.outcome === "ok");
+    const roots = everyOk({ entries: ["/work/large-repo"] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [targetRoot] = roots.value;
+
     const outcome: SpeedBaselineOutcome = {
       kind: "check-failed",
-      repo: repoRoot.value,
+      repo: targetRoot,
       runs: {
         baseline: { outcome: "failed", error: { kind: "cpu-time-missing" } },
         head: { outcome: "failed", error: { kind: "check-exited", status: 2, output: "crash" } },
