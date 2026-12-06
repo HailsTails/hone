@@ -63,11 +63,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/packaging/catalogue-pages/recipes-page.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "delivery/packaging/catalogue-pages/rules-page.test.ts",
       "findings": 1
     },
@@ -293,16 +288,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/team-layout/piece-folders.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/team-layout/team-layout-plan.test.ts",
-      "findings": 8
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/application/upgrade/team-layout/team-layout-proof.test.ts",
       "findings": 4
     },
@@ -350,16 +335,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/gathered-outcomes.test.ts",
       "findings": 5
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/language-layer/catalogue-name.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/language-layer/check-address-text.test.ts",
-      "findings": 4
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -715,11 +690,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/content-files/edition.test.ts",
       "findings": 4
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/content-files/import-boundaries/piece-import-rules.test.ts",
-      "findings": 22
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -1420,11 +1390,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/printed-report/upgrade/upgrade-success-text.test.ts",
       "findings": 2
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/upgrade/team-layout/version-one-team-layout.test.ts",
-      "findings": 8
     },
     {
       "answers": "call-inside-an-assertion#test-body",

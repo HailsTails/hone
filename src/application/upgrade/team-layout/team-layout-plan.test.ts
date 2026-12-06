@@ -1,6 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
-import { catalogueNameOf } from "../../../domain/language-layer/catalogue-name.ts";
+import { createCatalogueName } from "../../../domain/language-layer/catalogue-name.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
@@ -8,14 +8,12 @@ import { editionOf } from "../../../domain/rule-set/edition-of.ts";
 import { ruleSetNameOf } from "../../../domain/rule-set/rule-set-name-of.ts";
 import type {
   ImportsRewrittenOf,
+  ItemTextOf,
   TeamDefinition,
   VersionOneTeamClause,
   VersionOneTeamLayout,
 } from "../../ports/upgrade/version-one-team-layout.ts";
 import { teamLayoutPlanOf } from "./team-layout-plan.ts";
-
-const itemTextOf = (request: { readonly title: string; readonly facts: unknown }): string =>
-  `${request.title} ${JSON.stringify(request.facts)}`;
 
 const FIRST = editionOf("1");
 
@@ -35,13 +33,8 @@ const DRAFT_CLAUSE = {
   clause: clauseIdOf("draft-calls"),
 };
 
-const CONSOLE: VersionOneTeamClause = {
+const CONSOLE = {
   clause: CONSOLE_CLAUSE,
-  naming: {
-    naming: "named",
-    check: { symptom: catalogueNameOf("direct-console"), check: catalogueNameOf("console-calls") },
-    title: "Console calls",
-  },
   summary: "no direct console output",
   anchor: { kind: "keyword", keyword: "console" },
   exceptions: "allowed",
@@ -70,21 +63,16 @@ const CONSOLE: VersionOneTeamClause = {
       ],
     },
   ],
-};
+} satisfies Omit<VersionOneTeamClause, "naming">;
 
-const DRAFT: VersionOneTeamClause = {
+const DRAFT = {
   clause: DRAFT_CLAUSE,
-  naming: {
-    naming: "named",
-    check: { symptom: catalogueNameOf("direct-console"), check: catalogueNameOf("draft-calls") },
-    title: "Draft calls",
-  },
   summary: "no draft output",
   anchor: { kind: "file" },
   exceptions: "refused",
   cases: { flag: [], allow: [] },
   pieces: [],
-};
+} satisfies Omit<VersionOneTeamClause, "naming">;
 
 const PRINCIPLE: TeamDefinition = {
   kind: "principle",
@@ -113,20 +101,20 @@ const SYMPTOM: TeamDefinition = {
   ],
 };
 
-const LAYOUT: VersionOneTeamLayout = {
+const CONSOLE_NAMING = { naming: "named", title: "Console calls" } as const;
+
+const DRAFT_NAMING = { naming: "named", title: "Draft calls" } as const;
+
+const LAYOUT = {
   ruleSet: { name: ruleSetNameOf("acme") },
   location: { location: "folder", path: repoPathOf("acme") },
   namesFile: repoPathOf("acme/version-two-names.json"),
-  clauses: [CONSOLE, DRAFT],
   definitions: [PRINCIPLE, CASE, SYMPTOM],
   versionOneFiles: [
     repoPathOf("acme/rules/ACME-1/discipline.json"),
     repoPathOf("acme/mechanisms/eslint/ACME-1/piece.json"),
   ],
-};
-
-const planOf = (layouts: readonly VersionOneTeamLayout[]) =>
-  teamLayoutPlanOf({ layouts, toolChecks: [], itemTextOf, importsRewrittenOf: importsRewritten });
+} satisfies Omit<VersionOneTeamLayout, "clauses">;
 
 const SHARED_FOLDER = repoPathOf("acme/mechanisms/eslint/ACME-1");
 
@@ -137,29 +125,21 @@ const SHARED_FILES = [
   { file: repoPathOf("helpers/names.ts"), text: "export const names = [];\n" },
 ];
 
-const SHARING_LAYOUT: VersionOneTeamLayout = {
-  ...LAYOUT,
-  clauses: [
-    {
-      ...DRAFT,
-      pieces: [
-        {
-          mechanism: "eslint",
-          settings: { pluginNamespace: "acme", pluginModule: "draft.ts", rule: "no-draft" },
-          checkSettings: {},
-          editions: { declared: [FIRST], default: FIRST, latest: FIRST },
-          folder: SHARED_FOLDER,
-          module: repoPathOf("draft.ts"),
-          files: SHARED_FILES,
-        },
-      ],
-    },
-    {
-      ...CONSOLE,
-      pieces: CONSOLE.pieces.map((piece) => ({ ...piece, files: SHARED_FILES })),
-    },
-  ],
-};
+const DRAFT_SHARING_PIECES: VersionOneTeamClause["pieces"] = [
+  {
+    mechanism: "eslint",
+    settings: { pluginNamespace: "acme", pluginModule: "draft.ts", rule: "no-draft" },
+    checkSettings: {},
+    editions: { declared: [FIRST], default: FIRST, latest: FIRST },
+    folder: SHARED_FOLDER,
+    module: repoPathOf("draft.ts"),
+    files: SHARED_FILES,
+  },
+];
+
+const CONSOLE_SHARING_PIECES: VersionOneTeamClause["pieces"] = [
+  { ...CONSOLE.pieces[0], files: SHARED_FILES },
+];
 
 const MOVED = new Map([
   [
@@ -181,27 +161,51 @@ const MOVED = new Map([
 ]);
 
 describe("teamLayoutPlanOf", () => {
-  it("writes the team's definitions, the symptom seen as its clauses' summaries, a check per clause, the clauses' version 1 names, and each piece's folder through the import rewriter with its examples, and removes the version 1 files and the folders they leave deepest first", () => {
-    expect(planOf([LAYOUT])).toEqual({
+  it("writes the team's definitions, a page per check, the clauses' version 1 names, and each piece's folder through the import rewriter with its examples", () => {
+    const itemTextOf = vi.fn<ItemTextOf>().mockReturnValue("item text");
+    const directConsole = createCatalogueName("direct-console");
+    assert(directConsole.outcome === "ok");
+    const consoleCalls = createCatalogueName("console-calls");
+    assert(consoleCalls.outcome === "ok");
+    const draftCalls = createCatalogueName("draft-calls");
+    assert(draftCalls.outcome === "ok");
+    const consoleCheck = { symptom: directConsole.value, check: consoleCalls.value };
+    const draftCheck = { symptom: directConsole.value, check: draftCalls.value };
+    const layout: VersionOneTeamLayout = {
+      ...LAYOUT,
+      clauses: [
+        { ...CONSOLE, naming: { ...CONSOLE_NAMING, check: consoleCheck } },
+        { ...DRAFT, naming: { ...DRAFT_NAMING, check: draftCheck } },
+      ],
+    };
+
+    const plan = teamLayoutPlanOf({
+      layouts: [layout],
+      toolChecks: [],
+      itemTextOf,
+      importsRewrittenOf: importsRewritten,
+    });
+
+    expect(plan).toMatchObject({
       outcome: "ok",
       value: {
         files: [
-          { file: "acme/rules/principles/repository-ready.md", text: "Repository ready {}" },
+          { file: "acme/rules/principles/repository-ready.md", text: "item text" },
           {
             file: "acme/rules/cases/changes-a-repository.md",
-            text: 'Changes a repository {"standing":"accepted","owes":[{"principle":"repository-ready"}]}',
+            text: "item text",
           },
           {
             file: "acme/rules/typescript/symptoms/direct-console.md",
-            text: 'Direct console {"group":"Repository health","seen":"no direct console output; no draft output"}',
+            text: "item text",
           },
           {
             file: "acme/rules/typescript/symptoms/direct-console/console-calls.md",
-            text: "Console calls {}",
+            text: "item text",
           },
           {
             file: "acme/rules/typescript/symptoms/direct-console/draft-calls.md",
-            text: "Draft calls {}",
+            text: "item text",
           },
           {
             file: "acme/rules/version-one-names.json",
@@ -224,6 +228,38 @@ describe("teamLayoutPlanOf", () => {
             text: "rewritten\n",
           },
         ],
+      },
+    });
+  });
+
+  it("removes the version 1 files and the folders they leave, deepest first", () => {
+    const itemTextOf = vi.fn<ItemTextOf>().mockReturnValue("item text");
+    const directConsole = createCatalogueName("direct-console");
+    assert(directConsole.outcome === "ok");
+    const consoleCalls = createCatalogueName("console-calls");
+    assert(consoleCalls.outcome === "ok");
+    const draftCalls = createCatalogueName("draft-calls");
+    assert(draftCalls.outcome === "ok");
+    const consoleCheck = { symptom: directConsole.value, check: consoleCalls.value };
+    const draftCheck = { symptom: directConsole.value, check: draftCalls.value };
+    const layout: VersionOneTeamLayout = {
+      ...LAYOUT,
+      clauses: [
+        { ...CONSOLE, naming: { ...CONSOLE_NAMING, check: consoleCheck } },
+        { ...DRAFT, naming: { ...DRAFT_NAMING, check: draftCheck } },
+      ],
+    };
+
+    const plan = teamLayoutPlanOf({
+      layouts: [layout],
+      toolChecks: [],
+      itemTextOf,
+      importsRewrittenOf: importsRewritten,
+    });
+
+    expect(plan).toMatchObject({
+      outcome: "ok",
+      value: {
         removed: [
           "acme/rules/ACME-1/discipline.json",
           "acme/mechanisms/eslint/ACME-1/piece.json",
@@ -244,18 +280,20 @@ describe("teamLayoutPlanOf", () => {
   });
 
   it("places the layout of a rule set kept at the repository root at the root", () => {
-    expect(
-      teamLayoutPlanOf({
-        layouts: [{ ...LAYOUT, location: { location: "repo-root" }, clauses: [] }],
-        toolChecks: [],
-        itemTextOf,
-        importsRewrittenOf: importsRewritten,
-      }),
-    ).toMatchObject({
+    const itemTextOf = vi.fn<ItemTextOf>().mockReturnValue("item text");
+
+    const plan = teamLayoutPlanOf({
+      layouts: [{ ...LAYOUT, location: { location: "repo-root" }, clauses: [] }],
+      toolChecks: [],
+      itemTextOf,
+      importsRewrittenOf: importsRewritten,
+    });
+
+    expect(plan).toMatchObject({
       outcome: "ok",
       value: {
         files: [
-          { file: "rules/principles/repository-ready.md", text: "Repository ready {}" },
+          { file: "rules/principles/repository-ready.md", text: "item text" },
           { file: "rules/cases/changes-a-repository.md" },
           { file: "rules/typescript/symptoms/direct-console.md" },
           {
@@ -268,27 +306,38 @@ describe("teamLayoutPlanOf", () => {
   });
 
   it("refuses every unnamed clause and every definition the named clauses need but the names file lacks, of every rule set, together", () => {
-    expect(
-      teamLayoutPlanOf({
-        layouts: [
-          {
-            ...LAYOUT,
-            clauses: [{ ...CONSOLE, naming: { naming: "unnamed" } }, DRAFT],
-            definitions: [SYMPTOM],
-          },
-          {
-            ...LAYOUT,
-            ruleSet: { name: ruleSetNameOf("docs") },
-            namesFile: repoPathOf("docs/version-two-names.json"),
-            clauses: [{ ...DRAFT, naming: { naming: "unnamed" } }],
-            definitions: [],
-          },
-        ],
-        toolChecks: [],
-        itemTextOf,
-        importsRewrittenOf: importsRewritten,
-      }),
-    ).toEqual({
+    const itemTextOf = vi.fn<ItemTextOf>().mockReturnValue("item text");
+    const directConsole = createCatalogueName("direct-console");
+    assert(directConsole.outcome === "ok");
+    const draftCalls = createCatalogueName("draft-calls");
+    assert(draftCalls.outcome === "ok");
+    const draftCheck = { symptom: directConsole.value, check: draftCalls.value };
+    const draft: VersionOneTeamClause = {
+      ...DRAFT,
+      naming: { ...DRAFT_NAMING, check: draftCheck },
+    };
+
+    const plan = teamLayoutPlanOf({
+      layouts: [
+        {
+          ...LAYOUT,
+          clauses: [{ ...CONSOLE, naming: { naming: "unnamed" } }, draft],
+          definitions: [SYMPTOM],
+        },
+        {
+          ...LAYOUT,
+          ruleSet: { name: ruleSetNameOf("docs") },
+          namesFile: repoPathOf("docs/version-two-names.json"),
+          clauses: [{ ...DRAFT, naming: { naming: "unnamed" } }],
+          definitions: [],
+        },
+      ],
+      toolChecks: [],
+      itemTextOf,
+      importsRewrittenOf: importsRewritten,
+    });
+
+    expect(plan).toEqual({
       outcome: "failed",
       error: {
         kind: "team-names-missing",
@@ -311,14 +360,31 @@ describe("teamLayoutPlanOf", () => {
   });
 
   it("refuses a symptom a named clause sees that the names file does not define", () => {
-    expect(
-      teamLayoutPlanOf({
-        layouts: [{ ...LAYOUT, definitions: [PRINCIPLE, CASE] }],
-        toolChecks: [],
-        itemTextOf,
-        importsRewrittenOf: importsRewritten,
-      }),
-    ).toEqual({
+    const itemTextOf = vi.fn<ItemTextOf>().mockReturnValue("item text");
+    const directConsole = createCatalogueName("direct-console");
+    assert(directConsole.outcome === "ok");
+    const consoleCalls = createCatalogueName("console-calls");
+    assert(consoleCalls.outcome === "ok");
+    const draftCalls = createCatalogueName("draft-calls");
+    assert(draftCalls.outcome === "ok");
+    const consoleCheck = { symptom: directConsole.value, check: consoleCalls.value };
+    const draftCheck = { symptom: directConsole.value, check: draftCalls.value };
+    const layout: VersionOneTeamLayout = {
+      ...LAYOUT,
+      clauses: [
+        { ...CONSOLE, naming: { ...CONSOLE_NAMING, check: consoleCheck } },
+        { ...DRAFT, naming: { ...DRAFT_NAMING, check: draftCheck } },
+      ],
+    };
+
+    const plan = teamLayoutPlanOf({
+      layouts: [{ ...layout, definitions: [PRINCIPLE, CASE] }],
+      toolChecks: [],
+      itemTextOf,
+      importsRewrittenOf: importsRewritten,
+    });
+
+    expect(plan).toEqual({
       outcome: "failed",
       error: {
         kind: "team-names-missing",
@@ -334,17 +400,38 @@ describe("teamLayoutPlanOf", () => {
   });
 
   it("moves each clause's module and its test to the clause's own check, the rest of a shared piece folder once to the first clause by name, and rewrites the moved files' imports", () => {
+    const itemTextOf = vi.fn<ItemTextOf>().mockReturnValue("item text");
+    const directConsole = createCatalogueName("direct-console");
+    assert(directConsole.outcome === "ok");
+    const consoleCalls = createCatalogueName("console-calls");
+    assert(consoleCalls.outcome === "ok");
+    const draftCalls = createCatalogueName("draft-calls");
+    assert(draftCalls.outcome === "ok");
+    const consoleCheck = { symptom: directConsole.value, check: consoleCalls.value };
+    const draftCheck = { symptom: directConsole.value, check: draftCalls.value };
+    const sharingLayout: VersionOneTeamLayout = {
+      ...LAYOUT,
+      clauses: [
+        { ...DRAFT, naming: { ...DRAFT_NAMING, check: draftCheck }, pieces: DRAFT_SHARING_PIECES },
+        {
+          ...CONSOLE,
+          naming: { ...CONSOLE_NAMING, check: consoleCheck },
+          pieces: CONSOLE_SHARING_PIECES,
+        },
+      ],
+    };
+
     const importsRewrittenOf = vi
       .fn<ImportsRewrittenOf>()
       .mockReturnValue({ outcome: "ok", value: "rewritten\n" });
-    expect(
-      teamLayoutPlanOf({
-        layouts: [SHARING_LAYOUT],
-        toolChecks: [],
-        itemTextOf,
-        importsRewrittenOf,
-      }),
-    ).toMatchObject({
+    const plan = teamLayoutPlanOf({
+      layouts: [sharingLayout],
+      toolChecks: [],
+      itemTextOf,
+      importsRewrittenOf,
+    });
+
+    expect(plan).toMatchObject({
       outcome: "ok",
       value: {
         files: expect.arrayContaining([
@@ -377,16 +464,37 @@ describe("teamLayoutPlanOf", () => {
   });
 
   it("refuses a shared piece folder whose imports the rewriter cannot follow, naming the folder, the file and the line", () => {
-    expect(
-      teamLayoutPlanOf({
-        layouts: [SHARING_LAYOUT],
-        toolChecks: [],
-        itemTextOf,
-        importsRewrittenOf: vi
-          .fn<ImportsRewrittenOf>()
-          .mockReturnValue({ outcome: "failed", error: { reason: "target-not-moved", line: 2 } }),
-      }),
-    ).toEqual({
+    const itemTextOf = vi.fn<ItemTextOf>().mockReturnValue("item text");
+    const directConsole = createCatalogueName("direct-console");
+    assert(directConsole.outcome === "ok");
+    const consoleCalls = createCatalogueName("console-calls");
+    assert(consoleCalls.outcome === "ok");
+    const draftCalls = createCatalogueName("draft-calls");
+    assert(draftCalls.outcome === "ok");
+    const consoleCheck = { symptom: directConsole.value, check: consoleCalls.value };
+    const draftCheck = { symptom: directConsole.value, check: draftCalls.value };
+    const sharingLayout: VersionOneTeamLayout = {
+      ...LAYOUT,
+      clauses: [
+        { ...DRAFT, naming: { ...DRAFT_NAMING, check: draftCheck }, pieces: DRAFT_SHARING_PIECES },
+        {
+          ...CONSOLE,
+          naming: { ...CONSOLE_NAMING, check: consoleCheck },
+          pieces: CONSOLE_SHARING_PIECES,
+        },
+      ],
+    };
+
+    const plan = teamLayoutPlanOf({
+      layouts: [sharingLayout],
+      toolChecks: [],
+      itemTextOf,
+      importsRewrittenOf: vi
+        .fn<ImportsRewrittenOf>()
+        .mockReturnValue({ outcome: "failed", error: { reason: "target-not-moved", line: 2 } }),
+    });
+
+    expect(plan).toEqual({
       outcome: "failed",
       error: {
         kind: "piece-folder-unsplittable",
@@ -401,14 +509,31 @@ describe("teamLayoutPlanOf", () => {
   });
 
   it("refuses a team check named with an address Hone's catalogue already holds", () => {
-    expect(
-      teamLayoutPlanOf({
-        layouts: [LAYOUT],
-        toolChecks: ["direct-console#console-calls"],
-        itemTextOf,
-        importsRewrittenOf: importsRewritten,
-      }),
-    ).toEqual({
+    const itemTextOf = vi.fn<ItemTextOf>().mockReturnValue("item text");
+    const directConsole = createCatalogueName("direct-console");
+    assert(directConsole.outcome === "ok");
+    const consoleCalls = createCatalogueName("console-calls");
+    assert(consoleCalls.outcome === "ok");
+    const draftCalls = createCatalogueName("draft-calls");
+    assert(draftCalls.outcome === "ok");
+    const consoleCheck = { symptom: directConsole.value, check: consoleCalls.value };
+    const draftCheck = { symptom: directConsole.value, check: draftCalls.value };
+    const layout: VersionOneTeamLayout = {
+      ...LAYOUT,
+      clauses: [
+        { ...CONSOLE, naming: { ...CONSOLE_NAMING, check: consoleCheck } },
+        { ...DRAFT, naming: { ...DRAFT_NAMING, check: draftCheck } },
+      ],
+    };
+
+    const plan = teamLayoutPlanOf({
+      layouts: [layout],
+      toolChecks: ["direct-console#console-calls"],
+      itemTextOf,
+      importsRewrittenOf: importsRewritten,
+    });
+
+    expect(plan).toEqual({
       outcome: "failed",
       error: {
         kind: "team-names-missing",
@@ -424,8 +549,64 @@ describe("teamLayoutPlanOf", () => {
     });
   });
 
+  it("hands each definition and check its title and facts, the symptom seeing its clauses' summaries", () => {
+    const directConsole = createCatalogueName("direct-console");
+    assert(directConsole.outcome === "ok");
+    const consoleCalls = createCatalogueName("console-calls");
+    assert(consoleCalls.outcome === "ok");
+    const draftCalls = createCatalogueName("draft-calls");
+    assert(draftCalls.outcome === "ok");
+    const consoleCheck = { symptom: directConsole.value, check: consoleCalls.value };
+    const draftCheck = { symptom: directConsole.value, check: draftCalls.value };
+    const layout: VersionOneTeamLayout = {
+      ...LAYOUT,
+      clauses: [
+        { ...CONSOLE, naming: { ...CONSOLE_NAMING, check: consoleCheck } },
+        { ...DRAFT, naming: { ...DRAFT_NAMING, check: draftCheck } },
+      ],
+    };
+    const itemTextOf = vi.fn<ItemTextOf>().mockReturnValue("item text");
+
+    teamLayoutPlanOf({
+      layouts: [layout],
+      toolChecks: [],
+      itemTextOf,
+      importsRewrittenOf: importsRewritten,
+    });
+
+    expect(itemTextOf.mock.calls).toEqual([
+      [{ title: "Repository ready", facts: {} }],
+      [
+        {
+          title: "Changes a repository",
+          facts: { standing: "accepted", owes: [{ principle: "repository-ready" }] },
+        },
+      ],
+      [
+        {
+          title: "Direct console",
+          facts: {
+            group: "Repository health",
+            seen: "no direct console output; no draft output",
+          },
+        },
+      ],
+      [{ title: "Console calls", facts: {} }],
+      [{ title: "Draft calls", facts: {} }],
+    ]);
+  });
+
   it("writes nothing and removes nothing when no rule set needs converting", () => {
-    expect(planOf([])).toEqual({
+    const itemTextOf = vi.fn<ItemTextOf>().mockReturnValue("item text");
+
+    const plan = teamLayoutPlanOf({
+      layouts: [],
+      toolChecks: [],
+      itemTextOf,
+      importsRewrittenOf: importsRewritten,
+    });
+
+    expect(plan).toEqual({
       outcome: "ok",
       value: { files: [], removed: [], folders: [] },
     });
