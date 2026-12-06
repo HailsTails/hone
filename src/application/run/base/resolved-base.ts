@@ -1,4 +1,8 @@
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
+import type {
+  ResolutionRefusal,
+  RevisionOutsideHistory,
+} from "../../../domain/repository/base-refusal.ts";
 import {
   type BaseRequest,
   mapRemoteToDefaultBranch,
@@ -48,21 +52,18 @@ const mapRefusedToAvailability = (request: {
     : { measured: "no", base: createGitFailedAvailability({ revision, failure }) };
 };
 
-const createCommitBase = (request: Resolving & { readonly revision: string }): ResolvedBase => {
+const createCommitBase = (
+  request: Resolving & { readonly revision: string },
+): Result<ResolvedBase, RevisionOutsideHistory> => {
+  const { revision } = request;
   const read = readMergeBaseWithHead(request);
   if (read.outcome === "failed") {
-    return mapRefusedToAvailability({ revision: request.revision, refused: read.error });
+    return { outcome: "ok", value: mapRefusedToAvailability({ revision, refused: read.error }) };
   }
   const { commit, mergeBase } = read.value;
   return mergeBase === commit
-    ? { measured: "yes", changesSince: commit, recordsAt: commit, provenance: "in-history" }
-    : {
-        measured: "yes",
-        changesSince: mergeBase,
-        recordsAt: commit,
-        provenance: "outside-history",
-        revision: request.revision,
-      };
+    ? { outcome: "ok", value: { measured: "yes", commit, provenance: "in-history" } }
+    : { outcome: "failed", error: { kind: "base-revision-outside-history", revision } };
 };
 
 type BranchPointFailure =
@@ -90,8 +91,7 @@ const readBranchPoint = (
     outcome: "ok",
     value: {
       measured: "yes",
-      changesSince: mergeBase,
-      recordsAt: mergeBase,
+      commit: mergeBase,
       provenance: "branch-point",
       target: request.target,
     },
@@ -154,16 +154,13 @@ const createDefaultBranchPoint = (
 
 export const createResolvedBase = (
   request: Resolving & { readonly baseRequest: BaseRequest },
-): Result<ResolvedBase, BranchPointRefusal> => {
+): Result<ResolvedBase, ResolutionRefusal> => {
   const { baseRequest } = request;
   switch (baseRequest.kind) {
     case "none":
       return { outcome: "ok", value: { measured: "no", base: { state: "not-given" } } };
     case "commit":
-      return {
-        outcome: "ok",
-        value: createCommitBase({ ...request, revision: baseRequest.revision }),
-      };
+      return createCommitBase({ ...request, revision: baseRequest.revision });
     case "target":
       return createTargetBranchPoint({ ...request, target: baseRequest.target });
     case "default-branch":

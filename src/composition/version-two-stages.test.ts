@@ -601,8 +601,7 @@ describe("createVersionTwoStages", () => {
     assert(baseCommit.outcome === "ok");
     const base: ResolvedBase = {
       measured: "yes",
-      changesSince: baseCommit.value,
-      recordsAt: baseCommit.value,
+      commit: baseCommit.value,
       provenance: "branch-point",
       target: "refs/remotes/origin/HEAD",
     };
@@ -654,8 +653,7 @@ describe("createVersionTwoStages", () => {
     assert(baseCommit.outcome === "ok");
     const base: ResolvedBase = {
       measured: "yes",
-      changesSince: baseCommit.value,
-      recordsAt: baseCommit.value,
+      commit: baseCommit.value,
       provenance: "branch-point",
       target: "refs/remotes/origin/HEAD",
     };
@@ -694,8 +692,7 @@ describe("createVersionTwoStages", () => {
     assert(baseCommit.outcome === "ok");
     const base: ResolvedBase = {
       measured: "yes",
-      changesSince: baseCommit.value,
-      recordsAt: baseCommit.value,
+      commit: baseCommit.value,
       provenance: "branch-point",
       target: "refs/remotes/origin/HEAD",
     };
@@ -725,8 +722,7 @@ describe("createVersionTwoStages", () => {
     assert(baseCommit.outcome === "ok");
     const base: ResolvedBase = {
       measured: "yes",
-      changesSince: baseCommit.value,
-      recordsAt: baseCommit.value,
+      commit: baseCommit.value,
       provenance: "branch-point",
       target: "refs/remotes/origin/HEAD",
     };

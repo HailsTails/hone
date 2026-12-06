@@ -36,8 +36,7 @@ describe("createBaseStage", () => {
         outcome: "ok",
         value: {
           measured: "yes",
-          changesSince: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
-          recordsAt: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
+          commit: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
           provenance: "branch-point",
           target: "origin/main",
         },
@@ -63,8 +62,7 @@ describe("createReadsStage", () => {
     const reads = readsStage({
       base: {
         measured: "yes",
-        changesSince: baseCommit.value,
-        recordsAt: baseCommit.value,
+        commit: baseCommit.value,
         provenance: "in-history",
       },
     });
