@@ -15,11 +15,6 @@
       "answers": "shorthand-name#identifier-names",
       "file": "src/infrastructure/engines/walker/no-lock-file/committed-lock-file/committed-lock-file.ts",
       "findings": 1
-    },
-    {
-      "answers": "shorthand-name#identifier-names",
-      "file": "src/infrastructure/engines/walker/runner/pieces/tracker-patterns.test.ts",
-      "findings": 2
     }
   ]
 }

@@ -8,7 +8,8 @@ import type { CheckAddressText } from "../../../../domain/language-layer/check-a
 import { absoluteRootOf } from "../../../../domain/repository/absolute-root-of.ts";
 import { repoPathOf } from "../../../../domain/repository/repo-path-of.ts";
 import type { Result } from "../../../../domain/result.ts";
-import { editionOf } from "../../../../domain/rule-set/edition-of.ts";
+import { createEdition } from "../../../../domain/rule-set/create-edition.ts";
+import type { Edition } from "../../../../domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
 import type { PieceFailure } from "../../../../domain/runner/piece-failure-types.ts";
 import { createPathPort } from "../../../node/path-port.ts";
@@ -34,6 +35,7 @@ const SECOND: CheckAddressText = "example#second-check";
 const clauseFor = (request: {
   readonly address: CheckAddressText;
   readonly module: string;
+  readonly edition: Edition;
 }): CheckBinding => ({
   address: request.address,
   ruleSet: "hone",
@@ -41,14 +43,11 @@ const clauseFor = (request: {
   anchor: { kind: "file" },
   pieceRoot: PIECE_ROOT,
   checkSettings: {},
-  edition: editionOf("1"),
+  edition: request.edition,
   settings: { module: request.module },
 });
 
-const FIRST_CLAUSE = clauseFor({ address: FIRST, module: "shared.ts" });
-const SECOND_CLAUSE = clauseFor({ address: SECOND, module: "shared.ts" });
-
-const RUN: NamedEngineRunRequest = {
+const RUN = {
   repoRoot: absoluteRootOf("/repo"),
   installRoot: absoluteRootOf("/install"),
   files: [ALPHA],
@@ -57,8 +56,7 @@ const RUN: NamedEngineRunRequest = {
   declaredConfigRoots: [],
   declaredConfigLookup: undefined,
   testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
-  bindings: [FIRST_CLAUSE, SECOND_CLAUSE],
-};
+} satisfies Omit<NamedEngineRunRequest, "bindings">;
 
 const SOURCE = "const a = 1;\nlet b = 2;\n";
 
@@ -211,6 +209,18 @@ it("loads TypeScript 6 from the development install", async () => {
 
 describe("createWalkerRunner run", () => {
   it("walks every tracked path and reports each file's hits in source then clause order, then each piece's finishing hits", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const firstClause = clauseFor({
+      address: FIRST,
+      module: "shared.ts",
+      edition: firstEdition.value,
+    });
+    const secondClause = clauseFor({
+      address: SECOND,
+      module: "shared.ts",
+      edition: firstEdition.value,
+    });
     const runner = runnerWith({
       fileText: fileTextOf({
         read: vi.fn<FileTextPort["read"]>().mockReturnValue({ outcome: "ok", value: SOURCE }),
@@ -218,7 +228,7 @@ describe("createWalkerRunner run", () => {
       modules: modulesOf({ check: letKeywordPiece }),
     });
 
-    const runOutcome = await runner.run(RUN);
+    const runOutcome = await runner.run({ ...RUN, bindings: [firstClause, secondClause] });
 
     expect(runOutcome).toEqual({
       outcome: "ok",
@@ -254,10 +264,22 @@ describe("createWalkerRunner run", () => {
   });
 
   it("names skipped pairs separately from completed measurements", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const firstClause = clauseFor({
+      address: FIRST,
+      module: "shared.ts",
+      edition: firstEdition.value,
+    });
+    const secondClause = clauseFor({
+      address: SECOND,
+      module: "shared.ts",
+      edition: firstEdition.value,
+    });
     const runOutcome = await runnerWith({
       fileText: fileTextOf({ read: vi.fn() }),
       modules: modulesOf({ check: { prepare: skippingPrepare() } }),
-    }).run(RUN);
+    }).run({ ...RUN, bindings: [firstClause, secondClause] });
 
     expect(runOutcome).toEqual({
       outcome: "ok",
@@ -281,17 +303,41 @@ describe("createWalkerRunner run", () => {
   });
 
   it("reads a file under the repository root", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const firstClause = clauseFor({
+      address: FIRST,
+      module: "shared.ts",
+      edition: firstEdition.value,
+    });
+    const secondClause = clauseFor({
+      address: SECOND,
+      module: "shared.ts",
+      edition: firstEdition.value,
+    });
     const read = vi.fn<FileTextPort["read"]>().mockReturnValue({ outcome: "ok", value: SOURCE });
 
     await runnerWith({
       fileText: fileTextOf({ read }),
       modules: modulesOf({ check: letKeywordPiece }),
-    }).run(RUN);
+    }).run({ ...RUN, bindings: [firstClause, secondClause] });
 
     expect(read.mock.calls).toEqual([[{ path: "/repo/src/alpha.ts" }]]);
   });
 
   it("loads a module two bindings share once from the piece folder and prepares it with both bindings over the tracked paths", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const firstClause = clauseFor({
+      address: FIRST,
+      module: "shared.ts",
+      edition: firstEdition.value,
+    });
+    const secondClause = clauseFor({
+      address: SECOND,
+      module: "shared.ts",
+      edition: firstEdition.value,
+    });
     const prepare = vi.fn<WalkerPiece["prepare"]>().mockReturnValue({
       outcome: "ok",
       value: {
@@ -305,26 +351,41 @@ describe("createWalkerRunner run", () => {
     });
     const modules = modulesOf({ check: { prepare } });
 
-    await runnerWith({ fileText: fileTextOf({ read: vi.fn() }), modules }).run(RUN);
+    await runnerWith({ fileText: fileTextOf({ read: vi.fn() }), modules }).run({
+      ...RUN,
+      bindings: [firstClause, secondClause],
+    });
 
     expect(modules.load).toHaveBeenCalledExactlyOnceWith({
       path: "/install/mechanisms/audit/XX-1/shared.ts",
     });
     expect(prepare).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
-        bindings: [FIRST_CLAUSE, SECOND_CLAUSE],
+        bindings: [firstClause, secondClause],
         repository: expect.objectContaining({ files: [ALPHA, CONFIG] }),
       }),
     );
   });
 
   it("prepares each piece over the disk around the repository root", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const firstClause = clauseFor({
+      address: FIRST,
+      module: "shared.ts",
+      edition: firstEdition.value,
+    });
+    const secondClause = clauseFor({
+      address: SECOND,
+      module: "shared.ts",
+      edition: firstEdition.value,
+    });
     const prepare = skippingPrepare();
 
     await runnerWith({
       fileText: fileTextOf({ read: vi.fn() }),
       modules: modulesOf({ check: { prepare } }),
-    }).run(RUN);
+    }).run({ ...RUN, bindings: [firstClause, secondClause] });
 
     expect(prepare).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
@@ -334,6 +395,13 @@ describe("createWalkerRunner run", () => {
   });
 
   it("prepares each piece with the test files the run declares", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const firstClause = clauseFor({
+      address: FIRST,
+      module: "shared.ts",
+      edition: firstEdition.value,
+    });
     const prepare = skippingPrepare();
 
     await runnerWith({
@@ -352,7 +420,7 @@ describe("createWalkerRunner run", () => {
         folders: ["__tests__"],
         integrationSuffixes: ["integration"],
       },
-      bindings: [FIRST_CLAUSE],
+      bindings: [firstClause],
     });
 
     expect(prepare).toHaveBeenCalledExactlyOnceWith(
@@ -369,11 +437,15 @@ describe("createWalkerRunner run", () => {
   });
 
   it("is piece-invalid without loading anything when a clause's settings name a module outside its piece folder", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const modules = modulesOf({ check: letKeywordPiece });
 
     const outcome = await runnerWith({ fileText: fileTextOf({ read: vi.fn() }), modules }).run({
       ...RUN,
-      bindings: [clauseFor({ address: FIRST, module: "../escape.ts" })],
+      bindings: [
+        clauseFor({ address: FIRST, module: "../escape.ts", edition: firstEdition.value }),
+      ],
     });
 
     expect(outcome).toEqual({
@@ -384,6 +456,18 @@ describe("createWalkerRunner run", () => {
   });
 
   it("is file-unreadable with the port's detail when a file a piece reads cannot be read", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const firstClause = clauseFor({
+      address: FIRST,
+      module: "shared.ts",
+      edition: firstEdition.value,
+    });
+    const secondClause = clauseFor({
+      address: SECOND,
+      module: "shared.ts",
+      edition: firstEdition.value,
+    });
     const read = vi.fn<FileTextPort["read"]>().mockReturnValue({
       outcome: "failed",
       error: { kind: "unreadable", path: "/repo/src/alpha.ts", detail: "denied" },
@@ -392,7 +476,7 @@ describe("createWalkerRunner run", () => {
     const runOutcome = await runnerWith({
       fileText: fileTextOf({ read }),
       modules: modulesOf({ check: letKeywordPiece }),
-    }).run(RUN);
+    }).run({ ...RUN, bindings: [firstClause, secondClause] });
 
     expect(runOutcome).toEqual({
       outcome: "failed",
@@ -401,6 +485,18 @@ describe("createWalkerRunner run", () => {
   });
 
   it("is piece-invalid when a piece's finish throws", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const firstClause = clauseFor({
+      address: FIRST,
+      module: "shared.ts",
+      edition: firstEdition.value,
+    });
+    const secondClause = clauseFor({
+      address: SECOND,
+      module: "shared.ts",
+      edition: firstEdition.value,
+    });
     const throwingPiece: WalkerPiece = {
       prepare: () => ({
         outcome: "ok",
@@ -414,7 +510,7 @@ describe("createWalkerRunner run", () => {
     const runOutcome = await runnerWith({
       fileText: fileTextOf({ read: vi.fn() }),
       modules: modulesOf({ check: throwingPiece }),
-    }).run(RUN);
+    }).run({ ...RUN, bindings: [firstClause, secondClause] });
 
     expect(runOutcome).toEqual({
       outcome: "failed",
@@ -458,8 +554,9 @@ const pieceReadingAlphaThenBeta = (): WalkerPiece => ({
 const escapingClause = (request: {
   readonly address: CheckAddressText;
   readonly escapingDirectives: readonly string[];
+  readonly edition: Edition;
 }): CheckBinding => ({
-  ...clauseFor({ address: request.address, module: "shared.ts" }),
+  ...clauseFor({ address: request.address, module: "shared.ts", edition: request.edition }),
   settings: { module: "shared.ts", escapingDirectives: request.escapingDirectives },
 });
 
@@ -504,9 +601,15 @@ const BOTH_CLAUSES_ON_SKIPPED_PATHS = [
 
 describe("createWalkerRunner run, type directives a clause declares as its escapes", () => {
   it("reports each declared directive, tracked reference or not, as an inline disable of that clause in every file its piece reads", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const directiveOutcome = await directiveRun({
       bindings: [
-        escapingClause({ address: FIRST, escapingDirectives: [EXPECTATION, IGNORE, NOCHECK] }),
+        escapingClause({
+          address: FIRST,
+          escapingDirectives: [EXPECTATION, IGNORE, NOCHECK],
+          edition: firstEdition.value,
+        }),
       ],
     });
 
@@ -540,10 +643,16 @@ describe("createWalkerRunner run, type directives a clause declares as its escap
   });
 
   it("reports only the directives each clause declares, and none for a clause that declares none", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const directiveOutcome = await directiveRun({
       bindings: [
-        escapingClause({ address: FIRST, escapingDirectives: [IGNORE] }),
-        clauseFor({ address: SECOND, module: "shared.ts" }),
+        escapingClause({
+          address: FIRST,
+          escapingDirectives: [IGNORE],
+          edition: firstEdition.value,
+        }),
+        clauseFor({ address: SECOND, module: "shared.ts", edition: firstEdition.value }),
       ],
     });
 
@@ -569,10 +678,20 @@ describe("createWalkerRunner run, type directives a clause declares as its escap
 
 describe("createWalkerRunner run, type directives several bindings or conform meet", () => {
   it("reports one inline disable per declaring clause, in clause order, for a directive two bindings declare", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const directiveOutcome = await directiveRun({
       bindings: [
-        escapingClause({ address: FIRST, escapingDirectives: [EXPECTATION] }),
-        escapingClause({ address: SECOND, escapingDirectives: [EXPECTATION] }),
+        escapingClause({
+          address: FIRST,
+          escapingDirectives: [EXPECTATION],
+          edition: firstEdition.value,
+        }),
+        escapingClause({
+          address: SECOND,
+          escapingDirectives: [EXPECTATION],
+          edition: firstEdition.value,
+        }),
       ],
     });
 
@@ -598,13 +717,19 @@ describe("createWalkerRunner run, type directives several bindings or conform me
   });
 
   it("gives conform's verdict no line for a directive", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const runner = runnerWith({
       fileText: fileTextOf({ read: vi.fn() }),
       modules: modulesOf({ check: pieceReadingAlphaThenBeta() }),
     });
 
     const conformance = await runner.conform({
-      binding: escapingClause({ address: FIRST, escapingDirectives: [IGNORE] }),
+      binding: escapingClause({
+        address: FIRST,
+        escapingDirectives: [IGNORE],
+        edition: firstEdition.value,
+      }),
       cases: [
         { name: "a directive", fileName: ALPHA, source: DIRECTIVE_SOURCE, expectedLines: [] },
       ],
@@ -617,8 +742,16 @@ describe("createWalkerRunner run, type directives several bindings or conform me
   });
 
   it("is piece-invalid when a clause declares an escape the compiler does not honour", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const directiveOutcome = await directiveRun({
-      bindings: [escapingClause({ address: FIRST, escapingDirectives: ["@ts-check"] })],
+      bindings: [
+        escapingClause({
+          address: FIRST,
+          escapingDirectives: ["@ts-check"],
+          edition: firstEdition.value,
+        }),
+      ],
     });
 
     expect(directiveOutcome).toEqual({
@@ -630,6 +763,13 @@ describe("createWalkerRunner run, type directives several bindings or conform me
 
 describe("createWalkerRunner conform", () => {
   it("returns each case's flagged lines in case order from its own source, reading no file", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const firstClause = clauseFor({
+      address: FIRST,
+      module: "shared.ts",
+      edition: firstEdition.value,
+    });
     const read = vi.fn<FileTextPort["read"]>();
     const runner = runnerWith({
       fileText: fileTextOf({ read }),
@@ -637,7 +777,7 @@ describe("createWalkerRunner conform", () => {
     });
 
     const conformance = await runner.conform({
-      binding: FIRST_CLAUSE,
+      binding: firstClause,
       cases: [
         { name: "let on line two", fileName: ALPHA, source: SOURCE, expectedLines: [1, 2] },
         { name: "let on line one", fileName: ALPHA, source: "let b = 2;", expectedLines: [1] },
@@ -655,13 +795,20 @@ describe("createWalkerRunner conform", () => {
   });
 
   it("prepares each case over a disk holding only that case's file under the case root", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const firstClause = clauseFor({
+      address: FIRST,
+      module: "shared.ts",
+      edition: firstEdition.value,
+    });
     const prepare = skippingPrepare();
 
     await runnerWith({
       fileText: fileTextOf({ read: vi.fn() }),
       modules: modulesOf({ check: { prepare } }),
     }).conform({
-      binding: FIRST_CLAUSE,
+      binding: firstClause,
       cases: [{ name: "config", fileName: CONFIG, source: "{}", expectedLines: [] }],
     });
 
@@ -673,13 +820,20 @@ describe("createWalkerRunner conform", () => {
   });
 
   it("prepares each case with the default test files, which count only .test files", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const firstClause = clauseFor({
+      address: FIRST,
+      module: "shared.ts",
+      edition: firstEdition.value,
+    });
     const prepare = skippingPrepare();
 
     await runnerWith({
       fileText: fileTextOf({ read: vi.fn() }),
       modules: modulesOf({ check: { prepare } }),
     }).conform({
-      binding: FIRST_CLAUSE,
+      binding: firstClause,
       cases: [{ name: "config", fileName: CONFIG, source: "{}", expectedLines: [] }],
     });
 
@@ -697,6 +851,13 @@ describe("createWalkerRunner conform", () => {
   });
 
   it("prepares each case over a repository holding only that case's file", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const firstClause = clauseFor({
+      address: FIRST,
+      module: "shared.ts",
+      edition: firstEdition.value,
+    });
     const prepare = vi.fn<WalkerPiece["prepare"]>().mockReturnValue({
       outcome: "ok",
       value: {
@@ -713,13 +874,13 @@ describe("createWalkerRunner conform", () => {
       fileText: fileTextOf({ read: vi.fn() }),
       modules: modulesOf({ check: { prepare } }),
     }).conform({
-      binding: FIRST_CLAUSE,
+      binding: firstClause,
       cases: [{ name: "config", fileName: CONFIG, source: "{}", expectedLines: [] }],
     });
 
     expect(prepare).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
-        bindings: [FIRST_CLAUSE],
+        bindings: [firstClause],
         repository: expect.objectContaining({ files: [CONFIG] }),
       }),
     );
