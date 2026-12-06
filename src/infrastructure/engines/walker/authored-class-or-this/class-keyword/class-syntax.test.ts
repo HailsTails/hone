@@ -5,7 +5,7 @@ import type { ModuleLoaderPort } from "../../../../../application/ports/host/mod
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
 import { absoluteRootOf } from "../../../../../domain/repository/absolute-root-of.ts";
 import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
-import { editionOf } from "../../../../../domain/rule-set/edition-of.ts";
+import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
@@ -26,16 +26,15 @@ const parsing = loadParsePort({
 const CLASS_ON_LINE_THREE = "const a = 1;\n\n  class Alpha {}\n";
 const ADDRESS: CheckAddressText = "authored-class-or-this#class-keyword";
 
-const CLAUSE: CheckBinding = {
+const CLAUSE = {
   address: ADDRESS,
   ruleSet: "hone",
   engine: "walker",
   anchor: { kind: "keyword", keyword: "class" },
   pieceRoot: "/install/mechanisms/audit/CD-14",
   checkSettings: {},
-  edition: editionOf("1"),
   settings: { module: "class-syntax.ts" },
-};
+} satisfies Omit<CheckBinding, "edition">;
 
 const sourceOnLineThree: FileTextPort = {
   read: () => ({ outcome: "ok", value: CLASS_ON_LINE_THREE }),
@@ -62,11 +61,13 @@ describe("CD-14 class-syntax audit check over TypeScript's own parse", () => {
     { name: "a dist folder", fileName: "dist/a.ts" },
     { name: "a root vendor folder", fileName: "vendor/a.ts" },
   ])("flags nothing in $name, a generated folder the audit skips", async ({ name, fileName }) => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const loaded = await parsing;
     assert(loaded.outcome === "ok", "TypeScript loads from the development install");
 
     const conformed = await createFixtureRunner(loaded.value).conform({
-      binding: CLAUSE,
+      binding: { ...CLAUSE, edition: firstEdition.value },
       cases: [
         {
           name,
@@ -81,6 +82,8 @@ describe("CD-14 class-syntax audit check over TypeScript's own parse", () => {
   });
 
   it("anchors a class on line 3 at its class keyword, as the fake-port runner test does", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const loaded = await parsing;
     assert(loaded.outcome === "ok", "TypeScript loads from the development install");
     assert(
@@ -93,7 +96,7 @@ describe("CD-14 class-syntax audit check over TypeScript's own parse", () => {
       installRoot: absoluteRootOf("/install"),
       files: [repoPathOf("src/alpha.ts")],
       trackedPaths: [repoPathOf("src/alpha.ts")],
-      bindings: [CLAUSE],
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       answered: [],
       declaredConfigRoots: [],
       declaredConfigLookup: undefined,

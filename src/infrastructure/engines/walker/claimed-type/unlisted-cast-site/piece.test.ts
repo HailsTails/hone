@@ -5,7 +5,7 @@ import type { ModuleLoaderPort } from "../../../../../application/ports/host/mod
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
 import { absoluteRootOf } from "../../../../../domain/repository/absolute-root-of.ts";
 import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
-import { editionOf } from "../../../../../domain/rule-set/edition-of.ts";
+import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
 import { createWalkerRunner } from "../../runner/create-walker-runner.ts";
@@ -32,16 +32,15 @@ const TEST_FILE = repoPathOf("src/basket.test.ts");
 const GENERATED_FILE = repoPathOf("dist/basket.ts");
 const SETTINGS = walkerPieceSettingsSchema.parse(piece.settings);
 
-const CLAUSE: CheckBinding = {
+const CLAUSE = {
   address: ADDRESS,
   ruleSet: "hone",
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/mechanisms/audit/CD-2",
   checkSettings: {},
-  edition: editionOf("1"),
   settings: SETTINGS,
-};
+} satisfies Omit<CheckBinding, "edition">;
 
 const SOURCE = `// ${NOCHECK}\nexport const total = (lines: readonly number[]): number => {\n  // ${EXPECTATION} until lines is typed (#42)\n  return lines.sum();\n};\n// ${IGNORE}\nexport const first: string = 1;\n`;
 
@@ -55,19 +54,22 @@ const modules: ModuleLoaderPort = {
   load: vi.fn<ModuleLoaderPort["load"]>().mockResolvedValue({ outcome: "ok", value: { check } }),
 };
 
-const castFreeRun = (parse: TypeScriptParsePort) =>
+const castFreeRun = (request: {
+  readonly parse: TypeScriptParsePort;
+  readonly binding: CheckBinding;
+}) =>
   createWalkerRunner({
     fileText,
     modules,
     path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
-    parse,
+    parse: request.parse,
     entryKind: { kindOf: () => "absent" },
   }).run({
     repoRoot: absoluteRootOf("/repo"),
     installRoot: absoluteRootOf("/install"),
     files: [TEST_FILE, GENERATED_FILE],
     trackedPaths: [TEST_FILE, GENERATED_FILE],
-    bindings: [CLAUSE],
+    bindings: [request.binding],
     answered: [],
     declaredConfigRoots: [],
     declaredConfigLookup: undefined,
@@ -91,13 +93,18 @@ describe("CD-2 audit piece.json", () => {
   });
 
   it("reports each directive in a cast-free test file as an inline disable of cast-expressions, tracked reference or not, and none in a generated folder", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     assert(
       loadedParsePort.outcome === "ok",
       "the typescript line loads from the development install",
     );
     expect(loadedParsePort.value.syntaxApi.version).toMatch(/^6\./);
 
-    const report = await castFreeRun(loadedParsePort.value);
+    const report = await castFreeRun({
+      parse: loadedParsePort.value,
+      binding: { ...CLAUSE, edition: firstEdition.value },
+    });
 
     expect(report).toEqual({
       outcome: "ok",

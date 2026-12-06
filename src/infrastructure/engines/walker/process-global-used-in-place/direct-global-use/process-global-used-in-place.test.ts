@@ -1,6 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
-import { editionOf } from "../../../../../domain/rule-set/edition-of.ts";
+import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { FIRST_EDITION } from "../../../../content-files/edition.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
@@ -558,7 +558,9 @@ describe("browser dialog calls by edition", () => {
   });
 
   it("reports browser dialogs in edition two", () => {
-    const bindings = [{ ...BINDING, edition: editionOf("2") }];
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
+    const bindings = [{ ...BINDING, edition: secondEdition.value }];
     assert(parsed.outcome === "ok");
     const prepared = check.prepare({
       bindings: bindings,
@@ -612,9 +614,11 @@ describe("browser dialog calls by edition", () => {
   });
 
   it("passes calls with other receivers, other window members, and dynamic member names", () => {
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
     const source =
       'notifier.confirm("a");\nthis.alert("b");\nwindow.open(url);\nwindow[name]("c");';
-    const bindings = [{ ...BINDING, edition: editionOf("2") }];
+    const bindings = [{ ...BINDING, edition: secondEdition.value }];
     assert(parsed.outcome === "ok");
     const prepared = check.prepare({
       bindings: bindings,
@@ -649,10 +653,12 @@ describe("browser dialog calls by edition", () => {
   });
 
   it("reports dialogs only to edition two and passes ordinary globals to both bindings", () => {
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
     const later: CheckBinding = {
       ...BINDING,
       address: "process-global-used-in-place#browser-dialog",
-      edition: editionOf("2"),
+      edition: secondEdition.value,
     };
     const source = "alert('check');\nconsole.log('ready');";
     const bindings = [BINDING, later];
@@ -704,9 +710,11 @@ describe("browser dialog calls by edition", () => {
   });
 
   it("passes browser dialog names that are imported, declared locally, or used as parameters", () => {
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
     const source =
       'import { alert } from "./notifications.ts";\nalert("a");\nconst confirm = (text: string) => true;\nconfirm("b");\nconst request = (window: DialogPort) => window.prompt("c");';
-    const bindings = [{ ...BINDING, edition: editionOf("2") }];
+    const bindings = [{ ...BINDING, edition: secondEdition.value }];
     assert(parsed.outcome === "ok");
     const prepared = check.prepare({
       bindings: bindings,
