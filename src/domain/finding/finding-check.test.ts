@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { createCheckEngines, type ObservedCheckMiss } from "../language-layer/rule-content.ts";
+import {
+  createCheckEngines,
+  type HeldCheck,
+  type ObservedCheckMiss,
+} from "../language-layer/rule-content.ts";
 import type {
   Case,
   Check,
@@ -448,5 +452,17 @@ describe("resolveObservedCheck", () => {
     const found = resolveObservedCheck({ engines, observation: finding });
 
     expect(found).toEqual(resolved);
+  });
+
+  it("resolves a finding to the held check it names, with its held symptom", () => {
+    const held: HeldCheck<"title"> = { ...CAST_CHECK, heldSymptom: { title: CLAIMED_TYPE.title } };
+    const engines = createCheckEngines({ catalogues: [{ checks: [held] }] });
+
+    const resolved = resolveObservedCheck({
+      engines,
+      observation: findingOf({ mechanism: ESLINT, check: "claimed-type#cast-expressions" }),
+    });
+
+    expect(resolved).toEqual({ outcome: "ok", value: held });
   });
 });

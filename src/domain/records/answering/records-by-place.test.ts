@@ -9,7 +9,7 @@ import { clauseIdOf } from "../../rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../rule-set/discipline-id-of.ts";
 import { ruleSetNameOf } from "../../rule-set/rule-set-name-of.ts";
 import type { HoneRecord, PlacedRecord, SymptomReach } from "../hone-records/hone-record.ts";
-import type { FoundCheck, Holding, ResolvedSite } from "./record-reach.ts";
+import type { Holding, ResolvedSite } from "./record-reach.ts";
 import {
   answeredAt,
   answeredByPlaceOf,
@@ -51,6 +51,15 @@ const CAST_CHECK: Check = {
 
 const NON_NULL_CHECK: Check = { ...CAST_CHECK, name: "non-null-assertions" };
 
+const MOCK_CALL_CHECK: Check = {
+  name: "mock-call",
+  symptom: MOCKED,
+  page: "module-or-global-patched/mock-call.md",
+  engines: [],
+  forms: [],
+  findingSpecifics: [],
+};
+
 const ADAPTER = repoPathOf("src/adapters/ids.ts");
 
 const OTHER_ADAPTER = repoPathOf("src/adapters/files.ts");
@@ -86,7 +95,7 @@ const debtAt = (request: {
 const siteAt = (request: {
   readonly file: RepoPath;
   readonly symptom: SymptomAddress;
-  readonly check: FoundCheck;
+  readonly check: Check;
   readonly recipes: readonly Recipe[];
 }): ResolvedSite => ({ ...request, specifics: {} });
 
@@ -94,7 +103,7 @@ const castSiteAt = (request: { readonly file: RepoPath }): ResolvedSite =>
   siteAt({
     file: request.file,
     symptom: CLAIMED_TYPE,
-    check: { found: "check", check: CAST_CHECK },
+    check: CAST_CHECK,
     recipes: [],
   });
 
@@ -189,17 +198,6 @@ describe("recordsReachingSites", () => {
     expect(reaching).toEqual([ADAPTER_DEBT, ADAPTER_CAST_DEBT]);
   });
 
-  it("gives only the records reaching the whole symptom for a site with no check", () => {
-    const reaching = recordsReachingSites({
-      byPlace: BY_PLACE,
-      sites: [
-        siteAt({ file: ADAPTER, symptom: CLAIMED_TYPE, check: { found: "none" }, recipes: [] }),
-      ],
-    });
-
-    expect(reaching).toEqual([ADAPTER_DEBT]);
-  });
-
   it("gives an authorised location bound to an outside party for a site of its check at its file", () => {
     const reaching = recordsReachingSites({
       byPlace: BY_PLACE,
@@ -207,7 +205,7 @@ describe("recordsReachingSites", () => {
         siteAt({
           file: OTHER_ADAPTER,
           symptom: OUTSIDE_IMPORT,
-          check: { found: "check", check: IMPORT_CHECK },
+          check: IMPORT_CHECK,
           recipes: [],
         }),
       ],
@@ -223,7 +221,7 @@ describe("recordsReachingSites", () => {
         siteAt({
           file: DOMAIN,
           symptom: MOCKED,
-          check: { found: "none" },
+          check: MOCK_CALL_CHECK,
           recipes: [STUB_WITH_VIFN],
         }),
       ],
@@ -319,7 +317,7 @@ describe("recordsReachingSites, a team's symptom sharing a name with one of Hone
         siteAt({
           file: ADAPTER,
           symptom: TEAM_CLAIMED_TYPE,
-          check: { found: "check", check: TEAM_CAST_CHECK },
+          check: TEAM_CAST_CHECK,
           recipes: [],
         }),
       ],
@@ -344,7 +342,7 @@ describe("recordsReachingSites, a team's symptom sharing a name with one of Hone
         siteAt({
           file: ADAPTER,
           symptom: TEAM_CLAIMED_TYPE,
-          check: { found: "check", check: TEAM_CAST_CHECK },
+          check: TEAM_CAST_CHECK,
           recipes: [],
         }),
       ],
@@ -358,7 +356,10 @@ describe("recordsReachingSites, a team's symptom sharing a name with one of Hone
       siteAt({
         file: DOMAIN,
         symptom: { ruleSet: { name: ruleSetNameOf("acme") }, name: "module-or-global-patched" },
-        check: { found: "none" },
+        check: {
+          ...MOCK_CALL_CHECK,
+          symptom: { ruleSet: { name: ruleSetNameOf("acme") }, name: "module-or-global-patched" },
+        },
         recipes: [
           {
             ruleSet: { name: ruleSetNameOf("acme") },
@@ -381,13 +382,14 @@ describe("recordsReachingSites, a team's symptom sharing a name with one of Hone
       ruleSet: { name: ruleSetNameOf("acme") },
       name: "outside-import-past-a-boundary",
     };
+
     const reaching = recordsReachingSites({
       byPlace: BY_PLACE,
       sites: [
         siteAt({
           file: OTHER_ADAPTER,
           symptom: teamImport,
-          check: { found: "check", check: { ...IMPORT_CHECK, symptom: teamImport } },
+          check: { ...IMPORT_CHECK, symptom: teamImport },
           recipes: [],
         }),
       ],
@@ -399,12 +401,12 @@ describe("recordsReachingSites, a team's symptom sharing a name with one of Hone
 
 describe("placedInRecordOrder", () => {
   it("orders records by record order and leaves out records the index was not built from", () => {
-    const ordered = placedInRecordOrder({
+    const placed = placedInRecordOrder({
       byPlace: recordsByPlaceOf({ records: [DOMAIN_DEBT, DEPENDENCY, OTHER_ADAPTER_DEBT] }),
       records: [OTHER_ADAPTER_DEBT, ADAPTER_DEBT, DEPENDENCY, DOMAIN_DEBT],
     });
 
-    expect(ordered).toEqual([DOMAIN_DEBT, DEPENDENCY, OTHER_ADAPTER_DEBT]);
+    expect(placed).toEqual([DOMAIN_DEBT, DEPENDENCY, OTHER_ADAPTER_DEBT]);
   });
 });
 
@@ -481,9 +483,9 @@ describe("answeredAt", () => {
   ])(
     "checks the answer for $address of $ruleSet in $file",
     ({ file, ruleSet, symptom, address, expected }) => {
-      const holding = answeredAt({ byPlace, file, ruleSet, symptom, address });
+      const answered = answeredAt({ byPlace, file, ruleSet, symptom, address });
 
-      expect(holding).toBe(expected);
+      expect(answered).toBe(expected);
     },
   );
 });

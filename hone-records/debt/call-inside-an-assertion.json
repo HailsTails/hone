@@ -118,11 +118,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/self-check/self-check-gate.test.ts",
-      "findings": 6
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/application/conformance/check-conformance.test.ts",
       "findings": 5
     },
@@ -160,11 +155,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/application/run/engines/engine-states.test.ts",
       "findings": 26
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/run/run-report-of.test.ts",
-      "findings": 25
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -323,11 +313,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/finding/check-site.test.ts",
-      "findings": 14
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/gathered-outcomes.test.ts",
       "findings": 5
     },
@@ -343,11 +328,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/answering/answering.test.ts",
-      "findings": 65
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/records/answering/debt-forfeiture.test.ts",
       "findings": 4
     },
@@ -355,11 +335,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/records/answering/outside-dependency.test.ts",
       "findings": 4
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/answering/written-debt-party.test.ts",
-      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -1193,11 +1168,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/throw-between-our-units/throw-statement/throws-in-production.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/walker/type-declared-in-a-test/test-type-declaration/test-type-declaration.test.ts",
       "findings": 1
     },
@@ -1318,11 +1288,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/printed-report/findings/finding-lines.test.ts",
-      "findings": 15
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/printed-report/load-failures/load-failure-text.test.ts",
       "findings": 23
     },
@@ -1355,11 +1320,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/printed-report/records/script-option-advice.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/printed-report/run-report-text.test.ts",
-      "findings": 14
     },
     {
       "answers": "call-inside-an-assertion#test-body",

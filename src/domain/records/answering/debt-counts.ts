@@ -1,8 +1,5 @@
-import { gatheredOutcomes } from "../../gathered-outcomes.ts";
 import { checkAddressTextOf } from "../../language-layer/check-address-text.ts";
-import type { RuleContent, SymptomUnheld } from "../../language-layer/rule-content.ts";
-import type { SymptomCatalogue } from "../../language-layer/symptom-catalogue.ts";
-import type { Result } from "../../result.ts";
+import type { HeldCheck } from "../../language-layer/rule-content.ts";
 import type { PlacedRecord, RecordPlace, StatedDebt } from "../hone-records/hone-record.ts";
 import { type MeasurementIndex, measurementOf } from "../measurement/measured-at.ts";
 import { type FindingCounts, mapPlacesToFindingCount } from "./finding-counts.ts";
@@ -27,42 +24,37 @@ const mapPlacedToStatedDebt = ({ place, record }: PlacedRecord): readonly Credit
   return holding.held === "stated" ? [{ place, debt: { ...record, holding } }] : [];
 };
 
-const createDebtCount = (request: {
-  readonly credited: CreditedDebt;
-  readonly catalogue: SymptomCatalogue;
-  readonly content: Pick<RuleContent<"recipes">, "symptoms">;
+type CountedChecks = {
+  readonly checks: readonly HeldCheck<"recipes">[];
   readonly measurements: MeasurementIndex;
   readonly counts: FindingCounts;
-}): Result<readonly DebtCount[], SymptomUnheld> => {
+};
+
+const createDebtCount = (
+  request: CountedChecks & { readonly credited: CreditedDebt },
+): readonly DebtCount[] => {
   const { credited, measurements } = request;
-  const reached = placesReachedBy({ ...request, record: credited.debt });
-  if (reached.outcome === "failed") return reached;
-  const measured = reached.value.every(
+  const reached = placesReachedBy({ checks: request.checks, record: credited.debt });
+  const measured = reached.every(
     (place) => measurementOf({ measurements, reached: place }) === "measured",
   );
-  if (reached.value.length === 0 || !measured) return { outcome: "ok", value: [] };
+  if (reached.length === 0 || !measured) return [];
   const answered = mapPlacesToFindingCount({
     counts: request.counts,
-    places: reached.value.map(({ check, file }) => ({
+    places: reached.map(({ check, file }) => ({
       check: checkAddressTextOf({ check }),
       file,
     })),
   });
-  return { outcome: "ok", value: [{ ...credited, answered }] };
+  return [{ ...credited, answered }];
 };
 
-export const createDebtCounts = (request: {
-  readonly credited: readonly PlacedRecord[];
-  readonly catalogue: SymptomCatalogue;
-  readonly content: Pick<RuleContent<"recipes">, "symptoms">;
-  readonly measurements: MeasurementIndex;
-  readonly counts: FindingCounts;
-}): Result<readonly DebtCount[], SymptomUnheld> =>
-  gatheredOutcomes({
-    outcomes: request.credited
-      .flatMap(mapPlacedToStatedDebt)
-      .map((credited) => createDebtCount({ ...request, credited })),
-  });
+export const createDebtCounts = (
+  request: CountedChecks & { readonly credited: readonly PlacedRecord[] },
+): readonly DebtCount[] =>
+  request.credited
+    .flatMap(mapPlacedToStatedDebt)
+    .flatMap((credited) => createDebtCount({ ...request, credited }));
 
 export const mapDebtCountsToOverCounted = (request: {
   readonly counts: readonly DebtCount[];

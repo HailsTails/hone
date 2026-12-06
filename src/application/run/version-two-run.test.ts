@@ -697,6 +697,7 @@ describe("versionTwoRunOver", () => {
         .fn<VersionTwoStages["catalogue"]>()
         .mockReturnValue({ outcome: "failed", error: CATALOGUE_UNREAD }),
     });
+
     const inputs = versionTwoInputsOf({ stages });
 
     expect(inputs).toEqual({
@@ -712,6 +713,7 @@ describe("versionTwoRunOver", () => {
         .fn<VersionTwoStages["settings"]>()
         .mockReturnValue({ outcome: "failed", error: SETTINGS_ABSENT }),
     });
+
     const inputs = versionTwoInputsOf({ stages });
 
     expect(inputs).toEqual({
@@ -734,6 +736,7 @@ describe("versionTwoRunOver", () => {
         .fn<VersionTwoStages["records"]>()
         .mockReturnValue({ outcome: "failed", error: refused }),
     });
+
     const inputs = versionTwoInputsOf({ stages });
 
     expect(inputs).toEqual({
@@ -809,11 +812,7 @@ describe("measureEngines", () => {
         unmatchedExcludes: [],
         checks: STAGE_CHECKS,
         content: {
-          symptoms: new Map([
-            ["date-used-directly", DATE_USED_DIRECTLY],
-            ["branch-in-a-test", BRANCH_IN_A_TEST],
-            ["claimed-type", CLAIMED_TYPE],
-          ]),
+          symptom: expect.any(Function),
           check: expect.any(Function),
           recipe: expect.any(Function),
           case: expect.any(Function),
@@ -821,6 +820,11 @@ describe("measureEngines", () => {
           pointsOfSymptom: expect.any(Function),
           checksOfSymptom: expect.any(Function),
           examplesOfForm: expect.any(Function),
+          checks: [
+            { ...CLOCK_CHECK, heldSymptom: DATE_USED_DIRECTLY },
+            { ...TEST_BODY_CHECK, heldSymptom: BRANCH_IN_A_TEST },
+            { ...CAST_CHECK, heldSymptom: CLAIMED_TYPE },
+          ],
           checkWithEngines: expect.any(Function),
           checkOnEngine: expect.any(Function),
         },
@@ -869,6 +873,7 @@ describe("settledCatalogueOf", () => {
         value: { ...SETTINGS, externalCatalogues: [{ ruleSet: acme, catalogue: teamCatalogue }] },
       }),
     });
+
     const settled = settledCatalogueOf({ stages });
 
     expect(settled).toMatchObject({
