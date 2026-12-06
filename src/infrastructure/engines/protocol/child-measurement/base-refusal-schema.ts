@@ -1,7 +1,6 @@
 import { z } from "zod";
 
 import type { BaseRefusal } from "../../../../domain/repository/base-refusal.ts";
-import { commitSchema } from "../../../git/commit.ts";
 import type { DeepReadonlyKeepingTuples, Equal } from "../runner-module/type-equality.ts";
 
 export const baseRefusalSchema = z.discriminatedUnion("kind", [
@@ -19,7 +18,7 @@ export const baseRefusalSchema = z.discriminatedUnion("kind", [
     remote: z.string(),
     gitMessage: z.string(),
   }),
-  z.strictObject({ kind: z.literal("landing-outside-history"), revision: commitSchema }),
+  z.strictObject({ kind: z.literal("base-revision-outside-history"), revision: z.string() }),
   z.strictObject({ kind: z.literal("base-required") }),
   z.strictObject({ kind: z.literal("revision-without-merge-base"), revision: z.string() }),
 ]);

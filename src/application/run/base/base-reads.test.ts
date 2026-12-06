@@ -9,10 +9,8 @@ import { createBaseReads } from "./base-reads.ts";
 
 describe("createBaseReads", () => {
   it("asks git nothing until a read is made", () => {
-    const changesSinceCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
-    assert(changesSinceCommit.outcome === "ok");
-    const recordsAtCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
-    assert(recordsAtCommit.outcome === "ok");
+    const measuredCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(measuredCommit.outcome === "ok");
 
     const changedSince = vi.fn<GitPort["changedSince"]>();
     const renamedSince = vi.fn<GitPort["renamedSince"]>();
@@ -20,8 +18,7 @@ describe("createBaseReads", () => {
     createBaseReads({
       base: {
         measured: "yes",
-        changesSince: changesSinceCommit.value,
-        recordsAt: recordsAtCommit.value,
+        commit: measuredCommit.value,
         provenance: "in-history",
       },
       repoRoot: absoluteRootOf("/repo"),
@@ -82,11 +79,9 @@ describe("createBaseReads", () => {
     });
   });
 
-  it("reads the records where the base reads them, and the renames and changes since the commit it measures changes from", () => {
-    const changesSinceCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
-    assert(changesSinceCommit.outcome === "ok");
-    const recordsAtCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
-    assert(recordsAtCommit.outcome === "ok");
+  it("reads the records at the base commit, and the renames and changes since it", () => {
+    const measuredCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
+    assert(measuredCommit.outcome === "ok");
 
     const changedSince = vi
       .fn<GitPort["changedSince"]>()
@@ -100,10 +95,8 @@ describe("createBaseReads", () => {
     const reads = createBaseReads({
       base: {
         measured: "yes",
-        changesSince: changesSinceCommit.value,
-        recordsAt: recordsAtCommit.value,
-        provenance: "outside-history",
-        revision: "origin/main",
+        commit: measuredCommit.value,
+        provenance: "in-history",
       },
       repoRoot: absoluteRootOf("/repo"),
       git: { changedSince, renamedSince },
@@ -131,22 +124,19 @@ describe("createBaseReads", () => {
         },
       },
       readAt: [[{ commit: "1234567890abcdef1234567890abcdef12345678" }]],
-      changed: [[{ repoRoot: "/repo", since: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e" }]],
-      renamedSince: [[{ repoRoot: "/repo", since: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e" }]],
+      changed: [[{ repoRoot: "/repo", since: "1234567890abcdef1234567890abcdef12345678" }]],
+      renamedSince: [[{ repoRoot: "/repo", since: "1234567890abcdef1234567890abcdef12345678" }]],
     });
   });
 
   it("leaves the changes unmeasured, naming the commit, when git cannot list them", () => {
-    const changesSinceCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
-    assert(changesSinceCommit.outcome === "ok");
-    const recordsAtCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
-    assert(recordsAtCommit.outcome === "ok");
+    const measuredCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(measuredCommit.outcome === "ok");
 
     const reads = createBaseReads({
       base: {
         measured: "yes",
-        changesSince: changesSinceCommit.value,
-        recordsAt: recordsAtCommit.value,
+        commit: measuredCommit.value,
         provenance: "in-history",
       },
       repoRoot: absoluteRootOf("/repo"),

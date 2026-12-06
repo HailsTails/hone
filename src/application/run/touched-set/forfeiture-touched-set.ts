@@ -27,7 +27,7 @@ type TouchedRequest = {
   readonly renamed: RenamedSinceBase;
 };
 
-const measureTouched = (request: TouchedRequest): TouchedSet => {
+export const createForfeitureTouchedSet = (request: TouchedRequest): TouchedSet => {
   const { scope, renamed } = request;
   const changed = request.changes();
   if (changed.measured === "no") {
@@ -39,21 +39,4 @@ const measureTouched = (request: TouchedRequest): TouchedSet => {
         touched: mapChangesToTouched({ scope, changed }),
         renamed: renamed.renamed,
       });
-};
-
-export const createForfeitureTouchedSet = (request: TouchedRequest): TouchedSet => {
-  const { scope } = request;
-  if (scope.forfeiture !== "no-new-findings") {
-    return measureTouched(request);
-  }
-  switch (scope.landing.kind) {
-    case "outside-history":
-      return {
-        measured: "no",
-        base: { state: "landing-outside-history", revision: scope.landing.revision },
-      };
-    case "verified":
-    case "unmeasured":
-      return measureTouched(request);
-  }
 };

@@ -18,12 +18,12 @@ import type { RecordRepointing } from "../../domain/records/hone-records/records
 import { recordsAtMovedPathsOf } from "../../domain/records/hone-records/records-following-renames.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import type { RunReport } from "../../domain/report/run-report.ts";
+import type { ResolutionRefusal } from "../../domain/repository/base-refusal.ts";
 import {
   type BaseRequest,
   createEffectiveBaseRequest,
   type RequestedBase,
 } from "../../domain/repository/base-request.ts";
-import type { BranchPointRefusal } from "../../domain/repository/branch-point-refusal.ts";
 import { createChangedPaths } from "../../domain/repository/changed-paths.ts";
 import type { CheckedTree, CheckedTreeReading } from "../../domain/repository/checked-tree.ts";
 import type { RenamedPaths, RenamedSinceBase } from "../../domain/repository/renamed-path.ts";
@@ -76,7 +76,7 @@ export type VersionTwoStages = {
   }) => Result<NamedSettingsReading, RunLoadFailure>;
   readonly base: (request: {
     readonly request: BaseRequest;
-  }) => Result<ResolvedBase, BranchPointRefusal>;
+  }) => Result<ResolvedBase, ResolutionRefusal>;
   readonly reads: (request: { readonly base: ResolvedBase }) => BaseReads;
   readonly records: (request: {
     readonly catalogue: SymptomCatalogue;
