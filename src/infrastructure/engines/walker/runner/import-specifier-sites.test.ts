@@ -1,14 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import type { ImportSpecifierSite } from "../../../../application/ports/syntax/import-specifier-sites.ts";
-import { repoPathOf } from "../../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
 import { createImportSpecifierSites } from "./import-specifier-sites.ts";
 import { defaultTypeScriptModules } from "./toolchain/typescript-parse.ts";
 import { createParsePort } from "./toolchain/typescript-toolchain.ts";
 
 const { default: syntaxApi } = await defaultTypeScriptModules.typescript();
 
-const SCRIPT = repoPathOf("acme/mechanisms/eslint/ACME-1/draft.ts");
+const SCRIPT = "acme/mechanisms/eslint/ACME-1/draft.ts";
 
 describe("createImportSpecifierSites", () => {
   it.each<{
@@ -82,9 +82,11 @@ describe("createImportSpecifierSites", () => {
       sites: [],
     },
   ])("finds each literal module specifier a script writes: $name", ({ text, sites }) => {
+    const script = createRepoPath(SCRIPT);
+    assert(script.outcome === "ok");
     const readSites = createImportSpecifierSites({ parse: createParsePort({ syntaxApi }) });
 
-    const found = readSites({ file: SCRIPT, text });
+    const found = readSites({ file: script.value, text });
 
     expect(found).toStrictEqual(sites);
   });
@@ -94,18 +96,22 @@ describe("createImportSpecifierSites", () => {
     { name: "a computed require", text: "\nconst names = require(name);\n", line: 2 },
     { name: "a mock path with a substitution", text: "vi.mock(`./${name}`);\n", line: 1 },
   ])("names the line of $name as a computed site", ({ text, line }) => {
+    const script = createRepoPath(SCRIPT);
+    assert(script.outcome === "ok");
     const readSites = createImportSpecifierSites({ parse: createParsePort({ syntaxApi }) });
 
-    const found = readSites({ file: SCRIPT, text });
+    const found = readSites({ file: script.value, text });
 
     expect(found).toStrictEqual([{ site: "computed", line }]);
   });
 
   it("finds no sites in a file that is not a script", () => {
+    const aCME1Data = createRepoPath("acme/mechanisms/eslint/ACME-1/data.json");
+    assert(aCME1Data.outcome === "ok");
     const readSites = createImportSpecifierSites({ parse: createParsePort({ syntaxApi }) });
 
     const found = readSites({
-      file: repoPathOf("acme/mechanisms/eslint/ACME-1/data.json"),
+      file: aCME1Data.value,
       text: '{ "import": "./gone.ts" }\n',
     });
 

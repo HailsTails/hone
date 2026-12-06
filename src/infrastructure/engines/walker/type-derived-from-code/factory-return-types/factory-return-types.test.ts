@@ -1,7 +1,7 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
-import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
@@ -30,7 +30,7 @@ const loadedParsePort = await loadParsePort({
   }),
 });
 
-const FILE = repoPathOf("src/profile.ts");
+const FILE = "src/profile.ts";
 const ADDRESS: CheckAddressText = "type-derived-from-code#factory-return-types";
 const CLAUSE = {
   address: ADDRESS,
@@ -50,6 +50,8 @@ type EligibilityRow = {
 
 describe("CD-7a factory-type query check on code text", () => {
   it("compacts and caps a long finding snippet", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const codeLines: readonly CodeLine[] = [
@@ -63,7 +65,7 @@ describe("CD-7a factory-type query check on code text", () => {
     const prepared = check.prepare({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
-        files: [FILE],
+        files: [filePath.value],
         exists: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: TEST_FILES,
@@ -72,7 +74,7 @@ describe("CD-7a factory-type query check on code text", () => {
     });
     assert(prepared.outcome === "ok");
     const selected = prepared.value.prepareFile({
-      file: FILE,
+      file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>(),
     });
     assert(selected.outcome === "ok");
@@ -91,6 +93,8 @@ describe("CD-7a factory-type query check on code text", () => {
   });
 
   it("reports ordered line findings without reading text", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const codeLines: readonly CodeLine[] = [
@@ -109,7 +113,7 @@ describe("CD-7a factory-type query check on code text", () => {
     const prepared = check.prepare({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
-        files: [FILE],
+        files: [filePath.value],
         exists: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: TEST_FILES,
@@ -117,7 +121,7 @@ describe("CD-7a factory-type query check on code text", () => {
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({ file: FILE, readText });
+    const selected = prepared.value.prepareFile({ file: filePath.value, readText });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
@@ -141,6 +145,8 @@ describe("CD-7a factory-type query check on code text", () => {
   });
 
   it("reports one hit per line and ignores partial matches, comments, strings and owned types", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const codeLines: readonly CodeLine[] = [
@@ -178,7 +184,7 @@ describe("CD-7a factory-type query check on code text", () => {
     const prepared = check.prepare({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
-        files: [FILE],
+        files: [filePath.value],
         exists: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: TEST_FILES,
@@ -187,7 +193,7 @@ describe("CD-7a factory-type query check on code text", () => {
     });
     assert(prepared.outcome === "ok");
     const selected = prepared.value.prepareFile({
-      file: FILE,
+      file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>(),
     });
     assert(selected.outcome === "ok");
@@ -210,6 +216,8 @@ describe("CD-7a factory-type query check on code text", () => {
   });
 
   it("reports a real query followed by a comment on the same line", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const codeLines: readonly CodeLine[] = [
@@ -222,7 +230,7 @@ describe("CD-7a factory-type query check on code text", () => {
     const prepared = check.prepare({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
-        files: [FILE],
+        files: [filePath.value],
         exists: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: TEST_FILES,
@@ -231,7 +239,7 @@ describe("CD-7a factory-type query check on code text", () => {
     });
     assert(prepared.outcome === "ok");
     const selected = prepared.value.prepareFile({
-      file: FILE,
+      file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>(),
     });
     assert(selected.outcome === "ok");
@@ -249,6 +257,8 @@ describe("CD-7a factory-type query check on code text", () => {
   });
 
   it("reports no query written inside a plain string literal", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const codeLines: readonly CodeLine[] = [
@@ -261,7 +271,7 @@ describe("CD-7a factory-type query check on code text", () => {
     const prepared = check.prepare({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
-        files: [FILE],
+        files: [filePath.value],
         exists: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: TEST_FILES,
@@ -270,7 +280,7 @@ describe("CD-7a factory-type query check on code text", () => {
     });
     assert(prepared.outcome === "ok");
     const selected = prepared.value.prepareFile({
-      file: FILE,
+      file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>(),
     });
     assert(selected.outcome === "ok");
@@ -282,6 +292,8 @@ describe("CD-7a factory-type query check on code text", () => {
   });
 
   it("reports no query written inside a template literal", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const codeLines: readonly CodeLine[] = [
@@ -294,7 +306,7 @@ describe("CD-7a factory-type query check on code text", () => {
     const prepared = check.prepare({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
-        files: [FILE],
+        files: [filePath.value],
         exists: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: TEST_FILES,
@@ -303,7 +315,7 @@ describe("CD-7a factory-type query check on code text", () => {
     });
     assert(prepared.outcome === "ok");
     const selected = prepared.value.prepareFile({
-      file: FILE,
+      file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>(),
     });
     assert(selected.outcome === "ok");
@@ -315,6 +327,8 @@ describe("CD-7a factory-type query check on code text", () => {
   });
 
   it("collapses line whitespace and adds ellipsis only above eighty characters", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const codeLines: readonly CodeLine[] = [
@@ -333,7 +347,7 @@ describe("CD-7a factory-type query check on code text", () => {
     const prepared = check.prepare({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
-        files: [FILE],
+        files: [filePath.value],
         exists: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: TEST_FILES,
@@ -342,7 +356,7 @@ describe("CD-7a factory-type query check on code text", () => {
     });
     assert(prepared.outcome === "ok");
     const selected = prepared.value.prepareFile({
-      file: FILE,
+      file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>(),
     });
     assert(selected.outcome === "ok");

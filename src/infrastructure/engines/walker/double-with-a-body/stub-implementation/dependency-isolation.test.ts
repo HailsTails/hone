@@ -2,7 +2,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { Anchor } from "../../../../../domain/finding/anchor.ts";
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
-import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
@@ -21,7 +21,7 @@ const parsed = await loadParsePort({
   }),
 });
 
-const FILE = repoPathOf("src/isolation.test.ts");
+const FILE = "src/isolation.test.ts";
 const ADDRESS: CheckAddressText = "double-with-a-body#stub-implementation";
 const CLAUSE = {
   address: ADDRESS,
@@ -88,6 +88,8 @@ describe("CD-25 existing dependency-isolation observations", () => {
   });
 
   it("attributes every implementation observation only to CD25 in order with eighty-character snippets", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const source =
@@ -97,7 +99,7 @@ describe("CD-25 existing dependency-isolation observations", () => {
     const prepared = check.prepare({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
-        files: [FILE],
+        files: [filePath.value],
         exists: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: {
@@ -110,7 +112,7 @@ describe("CD-25 existing dependency-isolation observations", () => {
     });
     assert(prepared.outcome === "ok");
     const selected = prepared.value.prepareFile({
-      file: FILE,
+      file: filePath.value,
       readText: vi.fn().mockReturnValue({ outcome: "ok", value: source }),
     });
     assert(selected.outcome === "ok");
@@ -147,6 +149,8 @@ describe("CD-25 existing dependency-isolation observations", () => {
   });
 
   it("finishes with nothing to report when it has observed no implementation", () => {
+    const file = createRepoPath(FILE);
+    assert(file.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     assert(parsed.outcome === "ok");
@@ -154,7 +158,7 @@ describe("CD-25 existing dependency-isolation observations", () => {
     const prepared = check.prepare({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
-        files: [FILE],
+        files: [file.value],
         exists: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: {
@@ -173,6 +177,8 @@ describe("CD-25 existing dependency-isolation observations", () => {
   });
 
   it("preserves non-function arguments and any receiver's zero-argument replacement quirk", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const source = "vi.fn(7);\nforeign.mockImplementation();\n";
@@ -181,7 +187,7 @@ describe("CD-25 existing dependency-isolation observations", () => {
     const prepared = check.prepare({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
-        files: [FILE],
+        files: [filePath.value],
         exists: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: {
@@ -194,7 +200,7 @@ describe("CD-25 existing dependency-isolation observations", () => {
     });
     assert(prepared.outcome === "ok");
     const selected = prepared.value.prepareFile({
-      file: FILE,
+      file: filePath.value,
       readText: vi.fn().mockReturnValue({ outcome: "ok", value: source }),
     });
     assert(selected.outcome === "ok");
@@ -224,6 +230,8 @@ describe("CD-25 existing dependency-isolation observations", () => {
   });
 
   it("allows fixed-return fakes and preserves syntax gaps without reporting other disciplines", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const source =
@@ -233,7 +241,7 @@ describe("CD-25 existing dependency-isolation observations", () => {
     const prepared = check.prepare({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
-        files: [FILE],
+        files: [filePath.value],
         exists: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: {
@@ -246,7 +254,7 @@ describe("CD-25 existing dependency-isolation observations", () => {
     });
     assert(prepared.outcome === "ok");
     const selected = prepared.value.prepareFile({
-      file: FILE,
+      file: filePath.value,
       readText: vi.fn().mockReturnValue({ outcome: "ok", value: source }),
     });
     assert(selected.outcome === "ok");

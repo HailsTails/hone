@@ -1,7 +1,7 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
-import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
@@ -22,7 +22,7 @@ const parsed = await loadParsePort({
   }),
 });
 
-const FILE = repoPathOf("src/mutation.ts");
+const FILE = "src/mutation.ts";
 const ADDRESS: CheckAddressText = "write-into-a-parameter#parameter-mutation";
 const CLAUSE = {
   address: ADDRESS,
@@ -108,6 +108,8 @@ describe("CD44 existing parameter mutation capability", () => {
   });
 
   it("activates later destructured names before an earlier parameter initializer", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const clause: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
@@ -116,7 +118,7 @@ describe("CD44 existing parameter mutation capability", () => {
     const prepared = check.prepare({
       bindings: [clause],
       repository: {
-        files: [FILE],
+        files: [filePath.value],
         exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: {
@@ -133,7 +135,7 @@ describe("CD44 existing parameter mutation capability", () => {
       .mockReturnValue({ outcome: "ok", value: source });
 
     const observed = observeWalkerFile({
-      file: { file: FILE, readText },
+      file: { file: filePath.value, readText },
       pieces: [
         {
           modulePath: "/install/mechanisms/audit/CD-44/parameter-mutation.ts",
@@ -153,7 +155,12 @@ describe("CD44 existing parameter mutation capability", () => {
         anchor: { line: 1, column: 20 },
         snippet: "later.x = 1), { later }) { later.y = 2; }",
       },
-      { file: FILE, check: ADDRESS, anchor: { line: 1, column: 47 }, snippet: "later.y = 2; }" },
+      {
+        file: FILE,
+        check: ADDRESS,
+        anchor: { line: 1, column: 47 },
+        snippet: "later.y = 2; }",
+      },
     ]);
 
     const finished = prepared.value.finish();
@@ -162,6 +169,8 @@ describe("CD44 existing parameter mutation capability", () => {
   });
 
   it("retains outer names inside an arrow and removes its inner names on leave", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const clause: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
@@ -171,7 +180,7 @@ describe("CD44 existing parameter mutation capability", () => {
     const prepared = check.prepare({
       bindings: [clause],
       repository: {
-        files: [FILE],
+        files: [filePath.value],
         exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: {
@@ -188,7 +197,7 @@ describe("CD44 existing parameter mutation capability", () => {
       .mockReturnValue({ outcome: "ok", value: source });
 
     const observed = observeWalkerFile({
-      file: { file: FILE, readText },
+      file: { file: filePath.value, readText },
       pieces: [
         {
           modulePath: "/install/mechanisms/audit/CD-44/parameter-mutation.ts",
@@ -215,7 +224,7 @@ describe("CD44 existing parameter mutation capability", () => {
         snippet: "local.y = 2; }; outer.z = 3; local.z = 4; }",
       },
       {
-        file: FILE,
+        file: filePath.value,
         check: ADDRESS,
         anchor: { line: 1, column: 76 },
         snippet: "outer.z = 3; local.z = 4; }",
@@ -224,6 +233,8 @@ describe("CD44 existing parameter mutation capability", () => {
   });
 
   it("uses nested renamed, array and rest bindings while retaining the unbound property-key gap", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const clause: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
@@ -233,7 +244,7 @@ describe("CD44 existing parameter mutation capability", () => {
     const prepared = check.prepare({
       bindings: [clause],
       repository: {
-        files: [FILE],
+        files: [filePath.value],
         exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: {
@@ -250,7 +261,7 @@ describe("CD44 existing parameter mutation capability", () => {
       .mockReturnValue({ outcome: "ok", value: source });
 
     const observed = observeWalkerFile({
-      file: { file: FILE, readText },
+      file: { file: filePath.value, readText },
       pieces: [
         {
           modulePath: "/install/mechanisms/audit/CD-44/parameter-mutation.ts",
@@ -286,6 +297,8 @@ describe("CD44 existing parameter mutation capability", () => {
   });
 
   it("retains property and element access roots for equals and delete", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const clause: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
@@ -294,7 +307,7 @@ describe("CD44 existing parameter mutation capability", () => {
     const prepared = check.prepare({
       bindings: [clause],
       repository: {
-        files: [FILE],
+        files: [filePath.value],
         exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: {
@@ -311,7 +324,7 @@ describe("CD44 existing parameter mutation capability", () => {
       .mockReturnValue({ outcome: "ok", value: source });
 
     const observed = observeWalkerFile({
-      file: { file: FILE, readText },
+      file: { file: filePath.value, readText },
       pieces: [
         {
           modulePath: "/install/mechanisms/audit/CD-44/parameter-mutation.ts",
@@ -341,6 +354,8 @@ describe("CD44 existing parameter mutation capability", () => {
   });
 
   it("keeps direct, compound, computed-method and alias mutations outside the existing predicate", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const clause: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
@@ -350,7 +365,7 @@ describe("CD44 existing parameter mutation capability", () => {
     const prepared = check.prepare({
       bindings: [clause],
       repository: {
-        files: [FILE],
+        files: [filePath.value],
         exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: {
@@ -367,7 +382,7 @@ describe("CD44 existing parameter mutation capability", () => {
       .mockReturnValue({ outcome: "ok", value: source });
 
     const observed = observeWalkerFile({
-      file: { file: FILE, readText },
+      file: { file: filePath.value, readText },
       pieces: [
         {
           modulePath: "/install/mechanisms/audit/CD-44/parameter-mutation.ts",
@@ -384,6 +399,8 @@ describe("CD44 existing parameter mutation capability", () => {
   });
 
   it("preserves the eighty-character source snippet at a mutation node", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const clause: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
@@ -393,7 +410,7 @@ describe("CD44 existing parameter mutation capability", () => {
     const prepared = check.prepare({
       bindings: [clause],
       repository: {
-        files: [FILE],
+        files: [filePath.value],
         exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: {
@@ -410,7 +427,7 @@ describe("CD44 existing parameter mutation capability", () => {
       .mockReturnValue({ outcome: "ok", value: source });
 
     const observed = observeWalkerFile({
-      file: { file: FILE, readText },
+      file: { file: filePath.value, readText },
       pieces: [
         {
           modulePath: "/install/mechanisms/audit/CD-44/parameter-mutation.ts",
