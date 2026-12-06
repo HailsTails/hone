@@ -31,6 +31,7 @@
     "build-package": "node delivery/packaging/building/build-package.ts",
     "pack-package": "node delivery/packaging/packing/pack-package.ts",
     "package-determinism": "node delivery/packaging/packing/check-package-determinism.ts",
+    "bound-result": "node delivery/bound-result/bound-result-command.ts",
     "pull-request-title": "node delivery/pull-request-title/pull-request-title-command.ts",
     "release-pull-request": "node delivery/release/release-pull-request-command.ts"
   },
