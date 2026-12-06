@@ -92,7 +92,9 @@ const FILE: CatalogueFile = {
 
 describe("checkTodayOf", () => {
   it("reuses a check the symptom already has", () => {
-    expect(checkTodayOf({ file: FILE, symptom: CHECKED })).toBe("reuse");
+    const checkToday = checkTodayOf({ file: FILE, symptom: CHECKED });
+
+    expect(checkToday).toBe("reuse");
   });
 
   it("is partial when every check the symptom has states what it misses", () => {
@@ -111,7 +113,10 @@ describe("checkTodayOf", () => {
         },
       ],
     };
-    expect(checkTodayOf({ file, symptom: CHECKED })).toBe("partial");
+
+    const checkToday = checkTodayOf({ file, symptom: CHECKED });
+
+    expect(checkToday).toBe("partial");
   });
 
   it("reuses the checks when one of them misses nothing, though another states a miss", () => {
@@ -139,22 +144,33 @@ describe("checkTodayOf", () => {
         },
       ],
     };
-    expect(checkTodayOf({ file, symptom: CHECKED })).toBe("reuse");
+
+    const checkToday = checkTodayOf({ file, symptom: CHECKED });
+
+    expect(checkToday).toBe("reuse");
   });
 
   it("leaves to review alone a symptom a person sees first, even when a clause sees it", () => {
-    expect(checkTodayOf({ file: FILE, symptom: PERSON_FIRST })).toBe("only review");
+    const checkToday = checkTodayOf({ file: FILE, symptom: PERSON_FIRST });
+
+    expect(checkToday).toBe("only review");
   });
 
   it("reviews a symptom that a clause with no check sees", () => {
-    expect(checkTodayOf({ file: FILE, symptom: REVIEWED })).toBe("review");
+    const checkToday = checkTodayOf({ file: FILE, symptom: REVIEWED });
+
+    expect(checkToday).toBe("review");
   });
 
   it("needs a new check for a symptom seen only by a clause that has a check", () => {
-    expect(checkTodayOf({ file: FILE, symptom: SEEN_ONLY_BY_A_CHECKED_CLAUSE })).toBe("new");
+    const checkToday = checkTodayOf({ file: FILE, symptom: SEEN_ONLY_BY_A_CHECKED_CLAUSE });
+
+    expect(checkToday).toBe("new");
   });
 
   it("needs a new check for a symptom no clause sees", () => {
-    expect(checkTodayOf({ file: FILE, symptom: UNSEEN })).toBe("new");
+    const checkToday = checkTodayOf({ file: FILE, symptom: UNSEEN });
+
+    expect(checkToday).toBe("new");
   });
 });
