@@ -15,7 +15,7 @@ import type {
 } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { StructuralExceptionEntry } from "../../domain/records/discipline-exceptions/exception-entry.ts";
 import type { RecordsDocument } from "../../domain/records/hone-records/hone-record.ts";
-import { absoluteRootOf } from "../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../domain/rule-set/clause-id-of.ts";
@@ -231,6 +231,8 @@ const IMPORT_BOUNDARY_CATALOGUE: SymptomCatalogue = {
 
 describe("foundTreeRecordsSourceOver", () => {
   it("reads the records the working tree holds as they are", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const file = createRepoPath(WRITTEN_DEBT_FILE);
     assert(file.outcome === "ok");
     const written = { ...WRITTEN_DOCUMENT, file: file.value };
@@ -242,7 +244,7 @@ describe("foundTreeRecordsSourceOver", () => {
           .fn<FoundTreeTextPort["readText"]>()
           .mockReturnValue({ outcome: "ok", value: { presence: "absent-from-tree" } }),
       },
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: repoRoot.value,
       catalogue: SETTINGS_CATALOGUE,
     });
 
@@ -252,6 +254,8 @@ describe("foundTreeRecordsSourceOver", () => {
   });
 
   it("holds at the base the records the version 1 entries at the found tree become, and asks the records folder for nothing at the base", () => {
+    const repoRoot2 = createAbsoluteRoot("/repo");
+    assert(repoRoot2.outcome === "ok");
     const underlying = createRecordsSource([]);
     const exceptions = createFoundTreeExceptions();
     const foundTree: FoundTreeTextPort = {
@@ -259,7 +263,7 @@ describe("foundTreeRecordsSourceOver", () => {
         .fn<FoundTreeTextPort["readText"]>()
         .mockReturnValue({ outcome: "ok", value: { presence: "absent-from-tree" } }),
     };
-    const repoRoot = absoluteRootOf("/repo");
+    const repoRoot = repoRoot2.value;
     const source = foundTreeRecordsSourceOver({
       source: underlying,
       exceptions,
@@ -284,6 +288,8 @@ describe("foundTreeRecordsSourceOver", () => {
   });
 
   it("holds at the base a team's location and carve-out at the check its catalogue names for their clause", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const location: StructuralExceptionEntry = {
       kind: "authorised-location",
       clause: "acme/ACME-1#console-calls",
@@ -307,7 +313,7 @@ describe("foundTreeRecordsSourceOver", () => {
           .fn<FoundTreeTextPort["readText"]>()
           .mockReturnValue({ outcome: "ok", value: { presence: "absent-from-tree" } }),
       },
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: repoRoot.value,
       catalogue: TEAM_CONSOLE_CATALOGUE,
     });
 
@@ -342,6 +348,8 @@ describe("foundTreeRecordsSourceOver", () => {
   });
 
   it("holds at the base a record for each package the found tree's disciplines.json confined", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const entry: StructuralExceptionEntry = {
       kind: "authorised-location",
       clause: "CD-19#import-boundaries",
@@ -364,7 +372,7 @@ describe("foundTreeRecordsSourceOver", () => {
           },
         }),
       },
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: repoRoot.value,
       catalogue: IMPORT_BOUNDARY_CATALOGUE,
     });
 
