@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { ShownPathOf } from "../../../application/ports/installation/shown-path-of.ts";
 import type { AttributedCheckException, CheckFinding } from "../../../domain/finding/governance.ts";
@@ -29,9 +29,10 @@ import type {
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
+import { createEdition } from "../../../domain/rule-set/create-edition.ts";
 import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
-import { editionOf } from "../../../domain/rule-set/edition-of.ts";
 import { ruleSetNameOf } from "../../../domain/rule-set/rule-set-name-of.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
 import {
   answeredLine,
   checkLine,
@@ -925,13 +926,11 @@ describe("heldLine", () => {
 
 describe("the lines that name a check", () => {
   it("prints an edition by its check, engine, the edition that ran and the latest", () => {
+    const editions = everyOk({ entries: ["2", "3"] as const, resolve: createEdition });
+    assert(editions.outcome === "ok");
+    const [edition, latest] = editions.value;
     const line = editionLine({
-      reading: {
-        check: CLOCK_CHECK,
-        engine: { name: "walker" },
-        edition: editionOf("2"),
-        latest: editionOf("3"),
-      },
+      reading: { check: CLOCK_CHECK, engine: { name: "walker" }, edition, latest },
     });
 
     expect(line).toBe("date-used-directly#clock-sources walker edition 2 of 3");
