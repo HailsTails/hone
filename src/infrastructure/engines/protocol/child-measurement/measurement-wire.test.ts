@@ -3,9 +3,10 @@ import { assert, describe, expect, it, vi } from "vitest";
 import type { NamedEngineRun } from "../../../../application/ports/engine/engine-run.ts";
 import type { ReplyPort } from "../../../../application/ports/host/reply-port.ts";
 import type { RequestPort } from "../../../../application/ports/host/request-port.ts";
-import { absoluteRootOf } from "../../../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../../../domain/repository/absolute-path.ts";
 import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
+import { everyOk } from "../../../../domain/settings/every-ok.ts";
 import {
   createMeasurementArguments,
   createMeasurementInput,
@@ -16,9 +17,12 @@ import {
 
 describe("createMeasurementArguments", () => {
   it("passes the install root and the repository root", () => {
+    const roots = everyOk({ entries: ["/install", "/repo"] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [installRoot, repoRoot] = roots.value;
     const measured = createMeasurementArguments({
-      installRoot: absoluteRootOf("/install"),
-      repoRoot: absoluteRootOf("/repo"),
+      installRoot,
+      repoRoot,
     });
 
     expect(measured).toEqual(["/install", "/repo"]);
@@ -77,6 +81,9 @@ const createMeasuredWithApplicability = (paths: {
 
 describe("runEnginesMeasurement", () => {
   it("measures over the roots and tree it was given, files the repository does not track included, replying with each engine's run", async () => {
+    const roots = everyOk({ entries: ["/install", "/repo"] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [installRoot, repoRoot] = roots.value;
     const source = createRepoPath("src/a.ts");
     assert(source.outcome === "ok");
     const declarations = createRepoPath("hone.eslint.d.mts");
@@ -110,8 +117,8 @@ describe("runEnginesMeasurement", () => {
       measuring: [
         [
           {
-            installRoot: absoluteRootOf("/install"),
-            repoRoot: absoluteRootOf("/repo"),
+            installRoot,
+            repoRoot,
             tree: {
               tracked: ["src/a.ts", "hone.eslint.d.mts"],
               declaredConfigRoots: ["packages/a"],

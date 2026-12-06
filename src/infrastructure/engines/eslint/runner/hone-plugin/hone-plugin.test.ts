@@ -1,11 +1,12 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../../../../application/ports/file-system/file-text-port.ts";
 import type {
   ModuleLoad,
   ModuleLoaderPort,
 } from "../../../../../application/ports/host/module-loader-port.ts";
-import { absoluteRootOf } from "../../../../../domain/repository/absolute-root-of.ts";
+import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
+import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
 import cd27Plugin from "../../../protocol/plugin-rules/test-modifiers.ts";
 import type { PieceRule, ReusedRulePort } from "../pieces/reused-rule-port.ts";
@@ -45,9 +46,12 @@ const PIECE_READ: ReturnType<FileTextPort["read"]> = { outcome: "ok", value: PIE
 
 const PLUGIN_LOADED: ModuleLoad = { outcome: "ok", value: { default: cd27Plugin } };
 
-const pluginBuiltFrom = (request: {
+const INSTALL_ROOT = "/install";
+
+const createPlugin = (request: {
   readonly read: ReturnType<FileTextPort["read"]>;
   readonly load: ModuleLoad;
+  readonly installRoot: AbsolutePath;
 }) => {
   const read = vi
     .fn<FileTextPort["read"]>()
@@ -56,7 +60,7 @@ const pluginBuiltFrom = (request: {
   const load = vi.fn<ModuleLoaderPort["load"]>().mockResolvedValue(request.load);
   const built = honePluginAt({
     checks: [SKIPPED_TESTS_CHECK],
-    installRoot: absoluteRootOf("/install"),
+    installRoot: request.installRoot,
     fileText: {
       read,
       exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
@@ -72,7 +76,15 @@ const pluginBuiltFrom = (request: {
 
 describe("honePluginAt", () => {
   it("builds the plugin from the piece of each ESLint check and the plugin module that piece names", async () => {
-    expect(await pluginBuiltFrom({ read: PIECE_READ, load: PLUGIN_LOADED }).built).toEqual({
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    expect(
+      await createPlugin({
+        read: PIECE_READ,
+        load: PLUGIN_LOADED,
+        installRoot: installRoot.value,
+      }).built,
+    ).toEqual({
       outcome: "ok",
       value: {
         meta: { name: "@hailstails/hone/eslint-plugin", version: "0.0.0-local" },
@@ -82,25 +94,40 @@ describe("honePluginAt", () => {
   });
 
   it("reads the check's piece under the install root", async () => {
-    const { built, read } = pluginBuiltFrom({ read: PIECE_READ, load: PLUGIN_LOADED });
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const { built, read } = createPlugin({
+      read: PIECE_READ,
+      load: PLUGIN_LOADED,
+      installRoot: installRoot.value,
+    });
     await built;
     expect(read).toHaveBeenCalledWith({ path: PIECE_FILE });
   });
 
   it("loads the plugin module from beside the piece", async () => {
-    const { built, load } = pluginBuiltFrom({ read: PIECE_READ, load: PLUGIN_LOADED });
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const { built, load } = createPlugin({
+      read: PIECE_READ,
+      load: PLUGIN_LOADED,
+      installRoot: installRoot.value,
+    });
     await built;
     expect(load).toHaveBeenCalledWith({ path: PLUGIN_MODULE_PATH });
   });
 
   it("fails naming a piece that cannot be read", async () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     expect(
-      await pluginBuiltFrom({
+      await createPlugin({
         read: {
           outcome: "failed",
           error: { kind: "unreadable", path: PIECE_FILE, detail: "ENOENT" },
         },
         load: PLUGIN_LOADED,
+        installRoot: installRoot.value,
       }).built,
     ).toEqual({
       outcome: "failed",
@@ -113,9 +140,14 @@ describe("honePluginAt", () => {
   });
 
   it("fails naming a piece that is not JSON", async () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     expect(
-      await pluginBuiltFrom({ read: { outcome: "ok", value: "not json" }, load: PLUGIN_LOADED })
-        .built,
+      await createPlugin({
+        read: { outcome: "ok", value: "not json" },
+        load: PLUGIN_LOADED,
+        installRoot: installRoot.value,
+      }).built,
     ).toMatchObject({
       outcome: "failed",
       error: { kind: "piece-source-invalid", pieceFile: PIECE_FILE },
@@ -123,10 +155,13 @@ describe("honePluginAt", () => {
   });
 
   it("fails naming a piece that names no plugin module", async () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     expect(
-      await pluginBuiltFrom({
+      await createPlugin({
         read: { outcome: "ok", value: '{"version":2,"anchor":{"kind":"file"},"settings":{}}' },
         load: PLUGIN_LOADED,
+        installRoot: installRoot.value,
       }).built,
     ).toMatchObject({
       outcome: "failed",
@@ -135,13 +170,16 @@ describe("honePluginAt", () => {
   });
 
   it("fails naming a plugin module that cannot be loaded", async () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     expect(
-      await pluginBuiltFrom({
+      await createPlugin({
         read: PIECE_READ,
         load: {
           outcome: "failed",
           error: { kind: "module-unloadable", path: PLUGIN_MODULE_PATH, detail: "SyntaxError" },
         },
+        installRoot: installRoot.value,
       }).built,
     ).toEqual({
       outcome: "failed",
@@ -155,9 +193,14 @@ describe("honePluginAt", () => {
   });
 
   it("fails naming a plugin module that exports nothing", async () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     expect(
-      await pluginBuiltFrom({ read: PIECE_READ, load: { outcome: "ok", value: "not a module" } })
-        .built,
+      await createPlugin({
+        read: PIECE_READ,
+        load: { outcome: "ok", value: "not a module" },
+        installRoot: installRoot.value,
+      }).built,
     ).toMatchObject({
       outcome: "failed",
       error: { kind: "plugin-invalid", pieceFile: PIECE_FILE, pluginModule: "eslint-plugin.ts" },
@@ -165,10 +208,13 @@ describe("honePluginAt", () => {
   });
 
   it("fails naming a plugin module whose default export is not an ESLint plugin", async () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     expect(
-      await pluginBuiltFrom({
+      await createPlugin({
         read: PIECE_READ,
         load: { outcome: "ok", value: { default: { rules: "none" } } },
+        installRoot: installRoot.value,
       }).built,
     ).toMatchObject({
       outcome: "failed",
@@ -179,6 +225,8 @@ describe("honePluginAt", () => {
 
 describe("honePluginAt for a piece that reuses an outside rule", () => {
   it("takes the rule the piece reuses from the loaded toolchain", async () => {
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
     const reusedRule: PieceRule = { meta: { type: "suggestion" }, create: () => ({}) };
     const reusedRead = vi
       .fn<ReusedRulePort["read"]>()
@@ -202,7 +250,7 @@ describe("honePluginAt for a piece that reuses an outside rule", () => {
           engines: [{ name: "eslint" }],
         },
       ],
-      installRoot: absoluteRootOf("/install"),
+      installRoot: installRoot.value,
       fileText: {
         read,
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),

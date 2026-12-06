@@ -3,7 +3,8 @@ import { assert, describe, expect, it, vi } from "vitest";
 import type { FileTextPort } from "../../../../../application/ports/file-system/file-text-port.ts";
 import type { ModuleLoaderPort } from "../../../../../application/ports/host/module-loader-port.ts";
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
-import { absoluteRootOf } from "../../../../../domain/repository/absolute-root-of.ts";
+import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
+import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
@@ -56,11 +57,17 @@ const modules: ModuleLoaderPort = {
   load: vi.fn<ModuleLoaderPort["load"]>().mockResolvedValue({ outcome: "ok", value: { check } }),
 };
 
-const castFreeRun = (request: {
+const REPO_ROOT = "/repo";
+
+const INSTALL_ROOT = "/install";
+
+const runCastFreeFiles = (request: {
   readonly parse: TypeScriptParsePort;
   readonly binding: CheckBinding;
   readonly testFile: RepoPath;
   readonly generatedFile: RepoPath;
+  readonly repoRoot: AbsolutePath;
+  readonly installRoot: AbsolutePath;
 }) =>
   createWalkerRunner({
     fileText,
@@ -69,8 +76,8 @@ const castFreeRun = (request: {
     parse: request.parse,
     entryKind: { kindOf: () => "absent" },
   }).run({
-    repoRoot: absoluteRootOf("/repo"),
-    installRoot: absoluteRootOf("/install"),
+    repoRoot: request.repoRoot,
+    installRoot: request.installRoot,
     files: [request.testFile, request.generatedFile],
     trackedPaths: [request.testFile, request.generatedFile],
     bindings: [request.binding],
@@ -97,6 +104,12 @@ describe("CD-2 audit piece.json", () => {
   });
 
   it("reports each directive in a cast-free test file as an inline disable of cast-expressions, tracked reference or not, and none in a generated folder", async () => {
+    const roots = everyOk({
+      entries: [REPO_ROOT, INSTALL_ROOT] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const paths = everyOk({
       entries: [TEST_FILE, GENERATED_FILE] as const,
       resolve: (text) => createRepoPath(text),
@@ -111,11 +124,13 @@ describe("CD-2 audit piece.json", () => {
     );
     expect(loadedParsePort.value.syntaxApi.version).toMatch(/^6\./);
 
-    const report = await castFreeRun({
+    const report = await runCastFreeFiles({
       parse: loadedParsePort.value,
       binding: { ...CLAUSE, edition: firstEdition.value },
       testFile,
       generatedFile,
+      repoRoot,
+      installRoot,
     });
 
     expect(report).toEqual({

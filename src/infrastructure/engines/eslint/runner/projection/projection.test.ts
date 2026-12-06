@@ -2,7 +2,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../../../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../../../application/ports/host/path-port.ts";
-import { absoluteRootOf } from "../../../../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
 import type { CoreInstall } from "./core-install.ts";
@@ -18,8 +18,8 @@ import {
 
 const PROJECTION_PATH = "disciplines.eslint.mjs";
 
-const repoRoot = absoluteRootOf("/repo");
-const windowsRepoRoot = absoluteRootOf("C:\\repo");
+const REPO_ROOT = "/repo";
+const WINDOWS_REPO_ROOT = "C:\\repo";
 const posixPath = createPathPort({ flavour: "posix", workingDirectory: () => "/repo" });
 const windowsPath = createPathPort({ flavour: "windows", workingDirectory: () => "C:\\repo" });
 
@@ -59,6 +59,8 @@ describe("escapedGlobPath", () => {
 
 describe("pluginImportOf", () => {
   it("joins the piece root and plugin module and makes the result relative to the importing directory", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const join = vi
       .fn()
       .mockReturnValue("/repo/node_modules/dc/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts");
@@ -78,7 +80,7 @@ describe("pluginImportOf", () => {
 
     pluginImportOf({
       path,
-      importingDirectory: repoRoot,
+      importingDirectory: repoRoot.value,
       install: SOURCE_INSTALL,
       pieceRoot: "/repo/node_modules/dc/mechanisms/eslint/CD-14",
       pluginModule: "cd14/cd14.eslint-plugin.ts",
@@ -94,6 +96,8 @@ describe("pluginImportOf", () => {
   });
 
   it("prefixes ./ to a module inside the repository", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const path: PathPort = {
       join: vi
         .fn()
@@ -113,7 +117,7 @@ describe("pluginImportOf", () => {
 
     const pluginImport = pluginImportOf({
       path,
-      importingDirectory: repoRoot,
+      importingDirectory: repoRoot.value,
       install: SOURCE_INSTALL,
       pieceRoot: "/repo/node_modules/dc/mechanisms/eslint/CD-14",
       pluginModule: "cd14/cd14.eslint-plugin.ts",
@@ -126,6 +130,8 @@ describe("pluginImportOf", () => {
   });
 
   it("keeps a module outside the repository as its ../ path", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const path: PathPort = {
       join: vi.fn().mockReturnValue("/team-rules/mechanisms/eslint/PD-1/plugin.ts"),
       joinRepository: vi.fn(),
@@ -141,7 +147,7 @@ describe("pluginImportOf", () => {
 
     const pluginImport = pluginImportOf({
       path,
-      importingDirectory: repoRoot,
+      importingDirectory: repoRoot.value,
       install: SOURCE_INSTALL,
       pieceRoot: "/team-rules/mechanisms/eslint/PD-1",
       pluginModule: "plugin.ts",
@@ -154,9 +160,11 @@ describe("pluginImportOf", () => {
   });
 
   it("imports a Windows piece inside the repository by a ./ specifier in forward slashes", () => {
+    const windowsRepoRoot = createAbsoluteRoot(WINDOWS_REPO_ROOT);
+    assert(windowsRepoRoot.outcome === "ok");
     const pluginImport = pluginImportOf({
       path: windowsPath,
-      importingDirectory: windowsRepoRoot,
+      importingDirectory: windowsRepoRoot.value,
       install: SOURCE_INSTALL,
       pieceRoot: "C:\\repo\\tools\\discipline\\mechanisms\\eslint\\CD-14",
       pluginModule: "cd14/cd14.eslint-plugin.ts",
@@ -169,9 +177,11 @@ describe("pluginImportOf", () => {
   });
 
   it("reports a piece on another drive from the repository as piece-on-another-root", () => {
+    const windowsRepoRoot = createAbsoluteRoot(WINDOWS_REPO_ROOT);
+    assert(windowsRepoRoot.outcome === "ok");
     const pluginImport = pluginImportOf({
       path: windowsPath,
-      importingDirectory: windowsRepoRoot,
+      importingDirectory: windowsRepoRoot.value,
       install: SOURCE_INSTALL,
       pieceRoot: "D:\\dc\\mechanisms\\eslint\\CD-14",
       pluginModule: "cd14/cd14.eslint-plugin.ts",
@@ -181,9 +191,11 @@ describe("pluginImportOf", () => {
   });
 
   it("imports a shipped piece of a packaged core install by the package name and its path inside the package", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const pluginImport = pluginImportOf({
       path: posixPath,
-      importingDirectory: repoRoot,
+      importingDirectory: repoRoot.value,
       install: PACKAGED_INSTALL,
       pieceRoot: "/repo/node_modules/@hailstails/hone/mechanisms/eslint/CD-14",
       pluginModule: "cd14/cd14.eslint-plugin.js",
@@ -196,9 +208,11 @@ describe("pluginImportOf", () => {
   });
 
   it("imports a shipped piece of a scoped package installed through a package store by the package name", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const pluginImport = pluginImportOf({
       path: posixPath,
-      importingDirectory: repoRoot,
+      importingDirectory: repoRoot.value,
       install: {
         form: "package",
         root: "/repo/node_modules/.pnpm/node_modules/@team/hone",
@@ -215,9 +229,11 @@ describe("pluginImportOf", () => {
   });
 
   it("imports a shipped piece of a packaged install on Windows by the package name in forward slashes", () => {
+    const windowsRepoRoot = createAbsoluteRoot(WINDOWS_REPO_ROOT);
+    assert(windowsRepoRoot.outcome === "ok");
     const pluginImport = pluginImportOf({
       path: windowsPath,
-      importingDirectory: windowsRepoRoot,
+      importingDirectory: windowsRepoRoot.value,
       install: { form: "package", root: "C:\\repo\\node_modules\\team-hone", name: "team-hone" },
       pieceRoot: "C:\\repo\\node_modules\\team-hone\\mechanisms\\eslint\\CD-14",
       pluginModule: "cd14/cd14.eslint-plugin.js",
@@ -230,9 +246,11 @@ describe("pluginImportOf", () => {
   });
 
   it("imports a shipped piece of a scoped package installed on Windows under a two-segment root by the package name in forward slashes", () => {
+    const windowsRepoRoot = createAbsoluteRoot(WINDOWS_REPO_ROOT);
+    assert(windowsRepoRoot.outcome === "ok");
     const pluginImport = pluginImportOf({
       path: windowsPath,
-      importingDirectory: windowsRepoRoot,
+      importingDirectory: windowsRepoRoot.value,
       install: {
         form: "package",
         root: "C:\\repo\\node_modules\\@hailstails\\hone",
@@ -249,9 +267,11 @@ describe("pluginImportOf", () => {
   });
 
   it("keeps the repository's own piece, outside a packaged core install, as its relative path", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const pluginImport = pluginImportOf({
       path: posixPath,
-      importingDirectory: repoRoot,
+      importingDirectory: repoRoot.value,
       install: PACKAGED_INSTALL,
       pieceRoot: "/repo/tools/team-rules/mechanisms/eslint/PD-1",
       pluginModule: "plugin.ts",
@@ -266,11 +286,13 @@ describe("pluginImportOf", () => {
 
 describe("createReusedRulesImport", () => {
   it("imports a packaged install's reused rules through the package's reused-rules export", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const install: CoreInstall = PACKAGED_INSTALL;
 
     const imported = createReusedRulesImport({
       path: posixPath,
-      importingDirectory: repoRoot,
+      importingDirectory: repoRoot.value,
       installRoot: "/repo/node_modules/@hailstails/hone",
       install,
       reuses: "typescript-eslint",
@@ -283,11 +305,13 @@ describe("createReusedRulesImport", () => {
   });
 
   it("imports a source install's reused rules from the entry file at the top of its source", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const install: CoreInstall = SOURCE_INSTALL;
 
     const imported = createReusedRulesImport({
       path: posixPath,
-      importingDirectory: repoRoot,
+      importingDirectory: repoRoot.value,
       installRoot: "/repo/tools/hone",
       install,
       reuses: "eslint",
@@ -302,11 +326,13 @@ describe("createReusedRulesImport", () => {
 
 describe("createNamespacePluginImport", () => {
   it("imports a packaged install's namespace plugin through the package's namespace-plugin export", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const install: CoreInstall = PACKAGED_INSTALL;
 
     const imported = createNamespacePluginImport({
       path: posixPath,
-      importingDirectory: repoRoot,
+      importingDirectory: repoRoot.value,
       installRoot: "/repo/node_modules/@hailstails/hone",
       install,
     });
@@ -318,11 +344,13 @@ describe("createNamespacePluginImport", () => {
   });
 
   it("imports a source install's namespace plugin from the entry file at the top of its source", () => {
+    const app = createAbsoluteRoot("/repo/packages/app");
+    assert(app.outcome === "ok");
     const install: CoreInstall = SOURCE_INSTALL;
 
     const imported = createNamespacePluginImport({
       path: posixPath,
-      importingDirectory: absoluteRootOf("/repo/packages/app"),
+      importingDirectory: app.value,
       installRoot: "/repo/tools/hone",
       install,
     });
@@ -374,6 +402,8 @@ describe("projectionState", () => {
 
 describe("currentProjection", () => {
   it("reads a projection with CRLF line endings as the same text with LF line endings", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const projectionPath = createRepoPath(PROJECTION_PATH);
     assert(projectionPath.outcome === "ok");
     const fileText: FileTextPort = {
@@ -385,7 +415,7 @@ describe("currentProjection", () => {
     const projection = currentProjection({
       fileText,
       path: posixPath,
-      repoRoot,
+      repoRoot: repoRoot.value,
       file: projectionPath.value,
     });
 
@@ -398,6 +428,8 @@ describe("currentProjection", () => {
 
 describe("writeProjection", () => {
   it("leaves a projection that differs only by CRLF line endings alone, and reports it unchanged", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const projectionPath = createRepoPath(PROJECTION_PATH);
     assert(projectionPath.outcome === "ok");
     const write = vi.fn().mockReturnValue({ outcome: "ok", value: undefined });
@@ -411,7 +443,7 @@ describe("writeProjection", () => {
       result: writeProjection({
         fileText,
         path: posixPath,
-        repoRoot,
+        repoRoot: repoRoot.value,
         file: projectionPath.value,
         text: "export default [\n];\n",
       }),
@@ -423,6 +455,8 @@ describe("writeProjection", () => {
   });
 
   it("writes disciplines.eslint.mjs at the repo root when no projection exists, and reports it written", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const projectionPath = createRepoPath(PROJECTION_PATH);
     assert(projectionPath.outcome === "ok");
     const write = vi.fn().mockReturnValue({ outcome: "ok", value: undefined });
@@ -435,7 +469,7 @@ describe("writeProjection", () => {
     const written = writeProjection({
       fileText,
       path: posixPath,
-      repoRoot,
+      repoRoot: repoRoot.value,
       file: projectionPath.value,
       text: enablingOnlyProjection,
     });
@@ -451,6 +485,8 @@ describe("writeProjection", () => {
   });
 
   it("rewrites a projection whose bytes differ, and reports it written", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const projectionPath = createRepoPath(PROJECTION_PATH);
     assert(projectionPath.outcome === "ok");
     const write = vi.fn().mockReturnValue({ outcome: "ok", value: undefined });
@@ -463,7 +499,7 @@ describe("writeProjection", () => {
     const written = writeProjection({
       fileText,
       path: posixPath,
-      repoRoot,
+      repoRoot: repoRoot.value,
       file: projectionPath.value,
       text: enablingOnlyProjection,
     });
@@ -479,6 +515,8 @@ describe("writeProjection", () => {
   });
 
   it("leaves a byte-identical projection alone, and reports it unchanged", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const projectionPath = createRepoPath(PROJECTION_PATH);
     assert(projectionPath.outcome === "ok");
     const write = vi.fn().mockReturnValue({ outcome: "ok", value: undefined });
@@ -491,7 +529,7 @@ describe("writeProjection", () => {
     const written = writeProjection({
       fileText,
       path: posixPath,
-      repoRoot,
+      repoRoot: repoRoot.value,
       file: projectionPath.value,
       text: enablingOnlyProjection,
     });
@@ -504,6 +542,8 @@ describe("writeProjection", () => {
   });
 
   it("reports an existing projection it cannot read as file-unreadable", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const projectionPath = createRepoPath(PROJECTION_PATH);
     assert(projectionPath.outcome === "ok");
     const fileText: FileTextPort = {
@@ -518,7 +558,7 @@ describe("writeProjection", () => {
     const written = writeProjection({
       fileText,
       path: posixPath,
-      repoRoot,
+      repoRoot: repoRoot.value,
       file: projectionPath.value,
       text: enablingOnlyProjection,
     });
@@ -530,6 +570,8 @@ describe("writeProjection", () => {
   });
 
   it("reports a projection it cannot write as tool-failed carrying the port's detail", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const projectionPath = createRepoPath(PROJECTION_PATH);
     assert(projectionPath.outcome === "ok");
     const fileText: FileTextPort = {
@@ -544,7 +586,7 @@ describe("writeProjection", () => {
     const written = writeProjection({
       fileText,
       path: posixPath,
-      repoRoot,
+      repoRoot: repoRoot.value,
       file: projectionPath.value,
       text: enablingOnlyProjection,
     });
@@ -558,6 +600,8 @@ describe("writeProjection", () => {
 
 describe("projection file location on Windows", () => {
   it("asks the file port whether the projection exists, and reads it, at its Windows form under the repo root", () => {
+    const windowsRepoRoot = createAbsoluteRoot(WINDOWS_REPO_ROOT);
+    assert(windowsRepoRoot.outcome === "ok");
     const projectionPath = createRepoPath(PROJECTION_PATH);
     assert(projectionPath.outcome === "ok");
     const exists = vi.fn().mockReturnValue("present");
@@ -567,7 +611,7 @@ describe("projection file location on Windows", () => {
     currentProjection({
       fileText,
       path: windowsPath,
-      repoRoot: windowsRepoRoot,
+      repoRoot: windowsRepoRoot.value,
       file: projectionPath.value,
     });
 
@@ -578,6 +622,8 @@ describe("projection file location on Windows", () => {
   });
 
   it("writes the projection at its Windows form under the repo root", () => {
+    const windowsRepoRoot = createAbsoluteRoot(WINDOWS_REPO_ROOT);
+    assert(windowsRepoRoot.outcome === "ok");
     const projectionPath = createRepoPath(PROJECTION_PATH);
     assert(projectionPath.outcome === "ok");
     const write = vi.fn().mockReturnValue({ outcome: "ok", value: undefined });
@@ -590,7 +636,7 @@ describe("projection file location on Windows", () => {
     writeProjection({
       fileText,
       path: windowsPath,
-      repoRoot: windowsRepoRoot,
+      repoRoot: windowsRepoRoot.value,
       file: projectionPath.value,
       text: enablingOnlyProjection,
     });

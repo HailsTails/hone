@@ -2,12 +2,12 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileRemovalPort } from "../../../../../application/ports/file-system/file-removal-port.ts";
 import type { FileTextPort } from "../../../../../application/ports/file-system/file-text-port.ts";
-import { absoluteRootOf } from "../../../../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
 import { checksRepositoryOver } from "./checks-repository.ts";
 
-const REPO_ROOT = absoluteRootOf("/repo");
+const REPO_ROOT = "/repo";
 
 const posixPath = createPathPort({ flavour: "posix", workingDirectory: () => "/elsewhere" });
 
@@ -29,6 +29,8 @@ const fileTextReading = (text: string): FileTextPort => ({
 
 describe("checksRepositoryOver", () => {
   it("reads a package's scripts under the repository root", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const packageJson = createRepoPath(PACKAGE_JSON);
     assert(packageJson.outcome === "ok");
     const fileText = fileTextReading('{ "scripts": { "lint": "eslint ." } }');
@@ -36,7 +38,7 @@ describe("checksRepositoryOver", () => {
       fileText,
       fileRemoval: REMOVED,
       path: posixPath,
-      repoRoot: REPO_ROOT,
+      repoRoot: repoRoot.value,
     });
     const scripts = repository.packageScriptsAt({ packagePath: packageJson.value });
 
@@ -50,6 +52,8 @@ describe("checksRepositoryOver", () => {
   });
 
   it("reads a suppressions file under the repository root", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const suppressionsPath = createRepoPath(SUPPRESSIONS);
     assert(suppressionsPath.outcome === "ok");
     const fileText = fileTextReading("{}");
@@ -57,7 +61,7 @@ describe("checksRepositoryOver", () => {
       fileText,
       fileRemoval: REMOVED,
       path: posixPath,
-      repoRoot: REPO_ROOT,
+      repoRoot: repoRoot.value,
     });
     const suppressions = repository.suppressionsAt({ location: suppressionsPath.value });
 
@@ -71,6 +75,8 @@ describe("checksRepositoryOver", () => {
   });
 
   it("reads a source file's lines under the repository root", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const source = createRepoPath(SOURCE);
     assert(source.outcome === "ok");
     const fileText = fileTextReading("const a = 1;\nconst b = 2;\n");
@@ -78,7 +84,7 @@ describe("checksRepositoryOver", () => {
       fileText,
       fileRemoval: REMOVED,
       path: posixPath,
-      repoRoot: REPO_ROOT,
+      repoRoot: repoRoot.value,
     });
     const lines = repository.sourceLines({ file: source.value });
 
@@ -90,6 +96,8 @@ describe("checksRepositoryOver", () => {
   });
 
   it("reads the projection files through the file text port under the repository root", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const disciplinesEslint = createRepoPath("disciplines.eslint.mjs");
     assert(disciplinesEslint.outcome === "ok");
     const fileText = fileTextReading("export default [];\n");
@@ -97,7 +105,7 @@ describe("checksRepositoryOver", () => {
       fileText,
       fileRemoval: REMOVED,
       path: posixPath,
-      repoRoot: REPO_ROOT,
+      repoRoot: repoRoot.value,
     });
     repository.projectionFiles.currentOf({ files: [disciplinesEslint.value] });
     expect(fileText.read).toHaveBeenCalledExactlyOnceWith({ path: "/repo/disciplines.eslint.mjs" });

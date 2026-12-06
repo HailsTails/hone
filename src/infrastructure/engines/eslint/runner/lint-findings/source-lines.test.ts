@@ -1,7 +1,7 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../../../../application/ports/file-system/file-text-port.ts";
-import { absoluteRootOf } from "../../../../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
 import { type LinesReader, linesReaderOf, sourceLinesFor } from "./source-lines.ts";
@@ -66,6 +66,8 @@ describe("sourceLinesFor", () => {
 
 describe("linesReaderOf", () => {
   it("reads the file under the repository root and splits it on every line break", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
     const read = vi.fn<FileTextPort["read"]>().mockReturnValue({
@@ -77,7 +79,7 @@ describe("linesReaderOf", () => {
       exists: vi.fn<FileTextPort["exists"]>(),
       write: vi.fn<FileTextPort["write"]>(),
     };
-    const readLines = linesReaderOf({ fileText, path, repoRoot: absoluteRootOf("/repo") });
+    const readLines = linesReaderOf({ fileText, path, repoRoot: repoRoot.value });
     const lines = readLines({ file: filePath.value });
 
     expect(lines).toEqual({
@@ -88,6 +90,8 @@ describe("linesReaderOf", () => {
   });
 
   it("reads a file it cannot read as file-unreadable, naming the file", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
     const fileText: FileTextPort = {
@@ -98,7 +102,7 @@ describe("linesReaderOf", () => {
       exists: vi.fn<FileTextPort["exists"]>(),
       write: vi.fn<FileTextPort["write"]>(),
     };
-    const readLines = linesReaderOf({ fileText, path, repoRoot: absoluteRootOf("/repo") });
+    const readLines = linesReaderOf({ fileText, path, repoRoot: repoRoot.value });
 
     const lines = readLines({ file: filePath.value });
 

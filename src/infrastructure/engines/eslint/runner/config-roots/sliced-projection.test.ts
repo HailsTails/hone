@@ -2,7 +2,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { ExceptionRecord } from "../../../../../domain/records/discipline-exceptions/exception-record.ts";
 import type { VersionOneWhyChain } from "../../../../../domain/records/discipline-exceptions/version-one-why-chain.ts";
-import { absoluteRootOf } from "../../../../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
@@ -23,6 +23,16 @@ import {
   slicedProjectionWrites,
   sliceTextOf,
 } from "./sliced-projection.ts";
+
+const WINDOWS_INSTALL_ROOT = "C:\\repo\\node_modules\\@hailstails\\hone";
+
+const WINDOWS_REPO_ROOT = "C:\\repo";
+
+const INSTALL_ROOT = "/repo/node_modules/@hailstails/hone";
+
+const REPO_ROOT = "/repo";
+
+const ROOTS = [REPO_ROOT, INSTALL_ROOT] as const;
 
 const VERSION_ONE_CAUSAL_WHY_CHAIN: VersionOneWhyChain = {
   whys: [
@@ -88,19 +98,15 @@ const CLASS_CLAUSE: ProjectionClause = {
   source: CLASS_MODULE,
 };
 
-const ORIGIN: SliceOrigin = {
+const ORIGIN = {
   path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
-  repoRoot: absoluteRootOf("/repo"),
-  installRoot: absoluteRootOf("/repo/node_modules/@hailstails/hone"),
   install: { form: "source" },
-};
+} satisfies Omit<SliceOrigin, "repoRoot" | "installRoot">;
 
-const WINDOWS_ORIGIN: SliceOrigin = {
+const WINDOWS_ORIGIN = {
   path: createPathPort({ flavour: "windows", workingDirectory: () => "C:\\repo" }),
-  repoRoot: absoluteRootOf("C:\\repo"),
-  installRoot: absoluteRootOf("C:\\repo\\node_modules\\@hailstails\\hone"),
   install: { form: "source" },
-};
+} satisfies Omit<SliceOrigin, "repoRoot" | "installRoot">;
 
 const REPOSITORY: ConfigRoot = { placement: "repository" };
 const CARVE_OUT_IN_LEGACY = {
@@ -183,6 +189,9 @@ const projectionFilesHolding = (request: { readonly states: ProjectionStates }) 
 
 describe("sliceTextOf", () => {
   it("imports the plugin relative to the package folder and keeps only that package's records, re-pathed to it", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const built = everyOk({
       entries: [PACKAGE_A_FOLDER, LEGACY_IN_PACKAGE_A, ADAPTER, LEGACY_FROM_PACKAGE_A] as const,
       resolve: createRepoPath,
@@ -196,7 +205,7 @@ describe("sliceTextOf", () => {
     const sliceText = sliceTextOf({
       clauses: [CLASS_CLAUSE],
       records: [carveOutInLegacy, authorisedInRootSource],
-      origin: ORIGIN,
+      origin: { ...ORIGIN, repoRoot, installRoot },
       root: packageA,
     });
 
@@ -204,6 +213,9 @@ describe("sliceTextOf", () => {
   });
 
   it("imports each module a namespace draws on once, in the order its clauses name them, with the namespace plugin from the install", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const loopsClause: ProjectionClause = {
       ...CLASS_CLAUSE,
       ruleId: "hone/no-for-of",
@@ -223,7 +235,7 @@ describe("sliceTextOf", () => {
     const slice = sliceTextOf({
       clauses: [CLASS_CLAUSE, loopsClause, thisClause],
       records: [],
-      origin: ORIGIN,
+      origin: { ...ORIGIN, repoRoot, installRoot },
       root: REPOSITORY,
     });
 
@@ -246,6 +258,9 @@ export default [
   });
 
   it("gives the repository root every record with root-relative paths and a root-relative import", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const built = everyOk({
       entries: [LEGACY_IN_PACKAGE_A, ADAPTER] as const,
       resolve: createRepoPath,
@@ -257,7 +272,7 @@ export default [
     const sliceText = sliceTextOf({
       clauses: [CLASS_CLAUSE],
       records: [carveOutInLegacy, authorisedInRootSource],
-      origin: ORIGIN,
+      origin: { ...ORIGIN, repoRoot, installRoot },
       root: REPOSITORY,
     });
 
@@ -277,6 +292,12 @@ export default [
   });
 
   it("is piece-invalid when the piece is on another drive from the package it would be imported into", () => {
+    const roots = everyOk({
+      entries: [WINDOWS_REPO_ROOT, WINDOWS_INSTALL_ROOT] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [windowsRepoRoot, windowsInstallRoot] = roots.value;
     const packageFolderPath = createRepoPath(PACKAGE_A_FOLDER);
     assert(packageFolderPath.outcome === "ok");
     const packageFolder = packageFolderPath.value;
@@ -289,7 +310,7 @@ export default [
         },
       ],
       records: [],
-      origin: WINDOWS_ORIGIN,
+      origin: { ...WINDOWS_ORIGIN, repoRoot: windowsRepoRoot, installRoot: windowsInstallRoot },
       root: packageA,
     });
 
@@ -302,6 +323,12 @@ export default [
 
 describe("createNamespaceImports", () => {
   it("groups each namespace's sources and imports each from the given folder, a reused source by its package entry", () => {
+    const roots = everyOk({
+      entries: ["/repo/packages/a", "/install", REPO_ROOT] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [packageFolder, installRoot, repoRoot] = roots.value;
     const explicitAny: ProjectionClause = {
       ...CLASS_CLAUSE,
       ruleId: "hone-cd1/no-explicit-any",
@@ -322,10 +349,11 @@ describe("createNamespaceImports", () => {
 
     const namespaces = createNamespaceImports({
       clauses: [CLASS_CLAUSE, explicitAny, implicitAnyLet],
-      importingDirectory: absoluteRootOf("/repo/packages/a"),
+      importingDirectory: packageFolder,
       origin: {
         ...ORIGIN,
-        installRoot: absoluteRootOf("/install"),
+        repoRoot,
+        installRoot,
         install: { form: "package", root: "/install", name: "@hailstails/hone" },
       },
     });
@@ -356,6 +384,9 @@ describe("createNamespaceImports", () => {
 
 describe("packageSliceProblemsOf", () => {
   it("names a package slice that is absent as missing", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const built = everyOk({
       entries: [PACKAGE_A_SLICE_FILE, PACKAGE_A_FOLDER, LEGACY_IN_PACKAGE_A] as const,
       resolve: createRepoPath,
@@ -367,7 +398,7 @@ describe("packageSliceProblemsOf", () => {
     const packageSliceProblems = packageSliceProblemsOf({
       clauses: [CLASS_CLAUSE],
       records: [carveOutInLegacy],
-      origin: ORIGIN,
+      origin: { ...ORIGIN, repoRoot, installRoot },
       projectionFiles: projectionFilesHolding({
         states: new Map([[packageASliceFile, ABSENT]]),
       }),
@@ -381,6 +412,9 @@ describe("packageSliceProblemsOf", () => {
   });
 
   it("fails as the projection files fail when the package slices cannot be read", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const built = everyOk({
       entries: [PACKAGE_A_SLICE_FILE, PACKAGE_A_FOLDER, LEGACY_IN_PACKAGE_A] as const,
       resolve: createRepoPath,
@@ -392,7 +426,7 @@ describe("packageSliceProblemsOf", () => {
     const packageSliceProblems = packageSliceProblemsOf({
       clauses: [CLASS_CLAUSE],
       records: [carveOutInLegacy],
-      origin: ORIGIN,
+      origin: { ...ORIGIN, repoRoot, installRoot },
       projectionFiles: {
         ...projectionFilesHolding({ states: new Map() }),
         currentOf: vi.fn<ProjectionFiles["currentOf"]>().mockReturnValue({
@@ -414,6 +448,9 @@ describe("packageSliceProblemsOf", () => {
   });
 
   it("names a package slice whose bytes differ from its generation as out-of-date", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const built = everyOk({
       entries: [
         REPOSITORY_PROJECTION,
@@ -430,7 +467,7 @@ describe("packageSliceProblemsOf", () => {
     const packageSliceProblems = packageSliceProblemsOf({
       clauses: [CLASS_CLAUSE],
       records: [carveOutInLegacy],
-      origin: ORIGIN,
+      origin: { ...ORIGIN, repoRoot, installRoot },
       projectionFiles: projectionFilesHolding({
         states: new Map([
           [repositoryProjection, ABSENT],
@@ -447,13 +484,16 @@ describe("packageSliceProblemsOf", () => {
   });
 
   it("names nothing and asks for no slice when no config root is a package", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const projectionFiles = projectionFilesHolding({
       states: new Map(),
     });
     const packageSliceProblems = packageSliceProblemsOf({
       clauses: [CLASS_CLAUSE],
       records: [],
-      origin: ORIGIN,
+      origin: { ...ORIGIN, repoRoot, installRoot },
       projectionFiles,
       roots: [REPOSITORY],
     });
@@ -463,6 +503,9 @@ describe("packageSliceProblemsOf", () => {
   });
 
   it("names nothing for a current package slice and never reads or names the repository root's projection", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const built = everyOk({
       entries: [
         PACKAGE_A_SLICE_FILE,
@@ -483,7 +526,7 @@ describe("packageSliceProblemsOf", () => {
     const packageSliceProblems = packageSliceProblemsOf({
       clauses: [CLASS_CLAUSE],
       records: [carveOutInLegacy],
-      origin: ORIGIN,
+      origin: { ...ORIGIN, repoRoot, installRoot },
       projectionFiles,
       roots: [REPOSITORY, packageA],
     });
@@ -497,6 +540,9 @@ describe("packageSliceProblemsOf", () => {
 
 describe("slicedProjectionWrites over the config roots", () => {
   it("asks once for the state of every config root's slice", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const built = everyOk({
       entries: [OLD_SLICE_FILE, PACKAGE_A_FOLDER] as const,
       resolve: createRepoPath,
@@ -511,7 +557,7 @@ describe("slicedProjectionWrites over the config roots", () => {
     slicedProjectionWrites({
       clauses: [CLASS_CLAUSE],
       records: [],
-      origin: ORIGIN,
+      origin: { ...ORIGIN, repoRoot, installRoot },
       projectionFiles,
       roots: [REPOSITORY, packageA],
       trackedPaths: [oldSliceFile],
@@ -523,6 +569,9 @@ describe("slicedProjectionWrites over the config roots", () => {
   });
 
   it("writes one slice per config root, the repository root first, each at its own folder", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const built = everyOk({
       entries: [
         REPOSITORY_PROJECTION,
@@ -541,7 +590,6 @@ describe("slicedProjectionWrites over the config roots", () => {
       legacyInPackageA,
       legacyFromPackageA,
     ] = built.value;
-    const packageA: ConfigRoot = { placement: "package", directory: packageFolder };
     const carveOutInLegacy = { ...CARVE_OUT_IN_LEGACY, file: legacyInPackageA };
     const packageASlice = createPackageASlice(legacyFromPackageA);
     const projectionFiles = {
@@ -561,16 +609,13 @@ describe("slicedProjectionWrites over the config roots", () => {
     const writes = slicedProjectionWrites({
       clauses: [CLASS_CLAUSE],
       records: [carveOutInLegacy],
-      origin: ORIGIN,
+      origin: { ...ORIGIN, repoRoot, installRoot },
       projectionFiles,
-      roots: [REPOSITORY, packageA],
+      roots: [REPOSITORY, { placement: "package", directory: packageFolder }],
       trackedPaths: [],
     });
 
-    expect({
-      writes,
-      written: projectionFiles.writeAt.mock.calls,
-    }).toEqual({
+    expect({ writes, written: projectionFiles.writeAt.mock.calls }).toEqual({
       writes: {
         outcome: "ok",
         value: [
@@ -588,6 +633,9 @@ describe("slicedProjectionWrites over the config roots", () => {
 
 describe("slicedProjectionWrites over tracked slices outside every config root", () => {
   it("removes a tracked slice whose folder is no longer a config root when its bytes are exactly what Hone would write there", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const oldSliceFilePath = createRepoPath(OLD_SLICE_FILE);
     assert(oldSliceFilePath.outcome === "ok");
     const oldSliceFile = oldSliceFilePath.value;
@@ -598,16 +646,13 @@ describe("slicedProjectionWrites over tracked slices outside every config root",
     const writes = slicedProjectionWrites({
       clauses: [CLASS_CLAUSE],
       records: [],
-      origin: ORIGIN,
+      origin: { ...ORIGIN, repoRoot, installRoot },
       projectionFiles,
       roots: [REPOSITORY],
       trackedPaths: [oldSliceFile],
     });
 
-    expect({
-      writes,
-      removed: projectionFiles.removeAt.mock.calls,
-    }).toEqual({
+    expect({ writes, removed: projectionFiles.removeAt.mock.calls }).toEqual({
       writes: {
         outcome: "ok",
         value: [
@@ -620,6 +665,9 @@ describe("slicedProjectionWrites over tracked slices outside every config root",
   });
 
   it("leaves a tracked slice outside every config root in place when its bytes are not what Hone would write", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const oldSliceFilePath = createRepoPath(OLD_SLICE_FILE);
     assert(oldSliceFilePath.outcome === "ok");
     const oldSliceFile = oldSliceFilePath.value;
@@ -630,16 +678,13 @@ describe("slicedProjectionWrites over tracked slices outside every config root",
     const writes = slicedProjectionWrites({
       clauses: [CLASS_CLAUSE],
       records: [],
-      origin: ORIGIN,
+      origin: { ...ORIGIN, repoRoot, installRoot },
       projectionFiles,
       roots: [REPOSITORY],
       trackedPaths: [oldSliceFile],
     });
 
-    expect({
-      writes,
-      removed: projectionFiles.removeAt.mock.calls,
-    }).toEqual({
+    expect({ writes, removed: projectionFiles.removeAt.mock.calls }).toEqual({
       writes: {
         outcome: "ok",
         value: [
@@ -654,13 +699,16 @@ describe("slicedProjectionWrites over tracked slices outside every config root",
 
 describe("slicedProjectionWrites when a stale slice cannot be removed", () => {
   it("fails as the projection files fail when a stale slice cannot be removed", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const oldSliceFilePath = createRepoPath(OLD_SLICE_FILE);
     assert(oldSliceFilePath.outcome === "ok");
     const oldSliceFile = oldSliceFilePath.value;
     const writes = slicedProjectionWrites({
       clauses: [CLASS_CLAUSE],
       records: [],
-      origin: ORIGIN,
+      origin: { ...ORIGIN, repoRoot, installRoot },
       projectionFiles: {
         ...projectionFilesHolding({
           states: new Map([[oldSliceFile, present(EMPTY_PACKAGE_SLICE)]]),
@@ -680,6 +728,12 @@ describe("slicedProjectionWrites when a stale slice cannot be removed", () => {
 
 describe("slicedProjectionWrites on Windows paths", () => {
   it("writes a package slice at its repository path, importing the piece by a forward-slash path from the package folder", () => {
+    const roots = everyOk({
+      entries: [WINDOWS_REPO_ROOT, WINDOWS_INSTALL_ROOT] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [windowsRepoRoot, windowsInstallRoot] = roots.value;
     const packageFolderPath = createRepoPath(PACKAGE_A_FOLDER);
     assert(packageFolderPath.outcome === "ok");
     const packageFolder = packageFolderPath.value;
@@ -697,7 +751,7 @@ describe("slicedProjectionWrites on Windows paths", () => {
         },
       ],
       records: [],
-      origin: WINDOWS_ORIGIN,
+      origin: { ...WINDOWS_ORIGIN, repoRoot: windowsRepoRoot, installRoot: windowsInstallRoot },
       projectionFiles,
       roots: [packageA],
       trackedPaths: [],

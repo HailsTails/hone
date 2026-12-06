@@ -4,7 +4,7 @@ import type {
   FileReadResult,
   FileTextPort,
 } from "../../../../../application/ports/file-system/file-text-port.ts";
-import { absoluteRootOf } from "../../../../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import { TOOL_IDENTITY } from "../../../../../domain/rule-set/tool-identity.ts";
@@ -13,7 +13,7 @@ import { createDefaultPathPort } from "../../../../node/path-port.ts";
 import type { runConfiguredOxlint } from "../toolchain/configured-oxlint.ts";
 import { observeProjection } from "./observe.ts";
 
-const PACKAGE_REPO_ROOT = absoluteRootOf("C:/repo");
+const PACKAGE_REPO_ROOT = "C:/repo";
 
 const PATH = createDefaultPathPort({});
 
@@ -40,6 +40,8 @@ const SUPPRESSIONS_READ: FileReadResult = {
 
 describe("observeProjection", () => {
   it("refuses a stale package projection even when the package has no checked files", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const file = createRepoPath("packages/app/hone.oxlint.json");
     assert(file.outcome === "ok");
     const config = createRepoPath("packages/app/.oxlintrc.json");
@@ -54,7 +56,7 @@ describe("observeProjection", () => {
         files: [],
         generated: { kind: "write", file: file.value, text: "{}\n" },
       },
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: repoRoot.value,
       rules: [],
       fileText: {
         exists: vi.fn<FileTextPort["exists"]>(),
@@ -73,6 +75,8 @@ describe("observeProjection", () => {
   });
 
   it("withholds measurement for the selected file and check in a package's native suppressions", () => {
+    const packageRepoRoot = createAbsoluteRoot(PACKAGE_REPO_ROOT);
+    assert(packageRepoRoot.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const projection = createRepoPath("packages/app/hone.oxlint.json");
@@ -89,9 +93,9 @@ describe("observeProjection", () => {
       value: { state: "included", linted: ["src/value.ts"], sites: [], disables: [] },
     });
     const contents: Record<string, FileReadResult> = {
-      [PATH.join({ segments: [PACKAGE_REPO_ROOT, projection.value] })]: PROJECTION_READ,
-      [PATH.join({ segments: [PACKAGE_REPO_ROOT, file.value] })]: SOURCE_READ,
-      [PATH.join({ segments: [PACKAGE_REPO_ROOT, location.value] })]: SUPPRESSIONS_READ,
+      [PATH.join({ segments: [packageRepoRoot.value, projection.value] })]: PROJECTION_READ,
+      [PATH.join({ segments: [packageRepoRoot.value, file.value] })]: SOURCE_READ,
+      [PATH.join({ segments: [packageRepoRoot.value, location.value] })]: SUPPRESSIONS_READ,
     };
 
     const observation = observeProjection({
@@ -102,7 +106,7 @@ describe("observeProjection", () => {
         files: [file.value],
         generated: { kind: "write", file: projection.value, text: "{}\n" },
       },
-      repoRoot: PACKAGE_REPO_ROOT,
+      repoRoot: packageRepoRoot.value,
       rules: [{ binding, rule: { kind: "native", id: "eslint/max-params", options: [] } }],
       fileText: {
         read: ({ path }) => contents[path],
@@ -131,6 +135,8 @@ describe("observeProjection", () => {
   });
 
   it("fails as the tool's failure when Oxlint reports a disable in a file it was not asked to lint", () => {
+    const repoRoot = createAbsoluteRoot("C:/repo");
+    assert(repoRoot.outcome === "ok");
     const projection = createRepoPath("hone.oxlint.json");
     assert(projection.outcome === "ok");
     const file = createRepoPath("src/value.ts");
@@ -155,7 +161,7 @@ describe("observeProjection", () => {
         files: [file.value],
         generated: { kind: "write", file: projection.value, text: "{}\n" },
       },
-      repoRoot: absoluteRootOf("C:/repo"),
+      repoRoot: repoRoot.value,
       rules: [],
       fileText: {
         read: vi.fn<FileTextPort["read"]>().mockReturnValue({ outcome: "ok", value: "{}\n" }),

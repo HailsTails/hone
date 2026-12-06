@@ -2,14 +2,14 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileRemovalPort } from "../../../../../application/ports/file-system/file-removal-port.ts";
 import type { FileTextPort } from "../../../../../application/ports/file-system/file-text-port.ts";
-import { absoluteRootOf } from "../../../../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
 import { eslintRepositoryOver } from "./eslint-repository.ts";
 
-const REPO_ROOT = absoluteRootOf("/repo");
+const REPO_ROOT = "/repo";
 
 const posixPath = createPathPort({ flavour: "posix", workingDirectory: () => "/elsewhere" });
 
@@ -51,6 +51,8 @@ const UNREADABLE: ReturnType<FileTextPort["read"]> = {
 
 describe("eslintRepositoryOver, package scripts", () => {
   it("reads a package's package.json under the repository root and gives its scripts", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const packageJson = createRepoPath(PACKAGE_JSON);
     assert(packageJson.outcome === "ok");
     const fileText = fileTextReading({
@@ -61,7 +63,7 @@ describe("eslintRepositoryOver, package scripts", () => {
       fileText,
       fileRemoval: REMOVED,
       path: posixPath,
-      repoRoot: REPO_ROOT,
+      repoRoot: repoRoot.value,
     });
     const scripts = repository.packageScriptsAt({ packagePath: packageJson.value });
 
@@ -73,13 +75,15 @@ describe("eslintRepositoryOver, package scripts", () => {
   });
 
   it("gives no scripts for a package.json without a scripts field", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const packageJson = createRepoPath(PACKAGE_JSON);
     assert(packageJson.outcome === "ok");
     const repository = eslintRepositoryOver({
       fileText: fileTextReading({ outcome: "ok", value: '{ "name": "a" }' }),
       fileRemoval: REMOVED,
       path: posixPath,
-      repoRoot: REPO_ROOT,
+      repoRoot: repoRoot.value,
     });
     const scripts = repository.packageScriptsAt({ packagePath: packageJson.value });
 
@@ -90,13 +94,15 @@ describe("eslintRepositoryOver, package scripts", () => {
   });
 
   it("fails as file-unreadable, naming the package.json, when it cannot be read", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const packageJson = createRepoPath(PACKAGE_JSON);
     assert(packageJson.outcome === "ok");
     const repository = eslintRepositoryOver({
       fileText: fileTextReading(UNREADABLE),
       fileRemoval: REMOVED,
       path: posixPath,
-      repoRoot: REPO_ROOT,
+      repoRoot: repoRoot.value,
     });
     const scripts = repository.packageScriptsAt({ packagePath: packageJson.value });
 
@@ -107,13 +113,15 @@ describe("eslintRepositoryOver, package scripts", () => {
   });
 
   it("fails as tool-failed, naming the package.json, when it is not JSON", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const packageJson = createRepoPath(PACKAGE_JSON);
     assert(packageJson.outcome === "ok");
     const repository = eslintRepositoryOver({
       fileText: fileTextReading({ outcome: "ok", value: '{ "scripts": ' }),
       fileRemoval: REMOVED,
       path: posixPath,
-      repoRoot: REPO_ROOT,
+      repoRoot: repoRoot.value,
     });
     const scripts = repository.packageScriptsAt({ packagePath: packageJson.value });
 
@@ -126,6 +134,8 @@ describe("eslintRepositoryOver, package scripts", () => {
 
 describe("eslintRepositoryOver, suppressions", () => {
   it("reads a suppressions file under the repository root and gives its entries", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const suppressionsPath = createRepoPath(SUPPRESSIONS);
     assert(suppressionsPath.outcome === "ok");
     const fileText = fileTextReading({
@@ -136,7 +146,7 @@ describe("eslintRepositoryOver, suppressions", () => {
       fileText,
       fileRemoval: REMOVED,
       path: posixPath,
-      repoRoot: REPO_ROOT,
+      repoRoot: repoRoot.value,
     });
     const suppressions = repository.suppressionsAt({ location: suppressionsPath.value });
 
@@ -148,13 +158,15 @@ describe("eslintRepositoryOver, suppressions", () => {
   });
 
   it("fails as file-unreadable, naming the suppressions file, when it cannot be read", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const suppressionsPath = createRepoPath(SUPPRESSIONS);
     assert(suppressionsPath.outcome === "ok");
     const repository = eslintRepositoryOver({
       fileText: fileTextReading(UNREADABLE),
       fileRemoval: REMOVED,
       path: posixPath,
-      repoRoot: REPO_ROOT,
+      repoRoot: repoRoot.value,
     });
     const suppressions = repository.suppressionsAt({ location: suppressionsPath.value });
 
@@ -167,6 +179,8 @@ describe("eslintRepositoryOver, suppressions", () => {
 
 describe("eslintRepositoryOver, a folder's own ESLint config", () => {
   it("asks for every eslint.config name ESLint looks up in the folder, and finds none there unconfigured", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const packageA = createRepoPath(PACKAGE_A);
     assert(packageA.outcome === "ok");
     const fileText = {
@@ -177,7 +191,7 @@ describe("eslintRepositoryOver, a folder's own ESLint config", () => {
       fileText,
       fileRemoval: REMOVED,
       path: posixPath,
-      repoRoot: REPO_ROOT,
+      repoRoot: repoRoot.value,
     });
     const folderConfiguration = repository.folderConfiguration({ folder: packageA.value });
 
@@ -193,6 +207,8 @@ describe("eslintRepositoryOver, a folder's own ESLint config", () => {
   });
 
   it("finds a folder holding any one of those names configured", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const packageA = createRepoPath(PACKAGE_A);
     assert(packageA.outcome === "ok");
     const fileText = {
@@ -207,7 +223,7 @@ describe("eslintRepositoryOver, a folder's own ESLint config", () => {
       fileText,
       fileRemoval: REMOVED,
       path: posixPath,
-      repoRoot: REPO_ROOT,
+      repoRoot: repoRoot.value,
     });
     const folderConfiguration = repository.folderConfiguration({ folder: packageA.value });
 
@@ -217,6 +233,8 @@ describe("eslintRepositoryOver, a folder's own ESLint config", () => {
 
 describe("eslintRepositoryOver, projection files", () => {
   it("reads each asked projection under the repository root and gives its state keyed by its path", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const paths = everyOk({
       entries: [SLICE, ROOT_PROJECTION] as const,
       resolve: (text) => createRepoPath(text),
@@ -228,7 +246,7 @@ describe("eslintRepositoryOver, projection files", () => {
       fileText,
       fileRemoval: REMOVED,
       path: posixPath,
-      repoRoot: REPO_ROOT,
+      repoRoot: repoRoot.value,
     });
     const current = repository.projectionFiles.currentOf({ files: [rootProjection, slice] });
 
@@ -246,6 +264,8 @@ describe("eslintRepositoryOver, projection files", () => {
   });
 
   it("gives a projection that is not on disk as absent", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const slice = createRepoPath(SLICE);
     assert(slice.outcome === "ok");
     const fileText = {
@@ -256,7 +276,7 @@ describe("eslintRepositoryOver, projection files", () => {
       fileText,
       fileRemoval: REMOVED,
       path: posixPath,
-      repoRoot: REPO_ROOT,
+      repoRoot: repoRoot.value,
     });
     const current = repository.projectionFiles.currentOf({ files: [slice.value] });
 
@@ -267,13 +287,15 @@ describe("eslintRepositoryOver, projection files", () => {
   });
 
   it("fails as file-unreadable, naming the projection, when one asked projection cannot be read", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const slice = createRepoPath(SLICE);
     assert(slice.outcome === "ok");
     const repository = eslintRepositoryOver({
       fileText: fileTextReading(UNREADABLE),
       fileRemoval: REMOVED,
       path: posixPath,
-      repoRoot: REPO_ROOT,
+      repoRoot: repoRoot.value,
     });
     const current = repository.projectionFiles.currentOf({ files: [slice.value] });
 
@@ -288,6 +310,8 @@ describe("eslintRepositoryOver, projection files", () => {
   });
 
   it("writes a projection under the repository root when its bytes differ", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const slice = createRepoPath(SLICE);
     assert(slice.outcome === "ok");
     const fileText = fileTextReading({ outcome: "ok", value: "export default [];\n" });
@@ -295,7 +319,7 @@ describe("eslintRepositoryOver, projection files", () => {
       fileText,
       fileRemoval: REMOVED,
       path: posixPath,
-      repoRoot: REPO_ROOT,
+      repoRoot: repoRoot.value,
     });
     const written = repository.projectionFiles.writeAt({
       file: slice.value,
@@ -312,6 +336,8 @@ describe("eslintRepositoryOver, projection files", () => {
   });
 
   it("removes a projection under the repository root", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const slice = createRepoPath(SLICE);
     assert(slice.outcome === "ok");
     const fileRemoval = removalAnswering({ outcome: "ok", value: undefined });
@@ -319,7 +345,7 @@ describe("eslintRepositoryOver, projection files", () => {
       fileText: fileTextReading(UNREADABLE),
       fileRemoval,
       path: posixPath,
-      repoRoot: REPO_ROOT,
+      repoRoot: repoRoot.value,
     });
     const removal = repository.projectionFiles.removeAt({ file: slice.value });
 
@@ -333,6 +359,8 @@ describe("eslintRepositoryOver, projection files", () => {
   });
 
   it("fails as tool-failed with the port's detail when a projection cannot be removed", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const slice = createRepoPath(SLICE);
     assert(slice.outcome === "ok");
     const repository = eslintRepositoryOver({
@@ -346,7 +374,7 @@ describe("eslintRepositoryOver, projection files", () => {
         },
       }),
       path: posixPath,
-      repoRoot: REPO_ROOT,
+      repoRoot: repoRoot.value,
     });
     const removal = repository.projectionFiles.removeAt({ file: slice.value });
 
@@ -357,6 +385,8 @@ describe("eslintRepositoryOver, projection files", () => {
   });
 
   it("reads the projection and a suppressions file at their Windows forms under the repository root", () => {
+    const repoRoot = createAbsoluteRoot("C:\\repo");
+    assert(repoRoot.outcome === "ok");
     const paths = everyOk({
       entries: ["src/eslint-suppressions.json", ROOT_PROJECTION] as const,
       resolve: (text) => createRepoPath(text),
@@ -368,7 +398,7 @@ describe("eslintRepositoryOver, projection files", () => {
       fileText,
       fileRemoval: REMOVED,
       path: createPathPort({ flavour: "windows", workingDirectory: () => "C:\\repo" }),
-      repoRoot: absoluteRootOf("C:\\repo"),
+      repoRoot: repoRoot.value,
     });
     repository.projectionFiles.currentOf({ files: [rootProjection] });
     repository.suppressionsAt({ location: eslintSuppressions });
@@ -379,6 +409,8 @@ describe("eslintRepositoryOver, projection files", () => {
   });
 
   it("writes a package slice at its Windows form under the repository root", () => {
+    const repoRoot = createAbsoluteRoot("C:\\repo");
+    assert(repoRoot.outcome === "ok");
     const slice = createRepoPath(SLICE);
     assert(slice.outcome === "ok");
     const fileText = {
@@ -389,7 +421,7 @@ describe("eslintRepositoryOver, projection files", () => {
       fileText,
       fileRemoval: REMOVED,
       path: createPathPort({ flavour: "windows", workingDirectory: () => "C:\\repo" }),
-      repoRoot: absoluteRootOf("C:\\repo"),
+      repoRoot: repoRoot.value,
     });
     repository.projectionFiles.writeAt({ file: slice.value, text: "export default [];\n" });
     expect(fileText.write.mock.calls).toEqual([
@@ -400,12 +432,14 @@ describe("eslintRepositoryOver, projection files", () => {
 
 describe("eslintRepositoryOver, the config lookup", () => {
   it("decides the repository-root lookup when ESLint 9 is installed and disciplines.json declares none, reading both under the root", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const fileText = fileTextReading({ outcome: "ok", value: ESLINT_9_PACKAGE });
     const repository = eslintRepositoryOver({
       fileText,
       fileRemoval: REMOVED,
       path: posixPath,
-      repoRoot: REPO_ROOT,
+      repoRoot: repoRoot.value,
     });
     const lookup = repository.configLookup({ trackedPaths: [] });
 
@@ -417,11 +451,13 @@ describe("eslintRepositoryOver, the config lookup", () => {
   });
 
   it("decides nearest-to-file when the installed ESLint cannot be read", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const repository = eslintRepositoryOver({
       fileText: fileTextReading(UNREADABLE),
       fileRemoval: REMOVED,
       path: posixPath,
-      repoRoot: REPO_ROOT,
+      repoRoot: repoRoot.value,
     });
     const lookup = repository.configLookup({ trackedPaths: [] });
 
@@ -429,6 +465,8 @@ describe("eslintRepositoryOver, the config lookup", () => {
   });
 
   it("takes the lookup disciplines.json declares over the one ESLint 9 would give", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const fileText = fileTextReading({
       outcome: "ok",
       value: '{ "version": "9.39.5", "eslintConfigLookup": "nearest-to-file" }',
@@ -437,7 +475,7 @@ describe("eslintRepositoryOver, the config lookup", () => {
       fileText,
       fileRemoval: REMOVED,
       path: posixPath,
-      repoRoot: REPO_ROOT,
+      repoRoot: repoRoot.value,
     });
     const lookup = repository.configLookup({ trackedPaths: [] });
 
@@ -446,6 +484,8 @@ describe("eslintRepositoryOver, the config lookup", () => {
   });
 
   it("falls back to detection when disciplines.json declares a lookup that is not one of the two settings", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const fileText = fileTextReading({
       outcome: "ok",
       value: '{ "version": "10.11.0", "eslintConfigLookup": "anywhere" }',
@@ -454,7 +494,7 @@ describe("eslintRepositoryOver, the config lookup", () => {
       fileText,
       fileRemoval: REMOVED,
       path: posixPath,
-      repoRoot: REPO_ROOT,
+      repoRoot: repoRoot.value,
     });
     const lookup = repository.configLookup({ trackedPaths: [] });
 
@@ -462,6 +502,8 @@ describe("eslintRepositoryOver, the config lookup", () => {
   });
 
   it("names disciplines.json when the repository root has no config for a root-only lookup", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const fileText = {
       ...fileTextReading({
         outcome: "ok",
@@ -473,7 +515,7 @@ describe("eslintRepositoryOver, the config lookup", () => {
       fileText,
       fileRemoval: REMOVED,
       path: posixPath,
-      repoRoot: REPO_ROOT,
+      repoRoot: repoRoot.value,
     });
     const teamLookup = repository.teamConfigLookup({ trackedPaths: [] });
 
@@ -487,12 +529,14 @@ describe("eslintRepositoryOver, the config lookup", () => {
   });
 
   it("names the repository root's eslint.config.js as the team config under the repository-root lookup", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const fileText = fileTextReading({ outcome: "ok", value: ESLINT_9_PACKAGE });
     const repository = eslintRepositoryOver({
       fileText,
       fileRemoval: REMOVED,
       path: posixPath,
-      repoRoot: REPO_ROOT,
+      repoRoot: repoRoot.value,
     });
     const teamLookup = repository.teamConfigLookup({ trackedPaths: [] });
 
@@ -504,11 +548,13 @@ describe("eslintRepositoryOver, the config lookup", () => {
   });
 
   it("gives the nearest-to-file team config lookup when the installed ESLint cannot be read", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const repository = eslintRepositoryOver({
       fileText: fileTextReading(UNREADABLE),
       fileRemoval: REMOVED,
       path: posixPath,
-      repoRoot: REPO_ROOT,
+      repoRoot: repoRoot.value,
     });
     const teamLookup = repository.teamConfigLookup({ trackedPaths: [] });
 
@@ -521,6 +567,8 @@ describe("eslintRepositoryOver, the config lookup", () => {
 
 describe("eslintRepositoryOver, source lines", () => {
   it("reads a source file under the repository root and gives its lines", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const source = createRepoPath(SOURCE);
     assert(source.outcome === "ok");
     const fileText = fileTextReading({
@@ -531,7 +579,7 @@ describe("eslintRepositoryOver, source lines", () => {
       fileText,
       fileRemoval: REMOVED,
       path: posixPath,
-      repoRoot: REPO_ROOT,
+      repoRoot: repoRoot.value,
     });
     const lines = repository.sourceLines({ file: source.value });
 
@@ -543,13 +591,15 @@ describe("eslintRepositoryOver, source lines", () => {
   });
 
   it("fails as file-unreadable, naming the source file, when it cannot be read", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const source = createRepoPath(SOURCE);
     assert(source.outcome === "ok");
     const repository = eslintRepositoryOver({
       fileText: fileTextReading(UNREADABLE),
       fileRemoval: REMOVED,
       path: posixPath,
-      repoRoot: REPO_ROOT,
+      repoRoot: repoRoot.value,
     });
     const lines = repository.sourceLines({ file: source.value });
 
