@@ -42,7 +42,11 @@ import {
   type OverCountedDebt,
 } from "./debt-counts.ts";
 import { debtForfeitureAt } from "./debt-forfeiture.ts";
-import { mapAnsweredToObservedDebt, mapRecordToDebtStanding } from "./debt-standing.ts";
+import {
+  mapAnsweredToObservedDebt,
+  mapRecordsToDebtStanding,
+  mapRecordToDebtStanding,
+} from "./debt-standing.ts";
 import { createFindingCounts, type FindingCounts } from "./finding-counts.ts";
 import {
   createResolvedSite,
@@ -181,7 +185,7 @@ const answersInDebtsPlace = (request: {
 const answerersOf = (request: {
   readonly holders: readonly PlacedRecord[];
 }): readonly PlacedRecord[] =>
-  answersInDebtsPlace({ records: request.holders }).length === 0
+  mapRecordsToDebtStanding({ records: request.holders }) === "answers-beside-debt"
     ? request.holders
     : request.holders.filter((placed) => placed.record.kind !== "debt");
 
