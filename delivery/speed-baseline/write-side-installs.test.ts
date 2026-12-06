@@ -26,10 +26,7 @@ describe("writeSideInstalls", () => {
       command: headEntry,
       resolvedHone: "/work/head/node_modules/hone",
     };
-    const tarballs = {
-      baseline: baselineTarball,
-      head: headTarball,
-    };
+    const tarballs = { baseline: baselineTarball, head: headTarball };
     const baselineInstall = {
       directory: baseline,
       command: baselineEntry,
@@ -78,10 +75,7 @@ describe("writeSideInstalls", () => {
     });
     assert(roots.outcome === "ok");
     const [baselineTarball, headTarball, baseline, baselineEntry, repoRoot] = roots.value;
-    const tarballs = {
-      baseline: baselineTarball,
-      head: headTarball,
-    };
+    const tarballs = { baseline: baselineTarball, head: headTarball };
     const baselineInstall = {
       directory: baseline,
       command: baselineEntry,
