@@ -12,52 +12,52 @@ import {
 
 describe("undeclaredImportsOf", () => {
   it("accepts imports of node: builtins, of each declared peer and dependency and of each one's subpaths", () => {
-    expect(
-      undeclaredImportsOf({
-        outputs: [
-          {
-            path: "chunks/chunk-A.js",
-            text: "",
-            entryPoint: undefined,
-            inputs: [],
-            externalImports: [
-              "node:fs",
-              "eslint",
-              "eslint/use-at-your-own-risk",
-              "typescript",
-              "zod",
-              "zod/v4",
-              "@eslint/plugin-kit",
-            ],
-          },
-        ],
-        declared: ["eslint", "typescript", "zod", "@eslint/plugin-kit"],
-      }),
-    ).toEqual([]);
+    const undeclaredImports = undeclaredImportsOf({
+      outputs: [
+        {
+          path: "chunks/chunk-A.js",
+          text: "",
+          entryPoint: undefined,
+          inputs: [],
+          externalImports: [
+            "node:fs",
+            "eslint",
+            "eslint/use-at-your-own-risk",
+            "typescript",
+            "zod",
+            "zod/v4",
+            "@eslint/plugin-kit",
+          ],
+        },
+      ],
+      declared: ["eslint", "typescript", "zod", "@eslint/plugin-kit"],
+    });
+
+    expect(undeclaredImports).toEqual([]);
   });
 
   it("names each output that imports a package declared neither as a peer nor as a dependency, and a bare builtin", () => {
-    expect(
-      undeclaredImportsOf({
-        outputs: [
-          {
-            path: "chunks/chunk-A.js",
-            text: "",
-            entryPoint: undefined,
-            inputs: [],
-            externalImports: ["levn", "eslint", "zod"],
-          },
-          {
-            path: "src/hone.js",
-            text: "",
-            entryPoint: undefined,
-            inputs: [],
-            externalImports: ["fs", "zod-extra", "eslint-plugin-x"],
-          },
-        ],
-        declared: ["eslint", "zod"],
-      }),
-    ).toEqual([
+    const undeclaredImports = undeclaredImportsOf({
+      outputs: [
+        {
+          path: "chunks/chunk-A.js",
+          text: "",
+          entryPoint: undefined,
+          inputs: [],
+          externalImports: ["levn", "eslint", "zod"],
+        },
+        {
+          path: "src/hone.js",
+          text: "",
+          entryPoint: undefined,
+          inputs: [],
+          externalImports: ["fs", "zod-extra", "eslint-plugin-x"],
+        },
+      ],
+      declared: ["eslint", "zod"],
+    });
+
+    expect(undeclaredImports).toEqual([
       "chunks/chunk-A.js imports levn",
       "src/hone.js imports fs",
       "src/hone.js imports zod-extra",
@@ -68,44 +68,44 @@ describe("undeclaredImportsOf", () => {
 
 describe("misplacedEntriesOf", () => {
   it("accepts entries emitted at their own path holding their own code", () => {
-    expect(
-      misplacedEntriesOf({
-        entryPoints: ["mechanisms/eslint/runner/runner.ts"],
-        outputs: [
-          {
-            path: "mechanisms/eslint/runner/runner.js",
-            text: "",
-            entryPoint: "mechanisms/eslint/runner/runner.ts",
-            inputs: ["mechanisms/eslint/runner/runner.ts"],
-            externalImports: [],
-          },
-        ],
-      }),
-    ).toEqual([]);
+    const misplacedEntries = misplacedEntriesOf({
+      entryPoints: ["mechanisms/eslint/runner/runner.ts"],
+      outputs: [
+        {
+          path: "mechanisms/eslint/runner/runner.js",
+          text: "",
+          entryPoint: "mechanisms/eslint/runner/runner.ts",
+          inputs: ["mechanisms/eslint/runner/runner.ts"],
+          externalImports: [],
+        },
+      ],
+    });
+
+    expect(misplacedEntries).toEqual([]);
   });
 
   it("names an entry whose code another entry pulled into a shared chunk, and an entry with no output at its path", () => {
-    expect(
-      misplacedEntriesOf({
-        entryPoints: ["mechanisms/eslint/runner/runner.ts", "src/hone.ts"],
-        outputs: [
-          {
-            path: "mechanisms/eslint/runner/runner.js",
-            text: "",
-            entryPoint: "mechanisms/eslint/runner/runner.ts",
-            inputs: [],
-            externalImports: [],
-          },
-          {
-            path: "chunks/chunk-A.js",
-            text: "",
-            entryPoint: undefined,
-            inputs: ["mechanisms/eslint/runner/runner.ts"],
-            externalImports: [],
-          },
-        ],
-      }),
-    ).toEqual([
+    const misplacedEntries = misplacedEntriesOf({
+      entryPoints: ["mechanisms/eslint/runner/runner.ts", "src/hone.ts"],
+      outputs: [
+        {
+          path: "mechanisms/eslint/runner/runner.js",
+          text: "",
+          entryPoint: "mechanisms/eslint/runner/runner.ts",
+          inputs: [],
+          externalImports: [],
+        },
+        {
+          path: "chunks/chunk-A.js",
+          text: "",
+          entryPoint: undefined,
+          inputs: ["mechanisms/eslint/runner/runner.ts"],
+          externalImports: [],
+        },
+      ],
+    });
+
+    expect(misplacedEntries).toEqual([
       "mechanisms/eslint/runner/runner.ts is not emitted with its own code at mechanisms/eslint/runner/runner.js",
       "src/hone.ts is not emitted with its own code at src/hone.js",
     ]);
@@ -161,13 +161,17 @@ describe("mapPinsToLockProblems", () => {
 
 describe("bundledPackageCodeOf", () => {
   it("accepts a bundle that carries no installed package's code", () => {
-    expect(bundledPackageCodeOf({ packageRoots: [] })).toEqual([]);
+    const bundledPackageCode = bundledPackageCodeOf({ packageRoots: [] });
+
+    expect(bundledPackageCode).toEqual([]);
   });
 
   it("names each installed package whose code the bundle carries", () => {
-    expect(
-      bundledPackageCodeOf({ packageRoots: ["node_modules/zod", "../../node_modules/levn"] }),
-    ).toEqual([
+    const bundledPackageCode = bundledPackageCodeOf({
+      packageRoots: ["node_modules/zod", "../../node_modules/levn"],
+    });
+
+    expect(bundledPackageCode).toEqual([
       "node_modules/zod is bundled into the package",
       "../../node_modules/levn is bundled into the package",
     ]);
@@ -176,31 +180,31 @@ describe("bundledPackageCodeOf", () => {
 
 describe("deadLinksOf", () => {
   it("accepts links to shipped files and folders, anchors, and absolute URLs", () => {
-    expect(
-      deadLinksOf({
-        files: [
-          {
-            path: "README.md",
-            text: "[a](ADOPTING.md#2-install) [b](methods/) [c](https://example.com) [d](#runtime)",
-          },
-          { path: "ADOPTING.md", text: "[back](README.md)" },
-          { path: "methods/README.md", text: "" },
-          { path: "rules/CD-1/README.md", text: "[up](../../ADOPTING.md#9-apply)" },
-        ],
-      }),
-    ).toEqual([]);
+    const deadLinks = deadLinksOf({
+      files: [
+        {
+          path: "README.md",
+          text: "[a](ADOPTING.md#2-install) [b](methods/) [c](https://example.com) [d](#runtime)",
+        },
+        { path: "ADOPTING.md", text: "[back](README.md)" },
+        { path: "methods/README.md", text: "" },
+        { path: "rules/CD-1/README.md", text: "[up](../../ADOPTING.md#9-apply)" },
+      ],
+    });
+
+    expect(deadLinks).toEqual([]);
   });
 
   it("names each page link to a file the package does not ship", () => {
-    expect(
-      deadLinksOf({
-        files: [
-          { path: "README.md", text: "[a](tests/test-fixtures/walkthrough/) [b](MIGRATING.md)" },
-          { path: "rules/CD-1/README.md", text: "[piece](../../mechanisms/eslint/CD-1/README.md)" },
-          { path: "src/hone.js", text: "[not](a-link.md)" },
-        ],
-      }),
-    ).toEqual([
+    const deadLinks = deadLinksOf({
+      files: [
+        { path: "README.md", text: "[a](tests/test-fixtures/walkthrough/) [b](MIGRATING.md)" },
+        { path: "rules/CD-1/README.md", text: "[piece](../../mechanisms/eslint/CD-1/README.md)" },
+        { path: "src/hone.js", text: "[not](a-link.md)" },
+      ],
+    });
+
+    expect(deadLinks).toEqual([
       "README.md links to tests/test-fixtures/walkthrough",
       "README.md links to MIGRATING.md",
       "rules/CD-1/README.md links to mechanisms/eslint/CD-1/README.md",
@@ -219,60 +223,60 @@ describe("deadLinksOf", () => {
 
 describe("versionMentionsOf", () => {
   it("accepts pages naming a placeholder tarball, older versions in prose, toolchain versions and other packages' tarballs", () => {
-    expect(
-      versionMentionsOf({
-        files: [
-          {
-            path: "README.md",
-            text: "Download `hailstails-hone-<version>.tgz`; TypeScript 4.8.4 or later.",
-          },
-          {
-            path: "MIGRATING.md",
-            text: "Version `0.1.0-pre.1` shipped as `honed-0.1.0-pre.1.tgz`.",
-          },
-          {
-            path: "ADOPTING.md",
-            text: "Not `other-core-0.1.0-pre.3.tgz`, and not 0.1.0-pre.30 or 10.1.0-pre.3.",
-          },
-          { path: "rules/CD-1/discipline.json", text: "hailstails-hone-0.0.0.tgz 0.1.0-pre.3" },
-        ],
-        tarballStem: "hailstails-hone",
-        version: "0.1.0-pre.3",
-      }),
-    ).toEqual([]);
+    const versionMentions = versionMentionsOf({
+      files: [
+        {
+          path: "README.md",
+          text: "Download `hailstails-hone-<version>.tgz`; TypeScript 4.8.4 or later.",
+        },
+        {
+          path: "MIGRATING.md",
+          text: "Version `0.1.0-pre.1` shipped as `honed-0.1.0-pre.1.tgz`.",
+        },
+        {
+          path: "ADOPTING.md",
+          text: "Not `other-core-0.1.0-pre.3.tgz`, and not 0.1.0-pre.30 or 10.1.0-pre.3.",
+        },
+        { path: "rules/CD-1/discipline.json", text: "hailstails-hone-0.0.0.tgz 0.1.0-pre.3" },
+      ],
+      tarballStem: "hailstails-hone",
+      version: "0.1.0-pre.3",
+    });
+
+    expect(versionMentions).toEqual([]);
   });
 
   it("names each versioned tarball of the package a shipped page names, at any version", () => {
-    expect(
-      versionMentionsOf({
-        files: [
-          { path: "README.md", text: "wrote artefacts/hailstails-hone-0.0.0.tgz" },
-          { path: "ADOPTING.md", text: "vendor/hailstails-hone/hailstails-hone-0.1.0-pre.3.tgz" },
-        ],
-        tarballStem: "hailstails-hone",
-        version: "0.1.0-pre.3",
-      }),
-    ).toEqual([
+    const versionMentions = versionMentionsOf({
+      files: [
+        { path: "README.md", text: "wrote artefacts/hailstails-hone-0.0.0.tgz" },
+        { path: "ADOPTING.md", text: "vendor/hailstails-hone/hailstails-hone-0.1.0-pre.3.tgz" },
+      ],
+      tarballStem: "hailstails-hone",
+      version: "0.1.0-pre.3",
+    });
+
+    expect(versionMentions).toEqual([
       "README.md names hailstails-hone-0.0.0.tgz",
       "ADOPTING.md names hailstails-hone-0.1.0-pre.3.tgz",
     ]);
   });
 
   it("names each shipped page that names the package's current version, with or without a v", () => {
-    expect(
-      versionMentionsOf({
-        files: [
-          { path: "README.md", text: "The current version, `0.1.0`, is stable; so is 0.1.0." },
-          {
-            path: "ADOPTING.md",
-            text: "See the [`v0.1.0` release](https://github.com/example/tool/releases/tag/v0.1.0).",
-          },
-          { path: "docs/notes.md", text: "Not 0.1.0-pre.3, 0.1.0.1 or 10.1.0." },
-        ],
-        tarballStem: "hailstails-hone",
-        version: "0.1.0",
-      }),
-    ).toEqual([
+    const versionMentions = versionMentionsOf({
+      files: [
+        { path: "README.md", text: "The current version, `0.1.0`, is stable; so is 0.1.0." },
+        {
+          path: "ADOPTING.md",
+          text: "See the [`v0.1.0` release](https://github.com/example/tool/releases/tag/v0.1.0).",
+        },
+        { path: "docs/notes.md", text: "Not 0.1.0-pre.3, 0.1.0.1 or 10.1.0." },
+      ],
+      tarballStem: "hailstails-hone",
+      version: "0.1.0",
+    });
+
+    expect(versionMentions).toEqual([
       "README.md names 0.1.0",
       "README.md names 0.1.0",
       "ADOPTING.md names v0.1.0",
