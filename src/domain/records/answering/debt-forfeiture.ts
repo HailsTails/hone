@@ -8,6 +8,12 @@ export const debtForfeitureAt = (request: {
   readonly file: RepoPath;
 }): DebtForfeiture => {
   const { touched, file } = request;
-  if (touched.measured === "no" || touched.measured === "elsewhere") return "keeps";
+  if (
+    touched.measured === "no" ||
+    touched.measured === "elsewhere" ||
+    touched.measured === "later-change"
+  ) {
+    return "keeps";
+  }
   return touched.paths.has(file) ? "forfeits" : "keeps";
 };

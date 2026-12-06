@@ -657,6 +657,7 @@ const BASE_READS: BaseReads = {
   records: vi.fn<BaseReads["records"]>(),
   renamed: vi.fn<BaseReads["renamed"]>(),
   changes: vi.fn<BaseReads["changes"]>(),
+  comparability: vi.fn<BaseReads["comparability"]>(),
 };
 
 const createStubStages = (request: Partial<RepositoryStages>): RepositoryStages => ({
@@ -913,6 +914,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
       records: NO_RECORDS,
       renamed: { measured: "yes", renamed: new Map() },
       changes: BASE_READS.changes,
+      comparability: BASE_READS.comparability,
     });
     expect(stages.reads).toHaveBeenCalledExactlyOnceWith({
       base: {
@@ -947,6 +949,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
       records: NO_RECORDS,
       renamed: { measured: "yes", renamed: new Map() },
       changes: BASE_READS.changes,
+      comparability: BASE_READS.comparability,
     });
     expect(stages.reads).toHaveBeenCalledExactlyOnceWith({
       base: {

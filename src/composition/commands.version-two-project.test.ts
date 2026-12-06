@@ -364,6 +364,7 @@ const createProjectingStages = (request: {
     records: vi.fn<BaseReads["records"]>(),
     renamed: vi.fn<BaseReads["renamed"]>(),
     changes: vi.fn<BaseReads["changes"]>(),
+    comparability: vi.fn<BaseReads["comparability"]>(),
   }),
   records: vi.fn<VersionTwoStages["records"]>().mockReturnValue({ outcome: "ok", value: RECORDS }),
   tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({

@@ -55,7 +55,11 @@ describe("createReadsStage", () => {
       .fn<GitPort["changedSince"]>()
       .mockReturnValue({ outcome: "ok", value: [] });
     const readsStage = createReadsStage({
-      git: { changedSince, renamedSince: vi.fn<GitPort["renamedSince"]>() },
+      git: {
+        changedSince,
+        renamedSince: vi.fn<GitPort["renamedSince"]>(),
+        textInBase: vi.fn<GitPort["textInBase"]>(),
+      },
       repoRoot: absoluteRootOf("/repo"),
     });
 

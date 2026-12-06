@@ -65,16 +65,17 @@ const symptomsOf = (request: {
   );
 };
 
-const forfeitureLeftElsewhereOf = (request: ReportInputs): readonly AssessmentLeftElsewhere[] =>
-  baseJudgementOf({ touched: request.touched }) === "left-to-another-run"
-    ? [
-        {
-          concern: "forfeiture",
-          assessedBy: "elsewhere",
-          debts: request.records.records.filter((placed) => placed.record.kind === "debt").length,
-        },
-      ]
-    : [];
+const createForfeitureAssessment = (request: ReportInputs): readonly RunAssessment[] => {
+  const debts = request.records.records.filter((placed) => placed.record.kind === "debt").length;
+  switch (baseJudgementOf({ touched: request.touched })) {
+    case "in-this-run":
+      return [];
+    case "left-to-another-run":
+      return [{ concern: "forfeiture", assessedBy: "elsewhere", debts }];
+    case "left-to-a-later-change":
+      return [{ concern: "forfeiture", assessedBy: "later-change", debts }];
+  }
+};
 
 const createCarriedStandingAssessment = (
   request: ReportInputs,
@@ -109,7 +110,7 @@ const createNestedProjectionAssessments = (runs: readonly NamedEngineRun[]): rea
 const createRunAssessments = (
   request: ReportInputs & { readonly runs: readonly NamedEngineRun[] },
 ): readonly RunAssessment[] => [
-  ...forfeitureLeftElsewhereOf(request),
+  ...createForfeitureAssessment(request),
   ...createCarriedStandingAssessment(request),
   ...createNestedProjectionAssessments(request.runs),
 ];
