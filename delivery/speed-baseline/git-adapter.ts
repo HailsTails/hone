@@ -213,6 +213,7 @@ const readTree = (request: {
   readonly createGit: CreateGit;
   readonly repo: AbsolutePath;
   readonly index: string;
+  readonly excluded: readonly string[];
 }): Result<string, CommandFailure> => {
   const indexGit = request.createGit({ indexFile: request.index });
   const run = (arguments_: readonly string[]): Result<string, CommandFailure> =>
@@ -225,6 +226,11 @@ const readTree = (request: {
   if (head.outcome === "failed") return head;
   const added = run(["add", "--all"]);
   if (added.outcome === "failed") return added;
+  const removed =
+    request.excluded.length === 0
+      ? added
+      : run(["rm", "--cached", "-r", "-q", "--ignore-unmatch", "--", ...request.excluded]);
+  if (removed.outcome === "failed") return removed;
   const tree = run(["write-tree"]);
   return tree.outcome === "failed" ? tree : { outcome: "ok", value: tree.value.trim() };
 };
@@ -239,6 +245,7 @@ export const createTargetTreePort = (options: {
       createGit: options.createGit,
       repo: request.repo,
       index: options.path.join({ segments: [request.indexDirectory, "index"] }),
+      excluded: request.excluded,
     });
     return tree.outcome === "failed"
       ? { outcome: "failed", error: { kind: "target-tree-unread", command: tree.error } }

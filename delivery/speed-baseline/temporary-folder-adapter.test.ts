@@ -41,10 +41,7 @@ describe("createTemporaryFolderPort write", () => {
       allocateOutside,
     });
 
-    const folder = temporaryFolders.write({
-      place: "target-index",
-      outside: repoRoot.value,
-    });
+    const folder = temporaryFolders.write({ place: "target-index", outside: repoRoot.value });
 
     expect({ folder, requested: allocateOutside.mock.calls, created: create.mock.calls }).toEqual({
       folder: {

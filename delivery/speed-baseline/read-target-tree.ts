@@ -1,5 +1,6 @@
 import type { AbsolutePath } from "../../src/domain/repository/absolute-path-types.ts";
 import type { Result } from "../../src/domain/result.ts";
+import { FORMATTED_FILE_PATHSPECS } from "./formatted-files.ts";
 import type { Leftover, PreparationRefusal } from "./speed-baseline-outcome.ts";
 import type { SpeedBaselinePorts } from "./speed-baseline-ports.ts";
 import type { TargetTreePort } from "./target-tree-port.ts";
@@ -23,7 +24,11 @@ export const readTargetTree = (request: {
       leftovers: [],
     };
   }
-  const tree = ports.trees.read({ repo, indexDirectory: directory.value });
+  const tree = ports.trees.read({
+    repo,
+    indexDirectory: directory.value,
+    excluded: FORMATTED_FILE_PATHSPECS,
+  });
   const removed = ports.directories.remove({ directory: directory.value });
   return {
     tree:
