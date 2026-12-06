@@ -1,6 +1,7 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
-import { absoluteRootOf } from "../../src/domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts";
+import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import { createPathPort } from "../../src/infrastructure/node/path-port.ts";
 import type { ExecutionPort } from "../../src/infrastructure/node/process/execution-port.ts";
 import {
@@ -11,6 +12,8 @@ import {
 
 describe("createBaselineCheckoutPort read", () => {
   it("names the revision's checkout after its commit, beside the repository's other worktrees", () => {
+    const featureWorktree = createAbsoluteRoot("/work/hone/.claude/worktrees/feature");
+    assert(featureWorktree.outcome === "ok");
     const run = vi
       .fn<ExecutionPort<"captured", "none">["run"]>()
       .mockReturnValueOnce({
@@ -24,7 +27,7 @@ describe("createBaselineCheckoutPort read", () => {
     const checkouts = createBaselineCheckoutPort({
       git: { run },
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
-      repository: absoluteRootOf("/work/hone/.claude/worktrees/feature"),
+      repository: featureWorktree.value,
     });
 
     const directory = checkouts.read({ revision: "origin/main" });
@@ -49,6 +52,8 @@ describe("createBaselineCheckoutPort read", () => {
   });
 
   it("carries git's status and output when the revision names no commit", () => {
+    const honeRoot = createAbsoluteRoot("/work/hone");
+    assert(honeRoot.outcome === "ok");
     const run = vi.fn<ExecutionPort<"captured", "none">["run"]>().mockReturnValueOnce({
       outcome: "ok",
       value: { status: 128, stdout: "", stderr: "fatal: Needed a single revision\n" },
@@ -56,7 +61,7 @@ describe("createBaselineCheckoutPort read", () => {
     const checkouts = createBaselineCheckoutPort({
       git: { run },
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
-      repository: absoluteRootOf("/work/hone"),
+      repository: honeRoot.value,
     });
 
     const directory = checkouts.read({ revision: "nowhere" });
@@ -73,6 +78,12 @@ describe("createBaselineCheckoutPort read", () => {
 
 describe("createBaselineCheckoutPort write", () => {
   it("adds a detached worktree of the revision", () => {
+    const roots = everyOk({
+      entries: ["/work/hone", "/work/hone/.claude/worktrees/baseline-31098fa5"] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [honeRoot, baselineWorktree] = roots.value;
     const run = vi
       .fn<ExecutionPort<"captured", "none">["run"]>()
       .mockReturnValueOnce({
@@ -83,12 +94,12 @@ describe("createBaselineCheckoutPort write", () => {
     const checkouts = createBaselineCheckoutPort({
       git: { run },
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
-      repository: absoluteRootOf("/work/hone"),
+      repository: honeRoot,
     });
 
     const written = checkouts.write({
       revision: "origin/main",
-      directory: absoluteRootOf("/work/hone/.claude/worktrees/baseline-31098fa5"),
+      directory: baselineWorktree,
     });
 
     expect({ written, git: run.mock.calls }).toEqual({
@@ -119,17 +130,23 @@ describe("createBaselineCheckoutPort write", () => {
 
 describe("createBaselineCheckoutPort remove", () => {
   it("removes the worktree through git", () => {
+    const roots = everyOk({
+      entries: ["/work/hone", "/work/hone/.claude/worktrees/baseline-31098fa5"] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [honeRoot, baselineWorktree] = roots.value;
     const run = vi
       .fn<ExecutionPort<"captured", "none">["run"]>()
       .mockReturnValue({ outcome: "ok", value: { status: 0, stdout: "", stderr: "" } });
     const checkouts = createBaselineCheckoutPort({
       git: { run },
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
-      repository: absoluteRootOf("/work/hone"),
+      repository: honeRoot,
     });
 
     const removed = checkouts.remove({
-      directory: absoluteRootOf("/work/hone/.claude/worktrees/baseline-31098fa5"),
+      directory: baselineWorktree,
     });
 
     expect({ removed, git: run.mock.calls }).toEqual({
@@ -151,6 +168,12 @@ describe("createBaselineCheckoutPort remove", () => {
   });
 
   it("is done when git refuses a worktree it no longer registers", () => {
+    const roots = everyOk({
+      entries: ["/work/hone", "/work/hone/.claude/worktrees/baseline-31098fa5"] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [honeRoot, baselineWorktree] = roots.value;
     const run = vi
       .fn<ExecutionPort<"captured", "none">["run"]>()
       .mockReturnValueOnce({
@@ -164,11 +187,11 @@ describe("createBaselineCheckoutPort remove", () => {
     const checkouts = createBaselineCheckoutPort({
       git: { run },
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
-      repository: absoluteRootOf("/work/hone"),
+      repository: honeRoot,
     });
 
     const removed = checkouts.remove({
-      directory: absoluteRootOf("/work/hone/.claude/worktrees/baseline-31098fa5"),
+      directory: baselineWorktree,
     });
 
     expect({ removed, git: run.mock.calls }).toEqual({
@@ -191,6 +214,12 @@ describe("createBaselineCheckoutPort remove", () => {
   });
 
   it("keeps git's refusal for a registered path with a newline and trailing space", () => {
+    const roots = everyOk({
+      entries: ["/work/hone", "/work/hone/.claude/worktrees/baseline-\n31098fa5 "] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [honeRoot, newlineWorktree] = roots.value;
     const run = vi
       .fn<ExecutionPort<"captured", "none">["run"]>()
       .mockReturnValueOnce({
@@ -209,11 +238,11 @@ describe("createBaselineCheckoutPort remove", () => {
     const checkouts = createBaselineCheckoutPort({
       git: { run },
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
-      repository: absoluteRootOf("/work/hone"),
+      repository: honeRoot,
     });
 
     const removed = checkouts.remove({
-      directory: absoluteRootOf("/work/hone/.claude/worktrees/baseline-\n31098fa5 "),
+      directory: newlineWorktree,
     });
 
     expect(removed).toEqual({
@@ -227,6 +256,12 @@ describe("createBaselineCheckoutPort remove", () => {
   });
 
   it("fails with git's refusal when the registrations cannot be read", () => {
+    const roots = everyOk({
+      entries: ["/work/hone", "/work/hone/.claude/worktrees/baseline-31098fa5"] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [honeRoot, baselineWorktree] = roots.value;
     const run = vi.fn<ExecutionPort<"captured", "none">["run"]>().mockReturnValue({
       outcome: "ok",
       value: { status: 128, stdout: "", stderr: "fatal: busy\n" },
@@ -234,11 +269,11 @@ describe("createBaselineCheckoutPort remove", () => {
     const checkouts = createBaselineCheckoutPort({
       git: { run },
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
-      repository: absoluteRootOf("/work/hone"),
+      repository: honeRoot,
     });
 
     const removed = checkouts.remove({
-      directory: absoluteRootOf("/work/hone/.claude/worktrees/baseline-31098fa5"),
+      directory: baselineWorktree,
     });
 
     expect(removed).toEqual({
@@ -254,6 +289,8 @@ describe("createBaselineCheckoutPort remove", () => {
 
 describe("createTargetCopyPort read", () => {
   it("names the side's install beside the target's other worktrees", () => {
+    const repoRoot = createAbsoluteRoot("/work/large-repo");
+    assert(repoRoot.outcome === "ok");
     const run = vi.fn<ExecutionPort<"captured", "none">["run"]>().mockReturnValue({
       outcome: "ok",
       value: { status: 0, stdout: "/work/large-repo/.git\n", stderr: "" },
@@ -264,7 +301,7 @@ describe("createTargetCopyPort read", () => {
     });
 
     const directory = copies.read({
-      repo: absoluteRootOf("/work/large-repo"),
+      repo: repoRoot.value,
       place: { kind: "install", side: "head" },
     });
 
@@ -282,6 +319,8 @@ describe("createTargetCopyPort read", () => {
   });
 
   it("carries the launch detail when git cannot start", () => {
+    const repoRoot = createAbsoluteRoot("/work/large-repo");
+    assert(repoRoot.outcome === "ok");
     const run = vi.fn<ExecutionPort<"captured", "none">["run"]>().mockReturnValue({
       outcome: "failed",
       error: {
@@ -299,7 +338,7 @@ describe("createTargetCopyPort read", () => {
     });
 
     const directory = copies.read({
-      repo: absoluteRootOf("/work/large-repo"),
+      repo: repoRoot.value,
       place: { kind: "install", side: "baseline" },
     });
 
@@ -315,6 +354,12 @@ describe("createTargetCopyPort read", () => {
 
 describe("createTargetCopyPort write", () => {
   it("adds a detached worktree of the target's HEAD", () => {
+    const roots = everyOk({
+      entries: ["/work/large-repo", "/work/large-repo/.claude/worktrees/hone-speed-head"] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [repoRoot, headWorktree] = roots.value;
     const run = vi
       .fn<ExecutionPort<"captured", "none">["run"]>()
       .mockReturnValue({ outcome: "ok", value: { status: 0, stdout: "", stderr: "" } });
@@ -324,8 +369,8 @@ describe("createTargetCopyPort write", () => {
     });
 
     const written = copies.write({
-      repo: absoluteRootOf("/work/large-repo"),
-      directory: absoluteRootOf("/work/large-repo/.claude/worktrees/hone-speed-head"),
+      repo: repoRoot,
+      directory: headWorktree,
     });
 
     expect({ written, git: run.mock.calls }).toEqual({
@@ -350,6 +395,12 @@ describe("createTargetCopyPort write", () => {
 
 describe("createTargetCopyPort remove", () => {
   it("removes the copy through the target repository", () => {
+    const roots = everyOk({
+      entries: ["/work/large-repo", "/work/large-repo/.claude/worktrees/hone-speed-head"] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [repoRoot, headWorktree] = roots.value;
     const run = vi
       .fn<ExecutionPort<"captured", "none">["run"]>()
       .mockReturnValue({ outcome: "ok", value: { status: 0, stdout: "", stderr: "" } });
@@ -359,8 +410,8 @@ describe("createTargetCopyPort remove", () => {
     });
 
     const removed = copies.remove({
-      repo: absoluteRootOf("/work/large-repo"),
-      directory: absoluteRootOf("/work/large-repo/.claude/worktrees/hone-speed-head"),
+      repo: repoRoot,
+      directory: headWorktree,
     });
 
     expect({ removed, git: run.mock.calls }).toEqual({
@@ -384,6 +435,12 @@ describe("createTargetCopyPort remove", () => {
 
 describe("createTargetTreePort read", () => {
   it("writes the target's working state into the temporary index and reads back the tree", () => {
+    const roots = everyOk({
+      entries: ["/work/large-repo", "/tmp/hone-w12"] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [repoRoot, temporaryFolder] = roots.value;
     const indexRun = vi
       .fn<ExecutionPort<"captured", "none">["run"]>()
       .mockReturnValueOnce({ outcome: "ok", value: { status: 0, stdout: "", stderr: "" } })
@@ -402,8 +459,8 @@ describe("createTargetTreePort read", () => {
     });
 
     const tree = trees.read({
-      repo: absoluteRootOf("/work/large-repo"),
-      indexDirectory: absoluteRootOf("/tmp/hone-w12"),
+      repo: repoRoot,
+      indexDirectory: temporaryFolder,
     });
 
     expect({ tree, index: createGit.mock.calls, indexGit: indexRun.mock.calls }).toEqual({
@@ -431,6 +488,8 @@ describe("createTargetTreePort read", () => {
 
 describe("createTargetTreePort write", () => {
   it("writes the tree into the copy's index and files", () => {
+    const copy = createAbsoluteRoot("/work/copy");
+    assert(copy.outcome === "ok");
     const run = vi
       .fn<ExecutionPort<"captured", "none">["run"]>()
       .mockReturnValue({ outcome: "ok", value: { status: 0, stdout: "", stderr: "" } });
@@ -441,7 +500,7 @@ describe("createTargetTreePort write", () => {
         vi.fn<(request: { readonly indexFile?: string }) => ExecutionPort<"captured", "none">>(),
     });
 
-    const written = trees.write({ copy: absoluteRootOf("/work/copy"), tree: "4b825dc6" });
+    const written = trees.write({ copy: copy.value, tree: "4b825dc6" });
 
     expect({ written, git: run.mock.calls }).toEqual({
       written: { outcome: "ok", value: null },

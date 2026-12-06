@@ -1,23 +1,43 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
-import { absoluteRootOf } from "../../src/domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts";
+import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import { runSpeedSample, type SampleStages } from "./run-speed-sample.ts";
+
+const THIRD_SAMPLE_PATHS = [
+  "/work/head",
+  "/work/head/hone.js",
+  "/work/head/samples/2",
+  "/work/head/samples/2/.tmp",
+  "/work/large-repo",
+] as const;
+
+const FIRST_SAMPLE_PATHS = [
+  "/work/head",
+  "/work/head/hone.js",
+  "/work/head/samples/0",
+  "/work/head/samples/0/.tmp",
+  "/work/large-repo",
+] as const;
 
 describe("runSpeedSample", () => {
   it("prepares the sample, times it with the side's command, then removes it", () => {
+    const roots = everyOk({ entries: THIRD_SAMPLE_PATHS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [head, headEntry, thirdSample, sampleTemporary, repoRoot] = roots.value;
     const times = {
       cold: { cpuMicroseconds: 100, wallMilliseconds: 10 },
       warm: { cpuMicroseconds: 50, wallMilliseconds: 5 },
     };
     const install = {
-      directory: absoluteRootOf("/work/head"),
-      command: absoluteRootOf("/work/head/hone.js"),
+      directory: head,
+      command: headEntry,
       resolvedHone: "/work/head/node_modules/hone",
     };
     const writeSample = vi.fn<SampleStages["writeSample"]>().mockReturnValue({
       kind: "written",
-      copy: absoluteRootOf("/work/head/samples/2"),
-      temporaryFolder: absoluteRootOf("/work/head/samples/2/.tmp"),
+      copy: thirdSample,
+      temporaryFolder: sampleTemporary,
       setUpMilliseconds: 2_000,
     });
     const runTimedChecks = vi
@@ -27,7 +47,7 @@ describe("runSpeedSample", () => {
 
     const sample = runSpeedSample({
       stages: { writeSample, runTimedChecks, removeSample },
-      repo: absoluteRootOf("/work/large-repo"),
+      repo: repoRoot,
       side: "head",
       sampleIndex: 2,
       install,
@@ -43,15 +63,7 @@ describe("runSpeedSample", () => {
     }).toEqual({
       sample: { kind: "measured", times, setUpMilliseconds: 2_000, leftovers: [] },
       prepared: [
-        [
-          {
-            repo: "/work/large-repo",
-            side: "head",
-            sampleIndex: 2,
-            install,
-            tree: "4b825dc6",
-          },
-        ],
+        [{ repo: "/work/large-repo", side: "head", sampleIndex: 2, install, tree: "4b825dc6" }],
       ],
       timed: [
         [
@@ -68,17 +80,20 @@ describe("runSpeedSample", () => {
   });
 
   it("removes the sample, keeping what it could not remove, when its check fails", () => {
+    const roots = everyOk({ entries: FIRST_SAMPLE_PATHS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [head, headEntry, firstSample, sampleTemporary, repoRoot] = roots.value;
     const install = {
-      directory: absoluteRootOf("/work/head"),
-      command: absoluteRootOf("/work/head/hone.js"),
+      directory: head,
+      command: headEntry,
       resolvedHone: "/work/head/node_modules/hone",
     };
     const sample = runSpeedSample({
       stages: {
         writeSample: vi.fn<SampleStages["writeSample"]>().mockReturnValue({
           kind: "written",
-          copy: absoluteRootOf("/work/head/samples/0"),
-          temporaryFolder: absoluteRootOf("/work/head/samples/0/.tmp"),
+          copy: firstSample,
+          temporaryFolder: sampleTemporary,
           setUpMilliseconds: 2_000,
         }),
         runTimedChecks: vi.fn<SampleStages["runTimedChecks"]>().mockReturnValue({
@@ -88,12 +103,12 @@ describe("runSpeedSample", () => {
         removeSample: vi.fn<SampleStages["removeSample"]>().mockReturnValue([
           {
             kind: "directory-unremoved",
-            directory: absoluteRootOf("/work/head/samples/0"),
+            directory: firstSample,
             detail: "EBUSY",
           },
         ]),
       },
-      repo: absoluteRootOf("/work/large-repo"),
+      repo: repoRoot,
       side: "head",
       sampleIndex: 0,
       install,
@@ -111,9 +126,20 @@ describe("runSpeedSample", () => {
   });
 
   it("removes a sample it refused to time, and times nothing", () => {
+    const roots = everyOk({
+      entries: [
+        "/work/head",
+        "/work/head/hone.js",
+        "/work/head/samples/0",
+        "/work/large-repo",
+      ] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [head, headEntry, firstSample, repoRoot] = roots.value;
     const install = {
-      directory: absoluteRootOf("/work/head"),
-      command: absoluteRootOf("/work/head/hone.js"),
+      directory: head,
+      command: headEntry,
       resolvedHone: "/work/head/node_modules/hone",
     };
     const runTimedChecks = vi.fn<SampleStages["runTimedChecks"]>();
@@ -123,7 +149,7 @@ describe("runSpeedSample", () => {
       stages: {
         writeSample: vi.fn<SampleStages["writeSample"]>().mockReturnValue({
           kind: "unwritten",
-          copy: absoluteRootOf("/work/head/samples/0"),
+          copy: firstSample,
           refusal: {
             side: "head",
             failure: { kind: "package-manifest-unresolved", detail: "missing" },
@@ -132,7 +158,7 @@ describe("runSpeedSample", () => {
         runTimedChecks,
         removeSample,
       },
-      repo: absoluteRootOf("/work/large-repo"),
+      repo: repoRoot,
       side: "head",
       sampleIndex: 0,
       install,
@@ -155,9 +181,15 @@ describe("runSpeedSample", () => {
   });
 
   it("removes nothing when no sample worktree could be placed", () => {
+    const roots = everyOk({
+      entries: ["/work/head", "/work/head/hone.js", "/work/large-repo"] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [head, headEntry, repoRoot] = roots.value;
     const install = {
-      directory: absoluteRootOf("/work/head"),
-      command: absoluteRootOf("/work/head/hone.js"),
+      directory: head,
+      command: headEntry,
       resolvedHone: "/work/head/node_modules/hone",
     };
     const removeSample = vi.fn<SampleStages["removeSample"]>();
@@ -171,7 +203,7 @@ describe("runSpeedSample", () => {
         runTimedChecks: vi.fn<SampleStages["runTimedChecks"]>(),
         removeSample,
       },
-      repo: absoluteRootOf("/work/large-repo"),
+      repo: repoRoot,
       side: "head",
       sampleIndex: 0,
       install,
