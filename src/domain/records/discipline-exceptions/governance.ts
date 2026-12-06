@@ -71,23 +71,17 @@ const nativeCoverageKeys = (request: {
   }
 };
 
-const forfeitedRecords = (request: {
+const mapTouchedSetToForfeitedRecords = (request: {
   readonly records: readonly ExceptionRecord[];
   readonly touched: TouchedSet;
 }): readonly ExceptionRecord[] => {
-  switch (request.touched.measured) {
-    case "no":
-    case "elsewhere":
-    case "later-change":
-      return [];
-    case "yes":
-    case "pinned-ancestor": {
-      const touchedPaths = request.touched.paths;
-      return request.records.filter(
-        (record) => record.kind === "file-carve-out" && touchedPaths.has(record.file),
-      );
-    }
+  if (!("paths" in request.touched)) {
+    return [];
   }
+  const touchedPaths = request.touched.paths;
+  return request.records.filter(
+    (record) => record.kind === "file-carve-out" && touchedPaths.has(record.file),
+  );
 };
 
 const doublyHeldPairs = (request: {
@@ -199,7 +193,10 @@ const governedFindings = (request: {
 };
 
 export const applyGovernance = (request: GovernanceRequest): GovernanceResult => {
-  const forfeited = forfeitedRecords({ records: request.records, touched: request.touched });
+  const forfeited = mapTouchedSetToForfeitedRecords({
+    records: request.records,
+    touched: request.touched,
+  });
   const inForce = request.records.filter((record) => !forfeited.includes(record));
   const doublyHeld = doublyHeldPairs({ inForce });
   const exempting = exemptingRecords({ inForce, doublyHeld });
