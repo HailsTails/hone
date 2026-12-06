@@ -235,10 +235,10 @@ describe("createScratchFilesPort given a path that is not absolute", () => {
     const tree = treeOver({});
     const scratch = createScratchFilesPort({ surface: surfaceOver({}), tree });
 
-    expect({
-      removed: scratch.removeTree({ path: "relative/proof" }),
-      listed: scratch.listTree({ path: "relative/proof" }),
-    }).toEqual({
+    const removed = scratch.removeTree({ path: "relative/proof" });
+    const listed = scratch.listTree({ path: "relative/proof" });
+
+    expect({ removed, listed }).toEqual({
       removed: {
         outcome: "failed",
         error: { kind: "effect-failed", detail: "relative/proof is not an absolute path" },
