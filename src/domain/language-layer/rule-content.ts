@@ -185,6 +185,16 @@ const createExamplesIndex = (request: {
     ),
   );
 
+const createOwnedNameAccessor = <Content extends OwnedName, Miss>(request: {
+  readonly contents: readonly Content[];
+  readonly miss: (address: OwnedName) => Miss;
+}): ((address: OwnedName) => Result<Content, Miss>) =>
+  mapIndexToAccessor({
+    index: createIndex({ contents: request.contents, address: ownedNameText }),
+    address: (owned: OwnedName) => ownedNameText(owned),
+    miss: request.miss,
+  });
+
 const createSymptomUnheld = (symptom: SymptomAddress): SymptomUnheld => ({
   kind: "symptom-unheld",
   symptom,
@@ -205,12 +215,8 @@ export const createRuleContent = (request: {
     checksOfSymptom: (symptom) => checksOfSymptom.get(ownedNameText(symptom)) ?? [],
     examplesOfForm: ({ check, form }) =>
       examples.get(qualifiedCheckAddressOf({ check }))?.get(form) ?? [],
-    symptom: mapIndexToAccessor({
-      index: createIndex({
-        contents: catalogues.flatMap(({ catalogue }) => catalogue.symptoms),
-        address: ownedNameText,
-      }),
-      address: (symptom: SymptomAddress) => ownedNameText(symptom),
+    symptom: createOwnedNameAccessor({
+      contents: catalogues.flatMap(({ catalogue }) => catalogue.symptoms),
       miss: createSymptomUnheld,
     }),
     check: mapIndexToAccessor({
@@ -221,12 +227,8 @@ export const createRuleContent = (request: {
       address: (check: CheckAddress) => qualifiedCheckAddressOf({ check }),
       miss: (check): CheckUnheld => ({ kind: "check-unheld", check }),
     }),
-    recipe: mapIndexToAccessor({
-      index: createIndex({
-        contents: catalogues.flatMap(({ catalogue }) => catalogue.recipes),
-        address: ownedNameText,
-      }),
-      address: (recipe: OwnedName) => ownedNameText(recipe),
+    recipe: createOwnedNameAccessor({
+      contents: catalogues.flatMap(({ catalogue }) => catalogue.recipes),
       miss: (recipe): RecipeUnheld => ({ kind: "recipe-unheld", recipe }),
     }),
     case: mapIndexToAccessor({
