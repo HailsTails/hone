@@ -140,9 +140,7 @@ describe("writeSample", () => {
             .mockReturnValue({ outcome: "ok", value: firstSample }),
           write: vi.fn<TargetCopyPort["write"]>().mockReturnValue(WRITTEN),
         },
-        trees: {
-          write: vi.fn<TargetTreePort["write"]>().mockReturnValue(WRITTEN),
-        },
+        trees: { write: vi.fn<TargetTreePort["write"]>().mockReturnValue(WRITTEN) },
         resolutions: { read: resolutionsRead },
         temporaryFolders: { write: vi.fn<TemporaryFolderPort["write"]>() },
         clock: { read: vi.fn<ClockPort["read"]>().mockReturnValue(0) },

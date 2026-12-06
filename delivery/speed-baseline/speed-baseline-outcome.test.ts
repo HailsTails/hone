@@ -12,7 +12,8 @@ describe("mapPairsRunToSpeedBaselineOutcome", () => {
       resolve: createAbsoluteRoot,
     });
     assert(roots.outcome === "ok");
-    const [repoRoot, index] = roots.value;
+    const [targetRoot, indexFile] = roots.value;
+
     const createVerdict = vi
       .fn<typeof createSpeedVerdict>()
       .mockReturnValue({ outcome: "pass", measures: [] });
@@ -29,11 +30,13 @@ describe("mapPairsRunToSpeedBaselineOutcome", () => {
 
     const outcome = mapPairsRunToSpeedBaselineOutcome({
       run: { kind: "measured", pairs: [pair] },
-      mode: "compare",
-      repo: repoRoot,
-      allowancePercents: { coldCpu: 5, coldWall: 5, warmCpu: 5, warmWall: 5 },
+      measurement: {
+        mode: "compare",
+        allowancePercents: { coldCpu: 5, coldWall: 5, warmCpu: 5, warmWall: 5 },
+      },
+      repo: targetRoot,
       setUpMilliseconds: [12_000, 16_000, 13_000],
-      leftovers: [{ kind: "directory-unremoved", directory: index, detail: "EPERM" }],
+      leftovers: [{ kind: "directory-unremoved", directory: indexFile, detail: "EPERM" }],
       createVerdict,
     });
 
@@ -56,8 +59,10 @@ describe("mapPairsRunToSpeedBaselineOutcome", () => {
   });
 
   it("gives each measure's spread, with no verdict, when calibrating", () => {
-    const repoRoot = createAbsoluteRoot("/work/large-repo");
-    assert(repoRoot.outcome === "ok");
+    const roots = everyOk({ entries: ["/work/large-repo"] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [targetRoot] = roots.value;
+
     const createVerdict = vi.fn<typeof createSpeedVerdict>();
 
     const outcome = mapPairsRunToSpeedBaselineOutcome({
@@ -76,9 +81,8 @@ describe("mapPairsRunToSpeedBaselineOutcome", () => {
           },
         ],
       },
-      mode: "calibrate",
-      repo: repoRoot.value,
-      allowancePercents: { coldCpu: 5, coldWall: 5, warmCpu: 5, warmWall: 5 },
+      measurement: { mode: "calibrate" },
+      repo: targetRoot,
       setUpMilliseconds: [12_000],
       leftovers: [],
       createVerdict,
@@ -101,8 +105,9 @@ describe("mapPairsRunToSpeedBaselineOutcome", () => {
   });
 
   it("keeps each side's check result when a check failed", () => {
-    const repoRoot = createAbsoluteRoot("/work/large-repo");
-    assert(repoRoot.outcome === "ok");
+    const roots = everyOk({ entries: ["/work/large-repo"] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [targetRoot] = roots.value;
 
     const outcome = mapPairsRunToSpeedBaselineOutcome({
       run: {
@@ -118,9 +123,11 @@ describe("mapPairsRunToSpeedBaselineOutcome", () => {
           head: { outcome: "failed", error: { kind: "check-exited", status: 2, output: "crash" } },
         },
       },
-      mode: "compare",
-      repo: repoRoot.value,
-      allowancePercents: { coldCpu: 5, coldWall: 5, warmCpu: 5, warmWall: 5 },
+      measurement: {
+        mode: "compare",
+        allowancePercents: { coldCpu: 5, coldWall: 5, warmCpu: 5, warmWall: 5 },
+      },
+      repo: targetRoot,
       setUpMilliseconds: [],
       leftovers: [],
       createVerdict: vi.fn<typeof createSpeedVerdict>(),
