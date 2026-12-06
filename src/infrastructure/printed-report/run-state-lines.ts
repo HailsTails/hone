@@ -163,7 +163,7 @@ export const projectionProblemLine = (
   }
 };
 
-const forfeitureAssessmentLine = (request: {
+const createForfeitureAssessmentLine = (request: {
   readonly partial: Extract<RunAssessment, { readonly concern: "forfeiture" }>;
 }): string => {
   const { partial } = request;
@@ -176,11 +176,11 @@ const forfeitureAssessmentLine = (request: {
   }
 };
 
-export const assessmentLine = (request: { readonly partial: RunAssessment }): string => {
+export const createAssessmentLine = (request: { readonly partial: RunAssessment }): string => {
   const { partial } = request;
   switch (partial.concern) {
     case "forfeiture":
-      return forfeitureAssessmentLine({ partial });
+      return createForfeitureAssessmentLine({ partial });
     case "carried-standing":
       return `carried standing ${partial.assessedBy}: ${counted({ count: partial.carried, noun: "carried record" })} not checked against the base in this run`;
     case "nested-projection":

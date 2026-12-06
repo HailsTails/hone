@@ -7,11 +7,7 @@ export const createChangedPaths = (request: {
   readonly renamed: RenamedPaths;
 }): ReadonlySet<RepoPath> => {
   const { touched, renamed } = request;
-  if (
-    touched.measured === "no" ||
-    touched.measured === "elsewhere" ||
-    touched.measured === "later-change"
-  ) {
+  if (!("paths" in touched)) {
     return new Set();
   }
   return new Set([

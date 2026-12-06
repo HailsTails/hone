@@ -1,5 +1,8 @@
 import type { RenamedSinceBase } from "../../../domain/repository/renamed-path.ts";
-import { type TouchedSet, withoutPureMoves } from "../../../domain/repository/touched-set.ts";
+import {
+  type TouchedSet,
+  createTouchedSetWithoutPureMoves,
+} from "../../../domain/repository/touched-set.ts";
 import type { BaseComparability, ChangesSinceBase } from "../../ports/base-reads.ts";
 import type { TouchedScope } from "./touched-scope.ts";
 
@@ -41,7 +44,7 @@ export const createForfeitureTouchedSet = (request: TouchedRequest): TouchedSet 
   }
   return renamed.measured === "no"
     ? { measured: "no", base: renamed.base }
-    : withoutPureMoves({
+    : createTouchedSetWithoutPureMoves({
         touched: mapChangesToTouched({ scope, changed }),
         renamed: renamed.renamed,
       });

@@ -494,6 +494,40 @@ const TEAM_ANSWERED_REPORT: readonly ExpectedLine[] = [
   { kind: "exact", text: "verdict: pass" },
 ];
 
+const TEAM_UPGRADED_REPORT: readonly ExpectedLine[] = [
+  { kind: "exact", text: "editions (1)" },
+  { kind: "exact", text: "acme/scratch-file#scratch-files walker edition 1 of 2" },
+  { kind: "exact", text: "answered (4)" },
+  {
+    kind: "exact",
+    text: 'acme/direct-console#console-calls eslint src/start-banner.ts:1:0 console.log("web started"); answered by debt',
+  },
+  {
+    kind: "exact",
+    text: "acme/scratch-file#scratch-files walker legacy.scratch.md:1:0 legacy.scratch.md answered by debt carried",
+  },
+  {
+    kind: "exact",
+    text: "acme/scratch-file#scratch-files walker notes.scratch.md:1:0 notes.scratch.md answered by debt",
+  },
+  {
+    kind: "exact",
+    text: "acme/scratch-file#scratch-files walker plan.scratch.md:1:0 plan.scratch.md answered by authorised-location carried",
+  },
+  { kind: "exact", text: "assessment (1)" },
+  {
+    kind: "exact",
+    text: "forfeiture later-change: 3 debt records not checked for forfeiture in this run, because the base revision holds no hone.config.json; a later change whose base holds it checks them",
+  },
+  { kind: "exact", text: "carried (2)" },
+  {
+    kind: "exact",
+    text: "hone-records/acme/authorised-locations/scratch-file.json records[0] established lacks case, owes, whyChain",
+  },
+  { kind: "exact", text: "hone-records/acme/debt/scratch-file.json records[0] established" },
+  { kind: "exact", text: "verdict: pass (partial assessment)" },
+];
+
 const TEAM_FLOOR_ACTIONS: readonly ProofAction[] = [WRONG_FIELD_TYPES_REJECTED];
 
 const TEAM_PIECES_TYPECHECKED: ProofAction = {
@@ -710,7 +744,7 @@ const TEAM_ACTIONS: readonly ProofAction[] = [
       ],
     },
   },
-  { kind: "check", expectation: { exitCode: 0, output: TEAM_ANSWERED_REPORT } },
+  { kind: "check", expectation: { exitCode: 0, output: TEAM_UPGRADED_REPORT } },
   { kind: "commit", message: "upgrade" },
   TEAM_PIECES_TYPECHECKED,
   {
