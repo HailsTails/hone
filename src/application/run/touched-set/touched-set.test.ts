@@ -1,15 +1,16 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
 import type { GitFailure } from "../../../domain/repository/git-failure.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { GitPort } from "../../ports/git-port.ts";
 import { baseRevisionAvailabilityOf, computeTouchedSet } from "./touched-set.ts";
 
 const REPO_ROOT = absoluteRootOf("/repo");
-const A = repoPathOf("a.ts");
-const B = repoPathOf("src/b.md");
+const A = "a.ts";
+const B = "src/b.md";
 
 const FAILURE: GitFailure = {
   kind: "git-failed",
@@ -17,12 +18,7 @@ const FAILURE: GitFailure = {
   detail: "fatal: bad revision",
 };
 
-const OK_PATHS: Result<readonly (typeof A)[], GitFailure> = {
-  outcome: "ok",
-  value: [A, B, A],
-};
-
-const FAILED: Result<readonly (typeof A)[], GitFailure> = {
+const FAILED: Result<readonly RepoPath[], GitFailure> = {
   outcome: "failed",
   error: FAILURE,
 };
@@ -37,7 +33,16 @@ const createGitStub = (changedSince: GitPort["changedSince"]): GitPort => ({
 
 describe("computeTouchedSet", () => {
   it("measures the de-duplicated changed paths when a base revision is given", () => {
-    const changedSince = vi.fn<GitPort["changedSince"]>().mockReturnValue(OK_PATHS);
+    const a = createRepoPath(A);
+    assert(a.outcome === "ok");
+    const b = createRepoPath(B);
+    assert(b.outcome === "ok");
+    const okPaths: Result<readonly RepoPath[], GitFailure> = {
+      outcome: "ok",
+      value: [a.value, b.value, a.value],
+    };
+
+    const changedSince = vi.fn<GitPort["changedSince"]>().mockReturnValue(okPaths);
 
     const touched = computeTouchedSet({
       baseScope: "merge-base",
@@ -46,11 +51,19 @@ describe("computeTouchedSet", () => {
       git: createGitStub(changedSince),
     });
 
-    expect(touched).toEqual({ measured: "yes", paths: new Set([A, B]) });
+    expect(touched).toEqual({ measured: "yes", paths: new Set([a.value, b.value]) });
   });
 
   it("asks git for the changes since the given base under the given root", () => {
-    const changedSince = vi.fn<GitPort["changedSince"]>().mockReturnValue(OK_PATHS);
+    const a = createRepoPath(A);
+    assert(a.outcome === "ok");
+    const b = createRepoPath(B);
+    assert(b.outcome === "ok");
+    const okPaths: Result<readonly RepoPath[], GitFailure> = {
+      outcome: "ok",
+      value: [a.value, b.value, a.value],
+    };
+    const changedSince = vi.fn<GitPort["changedSince"]>().mockReturnValue(okPaths);
 
     computeTouchedSet({
       baseScope: "merge-base",
@@ -67,7 +80,15 @@ describe("computeTouchedSet", () => {
   });
 
   it("is unmeasured with no-base-revision when no base revision is given", () => {
-    const changedSince = vi.fn<GitPort["changedSince"]>().mockReturnValue(OK_PATHS);
+    const a = createRepoPath(A);
+    assert(a.outcome === "ok");
+    const b = createRepoPath(B);
+    assert(b.outcome === "ok");
+    const okPaths: Result<readonly RepoPath[], GitFailure> = {
+      outcome: "ok",
+      value: [a.value, b.value, a.value],
+    };
+    const changedSince = vi.fn<GitPort["changedSince"]>().mockReturnValue(okPaths);
 
     const touched = computeTouchedSet({
       baseScope: "merge-base",
@@ -80,7 +101,15 @@ describe("computeTouchedSet", () => {
   });
 
   it("does not run git when no base revision is given", () => {
-    const changedSince = vi.fn<GitPort["changedSince"]>().mockReturnValue(OK_PATHS);
+    const a = createRepoPath(A);
+    assert(a.outcome === "ok");
+    const b = createRepoPath(B);
+    assert(b.outcome === "ok");
+    const okPaths: Result<readonly RepoPath[], GitFailure> = {
+      outcome: "ok",
+      value: [a.value, b.value, a.value],
+    };
+    const changedSince = vi.fn<GitPort["changedSince"]>().mockReturnValue(okPaths);
 
     computeTouchedSet({
       baseScope: "merge-base",
@@ -139,7 +168,16 @@ describe("baseRevisionAvailabilityOf", () => {
 });
 
 it("passes the pinned-ancestor requirement through to change measurement", () => {
-  const changedSince = vi.fn<GitPort["changedSince"]>().mockReturnValue(OK_PATHS);
+  const a = createRepoPath(A);
+  assert(a.outcome === "ok");
+  const b = createRepoPath(B);
+  assert(b.outcome === "ok");
+  const okPaths: Result<readonly RepoPath[], GitFailure> = {
+    outcome: "ok",
+    value: [a.value, b.value, a.value],
+  };
+
+  const changedSince = vi.fn<GitPort["changedSince"]>().mockReturnValue(okPaths);
 
   const touched = computeTouchedSet({
     repoRoot: REPO_ROOT,
@@ -155,7 +193,7 @@ it("passes the pinned-ancestor requirement through to change measurement", () =>
   });
   expect(touched).toEqual({
     measured: "pinned-ancestor",
-    paths: new Set([A, B]),
+    paths: new Set([a.value, b.value]),
     landingRevision: "pinned",
   });
 });

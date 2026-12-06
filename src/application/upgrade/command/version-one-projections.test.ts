@@ -1,8 +1,9 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { ProjectionWrite } from "../../../domain/runner/runner-result-types.ts";
 import type { FileTextPort } from "../../ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../ports/host/path-port.ts";
@@ -27,11 +28,11 @@ const path: PathPort = {
 
 const loadFailureDetail: LoadFailureDetail = () => "git-failed git ls-files: not a git repository";
 
-const PROJECTION = repoPathOf("disciplines.eslint.mjs");
+const PROJECTION = "disciplines.eslint.mjs";
 
-const ORPHAN = repoPathOf("old/disciplines.eslint.mjs");
+const ORPHAN = "old/disciplines.eslint.mjs";
 
-const CONFIG = repoPathOf("eslint.config.mjs");
+const CONFIG = "eslint.config.mjs";
 
 const CONFIG_TEXT =
   'import projection from "./disciplines.eslint.mjs";\nexport default [...projection];\n';
@@ -49,6 +50,7 @@ const RECORDED: ProofWrites = [
 const requestOver = (request: {
   readonly project: VersionOneProject;
   readonly fileText: FileTextPort;
+  readonly trackedPaths: readonly RepoPath[];
 }) => ({
   project: request.project,
   writes: () => RECORDED,
@@ -56,7 +58,7 @@ const requestOver = (request: {
   fileText: request.fileText,
   path,
   repoRoot: REPO_ROOT,
-  trackedPaths: [CONFIG, PROJECTION],
+  trackedPaths: request.trackedPaths,
 });
 
 const projecting = (request: { readonly writes: readonly ProjectionWrite[] }) =>
@@ -71,11 +73,18 @@ const FOUND = [
 
 describe("versionOneProjectionsOfRepository", () => {
   it("pairs each unchanged projection prepared for upgrade with the config that imports it", async () => {
-    const project = projecting({ writes: [{ path: PROJECTION, effect: "unchanged" }] });
+    const projection = createRepoPath(PROJECTION);
+    assert(projection.outcome === "ok");
+    const config = createRepoPath(CONFIG);
+    assert(config.outcome === "ok");
+
+    const project = projecting({ writes: [{ path: projection.value, effect: "unchanged" }] });
     const fileText = fileTextHolding({ configText: CONFIG_TEXT });
-    await expect(
-      versionOneProjectionsOfRepository(requestOver({ project, fileText }))(),
-    ).resolves.toEqual({
+    const reading = versionOneProjectionsOfRepository(
+      requestOver({ project, fileText, trackedPaths: [config.value, projection.value] }),
+    )();
+
+    await expect(reading).resolves.toEqual({
       written: RECORDED,
       removed: [],
       outcome: { outcome: "ok", value: FOUND },
@@ -84,10 +93,17 @@ describe("versionOneProjectionsOfRepository", () => {
   });
 
   it("pairs a projection version 1's project created with the config that imports it", async () => {
-    const project = projecting({ writes: [{ path: PROJECTION, effect: "written" }] });
+    const projection = createRepoPath(PROJECTION);
+    assert(projection.outcome === "ok");
+    const config = createRepoPath(CONFIG);
+    assert(config.outcome === "ok");
+
+    const project = projecting({ writes: [{ path: projection.value, effect: "written" }] });
     const fileText = fileTextHolding({ configText: CONFIG_TEXT });
 
-    const reading = await versionOneProjectionsOfRepository(requestOver({ project, fileText }))();
+    const reading = await versionOneProjectionsOfRepository(
+      requestOver({ project, fileText, trackedPaths: [config.value, projection.value] }),
+    )();
 
     expect(reading).toEqual({
       written: RECORDED,
@@ -97,16 +113,25 @@ describe("versionOneProjectionsOfRepository", () => {
   });
 
   it("names the slice version 1's project removed, and lists no projection for it", async () => {
+    const projection = createRepoPath(PROJECTION);
+    assert(projection.outcome === "ok");
+    const config = createRepoPath(CONFIG);
+    assert(config.outcome === "ok");
+    const orphan = createRepoPath(ORPHAN);
+    assert(orphan.outcome === "ok");
+
     const project = projecting({
       writes: [
-        { path: PROJECTION, effect: "unchanged" },
-        { path: ORPHAN, effect: "removed" },
+        { path: projection.value, effect: "unchanged" },
+        { path: orphan.value, effect: "removed" },
       ],
     });
     const fileText = fileTextHolding({ configText: CONFIG_TEXT });
-    await expect(
-      versionOneProjectionsOfRepository(requestOver({ project, fileText }))(),
-    ).resolves.toEqual({
+    const reading = versionOneProjectionsOfRepository(
+      requestOver({ project, fileText, trackedPaths: [config.value, projection.value] }),
+    )();
+
+    await expect(reading).resolves.toEqual({
       written: RECORDED,
       removed: ["old/disciplines.eslint.mjs"],
       outcome: { outcome: "ok", value: FOUND },
@@ -114,11 +139,22 @@ describe("versionOneProjectionsOfRepository", () => {
   });
 
   it("refuses naming the projection when no tracked file imports it", async () => {
-    const project = projecting({ writes: [{ path: PROJECTION, effect: "unchanged" }] });
+    const projection = createRepoPath(PROJECTION);
+    assert(projection.outcome === "ok");
+    const config = createRepoPath(CONFIG);
+    assert(config.outcome === "ok");
+    const disciplinesEslintFile = createRepoPath(PROJECTION);
+    assert(disciplinesEslintFile.outcome === "ok");
+
+    const project = projecting({
+      writes: [{ path: disciplinesEslintFile.value, effect: "unchanged" }],
+    });
     const fileText = fileTextHolding({ configText: "export default [];\n" });
-    await expect(
-      versionOneProjectionsOfRepository(requestOver({ project, fileText }))(),
-    ).resolves.toEqual({
+    const reading = versionOneProjectionsOfRepository(
+      requestOver({ project, fileText, trackedPaths: [config.value, projection.value] }),
+    )();
+
+    await expect(reading).resolves.toEqual({
       written: RECORDED,
       removed: [],
       outcome: {
@@ -132,6 +168,10 @@ describe("versionOneProjectionsOfRepository", () => {
   });
 
   it("refuses naming the load failure's detail when version 1's project fails", async () => {
+    const projection = createRepoPath(PROJECTION);
+    assert(projection.outcome === "ok");
+    const config = createRepoPath(CONFIG);
+    assert(config.outcome === "ok");
     const failure: LoadFailure = {
       kind: "git-failed",
       detail: "git ls-files: not a git repository",
@@ -140,9 +180,11 @@ describe("versionOneProjectionsOfRepository", () => {
       .fn<VersionOneProject>()
       .mockResolvedValue({ outcome: "failed", error: failure });
     const fileText = fileTextHolding({ configText: CONFIG_TEXT });
-    await expect(
-      versionOneProjectionsOfRepository(requestOver({ project, fileText }))(),
-    ).resolves.toEqual({
+    const reading = versionOneProjectionsOfRepository(
+      requestOver({ project, fileText, trackedPaths: [config.value, projection.value] }),
+    )();
+
+    await expect(reading).resolves.toEqual({
       written: RECORDED,
       removed: [],
       outcome: {

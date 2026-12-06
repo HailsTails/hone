@@ -1,10 +1,11 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileRemovalPort } from "../../application/ports/file-system/file-removal-port.ts";
 import type { VersionTwoStages } from "../../application/run/version-two-run.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import { absoluteRootOf } from "../../domain/repository/absolute-root-of.ts";
-import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
 import { versionTwoProjectedOf } from "./version-two-project-command.ts";
 
@@ -44,9 +45,12 @@ const emptyCatalogue: VersionTwoStages["catalogue"] = () => ({
   },
 });
 
-const loadProjectionStages = (catalogue: VersionTwoStages["catalogue"]): VersionTwoStages => ({
+const loadProjectionStages = (request: {
+  readonly catalogue: VersionTwoStages["catalogue"];
+  readonly removed: RepoPath;
+}): VersionTwoStages => ({
   ...stagesFailingCatalogue(),
-  catalogue,
+  catalogue: request.catalogue,
   settings: () => ({
     outcome: "ok",
     value: {
@@ -80,17 +84,19 @@ const loadProjectionStages = (catalogue: VersionTwoStages["catalogue"]): Version
   }),
   projections: vi.fn<VersionTwoStages["projections"]>().mockResolvedValue({
     outcome: "ok",
-    value: [{ kind: "remove", file: repoPathOf("hone.eslint.ts") }],
+    value: [{ kind: "remove", file: request.removed }],
   }),
 });
 
 describe("versionTwoProjectedOf", () => {
   it("passes a projected removal to the file removal port", async () => {
+    const removed = createRepoPath("hone.eslint.ts");
+    assert(removed.outcome === "ok");
     const remove = vi
       .fn<FileRemovalPort["remove"]>()
       .mockReturnValue({ outcome: "ok", value: undefined });
     const projected = await versionTwoProjectedOf({
-      stages: loadProjectionStages(emptyCatalogue),
+      stages: loadProjectionStages({ catalogue: emptyCatalogue, removed: removed.value }),
       fileRemoval: { remove },
       fileText: { read: vi.fn(), exists: vi.fn(), write: vi.fn() },
       path: { join: vi.fn().mockReturnValue("/repo/hone.eslint.ts") },
@@ -103,18 +109,23 @@ describe("versionTwoProjectedOf", () => {
     });
   });
   it("gives the stages' load failure and writes nothing", async () => {
+    const removed = createRepoPath("hone.eslint.ts");
+    assert(removed.outcome === "ok");
     const fileText = { read: vi.fn(), exists: vi.fn(), write: vi.fn() };
     const path = { join: vi.fn() };
 
-    expect(
-      await versionTwoProjectedOf({
-        stages: loadProjectionStages(stagesFailingCatalogue().catalogue),
-        fileRemoval: { remove: vi.fn() },
-        fileText,
-        path,
-        repoRoot: absoluteRootOf("/repo"),
+    const versionTwoProjected = await versionTwoProjectedOf({
+      stages: loadProjectionStages({
+        catalogue: stagesFailingCatalogue().catalogue,
+        removed: removed.value,
       }),
-    ).toEqual({ outcome: "failed", error: SETTINGS_ABSENT });
+      fileRemoval: { remove: vi.fn() },
+      fileText,
+      path,
+      repoRoot: absoluteRootOf("/repo"),
+    });
+
+    expect(versionTwoProjected).toEqual({ outcome: "failed", error: SETTINGS_ABSENT });
     expect(fileText.write).not.toHaveBeenCalled();
   });
 });

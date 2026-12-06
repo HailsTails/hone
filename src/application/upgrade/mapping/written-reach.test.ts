@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import { createRuleContent } from "../../../domain/language-layer/rule-content.ts";
 import type {
@@ -15,7 +15,9 @@ import type {
   RecordInput,
   WrittenRecord,
 } from "../../../domain/records/upgrade/records-mapping.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
@@ -139,27 +141,30 @@ const SETTINGS_CATALOGUE: SymptomCatalogue = {
   namedBans: [],
 };
 
-const SRC_A = repoPathOf("src/a.ts");
+const SRC_A = "src/a.ts";
 
-const CARVE_OUT_INPUT: RecordInput = {
+const createCarveOutInput = (request: {
+  readonly file: RepoPath;
+  readonly clause: ClauseAddress;
+}): RecordInput => ({
   kind: "file-carve-out",
   record: {
     kind: "file-carve-out",
-    clause: LOOPS_CLAUSE,
+    clause: request.clause,
     mechanism: AUDIT,
-    file: SRC_A,
+    file: request.file,
     reason: "legacy loop",
   },
   entry: { kind: "file-carve-out" },
   answer: { credit: "findings", checks: [LOOP_KEYWORD_LOOPS] },
-};
+});
 
-const AUTHORISED_INPUT: RecordInput = {
+const createAuthorisedInput = (file: RepoPath): RecordInput => ({
   kind: "authorised-location",
-  record: { clause: TEST_BODY_CLAUSE, file: SRC_A },
+  record: { clause: TEST_BODY_CLAUSE, file },
   entry: { kind: "authorised-location" },
   answer: { reach: "whole-clause" },
-};
+});
 
 const DEBT: WrittenRecord = {
   answers: "loop-keyword#loops",
@@ -167,71 +172,100 @@ const DEBT: WrittenRecord = {
   note: "legacy loop",
 };
 
-const BOTH_INPUTS: readonly RecordInput[] = [CARVE_OUT_INPUT, AUTHORISED_INPUT];
-
 const CONTENT = createRuleContent({
   catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: SETTINGS_CATALOGUE }],
 });
 
 describe("reachBeyondEntriesOf", () => {
   it("finds no record beyond the entries when each sits at a check of one entry's clause and file", () => {
-    expect(
-      reachBeyondEntriesOf({
-        content: CONTENT,
-        written: [
-          DEBT,
-          {
-            answers: "rebinding#test-body",
-            file: "src/a.ts",
-            carried: { kind: "authorised-location" },
-          },
-        ],
-        inputs: BOTH_INPUTS,
-      }),
-    ).toEqual([]);
+    const srcA = createRepoPath(SRC_A);
+    assert(srcA.outcome === "ok");
+
+    const reachBeyondEntries = reachBeyondEntriesOf({
+      content: CONTENT,
+      written: [
+        DEBT,
+        {
+          answers: "rebinding#test-body",
+          file: "src/a.ts",
+          carried: { kind: "authorised-location" },
+        },
+      ],
+      inputs: [
+        createCarveOutInput({ file: srcA.value, clause: LOOPS_CLAUSE }),
+        createAuthorisedInput(srcA.value),
+      ],
+    });
+
+    expect(reachBeyondEntries).toEqual([]);
   });
 
   it("names a whole-symptom record, which reaches every check of the symptom", () => {
-    expect(
-      reachBeyondEntriesOf({
-        content: CONTENT,
-        written: [{ answers: "loop-keyword", file: "src/a.ts", note: "x" }],
-        inputs: BOTH_INPUTS,
-      }),
-    ).toEqual([{ symptom: "loop-keyword", file: "src/a.ts" }]);
+    const srcA = createRepoPath(SRC_A);
+    assert(srcA.outcome === "ok");
+
+    const reachBeyondEntries = reachBeyondEntriesOf({
+      content: CONTENT,
+      written: [{ answers: "loop-keyword", file: "src/a.ts", note: "x" }],
+      inputs: [
+        createCarveOutInput({ file: srcA.value, clause: LOOPS_CLAUSE }),
+        createAuthorisedInput(srcA.value),
+      ],
+    });
+
+    expect(reachBeyondEntries).toEqual([{ symptom: "loop-keyword", file: "src/a.ts" }]);
   });
 
   it("names a record at a file no entry holds", () => {
-    expect(
-      reachBeyondEntriesOf({
-        content: CONTENT,
-        written: [{ ...DEBT, file: "src/b.ts" }],
-        inputs: BOTH_INPUTS,
-      }),
-    ).toEqual([{ symptom: "loop-keyword#loops", file: "src/b.ts" }]);
+    const srcA = createRepoPath(SRC_A);
+    assert(srcA.outcome === "ok");
+
+    const reachBeyondEntries = reachBeyondEntriesOf({
+      content: CONTENT,
+      written: [{ ...DEBT, file: "src/b.ts" }],
+      inputs: [
+        createCarveOutInput({ file: srcA.value, clause: LOOPS_CLAUSE }),
+        createAuthorisedInput(srcA.value),
+      ],
+    });
+
+    expect(reachBeyondEntries).toEqual([{ symptom: "loop-keyword#loops", file: "src/b.ts" }]);
   });
 
   it("names a record at a check of a clause no entry holds at that file", () => {
-    expect(
-      reachBeyondEntriesOf({
-        content: CONTENT,
-        written: [{ answers: "rebinding#test-body", file: "src/a.ts", note: "x" }],
-        inputs: [CARVE_OUT_INPUT],
-      }),
-    ).toEqual([{ symptom: "rebinding#test-body", file: "src/a.ts" }]);
+    const srcA = createRepoPath(SRC_A);
+    assert(srcA.outcome === "ok");
+    const carveOutInput = createCarveOutInput({ file: srcA.value, clause: LOOPS_CLAUSE });
+
+    const reachBeyondEntries = reachBeyondEntriesOf({
+      content: CONTENT,
+      written: [{ answers: "rebinding#test-body", file: "src/a.ts", note: "x" }],
+      inputs: [carveOutInput],
+    });
+
+    expect(reachBeyondEntries).toEqual([{ symptom: "rebinding#test-body", file: "src/a.ts" }]);
   });
 
   it("names a record at a check the catalogue does not hold", () => {
-    expect(
-      reachBeyondEntriesOf({
-        content: CONTENT,
-        written: [{ answers: "loop-keyword#unknown", file: "src/a.ts", note: "x" }],
-        inputs: BOTH_INPUTS,
-      }),
-    ).toEqual([{ symptom: "loop-keyword#unknown", file: "src/a.ts" }]);
+    const srcA = createRepoPath(SRC_A);
+    assert(srcA.outcome === "ok");
+
+    const reachBeyondEntries = reachBeyondEntriesOf({
+      content: CONTENT,
+      written: [{ answers: "loop-keyword#unknown", file: "src/a.ts", note: "x" }],
+      inputs: [
+        createCarveOutInput({ file: srcA.value, clause: LOOPS_CLAUSE }),
+        createAuthorisedInput(srcA.value),
+      ],
+    });
+
+    expect(reachBeyondEntries).toEqual([{ symptom: "loop-keyword#unknown", file: "src/a.ts" }]);
   });
 
   it("holds a record within a team's entry when Hone holds a check of the same address on another clause", () => {
+    const srcA = createRepoPath(SRC_A);
+    assert(srcA.outcome === "ok");
+
     const acme = { name: ruleSetNameOf("acme") };
     const acmeLoopsClause = { ...LOOPS_CLAUSE, ruleSet: acme };
     const acmeLoopKeyword: Symptom = { ...LOOP_KEYWORD, ruleSet: acme };
@@ -248,10 +282,7 @@ describe("reachBeyondEntriesOf", () => {
         },
       ],
     });
-    const acmeInput: RecordInput = {
-      ...CARVE_OUT_INPUT,
-      record: { ...CARVE_OUT_INPUT.record, clause: acmeLoopsClause },
-    };
+    const acmeInput = createCarveOutInput({ file: srcA.value, clause: acmeLoopsClause });
 
     const beyond = reachBeyondEntriesOf({ content, written: [DEBT], inputs: [acmeInput] });
 
@@ -259,12 +290,12 @@ describe("reachBeyondEntriesOf", () => {
   });
 
   it("names every record when no entry was held", () => {
-    expect(
-      reachBeyondEntriesOf({
-        content: CONTENT,
-        written: [DEBT],
-        inputs: [],
-      }),
-    ).toEqual([{ symptom: "loop-keyword#loops", file: "src/a.ts" }]);
+    const reachBeyondEntries = reachBeyondEntriesOf({
+      content: CONTENT,
+      written: [DEBT],
+      inputs: [],
+    });
+
+    expect(reachBeyondEntries).toEqual([{ symptom: "loop-keyword#loops", file: "src/a.ts" }]);
   });
 });

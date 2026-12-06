@@ -1,7 +1,7 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { PathPort } from "../../ports/host/path-port.ts";
 import type { VersionTwoSettingsFile } from "../../ports/settings/settings-file-format.ts";
 import type { BoundCatalogueOf } from "../../ports/symptom-catalogue-repository.ts";
@@ -80,12 +80,19 @@ const NO_CATALOGUE: BoundCatalogueOf = () => ({ outcome: "ok", value: { held: "n
 
 describe("planProjectionEntries", () => {
   it("preserves writes and removal alongside the replacement configuration", () => {
-    const projection = repoPathOf("hone.eslint.mjs");
-    const declaration = repoPathOf("hone.eslint.d.mts");
+    const honeEslintFile = createRepoPath("hone.eslint.mjs");
+    assert(honeEslintFile.outcome === "ok");
+    const honeEslintDMtsFile = createRepoPath("hone.eslint.d.mts");
+    assert(honeEslintDMtsFile.outcome === "ok");
+    const honeEslintFile2 = createRepoPath("hone.eslint.ts");
+    assert(honeEslintFile2.outcome === "ok");
+
+    const projection = honeEslintFile.value;
+    const declaration = honeEslintDMtsFile.value;
     const planned = planProjectionEntries([
       { kind: "write", file: projection, text: "export default [];" },
       { kind: "write", file: declaration, text: "export {};" },
-      { kind: "remove", file: repoPathOf("hone.eslint.ts") },
+      { kind: "remove", file: honeEslintFile2.value },
     ]);
 
     expect(planned).toEqual({

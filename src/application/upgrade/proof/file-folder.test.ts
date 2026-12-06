@@ -1,11 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { mapFileToFolder } from "./file-folder.ts";
 
 describe("mapFileToFolder", () => {
   it("names the folder a file sits in", () => {
-    const file = repoPathOf("packages/a/hone.eslint.mjs");
+    const honeEslintFile = createRepoPath("packages/a/hone.eslint.mjs");
+    assert(honeEslintFile.outcome === "ok");
+
+    const file = honeEslintFile.value;
 
     const folder = mapFileToFolder({ file });
 
@@ -13,7 +16,10 @@ describe("mapFileToFolder", () => {
   });
 
   it("names the repository root with an empty folder", () => {
-    const file = repoPathOf("hone.eslint.mjs");
+    const honeEslintFile = createRepoPath("hone.eslint.mjs");
+    assert(honeEslintFile.outcome === "ok");
+
+    const file = honeEslintFile.value;
 
     const folder = mapFileToFolder({ file });
 

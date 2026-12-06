@@ -1,7 +1,7 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import { absoluteRootOf } from "../../domain/repository/absolute-root-of.ts";
-import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import type { ProjectedFile, ProjectionEntry } from "../../domain/runner/checks-run-report.ts";
 import type { FileRemovalPort } from "../ports/file-system/file-removal-port.ts";
 import type { FileTextPort } from "../ports/file-system/file-text-port.ts";
@@ -10,11 +10,10 @@ import { applyProjectionEntries } from "./apply-projection-entries.ts";
 
 const REPO = absoluteRootOf("/repo");
 
-const FILE: ProjectedFile = {
+const FILE = {
   kind: "write",
-  file: repoPathOf("hone.eslint.mjs"),
   text: "export default [];\n",
-};
+} satisfies Omit<ProjectedFile, "file">;
 
 const POSIX_PATH: Pick<PathPort, "join"> = {
   join: vi.fn<PathPort["join"]>().mockReturnValue("/repo/hone.eslint.mjs"),
@@ -46,7 +45,10 @@ const writtenOver = (request: {
 
 describe("applyProjectionEntries", () => {
   it("removes a projected file and reports it removed", () => {
-    const file = repoPathOf("hone.eslint.ts");
+    const honeEslintFile = createRepoPath("hone.eslint.ts");
+    assert(honeEslintFile.outcome === "ok");
+
+    const file = honeEslintFile.value;
     const remove = vi
       .fn<FileRemovalPort["remove"]>()
       .mockReturnValue({ outcome: "ok", value: undefined });
@@ -68,6 +70,9 @@ describe("applyProjectionEntries", () => {
   });
 
   it("reports the remove failure against the projected file", () => {
+    const honeEslintFile = createRepoPath("hone.eslint.ts");
+    assert(honeEslintFile.outcome === "ok");
+
     const remove = vi.fn<FileRemovalPort["remove"]>().mockReturnValue({
       outcome: "failed",
       error: { kind: "unremovable", path: "/repo/hone.eslint.ts", detail: "EACCES" },
@@ -78,7 +83,7 @@ describe("applyProjectionEntries", () => {
       fileRemoval: { remove },
       path: { join: vi.fn<PathPort["join"]>().mockReturnValue("/repo/hone.eslint.ts") },
       repoRoot: REPO,
-      files: [{ kind: "remove", file: repoPathOf("hone.eslint.ts") }],
+      files: [{ kind: "remove", file: honeEslintFile.value }],
     });
 
     expect(written).toEqual({
@@ -91,6 +96,11 @@ describe("applyProjectionEntries", () => {
   });
 
   it("keeps the previous projection when a replacement cannot be written", () => {
+    const honeEslintFileAgain = createRepoPath("hone.eslint.mjs");
+    assert(honeEslintFileAgain.outcome === "ok");
+    const honeEslintFile = createRepoPath("hone.eslint.ts");
+    assert(honeEslintFile.outcome === "ok");
+
     const remove = vi.fn<FileRemovalPort["remove"]>();
     const fileText = {
       ...fileTextAbsent(),
@@ -105,7 +115,10 @@ describe("applyProjectionEntries", () => {
       fileRemoval: { remove },
       path: POSIX_PATH,
       repoRoot: REPO,
-      files: [{ kind: "remove", file: repoPathOf("hone.eslint.ts") }, FILE],
+      files: [
+        { kind: "remove", file: honeEslintFile.value },
+        { ...FILE, file: honeEslintFileAgain.value },
+      ],
     });
 
     expect(written).toEqual({
@@ -119,9 +132,11 @@ describe("applyProjectionEntries", () => {
   });
 
   it("writes a file the repository does not hold, and reports it written", () => {
+    const honeEslintFile = createRepoPath("hone.eslint.mjs");
+    assert(honeEslintFile.outcome === "ok");
     const fileText = fileTextAbsent();
     expect({
-      outcome: writtenOver({ fileText, files: [FILE] }),
+      outcome: writtenOver({ fileText, files: [{ ...FILE, file: honeEslintFile.value }] }),
       writes: vi.mocked(fileText.write).mock.calls,
     }).toEqual({
       outcome: { outcome: "ok", value: [{ path: "hone.eslint.mjs", effect: "written" }] },
@@ -130,9 +145,11 @@ describe("applyProjectionEntries", () => {
   });
 
   it("writes a file whose text differs, and reports it written", () => {
+    const honeEslintFile = createRepoPath("hone.eslint.mjs");
+    assert(honeEslintFile.outcome === "ok");
     const fileText = fileTextHolding({ current: "export default [{}];\n" });
     expect({
-      outcome: writtenOver({ fileText, files: [FILE] }),
+      outcome: writtenOver({ fileText, files: [{ ...FILE, file: honeEslintFile.value }] }),
       writes: vi.mocked(fileText.write).mock.calls,
     }).toEqual({
       outcome: { outcome: "ok", value: [{ path: "hone.eslint.mjs", effect: "written" }] },
@@ -141,9 +158,11 @@ describe("applyProjectionEntries", () => {
   });
 
   it("leaves a file already holding the text, and reports it unchanged", () => {
+    const honeEslintFile = createRepoPath("hone.eslint.mjs");
+    assert(honeEslintFile.outcome === "ok");
     const fileText = fileTextHolding({ current: "export default [];\n" });
     expect({
-      outcome: writtenOver({ fileText, files: [FILE] }),
+      outcome: writtenOver({ fileText, files: [{ ...FILE, file: honeEslintFile.value }] }),
       writes: vi.mocked(fileText.write).mock.calls,
     }).toEqual({
       outcome: { outcome: "ok", value: [{ path: "hone.eslint.mjs", effect: "unchanged" }] },
@@ -152,8 +171,15 @@ describe("applyProjectionEntries", () => {
   });
 
   it("reads a file with Windows line endings as the same text", () => {
+    const honeEslintFile = createRepoPath("hone.eslint.mjs");
+    assert(honeEslintFile.outcome === "ok");
     const fileText = fileTextHolding({ current: "export default [];\r\n" });
-    expect(writtenOver({ fileText, files: [FILE] })).toEqual({
+    const writtenOverd = writtenOver({
+      fileText,
+      files: [{ ...FILE, file: honeEslintFile.value }],
+    });
+
+    expect(writtenOverd).toEqual({
       outcome: "ok",
       value: [{ path: "hone.eslint.mjs", effect: "unchanged" }],
     });
@@ -168,6 +194,8 @@ describe("applyProjectionEntries", () => {
   });
 
   it("fails as a file unreadable when the existing file cannot be read", () => {
+    const honeEslintFile = createRepoPath("hone.eslint.mjs");
+    assert(honeEslintFile.outcome === "ok");
     const fileText: FileTextPort = {
       ...fileTextHolding({ current: "x" }),
       read: vi.fn<FileTextPort["read"]>().mockReturnValue({
@@ -175,7 +203,12 @@ describe("applyProjectionEntries", () => {
         error: { kind: "unreadable", path: "/repo/hone.eslint.mjs", detail: "EACCES" },
       }),
     };
-    expect(writtenOver({ fileText, files: [FILE] })).toEqual({
+    const writtenOverd = writtenOver({
+      fileText,
+      files: [{ ...FILE, file: honeEslintFile.value }],
+    });
+
+    expect(writtenOverd).toEqual({
       outcome: "failed",
       error: {
         context: "shared",
@@ -185,6 +218,8 @@ describe("applyProjectionEntries", () => {
   });
 
   it("fails as a file unwritable when the file cannot be written", () => {
+    const honeEslintFile = createRepoPath("hone.eslint.mjs");
+    assert(honeEslintFile.outcome === "ok");
     const fileText: FileTextPort = {
       ...fileTextAbsent(),
       write: vi.fn<FileTextPort["write"]>().mockReturnValue({
@@ -192,7 +227,12 @@ describe("applyProjectionEntries", () => {
         error: { kind: "unwritable", path: "/repo/hone.eslint.mjs", detail: "ENOSPC" },
       }),
     };
-    expect(writtenOver({ fileText, files: [FILE] })).toEqual({
+    const writtenOverd = writtenOver({
+      fileText,
+      files: [{ ...FILE, file: honeEslintFile.value }],
+    });
+
+    expect(writtenOverd).toEqual({
       outcome: "failed",
       error: {
         context: "shared",

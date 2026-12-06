@@ -1,8 +1,8 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { PlacedEntry } from "../../../domain/records/discipline-exceptions/exception-entry.ts";
 import type { LoadFailure } from "../../../domain/report/load-failure.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { ExceptionRepository } from "../../ports/records/exception-repository.ts";
 import type { LoadFailureDetail } from "../../ports/report/load-failure-detail.ts";
 import { foundTreeExceptionsOf } from "./found-tree-exceptions.ts";
@@ -14,10 +14,7 @@ const ENTRY: PlacedEntry["entry"] = {
   reason: "legacy loop",
 };
 
-const PLACED: PlacedEntry = {
-  place: { layout: "single-file", file: repoPathOf("discipline-exceptions.json"), index: 0 },
-  entry: ENTRY,
-};
+const EXCEPTIONS_FILE = "discipline-exceptions.json";
 
 const loadFailureDetail: LoadFailureDetail = () =>
   "file-unreadable discipline-exceptions.json EACCES";
@@ -34,14 +31,20 @@ const repositoryReading = (request: {
 
 describe("foundTreeExceptionsOf, the version 1 entries at the tree the upgrade found", () => {
   it("gives the entries of the working tree as the entries at the base, and never asks git", () => {
-    const repository = repositoryReading({ read: { outcome: "ok", value: [PLACED] } });
-    expect({
-      atBase: foundTreeExceptionsOf({ repository, loadFailureDetail }).readAt(),
-      asked: vi.mocked(repository.readAt).mock.calls,
-    }).toEqual({
-      atBase: { outcome: "ok", value: [ENTRY] },
-      asked: [],
-    });
+    const exceptionsFile = createRepoPath(EXCEPTIONS_FILE);
+    assert(exceptionsFile.outcome === "ok");
+    const placed: PlacedEntry = {
+      place: { layout: "single-file", file: exceptionsFile.value, index: 0 },
+      entry: ENTRY,
+    };
+
+    const repository = repositoryReading({ read: { outcome: "ok", value: [placed] } });
+    const exceptions = foundTreeExceptionsOf({ repository, loadFailureDetail });
+
+    const atBase = exceptions.readAt();
+
+    expect(atBase).toEqual({ outcome: "ok", value: [ENTRY] });
+    expect(vi.mocked(repository.readAt).mock.calls).toEqual([]);
   });
 
   it("fails as a git failure naming the tree when the working tree's entries cannot be read", () => {
@@ -51,7 +54,11 @@ describe("foundTreeExceptionsOf, the version 1 entries at the tree the upgrade f
       detail: "EACCES",
     };
     const repository = repositoryReading({ read: { outcome: "failed", error: failure } });
-    expect(foundTreeExceptionsOf({ repository, loadFailureDetail }).readAt()).toEqual({
+    const exceptions = foundTreeExceptionsOf({ repository, loadFailureDetail });
+
+    const atBase = exceptions.readAt();
+
+    expect(atBase).toEqual({
       outcome: "failed",
       error: {
         kind: "git-failed",
@@ -62,10 +69,18 @@ describe("foundTreeExceptionsOf, the version 1 entries at the tree the upgrade f
   });
 
   it("reads the working tree's own entries as they are", () => {
-    const repository = repositoryReading({ read: { outcome: "ok", value: [PLACED] } });
-    expect(foundTreeExceptionsOf({ repository, loadFailureDetail }).read()).toEqual({
-      outcome: "ok",
-      value: [PLACED],
-    });
+    const exceptionsFile = createRepoPath(EXCEPTIONS_FILE);
+    assert(exceptionsFile.outcome === "ok");
+    const placed: PlacedEntry = {
+      place: { layout: "single-file", file: exceptionsFile.value, index: 0 },
+      entry: ENTRY,
+    };
+
+    const repository = repositoryReading({ read: { outcome: "ok", value: [placed] } });
+    const exceptions = foundTreeExceptionsOf({ repository, loadFailureDetail });
+
+    const entries = exceptions.read();
+
+    expect(entries).toEqual({ outcome: "ok", value: [placed] });
   });
 });

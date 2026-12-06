@@ -1,7 +1,7 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { EntryKindPort } from "../../ports/file-system/entry-kind-port.ts";
 import type { FileTextPort } from "../../ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../ports/host/path-port.ts";
@@ -23,7 +23,7 @@ const ORIGINAL =
 const PATCHED =
   'import piece0 from "@hailstails/hone/reused-rules/eslint";\nexport default [{ rules: { "hone-cd2/no-restricted-syntax": "error" } }];\n';
 
-const PROJECTION = repoPathOf("disciplines.eslint.mjs");
+const PROJECTION = "disciplines.eslint.mjs";
 
 const PROJECTION_PATH = absoluteRootOf("/repo/disciplines.eslint.mjs");
 
@@ -31,13 +31,17 @@ const CREATED = absoluteRootOf("/repo/acme/rules/principles/acme.md");
 
 const UNPLACEABLE = {
   kind: "unplaceable-path",
-  file: PROJECTION,
   unrestored: [],
   removedByVersionOne: [],
-} as const;
+} satisfies Omit<Extract<ProofRefusal, { kind: "unplaceable-path" }>, "file">;
 
 describe("patchedProjectionsOf", () => {
   it("writes the version 2 text the engine maps a tracked version 1 projection to, reading it again for the original it keeps, and reads no other file", async () => {
+    const projection = createRepoPath(PROJECTION);
+    assert(projection.outcome === "ok");
+    const eslintConfigFile = createRepoPath("eslint.config.mjs");
+    assert(eslintConfigFile.outcome === "ok");
+
     const mapImports = vi
       .fn<VersionOneImportsMapping>()
       .mockResolvedValueOnce({ outcome: "ok", value: PATCHED });
@@ -63,10 +67,7 @@ describe("patchedProjectionsOf", () => {
     const patched = await patchedProjectionsOf({
       mapImports,
       queries: {
-        fileText: {
-          read,
-          exists: vi.fn<FileTextPort["exists"]>().mockReturnValueOnce("present"),
-        },
+        fileText: { read, exists: vi.fn<FileTextPort["exists"]>().mockReturnValueOnce("present") },
         entryKind: { kindOf: vi.fn<EntryKindPort["kindOf"]>() },
         path: {
           join: vi.fn<PathPort["join"]>().mockReturnValueOnce(PROJECTION_PATH),
@@ -76,7 +77,7 @@ describe("patchedProjectionsOf", () => {
       },
       effects: { apply, undo: vi.fn<ProofEffects["undo"]>() },
       repoRoot: REPO,
-      trackedPaths: [PROJECTION, repoPathOf("eslint.config.mjs")],
+      trackedPaths: [projection.value, eslintConfigFile.value],
     });
 
     expect(patched).toEqual({
@@ -84,7 +85,7 @@ describe("patchedProjectionsOf", () => {
       value: [{ kind: "file-replaced", path: PROJECTION_PATH, original: ORIGINAL }],
     });
     expect([mapImports.mock.calls, read.mock.calls, apply.mock.calls]).toEqual([
-      [[{ file: PROJECTION, text: ORIGINAL }]],
+      [[{ file: projection.value, text: ORIGINAL }]],
       [[{ path: PROJECTION_PATH }], [{ path: PROJECTION_PATH }]],
       [
         [
@@ -99,6 +100,9 @@ describe("patchedProjectionsOf", () => {
   });
 
   it("patches nothing for a tracked projection missing from the working tree", async () => {
+    const projection = createRepoPath(PROJECTION);
+    assert(projection.outcome === "ok");
+
     const mapImports = vi.fn<VersionOneImportsMapping>();
     const read = vi.fn<FileTextPort["read"]>();
     const apply = vi
@@ -118,7 +122,7 @@ describe("patchedProjectionsOf", () => {
       },
       effects: { apply, undo: vi.fn<ProofEffects["undo"]>() },
       repoRoot: REPO,
-      trackedPaths: [PROJECTION],
+      trackedPaths: [projection.value],
     });
 
     expect(patched).toEqual({ outcome: "ok", value: [] });
@@ -130,6 +134,9 @@ describe("patchedProjectionsOf", () => {
   });
 
   it("replaces nothing when the engine maps a tracked projection to its own text", async () => {
+    const projection = createRepoPath(PROJECTION);
+    assert(projection.outcome === "ok");
+
     const mapImports = vi
       .fn<VersionOneImportsMapping>()
       .mockResolvedValueOnce({ outcome: "ok", value: BODY });
@@ -153,7 +160,7 @@ describe("patchedProjectionsOf", () => {
       },
       effects: { apply, undo: vi.fn<ProofEffects["undo"]>() },
       repoRoot: REPO,
-      trackedPaths: [PROJECTION],
+      trackedPaths: [projection.value],
     });
 
     expect(patched).toEqual({ outcome: "ok", value: [] });
@@ -161,6 +168,9 @@ describe("patchedProjectionsOf", () => {
   });
 
   it("refuses naming a tracked projection whose imports the engine cannot map, applying nothing", async () => {
+    const projection = createRepoPath(PROJECTION);
+    assert(projection.outcome === "ok");
+
     const apply = vi.fn<ProofEffects["apply"]>();
 
     const patched = await patchedProjectionsOf({
@@ -184,14 +194,14 @@ describe("patchedProjectionsOf", () => {
       },
       effects: { apply, undo: vi.fn<ProofEffects["undo"]>() },
       repoRoot: REPO,
-      trackedPaths: [PROJECTION],
+      trackedPaths: [projection.value],
     });
 
     expect(patched).toEqual({
       outcome: "failed",
       error: {
         kind: "version-one-imports-unmapped",
-        file: PROJECTION,
+        file: projection.value,
         detail: "no selected check draws on the hone-cd2 rules",
         unrestored: [],
         removedByVersionOne: [],
@@ -201,6 +211,9 @@ describe("patchedProjectionsOf", () => {
   });
 
   it("refuses naming a tracked projection it cannot read, applying nothing", async () => {
+    const projection = createRepoPath(PROJECTION);
+    assert(projection.outcome === "ok");
+
     const apply = vi.fn<ProofEffects["apply"]>();
     const mapImports = vi.fn<VersionOneImportsMapping>();
 
@@ -223,7 +236,7 @@ describe("patchedProjectionsOf", () => {
       },
       effects: { apply, undo: vi.fn<ProofEffects["undo"]>() },
       repoRoot: REPO,
-      trackedPaths: [PROJECTION],
+      trackedPaths: [projection.value],
     });
 
     expect(patched).toEqual({
@@ -232,7 +245,11 @@ describe("patchedProjectionsOf", () => {
         kind: "plan-refused",
         refusal: {
           kind: "team-config-refused",
-          refusal: { kind: "config-candidate-unreadable", file: PROJECTION, detail: "ENOENT" },
+          refusal: {
+            kind: "config-candidate-unreadable",
+            file: projection.value,
+            detail: "ENOENT",
+          },
         },
         unrestored: [],
         removedByVersionOne: [],
@@ -273,6 +290,10 @@ describe("restoredOriginalProjections", () => {
   });
 
   it("deletes what version 1's own project created, then puts back its rewrite, then the original bytes, newest first", () => {
+    const projection = createRepoPath(PROJECTION);
+    assert(projection.outcome === "ok");
+    const refusal: ProofRefusal = { ...UNPLACEABLE, file: projection.value };
+
     const undo = vi.fn<ProofEffects["undo"]>().mockReturnValueOnce([]);
 
     const restored = restoredOriginalProjections({
@@ -290,10 +311,10 @@ describe("restoredOriginalProjections", () => {
         { kind: "file-replaced", path: PROJECTION_PATH, original: PATCHED },
         { kind: "file-created", path: CREATED },
       ],
-      refusal: UNPLACEABLE,
+      refusal,
     });
 
-    expect(restored).toEqual(UNPLACEABLE);
+    expect(restored).toEqual(refusal);
     expect(undo.mock.calls).toEqual([
       [
         {
@@ -308,8 +329,15 @@ describe("restoredOriginalProjections", () => {
   });
 
   it("puts back nothing for a projection that version 1's own project removed", () => {
+    const projection = createRepoPath(PROJECTION);
+    assert(projection.outcome === "ok");
+
     const undo = vi.fn<ProofEffects["undo"]>().mockReturnValueOnce([]);
-    const refusal = { ...UNPLACEABLE, removedByVersionOne: [PROJECTION] };
+    const refusal: ProofRefusal = {
+      ...UNPLACEABLE,
+      file: projection.value,
+      removedByVersionOne: [projection.value],
+    };
 
     const restored = restoredOriginalProjections({
       queries: {

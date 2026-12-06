@@ -1,19 +1,16 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { Rule, Symptom } from "../../../domain/language-layer/symptom-catalogue.ts";
-import type {
-  PlacedRecord,
-  SymptomReach,
-} from "../../../domain/records/hone-records/hone-record.ts";
+import type { Debt, SymptomReach } from "../../../domain/records/hone-records/hone-record.ts";
 import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { GitPort } from "../../ports/git-port.ts";
 import { touchedSetOf } from "./touched-set-of.ts";
 
 const REPO = absoluteRootOf("/repo");
 
-const FILE_A = repoPathOf("src/a.ts");
+const FILE_A = "src/a.ts";
 
 const WHOLE_SYMPTOM: SymptomReach = { reaches: "whole-symptom" };
 
@@ -57,16 +54,14 @@ const CLAIMED_TYPE: Symptom = {
   ],
 };
 
-const DEBT: PlacedRecord = {
-  place: { file: repoPathOf("hone-records/debt/claimed-type.json"), index: 0 },
-  record: {
-    kind: "debt",
-    symptom: CLAIMED_TYPE,
-    reach: WHOLE_SYMPTOM,
-    file: FILE_A,
-    holding: { held: "stated" },
-  },
-};
+const RECORDS_FILE = "hone-records/debt/claimed-type.json";
+
+const DEBT = {
+  kind: "debt",
+  symptom: CLAIMED_TYPE,
+  reach: WHOLE_SYMPTOM,
+  holding: { held: "stated" },
+} satisfies Omit<Debt, "file">;
 
 const gitChanging = (request: {
   readonly files: readonly RepoPath[];
@@ -78,95 +73,127 @@ const gitChanging = (request: {
 
 describe("touchedSetOf", () => {
   it("leaves the touched set to another run when forfeiture is assessed elsewhere, without asking git", () => {
-    const git = gitChanging({ files: [FILE_A] });
-    expect(
-      touchedSetOf({
-        scope: { baseScope: "elsewhere" },
-        records: [DEBT],
-        repoRoot: REPO,
-        baseRevision: "origin/main",
-        git,
-        renamed: { measured: "yes", renamed: new Map() },
-      }),
-    ).toEqual({ measured: "elsewhere" });
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+
+    const git = gitChanging({ files: [fileA.value] });
+    const touchedSet = touchedSetOf({
+      scope: { baseScope: "elsewhere" },
+      records: [
+        { place: { file: recordsFile.value, index: 0 }, record: { ...DEBT, file: fileA.value } },
+      ],
+      repoRoot: REPO,
+      baseRevision: "origin/main",
+      git,
+      renamed: { measured: "yes", renamed: new Map() },
+    });
+
+    expect(touchedSet).toEqual({ measured: "elsewhere" });
     expect(vi.mocked(git.changedSince).mock.calls).toEqual([]);
   });
 
   it("measures the files changed since the base revision when records hold debt", () => {
-    expect(
-      touchedSetOf({
-        scope: { baseScope: "merge-base", measuring: "when-debt-held" },
-        records: [DEBT],
-        repoRoot: REPO,
-        baseRevision: "origin/main",
-        git: gitChanging({ files: [FILE_A] }),
-        renamed: { measured: "yes", renamed: new Map() },
-      }),
-    ).toEqual({ measured: "yes", paths: new Set([FILE_A]) });
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+
+    const touchedSet = touchedSetOf({
+      scope: { baseScope: "merge-base", measuring: "when-debt-held" },
+      records: [
+        { place: { file: recordsFile.value, index: 0 }, record: { ...DEBT, file: fileA.value } },
+      ],
+      repoRoot: REPO,
+      baseRevision: "origin/main",
+      git: gitChanging({ files: [fileA.value] }),
+      renamed: { measured: "yes", renamed: new Map() },
+    });
+
+    expect(touchedSet).toEqual({ measured: "yes", paths: new Set([fileA.value]) });
   });
 
   it("says no base revision was given when records hold debt and none was passed", () => {
-    expect(
-      touchedSetOf({
-        scope: { baseScope: "merge-base", measuring: "when-debt-held" },
-        records: [DEBT],
-        repoRoot: REPO,
-        baseRevision: undefined,
-        git: gitChanging({ files: [] }),
-        renamed: { measured: "yes", renamed: new Map() },
-      }),
-    ).toEqual({
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const touchedSet = touchedSetOf({
+      scope: { baseScope: "merge-base", measuring: "when-debt-held" },
+      records: [
+        { place: { file: recordsFile.value, index: 0 }, record: { ...DEBT, file: fileA.value } },
+      ],
+      repoRoot: REPO,
+      baseRevision: undefined,
+      git: gitChanging({ files: [] }),
+      renamed: { measured: "yes", renamed: new Map() },
+    });
+
+    expect(touchedSet).toEqual({
       measured: "no",
       base: { state: "not-given" },
     });
   });
 
   it("touches nothing, without asking git, when no record is debt", () => {
-    const git = gitChanging({ files: [FILE_A] });
-    expect(
-      touchedSetOf({
-        scope: { baseScope: "merge-base", measuring: "when-debt-held" },
-        records: [],
-        repoRoot: REPO,
-        baseRevision: "origin/main",
-        git,
-        renamed: { measured: "yes", renamed: new Map() },
-      }),
-    ).toEqual({ measured: "yes", paths: new Set() });
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+
+    const git = gitChanging({ files: [fileA.value] });
+    const touchedSet = touchedSetOf({
+      scope: { baseScope: "merge-base", measuring: "when-debt-held" },
+      records: [],
+      repoRoot: REPO,
+      baseRevision: "origin/main",
+      git,
+      renamed: { measured: "yes", renamed: new Map() },
+    });
+
+    expect(touchedSet).toEqual({ measured: "yes", paths: new Set() });
     expect(vi.mocked(git.changedSince).mock.calls).toEqual([]);
   });
 
   it("measures the changed files even when no record is debt, for a command that records debt", () => {
-    expect(
-      touchedSetOf({
-        scope: { baseScope: "merge-base", measuring: "always" },
-        records: [],
-        repoRoot: REPO,
-        baseRevision: "origin/main",
-        git: gitChanging({ files: [FILE_A] }),
-        renamed: { measured: "yes", renamed: new Map() },
-      }),
-    ).toEqual({ measured: "yes", paths: new Set([FILE_A]) });
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+
+    const touchedSet = touchedSetOf({
+      scope: { baseScope: "merge-base", measuring: "always" },
+      records: [],
+      repoRoot: REPO,
+      baseRevision: "origin/main",
+      git: gitChanging({ files: [fileA.value] }),
+      renamed: { measured: "yes", renamed: new Map() },
+    });
+
+    expect(touchedSet).toEqual({ measured: "yes", paths: new Set([fileA.value]) });
   });
 
   it("still leaves the touched set to another run, without asking git, for a command that records debt", () => {
-    const git = gitChanging({ files: [FILE_A] });
-    expect(
-      touchedSetOf({
-        scope: { baseScope: "elsewhere" },
-        records: [],
-        repoRoot: REPO,
-        baseRevision: "origin/main",
-        git,
-        renamed: { measured: "yes", renamed: new Map() },
-      }),
-    ).toEqual({ measured: "elsewhere" });
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+
+    const git = gitChanging({ files: [fileA.value] });
+    const touchedSet = touchedSetOf({
+      scope: { baseScope: "elsewhere" },
+      records: [],
+      repoRoot: REPO,
+      baseRevision: "origin/main",
+      git,
+      renamed: { measured: "yes", renamed: new Map() },
+    });
+
+    expect(touchedSet).toEqual({ measured: "elsewhere" });
     expect(vi.mocked(git.changedSince).mock.calls).toEqual([]);
   });
 });
 
 it("requires a pinned ancestor for the landing comparison even with an empty ledger", () => {
-  const git = gitChanging({ files: [FILE_A] });
+  const fileA = createRepoPath(FILE_A);
+  assert(fileA.outcome === "ok");
+
+  const git = gitChanging({ files: [fileA.value] });
 
   const touched = touchedSetOf({
     scope: { baseScope: "pinned-ancestor" },
@@ -184,7 +211,7 @@ it("requires a pinned ancestor for the landing comparison even with an empty led
   });
   expect(touched).toEqual({
     measured: "pinned-ancestor",
-    paths: new Set([FILE_A]),
+    paths: new Set([fileA.value]),
     landingRevision: "pinned",
   });
 });

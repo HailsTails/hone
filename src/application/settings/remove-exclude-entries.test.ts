@@ -1,12 +1,15 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
-import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import type { ExcludeEntriesEditor } from "../ports/settings/exclude-entries-editor.ts";
 import type { SettingsText } from "../ports/settings/settings-text.ts";
 import { removeExcludeEntries } from "./remove-exclude-entries.ts";
 
 describe("removeExcludeEntries", () => {
   it("writes the settings text with the entries removed and gives the entries back", () => {
+    const distFolder = createRepoPath("dist");
+    assert(distFolder.outcome === "ok");
+
     const settingsText: SettingsText = {
       read: vi
         .fn<SettingsText["read"]>()
@@ -17,11 +20,11 @@ describe("removeExcludeEntries", () => {
       remove: vi.fn<ExcludeEntriesEditor["remove"]>().mockReturnValue('{ "exclude": [] }'),
     };
 
-    const removed = removeExcludeEntries({ settingsText, editor, entries: [repoPathOf("dist")] });
+    const removed = removeExcludeEntries({ settingsText, editor, entries: [distFolder.value] });
 
-    expect(removed).toEqual({ outcome: "ok", value: [repoPathOf("dist")] });
+    expect(removed).toEqual({ outcome: "ok", value: [distFolder.value] });
     expect(vi.mocked(editor.remove).mock.calls).toEqual([
-      [{ text: '{ "exclude": ["dist"] }', entries: [repoPathOf("dist")] }],
+      [{ text: '{ "exclude": ["dist"] }', entries: [distFolder.value] }],
     ]);
     expect(vi.mocked(settingsText.write).mock.calls).toEqual([[{ text: '{ "exclude": [] }' }]]);
   });
@@ -41,6 +44,9 @@ describe("removeExcludeEntries", () => {
   });
 
   it("gives the read failure and writes nothing when the settings cannot be read", () => {
+    const distFolder = createRepoPath("dist");
+    assert(distFolder.outcome === "ok");
+
     const settingsText: SettingsText = {
       read: vi.fn<SettingsText["read"]>().mockReturnValue({
         outcome: "failed",
@@ -50,7 +56,7 @@ describe("removeExcludeEntries", () => {
     };
     const editor: ExcludeEntriesEditor = { remove: vi.fn<ExcludeEntriesEditor["remove"]>() };
 
-    const removed = removeExcludeEntries({ settingsText, editor, entries: [repoPathOf("dist")] });
+    const removed = removeExcludeEntries({ settingsText, editor, entries: [distFolder.value] });
 
     expect(removed).toEqual({
       outcome: "failed",
@@ -60,6 +66,9 @@ describe("removeExcludeEntries", () => {
   });
 
   it("gives the write failure when the settings cannot be written", () => {
+    const distFolder = createRepoPath("dist");
+    assert(distFolder.outcome === "ok");
+
     const settingsText: SettingsText = {
       read: vi
         .fn<SettingsText["read"]>()
@@ -73,7 +82,7 @@ describe("removeExcludeEntries", () => {
       remove: vi.fn<ExcludeEntriesEditor["remove"]>().mockReturnValue('{ "exclude": [] }'),
     };
 
-    const removed = removeExcludeEntries({ settingsText, editor, entries: [repoPathOf("dist")] });
+    const removed = removeExcludeEntries({ settingsText, editor, entries: [distFolder.value] });
 
     expect(removed).toEqual({
       outcome: "failed",
