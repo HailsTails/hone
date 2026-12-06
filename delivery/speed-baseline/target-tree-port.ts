@@ -16,6 +16,7 @@ export type TargetTreePort = {
   readonly read: (request: {
     readonly repo: AbsolutePath;
     readonly indexDirectory: AbsolutePath;
+    readonly excluded: readonly string[];
   }) => Result<string, TargetTreeFailure>;
   readonly write: (request: {
     readonly copy: AbsolutePath;

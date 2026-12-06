@@ -28,11 +28,7 @@ describe("runSpeedPairs", () => {
         command: baselineEntry,
         resolvedHone: "/work/baseline/node_modules/hone",
       },
-      head: {
-        directory: head,
-        command: headEntry,
-        resolvedHone: "/work/head/node_modules/hone",
-      },
+      head: { directory: head, command: headEntry, resolvedHone: "/work/head/node_modules/hone" },
     };
     const runSample = vi
       .fn<RunSampleStage>()
@@ -71,11 +67,7 @@ describe("runSpeedPairs", () => {
         command: baselineEntry,
         resolvedHone: "/work/baseline/node_modules/hone",
       },
-      head: {
-        directory: head,
-        command: headEntry,
-        resolvedHone: "/work/head/node_modules/hone",
-      },
+      head: { directory: head, command: headEntry, resolvedHone: "/work/head/node_modules/hone" },
     };
     const slower = {
       cold: { cpuMicroseconds: 200, wallMilliseconds: 20 },
@@ -135,11 +127,7 @@ describe("runSpeedPairs", () => {
         command: baselineEntry,
         resolvedHone: "/work/baseline/node_modules/hone",
       },
-      head: {
-        directory: head,
-        command: headEntry,
-        resolvedHone: "/work/head/node_modules/hone",
-      },
+      head: { directory: head, command: headEntry, resolvedHone: "/work/head/node_modules/hone" },
     };
     const runSample = vi
       .fn<RunSampleStage>()
@@ -189,11 +177,7 @@ describe("runSpeedPairs", () => {
         command: baselineEntry,
         resolvedHone: "/work/baseline/node_modules/hone",
       },
-      head: {
-        directory: head,
-        command: headEntry,
-        resolvedHone: "/work/head/node_modules/hone",
-      },
+      head: { directory: head, command: headEntry, resolvedHone: "/work/head/node_modules/hone" },
     };
     const runSample = vi.fn<RunSampleStage>().mockReturnValue({
       kind: "unprepared",

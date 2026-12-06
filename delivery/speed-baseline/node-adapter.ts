@@ -3,8 +3,10 @@ import {
   createDefaultExecutionPort,
   type ExecutionPort,
 } from "../../src/infrastructure/node/process/execution-port.ts";
+import { mapExecutionToCommandResult } from "./command-result.ts";
 import { mapOutputToCheckOutput, mapOutputToCpuTime } from "./cpu-time-line.ts";
 import type { HoneCheckPort } from "./hone-check-port.ts";
+import type { HoneCommandPort, HoneCommandStep } from "./hone-command-port.ts";
 
 const CHECK_VERDICT_STATUSES: readonly number[] = [0, 1];
 
@@ -69,5 +71,39 @@ export const createHoneCheckPort = (options: {
     return microseconds.outcome === "failed"
       ? { outcome: "failed", error: { kind: "cpu-time-missing" } }
       : microseconds;
+  },
+});
+
+const mapStepToArguments = (request: {
+  readonly step: HoneCommandStep;
+  readonly repo: AbsolutePath;
+}): readonly string[] => {
+  const { step } = request;
+  const repo = ["--repo", request.repo];
+  return step.subcommand === "project"
+    ? [step.subcommand, ...repo]
+    : [step.subcommand, ...repo, "--base-revision", step.baseRevision];
+};
+
+export const createHoneCommandPort = (options: {
+  readonly node: ExecutionPort<"captured", "none">;
+}): HoneCommandPort => ({
+  run: (request) => {
+    const run = mapExecutionToCommandResult({
+      run: options.node.run({
+        arguments: [request.command, ...mapStepToArguments(request)],
+        cwd: request.repo,
+      }),
+    });
+    return run.outcome === "failed"
+      ? {
+          outcome: "failed",
+          error: {
+            kind: "hone-command-failed",
+            subcommand: request.step.subcommand,
+            command: run.error,
+          },
+        }
+      : { outcome: "ok", value: null };
   },
 });
