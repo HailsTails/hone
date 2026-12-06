@@ -146,51 +146,36 @@ const PACKAGE_A_SLICE_FILE = "packages/a/disciplines.eslint.mjs";
 
 const OLD_SLICE_FILE = "packages/old/disciplines.eslint.mjs";
 
-const SLICE_PATHS = [
-  REPOSITORY_PROJECTION,
-  PACKAGE_A_SLICE_FILE,
-  OLD_SLICE_FILE,
-  "packages/a",
-  "packages/a/src/legacy.ts",
-  "src/adapter.ts",
-  "src/legacy.ts",
-] as const;
+const PACKAGE_A_FOLDER = "packages/a";
 
-const createSliceInputs = (paths: readonly RepoPath[]) => {
-  const [
-    repositoryProjection,
-    packageASliceFile,
-    oldSliceFile,
-    packagesA,
-    legacy,
-    adapter,
-    packageLegacy,
-  ] = paths;
-  return {
-    repositoryProjection,
-    packageASliceFile,
-    oldSliceFile,
-    packageA: { placement: "package", directory: packagesA } satisfies ConfigRoot,
-    carveOutInLegacy: { ...CARVE_OUT_IN_LEGACY, file: legacy },
-    authorisedInRootSource: { ...AUTHORISED_IN_ROOT_SOURCE, file: adapter },
-    packageASlice: projectionText({
-      namespacePluginSpecifier: "../../node_modules/@hailstails/hone/src/namespace-plugin.ts",
-      selectedPieces: [PACKAGE_PIECE],
-      records: [{ ...CARVE_OUT_IN_LEGACY, file: packageLegacy }],
-    }),
-  };
+const LEGACY_IN_PACKAGE_A = "packages/a/src/legacy.ts";
+
+const ADAPTER = "src/adapter.ts";
+
+const LEGACY_FROM_PACKAGE_A = "src/legacy.ts";
+
+const createPackageASlice = (legacyFromPackageA: RepoPath) =>
+  projectionText({
+    namespacePluginSpecifier: "../../node_modules/@hailstails/hone/src/namespace-plugin.ts",
+    selectedPieces: [PACKAGE_PIECE],
+    records: [{ ...CARVE_OUT_IN_LEGACY, file: legacyFromPackageA }],
+  });
+
+const writeAsAsked: ProjectionFiles["writeAt"] = ({ file }) => ({
+  outcome: "ok",
+  value: { path: file, effect: "written" },
+});
+
+const UNWRITTEN: ReturnType<ProjectionFiles["writeAt"]> = {
+  outcome: "failed",
+  error: { kind: "tool-failed", detail: "not written" },
 };
 
-const projectionFilesHolding = (request: {
-  readonly states: ProjectionStates;
-  readonly written: RepoPath;
-}) => ({
+const projectionFilesHolding = (request: { readonly states: ProjectionStates }) => ({
   currentOf: vi
     .fn<ProjectionFiles["currentOf"]>()
     .mockReturnValue({ outcome: "ok", value: request.states }),
-  writeAt: vi
-    .fn<ProjectionFiles["writeAt"]>()
-    .mockReturnValue({ outcome: "ok", value: { path: request.written, effect: "written" } }),
+  writeAt: writeAsAsked,
   removeAt: vi
     .fn<ProjectionFiles["removeAt"]>()
     .mockReturnValue({ outcome: "ok", value: undefined }),
@@ -198,11 +183,16 @@ const projectionFilesHolding = (request: {
 
 describe("sliceTextOf", () => {
   it("imports the plugin relative to the package folder and keeps only that package's records, re-pathed to it", () => {
-    const paths = everyOk({ entries: SLICE_PATHS, resolve: (text) => createRepoPath(text) });
-    assert(paths.outcome === "ok");
-    const { packageA, carveOutInLegacy, authorisedInRootSource, packageASlice } = createSliceInputs(
-      paths.value,
-    );
+    const built = everyOk({
+      entries: [PACKAGE_A_FOLDER, LEGACY_IN_PACKAGE_A, ADAPTER, LEGACY_FROM_PACKAGE_A] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [packageFolder, legacyInPackageA, adapter, legacyFromPackageA] = built.value;
+    const packageA: ConfigRoot = { placement: "package", directory: packageFolder };
+    const carveOutInLegacy = { ...CARVE_OUT_IN_LEGACY, file: legacyInPackageA };
+    const authorisedInRootSource = { ...AUTHORISED_IN_ROOT_SOURCE, file: adapter };
+    const packageASlice = createPackageASlice(legacyFromPackageA);
     const sliceText = sliceTextOf({
       clauses: [CLASS_CLAUSE],
       records: [carveOutInLegacy, authorisedInRootSource],
@@ -256,9 +246,14 @@ export default [
   });
 
   it("gives the repository root every record with root-relative paths and a root-relative import", () => {
-    const paths = everyOk({ entries: SLICE_PATHS, resolve: (text) => createRepoPath(text) });
-    assert(paths.outcome === "ok");
-    const { carveOutInLegacy, authorisedInRootSource } = createSliceInputs(paths.value);
+    const built = everyOk({
+      entries: [LEGACY_IN_PACKAGE_A, ADAPTER] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [legacyInPackageA, adapter] = built.value;
+    const carveOutInLegacy = { ...CARVE_OUT_IN_LEGACY, file: legacyInPackageA };
+    const authorisedInRootSource = { ...AUTHORISED_IN_ROOT_SOURCE, file: adapter };
     const sliceText = sliceTextOf({
       clauses: [CLASS_CLAUSE],
       records: [carveOutInLegacy, authorisedInRootSource],
@@ -282,9 +277,10 @@ export default [
   });
 
   it("is piece-invalid when the piece is on another drive from the package it would be imported into", () => {
-    const paths = everyOk({ entries: SLICE_PATHS, resolve: (text) => createRepoPath(text) });
-    assert(paths.outcome === "ok");
-    const { packageA } = createSliceInputs(paths.value);
+    const packageFolderPath = createRepoPath(PACKAGE_A_FOLDER);
+    assert(packageFolderPath.outcome === "ok");
+    const packageFolder = packageFolderPath.value;
+    const packageA: ConfigRoot = { placement: "package", directory: packageFolder };
     const sliceText = sliceTextOf({
       clauses: [
         {
@@ -360,17 +356,20 @@ describe("createNamespaceImports", () => {
 
 describe("packageSliceProblemsOf", () => {
   it("names a package slice that is absent as missing", () => {
-    const paths = everyOk({ entries: SLICE_PATHS, resolve: (text) => createRepoPath(text) });
-    assert(paths.outcome === "ok");
-    const { repositoryProjection, packageASliceFile, packageA, carveOutInLegacy } =
-      createSliceInputs(paths.value);
+    const built = everyOk({
+      entries: [PACKAGE_A_SLICE_FILE, PACKAGE_A_FOLDER, LEGACY_IN_PACKAGE_A] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [packageASliceFile, packageFolder, legacyInPackageA] = built.value;
+    const packageA: ConfigRoot = { placement: "package", directory: packageFolder };
+    const carveOutInLegacy = { ...CARVE_OUT_IN_LEGACY, file: legacyInPackageA };
     const packageSliceProblems = packageSliceProblemsOf({
       clauses: [CLASS_CLAUSE],
       records: [carveOutInLegacy],
       origin: ORIGIN,
       projectionFiles: projectionFilesHolding({
         states: new Map([[packageASliceFile, ABSENT]]),
-        written: repositoryProjection,
       }),
       roots: [REPOSITORY, packageA],
     });
@@ -382,16 +381,20 @@ describe("packageSliceProblemsOf", () => {
   });
 
   it("fails as the projection files fail when the package slices cannot be read", () => {
-    const paths = everyOk({ entries: SLICE_PATHS, resolve: (text) => createRepoPath(text) });
-    assert(paths.outcome === "ok");
-    const { repositoryProjection, packageASliceFile, packageA, carveOutInLegacy } =
-      createSliceInputs(paths.value);
+    const built = everyOk({
+      entries: [PACKAGE_A_SLICE_FILE, PACKAGE_A_FOLDER, LEGACY_IN_PACKAGE_A] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [packageASliceFile, packageFolder, legacyInPackageA] = built.value;
+    const packageA: ConfigRoot = { placement: "package", directory: packageFolder };
+    const carveOutInLegacy = { ...CARVE_OUT_IN_LEGACY, file: legacyInPackageA };
     const packageSliceProblems = packageSliceProblemsOf({
       clauses: [CLASS_CLAUSE],
       records: [carveOutInLegacy],
       origin: ORIGIN,
       projectionFiles: {
-        ...projectionFilesHolding({ states: new Map(), written: repositoryProjection }),
+        ...projectionFilesHolding({ states: new Map() }),
         currentOf: vi.fn<ProjectionFiles["currentOf"]>().mockReturnValue({
           outcome: "failed",
           error: { kind: "file-unreadable", file: packageASliceFile, detail: "EACCES" },
@@ -411,10 +414,19 @@ describe("packageSliceProblemsOf", () => {
   });
 
   it("names a package slice whose bytes differ from its generation as out-of-date", () => {
-    const paths = everyOk({ entries: SLICE_PATHS, resolve: (text) => createRepoPath(text) });
-    assert(paths.outcome === "ok");
-    const { repositoryProjection, packageASliceFile, packageA, carveOutInLegacy } =
-      createSliceInputs(paths.value);
+    const built = everyOk({
+      entries: [
+        REPOSITORY_PROJECTION,
+        PACKAGE_A_SLICE_FILE,
+        PACKAGE_A_FOLDER,
+        LEGACY_IN_PACKAGE_A,
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [repositoryProjection, packageASliceFile, packageFolder, legacyInPackageA] = built.value;
+    const packageA: ConfigRoot = { placement: "package", directory: packageFolder };
+    const carveOutInLegacy = { ...CARVE_OUT_IN_LEGACY, file: legacyInPackageA };
     const packageSliceProblems = packageSliceProblemsOf({
       clauses: [CLASS_CLAUSE],
       records: [carveOutInLegacy],
@@ -424,7 +436,6 @@ describe("packageSliceProblemsOf", () => {
           [repositoryProjection, ABSENT],
           [packageASliceFile, present(EMPTY_PACKAGE_SLICE)],
         ]),
-        written: repositoryProjection,
       }),
       roots: [REPOSITORY, packageA],
     });
@@ -436,12 +447,8 @@ describe("packageSliceProblemsOf", () => {
   });
 
   it("names nothing and asks for no slice when no config root is a package", () => {
-    const paths = everyOk({ entries: SLICE_PATHS, resolve: (text) => createRepoPath(text) });
-    assert(paths.outcome === "ok");
-    const { repositoryProjection } = createSliceInputs(paths.value);
     const projectionFiles = projectionFilesHolding({
       states: new Map(),
-      written: repositoryProjection,
     });
     const packageSliceProblems = packageSliceProblemsOf({
       clauses: [CLASS_CLAUSE],
@@ -456,13 +463,22 @@ describe("packageSliceProblemsOf", () => {
   });
 
   it("names nothing for a current package slice and never reads or names the repository root's projection", () => {
-    const paths = everyOk({ entries: SLICE_PATHS, resolve: (text) => createRepoPath(text) });
-    assert(paths.outcome === "ok");
-    const { repositoryProjection, packageASliceFile, packageA, carveOutInLegacy, packageASlice } =
-      createSliceInputs(paths.value);
+    const built = everyOk({
+      entries: [
+        PACKAGE_A_SLICE_FILE,
+        PACKAGE_A_FOLDER,
+        LEGACY_IN_PACKAGE_A,
+        LEGACY_FROM_PACKAGE_A,
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [packageASliceFile, packageFolder, legacyInPackageA, legacyFromPackageA] = built.value;
+    const packageA: ConfigRoot = { placement: "package", directory: packageFolder };
+    const carveOutInLegacy = { ...CARVE_OUT_IN_LEGACY, file: legacyInPackageA };
+    const packageASlice = createPackageASlice(legacyFromPackageA);
     const projectionFiles = projectionFilesHolding({
       states: new Map([[packageASliceFile, present(packageASlice)]]),
-      written: repositoryProjection,
     });
     const packageSliceProblems = packageSliceProblemsOf({
       clauses: [CLASS_CLAUSE],
@@ -481,12 +497,15 @@ describe("packageSliceProblemsOf", () => {
 
 describe("slicedProjectionWrites over the config roots", () => {
   it("asks once for the state of every config root's slice", () => {
-    const paths = everyOk({ entries: SLICE_PATHS, resolve: (text) => createRepoPath(text) });
-    assert(paths.outcome === "ok");
-    const { repositoryProjection, oldSliceFile, packageA } = createSliceInputs(paths.value);
+    const built = everyOk({
+      entries: [OLD_SLICE_FILE, PACKAGE_A_FOLDER] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [oldSliceFile, packageFolder] = built.value;
+    const packageA: ConfigRoot = { placement: "package", directory: packageFolder };
     const projectionFiles = projectionFilesHolding({
       states: new Map(),
-      written: repositoryProjection,
     });
 
     slicedProjectionWrites({
@@ -504,12 +523,29 @@ describe("slicedProjectionWrites over the config roots", () => {
   });
 
   it("writes one slice per config root, the repository root first, each at its own folder", () => {
-    const paths = everyOk({ entries: SLICE_PATHS, resolve: (text) => createRepoPath(text) });
-    assert(paths.outcome === "ok");
-    const { repositoryProjection, packageASliceFile, packageA, carveOutInLegacy, packageASlice } =
-      createSliceInputs(paths.value);
+    const built = everyOk({
+      entries: [
+        REPOSITORY_PROJECTION,
+        PACKAGE_A_SLICE_FILE,
+        PACKAGE_A_FOLDER,
+        LEGACY_IN_PACKAGE_A,
+        LEGACY_FROM_PACKAGE_A,
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [
+      repositoryProjection,
+      packageASliceFile,
+      packageFolder,
+      legacyInPackageA,
+      legacyFromPackageA,
+    ] = built.value;
+    const packageA: ConfigRoot = { placement: "package", directory: packageFolder };
+    const carveOutInLegacy = { ...CARVE_OUT_IN_LEGACY, file: legacyInPackageA };
+    const packageASlice = createPackageASlice(legacyFromPackageA);
     const projectionFiles = {
-      ...projectionFilesHolding({ states: new Map(), written: repositoryProjection }),
+      ...projectionFilesHolding({ states: new Map() }),
       writeAt: vi
         .fn<ProjectionFiles["writeAt"]>()
         .mockReturnValueOnce({
@@ -550,12 +586,11 @@ describe("slicedProjectionWrites over the config roots", () => {
 
 describe("slicedProjectionWrites over tracked slices outside every config root", () => {
   it("removes a tracked slice whose folder is no longer a config root when its bytes are exactly what Hone would write there", () => {
-    const paths = everyOk({ entries: SLICE_PATHS, resolve: (text) => createRepoPath(text) });
-    assert(paths.outcome === "ok");
-    const { repositoryProjection, oldSliceFile } = createSliceInputs(paths.value);
+    const oldSliceFilePath = createRepoPath(OLD_SLICE_FILE);
+    assert(oldSliceFilePath.outcome === "ok");
+    const oldSliceFile = oldSliceFilePath.value;
     const projectionFiles = projectionFilesHolding({
       states: new Map([[oldSliceFile, present(EMPTY_PACKAGE_SLICE)]]),
-      written: repositoryProjection,
     });
 
     expect({
@@ -581,12 +616,11 @@ describe("slicedProjectionWrites over tracked slices outside every config root",
   });
 
   it("leaves a tracked slice outside every config root in place when its bytes are not what Hone would write", () => {
-    const paths = everyOk({ entries: SLICE_PATHS, resolve: (text) => createRepoPath(text) });
-    assert(paths.outcome === "ok");
-    const { repositoryProjection, oldSliceFile } = createSliceInputs(paths.value);
+    const oldSliceFilePath = createRepoPath(OLD_SLICE_FILE);
+    assert(oldSliceFilePath.outcome === "ok");
+    const oldSliceFile = oldSliceFilePath.value;
     const projectionFiles = projectionFilesHolding({
       states: new Map([[oldSliceFile, present("export default [];\n")]]),
-      written: repositoryProjection,
     });
 
     expect({
@@ -614,9 +648,9 @@ describe("slicedProjectionWrites over tracked slices outside every config root",
 
 describe("slicedProjectionWrites when a stale slice cannot be removed", () => {
   it("fails as the projection files fail when a stale slice cannot be removed", () => {
-    const paths = everyOk({ entries: SLICE_PATHS, resolve: (text) => createRepoPath(text) });
-    assert(paths.outcome === "ok");
-    const { repositoryProjection, oldSliceFile } = createSliceInputs(paths.value);
+    const oldSliceFilePath = createRepoPath(OLD_SLICE_FILE);
+    assert(oldSliceFilePath.outcome === "ok");
+    const oldSliceFile = oldSliceFilePath.value;
     const writes = slicedProjectionWrites({
       clauses: [CLASS_CLAUSE],
       records: [],
@@ -624,7 +658,6 @@ describe("slicedProjectionWrites when a stale slice cannot be removed", () => {
       projectionFiles: {
         ...projectionFilesHolding({
           states: new Map([[oldSliceFile, present(EMPTY_PACKAGE_SLICE)]]),
-          written: repositoryProjection,
         }),
         removeAt: vi.fn<ProjectionFiles["removeAt"]>().mockReturnValue({
           outcome: "failed",
@@ -641,13 +674,14 @@ describe("slicedProjectionWrites when a stale slice cannot be removed", () => {
 
 describe("slicedProjectionWrites on Windows paths", () => {
   it("writes a package slice at its repository path, importing the piece by a forward-slash path from the package folder", () => {
-    const paths = everyOk({ entries: SLICE_PATHS, resolve: (text) => createRepoPath(text) });
-    assert(paths.outcome === "ok");
-    const { repositoryProjection, packageA } = createSliceInputs(paths.value);
-    const projectionFiles = projectionFilesHolding({
-      states: new Map(),
-      written: repositoryProjection,
-    });
+    const packageFolderPath = createRepoPath(PACKAGE_A_FOLDER);
+    assert(packageFolderPath.outcome === "ok");
+    const packageFolder = packageFolderPath.value;
+    const packageA: ConfigRoot = { placement: "package", directory: packageFolder };
+    const projectionFiles = {
+      ...projectionFilesHolding({ states: new Map() }),
+      writeAt: vi.fn<ProjectionFiles["writeAt"]>().mockReturnValue(UNWRITTEN),
+    };
 
     slicedProjectionWrites({
       clauses: [
