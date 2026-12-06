@@ -13,13 +13,15 @@ const immediateBuilderOf = ({ syntaxApi, node }: Pick<SyntaxVisit, "syntaxApi" |
     : undefined;
 };
 
+export const mapVisitToCallOfACallSight = (visit: SyntaxVisit) => {
+  const builder = immediateBuilderOf(visit);
+  if (builder === undefined) return undefined;
+  if (immediateBuilderOf({ syntaxApi: visit.syntaxApi, node: builder }) !== undefined)
+    return undefined;
+  return { at: builder, snippet: builder.expression.getText(visit.sourceFile) };
+};
+
 export const check = syntaxNodeCheck({
   eligibility: typeScriptSourceEligibility,
-  found: (visit) => {
-    const builder = immediateBuilderOf(visit);
-    if (builder === undefined) return undefined;
-    if (immediateBuilderOf({ syntaxApi: visit.syntaxApi, node: builder }) !== undefined)
-      return undefined;
-    return { at: builder, snippet: builder.expression.getText(visit.sourceFile) };
-  },
+  found: mapVisitToCallOfACallSight,
 });
