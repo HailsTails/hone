@@ -25,6 +25,7 @@ const stagesFailingCatalogue = (): VersionTwoStages => ({
     records: vi.fn<BaseReads["records"]>(),
     renamed: vi.fn<BaseReads["renamed"]>(),
     changes: vi.fn<BaseReads["changes"]>(),
+    comparability: vi.fn<BaseReads["comparability"]>(),
   }),
   records: vi.fn<VersionTwoStages["records"]>(),
   tree: vi.fn<VersionTwoStages["tree"]>(),

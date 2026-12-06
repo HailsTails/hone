@@ -15,7 +15,7 @@ export const createBaseStage =
 
 export const createReadsStage =
   (reading: {
-    readonly git: Pick<GitPort, "changedSince" | "renamedSince">;
+    readonly git: Pick<GitPort, "changedSince" | "renamedSince" | "textInBase">;
     readonly repoRoot: AbsolutePath;
   }): VersionTwoStages["reads"] =>
   (stage) =>
