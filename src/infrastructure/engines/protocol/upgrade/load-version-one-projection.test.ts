@@ -6,35 +6,37 @@ import type { FileRemovalPort } from "../../../../application/ports/file-system/
 import type { FileTextPort } from "../../../../application/ports/file-system/file-text-port.ts";
 import type { ModuleLoaderPort } from "../../../../application/ports/host/module-loader-port.ts";
 import type { VersionOneProjectionFile } from "../../../../application/ports/upgrade/version-one-projection-port.ts";
-import { absoluteRootOf } from "../../../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
+import { everyOk } from "../../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../../node/path-port.ts";
 import { versionOneProjectionPortOver } from "./load-version-one-projection.ts";
 
-const INSTALL_ROOT = absoluteRootOf("/install");
-const REPOSITORY = absoluteRootOf("/repo");
+const INSTALL_ROOT = "/install";
+const REPOSITORY = "/repo";
+
+const ROOTS = [INSTALL_ROOT, REPOSITORY] as const;
 const PROJECTION = "disciplines.eslint.mjs";
-const REQUEST: ProjectionRequest = {
-  repoRoot: REPOSITORY,
-  installRoot: INSTALL_ROOT,
+const REQUEST = {
   clauses: [],
   records: [],
   declaredConfigRoots: [],
   trackedPaths: [],
-};
+} satisfies Omit<ProjectionRequest, "repoRoot" | "installRoot">;
 
 const PROJECTION_FILE = {
-  projection: REQUEST,
   text: 'import piece0 from "@hailstails/hone/mechanisms/eslint/CD-2/cd2/cd2.eslint-plugin.js";\n',
-} satisfies Omit<VersionOneProjectionFile, "file">;
+} satisfies Omit<VersionOneProjectionFile, "file" | "projection">;
 
 describe("versionOneProjectionPortOver", () => {
   it("does not load the ESLint runner module before an operation runs", () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const runnerModuleOf = vi.fn<RunnerModuleOf>();
     const projectionOf = versionOneProjectionPortOver({ runnerModuleOf });
 
     projectionOf({
-      installRoot: INSTALL_ROOT,
+      installRoot: installRoot.value,
       moduleExtension: ".js",
       modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
@@ -50,9 +52,16 @@ describe("versionOneProjectionPortOver", () => {
   });
 
   it("loads the ESLint runner module once and creates one projection adapter over the platform for every operation", async () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [installRoot, repoRoot] = roots.value;
     const projectionPath = createRepoPath(PROJECTION);
     assert(projectionPath.outcome === "ok");
-    const projectionFile = { ...PROJECTION_FILE, file: projectionPath.value };
+    const projectionFile = {
+      ...PROJECTION_FILE,
+      projection: { ...REQUEST, repoRoot, installRoot },
+      file: projectionPath.value,
+    };
     const operation = vi.fn().mockResolvedValue({ outcome: "ok", value: "" });
     const factory = vi.fn().mockReturnValue({
       inspect: operation,
@@ -72,7 +81,7 @@ describe("versionOneProjectionPortOver", () => {
     const fileRemoval = { remove: vi.fn<FileRemovalPort["remove"]>() };
     const projectionOf = versionOneProjectionPortOver({ runnerModuleOf });
     const adapter = projectionOf({
-      installRoot: INSTALL_ROOT,
+      installRoot,
       moduleExtension: ".js",
       modules,
       path,
@@ -80,13 +89,13 @@ describe("versionOneProjectionPortOver", () => {
       fileRemoval,
     });
 
-    await adapter.inspect(REQUEST);
-    await adapter.prepare(REQUEST);
+    await adapter.inspect({ ...REQUEST, repoRoot, installRoot });
+    await adapter.prepare({ ...REQUEST, repoRoot, installRoot });
 
     await adapter.mapImportsToVersionTwo(projectionFile);
 
     expect(runnerModuleOf).toHaveBeenCalledExactlyOnceWith({
-      installRoot: INSTALL_ROOT,
+      installRoot,
       moduleExtension: ".js",
       modules,
       path,
@@ -101,9 +110,16 @@ describe("versionOneProjectionPortOver", () => {
   });
 
   it("hands each operation to the projection adapter and returns what it gives back", async () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [installRoot, repoRoot] = roots.value;
     const projectionPath = createRepoPath(PROJECTION);
     assert(projectionPath.outcome === "ok");
-    const projectionFile = { ...PROJECTION_FILE, file: projectionPath.value };
+    const projectionFile = {
+      ...PROJECTION_FILE,
+      projection: { ...REQUEST, repoRoot, installRoot },
+      file: projectionPath.value,
+    };
     const inspect = vi.fn().mockResolvedValue({
       outcome: "ok",
       value: { files: [PROJECTION], ruleIds: new Map() },
@@ -125,7 +141,7 @@ describe("versionOneProjectionPortOver", () => {
     });
     const projectionOf = versionOneProjectionPortOver({ runnerModuleOf });
     const adapter = projectionOf({
-      installRoot: INSTALL_ROOT,
+      installRoot,
       moduleExtension: ".js",
       modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
@@ -137,8 +153,8 @@ describe("versionOneProjectionPortOver", () => {
       fileRemoval: { remove: vi.fn<FileRemovalPort["remove"]>() },
     });
 
-    const inspected = await adapter.inspect(REQUEST);
-    const prepared = await adapter.prepare(REQUEST);
+    const inspected = await adapter.inspect({ ...REQUEST, repoRoot, installRoot });
+    const prepared = await adapter.prepare({ ...REQUEST, repoRoot, installRoot });
 
     const mapped = await adapter.mapImportsToVersionTwo(projectionFile);
 
@@ -150,12 +166,15 @@ describe("versionOneProjectionPortOver", () => {
         value: 'import piece0 from "@hailstails/hone/reused-rules/eslint";\n',
       },
     });
-    expect(inspect).toHaveBeenCalledExactlyOnceWith(REQUEST);
-    expect(prepare).toHaveBeenCalledExactlyOnceWith(REQUEST);
+    expect(inspect).toHaveBeenCalledExactlyOnceWith({ ...REQUEST, repoRoot, installRoot });
+    expect(prepare).toHaveBeenCalledExactlyOnceWith({ ...REQUEST, repoRoot, installRoot });
     expect(mapImportsToVersionTwo).toHaveBeenCalledExactlyOnceWith(projectionFile);
   });
 
   it("rejects an invalid projection inspection at the engine boundary", async () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [installRoot, repoRoot] = roots.value;
     const inspect = vi.fn().mockResolvedValue({ outcome: "ok", value: { files: [], ruleIds: [] } });
     const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue({
       outcome: "ok",
@@ -167,7 +186,7 @@ describe("versionOneProjectionPortOver", () => {
     });
     const projectionOf = versionOneProjectionPortOver({ runnerModuleOf });
     const adapter = projectionOf({
-      installRoot: INSTALL_ROOT,
+      installRoot,
       moduleExtension: ".js",
       modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
@@ -178,7 +197,7 @@ describe("versionOneProjectionPortOver", () => {
       },
       fileRemoval: { remove: vi.fn<FileRemovalPort["remove"]>() },
     });
-    const inspection = adapter.inspect(REQUEST);
+    const inspection = adapter.inspect({ ...REQUEST, repoRoot, installRoot });
 
     await expect(inspection).resolves.toEqual({
       outcome: "failed",
@@ -187,9 +206,16 @@ describe("versionOneProjectionPortOver", () => {
   });
 
   it("rejects mapped projection text that is not text at the engine boundary", async () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [installRoot, repoRoot] = roots.value;
     const projectionPath = createRepoPath(PROJECTION);
     assert(projectionPath.outcome === "ok");
-    const projectionFile = { ...PROJECTION_FILE, file: projectionPath.value };
+    const projectionFile = {
+      ...PROJECTION_FILE,
+      projection: { ...REQUEST, repoRoot, installRoot },
+      file: projectionPath.value,
+    };
     const mapImportsToVersionTwo = vi.fn().mockResolvedValue({ outcome: "ok", value: 7 });
     const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue({
       outcome: "ok",
@@ -201,7 +227,7 @@ describe("versionOneProjectionPortOver", () => {
     });
     const projectionOf = versionOneProjectionPortOver({ runnerModuleOf });
     const adapter = projectionOf({
-      installRoot: INSTALL_ROOT,
+      installRoot,
       moduleExtension: ".js",
       modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),

@@ -2,13 +2,15 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../../../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../../../application/ports/host/path-port.ts";
-import { absoluteRootOf } from "../../../../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { findLeftOverProjectionFiles } from "./projection-removals.ts";
 
 describe("findLeftOverProjectionFiles", () => {
   it("probes only outputs of the other kind at the selected roots", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const paths = everyOk({
       entries: ["hone.eslint.ts", "web", "web/hone.eslint.ts"] as const,
       resolve: (text) => createRepoPath(text),
@@ -24,7 +26,7 @@ describe("findLeftOverProjectionFiles", () => {
       .mockReturnValueOnce("/repo/web/hone.eslint.d.mts");
 
     const files = findLeftOverProjectionFiles({
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: repoRoot.value,
       projectionKind: "ts",
       fileText: { exists },
       path: { join },
@@ -51,13 +53,15 @@ describe("findLeftOverProjectionFiles", () => {
   });
 
   it("selects the TypeScript file when projecting mjs", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const honeEslint = createRepoPath("hone.eslint.mjs");
     assert(honeEslint.outcome === "ok");
     const exists = vi.fn<FileTextPort["exists"]>().mockReturnValue("present");
     const join = vi.fn<PathPort["join"]>().mockReturnValue("/repo/hone.eslint.ts");
 
     const files = findLeftOverProjectionFiles({
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: repoRoot.value,
       projectionKind: "mjs",
       fileText: { exists },
       path: { join },

@@ -1,8 +1,8 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../../../../application/ports/file-system/file-text-port.ts";
 import type { ModuleLoaderPort } from "../../../../../application/ports/host/module-loader-port.ts";
-import { absoluteRootOf } from "../../../../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
 import { createDefaultFileTextPort } from "../../../../node/file-system/file-text-port.ts";
 import { createDefaultModuleLoaderPort } from "../../../../node/modules/module-loader-port.ts";
@@ -43,9 +43,11 @@ const UNLOADABLE_MODULES: ModuleLoaderPort = {
 
 describe("createPluginAt", () => {
   it("fails with the failure text when no piece of the install holds a check rule", async () => {
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
     const built = await createPluginAt({
       checks: [SKIPPED_TESTS_CHECK],
-      installRoot: absoluteRootOf("/install"),
+      installRoot: installRoot.value,
       fileText: UNREADABLE_FILE_TEXT,
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
       modules: UNLOADABLE_MODULES,
@@ -248,6 +250,8 @@ describe("createPluginWith", () => {
   });
 
   it("fails with the failure text when even ESLint's core rules cannot be read", async () => {
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
     const read = vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
       outcome: "failed",
       error: { kind: "tool-failed", detail: "the core rules module is malformed" },
@@ -255,7 +259,7 @@ describe("createPluginWith", () => {
 
     const built = await createPluginWith({
       checks: [SKIPPED_TESTS_CHECK],
-      installRoot: absoluteRootOf("/install"),
+      installRoot: installRoot.value,
       fileText: UNREADABLE_FILE_TEXT,
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
       modules: UNLOADABLE_MODULES,

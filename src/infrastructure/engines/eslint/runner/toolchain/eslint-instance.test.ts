@@ -1,6 +1,6 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import { absoluteRootOf } from "../../../../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
@@ -49,7 +49,7 @@ const tmpFilePlugin = eslintPluginModuleSchema.parse({
   },
 }).default;
 
-const repoRoot = absoluteRootOf("/repo");
+const REPO_ROOT = "/repo";
 
 const conformanceRoot = absolutePathSchema.parse(`${import.meta.dirname}/../../CD-14`);
 const FILE_A = "src/a.ts";
@@ -194,18 +194,24 @@ describe("governanceConfig", () => {
 
 describe("createQueryInstance", () => {
   it("builds ESLint on the team's own configuration, with the repository root as its only option", async () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
     const createEslint = vi.fn<CreateEslint>().mockReturnValue(idleSurface);
 
-    await portWith({ createEslint }).createQueryInstance({ repoRoot }).ignoredState({
-      file: fileA.value,
-    });
+    await portWith({ createEslint })
+      .createQueryInstance({ repoRoot: repoRoot.value })
+      .ignoredState({
+        file: fileA.value,
+      });
 
     expect(createEslint).toHaveBeenCalledWith({ options: { cwd: "/repo" } });
   });
 
   it("builds ESLint once for every query of one instance", async () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const paths = everyOk({
       entries: [FILE_A, FILE_B] as const,
       resolve: createRepoPath,
@@ -213,7 +219,9 @@ describe("createQueryInstance", () => {
     assert(paths.outcome === "ok");
     const [fileA, fileB] = paths.value;
     const createEslint = vi.fn<CreateEslint>().mockReturnValue(idleSurface);
-    const queryInstance = portWith({ createEslint }).createQueryInstance({ repoRoot });
+    const queryInstance = portWith({ createEslint }).createQueryInstance({
+      repoRoot: repoRoot.value,
+    });
 
     await queryInstance.ignoredState({ file: fileA });
     await queryInstance.ruleState({ file: fileB, ruleId: "cd/no-class" });
@@ -222,6 +230,8 @@ describe("createQueryInstance", () => {
   });
 
   it("answers ignored for a path ESLint ignores", async () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
 
@@ -231,13 +241,15 @@ describe("createQueryInstance", () => {
         isPathIgnored: vi.fn<EslintSurface["isPathIgnored"]>().mockResolvedValue(true),
       }),
     })
-      .createQueryInstance({ repoRoot })
+      .createQueryInstance({ repoRoot: repoRoot.value })
       .ignoredState({ file: fileA.value });
 
     expect(ignoredState).toEqual({ outcome: "ok", value: "ignored" });
   });
 
   it("answers checked for a path ESLint does not ignore", async () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
 
@@ -247,13 +259,15 @@ describe("createQueryInstance", () => {
         isPathIgnored: vi.fn<EslintSurface["isPathIgnored"]>().mockResolvedValue(false),
       }),
     })
-      .createQueryInstance({ repoRoot })
+      .createQueryInstance({ repoRoot: repoRoot.value })
       .ignoredState({ file: fileA.value });
 
     expect(ignoredState).toEqual({ outcome: "ok", value: "checked" });
   });
 
   it("reads a rule's state from the requested file's resolved configuration", async () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const fileB = createRepoPath(FILE_B);
     assert(fileB.outcome === "ok");
     const calculateConfigForFile = vi
@@ -265,7 +279,7 @@ describe("createQueryInstance", () => {
         .fn<CreateEslint>()
         .mockReturnValue({ ...idleSurface, calculateConfigForFile }),
     })
-      .createQueryInstance({ repoRoot })
+      .createQueryInstance({ repoRoot: repoRoot.value })
       .ruleState({ file: fileB.value, ruleId: "cd/no-class" });
 
     expect([ruleState, calculateConfigForFile.mock.calls]).toEqual([
@@ -275,6 +289,8 @@ describe("createQueryInstance", () => {
   });
 
   it("asks ESLint for a file's configuration once, and reads each queried rule's state from it", async () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const fileB = createRepoPath(FILE_B);
     assert(fileB.outcome === "ok");
     const calculateConfigForFile = vi
@@ -284,7 +300,7 @@ describe("createQueryInstance", () => {
       createEslint: vi
         .fn<CreateEslint>()
         .mockReturnValue({ ...idleSurface, calculateConfigForFile }),
-    }).createQueryInstance({ repoRoot });
+    }).createQueryInstance({ repoRoot: repoRoot.value });
 
     const states = await Promise.all([
       queryInstance.ruleState({ file: fileB.value, ruleId: "cd/no-class" }),
@@ -303,6 +319,8 @@ describe("createQueryInstance", () => {
   });
 
   it("asks ESLint once for each file whose rules are queried", async () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const files = everyOk({ entries: [FILE_A, FILE_B] as const, resolve: createRepoPath });
     assert(files.outcome === "ok");
     const [fileA, fileB] = files.value;
@@ -314,7 +332,7 @@ describe("createQueryInstance", () => {
       createEslint: vi
         .fn<CreateEslint>()
         .mockReturnValue({ ...idleSurface, calculateConfigForFile }),
-    }).createQueryInstance({ repoRoot });
+    }).createQueryInstance({ repoRoot: repoRoot.value });
 
     const states = [
       await queryInstance.ruleState({ file: fileA, ruleId: "cd/no-class" }),
@@ -333,19 +351,23 @@ describe("createQueryInstance", () => {
   });
 
   it("reads an undefined resolved configuration as file-ignored", async () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
 
     const ruleState = await portWith({
       createEslint: vi.fn<CreateEslint>().mockReturnValue(idleSurface),
     })
-      .createQueryInstance({ repoRoot })
+      .createQueryInstance({ repoRoot: repoRoot.value })
       .ruleState({ file: fileA.value, ruleId: "cd/no-class" });
 
     expect(ruleState).toEqual({ outcome: "ok", value: { state: "file-ignored" } });
   });
 
   it("reports a resolved configuration the schema refuses as runner-invalid-output", async () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
 
@@ -357,7 +379,7 @@ describe("createQueryInstance", () => {
           .mockResolvedValue({ rules: { "cd/no-class": ["error"] } }),
       }),
     })
-      .createQueryInstance({ repoRoot })
+      .createQueryInstance({ repoRoot: repoRoot.value })
       .ruleState({ file: fileA.value, ruleId: "cd/no-class" });
 
     expect(ruleState).toEqual({
@@ -367,6 +389,8 @@ describe("createQueryInstance", () => {
   });
 
   it("reports ESLint refusing to redefine a plugin while answering a rule state as plugin-conflict", async () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
 
@@ -380,7 +404,7 @@ describe("createQueryInstance", () => {
           ),
       }),
     })
-      .createQueryInstance({ repoRoot })
+      .createQueryInstance({ repoRoot: repoRoot.value })
       .ruleState({ file: fileA.value, ruleId: "cd/no-class" });
 
     expect(ruleState).toEqual({
@@ -393,6 +417,8 @@ describe("createQueryInstance", () => {
   });
 
   it("reports any other rejection while answering a rule state as team-config-unloadable", async () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
 
@@ -404,7 +430,7 @@ describe("createQueryInstance", () => {
           .mockRejectedValue(new Error("Unexpected token in eslint.config.js")),
       }),
     })
-      .createQueryInstance({ repoRoot })
+      .createQueryInstance({ repoRoot: repoRoot.value })
       .ruleState({ file: fileA.value, ruleId: "cd/no-class" });
 
     expect(ruleState).toEqual({
@@ -414,6 +440,8 @@ describe("createQueryInstance", () => {
   });
 
   it("names the config ESLint finds for a file, so a failure to load it can say which config it was", async () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
     const findConfigFile = vi
@@ -423,7 +451,7 @@ describe("createQueryInstance", () => {
     const configFile = await portWith({
       createEslint: vi.fn<CreateEslint>().mockReturnValue({ ...idleSurface, findConfigFile }),
     })
-      .createQueryInstance({ repoRoot })
+      .createQueryInstance({ repoRoot: repoRoot.value })
       .configFileOf({ file: fileA.value });
 
     expect([configFile, findConfigFile.mock.calls]).toEqual([
@@ -433,19 +461,23 @@ describe("createQueryInstance", () => {
   });
 
   it("says no config applies when ESLint finds none for the file", async () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
 
     const configFile = await portWith({
       createEslint: vi.fn<CreateEslint>().mockReturnValue(idleSurface),
     })
-      .createQueryInstance({ repoRoot })
+      .createQueryInstance({ repoRoot: repoRoot.value })
       .configFileOf({ file: fileA.value });
 
     expect(configFile).toEqual({ kind: "none" });
   });
 
   it("says the config is unknown when ESLint cannot search for one", async () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
 
@@ -457,18 +489,20 @@ describe("createQueryInstance", () => {
           .mockRejectedValue(new Error("ENOENT")),
       }),
     })
-      .createQueryInstance({ repoRoot })
+      .createQueryInstance({ repoRoot: repoRoot.value })
       .configFileOf({ file: fileA.value });
 
     expect(configFile).toEqual({ kind: "unknown" });
   });
 
   it("reports ESLint failing to build as tool-failed", async () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
 
     const ignoredState = await portWith({ createEslint: throwsOnBuild })
-      .createQueryInstance({ repoRoot })
+      .createQueryInstance({ repoRoot: repoRoot.value })
       .ignoredState({ file: fileA.value });
 
     expect(ignoredState).toEqual({
@@ -480,13 +514,15 @@ describe("createQueryInstance", () => {
 
 describe("createGovernanceInstance", () => {
   it("builds ESLint on the runner's own complete configuration, never the team's", async () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
     const createEslint = vi.fn<CreateEslint>().mockReturnValue(idleSurface);
 
     await portWith({ createEslint })
       .createGovernanceInstance({
-        repoRoot,
+        repoRoot: repoRoot.value,
         plugins: { cd: classAndFunctionPlugin },
         rules: [{ ruleId: "cd/no-class", options: [] }],
       })
@@ -507,6 +543,8 @@ describe("createGovernanceInstance", () => {
   });
 
   it("lints the requested files and returns ESLint's results", async () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const paths = everyOk({
       entries: [FILE_A, FILE_B] as const,
       resolve: createRepoPath,
@@ -519,7 +557,7 @@ describe("createGovernanceInstance", () => {
       createEslint: vi.fn<CreateEslint>().mockReturnValue({ ...idleSurface, lintFiles }),
     })
       .createGovernanceInstance({
-        repoRoot,
+        repoRoot: repoRoot.value,
         plugins: { cd: classAndFunctionPlugin },
         rules: [{ ruleId: "cd/no-class", options: [] }],
       })
@@ -532,11 +570,13 @@ describe("createGovernanceInstance", () => {
   });
 
   it("gives no results for no files, without calling ESLint, which would read an empty list as the whole folder", async () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const lintFiles = vi.fn<EslintSurface["lintFiles"]>().mockResolvedValue([lintedA]);
     const governance = portWith({
       createEslint: vi.fn<CreateEslint>().mockReturnValue({ ...idleSurface, lintFiles }),
     }).createGovernanceInstance({
-      repoRoot,
+      repoRoot: repoRoot.value,
       plugins: { cd: classAndFunctionPlugin },
       rules: [{ ruleId: "cd/no-class", options: [] }],
     });
@@ -547,6 +587,8 @@ describe("createGovernanceInstance", () => {
   });
 
   it("reports a rejecting lint as tool-failed", async () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
 
@@ -559,7 +601,7 @@ describe("createGovernanceInstance", () => {
       }),
     })
       .createGovernanceInstance({
-        repoRoot,
+        repoRoot: repoRoot.value,
         plugins: { cd: classAndFunctionPlugin },
         rules: [{ ruleId: "cd/no-class", options: [] }],
       })
@@ -710,7 +752,7 @@ describe("lintSourceCases", () => {
   });
 });
 
-const OPTIONS_CWD = absoluteRootOf("/repo");
+const OPTIONS_CWD = "/repo";
 
 const NO_LOOKUP = { flags: [] };
 
@@ -718,33 +760,39 @@ const NAMED_LOOKUP = { flags: ["a-lookup-flag"] };
 
 describe("eslintOptionsOf, which asks ESLint for the configuration nearest each file", () => {
   it("passes the options through unchanged when the boundary names no lookup flag", () => {
+    const optionsCwd = createAbsoluteRoot(OPTIONS_CWD);
+    assert(optionsCwd.outcome === "ok");
     const eslintOptions = eslintOptionsOf({
       nearestLookup: NO_LOOKUP,
-      options: { cwd: OPTIONS_CWD },
+      options: { cwd: optionsCwd.value },
     });
 
     expect(eslintOptions).toEqual({
-      cwd: OPTIONS_CWD,
+      cwd: optionsCwd.value,
     });
   });
 
   it("asks ESLint for the lookup by the flags the boundary names", () => {
+    const optionsCwd = createAbsoluteRoot(OPTIONS_CWD);
+    assert(optionsCwd.outcome === "ok");
     const eslintOptions = eslintOptionsOf({
       nearestLookup: NAMED_LOOKUP,
-      options: { cwd: OPTIONS_CWD },
+      options: { cwd: optionsCwd.value },
     });
 
     expect(eslintOptions).toEqual({
-      cwd: OPTIONS_CWD,
+      cwd: optionsCwd.value,
       flags: ["a-lookup-flag"],
     });
   });
 
   it("names no lookup flag when a configuration file is named", () => {
+    const optionsCwd = createAbsoluteRoot(OPTIONS_CWD);
+    assert(optionsCwd.outcome === "ok");
     const eslintOptions = eslintOptionsOf({
       nearestLookup: NAMED_LOOKUP,
       options: {
-        cwd: OPTIONS_CWD,
+        cwd: optionsCwd.value,
         overrideConfigFile: true,
         ignore: false,
         allowInlineConfig: false,
@@ -752,7 +800,7 @@ describe("eslintOptionsOf, which asks ESLint for the configuration nearest each 
     });
 
     expect(eslintOptions).toEqual({
-      cwd: OPTIONS_CWD,
+      cwd: optionsCwd.value,
       overrideConfigFile: true,
       ignore: false,
       allowInlineConfig: false,
@@ -762,11 +810,13 @@ describe("eslintOptionsOf, which asks ESLint for the configuration nearest each 
 
 describe("ignoredByConfig, whether one named config really ignores a path", () => {
   it("builds ESLint on that config from its own folder, matching the asked path so an unconfigured path is not taken for an ignored one", async () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const isPathIgnored = vi.fn<EslintSurface["isPathIgnored"]>().mockResolvedValue(true);
     const createEslint = vi.fn<CreateEslint>().mockReturnValue({ ...idleSurface, isPathIgnored });
     const ignored = await portWith({ createEslint }).ignoredByConfig({
       configFile: "/repo/eslint.config.mjs",
-      cwd: repoRoot,
+      cwd: repoRoot.value,
       path: "fixtures/bad/hone-folder-probe",
     });
     expect({ ignored, built: createEslint.mock.calls, asked: isPathIgnored.mock.calls }).toEqual({
@@ -787,11 +837,13 @@ describe("ignoredByConfig, whether one named config really ignores a path", () =
   });
 
   it("answers checked for a path the config does not ignore", async () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const ignoredByConfig = portWith({
       createEslint: vi.fn<CreateEslint>().mockReturnValue(idleSurface),
     }).ignoredByConfig({
       configFile: "/repo/eslint.config.mjs",
-      cwd: repoRoot,
+      cwd: repoRoot.value,
       path: "src/a.ts",
     });
 
@@ -799,6 +851,8 @@ describe("ignoredByConfig, whether one named config really ignores a path", () =
   });
 
   it("reports the config failing to load as team-config-unloadable", async () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const ignoredByConfig = portWith({
       createEslint: vi.fn<CreateEslint>().mockReturnValue({
         ...idleSurface,
@@ -808,7 +862,7 @@ describe("ignoredByConfig, whether one named config really ignores a path", () =
       }),
     }).ignoredByConfig({
       configFile: "/repo/eslint.config.mjs",
-      cwd: repoRoot,
+      cwd: repoRoot.value,
       path: "src/a.ts",
     });
 
@@ -821,17 +875,19 @@ describe("ignoredByConfig, whether one named config really ignores a path", () =
 
 describe("eslintOptionsOf for a question about one path", () => {
   it("matches the named paths with a files-only override block", () => {
+    const optionsCwd = createAbsoluteRoot(OPTIONS_CWD);
+    assert(optionsCwd.outcome === "ok");
     const eslintOptions = eslintOptionsOf({
       nearestLookup: NO_LOOKUP,
       options: {
-        cwd: OPTIONS_CWD,
+        cwd: optionsCwd.value,
         overrideConfigFile: "/repo/eslint.config.mjs",
         matchedFiles: ["src/a.ts"],
       },
     });
 
     expect(eslintOptions).toEqual({
-      cwd: OPTIONS_CWD,
+      cwd: optionsCwd.value,
       overrideConfigFile: "/repo/eslint.config.mjs",
       overrideConfig: { files: ["src/a.ts"] },
     });
@@ -844,9 +900,10 @@ describe("ignoredByPatterns, whether ignore patterns given on a command line ign
       .mockResolvedValueOnce(false)
       .mockResolvedValueOnce(true);
     const createEslint = vi.fn<CreateEslint>().mockReturnValue({ ...idleSurface, isPathIgnored });
-    const packageFolder = absoluteRootOf("/repo/packages/a");
+    const packageFolder = createAbsoluteRoot("/repo/packages/a");
+    assert(packageFolder.outcome === "ok");
     const ignored = await portWith({ createEslint }).ignoredByPatterns({
-      cwd: packageFolder,
+      cwd: packageFolder.value,
       patterns: ["dist/**"],
       paths: ["src/a.ts", "dist/b.ts"],
     });
@@ -869,6 +926,8 @@ describe("ignoredByPatterns, whether ignore patterns given on a command line ign
   });
 
   it("reports a pattern ESLint cannot use as tool-failed", async () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const ignoredByPatterns = portWith({
       createEslint: vi.fn<CreateEslint>().mockReturnValue({
         ...idleSurface,
@@ -876,7 +935,7 @@ describe("ignoredByPatterns, whether ignore patterns given on a command line ign
           .fn<EslintSurface["isPathIgnored"]>()
           .mockRejectedValue(new Error("Invalid pattern")),
       }),
-    }).ignoredByPatterns({ cwd: repoRoot, patterns: ["["], paths: ["src/a.ts"] });
+    }).ignoredByPatterns({ cwd: repoRoot.value, patterns: ["["], paths: ["src/a.ts"] });
 
     await expect(ignoredByPatterns).resolves.toEqual({
       outcome: "failed",
@@ -887,10 +946,12 @@ describe("ignoredByPatterns, whether ignore patterns given on a command line ign
 
 describe("eslintOptionsOf for ignore patterns", () => {
   it("passes the patterns to ESLint as its own ignorePatterns option", () => {
+    const optionsCwd = createAbsoluteRoot(OPTIONS_CWD);
+    assert(optionsCwd.outcome === "ok");
     const eslintOptions = eslintOptionsOf({
       nearestLookup: NO_LOOKUP,
       options: {
-        cwd: OPTIONS_CWD,
+        cwd: optionsCwd.value,
         overrideConfigFile: true,
         ignorePatterns: ["dist/**"],
         matchedFiles: ["src/a.ts"],
@@ -898,7 +959,7 @@ describe("eslintOptionsOf for ignore patterns", () => {
     });
 
     expect(eslintOptions).toEqual({
-      cwd: OPTIONS_CWD,
+      cwd: optionsCwd.value,
       overrideConfigFile: true,
       ignorePatterns: ["dist/**"],
       overrideConfig: { files: ["src/a.ts"] },

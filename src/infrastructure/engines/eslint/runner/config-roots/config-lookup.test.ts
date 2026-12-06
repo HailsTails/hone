@@ -4,7 +4,8 @@ import type {
   FileReadResult,
   FileTextPort,
 } from "../../../../../application/ports/file-system/file-text-port.ts";
-import { absoluteRootOf } from "../../../../../domain/repository/absolute-root-of.ts";
+import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
+import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
 import type { FilePresence } from "../../../../../domain/repository/file-presence.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
@@ -12,7 +13,7 @@ import type { EslintConfigLookup } from "../../../../../domain/settings/eslint-c
 import { createPathPort } from "../../../../node/path-port.ts";
 import { configLookupDeclaring, teamConfigLookupFor } from "./config-lookup.ts";
 
-const REPO = absoluteRootOf("/repo");
+const REPO = "/repo";
 
 const path = createPathPort({ flavour: "posix", workingDirectory: () => "/elsewhere" });
 
@@ -58,11 +59,12 @@ const runLookup = (request: {
   readonly fileText: FileTextPort;
   readonly packageManifest: RepoPath;
   readonly declared: EslintConfigLookup | undefined;
+  readonly repoRoot: AbsolutePath;
 }) => {
   const lookupRequest = {
     fileText: request.fileText,
     path,
-    repoRoot: REPO,
+    repoRoot: request.repoRoot,
     trackedPaths: [request.packageManifest],
   };
   return teamConfigLookupFor({
@@ -74,6 +76,8 @@ const runLookup = (request: {
 
 describe("teamConfigLookupFor", () => {
   it("names the settings file it was given when the repository root has no config for a root-only lookup", () => {
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
     const packageManifest = createRepoPath("package.json");
     assert(packageManifest.outcome === "ok");
     const fileText = createFileTextPort({
@@ -86,6 +90,7 @@ describe("teamConfigLookupFor", () => {
       fileText,
       packageManifest: packageManifest.value,
       declared: undefined,
+      repoRoot: repoRoot.value,
     });
 
     expect(declaringLookup).toEqual({
@@ -123,6 +128,8 @@ describe("teamConfigLookupFor", () => {
       },
     },
   ] as const)("looks configs up nearest to each file for $name", (answers) => {
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
     const packageManifest = createRepoPath("package.json");
     assert(packageManifest.outcome === "ok");
     const fileText = createFileTextPort({ ...answers, rootConfig: "present" });
@@ -131,12 +138,15 @@ describe("teamConfigLookupFor", () => {
       fileText,
       packageManifest: packageManifest.value,
       declared: undefined,
+      repoRoot: repoRoot.value,
     });
 
     expect(lookup).toEqual(NEAREST);
   });
 
   it("looks only at the root config for ESLint 9 started without the lookup flag", () => {
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
     const packageManifest = createRepoPath("package.json");
     assert(packageManifest.outcome === "ok");
     const fileText = createFileTextPort({
@@ -149,6 +159,7 @@ describe("teamConfigLookupFor", () => {
       fileText,
       packageManifest: packageManifest.value,
       declared: undefined,
+      repoRoot: repoRoot.value,
     });
 
     expect(lookup).toEqual(ROOT_LOOKUP);
@@ -163,6 +174,8 @@ describe("teamConfigLookupFor", () => {
   });
 
   it("fails as an unloadable team config when ESLint 9 would find no root config", () => {
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
     const packageManifest = createRepoPath("package.json");
     assert(packageManifest.outcome === "ok");
     const fileText = createFileTextPort({
@@ -175,6 +188,7 @@ describe("teamConfigLookupFor", () => {
       fileText,
       packageManifest: packageManifest.value,
       declared: undefined,
+      repoRoot: repoRoot.value,
     });
 
     expect(lookup).toMatchObject({
@@ -184,6 +198,8 @@ describe("teamConfigLookupFor", () => {
   });
 
   it("lets a declared nearest-to-file win over detecting a plain ESLint 9 run", () => {
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
     const packageManifest = createRepoPath("package.json");
     assert(packageManifest.outcome === "ok");
     const fileText = createFileTextPort({
@@ -199,12 +215,15 @@ describe("teamConfigLookupFor", () => {
       fileText,
       packageManifest: packageManifest.value,
       declared: "nearest-to-file",
+      repoRoot: repoRoot.value,
     });
 
     expect(declaringLookup).toEqual(NEAREST);
   });
 
   it("lets a declared repository-root win over detecting ESLint 10", () => {
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
     const packageManifest = createRepoPath("package.json");
     assert(packageManifest.outcome === "ok");
     const fileText = createFileTextPort({
@@ -217,6 +236,7 @@ describe("teamConfigLookupFor", () => {
       fileText,
       packageManifest: packageManifest.value,
       declared: "repository-root",
+      repoRoot: repoRoot.value,
     });
 
     expect(declaringLookup).toEqual(ROOT_LOOKUP);

@@ -5,7 +5,7 @@ import type {
   ProjectionRequest,
   RunRequest,
 } from "../../../../application/ports/engine/runner-module.ts";
-import { absoluteRootOf } from "../../../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../../../domain/repository/absolute-path.ts";
 import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../../domain/result.ts";
@@ -46,7 +46,7 @@ const UNAVAILABLE: Result<string, RunnerFailure> = {
   },
 };
 
-const REPO = absoluteRootOf("/repo");
+const REPO = "/repo";
 
 const CLAUSE = {
   address: {
@@ -84,12 +84,14 @@ const createEmbeddedRunner = (written: RepoPath): EmbeddedRunner => ({
 
 describe("toolchainBoundStandaloneRunner", () => {
   it("builds the runner once from the loaded toolchain and delegates every run and conform to it", async () => {
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const clause: RunnerClause = { ...CLAUSE, edition: firstEdition.value };
     const run: RunRequest = {
-      repoRoot: REPO,
-      installRoot: REPO,
+      repoRoot: repo.value,
+      installRoot: repo.value,
       files: [],
       trackedPaths: [],
       clauses: [clause],
@@ -116,12 +118,14 @@ describe("toolchainBoundStandaloneRunner", () => {
   });
 
   it("answers run and conform with the toolchain failure and never builds the runner when the toolchain is unavailable", async () => {
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const clause: RunnerClause = { ...CLAUSE, edition: firstEdition.value };
     const run: RunRequest = {
-      repoRoot: REPO,
-      installRoot: REPO,
+      repoRoot: repo.value,
+      installRoot: repo.value,
       files: [],
       trackedPaths: [],
       clauses: [clause],
@@ -145,19 +149,21 @@ describe("toolchainBoundStandaloneRunner", () => {
 
 describe("toolchainBoundEmbeddedRunner", () => {
   it("declares the projected kinds it is given and delegates run, conform and project to the runner built from the toolchain", async () => {
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const clause: RunnerClause = { ...CLAUSE, edition: firstEdition.value };
     const run: RunRequest = {
-      repoRoot: REPO,
-      installRoot: REPO,
+      repoRoot: repo.value,
+      installRoot: repo.value,
       files: [],
       trackedPaths: [],
       clauses: [clause],
     };
     const projection: ProjectionRequest = {
-      repoRoot: REPO,
-      installRoot: REPO,
+      repoRoot: repo.value,
+      installRoot: repo.value,
       declaredConfigRoots: [],
       trackedPaths: [],
       clauses: [clause],
@@ -199,19 +205,21 @@ describe("toolchainBoundEmbeddedRunner", () => {
   });
 
   it("answers run, conform and project with the toolchain failure when the toolchain is unavailable", async () => {
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const clause: RunnerClause = { ...CLAUSE, edition: firstEdition.value };
     const run: RunRequest = {
-      repoRoot: REPO,
-      installRoot: REPO,
+      repoRoot: repo.value,
+      installRoot: repo.value,
       files: [],
       trackedPaths: [],
       clauses: [clause],
     };
     const projection: ProjectionRequest = {
-      repoRoot: REPO,
-      installRoot: REPO,
+      repoRoot: repo.value,
+      installRoot: repo.value,
       declaredConfigRoots: [],
       trackedPaths: [],
       clauses: [clause],
@@ -237,9 +245,7 @@ describe("toolchainBoundEmbeddedRunner", () => {
   });
 });
 
-const CHECKS_RUN: NamedEngineRunRequest = {
-  repoRoot: REPO,
-  installRoot: REPO,
+const CHECKS_RUN = {
   files: [],
   trackedPaths: [],
   bindings: [],
@@ -247,7 +253,7 @@ const CHECKS_RUN: NamedEngineRunRequest = {
   declaredConfigRoots: [],
   declaredConfigLookup: undefined,
   testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
-};
+} satisfies Omit<NamedEngineRunRequest, "repoRoot" | "installRoot">;
 
 const CHECKS_REPORT: NamedChecksRunReport = {
   hits: [],
@@ -276,6 +282,13 @@ const createChecksRunner = (projected: readonly ProjectedFile[]): NamedChecksRun
 
 describe("toolchainBoundNamedChecksRunner", () => {
   it("declares the file scope and projected kinds it is given and delegates every run to the runner built once from the toolchain", async () => {
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const checksRun = {
+      ...CHECKS_RUN,
+      repoRoot: repoRoot.value,
+      installRoot: repoRoot.value,
+    };
     const inner = createChecksRunner([]);
     const runnerOf = vi.fn<(toolchain: string) => NamedChecksRunner>().mockReturnValue(inner);
 
@@ -286,8 +299,8 @@ describe("toolchainBoundNamedChecksRunner", () => {
       runnerOf,
     });
 
-    const first = await bound.run(CHECKS_RUN);
-    const second = await bound.run(CHECKS_RUN);
+    const first = await bound.run(checksRun);
+    const second = await bound.run(checksRun);
 
     expect({
       fileScope: bound.fileScope,
@@ -302,11 +315,18 @@ describe("toolchainBoundNamedChecksRunner", () => {
       first: { outcome: "ok", value: CHECKS_REPORT },
       second: { outcome: "ok", value: CHECKS_REPORT },
       built: 1,
-      delegated: [[CHECKS_RUN], [CHECKS_RUN]],
+      delegated: [[checksRun], [checksRun]],
     });
   });
 
   it("answers run with the toolchain failure and never builds the runner when the toolchain is unavailable", async () => {
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const checksRun = {
+      ...CHECKS_RUN,
+      repoRoot: repoRoot.value,
+      installRoot: repoRoot.value,
+    };
     const runnerOf = vi.fn<(toolchain: string) => NamedChecksRunner>();
     const bound = toolchainBoundNamedChecksRunner({
       toolchain: Promise.resolve(UNAVAILABLE),
@@ -315,7 +335,7 @@ describe("toolchainBoundNamedChecksRunner", () => {
       runnerOf,
     });
 
-    const ran = await bound.run(CHECKS_RUN);
+    const ran = await bound.run(checksRun);
 
     expect({ run: ran, built: runnerOf.mock.calls.length }).toEqual({
       run: UNAVAILABLE,
@@ -374,6 +394,13 @@ describe("toolchainBoundNamedChecksRunner", () => {
   });
 
   it("delegates project to the runner built once, and answers it with the toolchain failure, building nothing, when the toolchain is unavailable", async () => {
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const checksRun = {
+      ...CHECKS_RUN,
+      repoRoot: repoRoot.value,
+      installRoot: repoRoot.value,
+    };
     const projectionFile = createRepoPath("hone.eslint.mjs");
     assert(projectionFile.outcome === "ok");
     const written = { ...WRITTEN, file: projectionFile.value };
@@ -394,8 +421,8 @@ describe("toolchainBoundNamedChecksRunner", () => {
       runnerOf: unbuilt,
     });
 
-    const projected = await bound.project(CHECKS_RUN);
-    const refused = await unavailable.project(CHECKS_RUN);
+    const projected = await bound.project(checksRun);
+    const refused = await unavailable.project(checksRun);
 
     expect({
       projected: projected,
@@ -406,7 +433,7 @@ describe("toolchainBoundNamedChecksRunner", () => {
     }).toEqual({
       projected: { outcome: "ok", value: [written] },
       built: 1,
-      delegated: [[CHECKS_RUN]],
+      delegated: [[checksRun]],
       refused: UNAVAILABLE,
       unbuilt: 0,
     });

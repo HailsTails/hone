@@ -3,28 +3,32 @@ import { assert, describe, expect, it, vi } from "vitest";
 import type { NamedEngineRunRequest } from "../../../../application/ports/engine/engine-run.ts";
 import type { RunnerModuleOf } from "../../../../application/ports/engine/runner-location.ts";
 import type { ModuleLoaderPort } from "../../../../application/ports/host/module-loader-port.ts";
-import { absoluteRootOf } from "../../../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
+import { everyOk } from "../../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../../node/path-port.ts";
 import type { ProjectedRunNames } from "./checks-runner-types.ts";
 import { createNamedConfigurationRunLoader } from "./load-named-configuration-run.ts";
 
+const INSTALL_ROOT = "/install";
+
+const REPO_ROOT = "/repo";
+
+const ROOTS = [REPO_ROOT, INSTALL_ROOT] as const;
+
 const LOCATION = {
-  installRoot: absoluteRootOf("/install"),
   moduleExtension: ".ts",
   modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
   path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
 } as const;
 
 const RUN = {
-  repoRoot: absoluteRootOf("/repo"),
-  installRoot: absoluteRootOf("/install"),
   answered: [],
   declaredConfigRoots: [],
   declaredConfigLookup: undefined,
   testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
   bindings: [],
-} satisfies Omit<NamedEngineRunRequest, "files" | "trackedPaths">;
+} satisfies Omit<NamedEngineRunRequest, "files" | "trackedPaths" | "repoRoot" | "installRoot">;
 
 const NAMES = {
   settingsFile: "disciplines.json",
@@ -47,18 +51,18 @@ const CURRENT_REPORT = {
 
 describe("createNamedConfigurationRunLoader", () => {
   it("loads the ESLint runner module from its location and runs it under the named configuration files", async () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const file = createRepoPath("src/a.ts");
     assert(file.outcome === "ok");
     const configuration = createRepoPath("disciplines.eslint.mjs");
     assert(configuration.outcome === "ok");
-    const run = { ...RUN, files: [file.value], trackedPaths: [file.value] };
+    const run = { ...RUN, repoRoot, installRoot, files: [file.value], trackedPaths: [file.value] };
     const names = { ...NAMES, configuration: configuration.value };
     const namedConfigurationRun = vi.fn().mockResolvedValue({
       outcome: "ok",
-      value: {
-        report: CURRENT_REPORT,
-        unappliedSlices: ["packages/b"],
-      },
+      value: { report: CURRENT_REPORT, unappliedSlices: ["packages/b"] },
     });
     const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue({
       outcome: "ok",
@@ -67,7 +71,10 @@ describe("createNamedConfigurationRunLoader", () => {
         namedConfigurationRun,
       },
     });
-    const load = createNamedConfigurationRunLoader({ runnerModuleOf, location: LOCATION });
+    const load = createNamedConfigurationRunLoader({
+      runnerModuleOf,
+      location: { ...LOCATION, installRoot },
+    });
 
     const loaded = await load();
     assert(loaded.outcome === "ok");
@@ -78,17 +85,20 @@ describe("createNamedConfigurationRunLoader", () => {
       loadedAt: runnerModuleOf.mock.calls,
       ranWith: namedConfigurationRun.mock.calls,
     }).toStrictEqual({
-      loadedAt: [[{ ...LOCATION, mechanism: "eslint" }]],
+      loadedAt: [[{ ...LOCATION, installRoot, mechanism: "eslint" }]],
       ranWith: [[{ run, names }]],
     });
   });
 
   it("reports the run under named configuration files as ESLint's engine run", async () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const file = createRepoPath("src/a.ts");
     assert(file.outcome === "ok");
     const configuration = createRepoPath("disciplines.eslint.mjs");
     assert(configuration.outcome === "ok");
-    const run = { ...RUN, files: [file.value], trackedPaths: [file.value] };
+    const run = { ...RUN, repoRoot, installRoot, files: [file.value], trackedPaths: [file.value] };
     const names = { ...NAMES, configuration: configuration.value };
     const namedConfigurationRun = vi.fn().mockResolvedValue({
       outcome: "ok",
@@ -104,7 +114,10 @@ describe("createNamedConfigurationRunLoader", () => {
         namedConfigurationRun,
       },
     });
-    const load = createNamedConfigurationRunLoader({ runnerModuleOf, location: LOCATION });
+    const load = createNamedConfigurationRunLoader({
+      runnerModuleOf,
+      location: { ...LOCATION, installRoot },
+    });
 
     const loaded = await load();
     assert(loaded.outcome === "ok");
@@ -135,11 +148,14 @@ describe("createNamedConfigurationRunLoader", () => {
   });
 
   it("gives the runner's failure as ESLint's runner failure", async () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const file = createRepoPath("src/a.ts");
     assert(file.outcome === "ok");
     const configuration = createRepoPath("disciplines.eslint.mjs");
     assert(configuration.outcome === "ok");
-    const run = { ...RUN, files: [file.value], trackedPaths: [file.value] };
+    const run = { ...RUN, repoRoot, installRoot, files: [file.value], trackedPaths: [file.value] };
     const names = { ...NAMES, configuration: configuration.value };
     const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue({
       outcome: "ok",
@@ -151,7 +167,10 @@ describe("createNamedConfigurationRunLoader", () => {
         }),
       },
     });
-    const load = createNamedConfigurationRunLoader({ runnerModuleOf, location: LOCATION });
+    const load = createNamedConfigurationRunLoader({
+      runnerModuleOf,
+      location: { ...LOCATION, installRoot },
+    });
 
     const loaded = await load();
     assert(loaded.outcome === "ok");
@@ -169,11 +188,14 @@ describe("createNamedConfigurationRunLoader", () => {
   });
 
   it("refuses a run result that is not a measurement as invalid runner output", async () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const file = createRepoPath("src/a.ts");
     assert(file.outcome === "ok");
     const configuration = createRepoPath("disciplines.eslint.mjs");
     assert(configuration.outcome === "ok");
-    const run = { ...RUN, files: [file.value], trackedPaths: [file.value] };
+    const run = { ...RUN, repoRoot, installRoot, files: [file.value], trackedPaths: [file.value] };
     const names = { ...NAMES, configuration: configuration.value };
     const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue({
       outcome: "ok",
@@ -182,7 +204,10 @@ describe("createNamedConfigurationRunLoader", () => {
         namedConfigurationRun: vi.fn().mockResolvedValue({ outcome: "ok", value: {} }),
       },
     });
-    const load = createNamedConfigurationRunLoader({ runnerModuleOf, location: LOCATION });
+    const load = createNamedConfigurationRunLoader({
+      runnerModuleOf,
+      location: { ...LOCATION, installRoot },
+    });
 
     const loaded = await load();
     assert(loaded.outcome === "ok");
@@ -204,11 +229,16 @@ describe("createNamedConfigurationRunLoader", () => {
   });
 
   it("refuses a runner module that offers no named configuration run as an invalid ESLint runner", async () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue({
       outcome: "ok",
       value: { namedChecksRunner: { fileScope: "typescript", projectedKinds: [] } },
     });
-    const load = createNamedConfigurationRunLoader({ runnerModuleOf, location: LOCATION });
+    const load = createNamedConfigurationRunLoader({
+      runnerModuleOf,
+      location: { ...LOCATION, installRoot: installRoot.value },
+    });
 
     const loaded = await load();
 
@@ -224,11 +254,14 @@ describe("createNamedConfigurationRunLoader", () => {
   });
 
   it("gives a rejected run as ESLint's runner failure", async () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const file = createRepoPath("src/a.ts");
     assert(file.outcome === "ok");
     const configuration = createRepoPath("disciplines.eslint.mjs");
     assert(configuration.outcome === "ok");
-    const run = { ...RUN, files: [file.value], trackedPaths: [file.value] };
+    const run = { ...RUN, repoRoot, installRoot, files: [file.value], trackedPaths: [file.value] };
     const names = { ...NAMES, configuration: configuration.value };
     const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue({
       outcome: "ok",
@@ -237,7 +270,10 @@ describe("createNamedConfigurationRunLoader", () => {
         namedConfigurationRun: vi.fn().mockRejectedValue(new Error("gone")),
       },
     });
-    const load = createNamedConfigurationRunLoader({ runnerModuleOf, location: LOCATION });
+    const load = createNamedConfigurationRunLoader({
+      runnerModuleOf,
+      location: { ...LOCATION, installRoot },
+    });
 
     const loaded = await load();
     assert(loaded.outcome === "ok");
@@ -258,6 +294,8 @@ describe("createNamedConfigurationRunLoader", () => {
   });
 
   it("gives a runner module that cannot be loaded as an invalid ESLint runner", async () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue({
       outcome: "failed",
       error: {
@@ -266,7 +304,10 @@ describe("createNamedConfigurationRunLoader", () => {
         detail: "no such file",
       },
     });
-    const load = createNamedConfigurationRunLoader({ runnerModuleOf, location: LOCATION });
+    const load = createNamedConfigurationRunLoader({
+      runnerModuleOf,
+      location: { ...LOCATION, installRoot: installRoot.value },
+    });
 
     const loaded = await load();
 

@@ -3,7 +3,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 import type { RunRequest } from "../../../../application/ports/engine/runner-module.ts";
 import type { EntryKindPort } from "../../../../application/ports/file-system/entry-kind-port.ts";
 import type { ModuleLoaderPort } from "../../../../application/ports/host/module-loader-port.ts";
-import { absoluteRootOf } from "../../../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../../../domain/repository/absolute-path.ts";
 import { absolutePathSchema } from "../../../content-files/absolute-path.ts";
 import { createDefaultFileRemovalPort } from "../../../node/file-system/file-removal-port.ts";
 import { createDefaultFileTextPort } from "../../../node/file-system/file-text-port.ts";
@@ -35,7 +35,7 @@ const ESLINT = "eslint" as const;
 
 const AUDIT = "walker" as const;
 
-const REPO = absoluteRootOf("/repository");
+const REPO = "/repository";
 
 const ABSENT_ENTRY_KIND: EntryKindPort = { kindOf: () => "absent" };
 
@@ -44,15 +44,18 @@ const DEVELOPMENT_ESLINT_MODULES = defaultEslintToolchainPeers({
   installForm: "source",
 }).modules;
 
-const RUN: RunRequest = {
-  repoRoot: REPO,
+const RUN = {
   installRoot: INSTALL_ROOT,
   files: [],
   trackedPaths: [],
   clauses: [],
-};
+} satisfies Omit<RunRequest, "repoRoot">;
 
-const EMBEDDED_RUN: EmbeddedRunRequest = { ...RUN, declaredConfigRoots: [], records: [] };
+const EMBEDDED_RUN = {
+  ...RUN,
+  declaredConfigRoots: [],
+  records: [],
+} satisfies Omit<EmbeddedRunRequest, "repoRoot">;
 
 const fileText = createDefaultFileTextPort({});
 
@@ -139,11 +142,13 @@ const auditRunnerWithoutTypescript = (request: { readonly pieces: ModuleLoaderPo
 
 describe("a run whose adopter has not installed a toolchain peer the selected mechanism needs", () => {
   it("fails the ESLint mechanism as toolchain-unavailable naming eslint and its supported range, before loading any piece", async () => {
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
     const pieces = pieceLoads();
     const ran = await eslintRunnerLocatingBy({
       pieces,
       location: unresolvedFirst({ notInstalled: ESLINT_NOT_INSTALLED }),
-    }).run(EMBEDDED_RUN);
+    }).run({ ...EMBEDDED_RUN, repoRoot: repoRoot.value });
     expect({ ran, pieceLoads: vi.mocked(pieces.load).mock.calls }).toEqual({
       ran: {
         outcome: "failed",
@@ -164,10 +169,12 @@ describe("a run whose adopter has not installed a toolchain peer the selected me
   });
 
   it("prints that failure as one load-failure line telling the adopter what to add, never a stack trace", async () => {
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
     const ran = await eslintRunnerLocatingBy({
       pieces: pieceLoads(),
       location: unresolvedFirst({ notInstalled: ESLINT_NOT_INSTALLED }),
-    }).run(EMBEDDED_RUN);
+    }).run({ ...EMBEDDED_RUN, repoRoot: repoRoot.value });
     assert(ran.outcome === "failed", "the run fails to load");
     const text = loadFailureText({
       failure: { kind: "runner-failed", mechanism: ESLINT, failure: ran.error },
@@ -179,9 +186,12 @@ describe("a run whose adopter has not installed a toolchain peer the selected me
   });
 
   it("fails the audit mechanism as toolchain-unavailable naming typescript, before loading any piece", async () => {
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
     const pieces = pieceLoads();
     const ran = await auditRunnerWithoutTypescript({ pieces }).run({
       ...RUN,
+      repoRoot: repoRoot.value,
       bindings: [],
       answered: [],
       declaredConfigRoots: [],
@@ -208,10 +218,13 @@ describe("a run whose adopter has not installed a toolchain peer the selected me
   });
 
   it("fails the ESLint mechanism as toolchain-shadowed when eslint resolves from inside the core install", async () => {
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
     const pieces = pieceLoads();
-    const ran = await eslintRunnerLocatingBy({ pieces, location: shadowedEslint }).run(
-      EMBEDDED_RUN,
-    );
+    const ran = await eslintRunnerLocatingBy({ pieces, location: shadowedEslint }).run({
+      ...EMBEDDED_RUN,
+      repoRoot: repoRoot.value,
+    });
     assert(ran.outcome === "failed", "the run fails to load");
     expect({ failure: ran.error, pieceLoads: vi.mocked(pieces.load).mock.calls }).toEqual({
       failure: {
@@ -227,8 +240,11 @@ describe("a run whose adopter has not installed a toolchain peer the selected me
 
 describe("a run whose adopter's install is missing the required peer typescript", () => {
   it("prints a missing typescript as an incomplete install, since typescript is a required peer", async () => {
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
     const ran = await auditRunnerWithoutTypescript({ pieces: pieceLoads() }).run({
       ...RUN,
+      repoRoot: repoRoot.value,
       bindings: [],
       answered: [],
       declaredConfigRoots: [],

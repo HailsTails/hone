@@ -2,7 +2,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { NamedEngineRunRequest } from "../../../../application/ports/engine/engine-run.ts";
 import type { FileTextPort } from "../../../../application/ports/file-system/file-text-port.ts";
-import { absoluteRootOf } from "../../../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../../domain/rule-set/clause-address.ts";
 import { createEdition } from "../../../../domain/rule-set/create-edition.ts";
@@ -16,6 +16,8 @@ import { createOxlintRunner } from "./runner.ts";
 import type { ConfiguredOxlintResult, runConfiguredOxlint } from "./toolchain/configured-oxlint.ts";
 import type { RunOxlint } from "./toolchain/oxlint-port.ts";
 import type { readOxlintToolchain } from "./toolchain/oxlint-toolchain.ts";
+
+const REPO_ROOT = "/repo";
 
 const INSTALL_ROOT = absolutePathSchema.parse(
   createDefaultPathPort({}).join({ segments: [import.meta.dirname, "../../../../.."] }),
@@ -60,13 +62,12 @@ const NAMING_BINDING = {
 } satisfies Omit<LintCheckBinding, "edition">;
 
 const PLAIN_RUN_REQUEST = {
-  repoRoot: absoluteRootOf("/repo"),
   installRoot: INSTALL_ROOT,
   answered: [],
   declaredConfigRoots: [],
   declaredConfigLookup: undefined,
   testFiles: DEFAULT_TEST_FILES,
-} satisfies Omit<NamedEngineRunRequest, "bindings" | "files" | "trackedPaths">;
+} satisfies Omit<NamedEngineRunRequest, "bindings" | "files" | "trackedPaths" | "repoRoot">;
 
 const INCLUDED_WITH_ONE_SITE = {
   state: "included",
@@ -77,6 +78,8 @@ const INCLUDED_WITH_ONE_SITE = {
 
 describe("createOxlintRunner", () => {
   it("supplies the reason an unconfigured scope could not be measured", async () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const file = createRepoPath("src/value.ts");
@@ -92,7 +95,7 @@ describe("createOxlintRunner", () => {
     });
 
     const report = await runner.run({
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: repoRoot.value,
       installRoot: INSTALL_ROOT,
       files: [file.value],
       trackedPaths: [file.value],
@@ -165,6 +168,8 @@ describe("createOxlintRunner", () => {
       ],
     },
   ])("observes native script options in $manifest", async ({ manifest, exceptions }) => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const file = createRepoPath("src/value.ts");
@@ -187,7 +192,7 @@ describe("createOxlintRunner", () => {
     });
 
     const report = await runner.run({
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: repoRoot.value,
       installRoot: INSTALL_ROOT,
       files: [file.value],
       trackedPaths: [packageFile.value, file.value, config.value],
@@ -314,6 +319,8 @@ describe("createOxlintRunner", () => {
   });
 
   it("reads the toolchain with no peer folder, so typescript-eslint is not required, when a run selects no check that reuses its rules", async () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const file = createRepoPath("src/value.ts");
@@ -322,6 +329,7 @@ describe("createOxlintRunner", () => {
     assert(config.outcome === "ok");
     const request = {
       ...PLAIN_RUN_REQUEST,
+      repoRoot: repoRoot.value,
       files: [file.value],
       trackedPaths: [config.value, file.value],
       bindings: [
@@ -358,6 +366,8 @@ describe("createOxlintRunner", () => {
   });
 
   it("reports the run's findings when a run selects no check that reuses its rules", async () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const file = createRepoPath("src/value.ts");
@@ -366,6 +376,7 @@ describe("createOxlintRunner", () => {
     assert(config.outcome === "ok");
     const request = {
       ...PLAIN_RUN_REQUEST,
+      repoRoot: repoRoot.value,
       files: [file.value],
       trackedPaths: [config.value, file.value],
       bindings: [
@@ -421,6 +432,8 @@ describe("createOxlintRunner", () => {
   });
 
   it("fails before Oxlint starts when a run selects a check that reuses typescript-eslint and its toolchain is unavailable", async () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const file = createRepoPath("src/value.ts");
@@ -429,6 +442,7 @@ describe("createOxlintRunner", () => {
     assert(config.outcome === "ok");
     const request = {
       ...PLAIN_RUN_REQUEST,
+      repoRoot: repoRoot.value,
       files: [file.value],
       trackedPaths: [config.value, file.value],
       bindings: [{ ...NAMING_BINDING, edition: firstEdition.value }],
@@ -486,7 +500,8 @@ describe("createOxlintRunner", () => {
     assert(file.outcome === "ok");
     const config = createRepoPath(".oxlintrc.json");
     assert(config.outcome === "ok");
-    const root = absoluteRootOf("/repo");
+    const root = createAbsoluteRoot("/repo");
+    assert(root.outcome === "ok");
     const configured = vi.fn<typeof runConfiguredOxlint>();
     const runner = createOxlintRunner({
       lint: vi.fn<RunOxlint>(),
@@ -506,7 +521,7 @@ describe("createOxlintRunner", () => {
     });
 
     const report = await runner.run({
-      repoRoot: root,
+      repoRoot: root.value,
       installRoot: INSTALL_ROOT,
       files: [file.value],
       trackedPaths: [config.value, file.value],

@@ -1,7 +1,7 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type { ModuleLoaderPort } from "../../../../application/ports/host/module-loader-port.ts";
-import { absoluteRootOf } from "../../../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
 import { createPathPort } from "../../../node/path-port.ts";
 import { createImportSpecifierSitesLoader } from "./load-import-specifier-sites.ts";
@@ -10,6 +10,8 @@ const SCRATCH_TEXT = 'import "./a.ts";\n';
 
 describe("createImportSpecifierSitesLoader", () => {
   it("loads the installed walker runner's sites reader and hands back the sites it reads", async () => {
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
     const scratch = createRepoPath("acme/scratch.ts");
     assert(scratch.outcome === "ok");
     const readSites = vi
@@ -24,7 +26,7 @@ describe("createImportSpecifierSitesLoader", () => {
     const loadSites = createImportSpecifierSitesLoader({
       modules: { load },
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
-      installRoot: absoluteRootOf("/install"),
+      installRoot: installRoot.value,
       moduleExtension: ".js",
     });
 
@@ -44,6 +46,8 @@ describe("createImportSpecifierSitesLoader", () => {
   });
 
   it("refuses sites that do not have the site shape when they are read", async () => {
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
     const scratch = createRepoPath("acme/scratch.ts");
     assert(scratch.outcome === "ok");
     const load = vi.fn<ModuleLoaderPort["load"]>().mockResolvedValue({
@@ -58,7 +62,7 @@ describe("createImportSpecifierSitesLoader", () => {
     const loadSites = createImportSpecifierSitesLoader({
       modules: { load },
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
-      installRoot: absoluteRootOf("/install"),
+      installRoot: installRoot.value,
       moduleExtension: ".js",
     });
 
@@ -70,6 +74,8 @@ describe("createImportSpecifierSitesLoader", () => {
   });
 
   it("gives the runner's failure to load TypeScript as the walker's load failure", async () => {
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
     const failure = { kind: "runner-invalid-output", detail: "typescript could not be loaded" };
     const load = vi.fn<ModuleLoaderPort["load"]>().mockResolvedValue({
       outcome: "ok",
@@ -80,7 +86,7 @@ describe("createImportSpecifierSitesLoader", () => {
     const loadSites = createImportSpecifierSitesLoader({
       modules: { load },
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
-      installRoot: absoluteRootOf("/install"),
+      installRoot: installRoot.value,
       moduleExtension: ".js",
     });
 
@@ -93,11 +99,13 @@ describe("createImportSpecifierSitesLoader", () => {
   });
 
   it("refuses a runner module that offers no sites reader as invalid runner output", async () => {
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
     const load = vi.fn<ModuleLoaderPort["load"]>().mockResolvedValue({ outcome: "ok", value: {} });
     const loadSites = createImportSpecifierSitesLoader({
       modules: { load },
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
-      installRoot: absoluteRootOf("/install"),
+      installRoot: installRoot.value,
       moduleExtension: ".js",
     });
 
@@ -118,11 +126,13 @@ describe("createImportSpecifierSitesLoader", () => {
   });
 
   it("gives a rejected load as the walker's load failure", async () => {
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
     const load = vi.fn<ModuleLoaderPort["load"]>().mockRejectedValue(new Error("gone"));
     const loadSites = createImportSpecifierSitesLoader({
       modules: { load },
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
-      installRoot: absoluteRootOf("/install"),
+      installRoot: installRoot.value,
       moduleExtension: ".js",
     });
 

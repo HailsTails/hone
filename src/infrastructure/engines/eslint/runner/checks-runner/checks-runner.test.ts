@@ -6,7 +6,7 @@ import type {
 } from "../../../../../application/ports/engine/engine-run.ts";
 import type { FileTextPort } from "../../../../../application/ports/file-system/file-text-port.ts";
 import type { ModuleLoaderPort } from "../../../../../application/ports/host/module-loader-port.ts";
-import { absoluteRootOf } from "../../../../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
@@ -87,8 +87,6 @@ const runner = checksRunnerOver({
 });
 
 const REQUEST = {
-  repoRoot: absoluteRootOf("/repo"),
-  installRoot: absoluteRootOf("/install"),
   checks: [],
   bindings: [],
   answered: [],
@@ -96,7 +94,7 @@ const REQUEST = {
   declaredConfigLookup: undefined,
   projectionKind: "mjs",
   testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
-} satisfies Omit<NamedEslintRunRequest, "files" | "trackedPaths">;
+} satisfies Omit<NamedEslintRunRequest, "files" | "trackedPaths" | "repoRoot" | "installRoot">;
 
 const NOTHING_FOUND = {
   hits: [],
@@ -114,8 +112,18 @@ const CLASS_KEYWORD_ANSWER = {
   check: "class-keyword",
 } as const;
 
+const INSTALL_ROOT = "/install";
+
+const REPO_ROOT = "/repo";
+
 describe("checksRunnerOver", () => {
   it("continues when a nested repository holds files and no checks are selected", async () => {
+    const roots = everyOk({
+      entries: [REPO_ROOT, INSTALL_ROOT] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const built = everyOk({
       entries: ["vendor/lib/src/a.ts", "vendor/lib/hone.config.json"] as const,
       resolve: createRepoPath,
@@ -125,6 +133,8 @@ describe("checksRunnerOver", () => {
 
     const run = runner.run({
       ...REQUEST,
+      repoRoot,
+      installRoot,
       files: [nestedSource],
       trackedPaths: [nestedSettings, nestedSource],
     });
@@ -136,12 +146,20 @@ describe("checksRunnerOver", () => {
   });
 
   it("reports a current projection and no findings when no check runs on ESLint", async () => {
+    const roots = everyOk({
+      entries: [REPO_ROOT, INSTALL_ROOT] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const built = createRepoPath("src/a.ts");
     assert(built.outcome === "ok");
     const sourceA = built.value;
 
     const run = await runner.run({
       ...REQUEST,
+      repoRoot,
+      installRoot,
       files: [sourceA],
       trackedPaths: [sourceA],
     });
@@ -2496,12 +2514,20 @@ describe("checksRunnerOver, giving the projection as project", () => {
   });
 
   it("gives no files when no check runs on ESLint", async () => {
+    const roots = everyOk({
+      entries: [REPO_ROOT, INSTALL_ROOT] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const built = createRepoPath("src/a.ts");
     assert(built.outcome === "ok");
     const sourceA = built.value;
 
     const projection = await projectingRunner().runnerOver.project({
       ...REQUEST,
+      repoRoot,
+      installRoot,
       files: [sourceA],
       trackedPaths: [sourceA],
     });
