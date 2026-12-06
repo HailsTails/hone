@@ -18,11 +18,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/pull-request-title/pull-request-title.test.ts",
-      "findings": 5
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/application/conformance/check-conformance.test.ts",
       "findings": 5
     },
