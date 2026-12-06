@@ -13,11 +13,6 @@
     },
     {
       "answers": "branch-in-a-test#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/native-exceptions/script-option-effect.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "branch-in-a-test#test-body",
       "file": "delivery/release/release-pull-request.test.ts",
       "findings": 5
     },

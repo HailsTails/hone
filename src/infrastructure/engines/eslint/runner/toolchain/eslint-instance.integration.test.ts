@@ -1,6 +1,7 @@
 import { assert, describe, expect, it } from "vitest";
 
-import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
+import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
 import { eslintPluginModuleSchema } from "../pieces/eslint-plugin-schema.ts";
 import { eslint9ToolchainModules } from "./eslint-9/eslint-9-engine.ts";
@@ -52,28 +53,24 @@ const conformanceRoot = absolutePathSchema.parse(`${import.meta.dirname}/../../C
 
 const classCase = {
   name: "class",
-  fileName: repoPathOf("cases/class.ts"),
   source: "const a = 1;\nclass A {}\n",
   expectedLines: [2],
 };
 
 const functionAndClassCase = {
   name: "function-and-class",
-  fileName: repoPathOf("cases/function-and-class.ts"),
   source: "function f() {}\nclass A {}\n",
   expectedLines: [2],
 };
 
 const disabledClassCase = {
   name: "disabled-class",
-  fileName: repoPathOf("cases/disabled-class.ts"),
   source: "/* eslint-disable */\nclass A {}\n",
   expectedLines: [2],
 };
 
 const noClassCase = {
   name: "no-class",
-  fileName: repoPathOf("cases/no-class.ts"),
   source: "const a = 1;\n",
   expectedLines: [],
 };
@@ -106,6 +103,12 @@ describe.each(ESLINT_LINES)("lintSourceCases over real $line", ({ modules, eslin
   });
 
   it("returns each case's flagged lines for the requested rule", async () => {
+    const paths = everyOk({
+      entries: ["cases/class.ts", "cases/no-class.ts"] as const,
+      resolve: (text) => createRepoPath(text),
+    });
+    assert(paths.outcome === "ok");
+    const [casesClass, noClass] = paths.value;
     const toolchain = await loadEslintToolchain({ peers: { location: PEERS.location, modules } });
     assert(toolchain.outcome === "ok", "the toolchain loads from the development install");
 
@@ -118,7 +121,10 @@ describe.each(ESLINT_LINES)("lintSourceCases over real $line", ({ modules, eslin
       pluginNamespace: "cd",
       rule: "no-class",
       options: [],
-      cases: [classCase, noClassCase],
+      cases: [
+        { ...classCase, fileName: casesClass },
+        { ...noClassCase, fileName: noClass },
+      ],
     });
 
     expect(verdicts).toEqual({
@@ -131,6 +137,8 @@ describe.each(ESLINT_LINES)("lintSourceCases over real $line", ({ modules, eslin
   });
 
   it("does not flag lines for another rule of the same plugin", async () => {
+    const functionAndClass = createRepoPath("cases/function-and-class.ts");
+    assert(functionAndClass.outcome === "ok");
     const toolchain = await loadEslintToolchain({ peers: { location: PEERS.location, modules } });
     assert(toolchain.outcome === "ok", "the toolchain loads from the development install");
 
@@ -143,7 +151,7 @@ describe.each(ESLINT_LINES)("lintSourceCases over real $line", ({ modules, eslin
       pluginNamespace: "cd",
       rule: "no-class",
       options: [],
-      cases: [functionAndClassCase],
+      cases: [{ ...functionAndClassCase, fileName: functionAndClass.value }],
     });
 
     expect(verdicts).toEqual({
@@ -153,6 +161,8 @@ describe.each(ESLINT_LINES)("lintSourceCases over real $line", ({ modules, eslin
   });
 
   it("ignores the inline-config message and is not silenced by a disable comment", async () => {
+    const disabledClass = createRepoPath("cases/disabled-class.ts");
+    assert(disabledClass.outcome === "ok");
     const toolchain = await loadEslintToolchain({ peers: { location: PEERS.location, modules } });
     assert(toolchain.outcome === "ok", "the toolchain loads from the development install");
 
@@ -165,7 +175,7 @@ describe.each(ESLINT_LINES)("lintSourceCases over real $line", ({ modules, eslin
       pluginNamespace: "cd",
       rule: "no-class",
       options: [],
-      cases: [disabledClassCase],
+      cases: [{ ...disabledClassCase, fileName: disabledClass.value }],
     });
 
     expect(verdicts).toEqual({

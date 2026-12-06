@@ -6,9 +6,11 @@ import {
   checkNamesOf,
 } from "../../../../../domain/language-layer/check-address-text.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
-import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { bindCheck, type CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { AnsweredFile } from "../../../../../domain/runner/checks-run-report.ts";
+import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
 import { readBoundCatalogue } from "../../../../content-files/symptom-catalogues/bound-catalogue.ts";
 import { createCheckPieceSource } from "../../../../hone-config-file/settings-sources.ts";
@@ -54,17 +56,21 @@ const INSTALL_ROOT = absolutePathSchema.parse(
 
 const ESLINT = "eslint" as const;
 
-const LEGACY = repoPathOf("src/legacy.ts");
+const LEGACY = "src/legacy.ts";
 
-const WIDE = repoPathOf("src/wide.ts");
+const WIDE = "src/wide.ts";
 
-const SKIPPING = repoPathOf("src/skipping.test.ts");
+const SKIPPING = "src/skipping.test.ts";
 
-const VERSION_TWO_ANSWERED: readonly AnsweredFile[] = [
-  { ruleSet: "hone", symptom: "claimed-type", file: LEGACY },
-  { ruleSet: "hone", symptom: "rebinding", file: LEGACY },
-  { ruleSet: "hone", symptom: "positional-parameters", file: WIDE },
-  { ruleSet: "hone", symptom: "test-switched-off", check: "skipped-tests", file: SKIPPING },
+const createVersionTwoAnswered = ([
+  legacy,
+  wide,
+  skipping,
+]: readonly RepoPath[]): readonly AnsweredFile[] => [
+  { ruleSet: "hone", symptom: "claimed-type", file: legacy },
+  { ruleSet: "hone", symptom: "rebinding", file: legacy },
+  { ruleSet: "hone", symptom: "positional-parameters", file: wide },
+  { ruleSet: "hone", symptom: "test-switched-off", check: "skipped-tests", file: skipping },
 ];
 
 const catalogue = () =>
@@ -234,6 +240,11 @@ describe.each(ESLINT_LINES)("the version 2 projection on %s", (line) => {
       assert(piece.outcome === "ok");
       return bindPiece({ address, piece: piece.value });
     };
+    const answeredPaths = everyOk({
+      entries: [LEGACY, WIDE, SKIPPING] as const,
+      resolve: createRepoPath,
+    });
+    assert(answeredPaths.outcome === "ok");
     const projected = projectedNamedChecksOf({
       checks: reading.value.catalogue.checks,
       bindings: [
@@ -255,7 +266,7 @@ describe.each(ESLINT_LINES)("the version 2 projection on %s", (line) => {
         pluginImport: import.meta.resolve("../../../../../eslint-plugin.ts"),
         namespacePluginImport: import.meta.resolve("../../../../../namespace-plugin.ts"),
         checks: projected.value,
-        answered: VERSION_TWO_ANSWERED,
+        answered: createVersionTwoAnswered(answeredPaths.value),
       }),
     });
 

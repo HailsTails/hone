@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
-import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../../../../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../../../../domain/rule-set/discipline-id-of.ts";
@@ -29,8 +29,8 @@ const noTmpFiles = {
   clause: clauseIdOf("no-tmp-files"),
 };
 const noClassAuthoring = "hone/no-class-authoring";
-const rootPackageJson = repoPathOf("package.json");
-const nestedPackageJson = repoPathOf("packages/a/package.json");
+const ROOT_PACKAGE_JSON = "package.json";
+const NESTED_PACKAGE_JSON = "packages/a/package.json";
 
 const WEAKENS: OptionEffect = { kind: "weakens" };
 
@@ -64,8 +64,10 @@ describe("the ordinary script forms", () => {
     },
     { script: 'sh -c "eslint --rule hone/no-class-authoring:off"', command: "eslint" },
   ])("reports the option in $script", ({ script, command }) => {
+    const rootPackageJson = createRepoPath(ROOT_PACKAGE_JSON);
+    assert(rootPackageJson.outcome === "ok");
     const scanned = scannedPackageScripts({
-      path: rootPackageJson,
+      path: rootPackageJson.value,
       scripts: { lint: script },
       selectedRules: [classRule],
     });
@@ -80,8 +82,10 @@ describe("the ordinary script forms", () => {
     { script: "cat <<EOF\n# don't reset eslint\nEOF", form: "here-document" },
     { script: 'echo $("esl"int --no-config-lookup .)', form: "command-substitution" },
   ])("refuses $script when its text names ESLint", ({ script, form }) => {
+    const rootPackageJson = createRepoPath(ROOT_PACKAGE_JSON);
+    assert(rootPackageJson.outcome === "ok");
     const scanned = scannedPackageScripts({
-      path: rootPackageJson,
+      path: rootPackageJson.value,
       scripts: { lint: script },
       selectedRules: [classRule],
     });
@@ -93,8 +97,10 @@ describe("the ordinary script forms", () => {
   });
 
   it("reports a nested ESLint command when an outer sibling makes the script unreadable", () => {
+    const rootPackageJson = createRepoPath(ROOT_PACKAGE_JSON);
+    assert(rootPackageJson.outcome === "ok");
     const scanned = scannedPackageScripts({
-      path: rootPackageJson,
+      path: rootPackageJson.value,
       scripts: { lint: `sh -c 'eslint --ignore-pattern harmless.ts .'; echo "$(printf ok)"` },
       selectedRules: [classRule],
     });
@@ -109,8 +115,10 @@ describe("the ordinary script forms", () => {
   });
 
   it("keeps a readable ESLint command beside an unsupported nested script", () => {
+    const rootPackageJson = createRepoPath(ROOT_PACKAGE_JSON);
+    assert(rootPackageJson.outcome === "ok");
     const scanned = scannedPackageScripts({
-      path: rootPackageJson,
+      path: rootPackageJson.value,
       scripts: { lint: "sh -c 'echo $(printf eslint)'; eslint --ignore-pattern harmless.ts ." },
       selectedRules: [classRule],
     });
@@ -165,12 +173,12 @@ describe("eslintInvocationsInScript", () => {
 
 describe("commandLineOptionsOf", () => {
   it("reports --rule in space form when its value names a selected rule id", () => {
-    expect(
-      commandLineOptionsOf({
-        invocation: { options: ["src", "--rule", "hone/no-class-authoring: off"] },
-        selectedRuleIds: [noClassAuthoring],
-      }),
-    ).toEqual([
+    const commandLineOptions = commandLineOptionsOf({
+      invocation: { options: ["src", "--rule", "hone/no-class-authoring: off"] },
+      selectedRuleIds: [noClassAuthoring],
+    });
+
+    expect(commandLineOptions).toEqual([
       {
         option: "--rule hone/no-class-authoring: off",
         ruleIds: [noClassAuthoring],
@@ -180,12 +188,12 @@ describe("commandLineOptionsOf", () => {
   });
 
   it("reports --rule in = form when its value names a selected rule id", () => {
-    expect(
-      commandLineOptionsOf({
-        invocation: { options: ["--rule=hone/no-class-authoring: off"] },
-        selectedRuleIds: [noClassAuthoring],
-      }),
-    ).toEqual([
+    const commandLineOptions = commandLineOptionsOf({
+      invocation: { options: ["--rule=hone/no-class-authoring: off"] },
+      selectedRuleIds: [noClassAuthoring],
+    });
+
+    expect(commandLineOptions).toEqual([
       {
         option: "--rule=hone/no-class-authoring: off",
         ruleIds: [noClassAuthoring],
@@ -195,12 +203,12 @@ describe("commandLineOptionsOf", () => {
   });
 
   it("matches a selected rule id after a comma and spaces in the --rule value", () => {
-    expect(
-      commandLineOptionsOf({
-        invocation: { options: ["--rule", "no-console: off,   hone/no-class-authoring : off"] },
-        selectedRuleIds: [noClassAuthoring],
-      }),
-    ).toEqual([
+    const commandLineOptions = commandLineOptionsOf({
+      invocation: { options: ["--rule", "no-console: off,   hone/no-class-authoring : off"] },
+      selectedRuleIds: [noClassAuthoring],
+    });
+
+    expect(commandLineOptions).toEqual([
       {
         option: "--rule no-console: off,   hone/no-class-authoring : off",
         ruleIds: [noClassAuthoring],
@@ -210,12 +218,12 @@ describe("commandLineOptionsOf", () => {
   });
 
   it("names only the selected rule ids a --rule value names", () => {
-    expect(
-      commandLineOptionsOf({
-        invocation: { options: ["--rule", "probe-lint/no-tmp-files: off"] },
-        selectedRuleIds: [noClassAuthoring, "probe-lint/no-tmp-files"],
-      }),
-    ).toEqual([
+    const commandLineOptions = commandLineOptionsOf({
+      invocation: { options: ["--rule", "probe-lint/no-tmp-files: off"] },
+      selectedRuleIds: [noClassAuthoring, "probe-lint/no-tmp-files"],
+    });
+
+    expect(commandLineOptions).toEqual([
       {
         option: "--rule probe-lint/no-tmp-files: off",
         ruleIds: ["probe-lint/no-tmp-files"],
@@ -227,12 +235,12 @@ describe("commandLineOptionsOf", () => {
   it.each(["hone/no-class-authoring-x: off", "no-console: off", "discipline: off"])(
     "does not report --rule whose value %s names no selected rule id as a whole id",
     (ruleValue) => {
-      expect(
-        commandLineOptionsOf({
-          invocation: { options: ["--rule", ruleValue] },
-          selectedRuleIds: [noClassAuthoring],
-        }),
-      ).toEqual([]);
+      const commandLineOptions = commandLineOptionsOf({
+        invocation: { options: ["--rule", ruleValue] },
+        selectedRuleIds: [noClassAuthoring],
+      });
+
+      expect(commandLineOptions).toEqual([]);
     },
   );
 
@@ -244,18 +252,21 @@ describe("commandLineOptionsOf", () => {
       "--suppress-rule no-console,hone/no-class-authoring",
     ],
   ])("reports %j when it names a selected rule id", (options, option) => {
-    expect(
-      commandLineOptionsOf({ invocation: { options }, selectedRuleIds: [noClassAuthoring] }),
-    ).toEqual([{ option, ruleIds: [noClassAuthoring], effect: WEAKENS }]);
+    const commandLineOptions = commandLineOptionsOf({
+      invocation: { options },
+      selectedRuleIds: [noClassAuthoring],
+    });
+
+    expect(commandLineOptions).toEqual([{ option, ruleIds: [noClassAuthoring], effect: WEAKENS }]);
   });
 
   it("does not report --suppress-rule naming a rule id that only extends a selected one", () => {
-    expect(
-      commandLineOptionsOf({
-        invocation: { options: ["--suppress-rule", "hone/no-class-authoring-x"] },
-        selectedRuleIds: [noClassAuthoring],
-      }),
-    ).toEqual([]);
+    const commandLineOptions = commandLineOptionsOf({
+      invocation: { options: ["--suppress-rule", "hone/no-class-authoring-x"] },
+      selectedRuleIds: [noClassAuthoring],
+    });
+
+    expect(commandLineOptions).toEqual([]);
   });
 
   it.each([
@@ -296,12 +307,14 @@ describe("commandLineOptionsOf", () => {
   ])(
     "reports $option for every selected rule id, with the effect it is judged by",
     ({ options, option, effect }) => {
-      expect(
-        commandLineOptionsOf({
-          invocation: { options: ["src", ...options] },
-          selectedRuleIds: [noClassAuthoring, "probe-lint/no-tmp-files"],
-        }),
-      ).toEqual([{ option, ruleIds: [noClassAuthoring, "probe-lint/no-tmp-files"], effect }]);
+      const commandLineOptions = commandLineOptionsOf({
+        invocation: { options: ["src", ...options] },
+        selectedRuleIds: [noClassAuthoring, "probe-lint/no-tmp-files"],
+      });
+
+      expect(commandLineOptions).toEqual([
+        { option, ruleIds: [noClassAuthoring, "probe-lint/no-tmp-files"], effect },
+      ]);
     },
   );
 
@@ -321,37 +334,41 @@ describe("commandLineOptionsOf", () => {
   ])(
     "reports the = form $option for every selected rule id, with the effect it is judged by",
     ({ options, option, effect }) => {
-      expect(
-        commandLineOptionsOf({
-          invocation: { options },
-          selectedRuleIds: [noClassAuthoring, "probe-lint/no-tmp-files"],
-        }),
-      ).toEqual([{ option, ruleIds: [noClassAuthoring, "probe-lint/no-tmp-files"], effect }]);
+      const commandLineOptions = commandLineOptionsOf({
+        invocation: { options },
+        selectedRuleIds: [noClassAuthoring, "probe-lint/no-tmp-files"],
+      });
+
+      expect(commandLineOptions).toEqual([
+        { option, ruleIds: [noClassAuthoring, "probe-lint/no-tmp-files"], effect },
+      ]);
     },
   );
 });
 
 describe("suppressionsLocationValuesOf", () => {
   it("reads --suppressions-location in space form", () => {
-    expect(
-      suppressionsLocationValuesOf({
-        invocation: { options: ["src", "--suppressions-location", "lint-suppressions.json"] },
-      }),
-    ).toEqual(["lint-suppressions.json"]);
+    const suppressionsLocationValues = suppressionsLocationValuesOf({
+      invocation: { options: ["src", "--suppressions-location", "lint-suppressions.json"] },
+    });
+
+    expect(suppressionsLocationValues).toEqual(["lint-suppressions.json"]);
   });
 
   it("reads --suppressions-location in = form", () => {
-    expect(
-      suppressionsLocationValuesOf({
-        invocation: { options: ["--suppressions-location=lint-suppressions.json", "src"] },
-      }),
-    ).toEqual(["lint-suppressions.json"]);
+    const suppressionsLocationValues = suppressionsLocationValuesOf({
+      invocation: { options: ["--suppressions-location=lint-suppressions.json", "src"] },
+    });
+
+    expect(suppressionsLocationValues).toEqual(["lint-suppressions.json"]);
   });
 
   it("reads nothing from an invocation with no --suppressions-location", () => {
-    expect(suppressionsLocationValuesOf({ invocation: { options: ["src", "--quiet"] } })).toEqual(
-      [],
-    );
+    const suppressionsLocationValues = suppressionsLocationValuesOf({
+      invocation: { options: ["src", "--quiet"] },
+    });
+
+    expect(suppressionsLocationValues).toEqual([]);
   });
 });
 
@@ -443,31 +460,47 @@ describe("scanPackageJson, whether the script's own folder settles an option's e
     { script: "eslint --ignore-pattern 'legacy/**' /repo/src", settlement: UNRESOLVED },
     { script: "eslint --ignore-pattern 'legacy/**' ~/src", settlement: UNRESOLVED },
   ])("marks the option in $script as $settlement.kind", ({ script, settlement }) => {
-    expect(
-      scannedPackageScripts({
-        path: rootPackageJson,
-        scripts: { lint: script },
-        selectedRules: [classRule],
-      }),
-    ).toMatchObject({ outcome: "ok", value: { scriptOptions: [{ settlement }] } });
+    const rootPackageJson = createRepoPath(ROOT_PACKAGE_JSON);
+    assert(rootPackageJson.outcome === "ok");
+    const scanned = scannedPackageScripts({
+      path: rootPackageJson.value,
+      scripts: { lint: script },
+      selectedRules: [classRule],
+    });
+
+    expect(scanned).toMatchObject({
+      outcome: "ok",
+      value: { scriptOptions: [{ settlement }] },
+    });
   });
 });
 
 describe("scanPackageJson", () => {
   it("reports malformed JSON as tool-failed", () => {
-    expect(
-      scanPackageJson({ path: rootPackageJson, text: `{ "scripts": `, selectedRules: [classRule] }),
-    ).toMatchObject({ outcome: "failed", error: { kind: "tool-failed" } });
+    const rootPackageJson = createRepoPath(ROOT_PACKAGE_JSON);
+    assert(rootPackageJson.outcome === "ok");
+    const scanned = scanPackageJson({
+      path: rootPackageJson.value,
+      text: `{ "scripts": `,
+      selectedRules: [classRule],
+    });
+
+    expect(scanned).toMatchObject({
+      outcome: "failed",
+      error: { kind: "tool-failed" },
+    });
   });
 
   it("finds nothing in a package.json with no scripts", () => {
-    expect(
-      scanPackageJson({
-        path: rootPackageJson,
-        text: '{"name":"app"}',
-        selectedRules: [classRule],
-      }),
-    ).toEqual({
+    const rootPackageJson = createRepoPath(ROOT_PACKAGE_JSON);
+    assert(rootPackageJson.outcome === "ok");
+    const scanned = scanPackageJson({
+      path: rootPackageJson.value,
+      text: '{"name":"app"}',
+      selectedRules: [classRule],
+    });
+
+    expect(scanned).toEqual({
       outcome: "ok",
       value: { scriptOptions: [], suppressionsLocations: [], unreadableScripts: [] },
     });
@@ -478,13 +511,15 @@ describe("scanPackageJson", () => {
     { script: "echo don\\'t stop" },
     { script: `prettier --write "src` },
   ])("passes over $script, whose quotes do not pair and which names no ESLint", ({ script }) => {
-    expect(
-      scannedPackageScripts({
-        path: rootPackageJson,
-        scripts: { say: script },
-        selectedRules: [classRule],
-      }),
-    ).toEqual({
+    const rootPackageJson = createRepoPath(ROOT_PACKAGE_JSON);
+    assert(rootPackageJson.outcome === "ok");
+    const scanned = scannedPackageScripts({
+      path: rootPackageJson.value,
+      scripts: { say: script },
+      selectedRules: [classRule],
+    });
+
+    expect(scanned).toEqual({
       outcome: "ok",
       value: { scriptOptions: [], suppressionsLocations: [], unreadableScripts: [] },
     });
@@ -497,13 +532,15 @@ describe("scanPackageJson", () => {
   ])(
     "reports $script, whose quotes do not pair, as unreadable to $command once per selected clause",
     ({ script, command }) => {
-      expect(
-        scannedPackageScripts({
-          path: rootPackageJson,
-          scripts: { "lint:strict": script },
-          selectedRules: [classRule, tmpRule],
-        }),
-      ).toEqual({
+      const rootPackageJson = createRepoPath(ROOT_PACKAGE_JSON);
+      assert(rootPackageJson.outcome === "ok");
+      const scanned = scannedPackageScripts({
+        path: rootPackageJson.value,
+        scripts: { "lint:strict": script },
+        selectedRules: [classRule, tmpRule],
+      });
+
+      expect(scanned).toEqual({
         outcome: "ok",
         value: {
           scriptOptions: [],
@@ -536,13 +573,15 @@ describe("scanPackageJson", () => {
   );
 
   it("still reads the other scripts of a package.json holding an unreadable one", () => {
-    expect(
-      scannedPackageScripts({
-        path: rootPackageJson,
-        scripts: { say: "echo don't stop", lint: "eslint --suppress-all src" },
-        selectedRules: [classRule],
-      }),
-    ).toMatchObject({
+    const rootPackageJson = createRepoPath(ROOT_PACKAGE_JSON);
+    assert(rootPackageJson.outcome === "ok");
+    const scanned = scannedPackageScripts({
+      path: rootPackageJson.value,
+      scripts: { say: "echo don't stop", lint: "eslint --suppress-all src" },
+      selectedRules: [classRule],
+    });
+
+    expect(scanned).toMatchObject({
       outcome: "ok",
       value: {
         scriptOptions: [{ effect: WEAKENS, command: "eslint" }],
@@ -553,13 +592,15 @@ describe("scanPackageJson", () => {
   });
 
   it("reports a dormant --rule turning a selected rule off as a command-line-option at the declaring package.json", () => {
-    expect(
-      scannedPackageScripts({
-        path: rootPackageJson,
-        scripts: { lint: "eslint --rule 'hone/no-class-authoring: off' src" },
-        selectedRules: [classRule],
-      }),
-    ).toEqual({
+    const rootPackageJson = createRepoPath(ROOT_PACKAGE_JSON);
+    assert(rootPackageJson.outcome === "ok");
+    const scanned = scannedPackageScripts({
+      path: rootPackageJson.value,
+      scripts: { lint: "eslint --rule 'hone/no-class-authoring: off' src" },
+      selectedRules: [classRule],
+    });
+
+    expect(scanned).toEqual({
       outcome: "ok",
       value: {
         scriptOptions: [
@@ -586,26 +627,30 @@ describe("scanPackageJson", () => {
   });
 
   it("does not report a --rule for a rule id that merely extends a selected one", () => {
-    expect(
-      scannedPackageScripts({
-        path: rootPackageJson,
-        scripts: { lint: "eslint --rule 'hone/no-class-authoring-x: off' src" },
-        selectedRules: [classRule],
-      }),
-    ).toEqual({
+    const rootPackageJson = createRepoPath(ROOT_PACKAGE_JSON);
+    assert(rootPackageJson.outcome === "ok");
+    const scanned = scannedPackageScripts({
+      path: rootPackageJson.value,
+      scripts: { lint: "eslint --rule 'hone/no-class-authoring-x: off' src" },
+      selectedRules: [classRule],
+    });
+
+    expect(scanned).toEqual({
       outcome: "ok",
       value: { scriptOptions: [], suppressionsLocations: [], unreadableScripts: [] },
     });
   });
 
   it("reports an every-clause option once per selected clause", () => {
-    expect(
-      scannedPackageScripts({
-        path: rootPackageJson,
-        scripts: { lint: "eslint -c alt.config.mjs src" },
-        selectedRules: [classRule, tmpRule],
-      }),
-    ).toEqual({
+    const rootPackageJson = createRepoPath(ROOT_PACKAGE_JSON);
+    assert(rootPackageJson.outcome === "ok");
+    const scanned = scannedPackageScripts({
+      path: rootPackageJson.value,
+      scripts: { lint: "eslint -c alt.config.mjs src" },
+      selectedRules: [classRule, tmpRule],
+    });
+
+    expect(scanned).toEqual({
       outcome: "ok",
       value: {
         scriptOptions: [
@@ -639,29 +684,33 @@ describe("scanPackageJson", () => {
   });
 
   it("ignores an option outside a recognised ESLint invocation", () => {
-    expect(
-      scannedPackageScripts({
-        path: rootPackageJson,
-        scripts: { format: "prettier --config .prettierrc --ignore-pattern dist ." },
-        selectedRules: [classRule],
-      }),
-    ).toEqual({
+    const rootPackageJson = createRepoPath(ROOT_PACKAGE_JSON);
+    assert(rootPackageJson.outcome === "ok");
+    const scanned = scannedPackageScripts({
+      path: rootPackageJson.value,
+      scripts: { format: "prettier --config .prettierrc --ignore-pattern dist ." },
+      selectedRules: [classRule],
+    });
+
+    expect(scanned).toEqual({
       outcome: "ok",
       value: { scriptOptions: [], suppressionsLocations: [], unreadableScripts: [] },
     });
   });
 
   it("reads --suppressions-location in space and = forms from a root package.json", () => {
-    expect(
-      scannedPackageScripts({
-        path: rootPackageJson,
-        scripts: {
-          lint: "eslint --suppressions-location lint-suppressions.json src",
-          "lint:ci": "eslint --suppressions-location=ci/suppressions.json src",
-        },
-        selectedRules: [classRule],
-      }),
-    ).toEqual({
+    const rootPackageJson = createRepoPath(ROOT_PACKAGE_JSON);
+    assert(rootPackageJson.outcome === "ok");
+    const scanned = scannedPackageScripts({
+      path: rootPackageJson.value,
+      scripts: {
+        lint: "eslint --suppressions-location lint-suppressions.json src",
+        "lint:ci": "eslint --suppressions-location=ci/suppressions.json src",
+      },
+      selectedRules: [classRule],
+    });
+
+    expect(scanned).toEqual({
       outcome: "ok",
       value: {
         scriptOptions: [],
@@ -675,13 +724,15 @@ describe("scanPackageJson", () => {
   });
 
   it("resolves a nested script's --suppressions-location ../x against the declaring package.json's directory", () => {
-    expect(
-      scannedPackageScripts({
-        path: nestedPackageJson,
-        scripts: { lint: "eslint --suppressions-location ../x/suppressions.json src" },
-        selectedRules: [classRule],
-      }),
-    ).toEqual({
+    const nestedPackageJson = createRepoPath(NESTED_PACKAGE_JSON);
+    assert(nestedPackageJson.outcome === "ok");
+    const scanned = scannedPackageScripts({
+      path: nestedPackageJson.value,
+      scripts: { lint: "eslint --suppressions-location ../x/suppressions.json src" },
+      selectedRules: [classRule],
+    });
+
+    expect(scanned).toEqual({
       outcome: "ok",
       value: {
         scriptOptions: [],
@@ -694,15 +745,17 @@ describe("scanPackageJson", () => {
 
 describe("scannedScriptsFor", () => {
   it("credits a script option to the named check whose rule it disables", () => {
-    expect(
-      scannedScriptsFor({
-        path: rootPackageJson,
-        scripts: { lint: "eslint --rule 'hone/no-class-authoring: off'" },
-        selectedRules: [
-          { ruleId: noClassAuthoring, subject: { check: "authored-class-or-this#class-keyword" } },
-        ],
-      }),
-    ).toMatchObject({
+    const rootPackageJson = createRepoPath(ROOT_PACKAGE_JSON);
+    assert(rootPackageJson.outcome === "ok");
+    const scannedScriptsForOutcome = scannedScriptsFor({
+      path: rootPackageJson.value,
+      scripts: { lint: "eslint --rule 'hone/no-class-authoring: off'" },
+      selectedRules: [
+        { ruleId: noClassAuthoring, subject: { check: "authored-class-or-this#class-keyword" } },
+      ],
+    });
+
+    expect(scannedScriptsForOutcome).toMatchObject({
       outcome: "ok",
       value: {
         scriptOptions: [

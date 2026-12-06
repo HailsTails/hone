@@ -1,25 +1,31 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
-import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { projectionStateAt } from "./projection-states.ts";
 
-const SLICE = repoPathOf("packages/a/disciplines.eslint.mjs");
+const SLICE = "packages/a/disciplines.eslint.mjs";
 
 describe("projectionStateAt", () => {
   it("gives the state read for the file", () => {
-    expect(
-      projectionStateAt({
-        states: new Map([[SLICE, { presence: "present", text: "export default [];\n" }]]),
-        file: SLICE,
-      }),
-    ).toEqual({
+    const slice = createRepoPath(SLICE);
+    assert(slice.outcome === "ok");
+    const state = projectionStateAt({
+      states: new Map([[slice.value, { presence: "present", text: "export default [];\n" }]]),
+      file: slice.value,
+    });
+
+    expect(state).toEqual({
       outcome: "ok",
       value: { presence: "present", text: "export default [];\n" },
     });
   });
 
   it("fails as tool-failed, naming the file, when its state was not read", () => {
-    expect(projectionStateAt({ states: new Map(), file: SLICE })).toEqual({
+    const slice = createRepoPath(SLICE);
+    assert(slice.outcome === "ok");
+    const state = projectionStateAt({ states: new Map(), file: slice.value });
+
+    expect(state).toEqual({
       outcome: "failed",
       error: {
         kind: "tool-failed",
