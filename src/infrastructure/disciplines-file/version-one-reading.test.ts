@@ -15,7 +15,7 @@ import { disciplineIdOf } from "../../domain/rule-set/discipline-id-of.ts";
 import { everyOk } from "../../domain/settings/every-ok.ts";
 import type { SelectionReading } from "../../domain/settings/selection/selection.ts";
 import { createPathPort } from "../node/path-port.ts";
-import { versionOneReadOf, type VersionOneReadRequest } from "./version-one-reading.ts";
+import { readVersionOne, type VersionOneReadRequest } from "./version-one-reading.ts";
 
 const LOOPS = {
   ruleSet: TOOL_RULE_SET,
@@ -93,8 +93,10 @@ const createRequest = (request: {
   readonly entries: readonly PlacedEntry[];
   readonly recordsOnDisk: RecordsOnDisk;
   readonly repoRoot: AbsolutePath;
+  readonly versionOneSettingsFile: RepoPath;
 }): VersionOneReadRequest => ({
   repoRoot: request.repoRoot,
+  versionOneSettingsFile: request.versionOneSettingsFile,
   fileText: {
     read: vi.fn<FileTextPort["read"]>().mockReturnValue({ outcome: "ok", value: SELECTION_TEXT }),
     exists: vi.fn<FileTextPort["exists"]>(),
@@ -112,30 +114,35 @@ const createRequest = (request: {
   recordsOnDisk: request.recordsOnDisk,
 });
 
-describe("versionOneReadOf", () => {
-  it("reads the settings, the records as heads, and the files that hold them", () => {
+describe("readVersionOne", () => {
+  it("reads the settings, the records as heads, and the files that hold them, naming the settings file it is handed", () => {
+    const versionOneSettingsFile = createRepoPath("config/disciplines.json");
+    assert(versionOneSettingsFile.outcome === "ok");
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
     const singleFile = createRepoPath(RECORDS_FILE);
     assert(singleFile.outcome === "ok");
     const request = createRequest({
+      versionOneSettingsFile: versionOneSettingsFile.value,
       entries: createSingleFileEntries(singleFile.value),
       recordsOnDisk: createSingleFileOnDisk(singleFile.value),
       repoRoot: repoRoot.value,
     });
 
-    const read = versionOneReadOf(request);
+    const read = readVersionOne(request);
 
     assert(read.outcome === "ok", "the repository reads");
     expect(read.value.versionOneFiles).toEqual({
       recordsFiles: ["discipline-exceptions.json"],
       recordsFolders: [],
       recordsRoot: { kind: "repository" },
-      settings: "disciplines.json",
+      settings: "config/disciplines.json",
     });
   });
 
   it("takes the files and folders on disk as the ones to remove, whatever the entries say", () => {
+    const versionOneSettingsFile = createRepoPath("disciplines.json");
+    assert(versionOneSettingsFile.outcome === "ok");
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
     const built = everyOk({
@@ -149,12 +156,13 @@ describe("versionOneReadOf", () => {
     assert(built.outcome === "ok");
     const [folder, carveOutsFolder, carveOuts] = built.value;
     const request = createRequest({
+      versionOneSettingsFile: versionOneSettingsFile.value,
       entries: createSplitEntries(carveOuts),
       recordsOnDisk: createSplitOnDisk({ folder, carveOutsFolder, carveOuts }),
       repoRoot: repoRoot.value,
     });
 
-    const read = versionOneReadOf(request);
+    const read = readVersionOne(request);
 
     assert(read.outcome === "ok", "the repository reads");
     expect(read.value.versionOneFiles).toEqual({
@@ -166,17 +174,20 @@ describe("versionOneReadOf", () => {
   });
 
   it("removes a records file that lists no entries, since the files come from disk", () => {
+    const versionOneSettingsFile = createRepoPath("disciplines.json");
+    assert(versionOneSettingsFile.outcome === "ok");
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
     const singleFile = createRepoPath(RECORDS_FILE);
     assert(singleFile.outcome === "ok");
     const request = createRequest({
+      versionOneSettingsFile: versionOneSettingsFile.value,
       entries: [],
       recordsOnDisk: createSingleFileOnDisk(singleFile.value),
       repoRoot: repoRoot.value,
     });
 
-    const read = versionOneReadOf(request);
+    const read = readVersionOne(request);
 
     assert(read.outcome === "ok", "the repository reads");
     expect(read.value.versionOneFiles).toEqual({
@@ -188,6 +199,8 @@ describe("versionOneReadOf", () => {
   });
 
   it("refuses records that do not parse, naming them", () => {
+    const versionOneSettingsFile = createRepoPath("disciplines.json");
+    assert(versionOneSettingsFile.outcome === "ok");
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
     const built = everyOk({
@@ -201,12 +214,13 @@ describe("versionOneReadOf", () => {
       entry: { kind: "file-carve-out", clause: "CD-15#unknown", file: "src/a.ts" },
     };
     const request = createRequest({
+      versionOneSettingsFile: versionOneSettingsFile.value,
       entries: [invalid],
       recordsOnDisk: createNoRecordsOnDisk(folder),
       repoRoot: repoRoot.value,
     });
 
-    const read = versionOneReadOf(request);
+    const read = readVersionOne(request);
 
     expect(read).toMatchObject({
       outcome: "failed",
@@ -215,11 +229,14 @@ describe("versionOneReadOf", () => {
   });
 
   it("fails with the load failure when the settings file cannot be read", () => {
+    const versionOneSettingsFile = createRepoPath("disciplines.json");
+    assert(versionOneSettingsFile.outcome === "ok");
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
     const folder = createRepoPath(RECORDS_FOLDER);
     assert(folder.outcome === "ok");
     const request = createRequest({
+      versionOneSettingsFile: versionOneSettingsFile.value,
       entries: [],
       recordsOnDisk: createNoRecordsOnDisk(folder.value),
       repoRoot: repoRoot.value,
@@ -231,7 +248,7 @@ describe("versionOneReadOf", () => {
         error: { kind: "unreadable", path: "/repo/disciplines.json", detail: "ENOENT" },
       });
 
-    const read = versionOneReadOf(request);
+    const read = readVersionOne(request);
 
     expect(read).toMatchObject({
       outcome: "failed",

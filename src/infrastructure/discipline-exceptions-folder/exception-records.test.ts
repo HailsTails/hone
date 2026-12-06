@@ -29,7 +29,7 @@ import {
   exceptionEntriesOfDocument,
   exceptionEntriesOfText,
   parseExceptionEntries,
-  placedInSingleFile,
+  mapEntriesToSingleFilePlaces,
 } from "./exception-records.ts";
 
 const VERSION_ONE_CAUSAL_WHY_CHAIN: VersionOneWhyChain = {
@@ -3278,10 +3278,15 @@ const SINGLE_FILE_TEXT = `{
 
 describe("parseExceptionEntries over the entries of a discipline-exceptions.json text placed in that file", () => {
   it("reads the entries of a discipline-exceptions.json text as records, placing each invalid one by its position in that file", () => {
+    const singleFile = createRepoPath("discipline-exceptions.json");
+    assert(singleFile.outcome === "ok");
+    const entries = mapEntriesToSingleFilePlaces({
+      entries: exceptionEntriesOfText({ text: SINGLE_FILE_TEXT }),
+      file: singleFile.value,
+    });
+
     const reading = parseExceptionEntries({
-      entries: placedInSingleFile({
-        entries: exceptionEntriesOfText({ text: SINGLE_FILE_TEXT }),
-      }),
+      entries,
       selection: SELECTION,
       fileExceptionWhyChains: "required",
       baseline: UNMEASURED_EXCEPTION_BASELINE,
@@ -3315,17 +3320,23 @@ describe("parseExceptionEntries over the entries of a discipline-exceptions.json
   });
 });
 
-describe("placedInSingleFile", () => {
-  it("places each entry in discipline-exceptions.json at its position", () => {
-    const placed = placedInSingleFile({ entries: [LOCATION, FILE_CARVE_OUT] });
+describe("mapEntriesToSingleFilePlaces", () => {
+  it("places each entry in the single records file it is handed, at its position", () => {
+    const singleFile = createRepoPath("config/exceptions.json");
+    assert(singleFile.outcome === "ok");
+
+    const placed = mapEntriesToSingleFilePlaces({
+      entries: [LOCATION, FILE_CARVE_OUT],
+      file: singleFile.value,
+    });
 
     expect(placed).toEqual([
       {
-        place: { layout: "single-file", file: "discipline-exceptions.json", index: 0 },
+        place: { layout: "single-file", file: "config/exceptions.json", index: 0 },
         entry: LOCATION,
       },
       {
-        place: { layout: "single-file", file: "discipline-exceptions.json", index: 1 },
+        place: { layout: "single-file", file: "config/exceptions.json", index: 1 },
         entry: FILE_CARVE_OUT,
       },
     ]);

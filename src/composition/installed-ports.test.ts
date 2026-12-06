@@ -19,7 +19,6 @@ import type {
 import { createAbsoluteRoot } from "../domain/repository/absolute-path.ts";
 import { createCommit } from "../domain/repository/commit.ts";
 import { repoPathOf } from "../domain/repository/repo-path-of.ts";
-import type { RepoPath } from "../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../domain/rule-set/clause-id-of.ts";
@@ -28,8 +27,9 @@ import { DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
 import { everyOk } from "../domain/settings/every-ok.ts";
 import type { ExecutionPort } from "../infrastructure/node/process/execution-port.ts";
 import { createToolPorts, type NodePorts } from "./installed-ports.ts";
+import type { ToolPaths } from "./tool-ports.ts";
 
-const createNodePorts = (): NodePorts & { readonly recordsFolder: RepoPath } => ({
+const createNodePorts = (): NodePorts & ToolPaths => ({
   path: {
     join: vi.fn<PathPort["join"]>(),
     joinRepository: vi.fn<PathPort["joinRepository"]>(),
@@ -65,7 +65,16 @@ const createNodePorts = (): NodePorts & { readonly recordsFolder: RepoPath } => 
   entryKind: { kindOf: vi.fn<EntryKindPort["kindOf"]>() },
   measurementExecution: { run: vi.fn<ExecutionPort<"passed-through", "opened">["run"]>() },
   recordsFolder: repoPathOf("hone-records"),
+  versionOneSettingsFile: repoPathOf("disciplines.json"),
+  exceptionsFile: repoPathOf("discipline-exceptions.json"),
+  exceptionsFolder: repoPathOf("discipline-exceptions"),
 });
+
+const MOVED_VERSION_ONE_PATHS = [
+  "config/disciplines.json",
+  "config/exceptions.json",
+  "config/exceptions",
+] as const;
 
 const EMPTY_CATALOGUE: SymptomCatalogue = {
   principles: [],
@@ -207,6 +216,56 @@ describe("createToolPorts", () => {
         refused: [],
       },
     });
+  });
+
+  it("hands on the version 1 paths it is given as the tool's own", () => {
+    const paths = everyOk({ entries: MOVED_VERSION_ONE_PATHS, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [versionOneSettingsFile, exceptionsFile, exceptionsFolder] = paths.value;
+    const node = nodePorts();
+
+    const ports = createToolPorts({
+      ...node,
+      versionOneSettingsFile,
+      exceptionsFile,
+      exceptionsFolder,
+    });
+
+    expect([ports.versionOneSettingsFile, ports.exceptionsFile, ports.exceptionsFolder]).toEqual([
+      "config/disciplines.json",
+      "config/exceptions.json",
+      "config/exceptions",
+    ]);
+  });
+
+  it("reads the base's version 1 selection at the settings file it is handed", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(commit.outcome === "ok");
+    const versionOneSettingsFile = createRepoPath("config/disciplines.json");
+    assert(versionOneSettingsFile.outcome === "ok");
+    const node = nodePorts();
+    vi.mocked(node.fileText.exists).mockReturnValue("absent");
+    vi.mocked(node.git.textInBase).mockReturnValue({
+      outcome: "ok",
+      value: { presence: "absent-from-base" },
+    });
+    const ports = createToolPorts({
+      ...node,
+      versionOneSettingsFile: versionOneSettingsFile.value,
+    });
+    const source = ports.recordsSourceOf({
+      ...node,
+      repoRoot: repoRoot.value,
+      catalogue: EMPTY_CATALOGUE,
+    });
+
+    source.readAt({ commit: commit.value });
+
+    expect(vi.mocked(node.git.textInBase).mock.calls).toContainEqual([
+      { repoRoot: "/repo", commit: commit.value, file: "config/disciplines.json" },
+    ]);
   });
 
   it("reads a repository's version 1 exceptions at a base commit through the node git and git tree it was given", () => {
