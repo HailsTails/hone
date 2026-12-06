@@ -1,6 +1,6 @@
 import type { Result } from "../result.ts";
 import type { AbsolutePath } from "./absolute-path-types.ts";
-import type { StaticAbsoluteRoot } from "./absolute-root-of.ts";
+import type { StaticAbsoluteRoot } from "./static-absolute-root.ts";
 
 export const POSIX_ROOT_DRIVE_ROOT_OR_SHARE_ROOT =
   /^(?:\/|[A-Za-z]:[\\/]|\\\\[^\\/]+[\\/][^\\/]+[\\/])/;
