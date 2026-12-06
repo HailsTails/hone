@@ -1,7 +1,7 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type { ModuleLoaderPort } from "../../../../../application/ports/host/module-loader-port.ts";
-import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../../../../domain/rule-set/clause-id-of.ts";
@@ -64,12 +64,17 @@ const CONFIGURED = {
   source: { kind: "module", modulePath: CLASS_MODULE_PATH },
 } satisfies Omit<ConfiguredClause, "clause">;
 
-const CLASS_CASE: SourceCase = {
+const CLASS_CASE = {
   name: "class",
-  fileName: repoPathOf("cases/class.ts"),
   source: "class A {}\n",
   expectedLines: [1],
-};
+} satisfies Omit<SourceCase, "fileName">;
+
+const REUSED_EXTRANEOUS_CLASS = {
+  pluginNamespace: "acme",
+  reuses: "typescript-eslint",
+  rule: "no-extraneous-class",
+} as const;
 
 const CLASS_VERDICTS: Result<readonly CaseVerdict[], RunnerFailure> = {
   outcome: "ok",
@@ -288,6 +293,8 @@ describe("pluginOf", () => {
 
 describe("conformedCases", () => {
   it("uses the edition two options when linting a legacy clause's examples", async () => {
+    const classFile = createRepoPath("cases/class.ts");
+    assert(classFile.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const secondEdition = createEdition("2");
@@ -321,7 +328,7 @@ describe("conformedCases", () => {
     });
     const verdicts = conformedCases({
       clause,
-      cases: [CLASS_CASE],
+      cases: [{ ...CLASS_CASE, fileName: classFile.value }],
       path: POSIX_PATH,
       eslint: eslintLinting(lintSourceCases),
       loadedPlugin,
@@ -336,13 +343,15 @@ describe("conformedCases", () => {
           pluginNamespace: "hone",
           rule: "no-class-authoring",
           options: ["second"],
-          cases: [CLASS_CASE],
+          cases: [{ ...CLASS_CASE, fileName: classFile.value }],
         },
       ],
     ]);
   });
 
   it("lints the cases in the piece root with the plugin the caller loaded, and returns their verdicts", async () => {
+    const classFile = createRepoPath("cases/class.ts");
+    assert(classFile.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const classClause: RunnerClause = { ...CLASS_CLAUSE, edition: firstEdition.value };
@@ -357,7 +366,7 @@ describe("conformedCases", () => {
     const loadedPlugin = vi.fn<LoadConfiguredPlugin>().mockResolvedValue(loaded);
     const verdicts = conformedCases({
       clause: classClause,
-      cases: [CLASS_CASE],
+      cases: [{ ...CLASS_CASE, fileName: classFile.value }],
       path: POSIX_PATH,
       eslint: eslintLinting(lintSourceCases),
       loadedPlugin,
@@ -374,7 +383,7 @@ describe("conformedCases", () => {
             pluginNamespace: "hone",
             rule: "no-class-authoring",
             options: [],
-            cases: [CLASS_CASE],
+            cases: [{ ...CLASS_CASE, fileName: classFile.value }],
           },
         ],
       ],
@@ -382,6 +391,8 @@ describe("conformedCases", () => {
   });
 
   it("gives the caller's plugin failure without linting", async () => {
+    const classFile = createRepoPath("cases/class.ts");
+    assert(classFile.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const classClause: RunnerClause = { ...CLASS_CLAUSE, edition: firstEdition.value };
@@ -392,7 +403,7 @@ describe("conformedCases", () => {
     const lintSourceCases = vi.fn<EslintPort["lintSourceCases"]>();
     const verdicts = conformedCases({
       clause: classClause,
-      cases: [CLASS_CASE],
+      cases: [{ ...CLASS_CASE, fileName: classFile.value }],
       path: POSIX_PATH,
       eslint: eslintLinting(lintSourceCases),
       loadedPlugin: vi.fn<LoadConfiguredPlugin>().mockResolvedValue(failure),
@@ -403,13 +414,15 @@ describe("conformedCases", () => {
   });
 
   it("is piece-invalid, loading nothing, for settings outside the schema", async () => {
+    const classFile = createRepoPath("cases/class.ts");
+    assert(classFile.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const classClause: RunnerClause = { ...CLASS_CLAUSE, edition: firstEdition.value };
     const loadedPlugin = vi.fn<LoadConfiguredPlugin>();
     const verdicts = conformedCases({
       clause: { ...classClause, settings: {} },
-      cases: [CLASS_CASE],
+      cases: [{ ...CLASS_CASE, fileName: classFile.value }],
       path: POSIX_PATH,
       eslint: eslintLinting(vi.fn<EslintPort["lintSourceCases"]>()),
       loadedPlugin,
@@ -423,6 +436,8 @@ describe("conformedCases", () => {
   });
 
   it("is piece-invalid when the piece root is not an absolute path", async () => {
+    const classFile = createRepoPath("cases/class.ts");
+    assert(classFile.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const classClause: RunnerClause = { ...CLASS_CLAUSE, edition: firstEdition.value };
@@ -433,7 +448,7 @@ describe("conformedCases", () => {
     };
     const verdicts = conformedCases({
       clause: { ...classClause, pieceRoot: "relative/CD-14" },
-      cases: [CLASS_CASE],
+      cases: [{ ...CLASS_CASE, fileName: classFile.value }],
       path: POSIX_PATH,
       eslint: eslintLinting(vi.fn<EslintPort["lintSourceCases"]>()),
       loadedPlugin: vi.fn<LoadConfiguredPlugin>().mockResolvedValue(loaded),
@@ -448,6 +463,8 @@ describe("conformedCases", () => {
 
 describe("conformedNamedCases", () => {
   it("loads the named piece’s plugin and passes its rule, edition options and cases to the linter", async () => {
+    const classFile = createRepoPath("cases/class.ts");
+    assert(classFile.outcome === "ok");
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
     const load = vi.fn<ModuleLoaderPort["load"]>().mockResolvedValue({
@@ -475,7 +492,7 @@ describe("conformedNamedCases", () => {
           optionsByEdition: { "2": [{ allowed: false }] },
         },
       },
-      cases: [CLASS_CASE],
+      cases: [{ ...CLASS_CASE, fileName: classFile.value }],
       path: POSIX_PATH,
       modules: { load },
       eslint: {
@@ -503,11 +520,13 @@ describe("conformedNamedCases", () => {
       pluginNamespace: "acme",
       rule: "no-class-authoring",
       options: [{ allowed: false }],
-      cases: [CLASS_CASE],
+      cases: [{ ...CLASS_CASE, fileName: classFile.value }],
     });
   });
 
   it("passes the rule a piece reuses from the loaded toolchain to the linter, loading no module", async () => {
+    const classFile = createRepoPath("cases/class.ts");
+    assert(classFile.outcome === "ok");
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
     const reusedRule: PieceRule = { meta: { type: "suggestion" }, create: () => ({}) };
@@ -532,13 +551,9 @@ describe("conformedNamedCases", () => {
         pieceRoot: PIECE_ROOT,
         checkSettings: {},
         edition: secondEdition.value,
-        settings: {
-          pluginNamespace: "acme",
-          reuses: "typescript-eslint",
-          rule: "no-extraneous-class",
-        },
+        settings: REUSED_EXTRANEOUS_CLASS,
       },
-      cases: [CLASS_CASE],
+      cases: [{ ...CLASS_CASE, fileName: classFile.value }],
       path: POSIX_PATH,
       modules: { load },
       eslint: {
@@ -561,13 +576,15 @@ describe("conformedNamedCases", () => {
           pluginNamespace: "acme",
           rule: "no-extraneous-class",
           options: [],
-          cases: [CLASS_CASE],
+          cases: [{ ...CLASS_CASE, fileName: classFile.value }],
         },
       ],
     ]);
   });
 
   it("lints no case and fails when the package a piece reuses is unavailable", async () => {
+    const classFile = createRepoPath("cases/class.ts");
+    assert(classFile.outcome === "ok");
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
     const readSources = vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
@@ -596,13 +613,9 @@ describe("conformedNamedCases", () => {
         pieceRoot: PIECE_ROOT,
         checkSettings: {},
         edition: secondEdition.value,
-        settings: {
-          pluginNamespace: "acme",
-          reuses: "typescript-eslint",
-          rule: "no-extraneous-class",
-        },
+        settings: REUSED_EXTRANEOUS_CLASS,
       },
-      cases: [CLASS_CASE],
+      cases: [{ ...CLASS_CASE, fileName: classFile.value }],
       path: POSIX_PATH,
       modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
       eslint: {
