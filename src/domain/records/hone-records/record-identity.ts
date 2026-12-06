@@ -128,14 +128,18 @@ export const sameRecordIdentity = (request: {
   }
 };
 
-export const identityPlaceOf = (request: { readonly record: HoneRecord }): string => {
+export type IdentityPlace = `file:${string}` | `dependency:${string}`;
+
+export const mapRecordToIdentityPlace = (request: {
+  readonly record: HoneRecord;
+}): IdentityPlace => {
   const { record } = request;
   switch (record.kind) {
     case "debt":
     case "authorised-location":
     case "deviation":
-      return record.file;
+      return `file:${record.file}`;
     case "dependency-record":
-      return record.dependency;
+      return `dependency:${record.dependency}`;
   }
 };

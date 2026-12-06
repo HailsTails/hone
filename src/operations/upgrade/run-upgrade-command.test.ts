@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { DirectoryPort } from "../../application/ports/file-system/directory-port.ts";
 import type { DirectoryRemovalPort } from "../../application/ports/file-system/directory-removal-port.ts";
@@ -20,10 +20,11 @@ import type { ProofCarriedOver } from "../../application/ports/upgrade/proof-out
 import type { ProofRunsOf } from "../../application/ports/upgrade/proof-runs.ts";
 import type {
   ImportsRewrittenOf,
+  VersionOneTeamClause,
   VersionOneTeamLayout,
 } from "../../application/ports/upgrade/version-one-team-layout.ts";
 import type { VersionOneCommandPorts } from "../../application/ports/version-one-command-request.ts";
-import { catalogueNameOf } from "../../domain/language-layer/catalogue-name.ts";
+import { createCatalogueName } from "../../domain/language-layer/catalogue-name.ts";
 import type { RecordKind } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { LoadFailure } from "../../domain/report/load-failure.ts";
 import { absoluteRootOf } from "../../domain/repository/absolute-root-of.ts";
@@ -815,6 +816,83 @@ describe("upgradeOf", () => {
   });
 });
 
+const HONE_CHECK_CATALOGUE: RuleSetCatalogue = {
+  ruleSet: "hone",
+  catalogue: {
+    principles: [],
+    rules: [],
+    cases: [],
+    recipes: [],
+    recordKinds: [],
+    symptoms: [],
+    clauses: [],
+    namedBans: [],
+    checks: [
+      {
+        symptom: { ruleSet: "hone", name: "direct-console" },
+        name: "console-calls",
+        page: "direct-console/console-calls.md",
+        forms: [],
+        findingSpecifics: [],
+        engines: [],
+      },
+    ],
+  },
+};
+
+const TEAM_CHECK_CATALOGUE: RuleSetCatalogue = {
+  ruleSet: { name: ruleSetNameOf("acme") },
+  catalogue: {
+    principles: [],
+    rules: [],
+    cases: [],
+    recipes: [],
+    recordKinds: [],
+    symptoms: [],
+    clauses: [],
+    namedBans: [],
+    checks: [
+      {
+        symptom: { ruleSet: { name: ruleSetNameOf("acme") }, name: "direct-console" },
+        name: "console-calls",
+        page: "direct-console/console-calls.md",
+        forms: [],
+        findingSpecifics: [],
+        engines: [],
+      },
+    ],
+  },
+};
+
+const CONSOLE_NAMING = { naming: "named", title: "Console calls" } as const;
+
+const CONSOLE_TEAM_CLAUSE = {
+  clause: CONSOLE_CLAUSE,
+  summary: "no direct console output",
+  anchor: { kind: "file" },
+  exceptions: "allowed",
+  cases: { flag: [], allow: [] },
+  pieces: [],
+} satisfies Omit<VersionOneTeamClause, "naming">;
+
+const DRAFT_TEAM_CLAUSE: VersionOneTeamClause = {
+  clause: { ...CONSOLE_CLAUSE, clause: clauseIdOf("draft-calls") },
+  naming: { naming: "unnamed" },
+  summary: "no draft output",
+  anchor: { kind: "file" },
+  exceptions: "allowed",
+  cases: { flag: [], allow: [] },
+  pieces: [],
+};
+
+const NAMES_LAYOUT = {
+  ruleSet: { name: ruleSetNameOf("acme") },
+  location: { location: "folder", path: repoPathOf("acme") },
+  namesFile: repoPathOf("acme/version-two-names.json"),
+  definitions: [],
+  versionOneFiles: [],
+} satisfies Omit<VersionOneTeamLayout, "clauses">;
+
 describe("what the upgrade takes from Hone's own catalogue", () => {
   it.each<{
     readonly ruleSet: RuleSetCatalogue["ruleSet"];
@@ -876,151 +954,105 @@ describe("what the upgrade takes from Hone's own catalogue", () => {
     },
   );
 
-  it.each<{
-    readonly catalogue: RuleSetCatalogue;
-    readonly missing: readonly TeamNameMissing[];
-  }>([
-    {
-      catalogue: {
-        ruleSet: "hone",
-        catalogue: {
-          principles: [],
-          rules: [],
-          cases: [],
-          recipes: [],
-          recordKinds: [],
-          symptoms: [],
-          clauses: [],
-          namedBans: [],
-          checks: [
-            {
-              symptom: { ruleSet: "hone", name: "direct-console" },
-              name: "console-calls",
-              page: "direct-console/console-calls.md",
-              forms: [],
-              findingSpecifics: [],
-              engines: [],
-            },
-          ],
-        },
-      },
-      missing: [
-        {
-          missing: "own-check-name",
-          clause: CONSOLE_CLAUSE,
-          check: {
-            symptom: catalogueNameOf("direct-console"),
-            check: catalogueNameOf("console-calls"),
-          },
-          namesFile: repoPathOf("acme/version-two-names.json"),
-        },
-        {
-          missing: "clause",
-          clause: { ...CONSOLE_CLAUSE, clause: clauseIdOf("draft-calls") },
-          namesFile: repoPathOf("acme/version-two-names.json"),
-        },
-        {
-          missing: "definition",
-          definition: { kind: "symptom", name: "direct-console" },
-          namesFile: repoPathOf("acme/version-two-names.json"),
-        },
-      ],
-    },
-    {
-      catalogue: {
-        ruleSet: { name: ruleSetNameOf("acme") },
-        catalogue: {
-          principles: [],
-          rules: [],
-          cases: [],
-          recipes: [],
-          recordKinds: [],
-          symptoms: [],
-          clauses: [],
-          namedBans: [],
-          checks: [
-            {
-              symptom: { ruleSet: { name: ruleSetNameOf("acme") }, name: "direct-console" },
-              name: "console-calls",
-              page: "direct-console/console-calls.md",
-              forms: [],
-              findingSpecifics: [],
-              engines: [],
-            },
-          ],
-        },
-      },
-      missing: [
-        {
-          missing: "clause",
-          clause: { ...CONSOLE_CLAUSE, clause: clauseIdOf("draft-calls") },
-          namesFile: repoPathOf("acme/version-two-names.json"),
-        },
-        {
-          missing: "definition",
-          definition: { kind: "symptom", name: "direct-console" },
-          namesFile: repoPathOf("acme/version-two-names.json"),
-        },
-      ],
-    },
-  ])(
-    "refuses a team check named as one of Hone's own checks only",
-    async ({ catalogue, missing }) => {
-      const layout: VersionOneTeamLayout = {
-        ruleSet: { name: ruleSetNameOf("acme") },
-        location: { location: "folder", path: repoPathOf("acme") },
+  it("refuses a team check named as one of Hone's own checks", async () => {
+    const directConsole = createCatalogueName("direct-console");
+    assert(directConsole.outcome === "ok");
+    const consoleCalls = createCatalogueName("console-calls");
+    assert(consoleCalls.outcome === "ok");
+    const consoleCheck = { symptom: directConsole.value, check: consoleCalls.value };
+    const missing: readonly TeamNameMissing[] = [
+      {
+        missing: "own-check-name",
+        clause: CONSOLE_CLAUSE,
+        check: consoleCheck,
         namesFile: repoPathOf("acme/version-two-names.json"),
-        clauses: [
-          {
-            clause: CONSOLE_CLAUSE,
-            naming: {
-              naming: "named",
-              check: {
-                symptom: catalogueNameOf("direct-console"),
-                check: catalogueNameOf("console-calls"),
-              },
-              title: "Console calls",
-            },
-            summary: "no direct console output",
-            anchor: { kind: "file" },
-            exceptions: "allowed",
-            cases: { flag: [], allow: [] },
-            pieces: [],
-          },
-          {
-            clause: { ...CONSOLE_CLAUSE, clause: clauseIdOf("draft-calls") },
-            naming: { naming: "unnamed" },
-            summary: "no draft output",
-            anchor: { kind: "file" },
-            exceptions: "allowed",
-            cases: { flag: [], allow: [] },
-            pieces: [],
-          },
-        ],
-        definitions: [],
-        versionOneFiles: [],
-      };
+      },
+      {
+        missing: "clause",
+        clause: { ...CONSOLE_CLAUSE, clause: clauseIdOf("draft-calls") },
+        namesFile: repoPathOf("acme/version-two-names.json"),
+      },
+      {
+        missing: "definition",
+        definition: { kind: "symptom", name: "direct-console" },
+        namesFile: repoPathOf("acme/version-two-names.json"),
+      },
+    ];
+    const layout: VersionOneTeamLayout = {
+      ...NAMES_LAYOUT,
+      clauses: [
+        { ...CONSOLE_TEAM_CLAUSE, naming: { ...CONSOLE_NAMING, check: consoleCheck } },
+        DRAFT_TEAM_CLAUSE,
+      ],
+    };
 
-      const upgraded = await upgradeOf(
-        inputWith({
-          git: gitListing({ tracked: TRACKED }),
-          catalogues: () => ({ outcome: "ok", value: [catalogue] }),
-          versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [layout] }),
-        }),
-      );
+    const upgraded = await upgradeOf(
+      inputWith({
+        git: gitListing({ tracked: TRACKED }),
+        catalogues: () => ({ outcome: "ok", value: [HONE_CHECK_CATALOGUE] }),
+        versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [layout] }),
+      }),
+    );
 
-      expect(upgraded).toEqual({
-        outcome: "failed",
-        error: {
-          stopped: "refused",
-          failure: {
-            kind: "plan-refused",
-            refusal: { kind: "team-names-missing", missing },
-            unrestored: [],
-            removedByVersionOne: [],
-          },
+    expect(upgraded).toEqual({
+      outcome: "failed",
+      error: {
+        stopped: "refused",
+        failure: {
+          kind: "plan-refused",
+          refusal: { kind: "team-names-missing", missing },
+          unrestored: [],
+          removedByVersionOne: [],
         },
-      });
-    },
-  );
+      },
+    });
+  });
+
+  it("does not count a team check its own catalogue names among Hone's checks", async () => {
+    const directConsole = createCatalogueName("direct-console");
+    assert(directConsole.outcome === "ok");
+    const consoleCalls = createCatalogueName("console-calls");
+    assert(consoleCalls.outcome === "ok");
+    const consoleCheck = { symptom: directConsole.value, check: consoleCalls.value };
+    const missing: readonly TeamNameMissing[] = [
+      {
+        missing: "clause",
+        clause: { ...CONSOLE_CLAUSE, clause: clauseIdOf("draft-calls") },
+        namesFile: repoPathOf("acme/version-two-names.json"),
+      },
+      {
+        missing: "definition",
+        definition: { kind: "symptom", name: "direct-console" },
+        namesFile: repoPathOf("acme/version-two-names.json"),
+      },
+    ];
+    const layout: VersionOneTeamLayout = {
+      ...NAMES_LAYOUT,
+      clauses: [
+        { ...CONSOLE_TEAM_CLAUSE, naming: { ...CONSOLE_NAMING, check: consoleCheck } },
+        DRAFT_TEAM_CLAUSE,
+      ],
+    };
+
+    const upgraded = await upgradeOf(
+      inputWith({
+        git: gitListing({ tracked: TRACKED }),
+        catalogues: () => ({ outcome: "ok", value: [TEAM_CHECK_CATALOGUE] }),
+        versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [layout] }),
+      }),
+    );
+
+    expect(upgraded).toEqual({
+      outcome: "failed",
+      error: {
+        stopped: "refused",
+        failure: {
+          kind: "plan-refused",
+          refusal: { kind: "team-names-missing", missing },
+          unrestored: [],
+          removedByVersionOne: [],
+        },
+      },
+    });
+  });
 });

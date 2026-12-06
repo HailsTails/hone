@@ -2,7 +2,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../application/ports/host/path-port.ts";
-import { catalogueNameOf } from "../../domain/language-layer/catalogue-name.ts";
+import { createCatalogueName } from "../../domain/language-layer/catalogue-name.ts";
 import { editionOf } from "../../domain/rule-set/edition-of.ts";
 import { readNamedPiece } from "./named-piece.ts";
 
@@ -15,12 +15,14 @@ const SUBJECT = {
   installRoot: "/install",
   ruleSetRoot: "/install",
   mechanism: "walker" as const,
-  symptom: catalogueNameOf("ambient-randomness"),
-  check: catalogueNameOf("direct-call"),
 };
 
 describe("readNamedPiece", () => {
   it("binds an audit check directly from its named declaration", () => {
+    const ambientRandomness = createCatalogueName("ambient-randomness");
+    assert(ambientRandomness.outcome === "ok");
+    const directCall = createCatalogueName("direct-call");
+    assert(directCall.outcome === "ok");
     const join = vi
       .fn<PathPort["join"]>()
       .mockReturnValueOnce(PIECE_PATH)
@@ -33,6 +35,8 @@ describe("readNamedPiece", () => {
     });
     const piece = readNamedPiece({
       ...SUBJECT,
+      symptom: ambientRandomness.value,
+      check: directCall.value,
       path: { join },
       fileText: { exists: () => "present", read },
     });
@@ -61,6 +65,10 @@ describe("readNamedPiece", () => {
   });
 
   it("binds the installed rule set's examples to the engine's declaration", () => {
+    const positionalParameters = createCatalogueName("positional-parameters");
+    assert(positionalParameters.outcome === "ok");
+    const parameterCount = createCatalogueName("parameter-count");
+    assert(parameterCount.outcome === "ok");
     const piecePath = "/install/oxlint/piece.json";
     const sharedPath = "/install/content-files/parameter-count.examples.json";
     const join = vi
@@ -81,8 +89,8 @@ describe("readNamedPiece", () => {
 
     const piece = readNamedPiece({
       ...SUBJECT,
-      symptom: catalogueNameOf("positional-parameters"),
-      check: catalogueNameOf("parameter-count"),
+      symptom: positionalParameters.value,
+      check: parameterCount.value,
       mechanism: "oxlint",
       path: { join },
       fileText: { exists, read },
@@ -111,6 +119,10 @@ describe("readNamedPiece", () => {
   });
 
   it("keeps the check's declaration local while loading a shared plugin", () => {
+    const nameOffItsCasing = createCatalogueName("name-off-its-casing");
+    assert(nameOffItsCasing.outcome === "ok");
+    const filenameCase = createCatalogueName("filename-case");
+    assert(filenameCase.outcome === "ok");
     const join = vi
       .fn<PathPort["join"]>()
       .mockReturnValueOnce("/install/eslint/filename-case/piece.json")
@@ -128,8 +140,8 @@ describe("readNamedPiece", () => {
     const piece = readNamedPiece({
       ...SUBJECT,
       mechanism: "eslint",
-      symptom: catalogueNameOf("name-off-its-casing"),
-      check: catalogueNameOf("filename-case"),
+      symptom: nameOffItsCasing.value,
+      check: filenameCase.value,
       path: { join },
       fileText,
     });
@@ -145,6 +157,10 @@ describe("readNamedPiece", () => {
   });
 
   it("reads the team's own settings for a check with a built-in name", () => {
+    const positionalParameters = createCatalogueName("positional-parameters");
+    assert(positionalParameters.outcome === "ok");
+    const parameterCount = createCatalogueName("parameter-count");
+    assert(parameterCount.outcome === "ok");
     const pieceRoot = "/team/engines/eslint/positional-parameters/parameter-count";
     const join = vi
       .fn<PathPort["join"]>()
@@ -163,8 +179,8 @@ describe("readNamedPiece", () => {
       installRoot: "/install",
       ruleSetRoot: "/team",
       mechanism: "eslint",
-      symptom: catalogueNameOf("positional-parameters"),
-      check: catalogueNameOf("parameter-count"),
+      symptom: positionalParameters.value,
+      check: parameterCount.value,
       path: { join },
       fileText: { exists, read },
     });
@@ -190,6 +206,10 @@ describe("readNamedPiece", () => {
   ])(
     "takes shared fields from the implementation and keeps the check's own settings and editions $latest",
     ({ declaration, declared, latest }) => {
+      const ambientRandomness = createCatalogueName("ambient-randomness");
+      assert(ambientRandomness.outcome === "ok");
+      const directCall = createCatalogueName("direct-call");
+      assert(directCall.outcome === "ok");
       const implementationPath =
         "/install/src/infrastructure/engines/walker/ambient-randomness/random-call/piece.json";
       const implementationRoot =
@@ -213,6 +233,8 @@ describe("readNamedPiece", () => {
         });
       const piece = readNamedPiece({
         ...SUBJECT,
+        symptom: ambientRandomness.value,
+        check: directCall.value,
         path: { join },
         fileText: { exists: () => "present", read },
       });
@@ -233,6 +255,10 @@ describe("readNamedPiece", () => {
   );
 
   it("reports a missing implementation at the target declaration path", () => {
+    const ambientRandomness = createCatalogueName("ambient-randomness");
+    assert(ambientRandomness.outcome === "ok");
+    const directCall = createCatalogueName("direct-call");
+    assert(directCall.outcome === "ok");
     const implementationPath =
       "/install/src/infrastructure/engines/walker/ambient-randomness/random-call/piece.json";
     const join = vi
@@ -248,7 +274,13 @@ describe("readNamedPiece", () => {
       value:
         '{"version":2,"implementation":{"symptom":"ambient-randomness","check":"random-call"}}',
     });
-    const piece = readNamedPiece({ ...SUBJECT, path: { join }, fileText: { exists, read } });
+    const piece = readNamedPiece({
+      ...SUBJECT,
+      symptom: ambientRandomness.value,
+      check: directCall.value,
+      path: { join },
+      fileText: { exists, read },
+    });
 
     expect(piece).toEqual({
       outcome: "failed",
@@ -262,10 +294,16 @@ describe("readNamedPiece", () => {
   });
 
   it("names the requested check when its declaration is absent", () => {
+    const ambientRandomness = createCatalogueName("ambient-randomness");
+    assert(ambientRandomness.outcome === "ok");
+    const directCall = createCatalogueName("direct-call");
+    assert(directCall.outcome === "ok");
     const join = vi.fn<PathPort["join"]>().mockReturnValue(PIECE_PATH);
     const read = vi.fn<FileTextPort["read"]>();
     const piece = readNamedPiece({
       ...SUBJECT,
+      symptom: ambientRandomness.value,
+      check: directCall.value,
       path: { join },
       fileText: { exists: () => "absent", read },
     });
@@ -282,6 +320,10 @@ describe("readNamedPiece", () => {
   });
 
   it("refuses a pointing declaration that names the package its implementation reuses", () => {
+    const ambientRandomness = createCatalogueName("ambient-randomness");
+    assert(ambientRandomness.outcome === "ok");
+    const directCall = createCatalogueName("direct-call");
+    assert(directCall.outcome === "ok");
     const join = vi.fn<PathPort["join"]>().mockReturnValue(PIECE_PATH);
     const read = vi.fn<FileTextPort["read"]>().mockReturnValue({
       outcome: "ok",
@@ -291,6 +333,8 @@ describe("readNamedPiece", () => {
 
     const piece = readNamedPiece({
       ...SUBJECT,
+      symptom: ambientRandomness.value,
+      check: directCall.value,
       path: { join },
       fileText: { exists: () => "present", read },
     });
@@ -308,12 +352,18 @@ describe("readNamedPiece", () => {
   });
 
   it("names the check and path when the declaration is malformed", () => {
+    const ambientRandomness = createCatalogueName("ambient-randomness");
+    assert(ambientRandomness.outcome === "ok");
+    const directCall = createCatalogueName("direct-call");
+    assert(directCall.outcome === "ok");
     const join = vi.fn<PathPort["join"]>().mockReturnValue(PIECE_PATH);
     const read = vi
       .fn<FileTextPort["read"]>()
       .mockReturnValue({ outcome: "ok", value: '{"version":1}' });
     const piece = readNamedPiece({
       ...SUBJECT,
+      symptom: ambientRandomness.value,
+      check: directCall.value,
       path: { join },
       fileText: { exists: () => "present", read },
     });
