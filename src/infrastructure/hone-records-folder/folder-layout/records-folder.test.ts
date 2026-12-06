@@ -7,10 +7,13 @@ import type { RecordsFolderPorts } from "../../../application/ports/records/reco
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { createCommit } from "../../../domain/repository/commit.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { createRecordsFolder } from "./records-folder.ts";
 
 const REPO = "/repo";
+
+const RECORDS_FOLDER = repoPathOf("hone-records");
 
 const DEBT_TEXT =
   '{ "version": 2, "records": [{ "answers": "claimed-type", "file": "src/a.ts" }] }';
@@ -45,10 +48,28 @@ describe("createRecordsFolder, read", () => {
         ...UNUSED_BASE,
       }),
       repoRoot: repo.value,
+      recordsFolder: RECORDS_FOLDER,
     });
     const records = folder.read();
 
     expect(records).toEqual({ outcome: "ok", value: [] });
+  });
+
+  it("looks for the records folder at the folder it is handed", () => {
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+    const recordsFolder = createRepoPath("config/records");
+    assert(recordsFolder.outcome === "ok");
+    const exists = vi.fn<FileTextPort["exists"]>().mockReturnValue("absent");
+    const folder = createRecordsFolder({
+      ...portsWith({ exists, read: vi.fn(), list: vi.fn(), ...UNUSED_BASE }),
+      repoRoot: repo.value,
+      recordsFolder: recordsFolder.value,
+    });
+
+    folder.read();
+
+    expect(exists).toHaveBeenCalledExactlyOnceWith({ path: "/repo/config/records" });
   });
 
   it("reads each records file under its repository path, in path order, as the JSON it holds", () => {
@@ -77,6 +98,7 @@ describe("createRecordsFolder, read", () => {
         ...UNUSED_BASE,
       }),
       repoRoot: repo.value,
+      recordsFolder: RECORDS_FOLDER,
     });
 
     const documents = folder.read();
@@ -122,6 +144,7 @@ describe("createRecordsFolder, read", () => {
         ...UNUSED_BASE,
       }),
       repoRoot: repo.value,
+      recordsFolder: RECORDS_FOLDER,
     });
 
     const documents = folder.read();
@@ -161,6 +184,7 @@ describe("createRecordsFolder, read", () => {
         ...UNUSED_BASE,
       }),
       repoRoot: repo.value,
+      recordsFolder: RECORDS_FOLDER,
     });
     const records = folder.read();
 
@@ -183,6 +207,7 @@ describe("createRecordsFolder, read", () => {
         ...UNUSED_BASE,
       }),
       repoRoot: repo.value,
+      recordsFolder: RECORDS_FOLDER,
     });
     const records = folder.read();
 
@@ -206,6 +231,7 @@ describe("createRecordsFolder, read", () => {
         ...UNUSED_BASE,
       }),
       repoRoot: repo.value,
+      recordsFolder: RECORDS_FOLDER,
     });
     const records = folder.read();
 
@@ -228,6 +254,7 @@ describe("createRecordsFolder, read", () => {
         ...UNUSED_BASE,
       }),
       repoRoot: repo.value,
+      recordsFolder: RECORDS_FOLDER,
     });
     const records = folder.read();
 
@@ -259,6 +286,7 @@ describe("createRecordsFolder, read", () => {
         ...UNUSED_BASE,
       }),
       repoRoot: repo,
+      recordsFolder: RECORDS_FOLDER,
     });
     const read = folder.read();
 
@@ -289,6 +317,7 @@ describe("createRecordsFolder, read", () => {
         ...UNUSED_BASE,
       }),
       repoRoot: repo.value,
+      recordsFolder: RECORDS_FOLDER,
     });
     const records = folder.read();
 
@@ -318,6 +347,7 @@ describe("createRecordsFolder, read", () => {
         ...UNUSED_BASE,
       }),
       repoRoot: repo.value,
+      recordsFolder: RECORDS_FOLDER,
     });
     const records = folder.read();
 
@@ -359,6 +389,7 @@ describe("createRecordsFolder, readAt", () => {
         textInBase,
       }),
       repoRoot: repo.value,
+      recordsFolder: RECORDS_FOLDER,
     });
 
     const documents = folder.readAt({ commit: commit.value });
@@ -416,6 +447,7 @@ describe("createRecordsFolder, readAt", () => {
         textInBase: vi.fn<GitPort["textInBase"]>(),
       }),
       repoRoot: repo.value,
+      recordsFolder: RECORDS_FOLDER,
     });
 
     const exceptions = folder.readAt({ commit: commit.value });
@@ -445,6 +477,7 @@ describe("createRecordsFolder, readAt", () => {
           .mockReturnValue({ outcome: "ok", value: { presence: "present-in-base", text: "[" } }),
       }),
       repoRoot: repo.value,
+      recordsFolder: RECORDS_FOLDER,
     });
 
     const exceptions = folder.readAt({ commit: commit.value });

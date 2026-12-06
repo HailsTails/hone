@@ -6,7 +6,13 @@ import type { LoadFailure } from "../domain/report/load-failure.ts";
 import type { RunLoadFailure } from "../domain/report/run-load-failure.ts";
 import { loadFailureOutcome } from "../infrastructure/command-line/outcomes/command-outcome.ts";
 import { runLoadFailureOutcomeOf } from "../infrastructure/command-line/run-path/run-load-failure-outcome.ts";
-import { commandOf, loadFailed, runFailed, type ToolCommand } from "./composed-command.ts";
+import {
+  commandOf,
+  loadFailed,
+  runFailed,
+  createStartUpFailedCommand,
+  type ToolCommand,
+} from "./composed-command.ts";
 
 const PATH: PathPort = {
   join: vi.fn(),
@@ -26,6 +32,34 @@ const NOT_READY: RunLoadFailure = {
 };
 
 const MODULE_URL = "file:///install/src/hone.ts";
+
+describe("createStartUpFailedCommand", () => {
+  it("prints the start-up failure it was given for any command, running nothing", async () => {
+    const process: ProcessPort = {
+      arguments: ["check", "--repo", "/repo"],
+      writeOut: vi.fn<ProcessPort["writeOut"]>(),
+      writeError: vi.fn<ProcessPort["writeError"]>(),
+      exitWith: vi.fn<ProcessPort["exitWith"]>(),
+    };
+    const handler = createStartUpFailedCommand({
+      failure: { kind: "unexpected-error", detail: "hone-records: not a repo-relative path" },
+    });
+
+    await handler({ process, moduleUrl: MODULE_URL });
+
+    expect({
+      writes: vi.mocked(process.writeOut).mock.calls,
+      errors: vi.mocked(process.writeError).mock.calls,
+      exits: vi.mocked(process.exitWith).mock.calls,
+    }).toEqual({
+      writes: [
+        [{ text: "load failure: unexpected-error hone-records: not a repo-relative path\n" }],
+      ],
+      errors: [],
+      exits: [[{ code: 2 }]],
+    });
+  });
+});
 
 describe("commandOf", () => {
   it("prints the parsed input's outcome through the command's printer", async () => {

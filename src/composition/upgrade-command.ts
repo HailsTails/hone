@@ -15,9 +15,7 @@ import {
 import type { SymptomCatalogue } from "../domain/language-layer/symptom-catalogue.ts";
 import type { LoadFailure } from "../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
-import type { StaticRepoPath } from "../domain/repository/repo-path-of.ts";
 import type { RepoPath } from "../domain/repository/repo-path-types.ts";
-import { NOT_A_REPO_PATH, createRepoPath } from "../domain/repository/repo-path.ts";
 import type { Result } from "../domain/result.ts";
 import {
   SETTINGS_FILE_NAME,
@@ -67,6 +65,7 @@ import {
   stagesOverRepository,
   type VersionTwoRepositoryPorts,
 } from "./version-two-repository.ts";
+import { createWrittenRepoPath } from "./written-repo-path.ts";
 
 export type UpgradeCommandPorts = VersionOneToolPorts &
   VersionTwoRepositoryPorts &
@@ -147,18 +146,6 @@ const createUpgradeMeasurement = (request: Placed): MeasureVersionOneProjection 
       },
     }),
   });
-};
-
-const createWrittenRepoPath = <Text extends string>(
-  text: StaticRepoPath<Text>,
-): Result<RepoPath, LoadFailure> => {
-  const path = createRepoPath(text);
-  return path.outcome === "ok"
-    ? path
-    : {
-        outcome: "failed",
-        error: { kind: "unexpected-error", detail: `${text}: ${NOT_A_REPO_PATH}` },
-      };
 };
 
 const upgradeInputOf = (

@@ -196,6 +196,7 @@ describe("Hone's records over a real hone-records folder with a real git base", 
       git: createDefaultGitPort(),
       gitTree: createDefaultGitTreePort(),
       repoRoot: repo,
+      recordsFolder: repoPathOf("hone-records"),
     });
     const head = createDefaultGitCommitPort().readCommit({ repoRoot: repo, revision: "HEAD" });
     assert(head.outcome === "ok", "git reads HEAD as a commit");

@@ -14,12 +14,14 @@ import type { EngineStageRequest } from "../application/run/version-two-run.ts";
 import { createAbsoluteRoot } from "../domain/repository/absolute-path.ts";
 import { createCommit } from "../domain/repository/commit.ts";
 import { repoPathOf } from "../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../domain/repository/repo-path.ts";
 import { DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
 import { everyOk } from "../domain/settings/every-ok.ts";
 import type { ExecutionPort } from "../infrastructure/node/process/execution-port.ts";
 import { installedPortsOver, type NodePorts } from "./installed-ports.ts";
 
-const nodePorts = (): NodePorts => ({
+const nodePorts = (): NodePorts & { readonly recordsFolder: RepoPath } => ({
   path: {
     join: vi.fn<PathPort["join"]>(),
     joinRepository: vi.fn<PathPort["joinRepository"]>(),
@@ -54,6 +56,7 @@ const nodePorts = (): NodePorts => ({
   directoryRemoval: { removeEmpty: vi.fn<DirectoryRemovalPort["removeEmpty"]>() },
   entryKind: { kindOf: vi.fn<EntryKindPort["kindOf"]>() },
   measurementExecution: { run: vi.fn<ExecutionPort<"passed-through", "opened">["run"]>() },
+  recordsFolder: repoPathOf("hone-records"),
 });
 
 describe("installedPortsOver", () => {
@@ -83,6 +86,40 @@ describe("installedPortsOver", () => {
       ports.directoryRemoval,
       ports.entryKind,
     ]).toEqual([node.fileCreation, node.fileRemoval, node.directoryRemoval, node.entryKind]);
+  });
+
+  it("reads the working records under the records folder it is handed", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("config/records");
+    assert(recordsFolder.outcome === "ok");
+    const node = nodePorts();
+    vi.mocked(node.fileText.exists).mockReturnValue("absent");
+    const source = installedPortsOver({
+      ...node,
+      recordsFolder: recordsFolder.value,
+    }).recordsSourceOf({
+      ...node,
+      repoRoot: repoRoot.value,
+      catalogue: {
+        principles: [],
+        rules: [],
+        recordKinds: [],
+        clauses: [],
+        symptoms: [],
+        checks: [],
+        recipes: [],
+        cases: [],
+        namedBans: [],
+      },
+    });
+
+    const read = source.read();
+
+    expect({ read, asked: vi.mocked(node.fileText.exists).mock.calls }).toEqual({
+      read: { outcome: "ok", value: [] },
+      asked: [[{ path: "/repo/config/records" }]],
+    });
   });
 
   it("reads a repository's version 1 exceptions at a base commit through the node git and git tree it was given", () => {
