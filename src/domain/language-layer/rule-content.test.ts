@@ -7,7 +7,6 @@ import {
   createHeldChecks,
   createRuleContent,
   type HeldCheck,
-  mapAddressToSymptom,
 } from "./rule-content.ts";
 import type { Case, Check, Symptom } from "./symptom-catalogue.ts";
 
@@ -55,7 +54,7 @@ const ACME_LOOPS: Check = {
   engines: [{ name: "walker" }],
 };
 
-describe("mapAddressToSymptom", () => {
+describe("symptom", () => {
   it("gives the symptom a catalogue holds at the address", () => {
     const content = createRuleContent({
       catalogues: [
@@ -83,10 +82,7 @@ describe("mapAddressToSymptom", () => {
       ],
     });
 
-    const symptom = mapAddressToSymptom({
-      content,
-      symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
-    });
+    const symptom = content.symptom({ ruleSet: TOOL_RULE_SET, name: "loop-keyword" });
 
     expect(symptom).toEqual({
       outcome: "ok",
@@ -106,10 +102,7 @@ describe("mapAddressToSymptom", () => {
   it("refuses an address no catalogue holds, naming it unheld", () => {
     const content = createRuleContent({ catalogues: [] });
 
-    const symptom = mapAddressToSymptom({
-      content,
-      symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
-    });
+    const symptom = content.symptom({ ruleSet: TOOL_RULE_SET, name: "loop-keyword" });
 
     expect(symptom).toEqual({
       outcome: "failed",
@@ -128,10 +121,7 @@ describe("mapAddressToSymptom", () => {
       ],
     });
 
-    const symptom = mapAddressToSymptom({
-      content,
-      symptom: { ruleSet: ACME, name: "loop-keyword" },
-    });
+    const symptom = content.symptom({ ruleSet: ACME, name: "loop-keyword" });
 
     expect(symptom).toEqual({ outcome: "ok", value: ACME_LOOP_KEYWORD });
   });
