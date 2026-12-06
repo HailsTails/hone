@@ -4,12 +4,13 @@ import type { DirectoryPort } from "../../../application/ports/file-system/direc
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type { GitPort, GitTreePort } from "../../../application/ports/git-port.ts";
 import type { RecordsFolderPorts } from "../../../application/ports/records/records-source-of.ts";
-import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { createCommit } from "../../../domain/repository/commit.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { createRecordsFolder } from "./records-folder.ts";
 
-const REPO = absoluteRootOf("/repo");
+const REPO = "/repo";
 
 const DEBT_TEXT =
   '{ "version": 2, "records": [{ "answers": "claimed-type", "file": "src/a.ts" }] }';
@@ -34,6 +35,8 @@ const UNUSED_BASE = {
 
 describe("createRecordsFolder, read", () => {
   it("reads no documents when the repository has no records folder", () => {
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
     const folder = createRecordsFolder({
       ...portsWith({
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
@@ -41,7 +44,7 @@ describe("createRecordsFolder, read", () => {
         list: vi.fn<DirectoryPort["list"]>(),
         ...UNUSED_BASE,
       }),
-      repoRoot: REPO,
+      repoRoot: repo.value,
     });
     const records = folder.read();
 
@@ -49,6 +52,8 @@ describe("createRecordsFolder, read", () => {
   });
 
   it("reads each records file under its repository path, in path order, as the JSON it holds", () => {
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
     const dependenciesText = '{ "version": 2, "records": [] }';
     const read = vi
       .fn<FileTextPort["read"]>()
@@ -71,9 +76,12 @@ describe("createRecordsFolder, read", () => {
         list,
         ...UNUSED_BASE,
       }),
-      repoRoot: REPO,
+      repoRoot: repo.value,
     });
-    expect({ read: folder.read(), listed: list.mock.calls, readFrom: read.mock.calls }).toEqual({
+
+    const documents = folder.read();
+
+    expect({ read: documents, listed: list.mock.calls, readFrom: read.mock.calls }).toEqual({
       read: {
         outcome: "ok",
         value: [
@@ -93,6 +101,8 @@ describe("createRecordsFolder, read", () => {
   });
 
   it("reads a team's records files inside its rule set's folder, listing its kind folders", () => {
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
     const list = vi
       .fn<DirectoryPort["list"]>()
       .mockReturnValueOnce({ outcome: "ok", value: [{ name: "acme", kind: "directory" }] })
@@ -111,9 +121,12 @@ describe("createRecordsFolder, read", () => {
         list,
         ...UNUSED_BASE,
       }),
-      repoRoot: REPO,
+      repoRoot: repo.value,
     });
-    expect({ read: folder.read(), listed: list.mock.calls }).toEqual({
+
+    const documents = folder.read();
+
+    expect({ read: documents, listed: list.mock.calls }).toEqual({
       read: {
         outcome: "ok",
         value: [
@@ -132,6 +145,8 @@ describe("createRecordsFolder, read", () => {
   });
 
   it("fails naming a file in a team's rule set folder, which holds only kind folders", () => {
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
     const folder = createRecordsFolder({
       ...portsWith({
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
@@ -145,7 +160,7 @@ describe("createRecordsFolder, read", () => {
           }),
         ...UNUSED_BASE,
       }),
-      repoRoot: REPO,
+      repoRoot: repo.value,
     });
     const records = folder.read();
 
@@ -156,6 +171,8 @@ describe("createRecordsFolder, read", () => {
   });
 
   it("fails naming a file in the records folder that is not a records file", () => {
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
     const folder = createRecordsFolder({
       ...portsWith({
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
@@ -165,7 +182,7 @@ describe("createRecordsFolder, read", () => {
           .mockReturnValueOnce({ outcome: "ok", value: [{ name: "notes.md", kind: "file" }] }),
         ...UNUSED_BASE,
       }),
-      repoRoot: REPO,
+      repoRoot: repo.value,
     });
     const records = folder.read();
 
@@ -176,6 +193,8 @@ describe("createRecordsFolder, read", () => {
   });
 
   it("fails naming a folder inside a kind folder, which holds only records files", () => {
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
     const folder = createRecordsFolder({
       ...portsWith({
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
@@ -186,7 +205,7 @@ describe("createRecordsFolder, read", () => {
           .mockReturnValueOnce({ outcome: "ok", value: [{ name: "team", kind: "directory" }] }),
         ...UNUSED_BASE,
       }),
-      repoRoot: REPO,
+      repoRoot: repo.value,
     });
     const records = folder.read();
 
@@ -197,6 +216,8 @@ describe("createRecordsFolder, read", () => {
   });
 
   it("fails naming an entry on disk whose name is no repository path, without throwing", () => {
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
     const folder = createRecordsFolder({
       ...portsWith({
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
@@ -206,7 +227,7 @@ describe("createRecordsFolder, read", () => {
           .mockReturnValueOnce({ outcome: "ok", value: [{ name: "..", kind: "file" }] }),
         ...UNUSED_BASE,
       }),
-      repoRoot: REPO,
+      repoRoot: repo.value,
     });
     const records = folder.read();
 
@@ -217,6 +238,12 @@ describe("createRecordsFolder, read", () => {
   });
 
   it("fails naming a folder it cannot list", () => {
+    const roots = everyOk({
+      entries: [REPO, "/repo/hone-records"] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [repo, records] = roots.value;
     const folder = createRecordsFolder({
       ...portsWith({
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
@@ -225,23 +252,25 @@ describe("createRecordsFolder, read", () => {
           outcome: "failed",
           error: {
             kind: "directory-unreadable",
-            path: absoluteRootOf("/repo/hone-records"),
+            path: records,
             detail: "EACCES",
           },
         }),
         ...UNUSED_BASE,
       }),
-      repoRoot: REPO,
+      repoRoot: repo,
     });
-    const records = folder.read();
+    const read = folder.read();
 
-    expect(records).toEqual({
+    expect(read).toEqual({
       outcome: "failed",
       error: { kind: "records-folder-unreadable", folder: "hone-records", detail: "EACCES" },
     });
   });
 
   it("fails naming a records file it cannot read", () => {
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
     const folder = createRecordsFolder({
       ...portsWith({
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
@@ -259,7 +288,7 @@ describe("createRecordsFolder, read", () => {
         }),
         ...UNUSED_BASE,
       }),
-      repoRoot: REPO,
+      repoRoot: repo.value,
     });
     const records = folder.read();
 
@@ -274,6 +303,8 @@ describe("createRecordsFolder, read", () => {
   });
 
   it("fails naming a records file that is not JSON", () => {
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
     const folder = createRecordsFolder({
       ...portsWith({
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
@@ -286,7 +317,7 @@ describe("createRecordsFolder, read", () => {
         }),
         ...UNUSED_BASE,
       }),
-      repoRoot: REPO,
+      repoRoot: repo.value,
     });
     const records = folder.read();
 
@@ -305,7 +336,8 @@ describe("createRecordsFolder, readAt", () => {
   it("reads the records files the base revision holds, a team's included, and nothing else it holds", () => {
     const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(commit.outcome === "ok");
-
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
     const pathsAt = vi.fn<GitTreePort["pathsAt"]>().mockReturnValue({
       outcome: "ok",
       value: [
@@ -326,12 +358,12 @@ describe("createRecordsFolder, readAt", () => {
         pathsAt,
         textInBase,
       }),
-      repoRoot: REPO,
+      repoRoot: repo.value,
     });
-    expect({
-      read: folder.readAt({ commit: commit.value }),
-      asked: textInBase.mock.calls,
-    }).toEqual({
+
+    const documents = folder.readAt({ commit: commit.value });
+
+    expect({ read: documents, asked: textInBase.mock.calls }).toEqual({
       read: {
         outcome: "ok",
         value: {
@@ -351,14 +383,14 @@ describe("createRecordsFolder, readAt", () => {
       asked: [
         [
           {
-            repoRoot: REPO,
+            repoRoot: repo.value,
             commit: commit.value,
             file: "hone-records/acme/debt/console-output.json",
           },
         ],
         [
           {
-            repoRoot: REPO,
+            repoRoot: repo.value,
             commit: commit.value,
             file: "hone-records/debt/claimed-type.json",
           },
@@ -370,7 +402,8 @@ describe("createRecordsFolder, readAt", () => {
   it("fails with git's failure when the base revision cannot be listed", () => {
     const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(commit.outcome === "ok");
-
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
     const folder = createRecordsFolder({
       ...portsWith({
         exists: vi.fn<FileTextPort["exists"]>(),
@@ -382,8 +415,9 @@ describe("createRecordsFolder, readAt", () => {
         }),
         textInBase: vi.fn<GitPort["textInBase"]>(),
       }),
-      repoRoot: REPO,
+      repoRoot: repo.value,
     });
+
     const exceptions = folder.readAt({ commit: commit.value });
 
     expect(exceptions).toEqual({
@@ -395,7 +429,8 @@ describe("createRecordsFolder, readAt", () => {
   it("fails naming a base records file that is not JSON", () => {
     const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(commit.outcome === "ok");
-
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
     const folder = createRecordsFolder({
       ...portsWith({
         exists: vi.fn<FileTextPort["exists"]>(),
@@ -409,8 +444,9 @@ describe("createRecordsFolder, readAt", () => {
           .fn<GitPort["textInBase"]>()
           .mockReturnValue({ outcome: "ok", value: { presence: "present-in-base", text: "[" } }),
       }),
-      repoRoot: REPO,
+      repoRoot: repo.value,
     });
+
     const exceptions = folder.readAt({ commit: commit.value });
 
     expect(exceptions).toEqual({
