@@ -45,15 +45,15 @@ const FILE: CatalogueFile = {
 
 describe("casesPageOf", () => {
   it("tables each case under the principle its first owed point sits under, leaving out a principle no case owes first", () => {
-    expect(
-      casesPageOf({
-        file: FILE,
-        path: PATH,
-        prose: new Map([
-          ["cases/does-one-job.md", "Split it into [doers](../rules/doer-or-orchestrator.md)."],
-        ]),
-      }),
-    ).toEqual({
+    const casesPage = casesPageOf({
+      file: FILE,
+      path: PATH,
+      prose: new Map([
+        ["cases/does-one-job.md", "Split it into [doers](../rules/doer-or-orchestrator.md)."],
+      ]),
+    });
+
+    expect(casesPage).toEqual({
       outcome: "ok",
       value: {
         path: "rules/cases.md",
@@ -74,7 +74,10 @@ describe("casesPageOf", () => {
         },
       ],
     };
-    expect(casesPageOf({ file, path: PATH, prose: new Map() })).toEqual({
+
+    const casesPage = casesPageOf({ file, path: PATH, prose: new Map() });
+
+    expect(casesPage).toEqual({
       outcome: "failed",
       error: "the rules hold no unheld-rule",
     });

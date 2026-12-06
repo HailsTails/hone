@@ -39,18 +39,18 @@ const FILE: CatalogueFile = {
 
 describe("principlesPageOf", () => {
   it("renders each principle with its prose and the rules under it, accepted before proposed", () => {
-    expect(
-      principlesPageOf({
-        file: FILE,
-        path: PATH,
-        prose: new Map([
-          [
-            "principles/one-place-decides.md",
-            "- **Must hold:** One decision, one unit. See [the rule](../rules/doer-or-orchestrator.md).",
-          ],
-        ]),
-      }),
-    ).toEqual({
+    const principlesPage = principlesPageOf({
+      file: FILE,
+      path: PATH,
+      prose: new Map([
+        [
+          "principles/one-place-decides.md",
+          "- **Must hold:** One decision, one unit. See [the rule](../rules/doer-or-orchestrator.md).",
+        ],
+      ]),
+    });
+
+    expect(principlesPage).toEqual({
       path: "rules/principles.md",
       text: "# Principles\n\n## One place decides\n\n- **Must hold:** One decision, one unit. See [the rule](rules/doer-or-orchestrator.md).\n\n- **Rules under it:** [Doer or orchestrator](rules.md#doer-or-orchestrator). Proposed, not accepted: [One job](rules.md#one-job).\n\n## Tests are ours\n\n- **Rules under it:** none. The principle decides.\n\n## No hidden effects\n\n- **Rules under it:** Proposed, not accepted: [Effects named](rules.md#effects-named).\n",
     });
