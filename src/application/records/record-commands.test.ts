@@ -1,6 +1,10 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import type { CheckFinding, NamedGovernedRun } from "../../domain/finding/governance.ts";
+import type {
+  AttributedCheckException,
+  CheckFinding,
+  NamedGovernedRun,
+} from "../../domain/finding/governance.ts";
 import { createCheckEngines } from "../../domain/language-layer/rule-content.ts";
 import type {
   Case,
@@ -456,6 +460,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
   const request: RecordDebtRequest = {
     report: {
       findings: [CLOCK_FINDING],
+      answered: [],
       unrecorded: [],
       stale: [],
       debtCounts: [],
@@ -625,6 +630,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
         ...request,
         report: {
           findings: [],
+          answered: [],
           unrecorded: [],
           debtFindingCounts: createFindingCounts({ findings: [CLOCK_FINDING] }),
           stale: [
@@ -701,6 +707,109 @@ describe("hone record-debt over a run's unanswered findings", () => {
           },
         ],
       ],
+    });
+  });
+
+  it("records debt for a finding answered only beside debt, by a carried authorised location bound to an outside party, so the count matches what the comparison observes", () => {
+    const { store } = storeOf();
+    const recordsEditor = editorAdding({ added: [DEBT_DOCUMENT] });
+    const carriedLocation: PlacedRecord = {
+      place: { file: LOCATION_FILE, index: 0 },
+      record: {
+        kind: "authorised-location",
+        symptom: DATE_USED_DIRECTLY,
+        reach: { reaches: "one-check", check: CLOCK_CHECK },
+        file: ORDER_FILE,
+        holding: {
+          held: "carried",
+          binding: { "outside-party": { kind: "package", dependency: "luxon" } },
+          entry: { kind: "authorised-location" },
+          lacks: ["case", "owes", "whyChain"],
+          standing: { judgement: "unjudged", cause: "base-not-measured" },
+        },
+      },
+    };
+
+    const recorded = recordDebtOf({
+      ports: {
+        catalogue: REPORT_CATALOGUE,
+        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+        recordsReader: READER_HOLDING_NOTHING,
+        recordsEditor,
+        source: sourceOf({ documents: [] }),
+        store,
+      },
+      run: {
+        ...request,
+        report: {
+          ...request.report,
+          findings: [],
+          answered: [{ finding: CLOCK_FINDING, by: [carriedLocation] }],
+        },
+      },
+    });
+
+    expect(recorded).toEqual({
+      outcome: "ok",
+      value: {
+        outcomes: [
+          {
+            ruleSet: TOOL_RULE_SET,
+            address: "date-used-directly#clock-sources",
+            file: ORDER_FILE,
+            effect: "recorded",
+            findings: 1,
+          },
+        ],
+        recounted: [],
+      },
+    });
+  });
+
+  it("writes the findings' count, not the inline disable's, when a finding and an inline disable share a check and file", () => {
+    const { store } = storeOf();
+    const recordsEditor = editorAdding({ added: [DEBT_DOCUMENT] });
+    const disable: AttributedCheckException = {
+      ruleSet: TOOL_RULE_SET,
+      kind: "inline-disable",
+      mechanism: AUDIT,
+      check: "date-used-directly#clock-sources",
+      file: ORDER_FILE,
+      line: 20,
+      text: "// hone-disable-next-line date-used-directly#clock-sources",
+      reach: "one-check",
+    };
+
+    const recorded = recordDebtOf({
+      ports: {
+        catalogue: REPORT_CATALOGUE,
+        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+        recordsReader: READER_HOLDING_NOTHING,
+        recordsEditor,
+        source: sourceOf({ documents: [] }),
+        store,
+      },
+      run: {
+        ...request,
+        report: { ...request.report, unrecorded: [disable] },
+        runs: [{ ...walkerRun, coverableKinds: ["inline-disable"] }],
+      },
+    });
+
+    expect(recorded).toEqual({
+      outcome: "ok",
+      value: {
+        outcomes: [
+          {
+            ruleSet: TOOL_RULE_SET,
+            address: "date-used-directly#clock-sources",
+            file: ORDER_FILE,
+            effect: "recorded",
+            findings: 1,
+          },
+        ],
+        recounted: [],
+      },
     });
   });
 
@@ -1200,6 +1309,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
         ...request,
         report: {
           findings: [],
+          answered: [],
           unrecorded: [],
           stale: [
             {

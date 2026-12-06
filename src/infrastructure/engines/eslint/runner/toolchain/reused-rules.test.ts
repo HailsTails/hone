@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { RULE_WITHOUT_SOURCE } from "../pieces/rule-without-source.ts";
 import { createReusedRulePort } from "./reused-rules.ts";
@@ -10,8 +10,8 @@ describe("createReusedRulePort", () => {
     const coreRule = { meta: { type: "suggestion" }, create: createsNoVisitor };
     const typescriptRule = { meta: { type: "problem" }, create: createsNoVisitor };
     const port = createReusedRulePort({
-      eslint: { state: "read", rules: new Map([["no-param-reassign", coreRule]]) },
-      "typescript-eslint": { state: "read", rules: new Map([["max-params", typescriptRule]]) },
+      eslint: { state: "read", rules: { "no-param-reassign": coreRule } },
+      "typescript-eslint": { state: "read", rules: { "max-params": typescriptRule } },
     });
 
     const core = port.read({ reuses: "eslint", rule: "no-param-reassign" });
@@ -23,9 +23,55 @@ describe("createReusedRulePort", () => {
     ]);
   });
 
+  it("loads only the rule it reads from a source whose rules load on access", () => {
+    const loadMaxParams = vi
+      .fn<() => unknown>()
+      .mockReturnValue({ meta: { type: "problem" }, create: createsNoVisitor });
+    const loadNoShadow = vi.fn<() => unknown>();
+    const port = createReusedRulePort({
+      eslint: { state: "read", rules: {} },
+      "typescript-eslint": {
+        state: "read",
+        rules: Object.defineProperties(
+          {},
+          {
+            "max-params": { enumerable: true, get: loadMaxParams },
+            "no-shadow": { enumerable: true, get: loadNoShadow },
+          },
+        ),
+      },
+    });
+
+    const read = port.read({ reuses: "typescript-eslint", rule: "max-params" });
+
+    expect({
+      read,
+      maxParams: loadMaxParams.mock.calls,
+      noShadow: loadNoShadow.mock.calls,
+    }).toEqual({
+      read: { outcome: "ok", value: { meta: { type: "problem" }, create: expect.any(Function) } },
+      maxParams: [[]],
+      noShadow: [],
+    });
+  });
+
+  it("fails naming a rule whose name the rules record only inherits", () => {
+    const port = createReusedRulePort({
+      eslint: { state: "read", rules: {} },
+      "typescript-eslint": { state: "read", rules: {} },
+    });
+
+    const read = port.read({ reuses: "eslint", rule: "constructor" });
+
+    expect(read).toEqual({
+      outcome: "failed",
+      error: { kind: "rule-missing", reuses: "eslint", rule: "constructor" },
+    });
+  });
+
   it("gives a rule that reports nothing for any rule of a source it did not read", () => {
     const port = createReusedRulePort({
-      eslint: { state: "read", rules: new Map() },
+      eslint: { state: "read", rules: {} },
       "typescript-eslint": { state: "unread" },
     });
 
@@ -36,10 +82,10 @@ describe("createReusedRulePort", () => {
 
   it("fails naming a rule the package does not hold, though another package holds it", () => {
     const port = createReusedRulePort({
-      eslint: { state: "read", rules: new Map() },
+      eslint: { state: "read", rules: {} },
       "typescript-eslint": {
         state: "read",
-        rules: new Map([["max-params", { meta: { type: "problem" }, create: createsNoVisitor }]]),
+        rules: { "max-params": { meta: { type: "problem" }, create: createsNoVisitor } },
       },
     });
 
@@ -55,9 +101,9 @@ describe("createReusedRulePort", () => {
     const port = createReusedRulePort({
       eslint: {
         state: "read",
-        rules: new Map([["no-param-reassign", { create: "not a function" }]]),
+        rules: { "no-param-reassign": { create: "not a function" } },
       },
-      "typescript-eslint": { state: "read", rules: new Map() },
+      "typescript-eslint": { state: "read", rules: {} },
     });
 
     const read = port.read({ reuses: "eslint", rule: "no-param-reassign" });

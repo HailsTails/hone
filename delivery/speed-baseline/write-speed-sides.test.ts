@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { absoluteRootOf } from "../../src/domain/repository/absolute-root-of.ts";
-import { type PrepareStages, writeSpeedSides } from "./write-speed-sides.ts";
+import { type WriteSpeedSidesStages, writeSpeedSides } from "./write-speed-sides.ts";
 
 describe("writeSpeedSides", () => {
   it("hands the tarballs and the target tree to the installs", () => {
@@ -9,7 +9,7 @@ describe("writeSpeedSides", () => {
       baseline: absoluteRootOf("/work/b.tgz"),
       head: absoluteRootOf("/work/h.tgz"),
     };
-    const writeSideInstalls = vi.fn<PrepareStages["writeSideInstalls"]>().mockReturnValue({
+    const writeSideInstalls = vi.fn<WriteSpeedSidesStages["writeSideInstalls"]>().mockReturnValue({
       directories: [],
       installs: {
         outcome: "failed",
@@ -20,13 +20,13 @@ describe("writeSpeedSides", () => {
     writeSpeedSides({
       stages: {
         readTargetTree: vi
-          .fn<PrepareStages["readTargetTree"]>()
+          .fn<WriteSpeedSidesStages["readTargetTree"]>()
           .mockReturnValue({ tree: { outcome: "ok", value: "4b825dc6" }, leftovers: [] }),
         writeTarballs: vi
-          .fn<PrepareStages["writeTarballs"]>()
+          .fn<WriteSpeedSidesStages["writeTarballs"]>()
           .mockReturnValue({ checkouts: [], tarballs: { outcome: "ok", value: tarballs } }),
         writeSideInstalls,
-        cleanUp: vi.fn<PrepareStages["cleanUp"]>().mockReturnValue([]),
+        cleanUp: vi.fn<WriteSpeedSidesStages["cleanUp"]>().mockReturnValue([]),
       },
       repo: absoluteRootOf("/work/large-repo"),
       mode: "compare",
@@ -46,9 +46,9 @@ describe("writeSpeedSides", () => {
       resolvedHone: "/work/install/node_modules/hone",
     };
 
-    const preparation = writeSpeedSides({
+    const sides = writeSpeedSides({
       stages: {
-        readTargetTree: vi.fn<PrepareStages["readTargetTree"]>().mockReturnValue({
+        readTargetTree: vi.fn<WriteSpeedSidesStages["readTargetTree"]>().mockReturnValue({
           tree: { outcome: "ok", value: "4b825dc6" },
           leftovers: [
             {
@@ -58,18 +58,18 @@ describe("writeSpeedSides", () => {
             },
           ],
         }),
-        writeTarballs: vi.fn<PrepareStages["writeTarballs"]>().mockReturnValue({
+        writeTarballs: vi.fn<WriteSpeedSidesStages["writeTarballs"]>().mockReturnValue({
           checkouts: [absoluteRootOf("/work/baseline")],
           tarballs: {
             outcome: "ok",
             value: { baseline: absoluteRootOf("/b.tgz"), head: absoluteRootOf("/h.tgz") },
           },
         }),
-        writeSideInstalls: vi.fn<PrepareStages["writeSideInstalls"]>().mockReturnValue({
+        writeSideInstalls: vi.fn<WriteSpeedSidesStages["writeSideInstalls"]>().mockReturnValue({
           directories: [install.directory],
           installs: { outcome: "ok", value: { baseline: install, head: install } },
         }),
-        cleanUp: vi.fn<PrepareStages["cleanUp"]>(),
+        cleanUp: vi.fn<WriteSpeedSidesStages["cleanUp"]>(),
       },
       repo: absoluteRootOf("/work/large-repo"),
       mode: "compare",
@@ -77,8 +77,8 @@ describe("writeSpeedSides", () => {
       headRoot: absoluteRootOf("/work/hone"),
     });
 
-    expect(preparation).toEqual({
-      prepared: {
+    expect(sides).toEqual({
+      written: {
         outcome: "ok",
         value: {
           installs: { baseline: install, head: install },
@@ -91,21 +91,21 @@ describe("writeSpeedSides", () => {
   });
 
   it("removes what the installs made, and hands back the refusal, when a side cannot be installed", () => {
-    const cleanUp = vi.fn<PrepareStages["cleanUp"]>().mockReturnValue([]);
+    const cleanUp = vi.fn<WriteSpeedSidesStages["cleanUp"]>().mockReturnValue([]);
 
-    const preparation = writeSpeedSides({
+    const sides = writeSpeedSides({
       stages: {
         readTargetTree: vi
-          .fn<PrepareStages["readTargetTree"]>()
+          .fn<WriteSpeedSidesStages["readTargetTree"]>()
           .mockReturnValue({ tree: { outcome: "ok", value: "4b825dc6" }, leftovers: [] }),
-        writeTarballs: vi.fn<PrepareStages["writeTarballs"]>().mockReturnValue({
+        writeTarballs: vi.fn<WriteSpeedSidesStages["writeTarballs"]>().mockReturnValue({
           checkouts: [absoluteRootOf("/work/baseline")],
           tarballs: {
             outcome: "ok",
             value: { baseline: absoluteRootOf("/b.tgz"), head: absoluteRootOf("/h.tgz") },
           },
         }),
-        writeSideInstalls: vi.fn<PrepareStages["writeSideInstalls"]>().mockReturnValue({
+        writeSideInstalls: vi.fn<WriteSpeedSidesStages["writeSideInstalls"]>().mockReturnValue({
           directories: [absoluteRootOf("/work/install/baseline")],
           installs: {
             outcome: "failed",
@@ -120,9 +120,9 @@ describe("writeSpeedSides", () => {
       headRoot: absoluteRootOf("/work/hone"),
     });
 
-    expect({ preparation, removed: cleanUp.mock.calls }).toEqual({
-      preparation: {
-        prepared: {
+    expect({ sides, removed: cleanUp.mock.calls }).toEqual({
+      sides: {
+        written: {
           outcome: "failed",
           error: { side: "baseline", failure: { kind: "lockfile-missing" } },
         },
@@ -141,7 +141,7 @@ describe("writeSpeedSides", () => {
   });
 
   it("packs the pinned baseline revision in the mode it is asked for", () => {
-    const writeTarballs = vi.fn<PrepareStages["writeTarballs"]>().mockReturnValue({
+    const writeTarballs = vi.fn<WriteSpeedSidesStages["writeTarballs"]>().mockReturnValue({
       checkouts: [],
       tarballs: {
         outcome: "failed",
@@ -152,11 +152,11 @@ describe("writeSpeedSides", () => {
     writeSpeedSides({
       stages: {
         readTargetTree: vi
-          .fn<PrepareStages["readTargetTree"]>()
+          .fn<WriteSpeedSidesStages["readTargetTree"]>()
           .mockReturnValue({ tree: { outcome: "ok", value: "4b825dc6" }, leftovers: [] }),
         writeTarballs,
-        writeSideInstalls: vi.fn<PrepareStages["writeSideInstalls"]>(),
-        cleanUp: vi.fn<PrepareStages["cleanUp"]>().mockReturnValue([]),
+        writeSideInstalls: vi.fn<WriteSpeedSidesStages["writeSideInstalls"]>(),
+        cleanUp: vi.fn<WriteSpeedSidesStages["cleanUp"]>().mockReturnValue([]),
       },
       repo: absoluteRootOf("/work/large-repo"),
       mode: "calibrate",
@@ -170,15 +170,15 @@ describe("writeSpeedSides", () => {
   });
 
   it("removes the checkout, and installs nothing, when a tarball cannot be packed", () => {
-    const cleanUp = vi.fn<PrepareStages["cleanUp"]>().mockReturnValue([]);
-    const writeSideInstalls = vi.fn<PrepareStages["writeSideInstalls"]>();
+    const cleanUp = vi.fn<WriteSpeedSidesStages["cleanUp"]>().mockReturnValue([]);
+    const writeSideInstalls = vi.fn<WriteSpeedSidesStages["writeSideInstalls"]>();
 
-    const preparation = writeSpeedSides({
+    const sides = writeSpeedSides({
       stages: {
         readTargetTree: vi
-          .fn<PrepareStages["readTargetTree"]>()
+          .fn<WriteSpeedSidesStages["readTargetTree"]>()
           .mockReturnValue({ tree: { outcome: "ok", value: "4b825dc6" }, leftovers: [] }),
-        writeTarballs: vi.fn<PrepareStages["writeTarballs"]>().mockReturnValue({
+        writeTarballs: vi.fn<WriteSpeedSidesStages["writeTarballs"]>().mockReturnValue({
           checkouts: [absoluteRootOf("/work/baseline")],
           tarballs: {
             outcome: "failed",
@@ -195,12 +195,12 @@ describe("writeSpeedSides", () => {
     });
 
     expect({
-      preparation,
+      sides,
       removed: cleanUp.mock.calls,
       installed: writeSideInstalls.mock.calls,
     }).toEqual({
-      preparation: {
-        prepared: {
+      sides: {
+        written: {
           outcome: "failed",
           error: { side: "head", failure: { kind: "tarball-unnamed", output: "" } },
         },
@@ -212,11 +212,11 @@ describe("writeSpeedSides", () => {
   });
 
   it("packs nothing when the target's tree cannot be read, and hands back what the tree left", () => {
-    const writeTarballs = vi.fn<PrepareStages["writeTarballs"]>();
+    const writeTarballs = vi.fn<WriteSpeedSidesStages["writeTarballs"]>();
 
-    const preparation = writeSpeedSides({
+    const sides = writeSpeedSides({
       stages: {
-        readTargetTree: vi.fn<PrepareStages["readTargetTree"]>().mockReturnValue({
+        readTargetTree: vi.fn<WriteSpeedSidesStages["readTargetTree"]>().mockReturnValue({
           tree: {
             outcome: "failed",
             error: {
@@ -236,8 +236,8 @@ describe("writeSpeedSides", () => {
           ],
         }),
         writeTarballs,
-        writeSideInstalls: vi.fn<PrepareStages["writeSideInstalls"]>(),
-        cleanUp: vi.fn<PrepareStages["cleanUp"]>(),
+        writeSideInstalls: vi.fn<WriteSpeedSidesStages["writeSideInstalls"]>(),
+        cleanUp: vi.fn<WriteSpeedSidesStages["cleanUp"]>(),
       },
       repo: absoluteRootOf("/work/large-repo"),
       mode: "compare",
@@ -245,9 +245,9 @@ describe("writeSpeedSides", () => {
       headRoot: absoluteRootOf("/work/hone"),
     });
 
-    expect({ preparation, packed: writeTarballs.mock.calls }).toEqual({
-      preparation: {
-        prepared: {
+    expect({ sides, packed: writeTarballs.mock.calls }).toEqual({
+      sides: {
+        written: {
           outcome: "failed",
           error: {
             side: "target",

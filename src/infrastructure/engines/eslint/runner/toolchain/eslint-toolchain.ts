@@ -44,11 +44,8 @@ export const readInstalledReusedRules = (modules: ReusedRuleModules): Promise<Re
   Promise.all([modules.eslintRules(), modules.typescriptEslintPlugin()]).then(
     ([eslintRules, typescriptEslintPlugin]) =>
       createReusedRulePort({
-        eslint: { state: "read", rules: new Map(Object.entries(eslintRules.rules)) },
-        "typescript-eslint": {
-          state: "read",
-          rules: new Map(Object.entries(typescriptEslintPlugin.default.rules)),
-        },
+        eslint: { state: "read", rules: eslintRules.rules },
+        "typescript-eslint": { state: "read", rules: typescriptEslintPlugin.default.rules },
       }),
   );
 

@@ -15,7 +15,7 @@ describe("readDiffSinceCommit", () => {
       repoRoot: absoluteRootOf("/repo"),
       since: sinceCommit.value,
       git: {
-        changedSince: () => ({
+        changedSince: vi.fn<GitPort["changedSince"]>().mockReturnValue({
           outcome: "ok",
           value: [repoPathOf("a.ts"), repoPathOf("src/b.md"), repoPathOf("a.ts")],
         }),
@@ -54,7 +54,7 @@ describe("readDiffSinceCommit", () => {
       repoRoot: absoluteRootOf("/repo"),
       since: sinceCommit.value,
       git: {
-        changedSince: () => ({
+        changedSince: vi.fn<GitPort["changedSince"]>().mockReturnValue({
           outcome: "failed",
           error: {
             kind: "git-failed",
