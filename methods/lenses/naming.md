@@ -43,7 +43,7 @@ first; they override any default intuition.
 
 1. Resolve the rules: the rule and principle items, `rules/rules/*.md` and `rules/principles/*.md`, in the Hone install (the folder holding `rules/` and `methods/`), and the same items under `rules/` in each team rule set folder the repository's `hone.config.json` names under `ruleSets`.
 2. Keep the items whose `lenses` fact names `naming`. **If no rule items can be read at all, STOP and return CANNOT-REVIEW naming the paths you resolved.** That is an unloadable rule set, never a codebase without rules. Reviewing zero rules would emit a PASS that means nothing.
-3. Read each kept item in full together with its check pages, `rules/typescript/symptoms/<symptom>/<check>.md` of each symptom that may indicate it (a team rule set's sit under its own folder's `rules/`), and the repository's records under `hone-records/` (a team rule set's sit in its own folder there): the authorised locations, `authorised-locations/<symptom>.json`, and the deviations, `deviations/<recipe>.json`, are the closed list of answered sites, and anything outside them is a finding. Debt, `debt/<symptom>.json`, answers nothing: it is a known breach, forfeited in any file the change touches. Where a rule names an exact permitted token (the single allowed single-character name) or an exact permitted file (the one allowed barrel root), that is the only permitted one.
+3. Read each kept item in full together with its check pages, `rules/typescript/symptoms/<symptom>/<check>.md` of each symptom that may indicate it (a team rule set's sit under its own folder's `rules/`), and the repository's records under `hone-records/` (a team rule set's sit in its own folder there): the authorised locations, `authorised-locations/<symptom>.json`, the deviations, `deviations/<recipe>.json`, and the dependency records, `dependency-records.json`, each answering one direct outside dependency, are the closed list of answered sites in the change, and anything outside them is a finding. Debt, `debt/<symptom>.json`, answers a site only in a file the change leaves alone: a file the change touches forfeits it, so debt never answers a site in the change and never justifies new code. Where a rule names an exact permitted token (the single allowed single-character name) or an exact permitted file (the one allowed barrel root), that is the only permitted one.
 4. If no item names this lens, report that the codebase declares no naming rules and produce an empty finding set — do not invent rules.
 
 ## Inspection procedure
@@ -91,7 +91,7 @@ Walk every added or renamed identifier, comment, file, and folder in the diff.
     subset) nor retires, while it had the opportunity, is the finding — cite the
     override's recorded retirement spec/condition when one exists.
   - A newly-introduced override scope is a finding by default; it is admissible
-    only with an authorised location in `hone-records/` whose why-chain root
+    only with an authorised location in `hone-records/` whose why-chain `rootCause`
     names the condition that would retire it.
   - A per-file suppression of the filenaming rule still carries the
     tracker-reference requirement — a bare one is a finding under the comment /
