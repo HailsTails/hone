@@ -146,7 +146,7 @@ describe("CD-25 existing dependency-isolation observations", () => {
     expect(anchorAt.mock.calls).toEqual([[{ position: 0 }], [{ position: 16 }]]);
   });
 
-  it("finishes a run of implementation observations with nothing left to report", () => {
+  it("finishes with nothing to report when it has observed no implementation", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     assert(parsed.outcome === "ok");

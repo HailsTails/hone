@@ -224,12 +224,9 @@ describe("CD-17 clock observations on code text", () => {
   });
 
   it("at edition 2 reports each line that reads or waits on the current time", () => {
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
-    const clause: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
-    const editionTwoClause: CheckBinding = { ...clause, edition: secondEdition.value };
+    const editionTwoClause: CheckBinding = { ...CLAUSE, edition: secondEdition.value };
     const codeLines: readonly CodeLine[] = [
       {
         source: "const startedAt = performance.now();",
@@ -284,12 +281,9 @@ describe("CD-17 clock observations on code text", () => {
   });
 
   it("at edition 2 leaves a Date built from a value, a parsed date and a timer on a receiver", () => {
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
-    const clause: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
-    const editionTwoClause: CheckBinding = { ...clause, edition: secondEdition.value };
+    const editionTwoClause: CheckBinding = { ...CLAUSE, edition: secondEdition.value };
     const codeLines: readonly CodeLine[] = [
       {
         source: "const parsed = new Date(request.text);",
@@ -314,12 +308,9 @@ describe("CD-17 clock observations on code text", () => {
   });
 
   it("at edition 2 leaves a timer name written straight before a colon, as a member or a key", () => {
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
-    const clause: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
-    const editionTwoClause: CheckBinding = { ...clause, edition: secondEdition.value };
+    const editionTwoClause: CheckBinding = { ...CLAUSE, edition: secondEdition.value };
     const codeLines: readonly CodeLine[] = [
       {
         source: "  readonly setTimeout: (run: () => void, wait: number) => void;",
@@ -346,12 +337,9 @@ describe("CD-17 clock observations on code text", () => {
   });
 
   it("at edition 2 still reports a timer name used as a reference, a shorthand key, an import or a ternary branch", () => {
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
-    const clause: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
-    const editionTwoClause: CheckBinding = { ...clause, edition: secondEdition.value };
+    const editionTwoClause: CheckBinding = { ...CLAUSE, edition: secondEdition.value };
     const codeLines: readonly CodeLine[] = [
       { source: "const later = setTimeout;", code: "const later = setTimeout;" },
       { source: "const ports = { setInterval };", code: "const ports = { setInterval };" },

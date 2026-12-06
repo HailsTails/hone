@@ -149,7 +149,7 @@ describe("Existing literal module-mock observations", () => {
     expect(anchorAt.mock.calls).toEqual([[{ position: 0 }], [{ position: 19 }]]);
   });
 
-  it("finishes a run of module-mock calls with nothing left to report", () => {
+  it("finishes with nothing to report when it has observed no module-mock call", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const repository: WalkerRepository = {
