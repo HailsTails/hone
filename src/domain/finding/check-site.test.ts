@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import { createCheckEngines } from "../language-layer/rule-content.ts";
 import type {
@@ -15,7 +15,7 @@ import type {
   AuthorisedLocationKind,
   UnboundRecordKind,
 } from "../language-layer/symptom-catalogue.ts";
-import { repoPathOf } from "../repository/repo-path-of.ts";
+import { createRepoPath } from "../repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../rule-set/clause-address.ts";
 import { clauseIdOf } from "../rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../rule-set/discipline-id-of.ts";
@@ -297,44 +297,40 @@ const REPORT_CATALOGUE: SymptomCatalogue = {
   namedBans: [{ outsideDependency: "lodash" }],
 };
 
-const FILE = repoPathOf("src/orders/charge-order.ts");
+const FILE = "src/orders/charge-order.ts";
 
-const CLOCK_FINDING: CheckFinding = {
+const CLOCK_FINDING = {
   ruleSet: TOOL_RULE_SET,
   check: "date-used-directly#clock-sources",
   mechanism: AUDIT,
-  file: FILE,
   anchor: { line: 14, column: 0 },
   snippet: "clock.now()",
-};
+} satisfies Omit<CheckFinding, "file">;
 
-const BRANCH_FINDING: CheckFinding = {
+const BRANCH_FINDING = {
   ruleSet: TOOL_RULE_SET,
   check: "branch-in-a-test#test-body",
   mechanism: AUDIT,
-  file: FILE,
   anchor: { line: 22, column: 2 },
   snippet: "if (result.ok) {",
   remedy: { fix: "write one test per case", form: "branching-with-if" },
-};
+} satisfies Omit<CheckFinding, "file">;
 
-const UNFORMED_FINDING: CheckFinding = {
+const UNFORMED_FINDING = {
   ruleSet: TOOL_RULE_SET,
   check: "branch-in-a-test#missing",
   mechanism: AUDIT,
-  file: FILE,
   anchor: { line: 22, column: 2 },
   snippet: "if (result.ok) {",
-};
+} satisfies Omit<CheckFinding, "file">;
 
-const TEAM_FINDING: CheckFinding = {
+const TEAM_FINDING = {
   ruleSet: TOOL_RULE_SET,
   check: "outside-import-past-a-boundary#no-moment",
   mechanism: ESLINT,
-  file: FILE,
   anchor: { line: 1, column: 0 },
   snippet: "moment()",
-};
+} satisfies Omit<CheckFinding, "file">;
 
 const ANGLE_BRACKETS_CHECK: Check = {
   name: "angle-brackets",
@@ -351,23 +347,22 @@ const TWO_CAST_CHECKS: SymptomCatalogue = {
   checks: [...REPORT_CATALOGUE.checks, ANGLE_BRACKETS_CHECK],
 };
 
-const CAST_FINDING: CheckFinding = {
+const CAST_FINDING = {
   ruleSet: TOOL_RULE_SET,
   check: "claimed-type#cast-expressions",
   mechanism: ESLINT,
-  file: FILE,
   anchor: { line: 3, column: 4 },
   snippet: "<A>b",
-};
+} satisfies Omit<CheckFinding, "file">;
 
 describe("findingSiteOf, a finding that names its check", () => {
   it("names that check, not the first check of the symptom", () => {
-    expect(
-      findingSiteOf({
-        engines: createCheckEngines({ catalogues: [TWO_CAST_CHECKS] }),
-        finding: { ...CAST_FINDING, check: "claimed-type#angle-brackets" },
-      }),
-    ).toEqual({
+    const findingSite = findingSiteOf({
+      engines: createCheckEngines({ catalogues: [TWO_CAST_CHECKS] }),
+      finding: { ...CAST_FINDING, check: "claimed-type#angle-brackets" },
+    });
+
+    expect(findingSite).toEqual({
       sited: "check",
       address: {
         name: "angle-brackets",
@@ -378,12 +373,12 @@ describe("findingSiteOf, a finding that names its check", () => {
   });
 
   it("names the address and mechanism when the catalogue has no such check", () => {
-    expect(
-      findingSiteOf({
-        engines: createCheckEngines({ catalogues: [TWO_CAST_CHECKS] }),
-        finding: { ...CAST_FINDING, check: "claimed-type#loops" },
-      }),
-    ).toEqual({
+    const findingSite = findingSiteOf({
+      engines: createCheckEngines({ catalogues: [TWO_CAST_CHECKS] }),
+      finding: { ...CAST_FINDING, check: "claimed-type#loops" },
+    });
+
+    expect(findingSite).toEqual({
       sited: "unchecked-check",
       address: "claimed-type#loops",
       mechanism: ESLINT,
@@ -393,18 +388,21 @@ describe("findingSiteOf, a finding that names its check", () => {
 
 describe("nativeSitesOf, an exception that names its check", () => {
   it("names only that check", () => {
-    expect(
-      nativeSitesOf({
-        engines: createCheckEngines({ catalogues: [TWO_CAST_CHECKS] }),
-        exception: {
-          ruleSet: "hone",
-          kind: "ignore",
-          file: FILE,
-          mechanism: ESLINT,
-          check: "claimed-type#angle-brackets",
-        },
-      }),
-    ).toEqual([
+    const chargeOrderFile = createRepoPath(FILE);
+    assert(chargeOrderFile.outcome === "ok");
+
+    const nativeSites = nativeSitesOf({
+      engines: createCheckEngines({ catalogues: [TWO_CAST_CHECKS] }),
+      exception: {
+        ruleSet: "hone",
+        kind: "ignore",
+        file: chargeOrderFile.value,
+        mechanism: ESLINT,
+        check: "claimed-type#angle-brackets",
+      },
+    });
+
+    expect(nativeSites).toEqual([
       {
         sited: "check",
         address: {
@@ -417,18 +415,21 @@ describe("nativeSitesOf, an exception that names its check", () => {
   });
 
   it("limits an exception to its named check when another check shares its symptom", () => {
-    expect(
-      nativeSitesOf({
-        engines: createCheckEngines({ catalogues: [TWO_CAST_CHECKS] }),
-        exception: {
-          ruleSet: "hone",
-          kind: "ignore",
-          check: "claimed-type#cast-expressions",
-          file: FILE,
-          mechanism: ESLINT,
-        },
-      }),
-    ).toEqual([
+    const chargeOrderFile = createRepoPath(FILE);
+    assert(chargeOrderFile.outcome === "ok");
+
+    const nativeSites = nativeSitesOf({
+      engines: createCheckEngines({ catalogues: [TWO_CAST_CHECKS] }),
+      exception: {
+        ruleSet: "hone",
+        kind: "ignore",
+        check: "claimed-type#cast-expressions",
+        file: chargeOrderFile.value,
+        mechanism: ESLINT,
+      },
+    });
+
+    expect(nativeSites).toEqual([
       {
         sited: "check",
         address: {
@@ -441,29 +442,34 @@ describe("nativeSitesOf, an exception that names its check", () => {
   });
 
   it("names the address and mechanism when the catalogue has no such check", () => {
-    expect(
-      nativeSitesOf({
-        engines: createCheckEngines({ catalogues: [TWO_CAST_CHECKS] }),
-        exception: {
-          ruleSet: "hone",
-          kind: "ignore",
-          file: FILE,
-          mechanism: ESLINT,
-          check: "claimed-type#loops",
-        },
-      }),
-    ).toEqual([{ sited: "unchecked-check", address: "claimed-type#loops", mechanism: ESLINT }]);
+    const chargeOrderFile = createRepoPath(FILE);
+    assert(chargeOrderFile.outcome === "ok");
+
+    const nativeSites = nativeSitesOf({
+      engines: createCheckEngines({ catalogues: [TWO_CAST_CHECKS] }),
+      exception: {
+        ruleSet: "hone",
+        kind: "ignore",
+        file: chargeOrderFile.value,
+        mechanism: ESLINT,
+        check: "claimed-type#loops",
+      },
+    });
+
+    expect(nativeSites).toEqual([
+      { sited: "unchecked-check", address: "claimed-type#loops", mechanism: ESLINT },
+    ]);
   });
 });
 
 describe("findingSiteOf", () => {
   it("names the check and engine that saw a finding", () => {
-    expect(
-      findingSiteOf({
-        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        finding: CLOCK_FINDING,
-      }),
-    ).toEqual({
+    const findingSite = findingSiteOf({
+      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+      finding: { ...CLOCK_FINDING },
+    });
+
+    expect(findingSite).toEqual({
       sited: "check",
       address: {
         name: "clock-sources",
@@ -474,12 +480,12 @@ describe("findingSiteOf", () => {
   });
 
   it("names the selected check when the finding carries a remedy", () => {
-    expect(
-      findingSiteOf({
-        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        finding: BRANCH_FINDING,
-      }),
-    ).toEqual({
+    const findingSite = findingSiteOf({
+      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+      finding: { ...BRANCH_FINDING },
+    });
+
+    expect(findingSite).toEqual({
       sited: "check",
       address: { name: "test-body", symptom: { ruleSet: TOOL_RULE_SET, name: "branch-in-a-test" } },
       mechanism: AUDIT,
@@ -487,12 +493,12 @@ describe("findingSiteOf", () => {
   });
 
   it("names the unregistered check on a known symptom", () => {
-    expect(
-      findingSiteOf({
-        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        finding: UNFORMED_FINDING,
-      }),
-    ).toEqual({
+    const findingSite = findingSiteOf({
+      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+      finding: { ...UNFORMED_FINDING },
+    });
+
+    expect(findingSite).toEqual({
       sited: "unchecked-check",
       address: "branch-in-a-test#missing",
       mechanism: AUDIT,
@@ -500,12 +506,12 @@ describe("findingSiteOf", () => {
   });
 
   it("names the address and mechanism of a finding the catalogue has no check for", () => {
-    expect(
-      findingSiteOf({
-        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        finding: TEAM_FINDING,
-      }),
-    ).toEqual({
+    const findingSite = findingSiteOf({
+      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+      finding: { ...TEAM_FINDING },
+    });
+
+    expect(findingSite).toEqual({
       sited: "unchecked-check",
       address: "outside-import-past-a-boundary#no-moment",
       mechanism: ESLINT,
@@ -513,12 +519,12 @@ describe("findingSiteOf", () => {
   });
 
   it("names the address and mechanism when the check runs on another engine", () => {
-    expect(
-      findingSiteOf({
-        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        finding: { ...CLOCK_FINDING, mechanism: ESLINT },
-      }),
-    ).toEqual({
+    const findingSite = findingSiteOf({
+      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+      finding: { ...CLOCK_FINDING, mechanism: ESLINT },
+    });
+
+    expect(findingSite).toEqual({
       sited: "unchecked-check",
       address: "date-used-directly#clock-sources",
       mechanism: ESLINT,
@@ -528,18 +534,21 @@ describe("findingSiteOf", () => {
 
 describe("nativeSitesOf", () => {
   it("names the check on the suppressing engine", () => {
-    expect(
-      nativeSitesOf({
-        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        exception: {
-          ruleSet: "hone",
-          kind: "ignore",
-          check: "claimed-type#cast-expressions",
-          file: FILE,
-          mechanism: ESLINT,
-        },
-      }),
-    ).toEqual([
+    const chargeOrderFile = createRepoPath(FILE);
+    assert(chargeOrderFile.outcome === "ok");
+
+    const nativeSites = nativeSitesOf({
+      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+      exception: {
+        ruleSet: "hone",
+        kind: "ignore",
+        check: "claimed-type#cast-expressions",
+        file: chargeOrderFile.value,
+        mechanism: ESLINT,
+      },
+    });
+
+    expect(nativeSites).toEqual([
       {
         sited: "check",
         address: {
@@ -552,18 +561,21 @@ describe("nativeSitesOf", () => {
   });
 
   it("names the address and mechanism when the exception is unregistered", () => {
-    expect(
-      nativeSitesOf({
-        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        exception: {
-          ruleSet: "hone",
-          kind: "ignore",
-          check: "outside-import-past-a-boundary#no-moment",
-          file: FILE,
-          mechanism: ESLINT,
-        },
-      }),
-    ).toEqual([
+    const chargeOrderFile = createRepoPath(FILE);
+    assert(chargeOrderFile.outcome === "ok");
+
+    const nativeSites = nativeSitesOf({
+      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+      exception: {
+        ruleSet: "hone",
+        kind: "ignore",
+        check: "outside-import-past-a-boundary#no-moment",
+        file: chargeOrderFile.value,
+        mechanism: ESLINT,
+      },
+    });
+
+    expect(nativeSites).toEqual([
       {
         sited: "unchecked-check",
         address: "outside-import-past-a-boundary#no-moment",
@@ -575,30 +587,30 @@ describe("nativeSitesOf", () => {
 
 describe("checkSiteText", () => {
   it("prints a check's address and its engine's name", () => {
-    expect(
-      checkSiteText({
-        site: {
-          sited: "check",
-          address: {
-            name: "test-body",
-            symptom: { ruleSet: TOOL_RULE_SET, name: "branch-in-a-test" },
-          },
-          mechanism: AUDIT,
+    const siteText = checkSiteText({
+      site: {
+        sited: "check",
+        address: {
+          name: "test-body",
+          symptom: { ruleSet: TOOL_RULE_SET, name: "branch-in-a-test" },
         },
-      }),
-    ).toBe("branch-in-a-test#test-body walker");
+        mechanism: AUDIT,
+      },
+    });
+
+    expect(siteText).toBe("branch-in-a-test#test-body walker");
   });
 
   it("prints the address and mechanism of an unregistered check", () => {
-    expect(
-      checkSiteText({
-        site: {
-          sited: "unchecked-check",
-          address: "outside-import-past-a-boundary#no-moment",
-          mechanism: ESLINT,
-        },
-      }),
-    ).toBe("outside-import-past-a-boundary#no-moment eslint");
+    const siteText = checkSiteText({
+      site: {
+        sited: "unchecked-check",
+        address: "outside-import-past-a-boundary#no-moment",
+        mechanism: ESLINT,
+      },
+    });
+
+    expect(siteText).toBe("outside-import-past-a-boundary#no-moment eslint");
   });
 });
 

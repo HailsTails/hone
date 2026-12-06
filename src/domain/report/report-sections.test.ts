@@ -1,10 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import type { CheckFinding } from "../finding/governance.ts";
 import type { Check, Symptom } from "../language-layer/symptom-catalogue.ts";
 import { createFindingCounts } from "../records/answering/finding-counts.ts";
 import type { PlacedRecord } from "../records/hone-records/hone-record.ts";
-import { repoPathOf } from "../repository/repo-path-of.ts";
+import { createRepoPath } from "../repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../rule-set/clause-address.ts";
 import { clauseIdOf } from "../rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../rule-set/discipline-id-of.ts";
@@ -143,27 +143,30 @@ describe("runSectionRoleOf", () => {
     { section: "carried", role: "informational" },
     { section: "symptoms", role: "guidance" },
   ])("gives $section the role $role", ({ section, role }) => {
-    expect(runSectionRoleOf({ section })).toBe(role);
+    const runSectionRole = runSectionRoleOf({ section });
+
+    expect(runSectionRole).toBe(role);
   });
 });
 
 it("counts findings by qualified check in first appearance order", () => {
+  const aFile = createRepoPath("src/a.ts");
+  assert(aFile.outcome === "ok");
+  const bFile = createRepoPath("src/b.ts");
+  assert(bFile.outcome === "ok");
+
   const finding: CheckFinding = {
     check: "claimed-type#cast-expressions",
     ruleSet: TOOL_RULE_SET,
     mechanism: "eslint",
-    file: repoPathOf("src/a.ts"),
+    file: aFile.value,
     anchor: { line: 1, column: 0 },
     snippet: "record as Person",
   };
   const acme = { name: ruleSetNameOf("acme") };
 
   const counts = countFindingsByCheck({
-    findings: [
-      finding,
-      { ...finding, ruleSet: acme },
-      { ...finding, file: repoPathOf("src/b.ts") },
-    ],
+    findings: [finding, { ...finding, ruleSet: acme }, { ...finding, file: bFile.value }],
   });
 
   expect(counts).toEqual([
@@ -174,35 +177,47 @@ it("counts findings by qualified check in first appearance order", () => {
 
 describe("runVerdictOf", () => {
   it("passes a run whose failing sections are all empty, whatever its informational sections hold", () => {
-    expect(
-      runVerdictOf({
-        report: {
-          ...EMPTY_REPORT,
-          excluded: [repoPathOf("dist")],
-          "settings-notes": [{ kind: "declared-not-read", key: "layers" }],
-        },
-      }),
-    ).toBe("pass");
+    const distFolder = createRepoPath("dist");
+    assert(distFolder.outcome === "ok");
+
+    const runVerdict = runVerdictOf({
+      report: {
+        ...EMPTY_REPORT,
+        excluded: [distFolder.value],
+        "settings-notes": [{ kind: "declared-not-read", key: "layers" }],
+      },
+    });
+
+    expect(runVerdict).toBe("pass");
   });
 
   it("passes a run whose only entries are paid debt and a record's catalogue note, since neither fails a run", () => {
+    const claimedTypeFile = createRepoPath("hone-records/debt/claimed-type.json");
+    assert(claimedTypeFile.outcome === "ok");
+    const aFile = createRepoPath("src/a.ts");
+    assert(aFile.outcome === "ok");
+    const authorisedLocationsClaimedTypeFile = createRepoPath(
+      "hone-records/authorised-locations/claimed-type.json",
+    );
+    assert(authorisedLocationsClaimedTypeFile.outcome === "ok");
+
     const debt: PlacedRecord = {
-      place: { file: repoPathOf("hone-records/debt/claimed-type.json"), index: 0 },
+      place: { file: claimedTypeFile.value, index: 0 },
       record: {
         kind: "debt",
         symptom: CLAIMED_TYPE,
         reach: { reaches: "whole-symptom" },
-        file: repoPathOf("src/a.ts"),
+        file: aFile.value,
         holding: { held: "stated" },
       },
     };
     const location: PlacedRecord = {
-      place: { file: repoPathOf("hone-records/authorised-locations/claimed-type.json"), index: 0 },
+      place: { file: authorisedLocationsClaimedTypeFile.value, index: 0 },
       record: {
         kind: "authorised-location",
         symptom: CLAIMED_TYPE,
         reach: { reaches: "unknown-check", check: "cast-old" },
-        file: repoPathOf("src/a.ts"),
+        file: aFile.value,
         holding: {
           binding: {},
           held: "carried",
@@ -212,20 +227,20 @@ describe("runVerdictOf", () => {
         },
       },
     };
-    expect(
-      runVerdictOf({
-        report: {
-          ...EMPTY_REPORT,
-          paid: [{ debt, answeredBy: [location] }],
-          "record-notes": [
-            {
-              place: location.place,
-              note: { kind: "unknown-check", symptom: CLAIMED_TYPE, check: "cast-old" },
-            },
-          ],
-        },
-      }),
-    ).toBe("pass");
+    const runVerdict = runVerdictOf({
+      report: {
+        ...EMPTY_REPORT,
+        paid: [{ debt, answeredBy: [location] }],
+        "record-notes": [
+          {
+            place: location.place,
+            note: { kind: "unknown-check", symptom: CLAIMED_TYPE, check: "cast-old" },
+          },
+        ],
+      },
+    });
+
+    expect(runVerdict).toBe("pass");
   });
 
   it("passes a run whose only entries are checks available to list, since an offer never fails a run", () => {
@@ -242,25 +257,28 @@ describe("runVerdictOf", () => {
       forms: [],
       findingSpecifics: [],
     };
-    expect(runVerdictOf({ report: { ...EMPTY_REPORT, available: [castExpressions] } })).toBe(
-      "pass",
-    );
+    const runVerdict = runVerdictOf({ report: { ...EMPTY_REPORT, available: [castExpressions] } });
+
+    expect(runVerdict).toBe("pass");
   });
 
   it("fails a run with an entry in a failing section", () => {
-    expect(
-      runVerdictOf({
-        report: {
-          ...EMPTY_REPORT,
-          refused: [
-            {
-              place: { file: repoPathOf("hone-records/dependency-records.json"), index: 0 },
-              refusals: [{ kind: "carried-changed-since-base" }],
-            },
-          ],
-        },
-      }),
-    ).toBe("fail");
+    const dependencyRecordsFile = createRepoPath("hone-records/dependency-records.json");
+    assert(dependencyRecordsFile.outcome === "ok");
+
+    const runVerdict = runVerdictOf({
+      report: {
+        ...EMPTY_REPORT,
+        refused: [
+          {
+            place: { file: dependencyRecordsFile.value, index: 0 },
+            refusals: [{ kind: "carried-changed-since-base" }],
+          },
+        ],
+      },
+    });
+
+    expect(runVerdict).toBe("fail");
   });
 });
 

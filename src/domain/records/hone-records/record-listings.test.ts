@@ -1,13 +1,16 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import type { CheckAddress, SymptomAddress } from "../../language-layer/symptom-catalogue.ts";
-import { repoPathOf } from "../../repository/repo-path-of.ts";
+import { createRepoPath } from "../../repository/repo-path.ts";
 import type { WhyChain } from "../why-chain.ts";
 import type { AuthorisedLocation, PlacedRecord } from "./hone-record.ts";
 import { carriedListingOf, catalogueNotesOf } from "./record-listings.ts";
 
 describe("catalogueNotesOf", () => {
   it("notes nothing for a stated location whose check and case are the catalogue's", () => {
+    const schemasFile = createRepoPath("src/adapters/schemas.ts");
+    assert(schemasFile.outcome === "ok");
+
     const claimedType: SymptomAddress = { ruleSet: "hone", name: "claimed-type" };
     const castCheck: CheckAddress = { name: "cast-expressions", symptom: claimedType };
     const why = { why: "Why?", because: "Because.", evidence: "src/a.ts:1" };
@@ -22,7 +25,7 @@ describe("catalogueNotesOf", () => {
       kind: "authorised-location",
       symptom: claimedType,
       reach: { reaches: "one-check", check: castCheck },
-      file: repoPathOf("src/adapters/schemas.ts"),
+      file: schemasFile.value,
       holding: {
         binding: {},
         held: "stated",
@@ -49,6 +52,9 @@ describe("catalogueNotesOf", () => {
   });
 
   it("notes a check the catalogue does not hold, then a case it does not hold", () => {
+    const schemasFile = createRepoPath("src/adapters/schemas.ts");
+    assert(schemasFile.outcome === "ok");
+
     const claimedType: SymptomAddress = { ruleSet: "hone", name: "claimed-type" };
     const why = { why: "Why?", because: "Because.", evidence: "src/a.ts:1" };
     const whyChain: WhyChain = {
@@ -62,7 +68,7 @@ describe("catalogueNotesOf", () => {
       kind: "authorised-location",
       symptom: claimedType,
       reach: { reaches: "unknown-check", check: "no-such-check" },
-      file: repoPathOf("src/adapters/schemas.ts"),
+      file: schemasFile.value,
       holding: {
         binding: {},
         held: "stated",
@@ -85,17 +91,21 @@ describe("catalogueNotesOf", () => {
 
 describe("carriedListingOf", () => {
   it("lists a carried authorised location by its place with what it lacks and its standing", () => {
+    const authorisedFile = createRepoPath("hone-records/authorised-locations/claimed-type.json");
+    assert(authorisedFile.outcome === "ok");
+    const schemasFile = createRepoPath("src/adapters/schemas.ts");
+    assert(schemasFile.outcome === "ok");
+
     const claimedType: SymptomAddress = { ruleSet: "hone", name: "claimed-type" };
     const castCheck: CheckAddress = { name: "cast-expressions", symptom: claimedType };
-    const authorisedFile = repoPathOf("hone-records/authorised-locations/claimed-type.json");
     const records: readonly PlacedRecord[] = [
       {
-        place: { file: authorisedFile, index: 0 },
+        place: { file: authorisedFile.value, index: 0 },
         record: {
           kind: "authorised-location",
           symptom: claimedType,
           reach: { reaches: "one-check", check: castCheck },
-          file: repoPathOf("src/adapters/schemas.ts"),
+          file: schemasFile.value,
           holding: {
             binding: {},
             held: "carried",
@@ -111,7 +121,7 @@ describe("carriedListingOf", () => {
 
     expect(listing).toEqual([
       {
-        place: { file: authorisedFile, index: 0 },
+        place: { file: authorisedFile.value, index: 0 },
         lacks: ["case", "owes", "whyChain"],
         standing: { judgement: "established" },
       },
@@ -119,15 +129,19 @@ describe("carriedListingOf", () => {
   });
 
   it("lists a carried debt by its place with its standing", () => {
-    const debtFile = repoPathOf("hone-records/debt/claimed-type.json");
+    const debtFile = createRepoPath("hone-records/debt/claimed-type.json");
+    assert(debtFile.outcome === "ok");
+    const schemasFile = createRepoPath("src/adapters/schemas.ts");
+    assert(schemasFile.outcome === "ok");
+
     const records: readonly PlacedRecord[] = [
       {
-        place: { file: debtFile, index: 0 },
+        place: { file: debtFile.value, index: 0 },
         record: {
           kind: "debt",
           symptom: { ruleSet: "hone", name: "claimed-type" },
           reach: { reaches: "whole-symptom" },
-          file: repoPathOf("src/adapters/schemas.ts"),
+          file: schemasFile.value,
           holding: {
             held: "carried",
             entry: {},
@@ -142,7 +156,7 @@ describe("carriedListingOf", () => {
 
     expect(listing).toEqual([
       {
-        place: { file: debtFile, index: 0 },
+        place: { file: debtFile.value, index: 0 },
         lacks: [],
         standing: { judgement: "unjudged", cause: "base-not-measured" },
       },
@@ -150,19 +164,26 @@ describe("carriedListingOf", () => {
   });
 
   it("lists no stated record and no dependency record", () => {
+    const claimedTypeFile = createRepoPath("hone-records/debt/claimed-type.json");
+    assert(claimedTypeFile.outcome === "ok");
+    const schemasFile = createRepoPath("src/adapters/schemas.ts");
+    assert(schemasFile.outcome === "ok");
+    const dependencyRecordsFile = createRepoPath("hone-records/dependency-records.json");
+    assert(dependencyRecordsFile.outcome === "ok");
+
     const records: readonly PlacedRecord[] = [
       {
-        place: { file: repoPathOf("hone-records/debt/claimed-type.json"), index: 0 },
+        place: { file: claimedTypeFile.value, index: 0 },
         record: {
           kind: "debt",
           symptom: { ruleSet: "hone", name: "claimed-type" },
           reach: { reaches: "whole-symptom" },
-          file: repoPathOf("src/adapters/schemas.ts"),
+          file: schemasFile.value,
           holding: { held: "stated" },
         },
       },
       {
-        place: { file: repoPathOf("hone-records/dependency-records.json"), index: 0 },
+        place: { file: dependencyRecordsFile.value, index: 0 },
         record: {
           kind: "dependency-record",
           dependency: "zod",

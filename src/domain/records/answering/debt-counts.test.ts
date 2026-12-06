@@ -1,16 +1,16 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import type { Check, SymptomCatalogue } from "../../language-layer/symptom-catalogue.ts";
-import { repoPathOf } from "../../repository/repo-path-of.ts";
+import { createRepoPath } from "../../repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
 import type { PlacedRecord, StatedDebt } from "../hone-records/hone-record.ts";
 import { measurementIndexOf } from "../measurement/measured-at.ts";
 import { createDebtCounts, type DebtCount, mapDebtCountsToOverCounted } from "./debt-counts.ts";
 import { createFindingCounts } from "./finding-counts.ts";
 
-const ORDER = repoPathOf("src/order.ts");
+const ORDER = "src/order.ts";
 
-const LEDGER = repoPathOf("hone-records/debt/loop-keyword.json");
+const LEDGER = "hone-records/debt/loop-keyword.json";
 
 const LOOP_KEYWORD = { ruleSet: TOOL_RULE_SET, name: "loop-keyword" };
 
@@ -41,14 +41,21 @@ const CONTENT = { symptoms: new Map([["loop-keyword", { recipes: [] }]]) };
 
 describe("createDebtCounts", () => {
   it("counts a credited debt by the findings at every check it reaches on its file, once each was measured there", () => {
+    const order = createRepoPath(ORDER);
+    assert(order.outcome === "ok");
+    const ledger = createRepoPath(LEDGER);
+    assert(ledger.outcome === "ok");
+    const otherFile = createRepoPath("src/other.ts");
+    assert(otherFile.outcome === "ok");
+
     const debt: StatedDebt = {
       kind: "debt",
       symptom: LOOP_KEYWORD,
       reach: { reaches: "whole-symptom" },
-      file: ORDER,
+      file: order.value,
       holding: { held: "stated" },
     };
-    const credited: PlacedRecord = { place: { file: LEDGER, index: 0 }, record: debt };
+    const credited: PlacedRecord = { place: { file: ledger.value, index: 0 }, record: debt };
     const measurements = measurementIndexOf({
       measurements: {
         runs: [
@@ -56,20 +63,20 @@ describe("createDebtCounts", () => {
             mechanism: "walker",
             selected: ["loop-keyword#for-of", "loop-keyword#while"],
             measured: [
-              { check: "loop-keyword#for-of", file: ORDER },
-              { check: "loop-keyword#while", file: ORDER },
+              { check: "loop-keyword#for-of", file: order.value },
+              { check: "loop-keyword#while", file: order.value },
             ],
           },
         ],
-        tracked: [ORDER],
+        tracked: [order.value],
         excluded: [],
       },
     });
     const counts = createFindingCounts({
       findings: [
-        { check: "loop-keyword#for-of", file: ORDER },
-        { check: "loop-keyword#while", file: ORDER },
-        { check: "loop-keyword#while", file: repoPathOf("src/other.ts") },
+        { check: "loop-keyword#for-of", file: order.value },
+        { check: "loop-keyword#while", file: order.value },
+        { check: "loop-keyword#while", file: otherFile.value },
       ],
     });
 
@@ -88,11 +95,16 @@ describe("createDebtCounts", () => {
   });
 
   it("counts no debt with a reached check left unmeasured at its file", () => {
+    const order = createRepoPath(ORDER);
+    assert(order.outcome === "ok");
+    const ledger = createRepoPath(LEDGER);
+    assert(ledger.outcome === "ok");
+
     const debt: StatedDebt = {
       kind: "debt",
       symptom: LOOP_KEYWORD,
       reach: { reaches: "whole-symptom" },
-      file: ORDER,
+      file: order.value,
       findings: 4,
       holding: { held: "stated" },
     };
@@ -102,16 +114,16 @@ describe("createDebtCounts", () => {
           {
             mechanism: "walker",
             selected: ["loop-keyword#for-of", "loop-keyword#while"],
-            measured: [{ check: "loop-keyword#for-of", file: ORDER }],
+            measured: [{ check: "loop-keyword#for-of", file: order.value }],
           },
         ],
-        tracked: [ORDER],
+        tracked: [order.value],
         excluded: [],
       },
     });
 
     const debtCounts = createDebtCounts({
-      credited: [{ place: { file: LEDGER, index: 0 }, record: debt }],
+      credited: [{ place: { file: ledger.value, index: 0 }, record: debt }],
       catalogue: CATALOGUE,
       content: CONTENT,
       measurements,
@@ -122,13 +134,18 @@ describe("createDebtCounts", () => {
   });
 
   it("counts no debt carried from version 1, though every check it reaches was measured", () => {
+    const ledger = createRepoPath(LEDGER);
+    assert(ledger.outcome === "ok");
+    const order = createRepoPath(ORDER);
+    assert(order.outcome === "ok");
+
     const carried: PlacedRecord = {
-      place: { file: LEDGER, index: 0 },
+      place: { file: ledger.value, index: 0 },
       record: {
         kind: "debt",
         symptom: LOOP_KEYWORD,
         reach: { reaches: "one-check", check: FOR_OF },
-        file: ORDER,
+        file: order.value,
         findings: 4,
         holding: { held: "carried", entry: {}, lacks: [], standing: { judgement: "established" } },
       },
@@ -139,10 +156,10 @@ describe("createDebtCounts", () => {
           {
             mechanism: "walker",
             selected: ["loop-keyword#for-of"],
-            measured: [{ check: "loop-keyword#for-of", file: ORDER }],
+            measured: [{ check: "loop-keyword#for-of", file: order.value }],
           },
         ],
-        tracked: [ORDER],
+        tracked: [order.value],
         excluded: [],
       },
     });
@@ -161,18 +178,23 @@ describe("createDebtCounts", () => {
 
 describe("mapDebtCountsToOverCounted", () => {
   it("lists only a counted debt whose count is above what it answers, with both counts", () => {
+    const order = createRepoPath(ORDER);
+    assert(order.outcome === "ok");
+    const ledger = createRepoPath(LEDGER);
+    assert(ledger.outcome === "ok");
+
     const debt: StatedDebt = {
       kind: "debt",
       symptom: LOOP_KEYWORD,
       reach: { reaches: "one-check", check: FOR_OF },
-      file: ORDER,
+      file: order.value,
       holding: { held: "stated" },
     };
     const counts: readonly DebtCount[] = [
-      { place: { file: LEDGER, index: 0 }, debt: { ...debt, findings: 3 }, answered: 1 },
-      { place: { file: LEDGER, index: 1 }, debt: { ...debt, findings: 1 }, answered: 1 },
-      { place: { file: LEDGER, index: 2 }, debt: { ...debt, findings: 1 }, answered: 2 },
-      { place: { file: LEDGER, index: 3 }, debt, answered: 0 },
+      { place: { file: ledger.value, index: 0 }, debt: { ...debt, findings: 3 }, answered: 1 },
+      { place: { file: ledger.value, index: 1 }, debt: { ...debt, findings: 1 }, answered: 1 },
+      { place: { file: ledger.value, index: 2 }, debt: { ...debt, findings: 1 }, answered: 2 },
+      { place: { file: ledger.value, index: 3 }, debt, answered: 0 },
     ];
 
     const overCounted = mapDebtCountsToOverCounted({ counts });
@@ -180,7 +202,7 @@ describe("mapDebtCountsToOverCounted", () => {
     expect(overCounted).toEqual([
       {
         reason: "over-counted",
-        place: { file: LEDGER, index: 0 },
+        place: { file: ledger.value, index: 0 },
         debt: { ...debt, findings: 3 },
         recorded: 3,
         answered: 1,

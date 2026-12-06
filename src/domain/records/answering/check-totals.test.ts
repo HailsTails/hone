@@ -1,7 +1,7 @@
-import { expect, it } from "vitest";
+import { assert, expect, it } from "vitest";
 
 import type { CheckAddressText } from "../../language-layer/check-address-text.ts";
-import { repoPathOf } from "../../repository/repo-path-of.ts";
+import { createRepoPath } from "../../repository/repo-path.ts";
 import type { Debt } from "../hone-records/hone-record.ts";
 import {
   type CheckTotal,
@@ -10,13 +10,12 @@ import {
   type TotalStanding,
 } from "./check-totals.ts";
 
-const ORDER = repoPathOf("src/order.ts");
-const RECEIPT = repoPathOf("src/receipt.ts");
-const LEDGER = repoPathOf("src/ledger.ts");
+const ORDER = "src/order.ts";
+const RECEIPT = "src/receipt.ts";
+const LEDGER = "src/ledger.ts";
 const LOOP: CheckAddressText = "loop-keyword#loop-statement";
-const LOOP_DEBT: Debt = {
+const LOOP_DEBT = {
   kind: "debt",
-  file: ORDER,
   symptom: { ruleSet: "hone", name: "loop-keyword" },
   reach: {
     reaches: "one-check",
@@ -24,31 +23,48 @@ const LOOP_DEBT: Debt = {
   },
   holding: { held: "stated" },
   findings: 3,
-};
+} satisfies Omit<Debt, "file">;
 
 it("sums one check's landing counts and findings across the changed paths", () => {
+  const ledger = createRepoPath(LEDGER);
+  assert(ledger.outcome === "ok");
+  const receipt = createRepoPath(RECEIPT);
+  assert(receipt.outcome === "ok");
+  const order = createRepoPath(ORDER);
+  assert(order.outcome === "ok");
+
   const request: Parameters<typeof createCheckTotals>[0] = {
-    landing: [LOOP_DEBT, { ...LOOP_DEBT, file: LEDGER, findings: 2 }],
-    observed: [
-      { check: LOOP, file: RECEIPT },
-      { check: LOOP, file: ORDER },
-      { check: LOOP, file: RECEIPT },
-      { check: LOOP, file: LEDGER },
+    landing: [
+      { ...LOOP_DEBT, file: order.value },
+      { ...LOOP_DEBT, file: ledger.value, findings: 2 },
     ],
-    changed: new Set([ORDER, RECEIPT]),
+    observed: [
+      { check: LOOP, file: receipt.value },
+      { check: LOOP, file: order.value },
+      { check: LOOP, file: receipt.value },
+      { check: LOOP, file: ledger.value },
+    ],
+    changed: new Set([order.value, receipt.value]),
   };
 
   const totals = createCheckTotals(request);
 
-  expect(totals).toEqual([{ check: LOOP, landing: 3, observed: 3, files: [ORDER, RECEIPT] }]);
+  expect(totals).toEqual([
+    { check: LOOP, landing: 3, observed: 3, files: [order.value, receipt.value] },
+  ]);
 });
 
 it("leaves the landing total unknown when a changed path's landing count is missing", () => {
-  const { findings: _count, ...uncounted } = LOOP_DEBT;
+  const receipt = createRepoPath(RECEIPT);
+  assert(receipt.outcome === "ok");
+  const order = createRepoPath(ORDER);
+  assert(order.outcome === "ok");
+
+  const { findings: _count, ...uncounted } = { ...LOOP_DEBT, file: order.value };
   const request: Parameters<typeof createCheckTotals>[0] = {
-    landing: [uncounted, { ...LOOP_DEBT, file: RECEIPT }],
+    landing: [uncounted, { ...LOOP_DEBT, file: receipt.value }],
     observed: [],
-    changed: new Set([ORDER, RECEIPT]),
+    changed: new Set([order.value, receipt.value]),
   };
 
   const totals = createCheckTotals(request);
@@ -57,17 +73,20 @@ it("leaves the landing total unknown when a changed path's landing count is miss
 });
 
 it("gives a check found only at head a landing total of zero and skips whole-symptom debt", () => {
-  const whole: Debt = { ...LOOP_DEBT, reach: { reaches: "whole-symptom" } };
+  const order = createRepoPath(ORDER);
+  assert(order.outcome === "ok");
+
+  const whole: Debt = { ...LOOP_DEBT, file: order.value, reach: { reaches: "whole-symptom" } };
   const request: Parameters<typeof createCheckTotals>[0] = {
     landing: [whole],
-    observed: [{ check: "line-count#file-lines", file: ORDER }],
-    changed: new Set([ORDER]),
+    observed: [{ check: "line-count#file-lines", file: order.value }],
+    changed: new Set([order.value]),
   };
 
   const totals = createCheckTotals(request);
 
   expect(totals).toEqual([
-    { check: "line-count#file-lines", landing: 0, observed: 1, files: [ORDER] },
+    { check: "line-count#file-lines", landing: 0, observed: 1, files: [order.value] },
   ]);
 });
 

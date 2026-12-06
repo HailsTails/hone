@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import type {
   AttributedCheckException,
@@ -20,7 +20,7 @@ import type {
   AuthorisedLocationKind,
   UnboundRecordKind,
 } from "../../language-layer/symptom-catalogue.ts";
-import { repoPathOf } from "../../repository/repo-path-of.ts";
+import { createRepoPath } from "../../repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
 import { clauseIdOf } from "../../rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../rule-set/discipline-id-of.ts";
@@ -295,9 +295,9 @@ const REPORT_CATALOGUE: SymptomCatalogue = {
   namedBans: [{ outsideDependency: "lodash" }],
 };
 
-const FILE = repoPathOf("src/a.ts");
+const FILE = "src/a.ts";
 
-const OTHER_FILE = repoPathOf("src/b.ts");
+const OTHER_FILE = "src/b.ts";
 
 const ESLINT_RUN: NamedGovernedRun = {
   nestedConfigurations: [],
@@ -307,70 +307,71 @@ const ESLINT_RUN: NamedGovernedRun = {
   coverableKinds: ["config-override", "inline-disable"],
 };
 
-const INLINE_DISABLE: AttributedCheckException = {
+const INLINE_DISABLE = {
   ruleSet: "hone",
   kind: "inline-disable",
   mechanism: ESLINT,
   check: "claimed-type#cast-expressions",
-  file: FILE,
   line: 3,
   text: "// eslint-disable-next-line x",
   reach: "one-check",
-};
+} satisfies Omit<Extract<AttributedCheckException, { kind: "inline-disable" }>, "file">;
 
-const CONFIG_OVERRIDE: AttributedCheckException = {
+const CONFIG_OVERRIDE = {
   ruleSet: "hone",
   kind: "config-override",
   mechanism: ESLINT,
   check: "claimed-type#cast-expressions",
-  file: OTHER_FILE,
-};
+} satisfies Omit<Extract<AttributedCheckException, { kind: "config-override" }>, "file">;
 
-const IGNORE: AttributedCheckException = {
+const IGNORE = {
   ruleSet: "hone",
   kind: "ignore",
   mechanism: ESLINT,
   check: "claimed-type#cast-expressions",
-  file: FILE,
-};
+} satisfies Omit<Extract<AttributedCheckException, { kind: "ignore" }>, "file">;
 
-const NAMED_IGNORE: AttributedCheckException = {
+const NAMED_IGNORE = {
   ...IGNORE,
   check: "claimed-type#cast-expressions",
-  file: OTHER_FILE,
-};
+} satisfies Omit<Extract<AttributedCheckException, { kind: "ignore" }>, "file">;
 
-const OPTION: AttributedCheckException = {
+const OPTION = {
   ruleSet: "hone",
   kind: "command-line-option",
   mechanism: ESLINT,
   check: "claimed-type#cast-expressions",
-  location: repoPathOf("package.json"),
   script: "lint",
   option: "--no-inline-config",
   cause: { kind: "weakens-run" },
-};
+} satisfies Omit<Extract<AttributedCheckException, { kind: "command-line-option" }>, "location">;
 
-const UNRUN_MECHANISM_EXCEPTION: AttributedCheckException = {
+const UNRUN_MECHANISM_EXCEPTION = {
   ...INLINE_DISABLE,
   mechanism: AUDIT,
-};
+} satisfies Omit<Extract<AttributedCheckException, { kind: "inline-disable" }>, "file">;
 
 describe("nativeDebtSitesOf", () => {
   it("names the check and file of each exception a run's records can hold, once each, as a debt that comes from a native exception", () => {
-    expect(
-      nativeDebtSitesOf({
-        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        unrecorded: [INLINE_DISABLE, INLINE_DISABLE],
-        runs: [ESLINT_RUN],
-        counts: createFindingCounts({ findings: [] }),
-      }),
-    ).toEqual({
+    const aFile = createRepoPath(FILE);
+    assert(aFile.outcome === "ok");
+
+    const nativeDebtSites = nativeDebtSitesOf({
+      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+      unrecorded: [
+        { ...INLINE_DISABLE, file: aFile.value },
+        { ...INLINE_DISABLE, file: aFile.value },
+      ],
+      runs: [ESLINT_RUN],
+      counts: createFindingCounts({ findings: [] }),
+    });
+
+    expect(nativeDebtSites).toEqual({
       recordable: [
         {
           ruleSet: TOOL_RULE_SET,
           address: "claimed-type#cast-expressions",
-          file: FILE,
+          file: aFile.value,
           origin: "native-exception",
           findings: 0,
         },
@@ -380,12 +381,17 @@ describe("nativeDebtSitesOf", () => {
   });
 
   it("counts an exception's debt by the findings debt there would answer, the same count a finding on that check and file gets", () => {
-    const unrecorded: readonly AttributedCheckException[] = [INLINE_DISABLE];
+    const aFile = createRepoPath(FILE);
+    assert(aFile.outcome === "ok");
+
+    const unrecorded: readonly AttributedCheckException[] = [
+      { ...INLINE_DISABLE, file: aFile.value },
+    ];
     const castLeftInTheFile: CheckFinding = {
       ruleSet: "hone",
       check: "claimed-type#cast-expressions",
       mechanism: ESLINT,
-      file: FILE,
+      file: aFile.value,
       anchor: { line: 9, column: 2 },
       snippet: "body as Event",
     };
@@ -403,7 +409,7 @@ describe("nativeDebtSitesOf", () => {
         {
           ruleSet: TOOL_RULE_SET,
           address: "claimed-type#cast-expressions",
-          file: FILE,
+          file: aFile.value,
           origin: "native-exception",
           findings: 1,
         },
@@ -413,23 +419,32 @@ describe("nativeDebtSitesOf", () => {
   });
 
   it("retains the projection boundary for a native exception in the nested folder", () => {
-    const folder = repoPathOf("src");
-    expect(
-      nativeDebtSitesOf({
-        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        unrecorded: [INLINE_DISABLE],
-        runs: [{ ...ESLINT_RUN, unprojectedFolders: [{ folder, selectionFolder: folder }] }],
-        counts: createFindingCounts({ findings: [] }),
-      }),
-    ).toEqual({
+    const folder = createRepoPath("src");
+    assert(folder.outcome === "ok");
+    const aFile = createRepoPath(FILE);
+    assert(aFile.outcome === "ok");
+
+    const nativeDebtSites = nativeDebtSitesOf({
+      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+      unrecorded: [{ ...INLINE_DISABLE, file: aFile.value }],
+      runs: [
+        {
+          ...ESLINT_RUN,
+          unprojectedFolders: [{ folder: folder.value, selectionFolder: folder.value }],
+        },
+      ],
+      counts: createFindingCounts({ findings: [] }),
+    });
+
+    expect(nativeDebtSites).toEqual({
       recordable: [
         {
           ruleSet: TOOL_RULE_SET,
           address: INLINE_DISABLE.check,
-          file: FILE,
+          file: aFile.value,
           origin: "native-exception",
           findings: 0,
-          unprojected: { mechanism: ESLINT, folder, selectionFolder: folder },
+          unprojected: { mechanism: ESLINT, folder: folder.value, selectionFolder: folder.value },
         },
       ],
       unrecordable: [],
@@ -437,19 +452,22 @@ describe("nativeDebtSitesOf", () => {
   });
 
   it("never takes a config override for the source of a debt, though the run's records could hold it, since debt holds what is owed and an override on a clean file owes nothing", () => {
-    expect(
-      nativeDebtSitesOf({
-        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        unrecorded: [CONFIG_OVERRIDE],
-        runs: [ESLINT_RUN],
-        counts: createFindingCounts({ findings: [] }),
-      }),
-    ).toEqual({
+    const otherFile = createRepoPath(OTHER_FILE);
+    assert(otherFile.outcome === "ok");
+
+    const nativeDebtSites = nativeDebtSitesOf({
+      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+      unrecorded: [{ ...CONFIG_OVERRIDE, file: otherFile.value }],
+      runs: [ESLINT_RUN],
+      counts: createFindingCounts({ findings: [] }),
+    });
+
+    expect(nativeDebtSites).toEqual({
       recordable: [],
       unrecordable: [
         {
           address: "claimed-type#cast-expressions",
-          file: OTHER_FILE,
+          file: otherFile.value,
           because: { kind: "config-override" },
         },
       ],
@@ -457,14 +475,17 @@ describe("nativeDebtSitesOf", () => {
   });
 
   it("keeps the cause of a script option, since the advice depends on it", () => {
+    const packageFile = createRepoPath("package.json");
+    assert(packageFile.outcome === "ok");
     const wrapped: AttributedCheckException = {
       ...OPTION,
+      location: packageFile.value,
       cause: { kind: "wrapped", command: "eslint", wrapper: "env" },
     };
     expect(
       nativeDebtSitesOf({
         engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        unrecorded: [OPTION, wrapped],
+        unrecorded: [{ ...OPTION, location: packageFile.value }, wrapped],
         runs: [ESLINT_RUN],
         counts: createFindingCounts({ findings: [] }),
       }).unrecordable,
@@ -486,14 +507,25 @@ describe("nativeDebtSitesOf", () => {
   });
 
   it("names, by its kind, each exception no record can hold, with its check address", () => {
-    expect(
-      nativeDebtSitesOf({
-        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        unrecorded: [OPTION, NAMED_IGNORE, IGNORE],
-        runs: [ESLINT_RUN],
-        counts: createFindingCounts({ findings: [] }),
-      }),
-    ).toEqual({
+    const packageFile = createRepoPath("package.json");
+    assert(packageFile.outcome === "ok");
+    const aFile = createRepoPath(FILE);
+    assert(aFile.outcome === "ok");
+    const otherFile = createRepoPath(OTHER_FILE);
+    assert(otherFile.outcome === "ok");
+
+    const nativeDebtSites = nativeDebtSitesOf({
+      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+      unrecorded: [
+        { ...OPTION, location: packageFile.value },
+        { ...NAMED_IGNORE, file: otherFile.value },
+        { ...IGNORE, file: aFile.value },
+      ],
+      runs: [ESLINT_RUN],
+      counts: createFindingCounts({ findings: [] }),
+    });
+
+    expect(nativeDebtSites).toEqual({
       recordable: [],
       unrecordable: [
         {
@@ -501,26 +533,37 @@ describe("nativeDebtSitesOf", () => {
           file: "package.json",
           because: { kind: "command-line-option", cause: { kind: "weakens-run" } },
         },
-        { address: "claimed-type#cast-expressions", file: FILE, because: { kind: "ignore" } },
-        { address: "claimed-type#cast-expressions", file: OTHER_FILE, because: { kind: "ignore" } },
+        {
+          address: "claimed-type#cast-expressions",
+          file: aFile.value,
+          because: { kind: "ignore" },
+        },
+        {
+          address: "claimed-type#cast-expressions",
+          file: otherFile.value,
+          because: { kind: "ignore" },
+        },
       ],
     });
   });
 
   it("names an exception of a kind the run's records do not hold by its kind, whichever kind it is", () => {
-    expect(
-      nativeDebtSitesOf({
-        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        unrecorded: [INLINE_DISABLE],
-        runs: [{ ...ESLINT_RUN, coverableKinds: [] }],
-        counts: createFindingCounts({ findings: [] }),
-      }),
-    ).toEqual({
+    const aFile = createRepoPath(FILE);
+    assert(aFile.outcome === "ok");
+
+    const nativeDebtSites = nativeDebtSitesOf({
+      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+      unrecorded: [{ ...INLINE_DISABLE, file: aFile.value }],
+      runs: [{ ...ESLINT_RUN, coverableKinds: [] }],
+      counts: createFindingCounts({ findings: [] }),
+    });
+
+    expect(nativeDebtSites).toEqual({
       recordable: [],
       unrecordable: [
         {
           address: "claimed-type#cast-expressions",
-          file: FILE,
+          file: aFile.value,
           because: { kind: "inline-disable" },
         },
       ],
@@ -528,19 +571,22 @@ describe("nativeDebtSitesOf", () => {
   });
 
   it("names an exception of a mechanism that did not run by its kind", () => {
-    expect(
-      nativeDebtSitesOf({
-        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        unrecorded: [UNRUN_MECHANISM_EXCEPTION],
-        runs: [ESLINT_RUN],
-        counts: createFindingCounts({ findings: [] }),
-      }),
-    ).toEqual({
+    const aFile = createRepoPath(FILE);
+    assert(aFile.outcome === "ok");
+
+    const nativeDebtSites = nativeDebtSitesOf({
+      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+      unrecorded: [{ ...UNRUN_MECHANISM_EXCEPTION, file: aFile.value }],
+      runs: [ESLINT_RUN],
+      counts: createFindingCounts({ findings: [] }),
+    });
+
+    expect(nativeDebtSites).toEqual({
       recordable: [],
       unrecordable: [
         {
           address: "claimed-type#cast-expressions",
-          file: FILE,
+          file: aFile.value,
           because: { kind: "inline-disable" },
         },
       ],
@@ -548,13 +594,13 @@ describe("nativeDebtSitesOf", () => {
   });
 
   it("names nothing when no exception is unrecorded", () => {
-    expect(
-      nativeDebtSitesOf({
-        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        unrecorded: [],
-        runs: [ESLINT_RUN],
-        counts: createFindingCounts({ findings: [] }),
-      }),
-    ).toEqual({ recordable: [], unrecordable: [] });
+    const nativeDebtSites = nativeDebtSitesOf({
+      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+      unrecorded: [],
+      runs: [ESLINT_RUN],
+      counts: createFindingCounts({ findings: [] }),
+    });
+
+    expect(nativeDebtSites).toEqual({ recordable: [], unrecordable: [] });
   });
 });
