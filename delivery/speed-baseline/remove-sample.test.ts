@@ -22,12 +22,7 @@ describe("removeTargetCopy", () => {
       .mockReturnValue({ outcome: "ok", value: null });
 
     const leftovers = removeTargetCopy({
-      ports: {
-        copies: {
-          remove: copiesRemove,
-        },
-        directories: { remove: directoriesRemove },
-      },
+      ports: { copies: { remove: copiesRemove }, directories: { remove: directoriesRemove } },
       repo: repoRoot,
       copy: firstSample,
     });
@@ -98,11 +93,7 @@ describe("removeTargetCopy", () => {
         directories: {
           remove: vi.fn<DirectoryRemovalPort["remove"]>().mockReturnValue({
             outcome: "failed",
-            error: {
-              kind: "directory-unremoved",
-              directory: sample,
-              detail: "EBUSY",
-            },
+            error: { kind: "directory-unremoved", directory: sample, detail: "EBUSY" },
           }),
         },
       },
