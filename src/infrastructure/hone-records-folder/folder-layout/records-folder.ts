@@ -4,7 +4,7 @@ import type { RecordsSource } from "../../../application/ports/records/records-s
 import type { RecordsDocument } from "../../../domain/records/hone-records/hone-record.ts";
 import {
   NAMED_FOLDER_KINDS,
-  recordsFileStandingOf,
+  mapRecordsFileToStanding,
 } from "../../../domain/records/hone-records/records-layout.ts";
 import type { RecordsFolderFailure } from "../../../domain/records/records-folder-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
@@ -127,7 +127,7 @@ const folderFiles = (
     ? kindFolderFiles(request)
     : ruleSetFolderFiles(request);
 
-const recordsFolderEntryFiles = (
+const readRecordsFolderEntryFiles = (
   request: FolderRequest & { readonly entry: DirectoryEntry },
 ): Listed => {
   const child = childOf({ folder: request.recordsFolder, entry: request.entry });
@@ -139,12 +139,12 @@ const recordsFolderEntryFiles = (
     : { outcome: "ok", value: [child.value] };
 };
 
-const recordsFolderFiles = (request: FolderRequest): Listed => {
+const readRecordsFolderFiles = (request: FolderRequest): Listed => {
   const entries = entriesIn({ ...request, folder: request.recordsFolder });
   return entries.outcome === "failed"
     ? entries
     : joined({
-        listings: entries.value.map((entry) => recordsFolderEntryFiles({ ...request, entry })),
+        listings: entries.value.map((entry) => readRecordsFolderEntryFiles({ ...request, entry })),
       });
 };
 
@@ -175,8 +175,8 @@ const documentsOf = (request: {
     { outcome: "ok", value: [] },
   );
 
-const workingDocumentsAt = (request: FolderRequest & { readonly file: RepoPath }): Documents => {
-  if (recordsFileStandingOf({ file: request.file }).standing === "not-a-records-file") {
+const readWorkingDocument = (request: FolderRequest & { readonly file: RepoPath }): Documents => {
+  if (mapRecordsFileToStanding(request).standing === "not-a-records-file") {
     return { outcome: "failed", error: { kind: "not-a-records-file", file: request.file } };
   }
   const text = request.fileText.read({
@@ -190,7 +190,7 @@ const workingDocumentsAt = (request: FolderRequest & { readonly file: RepoPath }
     : listedDocument({ file: request.file, text: text.value });
 };
 
-const workingDocuments = (request: FolderRequest): Documents => {
+const readWorkingDocuments = (request: FolderRequest): Documents => {
   if (
     request.fileText.exists({
       path: absoluteWithin({ root: request.repoRoot, file: request.recordsFolder }),
@@ -198,12 +198,12 @@ const workingDocuments = (request: FolderRequest): Documents => {
   ) {
     return { outcome: "ok", value: [] };
   }
-  const files = recordsFolderFiles(request);
+  const files = readRecordsFolderFiles(request);
   return files.outcome === "failed"
     ? files
     : documentsOf({
         files: inPathOrder({ files: files.value }),
-        documentsAt: (at) => workingDocumentsAt({ ...request, file: at.file }),
+        documentsAt: (at) => readWorkingDocument({ ...request, file: at.file }),
       });
 };
 
@@ -223,13 +223,15 @@ const baseDocumentsAt = (
     : { outcome: "ok", value: [] };
 };
 
-const baseDocuments = (request: FolderRequest & { readonly commit: Commit }): Documents => {
+const readBaseDocuments = (request: FolderRequest & { readonly commit: Commit }): Documents => {
   const paths = request.gitTree.pathsAt({ repoRoot: request.repoRoot, commit: request.commit });
   if (paths.outcome === "failed") {
     return paths;
   }
   const files = paths.value.filter(
-    (file) => recordsFileStandingOf({ file }).standing !== "not-a-records-file",
+    (file) =>
+      mapRecordsFileToStanding({ recordsFolder: request.recordsFolder, file }).standing !==
+      "not-a-records-file",
   );
   return documentsOf({
     files: inPathOrder({ files }),
@@ -238,9 +240,9 @@ const baseDocuments = (request: FolderRequest & { readonly commit: Commit }): Do
 };
 
 export const createRecordsFolder = (request: FolderRequest): RecordsSource => ({
-  read: () => workingDocuments(request),
+  read: () => readWorkingDocuments(request),
   readAt: (at) => {
-    const documents = baseDocuments({ ...request, commit: at.commit });
+    const documents = readBaseDocuments({ ...request, commit: at.commit });
     return documents.outcome === "failed"
       ? documents
       : { outcome: "ok", value: { documents: documents.value, unmapped: [] } };

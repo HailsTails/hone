@@ -3,6 +3,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 import type { GitCommitPort } from "../application/ports/git-commit-port.ts";
 import type { GitPort, GitTreePort } from "../application/ports/git-port.ts";
 import type { ModuleLoaderPort } from "../application/ports/host/module-loader-port.ts";
+import type { RecordsReader } from "../application/ports/records/records-reader.ts";
 import type { RecordsSourceOf } from "../application/ports/records/records-source-of.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../domain/rule-set/clause-id-of.ts";
@@ -549,6 +550,7 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
           gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
           directory: createDefaultDirectoryPort({}),
           recordsSourceOf: vi.fn<RecordsSourceOf>(),
+          recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
           settingsSourcesOf: createSettingsSources,
         },
         locations: {
@@ -603,6 +605,7 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
         gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
         directory: createDefaultDirectoryPort({}),
         recordsSourceOf: vi.fn<RecordsSourceOf>(),
+        recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
         settingsSourcesOf: createSettingsSources,
       },
       locations: {
@@ -656,6 +659,7 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
         gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
         directory: createDefaultDirectoryPort({}),
         recordsSourceOf: vi.fn<RecordsSourceOf>(),
+        recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
         settingsSourcesOf: createSettingsSources,
       },
       locations: {
@@ -720,6 +724,7 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
         gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
         directory: createDefaultDirectoryPort({}),
         recordsSourceOf: vi.fn<RecordsSourceOf>(),
+        recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
         settingsSourcesOf: createSettingsSources,
       },
       locations: {
@@ -770,6 +775,7 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
           gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
           directory: createDefaultDirectoryPort({}),
           recordsSourceOf: vi.fn<RecordsSourceOf>(),
+          recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
           settingsSourcesOf: createSettingsSources,
         },
         locations: {

@@ -35,7 +35,7 @@ import type {
 import type { NamedFolderKind } from "../../../domain/records/hone-records/named-folder-kind.ts";
 import type { RecordedReach } from "../../../domain/records/hone-records/recorded-reach.ts";
 import {
-  namedRecordsFileOf,
+  createNamedRecordsFile,
   type SingleFileKind,
 } from "../../../domain/records/hone-records/records-layout.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
@@ -65,7 +65,7 @@ type DebtSymptom = { readonly symptom: SymptomAddress; readonly reach: SymptomRe
 export type RecordLookups = Pick<
   SymptomCatalogue,
   "symptoms" | "checks" | "recipes" | "cases" | "namedBans"
->;
+> & { readonly recordsFolder: RepoPath };
 
 export type Resolving = RecordLookups & {
   readonly base: RecordsAtBase;
@@ -157,13 +157,14 @@ export const owedBy = (request: {
     : owedWithin({ case: found, owes: request.owes });
 };
 
-const placedIn = (request: {
+const createPlacedFile = (request: {
+  readonly recordsFolder: RepoPath;
   readonly file: RepoPath;
   readonly ruleSet: RuleSetIdentity;
   readonly kind: NamedFolderKind;
   readonly name: string;
 }): Resolution<RepoPath> => {
-  const belongsIn = namedRecordsFileOf(request);
+  const belongsIn = createNamedRecordsFile(request);
   if (belongsIn.outcome === "failed") {
     return refusedWith(belongsIn.error);
   }
@@ -240,7 +241,7 @@ const debtReachOf = (request: {
   }
 };
 
-const symptomFiledAt = (
+const createFiledSymptom = (
   request: Resolving & {
     readonly kind: NamedFolderKind;
     readonly ruleSet: RuleSetIdentity;
@@ -252,7 +253,8 @@ const symptomFiledAt = (
     ruleSet: request.ruleSet,
     name: request.recorded.symptom,
   });
-  const placed = placedIn({
+  const placed = createPlacedFile({
+    recordsFolder: request.recordsFolder,
     file: request.file,
     ruleSet: request.ruleSet,
     kind: request.kind,
@@ -274,7 +276,7 @@ const symptomFiledAt = (
 const debtSymptomFiledAt = (
   request: Resolving & { readonly ruleSet: RuleSetIdentity; readonly recorded: RecordedReach },
 ): Resolution<DebtSymptom> => {
-  const filed = symptomFiledAt({ ...request, kind: "debt" });
+  const filed = createFiledSymptom({ ...request, kind: "debt" });
   if (filed.outcome === "failed") {
     return filed;
   }
@@ -337,7 +339,7 @@ const resolveAuthorisedReach = (request: {
 const resolveAuthorisedSymptom = (
   request: Resolving & { readonly ruleSet: RuleSetIdentity; readonly recorded: RecordedReach },
 ): Resolution<AuthorisedSymptom> => {
-  const filed = symptomFiledAt({ ...request, kind: "authorised-locations" });
+  const filed = createFiledSymptom({ ...request, kind: "authorised-locations" });
   if (filed.outcome === "failed") {
     return filed;
   }
@@ -528,7 +530,7 @@ const recipeReasonHeld = (request: {
     ? resolved(request.recipe)
     : refusedWith({ kind: "recipe-reason-not-the-catalogues", ...request });
 
-const deviationOf = (
+const createDeviation = (
   request: Resolving & { readonly ruleSet: RuleSetIdentity },
 ): Resolution<Deviation> => {
   const form = formOf({ schema: deviationWireSchema, entry: request.entry });
@@ -539,7 +541,8 @@ const deviationOf = (
   const found = recipeNamed({ recipes: request.recipes, ruleSet: request.ruleSet, name });
   const recipe =
     found.outcome === "failed" ? found : recipeReasonHeld({ recipe: found.value, recipeReason });
-  const placed = placedIn({
+  const placed = createPlacedFile({
+    recordsFolder: request.recordsFolder,
     file: request.file,
     ruleSet: request.ruleSet,
     kind: "deviations",
@@ -586,7 +589,7 @@ export const recordOf = (
     case "authorised-locations":
       return authorisedLocationOf({ ...request, ruleSet: filedUnder.ruleSet });
     case "deviations":
-      return deviationOf({ ...request, ruleSet: filedUnder.ruleSet });
+      return createDeviation({ ...request, ruleSet: filedUnder.ruleSet });
     case "dependency-records":
       return dependencyRecordOf(request);
   }
