@@ -4,10 +4,6 @@ import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts
 import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import { type WriteSpeedSidesStages, writeSpeedSides } from "./write-speed-sides.ts";
 
-const INSTALL_PATHS = ["/work/install", "/work/install/hone.js"] as const;
-
-const TARBALL_PATHS = ["/b.tgz", "/h.tgz"] as const;
-
 describe("writeSpeedSides", () => {
   it("hands the tarballs and the target tree to the installs", () => {
     const roots = everyOk({
@@ -51,12 +47,12 @@ describe("writeSpeedSides", () => {
   });
 
   it("hands back the installs, the tree and what it made, with the tree's leftovers", () => {
-    const installPaths = everyOk({ entries: INSTALL_PATHS, resolve: createAbsoluteRoot });
-    assert(installPaths.outcome === "ok");
-    const [installRoot, installEntry] = installPaths.value;
-    const tarballPaths = everyOk({ entries: TARBALL_PATHS, resolve: createAbsoluteRoot });
-    assert(tarballPaths.outcome === "ok");
-    const [baselineTarball, headTarball] = tarballPaths.value;
+    const installs = everyOk({
+      entries: ["/work/install", "/work/install/hone.js", "/b.tgz", "/h.tgz"] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(installs.outcome === "ok");
+    const [installRoot, installEntry, baselineTarball, headTarball] = installs.value;
     const roots = everyOk({
       entries: ["/work/index", "/work/baseline", "/work/large-repo", "/work/hone"] as const,
       resolve: createAbsoluteRoot,
@@ -73,20 +69,11 @@ describe("writeSpeedSides", () => {
       stages: {
         readTargetTree: vi.fn<WriteSpeedSidesStages["readTargetTree"]>().mockReturnValue({
           tree: { outcome: "ok", value: "4b825dc6" },
-          leftovers: [
-            {
-              kind: "directory-unremoved",
-              directory: index,
-              detail: "EPERM",
-            },
-          ],
+          leftovers: [{ kind: "directory-unremoved", directory: index, detail: "EPERM" }],
         }),
         writeTarballs: vi.fn<WriteSpeedSidesStages["writeTarballs"]>().mockReturnValue({
           checkouts: [baseline],
-          tarballs: {
-            outcome: "ok",
-            value: { baseline: baselineTarball, head: headTarball },
-          },
+          tarballs: { outcome: "ok", value: { baseline: baselineTarball, head: headTarball } },
         }),
         writeSideInstalls: vi.fn<WriteSpeedSidesStages["writeSideInstalls"]>().mockReturnValue({
           directories: [install.directory],
