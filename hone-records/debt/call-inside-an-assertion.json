@@ -78,16 +78,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/language-layer/check-address.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/language-layer/symptom-catalogue.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/records/answering/outside-dependency.test.ts",
       "findings": 4
     },
@@ -150,11 +140,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/settings/assessment.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/settings/check-choices.test.ts",
-      "findings": 8
     },
     {
       "answers": "call-inside-an-assertion#test-body",

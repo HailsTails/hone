@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  createCheckEngines,
-  type HeldCheck,
-  type ObservedCheckMiss,
-} from "../language-layer/rule-content.ts";
+import { createCheckEngines, type HeldCheck } from "../language-layer/rule-content.ts";
 import type {
   Case,
   Check,
@@ -12,14 +8,12 @@ import type {
   Pointed,
   Principle,
   Recipe,
-  RecordKind,
   Rule,
   Symptom,
   SymptomCatalogue,
   AuthorisedLocationKind,
   UnboundRecordKind,
 } from "../language-layer/symptom-catalogue.ts";
-import type { Result } from "../result.ts";
 import { TOOL_RULE_SET } from "../rule-set/clause-address.ts";
 import { clauseIdOf } from "../rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../rule-set/discipline-id-of.ts";
@@ -33,8 +27,6 @@ const ESLINT = "eslint" as const;
 const WALKER: Engine = { name: "walker" };
 
 const ESLINT_ENGINE: Engine = { name: "eslint" };
-
-const CHECKS_PAGE = "node_modules/@hailstails/hone/rules/CD-27/CHECKS.md";
 
 const TESTS_ARE_OURS: Principle = { name: "tests-are-ours", title: "Tests are ours" };
 
