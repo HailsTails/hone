@@ -32,7 +32,7 @@ import {
   type PlannedProjection,
   type ProjectionFilesOf,
   type UpgradePlanRequest,
-  upgradePlanOf,
+  createUpgradePlan,
 } from "./upgrade-plan.ts";
 
 const AUDIT = "walker" as const;
@@ -158,6 +158,8 @@ const CATALOGUES: readonly RuleSetCatalogue[] = [
 
 const SRC_A = "src/a.ts";
 
+const RECORDS_FOLDER = "hone-records";
+
 const SELECTION: ConsumerSelectionFile = {
   version: 1,
   ruleSets: [],
@@ -175,6 +177,7 @@ const createCarriedOver = (request: {
   readonly file: RepoPath;
   readonly projection: RepoPath;
   readonly settingsFile: RepoPath;
+  readonly recordsFolder: RepoPath;
 }) => {
   const carveOut: FileCarveOutRecord = {
     kind: "file-carve-out",
@@ -197,6 +200,7 @@ const createCarriedOver = (request: {
   return {
     head,
     settingsFile: request.settingsFile,
+    recordsFolder: request.recordsFolder,
     reading: { selection: SELECTION, heads: [head] },
     findingsOnLoops: {
       kind: "file-carve-out",
@@ -220,6 +224,7 @@ const createCarriedOver = (request: {
   } satisfies {
     readonly head: HeadRecord;
     readonly settingsFile: RepoPath;
+    readonly recordsFolder: RepoPath;
     readonly reading: VersionOneReading;
     readonly findingsOnLoops: RecordAnswered;
     readonly input: RecordInput;
@@ -271,7 +276,7 @@ const LOOPS_SETTINGS = {
 const projecting = (planned: PlannedProjection) =>
   vi.fn<ProjectionFilesOf>().mockResolvedValue({ outcome: "ok", value: planned });
 
-const requestOver = ({
+const createPlanRequest = ({
   carried,
   ...overrides
 }: Partial<UpgradePlanRequest> & {
@@ -280,6 +285,7 @@ const requestOver = ({
     readonly findingsOnLoops: RecordAnswered;
     readonly projectionPlan: PlannedProjection;
     readonly settingsFile: RepoPath;
+    readonly recordsFolder: RepoPath;
   };
 }): UpgradePlanRequest => ({
   reading: carried.reading,
@@ -288,6 +294,7 @@ const requestOver = ({
   projectionFilesOf: projecting(carried.projectionPlan),
   settingsFormat: settingsFormatWriting(),
   settingsFile: carried.settingsFile,
+  recordsFolder: carried.recordsFolder,
   ...overrides,
 });
 
@@ -369,21 +376,26 @@ const IDS_ENTRY = {
   reason: "the ids adapter",
 } as const;
 
-describe("upgradePlanOf", () => {
+describe("createUpgradePlan", () => {
   it("plans a clause-wide carve-out with its check running and its settings kept, and the file carve-out on its clause as debt", async () => {
     const paths = everyOk({
-      entries: [SRC_A, "hone.eslint.mjs", "hone.config.json"] as const,
+      entries: [SRC_A, "hone.eslint.mjs", "hone.config.json", RECORDS_FOLDER] as const,
       resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
-    const [srcA, honeEslintMjs, settingsFile] = paths.value;
+    const [srcA, honeEslintMjs, settingsFile, recordsFolder] = paths.value;
 
-    const carried = createCarriedOver({ file: srcA, projection: honeEslintMjs, settingsFile });
+    const carried = createCarriedOver({
+      file: srcA,
+      projection: honeEslintMjs,
+      settingsFile,
+      recordsFolder,
+    });
 
     const settingsFormat = settingsFormatWriting();
 
-    const planned = await upgradePlanOf(
-      requestOver({
+    const planned = await createUpgradePlan(
+      createPlanRequest({
         carried,
         settingsFormat,
         reading: {
@@ -431,19 +443,24 @@ describe("upgradePlanOf", () => {
     });
   });
 
-  it("plans the settings at the settings file it is handed, the debt records and the projection for a repository that carries over, naming the projection it planned", async () => {
+  it("plans the settings at the settings file it is handed, the debt records in the records folder it is handed and the projection for a repository that carries over, naming the projection it planned", async () => {
     const paths = everyOk({
-      entries: [SRC_A, "hone.eslint.mjs", "config/hone.config.json"] as const,
+      entries: [SRC_A, "hone.eslint.mjs", "config/hone.config.json", "config/records"] as const,
       resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
-    const [srcA, honeEslintMjs, settingsFile] = paths.value;
+    const [srcA, honeEslintMjs, settingsFile, recordsFolder] = paths.value;
 
-    const carried = createCarriedOver({ file: srcA, projection: honeEslintMjs, settingsFile });
+    const carried = createCarriedOver({
+      file: srcA,
+      projection: honeEslintMjs,
+      settingsFile,
+      recordsFolder,
+    });
 
     const settingsFormat = settingsFormatWriting();
     expect({
-      planned: await upgradePlanOf(requestOver({ carried, settingsFormat })),
+      planned: await createUpgradePlan(createPlanRequest({ carried, settingsFormat })),
       written: vi.mocked(settingsFormat.textOf).mock.calls,
     }).toEqual({
       planned: {
@@ -451,7 +468,10 @@ describe("upgradePlanOf", () => {
         value: {
           inputs: [carried.input],
           lines: [carried.debtLine],
-          files: [{ file: "config/hone.config.json", text: SETTINGS_TEXT }, PLANNED_DEBT],
+          files: [
+            { file: "config/hone.config.json", text: SETTINGS_TEXT },
+            { ...PLANNED_DEBT, file: "config/records/debt/loop-keyword.json" },
+          ],
           projected: [carried.plannedProjection],
           projectionEntries: [{ ...carried.plannedProjection, kind: "write" }],
         },
@@ -462,17 +482,22 @@ describe("upgradePlanOf", () => {
 
   it("plans only the checks version 1 selected, leaving out the checks of an unselected discipline that share a symptom with a selected one", async () => {
     const paths = everyOk({
-      entries: [SRC_A, "hone.eslint.mjs", "hone.config.json"] as const,
+      entries: [SRC_A, "hone.eslint.mjs", "hone.config.json", RECORDS_FOLDER] as const,
       resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
-    const [srcA, honeEslintMjs, settingsFile] = paths.value;
+    const [srcA, honeEslintMjs, settingsFile, recordsFolder] = paths.value;
 
-    const carried = createCarriedOver({ file: srcA, projection: honeEslintMjs, settingsFile });
+    const carried = createCarriedOver({
+      file: srcA,
+      projection: honeEslintMjs,
+      settingsFile,
+      recordsFolder,
+    });
 
     const settingsFormat = settingsFormatWriting();
-    const planned = await upgradePlanOf(
-      requestOver({
+    const planned = await createUpgradePlan(
+      createPlanRequest({
         carried,
         settingsFormat,
         catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: SETTINGS_CATALOGUE }],
@@ -509,18 +534,29 @@ describe("upgradePlanOf", () => {
 
   it("carries the declared eslintConfigRoots into the settings it plans, and into the settings the projection is asked over", async () => {
     const paths = everyOk({
-      entries: ["packages/a", SRC_A, "hone.eslint.mjs", "hone.config.json"] as const,
+      entries: [
+        "packages/a",
+        SRC_A,
+        "hone.eslint.mjs",
+        "hone.config.json",
+        RECORDS_FOLDER,
+      ] as const,
       resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
-    const [packagesA, srcA, honeEslintMjs, settingsFile] = paths.value;
+    const [packagesA, srcA, honeEslintMjs, settingsFile, recordsFolder] = paths.value;
 
-    const carried = createCarriedOver({ file: srcA, projection: honeEslintMjs, settingsFile });
+    const carried = createCarriedOver({
+      file: srcA,
+      projection: honeEslintMjs,
+      settingsFile,
+      recordsFolder,
+    });
 
     const projectionFilesOf = projecting(carried.projectionPlan);
     const settingsFormat = settingsFormatWriting();
-    const planned = await upgradePlanOf(
-      requestOver({
+    const planned = await createUpgradePlan(
+      createPlanRequest({
         carried,
         projectionFilesOf,
         settingsFormat,
@@ -552,16 +588,21 @@ describe("upgradePlanOf", () => {
 
   it("asks for the projection files over the settings and the record documents it planned", async () => {
     const paths = everyOk({
-      entries: [SRC_A, "hone.eslint.mjs", "hone.config.json"] as const,
+      entries: [SRC_A, "hone.eslint.mjs", "hone.config.json", RECORDS_FOLDER] as const,
       resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
-    const [srcA, honeEslintMjs, settingsFile] = paths.value;
+    const [srcA, honeEslintMjs, settingsFile, recordsFolder] = paths.value;
 
-    const carried = createCarriedOver({ file: srcA, projection: honeEslintMjs, settingsFile });
+    const carried = createCarriedOver({
+      file: srcA,
+      projection: honeEslintMjs,
+      settingsFile,
+      recordsFolder,
+    });
 
     const projectionFilesOf = projecting(carried.projectionPlan);
-    await upgradePlanOf(requestOver({ carried, projectionFilesOf }));
+    await createUpgradePlan(createPlanRequest({ carried, projectionFilesOf }));
     expect(projectionFilesOf).toHaveBeenCalledExactlyOnceWith({
       settings: LOOPS_SETTINGS,
       documents: [
@@ -576,13 +617,24 @@ describe("upgradePlanOf", () => {
 
   it("carries a CD-19 authorised location as one record for each package its clause confined, then one for node modules", async () => {
     const paths = everyOk({
-      entries: [SRC_A, "hone.eslint.mjs", "src/adapters/ids.ts", "hone.config.json"] as const,
+      entries: [
+        SRC_A,
+        "hone.eslint.mjs",
+        "src/adapters/ids.ts",
+        "hone.config.json",
+        RECORDS_FOLDER,
+      ] as const,
       resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
-    const [srcA, honeEslintMjs, idsTs, settingsFile] = paths.value;
+    const [srcA, honeEslintMjs, idsTs, settingsFile, recordsFolder] = paths.value;
 
-    const carried = createCarriedOver({ file: srcA, projection: honeEslintMjs, settingsFile });
+    const carried = createCarriedOver({
+      file: srcA,
+      projection: honeEslintMjs,
+      settingsFile,
+      recordsFolder,
+    });
     const idsLocation = { ...IDS_LOCATION_FIELDS, file: idsTs };
 
     const idsRecord = {
@@ -591,8 +643,8 @@ describe("upgradePlanOf", () => {
       carried: IDS_ENTRY,
     };
     const projectionFilesOf = projecting({ entries: [], projections: [] });
-    await upgradePlanOf(
-      requestOver({
+    await createUpgradePlan(
+      createPlanRequest({
         carried,
         projectionFilesOf,
         catalogues: IMPORT_CATALOGUES,
@@ -628,16 +680,27 @@ describe("upgradePlanOf", () => {
 
   it("refuses to plan when the packages CD-19 confines are not package names", async () => {
     const paths = everyOk({
-      entries: [SRC_A, "hone.eslint.mjs", "src/adapters/ids.ts", "hone.config.json"] as const,
+      entries: [
+        SRC_A,
+        "hone.eslint.mjs",
+        "src/adapters/ids.ts",
+        "hone.config.json",
+        RECORDS_FOLDER,
+      ] as const,
       resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
-    const [srcA, honeEslintMjs, idsTs, settingsFile] = paths.value;
+    const [srcA, honeEslintMjs, idsTs, settingsFile, recordsFolder] = paths.value;
 
-    const carried = createCarriedOver({ file: srcA, projection: honeEslintMjs, settingsFile });
+    const carried = createCarriedOver({
+      file: srcA,
+      projection: honeEslintMjs,
+      settingsFile,
+      recordsFolder,
+    });
     const idsLocation = { ...IDS_LOCATION_FIELDS, file: idsTs };
 
-    const request = requestOver({
+    const request = createPlanRequest({
       carried,
       projectionFilesOf: projecting({ entries: [], projections: [] }),
       catalogues: IMPORT_CATALOGUES,
@@ -654,7 +717,7 @@ describe("upgradePlanOf", () => {
       ],
     });
 
-    const plan = await upgradePlanOf(request);
+    const plan = await createUpgradePlan(request);
 
     expect(plan).toEqual({
       outcome: "failed",
@@ -667,16 +730,24 @@ describe("upgradePlanOf", () => {
 
   it("plans no projection file when the engines project none", async () => {
     const paths = everyOk({
-      entries: [SRC_A, "hone.eslint.mjs", "hone.config.json"] as const,
+      entries: [SRC_A, "hone.eslint.mjs", "hone.config.json", RECORDS_FOLDER] as const,
       resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
-    const [srcA, honeEslintMjs, settingsFile] = paths.value;
+    const [srcA, honeEslintMjs, settingsFile, recordsFolder] = paths.value;
 
-    const carried = createCarriedOver({ file: srcA, projection: honeEslintMjs, settingsFile });
+    const carried = createCarriedOver({
+      file: srcA,
+      projection: honeEslintMjs,
+      settingsFile,
+      recordsFolder,
+    });
 
-    const plan = upgradePlanOf(
-      requestOver({ carried, projectionFilesOf: projecting({ entries: [], projections: [] }) }),
+    const plan = createUpgradePlan(
+      createPlanRequest({
+        carried,
+        projectionFilesOf: projecting({ entries: [], projections: [] }),
+      }),
     );
 
     await expect(plan).resolves.toEqual({
@@ -693,13 +764,18 @@ describe("upgradePlanOf", () => {
 
   it("refuses when the projection could not be made", async () => {
     const paths = everyOk({
-      entries: [SRC_A, "hone.eslint.mjs", "hone.config.json"] as const,
+      entries: [SRC_A, "hone.eslint.mjs", "hone.config.json", RECORDS_FOLDER] as const,
       resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
-    const [srcA, honeEslintMjs, settingsFile] = paths.value;
+    const [srcA, honeEslintMjs, settingsFile, recordsFolder] = paths.value;
 
-    const carried = createCarriedOver({ file: srcA, projection: honeEslintMjs, settingsFile });
+    const carried = createCarriedOver({
+      file: srcA,
+      projection: honeEslintMjs,
+      settingsFile,
+      recordsFolder,
+    });
 
     const failed = vi.fn<ProjectionFilesOf>().mockResolvedValue({
       outcome: "failed",
@@ -712,7 +788,7 @@ describe("upgradePlanOf", () => {
       },
     });
 
-    const plan = upgradePlanOf(requestOver({ carried, projectionFilesOf: failed }));
+    const plan = createUpgradePlan(createPlanRequest({ carried, projectionFilesOf: failed }));
 
     await expect(plan).resolves.toEqual({
       outcome: "failed",
@@ -728,15 +804,20 @@ describe("upgradePlanOf", () => {
 
   it("refuses a file carve-out the oracle gave no answer for", async () => {
     const paths = everyOk({
-      entries: [SRC_A, "hone.eslint.mjs", "hone.config.json"] as const,
+      entries: [SRC_A, "hone.eslint.mjs", "hone.config.json", RECORDS_FOLDER] as const,
       resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
-    const [srcA, honeEslintMjs, settingsFile] = paths.value;
+    const [srcA, honeEslintMjs, settingsFile, recordsFolder] = paths.value;
 
-    const carried = createCarriedOver({ file: srcA, projection: honeEslintMjs, settingsFile });
+    const carried = createCarriedOver({
+      file: srcA,
+      projection: honeEslintMjs,
+      settingsFile,
+      recordsFolder,
+    });
 
-    const plan = upgradePlanOf(requestOver({ carried, answered: [] }));
+    const plan = createUpgradePlan(createPlanRequest({ carried, answered: [] }));
 
     await expect(plan).resolves.toEqual({
       outcome: "failed",
@@ -746,13 +827,18 @@ describe("upgradePlanOf", () => {
 
   it("refuses an authorised location the oracle gave no answer for", async () => {
     const paths = everyOk({
-      entries: [SRC_A, "hone.eslint.mjs", "hone.config.json"] as const,
+      entries: [SRC_A, "hone.eslint.mjs", "hone.config.json", RECORDS_FOLDER] as const,
       resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
-    const [srcA, honeEslintMjs, settingsFile] = paths.value;
+    const [srcA, honeEslintMjs, settingsFile, recordsFolder] = paths.value;
 
-    const carried = createCarriedOver({ file: srcA, projection: honeEslintMjs, settingsFile });
+    const carried = createCarriedOver({
+      file: srcA,
+      projection: honeEslintMjs,
+      settingsFile,
+      recordsFolder,
+    });
 
     const location: Extract<ExceptionRecord, { readonly kind: "authorised-location" }> = {
       kind: "authorised-location",
@@ -772,8 +858,8 @@ describe("upgradePlanOf", () => {
       },
     };
 
-    const plan = upgradePlanOf(
-      requestOver({ carried, reading: { ...carried.reading, heads: [head] }, answered: [] }),
+    const plan = createUpgradePlan(
+      createPlanRequest({ carried, reading: { ...carried.reading, heads: [head] }, answered: [] }),
     );
 
     await expect(plan).resolves.toEqual({
@@ -784,13 +870,18 @@ describe("upgradePlanOf", () => {
 
   it("refuses with the mapping's own refusal when an authorised location is at a check whose symptom no catalogue holds", async () => {
     const paths = everyOk({
-      entries: [SRC_A, "hone.eslint.mjs", "hone.config.json"] as const,
+      entries: [SRC_A, "hone.eslint.mjs", "hone.config.json", RECORDS_FOLDER] as const,
       resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
-    const [srcA, honeEslintMjs, settingsFile] = paths.value;
+    const [srcA, honeEslintMjs, settingsFile, recordsFolder] = paths.value;
 
-    const carried = createCarriedOver({ file: srcA, projection: honeEslintMjs, settingsFile });
+    const carried = createCarriedOver({
+      file: srcA,
+      projection: honeEslintMjs,
+      settingsFile,
+      recordsFolder,
+    });
 
     const location: Extract<ExceptionRecord, { readonly kind: "authorised-location" }> = {
       kind: "authorised-location",
@@ -816,8 +907,8 @@ describe("upgradePlanOf", () => {
       },
     ];
 
-    const planned = await upgradePlanOf(
-      requestOver({
+    const planned = await createUpgradePlan(
+      createPlanRequest({
         carried,
         catalogues: symptomUnheldCatalogues,
         reading: { ...carried.reading, heads: [head] },
@@ -838,22 +929,22 @@ describe("upgradePlanOf", () => {
 
   it("refuses with the settings, confined packages and records refusals together, in that order", async () => {
     const paths = everyOk({
-      entries: [SRC_A, "hone.eslint.mjs", "hone.config.json"] as const,
+      entries: [SRC_A, "hone.eslint.mjs", "hone.config.json", RECORDS_FOLDER] as const,
       resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
-    const [srcA, honeEslintMjs, settingsFile] = paths.value;
+    const [file, projection, settingsFile, recordsFolder] = paths.value;
 
-    const carried = createCarriedOver({ file: srcA, projection: honeEslintMjs, settingsFile });
+    const carried = createCarriedOver({ file, projection, settingsFile, recordsFolder });
 
     const location: Extract<ExceptionRecord, { readonly kind: "authorised-location" }> = {
       kind: "authorised-location",
       clause: LOOPS_CLAUSE,
       mechanism: AUDIT,
-      file: srcA,
+      file,
       reason: "kept",
     };
-    const request = requestOver({
+    const request = createPlanRequest({
       carried,
       catalogues: [
         {
@@ -888,7 +979,7 @@ describe("upgradePlanOf", () => {
       ],
     });
 
-    const plan = await upgradePlanOf(request);
+    const plan = await createUpgradePlan(request);
 
     expect(plan).toEqual({
       outcome: "failed",
@@ -905,13 +996,18 @@ describe("upgradePlanOf", () => {
 
   it("refuses with both the settings' and the records' own refusals when an authorised location's clause has no check", async () => {
     const paths = everyOk({
-      entries: ["src/a.ts", "hone.eslint.mjs", "hone.config.json"] as const,
+      entries: ["src/a.ts", "hone.eslint.mjs", "hone.config.json", RECORDS_FOLDER] as const,
       resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
-    const [srcATs, honeEslintMjs, settingsFile] = paths.value;
+    const [srcATs, honeEslintMjs, settingsFile, recordsFolder] = paths.value;
 
-    const carried = createCarriedOver({ file: srcATs, projection: honeEslintMjs, settingsFile });
+    const carried = createCarriedOver({
+      file: srcATs,
+      projection: honeEslintMjs,
+      settingsFile,
+      recordsFolder,
+    });
 
     const location = {
       kind: "authorised-location",
@@ -927,8 +1023,8 @@ describe("upgradePlanOf", () => {
       reason: "the one place",
     };
 
-    const plan = await upgradePlanOf(
-      requestOver({
+    const plan = await createUpgradePlan(
+      createPlanRequest({
         carried,
         reading: {
           ...carried.reading,

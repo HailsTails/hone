@@ -6,7 +6,7 @@ import type { Check } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { RecordsAtRevision } from "../../domain/records/hone-records/hone-record.ts";
 import {
   RECORDS_VERSION,
-  namedRecordsFileOf,
+  createNamedRecordsFile,
 } from "../../domain/records/hone-records/records-layout.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { repoPathSchema } from "../hone-records-folder/repo-path.ts";
@@ -28,12 +28,14 @@ type PlacedDebt = {
   };
 };
 
-const debtAt = (request: {
+const createPlacedDebt = (request: {
+  readonly recordsFolder: RepoPath;
   readonly check: Check;
   readonly entry: VersionOneEntry;
   readonly file: RepoPath;
 }): readonly PlacedDebt[] => {
-  const filed = namedRecordsFileOf({
+  const filed = createNamedRecordsFile({
+    recordsFolder: request.recordsFolder,
     ruleSet: request.check.symptom.ruleSet,
     kind: "debt",
     name: request.check.symptom.name,
@@ -58,6 +60,7 @@ type CarveOutDebt =
   | { readonly mapping: "unmapped" };
 
 const createCarveOutDebt = (request: {
+  readonly recordsFolder: RepoPath;
   readonly entry: VersionOneEntry;
   readonly clauseChecks: ClauseChecks;
 }): CarveOutDebt => {
@@ -71,17 +74,29 @@ const createCarveOutDebt = (request: {
   const placed = mapClauseToChecks({
     clauseChecks: request.clauseChecks,
     clause: parsed.data.clause,
-  }).flatMap((check) => debtAt({ check, entry: request.entry, file: parsed.data.file }));
+  }).flatMap((check) =>
+    createPlacedDebt({
+      recordsFolder: request.recordsFolder,
+      check,
+      entry: request.entry,
+      file: parsed.data.file,
+    }),
+  );
   return placed.length === 0 ? { mapping: "unmapped" } : { mapping: "mapped", placed };
 };
 
 export const createCarriedDebtAtBase = (request: {
+  readonly recordsFolder: RepoPath;
   readonly entries: readonly VersionOneEntry[];
   readonly clauseChecks: ClauseChecks;
 }): RecordsAtRevision => {
   const debts = request.entries.map((entry) => ({
     entry,
-    debt: createCarveOutDebt({ entry, clauseChecks: request.clauseChecks }),
+    debt: createCarveOutDebt({
+      recordsFolder: request.recordsFolder,
+      entry,
+      clauseChecks: request.clauseChecks,
+    }),
   }));
   const placed = debts.flatMap(({ debt }) => (debt.mapping === "mapped" ? debt.placed : []));
   return {

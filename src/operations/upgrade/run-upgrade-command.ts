@@ -127,6 +127,7 @@ export type UpgradeInput = {
   readonly pointers: CheckReportPointers;
   readonly settingsFile: RepoPath;
   readonly versionOneProjectionFile: RepoPath;
+  readonly recordsFolder: RepoPath;
 };
 
 type Prepared = {
@@ -369,7 +370,7 @@ const createVersionOneImportsMapping = (
   };
 };
 
-const proofRequestOf = (
+const createProofRequest = (
   request: UpgradeInput & {
     readonly prepared: Prepared;
     readonly ruleSetLayout: RuleSetLayoutRemoval;
@@ -405,6 +406,7 @@ const proofRequestOf = (
     projectionFilesOf: projectionFilesFor(request),
     settingsFormat: ports.settingsFormat,
     settingsFile: request.settingsFile,
+    recordsFolder: request.recordsFolder,
     versionOneProjectionsOf: createVersionOneProjections({
       ...request,
       before,
@@ -501,7 +503,7 @@ export const upgradeOf = async (
     },
     proofOf: (catalogues) =>
       request.proofOf(
-        proofRequestOf({
+        createProofRequest({
           ...request,
           prepared: { ...prepared.value, catalogues },
           ruleSetLayout: { removed: plan.value.removed, folders: plan.value.folders },

@@ -13,13 +13,14 @@ import {
   type AuthorisationContent,
   type CarriedEntry,
   type MappedRecords,
-  mappedRecords,
+  createMappedRecords,
   type MappedRecordsDocument,
   type RecordInput,
 } from "./records-mapping.ts";
 import type { UpgradeRefusal } from "./upgrade-refusal.ts";
 
 export type BaseEntryRequest = {
+  readonly recordsFolder: RepoPath;
   readonly selection: BaseSelection;
   readonly input: Extract<RecordInput, { readonly kind: "authorised-location" }>;
   readonly clauseChecks: ClauseChecks;
@@ -66,7 +67,8 @@ export const mapMappingToBaseEntryStanding = (request: {
 
 export const createBaseEntryStanding = (request: BaseEntryRequest): BaseEntryStanding => {
   const confined = mapBaseSelectionToConfined({ selection: request.selection });
-  const mapped = mappedRecords({
+  const mapped = createMappedRecords({
+    recordsFolder: request.recordsFolder,
     inputs: [request.input],
     clauseChecks: request.clauseChecks,
     content: request.content,

@@ -7,6 +7,7 @@ import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
 import { clauseIdOf } from "../../rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../rule-set/discipline-id-of.ts";
 import { ruleSetNameOf } from "../../rule-set/rule-set-name-of.ts";
+import { everyOk } from "../../settings/every-ok.ts";
 import {
   createBaseEntryStanding,
   mapMappingToBaseEntryStanding,
@@ -14,10 +15,44 @@ import {
   mapStandingsToUnmappedEntries,
 } from "./base-standing-documents.ts";
 
+const RECORDS_FOLDER = "hone-records";
+
 const NO_CONTENT = { symptoms: [], checks: [], recipes: [], cases: [], namedBans: [] };
+
+const UI = { name: ruleSetNameOf("ui") };
+
+const CLIENT_SCRIPTS = {
+  ruleSet: UI,
+  discipline: disciplineIdOf("UI-15"),
+  clause: clauseIdOf("client-scripts"),
+};
+
+const INLINE_SCRIPT: Symptom = {
+  ruleSet: UI,
+  name: "inline-script",
+  title: "Inline script",
+  seen: "A script written into the page.",
+  mayIndicate: [],
+  breachUsuallySits: "in the page",
+  recipes: [],
+  correctUses: [],
+};
+
+const SCRIPT_TAGS: Check = {
+  name: "script-tags",
+  symptom: { ruleSet: UI, name: "inline-script" },
+  page: "inline-script/script-tags.md",
+  clause: CLIENT_SCRIPTS,
+  engines: [{ name: "walker" }],
+  forms: [],
+  findingSpecifics: [],
+};
 
 describe("createBaseEntryStanding", () => {
   it("holds no record that needs a party at a base whose disciplines.json is unreadable, keeping the records that need none", () => {
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
     const aFile = createRepoPath("src/a.ts");
     assert(aFile.outcome === "ok");
 
@@ -48,6 +83,7 @@ describe("createBaseEntryStanding", () => {
     const entry = { kind: "authorised-location", clause: "CD-15#loops" };
 
     const standing = createBaseEntryStanding({
+      recordsFolder: recordsFolder.value,
       selection: { presence: "unreadable-in-base" },
       input: {
         kind: "authorised-location",
@@ -75,35 +111,14 @@ describe("createBaseEntryStanding", () => {
     });
   });
 
-  it("holds an authorised location on a team rule set's check as its record in the team's records folder", () => {
-    const pageFile = createRepoPath("src/page.ts");
-    assert(pageFile.outcome === "ok");
+  it("holds an authorised location on a team rule set's check as its record in the team's folder under the records folder it is handed", () => {
+    const paths = everyOk({
+      entries: ["config/records", "src/page.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, pageFile] = paths.value;
 
-    const ui = { name: ruleSetNameOf("ui") };
-    const clientScripts = {
-      ruleSet: ui,
-      discipline: disciplineIdOf("UI-15"),
-      clause: clauseIdOf("client-scripts"),
-    };
-    const inlineScript: Symptom = {
-      ruleSet: ui,
-      name: "inline-script",
-      title: "Inline script",
-      seen: "A script written into the page.",
-      mayIndicate: [],
-      breachUsuallySits: "in the page",
-      recipes: [],
-      correctUses: [],
-    };
-    const scriptTags: Check = {
-      name: "script-tags",
-      symptom: { ruleSet: ui, name: "inline-script" },
-      page: "inline-script/script-tags.md",
-      clause: clientScripts,
-      engines: [{ name: "walker" }],
-      forms: [],
-      findingSpecifics: [],
-    };
     const entry = {
       kind: "authorised-location",
       clause: "ui/UI-15#client-scripts",
@@ -111,16 +126,17 @@ describe("createBaseEntryStanding", () => {
     };
 
     const standing = createBaseEntryStanding({
+      recordsFolder,
       selection: { presence: "absent-from-base" },
       input: {
         kind: "authorised-location",
-        record: { clause: clientScripts, file: pageFile.value },
+        record: { clause: CLIENT_SCRIPTS, file: pageFile },
         entry,
         answer: { reach: "whole-clause" },
       },
-      clauseChecks: new Map([["ui/UI-15#client-scripts", [scriptTags]]]),
+      clauseChecks: new Map([["ui/UI-15#client-scripts", [SCRIPT_TAGS]]]),
       content: createRuleContent({
-        catalogues: [{ ruleSet: ui, catalogue: { ...NO_CONTENT, symptoms: [inlineScript] } }],
+        catalogues: [{ ruleSet: UI, catalogue: { ...NO_CONTENT, symptoms: [INLINE_SCRIPT] } }],
       }),
     });
 
@@ -128,7 +144,7 @@ describe("createBaseEntryStanding", () => {
       standing: "held-at-base",
       documents: [
         {
-          file: "hone-records/ui/authorised-locations/inline-script.json",
+          file: "config/records/ui/authorised-locations/inline-script.json",
           version: 2,
           records: [{ answers: "inline-script#script-tags", file: "src/page.ts", carried: entry }],
         },
@@ -137,12 +153,16 @@ describe("createBaseEntryStanding", () => {
   });
 
   it("holds nothing for an entry on a rule set not in effect for the run, keeping it only as its entry", () => {
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
     const aFile = createRepoPath("src/a.ts");
     assert(aFile.outcome === "ok");
 
     const entry = { kind: "authorised-location", clause: "gone/GONE-1#old", file: "src/a.ts" };
 
     const standing = createBaseEntryStanding({
+      recordsFolder: recordsFolder.value,
       selection: { presence: "absent-from-base" },
       input: {
         kind: "authorised-location",
@@ -165,10 +185,14 @@ describe("createBaseEntryStanding", () => {
   });
 
   it("keeps an authorised location the records mapping refuses as not held, naming its entry", () => {
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
     const aFile = createRepoPath("src/a.ts");
     assert(aFile.outcome === "ok");
 
     const standing = createBaseEntryStanding({
+      recordsFolder: recordsFolder.value,
       selection: { presence: "absent-from-base" },
       input: {
         kind: "authorised-location",

@@ -17,6 +17,7 @@ import type { RecordsDocument } from "../../domain/records/hone-records/hone-rec
 import { absoluteRootOf } from "../../domain/repository/absolute-root-of.ts";
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import type { ClauseAddress } from "../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../domain/rule-set/clause-id-of.ts";
@@ -25,8 +26,8 @@ import { ruleSetNameOf } from "../../domain/rule-set/rule-set-name-of.ts";
 import type { ReadonlyJsonValue } from "../../domain/settings/json-values/json-value.ts";
 import { createCarriedStanding } from "../hone-records-folder/reading/carried-standing.ts";
 import {
-  baseStandingRecordsSource,
-  versionOneAwareRecordsSourceOf,
+  createBaseStandingRecordsSource,
+  createVersionOneAwareRecordsSourceOf,
 } from "./base-standing-records-source.ts";
 import type { VersionOneEntries } from "./version-one-entries.ts";
 
@@ -140,6 +141,8 @@ const LOOP_KEYWORD_AUTHORISED = repoPathOf("hone-records/authorised-locations/lo
 
 const REBINDING_AUTHORISED = repoPathOf("hone-records/authorised-locations/rebinding.json");
 
+const HONE_RECORDS = repoPathOf("hone-records");
+
 const LOOPS_ENTRY = {
   kind: "authorised-location",
   clause: "CD-15#loops",
@@ -184,7 +187,8 @@ const readAtBaseHolding = (request: {
   readonly entries: ReturnType<VersionOneEntries["atBase"]>;
   readonly base: ReturnType<RecordsSource["readAt"]>;
 }) =>
-  baseStandingRecordsSource({
+  createBaseStandingRecordsSource({
+    recordsFolder: HONE_RECORDS,
     source: sourceReadingBase({ base: request.base }),
     entries: entriesAtBase({ read: request.entries }),
     catalogue: SETTINGS_CATALOGUE,
@@ -193,7 +197,7 @@ const readAtBaseHolding = (request: {
 const readAtBaseWith = (request: { readonly entries: ReturnType<VersionOneEntries["atBase"]> }) =>
   readAtBaseHolding({ entries: request.entries, base: NO_DOCUMENTS });
 
-describe("baseStandingRecordsSource writing the records the base's version 1 entries would have become", () => {
+describe("createBaseStandingRecordsSource writing the records the base's version 1 entries would have become", () => {
   it("writes an authorised location as a record at the one check of its clause, carrying the entry word for word", () => {
     const read = readAtBaseWith({
       entries: { outcome: "ok", value: [{ entry: LOOPS_ENTRY, carried: LOOPS_ENTRY }] },
@@ -255,19 +259,19 @@ describe("baseStandingRecordsSource writing the records the base's version 1 ent
   });
 
   it("writes the record at the entry's own file, so a record at another file finds nothing at the base to match", () => {
-    expect(
-      readAtBaseWith({
-        entries: {
-          outcome: "ok",
-          value: [
-            {
-              entry: { ...LOOPS_ENTRY, file: "src/b.ts" },
-              carried: { ...LOOPS_ENTRY, file: "src/b.ts" },
-            },
-          ],
-        },
-      }),
-    ).toEqual({
+    const atBaseWith = readAtBaseWith({
+      entries: {
+        outcome: "ok",
+        value: [
+          {
+            entry: { ...LOOPS_ENTRY, file: "src/b.ts" },
+            carried: { ...LOOPS_ENTRY, file: "src/b.ts" },
+          },
+        ],
+      },
+    });
+
+    expect(atBaseWith).toEqual({
       outcome: "ok",
       value: {
         documents: [
@@ -291,20 +295,20 @@ describe("baseStandingRecordsSource writing the records the base's version 1 ent
   });
 
   it("writes one record for each entry the base held, in the order they were read", () => {
-    expect(
-      readAtBaseWith({
-        entries: {
-          outcome: "ok",
-          value: [
-            { entry: LOOPS_ENTRY, carried: LOOPS_ENTRY },
-            {
-              entry: { ...LOOPS_ENTRY, file: "src/b.ts" },
-              carried: { ...LOOPS_ENTRY, file: "src/b.ts" },
-            },
-          ],
-        },
-      }),
-    ).toEqual({
+    const atBaseWith = readAtBaseWith({
+      entries: {
+        outcome: "ok",
+        value: [
+          { entry: LOOPS_ENTRY, carried: LOOPS_ENTRY },
+          {
+            entry: { ...LOOPS_ENTRY, file: "src/b.ts" },
+            carried: { ...LOOPS_ENTRY, file: "src/b.ts" },
+          },
+        ],
+      },
+    });
+
+    expect(atBaseWith).toEqual({
       outcome: "ok",
       value: {
         documents: [
@@ -359,45 +363,45 @@ describe("baseStandingRecordsSource writing the records the base's version 1 ent
   });
 
   it("writes nothing for a clause-wide carve-out", () => {
-    expect(
-      readAtBaseWith({
-        entries: {
-          outcome: "ok",
-          value: [
-            {
-              entry: {
-                kind: "clause-wide-carve-out",
-                clause: "CD-15#loops",
-                reason: "generated",
-                whyChain: "kept",
-              },
-              carried: {
-                kind: "clause-wide-carve-out",
-                clause: "CD-15#loops",
-                reason: "generated",
-                whyChain: "kept",
-              },
+    const atBaseWith = readAtBaseWith({
+      entries: {
+        outcome: "ok",
+        value: [
+          {
+            entry: {
+              kind: "clause-wide-carve-out",
+              clause: "CD-15#loops",
+              reason: "generated",
+              whyChain: "kept",
             },
-          ],
-        },
-      }),
-    ).toEqual(NO_DOCUMENTS);
+            carried: {
+              kind: "clause-wide-carve-out",
+              clause: "CD-15#loops",
+              reason: "generated",
+              whyChain: "kept",
+            },
+          },
+        ],
+      },
+    });
+
+    expect(atBaseWith).toEqual(NO_DOCUMENTS);
   });
 
   it("keeps an authorised location whose clause has no check in the catalogue as unmapped, writing no record for it", () => {
-    expect(
-      readAtBaseWith({
-        entries: {
-          outcome: "ok",
-          value: [
-            {
-              entry: { ...LOOPS_ENTRY, clause: "CD-99#unknown" },
-              carried: { ...LOOPS_ENTRY, clause: "CD-99#unknown" },
-            },
-          ],
-        },
-      }),
-    ).toEqual({
+    const atBaseWith = readAtBaseWith({
+      entries: {
+        outcome: "ok",
+        value: [
+          {
+            entry: { ...LOOPS_ENTRY, clause: "CD-99#unknown" },
+            carried: { ...LOOPS_ENTRY, clause: "CD-99#unknown" },
+          },
+        ],
+      },
+    });
+
+    expect(atBaseWith).toEqual({
       outcome: "ok",
       value: { documents: [], unmapped: [{ ...LOOPS_ENTRY, clause: "CD-99#unknown" }] },
     });
@@ -409,7 +413,8 @@ describe("baseStandingRecordsSource writing the records the base's version 1 ent
       symptoms: [REBINDING],
       checks: [LOOP_KEYWORD_LOOPS],
     };
-    const source = baseStandingRecordsSource({
+    const source = createBaseStandingRecordsSource({
+      recordsFolder: HONE_RECORDS,
       source: sourceReadingBase({ base: NO_DOCUMENTS }),
       entries: entriesAtBase({
         read: { outcome: "ok", value: [{ entry: LOOPS_ENTRY, carried: LOOPS_ENTRY }] },
@@ -423,27 +428,27 @@ describe("baseStandingRecordsSource writing the records the base's version 1 ent
   });
 
   it("keeps an authorised location or file carve-out whose clause or file does not parse as unmapped", () => {
-    expect(
-      readAtBaseWith({
-        entries: {
-          outcome: "ok",
-          value: [
-            {
-              entry: { ...LOOPS_ENTRY, clause: "not a clause" },
-              carried: { ...LOOPS_ENTRY, clause: "not a clause" },
-            },
-            {
-              entry: { ...LOOPS_ENTRY, file: "/absolute.ts" },
-              carried: { ...LOOPS_ENTRY, file: "/absolute.ts" },
-            },
-            {
-              entry: { ...LOOPS_ENTRY, kind: "file-carve-out", clause: "not a clause" },
-              carried: { ...LOOPS_ENTRY, kind: "file-carve-out", clause: "not a clause" },
-            },
-          ],
-        },
-      }),
-    ).toEqual({
+    const atBaseWith = readAtBaseWith({
+      entries: {
+        outcome: "ok",
+        value: [
+          {
+            entry: { ...LOOPS_ENTRY, clause: "not a clause" },
+            carried: { ...LOOPS_ENTRY, clause: "not a clause" },
+          },
+          {
+            entry: { ...LOOPS_ENTRY, file: "/absolute.ts" },
+            carried: { ...LOOPS_ENTRY, file: "/absolute.ts" },
+          },
+          {
+            entry: { ...LOOPS_ENTRY, kind: "file-carve-out", clause: "not a clause" },
+            carried: { ...LOOPS_ENTRY, kind: "file-carve-out", clause: "not a clause" },
+          },
+        ],
+      },
+    });
+
+    expect(atBaseWith).toEqual({
       outcome: "ok",
       value: {
         documents: [],
@@ -457,20 +462,20 @@ describe("baseStandingRecordsSource writing the records the base's version 1 ent
   });
 
   it("still writes the entries that map when another entry of the base does not", () => {
-    expect(
-      readAtBaseWith({
-        entries: {
-          outcome: "ok",
-          value: [
-            {
-              entry: { ...LOOPS_ENTRY, clause: "CD-99#unknown" },
-              carried: { ...LOOPS_ENTRY, clause: "CD-99#unknown" },
-            },
-            { entry: LOOPS_ENTRY, carried: LOOPS_ENTRY },
-          ],
-        },
-      }),
-    ).toEqual({
+    const atBaseWith = readAtBaseWith({
+      entries: {
+        outcome: "ok",
+        value: [
+          {
+            entry: { ...LOOPS_ENTRY, clause: "CD-99#unknown" },
+            carried: { ...LOOPS_ENTRY, clause: "CD-99#unknown" },
+          },
+          { entry: LOOPS_ENTRY, carried: LOOPS_ENTRY },
+        ],
+      },
+    });
+
+    expect(atBaseWith).toEqual({
       outcome: "ok",
       value: {
         documents: [LOOPS_DOCUMENT],
@@ -480,18 +485,19 @@ describe("baseStandingRecordsSource writing the records the base's version 1 ent
   });
 });
 
-describe("baseStandingRecordsSource beside the records the base already holds", () => {
+describe("createBaseStandingRecordsSource beside the records the base already holds", () => {
   it("leaves a file the base already holds as a version 2 document as the base holds it", () => {
     const held: RecordsDocument = {
       file: LOOP_KEYWORD_AUTHORISED,
       document: { version: 2, records: [] },
     };
-    expect(
-      readAtBaseHolding({
-        entries: { outcome: "ok", value: [{ entry: LOOPS_ENTRY, carried: LOOPS_ENTRY }] },
-        base: { outcome: "ok", value: { documents: [held], unmapped: [] } },
-      }),
-    ).toEqual({ outcome: "ok", value: { documents: [held], unmapped: [] } });
+
+    const atBaseHolding = readAtBaseHolding({
+      entries: { outcome: "ok", value: [{ entry: LOOPS_ENTRY, carried: LOOPS_ENTRY }] },
+      base: { outcome: "ok", value: { documents: [held], unmapped: [] } },
+    });
+
+    expect(atBaseHolding).toEqual({ outcome: "ok", value: { documents: [held], unmapped: [] } });
   });
 
   it("keeps the documents and unmapped entries the base already holds beside the written ones", () => {
@@ -499,21 +505,22 @@ describe("baseStandingRecordsSource beside the records the base already holds", 
       file: REBINDING_AUTHORISED,
       document: { version: 2, records: [] },
     };
-    expect(
-      readAtBaseHolding({
-        entries: {
-          outcome: "ok",
-          value: [
-            { entry: LOOPS_ENTRY, carried: LOOPS_ENTRY },
-            {
-              entry: { ...LOOPS_ENTRY, clause: "CD-99#unknown" },
-              carried: { ...LOOPS_ENTRY, clause: "CD-99#unknown" },
-            },
-          ],
-        },
-        base: { outcome: "ok", value: { documents: [held], unmapped: [TEST_BODY_ENTRY] } },
-      }),
-    ).toEqual({
+
+    const atBaseHolding = readAtBaseHolding({
+      entries: {
+        outcome: "ok",
+        value: [
+          { entry: LOOPS_ENTRY, carried: LOOPS_ENTRY },
+          {
+            entry: { ...LOOPS_ENTRY, clause: "CD-99#unknown" },
+            carried: { ...LOOPS_ENTRY, clause: "CD-99#unknown" },
+          },
+        ],
+      },
+      base: { outcome: "ok", value: { documents: [held], unmapped: [TEST_BODY_ENTRY] } },
+    });
+
+    expect(atBaseHolding).toEqual({
       outcome: "ok",
       value: {
         documents: [held, LOOPS_DOCUMENT],
@@ -523,29 +530,29 @@ describe("baseStandingRecordsSource beside the records the base already holds", 
   });
 
   it("fails as the source did when it cannot read the base, and reads no entries", () => {
-    expect(
-      readAtBaseHolding({
-        entries: { outcome: "ok", value: [{ entry: LOOPS_ENTRY, carried: LOOPS_ENTRY }] },
-        base: {
-          outcome: "failed",
-          error: { kind: "git-failed", command: "git ls-tree", detail: "unknown revision" },
-        },
-      }),
-    ).toEqual({
+    const atBaseHolding = readAtBaseHolding({
+      entries: { outcome: "ok", value: [{ entry: LOOPS_ENTRY, carried: LOOPS_ENTRY }] },
+      base: {
+        outcome: "failed",
+        error: { kind: "git-failed", command: "git ls-tree", detail: "unknown revision" },
+      },
+    });
+
+    expect(atBaseHolding).toEqual({
       outcome: "failed",
       error: { kind: "git-failed", command: "git ls-tree", detail: "unknown revision" },
     });
   });
 
   it("fails with the git failure that stopped the version 1 entries being read at the base, never treating them as absent", () => {
-    expect(
-      readAtBaseWith({
-        entries: {
-          outcome: "failed",
-          error: { kind: "git-failed", command: "git show", detail: "bad object" },
-        },
-      }),
-    ).toEqual({
+    const atBaseWith = readAtBaseWith({
+      entries: {
+        outcome: "failed",
+        error: { kind: "git-failed", command: "git show", detail: "bad object" },
+      },
+    });
+
+    expect(atBaseWith).toEqual({
       outcome: "failed",
       error: { kind: "git-failed", command: "git show", detail: "bad object" },
     });
@@ -554,7 +561,8 @@ describe("baseStandingRecordsSource beside the records the base already holds", 
   it("reads the head as the source does", () => {
     const source = sourceReadingBase({ base: NO_DOCUMENTS });
     expect(
-      baseStandingRecordsSource({
+      createBaseStandingRecordsSource({
+        recordsFolder: HONE_RECORDS,
         source,
         entries: entriesAtBase({ read: { outcome: "ok", value: [] } }),
         catalogue: SETTINGS_CATALOGUE,
@@ -563,7 +571,7 @@ describe("baseStandingRecordsSource beside the records the base already holds", 
   });
 });
 
-describe("baseStandingRecordsSource and what a carried record stands on", () => {
+describe("createBaseStandingRecordsSource and what a carried record stands on", () => {
   const stands = (request: {
     readonly entry: {
       readonly answers: string;
@@ -580,64 +588,68 @@ describe("baseStandingRecordsSource and what a carried record stands on", () => 
     });
 
   it("establishes the record the upgrade wrote from the entry, on its check and its file", () => {
-    expect(
-      stands({ entry: { answers: "loop-keyword#loops", file: "src/a.ts", carried: LOOPS_ENTRY } }),
-    ).toEqual({ outcome: "ok", value: { judgement: "established" } });
+    const standing = stands({
+      entry: { answers: "loop-keyword#loops", file: "src/a.ts", carried: LOOPS_ENTRY },
+    });
+
+    expect(standing).toEqual({ outcome: "ok", value: { judgement: "established" } });
   });
 
   it("refuses the same entry carried on another check", () => {
-    expect(
-      stands({ entry: { answers: "rebinding#test-body", file: "src/a.ts", carried: LOOPS_ENTRY } }),
-    ).toEqual({
+    const standing = stands({
+      entry: { answers: "rebinding#test-body", file: "src/a.ts", carried: LOOPS_ENTRY },
+    });
+
+    expect(standing).toEqual({
       outcome: "failed",
       error: [{ kind: "carried-changed-since-base" }],
     });
   });
 
   it("refuses the same entry carried at another file", () => {
-    expect(
-      stands({
-        entry: { answers: "loop-keyword#loops", file: "src/other.ts", carried: LOOPS_ENTRY },
-      }),
-    ).toEqual({
+    const standing = stands({
+      entry: { answers: "loop-keyword#loops", file: "src/other.ts", carried: LOOPS_ENTRY },
+    });
+
+    expect(standing).toEqual({
       outcome: "failed",
       error: [{ kind: "carried-changed-since-base" }],
     });
   });
 
   it("refuses a debt record with a note the base never held, even on the entry's check and file", () => {
-    expect(
-      stands({
-        entry: {
-          answers: "loop-keyword#loops",
-          file: "src/a.ts",
-          note: "a new reason",
-          carried: LOOPS_ENTRY,
-        },
-      }),
-    ).toEqual({
+    const standing = stands({
+      entry: {
+        answers: "loop-keyword#loops",
+        file: "src/a.ts",
+        note: "a new reason",
+        carried: LOOPS_ENTRY,
+      },
+    });
+
+    expect(standing).toEqual({
       outcome: "failed",
       error: [{ kind: "carried-changed-since-base" }],
     });
   });
 
   it("refuses the entry edited since the base", () => {
-    expect(
-      stands({
-        entry: {
-          answers: "loop-keyword#loops",
-          file: "src/a.ts",
-          carried: { ...LOOPS_ENTRY, reason: "edited" },
-        },
-      }),
-    ).toEqual({
+    const standing = stands({
+      entry: {
+        answers: "loop-keyword#loops",
+        file: "src/a.ts",
+        carried: { ...LOOPS_ENTRY, reason: "edited" },
+      },
+    });
+
+    expect(standing).toEqual({
       outcome: "failed",
       error: [{ kind: "carried-changed-since-base" }],
     });
   });
 });
 
-describe("baseStandingRecordsSource establishing the carried debt of the base's file carve-outs", () => {
+describe("createBaseStandingRecordsSource establishing the carried debt of the base's file carve-outs", () => {
   const CARVE_OUT = {
     kind: "file-carve-out",
     clause: "CD-15#loops",
@@ -685,52 +697,63 @@ describe("baseStandingRecordsSource establishing the carried debt of the base's 
   });
 
   it("reads a head debt record equal to it as established", () => {
-    expect(standingAtBase({ file: DEBT_FILE, entry: HEAD_DEBT })).toEqual({
+    const standing = standingAtBase({ file: DEBT_FILE, entry: HEAD_DEBT });
+
+    expect(standing).toEqual({
       outcome: "ok",
       value: { judgement: "established" },
     });
   });
 
   it("reads a head debt record with a note the base never held as changed since base", () => {
-    expect(
-      standingAtBase({ file: DEBT_FILE, entry: { ...HEAD_DEBT, note: "written at head" } }),
-    ).toEqual(CHANGED);
+    const standing = standingAtBase({
+      file: DEBT_FILE,
+      entry: { ...HEAD_DEBT, note: "written at head" },
+    });
+
+    expect(standing).toEqual(CHANGED);
   });
 
   it("reads the same record filed as an authorised location as changed since base, the entry being a carve-out", () => {
-    expect(standingAtBase({ file: AUTHORISED_FILE, entry: HEAD_DEBT })).toEqual(CHANGED);
+    const standing = standingAtBase({ file: AUTHORISED_FILE, entry: HEAD_DEBT });
+
+    expect(standing).toEqual(CHANGED);
   });
 
   it("reads a head debt record whose carried entry was edited as changed since base", () => {
-    expect(
-      standingAtBase({
-        file: DEBT_FILE,
-        entry: { ...HEAD_DEBT, carried: { ...CARVE_OUT, reason: "edited" } },
-      }),
-    ).toEqual(CHANGED);
+    const standing = standingAtBase({
+      file: DEBT_FILE,
+      entry: { ...HEAD_DEBT, carried: { ...CARVE_OUT, reason: "edited" } },
+    });
+
+    expect(standing).toEqual(CHANGED);
   });
 
   it("reads a whole-symptom head debt record as changed since base", () => {
-    expect(
-      standingAtBase({ file: DEBT_FILE, entry: { ...HEAD_DEBT, answers: "loop-keyword" } }),
-    ).toEqual(CHANGED);
+    const standing = standingAtBase({
+      file: DEBT_FILE,
+      entry: { ...HEAD_DEBT, answers: "loop-keyword" },
+    });
+
+    expect(standing).toEqual(CHANGED);
   });
 
   it("leaves a debt file the base already holds as a version 2 document as the base holds it", () => {
     const held: RecordsDocument = { file: DEBT_FILE, document: { version: 2, records: [] } };
-    expect(
-      readAtBaseHolding({
-        entries: {
-          outcome: "ok",
-          value: [{ entry: { ...CARVE_OUT, kind: "file-carve-out" }, carried: CARVE_OUT }],
-        },
-        base: { outcome: "ok", value: { documents: [held], unmapped: [] } },
-      }),
-    ).toEqual({ outcome: "ok", value: { documents: [held], unmapped: [] } });
+
+    const atBaseHolding = readAtBaseHolding({
+      entries: {
+        outcome: "ok",
+        value: [{ entry: { ...CARVE_OUT, kind: "file-carve-out" }, carried: CARVE_OUT }],
+      },
+      base: { outcome: "ok", value: { documents: [held], unmapped: [] } },
+    });
+
+    expect(atBaseHolding).toEqual({ outcome: "ok", value: { documents: [held], unmapped: [] } });
   });
 });
 
-describe("versionOneAwareRecordsSourceOf", () => {
+describe("createVersionOneAwareRecordsSourceOf", () => {
   it("builds the source for a repository from the factory it wraps, the version 1 repository of the same root and the catalogue given", () => {
     const repoRoot = absoluteRootOf("/repo");
     const repository: Pick<ExceptionRepository, "readAt"> = {
@@ -743,7 +766,8 @@ describe("versionOneAwareRecordsSourceOf", () => {
         (request: { readonly repoRoot: typeof repoRoot }) => Pick<ExceptionRepository, "readAt">
       >()
       .mockReturnValue(repository);
-    const createSource = versionOneAwareRecordsSourceOf({
+    const createSource = createVersionOneAwareRecordsSourceOf({
+      recordsFolder: HONE_RECORDS,
       recordsSourceOf: () => sourceReadingBase({ base: NO_DOCUMENTS }),
       exceptionRepositoryOf,
     });
@@ -759,7 +783,10 @@ describe("versionOneAwareRecordsSourceOf", () => {
       repoRoot,
       catalogue: SETTINGS_CATALOGUE,
     });
-    expect(source.readAt({ revision: "origin/main" })).toEqual({
+
+    const at = source.readAt({ revision: "origin/main" });
+
+    expect(at).toEqual({
       outcome: "ok",
       value: { documents: [LOOPS_DOCUMENT], unmapped: [] },
     });
@@ -767,9 +794,10 @@ describe("versionOneAwareRecordsSourceOf", () => {
   });
 });
 
-describe("baseStandingRecordsSource carrying the outside parties the base's version 1 settings confined", () => {
+describe("createBaseStandingRecordsSource carrying the outside parties the base's version 1 settings confined", () => {
   it("still writes the base's entries when its selection holds a clause the head removed", () => {
-    const source = baseStandingRecordsSource({
+    const source = createBaseStandingRecordsSource({
+      recordsFolder: HONE_RECORDS,
       source: {
         read: vi.fn<RecordsSource["read"]>(),
         readAt: vi.fn<RecordsSource["readAt"]>().mockReturnValue(NO_DOCUMENTS),
@@ -889,7 +917,8 @@ describe("baseStandingRecordsSource carrying the outside parties the base's vers
       file: "src/ids.ts",
       reason: "wraps uuid",
     } as const;
-    const source = baseStandingRecordsSource({
+    const source = createBaseStandingRecordsSource({
+      recordsFolder: HONE_RECORDS,
       source: {
         read: vi.fn<RecordsSource["read"]>(),
         readAt: vi.fn<RecordsSource["readAt"]>().mockReturnValue(NO_DOCUMENTS),
@@ -928,7 +957,7 @@ describe("baseStandingRecordsSource carrying the outside parties the base's vers
   });
 });
 
-describe("baseStandingRecordsSource over a catalogue that holds a team's clauses beside Hone's", () => {
+describe("createBaseStandingRecordsSource over a catalogue that holds a team's clauses beside Hone's", () => {
   const acme = { name: ruleSetNameOf("acme") };
 
   const directConsole: Symptom = {
@@ -984,7 +1013,8 @@ describe("baseStandingRecordsSource over a catalogue that holds a team's clauses
   const locationFile = repoPathOf("hone-records/acme/authorised-locations/direct-console.json");
 
   it("holds a team's location and carve-out at the team's check, in the team's records folder, and Hone's location where it was", () => {
-    const source = baseStandingRecordsSource({
+    const source = createBaseStandingRecordsSource({
+      recordsFolder: HONE_RECORDS,
       source: sourceReadingBase({ base: NO_DOCUMENTS }),
       entries: entriesAtBase({
         read: {
@@ -1039,7 +1069,8 @@ describe("baseStandingRecordsSource over a catalogue that holds a team's clauses
       forms: [],
       findingSpecifics: [],
     };
-    const source = baseStandingRecordsSource({
+    const source = createBaseStandingRecordsSource({
+      recordsFolder: HONE_RECORDS,
       source: sourceReadingBase({ base: NO_DOCUMENTS }),
       entries: entriesAtBase({
         read: {
@@ -1097,7 +1128,8 @@ describe("baseStandingRecordsSource over a catalogue that holds a team's clauses
       entry: { answers: "direct-console#console-calls", file: "src/a.ts", carried: location },
     },
   ])("refuses a team's carried record $name", ({ file, entry }) => {
-    const source = baseStandingRecordsSource({
+    const source = createBaseStandingRecordsSource({
+      recordsFolder: HONE_RECORDS,
       source: sourceReadingBase({ base: NO_DOCUMENTS }),
       entries: entriesAtBase({
         read: {
@@ -1123,6 +1155,41 @@ describe("baseStandingRecordsSource over a catalogue that holds a team's clauses
     expect(standing).toEqual({
       outcome: "failed",
       error: [{ kind: "carried-changed-since-base" }],
+    });
+  });
+});
+
+describe("createBaseStandingRecordsSource under the records folder it is handed", () => {
+  it("writes the base's carried authorised locations and debt in the handed folder", () => {
+    const recordsFolder = createRepoPath("config/records");
+    assert(recordsFolder.outcome === "ok");
+    const carveOut = { ...LOOPS_ENTRY, kind: "file-carve-out" } as const;
+    const source = createBaseStandingRecordsSource({
+      recordsFolder: recordsFolder.value,
+      source: sourceReadingBase({ base: NO_DOCUMENTS }),
+      entries: entriesAtBase({
+        read: {
+          outcome: "ok",
+          value: [
+            { entry: LOOPS_ENTRY, carried: LOOPS_ENTRY },
+            { entry: carveOut, carried: carveOut },
+          ],
+        },
+      }),
+      catalogue: SETTINGS_CATALOGUE,
+    });
+
+    const read = source.readAt({ revision: "origin/main" });
+
+    expect(read).toMatchObject({
+      outcome: "ok",
+      value: {
+        documents: [
+          { file: "config/records/authorised-locations/loop-keyword.json" },
+          { file: "config/records/debt/loop-keyword.json" },
+        ],
+        unmapped: [],
+      },
     });
   });
 });

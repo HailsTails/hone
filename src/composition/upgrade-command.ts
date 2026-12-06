@@ -67,7 +67,10 @@ import { createWrittenRepoPath } from "./written-repo-path.ts";
 
 export type UpgradeCommandPorts = VersionOneToolPorts &
   VersionTwoRepositoryPorts &
-  Pick<ToolPorts, keyof UpgradePorts | "foundTreeRecordsSourceOf" | "childMeasuredStagesOver">;
+  Pick<
+    ToolPorts,
+    keyof UpgradePorts | "foundTreeRecordsSourceOf" | "childMeasuredStagesOver" | "recordsFolder"
+  >;
 
 type Placed = {
   readonly ports: UpgradeCommandPorts;
@@ -144,7 +147,7 @@ const createUpgradeMeasurement = (request: Placed): MeasureVersionOneProjection 
   });
 };
 
-const upgradeInputOf = (
+const createUpgradeInput = (
   request: Placed &
     Pick<UpgradeInput, "settingsFile" | "versionOneProjectionFile"> & {
       readonly pointers: CheckReportPointers;
@@ -203,6 +206,7 @@ const upgradeInputOf = (
     pointers: request.pointers,
     settingsFile: request.settingsFile,
     versionOneProjectionFile: request.versionOneProjectionFile,
+    recordsFolder: ports.recordsFolder,
   };
 };
 
@@ -231,7 +235,7 @@ export const UPGRADE: ToolCommand<UpgradeArguments, Upgraded, UpgradeCommandPort
       return loadFailed({ failure: versionOneProjectionFile.error });
     }
     const upgraded = await upgradeOf(
-      upgradeInputOf({
+      createUpgradeInput({
         ...placed,
         pointers: pointers.value,
         settingsFile: settingsFile.value,

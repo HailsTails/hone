@@ -6,7 +6,7 @@ import { createRuleContent } from "../../../domain/language-layer/rule-content.t
 import { recordsTextOf } from "../../../domain/records/hone-records/records-edit.ts";
 import {
   type AuthorisationContent,
-  mappedRecords,
+  createMappedRecords,
   type RecordLine,
   type MappedRecords,
   type MappedRecordsDocument,
@@ -62,6 +62,7 @@ export type UpgradePlanRequest = {
   readonly projectionFilesOf: ProjectionFilesOf;
   readonly settingsFormat: Pick<SettingsFileFormat, "textOf">;
   readonly settingsFile: RepoPath;
+  readonly recordsFolder: RepoPath;
 };
 
 type MappedVersionTwo = {
@@ -70,6 +71,7 @@ type MappedVersionTwo = {
 };
 
 const mapInputsToVersionTwo = (request: {
+  readonly recordsFolder: RepoPath;
   readonly selection: ConsumerSelectionFile;
   readonly clauseChecks: ClauseChecks;
   readonly content: AuthorisationContent;
@@ -80,7 +82,8 @@ const mapInputsToVersionTwo = (request: {
     clauseChecks: request.clauseChecks,
   });
   const confined = mapSelectionToConfinedPackages({ selection: request.selection });
-  const records = mappedRecords({
+  const records = createMappedRecords({
+    recordsFolder: request.recordsFolder,
     inputs: request.inputs,
     clauseChecks: request.clauseChecks,
     content: request.content,
@@ -115,7 +118,7 @@ const recordFilesOf = (request: {
     text: recordsTextOf({ document: { version, records } }),
   }));
 
-export const upgradePlanOf = async (
+export const createUpgradePlan = async (
   request: UpgradePlanRequest,
 ): Promise<Result<UpgradePlan, PlanRefusal>> => {
   const inputs = recordInputsOf({ heads: request.reading.heads, answered: request.answered });
@@ -124,6 +127,7 @@ export const upgradePlanOf = async (
   }
   const content = createRuleContent({ catalogues: request.catalogues });
   const mapped = mapInputsToVersionTwo({
+    recordsFolder: request.recordsFolder,
     selection: request.reading.selection,
     clauseChecks: createClauseChecks({
       catalogues: request.catalogues.map(({ catalogue }) => catalogue),

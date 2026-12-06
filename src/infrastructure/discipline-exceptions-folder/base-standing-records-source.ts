@@ -11,6 +11,7 @@ import {
 } from "../../domain/records/upgrade/base-standing-documents.ts";
 import type { RecordInput } from "../../domain/records/upgrade/records-mapping.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
+import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { repoPathSchema } from "../hone-records-folder/repo-path.ts";
 import { createCarriedDebtAtBase } from "./carried-debt-at-base.ts";
@@ -49,7 +50,8 @@ const createLocationEntry = (request: { readonly base: BaseEntry }): LocationEnt
     : { location: "unreadable", entry: carried };
 };
 
-export const baseStandingRecordsSource = (request: {
+export const createBaseStandingRecordsSource = (request: {
+  readonly recordsFolder: RepoPath;
   readonly source: RecordsSource;
   readonly entries: VersionOneEntries;
   readonly catalogue: SymptomCatalogue;
@@ -76,9 +78,16 @@ export const baseStandingRecordsSource = (request: {
     const standings = locations
       .flatMap((each) => (each.location === "input" ? [each.input] : []))
       .map((input) =>
-        createBaseEntryStanding({ selection: selection.value, input, clauseChecks, content }),
+        createBaseEntryStanding({
+          recordsFolder: request.recordsFolder,
+          selection: selection.value,
+          input,
+          clauseChecks,
+          content,
+        }),
       );
     const debt = createCarriedDebtAtBase({
+      recordsFolder: request.recordsFolder,
       entries: entries.value.map(({ carried }) => carried),
       clauseChecks,
     });
@@ -105,15 +114,17 @@ export const baseStandingRecordsSource = (request: {
   },
 });
 
-export const versionOneAwareRecordsSourceOf =
+export const createVersionOneAwareRecordsSourceOf =
   (request: {
+    readonly recordsFolder: RepoPath;
     readonly recordsSourceOf: RecordsSourceOf;
     readonly exceptionRepositoryOf: (request: {
       readonly repoRoot: AbsolutePath;
     }) => Pick<ExceptionRepository, "readAt">;
   }): RecordsSourceOf =>
   (folder) =>
-    baseStandingRecordsSource({
+    createBaseStandingRecordsSource({
+      recordsFolder: request.recordsFolder,
       source: request.recordsSourceOf(folder),
       entries: versionOneEntriesOf({
         repository: request.exceptionRepositoryOf({ repoRoot: folder.repoRoot }),

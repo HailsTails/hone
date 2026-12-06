@@ -4,17 +4,20 @@ import type { FoundTreeRecordsSourceOf } from "../../application/ports/records/r
 import type { RecordsSource } from "../../application/ports/records/records-source.ts";
 import type { SymptomCatalogue } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
-import { baseStandingRecordsSource } from "./base-standing-records-source.ts";
+import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
+import { createBaseStandingRecordsSource } from "./base-standing-records-source.ts";
 import { versionOneEntriesOf } from "./version-one-entries.ts";
 
-export const foundTreeRecordsSourceOver = (request: {
+export const createFoundTreeRecordsSource = (request: {
+  readonly recordsFolder: RepoPath;
   readonly source: RecordsSource;
   readonly exceptions: FoundTreeExceptions;
   readonly git: Pick<GitPort, "textInBase">;
   readonly repoRoot: AbsolutePath;
   readonly catalogue: SymptomCatalogue;
 }): RecordsSource =>
-  baseStandingRecordsSource({
+  createBaseStandingRecordsSource({
+    recordsFolder: request.recordsFolder,
     source: {
       read: request.source.read,
       readAt: () => ({ outcome: "ok", value: { documents: [], unmapped: [] } }),
@@ -27,11 +30,15 @@ export const foundTreeRecordsSourceOver = (request: {
     catalogue: request.catalogue,
   });
 
-export const foundTreeRecordsSourceOf: FoundTreeRecordsSourceOf = (request) => (folder) =>
-  foundTreeRecordsSourceOver({
-    source: request.recordsSourceOf(folder),
-    exceptions: request.exceptionsOf({ repoRoot: folder.repoRoot }),
-    git: folder.git,
-    repoRoot: folder.repoRoot,
-    catalogue: folder.catalogue,
-  });
+export const createFoundTreeRecordsSourceOf =
+  (bound: { readonly recordsFolder: RepoPath }): FoundTreeRecordsSourceOf =>
+  (request) =>
+  (folder) =>
+    createFoundTreeRecordsSource({
+      recordsFolder: bound.recordsFolder,
+      source: request.recordsSourceOf(folder),
+      exceptions: request.exceptionsOf({ repoRoot: folder.repoRoot }),
+      git: folder.git,
+      repoRoot: folder.repoRoot,
+      catalogue: folder.catalogue,
+    });

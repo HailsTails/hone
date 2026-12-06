@@ -74,6 +74,8 @@ const DISCIPLINE_JSON = "acme/rules/ACME-1/discipline.json";
 
 const ACME_1 = "acme/rules/ACME-1";
 
+const HONE_RECORDS = "hone-records";
+
 const STALE_DISCIPLINES_ESLINT_MJS = "stale/disciplines.eslint.mjs";
 
 const AUDIT = "walker" as const;
@@ -479,6 +481,7 @@ const UPGRADE_FILES = [
   HONE_ESLINT_TS,
   DISCIPLINE_JSON,
   ACME_1,
+  HONE_RECORDS,
 ] as const;
 
 const createUpgradePaths = (paths: readonly RepoPath[]) => {
@@ -499,6 +502,7 @@ const createUpgradePaths = (paths: readonly RepoPath[]) => {
     honeEslintTs,
     disciplineJson,
     acme1,
+    recordsFolder,
   ] = paths;
   return {
     srcA,
@@ -517,6 +521,7 @@ const createUpgradePaths = (paths: readonly RepoPath[]) => {
     honeEslintTs,
     disciplineJson,
     acme1,
+    recordsFolder,
   };
 };
 
@@ -625,6 +630,7 @@ const createUpgrade = (files: readonly RepoPath[]) => {
     | "trackedPaths"
     | "settingsFormat"
     | "settingsFile"
+    | "recordsFolder"
     | "ruleSetLayout"
     | "recordCommands"
     | "mapVersionOneImports"
@@ -652,6 +658,7 @@ const createUpgrade = (files: readonly RepoPath[]) => {
     mapVersionOneImports: vi.fn<VersionOneImportsMapping>(),
     settingsFormat: SETTINGS_FORMAT,
     settingsFile: paths.honeConfigJson,
+    recordsFolder: paths.recordsFolder,
     ruleSetLayout: { removed: [], folders: [] },
     recordCommands: createRecordCommands(),
   };
@@ -780,6 +787,46 @@ describe("upgradeProof", () => {
 
     const proof = upgradeProof({
       ...upgrade.versionOneRepository,
+      queries: {
+        fileText: {
+          read: vi.fn<FileTextPort["read"]>().mockReturnValue(CONFIG_READ),
+          exists: vi.fn<FileTextPort["exists"]>(),
+        },
+        entryKind: { kindOf: kindsOfEveryPlannedFileNew() },
+        path: recordsFolderPath(),
+      },
+      effects: {
+        apply: vi
+          .fn<ProofEffects["apply"]>()
+          .mockReturnValueOnce(NOTHING_PATCHED)
+          .mockReturnValueOnce(ALL_WRITTEN)
+          .mockReturnValueOnce(VERSION_ONE_REMOVED),
+        undo: vi.fn<ProofEffects["undo"]>(),
+      },
+      runs: {
+        versionOne: vi.fn<ProofRuns["versionOne"]>().mockResolvedValue(VERSION_ONE_PASSING),
+        versionTwo: vi.fn<ProofRuns["versionTwo"]>().mockResolvedValue(AFTER_RUN),
+      },
+    });
+
+    await expect(proof).resolves.toEqual({ outcome: "ok", value: carriedOver.carriedOver });
+  });
+
+  it("writes the version 2 debt records in the records folder it is handed", async () => {
+    const built = everyOk({ entries: UPGRADE_FILES, resolve: createRepoPath });
+    assert(built.outcome === "ok");
+    const handed = everyOk({
+      entries: ["config/records", "config/records/debt/loop-keyword.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(handed.outcome === "ok");
+    const [recordsFolder, loopKeywordJson] = handed.value;
+    const upgrade = createUpgrade(built.value);
+    const carriedOver = createCarriedOver({ ...upgrade.paths, loopKeywordJson });
+
+    const proof = upgradeProof({
+      ...upgrade.versionOneRepository,
+      recordsFolder,
       queries: {
         fileText: {
           read: vi.fn<FileTextPort["read"]>().mockReturnValue(CONFIG_READ),

@@ -48,6 +48,7 @@ const PORTS = {
   checkPieceSourceOf: vi.fn(),
   namedEngine: { load: vi.fn() },
   versionOneProjectionOf: vi.fn(),
+  recordsFolder: repoPathOf("hone-records"),
 };
 
 const CATALOGUE: SymptomCatalogue = {
