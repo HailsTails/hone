@@ -33,9 +33,11 @@ jobs:
     name: Managed agent
     if: >-
       github.repository == 'HailsTails/hone' && github.ref == 'refs/heads/main' &&
+      (github.event.sender.login == github.repository_owner || github.event.sender.login == 'rin-author[bot]') &&
       ((github.event_name == 'issues' &&
-        contains(fromJSON('["claude", "claude-triage"]'), github.event.label.name) &&
-        (github.event.sender.login == github.repository_owner || github.event.sender.login == 'rin-author[bot]')) ||
+        (github.event.label.name == 'claude-triage' ||
+          (github.event.label.name == 'claude' &&
+            (github.event.issue.user.login == github.repository_owner || github.event.issue.user.login == 'rin-author[bot]')))) ||
       (github.event_name == 'pull_request_target' &&
         github.event.pull_request.head.repo.full_name == github.repository &&
         ((!contains(github.event.pull_request.labels.*.name, 'agent-detached') &&
