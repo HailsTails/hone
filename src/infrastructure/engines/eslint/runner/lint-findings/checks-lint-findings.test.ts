@@ -1,6 +1,7 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import { absoluteRootOf } from "../../../../../domain/repository/absolute-root-of.ts";
+import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
+import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../../../../domain/rule-set/clause-id-of.ts";
@@ -27,11 +28,16 @@ const EXPLICIT_ANY: SelectedNamedCheck = {
 
 const POSIX = createPathPort({ flavour: "posix", workingDirectory: () => "/repo" });
 
-const findingsOf = (request: { readonly linted: LintedFile }) =>
+const REPO_ROOT = "/repo";
+
+const createFindings = (request: {
+  readonly linted: LintedFile;
+  readonly repoRoot: AbsolutePath;
+}) =>
   namedLintedFindingsOf({
     linted: request.linted,
     path: POSIX,
-    repoRoot: absoluteRootOf("/repo"),
+    repoRoot: request.repoRoot,
     sourceLines: vi
       .fn<LinesReader>()
       .mockReturnValue({ outcome: "ok", value: ["", "", "  const a: any = 1;"] }),
@@ -44,11 +50,15 @@ const NO_MISNAMED: readonly MisnamedRuleId[] = [];
 
 describe("namedLintedFindingsOf", () => {
   it("gives a rule's message as a named hit at its line and column, cuts its source snippet, and measures the check", () => {
-    const findings = findingsOf({
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+
+    const findings = createFindings({
       linted: {
         filePath: "/repo/src/a.ts",
         messages: [{ ruleId: EXPLICIT_ANY.ruleId, line: 3, column: 10, message: "any" }],
       },
+      repoRoot: repoRoot.value,
     });
 
     expect(findings).toEqual({
@@ -70,11 +80,15 @@ describe("namedLintedFindingsOf", () => {
   });
 
   it("measures nothing on a file with a message that names no rule", () => {
-    const findings = findingsOf({
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+
+    const findings = createFindings({
       linted: {
         filePath: "/repo/src/a.ts",
         messages: [{ ruleId: null, line: 1, column: 1, message: "odd" }],
       },
+      repoRoot: repoRoot.value,
     });
 
     expect(findings).toEqual({
@@ -84,11 +98,15 @@ describe("namedLintedFindingsOf", () => {
   });
 
   it("fails as an unparseable file when a message is fatal", () => {
-    const findings = findingsOf({
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+
+    const findings = createFindings({
       linted: {
         filePath: "/repo/src/a.ts",
         messages: [{ ruleId: null, line: 1, column: 1, message: "Parsing error", fatal: true }],
       },
+      repoRoot: repoRoot.value,
     });
 
     expect(findings).toEqual({
@@ -98,7 +116,13 @@ describe("namedLintedFindingsOf", () => {
   });
 
   it("fails when ESLint linted a file outside the repository", () => {
-    const findings = findingsOf({ linted: { filePath: "/elsewhere/a.ts", messages: [] } });
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+
+    const findings = createFindings({
+      linted: { filePath: "/elsewhere/a.ts", messages: [] },
+      repoRoot: repoRoot.value,
+    });
 
     expect(findings).toEqual({
       outcome: "failed",
@@ -112,10 +136,13 @@ describe("namedLintedFindingsOf", () => {
 
 describe("parseableFile", () => {
   it("gives the repository path of a linted file with no fatal message", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+
     const parseable = parseableFile({
       linted: { filePath: "/repo/src/a.ts", messages: [] },
       path: POSIX,
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: repoRoot.value,
     });
 
     expect(parseable).toEqual({
@@ -125,13 +152,16 @@ describe("parseableFile", () => {
   });
 
   it("fails as unparseable, naming the file, on a fatal message", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+
     const parseable = parseableFile({
       linted: {
         filePath: "/repo/src/a.ts",
         messages: [{ ruleId: null, line: 1, column: 1, message: "Parsing error", fatal: true }],
       },
       path: POSIX,
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: repoRoot.value,
     });
 
     expect(parseable).toEqual({
