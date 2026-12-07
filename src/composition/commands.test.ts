@@ -682,7 +682,7 @@ const createStubStages = ({
   tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
     outcome: "ok",
     value: {
-      tree: { tracked: [FILE_A], excluded: [], declaredConfigRoots: [] },
+      tree: { tracked: [FILE_A], unchecked: [], declaredConfigRoots: [] },
       nestedRepositories: [],
       unmatchedExcludes: [],
     },
@@ -1563,7 +1563,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
         tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
           outcome: "ok",
           value: {
-            tree: { tracked: [], excluded: [], declaredConfigRoots: [] },
+            tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
             nestedRepositories: [],
             unmatchedExcludes: [],
           },
@@ -1621,7 +1621,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
         tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
           outcome: "ok",
           value: {
-            tree: { tracked: [], excluded: [], declaredConfigRoots: [] },
+            tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
             nestedRepositories: [],
             unmatchedExcludes: [],
           },
@@ -1682,7 +1682,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
         tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
           outcome: "ok",
           value: {
-            tree: { tracked: [], excluded: [], declaredConfigRoots: [] },
+            tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
             nestedRepositories: [],
             unmatchedExcludes: [],
           },
@@ -1813,7 +1813,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
       tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
         outcome: "ok",
         value: {
-          tree: { tracked: [FILE_A], excluded: [], declaredConfigRoots: [] },
+          tree: { tracked: [FILE_A], unchecked: [], declaredConfigRoots: [] },
           nestedRepositories: [],
           unmatchedExcludes: [repoPathOf("dist")],
         },

@@ -31,7 +31,7 @@ export type PreparedWalkerPiece = {
 
 export type PieceConventions = {
   readonly layers?: readonly Layer[];
-  readonly excludedFiles?: readonly RepoPath[];
+  readonly uncheckedFiles?: readonly RepoPath[];
   readonly generated?: readonly GeneratedFiles[];
 };
 
@@ -105,14 +105,14 @@ const createImplementationGroups = (request: {
 export const createConventionsByReaders =
   (options: {
     readonly layers: readonly Layer[];
-    readonly excludedFiles: readonly RepoPath[];
+    readonly uncheckedFiles: readonly RepoPath[];
     readonly generated: readonly GeneratedFiles[];
   }): MapBindingsToConventions =>
   ({ bindings }) => {
     const read = new Set(bindings.flatMap((binding) => binding.conventions ?? []));
     return {
       ...(read.has("layers")
-        ? { layers: options.layers, excludedFiles: options.excludedFiles }
+        ? { layers: options.layers, uncheckedFiles: options.uncheckedFiles }
         : {}),
       ...(read.has("generated") ? { generated: options.generated } : {}),
     };
