@@ -1,9 +1,8 @@
-import { assert, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import type { Engine } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { RunProjectionProblem, RunUnmeasured } from "../../domain/report/run-report.ts";
 import type { BaseRevisionAvailability } from "../../domain/repository/base-revision-availability.ts";
-import { createCommit } from "../../domain/repository/commit.ts";
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
 import type { UnreadConventionKey } from "../../domain/settings/settings-note.ts";
 import {
@@ -128,24 +127,6 @@ describe("unmeasuredLine", () => {
     const printed = unmeasuredLine({ projectCommand: PROJECT_COMMAND, unmeasured, problems: [] });
 
     expect(printed).toBe(line);
-  });
-
-  it("prints forfeiture whose landing commit is outside HEAD's history", () => {
-    const landingCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
-    assert(landingCommit.outcome === "ok");
-
-    const line = unmeasuredLine({
-      projectCommand: PROJECT_COMMAND,
-      unmeasured: {
-        kind: "forfeiture-unmeasured",
-        base: { state: "landing-outside-history", revision: landingCommit.value },
-      },
-      problems: [],
-    });
-
-    expect(line).toBe(
-      'forfeiture-unmeasured landing-outside-history "1234567890abcdef1234567890abcdef12345678": that commit is not in HEAD\'s history, so debt cannot be checked for forfeiture; pass --target the branch this change lands on instead of --base-revision',
-    );
   });
 
   it("asks a shallow clone for more history when the base shares no history with HEAD", () => {

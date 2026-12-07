@@ -10,7 +10,7 @@ describe("baseRefusalSchema", () => {
     { kind: "default-branch-unreadable", remote: "upstream" },
     { kind: "default-branch-without-merge-base", remote: "upstream" },
     { kind: "default-branch-git-failed", remote: "upstream", gitMessage: "fatal: bad object" },
-    { kind: "landing-outside-history", revision: "1234567890abcdef1234567890abcdef12345678" },
+    { kind: "base-revision-outside-history", revision: "origin/main" },
     { kind: "base-required" },
     { kind: "revision-without-merge-base", revision: "origin/main" },
   ])("reads back a base refused as $kind", (refusal) => {

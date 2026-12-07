@@ -1,7 +1,6 @@
-import { assert, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import type { BaseRefusal } from "../../../domain/repository/base-refusal.ts";
-import { createCommit } from "../../../domain/repository/commit.ts";
 import { mapBaseRefusalToFields } from "./base-refusal-fields.ts";
 
 describe("mapBaseRefusalToFields", () => {
@@ -91,18 +90,15 @@ describe("mapBaseRefusalToFields", () => {
     expect(mapped).toEqual(fields);
   });
 
-  it("names a landing commit outside HEAD's history", () => {
-    const revision = createCommit("1234567890abcdef1234567890abcdef12345678");
-    assert(revision.outcome === "ok");
+  it("names a revision outside the branch's history and gives it to --target", () => {
+    const failure: BaseRefusal = { kind: "base-revision-outside-history", revision: "origin/main" };
 
-    const mapped = mapBaseRefusalToFields({
-      failure: { kind: "landing-outside-history", revision: revision.value },
-    });
+    const mapped = mapBaseRefusalToFields({ failure });
 
     expect(mapped).toEqual([
-      "landing-outside-history",
-      "1234567890abcdef1234567890abcdef12345678",
-      "is not in HEAD's history, so no-new-findings cannot hold debt to its count there; give --target the branch this change lands on instead of --base-revision",
+      "base-revision-outside-history",
+      "origin/main",
+      "is not in this branch's history; give --target origin/main to measure from where this branch leaves it",
     ]);
   });
 });

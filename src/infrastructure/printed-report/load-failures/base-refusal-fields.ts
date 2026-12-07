@@ -39,10 +39,10 @@ const BASE_REFUSAL_FIELDS: FailureFieldsTable<BaseRefusal, object> = {
     mapRemoteToDefaultBranch(failure),
     `git could not find its branch point with HEAD and said ${quoted({ text: failure.gitMessage })}`,
   ],
-  "landing-outside-history": ({ failure }) => [
+  "base-revision-outside-history": ({ failure }) => [
     failure.kind,
     failure.revision,
-    `is not in HEAD's history, so no-new-findings cannot hold debt to its count there; give ${TARGET_OPTION.name} the branch this change lands on instead of ${BASE_REVISION_OPTION.name}`,
+    `is not in this branch's history; give ${TARGET_OPTION.name} ${failure.revision} to measure from where this branch leaves it`,
   ],
   "revision-without-merge-base": ({ failure }) => [
     failure.kind,
