@@ -6,7 +6,6 @@ import {
   UNMEASURED_EXCEPTION_BASELINE,
 } from "../../domain/records/discipline-exceptions/exception-baseline.ts";
 import {
-  type ImportEvidence,
   legacyChainsIn,
   type PlacedEntry,
   recordImportOf,
@@ -18,12 +17,13 @@ import type {
   VersionOneWhyChain,
 } from "../../domain/records/discipline-exceptions/version-one-why-chain.ts";
 import type { RenamedPaths } from "../../domain/repository/renamed-path.ts";
-import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../domain/rule-set/discipline-id-of.ts";
 import { ruleSetNameOf } from "../../domain/rule-set/rule-set-name-of.ts";
+import { everyOk } from "../../domain/settings/every-ok.ts";
 import type { Selection } from "../../domain/settings/selection/selection.ts";
 import {
   exceptionEntriesOfDocument,
@@ -86,7 +86,15 @@ const LEGACY_WHY_CHAIN: LegacyWhyChain = {
   owner: "capture 01a0b421",
 };
 
-const RECORDS_FILE = repoPathOf("discipline-exceptions.json");
+const MOVED_LEGACY = "src/moved/legacy.ts";
+
+const LEGACY_AT_BASE = "src/legacy.ts";
+
+const MOVED_PROOF = "tools/install-proof.ts";
+
+const PROOF_AT_BASE = "scripts/install-proof.ts";
+
+const RECORDS_FILE = "discipline-exceptions.json";
 
 const SELECTION: Selection = {
   selected: [
@@ -148,25 +156,8 @@ const CLAUSE_WIDE = {
   whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
 } as const;
 
-const AT_0 = { layout: "single-file", file: RECORDS_FILE, index: 0 } as const;
-
-const AT_1 = { layout: "single-file", file: RECORDS_FILE, index: 1 } as const;
-
-const AT_2 = { layout: "single-file", file: RECORDS_FILE, index: 2 } as const;
-
-const AT_3 = { layout: "single-file", file: RECORDS_FILE, index: 3 } as const;
-
-const AT_4 = { layout: "single-file", file: RECORDS_FILE, index: 4 } as const;
-
-const AT_5 = { layout: "single-file", file: RECORDS_FILE, index: 5 } as const;
-
-const AT_6 = { layout: "single-file", file: RECORDS_FILE, index: 6 } as const;
-
-const AT_7 = { layout: "single-file", file: RECORDS_FILE, index: 7 } as const;
-
-const AT_8 = { layout: "single-file", file: RECORDS_FILE, index: 8 } as const;
-
-const AT_9 = { layout: "single-file", file: RECORDS_FILE, index: 9 } as const;
+const createPlace = (request: { readonly file: RepoPath; readonly index: number }) =>
+  ({ layout: "single-file", file: request.file, index: request.index }) as const;
 
 const FICTIONAL_LOCATION_INPUT = {
   kind: "authorised-location",
@@ -234,31 +225,42 @@ describe("authorisationStandingOf, from the same judgement that accepted the rec
       standing: "established",
     },
   ] as const)("is $standing for $name", ({ entry, baseline, standing }) => {
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+
     const reading = parseExceptionEntries({
-      entries: [{ place: AT_0, entry }],
+      entries: [{ place: at0, entry }],
       selection: SELECTION,
       fileExceptionWhyChains: "optional",
       baseline,
     });
     const [record] = reading.records;
     assert.isDefined(record, "the parse accepts the record");
-    expect({
-      invalid: reading.invalid,
-      standing: authorisationStandingOf({ record, baseline }),
-    }).toEqual({ invalid: [], standing });
+
+    const recordStanding = authorisationStandingOf({ record, baseline });
+
+    expect({ invalid: reading.invalid, standing: recordStanding }).toEqual({
+      invalid: [],
+      standing,
+    });
   });
 });
 
 describe("parseExceptionEntries records", () => {
   it("parses an authorised location with the mechanism copied from the selection", () => {
-    expect(
-      parseExceptionEntries({
-        entries: [{ place: AT_0, entry: LOCATION }],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: UNMEASURED_EXCEPTION_BASELINE,
-      }),
-    ).toEqual({
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+
+    const reading = parseExceptionEntries({
+      entries: [{ place: at0, entry: LOCATION }],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: UNMEASURED_EXCEPTION_BASELINE,
+    });
+
+    expect(reading).toEqual({
       records: [
         {
           kind: "authorised-location",
@@ -274,14 +276,18 @@ describe("parseExceptionEntries records", () => {
   });
 
   it("parses a file carve-out with its why-chain", () => {
-    expect(
-      parseExceptionEntries({
-        entries: [{ place: AT_0, entry: FILE_CARVE_OUT }],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: UNMEASURED_EXCEPTION_BASELINE,
-      }),
-    ).toEqual({
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+
+    const reading = parseExceptionEntries({
+      entries: [{ place: at0, entry: FILE_CARVE_OUT }],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: UNMEASURED_EXCEPTION_BASELINE,
+    });
+
+    expect(reading).toEqual({
       records: [
         {
           kind: "file-carve-out",
@@ -297,14 +303,18 @@ describe("parseExceptionEntries records", () => {
   });
 
   it("parses a clause-wide carve-out in a named rule set with that clause's mechanism", () => {
-    expect(
-      parseExceptionEntries({
-        entries: [{ place: AT_0, entry: CLAUSE_WIDE }],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: UNMEASURED_EXCEPTION_BASELINE,
-      }),
-    ).toEqual({
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+
+    const reading = parseExceptionEntries({
+      entries: [{ place: at0, entry: CLAUSE_WIDE }],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: UNMEASURED_EXCEPTION_BASELINE,
+    });
+
+    expect(reading).toEqual({
       records: [
         {
           kind: "clause-wide-carve-out",
@@ -319,48 +329,60 @@ describe("parseExceptionEntries records", () => {
   });
 
   it("keeps two entries of different kinds for the same clause and file as two records", () => {
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+    const at1 = createPlace({ file: recordsFile.value, index: 1 });
     const carveOut = { ...FILE_CARVE_OUT, file: "src/factory.ts" };
 
-    expect(
-      parseExceptionEntries({
-        entries: [
-          { place: AT_0, entry: LOCATION },
-          { place: AT_1, entry: carveOut },
-        ],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: UNMEASURED_EXCEPTION_BASELINE,
-      }).invalid,
-    ).toEqual([]);
+    const reading = parseExceptionEntries({
+      entries: [
+        { place: at0, entry: LOCATION },
+        { place: at1, entry: carveOut },
+      ],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: UNMEASURED_EXCEPTION_BASELINE,
+    }).invalid;
+
+    expect(reading).toEqual([]);
   });
 
   it("keeps two entries of the same kind and clause for different files as two records", () => {
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+    const at1 = createPlace({ file: recordsFile.value, index: 1 });
     const other = { ...LOCATION, file: "src/other-factory.ts" };
 
-    expect(
-      parseExceptionEntries({
-        entries: [
-          { place: AT_0, entry: LOCATION },
-          { place: AT_1, entry: other },
-        ],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: UNMEASURED_EXCEPTION_BASELINE,
-      }).records,
-    ).toHaveLength(2);
+    const reading = parseExceptionEntries({
+      entries: [
+        { place: at0, entry: LOCATION },
+        { place: at1, entry: other },
+      ],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: UNMEASURED_EXCEPTION_BASELINE,
+    }).records;
+
+    expect(reading).toHaveLength(2);
   });
 });
 
 describe("parseExceptionEntries invalid records", () => {
   it("is clause-unparseable for a clause that is not a clause address", () => {
-    expect(
-      parseExceptionEntries({
-        entries: [{ place: AT_0, entry: { ...LOCATION, clause: "CD-14 class-syntax" } }],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: UNMEASURED_EXCEPTION_BASELINE,
-      }),
-    ).toMatchObject({
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+
+    const reading = parseExceptionEntries({
+      entries: [{ place: at0, entry: { ...LOCATION, clause: "CD-14 class-syntax" } }],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: UNMEASURED_EXCEPTION_BASELINE,
+    });
+
+    expect(reading).toMatchObject({
       records: [],
       invalid: [
         {
@@ -372,14 +394,18 @@ describe("parseExceptionEntries invalid records", () => {
   });
 
   it("is clause-not-selected for a clause the selection does not hold", () => {
-    expect(
-      parseExceptionEntries({
-        entries: [{ place: AT_0, entry: { ...LOCATION, clause: "CD-14#abstract-syntax" } }],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: UNMEASURED_EXCEPTION_BASELINE,
-      }),
-    ).toEqual({
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+
+    const reading = parseExceptionEntries({
+      entries: [{ place: at0, entry: { ...LOCATION, clause: "CD-14#abstract-syntax" } }],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: UNMEASURED_EXCEPTION_BASELINE,
+    });
+
+    expect(reading).toEqual({
       records: [],
       invalid: [
         {
@@ -394,23 +420,27 @@ describe("parseExceptionEntries invalid records", () => {
   });
 
   it("is clause-not-run for a clause the selection adopts with its mechanism not run", () => {
-    expect(
-      parseExceptionEntries({
-        entries: [{ place: AT_0, entry: { ...LOCATION, clause: "CD-14#abstract-syntax" } }],
-        selection: {
-          ...SELECTION,
-          notRun: [
-            {
-              ruleSet: TOOL_RULE_SET,
-              discipline: disciplineIdOf("CD-14"),
-              clause: clauseIdOf("abstract-syntax"),
-            },
-          ],
-        },
-        fileExceptionWhyChains: "required",
-        baseline: UNMEASURED_EXCEPTION_BASELINE,
-      }),
-    ).toEqual({
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+
+    const reading = parseExceptionEntries({
+      entries: [{ place: at0, entry: { ...LOCATION, clause: "CD-14#abstract-syntax" } }],
+      selection: {
+        ...SELECTION,
+        notRun: [
+          {
+            ruleSet: TOOL_RULE_SET,
+            discipline: disciplineIdOf("CD-14"),
+            clause: clauseIdOf("abstract-syntax"),
+          },
+        ],
+      },
+      fileExceptionWhyChains: "required",
+      baseline: UNMEASURED_EXCEPTION_BASELINE,
+    });
+
+    expect(reading).toEqual({
       records: [],
       invalid: [
         {
@@ -425,23 +455,27 @@ describe("parseExceptionEntries invalid records", () => {
   });
 
   it("is clause-not-adopted for a clause the selection declares not adopted", () => {
-    expect(
-      parseExceptionEntries({
-        entries: [{ place: AT_0, entry: { ...LOCATION, clause: "CD-14#abstract-syntax" } }],
-        selection: {
-          ...SELECTION,
-          notAdopted: [
-            {
-              ruleSet: TOOL_RULE_SET,
-              discipline: disciplineIdOf("CD-14"),
-              clause: clauseIdOf("abstract-syntax"),
-            },
-          ],
-        },
-        fileExceptionWhyChains: "required",
-        baseline: UNMEASURED_EXCEPTION_BASELINE,
-      }),
-    ).toEqual({
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+
+    const reading = parseExceptionEntries({
+      entries: [{ place: at0, entry: { ...LOCATION, clause: "CD-14#abstract-syntax" } }],
+      selection: {
+        ...SELECTION,
+        notAdopted: [
+          {
+            ruleSet: TOOL_RULE_SET,
+            discipline: disciplineIdOf("CD-14"),
+            clause: clauseIdOf("abstract-syntax"),
+          },
+        ],
+      },
+      fileExceptionWhyChains: "required",
+      baseline: UNMEASURED_EXCEPTION_BASELINE,
+    });
+
+    expect(reading).toEqual({
       records: [],
       invalid: [
         {
@@ -456,14 +490,18 @@ describe("parseExceptionEntries invalid records", () => {
   });
 
   it("is file-not-repo-path for a file that is not a RepoPath", () => {
-    expect(
-      parseExceptionEntries({
-        entries: [{ place: AT_0, entry: { ...LOCATION, file: "../factory.ts" } }],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: UNMEASURED_EXCEPTION_BASELINE,
-      }),
-    ).toEqual({
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+
+    const reading = parseExceptionEntries({
+      entries: [{ place: at0, entry: { ...LOCATION, file: "../factory.ts" } }],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: UNMEASURED_EXCEPTION_BASELINE,
+    });
+
+    expect(reading).toEqual({
       records: [],
       invalid: [
         {
@@ -475,14 +513,18 @@ describe("parseExceptionEntries invalid records", () => {
   });
 
   it("is why-chain-refused for a file carve-out whose chain is refused", () => {
-    expect(
-      parseExceptionEntries({
-        entries: [{ place: AT_0, entry: { ...FILE_CARVE_OUT, whyChain: SHORT_CHAIN } }],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: UNMEASURED_EXCEPTION_BASELINE,
-      }),
-    ).toMatchObject({
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+
+    const reading = parseExceptionEntries({
+      entries: [{ place: at0, entry: { ...FILE_CARVE_OUT, whyChain: SHORT_CHAIN } }],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: UNMEASURED_EXCEPTION_BASELINE,
+    });
+
+    expect(reading).toMatchObject({
       records: [],
       invalid: [
         {
@@ -494,14 +536,18 @@ describe("parseExceptionEntries invalid records", () => {
   });
 
   it("is why-chain-refused for a clause-wide carve-out whose chain is refused", () => {
-    expect(
-      parseExceptionEntries({
-        entries: [{ place: AT_0, entry: { ...CLAUSE_WIDE, whyChain: "because" } }],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: UNMEASURED_EXCEPTION_BASELINE,
-      }),
-    ).toMatchObject({
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+
+    const reading = parseExceptionEntries({
+      entries: [{ place: at0, entry: { ...CLAUSE_WIDE, whyChain: "because" } }],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: UNMEASURED_EXCEPTION_BASELINE,
+    });
+
+    expect(reading).toMatchObject({
       records: [],
       invalid: [
         {
@@ -513,17 +559,22 @@ describe("parseExceptionEntries invalid records", () => {
   });
 
   it("is a duplicate of the earlier valid entry with the same kind, clause and file", () => {
-    expect(
-      parseExceptionEntries({
-        entries: [
-          { place: AT_0, entry: LOCATION },
-          { place: AT_1, entry: { ...LOCATION, reason: "said again" } },
-        ],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: UNMEASURED_EXCEPTION_BASELINE,
-      }),
-    ).toMatchObject({
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+    const at1 = createPlace({ file: recordsFile.value, index: 1 });
+
+    const reading = parseExceptionEntries({
+      entries: [
+        { place: at0, entry: LOCATION },
+        { place: at1, entry: { ...LOCATION, reason: "said again" } },
+      ],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: UNMEASURED_EXCEPTION_BASELINE,
+    });
+
+    expect(reading).toMatchObject({
       records: [{ kind: "authorised-location", file: "src/factory.ts", reason: LOCATION.reason }],
       invalid: [
         {
@@ -538,17 +589,22 @@ describe("parseExceptionEntries invalid records", () => {
   });
 
   it("is a duplicate of an earlier bare entry when written with the hone prefix", () => {
-    expect(
-      parseExceptionEntries({
-        entries: [
-          { place: AT_0, entry: LOCATION },
-          { place: AT_1, entry: { ...LOCATION, clause: "hone/CD-14#class-syntax" } },
-        ],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: UNMEASURED_EXCEPTION_BASELINE,
-      }).invalid,
-    ).toEqual([
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+    const at1 = createPlace({ file: recordsFile.value, index: 1 });
+
+    const reading = parseExceptionEntries({
+      entries: [
+        { place: at0, entry: LOCATION },
+        { place: at1, entry: { ...LOCATION, clause: "hone/CD-14#class-syntax" } },
+      ],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: UNMEASURED_EXCEPTION_BASELINE,
+    }).invalid;
+
+    expect(reading).toEqual([
       {
         place: { layout: "single-file", file: "discipline-exceptions.json", index: 1 },
         problem: {
@@ -560,28 +616,37 @@ describe("parseExceptionEntries invalid records", () => {
   });
 
   it("is a record for the bare clause when written with the hone prefix", () => {
-    expect(
-      parseExceptionEntries({
-        entries: [{ place: AT_0, entry: { ...LOCATION, clause: "hone/CD-14#class-syntax" } }],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: UNMEASURED_EXCEPTION_BASELINE,
-      }).records,
-    ).toMatchObject([{ clause: CLASS_SYNTAX }]);
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+
+    const reading = parseExceptionEntries({
+      entries: [{ place: at0, entry: { ...LOCATION, clause: "hone/CD-14#class-syntax" } }],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: UNMEASURED_EXCEPTION_BASELINE,
+    }).records;
+
+    expect(reading).toMatchObject([{ clause: CLASS_SYNTAX }]);
   });
 
   it("is a duplicate of an earlier clause-wide carve-out for the same clause", () => {
-    expect(
-      parseExceptionEntries({
-        entries: [
-          { place: AT_0, entry: CLAUSE_WIDE },
-          { place: AT_1, entry: CLAUSE_WIDE },
-        ],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: UNMEASURED_EXCEPTION_BASELINE,
-      }).invalid,
-    ).toEqual([
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+    const at1 = createPlace({ file: recordsFile.value, index: 1 });
+
+    const reading = parseExceptionEntries({
+      entries: [
+        { place: at0, entry: CLAUSE_WIDE },
+        { place: at1, entry: CLAUSE_WIDE },
+      ],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: UNMEASURED_EXCEPTION_BASELINE,
+    }).invalid;
+
+    expect(reading).toEqual([
       {
         place: { layout: "single-file", file: "discipline-exceptions.json", index: 1 },
         problem: {
@@ -593,17 +658,22 @@ describe("parseExceptionEntries invalid records", () => {
   });
 
   it("is not a duplicate of an earlier entry that was itself invalid", () => {
-    expect(
-      parseExceptionEntries({
-        entries: [
-          { place: AT_0, entry: { ...FILE_CARVE_OUT, whyChain: SHORT_CHAIN } },
-          { place: AT_1, entry: FILE_CARVE_OUT },
-        ],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: UNMEASURED_EXCEPTION_BASELINE,
-      }),
-    ).toMatchObject({
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+    const at1 = createPlace({ file: recordsFile.value, index: 1 });
+
+    const reading = parseExceptionEntries({
+      entries: [
+        { place: at0, entry: { ...FILE_CARVE_OUT, whyChain: SHORT_CHAIN } },
+        { place: at1, entry: FILE_CARVE_OUT },
+      ],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: UNMEASURED_EXCEPTION_BASELINE,
+    });
+
+    expect(reading).toMatchObject({
       records: [{ kind: "file-carve-out", file: "src/legacy.ts" }],
       invalid: [
         {
@@ -615,18 +685,24 @@ describe("parseExceptionEntries invalid records", () => {
   });
 
   it("gives each invalid entry its position in the entries", () => {
-    expect(
-      parseExceptionEntries({
-        entries: [
-          { place: AT_0, entry: LOCATION },
-          { place: AT_1, entry: FILE_CARVE_OUT },
-          { place: AT_2, entry: { ...LOCATION, file: "/abs/factory.ts" } },
-        ],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: UNMEASURED_EXCEPTION_BASELINE,
-      }).invalid,
-    ).toEqual([
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+    const at1 = createPlace({ file: recordsFile.value, index: 1 });
+    const at2 = createPlace({ file: recordsFile.value, index: 2 });
+
+    const reading = parseExceptionEntries({
+      entries: [
+        { place: at0, entry: LOCATION },
+        { place: at1, entry: FILE_CARVE_OUT },
+        { place: at2, entry: { ...LOCATION, file: "/abs/factory.ts" } },
+      ],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: UNMEASURED_EXCEPTION_BASELINE,
+    }).invalid;
+
+    expect(reading).toEqual([
       {
         place: { layout: "single-file", file: "discipline-exceptions.json", index: 2 },
         problem: { kind: "file-not-repo-path", file: "/abs/factory.ts" },
@@ -639,19 +715,21 @@ describe("canonical exception evidence", () => {
   it.each<{
     readonly name: string;
     readonly entry: StructuralExceptionEntry;
-    readonly record: ExceptionRecord;
+    readonly file: "src/factory.ts" | "src/legacy.ts";
+    readonly createRecord: (file: RepoPath) => ExceptionRecord;
   }>([
     {
       name: "an authorisation with only a why chain",
       entry: { ...FICTIONAL_LOCATION_INPUT, whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN },
-      record: {
+      file: FICTIONAL_LOCATION_INPUT.file,
+      createRecord: (file: RepoPath): ExceptionRecord => ({
         kind: "authorised-location",
         clause: CLASS_SYNTAX_ADDRESS,
         mechanism: "walker",
-        file: repoPathOf(FICTIONAL_LOCATION_INPUT.file),
+        file,
         reason: FICTIONAL_LOCATION_INPUT.reason,
         whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
-      },
+      }),
     },
     {
       name: "an authorisation with only provenance",
@@ -662,17 +740,18 @@ describe("canonical exception evidence", () => {
           source: FICTIONAL_AUTHORISATION_PROVENANCE.source,
         },
       },
-      record: {
+      file: FICTIONAL_LOCATION_INPUT.file,
+      createRecord: (file: RepoPath): ExceptionRecord => ({
         kind: "authorised-location",
         clause: CLASS_SYNTAX_ADDRESS,
         mechanism: "walker",
-        file: repoPathOf(FICTIONAL_LOCATION_INPUT.file),
+        file,
         reason: FICTIONAL_LOCATION_INPUT.reason,
         provenance: {
           kind: "existing-authorisation",
           source: FICTIONAL_AUTHORISATION_PROVENANCE.source,
         },
-      },
+      }),
     },
     {
       name: "an authorisation with both",
@@ -681,27 +760,29 @@ describe("canonical exception evidence", () => {
         whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
         provenance: FICTIONAL_AUTHORISATION_PROVENANCE,
       },
-      record: {
+      file: FICTIONAL_LOCATION_INPUT.file,
+      createRecord: (file: RepoPath): ExceptionRecord => ({
         kind: "authorised-location",
         clause: CLASS_SYNTAX_ADDRESS,
         mechanism: "walker",
-        file: repoPathOf(FICTIONAL_LOCATION_INPUT.file),
+        file,
         reason: FICTIONAL_LOCATION_INPUT.reason,
         whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
         provenance: FICTIONAL_AUTHORISATION_PROVENANCE,
-      },
+      }),
     },
     {
       name: "file debt with only a why chain",
       entry: FILE_CARVE_OUT,
-      record: {
+      file: "src/legacy.ts",
+      createRecord: (file: RepoPath): ExceptionRecord => ({
         kind: "file-carve-out",
         clause: CLASS_SYNTAX_ADDRESS,
         mechanism: "walker",
-        file: repoPathOf("src/legacy.ts"),
+        file,
         reason: FILE_CARVE_OUT.reason,
         whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
-      },
+      }),
     },
     {
       name: "file debt with only provenance",
@@ -712,59 +793,73 @@ describe("canonical exception evidence", () => {
         reason: FILE_CARVE_OUT.reason,
         provenance: FICTIONAL_DEBT_PROVENANCE,
       },
-      record: {
+      file: "src/legacy.ts",
+      createRecord: (file: RepoPath): ExceptionRecord => ({
         kind: "file-carve-out",
         clause: CLASS_SYNTAX_ADDRESS,
         mechanism: "walker",
-        file: repoPathOf("src/legacy.ts"),
+        file,
         reason: FILE_CARVE_OUT.reason,
         provenance: FICTIONAL_DEBT_PROVENANCE,
-      },
+      }),
     },
     {
       name: "file debt with both",
       entry: { ...FILE_CARVE_OUT, provenance: FICTIONAL_DEBT_PROVENANCE },
-      record: {
+      file: "src/legacy.ts",
+      createRecord: (file: RepoPath): ExceptionRecord => ({
         kind: "file-carve-out",
         clause: CLASS_SYNTAX_ADDRESS,
         mechanism: "walker",
-        file: repoPathOf("src/legacy.ts"),
+        file,
         reason: FILE_CARVE_OUT.reason,
         whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
         provenance: FICTIONAL_DEBT_PROVENANCE,
-      },
-    },
-  ])("preserves the evidence of $name", ({ entry, record }) => {
-    expect(
-      parseExceptionEntries({
-        entries: [{ place: AT_0, entry }],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: UNMEASURED_EXCEPTION_BASELINE,
       }),
-    ).toEqual({ records: [record], invalid: [] });
+    },
+  ])("preserves the evidence of $name", ({ entry, file, createRecord }) => {
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const recordFile = createRepoPath(file);
+    assert(recordFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+    const record = createRecord(recordFile.value);
+
+    const reading = parseExceptionEntries({
+      entries: [{ place: at0, entry }],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: UNMEASURED_EXCEPTION_BASELINE,
+    });
+
+    expect(reading).toEqual({ records: [record], invalid: [] });
   });
 
   it("refuses authorisation with neither evidence form at its original index, and holds file debt with neither as debt", () => {
-    expect(
-      parseExceptionEntries({
-        entries: [
-          { place: AT_0, entry: FICTIONAL_LOCATION_INPUT },
-          {
-            place: AT_1,
-            entry: {
-              kind: "file-carve-out",
-              clause: "CD-14#class-syntax",
-              file: "src/legacy.ts",
-              reason: FILE_CARVE_OUT.reason,
-            },
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+    const at1 = createPlace({ file: recordsFile.value, index: 1 });
+
+    const reading = parseExceptionEntries({
+      entries: [
+        { place: at0, entry: FICTIONAL_LOCATION_INPUT },
+        {
+          place: at1,
+          entry: {
+            kind: "file-carve-out",
+            clause: "CD-14#class-syntax",
+            file: "src/legacy.ts",
+            reason: FILE_CARVE_OUT.reason,
           },
-        ],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: UNMEASURED_EXCEPTION_BASELINE,
-      }),
-    ).toEqual({
+        },
+      ],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: UNMEASURED_EXCEPTION_BASELINE,
+    });
+
+    expect(reading).toEqual({
       records: [
         {
           kind: "file-carve-out",
@@ -862,14 +957,18 @@ describe("canonical exception evidence", () => {
       refused: "evidence-refused",
     },
   ])("refuses $name, holding no record", ({ entry, refused }) => {
-    expect(
-      parseExceptionEntries({
-        entries: [{ place: AT_0, entry }],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: UNMEASURED_EXCEPTION_BASELINE,
-      }),
-    ).toEqual({
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+
+    const reading = parseExceptionEntries({
+      entries: [{ place: at0, entry }],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: UNMEASURED_EXCEPTION_BASELINE,
+    });
+
+    expect(reading).toEqual({
       records: [],
       invalid: [
         {
@@ -881,28 +980,34 @@ describe("canonical exception evidence", () => {
   });
 
   it("refuses a later authorisation of the same identity as a duplicate of the first valid one, whatever its evidence", () => {
-    expect(
-      parseExceptionEntries({
-        entries: [
-          { place: AT_0, entry: FICTIONAL_LOCATION_INPUT },
-          {
-            place: AT_1,
-            entry: { ...FICTIONAL_LOCATION_INPUT, provenance: FICTIONAL_AUTHORISATION_PROVENANCE },
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+    const at1 = createPlace({ file: recordsFile.value, index: 1 });
+    const at2 = createPlace({ file: recordsFile.value, index: 2 });
+
+    const reading = parseExceptionEntries({
+      entries: [
+        { place: at0, entry: FICTIONAL_LOCATION_INPUT },
+        {
+          place: at1,
+          entry: { ...FICTIONAL_LOCATION_INPUT, provenance: FICTIONAL_AUTHORISATION_PROVENANCE },
+        },
+        {
+          place: at2,
+          entry: {
+            ...FICTIONAL_LOCATION_INPUT,
+            whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
+            provenance: FICTIONAL_AUTHORISATION_PROVENANCE,
           },
-          {
-            place: AT_2,
-            entry: {
-              ...FICTIONAL_LOCATION_INPUT,
-              whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
-              provenance: FICTIONAL_AUTHORISATION_PROVENANCE,
-            },
-          },
-        ],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: UNMEASURED_EXCEPTION_BASELINE,
-      }).invalid,
-    ).toEqual([
+        },
+      ],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: UNMEASURED_EXCEPTION_BASELINE,
+    }).invalid;
+
+    expect(reading).toEqual([
       {
         place: { layout: "single-file", file: "discipline-exceptions.json", index: 0 },
         problem: { kind: "evidence-refused", detail: expect.any(String) },
@@ -918,33 +1023,38 @@ describe("canonical exception evidence", () => {
   });
 
   it("refuses later file debt of the same identity as a duplicate of the first, whatever its evidence", () => {
-    expect(
-      parseExceptionEntries({
-        entries: [
-          {
-            place: AT_0,
-            entry: {
-              kind: "file-carve-out",
-              clause: "CD-14#class-syntax",
-              file: FICTIONAL_LOCATION_INPUT.file,
-              reason: FILE_CARVE_OUT.reason,
-              provenance: FICTIONAL_DEBT_PROVENANCE,
-            },
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+    const at1 = createPlace({ file: recordsFile.value, index: 1 });
+
+    const reading = parseExceptionEntries({
+      entries: [
+        {
+          place: at0,
+          entry: {
+            kind: "file-carve-out",
+            clause: "CD-14#class-syntax",
+            file: FICTIONAL_LOCATION_INPUT.file,
+            reason: FILE_CARVE_OUT.reason,
+            provenance: FICTIONAL_DEBT_PROVENANCE,
           },
-          {
-            place: AT_1,
-            entry: {
-              ...FILE_CARVE_OUT,
-              file: FICTIONAL_LOCATION_INPUT.file,
-              provenance: FICTIONAL_DEBT_PROVENANCE,
-            },
+        },
+        {
+          place: at1,
+          entry: {
+            ...FILE_CARVE_OUT,
+            file: FICTIONAL_LOCATION_INPUT.file,
+            provenance: FICTIONAL_DEBT_PROVENANCE,
           },
-        ],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: UNMEASURED_EXCEPTION_BASELINE,
-      }).invalid,
-    ).toEqual([
+        },
+      ],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: UNMEASURED_EXCEPTION_BASELINE,
+    }).invalid;
+
+    expect(reading).toEqual([
       {
         place: { layout: "single-file", file: "discipline-exceptions.json", index: 1 },
         problem: {
@@ -956,29 +1066,34 @@ describe("canonical exception evidence", () => {
   });
 
   it("keeps an authorisation and file debt on the same file apart", () => {
-    expect(
-      parseExceptionEntries({
-        entries: [
-          {
-            place: AT_0,
-            entry: { ...FICTIONAL_LOCATION_INPUT, provenance: FICTIONAL_AUTHORISATION_PROVENANCE },
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+    const at1 = createPlace({ file: recordsFile.value, index: 1 });
+
+    const reading = parseExceptionEntries({
+      entries: [
+        {
+          place: at0,
+          entry: { ...FICTIONAL_LOCATION_INPUT, provenance: FICTIONAL_AUTHORISATION_PROVENANCE },
+        },
+        {
+          place: at1,
+          entry: {
+            kind: "file-carve-out",
+            clause: "CD-14#class-syntax",
+            file: FICTIONAL_LOCATION_INPUT.file,
+            reason: FILE_CARVE_OUT.reason,
+            provenance: FICTIONAL_DEBT_PROVENANCE,
           },
-          {
-            place: AT_1,
-            entry: {
-              kind: "file-carve-out",
-              clause: "CD-14#class-syntax",
-              file: FICTIONAL_LOCATION_INPUT.file,
-              reason: FILE_CARVE_OUT.reason,
-              provenance: FICTIONAL_DEBT_PROVENANCE,
-            },
-          },
-        ],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: UNMEASURED_EXCEPTION_BASELINE,
-      }),
-    ).toEqual({
+        },
+      ],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: UNMEASURED_EXCEPTION_BASELINE,
+    });
+
+    expect(reading).toEqual({
       records: [
         {
           kind: "authorised-location",
@@ -1025,30 +1140,34 @@ describe("non-exemptibility at the canonical boundary, for a clause whose discip
       whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
     },
   ] as const)("refuses an adopted any clause for $kind", (entry) => {
-    expect(
-      parseExceptionEntries({
-        entries: [{ place: AT_0, entry: entry }],
-        selection: {
-          selected: [
-            {
-              address: {
-                ruleSet: TOOL_RULE_SET,
-                discipline: disciplineIdOf("CD-1"),
-                clause: clauseIdOf("any-cast"),
-              },
-              mechanism: "walker",
-              exceptions: "refused",
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+
+    const reading = parseExceptionEntries({
+      entries: [{ place: at0, entry: entry }],
+      selection: {
+        selected: [
+          {
+            address: {
+              ruleSet: TOOL_RULE_SET,
+              discipline: disciplineIdOf("CD-1"),
+              clause: clauseIdOf("any-cast"),
             },
-          ],
-          uncovered: [],
-          notAdopted: [],
-          notRun: [],
-          editions: [],
-        },
-        fileExceptionWhyChains: "required",
-        baseline: UNMEASURED_EXCEPTION_BASELINE,
-      }),
-    ).toEqual({
+            mechanism: "walker",
+            exceptions: "refused",
+          },
+        ],
+        uncovered: [],
+        notAdopted: [],
+        notRun: [],
+        editions: [],
+      },
+      fileExceptionWhyChains: "required",
+      baseline: UNMEASURED_EXCEPTION_BASELINE,
+    });
+
+    expect(reading).toEqual({
       records: [],
       invalid: [
         {
@@ -1063,7 +1182,7 @@ describe("non-exemptibility at the canonical boundary, for a clause whose discip
   });
 });
 
-const IMPORT_SOURCE = repoPathOf(".constitution-carve-outs/cd-14.json");
+const IMPORT_SOURCE = ".constitution-carve-outs/cd-14.json";
 
 const IMPORTED_CARVE_OUT = {
   kind: "file-carve-out",
@@ -1095,44 +1214,60 @@ const NOTHING_AT_BASE = baselineHolding({ entriesAtBase: [], sourceTextsAtBase: 
 
 describe("parseExceptionEntries imported records against the base revision", () => {
   it("accepts an imported record without a why-chain when base holds the same entry", () => {
-    expect(
-      parseExceptionEntries({
-        entries: [{ place: AT_0, entry: IMPORTED_CARVE_OUT }],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: baselineHolding({
-          entriesAtBase: [IMPORTED_CARVE_OUT],
-          sourceTextsAtBase: new Map(),
-        }),
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+
+    const reading = parseExceptionEntries({
+      entries: [{ place: at0, entry: IMPORTED_CARVE_OUT }],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: baselineHolding({
+        entriesAtBase: [IMPORTED_CARVE_OUT],
+        sourceTextsAtBase: new Map(),
       }),
-    ).toEqual({ records: [IMPORTED_RECORD], invalid: [] });
+    });
+
+    expect(reading).toEqual({ records: [IMPORTED_RECORD], invalid: [] });
   });
 
   it("accepts an imported record without a why-chain when its provenance source lists the file at base", () => {
-    expect(
-      parseExceptionEntries({
-        entries: [{ place: AT_0, entry: IMPORTED_CARVE_OUT }],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: baselineHolding({
-          entriesAtBase: [],
-          sourceTextsAtBase: new Map([
-            [IMPORT_SOURCE, '[{ "files": ["src/legacy.ts"], "reason": "inherited" }]'],
-          ]),
-        }),
+    const built = everyOk({
+      entries: [RECORDS_FILE, IMPORT_SOURCE] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [recordsFile, importSource] = built.value;
+    const at0 = createPlace({ file: recordsFile, index: 0 });
+
+    const reading = parseExceptionEntries({
+      entries: [{ place: at0, entry: IMPORTED_CARVE_OUT }],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: baselineHolding({
+        entriesAtBase: [],
+        sourceTextsAtBase: new Map([
+          [importSource, '[{ "files": ["src/legacy.ts"], "reason": "inherited" }]'],
+        ]),
       }),
-    ).toEqual({ records: [IMPORTED_RECORD], invalid: [] });
+    });
+
+    expect(reading).toEqual({ records: [IMPORTED_RECORD], invalid: [] });
   });
 
   it("refuses a new record without a why-chain whose provenance source is not at base", () => {
-    expect(
-      parseExceptionEntries({
-        entries: [{ place: AT_0, entry: IMPORTED_CARVE_OUT }],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: NOTHING_AT_BASE,
-      }),
-    ).toMatchObject({
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+
+    const reading = parseExceptionEntries({
+      entries: [{ place: at0, entry: IMPORTED_CARVE_OUT }],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: NOTHING_AT_BASE,
+    });
+
+    expect(reading).toMatchObject({
       records: [],
       invalid: [
         {
@@ -1150,16 +1285,20 @@ describe("parseExceptionEntries imported records against the base revision", () 
     },
     { entry: LOCATION, way: "give it a whyChain" },
   ])("names the way out for an unverified $entry.kind import", ({ entry, way }) => {
-    expect(
-      parseExceptionEntries({
-        entries: [{ place: AT_0, entry }],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: NOTHING_AT_BASE,
-      }).invalid,
-    ).toEqual([
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+
+    const reading = parseExceptionEntries({
+      entries: [{ place: at0, entry }],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: NOTHING_AT_BASE,
+    }).invalid;
+
+    expect(reading).toEqual([
       {
-        place: AT_0,
+        place: at0,
         problem: {
           kind: "import-unverified",
           detail: expect.stringMatching(new RegExp(`: ${way}$`)),
@@ -1169,17 +1308,25 @@ describe("parseExceptionEntries imported records against the base revision", () 
   });
 
   it("refuses a new record without a why-chain whose provenance source at base does not list the file", () => {
-    expect(
-      parseExceptionEntries({
-        entries: [{ place: AT_0, entry: IMPORTED_CARVE_OUT }],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: baselineHolding({
-          entriesAtBase: [],
-          sourceTextsAtBase: new Map([[IMPORT_SOURCE, '[{ "files": ["src/other.ts"] }]']]),
-        }),
+    const built = everyOk({
+      entries: [RECORDS_FILE, IMPORT_SOURCE] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [recordsFile, importSource] = built.value;
+    const at0 = createPlace({ file: recordsFile, index: 0 });
+
+    const reading = parseExceptionEntries({
+      entries: [{ place: at0, entry: IMPORTED_CARVE_OUT }],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: baselineHolding({
+        entriesAtBase: [],
+        sourceTextsAtBase: new Map([[importSource, '[{ "files": ["src/other.ts"] }]']]),
       }),
-    ).toMatchObject({
+    });
+
+    expect(reading).toMatchObject({
       records: [],
       invalid: [
         {
@@ -1191,55 +1338,67 @@ describe("parseExceptionEntries imported records against the base revision", () 
   });
 
   it("refuses an imported record edited since base until it carries a why-chain", () => {
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
     const baseline = baselineHolding({
       entriesAtBase: [IMPORTED_CARVE_OUT],
       sourceTextsAtBase: new Map(),
     });
     const edited = { ...IMPORTED_CARVE_OUT, reason: "legacy class, now partly paid down" };
 
-    expect(
-      parseExceptionEntries({
-        entries: [{ place: AT_0, entry: edited }],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline,
-      }),
-    ).toMatchObject({
-      records: [],
-      invalid: [
-        {
-          place: { layout: "single-file", file: "discipline-exceptions.json", index: 0 },
-          problem: { kind: "import-unverified" },
-        },
-      ],
+    const reading = parseExceptionEntries({
+      entries: [{ place: at0, entry: edited }],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline,
     });
-    expect(
-      parseExceptionEntries({
-        entries: [{ place: AT_0, entry: { ...edited, whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN } }],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline,
-      }).invalid,
-    ).toEqual([]);
+    const chainedReading = parseExceptionEntries({
+      entries: [{ place: at0, entry: { ...edited, whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN } }],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline,
+    });
+
+    expect({ reading, chainedInvalid: chainedReading.invalid }).toMatchObject({
+      reading: {
+        records: [],
+        invalid: [
+          {
+            place: { layout: "single-file", file: "discipline-exceptions.json", index: 0 },
+            problem: { kind: "import-unverified" },
+          },
+        ],
+      },
+      chainedInvalid: [],
+    });
   });
 
   it("refuses a new record whose provenance source mentions the file outside any entry's files", () => {
-    expect(
-      parseExceptionEntries({
-        entries: [{ place: AT_0, entry: IMPORTED_CARVE_OUT }],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: baselineHolding({
-          entriesAtBase: [],
-          sourceTextsAtBase: new Map([
-            [
-              IMPORT_SOURCE,
-              '[{ "files": ["src/other.ts"], "reason": "src/legacy.ts was paid down" }]',
-            ],
-          ]),
-        }),
+    const built = everyOk({
+      entries: [RECORDS_FILE, IMPORT_SOURCE] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [recordsFile, importSource] = built.value;
+    const at0 = createPlace({ file: recordsFile, index: 0 });
+
+    const reading = parseExceptionEntries({
+      entries: [{ place: at0, entry: IMPORTED_CARVE_OUT }],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: baselineHolding({
+        entriesAtBase: [],
+        sourceTextsAtBase: new Map([
+          [
+            importSource,
+            '[{ "files": ["src/other.ts"], "reason": "src/legacy.ts was paid down" }]',
+          ],
+        ]),
       }),
-    ).toMatchObject({
+    });
+
+    expect(reading).toMatchObject({
       records: [],
       invalid: [
         {
@@ -1251,27 +1410,35 @@ describe("parseExceptionEntries imported records against the base revision", () 
   });
 
   it("refuses a new record whose provenance source entry index lists a different file", () => {
-    expect(
-      parseExceptionEntries({
-        entries: [
-          {
-            place: AT_0,
-            entry: {
-              ...IMPORTED_CARVE_OUT,
-              provenance: { ...IMPORTED_CARVE_OUT.provenance, source: `${IMPORT_SOURCE}#1` },
-            },
+    const built = everyOk({
+      entries: [RECORDS_FILE, IMPORT_SOURCE] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [recordsFile, importSource] = built.value;
+    const at0 = createPlace({ file: recordsFile, index: 0 });
+
+    const reading = parseExceptionEntries({
+      entries: [
+        {
+          place: at0,
+          entry: {
+            ...IMPORTED_CARVE_OUT,
+            provenance: { ...IMPORTED_CARVE_OUT.provenance, source: `${IMPORT_SOURCE}#1` },
           },
-        ],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: baselineHolding({
-          entriesAtBase: [],
-          sourceTextsAtBase: new Map([
-            [IMPORT_SOURCE, '[{ "files": ["src/legacy.ts"] }, { "files": ["src/other.ts"] }]'],
-          ]),
-        }),
+        },
+      ],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: baselineHolding({
+        entriesAtBase: [],
+        sourceTextsAtBase: new Map([
+          [importSource, '[{ "files": ["src/legacy.ts"] }, { "files": ["src/other.ts"] }]'],
+        ]),
       }),
-    ).toMatchObject({
+    });
+
+    expect(reading).toMatchObject({
       records: [],
       invalid: [
         {
@@ -1283,30 +1450,36 @@ describe("parseExceptionEntries imported records against the base revision", () 
   });
 
   it("refuses a new record whose provenance source belongs to a different discipline", () => {
-    const otherDisciplineSource = repoPathOf(".constitution-carve-outs/cd-15.json");
+    const built = everyOk({
+      entries: [RECORDS_FILE, ".constitution-carve-outs/cd-15.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [recordsFile, otherDisciplineSource] = built.value;
+    const at0 = createPlace({ file: recordsFile, index: 0 });
 
-    expect(
-      parseExceptionEntries({
-        entries: [
-          {
-            place: AT_0,
-            entry: {
-              ...IMPORTED_CARVE_OUT,
-              provenance: {
-                ...IMPORTED_CARVE_OUT.provenance,
-                source: `${otherDisciplineSource}#0`,
-              },
+    const reading = parseExceptionEntries({
+      entries: [
+        {
+          place: at0,
+          entry: {
+            ...IMPORTED_CARVE_OUT,
+            provenance: {
+              ...IMPORTED_CARVE_OUT.provenance,
+              source: `${otherDisciplineSource}#0`,
             },
           },
-        ],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: baselineHolding({
-          entriesAtBase: [],
-          sourceTextsAtBase: new Map([[otherDisciplineSource, '[{ "files": ["src/legacy.ts"] }]']]),
-        }),
+        },
+      ],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: baselineHolding({
+        entriesAtBase: [],
+        sourceTextsAtBase: new Map([[otherDisciplineSource, '[{ "files": ["src/legacy.ts"] }]']]),
       }),
-    ).toMatchObject({
+    });
+
+    expect(reading).toMatchObject({
       records: [],
       invalid: [
         {
@@ -1318,27 +1491,36 @@ describe("parseExceptionEntries imported records against the base revision", () 
   });
 
   it("refuses a carve-out imported from an authorised-locations source", () => {
-    const authorisationSource = repoPathOf(".constitution-authorised-locations/cd-14.json");
+    const built = everyOk({
+      entries: [RECORDS_FILE, ".constitution-authorised-locations/cd-14.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [recordsFile, authorisationSource] = built.value;
+    const at0 = createPlace({ file: recordsFile, index: 0 });
 
-    expect(
-      parseExceptionEntries({
-        entries: [
-          {
-            place: AT_0,
-            entry: {
-              ...IMPORTED_CARVE_OUT,
-              provenance: { ...IMPORTED_CARVE_OUT.provenance, source: `${authorisationSource}#0` },
+    const reading = parseExceptionEntries({
+      entries: [
+        {
+          place: at0,
+          entry: {
+            ...IMPORTED_CARVE_OUT,
+            provenance: {
+              ...IMPORTED_CARVE_OUT.provenance,
+              source: `${authorisationSource}#0`,
             },
           },
-        ],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: baselineHolding({
-          entriesAtBase: [],
-          sourceTextsAtBase: new Map([[authorisationSource, '[{ "files": ["src/legacy.ts"] }]']]),
-        }),
+        },
+      ],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: baselineHolding({
+        entriesAtBase: [],
+        sourceTextsAtBase: new Map([[authorisationSource, '[{ "files": ["src/legacy.ts"] }]']]),
       }),
-    ).toMatchObject({
+    });
+
+    expect(reading).toMatchObject({
       records: [],
       invalid: [
         {
@@ -1350,22 +1532,30 @@ describe("parseExceptionEntries imported records against the base revision", () 
   });
 
   it("refuses an imported record edited since base even while its provenance source still lists the file", () => {
-    expect(
-      parseExceptionEntries({
-        entries: [
-          {
-            place: AT_0,
-            entry: { ...IMPORTED_CARVE_OUT, reason: "legacy class, now partly paid down" },
-          },
-        ],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: baselineHolding({
-          entriesAtBase: [IMPORTED_CARVE_OUT],
-          sourceTextsAtBase: new Map([[IMPORT_SOURCE, '[{ "files": ["src/legacy.ts"] }]']]),
-        }),
+    const built = everyOk({
+      entries: [RECORDS_FILE, IMPORT_SOURCE] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [recordsFile, importSource] = built.value;
+    const at0 = createPlace({ file: recordsFile, index: 0 });
+
+    const reading = parseExceptionEntries({
+      entries: [
+        {
+          place: at0,
+          entry: { ...IMPORTED_CARVE_OUT, reason: "legacy class, now partly paid down" },
+        },
+      ],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: baselineHolding({
+        entriesAtBase: [IMPORTED_CARVE_OUT],
+        sourceTextsAtBase: new Map([[importSource, '[{ "files": ["src/legacy.ts"] }]']]),
       }),
-    ).toMatchObject({
+    });
+
+    expect(reading).toMatchObject({
       records: [],
       invalid: [
         {
@@ -1377,33 +1567,37 @@ describe("parseExceptionEntries imported records against the base revision", () 
   });
 
   it("refuses an import for a clause whose discipline refuses exceptions", () => {
-    expect(
-      parseExceptionEntries({
-        entries: [{ place: AT_0, entry: { ...IMPORTED_CARVE_OUT, clause: "CD-1#any-cast" } }],
-        selection: {
-          selected: [
-            {
-              address: {
-                ruleSet: TOOL_RULE_SET,
-                discipline: disciplineIdOf("CD-1"),
-                clause: clauseIdOf("any-cast"),
-              },
-              mechanism: "walker",
-              exceptions: "refused",
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+
+    const reading = parseExceptionEntries({
+      entries: [{ place: at0, entry: { ...IMPORTED_CARVE_OUT, clause: "CD-1#any-cast" } }],
+      selection: {
+        selected: [
+          {
+            address: {
+              ruleSet: TOOL_RULE_SET,
+              discipline: disciplineIdOf("CD-1"),
+              clause: clauseIdOf("any-cast"),
             },
-          ],
-          uncovered: [],
-          notAdopted: [],
-          notRun: [],
-          editions: [],
-        },
-        fileExceptionWhyChains: "required",
-        baseline: baselineHolding({
-          entriesAtBase: [IMPORTED_CARVE_OUT],
-          sourceTextsAtBase: new Map(),
-        }),
+            mechanism: "walker",
+            exceptions: "refused",
+          },
+        ],
+        uncovered: [],
+        notAdopted: [],
+        notRun: [],
+        editions: [],
+      },
+      fileExceptionWhyChains: "required",
+      baseline: baselineHolding({
+        entriesAtBase: [IMPORTED_CARVE_OUT],
+        sourceTextsAtBase: new Map(),
       }),
-    ).toEqual({
+    });
+
+    expect(reading).toEqual({
       records: [],
       invalid: [
         {
@@ -1418,20 +1612,20 @@ describe("parseExceptionEntries imported records against the base revision", () 
   });
 
   it("accepts an imported record without a why-chain while the base is unmeasured", () => {
-    expect(
-      parseExceptionEntries({
-        entries: [{ place: AT_0, entry: IMPORTED_CARVE_OUT }],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: UNMEASURED_EXCEPTION_BASELINE,
-      }),
-    ).toEqual({ records: [IMPORTED_RECORD], invalid: [] });
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+
+    const reading = parseExceptionEntries({
+      entries: [{ place: at0, entry: IMPORTED_CARVE_OUT }],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: UNMEASURED_EXCEPTION_BASELINE,
+    });
+
+    expect(reading).toEqual({ records: [IMPORTED_RECORD], invalid: [] });
   });
 });
-
-const MOVED_LEGACY_FILE = repoPathOf("src/moved/legacy.ts");
-
-const LEGACY_FILE_AT_BASE = repoPathOf("src/legacy.ts");
 
 const MOVED_IMPORTED_CARVE_OUT = {
   kind: "file-carve-out",
@@ -1485,64 +1679,88 @@ const LEGACY_CHAIN_CARVE_OUT_AT_BASE = {
   whyChain: LEGACY_WHY_CHAIN,
 } as const;
 
-const LEGACY_FILE_MOVED: RenamedPaths = new Map([
-  [MOVED_LEGACY_FILE, { basePath: LEGACY_FILE_AT_BASE, content: "edited" }],
-]);
+const createLegacyFileMoved = (paths: {
+  readonly movedLegacy: RepoPath;
+  readonly legacyAtBase: RepoPath;
+}): RenamedPaths =>
+  new Map([[paths.movedLegacy, { basePath: paths.legacyAtBase, content: "edited" }]]);
 
 describe("parseExceptionEntries follows a file renamed since the base revision", () => {
   it("accepts an imported carve-out the base holds unchanged at the file's old path", () => {
-    expect(
-      parseExceptionEntries({
-        entries: [{ place: AT_0, entry: MOVED_IMPORTED_CARVE_OUT }],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: {
-          measured: "yes",
-          entriesAtBase: [IMPORTED_CARVE_OUT],
-          sourceTextsAtBase: new Map(),
-          basePathOfRenamed: LEGACY_FILE_MOVED,
-        },
-      }),
-    ).toEqual({ records: [MOVED_IMPORTED_RECORD], invalid: [] });
+    const built = everyOk({
+      entries: [RECORDS_FILE, MOVED_LEGACY, LEGACY_AT_BASE] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [recordsFile, movedLegacy, legacyAtBase] = built.value;
+    const at0 = createPlace({ file: recordsFile, index: 0 });
+
+    const reading = parseExceptionEntries({
+      entries: [{ place: at0, entry: MOVED_IMPORTED_CARVE_OUT }],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: {
+        measured: "yes",
+        entriesAtBase: [IMPORTED_CARVE_OUT],
+        sourceTextsAtBase: new Map(),
+        basePathOfRenamed: createLegacyFileMoved({ movedLegacy, legacyAtBase }),
+      },
+    });
+
+    expect(reading).toEqual({ records: [MOVED_IMPORTED_RECORD], invalid: [] });
   });
 
   it("accepts a new imported carve-out whose provenance source at base lists the file's old path", () => {
-    expect(
-      parseExceptionEntries({
-        entries: [{ place: AT_0, entry: MOVED_IMPORTED_CARVE_OUT }],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: {
-          measured: "yes",
-          entriesAtBase: [],
-          sourceTextsAtBase: new Map([
-            [repoPathOf(".constitution-carve-outs/cd-14.json"), '[{ "files": ["src/legacy.ts"] }]'],
-          ]),
-          basePathOfRenamed: LEGACY_FILE_MOVED,
-        },
-      }),
-    ).toEqual({ records: [MOVED_IMPORTED_RECORD], invalid: [] });
+    const built = everyOk({
+      entries: [RECORDS_FILE, IMPORT_SOURCE, MOVED_LEGACY, LEGACY_AT_BASE] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [recordsFile, importSource, movedLegacy, legacyAtBase] = built.value;
+    const at0 = createPlace({ file: recordsFile, index: 0 });
+
+    const reading = parseExceptionEntries({
+      entries: [{ place: at0, entry: MOVED_IMPORTED_CARVE_OUT }],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: {
+        measured: "yes",
+        entriesAtBase: [],
+        sourceTextsAtBase: new Map([[importSource, '[{ "files": ["src/legacy.ts"] }]']]),
+        basePathOfRenamed: createLegacyFileMoved({ movedLegacy, legacyAtBase }),
+      },
+    });
+
+    expect(reading).toEqual({ records: [MOVED_IMPORTED_RECORD], invalid: [] });
   });
 
   it("accepts a new imported authorised location whose provenance source at base lists the file's old path", () => {
-    expect(
-      parseExceptionEntries({
-        entries: [{ place: AT_0, entry: MOVED_IMPORTED_LOCATION }],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: {
-          measured: "yes",
-          entriesAtBase: [],
-          sourceTextsAtBase: new Map([
-            [
-              repoPathOf(".constitution-authorised-locations/cd-14.json"),
-              '[{ "files": ["src/legacy.ts"] }]',
-            ],
-          ]),
-          basePathOfRenamed: LEGACY_FILE_MOVED,
-        },
-      }),
-    ).toEqual({
+    const built = everyOk({
+      entries: [
+        RECORDS_FILE,
+        ".constitution-authorised-locations/cd-14.json",
+        MOVED_LEGACY,
+        LEGACY_AT_BASE,
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [recordsFile, authorisationSource, movedLegacy, legacyAtBase] = built.value;
+    const at0 = createPlace({ file: recordsFile, index: 0 });
+
+    const reading = parseExceptionEntries({
+      entries: [{ place: at0, entry: MOVED_IMPORTED_LOCATION }],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: {
+        measured: "yes",
+        entriesAtBase: [],
+        sourceTextsAtBase: new Map([[authorisationSource, '[{ "files": ["src/legacy.ts"] }]']]),
+        basePathOfRenamed: createLegacyFileMoved({ movedLegacy, legacyAtBase }),
+      },
+    });
+
+    expect(reading).toEqual({
       records: [
         {
           kind: "authorised-location",
@@ -1561,19 +1779,27 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
   });
 
   it("accepts a legacy chain the base holds unchanged at the file's old path", () => {
-    expect(
-      parseExceptionEntries({
-        entries: [{ place: AT_0, entry: MOVED_LEGACY_CHAIN_CARVE_OUT }],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: {
-          measured: "yes",
-          entriesAtBase: [LEGACY_CHAIN_CARVE_OUT_AT_BASE],
-          sourceTextsAtBase: new Map(),
-          basePathOfRenamed: LEGACY_FILE_MOVED,
-        },
-      }),
-    ).toEqual({
+    const built = everyOk({
+      entries: [RECORDS_FILE, MOVED_LEGACY, LEGACY_AT_BASE] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [recordsFile, movedLegacy, legacyAtBase] = built.value;
+    const at0 = createPlace({ file: recordsFile, index: 0 });
+
+    const reading = parseExceptionEntries({
+      entries: [{ place: at0, entry: MOVED_LEGACY_CHAIN_CARVE_OUT }],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: {
+        measured: "yes",
+        entriesAtBase: [LEGACY_CHAIN_CARVE_OUT_AT_BASE],
+        sourceTextsAtBase: new Map(),
+        basePathOfRenamed: createLegacyFileMoved({ movedLegacy, legacyAtBase }),
+      },
+    });
+
+    expect(reading).toEqual({
       records: [
         {
           kind: "file-carve-out",
@@ -1589,30 +1815,36 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
   });
 
   it("refuses an imported record whose file moved and whose reason was also edited, though its provenance source lists the old path", () => {
-    expect(
-      parseExceptionEntries({
-        entries: [
-          {
-            place: AT_0,
-            entry: { ...MOVED_IMPORTED_CARVE_OUT, reason: "legacy class, now partly paid down" },
-          },
-        ],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: {
-          measured: "yes",
-          entriesAtBase: [IMPORTED_CARVE_OUT],
-          sourceTextsAtBase: new Map([
-            [repoPathOf(".constitution-carve-outs/cd-14.json"), '[{ "files": ["src/legacy.ts"] }]'],
-          ]),
-          basePathOfRenamed: LEGACY_FILE_MOVED,
+    const built = everyOk({
+      entries: [RECORDS_FILE, IMPORT_SOURCE, MOVED_LEGACY, LEGACY_AT_BASE] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [recordsFile, importSource, movedLegacy, legacyAtBase] = built.value;
+    const at0 = createPlace({ file: recordsFile, index: 0 });
+
+    const reading = parseExceptionEntries({
+      entries: [
+        {
+          place: at0,
+          entry: { ...MOVED_IMPORTED_CARVE_OUT, reason: "legacy class, now partly paid down" },
         },
-      }),
-    ).toEqual({
+      ],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: {
+        measured: "yes",
+        entriesAtBase: [IMPORTED_CARVE_OUT],
+        sourceTextsAtBase: new Map([[importSource, '[{ "files": ["src/legacy.ts"] }]']]),
+        basePathOfRenamed: createLegacyFileMoved({ movedLegacy, legacyAtBase }),
+      },
+    });
+
+    expect(reading).toEqual({
       records: [],
       invalid: [
         {
-          place: AT_0,
+          place: at0,
           problem: {
             kind: "import-unverified",
             detail:
@@ -1624,31 +1856,39 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
   });
 
   it("refuses a legacy chain whose file moved and whose reason was also edited", () => {
-    expect(
-      parseExceptionEntries({
-        entries: [
-          {
-            place: AT_0,
-            entry: {
-              ...MOVED_LEGACY_CHAIN_CARVE_OUT,
-              reason: "legacy class, now partly paid down",
-            },
+    const built = everyOk({
+      entries: [RECORDS_FILE, MOVED_LEGACY, LEGACY_AT_BASE] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [recordsFile, movedLegacy, legacyAtBase] = built.value;
+    const at0 = createPlace({ file: recordsFile, index: 0 });
+
+    const reading = parseExceptionEntries({
+      entries: [
+        {
+          place: at0,
+          entry: {
+            ...MOVED_LEGACY_CHAIN_CARVE_OUT,
+            reason: "legacy class, now partly paid down",
           },
-        ],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: {
-          measured: "yes",
-          entriesAtBase: [LEGACY_CHAIN_CARVE_OUT_AT_BASE],
-          sourceTextsAtBase: new Map(),
-          basePathOfRenamed: LEGACY_FILE_MOVED,
         },
-      }),
-    ).toMatchObject({
+      ],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: {
+        measured: "yes",
+        entriesAtBase: [LEGACY_CHAIN_CARVE_OUT_AT_BASE],
+        sourceTextsAtBase: new Map(),
+        basePathOfRenamed: createLegacyFileMoved({ movedLegacy, legacyAtBase }),
+      },
+    });
+
+    expect(reading).toMatchObject({
       records: [],
       invalid: [
         {
-          place: AT_0,
+          place: at0,
           problem: {
             kind: "why-chain-refused",
             detail: expect.stringContaining("docs/why-chain-contract.md"),
@@ -1664,25 +1904,31 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
   ])(
     "refuses a new imported record whose file moved when its provenance source at base lists $name",
     ({ listing }) => {
-      expect(
-        parseExceptionEntries({
-          entries: [{ place: AT_0, entry: MOVED_IMPORTED_CARVE_OUT }],
-          selection: SELECTION,
-          fileExceptionWhyChains: "required",
-          baseline: {
-            measured: "yes",
-            entriesAtBase: [],
-            sourceTextsAtBase: new Map([
-              [repoPathOf(".constitution-carve-outs/cd-14.json"), listing],
-            ]),
-            basePathOfRenamed: LEGACY_FILE_MOVED,
-          },
-        }),
-      ).toEqual({
+      const built = everyOk({
+        entries: [RECORDS_FILE, IMPORT_SOURCE, MOVED_LEGACY, LEGACY_AT_BASE] as const,
+        resolve: createRepoPath,
+      });
+      assert(built.outcome === "ok");
+      const [recordsFile, importSource, movedLegacy, legacyAtBase] = built.value;
+      const at0 = createPlace({ file: recordsFile, index: 0 });
+
+      const reading = parseExceptionEntries({
+        entries: [{ place: at0, entry: MOVED_IMPORTED_CARVE_OUT }],
+        selection: SELECTION,
+        fileExceptionWhyChains: "required",
+        baseline: {
+          measured: "yes",
+          entriesAtBase: [],
+          sourceTextsAtBase: new Map([[importSource, listing]]),
+          basePathOfRenamed: createLegacyFileMoved({ movedLegacy, legacyAtBase }),
+        },
+      });
+
+      expect(reading).toEqual({
         records: [],
         invalid: [
           {
-            place: AT_0,
+            place: at0,
             problem: {
               kind: "import-unverified",
               detail:
@@ -1695,55 +1941,49 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
   );
 
   it("accepts a moved record whose reason names another renamed file, repointed to its new path", () => {
-    expect(
-      parseExceptionEntries({
-        entries: [
+    const built = everyOk({
+      entries: [RECORDS_FILE, MOVED_LEGACY, LEGACY_AT_BASE, MOVED_PROOF, PROOF_AT_BASE] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [recordsFile, movedLegacy, legacyAtBase, movedProof, proofAtBase] = built.value;
+    const at0 = createPlace({ file: recordsFile, index: 0 });
+
+    const reading = parseExceptionEntries({
+      entries: [
+        {
+          place: at0,
+          entry: {
+            kind: "file-carve-out",
+            clause: "CD-14#class-syntax",
+            file: "src/moved/legacy.ts",
+            reason: "paid down once tools/install-proof.ts stops importing it",
+            provenance: IMPORTED_CARVE_OUT.provenance,
+          },
+        },
+      ],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: {
+        measured: "yes",
+        entriesAtBase: [
           {
-            place: AT_0,
-            entry: {
-              kind: "file-carve-out",
-              clause: "CD-14#class-syntax",
-              file: "src/moved/legacy.ts",
-              reason: "paid down once tools/install-proof.ts stops importing it",
-              provenance: {
-                kind: "inherited-debt",
-                source: ".constitution-carve-outs/cd-14.json#0",
-                decision: "fictional migration fixture; not a live debt decision",
-              },
-            },
+            kind: "file-carve-out",
+            clause: "CD-14#class-syntax",
+            file: "src/legacy.ts",
+            reason: "paid down once scripts/install-proof.ts stops importing it",
+            provenance: IMPORTED_CARVE_OUT.provenance,
           },
         ],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: {
-          measured: "yes",
-          entriesAtBase: [
-            {
-              kind: "file-carve-out",
-              clause: "CD-14#class-syntax",
-              file: "src/legacy.ts",
-              reason: "paid down once scripts/install-proof.ts stops importing it",
-              provenance: {
-                kind: "inherited-debt",
-                source: ".constitution-carve-outs/cd-14.json#0",
-                decision: "fictional migration fixture; not a live debt decision",
-              },
-            },
-          ],
-          sourceTextsAtBase: new Map(),
-          basePathOfRenamed: new Map([
-            [
-              repoPathOf("src/moved/legacy.ts"),
-              { basePath: repoPathOf("src/legacy.ts"), content: "edited" },
-            ],
-            [
-              repoPathOf("tools/install-proof.ts"),
-              { basePath: repoPathOf("scripts/install-proof.ts"), content: "edited" },
-            ],
-          ]),
-        },
-      }),
-    ).toEqual({
+        sourceTextsAtBase: new Map(),
+        basePathOfRenamed: new Map([
+          [movedLegacy, { basePath: legacyAtBase, content: "edited" }],
+          [movedProof, { basePath: proofAtBase, content: "edited" }],
+        ]),
+      },
+    });
+
+    expect(reading).toEqual({
       records: [
         {
           kind: "file-carve-out",
@@ -1751,11 +1991,7 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
           mechanism: "walker",
           file: "src/moved/legacy.ts",
           reason: "paid down once tools/install-proof.ts stops importing it",
-          provenance: {
-            kind: "inherited-debt",
-            source: ".constitution-carve-outs/cd-14.json#0",
-            decision: "fictional migration fixture; not a live debt decision",
-          },
+          provenance: IMPORTED_CARVE_OUT.provenance,
         },
       ],
       invalid: [],
@@ -1774,59 +2010,58 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
       reason: "paid down once tools/install-proof.tsx stops importing it",
     },
   ])("refuses as edited a moved record whose reason holds $name", ({ baseReason, reason }) => {
-    expect(
-      parseExceptionEntries({
-        entries: [
+    const built = everyOk({
+      entries: [RECORDS_FILE, MOVED_LEGACY, LEGACY_AT_BASE, MOVED_PROOF, PROOF_AT_BASE] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [recordsFile, movedLegacy, legacyAtBase, movedProof, proofAtBase] = built.value;
+    const at0 = createPlace({ file: recordsFile, index: 0 });
+    const provenance = {
+      kind: "inherited-debt",
+      source: ".constitution-carve-outs/cd-14.json#0",
+      decision: "fictional migration fixture; not a live debt decision",
+    } as const;
+
+    const reading = parseExceptionEntries({
+      entries: [
+        {
+          place: at0,
+          entry: {
+            kind: "file-carve-out",
+            clause: "CD-14#class-syntax",
+            file: "src/moved/legacy.ts",
+            reason,
+            provenance,
+          },
+        },
+      ],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: {
+        measured: "yes",
+        entriesAtBase: [
           {
-            place: AT_0,
-            entry: {
-              kind: "file-carve-out",
-              clause: "CD-14#class-syntax",
-              file: "src/moved/legacy.ts",
-              reason,
-              provenance: {
-                kind: "inherited-debt",
-                source: ".constitution-carve-outs/cd-14.json#0",
-                decision: "fictional migration fixture; not a live debt decision",
-              },
-            },
+            kind: "file-carve-out",
+            clause: "CD-14#class-syntax",
+            file: "src/legacy.ts",
+            reason: baseReason,
+            provenance,
           },
         ],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: {
-          measured: "yes",
-          entriesAtBase: [
-            {
-              kind: "file-carve-out",
-              clause: "CD-14#class-syntax",
-              file: "src/legacy.ts",
-              reason: baseReason,
-              provenance: {
-                kind: "inherited-debt",
-                source: ".constitution-carve-outs/cd-14.json#0",
-                decision: "fictional migration fixture; not a live debt decision",
-              },
-            },
-          ],
-          sourceTextsAtBase: new Map(),
-          basePathOfRenamed: new Map([
-            [
-              repoPathOf("src/moved/legacy.ts"),
-              { basePath: repoPathOf("src/legacy.ts"), content: "edited" },
-            ],
-            [
-              repoPathOf("tools/install-proof.ts"),
-              { basePath: repoPathOf("scripts/install-proof.ts"), content: "edited" },
-            ],
-          ]),
-        },
-      }),
-    ).toEqual({
+        sourceTextsAtBase: new Map(),
+        basePathOfRenamed: new Map([
+          [movedLegacy, { basePath: legacyAtBase, content: "edited" }],
+          [movedProof, { basePath: proofAtBase, content: "edited" }],
+        ]),
+      },
+    });
+
+    expect(reading).toEqual({
       records: [],
       invalid: [
         {
-          place: AT_0,
+          place: at0,
           problem: {
             kind: "import-unverified",
             detail:
@@ -1838,51 +2073,54 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
   });
 
   it("accepts a record left as the base holds it, though git renamed the file it names", () => {
-    expect(
-      parseExceptionEntries({
-        entries: [
+    const built = everyOk({
+      entries: [RECORDS_FILE, MOVED_LEGACY, LEGACY_AT_BASE] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [recordsFile, movedLegacy, legacyAtBase] = built.value;
+    const at0 = createPlace({ file: recordsFile, index: 0 });
+
+    const reading = parseExceptionEntries({
+      entries: [
+        {
+          place: at0,
+          entry: {
+            kind: "file-carve-out",
+            clause: "CD-14#class-syntax",
+            file: "src/legacy.ts",
+            reason: "legacy class awaiting paydown",
+            provenance: {
+              kind: "inherited-debt",
+              source: ".constitution-carve-outs/cd-14.json#0",
+              decision: "fictional migration fixture; not a live debt decision",
+            },
+          },
+        },
+      ],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: {
+        measured: "yes",
+        entriesAtBase: [
           {
-            place: AT_0,
-            entry: {
-              kind: "file-carve-out",
-              clause: "CD-14#class-syntax",
-              file: "src/legacy.ts",
-              reason: "legacy class awaiting paydown",
-              provenance: {
-                kind: "inherited-debt",
-                source: ".constitution-carve-outs/cd-14.json#0",
-                decision: "fictional migration fixture; not a live debt decision",
-              },
+            kind: "file-carve-out",
+            clause: "CD-14#class-syntax",
+            file: "src/legacy.ts",
+            reason: "legacy class awaiting paydown",
+            provenance: {
+              kind: "inherited-debt",
+              source: ".constitution-carve-outs/cd-14.json#0",
+              decision: "fictional migration fixture; not a live debt decision",
             },
           },
         ],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: {
-          measured: "yes",
-          entriesAtBase: [
-            {
-              kind: "file-carve-out",
-              clause: "CD-14#class-syntax",
-              file: "src/legacy.ts",
-              reason: "legacy class awaiting paydown",
-              provenance: {
-                kind: "inherited-debt",
-                source: ".constitution-carve-outs/cd-14.json#0",
-                decision: "fictional migration fixture; not a live debt decision",
-              },
-            },
-          ],
-          sourceTextsAtBase: new Map(),
-          basePathOfRenamed: new Map([
-            [
-              repoPathOf("src/moved/legacy.ts"),
-              { basePath: repoPathOf("src/legacy.ts"), content: "edited" },
-            ],
-          ]),
-        },
-      }),
-    ).toEqual({
+        sourceTextsAtBase: new Map(),
+        basePathOfRenamed: new Map([[movedLegacy, { basePath: legacyAtBase, content: "edited" }]]),
+      },
+    });
+
+    expect(reading).toEqual({
       records: [
         {
           kind: "file-carve-out",
@@ -1902,43 +2140,46 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
   });
 
   it("accepts a legacy chain for an unmoved file, left as the base holds it, whose reason names a renamed file", () => {
-    expect(
-      parseExceptionEntries({
-        entries: [
+    const built = everyOk({
+      entries: [RECORDS_FILE, MOVED_LEGACY, LEGACY_AT_BASE] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [recordsFile, movedLegacy, legacyAtBase] = built.value;
+    const at0 = createPlace({ file: recordsFile, index: 0 });
+
+    const reading = parseExceptionEntries({
+      entries: [
+        {
+          place: at0,
+          entry: {
+            kind: "file-carve-out",
+            clause: "CD-14#class-syntax",
+            file: "src/other.ts",
+            reason: "held until src/legacy.ts is paid down",
+            whyChain: LEGACY_WHY_CHAIN,
+          },
+        },
+      ],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: {
+        measured: "yes",
+        entriesAtBase: [
           {
-            place: AT_0,
-            entry: {
-              kind: "file-carve-out",
-              clause: "CD-14#class-syntax",
-              file: "src/other.ts",
-              reason: "held until src/legacy.ts is paid down",
-              whyChain: LEGACY_WHY_CHAIN,
-            },
+            kind: "file-carve-out",
+            clause: "CD-14#class-syntax",
+            file: "src/other.ts",
+            reason: "held until src/legacy.ts is paid down",
+            whyChain: LEGACY_WHY_CHAIN,
           },
         ],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: {
-          measured: "yes",
-          entriesAtBase: [
-            {
-              kind: "file-carve-out",
-              clause: "CD-14#class-syntax",
-              file: "src/other.ts",
-              reason: "held until src/legacy.ts is paid down",
-              whyChain: LEGACY_WHY_CHAIN,
-            },
-          ],
-          sourceTextsAtBase: new Map(),
-          basePathOfRenamed: new Map([
-            [
-              repoPathOf("src/moved/legacy.ts"),
-              { basePath: repoPathOf("src/legacy.ts"), content: "edited" },
-            ],
-          ]),
-        },
-      }),
-    ).toEqual({
+        sourceTextsAtBase: new Map(),
+        basePathOfRenamed: new Map([[movedLegacy, { basePath: legacyAtBase, content: "edited" }]]),
+      },
+    });
+
+    expect(reading).toEqual({
       records: [
         {
           kind: "file-carve-out",
@@ -1954,57 +2195,58 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
   });
 
   it("refuses as edited an imported record that keeps its renamed file's old path and changes its reason, though its provenance source lists that path", () => {
-    expect(
-      parseExceptionEntries({
-        entries: [
+    const built = everyOk({
+      entries: [RECORDS_FILE, IMPORT_SOURCE, MOVED_LEGACY, LEGACY_AT_BASE] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [recordsFile, importSource, movedLegacy, legacyAtBase] = built.value;
+    const at0 = createPlace({ file: recordsFile, index: 0 });
+
+    const reading = parseExceptionEntries({
+      entries: [
+        {
+          place: at0,
+          entry: {
+            kind: "file-carve-out",
+            clause: "CD-14#class-syntax",
+            file: "src/legacy.ts",
+            reason: "legacy class, now partly paid down",
+            provenance: {
+              kind: "inherited-debt",
+              source: ".constitution-carve-outs/cd-14.json#0",
+              decision: "fictional migration fixture; not a live debt decision",
+            },
+          },
+        },
+      ],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: {
+        measured: "yes",
+        entriesAtBase: [
           {
-            place: AT_0,
-            entry: {
-              kind: "file-carve-out",
-              clause: "CD-14#class-syntax",
-              file: "src/legacy.ts",
-              reason: "legacy class, now partly paid down",
-              provenance: {
-                kind: "inherited-debt",
-                source: ".constitution-carve-outs/cd-14.json#0",
-                decision: "fictional migration fixture; not a live debt decision",
-              },
+            kind: "file-carve-out",
+            clause: "CD-14#class-syntax",
+            file: "src/legacy.ts",
+            reason: "legacy class awaiting paydown",
+            provenance: {
+              kind: "inherited-debt",
+              source: ".constitution-carve-outs/cd-14.json#0",
+              decision: "fictional migration fixture; not a live debt decision",
             },
           },
         ],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: {
-          measured: "yes",
-          entriesAtBase: [
-            {
-              kind: "file-carve-out",
-              clause: "CD-14#class-syntax",
-              file: "src/legacy.ts",
-              reason: "legacy class awaiting paydown",
-              provenance: {
-                kind: "inherited-debt",
-                source: ".constitution-carve-outs/cd-14.json#0",
-                decision: "fictional migration fixture; not a live debt decision",
-              },
-            },
-          ],
-          sourceTextsAtBase: new Map([
-            [repoPathOf(".constitution-carve-outs/cd-14.json"), '[{ "files": ["src/legacy.ts"] }]'],
-          ]),
-          basePathOfRenamed: new Map([
-            [
-              repoPathOf("src/moved/legacy.ts"),
-              { basePath: repoPathOf("src/legacy.ts"), content: "edited" },
-            ],
-          ]),
-        },
-      }),
-    ).toEqual({
+        sourceTextsAtBase: new Map([[importSource, '[{ "files": ["src/legacy.ts"] }]']]),
+        basePathOfRenamed: new Map([[movedLegacy, { basePath: legacyAtBase, content: "edited" }]]),
+      },
+    });
+
+    expect(reading).toEqual({
       records: [],
       invalid: [
         {
-          place: AT_0,
+          place: at0,
           problem: {
             kind: "import-unverified",
             detail:
@@ -2034,74 +2276,23 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
   ])(
     "refuses as edited a record whose reason repoints a renamed path found inside a longer path after $name",
     ({ baseReason, reason }) => {
-      expect(
-        parseExceptionEntries({
-          entries: [
-            {
-              place: AT_0,
-              entry: {
-                kind: "file-carve-out",
-                clause: "CD-14#class-syntax",
-                file: "src/legacy.ts",
-                reason,
-                provenance: {
-                  kind: "inherited-debt",
-                  source: ".constitution-carve-outs/cd-14.json#0",
-                  decision: "fictional migration fixture; not a live debt decision",
-                },
-              },
-            },
-          ],
-          selection: SELECTION,
-          fileExceptionWhyChains: "required",
-          baseline: {
-            measured: "yes",
-            entriesAtBase: [
-              {
-                kind: "file-carve-out",
-                clause: "CD-14#class-syntax",
-                file: "src/legacy.ts",
-                reason: baseReason,
-                provenance: {
-                  kind: "inherited-debt",
-                  source: ".constitution-carve-outs/cd-14.json#0",
-                  decision: "fictional migration fixture; not a live debt decision",
-                },
-              },
-            ],
-            sourceTextsAtBase: new Map(),
-            basePathOfRenamed: new Map([
-              [repoPathOf("y/a.ts"), { basePath: repoPathOf("x/a.ts"), content: "edited" }],
-            ]),
-          },
-        }),
-      ).toEqual({
-        records: [],
-        invalid: [
-          {
-            place: AT_0,
-            problem: {
-              kind: "import-unverified",
-              detail:
-                "the imported record was edited since the base revision: give it a whyChain, or remove its provenance to keep it as debt",
-            },
-          },
-        ],
+      const built = everyOk({
+        entries: [RECORDS_FILE, "y/a.ts", "x/a.ts"] as const,
+        resolve: createRepoPath,
       });
-    },
-  );
+      assert(built.outcome === "ok");
+      const [recordsFile, renamedTo, renamedFrom] = built.value;
+      const at0 = createPlace({ file: recordsFile, index: 0 });
 
-  it("accepts a record whose reason repoints a renamed path that ends a sentence", () => {
-    expect(
-      parseExceptionEntries({
+      const reading = parseExceptionEntries({
         entries: [
           {
-            place: AT_0,
+            place: at0,
             entry: {
               kind: "file-carve-out",
               clause: "CD-14#class-syntax",
               file: "src/legacy.ts",
-              reason: "held until it stops importing y/a.ts.",
+              reason,
               provenance: {
                 kind: "inherited-debt",
                 source: ".constitution-carve-outs/cd-14.json#0",
@@ -2119,7 +2310,7 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
               kind: "file-carve-out",
               clause: "CD-14#class-syntax",
               file: "src/legacy.ts",
-              reason: "held until it stops importing x/a.ts.",
+              reason: baseReason,
               provenance: {
                 kind: "inherited-debt",
                 source: ".constitution-carve-outs/cd-14.json#0",
@@ -2128,12 +2319,75 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
             },
           ],
           sourceTextsAtBase: new Map(),
-          basePathOfRenamed: new Map([
-            [repoPathOf("y/a.ts"), { basePath: repoPathOf("x/a.ts"), content: "edited" }],
-          ]),
+          basePathOfRenamed: new Map([[renamedTo, { basePath: renamedFrom, content: "edited" }]]),
         },
-      }),
-    ).toEqual({
+      });
+
+      expect(reading).toEqual({
+        records: [],
+        invalid: [
+          {
+            place: at0,
+            problem: {
+              kind: "import-unverified",
+              detail:
+                "the imported record was edited since the base revision: give it a whyChain, or remove its provenance to keep it as debt",
+            },
+          },
+        ],
+      });
+    },
+  );
+
+  it("accepts a record whose reason repoints a renamed path that ends a sentence", () => {
+    const built = everyOk({
+      entries: [RECORDS_FILE, "y/a.ts", "x/a.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [recordsFile, renamedTo, renamedFrom] = built.value;
+    const at0 = createPlace({ file: recordsFile, index: 0 });
+
+    const reading = parseExceptionEntries({
+      entries: [
+        {
+          place: at0,
+          entry: {
+            kind: "file-carve-out",
+            clause: "CD-14#class-syntax",
+            file: "src/legacy.ts",
+            reason: "held until it stops importing y/a.ts.",
+            provenance: {
+              kind: "inherited-debt",
+              source: ".constitution-carve-outs/cd-14.json#0",
+              decision: "fictional migration fixture; not a live debt decision",
+            },
+          },
+        },
+      ],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: {
+        measured: "yes",
+        entriesAtBase: [
+          {
+            kind: "file-carve-out",
+            clause: "CD-14#class-syntax",
+            file: "src/legacy.ts",
+            reason: "held until it stops importing x/a.ts.",
+            provenance: {
+              kind: "inherited-debt",
+              source: ".constitution-carve-outs/cd-14.json#0",
+              decision: "fictional migration fixture; not a live debt decision",
+            },
+          },
+        ],
+        sourceTextsAtBase: new Map(),
+        basePathOfRenamed: new Map([[renamedTo, { basePath: renamedFrom, content: "edited" }]]),
+      },
+    });
+
+    expect(reading).toEqual({
       records: [
         {
           kind: "file-carve-out",
@@ -2153,48 +2407,55 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
   });
 
   it("judges a record whose file was not renamed by its own path, whatever else moved", () => {
-    expect(
-      parseExceptionEntries({
-        entries: [{ place: AT_0, entry: IMPORTED_CARVE_OUT }],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: {
-          measured: "yes",
-          entriesAtBase: [],
-          sourceTextsAtBase: new Map([
-            [repoPathOf(".constitution-carve-outs/cd-14.json"), '[{ "files": ["src/legacy.ts"] }]'],
-          ]),
-          basePathOfRenamed: new Map([
-            [
-              repoPathOf("src/moved/other.ts"),
-              { basePath: repoPathOf("src/other.ts"), content: "edited" },
-            ],
-          ]),
-        },
-      }),
-    ).toEqual({ records: [IMPORTED_RECORD], invalid: [] });
+    const built = everyOk({
+      entries: [RECORDS_FILE, IMPORT_SOURCE, "src/moved/other.ts", "src/other.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [recordsFile, importSource, movedOther, otherAtBase] = built.value;
+    const at0 = createPlace({ file: recordsFile, index: 0 });
+
+    const reading = parseExceptionEntries({
+      entries: [{ place: at0, entry: IMPORTED_CARVE_OUT }],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: {
+        measured: "yes",
+        entriesAtBase: [],
+        sourceTextsAtBase: new Map([[importSource, '[{ "files": ["src/legacy.ts"] }]']]),
+        basePathOfRenamed: new Map([[movedOther, { basePath: otherAtBase, content: "edited" }]]),
+      },
+    });
+
+    expect(reading).toEqual({ records: [IMPORTED_RECORD], invalid: [] });
   });
 
   it("refuses a record at a new path that git did not see renamed, though the provenance source lists another path", () => {
-    expect(
-      parseExceptionEntries({
-        entries: [{ place: AT_0, entry: MOVED_IMPORTED_CARVE_OUT }],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: {
-          measured: "yes",
-          entriesAtBase: [IMPORTED_CARVE_OUT],
-          sourceTextsAtBase: new Map([
-            [repoPathOf(".constitution-carve-outs/cd-14.json"), '[{ "files": ["src/legacy.ts"] }]'],
-          ]),
-          basePathOfRenamed: new Map(),
-        },
-      }),
-    ).toEqual({
+    const built = everyOk({
+      entries: [RECORDS_FILE, IMPORT_SOURCE] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [recordsFile, importSource] = built.value;
+    const at0 = createPlace({ file: recordsFile, index: 0 });
+
+    const reading = parseExceptionEntries({
+      entries: [{ place: at0, entry: MOVED_IMPORTED_CARVE_OUT }],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: {
+        measured: "yes",
+        entriesAtBase: [IMPORTED_CARVE_OUT],
+        sourceTextsAtBase: new Map([[importSource, '[{ "files": ["src/legacy.ts"] }]']]),
+        basePathOfRenamed: new Map(),
+      },
+    });
+
+    expect(reading).toEqual({
       records: [],
       invalid: [
         {
-          place: AT_0,
+          place: at0,
           problem: {
             kind: "import-unverified",
             detail:
@@ -2234,15 +2495,20 @@ const parsedWithOptionalWhyChains = (request: {
 
 describe("parseExceptionEntries when file exception why-chains are optional", () => {
   it("accepts an authorised location and a file carve-out that give only a reason", () => {
-    expect(
-      parsedWithOptionalWhyChains({
-        entries: [
-          { place: AT_0, entry: REASONED_LOCATION },
-          { place: AT_1, entry: REASONED_CARVE_OUT },
-        ],
-        baseline: UNMEASURED_EXCEPTION_BASELINE,
-      }),
-    ).toEqual({
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+    const at1 = createPlace({ file: recordsFile.value, index: 1 });
+
+    const reading = parsedWithOptionalWhyChains({
+      entries: [
+        { place: at0, entry: REASONED_LOCATION },
+        { place: at1, entry: REASONED_CARVE_OUT },
+      ],
+      baseline: UNMEASURED_EXCEPTION_BASELINE,
+    });
+
+    expect(reading).toEqual({
       records: [
         { ...REASONED_LOCATION, clause: CLASS_SYNTAX, mechanism: "walker" },
         { ...REASONED_CARVE_OUT, clause: CLASS_SYNTAX, mechanism: "walker" },
@@ -2252,27 +2518,37 @@ describe("parseExceptionEntries when file exception why-chains are optional", ()
   });
 
   it("accepts a reason-only record that is new since a base revision holding no exceptions", () => {
-    expect(
-      parsedWithOptionalWhyChains({
-        entries: [
-          { place: AT_0, entry: REASONED_LOCATION },
-          { place: AT_1, entry: REASONED_CARVE_OUT },
-        ],
-        baseline: NOTHING_AT_BASE,
-      }).invalid,
-    ).toEqual([]);
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+    const at1 = createPlace({ file: recordsFile.value, index: 1 });
+
+    const reading = parsedWithOptionalWhyChains({
+      entries: [
+        { place: at0, entry: REASONED_LOCATION },
+        { place: at1, entry: REASONED_CARVE_OUT },
+      ],
+      baseline: NOTHING_AT_BASE,
+    }).invalid;
+
+    expect(reading).toEqual([]);
   });
 
   it("refuses a reason-only authorised location whose reason is blank", () => {
-    expect(
-      parsedWithOptionalWhyChains({
-        entries: [
-          { place: AT_0, entry: { ...REASONED_LOCATION, reason: "" } },
-          { place: AT_1, entry: { ...REASONED_LOCATION, file: "src/blank.ts", reason: " \t " } },
-        ],
-        baseline: UNMEASURED_EXCEPTION_BASELINE,
-      }),
-    ).toEqual({
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+    const at1 = createPlace({ file: recordsFile.value, index: 1 });
+
+    const reading = parsedWithOptionalWhyChains({
+      entries: [
+        { place: at0, entry: { ...REASONED_LOCATION, reason: "" } },
+        { place: at1, entry: { ...REASONED_LOCATION, file: "src/blank.ts", reason: " \t " } },
+      ],
+      baseline: UNMEASURED_EXCEPTION_BASELINE,
+    });
+
+    expect(reading).toEqual({
       records: [],
       invalid: [
         {
@@ -2293,18 +2569,23 @@ describe("parseExceptionEntries when file exception why-chains are optional", ()
   ] as const)(
     "judges a reason-only-shaped %s that also carries a why-chain on that chain",
     (_label, entry) => {
-      expect(
-        parsedWithOptionalWhyChains({
-          entries: [
-            { place: AT_0, entry: { ...entry, whyChain: SHORT_CHAIN } },
-            {
-              place: AT_1,
-              entry: { ...entry, file: "src/chained.ts", whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN },
-            },
-          ],
-          baseline: UNMEASURED_EXCEPTION_BASELINE,
-        }),
-      ).toEqual({
+      const recordsFile = createRepoPath(RECORDS_FILE);
+      assert(recordsFile.outcome === "ok");
+      const at0 = createPlace({ file: recordsFile.value, index: 0 });
+      const at1 = createPlace({ file: recordsFile.value, index: 1 });
+
+      const reading = parsedWithOptionalWhyChains({
+        entries: [
+          { place: at0, entry: { ...entry, whyChain: SHORT_CHAIN } },
+          {
+            place: at1,
+            entry: { ...entry, file: "src/chained.ts", whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN },
+          },
+        ],
+        baseline: UNMEASURED_EXCEPTION_BASELINE,
+      });
+
+      expect(reading).toEqual({
         records: [
           {
             ...entry,
@@ -2325,23 +2606,31 @@ describe("parseExceptionEntries when file exception why-chains are optional", ()
   );
 
   it("keeps a blank reason beside a why-chain as it is while file exception why-chains are required", () => {
-    expect(
-      parseExceptionEntries({
-        entries: [{ place: AT_0, entry: { ...FILE_CARVE_OUT, reason: "" } }],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: UNMEASURED_EXCEPTION_BASELINE,
-      }).invalid,
-    ).toEqual([]);
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+
+    const reading = parseExceptionEntries({
+      entries: [{ place: at0, entry: { ...FILE_CARVE_OUT, reason: "" } }],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: UNMEASURED_EXCEPTION_BASELINE,
+    }).invalid;
+
+    expect(reading).toEqual([]);
   });
 
   it("still verifies provenance a file record supplies against the base revision", () => {
-    expect(
-      parsedWithOptionalWhyChains({
-        entries: [{ place: AT_0, entry: IMPORTED_CARVE_OUT }],
-        baseline: NOTHING_AT_BASE,
-      }),
-    ).toMatchObject({
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+
+    const reading = parsedWithOptionalWhyChains({
+      entries: [{ place: at0, entry: IMPORTED_CARVE_OUT }],
+      baseline: NOTHING_AT_BASE,
+    });
+
+    expect(reading).toMatchObject({
       records: [],
       invalid: [
         {
@@ -2353,20 +2642,24 @@ describe("parseExceptionEntries when file exception why-chains are optional", ()
   });
 
   it("still refuses malformed provenance a file record supplies", () => {
-    expect(
-      parsedWithOptionalWhyChains({
-        entries: [
-          {
-            place: AT_0,
-            entry: {
-              ...REASONED_CARVE_OUT,
-              provenance: { ...FICTIONAL_DEBT_PROVENANCE, decision: " \t " },
-            },
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+
+    const reading = parsedWithOptionalWhyChains({
+      entries: [
+        {
+          place: at0,
+          entry: {
+            ...REASONED_CARVE_OUT,
+            provenance: { ...FICTIONAL_DEBT_PROVENANCE, decision: " \t " },
           },
-        ],
-        baseline: UNMEASURED_EXCEPTION_BASELINE,
-      }),
-    ).toMatchObject({
+        },
+      ],
+      baseline: UNMEASURED_EXCEPTION_BASELINE,
+    });
+
+    expect(reading).toMatchObject({
       records: [],
       invalid: [
         {
@@ -2378,12 +2671,16 @@ describe("parseExceptionEntries when file exception why-chains are optional", ()
   });
 
   it("still judges a clause-wide carve-out's why-chain", () => {
-    expect(
-      parsedWithOptionalWhyChains({
-        entries: [{ place: AT_0, entry: { ...REASONED_CLAUSE_WIDE, whyChain: "because" } }],
-        baseline: UNMEASURED_EXCEPTION_BASELINE,
-      }),
-    ).toMatchObject({
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+
+    const reading = parsedWithOptionalWhyChains({
+      entries: [{ place: at0, entry: { ...REASONED_CLAUSE_WIDE, whyChain: "because" } }],
+      baseline: UNMEASURED_EXCEPTION_BASELINE,
+    });
+
+    expect(reading).toMatchObject({
       records: [],
       invalid: [
         {
@@ -2395,30 +2692,34 @@ describe("parseExceptionEntries when file exception why-chains are optional", ()
   });
 
   it("still refuses a reason-only record for a clause whose discipline refuses exceptions", () => {
-    expect(
-      parseExceptionEntries({
-        entries: [{ place: AT_0, entry: { ...REASONED_CARVE_OUT, clause: "CD-1#any-cast" } }],
-        selection: {
-          selected: [
-            {
-              address: {
-                ruleSet: TOOL_RULE_SET,
-                discipline: disciplineIdOf("CD-1"),
-                clause: clauseIdOf("any-cast"),
-              },
-              mechanism: "walker",
-              exceptions: "refused",
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+
+    const reading = parseExceptionEntries({
+      entries: [{ place: at0, entry: { ...REASONED_CARVE_OUT, clause: "CD-1#any-cast" } }],
+      selection: {
+        selected: [
+          {
+            address: {
+              ruleSet: TOOL_RULE_SET,
+              discipline: disciplineIdOf("CD-1"),
+              clause: clauseIdOf("any-cast"),
             },
-          ],
-          uncovered: [],
-          notAdopted: [],
-          notRun: [],
-          editions: [],
-        },
-        fileExceptionWhyChains: "optional",
-        baseline: UNMEASURED_EXCEPTION_BASELINE,
-      }).invalid,
-    ).toEqual([
+            mechanism: "walker",
+            exceptions: "refused",
+          },
+        ],
+        uncovered: [],
+        notAdopted: [],
+        notRun: [],
+        editions: [],
+      },
+      fileExceptionWhyChains: "optional",
+      baseline: UNMEASURED_EXCEPTION_BASELINE,
+    }).invalid;
+
+    expect(reading).toEqual([
       {
         place: { layout: "single-file", file: "discipline-exceptions.json", index: 0 },
         problem: {
@@ -2430,14 +2731,18 @@ describe("parseExceptionEntries when file exception why-chains are optional", ()
   });
 
   it("refuses a reason-only authorised location as evidence-refused while file exception why-chains are required", () => {
-    expect(
-      parseExceptionEntries({
-        entries: [{ place: AT_0, entry: REASONED_LOCATION }],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: NOTHING_AT_BASE,
-      }),
-    ).toEqual({
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+
+    const reading = parseExceptionEntries({
+      entries: [{ place: at0, entry: REASONED_LOCATION }],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: NOTHING_AT_BASE,
+    });
+
+    expect(reading).toEqual({
       records: [],
       invalid: [
         {
@@ -2453,14 +2758,18 @@ describe("parseExceptionEntries holds a file carve-out as debt, which needs no w
   it.each(["required", "optional"] as const)(
     "accepts a reason-only file carve-out while file exception why-chains are %s",
     (fileExceptionWhyChains) => {
-      expect(
-        parseExceptionEntries({
-          entries: [{ place: AT_0, entry: REASONED_CARVE_OUT }],
-          selection: SELECTION,
-          fileExceptionWhyChains,
-          baseline: NOTHING_AT_BASE,
-        }),
-      ).toEqual({
+      const recordsFile = createRepoPath(RECORDS_FILE);
+      assert(recordsFile.outcome === "ok");
+      const at0 = createPlace({ file: recordsFile.value, index: 0 });
+
+      const reading = parseExceptionEntries({
+        entries: [{ place: at0, entry: REASONED_CARVE_OUT }],
+        selection: SELECTION,
+        fileExceptionWhyChains,
+        baseline: NOTHING_AT_BASE,
+      });
+
+      expect(reading).toEqual({
         records: [{ ...REASONED_CARVE_OUT, clause: CLASS_SYNTAX, mechanism: "walker" }],
         invalid: [],
       });
@@ -2470,23 +2779,27 @@ describe("parseExceptionEntries holds a file carve-out as debt, which needs no w
   it.each(["required", "optional"] as const)(
     "accepts a file carve-out that gives no reason, or a blank one, while file exception why-chains are %s",
     (fileExceptionWhyChains) => {
+      const recordsFile = createRepoPath(RECORDS_FILE);
+      assert(recordsFile.outcome === "ok");
+      const at0 = createPlace({ file: recordsFile.value, index: 0 });
+      const at1 = createPlace({ file: recordsFile.value, index: 1 });
       const bare = {
         kind: "file-carve-out",
         clause: "CD-14#class-syntax",
         file: "src/legacy.ts",
       } as const;
 
-      expect(
-        parseExceptionEntries({
-          entries: [
-            { place: AT_0, entry: bare },
-            { place: AT_1, entry: { ...bare, file: "src/blank.ts", reason: " " } },
-          ],
-          selection: SELECTION,
-          fileExceptionWhyChains,
-          baseline: NOTHING_AT_BASE,
-        }),
-      ).toEqual({
+      const reading = parseExceptionEntries({
+        entries: [
+          { place: at0, entry: bare },
+          { place: at1, entry: { ...bare, file: "src/blank.ts", reason: " " } },
+        ],
+        selection: SELECTION,
+        fileExceptionWhyChains,
+        baseline: NOTHING_AT_BASE,
+      });
+
+      expect(reading).toEqual({
         records: [
           { ...bare, clause: CLASS_SYNTAX, mechanism: "walker" },
           { ...bare, file: "src/blank.ts", reason: " ", clause: CLASS_SYNTAX, mechanism: "walker" },
@@ -2497,37 +2810,41 @@ describe("parseExceptionEntries holds a file carve-out as debt, which needs no w
   );
 
   it("accepts a file carve-out with a why-chain and no reason", () => {
-    expect(
-      parseExceptionEntries({
-        entries: [
-          {
-            place: AT_0,
-            entry: {
-              kind: "file-carve-out",
-              clause: "CD-14#class-syntax",
-              file: "src/legacy.ts",
-              whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
-            },
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+
+    const reading = parseExceptionEntries({
+      entries: [
+        {
+          place: at0,
+          entry: {
+            kind: "file-carve-out",
+            clause: "CD-14#class-syntax",
+            file: "src/legacy.ts",
+            whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
           },
-        ],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: UNMEASURED_EXCEPTION_BASELINE,
-      }).invalid,
-    ).toEqual([]);
+        },
+      ],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: UNMEASURED_EXCEPTION_BASELINE,
+    }).invalid;
+
+    expect(reading).toEqual([]);
   });
 
   it("reads a records document whose file carve-out gives no reason", () => {
-    expect(
-      exceptionEntriesOfDocument({
-        document: {
-          version: 1,
-          exceptions: [
-            { kind: "file-carve-out", clause: "CD-14#class-syntax", file: "src/legacy.ts" },
-          ],
-        },
-      }),
-    ).toEqual({
+    const entries = exceptionEntriesOfDocument({
+      document: {
+        version: 1,
+        exceptions: [
+          { kind: "file-carve-out", clause: "CD-14#class-syntax", file: "src/legacy.ts" },
+        ],
+      },
+    });
+
+    expect(entries).toEqual({
       outcome: "ok",
       value: [{ kind: "file-carve-out", clause: "CD-14#class-syntax", file: "src/legacy.ts" }],
     });
@@ -2546,27 +2863,34 @@ describe("parseExceptionEntries holds a file carve-out as debt, which needs no w
       whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
     },
   ])("still refuses a records document whose $kind gives no reason", (entry) => {
-    expect(
-      exceptionEntriesOfDocument({ document: { version: 1, exceptions: [entry] } }),
-    ).toMatchObject({ outcome: "failed" });
+    const entries = exceptionEntriesOfDocument({
+      document: { version: 1, exceptions: [entry] },
+    });
+
+    expect(entries).toMatchObject({ outcome: "failed" });
   });
 
   it("still judges the why-chain and provenance a file carve-out supplies while file exception why-chains are required", () => {
-    expect(
-      parseExceptionEntries({
-        entries: [
-          { place: AT_0, entry: { ...REASONED_CARVE_OUT, whyChain: SHORT_CHAIN } },
-          { place: AT_1, entry: IMPORTED_CARVE_OUT },
-        ],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: NOTHING_AT_BASE,
-      }),
-    ).toMatchObject({
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+    const at1 = createPlace({ file: recordsFile.value, index: 1 });
+
+    const reading = parseExceptionEntries({
+      entries: [
+        { place: at0, entry: { ...REASONED_CARVE_OUT, whyChain: SHORT_CHAIN } },
+        { place: at1, entry: IMPORTED_CARVE_OUT },
+      ],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: NOTHING_AT_BASE,
+    });
+
+    expect(reading).toMatchObject({
       records: [],
       invalid: [
-        { place: AT_0, problem: { kind: "why-chain-refused" } },
-        { place: AT_1, problem: { kind: "import-unverified" } },
+        { place: at0, problem: { kind: "why-chain-refused" } },
+        { place: at1, problem: { kind: "import-unverified" } },
       ],
     });
   });
@@ -2587,58 +2911,73 @@ const LEGACY_RECORD = {
 
 describe("parseExceptionEntries judges a chain without rootCheck and readback by the legacy contract only while base holds it", () => {
   it("accepts a legacy chain whose entry base holds unchanged", () => {
-    expect(
-      parseExceptionEntries({
-        entries: [{ place: AT_0, entry: LEGACY_CARVE_OUT }],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: baselineHolding({
-          entriesAtBase: [LEGACY_CARVE_OUT],
-          sourceTextsAtBase: new Map(),
-        }),
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+
+    const reading = parseExceptionEntries({
+      entries: [{ place: at0, entry: LEGACY_CARVE_OUT }],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: baselineHolding({
+        entriesAtBase: [LEGACY_CARVE_OUT],
+        sourceTextsAtBase: new Map(),
       }),
-    ).toEqual({ records: [LEGACY_RECORD], invalid: [] });
+    });
+
+    expect(reading).toEqual({ records: [LEGACY_RECORD], invalid: [] });
   });
 
   it("accepts a legacy chain whose entry base holds unchanged at another position", () => {
-    expect(
-      parseExceptionEntries({
-        entries: [{ place: AT_0, entry: LEGACY_CARVE_OUT }],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: baselineHolding({
-          entriesAtBase: [LOCATION, LEGACY_CARVE_OUT],
-          sourceTextsAtBase: new Map(),
-        }),
-      }).invalid,
-    ).toEqual([]);
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+
+    const reading = parseExceptionEntries({
+      entries: [{ place: at0, entry: LEGACY_CARVE_OUT }],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: baselineHolding({
+        entriesAtBase: [LOCATION, LEGACY_CARVE_OUT],
+        sourceTextsAtBase: new Map(),
+      }),
+    }).invalid;
+
+    expect(reading).toEqual([]);
   });
 
   it("accepts a legacy chain when no base revision was measured, for the run to report as unmeasured", () => {
-    expect(
-      parseExceptionEntries({
-        entries: [{ place: AT_0, entry: LEGACY_CARVE_OUT }],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: UNMEASURED_EXCEPTION_BASELINE,
-      }),
-    ).toEqual({ records: [LEGACY_RECORD], invalid: [] });
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+
+    const reading = parseExceptionEntries({
+      entries: [{ place: at0, entry: LEGACY_CARVE_OUT }],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: UNMEASURED_EXCEPTION_BASELINE,
+    });
+
+    expect(reading).toEqual({ records: [LEGACY_RECORD], invalid: [] });
   });
 
   it("refuses a legacy chain on an entry edited since base, naming the causal contract", () => {
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
     const edited = { ...LEGACY_CARVE_OUT, reason: "legacy class, now partly paid down" };
 
-    expect(
-      parseExceptionEntries({
-        entries: [{ place: AT_0, entry: edited }],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: baselineHolding({
-          entriesAtBase: [LEGACY_CARVE_OUT],
-          sourceTextsAtBase: new Map(),
-        }),
+    const reading = parseExceptionEntries({
+      entries: [{ place: at0, entry: edited }],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: baselineHolding({
+        entriesAtBase: [LEGACY_CARVE_OUT],
+        sourceTextsAtBase: new Map(),
       }),
-    ).toMatchObject({
+    });
+
+    expect(reading).toMatchObject({
       records: [],
       invalid: [
         {
@@ -2653,6 +2992,9 @@ describe("parseExceptionEntries judges a chain without rootCheck and readback by
   });
 
   it("refuses a legacy chain whose keys were reordered since base, as an edit", () => {
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
     const reordered = {
       ...FILE_CARVE_OUT,
       whyChain: {
@@ -2662,17 +3004,17 @@ describe("parseExceptionEntries judges a chain without rootCheck and readback by
       },
     };
 
-    expect(
-      parseExceptionEntries({
-        entries: [{ place: AT_0, entry: reordered }],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: baselineHolding({
-          entriesAtBase: [LEGACY_CARVE_OUT],
-          sourceTextsAtBase: new Map(),
-        }),
+    const reading = parseExceptionEntries({
+      entries: [{ place: at0, entry: reordered }],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: baselineHolding({
+        entriesAtBase: [LEGACY_CARVE_OUT],
+        sourceTextsAtBase: new Map(),
       }),
-    ).toMatchObject({
+    });
+
+    expect(reading).toMatchObject({
       records: [],
       invalid: [
         {
@@ -2684,14 +3026,18 @@ describe("parseExceptionEntries judges a chain without rootCheck and readback by
   });
 
   it("refuses a legacy chain on a new entry when base holds no exceptions file", () => {
-    expect(
-      parseExceptionEntries({
-        entries: [{ place: AT_0, entry: LEGACY_CARVE_OUT }],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: NOTHING_AT_BASE,
-      }),
-    ).toMatchObject({
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+
+    const reading = parseExceptionEntries({
+      entries: [{ place: at0, entry: LEGACY_CARVE_OUT }],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: NOTHING_AT_BASE,
+    });
+
+    expect(reading).toMatchObject({
       records: [],
       invalid: [
         {
@@ -2703,17 +3049,21 @@ describe("parseExceptionEntries judges a chain without rootCheck and readback by
   });
 
   it("refuses a legacy chain when the base exceptions file does not parse, since base then holds no entries", () => {
-    expect(
-      parseExceptionEntries({
-        entries: [{ place: AT_0, entry: LEGACY_CARVE_OUT }],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: baselineHolding({
-          entriesAtBase: exceptionEntriesOfText({ text: "{ not json" }),
-          sourceTextsAtBase: new Map(),
-        }),
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+
+    const reading = parseExceptionEntries({
+      entries: [{ place: at0, entry: LEGACY_CARVE_OUT }],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: baselineHolding({
+        entriesAtBase: exceptionEntriesOfText({ text: "{ not json" }),
+        sourceTextsAtBase: new Map(),
       }),
-    ).toMatchObject({
+    });
+
+    expect(reading).toMatchObject({
       records: [],
       invalid: [
         {
@@ -2725,16 +3075,19 @@ describe("parseExceptionEntries judges a chain without rootCheck and readback by
   });
 
   it("refuses a legacy chain unchanged since base that fails the earlier floor", () => {
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
     const ownerless = { ...FILE_CARVE_OUT, whyChain: { ...LEGACY_WHY_CHAIN, owner: "" } };
 
-    expect(
-      parseExceptionEntries({
-        entries: [{ place: AT_0, entry: ownerless }],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: baselineHolding({ entriesAtBase: [ownerless], sourceTextsAtBase: new Map() }),
-      }),
-    ).toMatchObject({
+    const reading = parseExceptionEntries({
+      entries: [{ place: at0, entry: ownerless }],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: baselineHolding({ entriesAtBase: [ownerless], sourceTextsAtBase: new Map() }),
+    });
+
+    expect(reading).toMatchObject({
       records: [],
       invalid: [
         {
@@ -2746,25 +3099,29 @@ describe("parseExceptionEntries judges a chain without rootCheck and readback by
   });
 
   it("judges a clause-wide carve-out's legacy chain against base too", () => {
-    expect(
-      parseExceptionEntries({
-        entries: [{ place: AT_0, entry: LEGACY_CLAUSE_WIDE }],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: baselineHolding({
-          entriesAtBase: [LEGACY_CLAUSE_WIDE],
-          sourceTextsAtBase: new Map(),
-        }),
-      }).invalid,
-    ).toEqual([]);
-    expect(
-      parseExceptionEntries({
-        entries: [{ place: AT_0, entry: LEGACY_CLAUSE_WIDE }],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: NOTHING_AT_BASE,
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+
+    const reading = parseExceptionEntries({
+      entries: [{ place: at0, entry: LEGACY_CLAUSE_WIDE }],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: baselineHolding({
+        entriesAtBase: [LEGACY_CLAUSE_WIDE],
+        sourceTextsAtBase: new Map(),
       }),
-    ).toMatchObject({
+    }).invalid;
+
+    const readingWithoutBase = parseExceptionEntries({
+      entries: [{ place: at0, entry: LEGACY_CLAUSE_WIDE }],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: NOTHING_AT_BASE,
+    });
+
+    expect(reading).toEqual([]);
+    expect(readingWithoutBase).toMatchObject({
       records: [],
       invalid: [
         {
@@ -2776,25 +3133,29 @@ describe("parseExceptionEntries judges a chain without rootCheck and readback by
   });
 
   it("refuses a chain that adds only rootCheck, naming readback as its missing partner", () => {
-    expect(
-      parseExceptionEntries({
-        entries: [
-          {
-            place: AT_0,
-            entry: {
-              ...FILE_CARVE_OUT,
-              whyChain: { ...LEGACY_WHY_CHAIN, rootCheck: VERSION_ONE_CAUSAL_WHY_CHAIN.rootCheck },
-            },
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+
+    const reading = parseExceptionEntries({
+      entries: [
+        {
+          place: at0,
+          entry: {
+            ...FILE_CARVE_OUT,
+            whyChain: { ...LEGACY_WHY_CHAIN, rootCheck: VERSION_ONE_CAUSAL_WHY_CHAIN.rootCheck },
           },
-        ],
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: baselineHolding({
-          entriesAtBase: [LEGACY_CARVE_OUT],
-          sourceTextsAtBase: new Map(),
-        }),
+        },
+      ],
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: baselineHolding({
+        entriesAtBase: [LEGACY_CARVE_OUT],
+        sourceTextsAtBase: new Map(),
       }),
-    ).toMatchObject({
+    });
+
+    expect(reading).toMatchObject({
       records: [],
       invalid: [
         {
@@ -2819,7 +3180,9 @@ describe("legacyChainsIn reports whether any entry holds a chain without rootChe
     },
     { label: "no entries", entries: [], presence: "absent" },
   ])("reads $label as $presence", ({ entries, presence }) => {
-    expect(legacyChainsIn({ entries })).toBe(presence);
+    const read = legacyChainsIn({ entries });
+
+    expect(read).toBe(presence);
   });
 });
 
@@ -2831,55 +3194,66 @@ const CLASS_SYNTAX_ADDRESS = {
 
 const AUDIT = "walker" as const;
 
-const IMPORTED_EXCEPTION_RECORD: ExceptionRecord = {
+const createImportedExceptionRecord = (file: RepoPath): ExceptionRecord => ({
   kind: "file-carve-out",
   clause: CLASS_SYNTAX_ADDRESS,
   mechanism: AUDIT,
-  file: repoPathOf("src/legacy.ts"),
+  file,
   reason: IMPORTED_CARVE_OUT.reason,
   provenance: IMPORTED_CARVE_OUT.provenance,
-};
+});
 
 describe("recordImportOf names the provenance source of an imported record, and of no other", () => {
-  it.each<{
-    readonly label: string;
-    readonly record: ExceptionRecord;
-    readonly recordImport: ImportEvidence;
-  }>([
+  it.each([
     {
       label: "an imported file carve-out",
-      record: IMPORTED_EXCEPTION_RECORD,
+      file: "src/legacy.ts",
+      createRecord: createImportedExceptionRecord,
       recordImport: { imported: "yes", source: IMPORTED_CARVE_OUT.provenance.source },
     },
     {
       label: "a chained record that also gives provenance",
-      record: { ...IMPORTED_EXCEPTION_RECORD, whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN },
+      file: "src/legacy.ts",
+      createRecord: (file: RepoPath): ExceptionRecord => ({
+        ...createImportedExceptionRecord(file),
+        whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
+      }),
       recordImport: { imported: "no" },
     },
     {
       label: "a reason-only record",
-      record: {
+      file: "src/factory.ts",
+      createRecord: (file: RepoPath): ExceptionRecord => ({
         kind: "authorised-location",
         clause: CLASS_SYNTAX_ADDRESS,
         mechanism: AUDIT,
-        file: repoPathOf("src/factory.ts"),
+        file,
         reason: REASONED_LOCATION.reason,
-      },
+      }),
       recordImport: { imported: "no" },
     },
-    {
-      label: "a clause-wide carve-out",
-      record: {
-        kind: "clause-wide-carve-out",
-        clause: CLASS_SYNTAX_ADDRESS,
-        mechanism: AUDIT,
-        reason: CLAUSE_WIDE.reason,
-        whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
-      },
-      recordImport: { imported: "no" },
-    },
-  ])("reads $label", ({ record, recordImport }) => {
-    expect(recordImportOf({ record })).toEqual(recordImport);
+  ] as const)("reads $label", ({ file, createRecord, recordImport }) => {
+    const path = createRepoPath(file);
+    assert(path.outcome === "ok");
+    const record = createRecord(path.value);
+
+    const read = recordImportOf({ record });
+
+    expect(read).toEqual(recordImport);
+  });
+
+  it("reads a clause-wide carve-out", () => {
+    const record: ExceptionRecord = {
+      kind: "clause-wide-carve-out",
+      clause: CLASS_SYNTAX_ADDRESS,
+      mechanism: AUDIT,
+      reason: CLAUSE_WIDE.reason,
+      whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
+    };
+
+    const read = recordImportOf({ record });
+
+    expect(read).toEqual({ imported: "no" });
   });
 });
 
@@ -2904,16 +3278,16 @@ const SINGLE_FILE_TEXT = `{
 
 describe("parseExceptionEntries over the entries of a discipline-exceptions.json text placed in that file", () => {
   it("reads the entries of a discipline-exceptions.json text as records, placing each invalid one by its position in that file", () => {
-    expect(
-      parseExceptionEntries({
-        entries: placedInSingleFile({
-          entries: exceptionEntriesOfText({ text: SINGLE_FILE_TEXT }),
-        }),
-        selection: SELECTION,
-        fileExceptionWhyChains: "required",
-        baseline: UNMEASURED_EXCEPTION_BASELINE,
+    const reading = parseExceptionEntries({
+      entries: placedInSingleFile({
+        entries: exceptionEntriesOfText({ text: SINGLE_FILE_TEXT }),
       }),
-    ).toEqual({
+      selection: SELECTION,
+      fileExceptionWhyChains: "required",
+      baseline: UNMEASURED_EXCEPTION_BASELINE,
+    });
+
+    expect(reading).toEqual({
       records: [
         {
           kind: "authorised-location",
@@ -2943,7 +3317,9 @@ describe("parseExceptionEntries over the entries of a discipline-exceptions.json
 
 describe("placedInSingleFile", () => {
   it("places each entry in discipline-exceptions.json at its position", () => {
-    expect(placedInSingleFile({ entries: [LOCATION, FILE_CARVE_OUT] })).toEqual([
+    const placed = placedInSingleFile({ entries: [LOCATION, FILE_CARVE_OUT] });
+
+    expect(placed).toEqual([
       {
         place: { layout: "single-file", file: "discipline-exceptions.json", index: 0 },
         entry: LOCATION,
