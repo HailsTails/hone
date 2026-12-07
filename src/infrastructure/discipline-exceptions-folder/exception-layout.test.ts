@@ -1,11 +1,11 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { DirectoryPort } from "../../application/ports/file-system/directory-port.ts";
 import type { FileRemovalPort } from "../../application/ports/file-system/file-removal-port.ts";
 import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
 import type { StructuralExceptionEntry } from "../../domain/records/discipline-exceptions/exception-entry.ts";
 import type { FileCarveOutEntry } from "../../domain/records/discipline-exceptions/exception-record.ts";
-import { absoluteRootOf } from "../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
 import { createPathPort, type WorkingDirectory } from "../node/path-port.ts";
 import { clauseAddressSchema } from "./clause-address.ts";
@@ -278,6 +278,8 @@ const SECOND_ADAPTER: FileCarveOutEntry = {
 
 describe("createExceptionRepository read in the single file", () => {
   it("reads each record of discipline-exceptions.json with its index there", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const read = vi
       .fn<FileTextPort["read"]>()
       .mockReturnValue({ outcome: "ok", value: SINGLE_TEXT });
@@ -293,7 +295,7 @@ describe("createExceptionRepository read in the single file", () => {
       path: createPathPort({ flavour: "posix", workingDirectory: vi.fn<WorkingDirectory>() }),
       directory: { list: vi.fn<DirectoryPort["list"]>(), create: vi.fn<DirectoryPort["create"]>() },
       fileRemoval: { remove: vi.fn<FileRemovalPort["remove"]>() },
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: repoRoot.value,
     });
 
     const entries = repository.read();
@@ -329,6 +331,8 @@ describe("createExceptionRepository read in the single file", () => {
   });
 
   it("reads no records, and no file, when neither layout is present", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const read = vi.fn<FileTextPort["read"]>();
     const repository = createExceptionRepository({
       fileText: {
@@ -339,7 +343,7 @@ describe("createExceptionRepository read in the single file", () => {
       path: createPathPort({ flavour: "posix", workingDirectory: vi.fn<WorkingDirectory>() }),
       directory: { list: vi.fn<DirectoryPort["list"]>(), create: vi.fn<DirectoryPort["create"]>() },
       fileRemoval: { remove: vi.fn<FileRemovalPort["remove"]>() },
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: repoRoot.value,
     });
 
     const entries = repository.read();
@@ -351,6 +355,8 @@ describe("createExceptionRepository read in the single file", () => {
   });
 
   it("is file-malformed when an entry does not match the records format", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const repository = createExceptionRepository({
       fileText: {
         exists: vi
@@ -366,7 +372,7 @@ describe("createExceptionRepository read in the single file", () => {
       path: createPathPort({ flavour: "posix", workingDirectory: vi.fn<WorkingDirectory>() }),
       directory: { list: vi.fn<DirectoryPort["list"]>(), create: vi.fn<DirectoryPort["create"]>() },
       fileRemoval: { remove: vi.fn<FileRemovalPort["remove"]>() },
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: repoRoot.value,
     });
 
     const entries = repository.read();
@@ -383,6 +389,8 @@ describe("createExceptionRepository read in the single file", () => {
   });
 
   it("is unsupported-version with the found value for a version other than 1", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const repository = createExceptionRepository({
       fileText: {
         exists: vi
@@ -397,7 +405,7 @@ describe("createExceptionRepository read in the single file", () => {
       path: createPathPort({ flavour: "posix", workingDirectory: vi.fn<WorkingDirectory>() }),
       directory: { list: vi.fn<DirectoryPort["list"]>(), create: vi.fn<DirectoryPort["create"]>() },
       fileRemoval: { remove: vi.fn<FileRemovalPort["remove"]>() },
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: repoRoot.value,
     });
 
     const entries = repository.read();
@@ -411,6 +419,8 @@ describe("createExceptionRepository read in the single file", () => {
 
 describe("createExceptionRepository read in the split layout", () => {
   it("reads each record of a rule file with its file and its index there", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const repository = createExceptionRepository({
       fileText: {
         exists: vi
@@ -434,7 +444,7 @@ describe("createExceptionRepository read in the split layout", () => {
         create: vi.fn<DirectoryPort["create"]>(),
       },
       fileRemoval: { remove: vi.fn<FileRemovalPort["remove"]>() },
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: repoRoot.value,
     });
 
     const entries = repository.read();
@@ -463,6 +473,8 @@ describe("createExceptionRepository read in the split layout", () => {
   });
 
   it("reads the rule files in path order, whatever order their folder lists them in", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const repository = createExceptionRepository({
       fileText: {
         exists: vi
@@ -493,7 +505,7 @@ describe("createExceptionRepository read in the split layout", () => {
         create: vi.fn<DirectoryPort["create"]>(),
       },
       fileRemoval: { remove: vi.fn<FileRemovalPort["remove"]>() },
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: repoRoot.value,
     });
 
     const entries = repository.read();
@@ -522,6 +534,8 @@ describe("createExceptionRepository read in the split layout", () => {
   });
 
   it("reads a rule file kept in the folder named for its rule set", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const repository = createExceptionRepository({
       fileText: {
         exists: vi
@@ -546,7 +560,7 @@ describe("createExceptionRepository read in the split layout", () => {
         create: vi.fn<DirectoryPort["create"]>(),
       },
       fileRemoval: { remove: vi.fn<FileRemovalPort["remove"]>() },
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: repoRoot.value,
     });
 
     const entries = repository.read();
@@ -567,6 +581,8 @@ describe("createExceptionRepository read in the split layout", () => {
   });
 
   it("refuses a record kept in another rule's or kind's file, naming where it belongs", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const repository = createExceptionRepository({
       fileText: {
         exists: vi
@@ -590,7 +606,7 @@ describe("createExceptionRepository read in the split layout", () => {
         create: vi.fn<DirectoryPort["create"]>(),
       },
       fileRemoval: { remove: vi.fn<FileRemovalPort["remove"]>() },
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: repoRoot.value,
     });
 
     const entries = repository.read();
@@ -607,6 +623,8 @@ describe("createExceptionRepository read in the split layout", () => {
   });
 
   it("refuses a file the layout has no place for", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const repository = createExceptionRepository({
       fileText: {
         exists: vi
@@ -624,7 +642,7 @@ describe("createExceptionRepository read in the split layout", () => {
         create: vi.fn<DirectoryPort["create"]>(),
       },
       fileRemoval: { remove: vi.fn<FileRemovalPort["remove"]>() },
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: repoRoot.value,
     });
 
     const entries = repository.read();
@@ -641,6 +659,8 @@ describe("createExceptionRepository read in the split layout", () => {
   });
 
   it("refuses a repository holding both layouts rather than merging them", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const repository = createExceptionRepository({
       fileText: {
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
@@ -650,7 +670,7 @@ describe("createExceptionRepository read in the split layout", () => {
       path: createPathPort({ flavour: "posix", workingDirectory: vi.fn<WorkingDirectory>() }),
       directory: { list: vi.fn<DirectoryPort["list"]>(), create: vi.fn<DirectoryPort["create"]>() },
       fileRemoval: { remove: vi.fn<FileRemovalPort["remove"]>() },
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: repoRoot.value,
     });
 
     const entries = repository.read();
@@ -668,6 +688,8 @@ describe("createExceptionRepository read in the split layout", () => {
 
 describe("createExceptionRepository add", () => {
   it("appends to discipline-exceptions.json in the single-file layout", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const write = vi
       .fn<FileTextPort["write"]>()
       .mockReturnValue({ outcome: "ok", value: undefined });
@@ -687,7 +709,7 @@ describe("createExceptionRepository add", () => {
       path: createPathPort({ flavour: "posix", workingDirectory: vi.fn<WorkingDirectory>() }),
       directory: { list: vi.fn<DirectoryPort["list"]>(), create },
       fileRemoval: { remove: vi.fn<FileRemovalPort["remove"]>() },
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: repoRoot.value,
     });
 
     const added = repository.add({ entries: [INHERITED] });
@@ -700,6 +722,8 @@ describe("createExceptionRepository add", () => {
   });
 
   it("writes a new discipline-exceptions.json when neither layout is present", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const write = vi
       .fn<FileTextPort["write"]>()
       .mockReturnValue({ outcome: "ok", value: undefined });
@@ -713,7 +737,7 @@ describe("createExceptionRepository add", () => {
       path: createPathPort({ flavour: "posix", workingDirectory: vi.fn<WorkingDirectory>() }),
       directory: { list: vi.fn<DirectoryPort["list"]>(), create },
       fileRemoval: { remove: vi.fn<FileRemovalPort["remove"]>() },
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: repoRoot.value,
     });
 
     const added = repository.add({ entries: [INHERITED] });
@@ -726,6 +750,8 @@ describe("createExceptionRepository add", () => {
   });
 
   it("appends each record to its rule's file in the split layout, writing a new rule file where none is", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const write = vi
       .fn<FileTextPort["write"]>()
       .mockReturnValue({ outcome: "ok", value: undefined });
@@ -748,7 +774,7 @@ describe("createExceptionRepository add", () => {
       path: createPathPort({ flavour: "posix", workingDirectory: vi.fn<WorkingDirectory>() }),
       directory: { list: vi.fn<DirectoryPort["list"]>(), create },
       fileRemoval: { remove: vi.fn<FileRemovalPort["remove"]>() },
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: repoRoot.value,
     });
 
     const added = repository.add({ entries: [INHERITED, SECOND_ADAPTER] });
@@ -771,6 +797,8 @@ describe("createExceptionRepository add", () => {
 
 describe("createExceptionRepository remove", () => {
   it("removes a pair's file carve-out from its rule's file in the split layout, keeping every other record's text", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const write = vi
       .fn<FileTextPort["write"]>()
       .mockReturnValue({ outcome: "ok", value: undefined });
@@ -798,7 +826,7 @@ describe("createExceptionRepository remove", () => {
         create: vi.fn<DirectoryPort["create"]>(),
       },
       fileRemoval: { remove },
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: repoRoot.value,
     });
 
     const removed = repository.remove({
@@ -823,6 +851,8 @@ describe("createExceptionRepository remove", () => {
   });
 
   it("deletes a rule's file in the split layout once its last record is gone", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const write = vi.fn<FileTextPort["write"]>();
     const remove = vi
       .fn<FileRemovalPort["remove"]>()
@@ -850,7 +880,7 @@ describe("createExceptionRepository remove", () => {
         create: vi.fn<DirectoryPort["create"]>(),
       },
       fileRemoval: { remove },
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: repoRoot.value,
     });
 
     const removed = repository.remove({
@@ -873,6 +903,8 @@ describe("createExceptionRepository remove", () => {
   });
 
   it("removes a pair's file carve-out from discipline-exceptions.json, its clause written with the hone rule set named", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const write = vi
       .fn<FileTextPort["write"]>()
       .mockReturnValue({ outcome: "ok", value: undefined });
@@ -890,7 +922,7 @@ describe("createExceptionRepository remove", () => {
       path: createPathPort({ flavour: "posix", workingDirectory: vi.fn<WorkingDirectory>() }),
       directory: { list: vi.fn<DirectoryPort["list"]>(), create: vi.fn<DirectoryPort["create"]>() },
       fileRemoval: { remove: vi.fn<FileRemovalPort["remove"]>() },
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: repoRoot.value,
     });
 
     const removed = repository.remove({
@@ -914,6 +946,8 @@ describe("createExceptionRepository remove", () => {
   });
 
   it("keeps discipline-exceptions.json, holding an empty list, once its last record is gone", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const write = vi
       .fn<FileTextPort["write"]>()
       .mockReturnValue({ outcome: "ok", value: undefined });
@@ -932,7 +966,7 @@ describe("createExceptionRepository remove", () => {
       path: createPathPort({ flavour: "posix", workingDirectory: vi.fn<WorkingDirectory>() }),
       directory: { list: vi.fn<DirectoryPort["list"]>(), create: vi.fn<DirectoryPort["create"]>() },
       fileRemoval: { remove },
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: repoRoot.value,
     });
 
     const removed = repository.remove({
@@ -962,6 +996,8 @@ describe("createExceptionRepository remove", () => {
   });
 
   it("leaves an authorised location on the pair's clause and file, and a pair no record holds, writing nothing", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const write = vi.fn<FileTextPort["write"]>();
     const remove = vi.fn<FileRemovalPort["remove"]>();
     const repository = createExceptionRepository({
@@ -976,7 +1012,7 @@ describe("createExceptionRepository remove", () => {
       path: createPathPort({ flavour: "posix", workingDirectory: vi.fn<WorkingDirectory>() }),
       directory: { list: vi.fn<DirectoryPort["list"]>(), create: vi.fn<DirectoryPort["create"]>() },
       fileRemoval: { remove },
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: repoRoot.value,
     });
 
     const removed = repository.remove({
@@ -997,6 +1033,8 @@ describe("createExceptionRepository remove", () => {
   });
 
   it("refuses a repository holding both layouts, writing nothing", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const write = vi.fn<FileTextPort["write"]>();
     const remove = vi.fn<FileRemovalPort["remove"]>();
     const repository = createExceptionRepository({
@@ -1008,7 +1046,7 @@ describe("createExceptionRepository remove", () => {
       path: createPathPort({ flavour: "posix", workingDirectory: vi.fn<WorkingDirectory>() }),
       directory: { list: vi.fn<DirectoryPort["list"]>(), create: vi.fn<DirectoryPort["create"]>() },
       fileRemoval: { remove },
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: repoRoot.value,
     });
 
     const removed = repository.remove({
@@ -1037,6 +1075,8 @@ describe("createExceptionRepository remove", () => {
 
 describe("createExceptionRepository moveToSplitLayout", () => {
   it("moves each record to its rule's file, in the single file's order, then removes the single file", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const write = vi
       .fn<FileTextPort["write"]>()
       .mockReturnValue({ outcome: "ok", value: undefined });
@@ -1060,7 +1100,7 @@ describe("createExceptionRepository moveToSplitLayout", () => {
       path: createPathPort({ flavour: "posix", workingDirectory: vi.fn<WorkingDirectory>() }),
       directory: { list: vi.fn<DirectoryPort["list"]>(), create },
       fileRemoval: { remove },
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: repoRoot.value,
     });
 
     const split = repository.moveToSplitLayout();
@@ -1095,6 +1135,8 @@ describe("createExceptionRepository moveToSplitLayout", () => {
   });
 
   it("refuses a record whose clause names no discipline, writing nothing", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const write = vi.fn<FileTextPort["write"]>();
     const remove = vi.fn<FileRemovalPort["remove"]>();
     const repository = createExceptionRepository({
@@ -1111,7 +1153,7 @@ describe("createExceptionRepository moveToSplitLayout", () => {
       path: createPathPort({ flavour: "posix", workingDirectory: vi.fn<WorkingDirectory>() }),
       directory: { list: vi.fn<DirectoryPort["list"]>(), create: vi.fn<DirectoryPort["create"]>() },
       fileRemoval: { remove },
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: repoRoot.value,
     });
 
     const split = repository.moveToSplitLayout();
@@ -1132,6 +1174,8 @@ describe("createExceptionRepository moveToSplitLayout", () => {
   });
 
   it("refuses a records file holding keys beside version and exceptions, naming them and writing nothing", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const write = vi.fn<FileTextPort["write"]>();
     const remove = vi.fn<FileRemovalPort["remove"]>();
     const repository = createExceptionRepository({
@@ -1148,7 +1192,7 @@ describe("createExceptionRepository moveToSplitLayout", () => {
       path: createPathPort({ flavour: "posix", workingDirectory: vi.fn<WorkingDirectory>() }),
       directory: { list: vi.fn<DirectoryPort["list"]>(), create: vi.fn<DirectoryPort["create"]>() },
       fileRemoval: { remove },
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: repoRoot.value,
     });
 
     const split = repository.moveToSplitLayout();
@@ -1193,6 +1237,8 @@ describe("createExceptionRepository moveToSplitLayout", () => {
     readonly folder: "present" | "absent";
     readonly outcome: { readonly effect: string; readonly path: string };
   }[])("leaves a repository $state as it is", ({ single, folder, outcome }) => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const write = vi.fn<FileTextPort["write"]>();
     const remove = vi.fn<FileRemovalPort["remove"]>();
     const repository = createExceptionRepository({
@@ -1207,7 +1253,7 @@ describe("createExceptionRepository moveToSplitLayout", () => {
       path: createPathPort({ flavour: "posix", workingDirectory: vi.fn<WorkingDirectory>() }),
       directory: { list: vi.fn<DirectoryPort["list"]>(), create: vi.fn<DirectoryPort["create"]>() },
       fileRemoval: { remove },
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: repoRoot.value,
     });
 
     const split = repository.moveToSplitLayout();
@@ -1220,6 +1266,8 @@ describe("createExceptionRepository moveToSplitLayout", () => {
   });
 
   it("refuses to split while both layouts are present, writing and removing nothing", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const write = vi.fn<FileTextPort["write"]>();
     const remove = vi.fn<FileRemovalPort["remove"]>();
     const repository = createExceptionRepository({
@@ -1231,7 +1279,7 @@ describe("createExceptionRepository moveToSplitLayout", () => {
       path: createPathPort({ flavour: "posix", workingDirectory: vi.fn<WorkingDirectory>() }),
       directory: { list: vi.fn<DirectoryPort["list"]>(), create: vi.fn<DirectoryPort["create"]>() },
       fileRemoval: { remove },
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: repoRoot.value,
     });
 
     const split = repository.moveToSplitLayout();

@@ -1,19 +1,21 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { createCommit } from "../../../domain/repository/commit.ts";
 import type { GitCommitPort } from "../../ports/git-commit-port.ts";
 import { createResolvedBase } from "./resolved-base.ts";
 
 describe("createResolvedBase", () => {
   it("leaves the base unmeasured and asks git nothing when no base is given", () => {
+    const shop = createAbsoluteRoot("/work/shop");
+    assert(shop.outcome === "ok");
     const readCommit = vi.fn<GitCommitPort["readCommit"]>();
     const readMergeBase = vi.fn<GitCommitPort["readMergeBase"]>();
 
     const resolved = createResolvedBase({
       baseRequest: { kind: "none" },
       git: { readCommit, readMergeBase },
-      repoRoot: absoluteRootOf("/work/shop"),
+      repoRoot: shop.value,
     });
 
     expect({
@@ -28,6 +30,8 @@ describe("createResolvedBase", () => {
   });
 
   it("resolves a given commit in HEAD's history to itself for both changes and records", () => {
+    const shop = createAbsoluteRoot("/work/shop");
+    assert(shop.outcome === "ok");
     const resolvedCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(resolvedCommit.outcome === "ok");
 
@@ -43,7 +47,7 @@ describe("createResolvedBase", () => {
     const resolved = createResolvedBase({
       baseRequest: { kind: "commit", revision: "origin/main" },
       git: { readCommit, readMergeBase },
-      repoRoot: absoluteRootOf("/work/shop"),
+      repoRoot: shop.value,
     });
 
     expect({
@@ -67,6 +71,8 @@ describe("createResolvedBase", () => {
   });
 
   it("refuses a commit outside HEAD's history, naming the revision given", () => {
+    const shop = createAbsoluteRoot("/work/shop");
+    assert(shop.outcome === "ok");
     const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
     assert(givenCommit.outcome === "ok");
     const mergeBaseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
@@ -84,7 +90,7 @@ describe("createResolvedBase", () => {
           value: mergeBaseCommit.value,
         }),
       },
-      repoRoot: absoluteRootOf("/work/shop"),
+      repoRoot: shop.value,
     });
 
     expect(resolved).toEqual({
@@ -97,6 +103,8 @@ describe("createResolvedBase", () => {
   });
 
   it("leaves the base unmeasured, naming the given revision, when git cannot read it as a commit", () => {
+    const shop = createAbsoluteRoot("/work/shop");
+    assert(shop.outcome === "ok");
     const resolved = createResolvedBase({
       baseRequest: { kind: "commit", revision: "origin/gone" },
       git: {
@@ -110,7 +118,7 @@ describe("createResolvedBase", () => {
         }),
         readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>(),
       },
-      repoRoot: absoluteRootOf("/work/shop"),
+      repoRoot: shop.value,
     });
 
     expect(resolved).toEqual({
@@ -127,6 +135,8 @@ describe("createResolvedBase", () => {
   });
 
   it("leaves the base unmeasured, naming the given revision and git's words, when git merge-base fails", () => {
+    const shop = createAbsoluteRoot("/work/shop");
+    assert(shop.outcome === "ok");
     const givenCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(givenCommit.outcome === "ok");
 
@@ -142,7 +152,7 @@ describe("createResolvedBase", () => {
           error: { kind: "git-failed", command: "git merge-base", detail: "exit 1" },
         }),
       },
-      repoRoot: absoluteRootOf("/work/shop"),
+      repoRoot: shop.value,
     });
 
     expect(resolved).toEqual({
@@ -155,6 +165,8 @@ describe("createResolvedBase", () => {
   });
 
   it("leaves the base unmeasured as sharing no history with HEAD when git finds no merge base", () => {
+    const shop = createAbsoluteRoot("/work/shop");
+    assert(shop.outcome === "ok");
     const givenCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(givenCommit.outcome === "ok");
 
@@ -164,7 +176,7 @@ describe("createResolvedBase", () => {
         readCommit: () => ({ outcome: "ok", value: givenCommit.value }),
         readMergeBase: () => ({ outcome: "failed", error: { kind: "no-merge-base" } }),
       },
-      repoRoot: absoluteRootOf("/work/shop"),
+      repoRoot: shop.value,
     });
 
     expect(resolved).toEqual({
@@ -174,6 +186,8 @@ describe("createResolvedBase", () => {
   });
 
   it("refuses a target that shares no history with HEAD", () => {
+    const shop = createAbsoluteRoot("/work/shop");
+    assert(shop.outcome === "ok");
     const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
     assert(givenCommit.outcome === "ok");
 
@@ -183,7 +197,7 @@ describe("createResolvedBase", () => {
         readCommit: () => ({ outcome: "ok", value: givenCommit.value }),
         readMergeBase: () => ({ outcome: "failed", error: { kind: "no-merge-base" } }),
       },
-      repoRoot: absoluteRootOf("/work/shop"),
+      repoRoot: shop.value,
     });
 
     expect(resolved).toEqual({
@@ -193,6 +207,8 @@ describe("createResolvedBase", () => {
   });
 
   it("measures a target from its branch point with HEAD for both changes and records", () => {
+    const shop = createAbsoluteRoot("/work/shop");
+    assert(shop.outcome === "ok");
     const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
     assert(givenCommit.outcome === "ok");
     const mergeBaseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
@@ -212,7 +228,7 @@ describe("createResolvedBase", () => {
           value: mergeBaseCommit.value,
         }),
       },
-      repoRoot: absoluteRootOf("/work/shop"),
+      repoRoot: shop.value,
     });
 
     expect({ resolved, readCommit: readCommit.mock.calls }).toEqual({
@@ -232,6 +248,8 @@ describe("createResolvedBase", () => {
 
 describe("createResolvedBase, at a branch point", () => {
   it("refuses a target git cannot read as a commit", () => {
+    const shop = createAbsoluteRoot("/work/shop");
+    assert(shop.outcome === "ok");
     const resolved = createResolvedBase({
       baseRequest: { kind: "target", target: "refs/remotes/origin/HEAD" },
       git: {
@@ -241,7 +259,7 @@ describe("createResolvedBase, at a branch point", () => {
         }),
         readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>(),
       },
-      repoRoot: absoluteRootOf("/work/shop"),
+      repoRoot: shop.value,
     });
 
     expect(resolved).toEqual({
@@ -251,6 +269,8 @@ describe("createResolvedBase, at a branch point", () => {
   });
 
   it("refuses a target with git's own words when git merge-base fails", () => {
+    const shop = createAbsoluteRoot("/work/shop");
+    assert(shop.outcome === "ok");
     const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
     assert(givenCommit.outcome === "ok");
 
@@ -263,7 +283,7 @@ describe("createResolvedBase, at a branch point", () => {
           error: { kind: "git-failed", command: "git merge-base", detail: "fatal: bad object" },
         }),
       },
-      repoRoot: absoluteRootOf("/work/shop"),
+      repoRoot: shop.value,
     });
 
     expect(resolved).toEqual({
@@ -273,6 +293,8 @@ describe("createResolvedBase, at a branch point", () => {
   });
 
   it("measures a remote's default branch from its branch point with HEAD", () => {
+    const shop = createAbsoluteRoot("/work/shop");
+    assert(shop.outcome === "ok");
     const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
     assert(givenCommit.outcome === "ok");
     const mergeBaseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
@@ -288,7 +310,7 @@ describe("createResolvedBase, at a branch point", () => {
         readCommit,
         readMergeBase: () => ({ outcome: "ok", value: mergeBaseCommit.value }),
       },
-      repoRoot: absoluteRootOf("/work/shop"),
+      repoRoot: shop.value,
     });
 
     expect({ resolved, readCommit: readCommit.mock.calls }).toEqual({
@@ -306,6 +328,8 @@ describe("createResolvedBase, at a branch point", () => {
   });
 
   it("refuses a remote's default branch git cannot read, naming the remote", () => {
+    const shop = createAbsoluteRoot("/work/shop");
+    assert(shop.outcome === "ok");
     const resolved = createResolvedBase({
       baseRequest: { kind: "default-branch", remote: "upstream" },
       git: {
@@ -315,7 +339,7 @@ describe("createResolvedBase, at a branch point", () => {
         }),
         readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>(),
       },
-      repoRoot: absoluteRootOf("/work/shop"),
+      repoRoot: shop.value,
     });
 
     expect(resolved).toEqual({
@@ -325,6 +349,8 @@ describe("createResolvedBase, at a branch point", () => {
   });
 
   it("refuses a remote's default branch with no merge base with HEAD, naming the remote", () => {
+    const shop = createAbsoluteRoot("/work/shop");
+    assert(shop.outcome === "ok");
     const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
     assert(givenCommit.outcome === "ok");
 
@@ -334,7 +360,7 @@ describe("createResolvedBase, at a branch point", () => {
         readCommit: () => ({ outcome: "ok", value: givenCommit.value }),
         readMergeBase: () => ({ outcome: "failed", error: { kind: "no-merge-base" } }),
       },
-      repoRoot: absoluteRootOf("/work/shop"),
+      repoRoot: shop.value,
     });
 
     expect(resolved).toEqual({
@@ -344,6 +370,8 @@ describe("createResolvedBase, at a branch point", () => {
   });
 
   it("refuses a remote's default branch with git's own words when git merge-base fails", () => {
+    const shop = createAbsoluteRoot("/work/shop");
+    assert(shop.outcome === "ok");
     const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
     assert(givenCommit.outcome === "ok");
 
@@ -360,7 +388,7 @@ describe("createResolvedBase, at a branch point", () => {
           },
         }),
       },
-      repoRoot: absoluteRootOf("/work/shop"),
+      repoRoot: shop.value,
     });
 
     expect(resolved).toEqual({

@@ -1,7 +1,7 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type { GitPort, GitTreePort } from "../../application/ports/git-port.ts";
-import { absoluteRootOf } from "../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
 import { createCommit } from "../../domain/repository/commit.ts";
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
 import { createExceptionBaseReader } from "./exception-base-reader.ts";
@@ -53,6 +53,8 @@ const CARVE_OUTS_19_TEXT = `{
 
 describe("createExceptionBaseReader", () => {
   it("reads the records of a base holding the single file, asking git for no other file", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(commit.outcome === "ok");
 
@@ -65,7 +67,7 @@ describe("createExceptionBaseReader", () => {
       value: [repoPathOf("src/a.ts"), repoPathOf("discipline-exceptions.json")],
     });
     const createReader = createExceptionBaseReader({ git: { textInBase }, gitTree: { pathsAt } });
-    const reader = createReader({ repoRoot: absoluteRootOf("/repo") });
+    const reader = createReader({ repoRoot: repoRoot.value });
 
     const read = reader.readAt({
       commit: commit.value,
@@ -103,6 +105,8 @@ describe("createExceptionBaseReader", () => {
   });
 
   it("reads the rule files of a base holding the split layout in path order", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(commit.outcome === "ok");
 
@@ -124,7 +128,7 @@ describe("createExceptionBaseReader", () => {
       ],
     });
     const createReader = createExceptionBaseReader({ git: { textInBase }, gitTree: { pathsAt } });
-    const reader = createReader({ repoRoot: absoluteRootOf("/repo") });
+    const reader = createReader({ repoRoot: repoRoot.value });
 
     const read = reader.readAt({
       commit: commit.value,
@@ -168,6 +172,8 @@ describe("createExceptionBaseReader", () => {
   });
 
   it("reads no records, asking git for no file's text, from a base that holds neither layout", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(commit.outcome === "ok");
 
@@ -176,7 +182,7 @@ describe("createExceptionBaseReader", () => {
       .fn<GitTreePort["pathsAt"]>()
       .mockReturnValue({ outcome: "ok", value: [repoPathOf("src/a.ts")] });
     const createReader = createExceptionBaseReader({ git: { textInBase }, gitTree: { pathsAt } });
-    const reader = createReader({ repoRoot: absoluteRootOf("/repo") });
+    const reader = createReader({ repoRoot: repoRoot.value });
 
     const read = reader.readAt({
       commit: commit.value,
@@ -189,6 +195,8 @@ describe("createExceptionBaseReader", () => {
   });
 
   it("fails with git's failure when git cannot list the base", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(commit.outcome === "ok");
 
@@ -201,7 +209,7 @@ describe("createExceptionBaseReader", () => {
         }),
       },
     });
-    const reader = createReader({ repoRoot: absoluteRootOf("/repo") });
+    const reader = createReader({ repoRoot: repoRoot.value });
 
     const read = reader.readAt({
       commit: commit.value,
