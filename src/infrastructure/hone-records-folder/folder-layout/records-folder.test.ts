@@ -328,8 +328,11 @@ describe("createRecordsFolder, readAt", () => {
       }),
       repoRoot: REPO,
     });
+
+    const read = folder.readAt({ commit: commit.value });
+
     expect({
-      read: folder.readAt({ commit: commit.value }),
+      read,
       asked: textInBase.mock.calls,
     }).toEqual({
       read: {

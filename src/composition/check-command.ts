@@ -39,7 +39,7 @@ import {
 import type { ToolInvocation, ToolPorts } from "./tool-ports.ts";
 import {
   repositoryLocatedOf,
-  stagesOverRepository,
+  createRepositoryStages,
   type VersionTwoRepositoryPorts,
 } from "./version-two-repository.ts";
 
@@ -153,7 +153,7 @@ const runRequestedCheck = async (
 ): Promise<Result<VersionTwoCheckRun, CommandFailure>> => {
   const { command, ports, parsed, located, baseRequest } = request;
   const run = await versionTwoCheckOf({
-    stages: stagesOverRepository({ ports, moduleUrl: command.moduleUrl, located }),
+    stages: createRepositoryStages({ ports, moduleUrl: command.moduleUrl, located }),
     base: baseRequest,
     arguments: parsed,
   });

@@ -3,7 +3,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 import { createCommit } from "../../../domain/repository/commit.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import type { ChangesSinceBase } from "../base/base-reads.ts";
-import { touchedSetUnder } from "./forfeiture-touched-set.ts";
+import { createForfeitureTouchedSet } from "./forfeiture-touched-set.ts";
 
 const ORDER_FILE = repoPathOf("src/orders/charge-order.ts");
 
@@ -16,7 +16,7 @@ describe("the change a run measures to assess forfeiture, by the forfeiture sett
     const landingRevisionCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(landingRevisionCommit.outcome === "ok");
 
-    const touched = touchedSetUnder({
+    const touched = createForfeitureTouchedSet({
       scope: { forfeiture: "this-run", measuring: "always" },
       changes: vi.fn<() => ChangesSinceBase>().mockReturnValue({
         measured: "yes",
@@ -33,7 +33,7 @@ describe("the change a run measures to assess forfeiture, by the forfeiture sett
     const landingRevisionCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(landingRevisionCommit.outcome === "ok");
 
-    const touched = touchedSetUnder({
+    const touched = createForfeitureTouchedSet({
       scope: { forfeiture: "this-run", measuring: "always" },
       changes: vi.fn<() => ChangesSinceBase>().mockReturnValue({
         measured: "yes",
@@ -56,7 +56,7 @@ describe("the change a run measures to assess forfeiture, by the forfeiture sett
     const landingRevisionCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(landingRevisionCommit.outcome === "ok");
 
-    const touched = touchedSetUnder({
+    const touched = createForfeitureTouchedSet({
       scope: { forfeiture: "this-run", measuring: "always" },
       changes: vi.fn<() => ChangesSinceBase>().mockReturnValue({
         measured: "yes",
@@ -76,12 +76,12 @@ describe("the change a run measures to assess forfeiture, by the forfeiture sett
   });
 
   it("is unmeasured as the changes are when the changes since the base are unmeasured", () => {
-    const touched = touchedSetUnder({
+    const touched = createForfeitureTouchedSet({
       scope: { forfeiture: "this-run", measuring: "always" },
       changes: vi
         .fn<() => ChangesSinceBase>()
         .mockReturnValue({ measured: "no", base: { state: "not-given" } }),
-      renamed: { measured: "no", base: { state: "not-given" } },
+      renamed: { measured: "yes", renamed: new Map() },
     });
 
     expect(touched).toEqual({ measured: "no", base: { state: "not-given" } });
@@ -91,7 +91,7 @@ describe("the change a run measures to assess forfeiture, by the forfeiture sett
     const landingRevisionCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(landingRevisionCommit.outcome === "ok");
 
-    const touched = touchedSetUnder({
+    const touched = createForfeitureTouchedSet({
       scope: { forfeiture: "no-new-findings", landing: { kind: "verified" } },
       changes: vi.fn<() => ChangesSinceBase>().mockReturnValue({
         measured: "yes",
@@ -116,7 +116,7 @@ describe("the change a run measures to assess forfeiture, by the forfeiture sett
     assert(landingCommit.outcome === "ok");
     const changes = vi.fn<() => ChangesSinceBase>();
 
-    const touched = touchedSetUnder({
+    const touched = createForfeitureTouchedSet({
       scope: {
         forfeiture: "no-new-findings",
         landing: { kind: "outside-history", revision: landingCommit.value },

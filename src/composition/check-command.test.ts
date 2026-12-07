@@ -413,7 +413,7 @@ const SLICES_RUN: NamedEngineRun = {
   ],
 };
 
-const stagesGiving = (request: Partial<RepositoryStages>): RepositoryStages => ({
+const createStubStages = (request: Partial<RepositoryStages>): RepositoryStages => ({
   catalogue: vi
     .fn<VersionTwoStages["catalogue"]>()
     .mockReturnValue({ outcome: "ok", value: REPORT_CATALOGUE }),
@@ -491,7 +491,7 @@ const commandWith = (request: {
   moduleUrl: request.moduleUrl,
 });
 
-const stagesOverGiving = (request: { readonly stages: RepositoryStages }) =>
+const createStagesOverReturning = (request: { readonly stages: RepositoryStages }) =>
   vi.fn<StagesOver>().mockReturnValue(request.stages);
 
 const ranWith = async (request: {
@@ -544,13 +544,7 @@ const DEBT_ON_FILE_A: RecordsReading = {
   base: { measured: "yes", placements: [] },
 };
 
-const PUSH_FORFEITED_REPORT = `pre-push base: ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e
-forfeited (1)
-claimed-type debt src/a.ts; this change touched its file, so it no longer answers: fix what it held, then run node /install/src/hone.ts prune-debt --repo /repo --base-revision ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e to remove it
-verdict: fail
-`;
-
-const FAILING_STAGES = stagesGiving({
+const FAILING_STAGES = createStubStages({
   settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
     outcome: "ok",
     value: {
@@ -664,7 +658,7 @@ describe("versionTwoCheckCommandOf", () => {
         directory: { list: vi.fn(), create: vi.fn() },
         recordsSourceOf: vi.fn<RecordsSourceOf>(),
         settingsSourcesOf: vi.fn<SettingsSourcesOf>(),
-        stagesOver: () => stagesGiving({}),
+        stagesOver: () => createStubStages({}),
       },
     });
 
@@ -715,7 +709,7 @@ describe("versionTwoCheckCommandOf", () => {
         recordsSourceOf: vi.fn<RecordsSourceOf>(),
         settingsSourcesOf: vi.fn<SettingsSourcesOf>(),
         stagesOver: () =>
-          stagesGiving({
+          createStubStages({
             records: () => ({ outcome: "ok", value: DEBT_ON_FILE_A }),
             touched: () => ({ measured: "yes", paths: new Set([FILE_A]) }),
           }),
@@ -728,9 +722,70 @@ describe("versionTwoCheckCommandOf", () => {
       writes: vi.mocked(process.writeOut).mock.calls,
       exits: vi.mocked(process.exitWith).mock.calls,
     }).toEqual({
-      writes: [[{ text: PUSH_FORFEITED_REPORT }]],
+      writes: [
+        [
+          {
+            text: `pre-push base: ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e
+forfeited (1)
+claimed-type debt src/a.ts; this change touched its file, so it no longer answers: fix what it held, then run node /install/src/hone.ts prune-debt --repo /repo --base-revision ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e to remove it
+verdict: fail
+`,
+          },
+        ],
+      ],
       exits: [[{ code: 1 }]],
     });
+  });
+
+  it("hands a check given --base-revision the prune command naming that revision", async () => {
+    const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
+    assert(givenCommit.outcome === "ok");
+    const process = processWith({
+      arguments: ["--repo", "/repo", "--base-revision", "1234567890abcdef1234567890abcdef12345678"],
+    });
+    const command = commandWith({ process, moduleUrl: ENTRY_URL });
+    const check = createVersionTwoCheck({
+      read: async () => "Git's ref updates",
+      git: { resolveScope: vi.fn() },
+    });
+    const readCommit: GitCommitPort["readCommit"] = () => ({
+      outcome: "ok",
+      value: givenCommit.value,
+    });
+    const readMergeBase: GitCommitPort["readMergeBase"] = () => ({
+      outcome: "ok",
+      value: givenCommit.value,
+    });
+    const invoked = commandOf({
+      tool: check,
+      ports: {
+        ...command,
+        namedEngine: { load: vi.fn() },
+        gitCommit: { readCommit, readMergeBase },
+        gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
+        directory: { list: vi.fn(), create: vi.fn() },
+        recordsSourceOf: vi.fn<RecordsSourceOf>(),
+        settingsSourcesOf: vi.fn<SettingsSourcesOf>(),
+        stagesOver: () =>
+          createStubStages({
+            records: () => ({ outcome: "ok", value: DEBT_ON_FILE_A }),
+            touched: () => ({ measured: "yes", paths: new Set([FILE_A]) }),
+          }),
+      },
+    });
+
+    await invoked(command);
+
+    expect(vi.mocked(process.writeOut).mock.calls).toEqual([
+      [
+        {
+          text: `forfeited (1)
+claimed-type debt src/a.ts; this change touched its file, so it no longer answers: fix what it held, then run node /install/src/hone.ts prune-debt --repo /repo --base-revision 1234567890abcdef1234567890abcdef12345678 to remove it
+verdict: fail
+`,
+        },
+      ],
+    ]);
   });
 
   it("asks for the remote's default branch to be set when the push target cannot be read", async () => {
@@ -755,7 +810,7 @@ describe("versionTwoCheckCommandOf", () => {
         directory: { list: vi.fn(), create: vi.fn() },
         recordsSourceOf: vi.fn<RecordsSourceOf>(),
         settingsSourcesOf: vi.fn<SettingsSourcesOf>(),
-        stagesOver: () => stagesGiving({}),
+        stagesOver: () => createStubStages({}),
       },
     });
 
@@ -805,7 +860,7 @@ describe("versionTwoCheckCommandOf", () => {
         directory: { list: vi.fn(), create: vi.fn() },
         recordsSourceOf: vi.fn<RecordsSourceOf>(),
         settingsSourcesOf: vi.fn<SettingsSourcesOf>(),
-        stagesOver: () => stagesGiving({}),
+        stagesOver: () => createStubStages({}),
       },
     });
 
@@ -830,7 +885,7 @@ describe("versionTwoCheckCommandOf", () => {
     const ran = await ranWith({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo"],
-      stagesOver: stagesOverGiving({ stages: stagesGiving({}) }),
+      stagesOver: createStagesOverReturning({ stages: createStubStages({}) }),
     });
     expect(ran).toEqual({
       readCommit: [],
@@ -843,7 +898,7 @@ describe("versionTwoCheckCommandOf", () => {
     const ran = await ranWith({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo"],
-      stagesOver: stagesOverGiving({ stages: FAILING_STAGES }),
+      stagesOver: createStagesOverReturning({ stages: FAILING_STAGES }),
     });
     expect(ran).toEqual({
       readCommit: [],
@@ -853,7 +908,7 @@ describe("versionTwoCheckCommandOf", () => {
   });
 
   it("prints a line for each package file the engine found missing or out of date, and fails, though the root projection is current", async () => {
-    const stages = stagesGiving({
+    const stages = createStubStages({
       engines: vi
         .fn<VersionTwoStages["engines"]>()
         .mockResolvedValue({ outcome: "ok", value: [SLICES_RUN] }),
@@ -861,7 +916,7 @@ describe("versionTwoCheckCommandOf", () => {
     const ran = await ranWith({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo"],
-      stagesOver: stagesOverGiving({ stages }),
+      stagesOver: createStagesOverReturning({ stages }),
     });
     expect(ran).toEqual({
       readCommit: [],
@@ -881,7 +936,7 @@ verdict: fail
   });
 
   it("builds the stages over the repository and the install the command runs from, and asks them for the base revision given", async () => {
-    const stagesOver = stagesOverGiving({ stages: stagesGiving({}) });
+    const stagesOver = createStagesOverReturning({ stages: createStubStages({}) });
 
     const ran = await ranWith({
       moduleUrl: ENTRY_URL,
@@ -898,7 +953,7 @@ verdict: fail
   });
 
   it("prints the load failure line and exits 2 when a stage fails", async () => {
-    const stages = stagesGiving({
+    const stages = createStubStages({
       settings: vi
         .fn<VersionTwoStages["settings"]>()
         .mockReturnValue({ outcome: "failed", error: SETTINGS_ABSENT }),
@@ -906,7 +961,7 @@ verdict: fail
     const ran = await ranWith({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo"],
-      stagesOver: stagesOverGiving({ stages }),
+      stagesOver: createStagesOverReturning({ stages }),
     });
     expect(ran).toEqual({
       readCommit: [],
@@ -926,7 +981,7 @@ verdict: fail
       context: "shared",
       failure: { kind: "upgrade-needed", path: "disciplines.json", outdated: "version-one-file" },
     };
-    const stages = stagesGiving({
+    const stages = createStubStages({
       records: vi
         .fn<VersionTwoStages["records"]>()
         .mockReturnValue({ outcome: "failed", error: upgrade }),
@@ -934,7 +989,7 @@ verdict: fail
     const ran = await ranWith({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo"],
-      stagesOver: stagesOverGiving({ stages }),
+      stagesOver: createStagesOverReturning({ stages }),
     });
     expect(ran).toEqual({
       readCommit: [],
@@ -950,7 +1005,7 @@ verdict: fail
   });
 
   it("prints the install-root-unresolvable line as it is, and exits 2, when the command was not started from a file", async () => {
-    const stagesOver = stagesOverGiving({ stages: stagesGiving({}) });
+    const stagesOver = createStagesOverReturning({ stages: createStubStages({}) });
     const ran = await ranWith({
       moduleUrl: "https://example.com/tool-command.js",
       arguments: ["--repo", "/repo"],
@@ -965,7 +1020,7 @@ verdict: fail
   });
 
   it("prints an arguments-invalid line, exits 2 and builds no stages when the arguments are not readable", async () => {
-    const stagesOver = stagesOverGiving({ stages: stagesGiving({}) });
+    const stagesOver = createStagesOverReturning({ stages: createStubStages({}) });
     const ran = await ranWith({ moduleUrl: ENTRY_URL, arguments: ["--repo"], stagesOver });
     expect(ran).toEqual({
       readCommit: [],
@@ -976,7 +1031,7 @@ verdict: fail
   });
 
   it("refuses --report-output failures-only, which version 2 calls actionable, building no stages", async () => {
-    const stagesOver = stagesOverGiving({ stages: stagesGiving({}) });
+    const stagesOver = createStagesOverReturning({ stages: createStubStages({}) });
     const ran = await ranWith({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo", "--report-output", "failures-only"],

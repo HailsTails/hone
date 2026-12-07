@@ -96,7 +96,7 @@ const BASE_READS: BaseReads = {
   changes: vi.fn<BaseReads["changes"]>(),
 };
 
-const stagesGiving = (request: Partial<VersionTwoStages>): VersionTwoStages => ({
+const createStubStages = (request: Partial<VersionTwoStages>): VersionTwoStages => ({
   catalogue: vi
     .fn<VersionTwoStages["catalogue"]>()
     .mockReturnValue({ outcome: "ok", value: REPORT_CATALOGUE }),
@@ -124,7 +124,7 @@ const stagesGiving = (request: Partial<VersionTwoStages>): VersionTwoStages => (
 
 describe("versionTwoProjectionOver", () => {
   it("gives the files the projection stage wrote, over the checks, settings, records and tree that were read", async () => {
-    const stages = stagesGiving({});
+    const stages = createStubStages({});
     const projection = await versionTwoProjectionOver({ stages });
 
     expect(projection).toEqual({ outcome: "ok", value: [WRITTEN] });
@@ -141,7 +141,7 @@ describe("versionTwoProjectionOver", () => {
   });
 
   it("asks for no base and reads the records with the base left unmeasured", async () => {
-    const stages = stagesGiving({});
+    const stages = createStubStages({});
 
     await versionTwoProjectionOver({ stages });
 
@@ -157,7 +157,7 @@ describe("versionTwoProjectionOver", () => {
   });
 
   it("runs no engine and measures nothing", async () => {
-    const stages = stagesGiving({});
+    const stages = createStubStages({});
     await versionTwoProjectionOver({ stages });
     expect({
       engines: vi.mocked(stages.engines).mock.calls,
@@ -167,7 +167,7 @@ describe("versionTwoProjectionOver", () => {
   });
 
   it("fails with the catalogue's failure and reads nothing more when the catalogue cannot be read", async () => {
-    const stages = stagesGiving({
+    const stages = createStubStages({
       catalogue: vi
         .fn<VersionTwoStages["catalogue"]>()
         .mockReturnValue({ outcome: "failed", error: CATALOGUE_UNREAD }),
@@ -182,7 +182,7 @@ describe("versionTwoProjectionOver", () => {
   });
 
   it("fails with the settings' failure and projects nothing when the settings cannot be read", async () => {
-    const stages = stagesGiving({
+    const stages = createStubStages({
       settings: vi
         .fn<VersionTwoStages["settings"]>()
         .mockReturnValue({ outcome: "failed", error: SETTINGS_ABSENT }),
@@ -204,7 +204,7 @@ describe("versionTwoProjectionOver", () => {
         refusals: [{ kind: "not-a-records-file", file: repoPathOf("hone-records/notes.txt") }],
       },
     };
-    const stages = stagesGiving({
+    const stages = createStubStages({
       records: vi
         .fn<VersionTwoStages["records"]>()
         .mockReturnValue({ outcome: "failed", error: refused }),
@@ -223,7 +223,7 @@ describe("versionTwoProjectionOver", () => {
       context: "shared",
       failure: { kind: "config-root-untracked", root: repoPathOf("packages/web") },
     };
-    const stages = stagesGiving({
+    const stages = createStubStages({
       tree: vi
         .fn<VersionTwoStages["tree"]>()
         .mockReturnValue({ outcome: "failed", error: untracked }),
@@ -246,7 +246,7 @@ describe("versionTwoProjectionOver", () => {
         failure: { kind: "tool-failed", detail: "ESLint could not produce a projection" },
       },
     };
-    const stages = stagesGiving({
+    const stages = createStubStages({
       projections: vi
         .fn<VersionTwoStages["projections"]>()
         .mockResolvedValue({ outcome: "failed", error: failure }),

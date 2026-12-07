@@ -19,11 +19,11 @@ import type { ExceptionEntryParser } from "../../ports/records/exception-entries
 import type { FoundTreeExceptions } from "../../ports/records/exception-repository.ts";
 import type { FoundTreeTextPort } from "../../ports/upgrade/found-tree-text.ts";
 import {
-  baselineAtBase,
-  baselineNeedOf,
-  exceptionBaselineOf,
+  readBaselineAtBase,
+  createBaselineNeed,
+  createExceptionBaseline,
   partialAssessmentsOf,
-  touchedSetFor,
+  createUpgradeTouchedSet,
   unmeasuredOf,
 } from "./measurement.ts";
 
@@ -220,21 +220,17 @@ const MEASURED_BASELINE: ExceptionBaseline = {
   basePathOfRenamed: new Map(),
 };
 
-const foundTreeAnswering = (
+const createAnsweringFoundTree = (
   answer: ReturnType<FoundTreeTextPort["readText"]>,
 ): FoundTreeTextPort => ({
   readText: vi.fn<FoundTreeTextPort["readText"]>().mockReturnValue(answer),
 });
 
-const UNASKED_FOUND_TREE: FoundTreeTextPort = { readText: vi.fn<FoundTreeTextPort["readText"]>() };
-
-const exceptionsAnswering = (
+const createAnsweringExceptions = (
   answer: ReturnType<FoundTreeExceptions["readAt"]>,
 ): FoundTreeExceptions => ({
   readAt: vi.fn<FoundTreeExceptions["readAt"]>().mockReturnValue(answer),
 });
-
-const UNASKED_EXCEPTIONS: FoundTreeExceptions = { readAt: vi.fn<FoundTreeExceptions["readAt"]>() };
 
 describe("unmeasuredOf", () => {
   it("lists forfeiture-unmeasured when no base revision is given and a file carve-out exists", () => {
@@ -371,15 +367,15 @@ describe("unmeasuredOf", () => {
   });
 });
 
-describe("touchedSetFor", () => {
+describe("createUpgradeTouchedSet", () => {
   it("finds nothing touched in the tree the upgrade found when forfeiture is assessed in this run", () => {
-    const touched = touchedSetFor({ assessment: { forfeiture: "this-run" } });
+    const touched = createUpgradeTouchedSet({ assessment: { forfeiture: "this-run" } });
 
     expect(touched).toEqual({ measured: "yes", paths: new Set() });
   });
 
   it("is elsewhere when forfeiture is assessed elsewhere", () => {
-    const touched = touchedSetFor({ assessment: { forfeiture: "elsewhere" } });
+    const touched = createUpgradeTouchedSet({ assessment: { forfeiture: "elsewhere" } });
 
     expect(touched).toEqual({ measured: "elsewhere" });
   });
@@ -432,9 +428,9 @@ const entriesReaderFinding = (request: {
 
 const NOTHING_IMPORTED = entriesReaderFinding({ imported: "absent", sources: [] });
 
-describe("baselineNeedOf", () => {
+describe("createBaselineNeed", () => {
   it("settles on unmeasured when no entry is imported or holds a legacy chain", () => {
-    const need = baselineNeedOf({
+    const need = createBaselineNeed({
       exceptionEntryParser: NOTHING_IMPORTED,
       entries: [CARVE_OUT_ENTRY, REASON_ONLY_LOCATION_ENTRY],
     });
@@ -450,11 +446,14 @@ describe("baselineNeedOf", () => {
       imported: "present",
       sources: [LEGACY_SOURCE_FILE],
     });
+
+    const need = createBaselineNeed({
+      exceptionEntryParser,
+      entries: [IMPORTED_LOCATION_ENTRY, CARVE_OUT_ENTRY],
+    });
+
     expect({
-      need: baselineNeedOf({
-        exceptionEntryParser,
-        entries: [IMPORTED_LOCATION_ENTRY, CARVE_OUT_ENTRY],
-      }),
+      need,
       sourcesAskedOf: vi.mocked(exceptionEntryParser.importSourcesOf).mock.calls,
     }).toEqual({
       need: { kind: "read-at-base", sources: [LEGACY_SOURCE_FILE] },
@@ -463,7 +462,7 @@ describe("baselineNeedOf", () => {
   });
 
   it("needs the records at the base and no source for a legacy chain", () => {
-    const need = baselineNeedOf({
+    const need = createBaselineNeed({
       exceptionEntryParser: NOTHING_IMPORTED,
       entries: [LEGACY_CHAIN_ENTRY],
     });
@@ -472,15 +471,15 @@ describe("baselineNeedOf", () => {
   });
 });
 
-describe("baselineAtBase", () => {
+describe("readBaselineAtBase", () => {
   it("reads the entries and each source in the tree the upgrade found, keeping the sources present there", () => {
-    const foundTree = foundTreeAnswering({
+    const foundTree = createAnsweringFoundTree({
       outcome: "ok",
       value: { presence: "present-in-tree", text: "[]" },
     });
-    const exceptions = exceptionsAnswering({ outcome: "ok", value: [CARVE_OUT_ENTRY] });
+    const exceptions = createAnsweringExceptions({ outcome: "ok", value: [CARVE_OUT_ENTRY] });
 
-    const baseline = baselineAtBase({
+    const baseline = readBaselineAtBase({
       reach: { repoRoot: REPO_ROOT, foundTree, exceptions },
       sources: [LEGACY_SOURCE_FILE],
     });
@@ -502,11 +501,14 @@ describe("baselineAtBase", () => {
   });
 
   it("leaves out a source the tree does not hold", () => {
-    const baseline = baselineAtBase({
+    const baseline = readBaselineAtBase({
       reach: {
         repoRoot: REPO_ROOT,
-        foundTree: foundTreeAnswering({ outcome: "ok", value: { presence: "absent-from-tree" } }),
-        exceptions: exceptionsAnswering({ outcome: "ok", value: [] }),
+        foundTree: createAnsweringFoundTree({
+          outcome: "ok",
+          value: { presence: "absent-from-tree" },
+        }),
+        exceptions: createAnsweringExceptions({ outcome: "ok", value: [] }),
       },
       sources: [LEGACY_SOURCE_FILE],
     });
@@ -522,11 +524,11 @@ describe("baselineAtBase", () => {
   it("is measured from the entries alone when there is no source to read", () => {
     const foundTree: FoundTreeTextPort = { readText: vi.fn<FoundTreeTextPort["readText"]>() };
 
-    const baseline = baselineAtBase({
+    const baseline = readBaselineAtBase({
       reach: {
         repoRoot: REPO_ROOT,
         foundTree,
-        exceptions: exceptionsAnswering({ outcome: "ok", value: [LEGACY_CHAIN_ENTRY] }),
+        exceptions: createAnsweringExceptions({ outcome: "ok", value: [LEGACY_CHAIN_ENTRY] }),
       },
       sources: [],
     });
@@ -543,11 +545,14 @@ describe("baselineAtBase", () => {
   });
 
   it("is unmeasured with the failure's message, naming the found tree, when the entries cannot be read", () => {
-    const baseline = baselineAtBase({
+    const baseline = readBaselineAtBase({
       reach: {
         repoRoot: REPO_ROOT,
-        foundTree: foundTreeAnswering({ outcome: "ok", value: { presence: "absent-from-tree" } }),
-        exceptions: exceptionsAnswering({ outcome: "failed", error: GIT_FAILURE }),
+        foundTree: createAnsweringFoundTree({
+          outcome: "ok",
+          value: { presence: "absent-from-tree" },
+        }),
+        exceptions: createAnsweringExceptions({ outcome: "failed", error: GIT_FAILURE }),
       },
       sources: [LEGACY_SOURCE_FILE],
     });
@@ -563,11 +568,11 @@ describe("baselineAtBase", () => {
   });
 
   it("is unmeasured with the failure's message, naming the found tree, when a source cannot be read", () => {
-    const baseline = baselineAtBase({
+    const baseline = readBaselineAtBase({
       reach: {
         repoRoot: REPO_ROOT,
-        foundTree: foundTreeAnswering({ outcome: "failed", error: SOURCE_FAILURE }),
-        exceptions: exceptionsAnswering({ outcome: "ok", value: [] }),
+        foundTree: createAnsweringFoundTree({ outcome: "failed", error: SOURCE_FAILURE }),
+        exceptions: createAnsweringExceptions({ outcome: "ok", value: [] }),
       },
       sources: [LEGACY_SOURCE_FILE],
     });
@@ -583,11 +588,11 @@ describe("baselineAtBase", () => {
   });
 
   it("reports the entries' failure, not a source's, when both cannot be read", () => {
-    const baseline = baselineAtBase({
+    const baseline = readBaselineAtBase({
       reach: {
         repoRoot: REPO_ROOT,
-        foundTree: foundTreeAnswering({ outcome: "failed", error: SOURCE_FAILURE }),
-        exceptions: exceptionsAnswering({ outcome: "failed", error: GIT_FAILURE }),
+        foundTree: createAnsweringFoundTree({ outcome: "failed", error: SOURCE_FAILURE }),
+        exceptions: createAnsweringExceptions({ outcome: "failed", error: GIT_FAILURE }),
       },
       sources: [LEGACY_SOURCE_FILE],
     });
@@ -603,16 +608,16 @@ describe("baselineAtBase", () => {
   });
 });
 
-describe("exceptionBaselineOf", () => {
+describe("createExceptionBaseline", () => {
   it("is the baseline read in the tree the upgrade found when one is needed", () => {
-    const baseline = exceptionBaselineOf({
+    const baseline = createExceptionBaseline({
       reach: {
         repoRoot: REPO_ROOT,
-        foundTree: foundTreeAnswering({
+        foundTree: createAnsweringFoundTree({
           outcome: "ok",
           value: { presence: "present-in-tree", text: "[]" },
         }),
-        exceptions: exceptionsAnswering({ outcome: "ok", value: [] }),
+        exceptions: createAnsweringExceptions({ outcome: "ok", value: [] }),
       },
       exceptionEntryParser: entriesReaderFinding({
         imported: "present",
@@ -630,8 +635,14 @@ describe("exceptionBaselineOf", () => {
   });
 
   it("is the settled baseline, reading nothing, when none is needed", () => {
-    const baseline = exceptionBaselineOf({
-      reach: { repoRoot: REPO_ROOT, foundTree: UNASKED_FOUND_TREE, exceptions: UNASKED_EXCEPTIONS },
+    const unaskedExceptions: FoundTreeExceptions = {
+      readAt: vi.fn<FoundTreeExceptions["readAt"]>(),
+    };
+    const unaskedFoundTree: FoundTreeTextPort = {
+      readText: vi.fn<FoundTreeTextPort["readText"]>(),
+    };
+    const baseline = createExceptionBaseline({
+      reach: { repoRoot: REPO_ROOT, foundTree: unaskedFoundTree, exceptions: unaskedExceptions },
       exceptionEntryParser: NOTHING_IMPORTED,
       entries: [CARVE_OUT_ENTRY],
     });

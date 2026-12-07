@@ -64,7 +64,7 @@ import type { ToolInvocation, ToolPorts } from "./tool-ports.ts";
 import {
   repoRootOf as resolvedRepoRootOf,
   repositoryLocatedOf,
-  stagesOverRepository,
+  createRepositoryStages,
   type VersionTwoRepositoryPorts,
 } from "./version-two-repository.ts";
 
@@ -98,7 +98,7 @@ const recordInputOf = (request: {
   const { ports, located } = request;
   const { fileText, path, git } = ports;
   return {
-    stages: stagesOverRepository({ ports, moduleUrl: request.command.moduleUrl, located }),
+    stages: createRepositoryStages({ ports, moduleUrl: request.command.moduleUrl, located }),
     repoRoot: located.repoRoot,
     base: mapBaseRevisionToBaseRequest(request),
     recordsSourceFor: ({ catalogue }) =>
@@ -225,7 +225,7 @@ export const VERSION_TWO_PROJECT: ToolCommand<
       return loadFailed({ failure: located.error });
     }
     const projected = await versionTwoProjectedOf({
-      stages: stagesOverRepository({
+      stages: createRepositoryStages({
         ports,
         moduleUrl: command.moduleUrl,
         located: located.value,

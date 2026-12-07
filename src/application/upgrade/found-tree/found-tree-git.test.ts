@@ -24,7 +24,7 @@ const PATH: PathPort = {
   fromFileUrl: vi.fn<PathPort["fromFileUrl"]>(),
 };
 
-const underlyingGit = (): Pick<GitPort, "trackedPaths"> => ({
+const createUnderlyingGit = (): Pick<GitPort, "trackedPaths"> => ({
   trackedPaths: vi.fn<GitPort["trackedPaths"]>().mockReturnValue({ outcome: "ok", value: [FILE] }),
 });
 
@@ -50,7 +50,7 @@ const foundTreeOver = (request: {
   readonly written: readonly RepoPath[];
   readonly removed: readonly RepoPath[];
 }) => {
-  const git = underlyingGit();
+  const git = createUnderlyingGit();
   return {
     git,
     found: createFoundTreeGit({ git, written: request.written, removed: request.removed }),

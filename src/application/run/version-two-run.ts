@@ -153,7 +153,7 @@ export const settledCatalogueOf = (request: {
       };
 };
 
-export const versionTwoInputsOf = (request: {
+export const createVersionTwoInputs = (request: {
   readonly stages: Pick<VersionTwoStages, "catalogue" | "settings" | "base" | "reads" | "records">;
   readonly request: BaseRequest;
 }): Result<Inputs, RunLoadFailure> => {
@@ -268,7 +268,7 @@ const createRecordsAfterRenames = (request: {
   return { moved, followed, touched, changed, renamed: renamedPaths };
 };
 
-export const versionTwoRunOver = async (request: {
+export const runVersionTwo = async (request: {
   readonly stages: Omit<VersionTwoStages, "base" | "reads">;
   readonly inputs: Inputs;
   readonly plan: VersionTwoPlan;

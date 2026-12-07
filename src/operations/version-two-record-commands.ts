@@ -19,11 +19,11 @@ import { refreshableProjectionOf } from "../application/run/engines/engine-state
 import { createPlannedAssessment } from "../application/run/planned-assessment.ts";
 import {
   settledCatalogueOf,
-  versionTwoInputsOf,
+  createVersionTwoInputs,
   type VersionTwoPlan,
   type VersionTwoRun,
   type VersionTwoStages,
-  versionTwoRunOver,
+  runVersionTwo,
 } from "../application/run/version-two-run.ts";
 import { removeExcludeEntries } from "../application/settings/remove-exclude-entries.ts";
 import type { SymptomCatalogue } from "../domain/language-layer/symptom-catalogue.ts";
@@ -73,11 +73,11 @@ type ProjectCommand = { readonly projectCommand: string };
 const runOverCurrentProjection = async (
   request: ProjectCommand & {
     readonly stages: VersionTwoStages;
-    readonly inputs: Parameters<typeof versionTwoRunOver>[0]["inputs"];
+    readonly inputs: Parameters<typeof runVersionTwo>[0]["inputs"];
     readonly plan: VersionTwoPlan;
   },
 ): Promise<Result<VersionTwoRun, RunLoadFailure>> => {
-  const run = await versionTwoRunOver(request);
+  const run = await runVersionTwo(request);
   if (run.outcome === "failed") {
     return run;
   }
@@ -107,7 +107,7 @@ export const versionTwoRecordDebtOf = async (
       readonly leave: readonly RepoPath[];
     },
 ): Promise<Result<RecordedDebt, RunLoadFailure>> => {
-  const inputs = versionTwoInputsOf({ stages: request.stages, request: request.base });
+  const inputs = createVersionTwoInputs({ stages: request.stages, request: request.base });
   if (inputs.outcome === "failed") return inputs;
   const configured = inputs.value.settings.runSettings;
   const planned = createPlannedAssessment({
@@ -160,7 +160,7 @@ export const versionTwoPruneDebtOf = async (
       readonly excludeEntriesEditor: ExcludeEntriesEditor;
     },
 ): Promise<Result<PruneOutcome, RunLoadFailure>> => {
-  const inputs = versionTwoInputsOf({ stages: request.stages, request: request.base });
+  const inputs = createVersionTwoInputs({ stages: request.stages, request: request.base });
   if (inputs.outcome === "failed") return inputs;
   const configured = inputs.value.settings.runSettings;
   const planned = createPlannedAssessment({

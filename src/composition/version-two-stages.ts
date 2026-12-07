@@ -22,7 +22,7 @@ import {
   type NamedSettingsReading,
 } from "../application/run/settings/read-settings.ts";
 import { toolCatalogueOf } from "../application/run/tool-catalogue.ts";
-import { touchedSetOf } from "../application/run/touched-set/touched-set-of.ts";
+import { createTouchedSet } from "../application/run/touched-set/touched-set-of.ts";
 import type { EngineStageRequest, VersionTwoStages } from "../application/run/version-two-run.ts";
 import type { SymptomCatalogue } from "../domain/language-layer/symptom-catalogue.ts";
 import { answeredFilesOf } from "../domain/records/answering/answered-files.ts";
@@ -169,7 +169,7 @@ const runtimeOutcome = <Value>(request: {
         error: createRunFailure({ source: request.outcome.error }),
       };
 
-export const versionTwoStagesOver = (request: StagesRequest): RepositoryStages => ({
+export const createVersionTwoStages = (request: StagesRequest): RepositoryStages => ({
   catalogue: () =>
     toolCatalogueOf({
       fileText: request.ports.fileText,
@@ -196,7 +196,7 @@ export const versionTwoStagesOver = (request: StagesRequest): RepositoryStages =
     }),
   renamed: (stage) => stage.renamedSinceBase(),
   touched: (stage) =>
-    touchedSetOf({
+    createTouchedSet({
       scope: stage.scope,
       records: stage.records.records,
       changes: stage.changes,
@@ -211,7 +211,7 @@ export const createChildMeasuredStagesOver =
     ) => VersionTwoStages["engines"];
   }): StagesOver =>
   (request) => ({
-    ...versionTwoStagesOver(request),
+    ...createVersionTwoStages(request),
     engines: options.createEngines({
       path: request.ports.path,
       installRoot: request.locations.installRoot,

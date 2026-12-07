@@ -49,7 +49,7 @@ const forfeitureUnmeasured = (request: {
 const fileCarveOutsIn = (request: { readonly records: readonly ExceptionRecord[] }): number =>
   request.records.filter((record) => record.kind === "file-carve-out").length;
 
-export const touchedSetFor = (request: {
+export const createUpgradeTouchedSet = (request: {
   readonly assessment: Assessment<UnpinnedForfeitureAssessment>;
 }): TouchedSet =>
   request.assessment.forfeiture === "elsewhere" ? { measured: "elsewhere" } : FOUND_TREE_UNCHANGED;
@@ -104,7 +104,7 @@ export const unmeasuredOf = (request: {
   ...legacyChainUnmeasured(request),
 ];
 
-const textsInFoundTree = (request: {
+const readFoundTreeTexts = (request: {
   readonly reach: BaselineReach;
   readonly files: readonly RepoPath[];
 }): Result<ReadonlyMap<RepoPath, string>, GitFailure> => {
@@ -133,7 +133,7 @@ export type ImportedEntriesReader = Pick<
   "importedEntriesIn" | "importSourcesOf"
 >;
 
-export const baselineNeedOf = (request: {
+export const createBaselineNeed = (request: {
   readonly entries: readonly StructuralExceptionEntry[];
   readonly exceptionEntryParser: ImportedEntriesReader;
 }): BaselineNeed => {
@@ -147,7 +147,7 @@ export const baselineNeedOf = (request: {
   return { kind: "read-at-base", sources: exceptionEntryParser.importSourcesOf({ entries }) };
 };
 
-export const baselineAtBase = (request: {
+export const readBaselineAtBase = (request: {
   readonly reach: BaselineReach;
   readonly sources: readonly RepoPath[];
 }): ExceptionBaseline => {
@@ -161,7 +161,7 @@ export const baselineAtBase = (request: {
       }),
     };
   }
-  const texts = textsInFoundTree({ reach: request.reach, files: request.sources });
+  const texts = readFoundTreeTexts({ reach: request.reach, files: request.sources });
   if (texts.outcome === "failed") {
     return {
       measured: "no",
@@ -176,13 +176,13 @@ export const baselineAtBase = (request: {
   };
 };
 
-export const exceptionBaselineOf = (request: {
+export const createExceptionBaseline = (request: {
   readonly reach: BaselineReach;
   readonly exceptionEntryParser: ImportedEntriesReader;
   readonly entries: readonly StructuralExceptionEntry[];
 }): ExceptionBaseline => {
-  const need = baselineNeedOf(request);
+  const need = createBaselineNeed(request);
   return need.kind === "settled"
     ? need.baseline
-    : baselineAtBase({ reach: request.reach, sources: need.sources });
+    : readBaselineAtBase({ reach: request.reach, sources: need.sources });
 };

@@ -167,7 +167,7 @@ const mapRanToOutput = (request: GitRan): GitOutput => {
   return { outcome: "ok", value: { command, stdout: run.stdout } };
 };
 
-const gitOutput = (request: GitInvocation): GitOutput => mapRanToOutput(runGit(request));
+const runGitForOutput = (request: GitInvocation): GitOutput => mapRanToOutput(runGit(request));
 
 const gitPaths = (request: {
   readonly spawn: GitSpawn;
@@ -175,7 +175,7 @@ const gitPaths = (request: {
   readonly repoRoot: AbsolutePath;
   readonly gitArguments: readonly string[];
 }): Result<readonly RepoPath[], GitFailure> => {
-  const output = gitOutput(request);
+  const output = runGitForOutput(request);
   if (output.outcome === "failed") {
     return output;
   }
@@ -201,7 +201,7 @@ type GitContext = {
   readonly repoRoot: AbsolutePath;
 };
 
-const changedPaths = (
+const readChangedPaths = (
   request: GitContext & GitChangeQuery,
 ): Result<readonly RepoPath[], GitFailure> => {
   const committed = gitPaths({
@@ -249,7 +249,7 @@ const mapOutputToCommit = (output: GitOutput): Result<Commit, GitFailure> => {
 };
 
 const readCommitName = (request: GitInvocation): Result<Commit, GitFailure> =>
-  mapOutputToCommit(gitOutput(request));
+  mapOutputToCommit(runGitForOutput(request));
 
 const readMergeBaseName = (request: GitInvocation): Result<Commit, MergeBaseFailure> => {
   const ran = runGit(request);
@@ -271,7 +271,7 @@ const refusedPush = (detail: string): GitPrePushResult => ({
 const ZERO_OBJECT = /^0+$/;
 
 const comparePushedTree = (request: PushRequest & { readonly head: string }): GitPrePushResult => {
-  const indexed = gitOutput({ ...request, gitArguments: ["ls-files", "-v", "-z"] });
+  const indexed = runGitForOutput({ ...request, gitArguments: ["ls-files", "-v", "-z"] });
   if (indexed.outcome === "failed") return indexed;
   const unchecked = indexed.value.stdout.split("\0").find((entry) => /^[Sa-z] /u.test(entry));
   if (unchecked !== undefined) {
@@ -283,7 +283,7 @@ const comparePushedTree = (request: PushRequest & { readonly head: string }): Gi
       `Git marks ${JSON.stringify(unchecked.slice(2))} ${flag}. Push from a checkout where Git checks this tracked file.`,
     );
   }
-  const changed = gitOutput({
+  const changed = runGitForOutput({
     ...request,
     gitArguments: ["diff", "--name-only", "-z", "--end-of-options", request.head, "--"],
   });
@@ -318,7 +318,7 @@ const resolvePushScope = (request: PushRequest): GitPrePushResult => {
   }
   const pushed = updates.filter(([, localObject]) => !ZERO_OBJECT.test(localObject));
   if (pushed.length === 0) return { outcome: "ok", value: { kind: "deletions-only" } };
-  const resolved = gitOutput({
+  const resolved = runGitForOutput({
     ...request,
     gitArguments: ["rev-parse", "--verify", "--end-of-options", "HEAD^{commit}"],
   });
@@ -352,7 +352,7 @@ const fileTextInBase = (
   if (!listed.value.includes(request.file)) {
     return { outcome: "ok", value: { presence: "absent-from-base" } };
   }
-  const blob = gitOutput({
+  const blob = runGitForOutput({
     ...request,
     gitArguments: ["cat-file", "blob", "--end-of-options", `${request.commit}:${request.file}`],
   });
@@ -418,8 +418,10 @@ const basePathByHeadPathOf = (request: {
     : { outcome: "failed", error: request.rename.to };
 };
 
-const renamedPaths = (request: GitContext & GitChangeQuery): Result<RenamedPaths, GitFailure> => {
-  const output = gitOutput({
+const readRenamedPaths = (
+  request: GitContext & GitChangeQuery,
+): Result<RenamedPaths, GitFailure> => {
+  const output = runGitForOutput({
     ...request,
     gitArguments: ["diff", "--name-status", "-M", "-z", "--end-of-options", request.since],
   });
@@ -475,9 +477,9 @@ export const createGitPort = (options: {
         repoRoot: request.repoRoot,
         gitArguments: ["ls-files", "-z"],
       }),
-    changedSince: (request) => changedPaths({ ...request, spawn: options.spawn, environment }),
+    changedSince: (request) => readChangedPaths({ ...request, spawn: options.spawn, environment }),
     textInBase: (request) => fileTextInBase({ ...request, spawn: options.spawn, environment }),
-    renamedSince: (request) => renamedPaths({ ...request, spawn: options.spawn, environment }),
+    renamedSince: (request) => readRenamedPaths({ ...request, spawn: options.spawn, environment }),
   };
 };
 
@@ -523,7 +525,7 @@ const TRAILING_LINE_BREAKS = /\n+$/;
 const gitListing = (
   request: GitContext & { readonly gitArguments: readonly string[]; readonly separator: string },
 ): Result<readonly string[], GitFailure> => {
-  const output = gitOutput(request);
+  const output = runGitForOutput(request);
   if (output.outcome === "failed") {
     return output;
   }

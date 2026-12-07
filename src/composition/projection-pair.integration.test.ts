@@ -26,7 +26,7 @@ import { createDefaultFileTextPort } from "../infrastructure/node/file-system/fi
 import { createDefaultPathPort } from "../infrastructure/node/path-port.ts";
 import { runnerEnginesOver } from "./runner-engines.ts";
 import { createDiskSelectionRepository } from "./selection-repository.ts";
-import { type VersionTwoLocations, versionTwoStagesOver } from "./version-two-stages.ts";
+import { type VersionTwoLocations, createVersionTwoStages } from "./version-two-stages.ts";
 
 const path = createDefaultPathPort({});
 
@@ -577,7 +577,7 @@ describe.each(ESLINT_LINES)(
           directoryTree.remove({ path: scratch }),
           directory.create({ path: scratch }),
         ]).toEqual([DONE, DONE]);
-        const stages = versionTwoStagesOver({
+        const stages = createVersionTwoStages({
           ports: VERSION_TWO_PORTS,
           locations: VERSION_TWO_LOCATIONS,
         });

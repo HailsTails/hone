@@ -41,7 +41,7 @@ export const repositoryLocatedOf = (request: {
     : { outcome: "ok", value: { repoRoot: repoRoot.value, installRoot: installRoot.value } };
 };
 
-export const stagesOverRepository = (request: {
+export const createRepositoryStages = (request: {
   readonly ports: VersionTwoRepositoryPorts;
   readonly moduleUrl: string;
   readonly located: RepositoryLocated;

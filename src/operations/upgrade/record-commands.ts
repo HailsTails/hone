@@ -13,10 +13,10 @@ import { versionTwoProjectionOver } from "../../application/projection/version-t
 import { createPlannedAssessment } from "../../application/run/planned-assessment.ts";
 import type { TouchedMeasuring } from "../../application/run/touched-set/touched-scope.ts";
 import {
-  versionTwoInputsOf,
+  createVersionTwoInputs,
   type VersionTwoRun,
   type VersionTwoStages,
-  versionTwoRunOver,
+  runVersionTwo,
 } from "../../application/run/version-two-run.ts";
 import { type RecordsEdit, recordsTextOf } from "../../domain/records/hone-records/records-edit.ts";
 import { mapStaleRecordsToWrittenCarried } from "../../domain/records/upgrade/written-carried-stale.ts";
@@ -146,7 +146,7 @@ export const runOverFoundTree = async (request: {
   readonly stages: VersionTwoStages;
   readonly measuring: TouchedMeasuring;
 }): Promise<Result<VersionTwoRun, RunLoadFailure>> => {
-  const inputs = versionTwoInputsOf({ stages: request.stages, request: NO_BASE });
+  const inputs = createVersionTwoInputs({ stages: request.stages, request: NO_BASE });
   if (inputs.outcome === "failed") return inputs;
   const { runSettings } = inputs.value.settings;
   const planned = createPlannedAssessment({
@@ -155,7 +155,7 @@ export const runOverFoundTree = async (request: {
     base: inputs.value.base,
   });
   if (planned.outcome === "failed") return planned;
-  return versionTwoRunOver({
+  return runVersionTwo({
     stages: request.stages,
     inputs: inputs.value,
     plan: {

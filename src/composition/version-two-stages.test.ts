@@ -43,7 +43,7 @@ import {
   mapEngineStageToEnginesRequest,
   type VersionTwoLocations,
   type VersionTwoPorts,
-  versionTwoStagesOver,
+  createVersionTwoStages,
 } from "./version-two-stages.ts";
 
 const WHOLE_SYMPTOM: SymptomReach = { reaches: "whole-symptom" };
@@ -371,8 +371,8 @@ const GIT_LISTING_NOTHING = gitListing({
   tracked: vi.fn<GitPort["trackedPaths"]>().mockReturnValue({ outcome: "ok", value: [] }),
 });
 
-const stagesOver = (request: { readonly git: GitPort }) =>
-  versionTwoStagesOver({
+const createStagesOverGit = (request: { readonly git: GitPort }) =>
+  createVersionTwoStages({
     ports: portsOver(request),
     locations: { repoRoot: REPO, installRoot: INSTALL, moduleExtension: ".ts" },
   });
@@ -451,7 +451,7 @@ describe("mapEngineStageToEnginesRequest", () => {
   });
 });
 
-describe("versionTwoStagesOver", () => {
+describe("createVersionTwoStages", () => {
   it("names Walker when its check fails over the tracked TypeScript file", async () => {
     const run = vi.fn<LoadedEngine["run"]>().mockResolvedValue({
       outcome: "failed",
@@ -465,7 +465,7 @@ describe("versionTwoStagesOver", () => {
       outcome: "ok",
       value: { run, project: async () => ({ outcome: "ok", value: [] }) },
     });
-    const stages = versionTwoStagesOver({
+    const stages = createVersionTwoStages({
       ports: { ...portsOver({ git: GIT_LISTING_NOTHING }), namedEngine: { load } },
       locations: {
         repoRoot: REPO,
@@ -518,7 +518,7 @@ describe("versionTwoStagesOver", () => {
   });
 
   it("fails as a catalogue not read, absent, when the install holds nothing", () => {
-    const catalogue = stagesOver({ git: GIT_LISTING_NOTHING }).catalogue();
+    const catalogue = createStagesOverGit({ git: GIT_LISTING_NOTHING }).catalogue();
 
     expect(catalogue).toEqual({
       outcome: "failed",
@@ -534,7 +534,7 @@ describe("versionTwoStagesOver", () => {
   });
 
   it("fails as config absent when the repository holds no hone.config.json", () => {
-    const settings = stagesOver({ git: GIT_LISTING_NOTHING }).settings({
+    const settings = createStagesOverGit({ git: GIT_LISTING_NOTHING }).settings({
       catalogue: REPORT_CATALOGUE,
     });
 
@@ -554,7 +554,7 @@ describe("versionTwoStagesOver", () => {
       ruleSetRoot: vi.fn<SettingsSources["ruleSetRoot"]>(),
       catalogue: vi.fn<SettingsSources["catalogue"]>(),
     });
-    const stages = versionTwoStagesOver({
+    const stages = createVersionTwoStages({
       ports: { ...ports, settingsSourcesOf },
       locations: {
         repoRoot: REPO,
@@ -580,7 +580,7 @@ describe("versionTwoStagesOver", () => {
   });
 
   it("reads no records, and says no base revision was given, when the repository holds no hone-records folder and none was passed", () => {
-    const stages = stagesOver({ git: GIT_LISTING_NOTHING });
+    const stages = createStagesOverGit({ git: GIT_LISTING_NOTHING });
     const reads = stages.reads({ base: { measured: "no", base: { state: "not-given" } } });
 
     const records = stages.records({ catalogue: REPORT_CATALOGUE, recordsAtBase: reads.records });
@@ -607,7 +607,7 @@ describe("versionTwoStagesOver", () => {
     };
     const ports = portsOver({ git: GIT_LISTING_NOTHING });
     const pathsAt = vi.fn<GitTreePort["pathsAt"]>().mockReturnValue({ outcome: "ok", value: [] });
-    const stages = versionTwoStagesOver({
+    const stages = createVersionTwoStages({
       ports: { ...ports, gitTree: { pathsAt } },
       locations: { repoRoot: REPO, installRoot: INSTALL, moduleExtension: ".ts" },
     });
@@ -637,7 +637,7 @@ describe("versionTwoStagesOver", () => {
         error: { kind: "git-failed", command: "git ls-files", detail: "not a repository" },
       }),
     });
-    const tree = stagesOver({ git: failing }).tree({ settings: SETTINGS });
+    const tree = createStagesOverGit({ git: failing }).tree({ settings: SETTINGS });
 
     expect(tree).toEqual({
       outcome: "failed",
@@ -667,7 +667,7 @@ describe("versionTwoStagesOver", () => {
         ],
       ]),
     });
-    const stages = stagesOver({ git });
+    const stages = createStagesOverGit({ git });
     const reads = stages.reads({ base });
 
     const renamed = stages.renamed({ renamedSinceBase: reads.renamed });
@@ -703,7 +703,7 @@ describe("versionTwoStagesOver", () => {
       notes: [],
       base: { measured: "yes", placements: [] },
     };
-    const stages = stagesOver({ git });
+    const stages = createStagesOverGit({ git });
     const reads = stages.reads({ base });
 
     const touched = stages.touched({
@@ -745,7 +745,7 @@ describe("versionTwoStagesOver", () => {
       notes: [],
       base: { measured: "yes", placements: [] },
     };
-    const stages = stagesOver({ git });
+    const stages = createStagesOverGit({ git });
     const reads = stages.reads({ base });
 
     const touched = stages.touched({

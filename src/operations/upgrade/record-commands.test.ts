@@ -280,6 +280,56 @@ describe("createRecordCommands", () => {
     });
   });
 
+  it("refuses to remove carried records when the found tree's settings hold debt to its count, which needs a landing revision the upgrade has none of", async () => {
+    const stages: VersionTwoStages = {
+      ...stagesHolding({ records: [], run: CURRENT_ESLINT_RUN }),
+      settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
+        outcome: "ok",
+        value: {
+          ...SETTINGS,
+          runSettings: {
+            reportOutput: "actionable",
+            assessment: { forfeiture: "no-new-findings" },
+          },
+        },
+      }),
+    };
+    const commands = createRecordCommands({
+      reach: () => ({
+        stages,
+        recordsSourceFor: () => ({
+          read: vi.fn<RecordsSource["read"]>().mockReturnValue({ outcome: "ok", value: [] }),
+        }),
+      }),
+      repoRoot: absoluteRootOf("/repo"),
+      recordsReader: { recordsReadingOf: vi.fn() },
+      recordsEditor: {
+        documentsWithAdded: vi.fn<RecordsEditor["documentsWithAdded"]>(),
+        placeOfAddition: vi.fn<RecordsEditor["placeOfAddition"]>(),
+        documentsWithRepointed: vi.fn<RecordsEditor["documentsWithRepointed"]>(),
+        documentsWithRecounted: vi.fn<RecordsEditor["documentsWithRecounted"]>(),
+        documentsWithRemoved: vi.fn<RecordsEditor["documentsWithRemoved"]>(),
+        replaceRecord: vi.fn<RecordsEditor["replaceRecord"]>(),
+      },
+      settingsText: { read: vi.fn<SettingsText["read"]>(), write: vi.fn<SettingsText["write"]>() },
+      excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
+      projectCommand: PROJECT_COMMAND,
+    });
+
+    const removed = await commands.removeCarried({ written: [] });
+
+    expect({ removed, engines: vi.mocked(stages.engines).mock.calls }).toEqual({
+      removed: {
+        outcome: "failed",
+        error: {
+          kind: "run-failed",
+          failure: { context: "shared", failure: { kind: "landing-revision-required" } },
+        },
+      },
+      engines: [],
+    });
+  });
+
   it("refuses to judge carried records when the run leaves something unmeasured, reading no records", async () => {
     const read = vi.fn<RecordsSource["read"]>();
     const commands = createRecordCommands({

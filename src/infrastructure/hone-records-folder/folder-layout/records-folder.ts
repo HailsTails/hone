@@ -224,7 +224,7 @@ const baseDocumentsAt = (
     : { outcome: "ok", value: [] };
 };
 
-const baseDocuments = (request: FolderRequest & { readonly commit: Commit }): Documents => {
+const readBaseDocuments = (request: FolderRequest & { readonly commit: Commit }): Documents => {
   const paths = request.gitTree.pathsAt({ repoRoot: request.repoRoot, commit: request.commit });
   if (paths.outcome === "failed") {
     return paths;
@@ -241,7 +241,7 @@ const baseDocuments = (request: FolderRequest & { readonly commit: Commit }): Do
 export const createRecordsFolder = (request: FolderRequest): RecordsSource => ({
   read: () => workingDocuments(request),
   readAt: (at) => {
-    const documents = baseDocuments({ ...request, commit: at.commit });
+    const documents = readBaseDocuments({ ...request, commit: at.commit });
     return documents.outcome === "failed"
       ? documents
       : { outcome: "ok", value: { documents: documents.value, unmapped: [] } };

@@ -1,10 +1,10 @@
 import type { CheckArguments } from "../../application/ports/command/command-arguments.ts";
 import { createPlannedAssessment } from "../../application/run/planned-assessment.ts";
 import {
-  versionTwoInputsOf,
+  createVersionTwoInputs,
   type VersionTwoRun,
   type VersionTwoStages,
-  versionTwoRunOver,
+  runVersionTwo,
 } from "../../application/run/version-two-run.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import type { BaseRequest } from "../../domain/repository/base-request.ts";
@@ -24,7 +24,7 @@ export type VersionTwoCheckInput = {
 export const versionTwoCheckOf = async (
   request: VersionTwoCheckInput,
 ): Promise<Result<VersionTwoRun, RunLoadFailure>> => {
-  const inputs = versionTwoInputsOf({ stages: request.stages, request: request.base });
+  const inputs = createVersionTwoInputs({ stages: request.stages, request: request.base });
   if (inputs.outcome === "failed") return inputs;
   const configured = inputs.value.settings.runSettings;
   const planned = createPlannedAssessment({
@@ -36,7 +36,7 @@ export const versionTwoCheckOf = async (
     base: inputs.value.base,
   });
   if (planned.outcome === "failed") return planned;
-  return versionTwoRunOver({
+  return runVersionTwo({
     stages: request.stages,
     inputs: inputs.value,
     plan: {

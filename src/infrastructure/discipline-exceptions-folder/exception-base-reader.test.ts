@@ -6,7 +6,9 @@ import { createCommit } from "../../domain/repository/commit.ts";
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
 import { createExceptionBaseReader } from "./exception-base-reader.ts";
 
-const SINGLE_TEXT = `{
+describe("createExceptionBaseReader", () => {
+  it("reads the records of a base holding the single file, asking git for no other file", () => {
+    const singleText = `{
   "version": 1,
   "exceptions": [
     {
@@ -24,41 +26,12 @@ const SINGLE_TEXT = `{
   ]
 }
 `;
-
-const LOCATIONS_19_TEXT = `{
-  "version": 1,
-  "exceptions": [
-    {
-      "kind": "authorised-location",
-      "clause": "CD-19#import-boundaries",
-      "file": "src/c.ts",
-      "reason": "the one wrapping site"
-    }
-  ]
-}
-`;
-
-const CARVE_OUTS_19_TEXT = `{
-  "version": 1,
-  "exceptions": [
-    {
-      "kind": "file-carve-out",
-      "clause": "CD-19#import-boundaries",
-      "file": "src/a.ts",
-      "reason": "held by the adapter"
-    }
-  ]
-}
-`;
-
-describe("createExceptionBaseReader", () => {
-  it("reads the records of a base holding the single file, asking git for no other file", () => {
     const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(commit.outcome === "ok");
 
     const textInBase = vi.fn<GitPort["textInBase"]>().mockReturnValue({
       outcome: "ok",
-      value: { presence: "present-in-base", text: SINGLE_TEXT },
+      value: { presence: "present-in-base", text: singleText },
     });
     const pathsAt = vi.fn<GitTreePort["pathsAt"]>().mockReturnValue({
       outcome: "ok",
@@ -103,6 +76,30 @@ describe("createExceptionBaseReader", () => {
   });
 
   it("reads the rule files of a base holding the split layout in path order", () => {
+    const carveOutsText = `{
+  "version": 1,
+  "exceptions": [
+    {
+      "kind": "file-carve-out",
+      "clause": "CD-19#import-boundaries",
+      "file": "src/a.ts",
+      "reason": "held by the adapter"
+    }
+  ]
+}
+`;
+    const locationsText = `{
+  "version": 1,
+  "exceptions": [
+    {
+      "kind": "authorised-location",
+      "clause": "CD-19#import-boundaries",
+      "file": "src/c.ts",
+      "reason": "the one wrapping site"
+    }
+  ]
+}
+`;
     const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(commit.outcome === "ok");
 
@@ -110,11 +107,11 @@ describe("createExceptionBaseReader", () => {
       .fn<GitPort["textInBase"]>()
       .mockReturnValueOnce({
         outcome: "ok",
-        value: { presence: "present-in-base", text: LOCATIONS_19_TEXT },
+        value: { presence: "present-in-base", text: locationsText },
       })
       .mockReturnValueOnce({
         outcome: "ok",
-        value: { presence: "present-in-base", text: CARVE_OUTS_19_TEXT },
+        value: { presence: "present-in-base", text: carveOutsText },
       });
     const pathsAt = vi.fn<GitTreePort["pathsAt"]>().mockReturnValue({
       outcome: "ok",

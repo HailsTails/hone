@@ -68,13 +68,6 @@ const CATALOGUE: SymptomCatalogue = {
   checks: [],
 };
 
-const FOUND_TREE_NOTHING: FoundTreeRecordsSource = {
-  read: vi.fn<FoundTreeRecordsSource["read"]>().mockReturnValue({ outcome: "ok", value: [] }),
-  readAt: vi
-    .fn<FoundTreeRecordsSource["readAt"]>()
-    .mockReturnValue({ outcome: "ok", value: { documents: [], unmapped: [] } }),
-};
-
 const NOTHING_READ: RecordsReading = {
   records: [],
   refused: [],
@@ -307,11 +300,15 @@ describe("createFoundTreeReach", () => {
   });
 
   it("reads records through the found tree's records source, with the found tree's entries as the base and nothing renamed", () => {
+    const foundTreeNothing: FoundTreeRecordsSource = {
+      read: () => ({ outcome: "ok", value: [] }),
+      readAt: () => ({ outcome: "ok", value: { documents: [], unmapped: [] } }),
+    };
     const command = commandWith({
       arguments: [],
       git: gitListing({ outcome: "ok", value: [repoPathOf("src/a.ts")] }),
     });
-    const foundSource = vi.fn<CreateFoundTreeRecordsSource>().mockReturnValue(FOUND_TREE_NOTHING);
+    const foundSource = vi.fn<CreateFoundTreeRecordsSource>().mockReturnValue(foundTreeNothing);
     const foundTreeRecordsSourceOf = vi
       .fn<UpgradeCommandPorts["foundTreeRecordsSourceOf"]>()
       .mockReturnValue(foundSource);
