@@ -31,6 +31,9 @@ describe("mapFileToGeneratedFiles", () => {
     { glob: "generated/**", file: "src/generated/x.ts" },
     { glob: "src/generated/*.ts", file: "src/generated/client.tsx" },
     { glob: "src/generated", file: "src/generated-old/client.ts" },
+    { glob: "src/generated", file: "lib/src/generated/client.ts" },
+    { glob: "src/generated/*", file: "src/generated/api/client.ts" },
+    { glob: "src/generated/v?", file: "src/generated/v1/client.ts" },
   ])("names no entry when $glob does not hold $file", ({ glob, file }) => {
     const openapi: GeneratedFiles = { files: [glob], outsideParty: "openapi" };
 
