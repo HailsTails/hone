@@ -405,7 +405,7 @@ const groupWritten = (
     : written;
 };
 
-const groupsWritten = (
+const writeGroups = (
   request: GroupWriting & { readonly groups: readonly RuleFileGroup[] },
 ): Result<readonly RepoPath[], LoadFailure> =>
   request.groups.reduce<Result<readonly RepoPath[], LoadFailure>>(
@@ -475,7 +475,7 @@ const writeAdded = (
   if (groups.outcome === "failed") {
     return groups;
   }
-  const written = groupsWritten({ ...request, groups: groups.value });
+  const written = writeGroups({ ...request, groups: groups.value });
   return written.outcome === "failed" ? written : { outcome: "ok", value: undefined };
 };
 
@@ -541,7 +541,7 @@ const emptiedSplitFile = (request: {
     : "kept";
 };
 
-const removedFrom = (
+const removeFromFile = (
   request: Located & {
     readonly fileText: Pick<FileTextPort, "read" | "write">;
     readonly fileRemoval: FileRemovalPort;
@@ -554,7 +554,7 @@ const removedFrom = (
     ? removeRecordsFile(request)
     : writeIndexes({ ...request, indexes: request.removing.map(({ place }) => place.index) });
 
-const removed = (
+const removePairs = (
   request: Removing & { readonly pairs: readonly DebtPair[] },
 ): Result<readonly DebtPair[], LoadFailure> => {
   const placed = readWorkingEntries(request);
@@ -567,7 +567,7 @@ const removed = (
     (sofar, [file, entries]) =>
       sofar.outcome === "failed"
         ? sofar
-        : removedFrom({ ...request, placed: placed.value, file, removing: entries }),
+        : removeFromFile({ ...request, placed: placed.value, file, removing: entries }),
     { outcome: "ok", value: undefined },
   );
   if (written.outcome === "failed") {
@@ -605,7 +605,7 @@ const createSingleFileSplit = (request: Splitting): Result<RecordsSplit, LoadFai
   if (groups.outcome === "failed") {
     return groups;
   }
-  const written = groupsWritten({ ...request, groups: groups.value });
+  const written = writeGroups({ ...request, groups: groups.value });
   if (written.outcome === "failed") {
     return written;
   }
@@ -645,7 +645,7 @@ export const createExceptionRepository = (
 ): ExceptionRepository => ({
   read: () => readWorkingEntries(request),
   add: (addition) => writeAdded({ ...request, entries: addition.entries }),
-  remove: (removal) => removed({ ...request, pairs: removal.pairs }),
+  remove: (removal) => removePairs({ ...request, pairs: removal.pairs }),
   moveToSplitLayout: () => createSplit(request),
 });
 
@@ -654,7 +654,7 @@ export const exceptionRepositoryOf =
   (request) =>
     createExceptionRepository({ ...ports, repoRoot: request.repoRoot });
 
-export const createDefaultExceptionRepositoryOf = (): ExceptionRepositoryOf =>
+export const createDefaultExceptionRepository = (): ExceptionRepositoryOf =>
   exceptionRepositoryOf({
     fileText: createDefaultFileTextPort({}),
     path: createDefaultPathPort({}),

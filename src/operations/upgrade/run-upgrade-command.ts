@@ -141,7 +141,7 @@ const stoppedByLoad = (request: { readonly failure: LoadFailure }): Result<never
   error: { stopped: "load-failed", failure: request.failure },
 });
 
-const checkRequestOf = (request: UpgradeInput): Result<VersionOneCheckInput, LoadFailure> => {
+const createCheckRequest = (request: UpgradeInput): Result<VersionOneCheckInput, LoadFailure> => {
   const { command } = request;
   const { repoRoot, installRoot } = request.located;
   const { fileText, path } = command;
@@ -176,7 +176,7 @@ const checkRequestOf = (request: UpgradeInput): Result<VersionOneCheckInput, Loa
 
 const preparedOf = (request: UpgradeInput): Result<Prepared, UpgradeStop> => {
   const { command, located } = request;
-  const check = checkRequestOf(request);
+  const check = createCheckRequest(request);
   if (check.outcome === "failed") {
     return stoppedByLoad({ failure: check.error });
   }
