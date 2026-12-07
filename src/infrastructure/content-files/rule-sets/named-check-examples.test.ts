@@ -93,6 +93,12 @@ describe("createNamedCheckExamplesRepository", () => {
         '{"flag":[{"check":"rebinding#mistyped","name":"rebind","fileName":"test.test.ts","source":"let value = 0;","expectedLines":[1]}],"allow":[]}',
       detail: "example rebind names unknown check rebinding#mistyped",
     },
+    {
+      name: "an example declaring layers its check does not read",
+      document:
+        '{"flag":[{"check":"branch-in-a-test#test-body","name":"branch","fileName":"src/test.test.ts","source":"if (value) f();","expectedLines":[1],"layers":[{"name":"domain","role":"domain","folders":["src"]}]}],"allow":[{"check":"branch-in-a-test#test-body","name":"plain","fileName":"src/test.test.ts","source":"f();","expectedLines":[]}]}',
+      detail: "example branch declares layers its check does not read",
+    },
   ])("refuses $name", ({ document, detail }) => {
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");

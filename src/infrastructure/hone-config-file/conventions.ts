@@ -5,12 +5,13 @@ import {
   CONVENTION_KEYS,
   type ConventionKey,
   type ConventionsReading,
+  type DeclaredLayer,
   DEFAULT_CONVENTIONS,
   type GeneratedFiles,
 } from "../../domain/settings/conventions.ts";
 import type { TestFiles } from "../../domain/settings/test-files.ts";
 import { objectFormLayersSchema } from "./layers-object-form.ts";
-import { type LayerWireEntry, layersWireSchema, mapLayersToWire } from "./layers.ts";
+import { layersWireSchema, mapLayersToWire } from "./layers.ts";
 
 const UNDER_A_NAMED_FOLDER = /^(?!\.\.?\/)[^*?[\]{}!/]+\//;
 
@@ -102,7 +103,7 @@ const conventionsReadingOf = (request: {
 
 export type ConventionsWire = {
   readonly generated?: readonly GeneratedFiles[];
-  readonly layers?: readonly LayerWireEntry[];
+  readonly layers?: readonly DeclaredLayer[];
   readonly testFiles?: TestFiles;
 };
 

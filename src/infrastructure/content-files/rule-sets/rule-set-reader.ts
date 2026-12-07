@@ -28,6 +28,7 @@ import {
   engineIdSchema,
   versionOneEngineIdSchema,
 } from "../../hone-config-file/identifiers.ts";
+import { layersWireSchema } from "../../hone-config-file/layers.ts";
 import { repoPathSchema } from "../../hone-records-folder/repo-path.ts";
 import { clauseEditionsSchema, editionSchema } from "../edition.ts";
 import { parsedJson } from "../parsed-json.ts";
@@ -82,6 +83,7 @@ export const sourceCaseSchema = z.object({
   source: z.string(),
   expectedLines: z.array(z.number()),
   edition: editionSchema.optional(),
+  layers: layersWireSchema.optional(),
 });
 
 const flagCaseSchema = sourceCaseSchema.refine(
