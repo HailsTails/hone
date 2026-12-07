@@ -20,6 +20,7 @@ import type {
 } from "../../ports/engine/engine-run.ts";
 import type { RunnerLocation } from "../../ports/engine/runner-location.ts";
 import type { ProjectionKind } from "../../ports/settings/settings-file-format.ts";
+import { mapRunToGeneratedScope } from "./generated-scope.ts";
 import { mapRequestToJudgedRequest } from "./judged-request.ts";
 
 export type EngineSettings = {
@@ -176,7 +177,13 @@ export const runProjectedEngines = async (
               ? outcome
               : {
                   outcome: "ok",
-                  value: mapMeasurementToCompared({ measurement: outcome.value, outputs }),
+                  value: mapMeasurementToCompared({
+                    measurement: {
+                      ...outcome.value,
+                      report: mapRunToGeneratedScope({ run: outcome.value.report, requested: run }),
+                    },
+                    outputs,
+                  }),
                 },
         });
       }),
