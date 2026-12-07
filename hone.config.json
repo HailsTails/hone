@@ -25,6 +25,7 @@
     "failure-shaped-as-success#empty-catch": "walker",
     "floating-version#version-selector": "walker",
     "inherited-environment-in-a-subprocess#git-spawn-environment": "walker",
+    "inner-layer-imports-outer#layer-directions": "walker",
     "long-function#function-length": "eslint",
     "loop-keyword#loop-statement": "walker",
     "machine-touched-in-a-unit-test#machine-module-or-global": "walker",
