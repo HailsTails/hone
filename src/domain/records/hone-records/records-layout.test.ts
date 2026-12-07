@@ -1,7 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../../repository/repo-path.ts";
-import type { RuleSetIdentity } from "../../rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
 import { ruleSetNameOf } from "../../rule-set/rule-set-name-of.ts";
 import { namedRecordsFileOf, recordsFileStandingOf } from "./records-layout.ts";

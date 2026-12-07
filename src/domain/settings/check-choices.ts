@@ -1,4 +1,3 @@
-import { checkAddressOf } from "../language-layer/check-address.ts";
 import { type ClauseChecks, mapClauseToChecks } from "../language-layer/clause-checks.ts";
 import type { CheckEngines } from "../language-layer/rule-content.ts";
 import type {

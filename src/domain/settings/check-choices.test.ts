@@ -6,7 +6,6 @@ import type {
   Check,
   Engine,
   Principle,
-  RecordKind,
   Symptom,
   SymptomCatalogue,
   AuthorisedLocationKind,
@@ -169,15 +168,16 @@ describe("namedCheckChoicesOf", () => {
       address: { ruleSet: "hone", check: "rebinding#test-body" },
       values: { edition: "2" },
     };
-    expect(
-      namedCheckChoicesOf({
-        catalogues: CATALOGUES,
-        engines: createCheckEngines({ catalogues: [SETTINGS_CATALOGUE] }),
-        clauseChecks: createClauseChecks({ catalogues: [SETTINGS_CATALOGUE] }),
-        checks: LISTED_TEST_BODY,
-        checkSettings: [first, second],
-      }),
-    ).toEqual({
+
+    const choices = namedCheckChoicesOf({
+      catalogues: CATALOGUES,
+      engines: createCheckEngines({ catalogues: [SETTINGS_CATALOGUE] }),
+      clauseChecks: createClauseChecks({ catalogues: [SETTINGS_CATALOGUE] }),
+      checks: LISTED_TEST_BODY,
+      checkSettings: [first, second],
+    });
+
+    expect(choices).toEqual({
       outcome: "ok",
       value: {
         checks: [
@@ -198,24 +198,24 @@ describe("namedCheckChoicesOf", () => {
   });
 
   it("allows one check to run when another check of the same piece is off", () => {
-    expect(
-      namedCheckChoicesOf({
-        catalogues: CATALOGUES,
-        engines: createCheckEngines({ catalogues: [SETTINGS_CATALOGUE] }),
-        clauseChecks: createClauseChecks({ catalogues: [SETTINGS_CATALOGUE] }),
-        checks: [
-          {
-            address: { ruleSet: "hone", check: "loop-keyword#test-body" },
-            state: { state: "run", engine: "walker" },
-          },
-          {
-            address: { ruleSet: "hone", check: "rebinding#test-body" },
-            state: { state: "not-adopted" },
-          },
-        ],
-        checkSettings: [],
-      }),
-    ).toMatchObject({
+    const choices = namedCheckChoicesOf({
+      catalogues: CATALOGUES,
+      engines: createCheckEngines({ catalogues: [SETTINGS_CATALOGUE] }),
+      clauseChecks: createClauseChecks({ catalogues: [SETTINGS_CATALOGUE] }),
+      checks: [
+        {
+          address: { ruleSet: "hone", check: "loop-keyword#test-body" },
+          state: { state: "run", engine: "walker" },
+        },
+        {
+          address: { ruleSet: "hone", check: "rebinding#test-body" },
+          state: { state: "not-adopted" },
+        },
+      ],
+      checkSettings: [],
+    });
+
+    expect(choices).toMatchObject({
       outcome: "ok",
       value: {
         checks: [
@@ -227,15 +227,16 @@ describe("namedCheckChoicesOf", () => {
   });
   it("runs one check while its sibling on the same piece is unlisted", () => {
     const [listed] = LISTED_TEST_BODY;
-    expect(
-      namedCheckChoicesOf({
-        catalogues: CATALOGUES,
-        engines: createCheckEngines({ catalogues: [SETTINGS_CATALOGUE] }),
-        clauseChecks: createClauseChecks({ catalogues: [SETTINGS_CATALOGUE] }),
-        checks: [listed],
-        checkSettings: [],
-      }),
-    ).toEqual({
+
+    const choices = namedCheckChoicesOf({
+      catalogues: CATALOGUES,
+      engines: createCheckEngines({ catalogues: [SETTINGS_CATALOGUE] }),
+      clauseChecks: createClauseChecks({ catalogues: [SETTINGS_CATALOGUE] }),
+      checks: [listed],
+      checkSettings: [],
+    });
+
+    expect(choices).toEqual({
       outcome: "ok",
       value: {
         checks: [
@@ -255,15 +256,16 @@ describe("namedCheckChoicesOf", () => {
       address: LISTED_TEST_BODY[1].address,
       values: { edition: "2" },
     };
-    expect(
-      namedCheckChoicesOf({
-        catalogues: CATALOGUES,
-        engines: createCheckEngines({ catalogues: [SETTINGS_CATALOGUE] }),
-        clauseChecks: createClauseChecks({ catalogues: [SETTINGS_CATALOGUE] }),
-        checks: LISTED_TEST_BODY,
-        checkSettings: [settings],
-      }),
-    ).toMatchObject({
+
+    const choices = namedCheckChoicesOf({
+      catalogues: CATALOGUES,
+      engines: createCheckEngines({ catalogues: [SETTINGS_CATALOGUE] }),
+      clauseChecks: createClauseChecks({ catalogues: [SETTINGS_CATALOGUE] }),
+      checks: LISTED_TEST_BODY,
+      checkSettings: [settings],
+    });
+
+    expect(choices).toMatchObject({
       outcome: "ok",
       value: {
         checks: [
@@ -275,15 +277,15 @@ describe("namedCheckChoicesOf", () => {
   });
 
   it("offers as available every check of a listed symptom that is listed nowhere", () => {
-    expect(
-      namedCheckChoicesOf({
-        catalogues: CATALOGUES,
-        engines: createCheckEngines({ catalogues: [SETTINGS_CATALOGUE] }),
-        clauseChecks: createClauseChecks({ catalogues: [SETTINGS_CATALOGUE] }),
-        checks: LISTED_TEST_BODY,
-        checkSettings: [],
-      }),
-    ).toMatchObject({
+    const choices = namedCheckChoicesOf({
+      catalogues: CATALOGUES,
+      engines: createCheckEngines({ catalogues: [SETTINGS_CATALOGUE] }),
+      clauseChecks: createClauseChecks({ catalogues: [SETTINGS_CATALOGUE] }),
+      checks: LISTED_TEST_BODY,
+      checkSettings: [],
+    });
+
+    expect(choices).toMatchObject({
       outcome: "ok",
       value: { available: [LOOP_KEYWORD_LOOPS] },
     });
@@ -297,30 +299,31 @@ describe("namedCheckChoicesOf", () => {
       symptom: teamLoopKeyword,
       clause: { ...LOOPS_CLAUSE, ruleSet: TEAM },
     };
-    expect(
-      namedCheckChoicesOf({
-        catalogues: [
-          ...CATALOGUES,
-          {
-            ruleSet: TEAM,
-            catalogue: {
-              ...SETTINGS_CATALOGUE,
-              symptoms: [teamLoopKeyword],
-              clauses: [],
-              checks: [teamLoops],
-            },
+
+    const choices = namedCheckChoicesOf({
+      catalogues: [
+        ...CATALOGUES,
+        {
+          ruleSet: TEAM,
+          catalogue: {
+            ...SETTINGS_CATALOGUE,
+            symptoms: [teamLoopKeyword],
+            clauses: [],
+            checks: [teamLoops],
           },
-        ],
-        engines: createCheckEngines({
-          catalogues: [SETTINGS_CATALOGUE, { checks: [teamLoops] }],
-        }),
-        clauseChecks: createClauseChecks({
-          catalogues: [SETTINGS_CATALOGUE, { checks: [teamLoops] }],
-        }),
-        checks: LISTED_TEST_BODY,
-        checkSettings: [],
+        },
+      ],
+      engines: createCheckEngines({
+        catalogues: [SETTINGS_CATALOGUE, { checks: [teamLoops] }],
       }),
-    ).toMatchObject({ outcome: "ok", value: { available: [LOOP_KEYWORD_LOOPS] } });
+      clauseChecks: createClauseChecks({
+        catalogues: [SETTINGS_CATALOGUE, { checks: [teamLoops] }],
+      }),
+      checks: LISTED_TEST_BODY,
+      checkSettings: [],
+    });
+
+    expect(choices).toMatchObject({ outcome: "ok", value: { available: [LOOP_KEYWORD_LOOPS] } });
   });
 
   it("chooses only the listed checks when the catalogue gains a check under a listed symptom, and offers the new check as available", () => {
@@ -342,19 +345,20 @@ describe("namedCheckChoicesOf", () => {
         },
       },
     ];
-    expect(
-      namedCheckChoicesOf({
-        catalogues: grown,
-        engines: createCheckEngines({
-          catalogues: [{ checks: [...SETTINGS_CATALOGUE.checks, rebindingLayering] }],
-        }),
-        clauseChecks: createClauseChecks({
-          catalogues: [{ checks: [...SETTINGS_CATALOGUE.checks, rebindingLayering] }],
-        }),
-        checks: [...LISTED_TEST_BODY, LISTED_LOOPS],
-        checkSettings: [],
+
+    const choices = namedCheckChoicesOf({
+      catalogues: grown,
+      engines: createCheckEngines({
+        catalogues: [{ checks: [...SETTINGS_CATALOGUE.checks, rebindingLayering] }],
       }),
-    ).toEqual({
+      clauseChecks: createClauseChecks({
+        catalogues: [{ checks: [...SETTINGS_CATALOGUE.checks, rebindingLayering] }],
+      }),
+      checks: [...LISTED_TEST_BODY, LISTED_LOOPS],
+      checkSettings: [],
+    });
+
+    expect(choices).toEqual({
       outcome: "ok",
       value: {
         checks: [
@@ -487,15 +491,15 @@ describe("namedCheckChoicesOf", () => {
       },
     },
   ])("refuses $name", ({ checks, checkSettings, refusal }) => {
-    expect(
-      namedCheckChoicesOf({
-        catalogues: CATALOGUES,
-        engines: createCheckEngines({ catalogues: [SETTINGS_CATALOGUE] }),
-        clauseChecks: createClauseChecks({ catalogues: [SETTINGS_CATALOGUE] }),
-        checks,
-        checkSettings,
-      }),
-    ).toEqual({
+    const choices = namedCheckChoicesOf({
+      catalogues: CATALOGUES,
+      engines: createCheckEngines({ catalogues: [SETTINGS_CATALOGUE] }),
+      clauseChecks: createClauseChecks({ catalogues: [SETTINGS_CATALOGUE] }),
+      checks,
+      checkSettings,
+    });
+
+    expect(choices).toEqual({
       outcome: "failed",
       error: refusal,
     });
