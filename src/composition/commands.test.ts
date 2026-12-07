@@ -50,7 +50,7 @@ import type { ForfeitureAssessment } from "../domain/settings/assessment.ts";
 import { DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
 import { createSettingsSources } from "../infrastructure/hone-config-file/settings-sources.ts";
 import { createRecordsFolder } from "../infrastructure/hone-records-folder/folder-layout/records-folder.ts";
-import { recordsReader } from "../infrastructure/hone-records-folder/reading/records-reading.ts";
+import { createRecordsReader } from "../infrastructure/hone-records-folder/reading/records-reading.ts";
 import { recordsEditor } from "../infrastructure/hone-records-folder/writing/records-edit.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
 import {
@@ -707,6 +707,7 @@ const runCommandHandler = async (request: {
   };
 }) => {
   const { held } = request;
+  const recordsFolder = repoPathOf("hone-records");
   const stagesOver = vi.fn<StagesOver>().mockReturnValue(request.stages);
   const readCommit = vi.fn<GitCommitPort["readCommit"]>().mockReturnValue({
     outcome: "failed",
@@ -724,10 +725,10 @@ const runCommandHandler = async (request: {
     gitTree: gitTreeStub(),
     directory: held.directory,
     fileRemoval: held.fileRemoval,
-    recordsSourceOf: createRecordsFolder,
+    recordsSourceOf: (request) => createRecordsFolder({ ...request, recordsFolder }),
     settingsSourcesOf: createSettingsSources,
     stagesOver,
-    recordsReader,
+    recordsReader: createRecordsReader({ recordsFolder }),
     recordsEditor,
   });
   await command(createCommandRequest({ process, fileText: held.fileText }));
@@ -809,18 +810,19 @@ describe("versionTwoRecordDebtCommandOf", () => {
       writeError: vi.fn<ProcessPort["writeError"]>(),
       exitWith: vi.fn<ProcessPort["exitWith"]>(),
     };
+    const recordsFolder = repoPathOf("hone-records");
     const command = versionTwoRecordDebtCommandOf({
       namedEngine: { load: vi.fn() },
       gitCommit: { readCommit, readMergeBase },
       gitTree: gitTreeStub(),
       directory: held.directory,
       fileRemoval: held.fileRemoval,
-      recordsSourceOf: createRecordsFolder,
+      recordsSourceOf: (request) => createRecordsFolder({ ...request, recordsFolder }),
       settingsSourcesOf: createSettingsSources,
       stagesOver: vi
         .fn<StagesOver>()
         .mockReturnValue(createStubStages({ edition: firstEdition.value })),
-      recordsReader,
+      recordsReader: createRecordsReader({ recordsFolder }),
       recordsEditor,
     });
 
@@ -1757,18 +1759,19 @@ describe("versionTwoPruneDebtCommandOf", () => {
       writeError: vi.fn<ProcessPort["writeError"]>(),
       exitWith: vi.fn<ProcessPort["exitWith"]>(),
     };
+    const recordsFolder = repoPathOf("hone-records");
     const command = versionTwoPruneDebtCommandOf({
       namedEngine: { load: vi.fn() },
       gitCommit: { readCommit, readMergeBase },
       gitTree: gitTreeStub(),
       directory: held.directory,
       fileRemoval: held.fileRemoval,
-      recordsSourceOf: createRecordsFolder,
+      recordsSourceOf: (request) => createRecordsFolder({ ...request, recordsFolder }),
       settingsSourcesOf: createSettingsSources,
       stagesOver: vi
         .fn<StagesOver>()
         .mockReturnValue(createStubStages({ edition: firstEdition.value })),
-      recordsReader,
+      recordsReader: createRecordsReader({ recordsFolder }),
       recordsEditor,
     });
 

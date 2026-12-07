@@ -22,6 +22,7 @@ import type { SettingsFileFormat } from "../application/ports/settings/settings-
 import type { BoundCatalogueOf } from "../application/ports/symptom-catalogue-repository.ts";
 import type { VersionOneProjectionPortOf } from "../application/ports/upgrade/version-one-projection-port.ts";
 import type { VersionOneCommandPorts } from "../application/ports/version-one-command-request.ts";
+import type { RepoPath } from "../domain/repository/repo-path-types.ts";
 import type { StagesOver } from "./version-two-stages.ts";
 
 export type ToolInvocation = {
@@ -38,6 +39,7 @@ export type ToolPorts = VersionOneToolPorts & {
   readonly directory: DirectoryPort;
   readonly stagesOver: StagesOver;
   readonly childMeasuredStagesOver: StagesOver;
+  readonly recordsFolder: RepoPath;
   readonly recordsSourceOf: RecordsSourceOf;
   readonly createFoundTreeRecordsSourceFactory: FoundTreeRecordsSourceOf;
   readonly recordsReader: RecordsReader;

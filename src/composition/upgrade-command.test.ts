@@ -58,6 +58,7 @@ const PORTS = {
   checkPieceSourceOf: vi.fn(),
   namedEngine: { load: vi.fn() },
   versionOneProjectionOf: vi.fn(),
+  recordsFolder: repoPathOf("hone-records"),
 };
 
 const CATALOGUE: SymptomCatalogue = {
@@ -279,18 +280,23 @@ describe("createUpgradeFiles", () => {
 });
 
 describe("createUpgradeInput", () => {
-  it("hands the upgrade the settings and projection files it is given, and reading settings at the settings file", () => {
+  it("hands the upgrade the settings file, projection file and records folder it is given, reading settings at the settings file", () => {
     const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
     const files = everyOk({
-      entries: ["config/hone.config.json", "packages/a/disciplines.eslint.mjs"] as const,
+      entries: [
+        "config/hone.config.json",
+        "packages/a/disciplines.eslint.mjs",
+        "config/records",
+      ] as const,
       resolve: createRepoPath,
     });
     assert(files.outcome === "ok");
-    const [settingsFile, versionOneProjectionFile] = files.value;
+    const [settingsFile, versionOneProjectionFile, recordsFolder] = files.value;
     const command = commandWith({ arguments: [], git: createGitListing(GIT_FAILED) });
-    const placed = { ports: { ...command, ...PORTS }, command, located: { repoRoot, installRoot } };
+    const ports = { ...command, ...PORTS, recordsFolder };
+    const placed = { ports, command, located: { repoRoot, installRoot } };
     const pointers = createUpgradeReportPointers(placed);
     assert(pointers.outcome === "ok");
 
@@ -305,11 +311,13 @@ describe("createUpgradeInput", () => {
     expect({
       settingsFile: input.settingsFile,
       versionOneProjectionFile: input.versionOneProjectionFile,
+      recordsFolder: input.recordsFolder,
       settingsText,
       settingsRead: vi.mocked(command.fileText.read).mock.calls,
     }).toEqual({
       settingsFile: "config/hone.config.json",
       versionOneProjectionFile: "packages/a/disciplines.eslint.mjs",
+      recordsFolder: "config/records",
       settingsText: { outcome: "ok", value: SELECTION },
       settingsRead: [
         [{ path: "/install/package.json" }],
