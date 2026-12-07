@@ -31,6 +31,7 @@ describe("runBoundResultRecipe", () => {
       exits: vi.mocked(process.exitWith).mock.calls,
       reads: vi.mocked(files.read).mock.calls,
     };
+
     expect(calls).toEqual({
       errors: [[{ text: "usage: bound-result <test file>...\n" }]],
       exits: [[{ code: 2 }]],
@@ -65,6 +66,7 @@ describe("runBoundResultRecipe", () => {
       out: vi.mocked(process.writeOut).mock.calls,
       exits: vi.mocked(process.exitWith).mock.calls,
     };
+
     expect(calls).toEqual({
       writes: [
         [
@@ -85,7 +87,7 @@ describe("runBoundResultRecipe", () => {
     });
   });
 
-  it("prints a file it cannot read and exits 1 after the rest", () => {
+  it("prints a file it cannot read and exits 1", () => {
     const process: ProcessPort = {
       arguments: ["gone.test.ts"],
       writeOut: vi.fn<ProcessPort["writeOut"]>(),
@@ -108,9 +110,79 @@ describe("runBoundResultRecipe", () => {
       out: vi.mocked(process.writeOut).mock.calls,
       exits: vi.mocked(process.exitWith).mock.calls,
     };
+
     expect(calls).toEqual({
       writes: [],
       out: [[{ text: "gone.test.ts no such file\n" }]],
+      exits: [[{ code: 1 }]],
+    });
+  });
+
+  it("prints a file it cannot write back and exits 1", () => {
+    const process: ProcessPort = {
+      arguments: ["locked.test.ts"],
+      writeOut: vi.fn<ProcessPort["writeOut"]>(),
+      writeError: vi.fn<ProcessPort["writeError"]>(),
+      exitWith: vi.fn<ProcessPort["exitWith"]>(),
+    };
+    const files: FileTextPort = {
+      read: vi.fn<FileTextPort["read"]>().mockReturnValue({ outcome: "ok", value: "" }),
+      exists: vi.fn<FileTextPort["exists"]>(),
+      write: vi.fn<FileTextPort["write"]>().mockReturnValue({
+        outcome: "failed",
+        error: { kind: "unwritable", path: "locked.test.ts", detail: "read-only" },
+      }),
+    };
+
+    runBoundResultRecipe({ process, files, parsePort });
+
+    const calls = {
+      out: vi.mocked(process.writeOut).mock.calls,
+      exits: vi.mocked(process.exitWith).mock.calls,
+    };
+
+    expect(calls).toEqual({
+      out: [[{ text: "locked.test.ts read-only\n" }]],
+      exits: [[{ code: 1 }]],
+    });
+  });
+
+  it("goes on past a file it cannot read and prints every file's lines in order", () => {
+    const process: ProcessPort = {
+      arguments: ["gone.test.ts", "a.test.ts"],
+      writeOut: vi.fn<ProcessPort["writeOut"]>(),
+      writeError: vi.fn<ProcessPort["writeError"]>(),
+      exitWith: vi.fn<ProcessPort["exitWith"]>(),
+    };
+    const files: FileTextPort = {
+      read: vi
+        .fn<FileTextPort["read"]>()
+        .mockReturnValueOnce({
+          outcome: "failed",
+          error: { kind: "unreadable", path: "gone.test.ts", detail: "no such file" },
+        })
+        .mockReturnValueOnce({
+          outcome: "ok",
+          value: `it("checks", () => {
+  expect(holds(order)).toBe(true);
+});
+`,
+        }),
+      exists: vi.fn<FileTextPort["exists"]>(),
+      write: vi.fn<FileTextPort["write"]>().mockReturnValue({ outcome: "ok", value: undefined }),
+    };
+
+    runBoundResultRecipe({ process, files, parsePort });
+
+    const calls = {
+      reads: vi.mocked(files.read).mock.calls,
+      out: vi.mocked(process.writeOut).mock.calls,
+      exits: vi.mocked(process.exitWith).mock.calls,
+    };
+
+    expect(calls).toEqual({
+      reads: [[{ path: "gone.test.ts" }], [{ path: "a.test.ts" }]],
+      out: [[{ text: "gone.test.ts no such file\na.test.ts:2 unnamed\n" }]],
       exits: [[{ code: 1 }]],
     });
   });
