@@ -1,6 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
-import { repoPathOf } from "../../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
 import type { SourceCase } from "../../../../domain/rule-set/rule-set-types.ts";
 import { absolutePathSchema } from "../../../content-files/absolute-path.ts";
 import { eslintPluginModuleSchema } from "../../eslint/runner/pieces/eslint-plugin-schema.ts";
@@ -23,112 +23,115 @@ const PEERS = defaultEslintToolchainPeers({
 
 const loadedToolchain = await loadEslintToolchain({ peers: PEERS });
 
-const flagCases: readonly SourceCase[] = [
+const flagCases = [
   {
     name: "snake case with an interior underscore",
-    fileName: repoPathOf("src/snake_case.ts"),
+    fileName: "src/snake_case.ts",
     source: "export {};\n",
     expectedLines: [1],
   },
   {
     name: "camel case",
-    fileName: repoPathOf("src/camelCase.ts"),
+    fileName: "src/camelCase.ts",
     source: "export {};\n",
     expectedLines: [1],
   },
   {
     name: "all capitals",
-    fileName: repoPathOf("src/UPPER.ts"),
+    fileName: "src/UPPER.ts",
     source: "export {};\n",
     expectedLines: [1],
   },
   {
     name: "a space in the name",
-    fileName: repoPathOf("src/my file.ts"),
+    fileName: "src/my file.ts",
     source: "export {};\n",
     expectedLines: [1],
   },
   {
     name: "a non-conventional second extension segment",
-    fileName: repoPathOf("src/widget.Test_Spec.ts"),
+    fileName: "src/widget.Test_Spec.ts",
     source: "export {};\n",
     expectedLines: [1],
   },
   {
     name: "a route group followed by garbage",
-    fileName: repoPathOf("src/(group)extra.ts"),
+    fileName: "src/(group)extra.ts",
     source: "export {};\n",
     expectedLines: [1],
   },
-];
+] as const satisfies readonly (Omit<SourceCase, "fileName"> & { readonly fileName: string })[];
 
-const allowCases: readonly SourceCase[] = [
+const allowCases = [
   {
     name: "kebab case with a test extension",
-    fileName: repoPathOf("src/kebab-case.test.ts"),
+    fileName: "src/kebab-case.test.ts",
     source: "export {};\n",
     expectedLines: [],
   },
   {
     name: "pascal case component",
-    fileName: repoPathOf("src/Component.tsx"),
+    fileName: "src/Component.tsx",
     source: "export {};\n",
     expectedLines: [],
   },
   {
     name: "edge underscores are stripped",
-    fileName: repoPathOf("src/__init__.ts"),
+    fileName: "src/__init__.ts",
     source: "export {};\n",
     expectedLines: [],
   },
   {
     name: "a leading dot marker is stripped",
-    fileName: repoPathOf("src/.config-file.ts"),
+    fileName: "src/.config-file.ts",
     source: "export {};\n",
     expectedLines: [],
   },
   {
     name: "a leading plus marker is stripped",
-    fileName: repoPathOf("src/+page.ts"),
+    fileName: "src/+page.ts",
     source: "export {};\n",
     expectedLines: [],
   },
   {
     name: "a dynamic route segment",
-    fileName: repoPathOf("src/[id].ts"),
+    fileName: "src/[id].ts",
     source: "export {};\n",
     expectedLines: [],
   },
   {
     name: "a catch-all route segment with extensions",
-    fileName: repoPathOf("src/[...slug].page.ts"),
+    fileName: "src/[...slug].page.ts",
     source: "export {};\n",
     expectedLines: [],
   },
   {
     name: "only the basename is judged, not its directories",
-    fileName: repoPathOf("src/Bad_Directory/ok-name.ts"),
+    fileName: "src/Bad_Directory/ok-name.ts",
     source: "export {};\n",
     expectedLines: [],
   },
-];
+] as const satisfies readonly (Omit<SourceCase, "fileName"> & { readonly fileName: string })[];
 
 describe("filename-case rule through the ESLint runner's lintSourceCases", () => {
   it.each([...flagCases, ...allowCases])(
     "flags exactly the expected lines of the case $name",
-    async (sourceCase) => {
+    async ({ fileName, ...sourceCase }) => {
+      const path = createRepoPath(fileName);
+      assert(path.outcome === "ok");
       assert(loadedToolchain.outcome === "ok");
       const eslint = createEslintPort({
         toolchain: loadedToolchain.value,
         reusedRuleSources: createReusedRuleSourcesPort(PEERS),
       });
+
       const findings = await eslint.lintSourceCases({
         cwd: PIECE_ROOT,
         plugin: loadedPlugin,
         pluginNamespace: "hone-cd7",
         rule: "filename-case",
         options: [],
-        cases: [sourceCase],
+        cases: [{ ...sourceCase, fileName: path.value }],
       });
 
       expect(findings).toEqual({

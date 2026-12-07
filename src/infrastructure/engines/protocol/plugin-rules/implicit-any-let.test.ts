@@ -1,6 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
-import { repoPathOf } from "../../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
 import type { SourceCase } from "../../../../domain/rule-set/rule-set-types.ts";
 import { absolutePathSchema } from "../../../content-files/absolute-path.ts";
 import { eslintPluginModuleSchema } from "../../eslint/runner/pieces/eslint-plugin-schema.ts";
@@ -23,85 +23,88 @@ const PEERS = defaultEslintToolchainPeers({
 
 const loadedToolchain = await loadEslintToolchain({ peers: PEERS });
 
-const implicitFlagCases: readonly SourceCase[] = [
+const implicitFlagCases = [
   {
     name: "a bare let declaration",
-    fileName: repoPathOf("bare-let.ts"),
+    fileName: "bare-let.ts",
     source: "let pending;\npending = 1;\nexport { pending };\n",
     expectedLines: [1],
   },
   {
     name: "a bare var declaration inside a function",
-    fileName: repoPathOf("bare-var.ts"),
+    fileName: "bare-var.ts",
     source: "export function run(): void {\n  var legacy;\n  legacy = 1;\n}\n",
     expectedLines: [2],
   },
   {
     name: "the first untyped declarator among several",
-    fileName: repoPathOf("mixed-declarators.ts"),
+    fileName: "mixed-declarators.ts",
     source:
       "const ready = 1;\nlet counted: number = 1, loose;\nloose = ready;\nexport { counted, loose };\n",
     expectedLines: [2],
   },
   {
     name: "a tsx file is governed",
-    fileName: repoPathOf("bare-let.tsx"),
+    fileName: "bare-let.tsx",
     source: "let element;\nelement = 1;\nexport { element };\n",
     expectedLines: [1],
   },
-];
+] as const satisfies readonly (Omit<SourceCase, "fileName"> & { readonly fileName: string })[];
 
-const implicitAllowCases: readonly SourceCase[] = [
+const implicitAllowCases = [
   {
     name: "a let with a type annotation",
-    fileName: repoPathOf("typed-let.ts"),
+    fileName: "typed-let.ts",
     source: "let counted: number;\ncounted = 1;\nexport { counted };\n",
     expectedLines: [],
   },
   {
     name: "a let with an initialiser",
-    fileName: repoPathOf("initialised-let.ts"),
+    fileName: "initialised-let.ts",
     source: "let counted = 0;\ncounted += 1;\nexport { counted };\n",
     expectedLines: [],
   },
   {
     name: "a let in a for-in loop head",
-    fileName: repoPathOf("for-in-head.ts"),
+    fileName: "for-in-head.ts",
     source:
       "export function keys(record: Record<string, number>): number {\n  let total = 0;\n  for (let key in record) {\n    total += record[key] ?? 0;\n  }\n  return total;\n}\n",
     expectedLines: [],
   },
   {
     name: "a var in a second for-in loop head",
-    fileName: repoPathOf("for-of-head.ts"),
+    fileName: "for-of-head.ts",
     source:
       "export function sum(numbers: number[]): number {\n  let total = 0;\n  for (var next in numbers) {\n    total += next;\n  }\n  return total;\n}\n",
     expectedLines: [],
   },
   {
     name: "a javascript file is not governed",
-    fileName: repoPathOf("bare-let.js"),
+    fileName: "bare-let.js",
     source: "let pending;\npending = 1;\nexport { pending };\n",
     expectedLines: [],
   },
-];
+] as const satisfies readonly (Omit<SourceCase, "fileName"> & { readonly fileName: string })[];
 
 describe("implicit-any-let rule through the ESLint runner's lintSourceCases", () => {
   it.each([...implicitFlagCases, ...implicitAllowCases])(
     "flags exactly the expected lines of the case $name",
-    async (sourceCase) => {
+    async ({ fileName, ...sourceCase }) => {
+      const path = createRepoPath(fileName);
+      assert(path.outcome === "ok");
       assert(loadedToolchain.outcome === "ok");
       const eslint = createEslintPort({
         toolchain: loadedToolchain.value,
         reusedRuleSources: createReusedRuleSourcesPort(PEERS),
       });
+
       const findings = await eslint.lintSourceCases({
         cwd: PIECE_ROOT,
         plugin: loadedPlugin,
         pluginNamespace: "hone-cd1",
         rule: "implicit-any-let",
         options: [],
-        cases: [sourceCase],
+        cases: [{ ...sourceCase, fileName: path.value }],
       });
 
       expect(findings).toEqual({
