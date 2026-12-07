@@ -1,7 +1,7 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../../src/application/ports/file-system/file-text-port.ts";
-import { absoluteRootOf } from "../../../src/domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../../src/domain/repository/absolute-path.ts";
 import { TOOL_RULE_SET } from "../../../src/domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../../src/domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../../src/domain/rule-set/discipline-id-of.ts";
@@ -80,6 +80,8 @@ describe("createPublishedPackagePorts", () => {
   });
 
   it("reads the engine bindings and the claimed clauses' pieces under the root it is given", () => {
+    const packageRoot = createAbsoluteRoot("/package");
+    assert(packageRoot.outcome === "ok");
     const fileText: FileTextPort = {
       read: vi.fn<FileTextPort["read"]>().mockReturnValue({
         outcome: "failed",
@@ -107,7 +109,7 @@ describe("createPublishedPackagePorts", () => {
         declarations: { emit: vi.fn<DeclarationPort["emit"]>() },
       },
     });
-    const sources = ports.createCatalogueSources({ root: absoluteRootOf("/package") });
+    const sources = ports.createCatalogueSources({ root: packageRoot.value });
 
     sources.engineBindings.read({
       checks: [{ name: "random-call", symptom: { name: "ambient-randomness" } }],
