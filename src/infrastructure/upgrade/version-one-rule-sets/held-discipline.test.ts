@@ -1,16 +1,17 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
-import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import { readHeldDiscipline } from "./held-discipline.ts";
 
 const PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/repo" });
 
-const INSTALL_ROOT = absoluteRootOf("/install");
+const INSTALL_ROOT = "/install";
 
-const TEAM_ROOT = absoluteRootOf("/repo/team-rules");
+const TEAM_ROOT = "/repo/team-rules";
 
 const TM_1 = disciplineIdOf("TM-1");
 
@@ -19,7 +20,7 @@ const TM_1_PATH = "/repo/team-rules/rules/TM-1/discipline.json";
 const TM_1_TEXT =
   '{ "version": 1, "id": "TM-1", "clauses": [{ "kind": "judgement", "id": "naming", "summary": "names say what they hold", "enforcedBy": "review" }] }';
 
-const fileTextOf = (request: {
+const createFileText = (request: {
   readonly exists: FileTextPort["exists"];
   readonly read: FileTextPort["read"];
 }): FileTextPort => ({
@@ -30,19 +31,26 @@ const fileTextOf = (request: {
 
 describe("readHeldDiscipline", () => {
   it("reads a team rule set's discipline from its own discipline file", () => {
+    const roots = everyOk({
+      entries: [INSTALL_ROOT, TEAM_ROOT] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [installRoot, teamRoot] = roots.value;
     const exists = vi.fn<FileTextPort["exists"]>().mockReturnValueOnce("present");
     const read = vi
       .fn<FileTextPort["read"]>()
       .mockReturnValueOnce({ outcome: "ok", value: TM_1_TEXT });
-    expect(
-      readHeldDiscipline({
-        fileText: fileTextOf({ exists, read }),
-        path: PATH,
-        ruleSetRoot: TEAM_ROOT,
-        installRoot: INSTALL_ROOT,
-        discipline: TM_1,
-      }),
-    ).toEqual({
+
+    const heldDiscipline = readHeldDiscipline({
+      fileText: createFileText({ exists, read }),
+      path: PATH,
+      ruleSetRoot: teamRoot,
+      installRoot,
+      discipline: TM_1,
+    });
+
+    expect(heldDiscipline).toEqual({
       outcome: "ok",
       value: {
         held: "present",
@@ -57,17 +65,24 @@ describe("readHeldDiscipline", () => {
   });
 
   it("holds nothing, reading nothing, when a team rule set has no file for the discipline", () => {
+    const roots = everyOk({
+      entries: [INSTALL_ROOT, TEAM_ROOT] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [installRoot, teamRoot] = roots.value;
     const exists = vi.fn<FileTextPort["exists"]>().mockReturnValueOnce("absent");
     const read = vi.fn<FileTextPort["read"]>();
-    expect(
-      readHeldDiscipline({
-        fileText: fileTextOf({ exists, read }),
-        path: PATH,
-        ruleSetRoot: TEAM_ROOT,
-        installRoot: INSTALL_ROOT,
-        discipline: TM_1,
-      }),
-    ).toEqual({
+
+    const heldDiscipline = readHeldDiscipline({
+      fileText: createFileText({ exists, read }),
+      path: PATH,
+      ruleSetRoot: teamRoot,
+      installRoot,
+      discipline: TM_1,
+    });
+
+    expect(heldDiscipline).toEqual({
       outcome: "ok",
       value: { held: "absent" },
     });
@@ -76,25 +91,34 @@ describe("readHeldDiscipline", () => {
   });
 
   it("carries a team discipline file's refusal", () => {
+    const roots = everyOk({
+      entries: [INSTALL_ROOT, TEAM_ROOT] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [installRoot, teamRoot] = roots.value;
     const exists = vi.fn<FileTextPort["exists"]>().mockReturnValueOnce("present");
     const read = vi
       .fn<FileTextPort["read"]>()
       .mockReturnValueOnce({ outcome: "ok", value: "{ version" });
-    expect(
-      readHeldDiscipline({
-        fileText: fileTextOf({ exists, read }),
-        path: PATH,
-        ruleSetRoot: TEAM_ROOT,
-        installRoot: INSTALL_ROOT,
-        discipline: TM_1,
-      }),
-    ).toMatchObject({
+
+    const heldDiscipline = readHeldDiscipline({
+      fileText: createFileText({ exists, read }),
+      path: PATH,
+      ruleSetRoot: teamRoot,
+      installRoot,
+      discipline: TM_1,
+    });
+
+    expect(heldDiscipline).toMatchObject({
       outcome: "failed",
       error: { kind: "file-malformed", path: TM_1_PATH },
     });
   });
 
   it("reads the install's discipline from its names map rather than a discipline file, carrying the map's failure", () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const exists = vi.fn<FileTextPort["exists"]>();
     const read = vi.fn<FileTextPort["read"]>().mockReturnValueOnce({
       outcome: "failed",
@@ -104,15 +128,16 @@ describe("readHeldDiscipline", () => {
         detail: "ENOENT",
       },
     });
-    expect(
-      readHeldDiscipline({
-        fileText: fileTextOf({ exists, read }),
-        path: PATH,
-        ruleSetRoot: INSTALL_ROOT,
-        installRoot: INSTALL_ROOT,
-        discipline: disciplineIdOf("CD-14"),
-      }),
-    ).toEqual({
+
+    const heldDiscipline = readHeldDiscipline({
+      fileText: createFileText({ exists, read }),
+      path: PATH,
+      ruleSetRoot: installRoot.value,
+      installRoot: installRoot.value,
+      discipline: disciplineIdOf("CD-14"),
+    });
+
+    expect(heldDiscipline).toEqual({
       outcome: "failed",
       error: {
         kind: "file-unreadable",
