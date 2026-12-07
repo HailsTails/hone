@@ -478,7 +478,7 @@ describe("prepareWalkerPieces", () => {
       .mockResolvedValueOnce({ outcome: "ok", value: { check: { prepare: readingPreparation } } })
       .mockResolvedValueOnce({ outcome: "ok", value: { check: { prepare: otherPreparation } } });
 
-    await prepareWalkerPieces({
+    const preparation = await prepareWalkerPieces({
       selected: [
         {
           modulePath: FIRST_MODULE,
@@ -492,6 +492,7 @@ describe("prepareWalkerPieces", () => {
       modules: { load },
     });
 
+    expect(preparation.outcome).toBe("ok");
     expect(readingPreparation).toHaveBeenCalledWith(expect.objectContaining({ layers }));
     expect(otherPreparation).toHaveBeenCalledWith(
       expect.not.objectContaining({ layers: expect.anything() }),
