@@ -1,7 +1,7 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
-import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
@@ -10,7 +10,7 @@ import { readInstallChecks } from "./install-checks.ts";
 
 const PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/install" });
 
-const INSTALL_ROOT = absoluteRootOf("/install");
+const INSTALL_ROOT = "/install";
 
 const NAMES_PATH = "/install/src/infrastructure/disciplines-file/version-one-names.json";
 
@@ -38,14 +38,22 @@ const CLASS_INTENT = {
 
 describe("readInstallChecks", () => {
   it("gives the checks the version 1 names map gives the clause, in address order", () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const fileText: FileTextPort = {
       exists: vi.fn<FileTextPort["exists"]>().mockReturnValueOnce("present"),
       read: vi.fn<FileTextPort["read"]>().mockReturnValueOnce({ outcome: "ok", value: NAMES_TEXT }),
       write: vi.fn<FileTextPort["write"]>(),
     };
-    expect(
-      readInstallChecks({ fileText, path: PATH, installRoot: INSTALL_ROOT, clause: CLASS_SYNTAX }),
-    ).toEqual({
+
+    const installChecks = readInstallChecks({
+      fileText,
+      path: PATH,
+      installRoot: installRoot.value,
+      clause: CLASS_SYNTAX,
+    });
+
+    expect(installChecks).toEqual({
       outcome: "ok",
       value: [
         { name: "class-keyword", symptom: { name: "authored-class-or-this" } },
@@ -56,17 +64,27 @@ describe("readInstallChecks", () => {
   });
 
   it("gives no checks for a clause the map names with none", () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const fileText: FileTextPort = {
       exists: vi.fn<FileTextPort["exists"]>().mockReturnValueOnce("present"),
       read: vi.fn<FileTextPort["read"]>().mockReturnValueOnce({ outcome: "ok", value: NAMES_TEXT }),
       write: vi.fn<FileTextPort["write"]>(),
     };
-    expect(
-      readInstallChecks({ fileText, path: PATH, installRoot: INSTALL_ROOT, clause: CLASS_INTENT }),
-    ).toEqual({ outcome: "ok", value: [] });
+
+    const installChecks = readInstallChecks({
+      fileText,
+      path: PATH,
+      installRoot: installRoot.value,
+      clause: CLASS_INTENT,
+    });
+
+    expect(installChecks).toEqual({ outcome: "ok", value: [] });
   });
 
   it("fails as the map fails when it cannot be read", () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const fileText: FileTextPort = {
       exists: vi.fn<FileTextPort["exists"]>().mockReturnValueOnce("present"),
       read: vi.fn<FileTextPort["read"]>().mockReturnValueOnce({
@@ -75,15 +93,23 @@ describe("readInstallChecks", () => {
       }),
       write: vi.fn<FileTextPort["write"]>(),
     };
-    expect(
-      readInstallChecks({ fileText, path: PATH, installRoot: INSTALL_ROOT, clause: CLASS_SYNTAX }),
-    ).toEqual({
+
+    const installChecks = readInstallChecks({
+      fileText,
+      path: PATH,
+      installRoot: installRoot.value,
+      clause: CLASS_SYNTAX,
+    });
+
+    expect(installChecks).toEqual({
       outcome: "failed",
       error: { kind: "file-unreadable", path: NAMES_PATH, detail: "EACCES" },
     });
   });
 
   it("fails file-malformed at the names path when the names hold a team's clause", () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const fileText: FileTextPort = {
       exists: vi.fn<FileTextPort["exists"]>().mockReturnValueOnce("present"),
       read: vi.fn<FileTextPort["read"]>().mockReturnValueOnce({
@@ -97,7 +123,7 @@ describe("readInstallChecks", () => {
     const checks = readInstallChecks({
       fileText,
       path: PATH,
-      installRoot: INSTALL_ROOT,
+      installRoot: installRoot.value,
       clause: CLASS_SYNTAX,
     });
 
