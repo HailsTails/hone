@@ -8,7 +8,7 @@ import { folderScope } from "../../runner/pieces/source-scope.ts";
 import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 import type { SyntaxApi, SyntaxNode, SyntaxTree } from "../../runner/toolchain/typescript-parse.ts";
 
-const TYPESCRIPT_FILE = /\.[cm]?tsx?$/;
+const SOURCE_FILE = /\.[cm]?[jt]sx?$/;
 
 type LayerReading = {
   readonly layers: readonly Layer[];
@@ -69,7 +69,7 @@ export const check: WalkerPiece = {
           const layer = mapFileToLayer({ layers, file });
           if (
             layer === undefined ||
-            !TYPESCRIPT_FILE.test(file) ||
+            !SOURCE_FILE.test(file) ||
             folderScope({ file }) === "generated"
           ) {
             return { outcome: "ok", value: { kind: "skipped" } };
