@@ -370,7 +370,11 @@ const createProjectingStages = (request: {
   records: vi.fn<VersionTwoStages["records"]>().mockReturnValue({ outcome: "ok", value: RECORDS }),
   tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
     outcome: "ok",
-    value: { tree: { tracked: [], declaredConfigRoots: [] }, unmatchedExcludes: [] },
+    value: {
+      tree: { tracked: [], declaredConfigRoots: [] },
+      nestedRepositories: [],
+      unmatchedExcludes: [],
+    },
   }),
   engines: vi.fn<VersionTwoStages["engines"]>(),
   projections: vi.fn<VersionTwoStages["projections"]>().mockResolvedValue(request.projected),

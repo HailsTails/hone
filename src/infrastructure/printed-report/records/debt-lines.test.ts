@@ -223,6 +223,10 @@ describe("staleLine", () => {
       reason: "file-excluded",
       line: `claimed-type debt src/adapters/stripe-webhook.ts; its file is excluded by the settings, so nothing there was checked: run ${PRUNE_COMMAND} to remove it`,
     },
+    {
+      reason: "file-in-nested-repository",
+      line: `claimed-type debt src/adapters/stripe-webhook.ts; its file is in a folder with its own hone.config.json, whose own check judges it: run ${PRUNE_COMMAND} to remove it`,
+    },
   ] as const)("says why debt is stale when $reason", ({ reason, line }) => {
     expect(staleLine({ stale: { placed: DEBT, reason }, pruneCommand: PRUNE_COMMAND })).toBe(line);
   });

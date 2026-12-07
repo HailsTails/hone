@@ -107,6 +107,7 @@ const PRUNED_REASON_TEXT: Readonly<Record<PrunedReason, string>> = {
   "credited-nothing": "stale",
   "file-gone": "stale, its file is no longer in the repository",
   "file-excluded": "stale, its file is excluded by the settings",
+  "file-in-nested-repository": "stale, its file is in a folder with its own hone.config.json",
 };
 
 export const prunedDebtLine = (request: { readonly pruned: PrunableDebt }): string =>

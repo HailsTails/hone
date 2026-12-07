@@ -110,9 +110,10 @@ const createStubStages = (request: Partial<VersionTwoStages>): VersionTwoStages 
     .mockReturnValue({ outcome: "ok", value: { measured: "no", base: { state: "not-given" } } }),
   reads: vi.fn<VersionTwoStages["reads"]>().mockReturnValue(BASE_READS),
   records: vi.fn<VersionTwoStages["records"]>().mockReturnValue({ outcome: "ok", value: RECORDS }),
-  tree: vi
-    .fn<VersionTwoStages["tree"]>()
-    .mockReturnValue({ outcome: "ok", value: { tree: TREE, unmatchedExcludes: [] } }),
+  tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
+    outcome: "ok",
+    value: { tree: TREE, nestedRepositories: [], unmatchedExcludes: [] },
+  }),
   engines: vi.fn<VersionTwoStages["engines"]>(),
   projections: vi
     .fn<VersionTwoStages["projections"]>()

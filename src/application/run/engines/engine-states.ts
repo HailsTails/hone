@@ -52,10 +52,12 @@ export const runMeasurementsOf = (request: {
   readonly selected: readonly SelectedEngineCheck[];
   readonly tracked: readonly RepoPath[];
   readonly excluded: readonly RepoPath[];
+  readonly nestedRepositories: readonly RepoPath[];
 }): RunMeasurements => ({
   runs: request.runs.map((run) => runMeasurementOf({ run, selected: request.selected })),
   tracked: request.tracked,
   excluded: request.excluded,
+  nestedRepositories: request.nestedRepositories,
 });
 
 const measuredNothingOf = (request: {
