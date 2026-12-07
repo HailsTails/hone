@@ -1,11 +1,12 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
-import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { Edition } from "../../../../../domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { Remedy } from "../../../../../domain/runner/runner-result-types.ts";
+import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { observeWalkerFile } from "../../runner/observe-walker-file.ts";
 import { sourceValueLookupOf } from "../../runner/pieces/source-bindings.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
@@ -18,7 +19,8 @@ import {
 import type { ReadModuleOrigin } from "./own-modules.ts";
 import { check, TEST_BODY_FORMS, TEST_BODY_REMEDIES, testBodyFormOf } from "./test-body-logic.ts";
 
-const FILE = repoPathOf("src/form.test.ts");
+const FILE = "src/form.test.ts";
+const PACKAGE_PATHS = [FILE, "package.json", "packages/paths/package.json"] as const;
 
 const ADDRESS: CheckAddressText = "branch-in-a-test#test-body";
 
@@ -56,8 +58,7 @@ const CLAUSE = {
   settings: { module: "test-body-logic.ts" },
 } satisfies Omit<CheckBinding, "edition">;
 
-const REPOSITORY: WalkerRepository = {
-  files: [repoPathOf("package.json"), repoPathOf("packages/paths/package.json"), FILE],
+const REPOSITORY = {
   exists: vi.fn().mockReturnValue("present"),
   disk: textsDisk({
     root: "/repo",
@@ -67,7 +68,7 @@ const REPOSITORY: WalkerRepository = {
     },
   }),
   testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
-};
+} satisfies Omit<WalkerRepository, "files">;
 
 const PASSED_ON_FUNCTION_REMEDY: Remedy = {
   fix: "A callback with its own logic makes the test depend on a second implementation. Give the collaborator a fixed answer and assert how it was used.",
@@ -274,6 +275,11 @@ const PLAIN_EXPRESSIONS = [
   { name: "a mock's calls passed to expect", source: "expect(spy.mock.calls);" },
   { name: "an awaited name passed to expect", source: "expect(await pending);" },
 ];
+
+const CALL_PASSED_TO_EXPECT_REMEDY = {
+  fix: "Acting inside the assertion hides what the test acted on. Bind the result to a name, then assert that name.",
+  form: "a-call-passed-to-expect",
+};
 
 describe("testBodyFormOf", () => {
   it.each(STATEMENT_FORMS)(
@@ -611,10 +617,7 @@ describe("TEST_BODY_REMEDIES", () => {
     },
     {
       index: 20,
-      remedy: {
-        fix: "Acting inside the assertion hides what the test acted on. Bind the result to a name, then assert that name.",
-        form: "a-call-passed-to-expect",
-      },
+      remedy: CALL_PASSED_TO_EXPECT_REMEDY,
     },
     {
       index: 21,
@@ -781,6 +784,9 @@ describe("the walker inside a function the test passes on", () => {
   it.each<SiteRow>(FIRST_EDITION_DOUBLE_SITES)(
     "names the passed-on function fix under the first edition for logic in $name",
     async ({ source, line, column, snippet }) => {
+      const paths = everyOk({ entries: PACKAGE_PATHS, resolve: (text) => createRepoPath(text) });
+      assert(paths.outcome === "ok");
+      const [filePath, packageManifest, pathsPackageManifest] = paths.value;
       const firstEdition = createEdition("1");
       assert(firstEdition.outcome === "ok");
       const firstEditionBinding: CheckBinding = {
@@ -796,14 +802,17 @@ describe("the walker inside a function the test passes on", () => {
       assert(loaded.outcome === "ok");
       const prepared = check.prepare({
         bindings: [firstEditionBinding],
-        repository: REPOSITORY,
+        repository: {
+          ...REPOSITORY,
+          files: [packageManifest, pathsPackageManifest, filePath],
+        },
         syntaxApi: loaded.value.syntaxApi,
       });
       assert(prepared.outcome === "ok");
 
       const observed = observeWalkerFile({
         file: {
-          file: FILE,
+          file: filePath,
           readText: vi
             .fn<WalkerFile["readText"]>()
             .mockReturnValue({ outcome: "ok", value: source }),
@@ -838,6 +847,9 @@ describe("the walker inside a function the test passes on", () => {
   it.each<SiteRow>(SECOND_EDITION_DOUBLE_SITES)(
     "names the passed-on function fix under the second edition for logic in $name",
     async ({ source, line, column, snippet }) => {
+      const paths = everyOk({ entries: PACKAGE_PATHS, resolve: (text) => createRepoPath(text) });
+      assert(paths.outcome === "ok");
+      const [filePath, packageManifest, pathsPackageManifest] = paths.value;
       const secondEdition = createEdition("2");
       assert(secondEdition.outcome === "ok");
       const secondEditionBinding: CheckBinding = {
@@ -853,14 +865,17 @@ describe("the walker inside a function the test passes on", () => {
       assert(loaded.outcome === "ok");
       const prepared = check.prepare({
         bindings: [secondEditionBinding],
-        repository: REPOSITORY,
+        repository: {
+          ...REPOSITORY,
+          files: [packageManifest, pathsPackageManifest, filePath],
+        },
         syntaxApi: loaded.value.syntaxApi,
       });
       assert(prepared.outcome === "ok");
 
       const observed = observeWalkerFile({
         file: {
-          file: FILE,
+          file: filePath,
           readText: vi
             .fn<WalkerFile["readText"]>()
             .mockReturnValue({ outcome: "ok", value: source }),
@@ -895,6 +910,9 @@ describe("the walker inside a function the test passes on", () => {
   it.each<SiteRow>(SECOND_EDITION_DOUBLE_SITES)(
     "names nothing under the first edition for second-edition logic in $name",
     async ({ source }) => {
+      const paths = everyOk({ entries: PACKAGE_PATHS, resolve: (text) => createRepoPath(text) });
+      assert(paths.outcome === "ok");
+      const [filePath, packageManifest, pathsPackageManifest] = paths.value;
       const firstEdition = createEdition("1");
       assert(firstEdition.outcome === "ok");
       const firstEditionBinding: CheckBinding = {
@@ -910,14 +928,17 @@ describe("the walker inside a function the test passes on", () => {
       assert(loaded.outcome === "ok");
       const prepared = check.prepare({
         bindings: [firstEditionBinding],
-        repository: REPOSITORY,
+        repository: {
+          ...REPOSITORY,
+          files: [packageManifest, pathsPackageManifest, filePath],
+        },
         syntaxApi: loaded.value.syntaxApi,
       });
       assert(prepared.outcome === "ok");
 
       const observed = observeWalkerFile({
         file: {
-          file: FILE,
+          file: filePath,
           readText: vi
             .fn<WalkerFile["readText"]>()
             .mockReturnValue({ outcome: "ok", value: source }),
@@ -939,6 +960,9 @@ describe("the walker inside a function the test passes on", () => {
   it.each<RemediedSiteRow>(OUTSIDE_DOUBLE_SITES)(
     "names the construct's own fix for logic in $name",
     async ({ source, line, column, snippet, remedy }) => {
+      const paths = everyOk({ entries: PACKAGE_PATHS, resolve: (text) => createRepoPath(text) });
+      assert(paths.outcome === "ok");
+      const [filePath, packageManifest, pathsPackageManifest] = paths.value;
       const secondEdition = createEdition("2");
       assert(secondEdition.outcome === "ok");
       const secondEditionBinding: CheckBinding = {
@@ -954,14 +978,17 @@ describe("the walker inside a function the test passes on", () => {
       assert(loaded.outcome === "ok");
       const prepared = check.prepare({
         bindings: [secondEditionBinding],
-        repository: REPOSITORY,
+        repository: {
+          ...REPOSITORY,
+          files: [packageManifest, pathsPackageManifest, filePath],
+        },
         syntaxApi: loaded.value.syntaxApi,
       });
       assert(prepared.outcome === "ok");
 
       const observed = observeWalkerFile({
         file: {
-          file: FILE,
+          file: filePath,
           readText: vi
             .fn<WalkerFile["readText"]>()
             .mockReturnValue({ outcome: "ok", value: source }),
@@ -1304,6 +1331,9 @@ describe("the walker on a listed method name that is the adopter's own API", () 
   it.each<{ readonly name: string; readonly source: string }>(RELEASED_OWN_API_CALLS)(
     "names no form for $name",
     async ({ source }) => {
+      const paths = everyOk({ entries: PACKAGE_PATHS, resolve: (text) => createRepoPath(text) });
+      assert(paths.outcome === "ok");
+      const [filePath, packageManifest, pathsPackageManifest] = paths.value;
       const secondEdition = createEdition("2");
       assert(secondEdition.outcome === "ok");
       const secondEditionBinding: CheckBinding = {
@@ -1319,14 +1349,17 @@ describe("the walker on a listed method name that is the adopter's own API", () 
       assert(loaded.outcome === "ok");
       const prepared = check.prepare({
         bindings: [secondEditionBinding],
-        repository: REPOSITORY,
+        repository: {
+          ...REPOSITORY,
+          files: [packageManifest, pathsPackageManifest, filePath],
+        },
         syntaxApi: loaded.value.syntaxApi,
       });
       assert(prepared.outcome === "ok");
 
       const observed = observeWalkerFile({
         file: {
-          file: FILE,
+          file: filePath,
           readText: vi
             .fn<WalkerFile["readText"]>()
             .mockReturnValue({ outcome: "ok", value: source }),
@@ -1348,6 +1381,9 @@ describe("the walker on a listed method name that is the adopter's own API", () 
   it.each<RemediedSiteRow>(FLAGGED_LOOK_ALIKES)(
     "still names a first-edition form for $name",
     async ({ source, line, column, snippet, remedy }) => {
+      const paths = everyOk({ entries: PACKAGE_PATHS, resolve: (text) => createRepoPath(text) });
+      assert(paths.outcome === "ok");
+      const [filePath, packageManifest, pathsPackageManifest] = paths.value;
       const firstEdition = createEdition("1");
       assert(firstEdition.outcome === "ok");
       const firstEditionBinding: CheckBinding = {
@@ -1363,14 +1399,17 @@ describe("the walker on a listed method name that is the adopter's own API", () 
       assert(loaded.outcome === "ok");
       const prepared = check.prepare({
         bindings: [firstEditionBinding],
-        repository: REPOSITORY,
+        repository: {
+          ...REPOSITORY,
+          files: [packageManifest, pathsPackageManifest, filePath],
+        },
         syntaxApi: loaded.value.syntaxApi,
       });
       assert(prepared.outcome === "ok");
 
       const observed = observeWalkerFile({
         file: {
-          file: FILE,
+          file: filePath,
           readText: vi
             .fn<WalkerFile["readText"]>()
             .mockReturnValue({ outcome: "ok", value: source }),
@@ -1461,6 +1500,9 @@ describe("the walker on a call passed to expect", () => {
   it.each(ASSERTED_CALL_SITES)(
     "reports $name under call-inside-an-assertion and never under logic-in-a-passed-function",
     async ({ source, column, snippet }) => {
+      const paths = everyOk({ entries: PACKAGE_PATHS, resolve: (text) => createRepoPath(text) });
+      assert(paths.outcome === "ok");
+      const [filePath] = paths.value;
       const firstEdition = createEdition("1");
       assert(firstEdition.outcome === "ok");
       const thirdEdition = createEdition("3");
@@ -1487,14 +1529,14 @@ describe("the walker on a call passed to expect", () => {
       ];
       const prepared = check.prepare({
         bindings,
-        repository: REPOSITORY,
+        repository: { ...REPOSITORY, files: paths.value },
         syntaxApi: loaded.value.syntaxApi,
       });
       assert(prepared.outcome === "ok");
 
       const observed = observeWalkerFile({
         file: {
-          file: FILE,
+          file: filePath,
           readText: vi
             .fn<WalkerFile["readText"]>()
             .mockReturnValue({ outcome: "ok", value: source }),
@@ -1513,10 +1555,7 @@ describe("the walker on a call passed to expect", () => {
               check: ASSERTION_ADDRESS,
               anchor: { line: 1, column },
               snippet,
-              remedy: {
-                fix: "Acting inside the assertion hides what the test acted on. Bind the result to a name, then assert that name.",
-                form: "a-call-passed-to-expect",
-              },
+              remedy: CALL_PASSED_TO_EXPECT_REMEDY,
             },
           ],
           nativeExceptions: [],
@@ -1528,6 +1567,9 @@ describe("the walker on a call passed to expect", () => {
   );
 
   it.each(BOUND_RESULT_SITES)("names no form for $name", async ({ source }) => {
+    const paths = everyOk({ entries: PACKAGE_PATHS, resolve: (text) => createRepoPath(text) });
+    assert(paths.outcome === "ok");
+    const [filePath, packageManifest, pathsPackageManifest] = paths.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const thirdEdition = createEdition("3");
@@ -1554,14 +1596,17 @@ describe("the walker on a call passed to expect", () => {
     ];
     const prepared = check.prepare({
       bindings,
-      repository: REPOSITORY,
+      repository: {
+        ...REPOSITORY,
+        files: [packageManifest, pathsPackageManifest, filePath],
+      },
       syntaxApi: loaded.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
 
     const observed = observeWalkerFile({
       file: {
-        file: FILE,
+        file: filePath,
         readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: source }),
       },
       pieces: [{ modulePath: PIECE_ROOT, bindings, check: prepared.value }],
@@ -1609,10 +1654,7 @@ describe("the walker on a call passed to expect", () => {
     expect(named).toEqual({
       introducedIn: "1",
       describes: "an-assertion-shape",
-      remedy: {
-        fix: "Acting inside the assertion hides what the test acted on. Bind the result to a name, then assert that name.",
-        form: "a-call-passed-to-expect",
-      },
+      remedy: CALL_PASSED_TO_EXPECT_REMEDY,
     });
   });
 });

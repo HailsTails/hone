@@ -1,7 +1,7 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type { Anchor } from "../../../../domain/finding/anchor.ts";
-import { repoPathOf } from "../../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../domain/rule-set/create-edition.ts";
 import type { Edition } from "../../../../domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
@@ -17,7 +17,7 @@ import {
 } from "./toolchain/typescript-parse.ts";
 import { defaultTypeScriptPeers, loadParsePort } from "./toolchain/typescript-toolchain.ts";
 
-const FILE = repoPathOf("src/example.tsx");
+const FILE = "src/example.tsx";
 const SOURCE = "{ { /* note */ } }\n";
 const { default: SYNTAX_API } = await defaultTypeScriptModules.typescript();
 const TREE = SYNTAX_API.createSourceFile(FILE, SOURCE, SYNTAX_API.ScriptTarget.Latest, true);
@@ -236,11 +236,13 @@ it("loads TypeScript 6 from the development install", async () => {
 
 describe("observeWalkerFile", () => {
   it("completes path-only pieces and skips ineligible pieces without reading or parsing input", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const readText = vi.fn<WalkerFile["readText"]>().mockReturnValue({
       outcome: "failed",
-      error: { kind: "file-unreadable", file: FILE, detail: "unexpected read" },
+      error: { kind: "file-unreadable", file: filePath.value, detail: "unexpected read" },
     });
     const first = preparedPiece({
       modulePath: "first.ts",
@@ -257,7 +259,7 @@ describe("observeWalkerFile", () => {
     const parse = parseFixture();
 
     const observed = observeWalkerFile({
-      file: { file: FILE, readText },
+      file: { file: filePath.value, readText },
       pieces: [first, skipped],
       parse,
       escapes: [],
@@ -278,6 +280,8 @@ describe("observeWalkerFile", () => {
   });
 
   it("preserves an explicit prepareFile failure without reading or beginning syntax", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const readText = vi
@@ -300,7 +304,7 @@ describe("observeWalkerFile", () => {
     const parse = parseFixture();
 
     const observed = observeWalkerFile({
-      file: { file: FILE, readText },
+      file: { file: filePath.value, readText },
       pieces: [first, second],
       parse,
       escapes: [],
@@ -316,6 +320,8 @@ describe("observeWalkerFile", () => {
   });
 
   it("reuses text across complete pieces, excludes skipped bindings and emits every complete hit without parsing", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const secondClause: CheckBinding = { ...SECOND_CLAUSE, edition: firstEdition.value };
@@ -348,7 +354,7 @@ describe("observeWalkerFile", () => {
     const parse = parseFixture();
 
     const observed = observeWalkerFile({
-      file: { file: FILE, readText },
+      file: { file: filePath.value, readText },
       pieces: [first, skipped, third],
       parse,
       escapes: [],
@@ -376,6 +382,8 @@ describe("observeWalkerFile", () => {
   });
 
   it("shares one parse, finishes sources and assembles piece-ordered hits", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const readText = vi
@@ -387,7 +395,7 @@ describe("observeWalkerFile", () => {
     const parse = parseFixture();
 
     const observed = observeWalkerFile({
-      file: { file: FILE, readText },
+      file: { file: filePath.value, readText },
       pieces: [first, complete, third],
       parse,
       escapes: [],
@@ -407,12 +415,17 @@ describe("observeWalkerFile", () => {
       },
     });
     expect(readText).toHaveBeenCalledTimes(1);
-    expect(parse.parse).toHaveBeenCalledExactlyOnceWith({ fileName: FILE, source: SOURCE });
+    expect(parse.parse).toHaveBeenCalledExactlyOnceWith({
+      fileName: FILE,
+      source: SOURCE,
+    });
     expect(recordSource.mock.calls).toEqual([[{ sourceFile: TREE }]]);
     expect(recordAnchor.mock.calls).toEqual([[{ line: 1, column: 15 }]]);
   });
 
   it("streams nested semantic observations once per piece, with comments deduplicated", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const readText = vi
@@ -424,7 +437,7 @@ describe("observeWalkerFile", () => {
     const parse = parseFixture();
 
     observeWalkerFile({
-      file: { file: FILE, readText },
+      file: { file: filePath.value, readText },
       pieces: [first, complete, third],
       parse,
       escapes: [],
@@ -457,11 +470,13 @@ describe("observeWalkerFile", () => {
   });
 
   it("caches a failed text read and returns its affected-input failure before parsing or beginning syntax", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const readText = vi.fn<WalkerFile["readText"]>().mockReturnValue({
       outcome: "failed",
-      error: { kind: "file-unreadable", file: FILE, detail: "EACCES" },
+      error: { kind: "file-unreadable", file: filePath.value, detail: "EACCES" },
     });
     const begin = vi.fn().mockReturnValue({ finish: () => [] });
     const first = preparedPiece({
@@ -476,7 +491,7 @@ describe("observeWalkerFile", () => {
     const parse = parseFixture();
 
     const observed = observeWalkerFile({
-      file: { file: FILE, readText },
+      file: { file: filePath.value, readText },
       pieces: [first],
       parse,
       escapes: [],
@@ -512,6 +527,8 @@ describe("observeWalkerFile", () => {
       }),
     },
   ])("refuses malformed actual output from $boundary as piece-invalid", ({ prepareFile }) => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const first = preparedPiece({
@@ -524,7 +541,7 @@ describe("observeWalkerFile", () => {
       .mockReturnValue({ outcome: "ok", value: SOURCE });
 
     const observed = observeWalkerFile({
-      file: { file: FILE, readText },
+      file: { file: filePath.value, readText },
       pieces: [first],
       parse: parseFixture(),
       escapes: [],
@@ -543,6 +560,8 @@ describe("observeWalkerFile", () => {
   it.each(["enter", "leave", "comment", "finish"])(
     "refuses a non-function %s observer as piece-invalid naming the observer",
     (observer) => {
+      const filePath = createRepoPath(FILE);
+      assert(filePath.outcome === "ok");
       const firstEdition = createEdition("1");
       assert(firstEdition.outcome === "ok");
       const first = preparedPiece({
@@ -558,7 +577,7 @@ describe("observeWalkerFile", () => {
         .mockReturnValue({ outcome: "ok", value: SOURCE });
 
       const observed = observeWalkerFile({
-        file: { file: FILE, readText },
+        file: { file: filePath.value, readText },
         pieces: [first],
         parse: parseFixture(),
         escapes: [],
@@ -577,6 +596,8 @@ describe("observeWalkerFile", () => {
   );
 
   it("hands each observer the node the walk is visiting and publishes what finish returns", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const entered = vi.fn();
@@ -593,7 +614,7 @@ describe("observeWalkerFile", () => {
       .mockReturnValue({ outcome: "ok", value: SOURCE });
 
     const observed = observeWalkerFile({
-      file: { file: FILE, readText },
+      file: { file: filePath.value, readText },
       pieces: [first],
       parse: parseFixture(),
       escapes: [],
@@ -604,6 +625,8 @@ describe("observeWalkerFile", () => {
   });
 
   it("attributes a thrown observer to its piece and does not publish source completion", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const finish = vi.fn().mockReturnValue([FIRST_HIT]);
@@ -626,7 +649,7 @@ describe("observeWalkerFile", () => {
       .mockReturnValue({ outcome: "ok", value: SOURCE });
 
     const observed = observeWalkerFile({
-      file: { file: FILE, readText },
+      file: { file: filePath.value, readText },
       pieces: [first],
       parse: parseFixture(),
       escapes: [],
@@ -644,6 +667,8 @@ describe("observeWalkerFile", () => {
   });
 
   it("attributes a parser failure to the affected file before beginning any source observer", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const begin = vi.fn().mockReturnValue({ finish: () => [] });
@@ -661,7 +686,7 @@ describe("observeWalkerFile", () => {
     };
 
     const observed = observeWalkerFile({
-      file: { file: FILE, readText },
+      file: { file: filePath.value, readText },
       pieces: [first],
       parse,
       escapes: [],
@@ -675,6 +700,8 @@ describe("observeWalkerFile", () => {
   });
 
   it("gives every code-lines piece the same code lines of the parsed file and publishes their hits", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const source = 'const a = "b";';
@@ -702,7 +729,7 @@ describe("observeWalkerFile", () => {
       .mockReturnValue({ outcome: "ok", value: source });
 
     const observed = observeWalkerFile({
-      file: { file: FILE, readText },
+      file: { file: filePath.value, readText },
       pieces: [first, second],
       parse,
       escapes: [],
@@ -732,6 +759,8 @@ describe("observeWalkerFile", () => {
   });
 
   it("attributes a throwing code-lines piece as piece-invalid", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const first = preparedPiece({
@@ -747,7 +776,7 @@ describe("observeWalkerFile", () => {
       .mockReturnValue({ outcome: "ok", value: SOURCE });
 
     const observed = observeWalkerFile({
-      file: { file: FILE, readText },
+      file: { file: filePath.value, readText },
       pieces: [first],
       parse: parseFixture(),
       escapes: [],
@@ -764,6 +793,8 @@ describe("observeWalkerFile", () => {
   });
 
   it("attributes a parser failure to the affected file when only a code-lines piece applies", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const finish = vi.fn().mockReturnValue([]);
@@ -781,7 +812,7 @@ describe("observeWalkerFile", () => {
     };
 
     const observed = observeWalkerFile({
-      file: { file: FILE, readText },
+      file: { file: filePath.value, readText },
       pieces: [first],
       parse,
       escapes: [],
@@ -800,11 +831,13 @@ describe("observeWalkerFile", () => {
   ])(
     "refuses an ignored requested read failure even when a piece returns successful $kind",
     ({ completion }) => {
+      const filePath = createRepoPath(FILE);
+      assert(filePath.outcome === "ok");
       const firstEdition = createEdition("1");
       assert(firstEdition.outcome === "ok");
       const readText = vi.fn<WalkerFile["readText"]>().mockReturnValue({
         outcome: "failed",
-        error: { kind: "file-unreadable", file: FILE, detail: "EACCES" },
+        error: { kind: "file-unreadable", file: filePath.value, detail: "EACCES" },
       });
       const first = preparedPiece({
         modulePath: "first.ts",
@@ -817,7 +850,7 @@ describe("observeWalkerFile", () => {
       const parse = parseFixture();
 
       const observed = observeWalkerFile({
-        file: { file: FILE, readText },
+        file: { file: filePath.value, readText },
         pieces: [first],
         parse,
         escapes: [],
@@ -833,6 +866,8 @@ describe("observeWalkerFile", () => {
   );
 
   it("refuses a piece emitting another selected piece's clause", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const first = preparedPiece({
@@ -850,7 +885,7 @@ describe("observeWalkerFile", () => {
       .mockReturnValue({ outcome: "ok", value: SOURCE });
 
     const observed = observeWalkerFile({
-      file: { file: FILE, readText },
+      file: { file: filePath.value, readText },
       pieces: [first, second],
       parse: parseFixture(),
       escapes: [],
@@ -867,6 +902,8 @@ describe("observeWalkerFile", () => {
   });
 
   it("keeps JSDoc-only descendants outside semantic callbacks and supplies one-based anchors across CRLF", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const fixture = documentedSourceFixture();
@@ -898,7 +935,7 @@ describe("observeWalkerFile", () => {
       .mockReturnValue({ outcome: "ok", value: fixture.source });
 
     const observed = observeWalkerFile({
-      file: { file: FILE, readText },
+      file: { file: filePath.value, readText },
       pieces: [first],
       parse: fixture.parse,
       escapes: [],

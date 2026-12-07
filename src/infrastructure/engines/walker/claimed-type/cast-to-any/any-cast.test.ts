@@ -2,7 +2,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { Anchor } from "../../../../../domain/finding/anchor.ts";
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
-import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
@@ -22,7 +22,7 @@ const parsed = await loadParsePort({
 
 const EMPTY_DISK = textsDisk({ root: "/repo", texts: {} });
 
-const FILE = repoPathOf("src/casts.ts");
+const FILE = "src/casts.ts";
 const ADDRESS: CheckAddressText = "claimed-type#cast-to-any";
 const CLAUSE = {
   address: ADDRESS,
@@ -88,6 +88,8 @@ describe("CD-1 existing any-cast capability", () => {
   });
 
   it("emits an any-cast using the supplied anchor and the existing eighty-character snippet", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const source =
@@ -97,7 +99,7 @@ describe("CD-1 existing any-cast capability", () => {
     const prepared = check.prepare({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
-        files: [FILE],
+        files: [filePath.value],
         exists: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: {
@@ -110,7 +112,7 @@ describe("CD-1 existing any-cast capability", () => {
     });
     assert(prepared.outcome === "ok");
     const file = prepared.value.prepareFile({
-      file: FILE,
+      file: filePath.value,
       readText: vi.fn().mockReturnValue({ outcome: "ok", value: source }),
     });
     assert(file.outcome === "ok");
@@ -143,6 +145,8 @@ describe("CD-1 existing any-cast capability", () => {
   });
 
   it("returns every violating observation in order including an angle-bracket any assertion", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const source = "candidate as any;\n<any>other;\n";
@@ -151,7 +155,7 @@ describe("CD-1 existing any-cast capability", () => {
     const prepared = check.prepare({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
-        files: [FILE],
+        files: [filePath.value],
         exists: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: {
@@ -164,7 +168,7 @@ describe("CD-1 existing any-cast capability", () => {
     });
     assert(prepared.outcome === "ok");
     const file = prepared.value.prepareFile({
-      file: FILE,
+      file: filePath.value,
       readText: vi.fn().mockReturnValue({ outcome: "ok", value: source }),
     });
     assert(file.outcome === "ok");
@@ -192,6 +196,8 @@ describe("CD-1 existing any-cast capability", () => {
   });
 
   it("leaves an any-free unknown widening to CD-2 and flags an any nested in a multi-argument generic", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const source = "candidate as unknown;\ncandidate as Map<string, any>;\n";
@@ -200,7 +206,7 @@ describe("CD-1 existing any-cast capability", () => {
     const prepared = check.prepare({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
-        files: [FILE],
+        files: [filePath.value],
         exists: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: {
@@ -213,7 +219,7 @@ describe("CD-1 existing any-cast capability", () => {
     });
     assert(prepared.outcome === "ok");
     const file = prepared.value.prepareFile({
-      file: FILE,
+      file: filePath.value,
       readText: vi.fn().mockReturnValue({ outcome: "ok", value: source }),
     });
     assert(file.outcome === "ok");
@@ -243,6 +249,8 @@ describe("CD-1 existing any-cast capability", () => {
   });
 
   it("does not expand the cast-derived capability to a bare any keyword", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const source = "let value: any;\n";
@@ -251,7 +259,7 @@ describe("CD-1 existing any-cast capability", () => {
     const prepared = check.prepare({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
-        files: [FILE],
+        files: [filePath.value],
         exists: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: {
@@ -264,7 +272,7 @@ describe("CD-1 existing any-cast capability", () => {
     });
     assert(prepared.outcome === "ok");
     const file = prepared.value.prepareFile({
-      file: FILE,
+      file: filePath.value,
       readText: vi.fn().mockReturnValue({ outcome: "ok", value: source }),
     });
     assert(file.outcome === "ok");
@@ -292,6 +300,8 @@ describe("CD-1 existing any-cast capability", () => {
   });
 
   it("does not attribute a later any annotation to an earlier any-free cast", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const source = "candidate as Profile;\nconst value: any = candidate;\nMODES as const;\n";
@@ -300,7 +310,7 @@ describe("CD-1 existing any-cast capability", () => {
     const prepared = check.prepare({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
-        files: [FILE],
+        files: [filePath.value],
         exists: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: {
@@ -313,7 +323,7 @@ describe("CD-1 existing any-cast capability", () => {
     });
     assert(prepared.outcome === "ok");
     const file = prepared.value.prepareFile({
-      file: FILE,
+      file: filePath.value,
       readText: vi.fn().mockReturnValue({ outcome: "ok", value: source }),
     });
     assert(file.outcome === "ok");
@@ -357,6 +367,8 @@ describe("CD-1 existing any-cast capability", () => {
       snippet: "raw as { readonly rows: ReadonlyArray<any> }; ",
     },
   ])("flags $name, whatever CD-2 permits", ({ source, snippet }) => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     assert(parsed.outcome === "ok");
@@ -364,7 +376,7 @@ describe("CD-1 existing any-cast capability", () => {
     const prepared = check.prepare({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
-        files: [FILE],
+        files: [filePath.value],
         exists: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: {
@@ -377,7 +389,7 @@ describe("CD-1 existing any-cast capability", () => {
     });
     assert(prepared.outcome === "ok");
     const file = prepared.value.prepareFile({
-      file: FILE,
+      file: filePath.value,
       readText: vi.fn().mockReturnValue({ outcome: "ok", value: source }),
     });
     assert(file.outcome === "ok");

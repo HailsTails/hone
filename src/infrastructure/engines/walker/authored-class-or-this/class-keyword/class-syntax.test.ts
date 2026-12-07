@@ -4,7 +4,7 @@ import type { FileTextPort } from "../../../../../application/ports/file-system/
 import type { ModuleLoaderPort } from "../../../../../application/ports/host/module-loader-port.ts";
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
 import { absoluteRootOf } from "../../../../../domain/repository/absolute-root-of.ts";
-import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
@@ -82,6 +82,8 @@ describe("CD-14 class-syntax audit check over TypeScript's own parse", () => {
   });
 
   it("anchors a class on line 3 at its class keyword, as the fake-port runner test does", async () => {
+    const srcAlpha = createRepoPath("src/alpha.ts");
+    assert(srcAlpha.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const loaded = await parsing;
@@ -94,8 +96,8 @@ describe("CD-14 class-syntax audit check over TypeScript's own parse", () => {
     const measured = await createFixtureRunner(loaded.value).run({
       repoRoot: absoluteRootOf("/repo"),
       installRoot: absoluteRootOf("/install"),
-      files: [repoPathOf("src/alpha.ts")],
-      trackedPaths: [repoPathOf("src/alpha.ts")],
+      files: [srcAlpha.value],
+      trackedPaths: [srcAlpha.value],
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       answered: [],
       declaredConfigRoots: [],
