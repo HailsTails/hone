@@ -287,12 +287,14 @@ type PreparedInput = Pick<UpgradeInput, "command" | "ports" | "located"> & {
   readonly prepared: Prepared;
 };
 
-const createVersionOneBefore = (
-  request: PreparedInput &
-    Pick<UpgradeInput, "measureVersionOne" | "versionOneProjectionFile"> & {
-      readonly projectionFileText: FileTextPort;
-    },
-): UpgradeBefore => {
+type VersionOneBeforeRequest = PreparedInput &
+  Pick<UpgradeInput, "measureVersionOne" | "versionOneProjectionFile"> & {
+    readonly projectionFileText: FileTextPort;
+  };
+
+export const createUpgradeBeforeInput = (
+  request: VersionOneBeforeRequest,
+): Parameters<typeof createUpgradeBefore>[0] => {
   const { ports, command, located, prepared } = request;
   const at = {
     fileText: command.fileText,
@@ -304,7 +306,7 @@ const createVersionOneBefore = (
     moduleExtension: prepared.check.moduleExtension,
     toolRecordKinds: toolRecordKindsOf(prepared),
   };
-  return createUpgradeBefore({
+  return {
     measureVersionOne: request.measureVersionOne,
     engine: ports.namedEngine,
     check: prepared.check,
@@ -319,8 +321,11 @@ const createVersionOneBefore = (
     }),
     loadFailureDetail: ports.loadFailureDetail,
     projectionFile: request.versionOneProjectionFile,
-  });
+  };
 };
+
+const createVersionOneBefore = (request: VersionOneBeforeRequest): UpgradeBefore =>
+  createUpgradeBefore(createUpgradeBeforeInput(request));
 
 const createVersionOneProjections = (
   request: PreparedInput & {

@@ -15,10 +15,8 @@ import {
 import type { SymptomCatalogue } from "../domain/language-layer/symptom-catalogue.ts";
 import type { LoadFailure } from "../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
-import type { StaticRepoPath } from "../domain/repository/repo-path-of.ts";
-import type { RepoPath } from "../domain/repository/repo-path-types.ts";
-import { NOT_A_REPO_PATH, createRepoPath } from "../domain/repository/repo-path.ts";
 import type { Result } from "../domain/result.ts";
+import { everyOk } from "../domain/settings/every-ok.ts";
 import {
   SETTINGS_FILE_NAME,
   type SettingsFileFault,
@@ -67,6 +65,7 @@ import {
   stagesOverRepository,
   type VersionTwoRepositoryPorts,
 } from "./version-two-repository.ts";
+import { createWrittenRepoPath, type WrittenRepoPathRefused } from "./written-repo-path.ts";
 
 export type UpgradeCommandPorts = VersionOneToolPorts &
   VersionTwoRepositoryPorts &
@@ -149,25 +148,15 @@ const createUpgradeMeasurement = (request: Placed): MeasureVersionOneProjection 
   });
 };
 
-const createWrittenRepoPath = <Text extends string>(
-  text: StaticRepoPath<Text>,
-): Result<RepoPath, LoadFailure> => {
-  const path = createRepoPath(text);
-  return path.outcome === "ok"
-    ? path
-    : {
-        outcome: "failed",
-        error: { kind: "unexpected-error", detail: `${text}: ${NOT_A_REPO_PATH}` },
-      };
-};
+type UpgradeFiles = Pick<UpgradeInput, "settingsFile" | "versionOneProjectionFile">;
 
 const upgradeInputOf = (
   request: Placed &
-    Pick<UpgradeInput, "settingsFile" | "versionOneProjectionFile"> & {
+    UpgradeFiles & {
       readonly pointers: CheckReportPointers;
     },
 ): UpgradeInput => {
-  const { ports, command, located } = request;
+  const { ports, command, located, settingsFile } = request;
   const { fileText, path } = ports;
   const moduleExtension = moduleExtensionOf({ moduleUrl: command.moduleUrl });
   return {
@@ -215,12 +204,24 @@ const upgradeInputOf = (
     proofRunsOf,
     proofOf: upgradeProof,
     foundTreeReach: (changes) => createFoundTreeReach({ ...request, ...changes }),
-    settingsText: createSettingsText({ fileText, path, repoRoot: located.repoRoot }),
+    settingsText: createSettingsText({ fileText, path, repoRoot: located.repoRoot, settingsFile }),
     excludeEntriesEditor,
     pointers: request.pointers,
-    settingsFile: request.settingsFile,
+    settingsFile,
     versionOneProjectionFile: request.versionOneProjectionFile,
   };
+};
+
+export const createUpgradeFiles = (): Result<UpgradeFiles, WrittenRepoPathRefused> => {
+  const files = everyOk({
+    entries: [SETTINGS_FILE_NAME, VERSION_ONE_PROJECTION_FILE_NAME] as const,
+    resolve: createWrittenRepoPath,
+  });
+  if (files.outcome === "failed") {
+    return files;
+  }
+  const [settingsFile, versionOneProjectionFile] = files.value;
+  return { outcome: "ok", value: { settingsFile, versionOneProjectionFile } };
 };
 
 export const UPGRADE: ToolCommand<UpgradeArguments, Upgraded, UpgradeCommandPorts> = {
@@ -239,21 +240,12 @@ export const UPGRADE: ToolCommand<UpgradeArguments, Upgraded, UpgradeCommandPort
     if (pointers.outcome === "failed") {
       return loadFailed({ failure: pointers.error });
     }
-    const settingsFile = createWrittenRepoPath(SETTINGS_FILE_NAME);
-    if (settingsFile.outcome === "failed") {
-      return loadFailed({ failure: settingsFile.error });
-    }
-    const versionOneProjectionFile = createWrittenRepoPath(VERSION_ONE_PROJECTION_FILE_NAME);
-    if (versionOneProjectionFile.outcome === "failed") {
-      return loadFailed({ failure: versionOneProjectionFile.error });
+    const files = createUpgradeFiles();
+    if (files.outcome === "failed") {
+      return loadFailed({ failure: files.error });
     }
     const upgraded = await upgradeOf(
-      upgradeInputOf({
-        ...placed,
-        pointers: pointers.value,
-        settingsFile: settingsFile.value,
-        versionOneProjectionFile: versionOneProjectionFile.value,
-      }),
+      upgradeInputOf({ ...placed, pointers: pointers.value, ...files.value }),
     );
     if (upgraded.outcome === "ok") {
       return { outcome: "ok", value: { located: located.value, carried: upgraded.value } };
