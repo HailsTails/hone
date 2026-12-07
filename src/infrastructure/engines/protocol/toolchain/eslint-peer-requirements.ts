@@ -12,13 +12,13 @@ export const ESLINT_REQUIREMENT: ToolchainRequirement = {
 export const TYPESCRIPT_ESLINT_PARSER_REQUIREMENT: ToolchainRequirement = {
   packageName: "@typescript-eslint/parser",
   peer: "optional",
-  lines: [{ floor: "8.73.0", below: "9.0.0" }],
+  lines: [{ floor: "8.58.0", below: "9.0.0" }],
 };
 
 export const TYPESCRIPT_ESLINT_PLUGIN_REQUIREMENT: ToolchainRequirement = {
   packageName: "@typescript-eslint/eslint-plugin",
   peer: "optional",
-  lines: [{ floor: "8.73.0", below: "9.0.0" }],
+  lines: [{ floor: "8.58.0", below: "9.0.0" }],
 };
 
 export const ESLINT_TOOLCHAIN_REQUIREMENTS: readonly ToolchainRequirement[] = [

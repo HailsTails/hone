@@ -5,7 +5,15 @@
       "eslint": ["./node_modules/eslint/lib/types/index.d.ts"],
       "eslint/use-at-your-own-risk": ["./node_modules/eslint/lib/types/use-at-your-own-risk.d.ts"],
       "eslint-9": ["./node_modules/eslint/lib/types/index.d.ts"],
-      "eslint-9/use-at-your-own-risk": ["./node_modules/eslint/lib/types/use-at-your-own-risk.d.ts"]
+      "eslint-9/use-at-your-own-risk": [
+        "./node_modules/eslint/lib/types/use-at-your-own-risk.d.ts"
+      ],
+      "typescript-eslint-parser-floor": [
+        "./node_modules/@typescript-eslint/parser/dist/index.d.ts"
+      ],
+      "typescript-eslint-plugin-floor": [
+        "./node_modules/@typescript-eslint/eslint-plugin/index.d.ts"
+      ]
     }
   },
   "exclude": [
