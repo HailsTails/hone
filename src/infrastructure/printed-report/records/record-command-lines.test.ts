@@ -314,6 +314,10 @@ describe("the lines hone prune-debt prints", () => {
       line: "date-used-directly removed src/orders/charge-order.ts: stale, its file is excluded by the settings",
     },
     {
+      reason: "file-generated",
+      line: "date-used-directly removed src/orders/charge-order.ts: stale, its file is declared generated",
+    },
+    {
       reason: "file-in-nested-repository",
       line: "date-used-directly removed src/orders/charge-order.ts: stale, its file is in a folder with its own hone.config.json",
     },

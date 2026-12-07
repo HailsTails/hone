@@ -447,6 +447,7 @@ const REQUEST: RunReportRequest = {
   catalogue: REPORT_CATALOGUE,
   selection: { selected: [], notAdopted: [], notRun: [], excluded: [], eslintConfigRoots: [] },
   excluded: [],
+  generated: [],
   notes: [],
   records: NO_RECORDS,
   touched: MEASURED_NOTHING_TOUCHED,

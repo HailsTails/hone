@@ -294,6 +294,7 @@ const FILE_B = repoPathOf("src/b.ts");
 
 const eslintRun = (request: Pick<RunMeasurement, "selected" | "measured">): RunMeasurement => ({
   mechanism: ESLINT,
+  generatedReaders: [],
   ...request,
 });
 
@@ -549,9 +550,10 @@ describe("refreshableProjectionOf", () => {
 });
 
 describe("runMeasurementsOf", () => {
-  it("carries the folders with their own hone.config.json beside the tracked and excluded paths", () => {
+  it("carries the folders with their own hone.config.json beside the tracked, excluded and generated paths", () => {
     const tracked = [repoPathOf("src/a.ts")];
     const excluded = [repoPathOf("dist")];
+    const generated = [{ files: ["src/generated"], outsideParty: "openapi" }];
     const nestedRepositories = [repoPathOf("packages/web")];
 
     const measurements = runMeasurementsOf({
@@ -559,9 +561,32 @@ describe("runMeasurementsOf", () => {
       selected: [],
       tracked,
       excluded,
+      generated,
       nestedRepositories,
     });
 
-    expect(measurements).toEqual({ runs: [], tracked, excluded, nestedRepositories });
+    expect(measurements).toEqual({ runs: [], tracked, excluded, generated, nestedRepositories });
+  });
+
+  it("names the run's selected checks that read generated", () => {
+    const naming = "name-off-its-casing#naming-convention";
+
+    const measurements = runMeasurementsOf({
+      runs: [ESLINT_RUN, WALKER_RUN],
+      selected: [
+        { address: naming, engine: ESLINT, conventions: ["generated"] },
+        { address: CAST, engine: ESLINT },
+        { address: CAST, engine: AUDIT, conventions: ["generated"] },
+      ],
+      tracked: [],
+      excluded: [],
+      generated: [],
+      nestedRepositories: [],
+    });
+
+    expect(measurements.runs).toEqual([
+      { mechanism: ESLINT, selected: [naming, CAST], generatedReaders: [naming], measured: [] },
+      { mechanism: AUDIT, selected: [CAST], generatedReaders: [CAST], measured: [] },
+    ]);
   });
 });

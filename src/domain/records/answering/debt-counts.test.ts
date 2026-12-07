@@ -54,6 +54,7 @@ describe("createDebtCounts", () => {
           {
             mechanism: "walker",
             selected: ["loop-keyword#for-of", "loop-keyword#while"],
+            generatedReaders: [],
             measured: [
               { check: "loop-keyword#for-of", file: order },
               { check: "loop-keyword#while", file: order },
@@ -62,6 +63,7 @@ describe("createDebtCounts", () => {
         ],
         tracked: [order],
         nestedRepositories: [],
+        generated: [],
         excluded: [],
       },
     });
@@ -101,11 +103,13 @@ describe("createDebtCounts", () => {
           {
             mechanism: "walker",
             selected: ["loop-keyword#for-of", "loop-keyword#while"],
+            generatedReaders: [],
             measured: [{ check: "loop-keyword#for-of", file: order }],
           },
         ],
         tracked: [order],
         nestedRepositories: [],
+        generated: [],
         excluded: [],
       },
     });
@@ -141,11 +145,13 @@ describe("createDebtCounts", () => {
           {
             mechanism: "walker",
             selected: ["loop-keyword#for-of"],
+            generatedReaders: [],
             measured: [{ check: "loop-keyword#for-of", file: order }],
           },
         ],
         tracked: [order],
         nestedRepositories: [],
+        generated: [],
         excluded: [],
       },
     });
