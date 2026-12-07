@@ -7,7 +7,8 @@ import type {
 import { repoPathOf } from "../../src/domain/repository/repo-path-of.ts";
 import type { RepoPath } from "../../src/domain/repository/repo-path-types.ts";
 import { TOOL_RULE_SET } from "../../src/domain/rule-set/clause-address.ts";
-import { editionOf } from "../../src/domain/rule-set/edition-of.ts";
+import { createEdition } from "../../src/domain/rule-set/create-edition.ts";
+import type { Edition } from "../../src/domain/rule-set/edition-types.ts";
 import type { CheckHit, CheckMeasurement } from "../../src/domain/runner/check-observations.ts";
 import type { AnsweredFile } from "../../src/domain/runner/checks-run-report.ts";
 import type { EslintConfigLookup } from "../../src/domain/settings/eslint-config-lookup.ts";
@@ -103,7 +104,7 @@ const CHECKS: readonly EngineCheck[] = [
   },
 ];
 
-const BINDINGS: NamedEslintRunRequest["bindings"] = [
+const createBindings = (edition: Edition): NamedEslintRunRequest["bindings"] => [
   {
     address: "authored-class-or-this#class-keyword",
     ruleSet: TOOL_RULE_SET,
@@ -117,7 +118,7 @@ const BINDINGS: NamedEslintRunRequest["bindings"] = [
       rule: "no-class-authoring",
     },
     checkSettings: {},
-    edition: editionOf("1"),
+    edition,
   },
 ];
 
@@ -404,6 +405,9 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
       },
     },
   ])("$name", async ({ folder, config, projection, source, answered, report }) => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const bindings = createBindings(firstEdition.value);
     const repo = absolutePathSchema.parse(`${SCRATCH}/${row.line}-${folder}`);
     const toolchain = await loadEslintToolchain({
       peers: { location: PEER_LOCATION, modules: row.toolchainModules },
@@ -436,7 +440,7 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
       files: [repoPathOf("kept.ts")],
       trackedPaths: [repoPathOf("kept.ts")],
       checks: CHECKS,
-      bindings: BINDINGS,
+      bindings,
       answered,
       declaredConfigRoots: [],
       declaredConfigLookup: undefined,
@@ -498,6 +502,20 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
   });
 
   it("measures nothing, and lints no untracked file, when it is given no file to check", async () => {
+    const nothingMeasured = {
+      hits: [],
+      nativeExceptions: [],
+      measured: [],
+      inapplicable: [],
+      nestedConfigurations: [],
+      unprojectedFolders: [],
+      misnamedRuleIds: [],
+      projection: "current",
+      slices: [],
+    };
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const bindings = createBindings(firstEdition.value);
     const repo = absolutePathSchema.parse(`${SCRATCH}/${row.line}-declaration-only`);
     const toolchain = await loadEslintToolchain({
       peers: { location: PEER_LOCATION, modules: row.toolchainModules },
@@ -509,10 +527,7 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
       scratch.makeDirectory({ path: `${repo}/dist` }),
       fileText.write({ path: `${repo}/eslint.config.mjs`, text: TEAM_CONFIG }),
       fileText.write({ path: `${repo}/hone.eslint.mjs`, text: PROJECTION }),
-      fileText.write({
-        path: `${repo}/hone.eslint.d.mts`,
-        text: eslint.boundary.declarationText,
-      }),
+      fileText.write({ path: `${repo}/hone.eslint.d.mts`, text: eslint.boundary.declarationText }),
       fileText.write({ path: `${repo}/dist/x.d.ts`, text: ONE_CLASS }),
     ];
     const runner = createChecksRunner({
@@ -530,7 +545,7 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
       files: [],
       trackedPaths: [],
       checks: CHECKS,
-      bindings: BINDINGS,
+      bindings,
       answered: [],
       declaredConfigRoots: [],
       declaredConfigLookup: undefined,
@@ -540,20 +555,7 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
 
     expect({ written, outcome }).toEqual({
       written: [DONE, DONE, WRITTEN, WRITTEN, WRITTEN, WRITTEN],
-      outcome: {
-        outcome: "ok",
-        value: {
-          hits: [],
-          nativeExceptions: [],
-          measured: [],
-          inapplicable: [],
-          nestedConfigurations: [],
-          unprojectedFolders: [],
-          misnamedRuleIds: [],
-          projection: "current",
-          slices: [],
-        },
-      },
+      outcome: { outcome: "ok", value: nothingMeasured },
     });
   });
 
@@ -648,6 +650,9 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
       },
     },
   ])("$name", async (subfolder) => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const bindings = createBindings(firstEdition.value);
     const repo = absolutePathSchema.parse(`${SCRATCH}/${row.line}-${subfolder.folder}`);
     const toolchain = await loadEslintToolchain({
       peers: { location: PEER_LOCATION, modules: row.toolchainModules },
@@ -681,7 +686,7 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
       files: [repoPathOf("sub/kept.ts")],
       trackedPaths: subfolder.tracked,
       checks: CHECKS,
-      bindings: BINDINGS,
+      bindings,
       answered: subfolder.answered,
       declaredConfigRoots: [],
       declaredConfigLookup: subfolder.lookup,
