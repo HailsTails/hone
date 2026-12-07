@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import { repoPathOf } from "../../../../domain/repository/repo-path-of.ts";
 import { TOOL_RULE_SET } from "../../../../domain/rule-set/clause-address.ts";
 import { runLoadFailureSchema } from "./run-load-failure-schema.ts";
 
@@ -30,7 +29,7 @@ describe("runLoadFailureSchema, a failure no context owns yet", () => {
           scope: "projection",
           engine: { name: "eslint" },
           state: "out-of-date",
-          file: repoPathOf("hone.eslint.ts"),
+          file: "hone.eslint.ts",
         },
         projectCommand: "hone project --repo /repo",
       },
@@ -150,7 +149,7 @@ describe("runLoadFailureSchema, a failure a context owns", () => {
         refusals: [
           {
             kind: "document-refused",
-            file: repoPathOf("hone-records/debt/claimed-type.json"),
+            file: "hone-records/debt/claimed-type.json",
             issues: [{ path: ["records", 0, "file"], message: "Required" }],
           },
         ],
