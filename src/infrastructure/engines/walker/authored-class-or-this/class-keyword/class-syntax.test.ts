@@ -102,6 +102,7 @@ describe("CD-14 class-syntax audit check over TypeScript's own parse", () => {
       installRoot,
       files: [srcAlpha.value],
       trackedPaths: [srcAlpha.value],
+      excludedPaths: [],
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       answered: [],
       declaredConfigRoots: [],
