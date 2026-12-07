@@ -9,7 +9,6 @@ import {
   toolSubcommandsOf,
 } from "../../src/composition/run-tool-command.ts";
 import { runnerEnginesOver } from "../../src/composition/runner-engines.ts";
-import { createDiskSelectionRepository } from "../../src/composition/selection-repository.ts";
 import type { ToolPorts } from "../../src/composition/tool-ports.ts";
 import type { Subcommand } from "../../src/infrastructure/command-line/arguments/command-line.ts";
 import { shownPathOfRepository } from "../../src/infrastructure/command-line/installation/shown-path.ts";
@@ -203,7 +202,7 @@ const runCommandIn = async (request: {
     git: createDefaultGitPort(),
     exceptionRepositoryOf: createDefaultExceptionRepositoryOf(),
     exceptionEntryParser,
-    selectionRepositoryOf: createDiskSelectionRepository,
+    selectionRepositoryOf: request.ports.selectionRepositoryOf,
     shownPathOfRepository,
     moduleUrl: ENTRY_URL,
   };
