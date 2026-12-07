@@ -122,79 +122,6 @@ const FOR_OF = {
 const CLASS_SYNTAX_OBJECT = { ruleSet: "hone", discipline: "CD-14", clause: "class-syntax" };
 const FOR_OF_OBJECT = { ruleSet: "hone", discipline: "CD-15", clause: "for-of" };
 
-const RUNNER_PATHS = [
-  "disciplines.eslint.mjs",
-  "src/a.ts",
-  "src/factory.ts",
-  "src/gone.ts",
-  "cases/class.ts",
-  "fixtures/bad/b.ts",
-  "fixtures/bad/c.ts",
-  "package.json",
-  "eslint-suppressions.json",
-  "src/eslint-suppressions.json",
-  "packages/a/eslint.config.mjs",
-  "packages/a/disciplines.eslint.mjs",
-  "packages/a/src/a.ts",
-  "packages/a/src/factory.ts",
-  "packages/b/eslint.config.mjs",
-  "packages/b/src/factory.ts",
-  "packages/b/disciplines.eslint.mjs",
-  "packages/web",
-  "packages/web/disciplines.eslint.mjs",
-  "packages/b/disciplines.json",
-  "packages/b/src/old.ts",
-  "packages/old/disciplines.eslint.mjs",
-] as const;
-
-const createRunnerPaths = ([
-  projectionFile,
-  fileA,
-  factory,
-  gone,
-  classCase,
-  fixtureB,
-  fixtureC,
-  packageJson,
-  suppressionsJson,
-  sourceSuppressions,
-  packageAConfig,
-  packageASliceFile,
-  packageFileA,
-  packageFactory,
-  packageBConfig,
-  packageBFactory,
-  packageBSliceFile,
-  packageWeb,
-  packageWebSliceFile,
-  nestedSelection,
-  nestedFile,
-  oldSliceFile,
-]: readonly RepoPath[]) => ({
-  projectionFile,
-  fileA,
-  factory,
-  gone,
-  classCase,
-  fixtureB,
-  fixtureC,
-  packageJson,
-  suppressionsJson,
-  sourceSuppressions,
-  packageAConfig,
-  packageASliceFile,
-  packageFileA,
-  packageFactory,
-  packageBConfig,
-  packageBFactory,
-  packageBSliceFile,
-  packageWeb,
-  packageWebSliceFile,
-  nestedSelection,
-  nestedFile,
-  oldSliceFile,
-});
-
 const CLASS_SETTINGS = {
   pluginNamespace: "hone",
   pluginModule: "cd14/cd14.eslint-plugin.ts",
@@ -265,17 +192,6 @@ const AUTHORISED_GONE_FILE = {
   mechanism: ESLINT,
   reason: "the wrapping factory for the library",
 } satisfies Omit<Extract<ExceptionRecord, { kind: "authorised-location" }>, "file">;
-
-const createRunnerRecords = (paths: {
-  readonly factory: RepoPath;
-  readonly gone: RepoPath;
-  readonly packageFactory: RepoPath;
-}) => ({
-  factoryLocation: { ...AUTHORISED_FACTORY, file: paths.factory },
-  factoryCarveOut: { ...CARVED_OUT_FACTORY, file: paths.factory },
-  goneLocation: { ...AUTHORISED_GONE_FILE, file: paths.gone },
-  packageFactoryLocation: { ...AUTHORISED_FACTORY, file: paths.packageFactory },
-});
 
 const CLAUSE_WIDE: ExceptionRecord = {
   kind: "clause-wide-carve-out",
@@ -388,7 +304,7 @@ const projectionFilesAnswering = (answer: Result<ProjectionStates, RunnerFailure
 const projectionFilesHolding = (states: ProjectionStates) =>
   projectionFilesAnswering({ outcome: "ok", value: states });
 
-const rootHolding = (request: {
+const createRootProjectionFiles = (request: {
   readonly paths: { readonly projectionFile: RepoPath };
   readonly current: CurrentProjection;
 }) => projectionFilesHolding(new Map([[request.paths.projectionFile, request.current]]));
@@ -413,13 +329,13 @@ const ROOT_CONFIG_LOOKUP: Result<ConfigLookup, RunnerFailure> = {
   value: { kind: "repository-root", configFile: "/repo/eslint.config.mjs" },
 };
 
-const repositoryHolding = ({
+const createRepository = ({
   paths,
   ...overrides
 }: Partial<EslintRepository> & {
   readonly paths: { readonly projectionFile: RepoPath };
 }): EslintRepository => ({
-  projectionFiles: rootHolding({ paths, current: present(ENABLING_PROJECTION) }),
+  projectionFiles: createRootProjectionFiles({ paths, current: present(ENABLING_PROJECTION) }),
   configLookup: vi.fn<EslintRepository["configLookup"]>().mockReturnValue("nearest-to-file"),
   teamConfigLookup: vi.fn<EslintRepository["teamConfigLookup"]>().mockReturnValue(NEAREST_TO_FILE),
   folderConfiguration: vi
@@ -431,10 +347,10 @@ const repositoryHolding = ({
   ...overrides,
 });
 
-const resolvingFromRoot = (
+const createRootRepository = (
   overrides: Partial<EslintRepository> & { readonly paths: { readonly projectionFile: RepoPath } },
 ): EslintRepository =>
-  repositoryHolding({
+  createRepository({
     configLookup: vi.fn<EslintRepository["configLookup"]>().mockReturnValue("repository-root"),
     teamConfigLookup: vi
       .fn<EslintRepository["teamConfigLookup"]>()
@@ -442,13 +358,16 @@ const resolvingFromRoot = (
     ...overrides,
   });
 
-const projectionHolding = (request: {
+const createProjectionRepository = (request: {
   readonly paths: { readonly projectionFile: RepoPath };
   readonly text: string;
 }): EslintRepository =>
-  repositoryHolding({
+  createRepository({
     paths: request.paths,
-    projectionFiles: rootHolding({ paths: request.paths, current: present(request.text) }),
+    projectionFiles: createRootProjectionFiles({
+      paths: request.paths,
+      current: present(request.text),
+    }),
   });
 
 const scriptsAnswering = (scripts: PackageScripts) =>
@@ -590,9 +509,9 @@ const eslintOver = ({
   lintSourceCases,
 });
 
-const runnerOver = ({
+const createRunner = ({
   paths,
-  repository = repositoryHolding({ paths }),
+  repository = createRepository({ paths }),
   coreInstall = SOURCE_INSTALL,
   modules = modulesOver(PLUGIN_MODULES),
   path = createPathPort({ flavour: "posix", workingDirectory: () => "/elsewhere" }),
@@ -637,7 +556,7 @@ const createClassRun = (request: {
     records: [],
   });
 
-const trackedRun = (request: {
+const createTrackedRun = (request: {
   readonly paths: { readonly factory: RepoPath; readonly fileA: RepoPath };
   readonly tracked: string;
   readonly edition: Edition;
@@ -767,37 +686,51 @@ const CLASS_VERDICTS: Result<readonly CaseVerdict[], RunnerFailure> = {
 
 describe("eslintRunnerOver", () => {
   it("declares config-override and inline-disable as the kinds its projection carries, since a file record turns the rule off for that file", () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = createRepoPath("disciplines.eslint.mjs");
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
-    expect(runnerOver({ paths }).projectedKinds).toEqual(["config-override", "inline-disable"]);
+    const projectionFile = built.value;
+
+    const { projectedKinds } = createRunner({ paths: { projectionFile } });
+
+    expect(projectedKinds).toEqual(["config-override", "inline-disable"]);
   });
 });
 
 describe("the governance run, step 1: selected pieces", () => {
   it("loads the plugin module at the piece root joined with its pluginModule", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const load = vi
       .fn<ModuleLoaderPort["load"]>()
       .mockResolvedValue({ outcome: "ok", value: CLASS_PLUGIN_MODULE });
-    await runnerOver({ paths, modules: { load } }).run(
+
+    await createRunner({ paths, modules: { load } }).run(
       createClassRun({ paths, edition: firstEdition.value }),
     );
+
     expect(load.mock.calls).toEqual([[{ path: PLUGIN_MODULE_PATH }]]);
   });
 
   it("is piece-invalid when two selected clauses share one rule id, building no ESLint instance", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const eslint = eslintOver({});
-    const report = await runnerOver({ paths, eslint }).run(
+
+    const report = await createRunner({ paths, eslint }).run(
       runRequest({
         paths,
         clauses: [
@@ -807,6 +740,7 @@ describe("the governance run, step 1: selected pieces", () => {
         records: [],
       }),
     );
+
     expect({
       report,
       queryInstances: vi.mocked(eslint.createQueryInstance).mock.calls,
@@ -822,12 +756,17 @@ describe("the governance run, step 1: selected pieces", () => {
   });
 
   it("runs two pieces whose rules share one plugin namespace from different modules", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({ paths }).run(
+
+    const run = createRunner({ paths }).run(
       runRequest({
         paths,
         clauses: [
@@ -850,12 +789,17 @@ describe("the governance run, step 1: selected pieces", () => {
   });
 
   it("is piece-invalid naming a rule two pieces select", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({ paths }).run(
+
+    const run = createRunner({ paths }).run(
       runRequest({
         paths,
         clauses: [
@@ -885,12 +829,17 @@ describe("the governance run, step 1: selected pieces", () => {
   });
 
   it("is piece-invalid naming the piece root when the plugin module cannot be loaded", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({ paths, modules: UNLOADABLE_MODULES }).run(
+
+    const run = createRunner({ paths, modules: UNLOADABLE_MODULES }).run(
       createClassRun({ paths, edition: firstEdition.value }),
     );
 
@@ -901,12 +850,17 @@ describe("the governance run, step 1: selected pieces", () => {
   });
 
   it("is piece-invalid when the plugin module has no default export of rules", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({
+
+    const run = createRunner({
       paths,
       modules: modulesOver({ [PLUGIN_MODULE_PATH]: { rules: {} } }),
     }).run(createClassRun({ paths, edition: firstEdition.value }));
@@ -918,12 +872,17 @@ describe("the governance run, step 1: selected pieces", () => {
   });
 
   it("is piece-invalid when the clause's rule is not a key of the plugin's rules", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({ paths }).run(
+
+    const run = createRunner({ paths }).run(
       runRequest({
         paths,
         clauses: [
@@ -944,17 +903,22 @@ describe("the governance run, step 1: selected pieces", () => {
   });
 
   it("loads and parses a plugin module shared by two selected clauses once, selecting both clauses", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const load = vi
       .fn<ModuleLoaderPort["load"]>()
       .mockResolvedValue({ outcome: "ok", value: SHARED_PLUGIN_MODULE });
-    const report = await runnerOver({
+
+    const report = await createRunner({
       paths,
-      repository: projectionHolding({ paths, text: SHARED_MODULE_PROJECTION }),
+      repository: createProjectionRepository({ paths, text: SHARED_MODULE_PROJECTION }),
       modules: { load },
       eslint: eslintOver({
         query: SHARED_MODULE_RULES_IN_EFFECT,
@@ -964,6 +928,7 @@ describe("the governance run, step 1: selected pieces", () => {
         }),
       }),
     }).run(createSharedModuleRun({ paths, edition: firstEdition.value }));
+
     expect({ loads: load.mock.calls, report }).toEqual({
       loads: [[{ path: PLUGIN_MODULE_PATH }]],
       report: {
@@ -981,12 +946,17 @@ describe("the governance run, step 1: selected pieces", () => {
   });
 
   it("is piece-invalid naming the piece root of the clause whose rule a shared plugin module lacks", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({
+
+    const run = createRunner({
       paths,
       modules: modulesOver({ [PLUGIN_MODULE_PATH]: CLASS_PLUGIN_MODULE }),
     }).run(createSharedModuleRun({ paths, edition: firstEdition.value }));
@@ -1011,12 +981,17 @@ const FILE_IGNORED_WARNING: LintedMessage = {
 
 describe("the governance run, the clauses it measured on each file", () => {
   it("names each selected clause as measured on each file the governance lint returned", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({ paths }).run(createClassRun({ paths, edition: firstEdition.value }));
+
+    const run = createRunner({ paths }).run(createClassRun({ paths, edition: firstEdition.value }));
 
     await expect(run).resolves.toEqual({
       outcome: "ok",
@@ -1032,12 +1007,17 @@ describe("the governance run, the clauses it measured on each file", () => {
   });
 
   it("names no clause measured on a file the governance lint returned with a message from no rule, as ESLint's file-ignored warning is", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({
+
+    const run = createRunner({
       paths,
       eslint: eslintOver({
         lintFiles: lintResolving({
@@ -1061,12 +1041,17 @@ describe("the governance run, the clauses it measured on each file", () => {
   });
 
   it("names no clause measured on a file the governance lint did not return", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({
+
+    const run = createRunner({
       paths,
       eslint: eslintOver({
         lintFiles: lintResolving({
@@ -1092,22 +1077,28 @@ describe("the governance run, the clauses it measured on each file", () => {
 
 describe("the governance run, step 2: the projection's presence and bytes", () => {
   it("is missing with no hits and no native exceptions when disciplines.eslint.mjs is absent, building no ESLint instance", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const eslint = eslintOver({
       lintFiles: lintResolving({ outcome: "ok", value: linted({ messagesInA: [CLASS_MESSAGE] }) }),
     });
-    const report = await runnerOver({
+
+    const report = await createRunner({
       paths,
-      repository: repositoryHolding({
+      repository: createRepository({
         paths,
-        projectionFiles: rootHolding({ paths, current: ABSENT_PROJECTION }),
+        projectionFiles: createRootProjectionFiles({ paths, current: ABSENT_PROJECTION }),
       }),
       eslint,
     }).run(createClassRun({ paths, edition: firstEdition.value }));
+
     expect({
       report,
       queryInstances: vi.mocked(eslint.createQueryInstance).mock.calls,
@@ -1123,14 +1114,19 @@ describe("the governance run, step 2: the projection's presence and bytes", () =
   });
 
   it("is out-of-date for a hand-edited projection and still reports the run's hits", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({
+
+    const run = createRunner({
       paths,
-      repository: projectionHolding({
+      repository: createProjectionRepository({
         paths,
         text: `// hand edited
 import piece0 from "./node_modules/@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts";
@@ -1167,13 +1163,17 @@ export default [
   });
 
   it("is out-of-date when the projection lacks the block of a record the run was given", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
-    const records = createRunnerRecords(paths);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({
+
+    const run = createRunner({
       paths,
       eslint: eslintOver({
         query: queryOver({
@@ -1188,7 +1188,7 @@ export default [
       runRequest({
         paths,
         clauses: [{ ...CLASS_CLAUSE, edition: firstEdition.value }],
-        records: [records.factoryLocation],
+        records: [{ ...AUTHORISED_FACTORY, file: paths.factory }],
       }),
     );
 
@@ -1199,16 +1199,22 @@ export default [
   });
 
   it("reads the projection at disciplines.eslint.mjs, passing on that it cannot be read", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const projectionFiles = projectionFilesAnswering(unreadableProjection(paths.projectionFile));
-    const report = await runnerOver({
+
+    const report = await createRunner({
       paths,
-      repository: repositoryHolding({ paths, projectionFiles }),
+      repository: createRepository({ paths, projectionFiles }),
     }).run(createClassRun({ paths, edition: firstEdition.value }));
+
     expect(report).toEqual({
       outcome: "failed",
       error: { kind: "file-unreadable", file: "disciplines.eslint.mjs", detail: "EACCES" },
@@ -1282,16 +1288,27 @@ const ROOT_ASKED = { configFile: "/repo/eslint.config.mjs", cwd: "/repo" };
 
 describe("the governance run, step 3: a broken nested ESLint config in a folder the root config ignores", () => {
   it("reports the file as an ignore native exception, the way the team's ESLint never loads that config", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: [
+        "disciplines.eslint.mjs",
+        "src/a.ts",
+        "src/factory.ts",
+        "fixtures/bad/b.ts",
+      ] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory, fixtureB] = built.value;
+    const paths = { projectionFile, fileA, factory, fixtureB };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const ignoredByConfig = vi.fn<EslintPort["ignoredByConfig"]>().mockResolvedValue(FILE_IGNORED);
-    const report = await runnerOver({
+
+    const report = await createRunner({
       paths,
       eslint: eslintAsking({ query: TEAM_WITH_BROKEN_FIXTURE, ignoredByConfig }),
     }).run(runOver({ paths, files: [paths.fileA, paths.fixtureB], edition: firstEdition.value }));
+
     expect({ report, asked: ignoredByConfig.mock.calls }).toEqual({
       report: {
         outcome: "ok",
@@ -1314,13 +1331,24 @@ describe("the governance run, step 3: a broken nested ESLint config in a folder 
   });
 
   it("asks the root config about the broken config's folder once for every file under it", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: [
+        "disciplines.eslint.mjs",
+        "src/a.ts",
+        "src/factory.ts",
+        "fixtures/bad/b.ts",
+        "fixtures/bad/c.ts",
+      ] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory, fixtureB, fixtureC] = built.value;
+    const paths = { projectionFile, fileA, factory, fixtureB, fixtureC };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const ignoredByConfig = vi.fn<EslintPort["ignoredByConfig"]>().mockResolvedValue(FILE_IGNORED);
-    await runnerOver({
+
+    await createRunner({
       paths,
       eslint: eslintAsking({ query: TEAM_WITH_BROKEN_FIXTURE, ignoredByConfig }),
     }).run(
@@ -1330,6 +1358,7 @@ describe("the governance run, step 3: a broken nested ESLint config in a folder 
         files: [paths.fileA, paths.fixtureB, paths.fixtureC],
       }),
     );
+
     expect(ignoredByConfig.mock.calls).toEqual([
       [{ ...ROOT_ASKED, path: "fixtures/bad/hone-folder-probe" }],
       [{ ...ROOT_ASKED, path: "fixtures/bad/b.ts" }],
@@ -1340,13 +1369,23 @@ describe("the governance run, step 3: a broken nested ESLint config in a folder 
 
 describe("the governance run, step 3: a broken ESLint config the team's ESLint does load", () => {
   it("stays team-config-unloadable, asking for the fix first, when the root config does not ignore the folder", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: [
+        "disciplines.eslint.mjs",
+        "src/a.ts",
+        "src/factory.ts",
+        "fixtures/bad/b.ts",
+      ] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory, fixtureB] = built.value;
+    const paths = { projectionFile, fileA, factory, fixtureB };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const ignoredByConfig = vi.fn<EslintPort["ignoredByConfig"]>().mockResolvedValue(FILE_CHECKED);
-    const run = runnerOver({
+
+    const run = createRunner({
       paths,
       eslint: eslintAsking({ query: TEAM_WITH_BROKEN_FIXTURE, ignoredByConfig }),
     }).run(runOver({ paths, files: [paths.fileA, paths.fixtureB], edition: firstEdition.value }));
@@ -1362,9 +1401,13 @@ describe("the governance run, step 3: a broken ESLint config the team's ESLint d
   });
 
   it("asks no governing config when the config that failed to load is the repository root's", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const team: QueryInstance = {
@@ -1375,9 +1418,11 @@ describe("the governance run, step 3: a broken ESLint config the team's ESLint d
       configFileOf: vi.fn<QueryInstance["configFileOf"]>().mockResolvedValue(ROOT_CONFIG),
     };
     const ignoredByConfig = vi.fn<EslintPort["ignoredByConfig"]>();
-    await runnerOver({ paths, eslint: eslintAsking({ query: team, ignoredByConfig }) }).run(
+
+    await createRunner({ paths, eslint: eslintAsking({ query: team, ignoredByConfig }) }).run(
       createClassRun({ paths, edition: firstEdition.value }),
     );
+
     expect({
       asked: ignoredByConfig.mock.calls,
       lookups: vi.mocked(team.configFileOf).mock.calls,
@@ -1389,23 +1434,36 @@ describe("the governance run, step 3: a broken ESLint config the team's ESLint d
 });
 describe("the governance run, step 3: the projection in effect", () => {
   it("builds the query instance on the repository root", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const eslint = eslintOver({});
-    await runnerOver({ paths, eslint }).run(createClassRun({ paths, edition: firstEdition.value }));
+
+    await createRunner({ paths, eslint }).run(
+      createClassRun({ paths, edition: firstEdition.value }),
+    );
+
     expect(vi.mocked(eslint.createQueryInstance).mock.calls).toEqual([[{ repoRoot: "/repo" }]]);
   });
 
   it("names the file whose ESLint config failed to load when ESLint cannot say which config it was", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({
+
+    const run = createRunner({
       paths,
       eslint: eslintOver({
         query: configFailingQuery({ search: CONFIG_UNKNOWN, detail: UNEXPECTED_TOKEN }),
@@ -1423,16 +1481,21 @@ describe("the governance run, step 3: the projection in effect", () => {
   });
 
   it("leads with fixing a nested ESLint config that failed to load, and offers exclude only for a folder holding nothing Hone should check", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const query = configFailingQuery({
       search: { kind: "found", path: "/repo/fixtures/broken/eslint.config.mjs" },
       detail: UNEXPECTED_TOKEN,
     });
-    const run = runnerOver({ paths, eslint: eslintOver({ query }) }).run(
+
+    const run = createRunner({ paths, eslint: eslintOver({ query }) }).run(
       createClassRun({ paths, edition: firstEdition.value }),
     );
 
@@ -1448,12 +1511,17 @@ describe("the governance run, step 3: the projection in effect", () => {
   });
 
   it("asks only for a fix when the config that failed to load is the repository root's", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({
+
+    const run = createRunner({
       paths,
       eslint: eslintOver({
         query: configFailingQuery({
@@ -1474,12 +1542,17 @@ describe("the governance run, step 3: the projection in effect", () => {
   });
 
   it("does not repeat the full stop of an ESLint message that ends in one", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({
+
+    const run = createRunner({
       paths,
       eslint: eslintOver({
         query: configFailingQuery({
@@ -1500,12 +1573,17 @@ describe("the governance run, step 3: the projection in effect", () => {
   });
 
   it("asks for a config that spreads the projection when no ESLint config applies to the file at all", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({
+
+    const run = createRunner({
       paths,
       eslint: eslintOver({
         query: configFailingQuery({
@@ -1525,12 +1603,17 @@ describe("the governance run, step 3: the projection in effect", () => {
     });
   });
   it("passes plugin-conflict through from the query instance", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({
+
+    const run = createRunner({
       paths,
       eslint: eslintOver({
         query: failingQuery({ kind: "plugin-conflict", detail: 'Cannot redefine plugin "hone"' }),
@@ -1544,12 +1627,17 @@ describe("the governance run, step 3: the projection in effect", () => {
   });
 
   it("passes runner-invalid-output through for a resolved configuration the query refuses", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({
+
+    const run = createRunner({
       paths,
       eslint: eslintOver({
         query: failingQuery({ kind: "runner-invalid-output", detail: "rules: expected array" }),
@@ -1563,12 +1651,17 @@ describe("the governance run, step 3: the projection in effect", () => {
   });
 
   it("is not-included with no hits and no native exceptions when the selected rule is absent on every checked file", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({
+
+    const run = createRunner({
       paths,
       eslint: eslintOver({
         query: queryOver({
@@ -1589,12 +1682,17 @@ describe("the governance run, step 3: the projection in effect", () => {
   });
 
   it("holds direction one with the selected rule at severity 0 everywhere and no records", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({
+
+    const run = createRunner({
       paths,
       eslint: eslintOver({
         query: queryOver({
@@ -1611,12 +1709,17 @@ describe("the governance run, step 3: the projection in effect", () => {
   });
 
   it("holds direction one when the selected rule is configured on one checked file only", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({
+
+    const run = createRunner({
       paths,
       eslint: eslintOver({
         query: queryOver({
@@ -1633,12 +1736,17 @@ describe("the governance run, step 3: the projection in effect", () => {
   });
 
   it("is not-included when the selected rule is configured only where every file is ignored or the rule absent", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({
+
+    const run = createRunner({
       paths,
       eslint: eslintOver({
         query: queryOver({
@@ -1655,15 +1763,19 @@ describe("the governance run, step 3: the projection in effect", () => {
   });
 
   it("is not-included when a later team block sets an authorised location's file back to error", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
-    const records = createRunnerRecords(paths);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({
+
+    const run = createRunner({
       paths,
-      repository: projectionHolding({ paths, text: FACTORY_LOCATION_PROJECTION }),
+      repository: createProjectionRepository({ paths, text: FACTORY_LOCATION_PROJECTION }),
       eslint: eslintOver({
         lintFiles: lintResolving({
           outcome: "ok",
@@ -1674,7 +1786,7 @@ describe("the governance run, step 3: the projection in effect", () => {
       runRequest({
         paths,
         clauses: [{ ...CLASS_CLAUSE, edition: firstEdition.value }],
-        records: [records.factoryLocation],
+        records: [{ ...AUTHORISED_FACTORY, file: paths.factory }],
       }),
     );
 
@@ -1682,15 +1794,19 @@ describe("the governance run, step 3: the projection in effect", () => {
   });
 
   it("holds direction two when the authorised location's file is at severity 0", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
-    const records = createRunnerRecords(paths);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({
+
+    const run = createRunner({
       paths,
-      repository: projectionHolding({ paths, text: FACTORY_LOCATION_PROJECTION }),
+      repository: createProjectionRepository({ paths, text: FACTORY_LOCATION_PROJECTION }),
       eslint: eslintOver({
         query: queryOver({
           ignored: CHECKED,
@@ -1704,7 +1820,7 @@ describe("the governance run, step 3: the projection in effect", () => {
       runRequest({
         paths,
         clauses: [{ ...CLASS_CLAUSE, edition: firstEdition.value }],
-        records: [records.factoryLocation],
+        records: [{ ...AUTHORISED_FACTORY, file: paths.factory }],
       }),
     );
 
@@ -1712,17 +1828,21 @@ describe("the governance run, step 3: the projection in effect", () => {
   });
 
   it("is not-included when a file carve-out's file is not at severity 0", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
-    const records = createRunnerRecords(paths);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({ paths }).run(
+
+    const run = createRunner({ paths }).run(
       runRequest({
         paths,
         clauses: [{ ...CLASS_CLAUSE, edition: firstEdition.value }],
-        records: [records.factoryCarveOut],
+        records: [{ ...CARVED_OUT_FACTORY, file: paths.factory }],
       }),
     );
 
@@ -1730,14 +1850,19 @@ describe("the governance run, step 3: the projection in effect", () => {
   });
 
   it("holds direction two for a clause-wide carve-out at severity 0 on every checked file", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({
+
+    const run = createRunner({
       paths,
-      repository: projectionHolding({ paths, text: CLAUSE_WIDE_PROJECTION }),
+      repository: createProjectionRepository({ paths, text: CLAUSE_WIDE_PROJECTION }),
       eslint: eslintOver({
         query: queryOver({
           ignored: CHECKED,
@@ -1759,14 +1884,19 @@ describe("the governance run, step 3: the projection in effect", () => {
   });
 
   it("is not-included for a clause-wide carve-out when one checked file is at severity 2", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({
+
+    const run = createRunner({
       paths,
-      repository: projectionHolding({ paths, text: CLAUSE_WIDE_PROJECTION }),
+      repository: createProjectionRepository({ paths, text: CLAUSE_WIDE_PROJECTION }),
       eslint: eslintOver({
         query: queryOver({
           ignored: CHECKED,
@@ -1788,20 +1918,24 @@ describe("the governance run, step 3: the projection in effect", () => {
   });
 
   it("does not check a record whose file is not among the files under check", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts", "src/gone.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
-    const records = createRunnerRecords(paths);
+    const [projectionFile, fileA, factory, gone] = built.value;
+    const paths = { projectionFile, fileA, factory, gone };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({
+
+    const run = createRunner({
       paths,
-      repository: projectionHolding({ paths, text: GONE_LOCATION_PROJECTION }),
+      repository: createProjectionRepository({ paths, text: GONE_LOCATION_PROJECTION }),
     }).run(
       runRequest({
         paths,
         clauses: [{ ...CLASS_CLAUSE, edition: firstEdition.value }],
-        records: [records.goneLocation],
+        records: [{ ...AUTHORISED_GONE_FILE, file: paths.gone }],
       }),
     );
 
@@ -1811,13 +1945,21 @@ describe("the governance run, step 3: the projection in effect", () => {
 
 describe("the governance run, step 4: the governance instance", () => {
   it("builds one governance instance on the repository root with the parsed plugin under its namespace and the selected rule ids", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const eslint = eslintOver({});
-    await runnerOver({ paths, eslint }).run(createClassRun({ paths, edition: firstEdition.value }));
+
+    await createRunner({ paths, eslint }).run(
+      createClassRun({ paths, edition: firstEdition.value }),
+    );
+
     expect(vi.mocked(eslint.createGovernanceInstance).mock.calls).toEqual([
       [
         {
@@ -1834,13 +1976,18 @@ describe("the governance run, step 4: the governance instance", () => {
   });
 
   it("hands the governance instance each selected rule with the options its piece settings declare", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const eslint = eslintOver({});
-    await runnerOver({ paths, eslint }).run(
+
+    await createRunner({ paths, eslint }).run(
       runRequest({
         paths,
         clauses: [
@@ -1853,31 +2000,43 @@ describe("the governance run, step 4: the governance instance", () => {
         records: [],
       }),
     );
+
     expect(vi.mocked(eslint.createGovernanceInstance).mock.calls).toEqual([
       [expect.objectContaining({ rules: [{ ruleId: RULE_ID, options: [{ max: 2 }] }] })],
     ]);
   });
 
   it("lints every path in files once", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const lintFiles = lintResolving({ outcome: "ok", value: linted({ messagesInA: [] }) });
-    await runnerOver({ paths, eslint: eslintOver({ lintFiles }) }).run(
+
+    await createRunner({ paths, eslint: eslintOver({ lintFiles }) }).run(
       createClassRun({ paths, edition: firstEdition.value }),
     );
+
     expect(lintFiles.mock.calls).toEqual([[{ files: ["src/a.ts", "src/factory.ts"] }]]);
   });
 
   it("passes tool-failed through from the lint", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({
+
+    const run = createRunner({
       paths,
       eslint: eslintOver({
         lintFiles: lintResolving({
@@ -1896,12 +2055,17 @@ describe("the governance run, step 4: the governance instance", () => {
 
 describe("the governance run, step 5: messages", () => {
   it("reports a selected rule's message as a hit on the file's repo path at its line and column minus one", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({
+
+    const run = createRunner({
       paths,
       eslint: eslintOver({
         lintFiles: lintResolving({
@@ -1925,18 +2089,22 @@ describe("the governance run, step 5: messages", () => {
   });
 
   it("maps each message back to its clause by rule id across two pieces", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({
+
+    const run = createRunner({
       paths,
-      repository: repositoryHolding({
-        paths,
-        projectionFiles: rootHolding({ paths, current: present("export default [];\n") }),
+      repository: {
+        ...createProjectionRepository({ paths, text: "export default [];\n" }),
         sourceLines: vi.fn<EslintRepository["sourceLines"]>().mockReturnValue(LINES_OF_BOTH_PIECES),
-      }),
+      },
       eslint: eslintOver({
         query: queryOver({
           ignored: CHECKED,
@@ -1991,12 +2159,17 @@ describe("the governance run, step 5: messages", () => {
   });
 
   it("reports no hit for a message of a rule no clause selected", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({
+
+    const run = createRunner({
       paths,
       eslint: eslintOver({
         lintFiles: lintResolving({
@@ -2022,12 +2195,17 @@ describe("the governance run, step 5: messages", () => {
   });
 
   it("is file-unparseable for a file ESLint could not parse", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({
+
+    const run = createRunner({
       paths,
       eslint: eslintOver({
         lintFiles: lintResolving({
@@ -2058,17 +2236,22 @@ describe("the governance run, step 5: messages", () => {
   });
 
   it("cuts each hit's snippet from its own line of the file's source", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const sourceLines = vi
       .fn<EslintRepository["sourceLines"]>()
       .mockReturnValue({ outcome: "ok", value: ["first;", "  second;", "    third;", ""] });
-    const report = await runnerOver({
+
+    const report = await createRunner({
       paths,
-      repository: repositoryHolding({ paths, sourceLines }),
+      repository: createRepository({ paths, sourceLines }),
       eslint: eslintOver({
         lintFiles: lintResolving({
           outcome: "ok",
@@ -2082,6 +2265,7 @@ describe("the governance run, step 5: messages", () => {
         }),
       }),
     }).run(createClassRun({ paths, edition: firstEdition.value }));
+
     expect({ report, read: sourceLines.mock.calls }).toEqual({
       report: {
         outcome: "ok",
@@ -2103,14 +2287,19 @@ describe("the governance run, step 5: messages", () => {
   });
 
   it("starts the snippet of a line longer than the snippet limit at the finding's column, so a bundled line shows the flagged code, marked as cut at its start", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const report = await runnerOver({
+
+    const report = await createRunner({
       paths,
-      repository: repositoryHolding({
+      repository: createRepository({
         paths,
         sourceLines: vi.fn<EslintRepository["sourceLines"]>().mockReturnValue({
           outcome: "ok",
@@ -2127,6 +2316,7 @@ describe("the governance run, step 5: messages", () => {
         }),
       }),
     }).run(createClassRun({ paths, edition: firstEdition.value }));
+
     expect(report).toEqual({
       outcome: "ok",
       value: {
@@ -2141,14 +2331,19 @@ describe("the governance run, step 5: messages", () => {
   });
 
   it("passes on that a linted source file with a hit cannot be read", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({
+
+    const run = createRunner({
       paths,
-      repository: repositoryHolding({
+      repository: createRepository({
         paths,
         sourceLines: vi.fn<EslintRepository["sourceLines"]>().mockReturnValue({
           outcome: "failed",
@@ -2170,12 +2365,17 @@ describe("the governance run, step 5: messages", () => {
   });
 
   it("reports an inline-disable message as an inline-disable native exception for the clause", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({
+
+    const run = createRunner({
       paths,
       eslint: eslintOver({
         lintFiles: lintResolving({
@@ -2218,12 +2418,17 @@ describe("the governance run, step 5: messages", () => {
   });
 
   it("reports an inline-rule-config message as an inline-rule-config native exception for the clause", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({
+
+    const run = createRunner({
       paths,
       eslint: eslintOver({
         lintFiles: lintResolving({
@@ -2265,12 +2470,17 @@ describe("the governance run, step 5: messages", () => {
   });
 
   it("is tool-failed naming the file for an inline-config-unreadable message", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({
+
+    const run = createRunner({
       paths,
       eslint: eslintOver({
         lintFiles: lintResolving({
@@ -2299,18 +2509,26 @@ describe("the governance run, step 5: messages", () => {
 
 describe("conform", () => {
   it("lints the cases in the piece root with the piece's parsed plugin, namespace and rule, and returns their verdicts", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "cases/class.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, classCase] = built.value;
+    const paths = { projectionFile, classCase };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const lintSourceCases = vi
       .fn<EslintPort["lintSourceCases"]>()
       .mockResolvedValue(CLASS_VERDICTS);
-    const verdicts = await runnerOver({ paths, eslint: eslintOver({ lintSourceCases }) }).conform({
-      clause: { ...CLASS_CLAUSE, edition: firstEdition.value },
-      cases: [{ ...CLASS_CASE, fileName: paths.classCase }],
-    });
+
+    const verdicts = await createRunner({ paths, eslint: eslintOver({ lintSourceCases }) }).conform(
+      {
+        clause: { ...CLASS_CLAUSE, edition: firstEdition.value },
+        cases: [{ ...CLASS_CASE, fileName: paths.classCase }],
+      },
+    );
+
     expect({ verdicts, lints: lintSourceCases.mock.calls }).toEqual({
       verdicts: CLASS_VERDICTS,
       lints: [
@@ -2330,15 +2548,20 @@ describe("conform", () => {
   });
 
   it("lints the cases with the options the piece settings declare", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "cases/class.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, classCase] = built.value;
+    const paths = { projectionFile, classCase };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const lintSourceCases = vi
       .fn<EslintPort["lintSourceCases"]>()
       .mockResolvedValue(CLASS_VERDICTS);
-    await runnerOver({ paths, eslint: eslintOver({ lintSourceCases }) }).conform({
+
+    await createRunner({ paths, eslint: eslintOver({ lintSourceCases }) }).conform({
       clause: {
         ...CLASS_CLAUSE,
         edition: firstEdition.value,
@@ -2346,22 +2569,28 @@ describe("conform", () => {
       },
       cases: [{ ...CLASS_CASE, fileName: paths.classCase }],
     });
+
     expect(lintSourceCases.mock.calls).toEqual([
       [expect.objectContaining({ options: ["always"] })],
     ]);
   });
 
   it("passes runner-invalid-output naming a case through from the case lint", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "cases/class.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, classCase] = built.value;
+    const paths = { projectionFile, classCase };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const failure: Result<readonly CaseVerdict[], RunnerFailure> = {
       outcome: "failed",
       error: { kind: "runner-invalid-output", detail: "case class: Parsing error: '{' expected." },
     };
-    const verdicts = runnerOver({
+
+    const verdicts = createRunner({
       paths,
       eslint: eslintOver({
         lintSourceCases: vi.fn<EslintPort["lintSourceCases"]>().mockResolvedValue(failure),
@@ -2375,15 +2604,20 @@ describe("conform", () => {
   });
 
   it("is piece-invalid without linting when the plugin module cannot be loaded", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "cases/class.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, classCase] = built.value;
+    const paths = { projectionFile, classCase };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const lintSourceCases = vi
       .fn<EslintPort["lintSourceCases"]>()
       .mockResolvedValue(CLASS_VERDICTS);
-    const verdicts = await runnerOver({
+
+    const verdicts = await createRunner({
       paths,
       modules: UNLOADABLE_MODULES,
       eslint: eslintOver({ lintSourceCases }),
@@ -2391,6 +2625,7 @@ describe("conform", () => {
       clause: { ...CLASS_CLAUSE, edition: firstEdition.value },
       cases: [{ ...CLASS_CASE, fileName: paths.classCase }],
     });
+
     expect({ verdicts, lints: lintSourceCases.mock.calls }).toEqual({
       verdicts: {
         outcome: "failed",
@@ -2401,22 +2636,30 @@ describe("conform", () => {
   });
 
   it("is piece-invalid without linting when the clause's rule is not in the plugin", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "cases/class.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, classCase] = built.value;
+    const paths = { projectionFile, classCase };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const lintSourceCases = vi
       .fn<EslintPort["lintSourceCases"]>()
       .mockResolvedValue(CLASS_VERDICTS);
-    const verdicts = await runnerOver({ paths, eslint: eslintOver({ lintSourceCases }) }).conform({
-      clause: {
-        ...CLASS_CLAUSE,
-        edition: firstEdition.value,
-        settings: { ...CLASS_SETTINGS, rule: "no-classes" },
+
+    const verdicts = await createRunner({ paths, eslint: eslintOver({ lintSourceCases }) }).conform(
+      {
+        clause: {
+          ...CLASS_CLAUSE,
+          edition: firstEdition.value,
+          settings: { ...CLASS_SETTINGS, rule: "no-classes" },
+        },
+        cases: [{ ...CLASS_CASE, fileName: paths.classCase }],
       },
-      cases: [{ ...CLASS_CASE, fileName: paths.classCase }],
-    });
+    );
+
     expect({ verdicts, lints: lintSourceCases.mock.calls }).toEqual({
       verdicts: {
         outcome: "failed",
@@ -2442,9 +2685,13 @@ const projectRequest = (request: {
 
 describe("project", () => {
   it("uses the edition two options in both the governed rule and the projection", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const secondEdition = createEdition("2");
@@ -2469,11 +2716,12 @@ export default [
   },
 ];
 `;
-    const projectionFiles = rootHolding({ paths, current: ABSENT_PROJECTION });
+    const projectionFiles = createRootProjectionFiles({ paths, current: ABSENT_PROJECTION });
     const eslint = eslintOver({});
-    const run = runnerOver({
+
+    const run = createRunner({
       paths,
-      repository: projectionHolding({ paths, text: projection }),
+      repository: createProjectionRepository({ paths, text: projection }),
       eslint,
     }).run(runRequest({ paths, clauses: [clause], records: [] }));
 
@@ -2481,9 +2729,9 @@ export default [
     expect(vi.mocked(eslint.createGovernanceInstance).mock.calls).toEqual([
       [expect.objectContaining({ rules: [{ ruleId: RULE_ID, options: [{ max: 2 }] }] })],
     ]);
-    const reprojected = runnerOver({
+    const reprojected = createRunner({
       paths,
-      repository: repositoryHolding({ paths, projectionFiles }),
+      repository: createRepository({ paths, projectionFiles }),
     }).project({
       ...projectRequest({ edition: firstEdition.value, trackedPaths: [], records: [] }),
       clauses: [clause],
@@ -2499,23 +2747,28 @@ export default [
   });
 
   it("writes the projection generated from the clauses and records to disciplines.eslint.mjs at the repository root", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
-    const records = createRunnerRecords(paths);
+    const [projectionFile, factory] = built.value;
+    const paths = { projectionFile, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const projectionFiles = rootHolding({ paths, current: ABSENT_PROJECTION });
-    const write = await runnerOver({
+    const projectionFiles = createRootProjectionFiles({ paths, current: ABSENT_PROJECTION });
+
+    const write = await createRunner({
       paths,
-      repository: repositoryHolding({ paths, projectionFiles }),
+      repository: createRepository({ paths, projectionFiles }),
     }).project(
       projectRequest({
         edition: firstEdition.value,
         trackedPaths: [],
-        records: [records.factoryLocation],
+        records: [{ ...AUTHORISED_FACTORY, file: paths.factory }],
       }),
     );
+
     expect({ write, fileWrites: projectionFiles.writeAt.mock.calls }).toEqual({
       write: { outcome: "ok", value: [{ path: "disciplines.eslint.mjs", effect: "written" }] },
       fileWrites: [[{ file: paths.projectionFile, text: FACTORY_LOCATION_PROJECTION }]],
@@ -2523,21 +2776,24 @@ export default [
   });
 
   it("imports a shipped piece of a packaged core install by the package name the core install gives", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = createRepoPath("disciplines.eslint.mjs");
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const projectionFile = built.value;
+    const paths = { projectionFile };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const projectionFiles = rootHolding({ paths, current: ABSENT_PROJECTION });
+    const projectionFiles = createRootProjectionFiles({ paths, current: ABSENT_PROJECTION });
     const coreInstall = vi.fn<EslintRunnerPorts["coreInstall"]>().mockReturnValue({
       outcome: "ok",
       value: { form: "package", root: INSTALL_ROOT, name: "@hailstails/hone" },
     });
-    await runnerOver({
+
+    await createRunner({
       paths,
-      repository: repositoryHolding({ paths, projectionFiles }),
+      repository: createRepository({ paths, projectionFiles }),
       coreInstall,
     }).project(projectRequest({ edition: firstEdition.value, trackedPaths: [], records: [] }));
+
     expect({
       asked: coreInstall.mock.calls,
       fileWrites: projectionFiles.writeAt.mock.calls,
@@ -2548,12 +2804,13 @@ export default [
   });
 
   it("passes on that the core install cannot be named, writing nothing", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = createRepoPath("disciplines.eslint.mjs");
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const projectionFile = built.value;
+    const paths = { projectionFile };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const projectionFiles = rootHolding({ paths, current: ABSENT_PROJECTION });
+    const projectionFiles = createRootProjectionFiles({ paths, current: ABSENT_PROJECTION });
     const failure: Result<never, RunnerFailure> = {
       outcome: "failed",
       error: {
@@ -2562,11 +2819,13 @@ export default [
           "the core install's /repo/node_modules/@hailstails/hone/package.json names no package",
       },
     };
-    const write = await runnerOver({
+
+    const write = await createRunner({
       paths,
-      repository: repositoryHolding({ paths, projectionFiles }),
+      repository: createRepository({ paths, projectionFiles }),
       coreInstall: vi.fn<EslintRunnerPorts["coreInstall"]>().mockReturnValue(failure),
     }).project(projectRequest({ edition: firstEdition.value, trackedPaths: [], records: [] }));
+
     expect({ write, fileWrites: projectionFiles.writeAt.mock.calls }).toEqual({
       write: failure,
       fileWrites: [],
@@ -2576,14 +2835,19 @@ export default [
 
 describe("native exceptions: ignores and configuration overrides over files", () => {
   it("reports an ignored file as one ignore per selected clause", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({
+
+    const run = createRunner({
       paths,
-      repository: projectionHolding({ paths, text: "export default [];\n" }),
+      repository: createProjectionRepository({ paths, text: "export default [];\n" }),
       eslint: eslintOver({
         query: queryOver({
           ignored: { "src/a.ts": "checked", "src/factory.ts": "ignored" },
@@ -2614,12 +2878,17 @@ describe("native exceptions: ignores and configuration overrides over files", ()
   });
 
   it("reports a checked file where the selected rule is absent as a config-override", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({
+
+    const run = createRunner({
       paths,
       eslint: eslintOver({
         query: queryOver({
@@ -2648,12 +2917,17 @@ describe("native exceptions: ignores and configuration overrides over files", ()
   });
 
   it("reports a checked file where the selected rule is a warning as a config-override", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({
+
+    const run = createRunner({
       paths,
       eslint: eslintOver({
         query: queryOver({
@@ -2686,15 +2960,19 @@ describe("native exceptions: ignores and configuration overrides over files", ()
   });
 
   it("reports no config-override on a file a record projects off, since that off is the projection's own", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
-    const records = createRunnerRecords(paths);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({
+
+    const run = createRunner({
       paths,
-      repository: projectionHolding({ paths, text: FACTORY_LOCATION_PROJECTION }),
+      repository: createProjectionRepository({ paths, text: FACTORY_LOCATION_PROJECTION }),
       eslint: eslintOver({
         query: queryOver({
           ignored: CHECKED,
@@ -2708,7 +2986,7 @@ describe("native exceptions: ignores and configuration overrides over files", ()
       runRequest({
         paths,
         clauses: [{ ...CLASS_CLAUSE, edition: firstEdition.value }],
-        records: [records.factoryLocation],
+        records: [{ ...AUTHORISED_FACTORY, file: paths.factory }],
       }),
     );
 
@@ -2726,15 +3004,19 @@ describe("native exceptions: ignores and configuration overrides over files", ()
   });
 
   it("reports a config-override on a file no record holds, beside a file a record projects off", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
-    const records = createRunnerRecords(paths);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({
+
+    const run = createRunner({
       paths,
-      repository: projectionHolding({ paths, text: FACTORY_LOCATION_PROJECTION }),
+      repository: createProjectionRepository({ paths, text: FACTORY_LOCATION_PROJECTION }),
       eslint: eslintOver({
         query: queryOver({
           ignored: CHECKED,
@@ -2748,7 +3030,7 @@ describe("native exceptions: ignores and configuration overrides over files", ()
       runRequest({
         paths,
         clauses: [{ ...CLASS_CLAUSE, edition: firstEdition.value }],
-        records: [records.factoryLocation],
+        records: [{ ...AUTHORISED_FACTORY, file: paths.factory }],
       }),
     );
 
@@ -2770,18 +3052,26 @@ describe("native exceptions: ignores and configuration overrides over files", ()
 
 describe("native exceptions: suppression files over tracked paths", () => {
   it("reports an entry for a selected rule in the root eslint-suppressions.json", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const suppressionsAt = suppressionsAnswering({
       "src/a.ts": { "hone/no-class-authoring": { count: 1 } },
     });
-    const report = await runnerOver({
+
+    const report = await createRunner({
       paths,
-      repository: repositoryHolding({ paths, suppressionsAt }),
-    }).run(trackedRun({ paths, edition: firstEdition.value, tracked: "eslint-suppressions.json" }));
+      repository: createRepository({ paths, suppressionsAt }),
+    }).run(
+      createTrackedRun({ paths, edition: firstEdition.value, tracked: "eslint-suppressions.json" }),
+    );
+
     expect({ report, read: suppressionsAt.mock.calls }).toEqual({
       report: {
         outcome: "ok",
@@ -2806,21 +3096,26 @@ describe("native exceptions: suppression files over tracked paths", () => {
   });
 
   it("resolves a nested eslint-suppressions.json's keys against its own directory", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({
+
+    const run = createRunner({
       paths,
-      repository: repositoryHolding({
+      repository: createRepository({
         paths,
         suppressionsAt: suppressionsAnswering({
           "src/x.ts": { "hone/no-class-authoring": { count: 2 } },
         }),
       }),
     }).run(
-      trackedRun({
+      createTrackedRun({
         paths,
         edition: firstEdition.value,
         tracked: "packages/a/eslint-suppressions.json",
@@ -2848,9 +3143,13 @@ describe("native exceptions: suppression files over tracked paths", () => {
   });
 
   it("passes on a suppressions file that cannot be read as suppressions", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const failure: Result<never, RunnerFailure> = {
@@ -2860,13 +3159,16 @@ describe("native exceptions: suppression files over tracked paths", () => {
         detail: "eslint-suppressions.json: Unexpected end of JSON input",
       },
     };
-    const run = runnerOver({
+
+    const run = createRunner({
       paths,
-      repository: repositoryHolding({
+      repository: createRepository({
         paths,
         suppressionsAt: vi.fn<EslintRepository["suppressionsAt"]>().mockReturnValue(failure),
       }),
-    }).run(trackedRun({ paths, edition: firstEdition.value, tracked: "eslint-suppressions.json" }));
+    }).run(
+      createTrackedRun({ paths, edition: firstEdition.value, tracked: "eslint-suppressions.json" }),
+    );
 
     await expect(run).resolves.toEqual(failure);
   });
@@ -2874,20 +3176,25 @@ describe("native exceptions: suppression files over tracked paths", () => {
 
 describe("native exceptions: package.json scripts over tracked paths", () => {
   it("reports a dormant --rule in a lint script as a command-line-option at the declaring package.json", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({
+
+    const run = createRunner({
       paths,
-      repository: repositoryHolding({
+      repository: createRepository({
         paths,
         packageScriptsAt: scriptsAnswering({
           lint: "eslint --rule 'hone/no-class-authoring: off' src",
         }),
       }),
-    }).run(trackedRun({ paths, edition: firstEdition.value, tracked: "package.json" }));
+    }).run(createTrackedRun({ paths, edition: firstEdition.value, tracked: "package.json" }));
 
     await expect(run).resolves.toEqual({
       outcome: "ok",
@@ -2912,9 +3219,13 @@ describe("native exceptions: package.json scripts over tracked paths", () => {
   });
 
   it("reads a script's --suppressions-location file and reports its entries at that location", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const packageScriptsAt = scriptsAnswering({
@@ -2923,10 +3234,12 @@ describe("native exceptions: package.json scripts over tracked paths", () => {
     const suppressionsAt = suppressionsAnswering({
       "src/a.ts": { "hone/no-class-authoring": { count: 1 } },
     });
-    const report = await runnerOver({
+
+    const report = await createRunner({
       paths,
-      repository: repositoryHolding({ paths, packageScriptsAt, suppressionsAt }),
-    }).run(trackedRun({ paths, edition: firstEdition.value, tracked: "package.json" }));
+      repository: createRepository({ paths, packageScriptsAt, suppressionsAt }),
+    }).run(createTrackedRun({ paths, edition: firstEdition.value, tracked: "package.json" }));
+
     expect({
       report,
       scripts: packageScriptsAt.mock.calls,
@@ -2956,24 +3269,32 @@ describe("native exceptions: package.json scripts over tracked paths", () => {
   });
 
   it("resolves a nested package.json's suppressions location and its keys against that package's directory", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const suppressionsAt = suppressionsAnswering({
       "src/x.ts": { "hone/no-class-authoring": { count: 1 } },
     });
-    const report = await runnerOver({
+
+    const report = await createRunner({
       paths,
-      repository: repositoryHolding({
+      repository: createRepository({
         paths,
         packageScriptsAt: scriptsAnswering({
           lint: "eslint --suppressions-location=ci/s.json src",
         }),
         suppressionsAt,
       }),
-    }).run(trackedRun({ paths, edition: firstEdition.value, tracked: "packages/a/package.json" }));
+    }).run(
+      createTrackedRun({ paths, edition: firstEdition.value, tracked: "packages/a/package.json" }),
+    );
+
     expect({ report, suppressions: suppressionsAt.mock.calls }).toEqual({
       report: {
         outcome: "ok",
@@ -2998,18 +3319,23 @@ describe("native exceptions: package.json scripts over tracked paths", () => {
   });
 
   it("reports a script naming eslint whose quotes do not pair as an unreadable command-line-option, and passes over one that names no eslint", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({
+
+    const run = createRunner({
       paths,
-      repository: repositoryHolding({
+      repository: createRepository({
         paths,
         packageScriptsAt: scriptsAnswering({ say: "echo don't stop", lint: "eslint 'src" }),
       }),
-    }).run(trackedRun({ paths, edition: firstEdition.value, tracked: "package.json" }));
+    }).run(createTrackedRun({ paths, edition: firstEdition.value, tracked: "package.json" }));
 
     await expect(run).resolves.toEqual({
       outcome: "ok",
@@ -3034,37 +3360,50 @@ describe("native exceptions: package.json scripts over tracked paths", () => {
   });
 
   it("passes on that a tracked package.json cannot be read", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts", "package.json"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory, packageJson] = built.value;
+    const paths = { projectionFile, fileA, factory, packageJson };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const failure: Result<never, RunnerFailure> = {
       outcome: "failed",
       error: { kind: "file-unreadable", file: paths.packageJson, detail: "EACCES" },
     };
-    const run = runnerOver({
+
+    const run = createRunner({
       paths,
-      repository: repositoryHolding({
+      repository: createRepository({
         paths,
         packageScriptsAt: vi.fn<EslintRepository["packageScriptsAt"]>().mockReturnValue(failure),
       }),
-    }).run(trackedRun({ paths, edition: firstEdition.value, tracked: "package.json" }));
+    }).run(createTrackedRun({ paths, edition: firstEdition.value, tracked: "package.json" }));
 
     await expect(run).resolves.toEqual(failure);
   });
 
   it("reads no tracked path whose name only ends in package.json", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const packageScriptsAt = vi.fn<EslintRepository["packageScriptsAt"]>();
-    const report = await runnerOver({
+
+    const report = await createRunner({
       paths,
-      repository: repositoryHolding({ paths, packageScriptsAt }),
-    }).run(trackedRun({ paths, edition: firstEdition.value, tracked: "docs/my-package.json" }));
+      repository: createRepository({ paths, packageScriptsAt }),
+    }).run(
+      createTrackedRun({ paths, edition: firstEdition.value, tracked: "docs/my-package.json" }),
+    );
+
     expect({ report, read: packageScriptsAt.mock.calls }).toEqual({
       report: {
         outcome: "ok",
@@ -3124,19 +3463,24 @@ describe("native exceptions: lint-script options whose effect the script's own f
   ])(
     "reports $option in $location's script $script as weakening the run",
     async ({ location, script, option }) => {
-      const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+      const built = everyOk({
+        entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+        resolve: createRepoPath,
+      });
       assert(built.outcome === "ok");
-      const paths = createRunnerPaths(built.value);
+      const [projectionFile, fileA, factory] = built.value;
+      const paths = { projectionFile, fileA, factory };
       const firstEdition = createEdition("1");
       assert(firstEdition.outcome === "ok");
-      const run = runnerOver({
+
+      const run = createRunner({
         paths,
         eslint: ESLINT_IGNORING_NOTHING,
-        repository: repositoryHolding({
+        repository: createRepository({
           paths,
           packageScriptsAt: scriptsAnswering({ lint: script }),
         }),
-      }).run(trackedRun({ paths, edition: firstEdition.value, tracked: location }));
+      }).run(createTrackedRun({ paths, edition: firstEdition.value, tracked: location }));
 
       await expect(run).resolves.toMatchObject({
         outcome: "ok",
@@ -3185,19 +3529,24 @@ describe("native exceptions: why a lint-script option is reported", () => {
   ])(
     "reports $option in $script with the cause the report names",
     async ({ script, option, cause }) => {
-      const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+      const built = everyOk({
+        entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+        resolve: createRepoPath,
+      });
       assert(built.outcome === "ok");
-      const paths = createRunnerPaths(built.value);
+      const [projectionFile, fileA, factory] = built.value;
+      const paths = { projectionFile, fileA, factory };
       const firstEdition = createEdition("1");
       assert(firstEdition.outcome === "ok");
-      const run = runnerOver({
+
+      const run = createRunner({
         paths,
         eslint: ESLINT_IGNORING_NOTHING,
-        repository: repositoryHolding({
+        repository: createRepository({
           paths,
           packageScriptsAt: scriptsAnswering({ lint: script }),
         }),
-      }).run(trackedRun({ paths, edition: firstEdition.value, tracked: "package.json" }));
+      }).run(createTrackedRun({ paths, edition: firstEdition.value, tracked: "package.json" }));
 
       await expect(run).resolves.toMatchObject({
         outcome: "ok",
@@ -3224,19 +3573,21 @@ describe("native exceptions: lint-script options a plain invocation settles", ()
     "npx eslint --ignore-pattern dist --cache .",
     "cross-env NODE_OPTIONS=--max-old-space-size=4096 eslint --ignore-pattern dist --cache .",
   ])("reports nothing for %s when the pattern ignores no checked file", async (script) => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({
+
+    const run = createRunner({
       paths,
       eslint: ESLINT_IGNORING_NOTHING,
-      repository: repositoryHolding({
-        paths,
-        packageScriptsAt: scriptsAnswering({ lint: script }),
-      }),
-    }).run(trackedRun({ paths, edition: firstEdition.value, tracked: "package.json" }));
+      repository: createRepository({ paths, packageScriptsAt: scriptsAnswering({ lint: script }) }),
+    }).run(createTrackedRun({ paths, edition: firstEdition.value, tracked: "package.json" }));
 
     await expect(run).resolves.toMatchObject({ outcome: "ok", value: { nativeExceptions: [] } });
   });
@@ -3244,14 +3595,19 @@ describe("native exceptions: lint-script options a plain invocation settles", ()
 
 describe("native exceptions: inline directives with several selected clauses", () => {
   it("reports a disable naming one selected rule for that rule's clause only", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({
+
+    const run = createRunner({
       paths,
-      repository: projectionHolding({ paths, text: "export default [];\n" }),
+      repository: createProjectionRepository({ paths, text: "export default [];\n" }),
       eslint: eslintOver({
         query: TWO_RULES_IN_EFFECT,
         lintFiles: inlineMessageInA({
@@ -3284,14 +3640,19 @@ describe("native exceptions: inline directives with several selected clauses", (
   });
 
   it("reports a disable naming both selected rules once for each clause", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({
+
+    const run = createRunner({
       paths,
-      repository: projectionHolding({ paths, text: "export default [];\n" }),
+      repository: createProjectionRepository({ paths, text: "export default [];\n" }),
       eslint: eslintOver({
         query: TWO_RULES_IN_EFFECT,
         lintFiles: inlineMessageInA({
@@ -3332,14 +3693,19 @@ describe("native exceptions: inline directives with several selected clauses", (
   });
 
   it("reports a disable naming no rule once for every selected clause", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({
+
+    const run = createRunner({
       paths,
-      repository: projectionHolding({ paths, text: "export default [];\n" }),
+      repository: createProjectionRepository({ paths, text: "export default [];\n" }),
       eslint: eslintOver({
         query: TWO_RULES_IN_EFFECT,
         lintFiles: inlineMessageInA({
@@ -3380,14 +3746,19 @@ describe("native exceptions: inline directives with several selected clauses", (
   });
 
   it("reports a rule configuration naming one selected rule for that rule's clause only", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({
+
+    const run = createRunner({
       paths,
-      repository: projectionHolding({ paths, text: "export default [];\n" }),
+      repository: createProjectionRepository({ paths, text: "export default [];\n" }),
       eslint: eslintOver({
         query: TWO_RULES_IN_EFFECT,
         lintFiles: inlineMessageInA({
@@ -3420,23 +3791,19 @@ describe("native exceptions: inline directives with several selected clauses", (
 });
 
 describe("the governance run, settled message handling", () => {
-  it("orders native exceptions as ignores, overrides, inline directives, suppression entries, then script options", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+  it("orders native exceptions as ignores, overrides, then inline directives", async () => {
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({
+
+    const report = await createRunner({
       paths,
-      repository: repositoryHolding({
-        paths,
-        packageScriptsAt: scriptsAnswering({
-          lint: "eslint --rule 'hone/no-class-authoring: off' src",
-        }),
-        suppressionsAt: suppressionsAnswering({
-          "src/a.ts": { "hone/no-class-authoring": { count: 1 } },
-        }),
-      }),
       eslint: eslintOver({
         query: queryOver({
           ignored: { "src/a.ts": "checked", "src/factory.ts": "ignored" },
@@ -3449,10 +3816,10 @@ describe("the governance run, settled message handling", () => {
       }),
     }).run({
       ...createClassRun({ paths, edition: firstEdition.value }),
-      trackedPaths: [paths.packageJson, paths.suppressionsJson, paths.fileA, paths.factory],
+      trackedPaths: [paths.fileA, paths.factory],
     });
 
-    await expect(run).resolves.toEqual({
+    expect(report).toEqual({
       outcome: "ok",
       value: {
         hits: [],
@@ -3467,6 +3834,113 @@ describe("the governance run, settled message handling", () => {
             text: "/* eslint-disable */",
             reach: "every-selected-clause",
           },
+        ],
+        projection: "current",
+        slices: [],
+        unprojectedFolders: [],
+        measured: MEASURED_CLASS,
+      },
+    });
+  });
+
+  it("orders native exceptions as inline directives, then suppression entries", async () => {
+    const built = everyOk({
+      entries: [
+        "disciplines.eslint.mjs",
+        "src/a.ts",
+        "src/factory.ts",
+        "eslint-suppressions.json",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [projectionFile, fileA, factory, suppressionsJson] = built.value;
+    const paths = { projectionFile, fileA, factory, suppressionsJson };
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+
+    const report = await createRunner({
+      paths,
+      eslint: eslintOver({
+        lintFiles: inlineMessageInA({ messageId: "inline-disable", text: "/* eslint-disable */" }),
+      }),
+      repository: createRepository({
+        paths,
+        suppressionsAt: suppressionsAnswering({
+          "src/a.ts": { "hone/no-class-authoring": { count: 1 } },
+        }),
+      }),
+    }).run({
+      ...createClassRun({ paths, edition: firstEdition.value }),
+      trackedPaths: [paths.suppressionsJson, paths.fileA, paths.factory],
+    });
+
+    expect(report).toEqual({
+      outcome: "ok",
+      value: {
+        hits: [],
+        nativeExceptions: [
+          {
+            kind: "inline-disable",
+            clause: CLASS_SYNTAX_OBJECT,
+            file: "src/a.ts",
+            line: 2,
+            text: "/* eslint-disable */",
+            reach: "every-selected-clause",
+          },
+          {
+            kind: "suppression-entry",
+            clause: CLASS_SYNTAX_OBJECT,
+            file: "src/a.ts",
+            location: "eslint-suppressions.json",
+          },
+        ],
+        projection: "current",
+        slices: [],
+        unprojectedFolders: [],
+        measured: MEASURED_CLASS,
+      },
+    });
+  });
+
+  it("orders native exceptions as suppression entries, then script options", async () => {
+    const built = everyOk({
+      entries: [
+        "disciplines.eslint.mjs",
+        "src/a.ts",
+        "src/factory.ts",
+        "package.json",
+        "eslint-suppressions.json",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [projectionFile, fileA, factory, packageJson, suppressionsJson] = built.value;
+    const paths = { projectionFile, fileA, factory, packageJson, suppressionsJson };
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+
+    const report = await createRunner({
+      paths,
+      repository: createRepository({
+        paths,
+        packageScriptsAt: scriptsAnswering({
+          lint: "eslint --rule 'hone/no-class-authoring: off' src",
+        }),
+        suppressionsAt: suppressionsAnswering({
+          "src/a.ts": { "hone/no-class-authoring": { count: 1 } },
+        }),
+      }),
+    }).run({
+      ...createClassRun({ paths, edition: firstEdition.value }),
+      trackedPaths: [paths.packageJson, paths.suppressionsJson, paths.fileA, paths.factory],
+    });
+
+    expect(report).toEqual({
+      outcome: "ok",
+      value: {
+        hits: [],
+        nativeExceptions: [
           {
             kind: "suppression-entry",
             clause: CLASS_SYNTAX_OBJECT,
@@ -3493,9 +3967,13 @@ describe("the governance run, settled message handling", () => {
 
 describe("the governance run with nothing to lint", () => {
   it("skips the governance lint when no TypeScript file is under check, still scanning tracked paths", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts", "package.json"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory, packageJson] = built.value;
+    const paths = { projectionFile, fileA, factory, packageJson };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const lintFiles = lintResolving({
@@ -3503,9 +3981,10 @@ describe("the governance run with nothing to lint", () => {
       error: { kind: "tool-failed", detail: 'No files matching the pattern "." were found.' },
     });
     const eslint = eslintOver({ lintFiles });
-    const report = await runnerOver({
+
+    const report = await createRunner({
       paths,
-      repository: repositoryHolding({
+      repository: createRepository({
         paths,
         packageScriptsAt: scriptsAnswering({
           lint: "eslint --rule 'hone/no-class-authoring: off' src",
@@ -3517,6 +3996,7 @@ describe("the governance run with nothing to lint", () => {
       files: [],
       trackedPaths: [paths.packageJson],
     });
+
     expect({
       report,
       governanceInstances: vi.mocked(eslint.createGovernanceInstance).mock.calls,
@@ -3557,7 +4037,7 @@ const OTHER_DRIVE_PIECE_ROOT = "D:\\dc\\mechanisms\\eslint\\CD-14";
 
 const WINDOWS_PATH = createPathPort({ flavour: "windows", workingDirectory: () => "C:\\repo" });
 
-const windowsRun = (request: {
+const createWindowsRun = (request: {
   readonly paths: { readonly factory: RepoPath; readonly fileA: RepoPath };
   readonly pieceRoot: string;
   readonly edition: Edition;
@@ -3573,20 +4053,28 @@ const windowsRun = (request: {
 
 describe("the governance run on Windows paths", () => {
   it("is piece-invalid without loading for a piece on another drive from the repository, naming its piece root", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const load = vi
       .fn<ModuleLoaderPort["load"]>()
       .mockResolvedValue({ outcome: "ok", value: CLASS_PLUGIN_MODULE });
-    const report = await runnerOver({
+
+    const report = await createRunner({
       paths,
       path: WINDOWS_PATH,
-      repository: projectionHolding({ paths, text: "const a = 1;\n\n  class A {}\n" }),
+      repository: createProjectionRepository({ paths, text: "const a = 1;\n\n  class A {}\n" }),
       modules: { load },
-    }).run(windowsRun({ paths, edition: firstEdition.value, pieceRoot: OTHER_DRIVE_PIECE_ROOT }));
+    }).run(
+      createWindowsRun({ paths, edition: firstEdition.value, pieceRoot: OTHER_DRIVE_PIECE_ROOT }),
+    );
+
     expect({ report, loads: load.mock.calls }).toEqual({
       report: {
         outcome: "failed",
@@ -3601,15 +4089,20 @@ describe("the governance run on Windows paths", () => {
   });
 
   it("reports a hit in a linted file within the repository at its POSIX repository path", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({
+
+    const run = createRunner({
       paths,
       path: WINDOWS_PATH,
-      repository: projectionHolding({ paths, text: "const a = 1;\n\n  class A {}\n" }),
+      repository: createProjectionRepository({ paths, text: "const a = 1;\n\n  class A {}\n" }),
       modules: modulesOver({ [WINDOWS_PLUGIN_MODULE_PATH]: CLASS_PLUGIN_MODULE }),
       eslint: eslintOver({
         lintFiles: lintResolving({
@@ -3617,7 +4110,7 @@ describe("the governance run on Windows paths", () => {
           value: [{ filePath: "C:\\repo\\src\\a.ts", messages: [CLASS_MESSAGE] }],
         }),
       }),
-    }).run(windowsRun({ paths, edition: firstEdition.value, pieceRoot: WINDOWS_PIECE_ROOT }));
+    }).run(createWindowsRun({ paths, edition: firstEdition.value, pieceRoot: WINDOWS_PIECE_ROOT }));
 
     await expect(run).resolves.toEqual({
       outcome: "ok",
@@ -3633,14 +4126,24 @@ describe("the governance run on Windows paths", () => {
   });
 
   it("reads the repository at its Windows root, asking for the projection and a tracked suppressions file by their repository paths", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: [
+        "disciplines.eslint.mjs",
+        "src/a.ts",
+        "src/factory.ts",
+        "src/eslint-suppressions.json",
+      ] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory, sourceSuppressions] = built.value;
+    const paths = { projectionFile, fileA, factory, sourceSuppressions };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const suppressionsAt = suppressionsAnswering({});
-    const repository = repositoryHolding({ paths, suppressionsAt });
+    const repository = createRepository({ paths, suppressionsAt });
     const repositoryAt = vi.fn<EslintRunnerPorts["repositoryAt"]>().mockReturnValue(repository);
+
     await eslintRunnerOver({
       repositoryAt,
       coreInstall: SOURCE_INSTALL,
@@ -3648,9 +4151,10 @@ describe("the governance run on Windows paths", () => {
       modules: modulesOver({ [WINDOWS_PLUGIN_MODULE_PATH]: CLASS_PLUGIN_MODULE }),
       eslint: eslintOver({ lintFiles: lintResolving({ outcome: "ok", value: [] }) }),
     }).run({
-      ...windowsRun({ paths, edition: firstEdition.value, pieceRoot: WINDOWS_PIECE_ROOT }),
+      ...createWindowsRun({ paths, edition: firstEdition.value, pieceRoot: WINDOWS_PIECE_ROOT }),
       trackedPaths: [paths.sourceSuppressions],
     });
+
     expect({
       repositories: repositoryAt.mock.calls,
       projections: vi.mocked(repository.projectionFiles.currentOf).mock.calls,
@@ -3664,7 +4168,7 @@ describe("the governance run on Windows paths", () => {
 });
 
 describe("plugin namespace ownership", () => {
-  const teamRun = (request: {
+  const createTeamRun = (request: {
     readonly paths: { readonly factory: RepoPath; readonly fileA: RepoPath };
     readonly pluginNamespace: string;
     readonly edition: Edition;
@@ -3686,7 +4190,7 @@ describe("plugin namespace ownership", () => {
       records: [],
     });
 
-  const refusedRun = (request: {
+  const createRefusedRun = (request: {
     readonly paths: {
       readonly factory: RepoPath;
       readonly fileA: RepoPath;
@@ -3701,7 +4205,7 @@ describe("plugin namespace ownership", () => {
     readonly pluginNamespace: string;
     readonly edition: Edition;
   }) =>
-    runnerOver({ paths: request.paths }).run(
+    createRunner({ paths: request.paths }).run(
       runRequest({
         paths: request.paths,
         clauses: [
@@ -3740,12 +4244,44 @@ describe("plugin namespace ownership", () => {
   ])(
     "refuses the namespace $pluginNamespace for a team piece as belonging to the tool",
     async ({ pluginNamespace, detail }) => {
-      const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+      const built = everyOk({
+        entries: [
+          "disciplines.eslint.mjs",
+          "src/a.ts",
+          "src/factory.ts",
+          "packages/a/src/a.ts",
+          "packages/a/src/factory.ts",
+          "packages/b/src/factory.ts",
+          "packages/a/eslint.config.mjs",
+          "packages/b/eslint.config.mjs",
+        ] as const,
+        resolve: createRepoPath,
+      });
       assert(built.outcome === "ok");
-      const paths = createRunnerPaths(built.value);
+      const [
+        projectionFile,
+        fileA,
+        factory,
+        packageFileA,
+        packageFactory,
+        packageBFactory,
+        packageAConfig,
+        packageBConfig,
+      ] = built.value;
+      const paths = {
+        projectionFile,
+        fileA,
+        factory,
+        packageFileA,
+        packageFactory,
+        packageBFactory,
+        packageAConfig,
+        packageBConfig,
+      };
       const firstEdition = createEdition("1");
       assert(firstEdition.outcome === "ok");
-      const run = refusedRun({
+
+      const run = createRefusedRun({
         paths,
         edition: firstEdition.value,
         ruleSet: "acme",
@@ -3786,12 +4322,44 @@ describe("plugin namespace ownership", () => {
   ])(
     "refuses the namespace $pluginNamespace for a team piece as not owned by its rule set",
     async ({ pluginNamespace, detail }) => {
-      const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+      const built = everyOk({
+        entries: [
+          "disciplines.eslint.mjs",
+          "src/a.ts",
+          "src/factory.ts",
+          "packages/a/src/a.ts",
+          "packages/a/src/factory.ts",
+          "packages/b/src/factory.ts",
+          "packages/a/eslint.config.mjs",
+          "packages/b/eslint.config.mjs",
+        ] as const,
+        resolve: createRepoPath,
+      });
       assert(built.outcome === "ok");
-      const paths = createRunnerPaths(built.value);
+      const [
+        projectionFile,
+        fileA,
+        factory,
+        packageFileA,
+        packageFactory,
+        packageBFactory,
+        packageAConfig,
+        packageBConfig,
+      ] = built.value;
+      const paths = {
+        projectionFile,
+        fileA,
+        factory,
+        packageFileA,
+        packageFactory,
+        packageBFactory,
+        packageAConfig,
+        packageBConfig,
+      };
       const firstEdition = createEdition("1");
       assert(firstEdition.outcome === "ok");
-      const run = refusedRun({
+
+      const run = createRefusedRun({
         paths,
         edition: firstEdition.value,
         ruleSet: "acme",
@@ -3812,12 +4380,44 @@ describe("plugin namespace ownership", () => {
   it.each(["honeycomb", "honeycomb-x"])(
     "accepts the namespace %s for the team rule set honeycomb",
     async (pluginNamespace) => {
-      const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+      const built = everyOk({
+        entries: [
+          "disciplines.eslint.mjs",
+          "src/a.ts",
+          "src/factory.ts",
+          "packages/a/src/a.ts",
+          "packages/a/src/factory.ts",
+          "packages/b/src/factory.ts",
+          "packages/a/eslint.config.mjs",
+          "packages/b/eslint.config.mjs",
+        ] as const,
+        resolve: createRepoPath,
+      });
       assert(built.outcome === "ok");
-      const paths = createRunnerPaths(built.value);
+      const [
+        projectionFile,
+        fileA,
+        factory,
+        packageFileA,
+        packageFactory,
+        packageBFactory,
+        packageAConfig,
+        packageBConfig,
+      ] = built.value;
+      const paths = {
+        projectionFile,
+        fileA,
+        factory,
+        packageFileA,
+        packageFactory,
+        packageBFactory,
+        packageAConfig,
+        packageBConfig,
+      };
       const firstEdition = createEdition("1");
       assert(firstEdition.outcome === "ok");
-      const run = refusedRun({
+
+      const run = createRefusedRun({
         paths,
         edition: firstEdition.value,
         ruleSet: "honeycomb",
@@ -3831,12 +4431,17 @@ describe("plugin namespace ownership", () => {
   );
 
   it("keeps the plain reserved message for hone-core on Hone's own rule set", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({ paths }).run(
+
+    const run = createRunner({ paths }).run(
       runRequest({
         paths,
         clauses: [
@@ -3862,12 +4467,44 @@ describe("plugin namespace ownership", () => {
   it.each(["", "acme-", "Acme", "acme--x", "-acme"])(
     "rejects the malformed namespace %j",
     async (pluginNamespace) => {
-      const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+      const built = everyOk({
+        entries: [
+          "disciplines.eslint.mjs",
+          "src/a.ts",
+          "src/factory.ts",
+          "packages/a/src/a.ts",
+          "packages/a/src/factory.ts",
+          "packages/b/src/factory.ts",
+          "packages/a/eslint.config.mjs",
+          "packages/b/eslint.config.mjs",
+        ] as const,
+        resolve: createRepoPath,
+      });
       assert(built.outcome === "ok");
-      const paths = createRunnerPaths(built.value);
+      const [
+        projectionFile,
+        fileA,
+        factory,
+        packageFileA,
+        packageFactory,
+        packageBFactory,
+        packageAConfig,
+        packageBConfig,
+      ] = built.value;
+      const paths = {
+        projectionFile,
+        fileA,
+        factory,
+        packageFileA,
+        packageFactory,
+        packageBFactory,
+        packageAConfig,
+        packageBConfig,
+      };
       const firstEdition = createEdition("1");
       assert(firstEdition.outcome === "ok");
-      const run = refusedRun({
+
+      const run = createRefusedRun({
         paths,
         edition: firstEdition.value,
         ruleSet: "acme",
@@ -3884,13 +4521,18 @@ describe("plugin namespace ownership", () => {
   it.each(["acme", "acme-x", "acme-cd14"])(
     "accepts the namespace %s for a team piece",
     async (pluginNamespace) => {
-      const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+      const built = everyOk({
+        entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+        resolve: createRepoPath,
+      });
       assert(built.outcome === "ok");
-      const paths = createRunnerPaths(built.value);
+      const [projectionFile, fileA, factory] = built.value;
+      const paths = { projectionFile, fileA, factory };
       const firstEdition = createEdition("1");
       assert(firstEdition.outcome === "ok");
-      const run = runnerOver({ paths }).run(
-        teamRun({ paths, edition: firstEdition.value, pluginNamespace }),
+
+      const run = createRunner({ paths }).run(
+        createTeamRun({ paths, edition: firstEdition.value, pluginNamespace }),
       );
 
       await expect(run).resolves.toMatchObject({
@@ -3900,12 +4542,17 @@ describe("plugin namespace ownership", () => {
   );
 
   it("still accepts Hone's own namespaces for the shared rule set", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({ paths }).run(createClassRun({ paths, edition: firstEdition.value }));
+
+    const run = createRunner({ paths }).run(createClassRun({ paths, edition: firstEdition.value }));
 
     await expect(run).resolves.toMatchObject({ outcome: "ok" });
   });
@@ -3980,11 +4627,11 @@ const PACKAGE_LOCATION_LOST = queryOver({
   },
 });
 
-const packageRepository = (request: {
+const createPackageRepository = (request: {
   readonly paths: { readonly packageASliceFile: RepoPath; readonly projectionFile: RepoPath };
   readonly slice: CurrentProjection;
 }): EslintRepository =>
-  repositoryHolding({
+  createRepository({
     paths: request.paths,
     projectionFiles: projectionFilesHolding(
       new Map([
@@ -3996,9 +4643,19 @@ const packageRepository = (request: {
 
 describe("package projection slices, their bytes", () => {
   it("treats a folder with a tracked eslint.config as a config root, naming its missing slice beside a current root projection and the run's hits", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: [
+        "disciplines.eslint.mjs",
+        "src/a.ts",
+        "src/factory.ts",
+        "packages/a/eslint.config.mjs",
+        "packages/a/disciplines.eslint.mjs",
+      ] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory, packageAConfig, packageASliceFile] = built.value;
+    const paths = { projectionFile, fileA, factory, packageAConfig, packageASliceFile };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const projectionFiles = projectionFilesHolding(
@@ -4007,9 +4664,10 @@ describe("package projection slices, their bytes", () => {
         [paths.packageASliceFile, ABSENT_PROJECTION],
       ]),
     );
-    const report = await runnerOver({
+
+    const report = await createRunner({
       paths,
-      repository: repositoryHolding({ paths, projectionFiles }),
+      repository: createRepository({ paths, projectionFiles }),
       eslint: eslintOver({
         lintFiles: lintResolving({
           outcome: "ok",
@@ -4020,6 +4678,7 @@ describe("package projection slices, their bytes", () => {
       ...createClassRun({ paths, edition: firstEdition.value }),
       trackedPaths: [paths.fileA, paths.factory, paths.packageAConfig],
     });
+
     expect(projectionFiles.currentOf).toHaveBeenCalledWith({ files: [paths.packageASliceFile] });
     expect({ report }).toEqual({
       report: {
@@ -4037,14 +4696,43 @@ describe("package projection slices, their bytes", () => {
   });
 
   it("names a package slice that is out of date for the records under its folder", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: [
+        "disciplines.eslint.mjs",
+        "src/a.ts",
+        "src/factory.ts",
+        "packages/a/src/a.ts",
+        "packages/a/src/factory.ts",
+        "packages/a/eslint.config.mjs",
+        "packages/a/disciplines.eslint.mjs",
+      ] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [
+      projectionFile,
+      fileA,
+      factory,
+      packageFileA,
+      packageFactory,
+      packageAConfig,
+      packageASliceFile,
+    ] = built.value;
+    const paths = {
+      projectionFile,
+      fileA,
+      factory,
+      packageFileA,
+      packageFactory,
+      packageAConfig,
+      packageASliceFile,
+    };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({
+
+    const run = createRunner({
       paths,
-      repository: packageRepository({ paths, slice: present(ENABLING_PROJECTION) }),
+      repository: createPackageRepository({ paths, slice: present(ENABLING_PROJECTION) }),
       eslint: eslintOver({
         query: queryOver({
           ignored: { "packages/a/src/a.ts": "checked", "packages/a/src/factory.ts": "checked" },
@@ -4068,14 +4756,43 @@ describe("package projection slices, their bytes", () => {
 
 describe("package projection slices, applied by the team's config", () => {
   it("names the package slice as not applied when ESLint resolves per file and the package's carve-outs are not in effect", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: [
+        "disciplines.eslint.mjs",
+        "src/a.ts",
+        "src/factory.ts",
+        "packages/a/src/a.ts",
+        "packages/a/src/factory.ts",
+        "packages/a/eslint.config.mjs",
+        "packages/a/disciplines.eslint.mjs",
+      ] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [
+      projectionFile,
+      fileA,
+      factory,
+      packageFileA,
+      packageFactory,
+      packageAConfig,
+      packageASliceFile,
+    ] = built.value;
+    const paths = {
+      projectionFile,
+      fileA,
+      factory,
+      packageFileA,
+      packageFactory,
+      packageAConfig,
+      packageASliceFile,
+    };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({
+
+    const run = createRunner({
       paths,
-      repository: packageRepository({ paths, slice: present(PACKAGE_A_SLICE) }),
+      repository: createPackageRepository({ paths, slice: present(PACKAGE_A_SLICE) }),
       eslint: eslintOver({ query: PACKAGE_LOCATION_LOST }),
     }).run(createPackageRun({ paths, edition: firstEdition.value }));
 
@@ -4089,16 +4806,29 @@ describe("package projection slices, applied by the team's config", () => {
   });
 
   it("names no slice as not applied when ESLint resolves every file from the repository root config", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: [
+        "disciplines.eslint.mjs",
+        "src/a.ts",
+        "src/factory.ts",
+        "packages/a/src/a.ts",
+        "packages/a/src/factory.ts",
+        "packages/a/eslint.config.mjs",
+      ] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory, packageFileA, packageFactory, packageAConfig] =
+      built.value;
+    const paths = { projectionFile, fileA, factory, packageFileA, packageFactory, packageAConfig };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({
+
+    const run = createRunner({
       paths,
-      repository: resolvingFromRoot({
+      repository: createRootRepository({
         paths,
-        projectionFiles: rootHolding({
+        projectionFiles: createRootProjectionFiles({
           paths,
           current: present(ROOT_PROJECTION_WITH_PACKAGE_LOCATION),
         }),
@@ -4132,8 +4862,6 @@ export default [
 
 const createTwoPackageRun = (request: {
   readonly paths: {
-    readonly factory: RepoPath;
-    readonly fileA: RepoPath;
     readonly packageAConfig: RepoPath;
     readonly packageBConfig: RepoPath;
     readonly packageBFactory: RepoPath;
@@ -4141,14 +4869,14 @@ const createTwoPackageRun = (request: {
   };
   readonly edition: Edition;
 }) => ({
-  ...runRequest({
-    paths: request.paths,
-    clauses: [{ ...CLASS_CLAUSE, edition: request.edition }],
-    records: [
-      { ...AUTHORISED_FACTORY, file: request.paths.packageFactory },
-      { ...AUTHORISED_FACTORY, file: request.paths.packageBFactory },
-    ],
-  }),
+  repoRoot: REPO_ROOT,
+  installRoot: INSTALL_ROOT,
+  declaredConfigRoots: [],
+  clauses: [{ ...CLASS_CLAUSE, edition: request.edition }],
+  records: [
+    { ...AUTHORISED_FACTORY, file: request.paths.packageFactory },
+    { ...AUTHORISED_FACTORY, file: request.paths.packageBFactory },
+  ],
   files: [request.paths.packageFactory, request.paths.packageBFactory],
   trackedPaths: [
     request.paths.packageFactory,
@@ -4160,20 +4888,41 @@ const createTwoPackageRun = (request: {
 
 describe("package projection slices, not applied in one package of several", () => {
   it("names only the package whose carve-out is lost, leaving a sibling whose carve-out holds", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: [
+        "disciplines.eslint.mjs",
+        "packages/a/src/factory.ts",
+        "packages/b/src/factory.ts",
+        "packages/a/eslint.config.mjs",
+        "packages/b/eslint.config.mjs",
+        "packages/a/disciplines.eslint.mjs",
+        "packages/b/disciplines.eslint.mjs",
+      ] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [
+      projectionFile,
+      packageFactory,
+      packageBFactory,
+      packageAConfig,
+      packageBConfig,
+      packageASliceFile,
+      packageBSliceFile,
+    ] = built.value;
+    const paths = { packageAConfig, packageBConfig, packageBFactory, packageFactory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({
-      paths,
-      repository: repositoryHolding({
-        paths,
+
+    const run = createRunner({
+      paths: { projectionFile },
+      repository: createRepository({
+        paths: { projectionFile },
         projectionFiles: projectionFilesHolding(
           new Map([
-            [paths.projectionFile, present(ROOT_PROJECTION_WITH_TWO_PACKAGE_LOCATIONS)],
-            [paths.packageASliceFile, present(PACKAGE_A_SLICE)],
-            [paths.packageBSliceFile, present(PACKAGE_A_SLICE)],
+            [projectionFile, present(ROOT_PROJECTION_WITH_TWO_PACKAGE_LOCATIONS)],
+            [packageASliceFile, present(PACKAGE_A_SLICE)],
+            [packageBSliceFile, present(PACKAGE_A_SLICE)],
           ]),
         ),
       }),
@@ -4200,10 +4949,18 @@ describe("package projection slices, not applied in one package of several", () 
 
 describe("package projection slices, projected", () => {
   it("projects the root projection and each package's slice, the package's records relative to its folder", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: [
+        "disciplines.eslint.mjs",
+        "packages/a/src/factory.ts",
+        "packages/a/eslint.config.mjs",
+        "packages/a/disciplines.eslint.mjs",
+      ] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
-    const records = createRunnerRecords(paths);
+    const [projectionFile, packageFactory, packageAConfig, packageASliceFile] = built.value;
+    const paths = { projectionFile, packageFactory, packageAConfig, packageASliceFile };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const projectionFiles = {
@@ -4218,16 +4975,18 @@ describe("package projection slices, projected", () => {
         .mockReturnValueOnce(writtenAt(paths.projectionFile))
         .mockReturnValueOnce(writtenAt(paths.packageASliceFile)),
     };
-    const write = await runnerOver({
+
+    const write = await createRunner({
       paths,
-      repository: repositoryHolding({ paths, projectionFiles }),
+      repository: createRepository({ paths, projectionFiles }),
     }).project(
       projectRequest({
         edition: firstEdition.value,
         trackedPaths: [paths.packageAConfig],
-        records: [records.packageFactoryLocation],
+        records: [{ ...AUTHORISED_FACTORY, file: paths.packageFactory }],
       }),
     );
+
     expect({ write, fileWrites: projectionFiles.writeAt.mock.calls }).toEqual({
       write: {
         outcome: "ok",
@@ -4246,12 +5005,22 @@ describe("package projection slices, projected", () => {
 
 describe("package projection slices, which roots they cover", () => {
   it("requires no slice for a folder with a tracked config when ESLint resolves every file from the root config", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: [
+        "disciplines.eslint.mjs",
+        "src/a.ts",
+        "src/factory.ts",
+        "packages/a/eslint.config.mjs",
+      ] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory, packageAConfig] = built.value;
+    const paths = { projectionFile, fileA, factory, packageAConfig };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({ paths, repository: resolvingFromRoot({ paths }) }).run({
+
+    const run = createRunner({ paths, repository: createRootRepository({ paths }) }).run({
       ...createClassRun({ paths, edition: firstEdition.value }),
       trackedPaths: [paths.fileA, paths.factory, paths.packageAConfig],
     });
@@ -4263,14 +5032,25 @@ describe("package projection slices, which roots they cover", () => {
   });
 
   it("still requires the slice of a root disciplines.json declares when ESLint resolves every file from the root config", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: [
+        "disciplines.eslint.mjs",
+        "src/a.ts",
+        "src/factory.ts",
+        "packages/web",
+        "packages/web/disciplines.eslint.mjs",
+      ] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory, packageWeb, packageWebSliceFile] = built.value;
+    const paths = { projectionFile, fileA, factory, packageWeb, packageWebSliceFile };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({
+
+    const run = createRunner({
       paths,
-      repository: resolvingFromRoot({
+      repository: createRootRepository({
         paths,
         projectionFiles: projectionFilesHolding(
           new Map([
@@ -4291,17 +5071,28 @@ describe("package projection slices, which roots they cover", () => {
   });
 
   it("names a declared root with no eslint.config on disk as unconfigured, since nothing there loads its slice", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: [
+        "disciplines.eslint.mjs",
+        "src/a.ts",
+        "src/factory.ts",
+        "packages/web",
+        "packages/web/disciplines.eslint.mjs",
+      ] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory, packageWeb, packageWebSliceFile] = built.value;
+    const paths = { projectionFile, fileA, factory, packageWeb, packageWebSliceFile };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const folderConfiguration = vi
       .fn<EslintRepository["folderConfiguration"]>()
       .mockReturnValue("unconfigured");
-    const report = await runnerOver({
+
+    const report = await createRunner({
       paths,
-      repository: repositoryHolding({
+      repository: createRepository({
         paths,
         projectionFiles: projectionFilesHolding(
           new Map([
@@ -4315,6 +5106,7 @@ describe("package projection slices, which roots they cover", () => {
       ...createClassRun({ paths, edition: firstEdition.value }),
       declaredConfigRoots: [paths.packageWeb],
     });
+
     expect(folderConfiguration.mock.calls).toEqual([[{ folder: paths.packageWeb }]]);
     expect(report).toMatchObject({
       outcome: "ok",
@@ -4328,19 +5120,28 @@ describe("package projection slices, which roots they cover", () => {
   });
 
   it("projects only the root slice for a folder with a tracked config when ESLint resolves every file from the root config", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "packages/a/eslint.config.mjs"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, packageAConfig] = built.value;
+    const paths = { projectionFile, packageAConfig };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const projectionFiles = rootHolding({ paths, current: ABSENT_PROJECTION });
-    await runnerOver({ paths, repository: resolvingFromRoot({ paths, projectionFiles }) }).project(
+    const projectionFiles = createRootProjectionFiles({ paths, current: ABSENT_PROJECTION });
+
+    await createRunner({
+      paths,
+      repository: createRootRepository({ paths, projectionFiles }),
+    }).project(
       projectRequest({
         edition: firstEdition.value,
         trackedPaths: [paths.packageAConfig],
         records: [],
       }),
     );
+
     expect(projectionFiles.writeAt.mock.calls).toEqual([
       [{ file: paths.projectionFile, text: ENABLING_PROJECTION }],
     ]);
@@ -4366,7 +5167,7 @@ const rootIgnoringEslint = (request: { readonly factory: RuleState }): EslintPor
     ignoredByConfig: vi.fn<EslintPort["ignoredByConfig"]>().mockResolvedValue(FILE_IGNORED),
   });
 
-const projectedUnderIgnoringRoot = async (request: {
+const runUnderIgnoringRoot = async (request: {
   readonly paths: {
     readonly packageAConfig: RepoPath;
     readonly packageASliceFile: RepoPath;
@@ -4383,9 +5184,9 @@ const projectedUnderIgnoringRoot = async (request: {
     ]),
   );
   const eslint = rootIgnoringEslint({ factory: OFF });
-  const write = await runnerOver({
+  const write = await createRunner({
     paths: request.paths,
-    repository: repositoryHolding({ paths: request.paths, projectionFiles }),
+    repository: createRepository({ paths: request.paths, projectionFiles }),
     eslint,
   }).project(
     projectRequest({
@@ -4403,14 +5204,43 @@ const projectedUnderIgnoringRoot = async (request: {
 
 describe("package projection slices, under a folder the repository root config ignores", () => {
   it("still names the missing slice, since linting from that folder loads its config without the root's ignores", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: [
+        "disciplines.eslint.mjs",
+        "src/a.ts",
+        "src/factory.ts",
+        "packages/a/src/a.ts",
+        "packages/a/src/factory.ts",
+        "packages/a/eslint.config.mjs",
+        "packages/a/disciplines.eslint.mjs",
+      ] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [
+      projectionFile,
+      fileA,
+      factory,
+      packageFileA,
+      packageFactory,
+      packageAConfig,
+      packageASliceFile,
+    ] = built.value;
+    const paths = {
+      projectionFile,
+      fileA,
+      factory,
+      packageFileA,
+      packageFactory,
+      packageAConfig,
+      packageASliceFile,
+    };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({
+
+    const run = createRunner({
       paths,
-      repository: packageRepository({ paths, slice: ABSENT_PROJECTION }),
+      repository: createPackageRepository({ paths, slice: ABSENT_PROJECTION }),
       eslint: rootIgnoringEslint({ factory: OFF }),
     }).run(createPackageRun({ paths, edition: firstEdition.value }));
 
@@ -4421,14 +5251,43 @@ describe("package projection slices, under a folder the repository root config i
   });
 
   it("still names the slice out of date after an exception is added there", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: [
+        "disciplines.eslint.mjs",
+        "src/a.ts",
+        "src/factory.ts",
+        "packages/a/src/a.ts",
+        "packages/a/src/factory.ts",
+        "packages/a/eslint.config.mjs",
+        "packages/a/disciplines.eslint.mjs",
+      ] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [
+      projectionFile,
+      fileA,
+      factory,
+      packageFileA,
+      packageFactory,
+      packageAConfig,
+      packageASliceFile,
+    ] = built.value;
+    const paths = {
+      projectionFile,
+      fileA,
+      factory,
+      packageFileA,
+      packageFactory,
+      packageAConfig,
+      packageASliceFile,
+    };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({
+
+    const run = createRunner({
       paths,
-      repository: packageRepository({ paths, slice: present(ENABLING_PROJECTION) }),
+      repository: createPackageRepository({ paths, slice: present(ENABLING_PROJECTION) }),
       eslint: rootIgnoringEslint({ factory: OFF }),
     }).run(createPackageRun({ paths, edition: firstEdition.value }));
 
@@ -4439,14 +5298,43 @@ describe("package projection slices, under a folder the repository root config i
   });
 
   it("names the slice not applied when the package's own config, the one its lint loads, does not carry its carve-out", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: [
+        "disciplines.eslint.mjs",
+        "src/a.ts",
+        "src/factory.ts",
+        "packages/a/src/a.ts",
+        "packages/a/src/factory.ts",
+        "packages/a/eslint.config.mjs",
+        "packages/a/disciplines.eslint.mjs",
+      ] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [
+      projectionFile,
+      fileA,
+      factory,
+      packageFileA,
+      packageFactory,
+      packageAConfig,
+      packageASliceFile,
+    ] = built.value;
+    const paths = {
+      projectionFile,
+      fileA,
+      factory,
+      packageFileA,
+      packageFactory,
+      packageAConfig,
+      packageASliceFile,
+    };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({
+
+    const run = createRunner({
       paths,
-      repository: packageRepository({ paths, slice: present(PACKAGE_A_SLICE) }),
+      repository: createPackageRepository({ paths, slice: present(PACKAGE_A_SLICE) }),
       eslint: rootIgnoringEslint({ factory: ERROR }),
     }).run(createPackageRun({ paths, edition: firstEdition.value }));
 
@@ -4459,12 +5347,22 @@ describe("package projection slices, under a folder the repository root config i
 
 describe("package projection slices, projected under a folder the repository root config ignores", () => {
   it("hands the package slice there its own text, beside the root projection, asking no config about any folder", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: [
+        "disciplines.eslint.mjs",
+        "packages/a/src/factory.ts",
+        "packages/a/eslint.config.mjs",
+        "packages/a/disciplines.eslint.mjs",
+      ] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, packageFactory, packageAConfig, packageASliceFile] = built.value;
+    const paths = { projectionFile, packageFactory, packageAConfig, packageASliceFile };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const projected = projectedUnderIgnoringRoot({
+
+    const projected = runUnderIgnoringRoot({
       paths,
       edition: firstEdition.value,
       rootProjection: present(ROOT_PROJECTION_WITH_PACKAGE_LOCATION),
@@ -4481,21 +5379,31 @@ describe("package projection slices, projected under a folder the repository roo
   });
 
   it("hands the same texts whether or not the root projection exists yet", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: [
+        "disciplines.eslint.mjs",
+        "packages/a/src/factory.ts",
+        "packages/a/eslint.config.mjs",
+        "packages/a/disciplines.eslint.mjs",
+      ] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, packageFactory, packageAConfig, packageASliceFile] = built.value;
+    const paths = { projectionFile, packageFactory, packageAConfig, packageASliceFile };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const first = await projectedUnderIgnoringRoot({
+    const first = await runUnderIgnoringRoot({
       paths,
       edition: firstEdition.value,
       rootProjection: ABSENT_PROJECTION,
     });
-    const second = await projectedUnderIgnoringRoot({
+    const second = await runUnderIgnoringRoot({
       paths,
       edition: firstEdition.value,
       rootProjection: present(ROOT_PROJECTION_WITH_PACKAGE_LOCATION),
     });
+
     const written = {
       write: expect.anything(),
       fileWrites: [
@@ -4504,6 +5412,7 @@ describe("package projection slices, projected under a folder the repository roo
       ],
       asked: [],
     };
+
     expect({ first, second }).toEqual({ first: written, second: written });
   });
 });
@@ -4552,12 +5461,25 @@ const nestedQuery = (request: { readonly old: RuleState }) =>
 
 describe("package projection slices, a folder holding its own disciplines.json", () => {
   it("names the folder beside a not-included projection when its own config loses the carve-out this repository records there", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: [
+        "disciplines.eslint.mjs",
+        "src/a.ts",
+        "src/factory.ts",
+        "packages/b/eslint.config.mjs",
+        "packages/b/disciplines.json",
+        "packages/b/src/old.ts",
+      ] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory, packageBConfig, nestedSelection, nestedFile] =
+      built.value;
+    const paths = { projectionFile, fileA, factory, packageBConfig, nestedSelection, nestedFile };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({
+
+    const run = createRunner({
       paths,
       eslint: eslintOver({ query: nestedQuery({ old: ERROR }) }),
     }).run(createNestedRun({ paths, edition: firstEdition.value }));
@@ -4573,14 +5495,28 @@ describe("package projection slices, a folder holding its own disciplines.json",
   });
 
   it("names no slice when the projection is in effect there, yet still names the folder as one whose files load its own config", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: [
+        "disciplines.eslint.mjs",
+        "src/a.ts",
+        "src/factory.ts",
+        "packages/b/eslint.config.mjs",
+        "packages/b/disciplines.json",
+        "packages/b/src/old.ts",
+      ] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory, packageBConfig, nestedSelection, nestedFile] =
+      built.value;
+    const paths = { projectionFile, fileA, factory, packageBConfig, nestedSelection, nestedFile };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({ paths, eslint: eslintOver({ query: nestedQuery({ old: OFF }) }) }).run(
-      createNestedRun({ paths, edition: firstEdition.value }),
-    );
+
+    const run = createRunner({
+      paths,
+      eslint: eslintOver({ query: nestedQuery({ old: OFF }) }),
+    }).run(createNestedRun({ paths, edition: firstEdition.value }));
 
     await expect(run).resolves.toMatchObject({
       outcome: "ok",
@@ -4589,12 +5525,25 @@ describe("package projection slices, a folder holding its own disciplines.json",
   });
 
   it("names nothing for a folder with no file under check", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: [
+        "disciplines.eslint.mjs",
+        "src/a.ts",
+        "src/factory.ts",
+        "packages/b/eslint.config.mjs",
+        "packages/b/disciplines.json",
+        "packages/b/src/old.ts",
+      ] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory, packageBConfig, nestedSelection, nestedFile] =
+      built.value;
+    const paths = { projectionFile, fileA, factory, packageBConfig, nestedSelection, nestedFile };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({ paths }).run({
+
+    const run = createRunner({ paths }).run({
       ...createNestedRun({ paths, edition: firstEdition.value }),
       files: [paths.fileA, paths.factory],
     });
@@ -4606,14 +5555,27 @@ describe("package projection slices, a folder holding its own disciplines.json",
   });
 
   it("names nothing when ESLint resolves every file from the repository root config, which never loads the folder's own config", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: [
+        "disciplines.eslint.mjs",
+        "src/a.ts",
+        "src/factory.ts",
+        "packages/b/eslint.config.mjs",
+        "packages/b/disciplines.json",
+        "packages/b/src/old.ts",
+      ] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory, packageBConfig, nestedSelection, nestedFile] =
+      built.value;
+    const paths = { projectionFile, fileA, factory, packageBConfig, nestedSelection, nestedFile };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const run = runnerOver({
+
+    const run = createRunner({
       paths,
-      repository: resolvingFromRoot({ paths }),
+      repository: createRootRepository({ paths }),
       eslint: eslintOver({ query: nestedQuery({ old: ERROR }) }),
     }).run(createNestedRun({ paths, edition: firstEdition.value }));
 
@@ -4623,15 +5585,25 @@ describe("package projection slices, a folder holding its own disciplines.json",
 
 describe("package projection slices, a run that cannot finish", () => {
   it("writes and removes nothing when one slice cannot be read", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: [
+        "disciplines.eslint.mjs",
+        "packages/a/eslint.config.mjs",
+        "packages/a/disciplines.eslint.mjs",
+        "packages/old/disciplines.eslint.mjs",
+      ] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, packageAConfig, packageASliceFile, oldSliceFile] = built.value;
+    const paths = { projectionFile, packageAConfig, packageASliceFile, oldSliceFile };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const projectionFiles = projectionFilesAnswering(unreadableProjection(paths.packageASliceFile));
-    const write = await runnerOver({
+
+    const write = await createRunner({
       paths,
-      repository: repositoryHolding({ paths, projectionFiles }),
+      repository: createRepository({ paths, projectionFiles }),
     }).project(
       projectRequest({
         edition: firstEdition.value,
@@ -4639,6 +5611,7 @@ describe("package projection slices, a run that cannot finish", () => {
         records: [],
       }),
     );
+
     expect({
       write,
       writes: projectionFiles.writeAt.mock.calls,
@@ -4660,9 +5633,9 @@ describe("package projection slices, a run that cannot finish", () => {
 
 describe("versionOneProjectionOver", () => {
   it("names the legacy projection file and the selected legacy rule without reading the file or writing", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = createRepoPath("disciplines.eslint.mjs");
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const projectionFile = built.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const write = vi.fn();
@@ -4680,6 +5653,7 @@ describe("versionOneProjectionOver", () => {
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
       moduleExtension: ".ts",
     });
+
     const inspection = projection.inspect(
       projectRequest({ edition: firstEdition.value, trackedPaths: [], records: [] }),
     );
@@ -4687,7 +5661,7 @@ describe("versionOneProjectionOver", () => {
     await expect(inspection).resolves.toEqual({
       outcome: "ok",
       value: {
-        files: [paths.projectionFile],
+        files: [projectionFile],
         ruleIds: new Map([["CD-14#class-syntax", RULE_ID]]),
       },
     });
@@ -4698,9 +5672,9 @@ describe("versionOneProjectionOver", () => {
 
 describe("versionOneProjectionOver mapping a version 1 projection's imports", () => {
   it("replaces a version 1 plugin import with the planned namespace's own import, relative to the projection's folder, keeping the rest of the text", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = createRepoPath("packages/a/disciplines.eslint.mjs");
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const packageASliceFile = built.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const projection = versionOneProjectionOver({
@@ -4720,7 +5694,7 @@ describe("versionOneProjectionOver mapping a version 1 projection's imports", ()
 
     const mapped = await projection.mapImportsToVersionTwo({
       projection: projectRequest({ edition: firstEdition.value, trackedPaths: [], records: [] }),
-      file: paths.packageASliceFile,
+      file: packageASliceFile,
       text: `import piece0 from "@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.js";\n${defaultExport}`,
     });
 
@@ -4732,9 +5706,9 @@ describe("versionOneProjectionOver mapping a version 1 projection's imports", ()
   });
 
   it("replaces a version 1 plugin import whose namespace draws on two modules with the namespace plugin created from both, imported relative to the projection's folder", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = createRepoPath("packages/a/disciplines.eslint.mjs");
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const packageASliceFile = built.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const projection = versionOneProjectionOver({
@@ -4766,7 +5740,7 @@ describe("versionOneProjectionOver mapping a version 1 projection's imports", ()
         ...projectRequest({ edition: firstEdition.value, trackedPaths: [], records: [] }),
         clauses: [{ ...CLASS_CLAUSE, edition: firstEdition.value }, loopsInHone],
       },
-      file: paths.packageASliceFile,
+      file: packageASliceFile,
       text: `import piece0 from "@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.js";\n${defaultExport}`,
     });
 
@@ -4782,9 +5756,9 @@ export default [{ plugins: { hone: piece0 } }];
   });
 
   it("refuses naming a version 1 namespace that no planned clause holds", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = createRepoPath("disciplines.eslint.mjs");
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const projectionFile = built.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const projection = versionOneProjectionOver({
@@ -4803,7 +5777,7 @@ export default [{ plugins: { hone: piece0 } }];
 
     const mapped = await projection.mapImportsToVersionTwo({
       projection: projectRequest({ edition: firstEdition.value, trackedPaths: [], records: [] }),
-      file: paths.projectionFile,
+      file: projectionFile,
       text: 'import piece0 from "@hailstails/hone/mechanisms/eslint/CD-2/cd2/cd2.eslint-plugin.js";\n',
     });
 
@@ -4818,9 +5792,9 @@ export default [{ plugins: { hone: piece0 } }];
   });
 
   it("returns a projection with no version 1 plugin import as it was, planning nothing", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = createRepoPath("disciplines.eslint.mjs");
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const projectionFile = built.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const projection = versionOneProjectionOver({
@@ -4843,7 +5817,7 @@ export default [{ plugins: { hone: piece0 } }];
         ...projectRequest({ edition: firstEdition.value, trackedPaths: [], records: [] }),
         clauses: [],
       },
-      file: paths.projectionFile,
+      file: projectionFile,
       text,
     });
 
@@ -4853,9 +5827,13 @@ export default [{ plugins: { hone: piece0 } }];
 
 describe("eslintRunnerOver, over a clause whose piece reuses a typescript-eslint rule", () => {
   it("runs nothing and fails the run when the reused package is unavailable", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const readSources = vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
@@ -4878,7 +5856,7 @@ describe("eslintRunnerOver, over a clause whose piece reuses a typescript-eslint
       edition: firstEdition.value,
       settings: { pluginNamespace: "acme", reuses: "typescript-eslint", rule: "max-params" },
     };
-    const runner = runnerOver({
+    const runner = createRunner({
       paths,
       eslint: {
         ...eslintOver({ lintFiles }),
@@ -4916,9 +5894,13 @@ describe("eslintRunnerOver, over a clause whose piece reuses a typescript-eslint
   });
 
   it("conforms nothing and fails when the reused package is unavailable", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "cases/class.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, classCase] = built.value;
+    const paths = { projectionFile, classCase };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const readSources = vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
@@ -4936,7 +5918,7 @@ describe("eslintRunnerOver, over a clause whose piece reuses a typescript-eslint
       },
     });
     const lintSourceCases = vi.fn<EslintPort["lintSourceCases"]>();
-    const runner = runnerOver({
+    const runner = createRunner({
       paths,
       eslint: {
         ...eslintOver({ lintSourceCases }),
@@ -4975,15 +5957,19 @@ describe("eslintRunnerOver, over a clause whose piece reuses a typescript-eslint
   });
 
   it("asks for no reused package when no clause reuses a rule", async () => {
-    const built = everyOk({ entries: RUNNER_PATHS, resolve: createRepoPath });
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(built.outcome === "ok");
-    const paths = createRunnerPaths(built.value);
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const readSources = vi
       .fn<ReusedRuleSourcesPort["read"]>()
       .mockResolvedValue({ outcome: "ok", value: { read: vi.fn<ReusedRulePort["read"]>() } });
-    const runner = runnerOver({
+    const runner = createRunner({
       paths,
       eslint: {
         ...eslintOver({}),

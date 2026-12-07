@@ -37,7 +37,7 @@ const PLAIN_LINT = {
   value: '{ "scripts": { "lint": "eslint ." } }',
 } satisfies FileReadResult;
 
-const fileTextAnswering = (request: {
+const createFileTextPort = (request: {
   readonly eslintPackage: FileReadResult;
   readonly packageManifest: FileReadResult;
   readonly rootConfig: FilePresence;
@@ -54,7 +54,7 @@ const fileTextAnswering = (request: {
     write: vi.fn<FileTextPort["write"]>(),
   }) satisfies FileTextPort;
 
-const lookupDeclaring = (request: {
+const runLookup = (request: {
   readonly fileText: FileTextPort;
   readonly packageManifest: RepoPath;
   readonly declared: EslintConfigLookup | undefined;
@@ -76,13 +76,13 @@ describe("teamConfigLookupFor", () => {
   it("names the settings file it was given when the repository root has no config for a root-only lookup", () => {
     const packageManifest = createRepoPath("package.json");
     assert(packageManifest.outcome === "ok");
-    const fileText = fileTextAnswering({
+    const fileText = createFileTextPort({
       eslintPackage: ESLINT_9,
       packageManifest: UNREAD,
       rootConfig: "absent",
     });
 
-    const declaringLookup = lookupDeclaring({
+    const declaringLookup = runLookup({
       fileText,
       packageManifest: packageManifest.value,
       declared: undefined,
@@ -125,9 +125,9 @@ describe("teamConfigLookupFor", () => {
   ] as const)("looks configs up nearest to each file for $name", (answers) => {
     const packageManifest = createRepoPath("package.json");
     assert(packageManifest.outcome === "ok");
-    const fileText = fileTextAnswering({ ...answers, rootConfig: "present" });
+    const fileText = createFileTextPort({ ...answers, rootConfig: "present" });
 
-    const lookup = lookupDeclaring({
+    const lookup = runLookup({
       fileText,
       packageManifest: packageManifest.value,
       declared: undefined,
@@ -139,13 +139,13 @@ describe("teamConfigLookupFor", () => {
   it("looks only at the root config for ESLint 9 started without the lookup flag", () => {
     const packageManifest = createRepoPath("package.json");
     assert(packageManifest.outcome === "ok");
-    const fileText = fileTextAnswering({
+    const fileText = createFileTextPort({
       eslintPackage: ESLINT_9,
       packageManifest: PLAIN_LINT,
       rootConfig: "present",
     });
 
-    const lookup = lookupDeclaring({
+    const lookup = runLookup({
       fileText,
       packageManifest: packageManifest.value,
       declared: undefined,
@@ -165,13 +165,13 @@ describe("teamConfigLookupFor", () => {
   it("fails as an unloadable team config when ESLint 9 would find no root config", () => {
     const packageManifest = createRepoPath("package.json");
     assert(packageManifest.outcome === "ok");
-    const fileText = fileTextAnswering({
+    const fileText = createFileTextPort({
       eslintPackage: ESLINT_9,
       packageManifest: PLAIN_LINT,
       rootConfig: "absent",
     });
 
-    const lookup = lookupDeclaring({
+    const lookup = runLookup({
       fileText,
       packageManifest: packageManifest.value,
       declared: undefined,
@@ -186,7 +186,7 @@ describe("teamConfigLookupFor", () => {
   it("lets a declared nearest-to-file win over detecting a plain ESLint 9 run", () => {
     const packageManifest = createRepoPath("package.json");
     assert(packageManifest.outcome === "ok");
-    const fileText = fileTextAnswering({
+    const fileText = createFileTextPort({
       eslintPackage: ESLINT_9,
       packageManifest: {
         outcome: "ok",
@@ -195,7 +195,7 @@ describe("teamConfigLookupFor", () => {
       rootConfig: "present",
     });
 
-    const declaringLookup = lookupDeclaring({
+    const declaringLookup = runLookup({
       fileText,
       packageManifest: packageManifest.value,
       declared: "nearest-to-file",
@@ -207,13 +207,13 @@ describe("teamConfigLookupFor", () => {
   it("lets a declared repository-root win over detecting ESLint 10", () => {
     const packageManifest = createRepoPath("package.json");
     assert(packageManifest.outcome === "ok");
-    const fileText = fileTextAnswering({
+    const fileText = createFileTextPort({
       eslintPackage: ESLINT_10,
       packageManifest: PLAIN_LINT,
       rootConfig: "present",
     });
 
-    const declaringLookup = lookupDeclaring({
+    const declaringLookup = runLookup({
       fileText,
       packageManifest: packageManifest.value,
       declared: "repository-root",
