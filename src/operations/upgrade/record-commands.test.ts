@@ -128,7 +128,7 @@ const createHoldingStages = (request: {
   tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
     outcome: "ok",
     value: {
-      tree: { tracked: [], excluded: [], declaredConfigRoots: [] },
+      tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
       nestedRepositories: [],
       unmatchedExcludes: [],
     },
@@ -509,7 +509,7 @@ describe("createRecordCommands", () => {
     vi.mocked(stages.tree).mockReturnValue({
       outcome: "ok",
       value: {
-        tree: { tracked: [], excluded: [], declaredConfigRoots: [] },
+        tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
         nestedRepositories: [],
         unmatchedExcludes: [repoPathOf("dist")],
       },
