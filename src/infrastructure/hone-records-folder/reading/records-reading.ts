@@ -183,7 +183,9 @@ const baseMeasurementOf = (request: {
   return incomplete ? { measured: "partial", placements } : { measured: "yes", placements };
 };
 
-const mapPlacedRecordToNotes = (request: { readonly placed: PlacedRecord }): readonly RecordNote[] => {
+const mapPlacedRecordToNotes = (request: {
+  readonly placed: PlacedRecord;
+}): readonly RecordNote[] => {
   const { place, record } = request.placed;
   return record.kind === "authorised-location"
     ? mapAuthorisedLocationToCatalogueNotes({ record }).map((note) => ({ place, note }))
