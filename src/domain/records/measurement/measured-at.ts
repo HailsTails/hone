@@ -43,7 +43,7 @@ type IndexedRun = {
 
 export type MeasurementIndex = {
   readonly runs: readonly IndexedRun[];
-  readonly tracked: ReadonlySet<string>;
+  readonly tracked: ReadonlySet<RepoPath>;
   readonly excluded: readonly RepoPath[];
   readonly generated: readonly GeneratedFiles[];
   readonly nestedRepositories: readonly RepoPath[];
