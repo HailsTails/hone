@@ -5,7 +5,7 @@ import type { RuleSetIdentity } from "../../rule-set/clause-address-types.ts";
 import { type OwnedName, ownedNameText } from "../../rule-set/rule-set-identity.ts";
 import type { AnsweredFile } from "../../runner/checks-run-report.ts";
 import type { HoneRecord, PlacedRecord, RecordReach } from "../hone-records/hone-record.ts";
-import type { Holding, ResolvedSite } from "./record-reach.ts";
+import { type Holding, mapSiteToDependency, type ResolvedSite } from "./record-reach.ts";
 
 type ReachKey = `symptom:${string}` | `check:${string}` | `recipe:${string}`;
 
@@ -18,6 +18,7 @@ type ByKey = ReadonlyMap<ReachKey, readonly Ranked[]>;
 export type RecordsByPlace = {
   readonly ranks: ReadonlyMap<PlacedRecord, number>;
   readonly inFile: ReadonlyMap<RepoPath, ByKey>;
+  readonly byDependency: ReadonlyMap<string, readonly Ranked[]>;
 };
 
 const symptomKey = (request: { readonly symptom: SymptomAddress }): ReachKey =>
@@ -135,9 +136,15 @@ export const recordsByPlaceOf = (request: {
       ? keyedOf({ placed, rank, path: record.file })
       : [];
   });
+  const dependencies = request.records.flatMap((placed, rank) =>
+    placed.record.kind === "dependency-record"
+      ? [{ placed, rank, dependency: placed.record.dependency }]
+      : [],
+  );
   return {
     ranks: new Map(request.records.map((placed, rank) => [placed, rank])),
     inFile: byPathAndKey({ keyed: inFile }),
+    byDependency: Map.groupBy(dependencies, ({ dependency }) => dependency),
   };
 };
 
@@ -190,7 +197,11 @@ export const recordsReachingSites = (request: {
     ranked: new Map(
       request.sites.flatMap((site) => {
         const keys = siteKeysOf({ site });
-        return rankedAt({ byPath: request.byPlace.inFile, path: site.file, keys }).map(rankEntry);
+        const dependency = mapSiteToDependency({ site });
+        return [
+          ...rankedAt({ byPath: request.byPlace.inFile, path: site.file, keys }),
+          ...(dependency === undefined ? [] : (request.byPlace.byDependency.get(dependency) ?? [])),
+        ].map(rankEntry);
       }),
     ),
   });
