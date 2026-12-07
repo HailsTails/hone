@@ -510,7 +510,11 @@ const DIRECT_DEPENDENCIES: Check = {
     name: "direct-dependencies",
     symptom: DEPENDENCY_WITHOUT_A_RECORD,
     page: "dependency-without-a-record/direct-dependencies.md",
-    clause: IMPORT_BOUNDARIES,
+    clause: {
+      ruleSet: TOOL_RULE_SET,
+      discipline: disciplineIdOf("CD-19"),
+      clause: clauseIdOf("outside-dependencies-justified"),
+    },
   }),
   findingSpecifics: ["outside-party"],
 };
@@ -1929,41 +1933,123 @@ describe("answerFindings, stale", () => {
     expect(answering).toEqual(NOTHING_ANSWERED);
   });
 
-  it("answers a direct dependency's finding in any manifest with the dependency record naming it", () => {
+  it("answers a direct dependency's finding in every manifest with the one dependency record naming it", () => {
     const built = everyOk({
-      entries: [DEPENDENCIES_FILE, "packages/web/package.json"] as const,
+      entries: [DEPENDENCIES_FILE, "packages/web/package.json", PACKAGE_JSON] as const,
       resolve: createRepoPath,
     });
     assert(built.outcome === "ok");
-    const [dependenciesFile, manifest] = built.value;
+    const [dependenciesFile, web, root] = built.value;
     const placed = createZodDependency({ dependenciesFile });
-    const finding: CheckFinding = {
+    const webFinding: CheckFinding = {
       ruleSet: TOOL_RULE_SET,
       check: "dependency-without-a-record#direct-dependencies",
-      file: manifest,
+      file: web,
       anchor: { line: 2, column: 20 },
       snippet: '"zod": "4.1.0"',
       specifics: { "outside-party": "zod" },
       mechanism: AUDIT,
     };
+    const rootFinding: CheckFinding = { ...webFinding, file: root };
 
     const answering = answerFindings({
       catalogue: DEPENDENCY_CATALOGUE,
       content: DEPENDENCY_ENGINES,
       records: [placed],
-      findings: [finding],
+      findings: [webFinding, rootFinding],
       touched: NOTHING_TOUCHED,
       runs: [],
       measurements: {
-        runs: [createDependenciesMeasurement({ file: manifest })],
-        tracked: [manifest],
+        runs: [
+          {
+            ...DEPENDENCIES_MEASURING_NOTHING,
+            measured: [
+              { check: "dependency-without-a-record#direct-dependencies", file: web },
+              { check: "dependency-without-a-record#direct-dependencies", file: root },
+            ],
+          },
+        ],
+        tracked: [web, root],
         nestedRepositories: [],
         generated: [],
         excluded: [],
       },
     });
 
-    expect(answering).toEqual({ ...NOTHING_ANSWERED, answered: [{ finding, by: [placed] }] });
+    expect(answering).toEqual({
+      ...NOTHING_ANSWERED,
+      answered: [
+        { finding: webFinding, by: [placed] },
+        { finding: rootFinding, by: [placed] },
+      ],
+    });
+  });
+
+  it("judges a dependency record by the dependency check over the manifests it reads alone", () => {
+    const built = everyOk({
+      entries: [DEPENDENCIES_FILE, PACKAGE_JSON, FILE_A, "node_modules/zod/package.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [dependenciesFile, manifest, fileA, vendored] = built.value;
+    const placed = createZodDependency({ dependenciesFile });
+
+    const answering = answerFindings({
+      catalogue: DEPENDENCY_CATALOGUE,
+      content: DEPENDENCY_ENGINES,
+      records: [placed],
+      findings: [],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: {
+        runs: [createDependenciesMeasurement({ file: manifest }), createWalkerRun({ file: fileA })],
+        tracked: [manifest, fileA, vendored],
+        nestedRepositories: [],
+        generated: [],
+        excluded: [],
+      },
+    });
+
+    expect(answering).toEqual({
+      ...NOTHING_ANSWERED,
+      stale: [{ placed, reason: "credited-nothing" }],
+    });
+  });
+
+  it("calls a dependency record stale when generated holds the only manifest", () => {
+    const built = everyOk({
+      entries: [DEPENDENCIES_FILE, PACKAGE_JSON] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [dependenciesFile, manifest] = built.value;
+    const placed = createZodDependency({ dependenciesFile });
+
+    const answering = answerFindings({
+      catalogue: DEPENDENCY_CATALOGUE,
+      content: DEPENDENCY_ENGINES,
+      records: [placed],
+      findings: [],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: {
+        runs: [
+          {
+            ...DEPENDENCIES_MEASURING_NOTHING,
+            generatedReaders: ["dependency-without-a-record#direct-dependencies"],
+          },
+        ],
+        tracked: [manifest],
+        nestedRepositories: [],
+        generated: [{ files: [PACKAGE_JSON], outsideParty: "openapi" }],
+        excluded: [],
+      },
+    });
+
+    expect(answering).toEqual({
+      ...NOTHING_ANSWERED,
+      stale: [{ placed, reason: "credited-nothing" }],
+    });
   });
 
   it("calls a dependency record that answers nothing stale when the check measured the manifest", () => {
