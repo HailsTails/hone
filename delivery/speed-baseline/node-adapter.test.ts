@@ -225,14 +225,14 @@ describe("createHoneCommandPort run", () => {
     const ran = commands.run({
       command: installedEntry,
       repo: installRoot,
-      step: { subcommand: "project" },
+      step: { subcommand: "record-debt", baseRevision: "a4af1c897" },
     });
 
     expect(ran).toEqual({
       outcome: "failed",
       error: {
         kind: "hone-command-failed",
-        subcommand: "project",
+        subcommand: "record-debt",
         command: { kind: "exited", status: 2, output: "load failure\n" },
       },
     });

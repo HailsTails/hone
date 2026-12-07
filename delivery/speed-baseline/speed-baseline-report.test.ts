@@ -54,10 +54,10 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
 
     expect(report).toEqual({
       out:
-        "speed-baseline: cold CPU: pass, baseline median 40000 ms, head median 40000 ms, ratio 1.000, allowance 5%\n" +
-        "speed-baseline: cold wall: pass, baseline median 30000 ms, head median 30000 ms, ratio 1.000, allowance 5%\n" +
-        "speed-baseline: warm CPU: pass, baseline median 30000 ms, head median 30000 ms, ratio 1.000, allowance 5%\n" +
-        "speed-baseline: warm wall: pass, baseline median 25000 ms, head median 25000 ms, ratio 1.000, allowance 5%\n" +
+        "speed-baseline: cold CPU: pass, baseline median 40000 ms, head median 40000 ms, ratio 1.000 (0.0% over the baseline), allowance 5%\n" +
+        "speed-baseline: cold wall: pass, baseline median 30000 ms, head median 30000 ms, ratio 1.000 (0.0% over the baseline), allowance 5%\n" +
+        "speed-baseline: warm CPU: pass, baseline median 30000 ms, head median 30000 ms, ratio 1.000 (0.0% over the baseline), allowance 5%\n" +
+        "speed-baseline: warm wall: pass, baseline median 25000 ms, head median 25000 ms, ratio 1.000 (0.0% over the baseline), allowance 5%\n" +
         "speed-baseline: pass\n" +
         "speed-baseline: set-up per sample: median 21.0 s over 3 samples\n",
       error: "",
@@ -93,7 +93,7 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
 
     expect(report).toEqual({
       out:
-        "speed-baseline: cold CPU: fail, baseline median 40000 ms, head median 48000 ms, ratio 1.200, allowance 5%\n" +
+        "speed-baseline: cold CPU: fail, baseline median 40000 ms, head median 48000 ms, ratio 1.200 (+20.0% over the baseline), allowance 5%\n" +
         "speed-baseline: fail\n" +
         "speed-baseline: set-up per sample: median 20.0 s over 1 samples\n",
       error: "speed-baseline: /work/copy could not be removed: EBUSY\n",
@@ -311,6 +311,30 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
       out: "",
       error:
         "speed-baseline: the baseline was not set up: the side's sample settings /work/baseline/delivery/speed-baseline/sample-settings.json could not be read: ENOENT\n",
+      exitCode: 3,
+    });
+  });
+
+  it("names where a side could not write the sample settings, and exits 3", () => {
+    const outcome: SpeedBaselineOutcome = {
+      kind: "unprepared",
+      refusal: {
+        side: "head",
+        failure: {
+          kind: "sample-settings-unwritten",
+          path: "/work/install/hone.config.json",
+          detail: "EACCES",
+        },
+      },
+      leftovers: [],
+    };
+
+    const report = mapSpeedBaselineOutcomeToReport({ outcome });
+
+    expect(report).toEqual({
+      out: "",
+      error:
+        "speed-baseline: the head was not set up: the sample settings could not be written to /work/install/hone.config.json: EACCES\n",
       exitCode: 3,
     });
   });
