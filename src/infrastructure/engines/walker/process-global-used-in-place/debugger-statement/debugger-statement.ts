@@ -1,8 +1,13 @@
 import { typeScriptSourceEligibility } from "../../runner/pieces/source-scope.ts";
-import { syntaxNodeCheck } from "../../runner/pieces/syntax-node-check.ts";
+import { type SyntaxVisit, syntaxNodeCheck } from "../../runner/pieces/syntax-node-check.ts";
+
+export const mapVisitToDebuggerSight = ({
+  syntaxApi,
+  node,
+}: Pick<SyntaxVisit, "syntaxApi" | "node">) =>
+  syntaxApi.isDebuggerStatement(node) ? { at: node, snippet: "debugger" } : undefined;
 
 export const check = syntaxNodeCheck({
   eligibility: typeScriptSourceEligibility,
-  found: ({ syntaxApi, node }) =>
-    syntaxApi.isDebuggerStatement(node) ? { at: node, snippet: "debugger" } : undefined,
+  found: mapVisitToDebuggerSight,
 });

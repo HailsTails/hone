@@ -15,11 +15,6 @@
       "answers": "double-with-a-body#logic-in-a-passed-function",
       "file": "src/infrastructure/engines/eslint/runner/config-roots/config-lookup.test.ts",
       "findings": 2
-    },
-    {
-      "answers": "double-with-a-body#logic-in-a-passed-function",
-      "file": "src/infrastructure/engines/walker/runner/pieces/syntax-node-check.test.ts",
-      "findings": 3
     }
   ]
 }
