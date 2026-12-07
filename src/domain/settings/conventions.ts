@@ -22,6 +22,14 @@ export type Conventions = {
 
 export type ConventionKey = "generated" | "layers" | "testFiles";
 
+export const CONVENTION_KEYS = [
+  "generated",
+  "layers",
+  "testFiles",
+] as const satisfies readonly ConventionKey[];
+
+export const CONVENTIONS_READ_ONLY_WHEN_DECLARED: readonly ConventionKey[] = ["layers"];
+
 export type ConventionsReading = {
   readonly conventions: Conventions;
   readonly declared: readonly ConventionKey[];

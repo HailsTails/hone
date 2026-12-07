@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import type { CheckChoiceRefusal } from "../../../../domain/settings/check-choices.ts";
+import { CONVENTION_KEYS } from "../../../../domain/settings/conventions.ts";
 import type { DeepReadonlyKeepingTuples, Equal } from "../runner-module/type-equality.ts";
 
 export const checkChoiceRefusalSchema = z.discriminatedUnion("kind", [
@@ -32,6 +33,11 @@ export const checkChoiceRefusalSchema = z.discriminatedUnion("kind", [
     kind: z.literal("check-settings-differ"),
     address: z.string(),
     other: z.string(),
+  }),
+  z.strictObject({
+    kind: z.literal("convention-undeclared"),
+    address: z.string(),
+    key: z.enum(CONVENTION_KEYS),
   }),
 ]);
 

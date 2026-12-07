@@ -6,6 +6,7 @@ import type { Result } from "../../../../domain/result.ts";
 import { createEdition } from "../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
 import type { PieceFailure } from "../../../../domain/runner/piece-failure-types.ts";
+import type { Layer } from "../../../../domain/settings/conventions.ts";
 import { everyOk } from "../../../../domain/settings/every-ok.ts";
 import { textsDisk } from "./pieces/walker-disk.ts";
 import type { PreparedWalkerCheck, WalkerPiece, WalkerRepository } from "./pieces/walker-piece.ts";
@@ -122,6 +123,7 @@ describe("prepareWalkerPieces", () => {
         { modulePath: FIRST_MODULE, binding: thirdClause },
       ],
       repository: { ...REPOSITORY, files: [alpha, beta] },
+      layers: [],
       syntaxApi: loadedParsePort.value.syntaxApi,
       modules: { load },
     });
@@ -187,6 +189,7 @@ describe("prepareWalkerPieces", () => {
         { modulePath: FIRST_MODULE, binding: { ...THIRD_CLAUSE, edition: firstEdition.value } },
       ],
       repository: { ...REPOSITORY, files: [alpha, beta] },
+      layers: [],
       syntaxApi: loadedParsePort.value.syntaxApi,
       modules: { load },
     });
@@ -210,16 +213,12 @@ describe("prepareWalkerPieces", () => {
     const secondClause: CheckBinding = { ...SECOND_CLAUSE, edition: firstEdition.value };
     const thirdClause: CheckBinding = { ...THIRD_CLAUSE, edition: firstEdition.value };
     assert(loadedParsePort.outcome === "ok");
-    const firstCheck = preparedCheck();
-    const secondCheck = preparedCheck();
-    const firstPreparation = vi.fn<WalkerPiece["prepare"]>().mockReturnValue({
-      outcome: "ok",
-      value: firstCheck,
-    });
-    const secondPreparation = vi.fn<WalkerPiece["prepare"]>().mockReturnValue({
-      outcome: "ok",
-      value: secondCheck,
-    });
+    const firstPreparation = vi
+      .fn<WalkerPiece["prepare"]>()
+      .mockReturnValue({ outcome: "ok", value: preparedCheck() });
+    const secondPreparation = vi
+      .fn<WalkerPiece["prepare"]>()
+      .mockReturnValue({ outcome: "ok", value: preparedCheck() });
     const load = vi
       .fn<ModuleLoaderPort["load"]>()
       .mockResolvedValueOnce({
@@ -238,6 +237,7 @@ describe("prepareWalkerPieces", () => {
         { modulePath: FIRST_MODULE, binding: thirdClause },
       ],
       repository: { ...REPOSITORY, files: [alpha, beta] },
+      layers: [],
       syntaxApi: loadedParsePort.value.syntaxApi,
       modules: { load },
     });
@@ -287,6 +287,7 @@ describe("prepareWalkerPieces", () => {
         { modulePath: FIRST_MODULE, binding: { ...FIRST_CLAUSE, edition: firstEdition.value } },
       ],
       repository: { ...REPOSITORY, files: [alpha, beta] },
+      layers: [],
       syntaxApi: loadedParsePort.value.syntaxApi,
       modules: { load },
     });
@@ -327,6 +328,7 @@ describe("prepareWalkerPieces", () => {
         { modulePath: FIRST_MODULE, binding: { ...FIRST_CLAUSE, edition: firstEdition.value } },
       ],
       repository: { ...REPOSITORY, files: [alpha, beta] },
+      layers: [],
       syntaxApi: loadedParsePort.value.syntaxApi,
       modules: { load },
     });
@@ -370,6 +372,7 @@ describe("prepareWalkerPieces", () => {
         { modulePath: FIRST_MODULE, binding: { ...FIRST_CLAUSE, edition: firstEdition.value } },
       ],
       repository: { ...REPOSITORY, files: [alpha, beta] },
+      layers: [],
       syntaxApi: loadedParsePort.value.syntaxApi,
       modules: { load },
     });
@@ -411,6 +414,7 @@ describe("prepareWalkerPieces", () => {
         { modulePath: FIRST_MODULE, binding: { ...FIRST_CLAUSE, edition: firstEdition.value } },
       ],
       repository: { ...REPOSITORY, files: [alpha, beta] },
+      layers: [],
       syntaxApi: loadedParsePort.value.syntaxApi,
       modules: { load },
     });
@@ -441,6 +445,7 @@ describe("prepareWalkerPieces", () => {
         { modulePath: FIRST_MODULE, binding: { ...FIRST_CLAUSE, edition: firstEdition.value } },
       ],
       repository: { ...REPOSITORY, files: [alpha, beta] },
+      layers: [],
       syntaxApi: loadedParsePort.value.syntaxApi,
       modules: { load },
     });
@@ -449,5 +454,47 @@ describe("prepareWalkerPieces", () => {
       outcome: "failed",
       error: { kind: "piece-invalid", pieceRoot: PIECE_ROOT, detail: "preparation failed" },
     });
+  });
+
+  it("hands the declared layers to a piece whose check reads them, and none to a piece that does not", async () => {
+    const domainFolder = createRepoPath("src/domain");
+    assert(domainFolder.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    assert(loadedParsePort.outcome === "ok");
+    const layers: readonly Layer[] = [
+      { name: "domain", role: "domain", folders: [domainFolder.value], reaches: [] },
+    ];
+    const readingPreparation = vi.fn<WalkerPiece["prepare"]>().mockReturnValue({
+      outcome: "ok",
+      value: preparedCheck(),
+    });
+    const otherPreparation = vi.fn<WalkerPiece["prepare"]>().mockReturnValue({
+      outcome: "ok",
+      value: preparedCheck(),
+    });
+    const load = vi
+      .fn<ModuleLoaderPort["load"]>()
+      .mockResolvedValueOnce({ outcome: "ok", value: { check: { prepare: readingPreparation } } })
+      .mockResolvedValueOnce({ outcome: "ok", value: { check: { prepare: otherPreparation } } });
+
+    await prepareWalkerPieces({
+      selected: [
+        {
+          modulePath: FIRST_MODULE,
+          binding: { ...FIRST_CLAUSE, conventions: ["layers"], edition: firstEdition.value },
+        },
+        { modulePath: SECOND_MODULE, binding: { ...SECOND_CLAUSE, edition: firstEdition.value } },
+      ],
+      repository: { ...REPOSITORY, files: [] },
+      layers,
+      syntaxApi: loadedParsePort.value.syntaxApi,
+      modules: { load },
+    });
+
+    expect(readingPreparation).toHaveBeenCalledWith(expect.objectContaining({ layers }));
+    expect(otherPreparation).toHaveBeenCalledWith(
+      expect.not.objectContaining({ layers: expect.anything() }),
+    );
   });
 });
