@@ -887,6 +887,7 @@ verdict: fail
       arguments: ["--repo", "/repo"],
       stagesOver: createStagesOverReturning({ stages: createStubStages({}) }),
     });
+
     expect(ran).toEqual({
       readCommit: [],
       writes: [[{ text: "verdict: pass\n" }]],
@@ -900,6 +901,7 @@ verdict: fail
       arguments: ["--repo", "/repo"],
       stagesOver: createStagesOverReturning({ stages: FAILING_STAGES }),
     });
+
     expect(ran).toEqual({
       readCommit: [],
       writes: [[{ text: FAILING_REPORT }]],
@@ -958,11 +960,13 @@ verdict: fail
         .fn<VersionTwoStages["settings"]>()
         .mockReturnValue({ outcome: "failed", error: SETTINGS_ABSENT }),
     });
+
     const ran = await runCheckCommand({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo"],
       stagesOver: createStagesOverReturning({ stages }),
     });
+
     expect(ran).toEqual({
       readCommit: [],
       writes: [
@@ -986,11 +990,13 @@ verdict: fail
         .fn<VersionTwoStages["records"]>()
         .mockReturnValue({ outcome: "failed", error: upgrade }),
     });
+
     const ran = await runCheckCommand({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo"],
       stagesOver: createStagesOverReturning({ stages }),
     });
+
     expect(ran).toEqual({
       readCommit: [],
       writes: [
@@ -1006,11 +1012,13 @@ verdict: fail
 
   it("prints the install-root-unresolvable line as it is, and exits 2, when the command was not started from a file", async () => {
     const stagesOver = createStagesOverReturning({ stages: createStubStages({}) });
+
     const ran = await runCheckCommand({
       moduleUrl: "https://example.com/tool-command.js",
       arguments: ["--repo", "/repo"],
       stagesOver,
     });
+
     expect(ran).toEqual({
       readCommit: [],
       writes: [[{ text: INSTALL_ROOT_LINE }]],
@@ -1021,7 +1029,9 @@ verdict: fail
 
   it("prints an arguments-invalid line, exits 2 and builds no stages when the arguments are not readable", async () => {
     const stagesOver = createStagesOverReturning({ stages: createStubStages({}) });
+
     const ran = await runCheckCommand({ moduleUrl: ENTRY_URL, arguments: ["--repo"], stagesOver });
+
     expect(ran).toEqual({
       readCommit: [],
       writes: [[{ text: ARGUMENTS_INVALID_LINE }]],
@@ -1032,11 +1042,13 @@ verdict: fail
 
   it("refuses --report-output failures-only, which version 2 calls actionable, building no stages", async () => {
     const stagesOver = createStagesOverReturning({ stages: createStubStages({}) });
+
     const ran = await runCheckCommand({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo", "--report-output", "failures-only"],
       stagesOver,
     });
+
     expect(ran).toEqual({
       readCommit: [],
       writes: [

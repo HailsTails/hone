@@ -413,6 +413,7 @@ describe("createBaseStandingDocuments writing the records the base's version 1 e
       symptoms: [REBINDING],
       checks: [LOOP_KEYWORD_LOOPS],
     };
+
     const read = createBaseStandingDocuments({
       base: NO_DOCUMENTS,
       entries: entriesAtBase({
@@ -488,6 +489,7 @@ describe("createBaseStandingDocuments beside the records the base already holds"
       file: LOOP_KEYWORD_AUTHORISED,
       document: { version: 2, records: [] },
     };
+
     const records = readAtBaseHolding({
       entries: { outcome: "ok", value: [{ entry: LOOPS_ENTRY, carried: LOOPS_ENTRY }] },
       base: { outcome: "ok", value: { documents: [held], unmapped: [] } },
@@ -501,6 +503,7 @@ describe("createBaseStandingDocuments beside the records the base already holds"
       file: REBINDING_AUTHORISED,
       document: { version: 2, records: [] },
     };
+
     const records = readAtBaseHolding({
       entries: {
         outcome: "ok",
@@ -723,6 +726,7 @@ describe("createBaseStandingDocuments establishing the carried debt of the base'
 
   it("leaves a debt file the base already holds as a version 2 document as the base holds it", () => {
     const held: RecordsDocument = { file: DEBT_FILE, document: { version: 2, records: [] } };
+
     const records = readAtBaseHolding({
       entries: {
         outcome: "ok",
@@ -907,6 +911,7 @@ describe("createBaseStandingDocuments carrying the outside parties the base's ve
       file: "src/ids.ts",
       reason: "wraps uuid",
     } as const;
+
     const read = createBaseStandingDocuments({
       base: NO_DOCUMENTS,
       entries: {
@@ -1050,6 +1055,7 @@ describe("createBaseStandingDocuments over a catalogue that holds a team's claus
       forms: [],
       findingSpecifics: [],
     };
+
     const read = createBaseStandingDocuments({
       base: NO_DOCUMENTS,
       entries: entriesAtBase({

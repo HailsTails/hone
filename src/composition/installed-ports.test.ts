@@ -58,7 +58,9 @@ const createNodePorts = (): NodePorts => ({
 describe("createToolPorts", () => {
   it("hands the node ports it is given on as the tool's own", () => {
     const node = createNodePorts();
+
     const ports = createToolPorts(node);
+
     expect([
       ports.path,
       ports.fileText,

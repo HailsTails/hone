@@ -137,7 +137,9 @@ describe("the upgrade command", () => {
       git: createGitListing(GIT_FAILED),
     });
     const upgrade = commandOf({ tool: UPGRADE, ports: { ...command, ...PORTS } });
+
     await upgrade(command);
+
     expect(vi.mocked(command.process.writeOut).mock.calls).toEqual([
       [{ text: "load failure: git-failed git ls-files: not a git repository\n" }],
     ]);

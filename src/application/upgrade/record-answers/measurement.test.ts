@@ -641,6 +641,7 @@ describe("createExceptionBaseline", () => {
     const unaskedFoundTree: FoundTreeTextPort = {
       readText: vi.fn<FoundTreeTextPort["readText"]>(),
     };
+
     const baseline = createExceptionBaseline({
       reach: { repoRoot: REPO_ROOT, foundTree: unaskedFoundTree, exceptions: unaskedExceptions },
       exceptionEntryParser: NOTHING_IMPORTED,

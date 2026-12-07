@@ -43,6 +43,7 @@ describe("createRecordsFolder, read", () => {
       }),
       repoRoot: REPO,
     });
+
     const records = folder.read();
 
     expect(records).toEqual({ outcome: "ok", value: [] });
@@ -147,6 +148,7 @@ describe("createRecordsFolder, read", () => {
       }),
       repoRoot: REPO,
     });
+
     const records = folder.read();
 
     expect(records).toEqual({
@@ -167,6 +169,7 @@ describe("createRecordsFolder, read", () => {
       }),
       repoRoot: REPO,
     });
+
     const records = folder.read();
 
     expect(records).toEqual({
@@ -188,6 +191,7 @@ describe("createRecordsFolder, read", () => {
       }),
       repoRoot: REPO,
     });
+
     const records = folder.read();
 
     expect(records).toEqual({
@@ -208,6 +212,7 @@ describe("createRecordsFolder, read", () => {
       }),
       repoRoot: REPO,
     });
+
     const records = folder.read();
 
     expect(records).toEqual({
@@ -233,6 +238,7 @@ describe("createRecordsFolder, read", () => {
       }),
       repoRoot: REPO,
     });
+
     const records = folder.read();
 
     expect(records).toEqual({
@@ -261,6 +267,7 @@ describe("createRecordsFolder, read", () => {
       }),
       repoRoot: REPO,
     });
+
     const records = folder.read();
 
     expect(records).toEqual({
@@ -288,6 +295,7 @@ describe("createRecordsFolder, read", () => {
       }),
       repoRoot: REPO,
     });
+
     const records = folder.read();
 
     expect(records).toEqual({
@@ -387,6 +395,7 @@ describe("createRecordsFolder, readAt", () => {
       }),
       repoRoot: REPO,
     });
+
     const exceptions = folder.readAt({ commit: commit.value });
 
     expect(exceptions).toEqual({
@@ -414,6 +423,7 @@ describe("createRecordsFolder, readAt", () => {
       }),
       repoRoot: REPO,
     });
+
     const exceptions = folder.readAt({ commit: commit.value });
 
     expect(exceptions).toEqual({

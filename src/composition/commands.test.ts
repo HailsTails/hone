@@ -758,12 +758,14 @@ const NO_FINDING_DEBT_DOCUMENT =
 describe("versionTwoRecordDebtCommandOf", () => {
   it("builds the stages over the repository, the install and the base revision given, and measures the change whether or not debt is held", async () => {
     const stages = createStubStages({});
+
     const ran = await runCommandHandler({
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages,
       held: nothingHeld(),
     });
+
     expect(ran.stagesOver).toHaveBeenCalledWith(
       expect.objectContaining({
         locations: { repoRoot: "/repo", installRoot: "/install", moduleExtension: ".ts" },
@@ -782,6 +784,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
       stages: createStubStages({}),
       held: nothingHeld(),
     });
+
     expect({ writes: ran.writes, exits: ran.exits }).toEqual({
       writes: [
         [
@@ -799,6 +802,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
 
   it("repoints a record held at a path git moved, prints the repoint and the project command, and records nothing", async () => {
     const cart = repoPathOf("src/cart.ts");
+
     const ran = await runCommandHandler({
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
@@ -827,6 +831,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
       }),
       held: debtHeld({ text: DEBT_DOCUMENT }),
     });
+
     expect({ writes: ran.writes, exits: ran.exits, written: ran.written }).toEqual({
       writes: [
         [
@@ -853,12 +858,14 @@ describe("versionTwoRecordDebtCommandOf", () => {
       touched,
       settings: settingsStageFor({ forfeiture: "this-run" }),
     });
+
     const ran = await runCommandHandler({
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages,
       held: nothingHeld(),
     });
+
     expect(touched).toHaveBeenCalledWith({
       scope: { forfeiture: "this-run", measuring: "always" },
       records: NO_RECORDS,
@@ -887,12 +894,14 @@ describe("versionTwoRecordDebtCommandOf", () => {
       touched,
       settings: settingsStageFor({ forfeiture: "elsewhere" }),
     });
+
     const ran = await runCommandHandler({
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages,
       held: nothingHeld(),
     });
+
     expect(touched).toHaveBeenCalledWith({
       scope: { forfeiture: "elsewhere" },
       records: NO_RECORDS,
@@ -924,6 +933,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
       stages: createStubStages({}),
       held: nothingHeld(),
     });
+
     expect(ran.writes).toEqual([
       [
         {
@@ -941,6 +951,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
       stages: createStubStages({}),
       held: debtHeld({ text: DEBT_DOCUMENT }),
     });
+
     expect(ran.writes).toEqual([
       [
         {
@@ -958,6 +969,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
       stages: createNativeHoldingStages({ nativeExceptions: [INLINE_DISABLE] }),
       held: nothingHeld(),
     });
+
     expect({ writes: ran.writes, exits: ran.exits }).toEqual({
       writes: [
         [
@@ -986,12 +998,14 @@ describe("versionTwoRecordDebtCommandOf", () => {
         ],
       }),
     });
+
     const ran = await runCommandHandler({
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages,
       held: nothingHeld(),
     });
+
     expect(ran.writes).toEqual([
       [
         {
@@ -1054,12 +1068,14 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
       ...COMMAND_LINE_OPTION,
       cause: { kind: "wrapped", command: "eslint", wrapper: "env" },
     };
+
     const ran = await runCommandHandler({
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages: createNativeHoldingStages({ nativeExceptions: [wrapped] }),
       held: nothingHeld(),
     });
+
     expect(ran.writes).toEqual([
       [
         {
@@ -1122,6 +1138,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
       }),
       held: nothingHeld(),
     });
+
     expect({ writes: ran.writes, exits: ran.exits, written: ran.written }).toEqual({
       writes: [
         [
@@ -1186,6 +1203,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
       stages: createStubStages({}),
       held: nothingHeld(),
     });
+
     expect({ writes: ran.writes, exits: ran.exits }).toEqual({
       writes: [[{ text: ARGUMENTS_INVALID_LINE }]],
       exits: [[{ code: 2 }]],
@@ -1327,6 +1345,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
       file: repoPathOf("packages/a/hone.eslint.mjs"),
       state: "missing",
     };
+
     const pruned = await prunedWhileEngineRan({
       run: { ...runOf({ hits: [] }), slices: [missingSlice] },
     });
@@ -1379,6 +1398,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
       }),
       held: debtHeld({ text: DEBT_DOCUMENT }),
     });
+
     expect({ writes: ran.writes, exits: ran.exits, removed: ran.removed }).toEqual({
       writes: [
         [
@@ -1445,6 +1465,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
 
   it("removes the debt on a file the settings exclude, saying its file is excluded, as it did before engines reported what they measured", async () => {
     const settings = settingsWith({ forfeiture: "this-run" });
+
     const ran = await runCommandHandler({
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo", "/repo"],
@@ -1474,6 +1495,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
       }),
       held: debtHeld({ text: DEBT_DOCUMENT }),
     });
+
     expect({ writes: ran.writes, exits: ran.exits, removed: ran.removed }).toEqual({
       writes: [
         [
@@ -1492,6 +1514,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
       ...runOf({ hits: [] }),
       measured: [{ check: "claimed-type#cast-expressions", file: FILE_A }],
     };
+
     const pruned = await prunedWhileEngineRan({ run: measured });
 
     expect(pruned).toEqual({
@@ -1629,6 +1652,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
       stages: createStubStages({}),
       held: nothingHeld(),
     });
+
     expect({ writes: ran.writes, exits: ran.exits }).toEqual({
       writes: [[{ text: ARGUMENTS_INVALID_LINE }]],
       exits: [[{ code: 2 }]],
@@ -1689,12 +1713,14 @@ const AUTHORISED_FILE = "hone-records/authorised-locations/claimed-type.json";
 describe("versionTwoAuthoriseCommandOf", () => {
   it("reads the catalogue and the settings, never running the engines", async () => {
     const stages = createStubStages({});
+
     await runCommandHandler({
       handler: versionTwoAuthoriseCommandOf,
       arguments: ACCEPTED_ARGUMENTS,
       stages,
       held: nothingHeld(),
     });
+
     expect(stages.catalogue).toHaveBeenCalled();
     expect(stages.settings).toHaveBeenCalled();
     expect(stages.engines).not.toHaveBeenCalled();
@@ -1703,6 +1729,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
   it("writes a team's location under the team's records folder and prints its address after the rule set", async () => {
     const acme = { name: ruleSetNameOf("acme") };
     const teamCast: Symptom = { ...CLAIMED_TYPE, ruleSet: acme, name: "team-cast" };
+
     const ran = await runCommandHandler({
       handler: versionTwoAuthoriseCommandOf,
       arguments: authoriseArgumentsFor({
@@ -1728,6 +1755,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
       }),
       held: nothingHeld(),
     });
+
     expect({ writes: ran.writes, exits: ran.exits }).toEqual({
       writes: [[{ text: "acme/team-cast#casts authorised src/a.ts\n" }]],
       exits: [[{ code: 0 }]],
@@ -1749,6 +1777,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
       stages: createStubStages({}),
       held: nothingHeld(),
     });
+
     expect({ writes: ran.writes, exits: ran.exits }).toEqual({
       writes: [[{ text: "claimed-type#cast-expressions authorised src/a.ts\n" }]],
       exits: [[{ code: 0 }]],
@@ -1772,12 +1801,14 @@ describe("versionTwoAuthoriseCommandOf", () => {
     });
     const firstWrite = first.written[0];
     assert.isDefined(firstWrite);
+
     const second = await runCommandHandler({
       handler: versionTwoAuthoriseCommandOf,
       arguments: ACCEPTED_ARGUMENTS,
       stages: createStubStages({}),
       held: authorisedLocationHeld({ text: firstWrite[0].text }),
     });
+
     expect(second.writes).toEqual([
       [
         {
@@ -1867,6 +1898,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
       stages: createStubStages({}),
       held: nothingHeld(),
     });
+
     expect(ran.exits).toEqual([[{ code: 0 }]]);
     expect(ran.writes).toEqual([
       [{ text: expect.stringMatching(/^claimed-type#cast-expressions refused src\/a\.ts: /) }],
@@ -1899,6 +1931,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
       stages: createStubStages({}),
       held: nothingHeld(),
     });
+
     expect({ writes: ran.writes, exits: ran.exits }).toEqual({
       writes: [[{ text: ARGUMENTS_INVALID_LINE }]],
       exits: [[{ code: 2 }]],

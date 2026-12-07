@@ -388,6 +388,7 @@ describe("readingFollowingRenames", () => {
       ...READING_DEBT_ON_A,
       base: { measured: "no", base: { state: "not-given" } },
     };
+
     const reading = readingFollowingRenames({
       reading: unmeasured,
       renamed: { measured: "no", base: { state: "not-given" } },
