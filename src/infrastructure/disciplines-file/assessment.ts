@@ -17,21 +17,25 @@ const REMOVED_CONCERNS: ReadonlyMap<string, string> = new Map([
   ["waivedClauses", WAIVED_CLAUSES_REPLACEMENT],
 ]);
 
-const quotedKeys = (request: { readonly keys: readonly string[] }): string =>
+const mapKeysToQuotedText = (request: { readonly keys: readonly string[] }): string =>
   request.keys.map((key) => JSON.stringify(key)).join(", ");
 
-const removedKeyMessages = (request: { readonly keys: readonly string[] }): readonly string[] =>
+const createRemovedKeyMessages = (request: {
+  readonly keys: readonly string[];
+}): readonly string[] =>
   request.keys.flatMap((key) => {
     const instead = REMOVED_CONCERNS.get(key);
     return instead === undefined ? [] : [removedText({ removed: key, instead })];
   });
 
-const unbuiltKeyMessages = (request: { readonly keys: readonly string[] }): readonly string[] => {
+const createUnbuiltKeyMessages = (request: {
+  readonly keys: readonly string[];
+}): readonly string[] => {
   const unbuilt = request.keys.filter((key) => !REMOVED_CONCERNS.has(key));
   return unbuilt.length === 0
     ? []
     : [
-        `not available in this version: ${quotedKeys({ keys: unbuilt })}; assessment takes ${quotedKeys({ keys: Object.keys(ASSESSMENT_CONCERNS) })} only`,
+        `not available in this version: ${mapKeysToQuotedText({ keys: unbuilt })}; assessment takes ${mapKeysToQuotedText({ keys: Object.keys(ASSESSMENT_CONCERNS) })} only`,
       ];
 };
 
@@ -39,8 +43,8 @@ export const assessmentSchema = z.strictObject(ASSESSMENT_CONCERNS, {
   error: (issue) =>
     issue.code === "unrecognized_keys"
       ? [
-          ...removedKeyMessages({ keys: issue.keys }),
-          ...unbuiltKeyMessages({ keys: issue.keys }),
+          ...createRemovedKeyMessages({ keys: issue.keys }),
+          ...createUnbuiltKeyMessages({ keys: issue.keys }),
         ].join(". ")
       : undefined,
 });
