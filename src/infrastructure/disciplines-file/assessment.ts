@@ -20,13 +20,17 @@ const REMOVED_CONCERNS: ReadonlyMap<string, string> = new Map([
 const mapKeysToQuotedText = (request: { readonly keys: readonly string[] }): string =>
   request.keys.map((key) => JSON.stringify(key)).join(", ");
 
-const createRemovedKeyMessages = (request: { readonly keys: readonly string[] }): readonly string[] =>
+const createRemovedKeyMessages = (request: {
+  readonly keys: readonly string[];
+}): readonly string[] =>
   request.keys.flatMap((key) => {
     const instead = REMOVED_CONCERNS.get(key);
     return instead === undefined ? [] : [removedText({ removed: key, instead })];
   });
 
-const createUnbuiltKeyMessages = (request: { readonly keys: readonly string[] }): readonly string[] => {
+const createUnbuiltKeyMessages = (request: {
+  readonly keys: readonly string[];
+}): readonly string[] => {
   const unbuilt = request.keys.filter((key) => !REMOVED_CONCERNS.has(key));
   return unbuilt.length === 0
     ? []

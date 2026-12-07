@@ -12,9 +12,7 @@ describe("assessmentSchema", () => {
   });
 
   it("assesses forfeiture in this run by default", () => {
-    const assessment = DEFAULT_ASSESSMENT;
-
-    expect(assessment).toEqual({ forfeiture: "this-run" });
+    expect(DEFAULT_ASSESSMENT).toEqual({ forfeiture: "this-run" });
   });
 
   it("reads forfeiture elsewhere", () => {
