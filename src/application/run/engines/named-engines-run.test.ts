@@ -75,7 +75,7 @@ describe("mapEnginesRequestToRunRequest", () => {
     const mapped = mapEnginesRequestToRunRequest({
       repoRoot: repo,
       installRoot: install,
-      tree: { excluded: [], tracked: [TYPESCRIPT, MANIFEST], declaredConfigRoots: [] },
+      tree: { unchecked: [], tracked: [TYPESCRIPT, MANIFEST], declaredConfigRoots: [] },
       settings: {
         selection: { selected: [] },
         eslintConfigLookup: { lookup: "detected" },
@@ -90,7 +90,7 @@ describe("mapEnginesRequestToRunRequest", () => {
       installRoot: install,
       files: [TYPESCRIPT],
       trackedPaths: [TYPESCRIPT, MANIFEST],
-      excludedPaths: [],
+      uncheckedPaths: [],
       checks: [CHECK],
       bindings: [],
       answered: [],
@@ -110,7 +110,7 @@ describe("mapEnginesRequestToRunRequest", () => {
     const mapped = mapEnginesRequestToRunRequest({
       repoRoot: repo,
       installRoot: install,
-      tree: { tracked: [], excluded: [], declaredConfigRoots: [] },
+      tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
       settings: {
         selection: { selected: [] },
         eslintConfigLookup: { lookup: "declared", value: "nearest-to-file" },
@@ -125,7 +125,7 @@ describe("mapEnginesRequestToRunRequest", () => {
       installRoot: install,
       files: [],
       trackedPaths: [],
-      excludedPaths: [],
+      uncheckedPaths: [],
       checks: [],
       bindings: [],
       answered: [],
@@ -146,7 +146,7 @@ describe("mapEnginesRequestToRunRequest", () => {
     const mapped = mapEnginesRequestToRunRequest({
       repoRoot: repo,
       installRoot: install,
-      tree: { tracked: [TYPESCRIPT], excluded: [proof], declaredConfigRoots: [] },
+      tree: { tracked: [TYPESCRIPT], unchecked: [proof], declaredConfigRoots: [] },
       settings: {
         selection: { selected: [] },
         eslintConfigLookup: { lookup: "detected" },
@@ -156,7 +156,7 @@ describe("mapEnginesRequestToRunRequest", () => {
       answered: [],
     });
 
-    expect(mapped).toMatchObject({ trackedPaths: [TYPESCRIPT], excludedPaths: [proof] });
+    expect(mapped).toMatchObject({ trackedPaths: [TYPESCRIPT], uncheckedPaths: [proof] });
   });
 
   it("passes on the selected bindings, the declared test files, layers, generated files and config roots", () => {
@@ -180,7 +180,7 @@ describe("mapEnginesRequestToRunRequest", () => {
     const mapped = mapEnginesRequestToRunRequest({
       repoRoot: repo,
       installRoot: install,
-      tree: { tracked: [], excluded: [], declaredConfigRoots: [appRoot] },
+      tree: { tracked: [], unchecked: [], declaredConfigRoots: [appRoot] },
       settings: {
         selection: { selected: [{ binding }] },
         eslintConfigLookup: { lookup: "detected" },
@@ -203,7 +203,7 @@ describe("mapEnginesRequestToRunRequest", () => {
       installRoot: install,
       files: [],
       trackedPaths: [],
-      excludedPaths: [],
+      uncheckedPaths: [],
       checks: [],
       bindings: [binding],
       answered: [],
@@ -268,7 +268,7 @@ describe("runNamedEngines", () => {
       engine: { load },
       checks: [CHECK],
       answered: [],
-      tree: { excluded: [], tracked: [TYPESCRIPT, MANIFEST], declaredConfigRoots: [] },
+      tree: { unchecked: [], tracked: [TYPESCRIPT, MANIFEST], declaredConfigRoots: [] },
     });
 
     expect(load).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ mechanism }));
@@ -329,7 +329,7 @@ describe("runNamedEngines", () => {
       engine: { load },
       checks: [CHECK],
       answered: [],
-      tree: { excluded: [], tracked: [TYPESCRIPT, written, removed], declaredConfigRoots: [] },
+      tree: { unchecked: [], tracked: [TYPESCRIPT, written, removed], declaredConfigRoots: [] },
     });
 
     expect(run.mock.calls).toMatchObject([
@@ -378,7 +378,7 @@ describe("runNamedEngines", () => {
       engine: { load },
       checks: [CHECK],
       answered: [],
-      tree: { tracked: [TYPESCRIPT], excluded: [], declaredConfigRoots: [] },
+      tree: { tracked: [TYPESCRIPT], unchecked: [], declaredConfigRoots: [] },
     });
 
     expect(outcome).toEqual(failure);
@@ -437,7 +437,7 @@ describe("runNamedEngines", () => {
       engine: { load },
       checks: [CHECK],
       answered: [],
-      tree: { tracked: [TYPESCRIPT], excluded: [], declaredConfigRoots: [] },
+      tree: { tracked: [TYPESCRIPT], unchecked: [], declaredConfigRoots: [] },
     });
 
     expect(report).toEqual({ outcome: "ok", value: [measured] });
@@ -487,7 +487,7 @@ describe("runProjectedEngines", () => {
       },
       checks: [CHECK],
       answered: [],
-      tree: { excluded: [], tracked: [TYPESCRIPT, projectionWritten], declaredConfigRoots: [] },
+      tree: { unchecked: [], tracked: [TYPESCRIPT, projectionWritten], declaredConfigRoots: [] },
       runEngine,
     });
 
@@ -539,7 +539,7 @@ describe("runProjectedEngines", () => {
       },
       checks: [CHECK],
       answered: [],
-      tree: { excluded: [], tracked: [TYPESCRIPT, projectionWritten], declaredConfigRoots: [] },
+      tree: { unchecked: [], tracked: [TYPESCRIPT, projectionWritten], declaredConfigRoots: [] },
       runEngine,
     });
 
@@ -567,7 +567,7 @@ describe("runLoadedEngine", () => {
     const run = mapEnginesRequestToRunRequest({
       repoRoot: repo,
       installRoot: install,
-      tree: { tracked: [TYPESCRIPT], excluded: [], declaredConfigRoots: [] },
+      tree: { tracked: [TYPESCRIPT], unchecked: [], declaredConfigRoots: [] },
       settings: {
         selection: { selected: [] },
         eslintConfigLookup: { lookup: "detected" },

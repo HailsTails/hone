@@ -9,7 +9,7 @@ describe("runMeasurementProcess", () => {
     const request: RequestPort = {
       read: vi
         .fn<RequestPort["read"]>()
-        .mockReturnValue('{"tracked":[],"excluded":[],"declaredConfigRoots":[]}'),
+        .mockReturnValue('{"tracked":[],"unchecked":[],"declaredConfigRoots":[]}'),
     };
     const reply: ReplyPort = { write: vi.fn<ReplyPort["write"]>() };
 

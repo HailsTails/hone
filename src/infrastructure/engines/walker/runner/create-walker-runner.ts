@@ -273,7 +273,7 @@ const runOverRepository = (request: {
     repository,
     mapBindingsToConventions: createConventionsByReaders({
       layers: request.run.layers,
-      excludedFiles: request.run.excludedPaths,
+      uncheckedFiles: request.run.uncheckedPaths,
       generated: request.run.generated,
     }),
   }).then((prepared) => {

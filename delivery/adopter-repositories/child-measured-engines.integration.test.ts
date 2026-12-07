@@ -53,7 +53,7 @@ describe("an engines stage measured in a child process", () => {
         repoPathOf("hone.eslint.d.mts"),
         repoPathOf("hone.eslint.mjs"),
       ],
-      excluded: [],
+      unchecked: [],
       declaredConfigRoots: [],
     };
 
@@ -106,7 +106,7 @@ describe("an engines stage measured in a child process", () => {
 
     const measured = await engines({
       tree: {
-        excluded: [],
+        unchecked: [],
         tracked: [
           repoPathOf("a.ts"),
           repoPathOf("eslint.config.mjs"),
