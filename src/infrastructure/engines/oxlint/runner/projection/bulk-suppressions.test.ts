@@ -1,12 +1,14 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../../../../application/ports/file-system/file-text-port.ts";
 import { absoluteRootOf } from "../../../../../domain/repository/absolute-root-of.ts";
-import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { readSuppressions } from "./bulk-suppressions.ts";
 
 describe("readSuppressions", () => {
   it("decodes an Oxlint entry with an absent count as zero", () => {
+    const location = createRepoPath("oxlint-suppressions.json");
+    assert(location.outcome === "ok");
     const read = vi
       .fn<FileTextPort["read"]>()
       .mockReturnValue({ outcome: "ok", value: '{"src/value.ts":{"max-params":{}}}' });
@@ -14,7 +16,7 @@ describe("readSuppressions", () => {
     const suppressions = readSuppressions({
       repoRoot: absoluteRootOf("C:/repo"),
       fileText: { read, exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present") },
-      location: repoPathOf("oxlint-suppressions.json"),
+      location: location.value,
       linted: ["src/value.ts"],
     });
 

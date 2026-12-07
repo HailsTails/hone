@@ -1,3 +1,5 @@
+import type { Result } from "../result.ts";
+import type { StaticRepoPath } from "./repo-path-of.ts";
 import type { RepoPath } from "./repo-path-types.ts";
 
 export type RepoPathVerdict = "repo-path" | "not-repo-path";
@@ -21,3 +23,12 @@ export const isRepoPathText = (request: { readonly text: string }): RepoPathVerd
 
 export const isRepoPath = (text: string): text is RepoPath =>
   isRepoPathText({ text }) === "repo-path";
+
+export type RepoPathRefused = { readonly kind: "not-a-repo-path" };
+
+export const createRepoPath = <Text extends string>(
+  text: StaticRepoPath<Text>,
+): Result<RepoPath, RepoPathRefused> =>
+  isRepoPath(text)
+    ? { outcome: "ok", value: text }
+    : { outcome: "failed", error: { kind: "not-a-repo-path" } };

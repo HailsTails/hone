@@ -1,6 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
-import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
@@ -10,16 +10,24 @@ describe("createOxlintProjection", () => {
   it("limits selected rules to TypeScript and projects answers relative to the package", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const answered = repoPathOf("packages/app/src/debt.ts");
+    const answered = createRepoPath("packages/app/src/debt.ts");
+    assert(answered.outcome === "ok");
+    const config = createRepoPath("packages/app/.oxlintrc.json");
+    assert(config.outcome === "ok");
+    const projectionFile = createRepoPath("packages/app/hone.oxlint.json");
+    assert(projectionFile.outcome === "ok");
+    const rootFile = createRepoPath("root.ts");
+    assert(rootFile.outcome === "ok");
+
     const projection = createOxlintProjection({
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
       root: "/repo",
       installRoot: "/install",
       scope: {
         folder: "packages/app",
-        config: repoPathOf("packages/app/.oxlintrc.json"),
-        file: repoPathOf("packages/app/hone.oxlint.json"),
-        files: [answered],
+        config: config.value,
+        file: projectionFile.value,
+        files: [answered.value],
       },
       rules: [
         {
@@ -38,8 +46,13 @@ describe("createOxlintProjection", () => {
         },
       ],
       answers: [
-        { ruleSet: TOOL_RULE_SET, symptom: "untyped-value", check: "explicit-any", file: answered },
-        { ruleSet: TOOL_RULE_SET, symptom: "untyped-value", file: repoPathOf("root.ts") },
+        {
+          ruleSet: TOOL_RULE_SET,
+          symptom: "untyped-value",
+          check: "explicit-any",
+          file: answered.value,
+        },
+        { ruleSet: TOOL_RULE_SET, symptom: "untyped-value", file: rootFile.value },
       ],
     });
 

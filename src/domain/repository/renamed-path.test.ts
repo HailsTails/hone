@@ -1,77 +1,110 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import { basePathOf, headPathByBasePathOf } from "./renamed-path.ts";
-import { repoPathOf } from "./repo-path-of.ts";
+import { createRepoPath } from "./repo-path.ts";
 
-const BASKET = repoPathOf("src/basket.ts");
-const CART = repoPathOf("src/cart.ts");
-const TOTAL = repoPathOf("src/total.ts");
+const BASKET = "src/basket.ts";
+const CART = "src/cart.ts";
+const TOTAL = "src/total.ts";
 
 describe("basePathOf", () => {
   it("gives the path git saw a renamed file at in the base", () => {
-    expect(
-      basePathOf({
-        file: CART,
-        basePathOfRenamed: new Map([[CART, { basePath: BASKET, content: "edited" }]]),
-      }),
-    ).toBe(BASKET);
+    const cart = createRepoPath(CART);
+    assert(cart.outcome === "ok");
+    const basket = createRepoPath(BASKET);
+    assert(basket.outcome === "ok");
+
+    const seenPath = basePathOf({
+      file: cart.value,
+      basePathOfRenamed: new Map([[cart.value, { basePath: basket.value, content: "edited" }]]),
+    });
+
+    expect(seenPath).toBe(basket.value);
   });
 
   it("gives a file git saw no rename of at its own path", () => {
-    expect(
-      basePathOf({
-        file: TOTAL,
-        basePathOfRenamed: new Map([[CART, { basePath: BASKET, content: "unchanged" }]]),
-      }),
-    ).toBe(TOTAL);
+    const total = createRepoPath(TOTAL);
+    assert(total.outcome === "ok");
+    const cart = createRepoPath(CART);
+    assert(cart.outcome === "ok");
+    const basket = createRepoPath(BASKET);
+    assert(basket.outcome === "ok");
+
+    const seenPath = basePathOf({
+      file: total.value,
+      basePathOfRenamed: new Map([[cart.value, { basePath: basket.value, content: "unchanged" }]]),
+    });
+
+    expect(seenPath).toBe(total.value);
   });
 });
 
 describe("headPathByBasePathOf", () => {
   it("gives the path each renamed file has now, by the path git saw it at in the base", () => {
-    expect(
-      headPathByBasePathOf({
-        renamed: new Map([
-          [CART, { basePath: BASKET, content: "edited" }],
-          [TOTAL, { basePath: repoPathOf("src/sum.ts"), content: "unchanged" }],
-        ]),
-      }),
-    ).toEqual(
+    const cart = createRepoPath(CART);
+    assert(cart.outcome === "ok");
+    const basket = createRepoPath(BASKET);
+    assert(basket.outcome === "ok");
+    const total = createRepoPath(TOTAL);
+    assert(total.outcome === "ok");
+    const sumFile = createRepoPath("src/sum.ts");
+    assert(sumFile.outcome === "ok");
+
+    const headPathByBasePath = headPathByBasePathOf({
+      renamed: new Map([
+        [cart.value, { basePath: basket.value, content: "edited" }],
+        [total.value, { basePath: sumFile.value, content: "unchanged" }],
+      ]),
+    });
+
+    expect(headPathByBasePath).toEqual(
       new Map([
-        [BASKET, CART],
-        ["src/sum.ts", TOTAL],
+        [basket.value, cart.value],
+        ["src/sum.ts", total.value],
       ]),
     );
   });
 
   it("maps each base path once, so a chain a to b and b to c moves a to b and b to c", () => {
-    expect(
-      headPathByBasePathOf({
-        renamed: new Map([
-          [CART, { basePath: BASKET, content: "unchanged" }],
-          [TOTAL, { basePath: CART, content: "unchanged" }],
-        ]),
-      }),
-    ).toEqual(
+    const cart = createRepoPath(CART);
+    assert(cart.outcome === "ok");
+    const basket = createRepoPath(BASKET);
+    assert(basket.outcome === "ok");
+    const total = createRepoPath(TOTAL);
+    assert(total.outcome === "ok");
+
+    const headPathByBasePath = headPathByBasePathOf({
+      renamed: new Map([
+        [cart.value, { basePath: basket.value, content: "unchanged" }],
+        [total.value, { basePath: cart.value, content: "unchanged" }],
+      ]),
+    });
+
+    expect(headPathByBasePath).toEqual(
       new Map([
-        [BASKET, CART],
-        [CART, TOTAL],
+        [basket.value, cart.value],
+        [cart.value, total.value],
       ]),
     );
   });
 
   it("maps a swap both ways, a to b and b to a", () => {
-    expect(
-      headPathByBasePathOf({
-        renamed: new Map([
-          [CART, { basePath: BASKET, content: "unchanged" }],
-          [BASKET, { basePath: CART, content: "unchanged" }],
-        ]),
-      }),
-    ).toEqual(
+    const cart = createRepoPath(CART);
+    assert(cart.outcome === "ok");
+    const basket = createRepoPath(BASKET);
+    assert(basket.outcome === "ok");
+
+    const headPathByBasePath = headPathByBasePathOf({
+      renamed: new Map([
+        [cart.value, { basePath: basket.value, content: "unchanged" }],
+        [basket.value, { basePath: cart.value, content: "unchanged" }],
+      ]),
+    });
+
+    expect(headPathByBasePath).toEqual(
       new Map([
-        [BASKET, CART],
-        [CART, BASKET],
+        [basket.value, cart.value],
+        [cart.value, basket.value],
       ]),
     );
   });
