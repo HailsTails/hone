@@ -5,7 +5,8 @@ import type { ExceptionRepository } from "../../application/ports/records/except
 import type { RecordsOnDisk } from "../../application/ports/records/version-one-reading.ts";
 import type { SelectionRepository } from "../../application/ports/selection/selection-repository.ts";
 import type { PlacedEntry } from "../../domain/records/discipline-exceptions/exception-entry.ts";
-import { absoluteRootOf } from "../../domain/repository/absolute-root-of.ts";
+import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
+import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
@@ -86,11 +87,14 @@ const createSplitOnDisk = (paths: {
   root: { kind: "folder", folder: paths.folder },
 });
 
-const createReadRequest = (held: {
+const REPO_ROOT = "/repo";
+
+const createRequest = (request: {
   readonly entries: readonly PlacedEntry[];
   readonly recordsOnDisk: RecordsOnDisk;
+  readonly repoRoot: AbsolutePath;
 }): VersionOneReadRequest => ({
-  repoRoot: absoluteRootOf("/repo"),
+  repoRoot: request.repoRoot,
   fileText: {
     read: vi.fn<FileTextPort["read"]>().mockReturnValue({ outcome: "ok", value: SELECTION_TEXT }),
     exists: vi.fn<FileTextPort["exists"]>(),
@@ -103,18 +107,21 @@ const createReadRequest = (held: {
   exceptionRepository: {
     read: vi
       .fn<ExceptionRepository["read"]>()
-      .mockReturnValue({ outcome: "ok", value: held.entries }),
+      .mockReturnValue({ outcome: "ok", value: request.entries }),
   },
-  recordsOnDisk: held.recordsOnDisk,
+  recordsOnDisk: request.recordsOnDisk,
 });
 
 describe("versionOneReadOf", () => {
   it("reads the settings, the records as heads, and the files that hold them", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const singleFile = createRepoPath(RECORDS_FILE);
     assert(singleFile.outcome === "ok");
-    const request = createReadRequest({
+    const request = createRequest({
       entries: createSingleFileEntries(singleFile.value),
       recordsOnDisk: createSingleFileOnDisk(singleFile.value),
+      repoRoot: repoRoot.value,
     });
 
     const read = versionOneReadOf(request);
@@ -129,6 +136,8 @@ describe("versionOneReadOf", () => {
   });
 
   it("takes the files and folders on disk as the ones to remove, whatever the entries say", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const built = everyOk({
       entries: [
         RECORDS_FOLDER,
@@ -139,9 +148,10 @@ describe("versionOneReadOf", () => {
     });
     assert(built.outcome === "ok");
     const [folder, carveOutsFolder, carveOuts] = built.value;
-    const request = createReadRequest({
+    const request = createRequest({
       entries: createSplitEntries(carveOuts),
       recordsOnDisk: createSplitOnDisk({ folder, carveOutsFolder, carveOuts }),
+      repoRoot: repoRoot.value,
     });
 
     const read = versionOneReadOf(request);
@@ -156,11 +166,14 @@ describe("versionOneReadOf", () => {
   });
 
   it("removes a records file that lists no entries, since the files come from disk", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const singleFile = createRepoPath(RECORDS_FILE);
     assert(singleFile.outcome === "ok");
-    const request = createReadRequest({
+    const request = createRequest({
       entries: [],
       recordsOnDisk: createSingleFileOnDisk(singleFile.value),
+      repoRoot: repoRoot.value,
     });
 
     const read = versionOneReadOf(request);
@@ -175,6 +188,8 @@ describe("versionOneReadOf", () => {
   });
 
   it("refuses records that do not parse, naming them", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const built = everyOk({
       entries: [RECORDS_FILE, RECORDS_FOLDER] as const,
       resolve: createRepoPath,
@@ -185,9 +200,10 @@ describe("versionOneReadOf", () => {
       place: { layout: "single-file", file: singleFile, index: 0 },
       entry: { kind: "file-carve-out", clause: "CD-15#unknown", file: "src/a.ts" },
     };
-    const request = createReadRequest({
+    const request = createRequest({
       entries: [invalid],
       recordsOnDisk: createNoRecordsOnDisk(folder),
+      repoRoot: repoRoot.value,
     });
 
     const read = versionOneReadOf(request);
@@ -199,11 +215,14 @@ describe("versionOneReadOf", () => {
   });
 
   it("fails with the load failure when the settings file cannot be read", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const folder = createRepoPath(RECORDS_FOLDER);
     assert(folder.outcome === "ok");
-    const request = createReadRequest({
+    const request = createRequest({
       entries: [],
       recordsOnDisk: createNoRecordsOnDisk(folder.value),
+      repoRoot: repoRoot.value,
     });
     vi.mocked(request.fileText.read)
       .mockReset()
