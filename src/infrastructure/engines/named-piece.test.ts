@@ -18,7 +18,7 @@ const SUBJECT = {
 };
 
 describe("readNamedPiece", () => {
-  it("binds an audit check directly from its named declaration", () => {
+  it("binds an audit check directly from its named declaration, with the conventions it reads", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const secondEdition = createEdition("2");
@@ -35,7 +35,7 @@ describe("readNamedPiece", () => {
     const read = vi.fn<FileTextPort["read"]>().mockReturnValue({
       outcome: "ok",
       value:
-        '{"version":2,"anchor":{"kind":"file"},"settings":{"module":"ambient-randomness.ts"},"checkSettings":{"limit":{"default":3}},"editions":["1","2"]}',
+        '{"version":2,"anchor":{"kind":"file"},"conventions":["layers"],"settings":{"module":"ambient-randomness.ts"},"checkSettings":{"limit":{"default":3}},"editions":["1","2"]}',
     });
     const piece = readNamedPiece({
       ...SUBJECT,
@@ -63,6 +63,7 @@ describe("readNamedPiece", () => {
         implementation: { symptom: "ambient-randomness", check: "direct-call" },
         exampleOwner: { symptom: "ambient-randomness", check: "direct-call" },
         forms: {},
+        conventions: ["layers"],
       },
     });
     expect(read).toHaveBeenCalledExactlyOnceWith({ path: PIECE_PATH });

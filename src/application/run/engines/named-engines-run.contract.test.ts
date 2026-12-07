@@ -193,6 +193,7 @@ const ESLINT_RUN_REQUEST = {
   declaredConfigRoots: [],
   declaredConfigLookup: undefined,
   testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
+  layers: [],
 } satisfies Omit<NamedEngineRunRequest, "bindings" | "repoRoot" | "installRoot">;
 
 const RUNNER_INVALID: Result<LoadedEngine, RunnerInvalid> = {

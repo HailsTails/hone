@@ -81,6 +81,7 @@ describe("eslintRunnerModuleOver", () => {
         declaredConfigRoots: [],
         declaredConfigLookup: undefined,
         testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
+        layers: [],
         bindings: [],
       },
       names: {
@@ -126,6 +127,7 @@ describe("eslintRunnerModuleOver", () => {
       declaredConfigRoots: [],
       declaredConfigLookup: undefined,
       testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
+      layers: [],
       projectionKind: "mjs",
       bindings: [],
     } satisfies Omit<NamedEslintRunRequest, "files" | "trackedPaths" | "repoRoot" | "installRoot">;

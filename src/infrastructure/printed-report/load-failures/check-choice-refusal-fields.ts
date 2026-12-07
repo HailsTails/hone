@@ -2,6 +2,7 @@ import type {
   CheckChoiceRefusal,
   CheckSettingsListing,
 } from "../../../domain/settings/check-choices.ts";
+import { SETTINGS_FILE_NAME } from "../../../domain/settings/settings-file.ts";
 import { type FailureFieldsTable, mapFailureToFields } from "./failure-fields-table.ts";
 
 const ONE_RULE_TODAY = "these checks are one rule today, so they";
@@ -49,6 +50,12 @@ const CHECK_CHOICE_REFUSAL_FIELDS: FailureFieldsTable<CheckChoiceRefusal, object
     failure.address,
     `${failure.other}:`,
     `${ONE_RULE_TODAY} take one set of settings; give them the same settings`,
+  ],
+  "convention-undeclared": ({ failure }) => [
+    failure.kind,
+    failure.address,
+    `${failure.key}:`,
+    `the check reads ${failure.key}, which ${SETTINGS_FILE_NAME} does not declare; declare ${failure.key}, or list the check as not-adopted`,
   ],
 };
 
