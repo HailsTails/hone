@@ -77,7 +77,7 @@ const specifierNodeOf = (request: {
 const lineOf = (request: { readonly tree: SyntaxTree; readonly node: SyntaxNode }): number =>
   request.tree.getLineAndCharacterOfPosition(request.node.getStart(request.tree)).line + 1;
 
-const mapNodeToSites = (request: {
+export const mapNodeToImportSpecifierSites = (request: {
   readonly syntaxApi: SyntaxApi;
   readonly tree: SyntaxTree;
   readonly node: SyntaxNode;
@@ -104,7 +104,11 @@ const mapTreeToSites = (request: {
   readonly tree: SyntaxTree;
   readonly node: SyntaxNode;
 }): readonly ImportSpecifierSite[] => [
-  ...mapNodeToSites({ syntaxApi: request.parse.syntaxApi, tree: request.tree, node: request.node }),
+  ...mapNodeToImportSpecifierSites({
+    syntaxApi: request.parse.syntaxApi,
+    tree: request.tree,
+    node: request.node,
+  }),
   ...request.parse
     .children({ node: request.node })
     .flatMap((child) => mapTreeToSites({ ...request, node: child })),
