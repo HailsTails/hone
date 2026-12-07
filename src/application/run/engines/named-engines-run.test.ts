@@ -124,6 +124,7 @@ describe("mapEnginesRequestToRunRequest", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
+
     const mapped = mapEnginesRequestToRunRequest({
       repoRoot: REPO,
       installRoot: INSTALL,
@@ -370,12 +371,14 @@ describe("runNamedEngines", () => {
   });
 });
 
-const PROJECTION_WRITTEN = repoPathOf("hone.eslint.mjs");
-
-const ESLINT_REPORT: NamedEngineRun = { ...EMPTY_RUN, mechanism: "eslint", projection: "current" };
-
 describe("runProjectedEngines", () => {
-  it("hands each loaded engine the run without the projection's outputs and stamps those outputs on its measurement", async () => {
+  it("stamps the projection's outputs on each loaded engine's measurement", async () => {
+    const eslintReport: NamedEngineRun = {
+      ...EMPTY_RUN,
+      mechanism: "eslint",
+      projection: "current",
+    };
+    const projectionWritten = repoPathOf("hone.eslint.mjs");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const eslintBinding: CheckBinding = { ...ESLINT_BINDING, edition: firstEdition.value };
@@ -383,12 +386,12 @@ describe("runProjectedEngines", () => {
       run: vi.fn<LoadedEngine["run"]>(),
       project: async () => ({
         outcome: "ok",
-        value: [{ kind: "write", file: PROJECTION_WRITTEN, text: "export {};" }],
+        value: [{ kind: "write", file: projectionWritten, text: "export {};" }],
       }),
     };
     const runEngine = vi.fn<RunLoadedEngine>().mockResolvedValue({
       outcome: "ok",
-      value: { report: ESLINT_REPORT, unappliedSlices: [repoPathOf("packages/a")] },
+      value: { report: eslintReport, unappliedSlices: [repoPathOf("packages/a")] },
     });
 
     const measured = await runProjectedEngines({
@@ -408,7 +411,7 @@ describe("runProjectedEngines", () => {
       },
       checks: [CHECK],
       answered: [],
-      tree: { tracked: [TYPESCRIPT, PROJECTION_WRITTEN], declaredConfigRoots: [] },
+      tree: { tracked: [TYPESCRIPT, projectionWritten], declaredConfigRoots: [] },
       runEngine,
     });
 
@@ -416,11 +419,56 @@ describe("runProjectedEngines", () => {
       outcome: "ok",
       value: [
         {
-          report: { ...ESLINT_REPORT, comparedOutputs: [PROJECTION_WRITTEN] },
+          report: { ...eslintReport, comparedOutputs: [projectionWritten] },
           unappliedSlices: [repoPathOf("packages/a")],
         },
       ],
     });
+  });
+
+  it("hands each loaded engine the run without the projection's outputs", async () => {
+    const eslintReport: NamedEngineRun = {
+      ...EMPTY_RUN,
+      mechanism: "eslint",
+      projection: "current",
+    };
+    const projectionWritten = repoPathOf("hone.eslint.mjs");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const eslintBinding: CheckBinding = { ...ESLINT_BINDING, edition: firstEdition.value };
+    const loaded: LoadedEngine = {
+      run: vi.fn<LoadedEngine["run"]>(),
+      project: async () => ({
+        outcome: "ok",
+        value: [{ kind: "write", file: projectionWritten, text: "export {};" }],
+      }),
+    };
+    const runEngine = vi.fn<RunLoadedEngine>().mockResolvedValue({
+      outcome: "ok",
+      value: { report: eslintReport, unappliedSlices: [repoPathOf("packages/a")] },
+    });
+
+    await runProjectedEngines({
+      settings: {
+        selection: { selected: [{ binding: eslintBinding }] },
+        eslintConfigLookup: { lookup: "detected" },
+        eslintProjectionKind: "mjs",
+        conventions: { testFiles: TEST_SUFFIX_FILES },
+      },
+      repoRoot: REPO,
+      installRoot: INSTALL,
+      moduleExtension: ".ts",
+      path: { join: vi.fn<PathPort["join"]>() },
+      modules: { load: vi.fn() },
+      engine: {
+        load: vi.fn<NamedEnginePort["load"]>().mockResolvedValue({ outcome: "ok", value: loaded }),
+      },
+      checks: [CHECK],
+      answered: [],
+      tree: { tracked: [TYPESCRIPT, projectionWritten], declaredConfigRoots: [] },
+      runEngine,
+    });
+
     expect(runEngine).toHaveBeenCalledExactlyOnceWith({
       mechanism: "eslint",
       engine: loaded,

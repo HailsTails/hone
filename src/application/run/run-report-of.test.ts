@@ -554,6 +554,7 @@ describe("namedRunReportOf, findings and records", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const selectsCast = createSelectsCast(firstEdition.value);
+
     const report = namedRunReportOf({
       ...REQUEST,
       selection: selectsCast,
@@ -596,6 +597,7 @@ describe("namedRunReportOf, findings and records", () => {
         },
       ],
     };
+
     const report = namedRunReportOf({
       ...REQUEST,
       selection,
@@ -1460,6 +1462,7 @@ it("refuses unmeasured files in the engine's verified scope and stale projection
   };
 
   const unknown = namedRunReportOf({ ...request, runs: [run] });
+
   const stale = namedRunReportOf({
     ...request,
     runs: [{ ...run, projection: "out-of-date", projectionFile: repoPathOf("hone.eslint.mjs") }],
@@ -1477,6 +1480,7 @@ it("refuses a counted report when a child run did not report candidate scope", (
   const firstEdition = createEdition("1");
   assert(firstEdition.outcome === "ok");
   const selectsCast = createSelectsCast(firstEdition.value);
+
   const report = namedRunReportOf({
     ...REQUEST,
     answer: answerCountedFindings,

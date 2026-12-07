@@ -851,11 +851,13 @@ describe("versionTwoCheckCommandOf", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const failingStages = createFailingStages(firstEdition.value);
+
     const ran = await ranWith({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo"],
       stagesOver: stagesOverGiving({ stages: failingStages }),
     });
+
     expect(ran).toEqual({
       readCommit: [],
       writes: [[{ text: FAILING_REPORT }]],

@@ -154,18 +154,6 @@ const TEAM_LOOP: Check = {
   clause: { ...CLAUSE, ruleSet: ACME },
 };
 
-const TEAM_CATALOGUE: SymptomCatalogue = {
-  ...CATALOGUE,
-  symptoms: [{ ...LOOP_KEYWORD, ruleSet: ACME }],
-  clauses: [
-    {
-      clause: { ...CLAUSE, ruleSet: ACME },
-      sight: { kind: "one-symptom", symptom: TEAM_LOOP.symptom },
-    },
-  ],
-  checks: [TEAM_LOOP],
-};
-
 const LOOP_BINDING = {
   address: "loop-keyword#loops",
   ruleSet: TOOL_RULE_SET,
@@ -243,6 +231,7 @@ const ESLINT_JUDGED_RUN = {
 describe("createNamedVersionOneEnginePass", () => {
   it("refuses a legacy selection whose clause cannot be matched to a named check", async () => {
     const pass = createNamedVersionOneEnginePass(INPUT);
+
     const found = await pass.findingsFor({ records: [] });
 
     expect(found).toEqual({
@@ -378,9 +367,19 @@ describe("createNamedVersionOneEnginePass", () => {
   });
 
   it("runs a team rule set's checks with their own rule set", async () => {
+    const teamCatalogue: SymptomCatalogue = {
+      ...CATALOGUE,
+      symptoms: [{ ...LOOP_KEYWORD, ruleSet: ACME }],
+      clauses: [
+        {
+          clause: { ...CLAUSE, ruleSet: ACME },
+          sight: { kind: "one-symptom", symptom: TEAM_LOOP.symptom },
+        },
+      ],
+      checks: [TEAM_LOOP],
+    };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const walkerPiece = createWalkerPiece(firstEdition.value);
     const loopBinding: CheckBinding = { ...LOOP_BINDING, edition: firstEdition.value };
     const run = vi
       .fn<LoadedEngine["run"]>()
@@ -396,17 +395,14 @@ describe("createNamedVersionOneEnginePass", () => {
       ...INPUT,
       catalogues: [
         { ruleSet: TOOL_RULE_SET, catalogue: CATALOGUE },
-        { ruleSet: ACME, catalogue: TEAM_CATALOGUE },
+        { ruleSet: ACME, catalogue: teamCatalogue },
       ],
       sources: {
         ...INPUT.sources,
         ruleSetRoot: vi.fn().mockReturnValue({ outcome: "ok", value: INSTALL }),
-        catalogue: vi.fn().mockReturnValue({
-          outcome: "ok",
-          value: { held: "catalogue", catalogue: CATALOGUE },
-        }),
+        catalogue: () => ({ outcome: "ok", value: { held: "catalogue", catalogue: CATALOGUE } }),
       },
-      readPiece: vi.fn().mockReturnValue({ outcome: "ok", value: walkerPiece }),
+      readPiece: () => ({ outcome: "ok", value: createWalkerPiece(firstEdition.value) }),
       checkProjection: vi.fn().mockResolvedValue({ outcome: "ok", value: PROJECTION }),
       engine: { load },
     });
@@ -553,6 +549,7 @@ describe("createNamedVersionOneEnginePass", () => {
       readPiece: vi.fn().mockReturnValue({ outcome: "ok", value: walkerPiece }),
       checkProjection: vi.fn().mockResolvedValue({ outcome: "ok", value: PROJECTION }),
     });
+
     const found = await pass.findingsFor({ records: [] });
 
     expect(found).toEqual({

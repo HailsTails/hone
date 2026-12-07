@@ -163,13 +163,6 @@ const INSPECTED: VersionOneProjectionInspection = {
 
 const PROJECTION = repoPathOf("disciplines.eslint.mjs");
 
-const MEASURED_PROJECTION = {
-  settingsFile: "disciplines.json",
-  projectionFile: "disciplines.eslint.mjs",
-  packageFiles: ["packages/a/disciplines.eslint.mjs"],
-  rules: new Map([["loop-keyword#loops", "hone/no-loops"]]),
-};
-
 const VERSION_ONE_TEXT =
   'import piece0 from "@hailstails/hone/mechanisms/eslint/CD-2/cd2/cd2.eslint-plugin.js";\n';
 
@@ -252,6 +245,12 @@ describe("createUpgradeBefore", () => {
   });
 
   it("measures version 1 under every projection file and rule id the inspection names", async () => {
+    const measuredProjection = {
+      settingsFile: "disciplines.json",
+      projectionFile: "disciplines.eslint.mjs",
+      packageFiles: ["packages/a/disciplines.eslint.mjs"],
+      rules: new Map([["loop-keyword#loops", "hone/no-loops"]]),
+    };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const piece = createPiece(firstEdition.value);
@@ -277,9 +276,7 @@ describe("createUpgradeBefore", () => {
       sources: SOURCES,
       readPiece: vi.fn().mockReturnValue({ outcome: "ok", value: piece }),
       projection: {
-        inspect: vi
-          .fn<typeof input.projection.inspect>()
-          .mockResolvedValue({ outcome: "ok", value: INSPECTED }),
+        inspect: async () => ({ outcome: "ok", value: INSPECTED }),
         prepare: vi.fn(),
         mapImportsToVersionTwo: vi.fn(),
       },
@@ -289,9 +286,7 @@ describe("createUpgradeBefore", () => {
           outcome: "ok",
           value: {
             run: vi.fn<LoadedEngine["run"]>(),
-            project: vi
-              .fn<LoadedEngine["project"]>()
-              .mockResolvedValue({ outcome: "ok", value: [] }),
+            project: async () => ({ outcome: "ok", value: [] }),
           },
         }),
       },
@@ -310,7 +305,7 @@ describe("createUpgradeBefore", () => {
       run: expect.objectContaining({
         bindings: [expect.objectContaining({ engine: "eslint" })],
       }),
-      projection: MEASURED_PROJECTION,
+      projection: measuredProjection,
     });
   });
 
@@ -448,6 +443,7 @@ describe("createUpgradeBefore", () => {
     await before.report();
 
     const [[parsed]] = parseExceptionEntries.mock.calls;
+
     expect({
       baseline: parsed.baseline,
       askedGit: [

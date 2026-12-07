@@ -436,10 +436,10 @@ describe("teamLayoutPlanOf", () => {
         },
       ],
     };
-
     const importsRewrittenOf = vi
       .fn<ImportsRewrittenOf>()
       .mockReturnValue({ outcome: "ok", value: "rewritten\n" });
+
     const plan = teamLayoutPlanOf({
       layouts: [sharingLayout],
       toolChecks: [],

@@ -394,16 +394,6 @@ const SETTINGS: NamedSettingsReading = {
   notes: [],
 };
 
-const CLOCK_BINDING = {
-  engine: "walker",
-  address: "date-used-directly#clock-sources",
-  ruleSet: TOOL_RULE_SET,
-  anchor: { kind: "file" },
-  pieceRoot: "/install/pieces",
-  checkSettings: {},
-  settings: {},
-} satisfies Omit<CheckBinding, "edition">;
-
 describe("mapEngineStageToEnginesRequest", () => {
   it("hands the engines the stage's checks, with their symptoms' titles, and the files its records answer, alongside the ports and locations", () => {
     const stage = {
@@ -464,6 +454,15 @@ describe("mapEngineStageToEnginesRequest", () => {
 
 describe("versionTwoStagesOver", () => {
   it("names Walker when its check fails over the tracked TypeScript file", async () => {
+    const clockBinding = {
+      engine: "walker",
+      address: "date-used-directly#clock-sources",
+      ruleSet: TOOL_RULE_SET,
+      anchor: { kind: "file" },
+      pieceRoot: "/install/pieces",
+      checkSettings: {},
+      settings: {},
+    } satisfies Omit<CheckBinding, "edition">;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const run = vi.fn<LoadedEngine["run"]>().mockResolvedValue({
@@ -492,7 +491,7 @@ describe("versionTwoStagesOver", () => {
         selection: {
           selected: [
             {
-              binding: { ...CLOCK_BINDING, edition: firstEdition.value },
+              binding: { ...clockBinding, edition: firstEdition.value },
             },
           ],
         },

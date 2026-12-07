@@ -68,6 +68,7 @@ describe("pieceFolderFilesOf", () => {
     const importsRewrittenOf = vi
       .fn<ImportsRewrittenOf>()
       .mockReturnValue({ outcome: "ok", value: "rewritten\n" });
+
     const files = pieceFolderFilesOf({
       rootSegments: ["acme"],
       members: [{ ...scratch, check: { symptom: scratchFile.value, check: scratchFiles.value } }],
@@ -115,6 +116,7 @@ describe("pieceFolderFilesOf", () => {
     assert(scratchFiles.outcome === "ok");
     const draftFiles = createCatalogueName("draft-files");
     assert(draftFiles.outcome === "ok");
+
     const files = pieceFolderFilesOf({
       rootSegments: ["acme"],
       members: [
@@ -156,6 +158,7 @@ describe("pieceFolderFilesOf", () => {
     const draftFiles = createCatalogueName("draft-files");
     assert(draftFiles.outcome === "ok");
     const importsRewrittenOf = vi.fn<ImportsRewrittenOf>();
+
     const files = pieceFolderFilesOf({
       rootSegments: ["acme"],
       members: [
@@ -188,6 +191,7 @@ describe("pieceFolderFilesOf", () => {
     assert(scratchFile.outcome === "ok");
     const scratchFiles = createCatalogueName("scratch-files");
     assert(scratchFiles.outcome === "ok");
+
     const files = pieceFolderFilesOf({
       rootSegments: ["acme"],
       members: [{ ...scratch, check: { symptom: scratchFile.value, check: scratchFiles.value } }],

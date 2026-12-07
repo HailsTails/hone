@@ -17,6 +17,7 @@ describe("checkUnderTestOf", () => {
     const examples: NamedCheckExamplesRepository = {
       read: vi.fn<NamedCheckExamplesRepository["read"]>(),
     };
+
     const checkUnderTest = checkUnderTestOf({
       ruleSet: "hone",
       check: "../example#sample",
@@ -44,6 +45,7 @@ describe("checkUnderTestOf", () => {
     const loadFailureDetail = vi
       .fn<LoadFailureDetail>()
       .mockReturnValueOnce("example#absent has no walker piece");
+
     const checkUnderTest = checkUnderTestOf({
       ruleSet: "hone",
       check: "example#absent",
@@ -155,6 +157,7 @@ describe("checkUnderTestOf on a team's rule set", () => {
     const resolve = vi
       .fn<PathPort["resolve"]>()
       .mockReturnValueOnce({ outcome: "ok", value: absoluteRootOf("/repo/tools/acme") });
+
     checkUnderTestOf({
       ruleSet: { name: "acme", root: "tools/acme" },
       check: "scratch-file#scratch-files",
@@ -164,6 +167,7 @@ describe("checkUnderTestOf on a team's rule set", () => {
       examples,
       loadFailureDetail: vi.fn<LoadFailureDetail>(),
     });
+
     expect(resolve).toHaveBeenCalledExactlyOnceWith({ path: "tools/acme" });
     expect(examples.read).toHaveBeenCalledExactlyOnceWith({
       installRoot: "/install",
@@ -188,6 +192,7 @@ describe("checkUnderTestOf on a team's rule set", () => {
     const examples: NamedCheckExamplesRepository = {
       read: vi.fn<NamedCheckExamplesRepository["read"]>(),
     };
+
     const checkUnderTest = checkUnderTestOf({
       ruleSet: { name, root: "tools/acme" },
       check: "scratch-file#scratch-files",
@@ -216,6 +221,7 @@ describe("checkUnderTestOf on a team's rule set", () => {
     },
   ])("refuses the root $root outside the repository before resolving it", ({ root, detail }) => {
     const resolve = vi.fn<PathPort["resolve"]>();
+
     const checkUnderTest = checkUnderTestOf({
       ruleSet: { name: "acme", root },
       check: "scratch-file#scratch-files",
@@ -352,6 +358,7 @@ describe("checkConformanceOf", () => {
         },
       }),
     };
+
     await checkConformanceOf({
       ruleSet: "hone",
       check: "test-switched-off#skipped-tests",
@@ -364,6 +371,7 @@ describe("checkConformanceOf", () => {
       enginePort,
       loadFailureDetail: vi.fn<LoadFailureDetail>(),
     });
+
     expect(enginePort.conform).toHaveBeenCalledExactlyOnceWith({
       binding: {
         address: "test-switched-off#skipped-tests",
@@ -387,9 +395,7 @@ describe("checkConformanceOf", () => {
     assert(firstEdition.outcome === "ok");
     const runner = { conform: vi.fn() };
     const enginePort: NamedConformancePort = {
-      load: vi
-        .fn<NamedConformancePort["load"]>()
-        .mockResolvedValue({ outcome: "ok", value: runner }),
+      load: () => Promise.resolve({ outcome: "ok", value: runner }),
       conform: vi
         .fn<NamedConformancePort["conform"]>()
         .mockResolvedValue({ outcome: "ok", value: [] }),
@@ -410,6 +416,7 @@ describe("checkConformanceOf", () => {
         },
       }),
     };
+
     await checkConformanceOf({
       ruleSet: { name: "acme", root: "tools/acme" },
       check: "scratch-file#scratch-files",
@@ -427,6 +434,7 @@ describe("checkConformanceOf", () => {
       enginePort,
       loadFailureDetail: vi.fn<LoadFailureDetail>(),
     });
+
     expect(enginePort.conform).toHaveBeenCalledExactlyOnceWith({
       binding: {
         address: "scratch-file#scratch-files",
