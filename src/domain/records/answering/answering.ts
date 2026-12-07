@@ -71,7 +71,11 @@ export type PaidDebt = {
   readonly answeredBy: readonly PlacedRecord[];
 };
 
-export type StaleReason = "credited-nothing" | "file-gone" | "file-excluded";
+export type StaleReason =
+  | "credited-nothing"
+  | "file-gone"
+  | "file-excluded"
+  | "file-in-nested-repository";
 
 export type UnansweringRecord = { readonly placed: PlacedRecord; readonly reason: StaleReason };
 
@@ -322,6 +326,9 @@ const createStaleJudgement = (request: {
   }
   if (measurements.includes("excluded")) {
     return { judgement: "stale", reason: "file-excluded" };
+  }
+  if (measurements.includes("nested-repository")) {
+    return { judgement: "stale", reason: "file-in-nested-repository" };
   }
   return {
     judgement: "stale",
