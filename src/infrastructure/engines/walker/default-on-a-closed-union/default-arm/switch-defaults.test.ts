@@ -127,6 +127,7 @@ describe("CD-8 switch default arms on code text", () => {
     assert(selected.value.kind === "code-lines");
 
     const hits = selected.value.finish({ codeLines });
+
     const finished = prepared.value.finish();
 
     expect(hits).toEqual([

@@ -148,6 +148,7 @@ describe("CD44 existing parameter mutation capability", () => {
     });
 
     assert(observed.outcome === "ok");
+
     expect(observed.value.hits).toEqual([
       {
         file: FILE,
@@ -210,6 +211,7 @@ describe("CD44 existing parameter mutation capability", () => {
     });
 
     assert(observed.outcome === "ok");
+
     expect(observed.value.hits).toEqual([
       {
         file: FILE,
@@ -274,6 +276,7 @@ describe("CD44 existing parameter mutation capability", () => {
     });
 
     assert(observed.outcome === "ok");
+
     expect(observed.value.hits).toEqual([
       {
         file: FILE,
@@ -337,6 +340,7 @@ describe("CD44 existing parameter mutation capability", () => {
     });
 
     assert(observed.outcome === "ok");
+
     expect(observed.value.hits).toEqual([
       {
         file: FILE,
@@ -395,6 +399,7 @@ describe("CD44 existing parameter mutation capability", () => {
     });
 
     assert(observed.outcome === "ok");
+
     expect(observed.value.hits).toEqual([]);
   });
 
@@ -440,6 +445,7 @@ describe("CD44 existing parameter mutation capability", () => {
     });
 
     assert(observed.outcome === "ok");
+
     expect(observed.value.hits).toEqual([
       {
         file: FILE,

@@ -81,7 +81,7 @@ const PATHS_ALIAS_DISK = textsDisk({
 });
 
 const REPOSITORY = {
-  exists: vi.fn().mockReturnValue("present"),
+  exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
   disk: EMPTY_DISK,
   testFiles: TEST_FILES,
 } satisfies Omit<WalkerRepository, "files">;
@@ -200,6 +200,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     assert.isDefined(enter);
 
     enter({ node: tree.getChildAt(0, tree).getChildAt(0, tree) });
+
     const findings = observers.finish();
 
     expect(findings).toEqual([
@@ -261,6 +262,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     assert.isDefined(enter);
 
     enter({ node: tree.getChildAt(0, tree).getChildAt(0, tree).getChildAt(0, tree) });
+
     const findings = observers.finish();
 
     expect(findings).toEqual([
@@ -314,6 +316,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
 
     enter({ node: statements.getChildAt(0, tree) });
     enter({ node: statements.getChildAt(1, tree) });
+
     const findings = observers.finish();
 
     expect(findings).toEqual([
@@ -377,6 +380,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     enter({ node: letStatement.declarationList });
     enter({ node: firstBinding });
     enter({ node: secondBinding });
+
     const findings = observers.finish();
 
     expect(findings).toEqual([
@@ -456,6 +460,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     enter({ node: testCall });
     enter({ node: callback });
     enter({ node: callback.body });
+
     const findings = observers.finish();
 
     expect(findings).toEqual([
@@ -507,6 +512,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     enter({
       node: tree.getChildAt(0, tree).getChildAt(0, tree).getChildAt(0, tree),
     });
+
     const findings = observers.finish();
 
     expect(findings).toEqual([
@@ -562,6 +568,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     enter({ node: statements.getChildAt(1, tree) });
     enter({ node: forStatement });
     enter({ node: forStatement.initializer });
+
     const findings = observers.finish();
 
     expect(findings).toEqual([]);
@@ -611,6 +618,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     enter({ node: statements.getChildAt(4, tree).getChildAt(0, tree) });
     enter({ node: statements.getChildAt(5, tree).getChildAt(0, tree) });
     enter({ node: statements.getChildAt(6, tree) });
+
     const findings = observers.finish();
 
     expect(findings).toEqual([]);
@@ -655,6 +663,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     assert(syntaxApi.isTypeAliasDeclaration(typeDeclaration));
 
     enter({ node: typeDeclaration.type });
+
     const findings = observers.finish();
 
     expect(findings).toEqual([]);
@@ -730,6 +739,7 @@ describe("CD-27 second-edition logic observations", () => {
       const expression = tree.getChildAt(0, tree).getChildAt(0, tree).getChildAt(0, tree);
 
       enter({ node: expression });
+
       const findings = observers.finish();
 
       expect(findings).toEqual([
@@ -781,6 +791,7 @@ describe("CD-27 second-edition logic observations", () => {
       const expression = tree.getChildAt(0, tree).getChildAt(0, tree).getChildAt(0, tree);
 
       enter({ node: expression });
+
       const findings = observers.finish();
 
       expect(findings).toEqual([]);
@@ -822,6 +833,7 @@ describe("CD-27 second-edition logic observations", () => {
     assert.isDefined(enter);
 
     enter({ node: tree.getChildAt(0, tree).getChildAt(0, tree) });
+
     const findings = observers.finish();
 
     expect(findings).toEqual([
@@ -869,6 +881,7 @@ describe("CD-27 second-edition logic observations", () => {
     assert.isDefined(enter);
 
     enter({ node: tree.getChildAt(0, tree).getChildAt(0, tree) });
+
     const findings = observers.finish();
 
     expect(findings).toEqual([]);
@@ -910,6 +923,7 @@ describe("CD-27 second-edition logic observations", () => {
     const expression = tree.getChildAt(0, tree).getChildAt(0, tree).getChildAt(0, tree);
 
     enter({ node: expression });
+
     const findings = observers.finish();
 
     expect(findings).toEqual([
@@ -966,6 +980,7 @@ describe("CD-27 second-edition logic observations", () => {
     const expression = tree.getChildAt(0, tree).getChildAt(0, tree).getChildAt(0, tree);
 
     enter({ node: expression });
+
     const findings = observers.finish();
 
     expect(findings).toEqual([
@@ -1024,6 +1039,7 @@ describe("CD-27 second-edition logic observations", () => {
     const expression = tree.getChildAt(0, tree).getChildAt(0, tree).getChildAt(0, tree);
 
     enter({ node: expression });
+
     const findings = observers.finish();
 
     expect(findings).toEqual([]);
@@ -1082,6 +1098,7 @@ describe("own API imported through a package of the repository", () => {
     anchorAt.mockReturnValue({ line: 2, column: 0 });
 
     enter({ node: call.expression });
+
     const findings = observers.finish();
 
     expect(findings).toEqual([]);
@@ -1135,6 +1152,7 @@ describe("own API imported through a package of the repository", () => {
     anchorAt.mockReturnValue({ line: 2, column: 0 });
 
     enter({ node: call.expression });
+
     const findings = observers.finish();
 
     expect(findings).toEqual([]);
@@ -1252,6 +1270,7 @@ it("package receiver", () => {
       syntaxApi,
     });
     assert(prepared.outcome === "ok");
+
     const observed = observeWalkerFile({
       file: {
         file: filePath,

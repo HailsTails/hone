@@ -355,6 +355,7 @@ describe("createModuleOriginReader", () => {
 
     readModuleOrigin({ file: aTest, specifier: "@/paths" });
     readModuleOrigin({ file: bTest, specifier: "@/paths" });
+
     readModuleOrigin({ file: cTest, specifier: "@/other" });
 
     expect(textAt.mock.calls).toEqual([[{ path: "/repo/tsconfig.json" }]]);
@@ -403,6 +404,7 @@ describe("createModuleOriginReader", () => {
     });
 
     const inside = readModuleOrigin({ file: aTest, specifier: "@/paths" });
+
     const outside = readModuleOrigin({ file: e2eATest, specifier: "@/paths" });
 
     expect({ inside, outside }).toEqual({ inside: "own", outside: "outside" });

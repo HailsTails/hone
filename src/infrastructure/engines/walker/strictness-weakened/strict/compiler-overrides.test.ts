@@ -240,6 +240,7 @@ describe("CD3 existing explicit compiler overrides", () => {
     assert(prepared.outcome === "ok");
 
     const observed = prepared.value.prepareFile({ file: filePath.value, readText });
+
     const finished = prepared.value.finish();
 
     expect(observed).toEqual({ outcome: "ok", value: { kind: "complete", hits: [] } });
@@ -617,7 +618,10 @@ const resolvingTo = (request: { readonly resolved: ResolvedConfig }) => {
   return { resolve, resolutionOf };
 };
 
-const fileWith = (request: { readonly file: RepoPath; readonly source: string }): WalkerFile => ({
+const createWalkerFile = (request: {
+  readonly file: RepoPath;
+  readonly source: string;
+}): WalkerFile => ({
   file: request.file,
   readText: () => ({ outcome: "ok", value: request.source }),
 });
@@ -650,7 +654,7 @@ describe("CD3 in either edition", () => {
       assert(prepared.outcome === "ok");
 
       const preparedFile = prepared.value.prepareFile(
-        fileWith({ file: filePath.value, source: EVERY_OPTION_SOURCE }),
+        createWalkerFile({ file: filePath.value, source: EVERY_OPTION_SOURCE }),
       );
 
       expect(preparedFile).toEqual({
@@ -755,7 +759,7 @@ describe("CD3 edition 1", () => {
     assert(prepared.outcome === "ok");
 
     const preparedFile = prepared.value.prepareFile(
-      fileWith({ file: filePath.value, source: EXTENDING_SOURCE }),
+      createWalkerFile({ file: filePath.value, source: EXTENDING_SOURCE }),
     );
 
     expect(preparedFile).toEqual({
@@ -790,7 +794,7 @@ describe("CD3 edition 2 judging the options a tsconfig.json resolves to", () => 
     assert(prepared.outcome === "ok");
 
     const preparedFile = prepared.value.prepareFile(
-      fileWith({ file: filePath.value, source: EXTENDING_SOURCE }),
+      createWalkerFile({ file: filePath.value, source: EXTENDING_SOURCE }),
     );
 
     expect(preparedFile).toEqual({
@@ -817,7 +821,9 @@ describe("CD3 edition 2 judging the options a tsconfig.json resolves to", () => 
     });
     assert(prepared.outcome === "ok");
 
-    prepared.value.prepareFile(fileWith({ file: filePath.value, source: EXTENDING_SOURCE }));
+    prepared.value.prepareFile(
+      createWalkerFile({ file: filePath.value, source: EXTENDING_SOURCE }),
+    );
 
     expect(resolutionOf).toHaveBeenCalledExactlyOnceWith({
       syntaxApi: loadedParsePort.value.syntaxApi,
@@ -852,7 +858,7 @@ describe("CD3 edition 2 judging the options a tsconfig.json resolves to", () => 
     assert(prepared.outcome === "ok");
 
     const preparedFile = prepared.value.prepareFile(
-      fileWith({ file: filePath.value, source: EXTENDING_SOURCE }),
+      createWalkerFile({ file: filePath.value, source: EXTENDING_SOURCE }),
     );
 
     expect(preparedFile).toEqual({
@@ -897,7 +903,7 @@ describe("CD3 edition 2 judging the options a tsconfig.json resolves to", () => 
     assert(prepared.outcome === "ok");
 
     const preparedFile = prepared.value.prepareFile(
-      fileWith({ file: filePath.value, source: EXTENDING_SOURCE }),
+      createWalkerFile({ file: filePath.value, source: EXTENDING_SOURCE }),
     );
 
     expect(preparedFile).toEqual({
@@ -941,7 +947,10 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
     assert(prepared.outcome === "ok");
 
     const preparedFile = prepared.value.prepareFile(
-      fileWith({ file: filePath.value, source: '{ "compilerOptions": { "outDir": "dist" } }' }),
+      createWalkerFile({
+        file: filePath.value,
+        source: '{ "compilerOptions": { "outDir": "dist" } }',
+      }),
     );
 
     expect(preparedFile).toEqual({
@@ -982,7 +991,7 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
     assert(prepared.outcome === "ok");
 
     const preparedFile = prepared.value.prepareFile(
-      fileWith({ file: filePath.value, source: EXTENDING_SOURCE }),
+      createWalkerFile({ file: filePath.value, source: EXTENDING_SOURCE }),
     );
 
     expect(preparedFile).toEqual({
@@ -1027,7 +1036,7 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
     assert(prepared.outcome === "ok");
 
     const preparedFile = prepared.value.prepareFile(
-      fileWith({
+      createWalkerFile({
         file: filePath.value,
         source: '{ "extends": "./tsconfig.base.json", "compilerOptions": { "strict": false } }',
       }),
@@ -1076,7 +1085,7 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
     assert(prepared.outcome === "ok");
 
     const preparedFile = prepared.value.prepareFile(
-      fileWith({
+      createWalkerFile({
         file: filePath.value,
         source: '{ "extends": "./missing.json", "compilerOptions": { "strict": true } }',
       }),
@@ -1127,7 +1136,7 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
     assert(prepared.outcome === "ok");
 
     const preparedFile = prepared.value.prepareFile(
-      fileWith({ file: filePath.value, source: '{ "compilerOptions": {} }' }),
+      createWalkerFile({ file: filePath.value, source: '{ "compilerOptions": {} }' }),
     );
 
     expect(preparedFile).toEqual({
@@ -1165,7 +1174,7 @@ describe("CD3 edition 2 over a tsconfig.json that compiles no files", () => {
     assert(prepared.outcome === "ok");
 
     const preparedFile = prepared.value.prepareFile(
-      fileWith({
+      createWalkerFile({
         file: filePath.value,
         source: '{ "files": [], "references": [{ "path": "./tsconfig.app.json" }] }',
       }),
@@ -1194,7 +1203,7 @@ describe("CD3 edition 2 over a tsconfig.json that compiles no files", () => {
     assert(prepared.outcome === "ok");
 
     const preparedFile = prepared.value.prepareFile(
-      fileWith({
+      createWalkerFile({
         file: filePath.value,
         source: '{ "files": [], "compilerOptions": { "strict": false } }',
       }),
@@ -1458,14 +1467,14 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
       resolve: (text) => createRepoPath(text),
     });
     assert(paths.outcome === "ok");
-    const [tsconfigApp, tsconfigPath] = paths.value;
+    const [excludedTsconfigApp, tsconfigPath] = paths.value;
     const thirdEdition = createEdition("3");
     assert(thirdEdition.outcome === "ok");
     assert(loadedParsePort.outcome === "ok");
     const { syntaxApi } = loadedParsePort.value;
     const readReferences = vi
       .fn<CompilerOptionsResolution["readReferences"]>()
-      .mockReturnValueOnce([{ kind: "repository", file: tsconfigApp }]);
+      .mockReturnValueOnce([{ kind: "repository", file: excludedTsconfigApp }]);
     const prepared = createCompilerOverridesCheck({
       jsonc: createDefaultJsoncParsePort({ trailingCommas: "refused" }),
       resolutionOf: vi.fn<CompilerOptionsResolutionOf>().mockReturnValue({
@@ -1494,8 +1503,9 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
       file: tsconfigPath,
       readText: () => ({ outcome: "ok", value: '{ "files": [] }' }),
     });
+
     const excluded = prepared.value.prepareFile({
-      file: tsconfigApp,
+      file: excludedTsconfigApp,
       readText: () => ({ outcome: "ok", value: '{ "compilerOptions": { "strict": false } }' }),
     });
 

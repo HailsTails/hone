@@ -126,9 +126,11 @@ describe("CD-6 existing binding-name capability", () => {
       parse: parsed.value,
       escapes: [],
     });
+
     const checkHits = prepared.value.finish();
 
     assert(observed.outcome === "ok");
+
     expect(observed.value.hits).toEqual([
       {
         file: FILE,
@@ -189,6 +191,7 @@ describe("CD-6 existing binding-name capability", () => {
     });
 
     assert(observed.outcome === "ok");
+
     expect(observed.value.hits).toEqual([]);
   });
 
@@ -210,9 +213,7 @@ describe("CD-6 existing binding-name capability", () => {
     const { syntaxApi } = parsed.value;
     const prepared = check.prepare({ bindings: [clause], repository, syntaxApi });
     assert(prepared.outcome === "ok");
-    const readText = vi
-      .fn<WalkerFile["readText"]>()
-      .mockReturnValue({ outcome: "ok", value: source });
+    const readText: WalkerFile["readText"] = () => ({ outcome: "ok", value: source });
     const pieces = [
       {
         modulePath: "/install/mechanisms/audit/CD-6/identifier-names.ts",
@@ -227,8 +228,8 @@ describe("CD-6 existing binding-name capability", () => {
       parse: parsed.value,
       escapes: [],
     });
-
     assert(observed.outcome === "ok");
+
     expect(observed.value.hits).toEqual([
       {
         file: FILE,
@@ -294,6 +295,7 @@ describe("CD-6 existing binding-name capability", () => {
     });
 
     assert(observed.outcome === "ok");
+
     expect(observed.value.hits).toEqual([
       {
         file: FILE,
@@ -353,6 +355,7 @@ describe("CD-6 existing binding-name capability", () => {
     });
 
     assert(observed.outcome === "ok");
+
     expect(observed.value.hits).toEqual([
       {
         file: FILE,

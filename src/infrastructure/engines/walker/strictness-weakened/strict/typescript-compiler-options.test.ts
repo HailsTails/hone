@@ -77,7 +77,7 @@ const ALL_ON = {
   useUnknownInCatchVariables: "on",
 } as const;
 
-const resolvedOn = (request: {
+const createResolvedConfig = (request: {
   readonly syntaxApi: SyntaxApi;
   readonly texts: Readonly<Record<string, string>>;
   readonly file: RepoPath;
@@ -94,7 +94,8 @@ describe("typeScriptCompilerOptionsOf resolving what a tsconfig.json extends", (
     const loaded = await loadParsePort({ peers: CURRENT_PEERS });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
-    const resolved = resolvedOn({
+
+    const resolved = createResolvedConfig({
       file: leaf.value,
       syntaxApi,
       texts: {
@@ -117,7 +118,8 @@ describe("typeScriptCompilerOptionsOf resolving what a tsconfig.json extends", (
     const loaded = await loadParsePort({ peers: CURRENT_PEERS });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
-    const resolved = resolvedOn({
+
+    const resolved = createResolvedConfig({
       file: leaf.value,
       syntaxApi,
       texts: {
@@ -141,7 +143,8 @@ describe("typeScriptCompilerOptionsOf resolving what a tsconfig.json extends", (
     const loaded = await loadParsePort({ peers: CURRENT_PEERS });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
-    const resolved = resolvedOn({
+
+    const resolved = createResolvedConfig({
       file: leaf.value,
       syntaxApi,
       texts: {
@@ -176,7 +179,8 @@ describe("typeScriptCompilerOptionsOf applying the bases of a chain in TypeScrip
     const loaded = await loadParsePort({ peers: CURRENT_PEERS });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
-    const resolved = resolvedOn({
+
+    const resolved = createResolvedConfig({
       file: leaf.value,
       syntaxApi,
       texts: {
@@ -202,7 +206,8 @@ describe("typeScriptCompilerOptionsOf applying the bases of a chain in TypeScrip
     const loaded = await loadParsePort({ peers: CURRENT_PEERS });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
-    const resolved = resolvedOn({
+
+    const resolved = createResolvedConfig({
       file: leaf.value,
       syntaxApi,
       texts: {
@@ -236,7 +241,8 @@ describe("typeScriptCompilerOptionsOf reading strict's defaults as the installed
       const loaded = await loadParsePort({ peers });
       assert(loaded.outcome === "ok");
       const { syntaxApi } = loaded.value;
-      const resolved = resolvedOn({
+
+      const resolved = createResolvedConfig({
         file: leaf.value,
         syntaxApi,
         texts: { [LEAF]: '{ "compilerOptions": { "outDir": "dist" } }' },
@@ -264,7 +270,8 @@ describe("typeScriptCompilerOptionsOf reading strict's defaults as the installed
     const loaded = await loadParsePort({ peers: CURRENT_PEERS });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
-    const resolved = resolvedOn({
+
+    const resolved = createResolvedConfig({
       file: leaf.value,
       syntaxApi,
       texts: {
@@ -325,7 +332,8 @@ describe("typeScriptCompilerOptionsOf reporting a configuration TypeScript canno
       const loaded = await loadParsePort({ peers: CURRENT_PEERS });
       assert(loaded.outcome === "ok");
       const { syntaxApi } = loaded.value;
-      const resolved = resolvedOn({
+
+      const resolved = createResolvedConfig({
         file: leaf.value,
         syntaxApi,
         texts: { [LEAF]: `{ "extends": ${extendsValue} }`, ...texts },
@@ -341,7 +349,8 @@ describe("typeScriptCompilerOptionsOf reporting a configuration TypeScript canno
     const loaded = await loadParsePort({ peers: FLOOR_PEERS });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
-    const resolved = resolvedOn({
+
+    const resolved = createResolvedConfig({
       file: leaf.value,
       syntaxApi,
       texts: {
@@ -362,7 +371,8 @@ describe("typeScriptCompilerOptionsOf reporting a configuration TypeScript canno
     const loaded = await loadParsePort({ peers: CURRENT_PEERS });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
-    const resolved = resolvedOn({
+
+    const resolved = createResolvedConfig({
       file: leaf.value,
       syntaxApi,
       texts: { [LEAF]: '{ "include": ["src"], "compilerOptions": { "strict": true } }' },
@@ -387,7 +397,12 @@ describe("typeScriptCompilerOptionsOf telling a tsconfig.json that compiles no f
       const loaded = await loadParsePort({ peers });
       assert(loaded.outcome === "ok");
       const { syntaxApi } = loaded.value;
-      const resolved = resolvedOn({ file: leaf.value, syntaxApi, texts: { [LEAF]: VITE_ROOT } });
+
+      const resolved = createResolvedConfig({
+        file: leaf.value,
+        syntaxApi,
+        texts: { [LEAF]: VITE_ROOT },
+      });
 
       expect(resolved).toEqual({
         kind: "compiles-nothing",
@@ -401,7 +416,8 @@ describe("typeScriptCompilerOptionsOf telling a tsconfig.json that compiles no f
     const loaded = await loadParsePort({ peers: CURRENT_PEERS });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
-    const resolved = resolvedOn({
+
+    const resolved = createResolvedConfig({
       file: leaf.value,
       syntaxApi,
       texts: {
@@ -419,7 +435,8 @@ describe("typeScriptCompilerOptionsOf telling a tsconfig.json that compiles no f
     const loaded = await loadParsePort({ peers: CURRENT_PEERS });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
-    const resolved = resolvedOn({
+
+    const resolved = createResolvedConfig({
       file: leaf.value,
       syntaxApi,
       texts: {
@@ -438,7 +455,8 @@ describe("typeScriptCompilerOptionsOf telling a tsconfig.json that compiles no f
     const loaded = await loadParsePort({ peers: CURRENT_PEERS });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
-    const resolved = resolvedOn({
+
+    const resolved = createResolvedConfig({
       file: leaf.value,
       syntaxApi,
       texts: { [LEAF]: '{ "files": [], "include": ["src"] }' },
@@ -499,7 +517,8 @@ describe("typeScriptCompilerOptionsOf telling whether TypeScript would compile a
     const loaded = await loadParsePort({ peers: CURRENT_PEERS });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
-    const resolved = resolvedOn({
+
+    const resolved = createResolvedConfig({
       file: leaf.value,
       syntaxApi,
       texts: {
@@ -519,7 +538,8 @@ describe("typeScriptCompilerOptionsOf telling whether TypeScript would compile a
       const loaded = await loadParsePort({ peers: FLOOR_PEERS });
       assert(loaded.outcome === "ok");
       const { syntaxApi } = loaded.value;
-      const resolved = resolvedOn({
+
+      const resolved = createResolvedConfig({
         file: leaf.value,
         syntaxApi,
         texts: {

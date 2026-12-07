@@ -36,6 +36,7 @@ describe("runner", () => {
     assert(srcA.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
+
     const conformed = await namedChecksRunner.conform({
       binding: {
         address: "example#first-check",

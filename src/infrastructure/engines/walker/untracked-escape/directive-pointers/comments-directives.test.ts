@@ -114,6 +114,7 @@ describe("CD-5 existing annotation capability", () => {
     comment({ range: { kind: LINE_COMMENT, pos: 68, end: 81 } });
     comment({ range: { kind: LINE_COMMENT, pos: 82, end: 96 } });
     const hits = observers.finish();
+
     const finished = prepared.value.finish();
 
     expect(hits).toEqual([
@@ -164,6 +165,7 @@ describe("CD-5 existing annotation capability", () => {
     assert.isDefined(comment);
 
     comment({ range: { kind: BLOCK_COMMENT, pos: 0, end: 35 } });
+
     const hits = observers.finish();
 
     expect(hits).toEqual([
@@ -235,6 +237,7 @@ describe("CD-5 existing annotation capability", () => {
     assert.isDefined(comment);
 
     comment({ range: { kind: LINE_COMMENT, pos: 43, end: 66 } });
+
     const hits = observers.finish();
 
     expect(hits).toEqual([]);
@@ -279,6 +282,7 @@ describe("CD-5 type directives", () => {
     assert.isDefined(observeComment);
 
     observeComment({ range: { kind: LINE_COMMENT, pos: 0, end: comment.length } });
+
     const hits = observers.finish();
 
     expect(hits).toEqual([{ check: ADDRESS, anchor: { line: 7, column: 2 }, snippet: comment }]);
@@ -313,6 +317,7 @@ describe("CD-5 type directives", () => {
     assert.isDefined(observeComment);
 
     observeComment({ range: { kind: BLOCK_COMMENT, pos: 0, end: comment.length } });
+
     const hits = observers.finish();
 
     expect(hits).toEqual([{ check: ADDRESS, anchor: { line: 7, column: 2 }, snippet: comment }]);
@@ -366,6 +371,7 @@ describe("CD-5 type directives", () => {
     assert.isDefined(observeComment);
 
     observeComment({ range: { kind: LINE_COMMENT, pos: 0, end: comment.length } });
+
     const hits = observers.finish();
 
     expect(hits).toEqual([]);
@@ -402,6 +408,7 @@ describe("CD-5 type directives", () => {
     assert.isDefined(observeComment);
 
     observeComment({ range: { kind: BLOCK_COMMENT, pos: 0, end: comment.length } });
+
     const hits = observers.finish();
 
     expect(hits).toEqual([]);
@@ -478,6 +485,7 @@ describe("CD-5 tracked references with the default patterns", () => {
     assert.isDefined(observeComment);
 
     observeComment({ range: { kind: LINE_COMMENT, pos: 0, end: comment.length } });
+
     const hits = observers.finish();
 
     expect(hits).toEqual([]);
@@ -582,6 +590,7 @@ describe("CD-5 tracked references with the default patterns", () => {
     assert.isDefined(observeComment);
 
     observeComment({ range: { kind: LINE_COMMENT, pos: 0, end: comment.length } });
+
     const hits = observers.finish();
 
     expect(hits).toEqual([{ check: ADDRESS, anchor: { line: 7, column: 2 }, snippet: comment }]);
@@ -621,6 +630,7 @@ describe("CD-5 task annotations", () => {
     assert.isDefined(observeComment);
 
     observeComment({ range: { kind: LINE_COMMENT, pos: 0, end: comment.length } });
+
     const hits = observers.finish();
 
     expect(hits).toEqual([]);
@@ -659,6 +669,7 @@ describe("CD-5 task annotations", () => {
     assert.isDefined(observeComment);
 
     observeComment({ range: { kind: LINE_COMMENT, pos: 0, end: comment.length } });
+
     const hits = observers.finish();
 
     expect(hits).toEqual([{ check: ADDRESS, anchor: { line: 7, column: 2 }, snippet: comment }]);
@@ -703,6 +714,7 @@ describe("CD-5 configured tracker patterns", () => {
     assert.isDefined(observeComment);
 
     observeComment({ range: { kind: LINE_COMMENT, pos: 0, end: comment.length } });
+
     const hits = observers.finish();
 
     expect(hits).toEqual([]);
@@ -760,6 +772,7 @@ describe("CD-5 configured tracker patterns", () => {
     assert.isDefined(observeComment);
 
     observeComment({ range: { kind: LINE_COMMENT, pos: 0, end: comment.length } });
+
     const hits = observers.finish();
 
     expect(hits).toEqual([{ check: ADDRESS, anchor: { line: 7, column: 2 }, snippet: comment }]);
@@ -792,6 +805,7 @@ describe("CD-5 configured tracker patterns", () => {
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
+
     const prepared = check.prepare({
       bindings: [{ ...clause, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },

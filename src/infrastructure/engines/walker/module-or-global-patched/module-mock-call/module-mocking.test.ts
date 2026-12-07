@@ -132,6 +132,7 @@ describe("Existing literal module-mock observations", () => {
 
     enter({ node: statements.getChildAt(0, tree).getChildAt(0, tree) });
     enter({ node: statements.getChildAt(1, tree).getChildAt(0, tree) });
+
     const hits = observers.finish();
 
     expect(hits).toEqual([
@@ -209,6 +210,7 @@ describe("Existing literal module-mock observations", () => {
     const statements = tree.getChildAt(0, tree);
 
     enter({ node: statements.getChildAt(1, tree).getChildAt(0, tree) });
+
     const hits = observers.finish();
 
     expect(hits).toEqual([
@@ -260,6 +262,7 @@ describe("Existing literal module-mock observations", () => {
     enter({ node: statements.getChildAt(4, tree).getChildAt(0, tree) });
     enter({ node: statements.getChildAt(5, tree).getChildAt(0, tree) });
     enter({ node: statements.getChildAt(6, tree).getChildAt(0, tree) });
+
     const hits = observers.finish();
 
     expect(hits).toEqual([]);
@@ -304,6 +307,7 @@ describe("Global patches in edition 2", () => {
     assert.isDefined(enter);
 
     enter({ node: tree.getChildAt(0, tree).getChildAt(0, tree).getChildAt(0, tree) });
+
     const hits = observers.finish();
 
     expect(hits).toEqual([{ check: ADDRESS, anchor: { line: 5, column: 2 }, snippet: source }]);
@@ -344,6 +348,7 @@ describe("Global patches in edition 2", () => {
     assert.isDefined(enter);
 
     enter({ node: tree.getChildAt(0, tree).getChildAt(0, tree).getChildAt(0, tree) });
+
     const hits = observers.finish();
 
     expect(hits).toEqual([{ check: ADDRESS, anchor: { line: 5, column: 2 }, snippet: source }]);
@@ -401,6 +406,7 @@ describe("Global patches in edition 2", () => {
     assert.isDefined(enter);
 
     enter({ node: tree.getChildAt(0, tree).getChildAt(0, tree).getChildAt(0, tree) });
+
     const hits = observers.finish();
 
     expect(hits).toEqual([]);

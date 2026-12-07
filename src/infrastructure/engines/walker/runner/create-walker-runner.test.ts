@@ -207,45 +207,6 @@ it("loads TypeScript 6 from the development install", async () => {
   });
 });
 
-const WALKED_HITS = [
-  {
-    check: FIRST,
-    file: ALPHA,
-    anchor: { line: 1, column: 0 },
-    snippet: "const a = 1;",
-  },
-  {
-    check: SECOND,
-    file: ALPHA,
-    anchor: { line: 1, column: 0 },
-    snippet: "const a = 1;",
-  },
-  {
-    check: FIRST,
-    file: ALPHA,
-    anchor: { line: 2, column: 0 },
-    snippet: "let b = 2;",
-  },
-  {
-    check: SECOND,
-    file: ALPHA,
-    anchor: { line: 2, column: 0 },
-    snippet: "let b = 2;",
-  },
-  {
-    check: FIRST,
-    file: CONFIG,
-    anchor: { line: 1, column: 0 },
-    snippet: CONFIG,
-  },
-  {
-    check: SECOND,
-    file: CONFIG,
-    anchor: { line: 1, column: 0 },
-    snippet: "repository-wide",
-  },
-];
-
 describe("createWalkerRunner run", () => {
   it("walks every tracked path and reports each file's hits in source then clause order, then each piece's finishing hits", async () => {
     const paths = everyOk({
@@ -288,7 +249,19 @@ describe("createWalkerRunner run", () => {
         nestedConfigurations: [],
         unprojectedFolders: [],
         misnamedRuleIds: [],
-        hits: WALKED_HITS,
+        hits: [
+          { check: FIRST, file: ALPHA, anchor: { line: 1, column: 0 }, snippet: "const a = 1;" },
+          { check: SECOND, file: ALPHA, anchor: { line: 1, column: 0 }, snippet: "const a = 1;" },
+          { check: FIRST, file: ALPHA, anchor: { line: 2, column: 0 }, snippet: "let b = 2;" },
+          { check: SECOND, file: ALPHA, anchor: { line: 2, column: 0 }, snippet: "let b = 2;" },
+          { check: FIRST, file: CONFIG, anchor: { line: 1, column: 0 }, snippet: CONFIG },
+          {
+            check: SECOND,
+            file: CONFIG,
+            anchor: { line: 1, column: 0 },
+            snippet: "repository-wide",
+          },
+        ],
         nativeExceptions: [],
         inapplicable: [],
         measured: [
@@ -320,6 +293,7 @@ describe("createWalkerRunner run", () => {
       module: "shared.ts",
       edition: firstEdition.value,
     });
+
     const runOutcome = await runnerWith({
       fileText: fileTextOf({ read: vi.fn() }),
       modules: modulesOf({ check: { prepare: skippingPrepare() } }),
@@ -672,7 +646,7 @@ const escapingClause = (request: {
   settings: { module: "shared.ts", escapingDirectives: request.escapingDirectives },
 });
 
-const directiveRun = (request: {
+const runDirectiveRepository = (request: {
   readonly bindings: readonly CheckBinding[];
   readonly paths: readonly RepoPath[];
 }) => {
@@ -722,7 +696,8 @@ describe("createWalkerRunner run, type directives a clause declares as its escap
     assert(paths.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const directiveOutcome = await directiveRun({
+
+    const directiveOutcome = await runDirectiveRepository({
       paths: paths.value,
       bindings: [
         escapingClause({
@@ -744,31 +719,11 @@ describe("createWalkerRunner run, type directives a clause declares as its escap
         hits: [],
         nativeExceptions: [
           inlineDisable({ check: FIRST, file: ALPHA, line: 1, text: `// ${NOCHECK}` }),
-          inlineDisable({
-            check: FIRST,
-            file: ALPHA,
-            line: 2,
-            text: `// ${EXPECTATION} legacy`,
-          }),
-          inlineDisable({
-            check: FIRST,
-            file: ALPHA,
-            line: 4,
-            text: `// ${IGNORE} reason (#42)`,
-          }),
+          inlineDisable({ check: FIRST, file: ALPHA, line: 2, text: `// ${EXPECTATION} legacy` }),
+          inlineDisable({ check: FIRST, file: ALPHA, line: 4, text: `// ${IGNORE} reason (#42)` }),
           inlineDisable({ check: FIRST, file: BETA, line: 1, text: `// ${NOCHECK}` }),
-          inlineDisable({
-            check: FIRST,
-            file: BETA,
-            line: 2,
-            text: `// ${EXPECTATION} legacy`,
-          }),
-          inlineDisable({
-            check: FIRST,
-            file: BETA,
-            line: 4,
-            text: `// ${IGNORE} reason (#42)`,
-          }),
+          inlineDisable({ check: FIRST, file: BETA, line: 2, text: `// ${EXPECTATION} legacy` }),
+          inlineDisable({ check: FIRST, file: BETA, line: 4, text: `// ${IGNORE} reason (#42)` }),
         ],
         measured: [
           { check: FIRST, file: ALPHA },
@@ -787,7 +742,8 @@ describe("createWalkerRunner run, type directives a clause declares as its escap
     assert(paths.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const directiveOutcome = await directiveRun({
+
+    const directiveOutcome = await runDirectiveRepository({
       paths: paths.value,
       bindings: [
         escapingClause({
@@ -809,18 +765,8 @@ describe("createWalkerRunner run, type directives a clause declares as its escap
         misnamedRuleIds: [],
         hits: [],
         nativeExceptions: [
-          inlineDisable({
-            check: FIRST,
-            file: ALPHA,
-            line: 4,
-            text: `// ${IGNORE} reason (#42)`,
-          }),
-          inlineDisable({
-            check: FIRST,
-            file: BETA,
-            line: 4,
-            text: `// ${IGNORE} reason (#42)`,
-          }),
+          inlineDisable({ check: FIRST, file: ALPHA, line: 4, text: `// ${IGNORE} reason (#42)` }),
+          inlineDisable({ check: FIRST, file: BETA, line: 4, text: `// ${IGNORE} reason (#42)` }),
         ],
         measured: BOTH_CLAUSES_ON_ALPHA_AND_BETA,
         inapplicable: BOTH_CLAUSES_ON_SKIPPED_PATHS,
@@ -835,7 +781,8 @@ describe("createWalkerRunner run, type directives several bindings or conform me
     assert(paths.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const directiveOutcome = await directiveRun({
+
+    const directiveOutcome = await runDirectiveRepository({
       paths: paths.value,
       bindings: [
         escapingClause({
@@ -861,30 +808,10 @@ describe("createWalkerRunner run, type directives several bindings or conform me
         misnamedRuleIds: [],
         hits: [],
         nativeExceptions: [
-          inlineDisable({
-            check: FIRST,
-            file: ALPHA,
-            line: 2,
-            text: `// ${EXPECTATION} legacy`,
-          }),
-          inlineDisable({
-            check: SECOND,
-            file: ALPHA,
-            line: 2,
-            text: `// ${EXPECTATION} legacy`,
-          }),
-          inlineDisable({
-            check: FIRST,
-            file: BETA,
-            line: 2,
-            text: `// ${EXPECTATION} legacy`,
-          }),
-          inlineDisable({
-            check: SECOND,
-            file: BETA,
-            line: 2,
-            text: `// ${EXPECTATION} legacy`,
-          }),
+          inlineDisable({ check: FIRST, file: ALPHA, line: 2, text: `// ${EXPECTATION} legacy` }),
+          inlineDisable({ check: SECOND, file: ALPHA, line: 2, text: `// ${EXPECTATION} legacy` }),
+          inlineDisable({ check: FIRST, file: BETA, line: 2, text: `// ${EXPECTATION} legacy` }),
+          inlineDisable({ check: SECOND, file: BETA, line: 2, text: `// ${EXPECTATION} legacy` }),
         ],
         measured: BOTH_CLAUSES_ON_ALPHA_AND_BETA,
         inapplicable: BOTH_CLAUSES_ON_SKIPPED_PATHS,
@@ -924,7 +851,8 @@ describe("createWalkerRunner run, type directives several bindings or conform me
     assert(paths.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const directiveOutcome = await directiveRun({
+
+    const directiveOutcome = await runDirectiveRepository({
       paths: paths.value,
       bindings: [
         escapingClause({

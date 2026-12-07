@@ -255,6 +255,7 @@ describe("createParsedTsconfigReader", () => {
     });
 
     const first = readParsedTsconfig({ config: tsconfigPath.value });
+
     const second = readParsedTsconfig({ config: tsconfigPath.value });
 
     expect({

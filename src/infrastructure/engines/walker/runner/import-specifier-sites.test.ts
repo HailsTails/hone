@@ -106,12 +106,12 @@ describe("createImportSpecifierSites", () => {
   });
 
   it("finds no sites in a file that is not a script", () => {
-    const aCME1Data = createRepoPath("acme/mechanisms/eslint/ACME-1/data.json");
-    assert(aCME1Data.outcome === "ok");
+    const dataFile = createRepoPath("acme/mechanisms/eslint/ACME-1/data.json");
+    assert(dataFile.outcome === "ok");
     const readSites = createImportSpecifierSites({ parse: createParsePort({ syntaxApi }) });
 
     const found = readSites({
-      file: aCME1Data.value,
+      file: dataFile.value,
       text: '{ "import": "./gone.ts" }\n',
     });
 

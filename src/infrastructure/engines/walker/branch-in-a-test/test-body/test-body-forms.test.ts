@@ -617,10 +617,7 @@ describe("TEST_BODY_REMEDIES", () => {
     },
     {
       index: 20,
-      remedy: {
-        fix: "Acting inside the assertion hides what the test acted on. Bind the result to a name, then assert that name.",
-        form: "a-call-passed-to-expect",
-      },
+      remedy: CALL_PASSED_TO_EXPECT_REMEDY,
     },
     {
       index: 21,
@@ -1657,10 +1654,7 @@ describe("the walker on a call passed to expect", () => {
     expect(named).toEqual({
       introducedIn: "1",
       describes: "an-assertion-shape",
-      remedy: {
-        fix: "Acting inside the assertion hides what the test acted on. Bind the result to a name, then assert that name.",
-        form: "a-call-passed-to-expect",
-      },
+      remedy: CALL_PASSED_TO_EXPECT_REMEDY,
     });
   });
 });

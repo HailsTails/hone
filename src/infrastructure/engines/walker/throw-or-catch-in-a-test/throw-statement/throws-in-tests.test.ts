@@ -85,6 +85,7 @@ describe("CD-10 existing test throw observation", () => {
 
     observers.enter({ node: first });
     observers.enter({ node: second });
+
     const findings = observers.finish();
 
     expect(findings).toEqual([
@@ -137,6 +138,7 @@ describe("CD-10 existing test throw observation", () => {
     assert.isDefined(observers.enter);
 
     observers.enter({ node: statement });
+
     const findings = observers.finish();
 
     expect(findings).toEqual([]);

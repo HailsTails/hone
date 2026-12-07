@@ -316,6 +316,7 @@ describe("CD-3 edition 2 over a real extends chain on disk, through the shipped 
       assert(repository.outcome === "ok", "the fixture root resolves");
 
       const installRoot = install.value;
+
       const report = await createFixtureRunner(parsing).run({
         repoRoot: repository.value,
         installRoot,

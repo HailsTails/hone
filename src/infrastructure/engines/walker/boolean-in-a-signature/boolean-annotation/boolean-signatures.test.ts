@@ -160,6 +160,7 @@ describe("CD43 existing authored boolean signatures", () => {
 
     enter({ node: declaration });
     enter({ node: parameter });
+
     const hits = observers.finish();
 
     expect(readText).not.toHaveBeenCalled();
@@ -213,6 +214,7 @@ describe("CD43 existing authored boolean signatures", () => {
     assert.isDefined(property);
 
     enter({ node: property });
+
     const hits = observers.finish();
 
     expect(readText).not.toHaveBeenCalled();
@@ -263,6 +265,7 @@ describe("CD43 existing authored boolean signatures", () => {
 
     enter({ node: method });
     enter({ node: callable });
+
     const hits = observers.finish();
 
     expect(readText).not.toHaveBeenCalled();
@@ -321,6 +324,7 @@ describe("CD43 existing authored boolean signatures", () => {
     assert.isDefined(parameter);
 
     enter({ node: parameter });
+
     const hits = observers.finish();
 
     expect(readText).not.toHaveBeenCalled();
@@ -369,6 +373,7 @@ describe("CD43 existing authored boolean signatures", () => {
     assert(syntaxApi.isFunctionDeclaration(declaration));
 
     enter({ node: declaration });
+
     const hits = observers.finish();
 
     expect(readText).not.toHaveBeenCalled();
@@ -410,6 +415,7 @@ describe("CD43 existing authored boolean signatures", () => {
     assert(syntaxApi.isFunctionDeclaration(declaration));
 
     enter({ node: declaration });
+
     const hits = observers.finish();
 
     expect(readText).not.toHaveBeenCalled();

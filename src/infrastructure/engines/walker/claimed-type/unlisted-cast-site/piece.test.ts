@@ -56,7 +56,7 @@ const modules: ModuleLoaderPort = {
   load: vi.fn<ModuleLoaderPort["load"]>().mockResolvedValue({ outcome: "ok", value: { check } }),
 };
 
-const castFreeRun = (request: {
+const runCastFreeRepository = (request: {
   readonly parse: TypeScriptParsePort;
   readonly binding: CheckBinding;
   readonly testFile: RepoPath;
@@ -103,15 +103,17 @@ describe("CD-2 audit piece.json", () => {
     });
     assert(paths.outcome === "ok");
     const [testFile, generatedFile] = paths.value;
+
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     assert(
       loadedParsePort.outcome === "ok",
       "the typescript line loads from the development install",
     );
+
     expect(loadedParsePort.value.syntaxApi.version).toMatch(/^6\./);
 
-    const report = await castFreeRun({
+    const report = await runCastFreeRepository({
       parse: loadedParsePort.value,
       binding: { ...CLAUSE, edition: firstEdition.value },
       testFile,
