@@ -1,4 +1,5 @@
 import type { Anchor } from "../../../../../domain/finding/anchor.ts";
+import { PACKAGE_MANIFEST } from "../../../../../domain/repository/package-manifest.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import type { PieceFailure } from "../../../../../domain/runner/piece-failure-types.ts";
 import {
@@ -8,7 +9,7 @@ import {
 import { folderScope } from "./source-scope.ts";
 import type { WalkerFile } from "./walker-piece.ts";
 
-export const PACKAGE_MANIFEST = /(?:^|\/)package\.json$/;
+export { PACKAGE_MANIFEST };
 export const WORKFLOW =
   /^(?:\.github\/workflows\/.*\.ya?ml|(?<gitlab>\.gitlab-ci\.ya?ml)|azure-pipelines\.ya?ml)$/;
 
