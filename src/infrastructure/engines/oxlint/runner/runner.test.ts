@@ -105,7 +105,7 @@ const TYPESCRIPT_ESLINT_UNAVAILABLE: RunnerFailure = {
     {
       packageName: "@typescript-eslint/eslint-plugin",
       peer: "optional",
-      supported: "^8.73.0",
+      supported: "^8.58.0",
       found: "not installed",
     },
   ],
