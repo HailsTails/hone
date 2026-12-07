@@ -10,7 +10,7 @@ import {
   engineProblemsOf,
   engineUnmeasuredOf,
   refreshableProjectionOf,
-  runMeasurementsOf,
+  createRunMeasurements,
 } from "./engine-states.ts";
 
 const CAST = "claimed-type#cast-expressions";
@@ -549,14 +549,14 @@ describe("refreshableProjectionOf", () => {
   });
 });
 
-describe("runMeasurementsOf", () => {
+describe("createRunMeasurements", () => {
   it("carries the folders with their own hone.config.json beside the tracked, excluded and generated paths", () => {
     const tracked = [repoPathOf("src/a.ts")];
     const excluded = [repoPathOf("dist")];
     const generated = [{ files: ["src/generated"], outsideParty: "openapi" }];
     const nestedRepositories = [repoPathOf("packages/web")];
 
-    const measurements = runMeasurementsOf({
+    const measurements = createRunMeasurements({
       runs: [],
       selected: [],
       tracked,
@@ -571,7 +571,7 @@ describe("runMeasurementsOf", () => {
   it("names the run's selected checks that read generated", () => {
     const naming = "name-off-its-casing#naming-convention";
 
-    const measurements = runMeasurementsOf({
+    const measurements = createRunMeasurements({
       runs: [ESLINT_RUN, WALKER_RUN],
       selected: [
         { address: naming, engine: ESLINT, conventions: ["generated"] },
