@@ -79,6 +79,9 @@ describe("writeSideTree", () => {
     assert(roots.outcome === "ok");
     const [indexFolder, installRoot, installedEntry, baselineRoot] = roots.value;
 
+    const folderWrite = vi
+      .fn<TemporaryFolderPort["write"]>()
+      .mockReturnValue({ outcome: "ok", value: indexFolder });
     const treesRead = vi
       .fn<TargetTreePort["read"]>()
       .mockReturnValue({ outcome: "ok", value: "5d1e0a2c" });
@@ -96,11 +99,7 @@ describe("writeSideTree", () => {
         honeCommands: {
           run: vi.fn<HoneCommandPort["run"]>().mockReturnValue({ outcome: "ok", value: null }),
         },
-        temporaryFolders: {
-          write: vi
-            .fn<TemporaryFolderPort["write"]>()
-            .mockReturnValue({ outcome: "ok", value: indexFolder }),
-        },
+        temporaryFolders: { write: folderWrite },
         trees: { read: treesRead },
         directories: { remove },
       },
@@ -113,10 +112,64 @@ describe("writeSideTree", () => {
       baseRevision: "a4af1c897",
     });
 
-    expect({ side, read: treesRead.mock.calls, removed: remove.mock.calls }).toEqual({
+    expect({
+      side,
+      folders: folderWrite.mock.calls,
+      read: treesRead.mock.calls,
+      removed: remove.mock.calls,
+    }).toEqual({
       side: { tree: { outcome: "ok", value: "5d1e0a2c" }, leftovers: [] },
+      folders: [[{ place: "target-index", outside: "/work/install" }]],
       read: [[{ repo: "/work/install", indexDirectory: "/tmp/hone-i7", excluded: [] }]],
       removed: [[{ directory: "/tmp/hone-i7" }]],
+    });
+  });
+
+  it("returns the index folder's failure, reading no tree and removing nothing", () => {
+    const roots = everyOk({
+      entries: ["/i", "/i/hone.js", "/b"] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [installRoot, installedEntry, baselineRoot] = roots.value;
+
+    const treesRead = vi.fn<TargetTreePort["read"]>();
+    const remove = vi.fn<DirectoryRemovalPort["remove"]>();
+
+    const side = writeSideTree({
+      ports: {
+        settings: {
+          write: vi
+            .fn<SampleSettingsPort["write"]>()
+            .mockReturnValue({ outcome: "ok", value: null }),
+        },
+        honeCommands: {
+          run: vi.fn<HoneCommandPort["run"]>().mockReturnValue({ outcome: "ok", value: null }),
+        },
+        temporaryFolders: {
+          write: vi.fn<TemporaryFolderPort["write"]>().mockReturnValue({
+            outcome: "failed",
+            error: { kind: "target-index-directory-uncreatable", detail: "EACCES" },
+          }),
+        },
+        trees: { read: treesRead },
+        directories: { remove },
+      },
+      install: { directory: installRoot, command: installedEntry, resolvedHone: "/i/hone" },
+      root: baselineRoot,
+      baseRevision: "a4af1c897",
+    });
+
+    expect({ side, reads: treesRead.mock.calls, removed: remove.mock.calls }).toEqual({
+      side: {
+        tree: {
+          outcome: "failed",
+          error: { kind: "target-index-directory-uncreatable", detail: "EACCES" },
+        },
+        leftovers: [],
+      },
+      reads: [],
+      removed: [],
     });
   });
 
