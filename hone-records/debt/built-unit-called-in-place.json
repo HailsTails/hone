@@ -3,16 +3,6 @@
   "records": [
     {
       "answers": "built-unit-called-in-place#call-of-a-call",
-      "file": "src/infrastructure/engines/eslint/runner/lint-findings/source-lines.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "built-unit-called-in-place#call-of-a-call",
-      "file": "src/infrastructure/engines/eslint/runner/native-exceptions/script-option-effect.test.ts",
-      "findings": 14
-    },
-    {
-      "answers": "built-unit-called-in-place#call-of-a-call",
       "file": "src/infrastructure/engines/walker/runner/pieces/type-directives.test.ts",
       "findings": 2
     }

@@ -2,11 +2,12 @@ import { afterAll, assert, describe, expect, it } from "vitest";
 
 import type { ExceptionRecord } from "../../../../../domain/records/discipline-exceptions/exception-record.ts";
 import type { VersionOneWhyChain } from "../../../../../domain/records/discipline-exceptions/version-one-why-chain.ts";
-import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../../../../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../../../../domain/rule-set/discipline-id-of.ts";
 import type { RunnerClause } from "../../../../../domain/runner/runner-module-types.ts";
+import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
 import { FIRST_EDITION } from "../../../../content-files/edition.ts";
 import { createDefaultDirectoryTreePort } from "../../../../node/file-system/directory-tree-port.ts";
@@ -175,40 +176,37 @@ const VERSION_ONE_CAUSAL_WHY_CHAIN: VersionOneWhyChain = {
   owner: "capture 01a0b421",
 };
 
-const OWNED_AUTHORISED_LOCATION: ExceptionRecord = {
+const OWNED_AUTHORISED_LOCATION = {
   kind: "authorised-location",
   clause: CLAUSE,
   mechanism: "eslint",
-  file: repoPathOf("src/owned.ts"),
   reason: "wrapping factory for a library construction",
   provenance: {
     kind: "existing-authorisation",
     source: "fictional native unit fixture; not historical authorisation",
   },
   whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
-};
+} satisfies Omit<Extract<ExceptionRecord, { kind: "authorised-location" }>, "file">;
 
-const ROUTE_AUTHORISED_LOCATION: ExceptionRecord = {
+const ROUTE_AUTHORISED_LOCATION = {
   kind: "authorised-location",
   clause: CLAUSE,
   mechanism: "eslint",
-  file: repoPathOf("route/[id].ts"),
   reason: "wrapping factory for a library construction",
   provenance: {
     kind: "existing-authorisation",
     source: "fictional native unit fixture route-brackets; not historical authorisation",
   },
   whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
-};
+} satisfies Omit<Extract<ExceptionRecord, { kind: "authorised-location" }>, "file">;
 
-const PACKAGE_LEGACY_CARVE_OUT: ExceptionRecord = {
+const PACKAGE_LEGACY_CARVE_OUT = {
   kind: "file-carve-out",
   clause: CLAUSE,
   mechanism: "eslint",
-  file: repoPathOf("packages/a/legacy.ts"),
   reason: "Inherited class awaiting paydown",
   whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
-};
+} satisfies Omit<Extract<ExceptionRecord, { kind: "file-carve-out" }>, "file">;
 
 const SETTINGS = `{
   "version": 1,
@@ -535,7 +533,11 @@ describe.each(LINES)(
   "real $line config resolution behind the ESLint runner's query instance, over a consumer repository",
   (line) => {
     it("reports an unrecorded override block placed after the projection as a config-override", async () => {
+      const xPath = createRepoPath("x.ts");
+      assert(xPath.outcome === "ok");
+
       const repo = absolutePathSchema.parse(`${SCRATCH}/${line.line}-override-after`);
+
       expect([
         directoryTree.remove({ path: repo }),
         directory.create({ path: repo }),
@@ -548,8 +550,8 @@ describe.each(LINES)(
         repoRoot: repo,
         installRoot: INSTALL_ROOT,
         declaredConfigRoots: [],
-        files: [repoPathOf("x.ts")],
-        trackedPaths: [repoPathOf("x.ts")],
+        files: [xPath.value],
+        trackedPaths: [xPath.value],
         clauses: [ESLINT_CLAUSE],
         records: [],
       });
@@ -558,7 +560,15 @@ describe.each(LINES)(
     });
 
     it("reports an unrecorded global ignore over a file holding a class, and core still finds the class", async () => {
+      const paths = everyOk({
+        entries: ["gen/g.ts", "src/clean.ts"] as const,
+        resolve: createRepoPath,
+      });
+      assert(paths.outcome === "ok");
+      const [genG, srcClean] = paths.value;
+
       const repo = absolutePathSchema.parse(`${SCRATCH}/${line.line}-global-ignore`);
+
       expect([
         directoryTree.remove({ path: repo }),
         directory.create({ path: absolutePathSchema.parse(`${repo}/gen`) }),
@@ -573,8 +583,8 @@ describe.each(LINES)(
         repoRoot: repo,
         installRoot: INSTALL_ROOT,
         declaredConfigRoots: [],
-        files: [repoPathOf("gen/g.ts"), repoPathOf("src/clean.ts")],
-        trackedPaths: [repoPathOf("gen/g.ts"), repoPathOf("src/clean.ts")],
+        files: [genG, srcClean],
+        trackedPaths: [genG, srcClean],
         clauses: [ESLINT_CLAUSE],
         records: [],
       });
@@ -583,7 +593,11 @@ describe.each(LINES)(
     });
 
     it("reports a rule the team sets to severity 0 everywhere with no records as config-overrides, the projection still in effect", async () => {
+      const xPath = createRepoPath("x.ts");
+      assert(xPath.outcome === "ok");
+
       const repo = absolutePathSchema.parse(`${SCRATCH}/${line.line}-severity-zero`);
+
       expect([
         directoryTree.remove({ path: repo }),
         directory.create({ path: repo }),
@@ -596,8 +610,8 @@ describe.each(LINES)(
         repoRoot: repo,
         installRoot: INSTALL_ROOT,
         declaredConfigRoots: [],
-        files: [repoPathOf("x.ts")],
-        trackedPaths: [repoPathOf("x.ts")],
+        files: [xPath.value],
+        trackedPaths: [xPath.value],
         clauses: [ESLINT_CLAUSE],
         records: [],
       });
@@ -606,7 +620,11 @@ describe.each(LINES)(
     });
 
     it("finds no projection in effect when a later team block sets a recorded file back to error", async () => {
+      const owned = createRepoPath("src/owned.ts");
+      assert(owned.outcome === "ok");
+
       const repo = absolutePathSchema.parse(`${SCRATCH}/${line.line}-re-enabled-record`);
+
       expect([
         directoryTree.remove({ path: repo }),
         directory.create({ path: absolutePathSchema.parse(`${repo}/src`) }),
@@ -619,10 +637,10 @@ describe.each(LINES)(
         repoRoot: repo,
         installRoot: INSTALL_ROOT,
         declaredConfigRoots: [],
-        files: [repoPathOf("src/owned.ts")],
-        trackedPaths: [repoPathOf("src/owned.ts")],
+        files: [owned.value],
+        trackedPaths: [owned.value],
         clauses: [ESLINT_CLAUSE],
-        records: [OWNED_AUTHORISED_LOCATION],
+        records: [{ ...OWNED_AUTHORISED_LOCATION, file: owned.value }],
       });
 
       await expect(run).resolves.toEqual(RE_ENABLED_RECORD_RUN);
@@ -774,7 +792,15 @@ describe.each(LINES)(
   "eslint-suppressions.json files and package.json lint scripts read by the ESLint runner on $line, over a consumer repository",
   (line) => {
     it("reports an entry in the default eslint-suppressions.json as a suppression-entry", async () => {
+      const paths = everyOk({
+        entries: ["supp/a.ts", "eslint-suppressions.json"] as const,
+        resolve: createRepoPath,
+      });
+      assert(paths.outcome === "ok");
+      const [suppA, eslintSuppressions] = paths.value;
+
       const repo = absolutePathSchema.parse(`${SCRATCH}/${line.line}-suppression-default`);
+
       expect([
         directoryTree.remove({ path: repo }),
         directory.create({ path: absolutePathSchema.parse(`${repo}/supp`) }),
@@ -788,8 +814,8 @@ describe.each(LINES)(
         repoRoot: repo,
         installRoot: INSTALL_ROOT,
         declaredConfigRoots: [],
-        files: [repoPathOf("supp/a.ts")],
-        trackedPaths: [repoPathOf("supp/a.ts"), repoPathOf("eslint-suppressions.json")],
+        files: [suppA],
+        trackedPaths: [suppA, eslintSuppressions],
         clauses: [ESLINT_CLAUSE],
         records: [],
       });
@@ -798,7 +824,21 @@ describe.each(LINES)(
     });
 
     it("reports entries in suppressions files a package.json script names in space and equals form, a dormant one included", async () => {
+      const paths = everyOk({
+        entries: [
+          "supp/b.ts",
+          "supp/clean.ts",
+          "package.json",
+          "custom/supp.json",
+          "custom/supp2.json",
+        ] as const,
+        resolve: createRepoPath,
+      });
+      assert(paths.outcome === "ok");
+      const [suppB, suppClean, packageManifest, customSupp, customSupp2] = paths.value;
+
       const repo = absolutePathSchema.parse(`${SCRATCH}/${line.line}-suppression-scripted`);
+
       expect([
         directoryTree.remove({ path: repo }),
         directory.create({ path: absolutePathSchema.parse(`${repo}/supp`) }),
@@ -816,14 +856,8 @@ describe.each(LINES)(
         repoRoot: repo,
         installRoot: INSTALL_ROOT,
         declaredConfigRoots: [],
-        files: [repoPathOf("supp/b.ts"), repoPathOf("supp/clean.ts")],
-        trackedPaths: [
-          repoPathOf("supp/b.ts"),
-          repoPathOf("supp/clean.ts"),
-          repoPathOf("package.json"),
-          repoPathOf("custom/supp.json"),
-          repoPathOf("custom/supp2.json"),
-        ],
+        files: [suppB, suppClean],
+        trackedPaths: [suppB, suppClean, packageManifest, customSupp, customSupp2],
         clauses: [ESLINT_CLAUSE],
         records: [],
       });
@@ -832,7 +866,15 @@ describe.each(LINES)(
     });
 
     it("reports an entry in a nested tracked eslint-suppressions.json against its own directory", async () => {
+      const paths = everyOk({
+        entries: ["packages/a/src/n.ts", "packages/a/eslint-suppressions.json"] as const,
+        resolve: createRepoPath,
+      });
+      assert(paths.outcome === "ok");
+      const [srcN, eslintSuppressions] = paths.value;
+
       const repo = absolutePathSchema.parse(`${SCRATCH}/${line.line}-suppression-nested`);
+
       expect([
         directoryTree.remove({ path: repo }),
         directory.create({ path: absolutePathSchema.parse(`${repo}/packages/a/src`) }),
@@ -849,11 +891,8 @@ describe.each(LINES)(
         repoRoot: repo,
         installRoot: INSTALL_ROOT,
         declaredConfigRoots: [],
-        files: [repoPathOf("packages/a/src/n.ts")],
-        trackedPaths: [
-          repoPathOf("packages/a/src/n.ts"),
-          repoPathOf("packages/a/eslint-suppressions.json"),
-        ],
+        files: [srcN],
+        trackedPaths: [srcN, eslintSuppressions],
         clauses: [ESLINT_CLAUSE],
         records: [],
       });
@@ -862,7 +901,15 @@ describe.each(LINES)(
     });
 
     it("reports each command-line option that weakens the run, and neither one that changes nothing ESLint already does nor a rule id that merely extends the selected one", async () => {
+      const paths = everyOk({
+        entries: ["src/plain.ts", "package.json"] as const,
+        resolve: createRepoPath,
+      });
+      assert(paths.outcome === "ok");
+      const [srcPlain, packageManifest] = paths.value;
+
       const repo = absolutePathSchema.parse(`${SCRATCH}/${line.line}-command-line-options`);
+
       expect([
         directoryTree.remove({ path: repo }),
         directory.create({ path: absolutePathSchema.parse(`${repo}/src`) }),
@@ -876,8 +923,8 @@ describe.each(LINES)(
         repoRoot: repo,
         installRoot: INSTALL_ROOT,
         declaredConfigRoots: [],
-        files: [repoPathOf("src/plain.ts")],
-        trackedPaths: [repoPathOf("src/plain.ts"), repoPathOf("package.json")],
+        files: [srcPlain],
+        trackedPaths: [srcPlain, packageManifest],
         clauses: [ESLINT_CLAUSE],
         records: [],
       });
@@ -888,15 +935,15 @@ describe.each(LINES)(
 );
 
 const INLINE_FORM_FILES = [
-  repoPathOf("i/disable-file.ts"),
-  repoPathOf("i/disable-file-named.ts"),
-  repoPathOf("i/disable-line.ts"),
-  repoPathOf("i/disable-next-line.ts"),
-  repoPathOf("i/rule-config.ts"),
-  repoPathOf("i/other-rule.ts"),
-  repoPathOf("i/enable.ts"),
-  repoPathOf("i/global.ts"),
-];
+  "i/disable-file.ts",
+  "i/disable-file-named.ts",
+  "i/disable-line.ts",
+  "i/disable-next-line.ts",
+  "i/rule-config.ts",
+  "i/other-rule.ts",
+  "i/enable.ts",
+  "i/global.ts",
+] as const;
 
 const DISABLE_FILE = "/* eslint-disable */\nexport class Kept {}\n";
 
@@ -1140,7 +1187,14 @@ describe.each(LINES)(
   "inline configuration comments read by the ESLint runner's governance rule on real $line, over a consumer repository",
   (line) => {
     it("reports each disable and rule-config form naming the selected rule and none of the rest", async () => {
+      const inlineFormFiles = everyOk({
+        entries: INLINE_FORM_FILES,
+        resolve: createRepoPath,
+      });
+      assert(inlineFormFiles.outcome === "ok");
+
       const repo = absolutePathSchema.parse(`${SCRATCH}/${line.line}-inline-forms-reported`);
+
       expect([
         directoryTree.remove({ path: repo }),
         directory.create({ path: absolutePathSchema.parse(`${repo}/i`) }),
@@ -1160,8 +1214,8 @@ describe.each(LINES)(
         repoRoot: repo,
         installRoot: INSTALL_ROOT,
         declaredConfigRoots: [],
-        files: INLINE_FORM_FILES,
-        trackedPaths: INLINE_FORM_FILES,
+        files: inlineFormFiles.value,
+        trackedPaths: inlineFormFiles.value,
         clauses: [ESLINT_CLAUSE],
         records: [],
       });
@@ -1170,7 +1224,14 @@ describe.each(LINES)(
     });
 
     it("still finds the class in every file whatever its inline comment says", async () => {
+      const inlineFormFiles = everyOk({
+        entries: INLINE_FORM_FILES,
+        resolve: createRepoPath,
+      });
+      assert(inlineFormFiles.outcome === "ok");
+
       const repo = absolutePathSchema.parse(`${SCRATCH}/${line.line}-inline-forms-found`);
+
       expect([
         directoryTree.remove({ path: repo }),
         directory.create({ path: absolutePathSchema.parse(`${repo}/i`) }),
@@ -1190,8 +1251,8 @@ describe.each(LINES)(
         repoRoot: repo,
         installRoot: INSTALL_ROOT,
         declaredConfigRoots: [],
-        files: INLINE_FORM_FILES,
-        trackedPaths: INLINE_FORM_FILES,
+        files: inlineFormFiles.value,
+        trackedPaths: inlineFormFiles.value,
         clauses: [ESLINT_CLAUSE],
         records: [],
       });
@@ -1233,7 +1294,15 @@ describe.each(LINES)(
   "real $line glob matching of the generated projection's record blocks, over a consumer repository",
   (line) => {
     it("matches route/[id].ts by its authorised location, leaving the projection current with no native exception", async () => {
+      const paths = everyOk({
+        entries: ["route/[id].ts", "route/i.ts"] as const,
+        resolve: createRepoPath,
+      });
+      assert(paths.outcome === "ok");
+      const [routeId, routeI] = paths.value;
+
       const repo = absolutePathSchema.parse(`${SCRATCH}/${line.line}-route-brackets`);
+
       expect([
         directoryTree.remove({ path: repo }),
         directory.create({ path: absolutePathSchema.parse(`${repo}/route`) }),
@@ -1247,10 +1316,10 @@ describe.each(LINES)(
         repoRoot: repo,
         installRoot: INSTALL_ROOT,
         declaredConfigRoots: [],
-        files: [repoPathOf("route/[id].ts"), repoPathOf("route/i.ts")],
-        trackedPaths: [repoPathOf("route/[id].ts"), repoPathOf("route/i.ts")],
+        files: [routeId, routeI],
+        trackedPaths: [routeId, routeI],
         clauses: [ESLINT_CLAUSE],
-        records: [ROUTE_AUTHORISED_LOCATION],
+        records: [{ ...ROUTE_AUTHORISED_LOCATION, file: routeId }],
       });
 
       await expect(run).resolves.toEqual(ROUTE_BRACKETS_RUN);
@@ -1310,7 +1379,11 @@ describe.each(LINES)(
   "the ESLint runner's projection states under real $line, over a consumer repository",
   (line) => {
     it("reports the projection missing when it was never generated", async () => {
+      const xPath = createRepoPath("x.ts");
+      assert(xPath.outcome === "ok");
+
       const repo = absolutePathSchema.parse(`${SCRATCH}/${line.line}-projection-missing`);
+
       expect([
         directoryTree.remove({ path: repo }),
         directory.create({ path: repo }),
@@ -1322,8 +1395,8 @@ describe.each(LINES)(
         repoRoot: repo,
         installRoot: INSTALL_ROOT,
         declaredConfigRoots: [],
-        files: [repoPathOf("x.ts")],
-        trackedPaths: [repoPathOf("x.ts")],
+        files: [xPath.value],
+        trackedPaths: [xPath.value],
         clauses: [ESLINT_CLAUSE],
         records: [],
       });
@@ -1332,7 +1405,11 @@ describe.each(LINES)(
     });
 
     it("reports the projection out-of-date when it was hand-edited", async () => {
+      const xPath = createRepoPath("x.ts");
+      assert(xPath.outcome === "ok");
+
       const repo = absolutePathSchema.parse(`${SCRATCH}/${line.line}-projection-hand-edited`);
+
       expect([
         directoryTree.remove({ path: repo }),
         directory.create({ path: repo }),
@@ -1345,8 +1422,8 @@ describe.each(LINES)(
         repoRoot: repo,
         installRoot: INSTALL_ROOT,
         declaredConfigRoots: [],
-        files: [repoPathOf("x.ts")],
-        trackedPaths: [repoPathOf("x.ts")],
+        files: [xPath.value],
+        trackedPaths: [xPath.value],
         clauses: [ESLINT_CLAUSE],
         records: [],
       });
@@ -1355,7 +1432,11 @@ describe.each(LINES)(
     });
 
     it("reports no projection in effect when the team config does not import the projection", async () => {
+      const xPath = createRepoPath("x.ts");
+      assert(xPath.outcome === "ok");
+
       const repo = absolutePathSchema.parse(`${SCRATCH}/${line.line}-projection-not-imported`);
+
       expect([
         directoryTree.remove({ path: repo }),
         directory.create({ path: repo }),
@@ -1368,8 +1449,8 @@ describe.each(LINES)(
         repoRoot: repo,
         installRoot: INSTALL_ROOT,
         declaredConfigRoots: [],
-        files: [repoPathOf("x.ts")],
-        trackedPaths: [repoPathOf("x.ts")],
+        files: [xPath.value],
+        trackedPaths: [xPath.value],
         clauses: [ESLINT_CLAUSE],
         records: [],
       });
@@ -1378,7 +1459,15 @@ describe.each(LINES)(
     });
 
     it("reports no projection in effect when the piece's fragment is imported instead of the projection beside an authorised location", async () => {
+      const paths = everyOk({
+        entries: ["src/owned.ts", "src/clean.ts"] as const,
+        resolve: createRepoPath,
+      });
+      assert(paths.outcome === "ok");
+      const [srcOwned, srcClean] = paths.value;
+
       const repo = absolutePathSchema.parse(`${SCRATCH}/${line.line}-fragment-not-projection`);
+
       expect([
         directoryTree.remove({ path: repo }),
         directory.create({ path: absolutePathSchema.parse(`${repo}/src`) }),
@@ -1392,10 +1481,10 @@ describe.each(LINES)(
         repoRoot: repo,
         installRoot: INSTALL_ROOT,
         declaredConfigRoots: [],
-        files: [repoPathOf("src/owned.ts"), repoPathOf("src/clean.ts")],
-        trackedPaths: [repoPathOf("src/owned.ts"), repoPathOf("src/clean.ts")],
+        files: [srcOwned, srcClean],
+        trackedPaths: [srcOwned, srcClean],
         clauses: [ESLINT_CLAUSE],
-        records: [OWNED_AUTHORISED_LOCATION],
+        records: [{ ...OWNED_AUTHORISED_LOCATION, file: srcOwned }],
       });
 
       await expect(run).resolves.toEqual(FRAGMENT_NOT_PROJECTION_RUN);
@@ -1427,13 +1516,11 @@ const NEAREST_LOOKUP_TEAMS = [
   },
 ];
 
-const MONOREPO_FILES = [repoPathOf("packages/a/x.ts")];
-
 const MONOREPO_TRACKED = [
-  repoPathOf("packages/a/x.ts"),
-  repoPathOf("package.json"),
-  repoPathOf("packages/a/eslint.config.mjs"),
-];
+  "packages/a/x.ts",
+  "package.json",
+  "packages/a/eslint.config.mjs",
+] as const;
 
 const PACKAGE_CONFIG_APPLIED_RUN = {
   outcome: "ok",
@@ -1506,9 +1593,19 @@ describe.each(LINES)(
     it.each(NEAREST_LOOKUP_TEAMS)(
       "applies a package config's projection under ESLint $version running `$lintCommand`",
       async (team) => {
+        const monorepoTracked = everyOk({
+          entries: MONOREPO_TRACKED,
+          resolve: createRepoPath,
+        });
+        assert(monorepoTracked.outcome === "ok");
+        const [packageFile] = monorepoTracked.value;
+        const legacy = createRepoPath("packages/a/legacy.ts");
+        assert(legacy.outcome === "ok");
+
         const repo = absolutePathSchema.parse(
           `${SCRATCH}/${line.line}-package-config-applied-${team.version}`,
         );
+
         expect([
           directoryTree.remove({ path: repo }),
           directory.create({ path: absolutePathSchema.parse(`${repo}/packages/a`) }),
@@ -1538,10 +1635,10 @@ describe.each(LINES)(
           repoRoot: repo,
           installRoot: INSTALL_ROOT,
           declaredConfigRoots: [],
-          files: MONOREPO_FILES,
-          trackedPaths: MONOREPO_TRACKED,
+          files: [packageFile],
+          trackedPaths: monorepoTracked.value,
           clauses: [ESLINT_CLAUSE],
-          records: [PACKAGE_LEGACY_CARVE_OUT],
+          records: [{ ...PACKAGE_LEGACY_CARVE_OUT, file: legacy.value }],
         });
 
         await expect(run).resolves.toEqual(PACKAGE_CONFIG_APPLIED_RUN);
@@ -1549,7 +1646,17 @@ describe.each(LINES)(
     );
 
     it("finds no projection in effect under ESLint 9 run from the root, which loads only the root config", async () => {
+      const monorepoTracked = everyOk({
+        entries: MONOREPO_TRACKED,
+        resolve: createRepoPath,
+      });
+      assert(monorepoTracked.outcome === "ok");
+      const [packageFile] = monorepoTracked.value;
+      const legacy = createRepoPath("packages/a/legacy.ts");
+      assert(legacy.outcome === "ok");
+
       const repo = absolutePathSchema.parse(`${SCRATCH}/${line.line}-package-config-from-the-root`);
+
       expect([
         directoryTree.remove({ path: repo }),
         directory.create({ path: absolutePathSchema.parse(`${repo}/packages/a`) }),
@@ -1576,10 +1683,10 @@ describe.each(LINES)(
         repoRoot: repo,
         installRoot: INSTALL_ROOT,
         declaredConfigRoots: [],
-        files: MONOREPO_FILES,
-        trackedPaths: MONOREPO_TRACKED,
+        files: [packageFile],
+        trackedPaths: monorepoTracked.value,
         clauses: [ESLINT_CLAUSE],
-        records: [PACKAGE_LEGACY_CARVE_OUT],
+        records: [{ ...PACKAGE_LEGACY_CARVE_OUT, file: legacy.value }],
       });
 
       await expect(run).resolves.toEqual(PACKAGE_CONFIG_FROM_THE_ROOT_RUN);
@@ -1588,9 +1695,17 @@ describe.each(LINES)(
     it.each(NEAREST_LOOKUP_TEAMS)(
       "finds no projection in effect where a package config drops it under ESLint $version running `$lintCommand`",
       async (team) => {
+        const monorepoTracked = everyOk({
+          entries: MONOREPO_TRACKED,
+          resolve: createRepoPath,
+        });
+        assert(monorepoTracked.outcome === "ok");
+        const [packageFile] = monorepoTracked.value;
+
         const repo = absolutePathSchema.parse(
           `${SCRATCH}/${line.line}-root-config-dropped-${team.version}`,
         );
+
         expect([
           directoryTree.remove({ path: repo }),
           directory.create({ path: absolutePathSchema.parse(`${repo}/packages/a`) }),
@@ -1610,8 +1725,8 @@ describe.each(LINES)(
           repoRoot: repo,
           installRoot: INSTALL_ROOT,
           declaredConfigRoots: [],
-          files: MONOREPO_FILES,
-          trackedPaths: MONOREPO_TRACKED,
+          files: [packageFile],
+          trackedPaths: monorepoTracked.value,
           clauses: [ESLINT_CLAUSE],
           records: [],
         });
@@ -1621,7 +1736,15 @@ describe.each(LINES)(
     );
 
     it("applies the root config's projection to every package under ESLint 9 run from the root", async () => {
+      const monorepoTracked = everyOk({
+        entries: MONOREPO_TRACKED,
+        resolve: createRepoPath,
+      });
+      assert(monorepoTracked.outcome === "ok");
+      const [packageFile] = monorepoTracked.value;
+
       const repo = absolutePathSchema.parse(`${SCRATCH}/${line.line}-root-config-from-the-root`);
+
       expect([
         directoryTree.remove({ path: repo }),
         directory.create({ path: absolutePathSchema.parse(`${repo}/packages/a`) }),
@@ -1641,8 +1764,8 @@ describe.each(LINES)(
         repoRoot: repo,
         installRoot: INSTALL_ROOT,
         declaredConfigRoots: [],
-        files: MONOREPO_FILES,
-        trackedPaths: MONOREPO_TRACKED,
+        files: [packageFile],
+        trackedPaths: monorepoTracked.value,
         clauses: [ESLINT_CLAUSE],
         records: [],
       });
@@ -1794,7 +1917,17 @@ describe.each(LINES)("a package that spreads its own projection slice, on real $
   it.each(NEAREST_LOOKUP_TEAMS)(
     "is judged the same by the check from the root under ESLint $version running `$lintCommand`: slice current and applied, the uncarved file flagged",
     async (team) => {
+      const monorepoTracked = everyOk({
+        entries: MONOREPO_TRACKED,
+        resolve: createRepoPath,
+      });
+      assert(monorepoTracked.outcome === "ok");
+      const [packageFile] = monorepoTracked.value;
+      const legacy = createRepoPath("packages/a/legacy.ts");
+      assert(legacy.outcome === "ok");
+
       const repo = absolutePathSchema.parse(`${SCRATCH}/${line.line}-slice-judged-${team.version}`);
+
       expect([
         directoryTree.remove({ path: repo }),
         directory.create({ path: absolutePathSchema.parse(`${repo}/packages/a`) }),
@@ -1821,10 +1954,10 @@ describe.each(LINES)("a package that spreads its own projection slice, on real $
         repoRoot: repo,
         installRoot: INSTALL_ROOT,
         declaredConfigRoots: [],
-        files: MONOREPO_FILES,
-        trackedPaths: MONOREPO_TRACKED,
+        files: [packageFile],
+        trackedPaths: monorepoTracked.value,
         clauses: [ESLINT_CLAUSE],
-        records: [PACKAGE_LEGACY_CARVE_OUT],
+        records: [{ ...PACKAGE_LEGACY_CARVE_OUT, file: legacy.value }],
       });
 
       await expect(run).resolves.toEqual(SLICE_JUDGED_RUN);
@@ -1834,9 +1967,17 @@ describe.each(LINES)("a package that spreads its own projection slice, on real $
   it.each(NEAREST_LOOKUP_TEAMS)(
     "names the slice of a package whose config spreads no slice as missing and not applied under ESLint $version running `$lintCommand`",
     async (team) => {
+      const monorepoTracked = everyOk({
+        entries: MONOREPO_TRACKED,
+        resolve: createRepoPath,
+      });
+      assert(monorepoTracked.outcome === "ok");
+      const [packageFile] = monorepoTracked.value;
+
       const repo = absolutePathSchema.parse(
         `${SCRATCH}/${line.line}-slice-missing-${team.version}`,
       );
+
       expect([
         directoryTree.remove({ path: repo }),
         directory.create({ path: absolutePathSchema.parse(`${repo}/packages/a`) }),
@@ -1856,8 +1997,8 @@ describe.each(LINES)("a package that spreads its own projection slice, on real $
         repoRoot: repo,
         installRoot: INSTALL_ROOT,
         declaredConfigRoots: [],
-        files: MONOREPO_FILES,
-        trackedPaths: MONOREPO_TRACKED,
+        files: [packageFile],
+        trackedPaths: monorepoTracked.value,
         clauses: [ESLINT_CLAUSE],
         records: [],
       });
@@ -1867,7 +2008,15 @@ describe.each(LINES)("a package that spreads its own projection slice, on real $
   );
 
   it("requires no slice for a package config ESLint 9 never loads, resolving every file from the root config", async () => {
+    const monorepoTracked = everyOk({
+      entries: MONOREPO_TRACKED,
+      resolve: createRepoPath,
+    });
+    assert(monorepoTracked.outcome === "ok");
+    const [packageFile] = monorepoTracked.value;
+
     const repo = absolutePathSchema.parse(`${SCRATCH}/${line.line}-slice-never-loaded`);
+
     expect([
       directoryTree.remove({ path: repo }),
       directory.create({ path: absolutePathSchema.parse(`${repo}/packages/a`) }),
@@ -1884,8 +2033,8 @@ describe.each(LINES)("a package that spreads its own projection slice, on real $
       repoRoot: repo,
       installRoot: INSTALL_ROOT,
       declaredConfigRoots: [],
-      files: MONOREPO_FILES,
-      trackedPaths: MONOREPO_TRACKED,
+      files: [packageFile],
+      trackedPaths: monorepoTracked.value,
       clauses: [ESLINT_CLAUSE],
       records: [],
     });
