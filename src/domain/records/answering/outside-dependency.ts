@@ -2,7 +2,7 @@ import type { NamedBan } from "../../language-layer/symptom-catalogue.ts";
 
 export type BanStanding = "banned" | "not-banned";
 
-const NPM_PREFIX = "npm:";
+export const NPM_PREFIX = "npm:";
 
 const SCOPE_MARK = "@";
 

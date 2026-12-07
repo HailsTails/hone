@@ -3,6 +3,7 @@
   "anchor": {
     "kind": "file"
   },
+  "conventions": ["generated"],
   "settings": {
     "module": "direct-dependencies.ts"
   }

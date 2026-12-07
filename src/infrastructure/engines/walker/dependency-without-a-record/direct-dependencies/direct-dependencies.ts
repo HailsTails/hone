@@ -1,4 +1,7 @@
-import { dependencyOf } from "../../../../../domain/records/answering/outside-dependency.ts";
+import {
+  dependencyOf,
+  NPM_PREFIX,
+} from "../../../../../domain/records/answering/outside-dependency.ts";
 import { PACKAGE_MANIFEST } from "../../../../../domain/repository/package-manifest.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
@@ -14,14 +17,65 @@ const DEPENDENCY_SECTIONS = [
   "peerDependencies",
 ] as const;
 
-const NPM_ALIAS = "npm:";
+const WORKSPACE_PROTOCOL = "workspace:";
+const LOCAL_PROTOCOLS: readonly string[] = ["file:", "link:"];
 
 type ManifestEntry = { readonly name: string; readonly value: unknown };
 
+type Ownership = "own" | "outside";
+
 const mapEntryToDependency = (entry: ManifestEntry): string =>
-  typeof entry.value === "string" && entry.value.startsWith(NPM_ALIAS)
+  typeof entry.value === "string" && entry.value.startsWith(NPM_PREFIX)
     ? dependencyOf({ specifier: entry.value })
     : entry.name;
+
+const mapSpecToFolder = (request: {
+  readonly manifest: RepoPath;
+  readonly spec: string;
+}): readonly string[] | undefined =>
+  request.spec
+    .split("/")
+    .reduce<readonly string[] | undefined>(
+      (folder, segment) =>
+        folder === undefined || segment === "." || segment === ""
+          ? folder
+          : segment === ".."
+            ? folder.length === 0
+              ? undefined
+              : folder.slice(0, -1)
+            : [...folder, segment],
+      request.manifest.split("/").slice(0, -1),
+    );
+
+const mapLocalSpecToOwnership = (request: {
+  readonly manifest: RepoPath;
+  readonly spec: string;
+  readonly tracked: readonly RepoPath[];
+}): Ownership => {
+  const protocol = LOCAL_PROTOCOLS.find((each) => request.spec.startsWith(each));
+  const folder =
+    protocol === undefined
+      ? undefined
+      : mapSpecToFolder({ manifest: request.manifest, spec: request.spec.slice(protocol.length) });
+  const prefix = folder === undefined || folder.length === 0 ? "" : `${folder.join("/")}/`;
+  return folder !== undefined && request.tracked.some((file) => file.startsWith(prefix))
+    ? "own"
+    : "outside";
+};
+
+const mapEntryToOwnership = (request: {
+  readonly entry: ManifestEntry;
+  readonly manifest: RepoPath;
+  readonly tracked: readonly RepoPath[];
+  readonly workspace: ReadonlySet<string>;
+}): Ownership => {
+  const { entry } = request;
+  if (request.workspace.has(mapEntryToDependency(entry))) return "own";
+  if (typeof entry.value !== "string") return "outside";
+  return entry.value.startsWith(WORKSPACE_PROTOCOL)
+    ? "own"
+    : mapLocalSpecToOwnership({ ...request, spec: entry.value });
+};
 
 const readWorkspaceNames = (request: {
   readonly repository: WalkerRepository;
@@ -79,16 +133,23 @@ export const check: WalkerPiece = {
           const fields = manifest.value;
           if (fields === undefined) return { outcome: "ok", value: { kind: "skipped" } };
           const listed = DEPENDENCY_SECTIONS.flatMap((section) => [
-            ...(fields.get(section)?.fields ?? new Map()),
-          ]).map(([name, field]) => ({
-            dependency: mapEntryToDependency({ name, value: field.value }),
-            field,
-          }));
+            ...(fields.get(section)?.fields ?? []),
+          ]).flatMap(([name, field]) => {
+            const entry = { name, value: field.value };
+            return mapEntryToOwnership({
+              entry,
+              manifest: file.file,
+              tracked: repository.files,
+              workspace: workspace.value,
+            }) === "own"
+              ? []
+              : [{ dependency: mapEntryToDependency(entry), field }];
+          });
           const firstByDependency = [...Map.groupBy(listed, ({ dependency }) => dependency)].map(
             ([dependency, [first]]) => ({ dependency, first }),
           );
           const hits = firstByDependency.flatMap(({ dependency, first }) =>
-            first === undefined || workspace.value.has(dependency)
+            first === undefined
               ? []
               : mapBindingsToHits({
                   bindings,
