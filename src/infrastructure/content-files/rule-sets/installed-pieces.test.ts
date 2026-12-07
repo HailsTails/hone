@@ -1,14 +1,14 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
-import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
 import { readPieceSights, readInstalledNames } from "./installed-pieces.ts";
 
-const INSTALL_ROOT = absoluteRootOf("/install");
+const INSTALL_ROOT = "/install";
 
 const CLAUSE = {
   ruleSet: TOOL_RULE_SET,
@@ -43,6 +43,8 @@ const POINTED_FORM_PIECE =
 
 describe("readPieceSights", () => {
   it("refuses a form that refers to an unregistered check", () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const path = {
       join: vi
         .fn<PathPort["join"]>()
@@ -65,8 +67,9 @@ describe("readPieceSights", () => {
       }),
       write: vi.fn<FileTextPort["write"]>(),
     };
+
     const sights = readPieceSights({
-      installRoot: INSTALL_ROOT,
+      installRoot: installRoot.value,
       path,
       fileText,
       names: {
@@ -94,6 +97,10 @@ describe("readPieceSights", () => {
   });
 
   it("accepts a form whose check points at this piece, leaves it out of the clause's forms, and gives it to that check", () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const assertionPiece =
+      '{"version":2,"implementation":{"symptom":"branch-in-a-test","check":"test-body"},"examples":"with-implementation"}';
     const path = {
       join: vi
         .fn<PathPort["join"]>()
@@ -110,17 +117,13 @@ describe("readPieceSights", () => {
       read: vi
         .fn<FileTextPort["read"]>()
         .mockReturnValueOnce({ outcome: "ok", value: POINTED_FORM_PIECE })
-        .mockReturnValueOnce({
-          outcome: "ok",
-          value:
-            '{"version":2,"implementation":{"symptom":"branch-in-a-test","check":"test-body"},"examples":"with-implementation"}',
-        })
+        .mockReturnValueOnce({ outcome: "ok", value: assertionPiece })
         .mockReturnValueOnce({ outcome: "ok", value: POINTED_FORM_PIECE }),
       write: vi.fn<FileTextPort["write"]>(),
     };
 
     const clauses = readPieceSights({
-      installRoot: INSTALL_ROOT,
+      installRoot: installRoot.value,
       path,
       fileText,
       names: {
@@ -158,6 +161,8 @@ describe("readPieceSights", () => {
   });
 
   it("refuses a form whose check points at another piece", () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const path = {
       join: vi
         .fn<PathPort["join"]>()
@@ -186,7 +191,7 @@ describe("readPieceSights", () => {
     };
 
     const clauses = readPieceSights({
-      installRoot: INSTALL_ROOT,
+      installRoot: installRoot.value,
       path,
       fileText,
       names: {
@@ -215,6 +220,8 @@ describe("readPieceSights", () => {
   });
 
   it("reads the legacy clause's form names from the named walker piece, and gives each check its forms", () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const path = {
       join: vi
         .fn<PathPort["join"]>()
@@ -236,7 +243,7 @@ describe("readPieceSights", () => {
     };
 
     const sights = readPieceSights({
-      installRoot: INSTALL_ROOT,
+      installRoot: installRoot.value,
       path,
       fileText,
       names: {
@@ -282,6 +289,8 @@ describe("readPieceSights", () => {
 
 describe("readInstalledNames", () => {
   it("fails file-malformed at the names path when the names hold a team's clause", () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const path = { join: vi.fn<PathPort["join"]>().mockReturnValueOnce(NAMES_PATH) };
     const fileText: FileTextPort = {
       exists: vi.fn<FileTextPort["exists"]>().mockReturnValueOnce("present"),
@@ -293,7 +302,7 @@ describe("readInstalledNames", () => {
       write: vi.fn<FileTextPort["write"]>(),
     };
 
-    const names = readInstalledNames({ fileText, path, installRoot: INSTALL_ROOT });
+    const names = readInstalledNames({ fileText, path, installRoot: installRoot.value });
 
     expect(names).toEqual({
       outcome: "failed",
