@@ -37,7 +37,7 @@ const PORTS = {
   fileRemoval: { remove: vi.fn() },
   directoryRemoval: { removeEmpty: vi.fn() },
   entryKind: { kindOf: vi.fn() },
-  foundTreeRecordsSourceOf: vi.fn(),
+  createFoundTreeRecordsSourceFactory: vi.fn(),
   loadFailureDetail: vi.fn(),
   recordsReader: { recordsReadingOf: vi.fn() },
   recordsEditor: {
@@ -309,8 +309,8 @@ describe("createFoundTreeReach", () => {
       git: gitListing({ outcome: "ok", value: [repoPathOf("src/a.ts")] }),
     });
     const foundSource = vi.fn<CreateFoundTreeRecordsSource>().mockReturnValue(foundTreeNothing);
-    const foundTreeRecordsSourceOf = vi
-      .fn<UpgradeCommandPorts["foundTreeRecordsSourceOf"]>()
+    const createFoundTreeRecordsSourceFactory = vi
+      .fn<UpgradeCommandPorts["createFoundTreeRecordsSourceFactory"]>()
       .mockReturnValue(foundSource);
     const recordsReadingOf = vi
       .fn<RecordsReader["recordsReadingOf"]>()
@@ -319,7 +319,7 @@ describe("createFoundTreeReach", () => {
       ports: {
         ...command,
         ...PORTS,
-        foundTreeRecordsSourceOf,
+        createFoundTreeRecordsSourceFactory,
         recordsReader: { recordsReadingOf },
       },
       command,

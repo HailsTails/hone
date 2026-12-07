@@ -15,7 +15,7 @@ import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
 import type { BaseReads } from "../run/base/base-reads.ts";
 import type { NamedSettingsReading } from "../run/settings/read-settings.ts";
 import type { VersionTwoStages } from "../run/version-two-run.ts";
-import { versionTwoProjectionOver } from "./version-two-projection.ts";
+import { createVersionTwoProjection } from "./version-two-projection.ts";
 
 const FILE_A = repoPathOf("src/a.ts");
 
@@ -122,10 +122,10 @@ const createStubStages = (request: Partial<VersionTwoStages>): VersionTwoStages 
   ...request,
 });
 
-describe("versionTwoProjectionOver", () => {
+describe("createVersionTwoProjection", () => {
   it("gives the files the projection stage wrote, over the checks, settings, records and tree that were read", async () => {
     const stages = createStubStages({});
-    const projection = await versionTwoProjectionOver({ stages });
+    const projection = await createVersionTwoProjection({ stages });
 
     expect(projection).toEqual({ outcome: "ok", value: [WRITTEN] });
     expect(vi.mocked(stages.projections).mock.calls).toEqual([
@@ -143,7 +143,7 @@ describe("versionTwoProjectionOver", () => {
   it("asks for no base and reads the records with the base left unmeasured", async () => {
     const stages = createStubStages({});
 
-    await versionTwoProjectionOver({ stages });
+    await createVersionTwoProjection({ stages });
 
     expect({
       base: vi.mocked(stages.base).mock.calls,
@@ -158,7 +158,7 @@ describe("versionTwoProjectionOver", () => {
 
   it("runs no engine and measures nothing", async () => {
     const stages = createStubStages({});
-    await versionTwoProjectionOver({ stages });
+    await createVersionTwoProjection({ stages });
     expect({
       engines: vi.mocked(stages.engines).mock.calls,
       renamed: vi.mocked(stages.renamed).mock.calls,
@@ -172,7 +172,7 @@ describe("versionTwoProjectionOver", () => {
         .fn<VersionTwoStages["catalogue"]>()
         .mockReturnValue({ outcome: "failed", error: CATALOGUE_UNREAD }),
     });
-    const projection = await versionTwoProjectionOver({ stages });
+    const projection = await createVersionTwoProjection({ stages });
 
     expect(projection).toEqual({
       outcome: "failed",
@@ -187,7 +187,7 @@ describe("versionTwoProjectionOver", () => {
         .fn<VersionTwoStages["settings"]>()
         .mockReturnValue({ outcome: "failed", error: SETTINGS_ABSENT }),
     });
-    const projection = await versionTwoProjectionOver({ stages });
+    const projection = await createVersionTwoProjection({ stages });
 
     expect(projection).toEqual({
       outcome: "failed",
@@ -209,7 +209,7 @@ describe("versionTwoProjectionOver", () => {
         .fn<VersionTwoStages["records"]>()
         .mockReturnValue({ outcome: "failed", error: refused }),
     });
-    const projection = await versionTwoProjectionOver({ stages });
+    const projection = await createVersionTwoProjection({ stages });
 
     expect(projection).toEqual({
       outcome: "failed",
@@ -228,7 +228,7 @@ describe("versionTwoProjectionOver", () => {
         .fn<VersionTwoStages["tree"]>()
         .mockReturnValue({ outcome: "failed", error: untracked }),
     });
-    const projection = await versionTwoProjectionOver({ stages });
+    const projection = await createVersionTwoProjection({ stages });
 
     expect(projection).toEqual({
       outcome: "failed",
@@ -251,7 +251,7 @@ describe("versionTwoProjectionOver", () => {
         .fn<VersionTwoStages["projections"]>()
         .mockResolvedValue({ outcome: "failed", error: failure }),
     });
-    const projection = await versionTwoProjectionOver({ stages });
+    const projection = await createVersionTwoProjection({ stages });
 
     expect(projection).toEqual({
       outcome: "failed",

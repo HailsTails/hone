@@ -39,7 +39,7 @@ export type ToolPorts = VersionOneToolPorts & {
   readonly stagesOver: StagesOver;
   readonly childMeasuredStagesOver: StagesOver;
   readonly recordsSourceOf: RecordsSourceOf;
-  readonly foundTreeRecordsSourceOf: FoundTreeRecordsSourceOf;
+  readonly createFoundTreeRecordsSourceFactory: FoundTreeRecordsSourceOf;
   readonly recordsReader: RecordsReader;
   readonly recordsEditor: RecordsEditor;
   readonly fileCreation: FileCreationPort;

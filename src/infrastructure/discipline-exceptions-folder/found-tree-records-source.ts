@@ -47,11 +47,12 @@ export const createFoundTreeRecordsSource = (request: {
     }),
 });
 
-export const foundTreeRecordsSourceOf: FoundTreeRecordsSourceOf = (request) => (folder) =>
-  createFoundTreeRecordsSource({
-    source: request.recordsSourceOf(folder),
-    exceptions: request.exceptionsOf({ repoRoot: folder.repoRoot }),
-    foundTree: request.foundTree,
-    repoRoot: folder.repoRoot,
-    catalogue: folder.catalogue,
-  });
+export const createFoundTreeRecordsSourceFactory: FoundTreeRecordsSourceOf =
+  (request) => (folder) =>
+    createFoundTreeRecordsSource({
+      source: request.recordsSourceOf(folder),
+      exceptions: request.exceptionsOf({ repoRoot: folder.repoRoot }),
+      foundTree: request.foundTree,
+      repoRoot: folder.repoRoot,
+      catalogue: folder.catalogue,
+    });

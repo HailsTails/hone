@@ -30,7 +30,7 @@ import type { ReadonlyJsonValue } from "../../domain/settings/json-values/json-v
 import { createCarriedStanding } from "../hone-records-folder/reading/carried-standing.ts";
 import {
   createBaseStandingDocuments,
-  versionOneAwareRecordsSourceOf,
+  createVersionOneAwareRecordsSource,
 } from "./base-standing-records-source.ts";
 import type { VersionOneEntries } from "./version-one-entries.ts";
 
@@ -735,7 +735,7 @@ describe("createBaseStandingDocuments establishing the carried debt of the base'
   });
 });
 
-describe("versionOneAwareRecordsSourceOf", () => {
+describe("createVersionOneAwareRecordsSource", () => {
   it("reads the base at the commit asked for, from the source it wraps, the version 1 repository of the same root and git, keeping the source's own read", () => {
     const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(commit.outcome === "ok");
@@ -753,7 +753,7 @@ describe("versionOneAwareRecordsSourceOf", () => {
     const textInBase = vi
       .fn<GitPort["textInBase"]>()
       .mockReturnValue({ outcome: "ok", value: { presence: "absent-from-base" } });
-    const createSource = versionOneAwareRecordsSourceOf({
+    const createSource = createVersionOneAwareRecordsSource({
       recordsSourceOf: () => wrapped,
       createExceptionBaseReader,
     });

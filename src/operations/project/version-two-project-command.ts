@@ -2,7 +2,7 @@ import type { FileRemovalPort } from "../../application/ports/file-system/file-r
 import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../application/ports/host/path-port.ts";
 import { applyProjectionEntries } from "../../application/projection/apply-projection-entries.ts";
-import { versionTwoProjectionOver } from "../../application/projection/version-two-projection.ts";
+import { createVersionTwoProjection } from "../../application/projection/version-two-projection.ts";
 import type { VersionTwoStages } from "../../application/run/version-two-run.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
@@ -20,7 +20,7 @@ export type VersionTwoProjectInput = {
 export const versionTwoProjectedOf = async (
   request: VersionTwoProjectInput,
 ): Promise<Result<readonly ProjectionWrite[], RunLoadFailure>> => {
-  const projected = await versionTwoProjectionOver({ stages: request.stages });
+  const projected = await createVersionTwoProjection({ stages: request.stages });
   return projected.outcome === "failed"
     ? projected
     : applyProjectionEntries({
