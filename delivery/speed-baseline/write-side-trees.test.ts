@@ -18,15 +18,16 @@ describe("writeSideTrees", () => {
       resolve: createAbsoluteRoot,
     });
     assert(roots.outcome === "ok");
-    const [baselineTree, baselineEntry, headTree, headEntry, baselineRoot, honeRoot] = roots.value;
+    const [baselineInstallRoot, baselineEntry, headInstallRoot, headEntry, baselineRoot, honeRoot] =
+      roots.value;
 
     const baselineInstall = {
-      directory: baselineTree,
+      directory: baselineInstallRoot,
       command: baselineEntry,
       resolvedHone: "/work/hone-speed-baseline/node_modules/hone",
     };
     const headInstall = {
-      directory: headTree,
+      directory: headInstallRoot,
       command: headEntry,
       resolvedHone: "/work/hone-speed-head/node_modules/hone",
     };
@@ -107,30 +108,31 @@ describe("writeSideTrees", () => {
 
   it("names the head, with both sides' leftovers, when the head's tree cannot be written", () => {
     const roots = everyOk({
-      entries: [
-        "/work/install",
-        "/work/install/hone.js",
-        "/tmp/b",
-        "/tmp/h",
-        "/work/baseline",
-        "/work/hone",
-      ] as const,
+      entries: ["/i", "/i/hone.js", "/x", "/y", "/b", "/h"] as const,
       resolve: createAbsoluteRoot,
     });
     assert(roots.outcome === "ok");
-    const [installRoot, installedEntry, baselineTarball, headTarball, baselineRoot, honeRoot] =
-      roots.value;
+    const [
+      installRoot,
+      installedEntry,
+      baselineIndexFolder,
+      headIndexFolder,
+      baselineRoot,
+      honeRoot,
+    ] = roots.value;
 
     const install = {
       directory: installRoot,
       command: installedEntry,
-      resolvedHone: "/work/install/node_modules/hone",
+      resolvedHone: "/i/node_modules/hone",
     };
     const writeSideTree = vi
       .fn<WriteSideTreeStage>()
       .mockReturnValueOnce({
         tree: { outcome: "ok", value: "5d1e0a2c" },
-        leftovers: [{ kind: "directory-unremoved", directory: baselineTarball, detail: "EBUSY" }],
+        leftovers: [
+          { kind: "directory-unremoved", directory: baselineIndexFolder, detail: "EBUSY" },
+        ],
       })
       .mockReturnValueOnce({
         tree: {
@@ -141,7 +143,7 @@ describe("writeSideTrees", () => {
             command: { kind: "unlaunched", detail: "ENOENT" },
           },
         },
-        leftovers: [{ kind: "directory-unremoved", directory: headTarball, detail: "EPERM" }],
+        leftovers: [{ kind: "directory-unremoved", directory: headIndexFolder, detail: "EPERM" }],
       });
 
     const trees = writeSideTrees({
@@ -164,8 +166,8 @@ describe("writeSideTrees", () => {
         },
       },
       leftovers: [
-        { kind: "directory-unremoved", directory: "/tmp/b", detail: "EBUSY" },
-        { kind: "directory-unremoved", directory: "/tmp/h", detail: "EPERM" },
+        { kind: "directory-unremoved", directory: "/x", detail: "EBUSY" },
+        { kind: "directory-unremoved", directory: "/y", detail: "EPERM" },
       ],
     });
   });
