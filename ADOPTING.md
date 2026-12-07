@@ -12,6 +12,45 @@ node --version
 
 It must be in the `engines.node` range that `npm view @hailstails/hone engines` prints. A rule set of your own may write its piece modules as `.ts` files, which Hone runs with Node's built-in type stripping, so they are limited to what [Node's TypeScript support](https://nodejs.org/docs/latest-v22.x/api/typescript.html) allows; Node does not strip types under `node_modules`, so a rule set installed as a package must ship `.js`. Also needed: git and npm. `<repo>` must be a git repository, and the files to check must be committed or staged: untracked files are not checked.
 
+### 1a. In a monorepo, choose where Hone is rooted
+
+Hone is rooted where its `hone.config.json` sits, and `--repo` names that folder. In a pnpm, Nx or other workspace, root it in one of three ways:
+
+- **The whole repository:** follow this guide at the repository root.
+- **One package:** follow it inside that package. Install `@hailstails/hone` as a development dependency of the package (with pnpm, `pnpm --filter <package> add -D --save-exact @hailstails/hone@<version>`), write `hone.config.json` and `hone-records` in the package, and put the `hone:` scripts in the package's `package.json` with `--repo .`. Hone checks only the package's tracked files, takes its diff from the package, and holds record paths from the package. The toolchain may stay declared at the repository root, since Hone resolves it upward from where it is installed.
+- **Several packages:** root it in each package as above. Each package keeps its own settings and records and adopts at its own pace. A root install added later leaves out every folder that holds its own `hone.config.json` and names it under `nested-repositories`.
+
+Step 4a's ESLint projection is written in the folder Hone is rooted in. When that is a package:
+
+- If the package has its own `eslint.config.*`, as Nx writes for each project, spread its `hone.eslint.mjs` last there.
+- If only the repository root has one, or ESLint 9 lints the whole repository in one run from the root, spread the package's projection last in the root config, with the package's folder as `basePath`:
+
+```js
+import webProjection from "./packages/web/hone.eslint.mjs";
+
+export default [
+  // ...the root config's own blocks
+  ...webProjection.map((entry) => ({ ...entry, basePath: "packages/web" })),
+];
+```
+
+Git hooks belong to the whole repository, so a pre-push hook runs each rooted package's check from the repository root, handing each the same standard input:
+
+```bash
+updates=$(cat)
+for package in packages/web packages/api; do
+  printf '%s\n' "$updates" | pnpm --dir "$package" run --silent hone:check --pre-push "$1" --forfeiture this-run || exit 1
+done
+```
+
+In CI, run the package script the way other package scripts run, such as `pnpm -r --filter <package> run hone:check` or `nx run-many -t hone:check`.
+
+To move from package installs to one root install, root Hone at the repository root as this guide says, then for each package:
+
+1. Note the package's records other than debt (authorised locations, deviations, dependency records and any carve-out), then delete its `hone.config.json`, `hone-records`, `hone:` scripts and Hone dependency, and its line in the pre-push loop and CI. The root run now checks its files.
+2. Write each of those again at the root, its file named from the repository root: `hone authorise` for an authorised location, and step 7's record files for the rest.
+3. Run the root `hone:record-debt` (step 7a) to hold the package's remaining findings as debt, and `hone:project` to write its slice, then commit everything in one change.
+
 ## 2. Install the Hone package
 
 Hone ships as one npm package of built JavaScript, so it needs no TypeScript support from Node. Its own dependencies are declared as caret ranges, so your repository's lockfile, and any override you set, decides which release inside each range is installed.
