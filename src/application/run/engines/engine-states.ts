@@ -47,7 +47,7 @@ const runMeasurementOf = (request: {
   measured: request.run.measured,
 });
 
-export const runMeasurementsOf = (request: {
+export const createRunMeasurements = (request: {
   readonly runs: readonly NamedEngineRun[];
   readonly selected: readonly SelectedEngineCheck[];
   readonly tracked: readonly RepoPath[];
