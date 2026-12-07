@@ -1,7 +1,8 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import { absoluteRootOf } from "../../../../../domain/repository/absolute-root-of.ts";
-import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
+import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
 import { eslintPluginModuleSchema } from "../pieces/eslint-plugin-schema.ts";
 import type { ReusedRuleSourcesPort } from "../pieces/reused-rule-sources-port.ts";
@@ -51,12 +52,11 @@ const tmpFilePlugin = eslintPluginModuleSchema.parse({
 const repoRoot = absoluteRootOf("/repo");
 
 const conformanceRoot = absolutePathSchema.parse(`${import.meta.dirname}/../../CD-14`);
-const fileA = repoPathOf("src/a.ts");
-const fileB = repoPathOf("src/b.ts");
+const FILE_A = "src/a.ts";
+const FILE_B = "src/b.ts";
 
 const classCase = {
   name: "class",
-  fileName: repoPathOf("cases/class.ts"),
   source: "const a = 1;\nclass A {}\n",
   expectedLines: [2],
 };
@@ -65,7 +65,6 @@ const REFUSED_CONFIG_DETAIL = "✖ Invalid input";
 
 const noClassCase = {
   name: "no-class",
-  fileName: repoPathOf("cases/no-class.ts"),
   source: "const a = 1;\n",
   expectedLines: [],
 };
@@ -144,16 +143,16 @@ describe("governanceConfig", () => {
   });
 
   it("sets each selected rule id and the inline-config rule to error, with no options", () => {
-    expect(
-      governanceConfig({
-        plugins: { cd: classAndFunctionPlugin, pd: tmpFilePlugin },
-        rules: [
-          { ruleId: "cd/no-class", options: [] },
-          { ruleId: "pd/no-tmp", options: [] },
-        ],
-        parser: PARSER,
-      }).rules,
-    ).toEqual({
+    const rules = governanceConfig({
+      plugins: { cd: classAndFunctionPlugin, pd: tmpFilePlugin },
+      rules: [
+        { ruleId: "cd/no-class", options: [] },
+        { ruleId: "pd/no-tmp", options: [] },
+      ],
+      parser: PARSER,
+    }).rules;
+
+    expect(rules).toEqual({
       "cd/no-class": "error",
       "pd/no-tmp": "error",
       "hone-core/inline-config": "error",
@@ -161,29 +160,29 @@ describe("governanceConfig", () => {
   });
 
   it("sets a selected rule with options to an error entry followed by those options", () => {
-    expect(
-      governanceConfig({
-        plugins: { cd: classAndFunctionPlugin },
-        rules: [{ ruleId: "cd/no-class", options: [{ max: 2 }] }],
-        parser: PARSER,
-      }).rules,
-    ).toEqual({
+    const rules = governanceConfig({
+      plugins: { cd: classAndFunctionPlugin },
+      rules: [{ ruleId: "cd/no-class", options: [{ max: 2 }] }],
+      parser: PARSER,
+    }).rules;
+
+    expect(rules).toEqual({
       "cd/no-class": ["error", { max: 2 }],
       "hone-core/inline-config": "error",
     });
   });
 
   it("registers each plugin under its namespace beside the hone-core plugin carrying inline-config", () => {
-    expect(
-      governanceConfig({
-        plugins: { cd: classAndFunctionPlugin, pd: tmpFilePlugin },
-        rules: [
-          { ruleId: "cd/no-class", options: [] },
-          { ruleId: "pd/no-tmp", options: [] },
-        ],
-        parser: PARSER,
-      }).plugins,
-    ).toEqual({
+    const plugins = governanceConfig({
+      plugins: { cd: classAndFunctionPlugin, pd: tmpFilePlugin },
+      rules: [
+        { ruleId: "cd/no-class", options: [] },
+        { ruleId: "pd/no-tmp", options: [] },
+      ],
+      parser: PARSER,
+    }).plugins;
+
+    expect(plugins).toEqual({
       cd: classAndFunctionPlugin,
       pd: tmpFilePlugin,
       "hone-core": expect.objectContaining({
@@ -195,16 +194,24 @@ describe("governanceConfig", () => {
 
 describe("createQueryInstance", () => {
   it("builds ESLint on the team's own configuration, with the repository root as its only option", async () => {
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
     const createEslint = vi.fn<CreateEslint>().mockReturnValue(idleSurface);
 
     await portWith({ createEslint }).createQueryInstance({ repoRoot }).ignoredState({
-      file: fileA,
+      file: fileA.value,
     });
 
     expect(createEslint).toHaveBeenCalledWith({ options: { cwd: "/repo" } });
   });
 
   it("builds ESLint once for every query of one instance", async () => {
+    const paths = everyOk({
+      entries: [FILE_A, FILE_B] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [fileA, fileB] = paths.value;
     const createEslint = vi.fn<CreateEslint>().mockReturnValue(idleSurface);
     const queryInstance = portWith({ createEslint }).createQueryInstance({ repoRoot });
 
@@ -215,6 +222,9 @@ describe("createQueryInstance", () => {
   });
 
   it("answers ignored for a path ESLint ignores", async () => {
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+
     const ignoredState = await portWith({
       createEslint: vi.fn<CreateEslint>().mockReturnValue({
         ...idleSurface,
@@ -222,12 +232,15 @@ describe("createQueryInstance", () => {
       }),
     })
       .createQueryInstance({ repoRoot })
-      .ignoredState({ file: fileA });
+      .ignoredState({ file: fileA.value });
 
     expect(ignoredState).toEqual({ outcome: "ok", value: "ignored" });
   });
 
   it("answers checked for a path ESLint does not ignore", async () => {
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+
     const ignoredState = await portWith({
       createEslint: vi.fn<CreateEslint>().mockReturnValue({
         ...idleSurface,
@@ -235,12 +248,14 @@ describe("createQueryInstance", () => {
       }),
     })
       .createQueryInstance({ repoRoot })
-      .ignoredState({ file: fileA });
+      .ignoredState({ file: fileA.value });
 
     expect(ignoredState).toEqual({ outcome: "ok", value: "checked" });
   });
 
   it("reads a rule's state from the requested file's resolved configuration", async () => {
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
     const calculateConfigForFile = vi
       .fn<EslintSurface["calculateConfigForFile"]>()
       .mockResolvedValue({ rules: { "cd/no-class": [2] } });
@@ -251,7 +266,7 @@ describe("createQueryInstance", () => {
         .mockReturnValue({ ...idleSurface, calculateConfigForFile }),
     })
       .createQueryInstance({ repoRoot })
-      .ruleState({ file: fileB, ruleId: "cd/no-class" });
+      .ruleState({ file: fileB.value, ruleId: "cd/no-class" });
 
     expect([ruleState, calculateConfigForFile.mock.calls]).toEqual([
       { outcome: "ok", value: { state: "configured", severity: 2, options: [] } },
@@ -260,6 +275,8 @@ describe("createQueryInstance", () => {
   });
 
   it("asks ESLint for a file's configuration once, and reads each queried rule's state from it", async () => {
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
     const calculateConfigForFile = vi
       .fn<EslintSurface["calculateConfigForFile"]>()
       .mockResolvedValue({ rules: { "cd/no-class": [2], "pd/no-tmp": [0, "strict"] } });
@@ -270,9 +287,9 @@ describe("createQueryInstance", () => {
     }).createQueryInstance({ repoRoot });
 
     const states = await Promise.all([
-      queryInstance.ruleState({ file: fileB, ruleId: "cd/no-class" }),
-      queryInstance.ruleState({ file: fileB, ruleId: "pd/no-tmp" }),
-      queryInstance.ruleState({ file: fileB, ruleId: "cd/no-function" }),
+      queryInstance.ruleState({ file: fileB.value, ruleId: "cd/no-class" }),
+      queryInstance.ruleState({ file: fileB.value, ruleId: "pd/no-tmp" }),
+      queryInstance.ruleState({ file: fileB.value, ruleId: "cd/no-function" }),
     ]);
 
     expect({ states, asked: calculateConfigForFile.mock.calls }).toEqual({
@@ -286,6 +303,9 @@ describe("createQueryInstance", () => {
   });
 
   it("asks ESLint once for each file whose rules are queried", async () => {
+    const files = everyOk({ entries: [FILE_A, FILE_B] as const, resolve: createRepoPath });
+    assert(files.outcome === "ok");
+    const [fileA, fileB] = files.value;
     const calculateConfigForFile = vi
       .fn<EslintSurface["calculateConfigForFile"]>()
       .mockResolvedValueOnce({ rules: { "cd/no-class": [2] } })
@@ -313,16 +333,22 @@ describe("createQueryInstance", () => {
   });
 
   it("reads an undefined resolved configuration as file-ignored", async () => {
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+
     const ruleState = await portWith({
       createEslint: vi.fn<CreateEslint>().mockReturnValue(idleSurface),
     })
       .createQueryInstance({ repoRoot })
-      .ruleState({ file: fileA, ruleId: "cd/no-class" });
+      .ruleState({ file: fileA.value, ruleId: "cd/no-class" });
 
     expect(ruleState).toEqual({ outcome: "ok", value: { state: "file-ignored" } });
   });
 
   it("reports a resolved configuration the schema refuses as runner-invalid-output", async () => {
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+
     const ruleState = await portWith({
       createEslint: vi.fn<CreateEslint>().mockReturnValue({
         ...idleSurface,
@@ -332,7 +358,7 @@ describe("createQueryInstance", () => {
       }),
     })
       .createQueryInstance({ repoRoot })
-      .ruleState({ file: fileA, ruleId: "cd/no-class" });
+      .ruleState({ file: fileA.value, ruleId: "cd/no-class" });
 
     expect(ruleState).toEqual({
       outcome: "failed",
@@ -341,6 +367,9 @@ describe("createQueryInstance", () => {
   });
 
   it("reports ESLint refusing to redefine a plugin while answering a rule state as plugin-conflict", async () => {
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+
     const ruleState = await portWith({
       createEslint: vi.fn<CreateEslint>().mockReturnValue({
         ...idleSurface,
@@ -352,7 +381,7 @@ describe("createQueryInstance", () => {
       }),
     })
       .createQueryInstance({ repoRoot })
-      .ruleState({ file: fileA, ruleId: "cd/no-class" });
+      .ruleState({ file: fileA.value, ruleId: "cd/no-class" });
 
     expect(ruleState).toEqual({
       outcome: "failed",
@@ -364,6 +393,9 @@ describe("createQueryInstance", () => {
   });
 
   it("reports any other rejection while answering a rule state as team-config-unloadable", async () => {
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+
     const ruleState = await portWith({
       createEslint: vi.fn<CreateEslint>().mockReturnValue({
         ...idleSurface,
@@ -373,7 +405,7 @@ describe("createQueryInstance", () => {
       }),
     })
       .createQueryInstance({ repoRoot })
-      .ruleState({ file: fileA, ruleId: "cd/no-class" });
+      .ruleState({ file: fileA.value, ruleId: "cd/no-class" });
 
     expect(ruleState).toEqual({
       outcome: "failed",
@@ -382,32 +414,41 @@ describe("createQueryInstance", () => {
   });
 
   it("names the config ESLint finds for a file, so a failure to load it can say which config it was", async () => {
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
     const findConfigFile = vi
       .fn<EslintSurface["findConfigFile"]>()
       .mockResolvedValue("/repo/fixtures/broken/eslint.config.mjs");
+
     const configFile = await portWith({
       createEslint: vi.fn<CreateEslint>().mockReturnValue({ ...idleSurface, findConfigFile }),
     })
       .createQueryInstance({ repoRoot })
-      .configFileOf({ file: fileA });
+      .configFileOf({ file: fileA.value });
 
     expect([configFile, findConfigFile.mock.calls]).toEqual([
       { kind: "found", path: "/repo/fixtures/broken/eslint.config.mjs" },
-      [[{ filePath: fileA }]],
+      [[{ filePath: fileA.value }]],
     ]);
   });
 
   it("says no config applies when ESLint finds none for the file", async () => {
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+
     const configFile = await portWith({
       createEslint: vi.fn<CreateEslint>().mockReturnValue(idleSurface),
     })
       .createQueryInstance({ repoRoot })
-      .configFileOf({ file: fileA });
+      .configFileOf({ file: fileA.value });
 
     expect(configFile).toEqual({ kind: "none" });
   });
 
   it("says the config is unknown when ESLint cannot search for one", async () => {
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+
     const configFile = await portWith({
       createEslint: vi.fn<CreateEslint>().mockReturnValue({
         ...idleSurface,
@@ -417,15 +458,18 @@ describe("createQueryInstance", () => {
       }),
     })
       .createQueryInstance({ repoRoot })
-      .configFileOf({ file: fileA });
+      .configFileOf({ file: fileA.value });
 
     expect(configFile).toEqual({ kind: "unknown" });
   });
 
   it("reports ESLint failing to build as tool-failed", async () => {
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+
     const ignoredState = await portWith({ createEslint: throwsOnBuild })
       .createQueryInstance({ repoRoot })
-      .ignoredState({ file: fileA });
+      .ignoredState({ file: fileA.value });
 
     expect(ignoredState).toEqual({
       outcome: "failed",
@@ -436,6 +480,8 @@ describe("createQueryInstance", () => {
 
 describe("createGovernanceInstance", () => {
   it("builds ESLint on the runner's own complete configuration, never the team's", async () => {
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
     const createEslint = vi.fn<CreateEslint>().mockReturnValue(idleSurface);
 
     await portWith({ createEslint })
@@ -444,7 +490,7 @@ describe("createGovernanceInstance", () => {
         plugins: { cd: classAndFunctionPlugin },
         rules: [{ ruleId: "cd/no-class", options: [] }],
       })
-      .lintFiles({ files: [fileA] });
+      .lintFiles({ files: [fileA.value] });
 
     expect(createEslint).toHaveBeenCalledWith({
       options: {
@@ -461,6 +507,12 @@ describe("createGovernanceInstance", () => {
   });
 
   it("lints the requested files and returns ESLint's results", async () => {
+    const paths = everyOk({
+      entries: [FILE_A, FILE_B] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [fileA, fileB] = paths.value;
     const lintFiles = vi.fn<EslintSurface["lintFiles"]>().mockResolvedValue([lintedA]);
 
     const linted = await portWith({
@@ -495,6 +547,9 @@ describe("createGovernanceInstance", () => {
   });
 
   it("reports a rejecting lint as tool-failed", async () => {
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+
     const linted = await portWith({
       createEslint: vi.fn<CreateEslint>().mockReturnValue({
         ...idleSurface,
@@ -508,7 +563,7 @@ describe("createGovernanceInstance", () => {
         plugins: { cd: classAndFunctionPlugin },
         rules: [{ ruleId: "cd/no-class", options: [] }],
       })
-      .lintFiles({ files: [fileA] });
+      .lintFiles({ files: [fileA.value] });
 
     expect(linted).toEqual({
       outcome: "failed",
@@ -519,6 +574,12 @@ describe("createGovernanceInstance", () => {
 
 describe("lintSourceCases", () => {
   it("lints each case's source as text under its file name", async () => {
+    const paths = everyOk({
+      entries: ["cases/class.ts", "cases/no-class.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [casesClass, noClass] = paths.value;
     const lintText = vi.fn<EslintSurface["lintText"]>().mockResolvedValue([]);
 
     await portWith({
@@ -529,7 +590,10 @@ describe("lintSourceCases", () => {
       pluginNamespace: "cd",
       rule: "no-class",
       options: [],
-      cases: [classCase, noClassCase],
+      cases: [
+        { ...classCase, fileName: casesClass },
+        { ...noClassCase, fileName: noClass },
+      ],
     });
 
     expect(lintText.mock.calls).toEqual([
@@ -539,6 +603,8 @@ describe("lintSourceCases", () => {
   });
 
   it("builds ESLint on the governance configuration for the one requested rule, ignoring any configuration file", async () => {
+    const casesClass = createRepoPath("cases/class.ts");
+    assert(casesClass.outcome === "ok");
     const createEslint = vi.fn<CreateEslint>().mockReturnValue(idleSurface);
 
     await portWith({ createEslint }).lintSourceCases({
@@ -547,7 +613,7 @@ describe("lintSourceCases", () => {
       pluginNamespace: "cd",
       rule: "no-class",
       options: [],
-      cases: [classCase],
+      cases: [{ ...classCase, fileName: casesClass.value }],
     });
 
     expect(createEslint).toHaveBeenCalledWith({
@@ -564,6 +630,9 @@ describe("lintSourceCases", () => {
   });
 
   it("reports an inline-config-unreadable message as tool-failed", async () => {
+    const casesClass = createRepoPath("cases/class.ts");
+    assert(casesClass.outcome === "ok");
+
     const verdicts = await portWith({
       createEslint: vi.fn<CreateEslint>().mockReturnValue({
         ...idleSurface,
@@ -588,7 +657,7 @@ describe("lintSourceCases", () => {
       pluginNamespace: "cd",
       rule: "no-class",
       options: [],
-      cases: [classCase],
+      cases: [{ ...classCase, fileName: casesClass.value }],
     });
 
     expect(verdicts).toEqual({
@@ -601,6 +670,9 @@ describe("lintSourceCases", () => {
   });
 
   it("reports a case holding a fatal message as runner-invalid-output naming that case", async () => {
+    const casesClass = createRepoPath("cases/class.ts");
+    assert(casesClass.outcome === "ok");
+
     const verdicts = await portWith({
       createEslint: vi.fn<CreateEslint>().mockReturnValue({
         ...idleSurface,
@@ -625,7 +697,7 @@ describe("lintSourceCases", () => {
       pluginNamespace: "cd",
       rule: "no-class",
       options: [],
-      cases: [classCase],
+      cases: [{ ...classCase, fileName: casesClass.value }],
     });
 
     expect(verdicts).toEqual({
