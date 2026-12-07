@@ -38,9 +38,6 @@ const TWO_FORM_PIECE =
 const ASSERTION_PIECE_JSON =
   "/install/src/infrastructure/engines/walker/call-inside-an-assertion/test-body/piece.json";
 
-const ASSERTION_PIECE =
-  '{"version":2,"implementation":{"symptom":"branch-in-a-test","check":"test-body"},"examples":"with-implementation"}';
-
 const POINTED_FORM_PIECE =
   '{"version":2,"anchor":{"kind":"file"},"settings":{},"forms":{"branching-with-if":{"symptom":"branch-in-a-test","check":"test-body"},"a-call-passed-to-expect":{"symptom":"call-inside-an-assertion","check":"test-body"}}}';
 
@@ -101,6 +98,8 @@ describe("readPieceSights", () => {
   it("accepts a form whose check points at this piece, leaves it out of the clause's forms, and gives it to that check", () => {
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
+    const assertionPiece =
+      '{"version":2,"implementation":{"symptom":"branch-in-a-test","check":"test-body"},"examples":"with-implementation"}';
     const path = {
       join: vi
         .fn<PathPort["join"]>()
@@ -117,7 +116,7 @@ describe("readPieceSights", () => {
       read: vi
         .fn<FileTextPort["read"]>()
         .mockReturnValueOnce({ outcome: "ok", value: POINTED_FORM_PIECE })
-        .mockReturnValueOnce({ outcome: "ok", value: ASSERTION_PIECE })
+        .mockReturnValueOnce({ outcome: "ok", value: assertionPiece })
         .mockReturnValueOnce({ outcome: "ok", value: POINTED_FORM_PIECE }),
       write: vi.fn<FileTextPort["write"]>(),
     };

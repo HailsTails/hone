@@ -21,27 +21,21 @@ const OWNER_PATH =
 const OWNER_DECLARATION =
   '{"version":2,"anchor":{"kind":"file"},"settings":{"module":"test-body.ts"},"forms":{"a-let":{"symptom":"rebinding","check":"test-body"}}}';
 
-const SHARED_PIECE_DECLARATION =
-  '{"version":2,"implementation":{"symptom":"branch-in-a-test","check":"test-body"},"examples":"with-implementation"}';
-
-const SHARED_EXAMPLES =
-  '{"flag":[{"check":"branch-in-a-test#test-body","name":"branch","fileName":"test.test.ts","source":"if (value) f();","expectedLines":[1]},{"check":"rebinding#test-body","name":"rebind","fileName":"test.test.ts","source":"let value = 0;","expectedLines":[1]}],"allow":[{"check":"rebinding#test-body","name":"constant","fileName":"test.test.ts","source":"const value = 0;","expectedLines":[]}]}';
-
 describe("createNamedCheckExamplesRepository", () => {
   it("selects only the requested check's rows from its shared examples", () => {
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
+    const sharedPiece =
+      '{"version":2,"implementation":{"symptom":"branch-in-a-test","check":"test-body"},"examples":"with-implementation"}';
+    const sharedExamples =
+      '{"flag":[{"check":"branch-in-a-test#test-body","name":"branch","fileName":"test.test.ts","source":"if (value) f();","expectedLines":[1]},{"check":"rebinding#test-body","name":"rebind","fileName":"test.test.ts","source":"let value = 0;","expectedLines":[1]}],"allow":[{"check":"rebinding#test-body","name":"constant","fileName":"test.test.ts","source":"const value = 0;","expectedLines":[]}]}';
     const fileText: FileTextPort = {
-      exists: vi
-        .fn<FileTextPort["exists"]>()
-        .mockReturnValueOnce("present")
-        .mockReturnValueOnce("present")
-        .mockReturnValueOnce("present"),
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
       read: vi
         .fn<FileTextPort["read"]>()
-        .mockReturnValueOnce({ outcome: "ok", value: SHARED_PIECE_DECLARATION })
+        .mockReturnValueOnce({ outcome: "ok", value: sharedPiece })
         .mockReturnValueOnce({ outcome: "ok", value: OWNER_DECLARATION })
-        .mockReturnValueOnce({ outcome: "ok", value: SHARED_EXAMPLES }),
+        .mockReturnValueOnce({ outcome: "ok", value: sharedExamples }),
       write: vi.fn<FileTextPort["write"]>(),
     };
     const path = {

@@ -49,14 +49,15 @@ describe("createFileCreationPort", () => {
 
 describe("createDefaultFileCreationPort", () => {
   it("reports a name already taken as already existing, from the code Node refuses it with", () => {
-    const testFolder = createDefaultPathPort({}).resolve({ path: import.meta.dirname });
+    const path = createDefaultPathPort({});
+    const testFolder = path.resolve({ path: import.meta.dirname });
     assert(testFolder.outcome === "ok");
     const scratch = createTemporaryDirectoryOutside({ outside: testFolder.value });
     assert(scratch.outcome === "ok");
     onTestFinished(() => {
       createDefaultDirectoryTreePort({}).remove({ path: scratch.value });
     });
-    const file = createDefaultPathPort({}).resolve({ path: `${scratch.value}/taken.txt` });
+    const file = path.resolve({ path: `${scratch.value}/taken.txt` });
     assert(file.outcome === "ok");
     const written = createDefaultFileTextPort({}).write({ path: file.value, text: "taken" });
     assert(written.outcome === "ok");
