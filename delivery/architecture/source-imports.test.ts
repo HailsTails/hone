@@ -1,9 +1,9 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { DirectoryPort } from "../../src/application/ports/file-system/directory-port.ts";
 import type { DirectoryTreePort } from "../../src/application/ports/file-system/directory-tree-port.ts";
 import type { FileTextPort } from "../../src/application/ports/file-system/file-text-port.ts";
-import { absoluteRootOf } from "../../src/domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts";
 import { createPathPort } from "../../src/infrastructure/node/path-port.ts";
 import type { ReadModuleImports } from "./module-imports.ts";
 import { readSourceImports } from "./source-imports.ts";
@@ -12,6 +12,8 @@ const PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/repo" 
 
 describe("readSourceImports", () => {
   it("reads the imports of each source file, a file with none included", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const list = vi.fn<DirectoryPort["list"]>().mockReturnValue({
       outcome: "ok",
       value: [
@@ -29,7 +31,7 @@ describe("readSourceImports", () => {
       .mockReturnValueOnce([]);
 
     const sources = readSourceImports({
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: repoRoot.value,
       directory: { list },
       directoryTree: { list: vi.fn<DirectoryTreePort["list"]>() },
       fileText: { read },
@@ -55,6 +57,8 @@ describe("readSourceImports", () => {
   });
 
   it("fails naming a file it cannot read", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const list = vi.fn<DirectoryPort["list"]>().mockReturnValue({
       outcome: "ok",
       value: [{ name: "a.ts", kind: "file" }],
@@ -65,7 +69,7 @@ describe("readSourceImports", () => {
     });
 
     const sources = readSourceImports({
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: repoRoot.value,
       directory: { list },
       directoryTree: { list: vi.fn<DirectoryTreePort["list"]>() },
       fileText: { read },
@@ -77,13 +81,15 @@ describe("readSourceImports", () => {
   });
 
   it("fails when the source files cannot be listed", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const list = vi.fn<DirectoryPort["list"]>().mockReturnValue({
       outcome: "failed",
-      error: { kind: "directory-unreadable", path: absoluteRootOf("/repo"), detail: "EACCES" },
+      error: { kind: "directory-unreadable", path: repoRoot.value, detail: "EACCES" },
     });
 
     const sources = readSourceImports({
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: repoRoot.value,
       directory: { list },
       directoryTree: { list: vi.fn<DirectoryTreePort["list"]>() },
       fileText: { read: vi.fn<FileTextPort["read"]>() },

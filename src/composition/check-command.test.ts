@@ -37,7 +37,7 @@ import { createFindingCounts } from "../domain/records/answering/finding-counts.
 import type { RecordsReading } from "../domain/records/hone-records/hone-record.ts";
 import type { RunLoadFailure } from "../domain/report/run-load-failure.ts";
 import type { RunReport } from "../domain/report/run-report.ts";
-import { absoluteRootOf } from "../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../domain/repository/absolute-path.ts";
 import { createCommit } from "../domain/repository/commit.ts";
 import { repoPathOf } from "../domain/repository/repo-path-of.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
@@ -47,6 +47,7 @@ import { disciplineIdOf } from "../domain/rule-set/discipline-id-of.ts";
 import type { Edition } from "../domain/rule-set/edition-types.ts";
 import type { CheckMeasurement } from "../domain/runner/check-observations.ts";
 import { DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
+import { everyOk } from "../domain/settings/every-ok.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
 import {
   createVersionTwoCheck,
@@ -1058,22 +1059,22 @@ const EMPTY_RUN_REPORT: RunReport = {
   symptoms: [],
 };
 
+const CLAIMED_TYPE_CATALOGUE = {
+  symptoms: [CLAIMED_TYPE],
+  checks: [],
+  recipes: [],
+  cases: [],
+  namedBans: [],
+};
+
 describe("versionTwoReportRequestOf", () => {
   it("hands the printed report the run's report, catalogue and output, the check's commands and the symptom page shown from the repository", () => {
+    const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const content = {
       ...createRuleContent({
-        catalogues: [
-          {
-            ruleSet: TOOL_RULE_SET,
-            catalogue: {
-              symptoms: [CLAIMED_TYPE],
-              checks: [],
-              recipes: [],
-              cases: [],
-              namedBans: [],
-            },
-          },
-        ],
+        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: CLAIMED_TYPE_CATALOGUE }],
       }),
       ...createCheckEngines<HeldCheck>({ catalogues: [] }),
     };
@@ -1091,7 +1092,7 @@ describe("versionTwoReportRequestOf", () => {
         },
       },
       produced: {
-        located: { repoRoot: absoluteRootOf("/repo"), installRoot: absoluteRootOf("/install") },
+        located: { repoRoot, installRoot },
         commands: {
           projectCommand: "node /install/src/hone.ts project --repo /repo",
           pruneCommand: "node /install/src/hone.ts prune-debt --repo /repo",

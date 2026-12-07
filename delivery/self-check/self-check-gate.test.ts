@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../src/application/ports/file-system/file-text-port.ts";
 import type { GitPort } from "../../src/application/ports/git-port.ts";
@@ -28,9 +28,11 @@ import type {
 } from "../../src/domain/language-layer/symptom-catalogue.ts";
 import { createFindingCounts } from "../../src/domain/records/answering/finding-counts.ts";
 import type { RunReport } from "../../src/domain/report/run-report.ts";
-import { absoluteRootOf } from "../../src/domain/repository/absolute-root-of.ts";
+import type { AbsolutePath } from "../../src/domain/repository/absolute-path-types.ts";
+import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts";
 import { repoPathOf } from "../../src/domain/repository/repo-path-of.ts";
 import { TOOL_RULE_SET } from "../../src/domain/rule-set/clause-address.ts";
+import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import type { VersionTwoReportOutput } from "../../src/domain/settings/report-output.ts";
 import { createPathPort } from "../../src/infrastructure/node/path-port.ts";
 import { runSelfCheck, versionTwoSelfCheckOutcomeOf } from "./self-check-gate.ts";
@@ -122,11 +124,22 @@ const SELF_CHECK_PORTS = {
   },
 };
 
-const producedOf = (request: {
+const REPO_ROOT = "/repo";
+
+const INSTALL_ROOT = "/install";
+
+const ROOTS = [REPO_ROOT, INSTALL_ROOT] as const;
+
+const createCheckRun = (request: {
   readonly report: RunReport;
   readonly output: VersionTwoReportOutput;
+  readonly repoRoot: AbsolutePath;
+  readonly installRoot: AbsolutePath;
 }): VersionTwoCheckRun => ({
-  located: { repoRoot: absoluteRootOf("/repo"), installRoot: absoluteRootOf("/install") },
+  located: {
+    repoRoot: request.repoRoot,
+    installRoot: request.installRoot,
+  },
   commands: { projectCommand: PROJECT_COMMAND, pruneCommand: PRUNE_COMMAND },
   run: {
     report: request.report,
@@ -149,9 +162,12 @@ const producedOf = (request: {
 
 describe("versionTwoSelfCheckOutcomeOf", () => {
   it("passes a clean run, printing the gate line as its only verdict", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const outcome = versionTwoSelfCheckOutcomeOf({
       ports: SELF_CHECK_PORTS,
-      produced: producedOf({ report: EMPTY_RUN_REPORT, output: "full" }),
+      produced: createCheckRun({ report: EMPTY_RUN_REPORT, output: "full", repoRoot, installRoot }),
     });
 
     expect(outcome).toEqual({
@@ -161,7 +177,10 @@ describe("versionTwoSelfCheckOutcomeOf", () => {
   });
 
   it("fails and names the missing TypeScript projection when the repository selects it", () => {
-    const produced = producedOf({
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const produced = createCheckRun({
       report: {
         ...EMPTY_RUN_REPORT,
         unmeasured: [
@@ -174,6 +193,8 @@ describe("versionTwoSelfCheckOutcomeOf", () => {
         ],
       },
       output: "full",
+      repoRoot,
+      installRoot,
     });
 
     const outcome = versionTwoSelfCheckOutcomeOf({ ports: SELF_CHECK_PORTS, produced });
@@ -185,15 +206,20 @@ describe("versionTwoSelfCheckOutcomeOf", () => {
   });
 
   it("fails a run holding findings and unrecorded native exceptions, naming both after the report's sections", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const outcome = versionTwoSelfCheckOutcomeOf({
       ports: SELF_CHECK_PORTS,
-      produced: producedOf({
+      produced: createCheckRun({
         report: {
           ...EMPTY_RUN_REPORT,
           findings: [NAMED_CLASS_IN_A],
           unrecorded: [IGNORED_IN_A, IGNORED_IN_A],
         },
         output: "counts",
+        repoRoot,
+        installRoot,
       }),
     });
 
@@ -204,14 +230,19 @@ describe("versionTwoSelfCheckOutcomeOf", () => {
   });
 
   it("marks the gate line as a partial assessment when part of the assessment was left to another run, though the output hides the assessment section", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const outcome = versionTwoSelfCheckOutcomeOf({
       ports: SELF_CHECK_PORTS,
-      produced: producedOf({
+      produced: createCheckRun({
         report: {
           ...EMPTY_RUN_REPORT,
           assessment: [{ concern: "forfeiture", assessedBy: "elsewhere", debts: 2 }],
         },
         output: "actionable",
+        repoRoot,
+        installRoot,
       }),
     });
 
@@ -222,9 +253,12 @@ describe("versionTwoSelfCheckOutcomeOf", () => {
   });
 
   it("fails naming each failing section that holds an entry, in the order the report lists them", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const outcome = versionTwoSelfCheckOutcomeOf({
       ports: SELF_CHECK_PORTS,
-      produced: producedOf({
+      produced: createCheckRun({
         report: {
           ...EMPTY_RUN_REPORT,
           findings: [NAMED_CLASS_IN_A],
@@ -246,6 +280,8 @@ describe("versionTwoSelfCheckOutcomeOf", () => {
           unmeasured: [{ kind: "import-unmeasured", base: { state: "not-given" } }],
         },
         output: "counts",
+        repoRoot,
+        installRoot,
       }),
     });
 
@@ -256,15 +292,20 @@ describe("versionTwoSelfCheckOutcomeOf", () => {
   });
 
   it("marks a failing gate line as a partial assessment too", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const outcome = versionTwoSelfCheckOutcomeOf({
       ports: SELF_CHECK_PORTS,
-      produced: producedOf({
+      produced: createCheckRun({
         report: {
           ...EMPTY_RUN_REPORT,
           unmeasured: [{ kind: "import-unmeasured", base: { state: "not-given" } }],
           assessment: [{ concern: "carried-standing", assessedBy: "elsewhere", carried: 1 }],
         },
         output: "verdict-only",
+        repoRoot,
+        installRoot,
       }),
     });
 
@@ -344,13 +385,16 @@ describe("runSelfCheck", () => {
 });
 
 it("names the comparison section when it is the only refusal", () => {
+  const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+  assert(roots.outcome === "ok");
+  const [repoRoot, installRoot] = roots.value;
   const report: RunReport = {
     ...EMPTY_RUN_REPORT,
     judged: "counted-debt",
     checkTotals: [],
     debtComparison: { revision: "pinned", issues: [{ kind: "base-refused" }] },
   };
-  const produced = producedOf({ report, output: "actionable" });
+  const produced = createCheckRun({ report, output: "actionable", repoRoot, installRoot });
 
   const checked = versionTwoSelfCheckOutcomeOf({ ports: SELF_CHECK_PORTS, produced });
 
