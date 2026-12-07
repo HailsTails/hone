@@ -1,9 +1,9 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileRemovalPort } from "../../../../../application/ports/file-system/file-removal-port.ts";
 import type { FileTextPort } from "../../../../../application/ports/file-system/file-text-port.ts";
 import { absoluteRootOf } from "../../../../../domain/repository/absolute-root-of.ts";
-import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
 import { checksRepositoryOver } from "./checks-repository.ts";
 
@@ -11,17 +11,17 @@ const REPO_ROOT = absoluteRootOf("/repo");
 
 const posixPath = createPathPort({ flavour: "posix", workingDirectory: () => "/elsewhere" });
 
-const PACKAGE_JSON = repoPathOf("packages/a/package.json");
+const PACKAGE_JSON = "packages/a/package.json";
 
-const SUPPRESSIONS = repoPathOf("ci/lint-suppressions.json");
+const SUPPRESSIONS = "ci/lint-suppressions.json";
 
-const SOURCE = repoPathOf("src/a.ts");
+const SOURCE = "src/a.ts";
 
 const REMOVED: FileRemovalPort = {
   remove: vi.fn<FileRemovalPort["remove"]>().mockReturnValue({ outcome: "ok", value: undefined }),
 };
 
-const fileTextReading = (text: string): FileTextPort => ({
+const createFileTextPort = (text: string): FileTextPort => ({
   read: vi.fn<FileTextPort["read"]>().mockReturnValue({ outcome: "ok", value: text }),
   exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
   write: vi.fn<FileTextPort["write"]>().mockReturnValue({ outcome: "ok", value: undefined }),
@@ -29,14 +29,19 @@ const fileTextReading = (text: string): FileTextPort => ({
 
 describe("checksRepositoryOver", () => {
   it("reads a package's scripts under the repository root", () => {
-    const fileText = fileTextReading('{ "scripts": { "lint": "eslint ." } }');
+    const packageJson = createRepoPath(PACKAGE_JSON);
+    assert(packageJson.outcome === "ok");
+    const fileText = createFileTextPort('{ "scripts": { "lint": "eslint ." } }');
     const repository = checksRepositoryOver({
       fileText,
       fileRemoval: REMOVED,
       path: posixPath,
       repoRoot: REPO_ROOT,
     });
-    expect(repository.packageScriptsAt({ packagePath: PACKAGE_JSON })).toEqual({
+
+    const scripts = repository.packageScriptsAt({ packagePath: packageJson.value });
+
+    expect(scripts).toEqual({
       outcome: "ok",
       value: { lint: "eslint ." },
     });
@@ -46,14 +51,19 @@ describe("checksRepositoryOver", () => {
   });
 
   it("reads a suppressions file under the repository root", () => {
-    const fileText = fileTextReading("{}");
+    const suppressionsPath = createRepoPath(SUPPRESSIONS);
+    assert(suppressionsPath.outcome === "ok");
+    const fileText = createFileTextPort("{}");
     const repository = checksRepositoryOver({
       fileText,
       fileRemoval: REMOVED,
       path: posixPath,
       repoRoot: REPO_ROOT,
     });
-    expect(repository.suppressionsAt({ location: SUPPRESSIONS })).toEqual({
+
+    const suppressions = repository.suppressionsAt({ location: suppressionsPath.value });
+
+    expect(suppressions).toEqual({
       outcome: "ok",
       value: {},
     });
@@ -63,14 +73,19 @@ describe("checksRepositoryOver", () => {
   });
 
   it("reads a source file's lines under the repository root", () => {
-    const fileText = fileTextReading("const a = 1;\nconst b = 2;\n");
+    const source = createRepoPath(SOURCE);
+    assert(source.outcome === "ok");
+    const fileText = createFileTextPort("const a = 1;\nconst b = 2;\n");
     const repository = checksRepositoryOver({
       fileText,
       fileRemoval: REMOVED,
       path: posixPath,
       repoRoot: REPO_ROOT,
     });
-    expect(repository.sourceLines({ file: SOURCE })).toEqual({
+
+    const lines = repository.sourceLines({ file: source.value });
+
+    expect(lines).toEqual({
       outcome: "ok",
       value: ["const a = 1;", "const b = 2;", ""],
     });
@@ -78,14 +93,18 @@ describe("checksRepositoryOver", () => {
   });
 
   it("reads the projection files through the file text port under the repository root", () => {
-    const fileText = fileTextReading("export default [];\n");
+    const disciplinesEslint = createRepoPath("disciplines.eslint.mjs");
+    assert(disciplinesEslint.outcome === "ok");
+    const fileText = createFileTextPort("export default [];\n");
     const repository = checksRepositoryOver({
       fileText,
       fileRemoval: REMOVED,
       path: posixPath,
       repoRoot: REPO_ROOT,
     });
-    repository.projectionFiles.currentOf({ files: [repoPathOf("disciplines.eslint.mjs")] });
+
+    repository.projectionFiles.currentOf({ files: [disciplinesEslint.value] });
+
     expect(fileText.read).toHaveBeenCalledExactlyOnceWith({ path: "/repo/disciplines.eslint.mjs" });
   });
 });
