@@ -1,12 +1,18 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../application/ports/file-system/file-text-port.ts";
-import { absoluteRootOf } from "../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../domain/repository/absolute-path.ts";
+import { everyOk } from "../domain/settings/every-ok.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
 import { createDiskSelectionRepository } from "./selection-repository.ts";
 
+const ROOTS = ["/repo", "/install"] as const;
+
 describe("createDiskSelectionRepository", () => {
   it("reads the disciplines.json at the repository root and selects its clauses", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const fileText: FileTextPort = {
       read: vi.fn<FileTextPort["read"]>().mockReturnValueOnce({
         outcome: "ok",
@@ -16,8 +22,8 @@ describe("createDiskSelectionRepository", () => {
       write: vi.fn<FileTextPort["write"]>(),
     };
     const repository = createDiskSelectionRepository({
-      repoRoot: absoluteRootOf("/repo"),
-      installRoot: absoluteRootOf("/install"),
+      repoRoot,
+      installRoot,
       moduleExtension: ".ts",
       fileText,
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
@@ -40,6 +46,9 @@ describe("createDiskSelectionRepository", () => {
   });
 
   it("carries the read failure of the disciplines.json at the repository root", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const fileText: FileTextPort = {
       read: vi.fn<FileTextPort["read"]>().mockReturnValueOnce({
         outcome: "failed",
@@ -49,8 +58,8 @@ describe("createDiskSelectionRepository", () => {
       write: vi.fn<FileTextPort["write"]>(),
     };
     const repository = createDiskSelectionRepository({
-      repoRoot: absoluteRootOf("/repo"),
-      installRoot: absoluteRootOf("/install"),
+      repoRoot,
+      installRoot,
       moduleExtension: ".ts",
       fileText,
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),

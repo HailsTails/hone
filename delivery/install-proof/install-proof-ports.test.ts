@@ -1,7 +1,7 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { DirectoryTreePort } from "../../src/application/ports/file-system/directory-tree-port.ts";
-import { absoluteRootOf } from "../../src/domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
 import {
   createDefaultDirectoryPort,
@@ -100,7 +100,7 @@ describe("createScratchFilesPort makeDirectory", () => {
   });
 });
 
-const SCRATCH_PROOF = absoluteRootOf("/scratch/proof");
+const SCRATCH_PROOF = "/scratch/proof";
 
 describe("createScratchFilesPort removeTree", () => {
   it("removes the requested tree through the directory tree port", () => {
@@ -120,11 +120,13 @@ describe("createScratchFilesPort removeTree", () => {
   });
 
   it("returns effect-failed with the tree port's detail when removing fails", () => {
+    const scratchProof = createAbsoluteRoot(SCRATCH_PROOF);
+    assert(scratchProof.outcome === "ok");
     const remove = vi.fn<DirectoryTreePort["remove"]>().mockReturnValue({
       outcome: "failed",
       error: {
         kind: "directory-tree-unremovable",
-        path: SCRATCH_PROOF,
+        path: scratchProof.value,
         detail: "EACCES: permission denied",
       },
     });
@@ -211,9 +213,11 @@ describe("createScratchFilesPort listTree", () => {
   });
 
   it("returns effect-failed with the tree port's detail when listing fails", () => {
+    const scratchProof = createAbsoluteRoot(SCRATCH_PROOF);
+    assert(scratchProof.outcome === "ok");
     const list = vi.fn<DirectoryTreePort["list"]>().mockReturnValue({
       outcome: "failed",
-      error: { kind: "directory-tree-unreadable", path: SCRATCH_PROOF, detail: "ENOENT" },
+      error: { kind: "directory-tree-unreadable", path: scratchProof.value, detail: "ENOENT" },
     });
 
     const tree = createScratchFilesPort({
