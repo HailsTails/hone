@@ -1,22 +1,38 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
-import { absoluteRootOf } from "../../src/domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts";
+import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import { type WriteSideInstallStage, writeSideInstalls } from "./write-side-installs.ts";
 
 describe("writeSideInstalls", () => {
   it("installs the baseline, then the head, each from its own tarball with the one tree", () => {
+    const roots = everyOk({
+      entries: [
+        "/work/head",
+        "/work/head/hone.js",
+        "/work/b.tgz",
+        "/work/h.tgz",
+        "/work/baseline",
+        "/work/baseline/hone.js",
+        "/work/large-repo",
+      ] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [head, headEntry, baselineTarball, headTarball, baseline, baselineEntry, repoRoot] =
+      roots.value;
     const headInstall = {
-      directory: absoluteRootOf("/work/head"),
-      command: absoluteRootOf("/work/head/hone.js"),
+      directory: head,
+      command: headEntry,
       resolvedHone: "/work/head/node_modules/hone",
     };
     const tarballs = {
-      baseline: absoluteRootOf("/work/b.tgz"),
-      head: absoluteRootOf("/work/h.tgz"),
+      baseline: baselineTarball,
+      head: headTarball,
     };
     const baselineInstall = {
-      directory: absoluteRootOf("/work/baseline"),
-      command: absoluteRootOf("/work/baseline/hone.js"),
+      directory: baseline,
+      command: baselineEntry,
       resolvedHone: "/work/baseline/node_modules/hone",
     };
     const writeSideInstall = vi
@@ -32,7 +48,7 @@ describe("writeSideInstalls", () => {
 
     const installs = writeSideInstalls({
       writeSideInstall,
-      repo: absoluteRootOf("/work/large-repo"),
+      repo: repoRoot,
       tarballs,
       tree: "4b825dc6",
     });
@@ -50,13 +66,25 @@ describe("writeSideInstalls", () => {
   });
 
   it("installs no head when the baseline cannot be installed, keeping the baseline's worktree to remove", () => {
+    const roots = everyOk({
+      entries: [
+        "/work/b.tgz",
+        "/work/h.tgz",
+        "/work/baseline",
+        "/work/baseline/hone.js",
+        "/work/large-repo",
+      ] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [baselineTarball, headTarball, baseline, baselineEntry, repoRoot] = roots.value;
     const tarballs = {
-      baseline: absoluteRootOf("/work/b.tgz"),
-      head: absoluteRootOf("/work/h.tgz"),
+      baseline: baselineTarball,
+      head: headTarball,
     };
     const baselineInstall = {
-      directory: absoluteRootOf("/work/baseline"),
-      command: absoluteRootOf("/work/baseline/hone.js"),
+      directory: baseline,
+      command: baselineEntry,
       resolvedHone: "/work/baseline/node_modules/hone",
     };
     const writeSideInstall = vi.fn<WriteSideInstallStage>().mockReturnValue({
@@ -69,7 +97,7 @@ describe("writeSideInstalls", () => {
 
     const installs = writeSideInstalls({
       writeSideInstall,
-      repo: absoluteRootOf("/work/large-repo"),
+      repo: repoRoot,
       tarballs,
       tree: "4b825dc6",
     });
