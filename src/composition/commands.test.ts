@@ -131,7 +131,7 @@ const authorisedLocationHeld = (request: { readonly text: string }) =>
     text: request.text,
   });
 
-const commandOver = (request: {
+const createCommandRequest = (request: {
   readonly process: ProcessPort;
   readonly fileText: FileTextPort;
 }): VersionOneCommandRequest => ({
@@ -719,7 +719,7 @@ const runCommandHandler = async (request: {
     recordsReader,
     recordsEditor,
   });
-  await command(commandOver({ process, fileText: held.fileText }));
+  await command(createCommandRequest({ process, fileText: held.fileText }));
   return {
     writes: process.writeOut.mock.calls,
     exits: process.exitWith.mock.calls,
@@ -810,7 +810,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
       recordsEditor,
     });
 
-    await command(commandOver({ process, fileText: held.fileText }));
+    await command(createCommandRequest({ process, fileText: held.fileText }));
 
     expect({ writes: process.writeOut.mock.calls, exits: process.exitWith.mock.calls }).toEqual({
       writes: [
@@ -1623,7 +1623,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
       recordsEditor,
     });
 
-    await command(commandOver({ process, fileText: held.fileText }));
+    await command(createCommandRequest({ process, fileText: held.fileText }));
 
     expect({ writes: process.writeOut.mock.calls, exits: process.exitWith.mock.calls }).toEqual({
       writes: [

@@ -332,7 +332,7 @@ const resolvePushScope = (request: PushRequest): GitPrePushResult => {
       );
 };
 
-const fileTextInBase = (
+const readFileTextInBase = (
   request: GitContext & GitContentQuery,
 ): Result<BaseFileText, GitFailure> => {
   const listed = gitPaths({
@@ -478,7 +478,7 @@ export const createGitPort = (options: {
         gitArguments: ["ls-files", "-z"],
       }),
     changedSince: (request) => readChangedPaths({ ...request, spawn: options.spawn, environment }),
-    textInBase: (request) => fileTextInBase({ ...request, spawn: options.spawn, environment }),
+    textInBase: (request) => readFileTextInBase({ ...request, spawn: options.spawn, environment }),
     renamedSince: (request) => readRenamedPaths({ ...request, spawn: options.spawn, environment }),
   };
 };

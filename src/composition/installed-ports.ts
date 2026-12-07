@@ -37,7 +37,7 @@ export type NodePorts = Pick<
   | "entryKind"
 > & { readonly measurementExecution: ExecutionPort<"passed-through", "opened"> };
 
-export const installedPortsOver = (node: NodePorts): ToolPorts => {
+export const createToolPorts = (node: NodePorts): ToolPorts => {
   const { measurementExecution, ...host } = node;
   const exceptionRepositories = exceptionRepositoryOf({
     fileText: node.fileText,

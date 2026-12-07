@@ -45,7 +45,7 @@ const SETTINGS_READ: ReturnType<RunSettingsOf> = {
   value: { reportOutput: "full", assessment: { forfeiture: "this-run" } },
 };
 
-const gitListing = (request: {
+const createListingGit = (request: {
   readonly tracked: ReturnType<GitPort["trackedPaths"]>;
 }): GitPort => ({
   trackedPaths: vi.fn<GitPort["trackedPaths"]>().mockReturnValue(request.tracked),
@@ -248,7 +248,7 @@ const EMPTY_PROOF: ProofCarriedOver = {
 
 describe("upgradeOf", () => {
   it("stops on the run settings' load failure and lists no tracked files", async () => {
-    const git = gitListing({ tracked: TRACKED });
+    const git = createListingGit({ tracked: TRACKED });
 
     const upgrade = await upgradeOf(
       inputWith({
@@ -267,7 +267,7 @@ describe("upgradeOf", () => {
   });
 
   it("stops on a git failure when the tracked files cannot be listed", async () => {
-    const git = gitListing({
+    const git = createListingGit({
       tracked: {
         outcome: "failed",
         error: { kind: "git-failed", command: "git ls-files", detail: "not a git repository" },
@@ -290,7 +290,7 @@ describe("upgradeOf", () => {
 
     const upgrade = await upgradeOf(
       inputWith({
-        git: gitListing({ tracked: TRACKED }),
+        git: createListingGit({ tracked: TRACKED }),
         catalogues: () => ({ outcome: "failed", error: SELECTION_ABSENT }),
         recordsOnDiskOf,
       }),
@@ -314,7 +314,7 @@ describe("upgradeOf", () => {
     });
 
     const upgrade = await upgradeOf(
-      inputWith({ git: gitListing({ tracked: TRACKED }), recordsOnDiskOf, versionOneReadOf }),
+      inputWith({ git: createListingGit({ tracked: TRACKED }), recordsOnDiskOf, versionOneReadOf }),
     );
 
     expect(upgrade).toEqual({
@@ -331,7 +331,7 @@ describe("upgradeOf", () => {
 
     const upgrade = await upgradeOf(
       inputWith({
-        git: gitListing({ tracked: TRACKED }),
+        git: createListingGit({ tracked: TRACKED }),
         versionOneTeamLayoutsOf: () => ({ outcome: "failed", error: SELECTION_ABSENT }),
         proofOf,
       }),
@@ -349,7 +349,7 @@ describe("upgradeOf", () => {
 
     const upgrade = await upgradeOf(
       inputWith({
-        git: gitListing({ tracked: TRACKED }),
+        git: createListingGit({ tracked: TRACKED }),
         versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [PIECED_LAYOUT] }),
         importsRewriterOf: vi
           .fn<UpgradeInput["importsRewriterOf"]>()
@@ -371,7 +371,7 @@ describe("upgradeOf", () => {
 
     const upgrade = await upgradeOf(
       inputWith({
-        git: gitListing({ tracked: TRACKED }),
+        git: createListingGit({ tracked: TRACKED }),
         versionOneTeamLayoutsOf: () => ({
           outcome: "ok",
           value: [UNPIECED_LAYOUT],
@@ -408,7 +408,7 @@ describe("upgradeOf", () => {
 
   describe("reading mentions once the proof is decided", () => {
     it("reads every tracked file, the version 1 exclude included, and returns what they mention when the proof is ok", async () => {
-      const git = gitListing({
+      const git = createListingGit({
         tracked: {
           outcome: "ok",
           value: [repoPathOf("package.json"), repoPathOf("vendor/x.md")],
@@ -451,7 +451,7 @@ describe("upgradeOf", () => {
     });
 
     it("reads no tracked file when the proof is refused", async () => {
-      const git = gitListing({
+      const git = createListingGit({
         tracked: { outcome: "ok", value: [repoPathOf("package.json")] },
       });
       const read = vi.fn<FileTextPort["read"]>();
@@ -507,7 +507,7 @@ describe("upgradeOf", () => {
     } as const;
 
     it("applies each kind of effect through the ports the upgrade was given", async () => {
-      const git = gitListing({ tracked: TRACKED });
+      const git = createListingGit({ tracked: TRACKED });
       const command = commandOver({ git });
       const write = vi.fn<FileTextPort["write"]>().mockReturnValue(OK);
       const create = vi.fn<DirectoryPort["create"]>().mockReturnValue(OK);
@@ -560,7 +560,7 @@ describe("upgradeOf", () => {
     });
 
     it("undoes each kind of write through the ports the upgrade was given", async () => {
-      const git = gitListing({ tracked: TRACKED });
+      const git = createListingGit({ tracked: TRACKED });
       const command = commandOver({ git });
       const write = vi.fn<FileTextPort["write"]>().mockReturnValue(OK);
       const remove = vi.fn<FileRemovalPort["remove"]>().mockReturnValue(OK);
@@ -595,7 +595,7 @@ describe("upgradeOf", () => {
   });
 
   it("records what version 1's own project writes through the ports the upgrade was given, for the proof to put back", async () => {
-    const git = gitListing({ tracked: TRACKED });
+    const git = createListingGit({ tracked: TRACKED });
     const command = commandOver({ git });
     const projection = absoluteRootOf("/repo/disciplines.eslint.mjs");
     const write = vi
@@ -649,7 +649,7 @@ describe("upgradeOf", () => {
   });
 
   it("hands the proof a mapping of version 1 projection imports that names version 1's load failure", async () => {
-    const git = gitListing({ tracked: TRACKED });
+    const git = createListingGit({ tracked: TRACKED });
     const command = commandOver({ git });
     const mapImportsToVersionTwo = vi.fn();
     const proofOf = vi.fn<UpgradeInput["proofOf"]>().mockResolvedValue({
@@ -721,7 +721,7 @@ describe("upgradeOf", () => {
     join.mockReturnValueOnce("/repo/acme/rules/principles/repository-ready.md");
     join.mockReturnValueOnce("/repo/acme/rules/version-one-names.json");
     const input = inputWith({
-      git: gitListing({ tracked: TRACKED }),
+      git: createListingGit({ tracked: TRACKED }),
       path: { join, directoryOf: () => "/repo/acme/rules" },
       ports: {
         ...PORTS,
@@ -754,7 +754,7 @@ describe("upgradeOf", () => {
     join.mockReturnValueOnce("/repo/acme/rules/principles/repository-ready.md");
     join.mockReturnValueOnce("/repo/acme/rules/version-one-names.json");
     const input = inputWith({
-      git: gitListing({ tracked: TRACKED }),
+      git: createListingGit({ tracked: TRACKED }),
       path: { join, directoryOf: () => "/repo/acme/rules" },
       ports: {
         ...PORTS,
@@ -801,7 +801,7 @@ describe("upgradeOf", () => {
     join.mockReturnValueOnce("/repo/acme/rules/principles/repository-ready.md");
     join.mockReturnValueOnce("/repo/acme/rules/version-one-names.json");
     const input = inputWith({
-      git: gitListing({ tracked: TRACKED }),
+      git: createListingGit({ tracked: TRACKED }),
       path: { join, directoryOf: () => "/repo/acme/rules" },
       ports: {
         ...PORTS,
@@ -861,7 +861,7 @@ describe("upgradeOf", () => {
     join.mockReturnValueOnce("/repo/acme/rules/principles/repository-ready.md");
     join.mockReturnValueOnce("/repo/acme/rules/version-one-names.json");
     const input = inputWith({
-      git: gitListing({ tracked: TRACKED }),
+      git: createListingGit({ tracked: TRACKED }),
       path: { join, directoryOf: () => "/repo/acme/rules" },
       ports: {
         ...PORTS,
@@ -917,7 +917,7 @@ describe("upgradeOf", () => {
     join.mockReturnValueOnce("/repo/acme/rules/principles/repository-ready.md");
     join.mockReturnValueOnce("/repo/acme/rules/version-one-names.json");
     const input = inputWith({
-      git: gitListing({ tracked: TRACKED }),
+      git: createListingGit({ tracked: TRACKED }),
       path: { join, directoryOf: () => "/repo/acme/rules" },
       ports: {
         ...PORTS,
@@ -1059,7 +1059,7 @@ describe("what the upgrade takes from Hone's own catalogue", () => {
 
       const upgraded = await upgradeOf(
         inputWith({
-          git: gitListing({ tracked: TRACKED }),
+          git: createListingGit({ tracked: TRACKED }),
           catalogues: () => ({ outcome: "ok", value: [catalogue] }),
           versionOneTeamLayoutsOf,
         }),
@@ -1121,7 +1121,7 @@ describe("what the upgrade takes from Hone's own catalogue", () => {
 
     const upgraded = await upgradeOf(
       inputWith({
-        git: gitListing({ tracked: TRACKED }),
+        git: createListingGit({ tracked: TRACKED }),
         catalogues: () => ({ outcome: "ok", value: [HONE_CHECK_CATALOGUE] }),
         versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [layout] }),
       }),
@@ -1169,7 +1169,7 @@ describe("what the upgrade takes from Hone's own catalogue", () => {
 
     const upgraded = await upgradeOf(
       inputWith({
-        git: gitListing({ tracked: TRACKED }),
+        git: createListingGit({ tracked: TRACKED }),
         catalogues: () => ({ outcome: "ok", value: [TEAM_CHECK_CATALOGUE] }),
         versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [layout] }),
       }),

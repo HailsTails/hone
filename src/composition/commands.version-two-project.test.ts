@@ -348,7 +348,7 @@ const RECORDS: RecordsReading = {
   base: { measured: "yes", placements: [] },
 };
 
-const stagesProjecting = (request: {
+const createProjectingStages = (request: {
   readonly projected: Awaited<ReturnType<VersionTwoStages["projections"]>>;
 }): VersionTwoStages => ({
   catalogue: vi
@@ -399,7 +399,7 @@ const fileTextHolding = (request: { readonly current: string }): FileTextPort =>
   write: vi.fn<FileTextPort["write"]>().mockReturnValue({ outcome: "ok", value: undefined }),
 });
 
-const commandWith = (request: {
+const createCommandRequest = (request: {
   readonly process: ProcessPort;
   readonly moduleUrl: string;
   readonly fileText: FileTextPort;
@@ -446,7 +446,7 @@ const ranWith = async ({
       settingsSourcesOf: vi.fn<SettingsSourcesOf>(),
       stagesOver: request.stagesOver,
     },
-    command: commandWith({ process: processPort, moduleUrl: request.moduleUrl, fileText }),
+    command: createCommandRequest({ process: processPort, moduleUrl: request.moduleUrl, fileText }),
   });
   return {
     writes: vi.mocked(processPort.writeOut).mock.calls,
@@ -456,7 +456,7 @@ const ranWith = async ({
 
 const stagesOverProjecting = (request: {
   readonly projected: Awaited<ReturnType<VersionTwoStages["projections"]>>;
-}) => vi.fn<StagesOver>().mockReturnValue(stagesProjecting(request));
+}) => vi.fn<StagesOver>().mockReturnValue(createProjectingStages(request));
 
 describe("versionTwoProjectCommandOf", () => {
   it("writes each file the engines project into the repository, prints it as written, and exits 0", async () => {
@@ -561,7 +561,7 @@ describe("versionTwoProjectCommandOf", () => {
   });
 
   it("asks git to resolve no commit when the settings name a target", async () => {
-    const stages = stagesProjecting({ projected: { outcome: "ok", value: [] } });
+    const stages = createProjectingStages({ projected: { outcome: "ok", value: [] } });
     const readCommit = vi.fn<GitCommitPort["readCommit"]>();
     const processPort = processWith({ arguments: ["--repo", "/repo"] });
 
@@ -584,7 +584,7 @@ describe("versionTwoProjectCommandOf", () => {
             .mockReturnValue({ outcome: "ok", value: { ...SETTINGS, target: "origin/main" } }),
         }),
       },
-      command: commandWith({
+      command: createCommandRequest({
         process: processPort,
         moduleUrl: ENTRY_URL,
         fileText: fileTextAbsent(),
