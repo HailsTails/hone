@@ -371,7 +371,7 @@ const stagesProjecting = (request: {
   tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
     outcome: "ok",
     value: {
-      tree: { tracked: [], excluded: [], declaredConfigRoots: [] },
+      tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
       nestedRepositories: [],
       unmatchedExcludes: [],
     },

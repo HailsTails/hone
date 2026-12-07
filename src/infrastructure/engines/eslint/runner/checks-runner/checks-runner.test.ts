@@ -96,7 +96,7 @@ const REQUEST = {
   testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
   layers: [],
   generated: [],
-  excludedPaths: [],
+  uncheckedPaths: [],
 } satisfies Omit<NamedEslintRunRequest, "files" | "trackedPaths" | "repoRoot" | "installRoot">;
 
 const NOTHING_FOUND = {
@@ -243,7 +243,7 @@ const SELECTING_THE_CLASS_CHECK = {
   testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
   layers: [],
   generated: [],
-  excludedPaths: [],
+  uncheckedPaths: [],
 } satisfies Omit<NamedEslintRunRequest, "bindings" | "files" | "trackedPaths">;
 
 const createClassCheckRequest = (paths: { readonly kept: RepoPath }) => ({
