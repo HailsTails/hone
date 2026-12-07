@@ -2,7 +2,10 @@ import { typeScriptSourceEligibility } from "../../runner/pieces/source-scope.ts
 import { type SyntaxVisit, syntaxNodeCheck } from "../../runner/pieces/syntax-node-check.ts";
 import { withoutParentheses } from "../../runner/pieces/syntax-parentheses.ts";
 
-const immediateBuilderOf = ({ syntaxApi, node }: Pick<SyntaxVisit, "syntaxApi" | "node">) => {
+const mapNodeToImmediateBuilder = ({
+  syntaxApi,
+  node,
+}: Pick<SyntaxVisit, "syntaxApi" | "node">) => {
   if (!syntaxApi.isCallExpression(node)) return undefined;
   const callee = withoutParentheses({ syntaxApi, node: node.expression });
   if (!syntaxApi.isCallExpression(callee)) return undefined;
@@ -14,9 +17,9 @@ const immediateBuilderOf = ({ syntaxApi, node }: Pick<SyntaxVisit, "syntaxApi" |
 };
 
 export const mapVisitToCallOfACallSight = (visit: SyntaxVisit) => {
-  const builder = immediateBuilderOf(visit);
+  const builder = mapNodeToImmediateBuilder(visit);
   if (builder === undefined) return undefined;
-  if (immediateBuilderOf({ syntaxApi: visit.syntaxApi, node: builder }) !== undefined)
+  if (mapNodeToImmediateBuilder({ syntaxApi: visit.syntaxApi, node: builder }) !== undefined)
     return undefined;
   return { at: builder, snippet: builder.expression.getText(visit.sourceFile) };
 };

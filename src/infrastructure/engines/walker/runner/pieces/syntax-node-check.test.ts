@@ -24,10 +24,8 @@ const BINDING: CheckBinding = {
   settings: { module: "example-check.ts" },
 };
 
-const OTHER_BINDING: CheckBinding = { ...BINDING, address: "example-symptom#other-check" };
-
 const REPOSITORY = {
-  exists: vi.fn().mockReturnValue("present"),
+  exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
   disk: textsDisk({ root: "/repo", texts: {} }),
   testFiles: DEFAULT_TEST_FILES,
 } satisfies Omit<WalkerRepository, "files">;
@@ -35,11 +33,6 @@ const REPOSITORY = {
 const PIECE = syntaxNodeCheck({
   eligibility: typeScriptSourceEligibility,
   found: mapVisitToDebuggerSight,
-});
-
-const CALL_OF_A_CALL_PIECE = syntaxNodeCheck({
-  eligibility: typeScriptSourceEligibility,
-  found: mapVisitToCallOfACallSight,
 });
 
 const loadedParse = await loadParsePort({
@@ -90,7 +83,11 @@ describe("syntaxNodeCheck", () => {
     const sourceFile = createRepoPath("src/example.ts");
     assert(sourceFile.outcome === "ok");
     assert(loadedParse.outcome === "ok");
-    const prepared = CALL_OF_A_CALL_PIECE.prepare({
+    const callOfACallPiece = syntaxNodeCheck({
+      eligibility: typeScriptSourceEligibility,
+      found: mapVisitToCallOfACallSight,
+    });
+    const prepared = callOfACallPiece.prepare({
       bindings: [BINDING],
       repository: { ...REPOSITORY, files: [sourceFile.value] },
       syntaxApi: loadedParse.value.syntaxApi,
@@ -142,11 +139,12 @@ describe("syntaxNodeCheck", () => {
   });
 
   it("reports a matching node once per check binding", () => {
+    const otherBinding: CheckBinding = { ...BINDING, address: "example-symptom#other-check" };
     const sourceFile = createRepoPath("src/example.ts");
     assert(sourceFile.outcome === "ok");
     assert(loadedParse.outcome === "ok");
     const prepared = PIECE.prepare({
-      bindings: [BINDING, OTHER_BINDING],
+      bindings: [BINDING, otherBinding],
       repository: { ...REPOSITORY, files: [sourceFile.value] },
       syntaxApi: loadedParse.value.syntaxApi,
     });
@@ -157,7 +155,7 @@ describe("syntaxNodeCheck", () => {
       pieces: [
         {
           modulePath: BINDING.pieceRoot,
-          bindings: [BINDING, OTHER_BINDING],
+          bindings: [BINDING, otherBinding],
           check: prepared.value,
         },
       ],
@@ -177,7 +175,7 @@ describe("syntaxNodeCheck", () => {
           },
           {
             file: "src/example.ts",
-            check: OTHER_BINDING.address,
+            check: otherBinding.address,
             anchor: { line: 1, column: 0 },
             snippet: "debugger",
           },
