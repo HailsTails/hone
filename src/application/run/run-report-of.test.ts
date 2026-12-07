@@ -1077,6 +1077,35 @@ describe("namedRunReportOf, findings and records", () => {
     });
   });
 
+  it("calls a record stale when generated holds its file and its check reads generated", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const cast = createCastSelection(firstEdition.value);
+    const debt = debtAt({ file: FILE_A, index: 0 });
+
+    const report = namedRunReportOf({
+      ...REQUEST,
+      selection: {
+        ...createSelectsCast(firstEdition.value),
+        selected: [{ ...cast, binding: { ...cast.binding, conventions: ["generated"] } }],
+      },
+      generated: [{ files: [FILE_A], outsideParty: "openapi" }],
+      tracked: [FILE_A, FILE_B],
+      records: { ...NO_RECORDS, records: [debt] },
+      runs: [
+        {
+          ...eslintRunOf({ hits: [], projection: "current" }),
+          measured: [{ check: "claimed-type#cast-expressions", file: FILE_B }],
+        },
+      ],
+    });
+
+    expect(report).toEqual({
+      ...EMPTY_REPORT,
+      stale: [{ kind: "record", record: { placed: debt, reason: "file-generated" } }],
+    });
+  });
+
   it("names a folder with its own hone.config.json and calls a record on a file there stale, for that folder's own check to judge", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
