@@ -75,15 +75,6 @@ const MOVED_VERSION_ONE_PATHS = [
   "config/exceptions",
 ] as const;
 
-const NOTHING_SELECTED: SelectionReading = {
-  selection: { selected: [], uncovered: [], notAdopted: [], notRun: [], editions: [] },
-  bindings: [],
-  clauseRoots: [],
-  excluded: [],
-  eslintConfigRoots: [],
-  fileExceptionWhyChains: "optional",
-};
-
 const CATALOGUE: SymptomCatalogue = {
   principles: [],
   rules: [],
@@ -477,6 +468,14 @@ describe("createVersionOneReads", () => {
   });
 
   it("reads version 1 with the settings file it is handed", () => {
+    const nothingSelected: SelectionReading = {
+      selection: { selected: [], uncovered: [], notAdopted: [], notRun: [], editions: [] },
+      bindings: [],
+      clauseRoots: [],
+      excluded: [],
+      eslintConfigRoots: [],
+      fileExceptionWhyChains: "optional",
+    };
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
     const paths = everyOk({ entries: MOVED_VERSION_ONE_PATHS, resolve: createRepoPath });
@@ -501,7 +500,7 @@ describe("createVersionOneReads", () => {
       selectionRepository: {
         read: vi
           .fn<SelectionRepository["read"]>()
-          .mockReturnValue({ outcome: "ok", value: NOTHING_SELECTED }),
+          .mockReturnValue({ outcome: "ok", value: nothingSelected }),
       },
       exceptionRepository: {
         read: vi.fn<ExceptionRepository["read"]>().mockReturnValue({ outcome: "ok", value: [] }),

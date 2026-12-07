@@ -70,12 +70,6 @@ const createNodePorts = (): NodePorts & ToolPaths => ({
   exceptionsFolder: repoPathOf("discipline-exceptions"),
 });
 
-const MOVED_VERSION_ONE_PATHS = [
-  "config/disciplines.json",
-  "config/exceptions.json",
-  "config/exceptions",
-] as const;
-
 const EMPTY_CATALOGUE: SymptomCatalogue = {
   principles: [],
   rules: [],
@@ -143,6 +137,7 @@ describe("createToolPorts", () => {
   it("hands the node ports it is given on as the tool's own", () => {
     const node = createNodePorts();
     const ports = createToolPorts(node);
+
     expect([
       ports.path,
       ports.fileText,
@@ -219,10 +214,15 @@ describe("createToolPorts", () => {
   });
 
   it("hands on the version 1 paths it is given as the tool's own", () => {
-    const paths = everyOk({ entries: MOVED_VERSION_ONE_PATHS, resolve: createRepoPath });
+    const movedPaths = [
+      "config/disciplines.json",
+      "config/exceptions.json",
+      "config/exceptions",
+    ] as const;
+    const paths = everyOk({ entries: movedPaths, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [versionOneSettingsFile, exceptionsFile, exceptionsFolder] = paths.value;
-    const node = nodePorts();
+    const node = createNodePorts();
 
     const ports = createToolPorts({
       ...node,
@@ -245,7 +245,7 @@ describe("createToolPorts", () => {
     assert(commit.outcome === "ok");
     const versionOneSettingsFile = createRepoPath("config/disciplines.json");
     assert(versionOneSettingsFile.outcome === "ok");
-    const node = nodePorts();
+    const node = createNodePorts();
     vi.mocked(node.fileText.exists).mockReturnValue("absent");
     vi.mocked(node.git.textInBase).mockReturnValue({
       outcome: "ok",

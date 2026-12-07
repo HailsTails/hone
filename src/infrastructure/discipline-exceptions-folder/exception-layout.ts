@@ -312,7 +312,9 @@ const splitEntries = (request: WorkingReading): Result<readonly PlacedEntry[], L
   );
 };
 
-const singleEntries = (request: DocumentReading): Result<readonly PlacedEntry[], LoadFailure> => {
+const readSingleEntries = (
+  request: DocumentReading,
+): Result<readonly PlacedEntry[], LoadFailure> => {
   const entries = documentEntries({ ...request, file: SINGLE_FILE });
   return entries.outcome === "failed"
     ? entries
@@ -331,7 +333,7 @@ const workingEntries = (request: WorkingReading): Result<readonly PlacedEntry[],
     case "none":
       return { outcome: "ok", value: [] };
     case "single-file":
-      return singleEntries(request);
+      return readSingleEntries(request);
     case "split":
       return splitEntries(request);
   }
