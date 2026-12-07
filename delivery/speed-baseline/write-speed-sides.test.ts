@@ -47,12 +47,12 @@ describe("writeSpeedSides", () => {
   });
 
   it("hands back the installs, the tree and what it made, with the tree's leftovers", () => {
-    const installs = everyOk({
+    const paths = everyOk({
       entries: ["/work/install", "/work/install/hone.js", "/b.tgz", "/h.tgz"] as const,
       resolve: createAbsoluteRoot,
     });
-    assert(installs.outcome === "ok");
-    const [installRoot, installEntry, baselineTarball, headTarball] = installs.value;
+    assert(paths.outcome === "ok");
+    const [installRoot, installEntry, baselineTarball, headTarball] = paths.value;
     const roots = everyOk({
       entries: ["/work/index", "/work/baseline", "/work/large-repo", "/work/hone"] as const,
       resolve: createAbsoluteRoot,

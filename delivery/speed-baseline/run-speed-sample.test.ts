@@ -4,11 +4,6 @@ import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts
 import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import { runSpeedSample, type SampleStages } from "./run-speed-sample.ts";
 
-const TIMES = {
-  cold: { cpuMicroseconds: 100, wallMilliseconds: 10 },
-  warm: { cpuMicroseconds: 50, wallMilliseconds: 5 },
-};
-
 const RESOLVED_HONE = "/work/head/node_modules/hone";
 
 describe("runSpeedSample", () => {
@@ -26,15 +21,16 @@ describe("runSpeedSample", () => {
     assert(roots.outcome === "ok");
     const [head, headEntry, thirdSample, sampleTemporary, repoRoot] = roots.value;
     const install = { directory: head, command: headEntry, resolvedHone: RESOLVED_HONE };
+    const cold = { cpuMicroseconds: 100, wallMilliseconds: 10 };
+    const times = { cold, warm: { cpuMicroseconds: 50, wallMilliseconds: 5 } };
     const writeSample = vi.fn<SampleStages["writeSample"]>().mockReturnValue({
       kind: "written",
       copy: thirdSample,
       temporaryFolder: sampleTemporary,
       setUpMilliseconds: 2_000,
     });
-    const runTimedChecks = vi
-      .fn<SampleStages["runTimedChecks"]>()
-      .mockReturnValue({ outcome: "ok", value: TIMES });
+    const runTimedChecks = vi.fn<SampleStages["runTimedChecks"]>();
+    runTimedChecks.mockReturnValue({ outcome: "ok", value: times });
     const removeSample = vi.fn<SampleStages["removeSample"]>().mockReturnValue([]);
 
     const sample = runSpeedSample({
@@ -53,7 +49,7 @@ describe("runSpeedSample", () => {
       timed: runTimedChecks.mock.calls,
       removed: removeSample.mock.calls,
     }).toEqual({
-      sample: { kind: "measured", times: TIMES, setUpMilliseconds: 2_000, leftovers: [] },
+      sample: { kind: "measured", times, setUpMilliseconds: 2_000, leftovers: [] },
       prepared: [
         [{ repo: "/work/large-repo", side: "head", sampleIndex: 2, install, tree: "4b825dc6" }],
       ],
@@ -85,6 +81,7 @@ describe("runSpeedSample", () => {
     assert(roots.outcome === "ok");
     const [head, headEntry, firstSample, sampleTemporary, repoRoot] = roots.value;
     const install = { directory: head, command: headEntry, resolvedHone: RESOLVED_HONE };
+
     const sample = runSpeedSample({
       stages: {
         writeSample: vi.fn<SampleStages["writeSample"]>().mockReturnValue({
