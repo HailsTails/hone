@@ -50,7 +50,7 @@ import type { FoundTreeReach } from "../operations/upgrade/record-commands.ts";
 import {
   type UpgradeInput,
   type UpgradePorts,
-  upgradeOf,
+  runUpgrade,
 } from "../operations/upgrade/run-upgrade-command.ts";
 import { createCheckCommands, createReportPages } from "./check-command.ts";
 import {
@@ -71,7 +71,10 @@ export type UpgradeCommandPorts = VersionOneToolPorts &
   VersionTwoRepositoryPorts &
   Pick<
     ToolPorts,
-    keyof UpgradePorts | "createFoundTreeRecordsSourceFactory" | "childMeasuredStagesOver"
+    | keyof UpgradePorts
+    | "createFoundTreeRecordsSourceFactory"
+    | "childMeasuredStagesOver"
+    | "recordsFolder"
   >;
 
 type Placed = {
@@ -215,6 +218,7 @@ export const createUpgradeInput = (
     pointers: request.pointers,
     settingsFile,
     versionOneProjectionFile: request.versionOneProjectionFile,
+    recordsFolder: ports.recordsFolder,
   };
 };
 
@@ -250,7 +254,7 @@ export const UPGRADE: ToolCommand<UpgradeArguments, Upgraded, UpgradeCommandPort
     if (files.outcome === "failed") {
       return loadFailed({ failure: files.error });
     }
-    const upgraded = await upgradeOf(
+    const upgraded = await runUpgrade(
       createUpgradeInput({ ...placed, pointers: pointers.value, ...files.value }),
     );
     if (upgraded.outcome === "ok") {

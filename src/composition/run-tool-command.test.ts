@@ -19,6 +19,7 @@ import { runHelpText } from "../infrastructure/command-line/arguments/run-help.t
 import { createPathPort } from "../infrastructure/node/path-port.ts";
 import { type CommandHandler, type Subcommands, toolCommandOf } from "./composed-command.ts";
 import { INSTALLED_PORTS, toolSubcommandsOf } from "./run-tool-command.ts";
+import type { ToolPorts } from "./tool-ports.ts";
 
 const dispatchedOver = (request: {
   readonly subcommands: Subcommands;
@@ -28,20 +29,22 @@ const dispatchedOver = (request: {
   return command(request.command);
 };
 
-const subcommandRan = (request: {
+const runSubcommand = (request: {
+  readonly installed: ToolPorts;
   readonly subcommand: Subcommand;
   readonly command: VersionOneCommandRequest;
 }): Promise<void> =>
-  toolSubcommandsOf({ ...INSTALLED_PORTS, ...request.command })[request.subcommand](
+  toolSubcommandsOf({ ...request.installed, ...request.command })[request.subcommand](
     request.command,
   );
 
-const subcommandRanOverDirectory = (request: {
+const runSubcommandInDirectory = (request: {
+  readonly installed: ToolPorts;
   readonly subcommand: Subcommand;
   readonly command: VersionOneCommandRequest;
   readonly directory: DirectoryPort;
 }): Promise<void> =>
-  toolSubcommandsOf({ ...INSTALLED_PORTS, ...request.command, directory: request.directory })[
+  toolSubcommandsOf({ ...request.installed, ...request.command, directory: request.directory })[
     request.subcommand
   ](request.command);
 
@@ -577,9 +580,11 @@ describe("TOOL_SUBCOMMANDS authorise, which has no version 1 form", () => {
   ] as const)(
     "prints one load failure line naming what is wrong, and exits 2, given $case",
     async ({ disciplines, config, path, arguments: given, line }) => {
+      assert(INSTALLED_PORTS.outcome === "ok");
       const processPort = processWith({ arguments: given });
 
-      await subcommandRan({
+      await runSubcommand({
+        installed: INSTALLED_PORTS.value,
         subcommand: "authorise",
         command: {
           ...createCommandRequest({
@@ -638,6 +643,7 @@ describe("TOOL_SUBCOMMANDS on a folder holding neither settings file", () => {
   ] as const)(
     "prints the config-absent line and exits 2, given $subcommand",
     async ({ subcommand, given }) => {
+      assert(INSTALLED_PORTS.outcome === "ok");
       const processPort = processWith({ arguments: given });
       const command = createCommandRequest({
         process: processPort,
@@ -674,7 +680,12 @@ describe("TOOL_SUBCOMMANDS on a folder holding neither settings file", () => {
         create: vi.fn<DirectoryPort["create"]>(),
       };
 
-      await subcommandRanOverDirectory({ subcommand, command, directory });
+      await runSubcommandInDirectory({
+        installed: INSTALLED_PORTS.value,
+        subcommand,
+        command,
+        directory,
+      });
 
       const output = outputOf({ process: processPort });
 
@@ -688,10 +699,12 @@ describe("TOOL_SUBCOMMANDS on a folder holding neither settings file", () => {
 
 describe("TOOL_SUBCOMMANDS on a repository holding hone.config.json", () => {
   it("says the repository is already on version 2 and writes nothing when asked to upgrade", async () => {
+    assert(INSTALLED_PORTS.outcome === "ok");
     const processPort = processWith({ arguments: ["--repo", "/repo"] });
     const write = vi.fn<FileTextPort["write"]>();
 
-    await subcommandRan({
+    await runSubcommand({
+      installed: INSTALLED_PORTS.value,
       subcommand: "upgrade",
       command: createCommandRequest({
         process: processPort,
@@ -721,6 +734,7 @@ describe("TOOL_SUBCOMMANDS on a repository holding hone.config.json", () => {
   it.each(["split-records"] as const)(
     "prints one not-ready-yet line naming %s and exits 2",
     async (subcommand) => {
+      assert(INSTALLED_PORTS.outcome === "ok");
       const processPort = processWith({ arguments: ["--repo", "/repo"] });
       const request = {
         ...commandRequest({ process: processPort }),
@@ -734,7 +748,7 @@ describe("TOOL_SUBCOMMANDS on a repository holding hone.config.json", () => {
         },
       };
 
-      await subcommandRan({ subcommand, command: request });
+      await runSubcommand({ installed: INSTALLED_PORTS.value, subcommand, command: request });
 
       const output = outputOf({ process: processPort });
 
@@ -751,4 +765,14 @@ describe("TOOL_SUBCOMMANDS on a repository holding hone.config.json", () => {
       });
     },
   );
+});
+
+describe("INSTALLED_PORTS", () => {
+  it("holds the records folder the tool is installed with, named hone-records", () => {
+    assert(INSTALLED_PORTS.outcome === "ok");
+
+    const { recordsFolder } = INSTALLED_PORTS.value;
+
+    expect(recordsFolder).toBe("hone-records");
+  });
 });

@@ -1,3 +1,4 @@
+import type { RepoPath } from "../domain/repository/repo-path-types.ts";
 import { shownPathOfRepository } from "../infrastructure/command-line/installation/shown-path.ts";
 import { createBoundCatalogueOf } from "../infrastructure/content-files/symptom-catalogues/bound-catalogue.ts";
 import { createVersionOneAwareRecordsSource } from "../infrastructure/discipline-exceptions-folder/base-standing-records-source.ts";
@@ -13,7 +14,7 @@ import {
   createSettingsSources,
 } from "../infrastructure/hone-config-file/settings-sources.ts";
 import { createRecordsFolder } from "../infrastructure/hone-records-folder/folder-layout/records-folder.ts";
-import { recordsReader } from "../infrastructure/hone-records-folder/reading/records-reading.ts";
+import { createRecordsReader } from "../infrastructure/hone-records-folder/reading/records-reading.ts";
 import { recordsEditor } from "../infrastructure/hone-records-folder/writing/records-edit.ts";
 import type { ExecutionPort } from "../infrastructure/node/process/execution-port.ts";
 import { loadFailureDetail } from "../infrastructure/printed-report/load-failures/load-failure-text.ts";
@@ -37,8 +38,11 @@ export type NodePorts = Pick<
   | "entryKind"
 > & { readonly measurementExecution: ExecutionPort<"passed-through", "opened"> };
 
-export const createToolPorts = (node: NodePorts): ToolPorts => {
+export const createToolPorts = (
+  node: NodePorts & { readonly recordsFolder: RepoPath },
+): ToolPorts => {
   const { measurementExecution, ...host } = node;
+  const { recordsFolder } = node;
   const exceptionRepositories = exceptionRepositoryOf({
     fileText: node.fileText,
     path: node.path,
@@ -58,15 +62,16 @@ export const createToolPorts = (node: NodePorts): ToolPorts => {
         createChildEnginesStage({ ...locations, execution: measurementExecution }),
     }),
     recordsSourceOf: createVersionOneAwareRecordsSource({
-      recordsSourceOf: createRecordsFolder,
+      recordsFolder,
+      recordsSourceOf: (request) => createRecordsFolder({ ...request, recordsFolder }),
       createExceptionBaseReader: createExceptionBaseReader({
         git: node.git,
         gitTree: node.gitTree,
       }),
     }),
-    recordsReader,
+    recordsReader: createRecordsReader({ recordsFolder }),
     recordsEditor,
-    createFoundTreeRecordsSourceFactory,
+    createFoundTreeRecordsSourceFactory: createFoundTreeRecordsSourceFactory({ recordsFolder }),
     loadFailureDetail,
     boundCatalogueOf: createBoundCatalogueOf({ directory: node.directory }),
     settingsFormat: SETTINGS_FILE_FORMAT,
