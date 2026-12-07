@@ -7,7 +7,7 @@ import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { EngineId } from "../../rule-set/identifier-types.ts";
 import type { CheckMeasurement } from "../../runner/check-observations.ts";
 import type { GeneratedFiles } from "../../settings/conventions.ts";
-import { mapFileToGeneratedFiles } from "../../settings/generated.ts";
+import { mapPairToGeneratedScope } from "../../settings/generated.ts";
 import type { ReachedPlace } from "../answering/record-reach.ts";
 
 export type RunMeasurement = {
@@ -94,8 +94,15 @@ export const mapPlaceToMeasurement = (request: {
     return "gone";
   }
   if (
-    running.some((run) => run.generatedReaders.has(named)) &&
-    mapFileToGeneratedFiles({ generated: measurements.generated, file }) !== undefined
+    running.some(
+      (run) =>
+        mapPairToGeneratedScope({
+          readers: run.generatedReaders,
+          generated: measurements.generated,
+          check: named,
+          file,
+        }) === "generated",
+    )
   ) {
     return "generated";
   }

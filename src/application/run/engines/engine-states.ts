@@ -14,6 +14,7 @@ import { excludeProjectionOutputs } from "../../../domain/repository/projection-
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { CheckBinding } from "../../../domain/runner/check-binding.ts";
 import type { GeneratedFiles } from "../../../domain/settings/conventions.ts";
+import { createGeneratedReaders } from "../../../domain/settings/generated.ts";
 import type { NamedEngineRun } from "../../ports/engine/engine-run.ts";
 
 export type SelectedEngineCheck = Pick<CheckBinding, "address" | "engine" | "conventions">;
@@ -45,9 +46,7 @@ const createRunMeasurement = (request: {
   return {
     mechanism: request.run.mechanism,
     selected: running.map(({ address }) => address),
-    generatedReaders: running
-      .filter(({ conventions }) => conventions?.includes("generated") === true)
-      .map(({ address }) => address),
+    generatedReaders: [...createGeneratedReaders({ checks: running })],
     measured: request.run.measured,
   };
 };
