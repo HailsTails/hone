@@ -63,11 +63,6 @@
     },
     {
       "answers": "branch-in-a-test#test-body",
-      "file": "src/infrastructure/engines/walker/runner/pieces/syntax-node-check.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "branch-in-a-test#test-body",
       "file": "src/infrastructure/engines/walker/runner/pieces/syntax-parentheses.test.ts",
       "findings": 1
     },
