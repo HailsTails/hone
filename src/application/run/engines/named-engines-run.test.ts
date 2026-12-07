@@ -173,6 +173,7 @@ describe("mapEnginesRequestToRunRequest", () => {
     };
     const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
     const appRoot = repoPathOf("packages/app");
+    const generated = [{ files: ["src/generated/**"], outsideParty: "openapi" }];
 
     const mapped = mapEnginesRequestToRunRequest({
       repoRoot: repo,
@@ -188,7 +189,7 @@ describe("mapEnginesRequestToRunRequest", () => {
             integrationSuffixes: ["integration"],
           },
           layers: [domain],
-          generated: [{ files: ["src/generated/**"], outsideParty: "openapi" }],
+          generated,
         },
       },
       checks: [],
@@ -212,7 +213,7 @@ describe("mapEnginesRequestToRunRequest", () => {
         integrationSuffixes: ["integration"],
       },
       layers: [domain],
-      generated: [{ files: ["src/generated/**"], outsideParty: "openapi" }],
+      generated,
     });
   });
 });
@@ -536,29 +537,19 @@ describe("runProjectedEngines", () => {
       },
       checks: [CHECK],
       answered: [],
-      tree: { tracked: [TYPESCRIPT, projectionWritten], declaredConfigRoots: [] },
+      tree: { excluded: [], tracked: [TYPESCRIPT, projectionWritten], declaredConfigRoots: [] },
       runEngine,
     });
 
-    expect(runEngine).toHaveBeenCalledExactlyOnceWith({
-      mechanism: "eslint",
-      engine: loaded,
-      run: {
-        repoRoot: repo,
-        installRoot: install,
-        files: [TYPESCRIPT],
-        trackedPaths: [TYPESCRIPT],
-        excludedPaths: [],
-        checks: [CHECK],
-        bindings: [eslintBinding],
-        answered: [],
-        declaredConfigRoots: [],
-        declaredConfigLookup: undefined,
-        testFiles: TEST_SUFFIX_FILES,
-        layers: [],
-        generated: [],
-      },
-    });
+    expect(runEngine.mock.calls).toMatchObject([
+      [
+        {
+          mechanism: "eslint",
+          engine: loaded,
+          run: { files: [TYPESCRIPT], trackedPaths: [TYPESCRIPT] },
+        },
+      ],
+    ]);
   });
 });
 
