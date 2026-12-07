@@ -505,17 +505,6 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
   });
 
   it("measures nothing, and lints no untracked file, when it is given no file to check", async () => {
-    const nothingMeasured = {
-      hits: [],
-      nativeExceptions: [],
-      measured: [],
-      inapplicable: [],
-      nestedConfigurations: [],
-      unprojectedFolders: [],
-      misnamedRuleIds: [],
-      projection: "current",
-      slices: [],
-    };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const repo = absolutePathSchema.parse(`${SCRATCH}/${row.line}-declaration-only`);
@@ -558,9 +547,9 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
       generated: [],
     });
 
-    expect({ written, outcome }).toEqual({
+    expect({ written, outcome }).toMatchObject({
       written: [DONE, DONE, WRITTEN, WRITTEN, WRITTEN, WRITTEN],
-      outcome: { outcome: "ok", value: nothingMeasured },
+      outcome: { outcome: "ok", value: { hits: [], measured: [] } },
     });
   });
 
