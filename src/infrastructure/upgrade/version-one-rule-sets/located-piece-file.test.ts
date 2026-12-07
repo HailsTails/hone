@@ -1,7 +1,7 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
-import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
 import { createPathPort } from "../../node/path-port.ts";
@@ -9,8 +9,9 @@ import { readLocatedPieceFile } from "./located-piece-file.ts";
 
 describe("readLocatedPieceFile", () => {
   it("attaches the named implementation root to a legacy installed clause", () => {
-    const installRoot = absoluteRootOf("/install");
-    const path = createPathPort({ flavour: "posix", workingDirectory: () => installRoot });
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
+    const path = createPathPort({ flavour: "posix", workingDirectory: () => installRoot.value });
     const fileText: FileTextPort = {
       exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
       read: vi
@@ -28,29 +29,29 @@ describe("readLocatedPieceFile", () => {
       write: vi.fn<FileTextPort["write"]>(),
     };
 
-    expect(
-      readLocatedPieceFile({
-        installRoot,
-        ruleSetRoot: installRoot,
-        path,
-        fileText,
-        mechanism: "walker",
-        discipline: {
-          version: 1,
-          id: disciplineIdOf("CD-17"),
-          clauses: [
-            {
-              kind: "mechanical",
-              id: clauseIdOf("clock-sources"),
-              mechanisms: ["walker"],
-              anchor: { kind: "file" },
-              exceptions: "allowed",
-              cases: { flag: [], allow: [] },
-            },
-          ],
-        },
-      }),
-    ).toEqual({
+    const locatedPieceFile = readLocatedPieceFile({
+      installRoot: installRoot.value,
+      ruleSetRoot: installRoot.value,
+      path,
+      fileText,
+      mechanism: "walker",
+      discipline: {
+        version: 1,
+        id: disciplineIdOf("CD-17"),
+        clauses: [
+          {
+            kind: "mechanical",
+            id: clauseIdOf("clock-sources"),
+            mechanisms: ["walker"],
+            anchor: { kind: "file" },
+            exceptions: "allowed",
+            cases: { flag: [], allow: [] },
+          },
+        ],
+      },
+    });
+
+    expect(locatedPieceFile).toEqual({
       outcome: "ok",
       value: {
         version: 1,
