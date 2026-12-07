@@ -96,14 +96,14 @@ const LOOPS_READ: CarriedCarveOut = {
   entry: CARVE_OUT,
 };
 
-const debtAtBase = (request: { readonly carveOuts: readonly CarriedCarveOut[] }) =>
+const createDebtAtBase = (request: { readonly carveOuts: readonly CarriedCarveOut[] }) =>
   createCarriedDebtAtBase({ carveOuts: request.carveOuts, clauseChecks: CLAUSE_CHECKS });
 
 describe("createCarriedDebtAtBase writing the debt the base's file carve-outs would have been carried as", () => {
   it("writes the debt at the one check of the clause, in that symptom's debt file, carrying the entry word for word", () => {
     const carveOuts = [LOOPS_READ];
 
-    const atBase = debtAtBase({ carveOuts });
+    const atBase = createDebtAtBase({ carveOuts });
 
     expect(atBase).toEqual({
       documents: [
@@ -124,7 +124,7 @@ describe("createCarriedDebtAtBase writing the debt the base's file carve-outs wo
       { ...LOOPS_READ, clause: TEST_BODY_CLAUSE, entry: TEST_BODY_CARVE_OUT },
     ];
 
-    const atBase = debtAtBase({ carveOuts });
+    const atBase = createDebtAtBase({ carveOuts });
 
     expect(atBase).toEqual({
       documents: [
@@ -158,7 +158,7 @@ describe("createCarriedDebtAtBase writing the debt the base's file carve-outs wo
       { ...LOOPS_READ, file: repoPathOf("src/b.ts"), entry: other },
     ];
 
-    const atBase = debtAtBase({ carveOuts });
+    const atBase = createDebtAtBase({ carveOuts });
 
     expect(atBase).toEqual({
       documents: [
@@ -218,7 +218,7 @@ describe("createCarriedDebtAtBase writing the debt the base's file carve-outs wo
       LOOPS_READ,
     ];
 
-    const atBase = debtAtBase({ carveOuts });
+    const atBase = createDebtAtBase({ carveOuts });
 
     expect(atBase).toEqual({
       documents: [
@@ -238,13 +238,13 @@ describe("createCarriedDebtAtBase writing the debt the base's file carve-outs wo
     const unreadable: CarriedEntry = { ...CARVE_OUT, clause: "not a clause" };
     const carveOuts: readonly CarriedCarveOut[] = [{ carveOut: "unreadable", entry: unreadable }];
 
-    const atBase = debtAtBase({ carveOuts });
+    const atBase = createDebtAtBase({ carveOuts });
 
     expect(atBase).toEqual({ documents: [], unmapped: [unreadable] });
   });
 
   it("writes and keeps nothing when the base held no carve-outs", () => {
-    const atBase = debtAtBase({ carveOuts: [] });
+    const atBase = createDebtAtBase({ carveOuts: [] });
 
     expect(atBase).toEqual({ documents: [], unmapped: [] });
   });
