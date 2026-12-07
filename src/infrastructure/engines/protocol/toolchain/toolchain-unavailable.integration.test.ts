@@ -145,10 +145,12 @@ describe("a run whose adopter has not installed a toolchain peer the selected me
     const repoRoot = createAbsoluteRoot(REPO);
     assert(repoRoot.outcome === "ok");
     const pieces = pieceLoads();
+
     const ran = await eslintRunnerLocatingBy({
       pieces,
       location: unresolvedFirst({ notInstalled: ESLINT_NOT_INSTALLED }),
     }).run({ ...EMBEDDED_RUN, repoRoot: repoRoot.value });
+
     expect({ ran, pieceLoads: vi.mocked(pieces.load).mock.calls }).toEqual({
       ran: {
         outcome: "failed",
@@ -176,6 +178,7 @@ describe("a run whose adopter has not installed a toolchain peer the selected me
       location: unresolvedFirst({ notInstalled: ESLINT_NOT_INSTALLED }),
     }).run({ ...EMBEDDED_RUN, repoRoot: repoRoot.value });
     assert(ran.outcome === "failed", "the run fails to load");
+
     const text = loadFailureText({
       failure: { kind: "runner-failed", mechanism: ESLINT, failure: ran.error },
     });
@@ -189,6 +192,7 @@ describe("a run whose adopter has not installed a toolchain peer the selected me
     const repoRoot = createAbsoluteRoot(REPO);
     assert(repoRoot.outcome === "ok");
     const pieces = pieceLoads();
+
     const ran = await auditRunnerWithoutTypescript({ pieces }).run({
       ...RUN,
       repoRoot: repoRoot.value,
@@ -198,6 +202,7 @@ describe("a run whose adopter has not installed a toolchain peer the selected me
       declaredConfigLookup: undefined,
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
     });
+
     expect({ ran, pieceLoads: vi.mocked(pieces.load).mock.calls }).toEqual({
       ran: {
         outcome: "failed",
@@ -221,6 +226,7 @@ describe("a run whose adopter has not installed a toolchain peer the selected me
     const repoRoot = createAbsoluteRoot(REPO);
     assert(repoRoot.outcome === "ok");
     const pieces = pieceLoads();
+
     const ran = await eslintRunnerLocatingBy({ pieces, location: shadowedEslint }).run({
       ...EMBEDDED_RUN,
       repoRoot: repoRoot.value,
@@ -252,6 +258,7 @@ describe("a run whose adopter's install is missing the required peer typescript"
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
     });
     assert(ran.outcome === "failed", "the TypeScript toolchain fails to load");
+
     const text = loadFailureText({
       failure: { kind: "runner-failed", mechanism: AUDIT, failure: ran.error },
     });

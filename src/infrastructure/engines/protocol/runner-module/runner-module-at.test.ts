@@ -12,6 +12,7 @@ describe("runnerModuleAt", () => {
     const load = vi
       .fn<ModuleLoaderPort["load"]>()
       .mockResolvedValue({ outcome: "ok", value: { namedChecksRunner: "the runner" } });
+
     const loaded = await runnerModuleAt({
       installRoot: installRoot.value,
       moduleExtension: ".js",

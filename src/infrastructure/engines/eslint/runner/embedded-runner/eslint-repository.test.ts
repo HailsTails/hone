@@ -416,6 +416,7 @@ describe("eslintRepositoryOver, projection files", () => {
     });
 
     repository.projectionFiles.currentOf({ files: [rootProjection] });
+
     repository.suppressionsAt({ location: eslintSuppressions });
 
     expect(fileText.read.mock.calls).toEqual([

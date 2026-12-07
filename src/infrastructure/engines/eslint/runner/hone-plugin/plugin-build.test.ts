@@ -45,6 +45,7 @@ describe("createPluginAt", () => {
   it("fails with the failure text when no piece of the install holds a check rule", async () => {
     const installRoot = createAbsoluteRoot("/install");
     assert(installRoot.outcome === "ok");
+
     const built = await createPluginAt({
       checks: [SKIPPED_TESTS_CHECK],
       installRoot: installRoot.value,

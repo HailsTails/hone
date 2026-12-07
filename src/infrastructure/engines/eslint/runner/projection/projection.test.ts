@@ -162,6 +162,7 @@ describe("pluginImportOf", () => {
   it("imports a Windows piece inside the repository by a ./ specifier in forward slashes", () => {
     const windowsRepoRoot = createAbsoluteRoot(WINDOWS_REPO_ROOT);
     assert(windowsRepoRoot.outcome === "ok");
+
     const pluginImport = pluginImportOf({
       path: windowsPath,
       importingDirectory: windowsRepoRoot.value,
@@ -179,6 +180,7 @@ describe("pluginImportOf", () => {
   it("reports a piece on another drive from the repository as piece-on-another-root", () => {
     const windowsRepoRoot = createAbsoluteRoot(WINDOWS_REPO_ROOT);
     assert(windowsRepoRoot.outcome === "ok");
+
     const pluginImport = pluginImportOf({
       path: windowsPath,
       importingDirectory: windowsRepoRoot.value,
@@ -193,6 +195,7 @@ describe("pluginImportOf", () => {
   it("imports a shipped piece of a packaged core install by the package name and its path inside the package", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
+
     const pluginImport = pluginImportOf({
       path: posixPath,
       importingDirectory: repoRoot.value,
@@ -210,6 +213,7 @@ describe("pluginImportOf", () => {
   it("imports a shipped piece of a scoped package installed through a package store by the package name", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
+
     const pluginImport = pluginImportOf({
       path: posixPath,
       importingDirectory: repoRoot.value,
@@ -231,6 +235,7 @@ describe("pluginImportOf", () => {
   it("imports a shipped piece of a packaged install on Windows by the package name in forward slashes", () => {
     const windowsRepoRoot = createAbsoluteRoot(WINDOWS_REPO_ROOT);
     assert(windowsRepoRoot.outcome === "ok");
+
     const pluginImport = pluginImportOf({
       path: windowsPath,
       importingDirectory: windowsRepoRoot.value,
@@ -248,6 +253,7 @@ describe("pluginImportOf", () => {
   it("imports a shipped piece of a scoped package installed on Windows under a two-segment root by the package name in forward slashes", () => {
     const windowsRepoRoot = createAbsoluteRoot(WINDOWS_REPO_ROOT);
     assert(windowsRepoRoot.outcome === "ok");
+
     const pluginImport = pluginImportOf({
       path: windowsPath,
       importingDirectory: windowsRepoRoot.value,
@@ -269,6 +275,7 @@ describe("pluginImportOf", () => {
   it("keeps the repository's own piece, outside a packaged core install, as its relative path", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
+
     const pluginImport = pluginImportOf({
       path: posixPath,
       importingDirectory: repoRoot.value,

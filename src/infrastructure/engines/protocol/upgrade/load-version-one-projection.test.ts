@@ -197,6 +197,7 @@ describe("versionOneProjectionPortOver", () => {
       },
       fileRemoval: { remove: vi.fn<FileRemovalPort["remove"]>() },
     });
+
     const inspection = adapter.inspect({ ...REQUEST, repoRoot, installRoot });
 
     await expect(inspection).resolves.toEqual({

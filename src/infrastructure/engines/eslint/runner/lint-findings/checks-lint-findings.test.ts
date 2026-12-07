@@ -52,6 +52,7 @@ describe("namedLintedFindingsOf", () => {
   it("gives a rule's message as a named hit at its line and column, cuts its source snippet, and measures the check", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
+
     const findings = createFindings({
       linted: {
         filePath: "/repo/src/a.ts",
@@ -81,6 +82,7 @@ describe("namedLintedFindingsOf", () => {
   it("measures nothing on a file with a message that names no rule", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
+
     const findings = createFindings({
       linted: {
         filePath: "/repo/src/a.ts",
@@ -98,6 +100,7 @@ describe("namedLintedFindingsOf", () => {
   it("fails as an unparseable file when a message is fatal", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
+
     const findings = createFindings({
       linted: {
         filePath: "/repo/src/a.ts",
@@ -115,6 +118,7 @@ describe("namedLintedFindingsOf", () => {
   it("fails when ESLint linted a file outside the repository", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
+
     const findings = createFindings({
       linted: { filePath: "/elsewhere/a.ts", messages: [] },
       repoRoot: repoRoot.value,
@@ -134,6 +138,7 @@ describe("parseableFile", () => {
   it("gives the repository path of a linted file with no fatal message", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
+
     const parseable = parseableFile({
       linted: { filePath: "/repo/src/a.ts", messages: [] },
       path: POSIX,
@@ -149,6 +154,7 @@ describe("parseableFile", () => {
   it("fails as unparseable, naming the file, on a fatal message", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
+
     const parseable = parseableFile({
       linted: {
         filePath: "/repo/src/a.ts",

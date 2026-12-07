@@ -472,6 +472,7 @@ describe("checksPluginImportOf", () => {
     });
     assert(roots.outcome === "ok");
     const [repoRoot, hone] = roots.value;
+
     const checksPluginImport = checksPluginImportOf({
       path: PATH,
       importingDirectory: repoRoot,
@@ -496,6 +497,7 @@ describe("checksPluginImportOf", () => {
     });
     assert(roots.outcome === "ok");
     const [web, installRoot] = roots.value;
+
     const checksPluginImport = checksPluginImportOf({
       path: PATH,
       importingDirectory: web,

@@ -762,6 +762,7 @@ describe("eslintOptionsOf, which asks ESLint for the configuration nearest each 
   it("passes the options through unchanged when the boundary names no lookup flag", () => {
     const optionsCwd = createAbsoluteRoot(OPTIONS_CWD);
     assert(optionsCwd.outcome === "ok");
+
     const eslintOptions = eslintOptionsOf({
       nearestLookup: NO_LOOKUP,
       options: { cwd: optionsCwd.value },
@@ -775,6 +776,7 @@ describe("eslintOptionsOf, which asks ESLint for the configuration nearest each 
   it("asks ESLint for the lookup by the flags the boundary names", () => {
     const optionsCwd = createAbsoluteRoot(OPTIONS_CWD);
     assert(optionsCwd.outcome === "ok");
+
     const eslintOptions = eslintOptionsOf({
       nearestLookup: NAMED_LOOKUP,
       options: { cwd: optionsCwd.value },
@@ -789,6 +791,7 @@ describe("eslintOptionsOf, which asks ESLint for the configuration nearest each 
   it("names no lookup flag when a configuration file is named", () => {
     const optionsCwd = createAbsoluteRoot(OPTIONS_CWD);
     assert(optionsCwd.outcome === "ok");
+
     const eslintOptions = eslintOptionsOf({
       nearestLookup: NAMED_LOOKUP,
       options: {
@@ -814,11 +817,13 @@ describe("ignoredByConfig, whether one named config really ignores a path", () =
     assert(repoRoot.outcome === "ok");
     const isPathIgnored = vi.fn<EslintSurface["isPathIgnored"]>().mockResolvedValue(true);
     const createEslint = vi.fn<CreateEslint>().mockReturnValue({ ...idleSurface, isPathIgnored });
+
     const ignored = await portWith({ createEslint }).ignoredByConfig({
       configFile: "/repo/eslint.config.mjs",
       cwd: repoRoot.value,
       path: "fixtures/bad/hone-folder-probe",
     });
+
     expect({ ignored, built: createEslint.mock.calls, asked: isPathIgnored.mock.calls }).toEqual({
       ignored: { outcome: "ok", value: "ignored" },
       built: [
@@ -839,6 +844,7 @@ describe("ignoredByConfig, whether one named config really ignores a path", () =
   it("answers checked for a path the config does not ignore", async () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
+
     const ignoredByConfig = portWith({
       createEslint: vi.fn<CreateEslint>().mockReturnValue(idleSurface),
     }).ignoredByConfig({
@@ -853,6 +859,7 @@ describe("ignoredByConfig, whether one named config really ignores a path", () =
   it("reports the config failing to load as team-config-unloadable", async () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
+
     const ignoredByConfig = portWith({
       createEslint: vi.fn<CreateEslint>().mockReturnValue({
         ...idleSurface,
@@ -877,6 +884,7 @@ describe("eslintOptionsOf for a question about one path", () => {
   it("matches the named paths with a files-only override block", () => {
     const optionsCwd = createAbsoluteRoot(OPTIONS_CWD);
     assert(optionsCwd.outcome === "ok");
+
     const eslintOptions = eslintOptionsOf({
       nearestLookup: NO_LOOKUP,
       options: {
@@ -902,11 +910,13 @@ describe("ignoredByPatterns, whether ignore patterns given on a command line ign
     const createEslint = vi.fn<CreateEslint>().mockReturnValue({ ...idleSurface, isPathIgnored });
     const packageFolder = createAbsoluteRoot("/repo/packages/a");
     assert(packageFolder.outcome === "ok");
+
     const ignored = await portWith({ createEslint }).ignoredByPatterns({
       cwd: packageFolder.value,
       patterns: ["dist/**"],
       paths: ["src/a.ts", "dist/b.ts"],
     });
+
     expect({ ignored, built: createEslint.mock.calls, asked: isPathIgnored.mock.calls }).toEqual({
       ignored: { outcome: "ok", value: ["checked", "ignored"] },
       built: [
@@ -928,6 +938,7 @@ describe("ignoredByPatterns, whether ignore patterns given on a command line ign
   it("reports a pattern ESLint cannot use as tool-failed", async () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
+
     const ignoredByPatterns = portWith({
       createEslint: vi.fn<CreateEslint>().mockReturnValue({
         ...idleSurface,
@@ -948,6 +959,7 @@ describe("eslintOptionsOf for ignore patterns", () => {
   it("passes the patterns to ESLint as its own ignorePatterns option", () => {
     const optionsCwd = createAbsoluteRoot(OPTIONS_CWD);
     assert(optionsCwd.outcome === "ok");
+
     const eslintOptions = eslintOptionsOf({
       nearestLookup: NO_LOOKUP,
       options: {

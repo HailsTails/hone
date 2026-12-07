@@ -20,6 +20,7 @@ describe("createMeasurementArguments", () => {
     const roots = everyOk({ entries: ["/install", "/repo"] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [installRoot, repoRoot] = roots.value;
+
     const measured = createMeasurementArguments({
       installRoot,
       repoRoot,

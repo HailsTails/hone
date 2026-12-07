@@ -78,13 +78,14 @@ describe("honePluginAt", () => {
   it("builds the plugin from the piece of each ESLint check and the plugin module that piece names", async () => {
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
-    expect(
-      await createPlugin({
-        read: PIECE_READ,
-        load: PLUGIN_LOADED,
-        installRoot: installRoot.value,
-      }).built,
-    ).toEqual({
+
+    const built = await createPlugin({
+      read: PIECE_READ,
+      load: PLUGIN_LOADED,
+      installRoot: installRoot.value,
+    }).built;
+
+    expect(built).toEqual({
       outcome: "ok",
       value: {
         meta: { name: "@hailstails/hone/eslint-plugin", version: "0.0.0-local" },
@@ -101,7 +102,9 @@ describe("honePluginAt", () => {
       load: PLUGIN_LOADED,
       installRoot: installRoot.value,
     });
+
     await built;
+
     expect(read).toHaveBeenCalledWith({ path: PIECE_FILE });
   });
 
@@ -113,23 +116,26 @@ describe("honePluginAt", () => {
       load: PLUGIN_LOADED,
       installRoot: installRoot.value,
     });
+
     await built;
+
     expect(load).toHaveBeenCalledWith({ path: PLUGIN_MODULE_PATH });
   });
 
   it("fails naming a piece that cannot be read", async () => {
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
-    expect(
-      await createPlugin({
-        read: {
-          outcome: "failed",
-          error: { kind: "unreadable", path: PIECE_FILE, detail: "ENOENT" },
-        },
-        load: PLUGIN_LOADED,
-        installRoot: installRoot.value,
-      }).built,
-    ).toEqual({
+
+    const built = await createPlugin({
+      read: {
+        outcome: "failed",
+        error: { kind: "unreadable", path: PIECE_FILE, detail: "ENOENT" },
+      },
+      load: PLUGIN_LOADED,
+      installRoot: installRoot.value,
+    }).built;
+
+    expect(built).toEqual({
       outcome: "failed",
       error: {
         kind: "piece-unreadable",
@@ -142,13 +148,14 @@ describe("honePluginAt", () => {
   it("fails naming a piece that is not JSON", async () => {
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
-    expect(
-      await createPlugin({
-        read: { outcome: "ok", value: "not json" },
-        load: PLUGIN_LOADED,
-        installRoot: installRoot.value,
-      }).built,
-    ).toMatchObject({
+
+    const built = await createPlugin({
+      read: { outcome: "ok", value: "not json" },
+      load: PLUGIN_LOADED,
+      installRoot: installRoot.value,
+    }).built;
+
+    expect(built).toMatchObject({
       outcome: "failed",
       error: { kind: "piece-source-invalid", pieceFile: PIECE_FILE },
     });
@@ -157,13 +164,14 @@ describe("honePluginAt", () => {
   it("fails naming a piece that names no plugin module", async () => {
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
-    expect(
-      await createPlugin({
-        read: { outcome: "ok", value: '{"version":2,"anchor":{"kind":"file"},"settings":{}}' },
-        load: PLUGIN_LOADED,
-        installRoot: installRoot.value,
-      }).built,
-    ).toMatchObject({
+
+    const built = await createPlugin({
+      read: { outcome: "ok", value: '{"version":2,"anchor":{"kind":"file"},"settings":{}}' },
+      load: PLUGIN_LOADED,
+      installRoot: installRoot.value,
+    }).built;
+
+    expect(built).toMatchObject({
       outcome: "failed",
       error: { kind: "piece-source-invalid", pieceFile: PIECE_FILE },
     });
@@ -172,16 +180,17 @@ describe("honePluginAt", () => {
   it("fails naming a plugin module that cannot be loaded", async () => {
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
-    expect(
-      await createPlugin({
-        read: PIECE_READ,
-        load: {
-          outcome: "failed",
-          error: { kind: "module-unloadable", path: PLUGIN_MODULE_PATH, detail: "SyntaxError" },
-        },
-        installRoot: installRoot.value,
-      }).built,
-    ).toEqual({
+
+    const built = await createPlugin({
+      read: PIECE_READ,
+      load: {
+        outcome: "failed",
+        error: { kind: "module-unloadable", path: PLUGIN_MODULE_PATH, detail: "SyntaxError" },
+      },
+      installRoot: installRoot.value,
+    }).built;
+
+    expect(built).toEqual({
       outcome: "failed",
       error: {
         kind: "plugin-unloadable",
@@ -195,13 +204,14 @@ describe("honePluginAt", () => {
   it("fails naming a plugin module that exports nothing", async () => {
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
-    expect(
-      await createPlugin({
-        read: PIECE_READ,
-        load: { outcome: "ok", value: "not a module" },
-        installRoot: installRoot.value,
-      }).built,
-    ).toMatchObject({
+
+    const built = await createPlugin({
+      read: PIECE_READ,
+      load: { outcome: "ok", value: "not a module" },
+      installRoot: installRoot.value,
+    }).built;
+
+    expect(built).toMatchObject({
       outcome: "failed",
       error: { kind: "plugin-invalid", pieceFile: PIECE_FILE, pluginModule: "eslint-plugin.ts" },
     });
@@ -210,13 +220,14 @@ describe("honePluginAt", () => {
   it("fails naming a plugin module whose default export is not an ESLint plugin", async () => {
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
-    expect(
-      await createPlugin({
-        read: PIECE_READ,
-        load: { outcome: "ok", value: { default: { rules: "none" } } },
-        installRoot: installRoot.value,
-      }).built,
-    ).toMatchObject({
+
+    const built = await createPlugin({
+      read: PIECE_READ,
+      load: { outcome: "ok", value: { default: { rules: "none" } } },
+      installRoot: installRoot.value,
+    }).built;
+
+    expect(built).toMatchObject({
       outcome: "failed",
       error: { kind: "plugin-invalid", pieceFile: PIECE_FILE, pluginModule: "eslint-plugin.ts" },
     });

@@ -112,6 +112,8 @@ const CLASS_KEYWORD_ANSWER = {
   check: "class-keyword",
 } as const;
 
+const ROOT_PATHS = ["hone.eslint.mjs", "hone.eslint.d.mts", "kept.ts"] as const;
+
 const INSTALL_ROOT = "/install";
 
 const REPO_ROOT = "/repo";
@@ -377,29 +379,26 @@ const runnerOverProjection = (stubs: {
 }) => runnerOverProjectionReading({ ...stubs, fileText: createDefaultFileTextPort({}) });
 
 describe("createProjectedRun, run against a projection whose status the caller has read", () => {
-  it("reports each given package file whose projection is not in effect separately from the check report", async () => {
-    const built = everyOk({
+  it("reports each given package file whose projection is not in effect as an unapplied slice", async () => {
+    const root = everyOk({ entries: ROOT_PATHS, resolve: createRepoPath });
+    assert(root.outcome === "ok");
+    const [checksProjection, checksDeclaration, kept] = root.value;
+    const paths = { checksDeclaration, checksProjection };
+    const projected = everyOk({
       entries: [
-        "hone.eslint.mjs",
-        "hone.eslint.d.mts",
-        "kept.ts",
         "packages/web/src/a.ts",
         "disciplines.eslint.mjs",
         "packages/web/disciplines.eslint.mjs",
       ] as const,
       resolve: createRepoPath,
     });
-    assert(built.outcome === "ok");
-    const [checksProjection, checksDeclaration, kept, webSource, disciplines, webProjection] =
-      built.value;
+    assert(projected.outcome === "ok");
+    const [webSource, disciplinesProjection, webProjection] = projected.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const projectedRun = createProjectedRun(
       requestOverQuery({
-        currents: createRootProjections({
-          paths: { checksDeclaration, checksProjection },
-          current: PROJECTION_NOT_WRITTEN,
-        }),
+        currents: createRootProjections({ paths, current: PROJECTION_NOT_WRITTEN }),
         governance: lintingNothing(),
         fileText: createDefaultFileTextPort({}),
         query: queryInstanceOver(RULE_ABSENT),
@@ -415,28 +414,68 @@ describe("createProjectedRun, run against a projection whose status the caller h
       },
       names: {
         settingsFile: "disciplines.json",
-        configuration: disciplines,
+        configuration: disciplinesProjection,
         packageFiles: [webProjection],
         ruleIds: new Map([["authored-class-or-this#class-keyword", "cd14/no-class"]]),
       },
       projectionStatusOf: () => ({
         outcome: "ok",
-        value: { projection: "current", projectionFile: disciplines, slices: [] },
+        value: { projection: "current", projectionFile: disciplinesProjection, slices: [] },
       }),
     });
 
-    expect(measured).toEqual({
-      outcome: "ok",
-      value: {
-        report: {
-          ...NOTHING_FOUND,
-          projection: "not-included",
-          recovery: { kind: "include-projection" },
-          projectionFile: "disciplines.eslint.mjs",
-          slices: [],
-        },
-        unappliedSlices: [webProjection],
+    assert(measured.outcome === "ok");
+    expect(measured.value.unappliedSlices).toEqual([webProjection]);
+  });
+
+  it("reports the projection as not included, naming it to include, with an empty check report", async () => {
+    const root = everyOk({ entries: ROOT_PATHS, resolve: createRepoPath });
+    assert(root.outcome === "ok");
+    const [checksProjection, checksDeclaration, kept] = root.value;
+    const paths = { checksDeclaration, checksProjection };
+    const projected = everyOk({
+      entries: ["disciplines.eslint.mjs", "packages/web/disciplines.eslint.mjs"] as const,
+      resolve: createRepoPath,
+    });
+    assert(projected.outcome === "ok");
+    const [disciplinesProjection, webProjection] = projected.value;
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const projectedRun = createProjectedRun(
+      requestOverQuery({
+        currents: createRootProjections({ paths, current: PROJECTION_NOT_WRITTEN }),
+        governance: lintingNothing(),
+        fileText: createDefaultFileTextPort({}),
+        query: queryInstanceOver(RULE_ABSENT),
+      }),
+    );
+
+    const measured = await projectedRun({
+      run: {
+        ...createClassCheckRequest({ kept }),
+        bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+        files: [kept],
+        trackedPaths: [kept],
       },
+      names: {
+        settingsFile: "disciplines.json",
+        configuration: disciplinesProjection,
+        packageFiles: [webProjection],
+        ruleIds: new Map([["authored-class-or-this#class-keyword", "cd14/no-class"]]),
+      },
+      projectionStatusOf: () => ({
+        outcome: "ok",
+        value: { projection: "current", projectionFile: disciplinesProjection, slices: [] },
+      }),
+    });
+
+    assert(measured.outcome === "ok");
+    expect(measured.value.report).toEqual({
+      ...NOTHING_FOUND,
+      projection: "not-included",
+      recovery: { kind: "include-projection" },
+      projectionFile: "disciplines.eslint.mjs",
+      slices: [],
     });
   });
 });

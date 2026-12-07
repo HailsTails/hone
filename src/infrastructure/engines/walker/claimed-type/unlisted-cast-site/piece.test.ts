@@ -120,8 +120,6 @@ describe("CD-2 audit piece.json", () => {
       "the typescript line loads from the development install",
     );
 
-    expect(loadedParsePort.value.syntaxApi.version).toMatch(/^6\./);
-
     const report = await runCastFreeRepository({
       parse: loadedParsePort.value,
       binding: { ...CLAUSE, edition: firstEdition.value },
@@ -131,6 +129,7 @@ describe("CD-2 audit piece.json", () => {
       installRoot,
     });
 
+    expect(loadedParsePort.value.syntaxApi.version).toMatch(/^6\./);
     expect(report).toEqual({
       outcome: "ok",
       value: {
