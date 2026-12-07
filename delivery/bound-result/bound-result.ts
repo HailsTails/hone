@@ -37,7 +37,8 @@ const NAMED_ACTS: readonly { readonly pattern: RegExp; readonly part: number }[]
 
 const PARSES: ReadonlySet<string> = new Set(["parse", "safeParse"]);
 
-const mapPascalCaseToCamelCase = (text: string): string => `${text.charAt(0).toLowerCase()}${text.slice(1)}`;
+const mapPascalCaseToCamelCase = (text: string): string =>
+  `${text.charAt(0).toLowerCase()}${text.slice(1)}`;
 
 export const mapCalleeToBoundName = (request: {
   readonly syntaxApi: SyntaxApi;
