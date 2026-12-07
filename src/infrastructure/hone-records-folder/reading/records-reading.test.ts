@@ -1,9 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import type {
   Check,
   Symptom,
   AuthorisedLocationKind,
+  SymptomCatalogue,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type {
   AuthorisedLocation,
@@ -14,11 +15,13 @@ import type {
 import { sameRecordIdentity } from "../../../domain/records/hone-records/record-identity.ts";
 import type { WhyChain } from "../../../domain/records/why-chain.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
 import { ruleSetNameOf } from "../../../domain/rule-set/rule-set-name-of.ts";
-import { readRecords, recordsReader } from "./records-reading.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
+import { createRecordsReader, readRecords } from "./records-reading.ts";
 
 const AUTHORISED_LOCATION_KIND: AuthorisedLocationKind = {
   name: "authorised-location",
@@ -87,7 +90,11 @@ const TEXT_PAST_ITS_READER: Symptom = {
 
 const UNMEASURED: RecordsAtBase = { measured: "no", base: { state: "not-given" } };
 
+const RECORDS_FOLDER = repoPathOf("hone-records");
+
 const DEBT_FILE = repoPathOf("hone-records/debt/claimed-type.json");
+
+const TEXT_DEBT_FILE = repoPathOf("hone-records/debt/text-past-its-reader.json");
 
 const ADAPTER = repoPathOf("src/adapters/ids.ts");
 
@@ -130,41 +137,41 @@ const WHY_CHAIN: WhyChain = {
 
 describe("readRecords", () => {
   it("places each record by its file and its index there, in the order the documents come", () => {
-    const textDebtFile = repoPathOf("hone-records/debt/text-past-its-reader.json");
-    expect(
-      readRecords({
-        documents: [
-          {
-            file: textDebtFile,
-            document: {
-              version: 2,
-              records: [{ answers: "text-past-its-reader", file: "src/adapters/system-clock.ts" }],
-            },
+    const records = readRecords({
+      documents: [
+        {
+          file: TEXT_DEBT_FILE,
+          document: {
+            version: 2,
+            records: [{ answers: "text-past-its-reader", file: "src/adapters/system-clock.ts" }],
           },
-          {
-            file: DEBT_FILE,
-            document: {
-              version: 2,
-              records: [
-                { answers: "claimed-type", file: "src/a.ts" },
-                { answers: "claimed-type", file: "src/b.ts" },
-              ],
-            },
+        },
+        {
+          file: DEBT_FILE,
+          document: {
+            version: 2,
+            records: [
+              { answers: "claimed-type", file: "src/a.ts" },
+              { answers: "claimed-type", file: "src/b.ts" },
+            ],
           },
-        ],
-        symptoms: [CLAIMED_TYPE, TEXT_PAST_ITS_READER],
-        checks: [],
-        recipes: [],
-        cases: [],
-        namedBans: [],
-        base: UNMEASURED,
-      }),
-    ).toEqual({
+        },
+      ],
+      symptoms: [CLAIMED_TYPE, TEXT_PAST_ITS_READER],
+      checks: [],
+      recipes: [],
+      cases: [],
+      recordsFolder: RECORDS_FOLDER,
+      namedBans: [],
+      base: UNMEASURED,
+    });
+
+    expect(records).toEqual({
       outcome: "ok",
       value: {
         records: [
           {
-            place: { file: textDebtFile, index: 0 },
+            place: { file: TEXT_DEBT_FILE, index: 0 },
             record: {
               kind: "debt",
               symptom: { ruleSet: "hone", name: "text-past-its-reader" },
@@ -202,25 +209,26 @@ describe("readRecords", () => {
   });
 
   it("places a refused record by its file and index, beside the records it does not stop", () => {
-    expect(
-      readRecords({
-        documents: [
-          {
-            file: DEBT_FILE,
-            document: {
-              version: 2,
-              records: [{ answers: "claimed-type" }, { answers: "claimed-type", file: "src/b.ts" }],
-            },
+    const records = readRecords({
+      documents: [
+        {
+          file: DEBT_FILE,
+          document: {
+            version: 2,
+            records: [{ answers: "claimed-type" }, { answers: "claimed-type", file: "src/b.ts" }],
           },
-        ],
-        symptoms: [CLAIMED_TYPE],
-        checks: [],
-        recipes: [],
-        cases: [],
-        namedBans: [],
-        base: UNMEASURED,
-      }),
-    ).toEqual({
+        },
+      ],
+      symptoms: [CLAIMED_TYPE],
+      checks: [],
+      recipes: [],
+      cases: [],
+      recordsFolder: RECORDS_FOLDER,
+      namedBans: [],
+      base: UNMEASURED,
+    });
+
+    expect(records).toEqual({
       outcome: "ok",
       value: {
         records: [
@@ -250,28 +258,29 @@ describe("readRecords", () => {
   });
 
   it("refuses a record whose own text names no file it could be filed in, and still reads the records beside it", () => {
-    expect(
-      readRecords({
-        documents: [
-          {
-            file: DEBT_FILE,
-            document: {
-              version: 2,
-              records: [
-                { answers: "/x", file: "src/a.ts" },
-                { answers: "claimed-type", file: "src/b.ts" },
-              ],
-            },
+    const records = readRecords({
+      documents: [
+        {
+          file: DEBT_FILE,
+          document: {
+            version: 2,
+            records: [
+              { answers: "/x", file: "src/a.ts" },
+              { answers: "claimed-type", file: "src/b.ts" },
+            ],
           },
-        ],
-        symptoms: [CLAIMED_TYPE],
-        checks: [],
-        recipes: [],
-        cases: [],
-        namedBans: [],
-        base: UNMEASURED,
-      }),
-    ).toEqual({
+        },
+      ],
+      symptoms: [CLAIMED_TYPE],
+      checks: [],
+      recipes: [],
+      cases: [],
+      recordsFolder: RECORDS_FOLDER,
+      namedBans: [],
+      base: UNMEASURED,
+    });
+
+    expect(records).toEqual({
       outcome: "ok",
       value: {
         records: [
@@ -351,6 +360,7 @@ describe("readRecords", () => {
       checks: [CAST_CHECK],
       recipes: [],
       cases: [],
+      recordsFolder: RECORDS_FOLDER,
       namedBans: [],
       base: UNMEASURED,
     };
@@ -379,33 +389,34 @@ describe("readRecords", () => {
   });
 
   it("preserves the readable landing records and marks refused evidence incomplete", () => {
-    expect(
-      readRecords({
-        documents: [],
-        symptoms: [CLAIMED_TYPE],
-        checks: [],
-        recipes: [],
-        cases: [],
-        namedBans: [],
-        base: {
-          measured: "yes",
-          unmapped: [],
-          documents: [
-            {
-              file: DEBT_FILE,
-              document: {
-                version: 2,
-                records: [
-                  { answers: "claimed-type", file: "src/basket.ts" },
-                  { answers: "unknown-symptom", file: "src/clock.ts" },
-                ],
-              },
+    const records = readRecords({
+      documents: [],
+      symptoms: [CLAIMED_TYPE],
+      checks: [],
+      recipes: [],
+      cases: [],
+      recordsFolder: RECORDS_FOLDER,
+      namedBans: [],
+      base: {
+        measured: "yes",
+        unmapped: [],
+        documents: [
+          {
+            file: DEBT_FILE,
+            document: {
+              version: 2,
+              records: [
+                { answers: "claimed-type", file: "src/basket.ts" },
+                { answers: "unknown-symptom", file: "src/clock.ts" },
+              ],
             },
-            { file: repoPathOf("hone-records/debt/broken.json"), document: { records: [] } },
-          ],
-        },
-      }),
-    ).toEqual({
+          },
+          { file: repoPathOf("hone-records/debt/broken.json"), document: { records: [] } },
+        ],
+      },
+    });
+
+    expect(records).toEqual({
       outcome: "ok",
       value: {
         records: [],
@@ -431,20 +442,21 @@ describe("readRecords", () => {
   });
 
   it("says why the base revision was not measured, as the value it was handed", () => {
-    expect(
-      readRecords({
-        documents: [],
-        symptoms: [CLAIMED_TYPE],
-        checks: [],
-        recipes: [],
-        cases: [],
-        namedBans: [],
-        base: {
-          measured: "no",
-          base: { state: "git-failed", revision: "origin/main", gitMessage: "fatal: bad revision" },
-        },
-      }),
-    ).toEqual({
+    const records = readRecords({
+      documents: [],
+      symptoms: [CLAIMED_TYPE],
+      checks: [],
+      recipes: [],
+      cases: [],
+      recordsFolder: RECORDS_FOLDER,
+      namedBans: [],
+      base: {
+        measured: "no",
+        base: { state: "git-failed", revision: "origin/main", gitMessage: "fatal: bad revision" },
+      },
+    });
+
+    expect(records).toEqual({
       outcome: "ok",
       value: {
         records: [],
@@ -460,17 +472,19 @@ describe("readRecords", () => {
 
   it("refuses a second record of one kind on one symptom and site, naming the first", () => {
     const record = { answers: "claimed-type", file: "src/a.ts" };
-    expect(
-      readRecords({
-        documents: [{ file: DEBT_FILE, document: { version: 2, records: [record, record] } }],
-        symptoms: [CLAIMED_TYPE],
-        checks: [],
-        recipes: [],
-        cases: [],
-        namedBans: [],
-        base: UNMEASURED,
-      }),
-    ).toEqual({
+
+    const records = readRecords({
+      documents: [{ file: DEBT_FILE, document: { version: 2, records: [record, record] } }],
+      symptoms: [CLAIMED_TYPE],
+      checks: [],
+      recipes: [],
+      cases: [],
+      recordsFolder: RECORDS_FOLDER,
+      namedBans: [],
+      base: UNMEASURED,
+    });
+
+    expect(records).toEqual({
       outcome: "ok",
       value: {
         records: [
@@ -498,28 +512,29 @@ describe("readRecords", () => {
   });
 
   it("reads two records of one kind on two checks of one symptom at one site as two records", () => {
-    expect(
-      readRecords({
-        documents: [
-          {
-            file: DEBT_FILE,
-            document: {
-              version: 2,
-              records: [
-                { answers: "claimed-type#cast-expressions", file: "src/a.ts" },
-                { answers: "claimed-type#non-null-assertions", file: "src/a.ts" },
-              ],
-            },
+    const records = readRecords({
+      documents: [
+        {
+          file: DEBT_FILE,
+          document: {
+            version: 2,
+            records: [
+              { answers: "claimed-type#cast-expressions", file: "src/a.ts" },
+              { answers: "claimed-type#non-null-assertions", file: "src/a.ts" },
+            ],
           },
-        ],
-        symptoms: [CLAIMED_TYPE],
-        checks: [CAST_CHECK, NON_NULL_CHECK],
-        recipes: [],
-        cases: [],
-        namedBans: [],
-        base: UNMEASURED,
-      }),
-    ).toEqual({
+        },
+      ],
+      symptoms: [CLAIMED_TYPE],
+      checks: [CAST_CHECK, NON_NULL_CHECK],
+      recipes: [],
+      cases: [],
+      recordsFolder: RECORDS_FOLDER,
+      namedBans: [],
+      base: UNMEASURED,
+    });
+
+    expect(records).toEqual({
       outcome: "ok",
       value: {
         records: [
@@ -564,28 +579,29 @@ describe("readRecords", () => {
   });
 
   it("reads a record on a whole symptom and one on a check of it, at one site, as two records", () => {
-    expect(
-      readRecords({
-        documents: [
-          {
-            file: DEBT_FILE,
-            document: {
-              version: 2,
-              records: [
-                { answers: "claimed-type", file: "src/a.ts" },
-                { answers: "claimed-type#cast-expressions", file: "src/a.ts" },
-              ],
-            },
+    const records = readRecords({
+      documents: [
+        {
+          file: DEBT_FILE,
+          document: {
+            version: 2,
+            records: [
+              { answers: "claimed-type", file: "src/a.ts" },
+              { answers: "claimed-type#cast-expressions", file: "src/a.ts" },
+            ],
           },
-        ],
-        symptoms: [CLAIMED_TYPE],
-        checks: [CAST_CHECK],
-        recipes: [],
-        cases: [],
-        namedBans: [],
-        base: UNMEASURED,
-      }),
-    ).toEqual({
+        },
+      ],
+      symptoms: [CLAIMED_TYPE],
+      checks: [CAST_CHECK],
+      recipes: [],
+      cases: [],
+      recordsFolder: RECORDS_FOLDER,
+      namedBans: [],
+      base: UNMEASURED,
+    });
+
+    expect(records).toEqual({
       outcome: "ok",
       value: {
         records: [
@@ -629,17 +645,19 @@ describe("readRecords", () => {
       file: "src/held.ts",
       carried: { kind: "authorised-location" },
     };
-    expect(
-      readRecords({
-        documents: [{ file: AUTHORISED_FILE, document: { version: 2, records: [entry] } }],
-        symptoms: [CLAIMED_TYPE],
-        checks: [],
-        recipes: [],
-        cases: [],
-        namedBans: [],
-        base: UNMEASURED,
-      }),
-    ).toEqual({
+
+    const records = readRecords({
+      documents: [{ file: AUTHORISED_FILE, document: { version: 2, records: [entry] } }],
+      symptoms: [CLAIMED_TYPE],
+      checks: [],
+      recipes: [],
+      cases: [],
+      recordsFolder: RECORDS_FOLDER,
+      namedBans: [],
+      base: UNMEASURED,
+    });
+
+    expect(records).toEqual({
       outcome: "ok",
       value: {
         records: [
@@ -677,33 +695,34 @@ describe("readRecords", () => {
   });
 
   it("notes both the check and the case of an authorised location that names neither as the catalogue does", () => {
-    expect(
-      readRecords({
-        documents: [
-          {
-            file: AUTHORISED_FILE,
-            document: {
-              version: 2,
-              records: [
-                {
-                  answers: "claimed-type#no-such-check",
-                  file: "src/held.ts",
-                  case: "needs-it-here",
-                  owes: "declared-not-asserted",
-                  whyChain: WHY_CHAIN,
-                },
-              ],
-            },
+    const records = readRecords({
+      documents: [
+        {
+          file: AUTHORISED_FILE,
+          document: {
+            version: 2,
+            records: [
+              {
+                answers: "claimed-type#no-such-check",
+                file: "src/held.ts",
+                case: "needs-it-here",
+                owes: "declared-not-asserted",
+                whyChain: WHY_CHAIN,
+              },
+            ],
           },
-        ],
-        symptoms: [CLAIMED_TYPE],
-        checks: [],
-        recipes: [],
-        cases: [],
-        namedBans: [],
-        base: UNMEASURED,
-      }),
-    ).toMatchObject({
+        },
+      ],
+      symptoms: [CLAIMED_TYPE],
+      checks: [],
+      recipes: [],
+      cases: [],
+      recordsFolder: RECORDS_FOLDER,
+      namedBans: [],
+      base: UNMEASURED,
+    });
+
+    expect(records).toMatchObject({
       outcome: "ok",
       value: {
         notes: [
@@ -726,17 +745,19 @@ describe("readRecords", () => {
 
   it("refuses a second record of one kind on one check and site, naming the first", () => {
     const record = { answers: "claimed-type#cast-expressions", file: "src/a.ts" };
-    expect(
-      readRecords({
-        documents: [{ file: DEBT_FILE, document: { version: 2, records: [record, record] } }],
-        symptoms: [CLAIMED_TYPE],
-        checks: [CAST_CHECK],
-        recipes: [],
-        cases: [],
-        namedBans: [],
-        base: UNMEASURED,
-      }),
-    ).toMatchObject({
+
+    const records = readRecords({
+      documents: [{ file: DEBT_FILE, document: { version: 2, records: [record, record] } }],
+      symptoms: [CLAIMED_TYPE],
+      checks: [CAST_CHECK],
+      recipes: [],
+      cases: [],
+      recordsFolder: RECORDS_FOLDER,
+      namedBans: [],
+      base: UNMEASURED,
+    });
+
+    expect(records).toMatchObject({
       outcome: "ok",
       value: {
         refused: [
@@ -750,69 +771,69 @@ describe("readRecords", () => {
   });
 
   it("holds two records the same only when each field of their identity is the same, never by joined text", () => {
-    expect(
-      sameRecordIdentity({
-        left: {
-          kind: "authorised-location",
-          symptom: { ruleSet: "hone", name: "claimed-type" },
-          reach: { reaches: "one-check", check: CAST_CHECK },
-          file: repoPathOf("src/a b"),
-          holding: {
-            binding: { "outside-party": { kind: "package", dependency: "c" } },
-            held: "carried",
-            entry: {},
-            lacks: [],
-            standing: { judgement: "unjudged", cause: "base-not-measured" },
-          },
+    const identity = sameRecordIdentity({
+      left: {
+        kind: "authorised-location",
+        symptom: { ruleSet: "hone", name: "claimed-type" },
+        reach: { reaches: "one-check", check: CAST_CHECK },
+        file: repoPathOf("src/a b"),
+        holding: {
+          binding: { "outside-party": { kind: "package", dependency: "c" } },
+          held: "carried",
+          entry: {},
+          lacks: [],
+          standing: { judgement: "unjudged", cause: "base-not-measured" },
         },
-        right: {
-          kind: "authorised-location",
-          symptom: { ruleSet: "hone", name: "claimed-type" },
-          reach: { reaches: "one-check", check: CAST_CHECK },
-          file: repoPathOf("src/a"),
-          holding: {
-            binding: { "outside-party": { kind: "package", dependency: "b c" } },
-            held: "carried",
-            entry: {},
-            lacks: [],
-            standing: { judgement: "unjudged", cause: "base-not-measured" },
-          },
+      },
+      right: {
+        kind: "authorised-location",
+        symptom: { ruleSet: "hone", name: "claimed-type" },
+        reach: { reaches: "one-check", check: CAST_CHECK },
+        file: repoPathOf("src/a"),
+        holding: {
+          binding: { "outside-party": { kind: "package", dependency: "b c" } },
+          held: "carried",
+          entry: {},
+          lacks: [],
+          standing: { judgement: "unjudged", cause: "base-not-measured" },
         },
-      }),
-    ).toBe("different");
+      },
+    });
+
+    expect(identity).toBe("different");
   });
 
   it("holds a package and a module different even where their text could meet", () => {
-    expect(
-      sameRecordIdentity({
-        left: {
-          kind: "authorised-location",
-          symptom: { ruleSet: "hone", name: "claimed-type" },
-          reach: { reaches: "one-check", check: CAST_CHECK },
-          file: ADAPTER,
-          holding: {
-            binding: { "outside-party": { kind: "package", dependency: "node:fs" } },
-            held: "carried",
-            entry: {},
-            lacks: [],
-            standing: { judgement: "unjudged", cause: "base-not-measured" },
-          },
+    const identity = sameRecordIdentity({
+      left: {
+        kind: "authorised-location",
+        symptom: { ruleSet: "hone", name: "claimed-type" },
+        reach: { reaches: "one-check", check: CAST_CHECK },
+        file: ADAPTER,
+        holding: {
+          binding: { "outside-party": { kind: "package", dependency: "node:fs" } },
+          held: "carried",
+          entry: {},
+          lacks: [],
+          standing: { judgement: "unjudged", cause: "base-not-measured" },
         },
-        right: {
-          kind: "authorised-location",
-          symptom: { ruleSet: "hone", name: "claimed-type" },
-          reach: { reaches: "one-check", check: CAST_CHECK },
-          file: ADAPTER,
-          holding: {
-            binding: { "outside-party": { kind: "scheme-module", specifier: "node:fs" } },
-            held: "carried",
-            entry: {},
-            lacks: [],
-            standing: { judgement: "unjudged", cause: "base-not-measured" },
-          },
+      },
+      right: {
+        kind: "authorised-location",
+        symptom: { ruleSet: "hone", name: "claimed-type" },
+        reach: { reaches: "one-check", check: CAST_CHECK },
+        file: ADAPTER,
+        holding: {
+          binding: { "outside-party": { kind: "scheme-module", specifier: "node:fs" } },
+          held: "carried",
+          entry: {},
+          lacks: [],
+          standing: { judgement: "unjudged", cause: "base-not-measured" },
         },
-      }),
-    ).toBe("different");
+      },
+    });
+
+    expect(identity).toBe("different");
   });
 
   const OUTSIDE_IMPORT_SYMPTOM: Symptom = {
@@ -886,6 +907,7 @@ describe("readRecords", () => {
       checks: [OUTSIDE_IMPORT_CHECK],
       recipes: [],
       cases: [],
+      recordsFolder: RECORDS_FOLDER,
       namedBans: [],
       base: UNMEASURED,
     };
@@ -928,6 +950,7 @@ describe("readRecords", () => {
       checks: [OUTSIDE_IMPORT_CHECK],
       recipes: [],
       cases: [],
+      recordsFolder: RECORDS_FOLDER,
       namedBans: [],
       base: UNMEASURED,
     };
@@ -962,22 +985,23 @@ describe("readRecords", () => {
       file: repoPathOf("hone-records/debt/text-past-its-reader.json"),
     },
   ])("accepts debt on $symptom.name: debt is debt, not blockers", ({ symptom, file }) => {
-    expect(
-      readRecords({
-        documents: [
-          {
-            file,
-            document: { version: 2, records: [{ answers: symptom.name, file: "src/held.ts" }] },
-          },
-        ],
-        symptoms: [CLAIMED_TYPE, TEXT_PAST_ITS_READER],
-        checks: [],
-        recipes: [],
-        cases: [],
-        namedBans: [],
-        base: UNMEASURED,
-      }),
-    ).toMatchObject({
+    const records = readRecords({
+      documents: [
+        {
+          file,
+          document: { version: 2, records: [{ answers: symptom.name, file: "src/held.ts" }] },
+        },
+      ],
+      symptoms: [CLAIMED_TYPE, TEXT_PAST_ITS_READER],
+      checks: [],
+      recipes: [],
+      cases: [],
+      recordsFolder: RECORDS_FOLDER,
+      namedBans: [],
+      base: UNMEASURED,
+    });
+
+    expect(records).toMatchObject({
       outcome: "ok",
       value: {
         records: [{ record: { kind: "debt", symptom: { name: symptom.name } } }],
@@ -1022,6 +1046,7 @@ describe("readRecords", () => {
         checks: [CAST_CHECK],
         recipes: [],
         cases: [],
+        recordsFolder: RECORDS_FOLDER,
         namedBans: [],
         base: UNMEASURED,
       });
@@ -1037,17 +1062,18 @@ describe("readRecords", () => {
   );
 
   it("refuses a document that is not version 2, with the form's issues as values", () => {
-    expect(
-      readRecords({
-        documents: [{ file: DEBT_FILE, document: { version: 1, records: [] } }],
-        symptoms: [],
-        checks: [],
-        recipes: [],
-        cases: [],
-        namedBans: [],
-        base: UNMEASURED,
-      }),
-    ).toEqual({
+    const records = readRecords({
+      documents: [{ file: DEBT_FILE, document: { version: 1, records: [] } }],
+      symptoms: [],
+      checks: [],
+      recipes: [],
+      cases: [],
+      recordsFolder: RECORDS_FOLDER,
+      namedBans: [],
+      base: UNMEASURED,
+    });
+
+    expect(records).toEqual({
       outcome: "failed",
       error: [
         {
@@ -1061,17 +1087,19 @@ describe("readRecords", () => {
 
   it("refuses a file that is not a records file", () => {
     const file = repoPathOf("hone-records/carve-outs/claimed-type.json");
-    expect(
-      readRecords({
-        documents: [{ file, document: { version: 2, records: [] } }],
-        symptoms: [],
-        checks: [],
-        recipes: [],
-        cases: [],
-        namedBans: [],
-        base: UNMEASURED,
-      }),
-    ).toEqual({
+
+    const records = readRecords({
+      documents: [{ file, document: { version: 2, records: [] } }],
+      symptoms: [],
+      checks: [],
+      recipes: [],
+      cases: [],
+      recordsFolder: RECORDS_FOLDER,
+      namedBans: [],
+      base: UNMEASURED,
+    });
+
+    expect(records).toEqual({
       outcome: "failed",
       error: [{ kind: "not-a-records-file", file }],
     });
@@ -1081,22 +1109,24 @@ describe("readRecords", () => {
     const acme = { name: ruleSetNameOf("acme") };
     const teamClaimedType: Symptom = { ...CLAIMED_TYPE, ruleSet: acme };
     const file = repoPathOf("hone-records/acme/debt/claimed-type.json");
-    expect(
-      readRecords({
-        documents: [
-          {
-            file,
-            document: { version: 2, records: [{ answers: "claimed-type", file: ADAPTER }] },
-          },
-        ],
-        symptoms: [CLAIMED_TYPE, teamClaimedType],
-        checks: [],
-        recipes: [],
-        cases: [],
-        namedBans: [],
-        base: UNMEASURED,
-      }),
-    ).toEqual({
+
+    const records = readRecords({
+      documents: [
+        {
+          file,
+          document: { version: 2, records: [{ answers: "claimed-type", file: ADAPTER }] },
+        },
+      ],
+      symptoms: [CLAIMED_TYPE, teamClaimedType],
+      checks: [],
+      recipes: [],
+      cases: [],
+      recordsFolder: RECORDS_FOLDER,
+      namedBans: [],
+      base: UNMEASURED,
+    });
+
+    expect(records).toEqual({
       outcome: "ok",
       value: {
         records: [
@@ -1120,45 +1150,56 @@ describe("readRecords", () => {
 
   it("refuses a records file in the folder of a rule set the catalogue holds no symptom of, naming the rule set", () => {
     const file = repoPathOf("hone-records/acme/debt/claimed-type.json");
-    expect(
-      readRecords({
-        documents: [{ file, document: { version: 2, records: [] } }],
-        symptoms: [CLAIMED_TYPE],
-        checks: [],
-        recipes: [],
-        cases: [],
-        namedBans: [],
-        base: UNMEASURED,
-      }),
-    ).toEqual({
+
+    const records = readRecords({
+      documents: [{ file, document: { version: 2, records: [] } }],
+      symptoms: [CLAIMED_TYPE],
+      checks: [],
+      recipes: [],
+      cases: [],
+      recordsFolder: RECORDS_FOLDER,
+      namedBans: [],
+      base: UNMEASURED,
+    });
+
+    expect(records).toEqual({
       outcome: "failed",
       error: [{ kind: "unknown-rule-set", file, ruleSet: "acme" }],
     });
   });
 });
 
-describe("recordsReader", () => {
-  it("reads records against the catalogue it is handed", () => {
-    const file = repoPathOf("hone-records/debt/claimed-type.json");
+describe("createRecordsReader", () => {
+  const HANDED_FOLDER = "config/records";
 
-    const reading = recordsReader.recordsReadingOf({
-      documents: [
-        {
-          file,
-          document: { version: 2, records: [{ answers: "claimed-type", file: "src/a.ts" }] },
-        },
-      ],
-      catalogue: {
-        principles: [],
-        rules: [],
-        cases: [],
-        recipes: [],
-        recordKinds: [AUTHORISED_LOCATION_KIND],
-        symptoms: [CLAIMED_TYPE],
-        clauses: [],
-        checks: [],
-        namedBans: [],
-      },
+  const CLAIMED_TYPE_CATALOGUE: SymptomCatalogue = {
+    principles: [],
+    rules: [],
+    cases: [],
+    recipes: [],
+    recordKinds: [AUTHORISED_LOCATION_KIND],
+    symptoms: [CLAIMED_TYPE],
+    clauses: [],
+    checks: [],
+    namedBans: [],
+  };
+
+  const CLAIMED_TYPE_DOCUMENT = {
+    version: 2,
+    records: [{ answers: "claimed-type", file: "src/a.ts" }],
+  };
+
+  it("reads records under the records folder it is handed", () => {
+    const paths = everyOk({
+      entries: [HANDED_FOLDER, "config/records/debt/claimed-type.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, file] = paths.value;
+
+    const reading = createRecordsReader({ recordsFolder }).recordsReadingOf({
+      documents: [{ file, document: CLAIMED_TYPE_DOCUMENT }],
+      catalogue: CLAIMED_TYPE_CATALOGUE,
       base: UNMEASURED,
     });
 
@@ -1183,6 +1224,49 @@ describe("recordsReader", () => {
       },
     });
   });
+
+  it("places the base's records under the records folder it is handed", () => {
+    const paths = everyOk({
+      entries: [HANDED_FOLDER, "config/records/debt/claimed-type.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, file] = paths.value;
+    const documents = [{ file, document: CLAIMED_TYPE_DOCUMENT }];
+
+    const reading = createRecordsReader({ recordsFolder }).recordsReadingOf({
+      documents: [],
+      catalogue: CLAIMED_TYPE_CATALOGUE,
+      base: { measured: "yes", documents, unmapped: [] },
+    });
+
+    expect(reading).toMatchObject({
+      outcome: "ok",
+      value: {
+        base: {
+          measured: "yes",
+          placements: [{ place: { file, index: 0 }, record: { file: "src/a.ts" } }],
+        },
+      },
+    });
+  });
+
+  it("refuses a records file outside the records folder it is handed", () => {
+    const paths = everyOk({
+      entries: [HANDED_FOLDER, "hone-records/debt/claimed-type.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, file] = paths.value;
+
+    const reading = createRecordsReader({ recordsFolder }).recordsReadingOf({
+      documents: [{ file, document: CLAIMED_TYPE_DOCUMENT }],
+      catalogue: CLAIMED_TYPE_CATALOGUE,
+      base: UNMEASURED,
+    });
+
+    expect(reading).toEqual({ outcome: "failed", error: [{ kind: "not-a-records-file", file }] });
+  });
 });
 
 it("keeps readable landing records and marks incomplete evidence when a landing row is refused", () => {
@@ -1197,6 +1281,7 @@ it("keeps readable landing records and marks incomplete evidence when a landing 
     checks: [CAST_CHECK],
     recipes: [],
     cases: [],
+    recordsFolder: RECORDS_FOLDER,
     namedBans: [],
   });
 

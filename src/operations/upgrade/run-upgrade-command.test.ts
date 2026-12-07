@@ -44,7 +44,7 @@ import {
   createUpgradeBeforeInput,
   type UpgradeInput,
   type UpgradePorts,
-  upgradeOf,
+  runUpgrade,
 } from "./run-upgrade-command.ts";
 
 const REPO_ROOT = "/repo";
@@ -242,6 +242,7 @@ const createUpgradeInput = ({
   ports: PORTS,
   measureVersionOne: vi.fn<UpgradeInput["measureVersionOne"]>(),
   located: { repoRoot, installRoot },
+  recordsFolder: repoPathOf("hone-records"),
   runSettingsOf: vi.fn<RunSettingsOf>().mockReturnValue(SETTINGS_READ),
   settingsText: { read: vi.fn<SettingsText["read"]>(), write: vi.fn<SettingsText["write"]>() },
   excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
@@ -340,14 +341,14 @@ const EMPTY_PROOF: ProofCarriedOver = {
   },
 };
 
-describe("upgradeOf", () => {
+describe("runUpgrade", () => {
   it("stops on the run settings' load failure and lists no tracked files", async () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
     const git = gitListing({ tracked: TRACKED });
 
-    const upgrade = await upgradeOf(
+    const upgrade = await runUpgrade(
       createUpgradeInput({
         repoRoot,
         installRoot,
@@ -376,7 +377,7 @@ describe("upgradeOf", () => {
       },
     });
 
-    const upgrade = await upgradeOf(createUpgradeInput({ repoRoot, installRoot, git }));
+    const upgrade = await runUpgrade(createUpgradeInput({ repoRoot, installRoot, git }));
 
     expect(upgrade).toEqual({
       outcome: "failed",
@@ -393,7 +394,7 @@ describe("upgradeOf", () => {
     const [repoRoot, installRoot] = roots.value;
     const recordsOnDiskOf = vi.fn<RecordsOnDiskOf>();
 
-    const upgrade = await upgradeOf(
+    const upgrade = await runUpgrade(
       createUpgradeInput({
         repoRoot,
         installRoot,
@@ -423,7 +424,7 @@ describe("upgradeOf", () => {
       error: { kind: "version-one-unreadable", failure: SELECTION_ABSENT },
     });
 
-    const upgrade = await upgradeOf(
+    const upgrade = await runUpgrade(
       createUpgradeInput({
         repoRoot,
         installRoot,
@@ -448,7 +449,7 @@ describe("upgradeOf", () => {
     const [repoRoot, installRoot] = roots.value;
     const proofOf = vi.fn<UpgradeInput["proofOf"]>();
 
-    const upgrade = await upgradeOf(
+    const upgrade = await runUpgrade(
       createUpgradeInput({
         repoRoot,
         installRoot,
@@ -474,7 +475,7 @@ describe("upgradeOf", () => {
     const piecedLayout = createPiecedLayout(firstEdition.value);
     const proofOf = vi.fn<UpgradeInput["proofOf"]>();
 
-    const upgrade = await upgradeOf(
+    const upgrade = await runUpgrade(
       createUpgradeInput({
         repoRoot,
         installRoot,
@@ -501,7 +502,7 @@ describe("upgradeOf", () => {
     const proofOf = vi.fn<UpgradeInput["proofOf"]>();
     const importsRewriterOf = vi.fn<UpgradeInput["importsRewriterOf"]>();
 
-    const upgrade = await upgradeOf(
+    const upgrade = await runUpgrade(
       createUpgradeInput({
         repoRoot,
         installRoot,
@@ -562,7 +563,7 @@ describe("upgradeOf", () => {
       const proofOf = vi.fn().mockResolvedValue({ outcome: "ok", value: EMPTY_PROOF });
       const command = commandOver({ git, path: { join } });
 
-      const upgrade = await upgradeOf(
+      const upgrade = await runUpgrade(
         createUpgradeInput({
           repoRoot,
           installRoot,
@@ -608,7 +609,7 @@ describe("upgradeOf", () => {
       });
       const command = commandOver({ git });
 
-      const upgrade = await upgradeOf(
+      const upgrade = await runUpgrade(
         createUpgradeInput({
           repoRoot,
           installRoot,
@@ -667,7 +668,7 @@ describe("upgradeOf", () => {
       const removeEmpty = vi.fn<DirectoryRemovalPort["removeEmpty"]>().mockReturnValue(OK);
       const proofOf = vi.fn<UpgradeInput["proofOf"]>().mockResolvedValue(ORACLE_FAILED);
 
-      await upgradeOf(
+      await runUpgrade(
         createUpgradeInput({
           repoRoot,
           installRoot,
@@ -722,7 +723,7 @@ describe("upgradeOf", () => {
       const removeEmpty = vi.fn<DirectoryRemovalPort["removeEmpty"]>().mockReturnValue(OK);
       const proofOf = vi.fn<UpgradeInput["proofOf"]>().mockResolvedValue(ORACLE_FAILED);
 
-      await upgradeOf(
+      await runUpgrade(
         createUpgradeInput({
           repoRoot,
           installRoot,
@@ -774,7 +775,7 @@ describe("upgradeOf", () => {
         removedByVersionOne: [],
       },
     });
-    await upgradeOf(
+    await runUpgrade(
       createUpgradeInput({
         repoRoot,
         installRoot,
@@ -827,7 +828,7 @@ describe("upgradeOf", () => {
         removedByVersionOne: [],
       },
     });
-    await upgradeOf(
+    await runUpgrade(
       createUpgradeInput({
         repoRoot,
         installRoot,
@@ -892,7 +893,7 @@ describe("upgradeOf", () => {
       proofOf: async () => ({ outcome: "ok", value: EMPTY_PROOF }),
       foundTreeReach,
     });
-    await upgradeOf(input);
+    await runUpgrade(input);
     const [[sources]] = proofRunsOf.mock.calls;
 
     const run = await sources.versionTwo({ written: [repoPathOf("hone.eslint.d.mts")] });
@@ -931,7 +932,7 @@ describe("upgradeOf", () => {
       foundTreeReach,
     });
 
-    await upgradeOf(input);
+    await runUpgrade(input);
 
     const [[sources]] = proofRunsOf.mock.calls;
 
@@ -967,7 +968,7 @@ describe("upgradeOf", () => {
       proofOf: async () => ({ outcome: "ok", value: EMPTY_PROOF }),
       foundTreeReach,
     });
-    await upgradeOf(input);
+    await runUpgrade(input);
     const [[sources]] = proofRunsOf.mock.calls;
 
     await sources.versionTwo({ written: [repoPathOf("hone.eslint.d.mts")] });
@@ -984,6 +985,31 @@ describe("upgradeOf", () => {
         },
       ],
     ]);
+  });
+
+  it("hands the proof the records folder it is given", async () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const recordsFolder = createRepoPath("config/records");
+    assert(recordsFolder.outcome === "ok");
+    const proofOf = vi
+      .fn<UpgradeInput["proofOf"]>()
+      .mockResolvedValue({ outcome: "ok", value: EMPTY_PROOF });
+
+    await runUpgrade(
+      createUpgradeInput({
+        repoRoot,
+        installRoot,
+        git: gitListing({ tracked: TRACKED }),
+        proofOf,
+        recordsFolder: recordsFolder.value,
+      }),
+    );
+
+    expect(proofOf).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ recordsFolder: "config/records" }),
+    );
   });
 
   it("fails the record commands' projection with the found tree's own load failure", async () => {
@@ -1016,7 +1042,7 @@ describe("upgradeOf", () => {
       proofOf,
       foundTreeReach,
     });
-    await upgradeOf(input);
+    await runUpgrade(input);
     const [[proof]] = proofOf.mock.calls;
 
     const projected = await proof.recordCommands.project({
@@ -1062,7 +1088,7 @@ describe("upgradeOf", () => {
       proofOf,
       foundTreeReach,
     });
-    await upgradeOf(input);
+    await runUpgrade(input);
     const [[proof]] = proofOf.mock.calls;
 
     await proof.recordCommands.project({ written: [repoPathOf("hone.eslint.d.mts")] });
@@ -1100,7 +1126,7 @@ describe("upgradeOf", () => {
       versionOneProjectionFile: projectionFile.value,
       proofOf,
     });
-    await upgradeOf(input);
+    await runUpgrade(input);
     const [[proof]] = proofOf.mock.calls;
 
     expect(proof.settingsFile).toBe(settingsFile.value);
@@ -1125,7 +1151,7 @@ describe("upgradeOf", () => {
       foundTreeReach: () => UNMATCHED_EXCLUDE_REACH,
       proofOf,
     });
-    await upgradeOf(input);
+    await runUpgrade(input);
     const [[proof]] = proofOf.mock.calls;
 
     const pruned = await proof.recordCommands.pruneDebt({ written: [] });
@@ -1156,7 +1182,7 @@ describe("upgradeOf", () => {
       foundTreeReach: () => UNMATCHED_EXCLUDE_REACH,
       proofOf,
     });
-    await upgradeOf(input);
+    await runUpgrade(input);
     const [[proof]] = proofOf.mock.calls;
 
     await proof.recordCommands.pruneDebt({ written: [] });
@@ -1319,7 +1345,7 @@ describe("what the upgrade takes from Hone's own catalogue", () => {
         },
       };
 
-      const upgraded = await upgradeOf(
+      const upgraded = await runUpgrade(
         createUpgradeInput({
           repoRoot,
           installRoot,
@@ -1386,7 +1412,7 @@ describe("what the upgrade takes from Hone's own catalogue", () => {
       ],
     };
 
-    const upgraded = await upgradeOf(
+    const upgraded = await runUpgrade(
       createUpgradeInput({
         repoRoot,
         installRoot,
@@ -1439,7 +1465,7 @@ describe("what the upgrade takes from Hone's own catalogue", () => {
       ],
     };
 
-    const upgraded = await upgradeOf(
+    const upgraded = await runUpgrade(
       createUpgradeInput({
         repoRoot,
         installRoot,

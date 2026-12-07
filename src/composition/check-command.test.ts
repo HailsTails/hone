@@ -10,6 +10,7 @@ import type { GitPort, GitPrePushPort, GitTreePort } from "../application/ports/
 import type { ModuleLoaderPort } from "../application/ports/host/module-loader-port.ts";
 import type { ProcessPort } from "../application/ports/host/process-port.ts";
 import type { ExceptionRepositoryOf } from "../application/ports/records/exception-repository.ts";
+import type { RecordsReader } from "../application/ports/records/records-reader.ts";
 import type { RecordsSourceOf } from "../application/ports/records/records-source-of.ts";
 import type { SettingsSourcesOf } from "../application/ports/settings-sources.ts";
 import type { NamedSettingsReading } from "../application/run/settings/read-settings.ts";
@@ -498,7 +499,7 @@ const commandWith = (request: {
 const createStagesOverReturning = (request: { readonly stages: RepositoryStages }) =>
   vi.fn<StagesOver>().mockReturnValue(request.stages);
 
-const ranWith = async (request: {
+const runCheckCommand = async (request: {
   readonly arguments: readonly string[];
   readonly stagesOver: StagesOver;
   readonly moduleUrl: string;
@@ -511,6 +512,7 @@ const ranWith = async (request: {
   await ranVersionTwoCheck({
     ports: {
       namedEngine: { load: vi.fn() },
+      recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
       gitCommit: { readCommit, readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>() },
       gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
       directory: {
@@ -616,6 +618,7 @@ describe("versionTwoCheckCommandOf", () => {
       ports: {
         ...command,
         namedEngine: { load: vi.fn() },
+        recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
         gitCommit: {
           readCommit: vi.fn<GitCommitPort["readCommit"]>(),
           readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>(),
@@ -664,6 +667,7 @@ describe("versionTwoCheckCommandOf", () => {
       ports: {
         ...command,
         namedEngine: { load: vi.fn() },
+        recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
         gitCommit: { readCommit, readMergeBase },
         gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
         directory: { list: vi.fn(), create: vi.fn() },
@@ -718,6 +722,7 @@ describe("versionTwoCheckCommandOf", () => {
       ports: {
         ...command,
         namedEngine: { load: vi.fn() },
+        recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
         gitCommit: { readCommit, readMergeBase },
         gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
         directory: { list: vi.fn(), create: vi.fn() },
@@ -779,6 +784,7 @@ verdict: fail
         gitCommit: { readCommit, readMergeBase },
         gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
         directory: { list: vi.fn(), create: vi.fn() },
+        recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
         recordsSourceOf: vi.fn<RecordsSourceOf>(),
         settingsSourcesOf: vi.fn<SettingsSourcesOf>(),
         stagesOver: () =>
@@ -820,6 +826,7 @@ verdict: fail
       ports: {
         ...command,
         namedEngine: { load: vi.fn() },
+        recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
         gitCommit: { readCommit, readMergeBase },
         gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
         directory: { list: vi.fn(), create: vi.fn() },
@@ -870,6 +877,7 @@ verdict: fail
       ports: {
         ...command,
         namedEngine: { load: vi.fn() },
+        recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
         gitCommit: { readCommit, readMergeBase },
         gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
         directory: { list: vi.fn(), create: vi.fn() },
@@ -897,7 +905,7 @@ verdict: fail
   });
 
   it("prints the report's verdict and exits 0 when the run is clean", async () => {
-    const ran = await ranWith({
+    const ran = await runCheckCommand({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo"],
       stagesOver: createStagesOverReturning({ stages: createStubStages({}) }),
@@ -914,7 +922,7 @@ verdict: fail
     assert(firstEdition.outcome === "ok");
     const failingStages = createFailingStages(firstEdition.value);
 
-    const ran = await ranWith({
+    const ran = await runCheckCommand({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo"],
       stagesOver: createStagesOverReturning({ stages: failingStages }),
@@ -933,7 +941,7 @@ verdict: fail
         .fn<VersionTwoStages["engines"]>()
         .mockResolvedValue({ outcome: "ok", value: [SLICES_RUN] }),
     });
-    const ran = await ranWith({
+    const ran = await runCheckCommand({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo"],
       stagesOver: createStagesOverReturning({ stages }),
@@ -958,7 +966,7 @@ verdict: fail
   it("builds the stages over the repository and the install the command runs from, and asks them for the base revision given", async () => {
     const stagesOver = createStagesOverReturning({ stages: createStubStages({}) });
 
-    const ran = await ranWith({
+    const ran = await runCheckCommand({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo", "--base-revision", "origin/main"],
       stagesOver,
@@ -973,7 +981,7 @@ verdict: fail
   });
 
   it("refuses a target git cannot read, naming it, and exits 2", async () => {
-    const ran = await ranWith({
+    const ran = await runCheckCommand({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo", "--target", "origin/main"],
       stagesOver: createStagesOverReturning({ stages: createStubStages({}) }),
@@ -998,7 +1006,7 @@ verdict: fail
         .fn<VersionTwoStages["settings"]>()
         .mockReturnValue({ outcome: "failed", error: SETTINGS_ABSENT }),
     });
-    const ran = await ranWith({
+    const ran = await runCheckCommand({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo"],
       stagesOver: createStagesOverReturning({ stages }),
@@ -1026,7 +1034,7 @@ verdict: fail
         .fn<VersionTwoStages["records"]>()
         .mockReturnValue({ outcome: "failed", error: upgrade }),
     });
-    const ran = await ranWith({
+    const ran = await runCheckCommand({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo"],
       stagesOver: createStagesOverReturning({ stages }),
@@ -1046,7 +1054,7 @@ verdict: fail
 
   it("prints the install-root-unresolvable line as it is, and exits 2, when the command was not started from a file", async () => {
     const stagesOver = createStagesOverReturning({ stages: createStubStages({}) });
-    const ran = await ranWith({
+    const ran = await runCheckCommand({
       moduleUrl: "https://example.com/tool-command.js",
       arguments: ["--repo", "/repo"],
       stagesOver,
@@ -1061,7 +1069,7 @@ verdict: fail
 
   it("prints an arguments-invalid line, exits 2 and builds no stages when the arguments are not readable", async () => {
     const stagesOver = createStagesOverReturning({ stages: createStubStages({}) });
-    const ran = await ranWith({ moduleUrl: ENTRY_URL, arguments: ["--repo"], stagesOver });
+    const ran = await runCheckCommand({ moduleUrl: ENTRY_URL, arguments: ["--repo"], stagesOver });
     expect(ran).toEqual({
       readCommit: [],
       writes: [[{ text: ARGUMENTS_INVALID_LINE }]],
@@ -1072,7 +1080,7 @@ verdict: fail
 
   it("refuses --report-output failures-only, which version 2 calls actionable, building no stages", async () => {
     const stagesOver = createStagesOverReturning({ stages: createStubStages({}) });
-    const ran = await ranWith({
+    const ran = await runCheckCommand({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo", "--report-output", "failures-only"],
       stagesOver,

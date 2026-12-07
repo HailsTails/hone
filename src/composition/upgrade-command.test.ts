@@ -13,6 +13,7 @@ import type { SymptomCatalogue } from "../domain/language-layer/symptom-catalogu
 import type { RecordsReading } from "../domain/records/hone-records/hone-record.ts";
 import { createAbsoluteRoot } from "../domain/repository/absolute-path.ts";
 import { repoPathOf } from "../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../domain/repository/repo-path.ts";
 import { everyOk } from "../domain/settings/every-ok.ts";
 import { SETTINGS_FILE_FORMAT } from "../infrastructure/hone-config-file/settings-file.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
@@ -20,6 +21,7 @@ import { commandOf } from "./composed-command.ts";
 import {
   createFoundTreeReach,
   createUpgradeFiles,
+  createUpgradeInput,
   createUpgradeReportPointers,
   UPGRADE,
   type UpgradeCommandPorts,
@@ -56,6 +58,7 @@ const PORTS = {
   checkPieceSourceOf: vi.fn(),
   namedEngine: { load: vi.fn() },
   versionOneProjectionOf: vi.fn(),
+  recordsFolder: repoPathOf("hone-records"),
 };
 
 const CATALOGUE: SymptomCatalogue = {
@@ -290,6 +293,32 @@ describe("createUpgradeReportPointers", () => {
     assert(pointers.outcome === "ok");
     const page = pointers.value.showPage({ target: pointers.value.symptomPage });
     expect(page).toBe("../install/rules/typescript/symptoms.md");
+  });
+});
+
+describe("createUpgradeInput", () => {
+  it("hands the records folder the tool was given on to the upgrade", () => {
+    const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const recordsFolder = createRepoPath("config/records");
+    assert(recordsFolder.outcome === "ok");
+    const command = commandWith({ arguments: [], git: gitListing(GIT_FAILED) });
+    const ports = { ...command, ...PORTS, recordsFolder: recordsFolder.value };
+    const located = { repoRoot, installRoot };
+    const pointers = createUpgradeReportPointers({ ports, command, located });
+    assert(pointers.outcome === "ok");
+
+    const input = createUpgradeInput({
+      ports,
+      command,
+      located,
+      pointers: pointers.value,
+      settingsFile: repoPathOf("disciplines.json"),
+      versionOneProjectionFile: repoPathOf("hone.eslint.d.mts"),
+    });
+
+    expect(input.recordsFolder).toBe("config/records");
   });
 });
 

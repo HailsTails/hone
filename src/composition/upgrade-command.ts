@@ -50,7 +50,7 @@ import type { FoundTreeReach } from "../operations/upgrade/record-commands.ts";
 import {
   type UpgradeInput,
   type UpgradePorts,
-  upgradeOf,
+  runUpgrade,
 } from "../operations/upgrade/run-upgrade-command.ts";
 import { createCheckCommands, createReportPages } from "./check-command.ts";
 import {
@@ -69,7 +69,10 @@ import { createWrittenRepoPath, type WrittenRepoPathRefused } from "./written-re
 
 export type UpgradeCommandPorts = VersionOneToolPorts &
   VersionTwoRepositoryPorts &
-  Pick<ToolPorts, keyof UpgradePorts | "foundTreeRecordsSourceOf" | "childMeasuredStagesOver">;
+  Pick<
+    ToolPorts,
+    keyof UpgradePorts | "foundTreeRecordsSourceOf" | "childMeasuredStagesOver" | "recordsFolder"
+  >;
 
 type Placed = {
   readonly ports: UpgradeCommandPorts;
@@ -153,7 +156,7 @@ const createUpgradeMeasurement = (request: Placed): MeasureVersionOneProjection 
 
 type UpgradeFiles = Pick<UpgradeInput, "settingsFile" | "versionOneProjectionFile">;
 
-const upgradeInputOf = (
+export const createUpgradeInput = (
   request: Placed &
     UpgradeFiles & {
       readonly pointers: CheckReportPointers;
@@ -212,6 +215,7 @@ const upgradeInputOf = (
     pointers: request.pointers,
     settingsFile,
     versionOneProjectionFile: request.versionOneProjectionFile,
+    recordsFolder: ports.recordsFolder,
   };
 };
 
@@ -247,8 +251,8 @@ export const UPGRADE: ToolCommand<UpgradeArguments, Upgraded, UpgradeCommandPort
     if (files.outcome === "failed") {
       return loadFailed({ failure: files.error });
     }
-    const upgraded = await upgradeOf(
-      upgradeInputOf({ ...placed, pointers: pointers.value, ...files.value }),
+    const upgraded = await runUpgrade(
+      createUpgradeInput({ ...placed, pointers: pointers.value, ...files.value }),
     );
     if (upgraded.outcome === "ok") {
       return { outcome: "ok", value: { located: located.value, carried: upgraded.value } };
