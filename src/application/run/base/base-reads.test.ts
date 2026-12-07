@@ -22,7 +22,7 @@ describe("createBaseReads", () => {
         provenance: "in-history",
       },
       repoRoot: absoluteRootOf("/repo"),
-      git: { changedSince, renamedSince },
+      git: { changedSince, renamedSince, textInBase: vi.fn<GitPort["textInBase"]>() },
     });
 
     expect({ changed: changedSince.mock.calls, renamed: renamedSince.mock.calls }).toEqual({
@@ -41,7 +41,7 @@ describe("createBaseReads", () => {
         base: { state: "git-failed", revision: "nowhere", gitMessage: "fatal: bad revision" },
       },
       repoRoot: absoluteRootOf("/repo"),
-      git: { changedSince, renamedSince },
+      git: { changedSince, renamedSince, textInBase: vi.fn<GitPort["textInBase"]>() },
     });
 
     const read = {
@@ -99,7 +99,7 @@ describe("createBaseReads", () => {
         provenance: "in-history",
       },
       repoRoot: absoluteRootOf("/repo"),
-      git: { changedSince, renamedSince },
+      git: { changedSince, renamedSince, textInBase: vi.fn<GitPort["textInBase"]>() },
     });
 
     const read = {
@@ -146,6 +146,7 @@ describe("createBaseReads", () => {
           error: { kind: "git-failed", command: "git diff", detail: "fatal: bad object" },
         }),
         renamedSince: vi.fn<GitPort["renamedSince"]>(),
+        textInBase: vi.fn<GitPort["textInBase"]>(),
       },
     });
 
@@ -158,6 +159,63 @@ describe("createBaseReads", () => {
         revision: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
         gitMessage: "fatal: bad object",
       },
+    });
+  });
+
+  it("reads whether the base commit holds hone.config.json", () => {
+    const measuredCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
+    assert(measuredCommit.outcome === "ok");
+    const textInBase = vi
+      .fn<GitPort["textInBase"]>()
+      .mockReturnValue({ outcome: "ok", value: { presence: "absent-from-base" } });
+
+    const reads = createBaseReads({
+      base: { measured: "yes", commit: measuredCommit.value, provenance: "in-history" },
+      repoRoot: absoluteRootOf("/repo"),
+      git: {
+        changedSince: vi.fn<GitPort["changedSince"]>(),
+        renamedSince: vi.fn<GitPort["renamedSince"]>(),
+        textInBase,
+      },
+    });
+
+    const comparability = reads.comparability();
+
+    expect({ comparability, asked: textInBase.mock.calls }).toEqual({
+      comparability: { comparable: "no", touched: { measured: "later-change" } },
+      asked: [
+        [
+          {
+            repoRoot: "/repo",
+            commit: "1234567890abcdef1234567890abcdef12345678",
+            file: "hone.config.json",
+          },
+        ],
+      ],
+    });
+  });
+
+  it("gives an unmeasured base as not comparable, asking git nothing", () => {
+    const textInBase = vi.fn<GitPort["textInBase"]>();
+
+    const reads = createBaseReads({
+      base: { measured: "no", base: { state: "not-given" } },
+      repoRoot: absoluteRootOf("/repo"),
+      git: {
+        changedSince: vi.fn<GitPort["changedSince"]>(),
+        renamedSince: vi.fn<GitPort["renamedSince"]>(),
+        textInBase,
+      },
+    });
+
+    const comparability = reads.comparability();
+
+    expect({ comparability, asked: textInBase.mock.calls }).toEqual({
+      comparability: {
+        comparable: "no",
+        touched: { measured: "no", base: { state: "not-given" } },
+      },
+      asked: [],
     });
   });
 });

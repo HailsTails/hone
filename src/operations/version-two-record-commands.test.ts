@@ -69,6 +69,7 @@ const createCatalogueFailingInput = (): VersionTwoRecordInput => ({
       records: vi.fn<BaseReads["records"]>(),
       renamed: vi.fn<BaseReads["renamed"]>(),
       changes: vi.fn<BaseReads["changes"]>(),
+      comparability: vi.fn<BaseReads["comparability"]>(),
     }),
     records: vi.fn<VersionTwoStages["records"]>(),
     tree: vi.fn<VersionTwoStages["tree"]>(),
@@ -189,6 +190,7 @@ const createOutOfDateProjectionInput = (): VersionTwoRecordInput => ({
       records: vi.fn<BaseReads["records"]>(),
       renamed: vi.fn<BaseReads["renamed"]>(),
       changes: vi.fn<BaseReads["changes"]>(),
+      comparability: vi.fn<BaseReads["comparability"]>(),
     }),
     records: vi.fn<VersionTwoStages["records"]>().mockReturnValue({
       outcome: "ok",
@@ -573,6 +575,7 @@ describe("runVersionTwoRecordDebt, against a given base", () => {
       records: vi.fn<BaseReads["records"]>(),
       renamed: vi.fn<BaseReads["renamed"]>(),
       changes: vi.fn<BaseReads["changes"]>(),
+      comparability: vi.fn<BaseReads["comparability"]>(),
     };
     const stages: VersionTwoStages = {
       ...input.stages,
@@ -643,6 +646,7 @@ describe("runVersionTwoPruneDebt, against a given base", () => {
       records: vi.fn<BaseReads["records"]>(),
       renamed: vi.fn<BaseReads["renamed"]>(),
       changes: vi.fn<BaseReads["changes"]>(),
+      comparability: vi.fn<BaseReads["comparability"]>(),
     };
     const stages: VersionTwoStages = {
       ...input.stages,

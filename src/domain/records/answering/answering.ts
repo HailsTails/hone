@@ -35,7 +35,7 @@ import {
   mapDebtCountsToOverCounted,
   type OverCountedDebt,
 } from "./debt-counts.ts";
-import { debtForfeitureAt } from "./debt-forfeiture.ts";
+import { mapTouchedSetToDebtForfeiture } from "./debt-forfeiture.ts";
 import {
   mapAnsweredToObservedDebt,
   mapRecordsToDebtStanding,
@@ -210,14 +210,15 @@ const paidDebts = (request: {
   });
 };
 
-const forfeitedRecords = (request: {
+const mapTouchedSetToForfeitedRecords = (request: {
   readonly records: readonly PlacedRecord[];
   readonly touched: TouchedSet;
 }): readonly PlacedRecord[] =>
   request.records.filter(
     (placed) =>
       placed.record.kind === "debt" &&
-      debtForfeitureAt({ touched: request.touched, file: placed.record.file }) === "forfeits",
+      mapTouchedSetToDebtForfeiture({ touched: request.touched, file: placed.record.file }) ===
+        "forfeits",
   );
 
 export const findingSitesOf = <Held extends Check>(request: {
@@ -584,7 +585,7 @@ const judgeFindings = (
 };
 
 export const answerFindings = (request: AnsweringRequest): TouchedFileAnswering => ({
-  ...judgeFindings({ ...request, forfeited: forfeitedRecords(request) }),
+  ...judgeFindings({ ...request, forfeited: mapTouchedSetToForfeitedRecords(request) }),
   judged: "touched-debt",
   unmeasured: unmeasuredDebtForfeiture(request),
 });

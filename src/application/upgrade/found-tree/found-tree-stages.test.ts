@@ -165,6 +165,7 @@ describe("createFoundTreeStages", () => {
       records: READING,
       renamed: { measured: "yes", renamed: new Map() },
       changes: vi.fn<BaseReads["changes"]>(),
+      comparability: vi.fn<BaseReads["comparability"]>(),
     });
 
     expect(touched).toEqual({ measured: "yes", paths: new Set() });
@@ -182,6 +183,7 @@ describe("createFoundTreeStages", () => {
       records: READING,
       renamed: { measured: "yes", renamed: new Map() },
       changes: vi.fn<BaseReads["changes"]>(),
+      comparability: vi.fn<BaseReads["comparability"]>(),
     });
 
     expect(touched).toEqual({ measured: "elsewhere" });
@@ -199,6 +201,7 @@ describe("createFoundTreeStages", () => {
       records: READING,
       renamed: { measured: "yes", renamed: new Map() },
       changes: vi.fn<BaseReads["changes"]>(),
+      comparability: vi.fn<BaseReads["comparability"]>(),
     });
 
     expect(touched).toEqual({ measured: "no", base: { state: "not-given" } });

@@ -12,7 +12,7 @@ import type { RecordsReading } from "../../domain/records/hone-records/hone-reco
 import { carriedListingOf } from "../../domain/records/hone-records/record-listings.ts";
 import type { RunMeasurements } from "../../domain/records/measurement/measured-at.ts";
 import {
-  carriedJudgementOf,
+  createCarriedJudgement,
   unmeasuredCarriedRecords,
 } from "../../domain/records/measurement/records-unmeasured.ts";
 import type {
@@ -24,7 +24,10 @@ import type {
 import { excludeProjectionOutputs } from "../../domain/repository/projection-outputs.ts";
 import type { RenamedPaths } from "../../domain/repository/renamed-path.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
-import { baseJudgementOf, type TouchedSet } from "../../domain/repository/touched-set.ts";
+import {
+  mapTouchedSetToBaseJudgement,
+  type TouchedSet,
+} from "../../domain/repository/touched-set.ts";
 import { sameOwnedName } from "../../domain/rule-set/rule-set-identity.ts";
 import type { SettingsNote } from "../../domain/settings/settings-note.ts";
 import type { NamedEngineRun } from "../ports/engine/engine-run.ts";
@@ -65,21 +68,22 @@ const symptomsOf = (request: {
   );
 };
 
-const forfeitureLeftElsewhereOf = (request: ReportInputs): readonly AssessmentLeftElsewhere[] =>
-  baseJudgementOf({ touched: request.touched }) === "left-to-another-run"
-    ? [
-        {
-          concern: "forfeiture",
-          assessedBy: "elsewhere",
-          debts: request.records.records.filter((placed) => placed.record.kind === "debt").length,
-        },
-      ]
-    : [];
+const createForfeitureAssessment = (request: ReportInputs): readonly RunAssessment[] => {
+  const debts = request.records.records.filter((placed) => placed.record.kind === "debt").length;
+  switch (mapTouchedSetToBaseJudgement({ touched: request.touched })) {
+    case "in-this-run":
+      return [];
+    case "left-to-another-run":
+      return [{ concern: "forfeiture", assessedBy: "elsewhere", debts }];
+    case "left-to-a-later-change":
+      return [{ concern: "forfeiture", assessedBy: "later-change", debts }];
+  }
+};
 
-const carriedStandingLeftElsewhereOf = (
+const createCarriedStandingAssessment = (
   request: ReportInputs,
 ): readonly AssessmentLeftElsewhere[] => {
-  const judgement = carriedJudgementOf({
+  const judgement = createCarriedJudgement({
     records: request.records.records,
     base: request.records.base,
     touched: request.touched,
@@ -89,7 +93,9 @@ const carriedStandingLeftElsewhereOf = (
     : [];
 };
 
-const nestedProjectionAssessments = (runs: readonly NamedEngineRun[]): readonly RunAssessment[] =>
+const createNestedProjectionAssessments = (
+  runs: readonly NamedEngineRun[],
+): readonly RunAssessment[] =>
   runs.flatMap(({ mechanism, projection, measured, nestedConfigurations }) =>
     (projection === "current" ||
       projection === "current-with-file" ||
@@ -106,12 +112,12 @@ const nestedProjectionAssessments = (runs: readonly NamedEngineRun[]): readonly 
       : [],
   );
 
-const assessmentOf = (
+const createRunAssessments = (
   request: ReportInputs & { readonly runs: readonly NamedEngineRun[] },
 ): readonly RunAssessment[] => [
-  ...forfeitureLeftElsewhereOf(request),
-  ...carriedStandingLeftElsewhereOf(request),
-  ...nestedProjectionAssessments(request.runs),
+  ...createForfeitureAssessment(request),
+  ...createCarriedStandingAssessment(request),
+  ...createNestedProjectionAssessments(request.runs),
 ];
 
 type ReportStatus = Pick<RunReport, "not-adopted" | "not-run" | "editions" | "projection-problems">;
@@ -153,7 +159,7 @@ const reportAfterAnswering = (
           checkTotals: answering.checkTotals,
         }
       : { judged: answering.judged }),
-    assessment: assessmentOf(request),
+    assessment: createRunAssessments(request),
     "settings-notes": request.notes,
     "record-notes": records.notes,
     carried: carriedListingOf({ records: records.records }),

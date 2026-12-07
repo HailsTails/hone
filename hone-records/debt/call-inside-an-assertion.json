@@ -263,11 +263,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/answering/debt-forfeiture.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/records/answering/outside-dependency.test.ts",
       "findings": 4
     },
@@ -308,11 +303,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/discipline-exceptions/governance.test.ts",
-      "findings": 21
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/records/discipline-exceptions/inherited-debt.test.ts",
       "findings": 16
     },
@@ -335,11 +325,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/records/measurement/measured-at.test.ts",
       "findings": 8
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/measurement/records-unmeasured.test.ts",
-      "findings": 18
     },
     {
       "answers": "call-inside-an-assertion#test-body",

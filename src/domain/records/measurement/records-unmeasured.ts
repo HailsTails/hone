@@ -1,5 +1,5 @@
 import type { BaseRevisionAvailability } from "../../repository/base-revision-availability.ts";
-import { baseJudgementOf, type TouchedSet } from "../../repository/touched-set.ts";
+import { mapTouchedSetToBaseJudgement, type TouchedSet } from "../../repository/touched-set.ts";
 import type { BaseMeasurement, PlacedRecord } from "../hone-records/hone-record.ts";
 import { carriedListingOf } from "../hone-records/record-listings.ts";
 
@@ -23,7 +23,7 @@ export type CarriedJudgement =
   | { readonly judgement: "unmeasured"; readonly base: BaseRevisionAvailability }
   | { readonly judgement: "left-elsewhere"; readonly carried: number };
 
-export const carriedJudgementOf = (request: {
+export const createCarriedJudgement = (request: {
   readonly records: readonly PlacedRecord[];
   readonly base: BaseMeasurement;
   readonly touched: TouchedSet;
@@ -36,7 +36,8 @@ export const carriedJudgementOf = (request: {
     return { judgement: "judged" };
   }
   const leftToAnotherRun =
-    request.base.base.state === "not-given" && baseJudgementOf(request) === "left-to-another-run";
+    request.base.base.state === "not-given" &&
+    mapTouchedSetToBaseJudgement(request) === "left-to-another-run";
   return leftToAnotherRun
     ? { judgement: "left-elsewhere", carried }
     : { judgement: "unmeasured", base: request.base.base };
@@ -47,7 +48,7 @@ export const unmeasuredCarriedRecords = (request: {
   readonly base: BaseMeasurement;
   readonly touched: TouchedSet;
 }): readonly RecordsUnmeasured[] => {
-  const judgement = carriedJudgementOf(request);
+  const judgement = createCarriedJudgement(request);
   return judgement.judgement === "unmeasured"
     ? [{ kind: "import-unmeasured", base: judgement.base }]
     : [];

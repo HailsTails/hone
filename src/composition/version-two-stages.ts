@@ -187,6 +187,7 @@ export const createVersionTwoStages = (request: StagesRequest): RepositoryStages
       scope: stage.scope,
       records: stage.records.records,
       changes: stage.changes,
+      comparability: stage.comparability,
       renamed: stage.renamed,
     }),
 });

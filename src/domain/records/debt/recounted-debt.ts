@@ -14,7 +14,9 @@ const mapDebtToTouch = (request: {
   readonly debt: StatedDebt;
 }): "touched" | "untouched" | "unmeasured" => {
   const { touched } = request;
-  if (touched.measured === "no" || touched.measured === "elsewhere") return "unmeasured";
+  if (!("paths" in touched)) {
+    return "unmeasured";
+  }
   return touched.paths.has(request.debt.file) ? "touched" : "untouched";
 };
 
