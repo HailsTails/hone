@@ -43,6 +43,7 @@ const PRUNE_COMMAND = "node src/hone.ts prune-debt --repo .";
 
 const EMPTY_RUN_REPORT: RunReport = {
   judged: "touched-debt",
+  "nested-repositories": [],
   excluded: [],
   "not-adopted": [],
   "not-run": [],

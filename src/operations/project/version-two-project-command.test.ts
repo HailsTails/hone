@@ -87,7 +87,11 @@ const loadProjectionStages = (catalogue: VersionTwoStages["catalogue"]): Version
   }),
   tree: () => ({
     outcome: "ok",
-    value: { tree: { tracked: [], declaredConfigRoots: [] }, unmatchedExcludes: [] },
+    value: {
+      tree: { tracked: [], declaredConfigRoots: [] },
+      nestedRepositories: [],
+      unmatchedExcludes: [],
+    },
   }),
   projections: vi.fn<VersionTwoStages["projections"]>().mockResolvedValue({
     outcome: "ok",

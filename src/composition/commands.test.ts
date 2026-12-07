@@ -681,7 +681,11 @@ const createStubStages = ({
     .mockReturnValue({ outcome: "ok", value: NO_RECORDS }),
   tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
     outcome: "ok",
-    value: { tree: { tracked: [FILE_A], declaredConfigRoots: [] }, unmatchedExcludes: [] },
+    value: {
+      tree: { tracked: [FILE_A], declaredConfigRoots: [] },
+      nestedRepositories: [],
+      unmatchedExcludes: [],
+    },
   }),
   engines: vi
     .fn<VersionTwoStages["engines"]>()
@@ -1558,7 +1562,11 @@ describe("versionTwoPruneDebtCommandOf", () => {
           .mockReturnValue({ outcome: "ok", value: { ...NO_RECORDS, records: [HELD_DEBT] } }),
         tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
           outcome: "ok",
-          value: { tree: { tracked: [], declaredConfigRoots: [] }, unmatchedExcludes: [] },
+          value: {
+            tree: { tracked: [], declaredConfigRoots: [] },
+            nestedRepositories: [],
+            unmatchedExcludes: [],
+          },
         }),
         engines: vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({
           outcome: "ok",
@@ -1612,7 +1620,11 @@ describe("versionTwoPruneDebtCommandOf", () => {
           .mockReturnValue({ outcome: "ok", value: { ...NO_RECORDS, records: [STALE_LOCATION] } }),
         tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
           outcome: "ok",
-          value: { tree: { tracked: [], declaredConfigRoots: [] }, unmatchedExcludes: [] },
+          value: {
+            tree: { tracked: [], declaredConfigRoots: [] },
+            nestedRepositories: [],
+            unmatchedExcludes: [],
+          },
         }),
         engines: vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({
           outcome: "ok",
@@ -1669,7 +1681,11 @@ describe("versionTwoPruneDebtCommandOf", () => {
           .mockReturnValue({ outcome: "ok", value: { ...NO_RECORDS, records: [HELD_DEBT] } }),
         tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
           outcome: "ok",
-          value: { tree: { tracked: [], declaredConfigRoots: [] }, unmatchedExcludes: [] },
+          value: {
+            tree: { tracked: [], declaredConfigRoots: [] },
+            nestedRepositories: [],
+            unmatchedExcludes: [],
+          },
         }),
         engines: vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({
           outcome: "ok",
@@ -1798,6 +1814,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
         outcome: "ok",
         value: {
           tree: { tracked: [FILE_A], declaredConfigRoots: [] },
+          nestedRepositories: [],
           unmatchedExcludes: [repoPathOf("dist")],
         },
       }),
