@@ -78,7 +78,7 @@ describe("mapEnginesRequestToRunRequest", () => {
       settings: {
         selection: { selected: [] },
         eslintConfigLookup: { lookup: "detected" },
-        conventions: { testFiles: TEST_SUFFIX_FILES, layers: [] },
+        conventions: { testFiles: TEST_SUFFIX_FILES, layers: [], generated: [] },
       },
       checks: [CHECK],
       answered: [],
@@ -96,6 +96,7 @@ describe("mapEnginesRequestToRunRequest", () => {
       declaredConfigLookup: undefined,
       testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
       layers: [],
+      generated: [],
     });
   });
 
@@ -110,7 +111,7 @@ describe("mapEnginesRequestToRunRequest", () => {
       settings: {
         selection: { selected: [] },
         eslintConfigLookup: { lookup: "declared", value: "nearest-to-file" },
-        conventions: { testFiles: TEST_SUFFIX_FILES, layers: [] },
+        conventions: { testFiles: TEST_SUFFIX_FILES, layers: [], generated: [] },
       },
       checks: [],
       answered: [],
@@ -128,10 +129,11 @@ describe("mapEnginesRequestToRunRequest", () => {
       declaredConfigLookup: "nearest-to-file",
       testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
       layers: [],
+      generated: [],
     });
   });
 
-  it("passes on the selected bindings, the declared test files, layers and config roots", () => {
+  it("passes on the selected bindings, the declared test files, layers, generated files and config roots", () => {
     const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repo, install] = roots.value;
@@ -161,6 +163,7 @@ describe("mapEnginesRequestToRunRequest", () => {
             integrationSuffixes: ["integration"],
           },
           layers: [domain],
+          generated: [{ files: ["src/generated/**"], outsideParty: "openapi" }],
         },
       },
       checks: [],
@@ -183,6 +186,7 @@ describe("mapEnginesRequestToRunRequest", () => {
         integrationSuffixes: ["integration"],
       },
       layers: [domain],
+      generated: [{ files: ["src/generated/**"], outsideParty: "openapi" }],
     });
   });
 });
@@ -224,6 +228,7 @@ describe("runNamedEngines", () => {
             integrationSuffixes: ["integration"],
           },
           layers: [],
+          generated: [],
         },
       },
       repoRoot: repo,
@@ -285,7 +290,7 @@ describe("runNamedEngines", () => {
         },
         eslintConfigLookup: { lookup: "detected" },
         eslintProjectionKind: "mjs",
-        conventions: { testFiles: TEST_SUFFIX_FILES, layers: [] },
+        conventions: { testFiles: TEST_SUFFIX_FILES, layers: [], generated: [] },
       },
       repoRoot: repo,
       installRoot: install,
@@ -333,6 +338,7 @@ describe("runNamedEngines", () => {
         conventions: {
           testFiles: { suffixes: ["spec"], folders: [], integrationSuffixes: ["integration"] },
           layers: [],
+          generated: [],
         },
       },
       repoRoot: repo,
@@ -391,6 +397,7 @@ describe("runNamedEngines", () => {
             integrationSuffixes: ["integration"],
           },
           layers: [],
+          generated: [],
         },
       },
       repoRoot: repo,
@@ -439,7 +446,7 @@ describe("runProjectedEngines", () => {
         selection: { selected: [{ binding: eslintBinding }] },
         eslintConfigLookup: { lookup: "detected" },
         eslintProjectionKind: "mjs",
-        conventions: { testFiles: TEST_SUFFIX_FILES, layers: [] },
+        conventions: { testFiles: TEST_SUFFIX_FILES, layers: [], generated: [] },
       },
       repoRoot: repo,
       installRoot: install,
@@ -491,7 +498,7 @@ describe("runProjectedEngines", () => {
         selection: { selected: [{ binding: eslintBinding }] },
         eslintConfigLookup: { lookup: "detected" },
         eslintProjectionKind: "mjs",
-        conventions: { testFiles: TEST_SUFFIX_FILES, layers: [] },
+        conventions: { testFiles: TEST_SUFFIX_FILES, layers: [], generated: [] },
       },
       repoRoot: repo,
       installRoot: install,
@@ -522,6 +529,7 @@ describe("runProjectedEngines", () => {
         declaredConfigLookup: undefined,
         testFiles: TEST_SUFFIX_FILES,
         layers: [],
+        generated: [],
       },
     });
   });
@@ -543,7 +551,7 @@ describe("runLoadedEngine", () => {
       settings: {
         selection: { selected: [] },
         eslintConfigLookup: { lookup: "detected" },
-        conventions: { testFiles: TEST_SUFFIX_FILES, layers: [] },
+        conventions: { testFiles: TEST_SUFFIX_FILES, layers: [], generated: [] },
       },
       checks: [],
       answered: [],
