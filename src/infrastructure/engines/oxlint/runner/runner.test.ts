@@ -3,7 +3,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 import type { NamedEngineRunRequest } from "../../../../application/ports/engine/engine-run.ts";
 import type { FileTextPort } from "../../../../application/ports/file-system/file-text-port.ts";
 import { absoluteRootOf } from "../../../../domain/repository/absolute-root-of.ts";
-import { repoPathOf } from "../../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../../domain/rule-set/clause-address.ts";
 import { createEdition } from "../../../../domain/rule-set/create-edition.ts";
 import type { LintCheckBinding } from "../../../../domain/runner/check-binding.ts";
@@ -62,13 +62,11 @@ const NAMING_BINDING = {
 const PLAIN_RUN_REQUEST = {
   repoRoot: absoluteRootOf("/repo"),
   installRoot: INSTALL_ROOT,
-  files: [repoPathOf("src/value.ts")],
-  trackedPaths: [repoPathOf(".oxlintrc.json"), repoPathOf("src/value.ts")],
   answered: [],
   declaredConfigRoots: [],
   declaredConfigLookup: undefined,
   testFiles: DEFAULT_TEST_FILES,
-} satisfies Omit<NamedEngineRunRequest, "bindings">;
+} satisfies Omit<NamedEngineRunRequest, "bindings" | "files" | "trackedPaths">;
 
 const INCLUDED_WITH_ONE_SITE = {
   state: "included",
@@ -81,7 +79,8 @@ describe("createOxlintRunner", () => {
   it("supplies the reason an unconfigured scope could not be measured", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const file = repoPathOf("src/value.ts");
+    const file = createRepoPath("src/value.ts");
+    assert(file.outcome === "ok");
     const runner = createOxlintRunner({
       lint: vi.fn<RunOxlint>(),
       configured: vi.fn<typeof runConfiguredOxlint>(),
@@ -95,8 +94,8 @@ describe("createOxlintRunner", () => {
     const report = await runner.run({
       repoRoot: absoluteRootOf("/repo"),
       installRoot: INSTALL_ROOT,
-      files: [file],
-      trackedPaths: [file],
+      files: [file.value],
+      trackedPaths: [file.value],
       answered: [],
       declaredConfigRoots: [],
       declaredConfigLookup: undefined,
@@ -168,8 +167,12 @@ describe("createOxlintRunner", () => {
   ])("observes native script options in $manifest", async ({ manifest, exceptions }) => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const file = repoPathOf("src/value.ts");
-    const packageFile = repoPathOf("package.json");
+    const file = createRepoPath("src/value.ts");
+    assert(file.outcome === "ok");
+    const packageFile = createRepoPath("package.json");
+    assert(packageFile.outcome === "ok");
+    const config = createRepoPath(".oxlintrc.json");
+    assert(config.outcome === "ok");
     const runner = createOxlintRunner({
       lint: vi.fn<RunOxlint>(),
       configured: vi.fn<typeof runConfiguredOxlint>(),
@@ -186,8 +189,8 @@ describe("createOxlintRunner", () => {
     const report = await runner.run({
       repoRoot: absoluteRootOf("/repo"),
       installRoot: INSTALL_ROOT,
-      files: [file],
-      trackedPaths: [packageFile, file, repoPathOf(".oxlintrc.json")],
+      files: [file.value],
+      trackedPaths: [packageFile.value, file.value, config.value],
       answered: [],
       declaredConfigRoots: [],
       declaredConfigLookup: undefined,
@@ -204,7 +207,8 @@ describe("createOxlintRunner", () => {
   it("maps Oxlint sites to named source cases by index", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const fileName = repoPathOf("src/value.ts");
+    const fileName = createRepoPath("src/value.ts");
+    assert(fileName.outcome === "ok");
     const binding: LintCheckBinding = {
       address: "untyped-value#explicit-any",
       checkOptions: { kind: "none" },
@@ -217,8 +221,13 @@ describe("createOxlintRunner", () => {
       edition: firstEdition.value,
     };
     const cases = [
-      { name: "explicit", fileName, source: "let value: any;", expectedLines: [1] },
-      { name: "unknown", fileName, source: "let value: unknown;", expectedLines: [] },
+      { name: "explicit", fileName: fileName.value, source: "let value: any;", expectedLines: [1] },
+      {
+        name: "unknown",
+        fileName: fileName.value,
+        source: "let value: unknown;",
+        expectedLines: [],
+      },
     ];
     const lint = vi.fn<RunOxlint>().mockResolvedValue({
       outcome: "ok",
@@ -304,11 +313,17 @@ describe("createOxlintRunner", () => {
     });
   });
 
-  it("reads the toolchain with no peer folder, so typescript-eslint is not required, and reports the run's findings, when a run selects no check that reuses its rules", async () => {
+  it("reads the toolchain with no peer folder, so typescript-eslint is not required, when a run selects no check that reuses its rules", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
+    const file = createRepoPath("src/value.ts");
+    assert(file.outcome === "ok");
+    const config = createRepoPath(".oxlintrc.json");
+    assert(config.outcome === "ok");
     const request = {
       ...PLAIN_RUN_REQUEST,
+      files: [file.value],
+      trackedPaths: [config.value, file.value],
       bindings: [
         { ...EXPLICIT_ANY_BINDING, edition: firstEdition.value },
         { ...PARAMETER_COUNT_BINDING, edition: firstEdition.value },
@@ -337,43 +352,85 @@ describe("createOxlintRunner", () => {
       },
     });
 
+    await runner.run(request);
+
+    expect(readToolchain).toHaveBeenCalledExactlyOnceWith({ folder: "/repo", peerFolders: [] });
+  });
+
+  it("reports the run's findings when a run selects no check that reuses its rules", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const file = createRepoPath("src/value.ts");
+    assert(file.outcome === "ok");
+    const config = createRepoPath(".oxlintrc.json");
+    assert(config.outcome === "ok");
+    const request = {
+      ...PLAIN_RUN_REQUEST,
+      files: [file.value],
+      trackedPaths: [config.value, file.value],
+      bindings: [
+        { ...EXPLICIT_ANY_BINDING, edition: firstEdition.value },
+        { ...PARAMETER_COUNT_BINDING, edition: firstEdition.value },
+      ],
+    };
+    const plan = createProjectionPlan(request);
+    assert(plan.outcome === "ok");
+    const [projection] = plan.value.entries;
+    assert(projection !== undefined);
+    assert(projection.kind === "write");
+    const runner = createOxlintRunner({
+      lint: vi.fn<RunOxlint>(),
+      configured: () => ({ outcome: "ok", value: INCLUDED_WITH_ONE_SITE }),
+      readToolchain: () => ({ outcome: "ok", value: "/oxlint" }),
+      fileText: {
+        exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
+        read: vi
+          .fn<FileTextPort["read"]>()
+          .mockReturnValueOnce({ outcome: "ok", value: projection.text })
+          .mockReturnValueOnce({ outcome: "ok", value: "let value: any;" }),
+      },
+    });
+
     const report = await runner.run(request);
 
-    expect({ report, toolchain: readToolchain.mock.calls }).toEqual({
-      report: {
-        outcome: "ok",
-        value: {
-          projection: "current",
-          projectionFile: "hone.oxlint.json",
-          slices: [],
-          nestedConfigurations: [],
-          unprojectedFolders: [],
-          misnamedRuleIds: [],
-          hits: [
-            {
-              check: "untyped-value#explicit-any",
-              file: "src/value.ts",
-              anchor: { line: 1, column: 11 },
-              snippet: "let value: any;",
-            },
-          ],
-          measured: [
-            { check: "untyped-value#explicit-any", file: "src/value.ts" },
-            { check: "positional-parameters#parameter-count", file: "src/value.ts" },
-          ],
-          inapplicable: [],
-          nativeExceptions: [],
-        },
+    expect(report).toEqual({
+      outcome: "ok",
+      value: {
+        projection: "current",
+        projectionFile: "hone.oxlint.json",
+        slices: [],
+        nestedConfigurations: [],
+        unprojectedFolders: [],
+        misnamedRuleIds: [],
+        hits: [
+          {
+            check: "untyped-value#explicit-any",
+            file: "src/value.ts",
+            anchor: { line: 1, column: 11 },
+            snippet: "let value: any;",
+          },
+        ],
+        measured: [
+          { check: "untyped-value#explicit-any", file: "src/value.ts" },
+          { check: "positional-parameters#parameter-count", file: "src/value.ts" },
+        ],
+        inapplicable: [],
+        nativeExceptions: [],
       },
-      toolchain: [[{ folder: "/repo", peerFolders: [] }]],
     });
   });
 
   it("fails before Oxlint starts when a run selects a check that reuses typescript-eslint and its toolchain is unavailable", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
+    const file = createRepoPath("src/value.ts");
+    assert(file.outcome === "ok");
+    const config = createRepoPath(".oxlintrc.json");
+    assert(config.outcome === "ok");
     const request = {
       ...PLAIN_RUN_REQUEST,
+      files: [file.value],
+      trackedPaths: [config.value, file.value],
       bindings: [{ ...NAMING_BINDING, edition: firstEdition.value }],
     };
     const plan = createProjectionPlan(request);
@@ -425,7 +482,10 @@ describe("createOxlintRunner", () => {
   it("requires the generated projection before checking the configured files", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const file = repoPathOf("src/value.ts");
+    const file = createRepoPath("src/value.ts");
+    assert(file.outcome === "ok");
+    const config = createRepoPath(".oxlintrc.json");
+    assert(config.outcome === "ok");
     const root = absoluteRootOf("/repo");
     const configured = vi.fn<typeof runConfiguredOxlint>();
     const runner = createOxlintRunner({
@@ -448,8 +508,8 @@ describe("createOxlintRunner", () => {
     const report = await runner.run({
       repoRoot: root,
       installRoot: INSTALL_ROOT,
-      files: [file],
-      trackedPaths: [repoPathOf(".oxlintrc.json"), file],
+      files: [file.value],
+      trackedPaths: [config.value, file.value],
       answered: [],
       declaredConfigRoots: [],
       declaredConfigLookup: undefined,

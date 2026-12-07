@@ -6,7 +6,8 @@ import type {
   RunRequest,
 } from "../../../../application/ports/engine/runner-module.ts";
 import { absoluteRootOf } from "../../../../domain/repository/absolute-root-of.ts";
-import { repoPathOf } from "../../../../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../../domain/result.ts";
 import { TOOL_RULE_SET } from "../../../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../../../domain/rule-set/clause-id-of.ts";
@@ -59,7 +60,7 @@ const CLAUSE = {
   settings: {},
 } satisfies Omit<RunnerClause, "edition">;
 
-const standaloneOver = (): StandaloneRunner => ({
+const createStandaloneRunner = (): StandaloneRunner => ({
   exceptionPath: "standalone",
   run: vi
     .fn<StandaloneRunner["run"]>()
@@ -67,7 +68,7 @@ const standaloneOver = (): StandaloneRunner => ({
   conform: vi.fn<StandaloneRunner["conform"]>().mockResolvedValue({ outcome: "ok", value: [] }),
 });
 
-const embeddedOver = (): EmbeddedRunner => ({
+const createEmbeddedRunner = (written: RepoPath): EmbeddedRunner => ({
   exceptionPath: "embedded",
   projectedKinds: ["config-override"],
   run: vi.fn<EmbeddedRunner["run"]>().mockResolvedValue({
@@ -77,7 +78,7 @@ const embeddedOver = (): EmbeddedRunner => ({
   conform: vi.fn<EmbeddedRunner["conform"]>().mockResolvedValue({ outcome: "ok", value: [] }),
   project: vi.fn<EmbeddedRunner["project"]>().mockResolvedValue({
     outcome: "ok",
-    value: [{ path: repoPathOf("disciplines.eslint.mjs"), effect: "written" }],
+    value: [{ path: written, effect: "written" }],
   }),
 });
 
@@ -93,12 +94,14 @@ describe("toolchainBoundStandaloneRunner", () => {
       trackedPaths: [],
       clauses: [clause],
     };
-    const inner = standaloneOver();
+    const inner = createStandaloneRunner();
     const runnerOf = vi.fn<(toolchain: string) => StandaloneRunner>().mockReturnValue(inner);
     const bound = toolchainBoundStandaloneRunner({ toolchain: Promise.resolve(LOADED), runnerOf });
+
     await bound.run(run);
     await bound.run(run);
     await bound.conform({ clause: clause, cases: [] });
+
     expect({
       exceptionPath: bound.exceptionPath,
       toolchains: runnerOf.mock.calls,
@@ -128,9 +131,13 @@ describe("toolchainBoundStandaloneRunner", () => {
       toolchain: Promise.resolve(UNAVAILABLE),
       runnerOf,
     });
+
+    const ran = await bound.run(run);
+    const conformed = await bound.conform({ clause: clause, cases: [] });
+
     expect({
-      run: await bound.run(run),
-      conform: await bound.conform({ clause: clause, cases: [] }),
+      run: ran,
+      conform: conformed,
       built: runnerOf.mock.calls.length,
     }).toEqual({ run: UNAVAILABLE, conform: UNAVAILABLE, built: 0 });
   });
@@ -156,19 +163,27 @@ describe("toolchainBoundEmbeddedRunner", () => {
       clauses: [clause],
       records: [],
     };
-    const inner = embeddedOver();
+    const written = createRepoPath("disciplines.eslint.mjs");
+    assert(written.outcome === "ok");
+    const inner = createEmbeddedRunner(written.value);
     const runnerOf = vi.fn<(toolchain: string) => EmbeddedRunner>().mockReturnValue(inner);
+
     const bound = toolchainBoundEmbeddedRunner({
       toolchain: Promise.resolve(LOADED),
       projectedKinds: ["config-override"],
       runnerOf,
     });
+
+    const ran = await bound.run({ ...run, declaredConfigRoots: [], records: [] });
+    const conformed = await bound.conform({ clause: clause, cases: [] });
+    const projected = await bound.project(projection);
+
     expect({
       exceptionPath: bound.exceptionPath,
       projectedKinds: bound.projectedKinds,
-      run: await bound.run({ ...run, declaredConfigRoots: [], records: [] }),
-      conform: await bound.conform({ clause: clause, cases: [] }),
-      project: await bound.project(projection),
+      run: ran,
+      conform: conformed,
+      project: projected,
       built: runnerOf.mock.calls.length,
     }).toEqual({
       exceptionPath: "embedded",
@@ -208,10 +223,15 @@ describe("toolchainBoundEmbeddedRunner", () => {
       projectedKinds: ["config-override"],
       runnerOf,
     });
+
+    const ran = await bound.run({ ...run, declaredConfigRoots: [], records: [] });
+    const conformed = await bound.conform({ clause: clause, cases: [] });
+    const projected = await bound.project(projection);
+
     expect({
-      run: await bound.run({ ...run, declaredConfigRoots: [], records: [] }),
-      conform: await bound.conform({ clause: clause, cases: [] }),
-      project: await bound.project(projection),
+      run: ran,
+      conform: conformed,
+      project: projected,
       built: runnerOf.mock.calls.length,
     }).toEqual({ run: UNAVAILABLE, conform: UNAVAILABLE, project: UNAVAILABLE, built: 0 });
   });
@@ -241,35 +261,39 @@ const CHECKS_REPORT: NamedChecksRunReport = {
   misnamedRuleIds: [],
 };
 
-const WRITTEN: ProjectedFile = {
+const WRITTEN = {
   kind: "write",
-  file: repoPathOf("hone.eslint.mjs"),
   text: "export default [];\n",
-};
+} satisfies Omit<ProjectedFile, "file">;
 
-const checksOver = (): NamedChecksRunner => ({
+const createChecksRunner = (projected: readonly ProjectedFile[]): NamedChecksRunner => ({
   run: vi.fn<NamedChecksRunner["run"]>().mockResolvedValue({ outcome: "ok", value: CHECKS_REPORT }),
   conform: vi.fn<NamedChecksRunner["conform"]>().mockResolvedValue({ outcome: "ok", value: [] }),
   project: vi
     .fn<NamedChecksRunner["project"]>()
-    .mockResolvedValue({ outcome: "ok", value: [WRITTEN] }),
+    .mockResolvedValue({ outcome: "ok", value: projected }),
 });
 
 describe("toolchainBoundNamedChecksRunner", () => {
   it("declares the file scope and projected kinds it is given and delegates every run to the runner built once from the toolchain", async () => {
-    const inner = checksOver();
+    const inner = createChecksRunner([]);
     const runnerOf = vi.fn<(toolchain: string) => NamedChecksRunner>().mockReturnValue(inner);
+
     const bound = toolchainBoundNamedChecksRunner({
       toolchain: Promise.resolve(LOADED),
       fileScope: "typescript",
       projectedKinds: ["config-override"],
       runnerOf,
     });
+
+    const first = await bound.run(CHECKS_RUN);
+    const second = await bound.run(CHECKS_RUN);
+
     expect({
       fileScope: bound.fileScope,
       projectedKinds: bound.projectedKinds,
-      first: await bound.run(CHECKS_RUN),
-      second: await bound.run(CHECKS_RUN),
+      first: first,
+      second: second,
       built: runnerOf.mock.calls.length,
       delegated: vi.mocked(inner.run).mock.calls,
     }).toEqual({
@@ -290,7 +314,10 @@ describe("toolchainBoundNamedChecksRunner", () => {
       projectedKinds: ["config-override"],
       runnerOf,
     });
-    expect({ run: await bound.run(CHECKS_RUN), built: runnerOf.mock.calls.length }).toEqual({
+
+    const ran = await bound.run(CHECKS_RUN);
+
+    expect({ run: ran, built: runnerOf.mock.calls.length }).toEqual({
       run: UNAVAILABLE,
       built: 0,
     });
@@ -311,7 +338,7 @@ describe("toolchainBoundNamedChecksRunner", () => {
       edition: clause.edition,
       settings: {},
     };
-    const inner = checksOver();
+    const inner = createChecksRunner([]);
     const runnerOf = vi.fn<(toolchain: string) => NamedChecksRunner>().mockReturnValue(inner);
     const bound = toolchainBoundNamedChecksRunner({
       toolchain: Promise.resolve(LOADED),
@@ -320,17 +347,22 @@ describe("toolchainBoundNamedChecksRunner", () => {
       runnerOf,
     });
     const unbuilt = vi.fn<(toolchain: string) => NamedChecksRunner>();
+
     const unavailable = toolchainBoundNamedChecksRunner({
       toolchain: Promise.resolve(UNAVAILABLE),
       fileScope: "typescript",
       projectedKinds: ["config-override"],
       runnerOf: unbuilt,
     });
+
+    const conformed = await bound.conform({ binding: binding, cases: [] });
+    const refused = await unavailable.conform({ binding: binding, cases: [] });
+
     expect({
-      conformed: await bound.conform({ binding: binding, cases: [] }),
+      conformed: conformed,
       built: runnerOf.mock.calls.length,
       delegated: vi.mocked(inner.conform).mock.calls,
-      refused: await unavailable.conform({ binding: binding, cases: [] }),
+      refused: refused,
       unbuilt: unbuilt.mock.calls.length,
     }).toEqual({
       conformed: { outcome: "ok", value: [] },
@@ -342,7 +374,10 @@ describe("toolchainBoundNamedChecksRunner", () => {
   });
 
   it("delegates project to the runner built once, and answers it with the toolchain failure, building nothing, when the toolchain is unavailable", async () => {
-    const inner = checksOver();
+    const projectionFile = createRepoPath("hone.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
+    const written = { ...WRITTEN, file: projectionFile.value };
+    const inner = createChecksRunner([written]);
     const runnerOf = vi.fn<(toolchain: string) => NamedChecksRunner>().mockReturnValue(inner);
     const bound = toolchainBoundNamedChecksRunner({
       toolchain: Promise.resolve(LOADED),
@@ -351,20 +386,25 @@ describe("toolchainBoundNamedChecksRunner", () => {
       runnerOf,
     });
     const unbuilt = vi.fn<(toolchain: string) => NamedChecksRunner>();
+
     const unavailable = toolchainBoundNamedChecksRunner({
       toolchain: Promise.resolve(UNAVAILABLE),
       fileScope: "typescript",
       projectedKinds: ["config-override"],
       runnerOf: unbuilt,
     });
+
+    const projected = await bound.project(CHECKS_RUN);
+    const refused = await unavailable.project(CHECKS_RUN);
+
     expect({
-      projected: await bound.project(CHECKS_RUN),
+      projected: projected,
       built: runnerOf.mock.calls.length,
       delegated: vi.mocked(inner.project).mock.calls,
-      refused: await unavailable.project(CHECKS_RUN),
+      refused: refused,
       unbuilt: unbuilt.mock.calls.length,
     }).toEqual({
-      projected: { outcome: "ok", value: [WRITTEN] },
+      projected: { outcome: "ok", value: [written] },
       built: 1,
       delegated: [[CHECKS_RUN]],
       refused: UNAVAILABLE,
