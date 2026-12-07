@@ -122,7 +122,7 @@ const createRunAssessments = (
 
 type ReportStatus = Pick<RunReport, "not-adopted" | "not-run" | "editions" | "projection-problems">;
 
-const reportAfterAnswering = (
+const createRunReport = (
   request: ReportInputs & {
     readonly answering: Answering;
     readonly status: ReportStatus;
@@ -267,7 +267,7 @@ export const namedRunReportOf = (request: RunReportRequest): RunReport => {
         measurements,
       }),
   });
-  return reportAfterAnswering({
+  return createRunReport({
     ...request,
     answering,
     status,
