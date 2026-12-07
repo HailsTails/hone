@@ -766,3 +766,13 @@ describe("TOOL_SUBCOMMANDS on a repository holding hone.config.json", () => {
     },
   );
 });
+
+describe("INSTALLED_PORTS", () => {
+  it("holds the records folder the tool is installed with, named hone-records", () => {
+    assert(INSTALLED_PORTS.outcome === "ok");
+
+    const { recordsFolder } = INSTALLED_PORTS.value;
+
+    expect(recordsFolder).toBe("hone-records");
+  });
+});

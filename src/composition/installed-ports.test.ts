@@ -11,12 +11,19 @@ import type { GitPort, GitTreePort } from "../application/ports/git-port.ts";
 import type { ModuleLoaderPort } from "../application/ports/host/module-loader-port.ts";
 import type { PathPort } from "../application/ports/host/path-port.ts";
 import type { EngineStageRequest } from "../application/run/version-two-run.ts";
-import type { SymptomCatalogue } from "../domain/language-layer/symptom-catalogue.ts";
+import type {
+  AuthorisedLocationKind,
+  Symptom,
+  SymptomCatalogue,
+} from "../domain/language-layer/symptom-catalogue.ts";
 import { createAbsoluteRoot } from "../domain/repository/absolute-path.ts";
 import { createCommit } from "../domain/repository/commit.ts";
 import { repoPathOf } from "../domain/repository/repo-path-of.ts";
 import type { RepoPath } from "../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../domain/repository/repo-path.ts";
+import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
+import { clauseIdOf } from "../domain/rule-set/clause-id-of.ts";
+import { disciplineIdOf } from "../domain/rule-set/discipline-id-of.ts";
 import { DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
 import { everyOk } from "../domain/settings/every-ok.ts";
 import type { ExecutionPort } from "../infrastructure/node/process/execution-port.ts";
@@ -71,6 +78,57 @@ const EMPTY_CATALOGUE: SymptomCatalogue = {
   cases: [],
   namedBans: [],
 };
+
+const AUTHORISED_LOCATION: AuthorisedLocationKind = {
+  name: "authorised-location",
+  title: "Authorised location",
+  phrase: "an authorised location",
+  todaysFormat: "authorised-location",
+};
+
+const LOOP_KEYWORD: Symptom = {
+  ruleSet: "hone",
+  name: "loop-keyword",
+  title: "Loop keyword",
+  seen: "`for` or `while`.",
+  mayIndicate: [],
+  breachUsuallySits: "in the unit",
+  recipes: [],
+  correctUses: [],
+};
+
+const LOOPS_CLAUSE = {
+  ruleSet: TOOL_RULE_SET,
+  discipline: disciplineIdOf("CD-15"),
+  clause: clauseIdOf("loops"),
+};
+
+const LOOPS_CATALOGUE: SymptomCatalogue = {
+  ...EMPTY_CATALOGUE,
+  recordKinds: [AUTHORISED_LOCATION],
+  symptoms: [LOOP_KEYWORD],
+  clauses: [{ clause: LOOPS_CLAUSE, sight: { kind: "one-symptom", symptom: LOOP_KEYWORD } }],
+  checks: [
+    {
+      name: "loops",
+      symptom: LOOP_KEYWORD,
+      page: "loop-keyword/loops.md",
+      clause: LOOPS_CLAUSE,
+      engines: [],
+      forms: [],
+      findingSpecifics: [],
+    },
+  ],
+};
+
+const LOOPS_ENTRY = {
+  kind: "authorised-location",
+  clause: "CD-15#loops",
+  file: "src/a.ts",
+  reason: "kept",
+} as const;
+
+const LANDED_FILE = "config/records/authorised-locations/loop-keyword.json";
 
 describe("createToolPorts", () => {
   it("hands the node ports it is given on as the tool's own", () => {
@@ -198,6 +256,80 @@ describe("createToolPorts", () => {
           },
         ],
       ],
+    });
+  });
+
+  it("lands a version 1 carve-out at a base commit under the records folder it is handed", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(commit.outcome === "ok");
+    const recordsFolder = createRepoPath("config/records");
+    assert(recordsFolder.outcome === "ok");
+    const node = createNodePorts();
+    vi.mocked(node.gitTree.pathsAt).mockReturnValue({
+      outcome: "ok",
+      value: [repoPathOf("discipline-exceptions.json")],
+    });
+    vi.mocked(node.git.textInBase).mockReturnValue({
+      outcome: "ok",
+      value: {
+        presence: "present-in-base",
+        text: '{ "version": 1, "exceptions": [{ "kind": "authorised-location", "clause": "CD-15#loops", "file": "src/a.ts", "reason": "kept" }] }',
+      },
+    });
+    const source = createToolPorts({ ...node, recordsFolder: recordsFolder.value }).recordsSourceOf(
+      {
+        fileText: { exists: vi.fn<FileTextPort["exists"]>(), read: vi.fn<FileTextPort["read"]>() },
+        directory: { list: vi.fn<DirectoryPort["list"]>() },
+        git: {
+          textInBase: () => ({ outcome: "ok", value: { presence: "absent-from-base" } }),
+        },
+        gitTree: { pathsAt: () => ({ outcome: "ok", value: [] }) },
+        repoRoot: repoRoot.value,
+        catalogue: LOOPS_CATALOGUE,
+      },
+    );
+
+    const read = source.readAt({ commit: commit.value });
+
+    expect(read).toMatchObject({
+      outcome: "ok",
+      value: { documents: [{ file: LANDED_FILE }], unmapped: [] },
+    });
+  });
+
+  it("lands the carve-outs of a found tree at its base under the records folder it is handed", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("config/records");
+    assert(recordsFolder.outcome === "ok");
+    const node = createNodePorts();
+    const createSource = createToolPorts({
+      ...node,
+      recordsFolder: recordsFolder.value,
+    }).foundTreeRecordsSourceOf({
+      recordsSourceOf: () => ({
+        read: () => ({ outcome: "ok", value: [] }),
+        readAt: () => ({ outcome: "ok", value: { documents: [], unmapped: [] } }),
+      }),
+      exceptionsOf: () => ({ readAt: () => ({ outcome: "ok", value: [LOOPS_ENTRY] }) }),
+      foundTree: { readText: () => ({ outcome: "ok", value: { presence: "absent-from-tree" } }) },
+    });
+    const source = createSource({
+      fileText: { exists: vi.fn<FileTextPort["exists"]>(), read: vi.fn<FileTextPort["read"]>() },
+      directory: { list: vi.fn<DirectoryPort["list"]>() },
+      git: { textInBase: vi.fn<GitPort["textInBase"]>() },
+      gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
+      repoRoot: repoRoot.value,
+      catalogue: LOOPS_CATALOGUE,
+    });
+
+    const atBase = source.readAt();
+
+    expect(atBase).toMatchObject({
+      outcome: "ok",
+      value: { documents: [{ file: LANDED_FILE }], unmapped: [] },
     });
   });
 

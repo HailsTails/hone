@@ -1225,6 +1225,32 @@ describe("createRecordsReader", () => {
     });
   });
 
+  it("places the base's records under the records folder it is handed", () => {
+    const paths = everyOk({
+      entries: [HANDED_FOLDER, "config/records/debt/claimed-type.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, file] = paths.value;
+    const documents = [{ file, document: CLAIMED_TYPE_DOCUMENT }];
+
+    const reading = createRecordsReader({ recordsFolder }).recordsReadingOf({
+      documents: [],
+      catalogue: CLAIMED_TYPE_CATALOGUE,
+      base: { measured: "yes", documents, unmapped: [] },
+    });
+
+    expect(reading).toMatchObject({
+      outcome: "ok",
+      value: {
+        base: {
+          measured: "yes",
+          placements: [{ place: { file, index: 0 }, record: { file: "src/a.ts" } }],
+        },
+      },
+    });
+  });
+
   it("refuses a records file outside the records folder it is handed", () => {
     const paths = everyOk({
       entries: [HANDED_FOLDER, "hone-records/debt/claimed-type.json"] as const,

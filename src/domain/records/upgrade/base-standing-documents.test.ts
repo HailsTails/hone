@@ -456,7 +456,7 @@ describe("mapStandingsToUnmappedEntries", () => {
 describe("createBaseStandingRecords", () => {
   it("adds the documents of the entries held at base after the base's own", () => {
     const paths = everyOk({
-      entries: ["hone-records", "hone-records/debt/rebinding.json", "src/a.ts"] as const,
+      entries: ["config/records", "config/records/debt/rebinding.json", "src/a.ts"] as const,
       resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
@@ -503,7 +503,7 @@ describe("createBaseStandingRecords", () => {
     expect(records.documents).toEqual([
       held,
       {
-        file: "hone-records/authorised-locations/loop-keyword.json",
+        file: "config/records/authorised-locations/loop-keyword.json",
         document: {
           version: 2,
           records: [{ answers: "loop-keyword#loops", file: "src/a.ts", carried: entry }],
@@ -514,7 +514,7 @@ describe("createBaseStandingRecords", () => {
 
   it("leaves a debt file the base already holds as the base holds it", () => {
     const paths = everyOk({
-      entries: ["hone-records", "hone-records/debt/loop-keyword.json", "src/a.ts"] as const,
+      entries: ["config/records", "config/records/debt/loop-keyword.json", "src/a.ts"] as const,
       resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");

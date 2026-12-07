@@ -309,6 +309,32 @@ describe("createRecord, under the records folder it is handed", () => {
   });
 });
 
+describe("createRecord, a deviation under the records folder it is handed", () => {
+  it("reads a deviation filed under the records folder it is handed", () => {
+    const paths = everyOk({
+      entries: ["config/records", "config/records/deviations/stub-with-vi-fn.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, deviationsFile] = paths.value;
+
+    const record = createRecord({
+      recordsFolder,
+      symptoms: [],
+      checks: [],
+      recipes: [STUB_WITH_VIFN],
+      cases: [],
+      namedBans: [],
+      base: UNMEASURED,
+      file: deviationsFile,
+      filedUnder: { kind: "deviations", ruleSet: TOOL_RULE_SET },
+      entry: DEVIATION,
+    });
+
+    expect(record).toMatchObject({ outcome: "ok", value: { kind: "deviation" } });
+  });
+});
+
 describe("createRecord, a team's records in its rule set's folder", () => {
   const TEAM_TEXT_PAST_ITS_READER: Symptom = { ...TEXT_PAST_ITS_READER, ruleSet: ACME };
 

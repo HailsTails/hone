@@ -154,7 +154,7 @@ const createUpgradeMeasurement = (request: Placed): MeasureVersionOneProjection 
 
 type UpgradeFiles = Pick<UpgradeInput, "settingsFile" | "versionOneProjectionFile">;
 
-const createUpgradeInput = (
+export const createUpgradeInput = (
   request: Placed &
     UpgradeFiles & {
       readonly pointers: CheckReportPointers;
