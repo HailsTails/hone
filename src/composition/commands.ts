@@ -21,7 +21,10 @@ import type { ResolvedBase } from "../domain/repository/resolved-base.ts";
 import type { Result } from "../domain/result.ts";
 import { ownedNameText } from "../domain/rule-set/rule-set-identity.ts";
 import type { ProjectionWrite } from "../domain/runner/runner-result-types.ts";
-import { VERSION_ONE_SETTINGS_FILE_NAME } from "../domain/settings/settings-file.ts";
+import {
+  SETTINGS_FILE_NAME,
+  VERSION_ONE_SETTINGS_FILE_NAME,
+} from "../domain/settings/settings-file.ts";
 import { authoriseRequestOf } from "../infrastructure/command-line/arguments/authorise-options.ts";
 import {
   parseAuthoriseArguments,
@@ -70,6 +73,7 @@ import {
   createRepositoryStages,
   type VersionTwoRepositoryPorts,
 } from "./version-two-repository.ts";
+import { createWrittenRepoPath } from "./written-repo-path.ts";
 
 export type VersionTwoRecordPorts = VersionTwoRepositoryPorts &
   Pick<ToolPorts, "fileRemoval" | "recordsReader" | "recordsEditor">;
@@ -337,6 +341,10 @@ export const VERSION_TWO_PRUNE_DEBT: ToolCommand<
     if (projectCommand.outcome === "failed") {
       return loadFailed({ failure: projectCommand.error });
     }
+    const settingsFile = createWrittenRepoPath(SETTINGS_FILE_NAME);
+    if (settingsFile.outcome === "failed") {
+      return loadFailed({ failure: settingsFile.error });
+    }
     const pruned = await runVersionTwoPruneDebt({
       ...createRecordInput({
         ports,
@@ -350,6 +358,7 @@ export const VERSION_TWO_PRUNE_DEBT: ToolCommand<
         fileText: ports.fileText,
         path: ports.path,
         repoRoot: located.value.repoRoot,
+        settingsFile: settingsFile.value,
       }),
       excludeEntriesEditor,
     });

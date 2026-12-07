@@ -3,7 +3,6 @@ import type { ExceptionRecord } from "../../../domain/records/discipline-excepti
 import type { CheckReport } from "../../../domain/report/check-report.ts";
 import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { CheckedTree } from "../../../domain/repository/checked-tree.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import { clauseAddressText } from "../../../domain/rule-set/clause-address.ts";
@@ -47,12 +46,12 @@ type BeforeInput = Pick<
 > & {
   readonly check: VersionOneCheckInput;
   readonly projection: VersionOneProjectionPort;
+  readonly projectionFile: RepoPath;
 };
 
 type Ready = { readonly selected: SelectionReading; readonly tree: CheckedTree };
 
 const ESLINT = "eslint";
-const PROJECTION = repoPathOf("disciplines.eslint.mjs");
 
 const readyOf = (check: VersionOneCheckInput): Result<Ready, LoadFailure> => {
   const read = check.selectionRepository.read();
@@ -90,7 +89,7 @@ const validationFailed = (detail: string): Result<never, EnginePassFailure> => (
   error: { kind: "version-one-run-failed", detail },
 });
 
-const checkedProjectionOf = async (
+const createCheckedProjection = async (
   request: BeforeInput & { readonly ready: Ready; readonly records: readonly ExceptionRecord[] },
 ): Promise<Result<CheckedVersionOneProjection | undefined, EnginePassFailure>> => {
   const projection = projectRequestOf(request);
@@ -122,8 +121,8 @@ const checkedProjectionOf = async (
     outcome: "ok",
     value: {
       settingsFile: VERSION_ONE_SETTINGS_FILE_NAME,
-      projectionFile: PROJECTION,
-      packageFiles: inspected.value.files.filter((file) => file !== PROJECTION),
+      projectionFile: request.projectionFile,
+      packageFiles: inspected.value.files.filter((file) => file !== request.projectionFile),
       rules: new Map(rules.value),
     },
   };
@@ -142,7 +141,7 @@ const namedPassOf = (request: BeforeInput & { readonly ready: Ready }): EnginePa
     readPiece: request.readPiece,
     settingsPath: SETTINGS_FILE_NAME,
     loadFailureDetail: request.loadFailureDetail,
-    checkProjection: ({ records }) => checkedProjectionOf({ ...request, records }),
+    checkProjection: ({ records }) => createCheckedProjection({ ...request, records }),
   });
 
 type ProjectionImports = {
