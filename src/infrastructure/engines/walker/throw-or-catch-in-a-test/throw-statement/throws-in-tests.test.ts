@@ -2,7 +2,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { Anchor } from "../../../../../domain/finding/anchor.ts";
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
-import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
@@ -43,12 +43,13 @@ describe("CD-10 existing test throw observation", () => {
     assert(firstEdition.outcome === "ok");
     assert(parsed.outcome === "ok");
     const syntaxApi = parsed.value.syntaxApi;
-    const file = repoPathOf("src/example.test.tsx");
+    const file = createRepoPath("src/example.test.tsx");
+    assert(file.outcome === "ok");
     const source = "throw first;\nthrow second;\n";
     const prepared = check.prepare({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
-        files: [file],
+        files: [file.value],
         exists: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: {
@@ -61,12 +62,17 @@ describe("CD-10 existing test throw observation", () => {
     });
     assert(prepared.outcome === "ok");
     const selected = prepared.value.prepareFile({
-      file,
+      file: file.value,
       readText: vi.fn().mockReturnValue({ outcome: "ok", value: source }),
     });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "syntax");
-    const tree = syntaxApi.createSourceFile(file, source, syntaxApi.ScriptTarget.Latest, true);
+    const tree = syntaxApi.createSourceFile(
+      file.value,
+      source,
+      syntaxApi.ScriptTarget.Latest,
+      true,
+    );
     const anchorAt = vi
       .fn<(request: { readonly position: number }) => Anchor>()
       .mockReturnValue({ line: 5, column: 2 })
@@ -79,6 +85,7 @@ describe("CD-10 existing test throw observation", () => {
 
     observers.enter({ node: first });
     observers.enter({ node: second });
+
     const findings = observers.finish();
 
     expect(findings).toEqual([
@@ -93,12 +100,13 @@ describe("CD-10 existing test throw observation", () => {
     assert(firstEdition.outcome === "ok");
     assert(parsed.outcome === "ok");
     const syntaxApi = parsed.value.syntaxApi;
-    const file = repoPathOf("src/example.test.ts");
+    const file = createRepoPath("src/example.test.ts");
+    assert(file.outcome === "ok");
     const source = "assert.fail('failure');\n";
     const prepared = check.prepare({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
-        files: [file],
+        files: [file.value],
         exists: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: {
@@ -111,12 +119,17 @@ describe("CD-10 existing test throw observation", () => {
     });
     assert(prepared.outcome === "ok");
     const selected = prepared.value.prepareFile({
-      file,
+      file: file.value,
       readText: vi.fn().mockReturnValue({ outcome: "ok", value: source }),
     });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "syntax");
-    const tree = syntaxApi.createSourceFile(file, source, syntaxApi.ScriptTarget.Latest, true);
+    const tree = syntaxApi.createSourceFile(
+      file.value,
+      source,
+      syntaxApi.ScriptTarget.Latest,
+      true,
+    );
     const anchorAt = vi
       .fn<(request: { readonly position: number }) => Anchor>()
       .mockReturnValue({ line: 5, column: 2 });
@@ -125,6 +138,7 @@ describe("CD-10 existing test throw observation", () => {
     assert.isDefined(observers.enter);
 
     observers.enter({ node: statement });
+
     const findings = observers.finish();
 
     expect(findings).toEqual([]);
@@ -215,11 +229,12 @@ describe("CD-10 existing test throw observation", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     assert(parsed.outcome === "ok");
-    const file = repoPathOf("src/vendor/example.test.ts");
+    const file = createRepoPath("src/vendor/example.test.ts");
+    assert(file.outcome === "ok");
     const prepared = check.prepare({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
-        files: [file],
+        files: [file.value],
         exists: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: {
@@ -233,10 +248,10 @@ describe("CD-10 existing test throw observation", () => {
     assert(prepared.outcome === "ok");
     const readText = vi.fn().mockReturnValue({
       outcome: "failed",
-      error: { kind: "file-unreadable", file, detail: "unexpected read" },
+      error: { kind: "file-unreadable", file: file.value, detail: "unexpected read" },
     });
 
-    const selected = prepared.value.prepareFile({ file, readText });
+    const selected = prepared.value.prepareFile({ file: file.value, readText });
 
     expect(selected).toMatchObject({
       outcome: "ok",
