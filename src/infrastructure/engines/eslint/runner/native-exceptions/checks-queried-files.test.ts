@@ -1,7 +1,8 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import { answeredByPlaceOf } from "../../../../../domain/records/answering/records-by-place.ts";
-import { absoluteRootOf } from "../../../../../domain/repository/absolute-root-of.ts";
+import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
+import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import { ruleSetNameOf } from "../../../../../domain/rule-set/rule-set-name-of.ts";
@@ -62,7 +63,7 @@ const ignoredOutcome = (request: {
   value: request.state,
 });
 
-const REPO = absoluteRootOf("/repo");
+const REPO = "/repo";
 
 const BROKEN_FIXTURE_FILE = "fixtures/bad/b.ts";
 
@@ -78,19 +79,22 @@ const CONFIG_UNLOADABLE: Result<IgnoredState, RunnerFailure> = {
   error: { kind: "team-config-unloadable", detail: "Unexpected token ';'" },
 };
 
-const locationOver = (request: { readonly governingIgnoreOf: GoverningIgnores }) => ({
+const createLocation = (request: {
+  readonly governingIgnoreOf: GoverningIgnores;
+  readonly repoRoot: AbsolutePath;
+}) => ({
   path: createPathPort({ flavour: "posix", workingDirectory: () => "/elsewhere" }),
-  repoRoot: REPO,
+  repoRoot: request.repoRoot,
   governingIgnoreOf: request.governingIgnoreOf,
   names: { settingsFile: "hone.config.json", projectionFile: "hone.eslint.mjs" },
 });
 
-const NOTHING_IGNORED = locationOver({
-  governingIgnoreOf: vi.fn<GoverningIgnores>().mockResolvedValue("not-ignored"),
-});
+const IGNORES_NOTHING = vi.fn<GoverningIgnores>().mockResolvedValue("not-ignored");
 
 describe("queriedFiles", () => {
   it("splits the files into ignored ones and checked ones with the state of each selected rule", async () => {
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
     const paths = everyOk({ entries: [A, B] as const, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [a, b] = paths.value;
@@ -109,7 +113,7 @@ describe("queriedFiles", () => {
       query,
       files: [a, b],
       ruleIds: [EXPLICIT_ANY.ruleId],
-      location: NOTHING_IGNORED,
+      location: createLocation({ governingIgnoreOf: IGNORES_NOTHING, repoRoot: repoRoot.value }),
     });
 
     expect(queried).toEqual({
@@ -119,6 +123,8 @@ describe("queriedFiles", () => {
   });
 
   it("fails when the query fails", async () => {
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
     const aPath = createRepoPath(A);
     assert(aPath.outcome === "ok");
     const query: QueryInstance = {
@@ -134,7 +140,7 @@ describe("queriedFiles", () => {
       query,
       files: [aPath.value],
       ruleIds: [EXPLICIT_ANY.ruleId],
-      location: NOTHING_IGNORED,
+      location: createLocation({ governingIgnoreOf: IGNORES_NOTHING, repoRoot: repoRoot.value }),
     });
 
     expect(queried).toEqual({
@@ -147,6 +153,8 @@ describe("queriedFiles", () => {
   });
 
   it("reports a file whose broken config sits in a folder the governing config ignores as ignored, the way version 1 does", async () => {
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
     const brokenFixtureFile = createRepoPath(BROKEN_FIXTURE_FILE);
     assert(brokenFixtureFile.outcome === "ok");
     const query: QueryInstance = {
@@ -157,8 +165,9 @@ describe("queriedFiles", () => {
         .mockResolvedValueOnce(BROKEN_CONFIG)
         .mockResolvedValueOnce(ROOT_CONFIG),
     };
-    const location = locationOver({
+    const location = createLocation({
       governingIgnoreOf: vi.fn<GoverningIgnores>().mockResolvedValue("ignored"),
+      repoRoot: repoRoot.value,
     });
 
     const queried = await queriedFiles({
@@ -175,6 +184,8 @@ describe("queriedFiles", () => {
   });
 
   it("fails naming the broken config and how to repair it when the governing config does not ignore its folder", async () => {
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
     const brokenFixtureFile = createRepoPath(BROKEN_FIXTURE_FILE);
     assert(brokenFixtureFile.outcome === "ok");
     const query: QueryInstance = {
@@ -187,7 +198,7 @@ describe("queriedFiles", () => {
       query,
       files: [brokenFixtureFile.value],
       ruleIds: [EXPLICIT_ANY.ruleId],
-      location: NOTHING_IGNORED,
+      location: createLocation({ governingIgnoreOf: IGNORES_NOTHING, repoRoot: repoRoot.value }),
     });
 
     expect(queried).toEqual({
@@ -201,6 +212,8 @@ describe("queriedFiles", () => {
   });
 
   it("names the configured projection file to spread when no ESLint config applies to a file", async () => {
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
     const aPath = createRepoPath(A);
     assert(aPath.outcome === "ok");
     const query: QueryInstance = {
@@ -214,7 +227,7 @@ describe("queriedFiles", () => {
       files: [aPath.value],
       ruleIds: [EXPLICIT_ANY.ruleId],
       location: {
-        ...NOTHING_IGNORED,
+        ...createLocation({ governingIgnoreOf: IGNORES_NOTHING, repoRoot: repoRoot.value }),
         names: { settingsFile: "hone.config.json", projectionFile: "hone.eslint.ts" },
       },
     });
