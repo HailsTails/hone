@@ -25,8 +25,10 @@ import { createCommit } from "../domain/repository/commit.ts";
 import { repoPathOf } from "../domain/repository/repo-path-of.ts";
 import type { ResolvedBase } from "../domain/repository/resolved-base.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
-import { editionOf } from "../domain/rule-set/edition-of.ts";
+import { createEdition } from "../domain/rule-set/create-edition.ts";
+import type { Edition } from "../domain/rule-set/edition-types.ts";
 import { ruleSetNameOf } from "../domain/rule-set/rule-set-name-of.ts";
+import type { CheckBinding } from "../domain/runner/check-binding.ts";
 import type { CheckMeasurement } from "../domain/runner/check-observations.ts";
 import { DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
 import {
@@ -246,7 +248,7 @@ const MOVED_BASKET = repoPathOf("src/basket/basket.ts");
 
 const DEBT_FILE = repoPathOf("hone-records/debt/claimed-type.json");
 
-const DEBT_ON_BASKET: PlacedRecord = {
+const DEBT_ON_BASKET = {
   place: { file: DEBT_FILE, index: 0 },
   record: {
     kind: "debt",
@@ -255,7 +257,7 @@ const DEBT_ON_BASKET: PlacedRecord = {
     file: BASKET,
     holding: { held: "stated" },
   },
-};
+} satisfies PlacedRecord;
 
 const COUNTED_DEBT: PlacedRecord = {
   place: DEBT_ON_BASKET.place,
@@ -297,7 +299,17 @@ const CAST_IN_MOVED_BASKET_RUN: NamedEngineRun = {
 
 const HELD_DOCUMENTS = [{ file: DEBT_FILE, document: { version: 2, records: [] } }];
 
-const RENAME_SETTINGS: NamedSettingsReading = {
+const CAST_WALKER_BINDING = {
+  address: CAST_ADDRESS,
+  ruleSet: TOOL_RULE_SET,
+  engine: "walker",
+  pieceRoot: "/install/cast",
+  settings: {},
+  checkSettings: {},
+  anchor: { kind: "file" },
+} satisfies Omit<CheckBinding, "edition">;
+
+const createRenameSettings = (edition: Edition): NamedSettingsReading => ({
   ...PROJECTION_SETTINGS,
   selection: {
     ...PROJECTION_SETTINGS.selection,
@@ -306,25 +318,12 @@ const RENAME_SETTINGS: NamedSettingsReading = {
         address: { ruleSet: TOOL_RULE_SET, check: CAST_ADDRESS },
         check: CAST_CHECK,
         exceptions: "allowed",
-        binding: {
-          address: CAST_ADDRESS,
-          ruleSet: TOOL_RULE_SET,
-          engine: "walker",
-          pieceRoot: "/install/cast",
-          settings: {},
-          checkSettings: {},
-          anchor: { kind: "file" },
-          edition: editionOf("1"),
-        },
-        editions: {
-          declared: [editionOf("1")],
-          default: editionOf("1"),
-          latest: editionOf("1"),
-        },
+        binding: { ...CAST_WALKER_BINDING, edition },
+        editions: { declared: [edition], default: edition, latest: edition },
       },
     ],
   },
-};
+});
 
 const RENAME_RECORDS: RecordsReading = {
   records: [DEBT_ON_BASKET],
@@ -333,7 +332,7 @@ const RENAME_RECORDS: RecordsReading = {
   base: { measured: "yes", placements: [DEBT_ON_BASKET] },
 };
 
-const inputAnsweringAcrossARename = (): VersionTwoRecordInput => {
+const createRenameAnsweringInput = (edition: Edition): VersionTwoRecordInput => {
   const input = inputWithOutOfDateProjection();
   return {
     ...input,
@@ -349,7 +348,7 @@ const inputAnsweringAcrossARename = (): VersionTwoRecordInput => {
       }),
       settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
         outcome: "ok",
-        value: RENAME_SETTINGS,
+        value: createRenameSettings(edition),
       }),
       tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
         outcome: "ok",
@@ -397,12 +396,16 @@ const inputAnsweringAcrossARename = (): VersionTwoRecordInput => {
 
 describe("runVersionTwoRecordDebt, debt the run answers across a rename", () => {
   it("repoints the debt held at the file's path in the base to the path git sees it renamed to, recording nothing and writing the count it was missing", async () => {
-    const input = inputAnsweringAcrossARename();
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const input = createRenameAnsweringInput(firstEdition.value);
+
     const recorded = await runVersionTwoRecordDebt({
       ...input,
       leave: [],
       projectCommand: PROJECT_COMMAND,
     });
+
     expect({
       recorded,
       repointed: vi.mocked(input.recordsEditor.documentsWithRepointed).mock.calls,
@@ -442,7 +445,9 @@ describe("runVersionTwoRecordDebt, debt the run answers across a rename", () => 
 
 describe("runVersionTwoRecordDebt, debt the run answers fewer findings with", () => {
   it("lowers the over-counted debt with no new finding to record, recording nothing", async () => {
-    const input = inputAnsweringAcrossARename();
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const input = createRenameAnsweringInput(firstEdition.value);
     const counted: PlacedRecord = {
       place: DEBT_ON_BASKET.place,
       record: {
@@ -504,7 +509,9 @@ describe("runVersionTwoRecordDebt, debt the run answers fewer findings with", ()
 
 describe("runVersionTwoPruneDebt, debt the run answers fewer findings with", () => {
   it("recounts the debt against the run's touched set, removing nothing", async () => {
-    const input = inputAnsweringAcrossARename();
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const input = createRenameAnsweringInput(firstEdition.value);
     const records: RecordsReading = {
       records: [COUNTED_DEBT],
       refused: [],
@@ -560,10 +567,12 @@ describe("runVersionTwoPruneDebt, debt the run answers fewer findings with", () 
 
 describe("runVersionTwoRecordDebt, against a given base", () => {
   it("resolves the base it is given, follows renames from it and measures the touched set from it", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const measuredCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(measuredCommit.outcome === "ok");
 
-    const input = inputAnsweringAcrossARename();
+    const input = createRenameAnsweringInput(firstEdition.value);
     const landing: ResolvedBase = {
       measured: "yes",
       commit: measuredCommit.value,
@@ -593,6 +602,7 @@ describe("runVersionTwoRecordDebt, against a given base", () => {
     });
 
     const [[measured]] = vi.mocked(stages.touched).mock.calls;
+
     expect({
       base: vi.mocked(stages.base).mock.calls,
       reads: vi.mocked(stages.reads).mock.calls,
@@ -607,7 +617,9 @@ describe("runVersionTwoRecordDebt, against a given base", () => {
   });
 
   it("refuses to record with no base option and no target key, running no engine", async () => {
-    const input = inputAnsweringAcrossARename();
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const input = createRenameAnsweringInput(firstEdition.value);
 
     const recorded = await runVersionTwoRecordDebt({
       ...input,
@@ -631,10 +643,12 @@ describe("runVersionTwoRecordDebt, against a given base", () => {
 
 describe("runVersionTwoPruneDebt, against a given base", () => {
   it("resolves the base it is given and measures the touched set from it", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const measuredCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(measuredCommit.outcome === "ok");
 
-    const input = inputAnsweringAcrossARename();
+    const input = createRenameAnsweringInput(firstEdition.value);
     const landing: ResolvedBase = {
       measured: "yes",
       commit: measuredCommit.value,
@@ -670,6 +684,7 @@ describe("runVersionTwoPruneDebt, against a given base", () => {
     });
 
     const [[measured]] = vi.mocked(stages.touched).mock.calls;
+
     expect({
       base: vi.mocked(stages.base).mock.calls,
       reads: vi.mocked(stages.reads).mock.calls,
@@ -940,17 +955,12 @@ describe("runVersionTwoRecordDebt, a split under no-new-findings", () => {
     async ({ landing, effect }) => {
       const landingRevisionCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
       assert(landingRevisionCommit.outcome === "ok");
-      const input = inputAnsweringAcrossARename();
+      const firstEdition = createEdition("1");
+      assert(firstEdition.outcome === "ok");
+      const input = createRenameAnsweringInput(firstEdition.value);
       const counted: PlacedRecord = {
-        place: DEBT_ON_BASKET.place,
-        record: {
-          kind: "debt",
-          symptom: CLAIMED_TYPE,
-          reach: { reaches: "one-check", check: CAST_CHECK },
-          file: BASKET,
-          holding: { held: "stated" },
-          findings: landing,
-        },
+        ...DEBT_ON_BASKET,
+        record: { ...DEBT_ON_BASKET.record, findings: landing },
       };
       const records: RecordsReading = {
         ...RENAME_RECORDS,
@@ -958,7 +968,7 @@ describe("runVersionTwoRecordDebt, a split under no-new-findings", () => {
         base: { measured: "yes", placements: [counted] },
       };
       const settings: NamedSettingsReading = {
-        ...RENAME_SETTINGS,
+        ...createRenameSettings(firstEdition.value),
         runSettings: { reportOutput: "actionable", assessment: { forfeiture: "no-new-findings" } },
       };
 

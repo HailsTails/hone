@@ -8,11 +8,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/conformance/check-conformance.test.ts",
-      "findings": 5
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/application/ports/host/module-extension.test.ts",
       "findings": 4
     },
@@ -95,11 +90,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/application/upgrade/record-answers/answering-oracle.test.ts",
       "findings": 4
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/record-answers/named-version-one-engine-pass.test.ts",
-      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
