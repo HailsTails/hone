@@ -21,6 +21,7 @@ describe("configuredDirectoriesOf", () => {
   it("names every directory holding an ESLint config, the repository root as an empty name, when each file looks up its nearest config", () => {
     const tracked = everyOk({ entries: TRACKED, resolve: (text) => createRepoPath(text) });
     assert(tracked.outcome === "ok");
+
     const configuredDirectories = configuredDirectoriesOf({
       trackedPaths: tracked.value,
       lookup: "nearest-to-file",
@@ -32,6 +33,7 @@ describe("configuredDirectoriesOf", () => {
   it("names none when only the repository root's config is looked up", () => {
     const tracked = everyOk({ entries: TRACKED, resolve: (text) => createRepoPath(text) });
     assert(tracked.outcome === "ok");
+
     const configuredDirectories = configuredDirectoriesOf({
       trackedPaths: tracked.value,
       lookup: "repository-root",
@@ -45,6 +47,7 @@ describe("packageConfigFilesOf", () => {
   it("names each ESLint config below the repository root, and not the one at the root", () => {
     const tracked = everyOk({ entries: TRACKED, resolve: (text) => createRepoPath(text) });
     assert(tracked.outcome === "ok");
+
     const packageConfigFiles = packageConfigFilesOf({
       trackedPaths: tracked.value,
       lookup: "nearest-to-file",
@@ -61,6 +64,7 @@ describe("packageConfigFilesOf", () => {
   it("names none for a root-only lookup", () => {
     const tracked = everyOk({ entries: TRACKED, resolve: (text) => createRepoPath(text) });
     assert(tracked.outcome === "ok");
+
     const packageConfigFiles = packageConfigFilesOf({
       trackedPaths: tracked.value,
       lookup: "repository-root",
@@ -73,6 +77,7 @@ describe("packageConfigFilesOf", () => {
   it("leaves out an ESLint config inside a nested repository, which belongs to that repository", () => {
     const tracked = everyOk({ entries: TRACKED, resolve: (text) => createRepoPath(text) });
     assert(tracked.outcome === "ok");
+
     const packageConfigFiles = packageConfigFilesOf({
       trackedPaths: tracked.value,
       lookup: "nearest-to-file",

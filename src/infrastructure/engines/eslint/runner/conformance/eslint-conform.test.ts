@@ -326,6 +326,7 @@ describe("conformedCases", () => {
         plugin: PLUGIN,
       },
     });
+
     const verdicts = conformedCases({
       clause,
       cases: [{ ...CLASS_CASE, fileName: classFile.value }],
@@ -364,6 +365,7 @@ describe("conformedCases", () => {
       .fn<EslintPort["lintSourceCases"]>()
       .mockResolvedValue(CLASS_VERDICTS);
     const loadedPlugin = vi.fn<LoadConfiguredPlugin>().mockResolvedValue(loaded);
+
     const verdicts = conformedCases({
       clause: classClause,
       cases: [{ ...CLASS_CASE, fileName: classFile.value }],
@@ -401,6 +403,7 @@ describe("conformedCases", () => {
       error: { kind: "piece-invalid", pieceRoot: PIECE_ROOT, detail: "Cannot find module" },
     };
     const lintSourceCases = vi.fn<EslintPort["lintSourceCases"]>();
+
     const verdicts = conformedCases({
       clause: classClause,
       cases: [{ ...CLASS_CASE, fileName: classFile.value }],
@@ -420,6 +423,7 @@ describe("conformedCases", () => {
     assert(firstEdition.outcome === "ok");
     const classClause: RunnerClause = { ...CLASS_CLAUSE, edition: firstEdition.value };
     const loadedPlugin = vi.fn<LoadConfiguredPlugin>();
+
     const verdicts = conformedCases({
       clause: { ...classClause, settings: {} },
       cases: [{ ...CLASS_CASE, fileName: classFile.value }],
@@ -446,6 +450,7 @@ describe("conformedCases", () => {
       outcome: "ok",
       value: { ...configured, plugin: PLUGIN },
     };
+
     const verdicts = conformedCases({
       clause: { ...classClause, pieceRoot: "relative/CD-14" },
       cases: [{ ...CLASS_CASE, fileName: classFile.value }],
@@ -474,6 +479,7 @@ describe("conformedNamedCases", () => {
     const lintSourceCases = vi
       .fn<EslintPort["lintSourceCases"]>()
       .mockResolvedValue(CLASS_VERDICTS);
+
     const verdicts = conformedNamedCases({
       binding: {
         address: "authored-class-or-this#class-keyword",

@@ -38,6 +38,7 @@ describe("slicesOf", () => {
     });
     assert(paths.outcome === "ok");
     const [configuration, ...trackedPaths] = paths.value;
+
     const slices = slicesOf({
       trackedPaths,
       declared: [],
@@ -59,6 +60,7 @@ describe("slicesOf", () => {
     });
     assert(paths.outcome === "ok");
     const [configuration, ...trackedPaths] = paths.value;
+
     const slices = slicesOf({
       trackedPaths,
       declared: [],
@@ -77,6 +79,7 @@ describe("slicesOf", () => {
     });
     assert(paths.outcome === "ok");
     const [configuration, ...trackedPaths] = paths.value;
+
     const slices = slicesOf({
       trackedPaths,
       declared: [],
@@ -92,16 +95,15 @@ describe("slicesOf", () => {
   });
 
   it("names a declared folder once when it is also configured, and adds one that is only declared", () => {
-    const tracked = everyOk({ entries: TRACKED, resolve: (text) => createRepoPath(text) });
-    assert(tracked.outcome === "ok");
     const paths = everyOk({
-      entries: ["packages/c", "packages/a", "hone.eslint.mjs"] as const,
+      entries: ["packages/c", "packages/a", "hone.eslint.mjs", ...TRACKED] as const,
       resolve: (text) => createRepoPath(text),
     });
     assert(paths.outcome === "ok");
-    const [packagesC, packagesA, honeEslint] = paths.value;
+    const [packagesC, packagesA, honeEslint, ...trackedPaths] = paths.value;
+
     const slices = slicesOf({
-      trackedPaths: tracked.value,
+      trackedPaths,
       declared: [packagesC, packagesA],
       lookup: "nearest-to-file",
       nestedRepositories: [],
@@ -115,16 +117,15 @@ describe("slicesOf", () => {
   });
 
   it("names a declared folder even when only the repository root's config is looked up", () => {
-    const tracked = everyOk({ entries: TRACKED, resolve: (text) => createRepoPath(text) });
-    assert(tracked.outcome === "ok");
     const paths = everyOk({
-      entries: ["packages/c", "hone.eslint.mjs"] as const,
+      entries: ["packages/c", "hone.eslint.mjs", ...TRACKED] as const,
       resolve: (text) => createRepoPath(text),
     });
     assert(paths.outcome === "ok");
-    const [packagesC, honeEslint] = paths.value;
+    const [packagesC, honeEslint, ...trackedPaths] = paths.value;
+
     const slices = slicesOf({
-      trackedPaths: tracked.value,
+      trackedPaths,
       declared: [packagesC],
       lookup: "repository-root",
       nestedRepositories: [],
@@ -143,6 +144,7 @@ describe("slicesOf, for the ts projection kind", () => {
     });
     assert(paths.outcome === "ok");
     const [eslintConfig, aEslintConfig, honeEslint] = paths.value;
+
     const slices = slicesOf({
       trackedPaths: [eslintConfig, aEslintConfig],
       declared: [],
@@ -166,6 +168,7 @@ describe("declarationPathOf", () => {
     });
     assert(paths.outcome === "ok");
     const [honeEslint, honeEslintD] = paths.value;
+
     const path = declarationPathOf({
       slice: { directory: undefined, file: honeEslint },
       declaration: honeEslintD,
@@ -181,6 +184,7 @@ describe("declarationPathOf", () => {
     });
     assert(paths.outcome === "ok");
     const [packagesA, honeEslint, honeEslintD] = paths.value;
+
     const path = declarationPathOf({
       slice: {
         directory: packagesA,
@@ -201,6 +205,7 @@ describe("slicesOf, declared folders and nested repositories", () => {
     });
     assert(paths.outcome === "ok");
     const [vendorLib, libTools, packagesC, honeEslint] = paths.value;
+
     const slices = slicesOf({
       trackedPaths: [],
       declared: [vendorLib, libTools, packagesC],
@@ -237,6 +242,7 @@ describe("answeredWithin", () => {
     });
     assert(paths.outcome === "ok");
     const [aFile, abFile, keptFile, honeEslint] = paths.value;
+
     const answered = answeredWithin({
       answered: [
         { ...CLASS_KEYWORD_ANSWER, file: aFile },
@@ -266,6 +272,7 @@ describe("answeredWithin", () => {
     });
     assert(paths.outcome === "ok");
     const [aFile, abFile, keptFile, packagesA, honeEslint] = paths.value;
+
     const answered = answeredWithin({
       answered: [
         { ...CLASS_KEYWORD_ANSWER, file: aFile },

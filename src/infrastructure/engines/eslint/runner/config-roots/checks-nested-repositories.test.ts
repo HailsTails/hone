@@ -22,6 +22,7 @@ describe("nestedVersionTwoFoldersOf", () => {
     });
     assert(paths.outcome === "ok");
     const [rootSettings, nestedSettings, nestedSource] = paths.value;
+
     const nestedVersionTwoFolders = nestedVersionTwoFoldersOf({
       trackedPaths: [rootSettings, nestedSettings, nestedSource],
     });
@@ -36,6 +37,7 @@ describe("nestedVersionTwoFoldersOf", () => {
     });
     assert(paths.outcome === "ok");
     const [rootSettings, ownSource] = paths.value;
+
     const nestedVersionTwoFolders = nestedVersionTwoFoldersOf({
       trackedPaths: [rootSettings, ownSource],
     });
@@ -50,6 +52,7 @@ describe("nestedVersionTwoFoldersOf", () => {
     });
     assert(paths.outcome === "ok");
     const [nestedSource, nestedVersionOneSettings] = paths.value;
+
     const nestedVersionTwoFolders = nestedVersionTwoFoldersOf({
       trackedPaths: [nestedVersionOneSettings, nestedSource],
     });

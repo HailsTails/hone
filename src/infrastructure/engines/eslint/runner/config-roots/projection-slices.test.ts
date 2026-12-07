@@ -165,6 +165,7 @@ describe("slicePathOf", () => {
   it("writes a package's slice beside its eslint.config", () => {
     const packagesA = createRepoPath("packages/a");
     assert(packagesA.outcome === "ok");
+
     const slicePath = slicePathOf({ root: { placement: "package", directory: packagesA.value } });
 
     expect(slicePath).toBe("packages/a/disciplines.eslint.mjs");
@@ -188,6 +189,7 @@ describe("sliceRecordsOf", () => {
   it("gives a package only the file records under it, with paths relative to the package, and every clause-wide record", () => {
     const packagesA = createRepoPath("packages/a");
     assert(packagesA.outcome === "ok");
+
     const sliceRecords = sliceRecordsOf({
       root: { placement: "package", directory: packagesA.value },
       records: [
@@ -209,6 +211,7 @@ describe("sliceRecordsOf", () => {
   it("keeps a record under a nested package in the enclosing package's slice too", () => {
     const packagesA = createRepoPath("packages/a");
     assert(packagesA.outcome === "ok");
+
     const sliceRecords = sliceRecordsOf({
       root: { placement: "package", directory: packagesA.value },
       records: [carveOutIn("packages/a/tools/old.ts")],
@@ -226,6 +229,7 @@ describe("packageFoldersOf", () => {
     });
     assert(paths.outcome === "ok");
     const [packagesA, aTools] = paths.value;
+
     const packageFolders = packageFoldersOf({
       roots: [
         REPOSITORY,
@@ -244,6 +248,7 @@ describe("governingPackageOf", () => {
   it("is the deepest package folder holding the file", () => {
     const toolsRun = createRepoPath("packages/a/tools/run.ts");
     assert(toolsRun.outcome === "ok");
+
     const governingPackage = governingPackageOf({ file: toolsRun.value, packages });
 
     expect(governingPackage).toBe("packages/a/tools");
@@ -252,6 +257,7 @@ describe("governingPackageOf", () => {
   it("is the package folder for a file directly under it", () => {
     const aX = createRepoPath("packages/a/x.ts");
     assert(aX.outcome === "ok");
+
     const governingPackage = governingPackageOf({ file: aX.value, packages });
 
     expect(governingPackage).toBe("packages/a");
@@ -260,6 +266,7 @@ describe("governingPackageOf", () => {
   it("is no package for a file outside every package, even one whose folder starts like a package", () => {
     const abX = createRepoPath("packages/ab/x.ts");
     assert(abX.outcome === "ok");
+
     const governingPackage = governingPackageOf({ file: abX.value, packages });
 
     expect(governingPackage).toBeUndefined();
@@ -268,6 +275,7 @@ describe("governingPackageOf", () => {
   it("is no package for a file at the repository root", () => {
     const xPath = createRepoPath("x.ts");
     assert(xPath.outcome === "ok");
+
     const governingPackage = governingPackageOf({ file: xPath.value, packages });
 
     expect(governingPackage).toBeUndefined();
@@ -290,28 +298,10 @@ describe("nested configuration paths in a named repository", () => {
       resolve: (text) => createRepoPath(text),
     });
     assert(paths.outcome === "ok");
-    const [
-      honeConfig,
-      pkgHoneConfig,
-      eslintConfig,
-      libA,
-      idleHoneConfig,
-      idleEslintConfig,
-      oldDisciplines,
-      oldA,
-    ] = paths.value;
+    const [, , , libA, , , , oldA] = paths.value;
     const request = {
       settingsFile: "hone.config.json",
-      trackedPaths: [
-        honeConfig,
-        pkgHoneConfig,
-        eslintConfig,
-        libA,
-        idleHoneConfig,
-        idleEslintConfig,
-        oldDisciplines,
-        oldA,
-      ],
+      trackedPaths: paths.value,
       files: [libA, oldA],
     };
 
@@ -424,6 +414,7 @@ describe("orphanedSliceDirectoriesOf", () => {
   it("names each tracked slice outside every config root and outside nested repositories", () => {
     const packagesA = createRepoPath("packages/a");
     assert(packagesA.outcome === "ok");
+
     const orphanedSliceDirectories = orphanedSliceDirectoriesOf({
       trackedPaths: tracked([
         "disciplines.eslint.mjs",

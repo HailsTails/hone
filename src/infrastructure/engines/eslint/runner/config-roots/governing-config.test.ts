@@ -96,11 +96,13 @@ describe("governingConfigIgnores, whether a governing config really ignores a pa
     const fixturesBad = createRepoPath("fixtures/bad");
     assert(fixturesBad.outcome === "ok");
     const ignoredByConfig = vi.fn<EslintPort["ignoredByConfig"]>().mockResolvedValue(FILE_IGNORED);
+
     const answer = await governingConfigIgnores({
       eslint: portOver(ignoredByConfig),
       governing: ROOT_GOVERNING,
       target: { kind: "folder", path: fixturesBad.value },
     });
+
     expect({ answer, asked: ignoredByConfig.mock.calls }).toEqual({
       answer: "ignored",
       asked: [
@@ -119,11 +121,13 @@ describe("governingConfigIgnores, whether a governing config really ignores a pa
     const srcW = createRepoPath("src/w.ts");
     assert(srcW.outcome === "ok");
     const ignoredByConfig = vi.fn<EslintPort["ignoredByConfig"]>().mockResolvedValue(FILE_CHECKED);
+
     const answer = await governingConfigIgnores({
       eslint: portOver(ignoredByConfig),
       governing: PACKAGE_GOVERNING,
       target: { kind: "file", path: srcW.value },
     });
+
     expect({ answer, asked: ignoredByConfig.mock.calls }).toEqual({
       answer: "not-ignored",
       asked: [
@@ -141,6 +145,7 @@ describe("governingConfigIgnores, whether a governing config really ignores a pa
   it("is unanswered when the governing config itself fails to load", async () => {
     const fixtureFile = createRepoPath(FIXTURE_FILE);
     assert(fixtureFile.outcome === "ok");
+
     const ignores = governingConfigIgnores({
       eslint: portOver(vi.fn<EslintPort["ignoredByConfig"]>().mockResolvedValue(CONFIG_UNLOADABLE)),
       governing: ROOT_GOVERNING,
@@ -161,6 +166,7 @@ describe("cachedGoverningIgnores", () => {
     await governingIgnoreOf({ governing: ROOT_GOVERNING, target: folder });
     await governingIgnoreOf({ governing: PACKAGE_GOVERNING, target: folder });
     await governingIgnoreOf({ governing: ROOT_GOVERNING, target: folder });
+
     expect(ignoredByConfig.mock.calls).toEqual([
       [
         {
@@ -191,11 +197,13 @@ describe("brokenConfigVerdict for a broken config whose folder the root config g
     const fixtureFile = createRepoPath(FIXTURE_FILE);
     assert(fixtureFile.outcome === "ok");
     const governingIgnoreOf = vi.fn<GoverningIgnores>().mockResolvedValue("ignored");
+
     const verdict = await brokenConfigVerdict({
       lookup: lookupOver({ query: FIXTURE_TEAM, governingIgnoreOf }),
       brokenConfig: BROKEN_FIXTURE_CONFIG,
       file: fixtureFile.value,
     });
+
     expect({ verdict, asked: governingIgnoreOf.mock.calls }).toEqual({
       verdict: "ignored-by-governing-config",
       asked: [
@@ -209,11 +217,13 @@ describe("brokenConfigVerdict for a broken config whose folder the root config g
     const fixtureFile = createRepoPath(FIXTURE_FILE);
     assert(fixtureFile.outcome === "ok");
     const governingIgnoreOf = vi.fn<GoverningIgnores>().mockResolvedValue("not-ignored");
+
     const verdict = await brokenConfigVerdict({
       lookup: lookupOver({ query: FIXTURE_TEAM, governingIgnoreOf }),
       brokenConfig: BROKEN_FIXTURE_CONFIG,
       file: fixtureFile.value,
     });
+
     expect({ verdict, asked: governingIgnoreOf.mock.calls }).toEqual({
       verdict: "not-ignored",
       asked: [[{ governing: ROOT_GOVERNING, target: { kind: "folder", path: "fixtures/bad" } }]],
@@ -227,6 +237,7 @@ describe("brokenConfigVerdict for a broken config whose folder the root config g
       .fn<GoverningIgnores>()
       .mockResolvedValueOnce("ignored")
       .mockResolvedValueOnce("not-ignored");
+
     const verdict = brokenConfigVerdict({
       lookup: lookupOver({ query: FIXTURE_TEAM, governingIgnoreOf }),
       brokenConfig: BROKEN_FIXTURE_CONFIG,
@@ -242,11 +253,13 @@ describe("brokenConfigVerdict for a broken config below an intermediate config",
     const packageFixtureFile = createRepoPath(PACKAGE_FIXTURE_FILE);
     assert(packageFixtureFile.outcome === "ok");
     const governingIgnoreOf = vi.fn<GoverningIgnores>().mockResolvedValue("ignored");
+
     const verdict = await brokenConfigVerdict({
       lookup: lookupOver({ query: PACKAGE_FIXTURE_TEAM, governingIgnoreOf }),
       brokenConfig: BROKEN_PACKAGE_FIXTURE_CONFIG,
       file: packageFixtureFile.value,
     });
+
     expect({ verdict, asked: governingIgnoreOf.mock.calls }).toEqual({
       verdict: "ignored-by-governing-config",
       asked: [
@@ -264,11 +277,13 @@ describe("brokenConfigVerdict for a broken config below an intermediate config",
       .mockResolvedValueOnce("not-ignored")
       .mockResolvedValueOnce("ignored")
       .mockResolvedValueOnce("ignored");
+
     const verdict = await brokenConfigVerdict({
       lookup: lookupOver({ query: PACKAGE_FIXTURE_TEAM, governingIgnoreOf }),
       brokenConfig: BROKEN_PACKAGE_FIXTURE_CONFIG,
       file: packageFixtureFile.value,
     });
+
     expect({ verdict, asked: governingIgnoreOf.mock.calls }).toEqual({
       verdict: "ignored-by-governing-config",
       asked: [
@@ -294,6 +309,7 @@ describe("brokenConfigVerdict for a broken config below an intermediate config t
       .mockResolvedValueOnce("unanswered")
       .mockResolvedValueOnce("ignored")
       .mockResolvedValueOnce("ignored");
+
     const verdict = brokenConfigVerdict({
       lookup: lookupOver({ query: PACKAGE_FIXTURE_TEAM, governingIgnoreOf }),
       brokenConfig: BROKEN_PACKAGE_FIXTURE_CONFIG,
@@ -310,6 +326,7 @@ describe("brokenConfigVerdict for a broken config below an intermediate config t
       .fn<GoverningIgnores>()
       .mockResolvedValueOnce("unanswered")
       .mockResolvedValueOnce("not-ignored");
+
     const verdict = brokenConfigVerdict({
       lookup: lookupOver({ query: PACKAGE_FIXTURE_TEAM, governingIgnoreOf }),
       brokenConfig: BROKEN_PACKAGE_FIXTURE_CONFIG,
@@ -326,11 +343,13 @@ describe("brokenConfigVerdict where no config governs above the broken one", () 
     assert(srcA.outcome === "ok");
     const query = { ...teamQuery({}), configFileOf: vi.fn<QueryInstance["configFileOf"]>() };
     const governingIgnoreOf = vi.fn<GoverningIgnores>();
+
     const verdict = await brokenConfigVerdict({
       lookup: lookupOver({ query, governingIgnoreOf }),
       brokenConfig: "/repo/eslint.config.mjs",
       file: srcA.value,
     });
+
     expect({
       verdict,
       lookups: query.configFileOf.mock.calls,
@@ -346,6 +365,7 @@ describe("brokenConfigVerdict where no config governs above the broken one", () 
     const fixtureFile = createRepoPath(FIXTURE_FILE);
     assert(fixtureFile.outcome === "ok");
     const governingIgnoreOf = vi.fn<GoverningIgnores>();
+
     const verdict = await brokenConfigVerdict({
       lookup: lookupOver({
         query: teamQuery({ "fixtures/bad": { kind: "found", path: "/eslint.config.mjs" } }),
@@ -354,6 +374,7 @@ describe("brokenConfigVerdict where no config governs above the broken one", () 
       brokenConfig: BROKEN_FIXTURE_CONFIG,
       file: fixtureFile.value,
     });
+
     expect({ verdict, asked: governingIgnoreOf.mock.calls }).toEqual({
       verdict: "not-ignored",
       asked: [],
@@ -364,6 +385,7 @@ describe("brokenConfigVerdict where no config governs above the broken one", () 
     const fixtureFile = createRepoPath(FIXTURE_FILE);
     assert(fixtureFile.outcome === "ok");
     const governingIgnoreOf = vi.fn<GoverningIgnores>();
+
     const verdict = await brokenConfigVerdict({
       lookup: lookupOver({
         query: teamQuery({ "fixtures/bad": { kind: "found", path: BROKEN_FIXTURE_CONFIG } }),
@@ -372,6 +394,7 @@ describe("brokenConfigVerdict where no config governs above the broken one", () 
       brokenConfig: BROKEN_FIXTURE_CONFIG,
       file: fixtureFile.value,
     });
+
     expect({ verdict, asked: governingIgnoreOf.mock.calls }).toEqual({
       verdict: "not-ignored",
       asked: [],
@@ -382,6 +405,7 @@ describe("brokenConfigVerdict where no config governs above the broken one", () 
     const fixtureFile = createRepoPath(FIXTURE_FILE);
     assert(fixtureFile.outcome === "ok");
     const governingIgnoreOf = vi.fn<GoverningIgnores>();
+
     const verdict = await brokenConfigVerdict({
       lookup: lookupOver({
         query: teamQuery({ "fixtures/bad": { kind: "none" } }),
@@ -390,6 +414,7 @@ describe("brokenConfigVerdict where no config governs above the broken one", () 
       brokenConfig: BROKEN_FIXTURE_CONFIG,
       file: fixtureFile.value,
     });
+
     expect({ verdict, asked: governingIgnoreOf.mock.calls }).toEqual({
       verdict: "not-ignored",
       asked: [],
