@@ -447,6 +447,7 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
       projectionKind: "mjs",
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
       layers: [],
+      generated: [],
     });
 
     expect(outcome).toEqual({ outcome: "ok", value: report });
@@ -552,6 +553,7 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
       projectionKind: "mjs",
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
       layers: [],
+      generated: [],
     });
 
     expect({ written, outcome }).toEqual({
@@ -694,6 +696,7 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
       projectionKind: "mjs",
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
       layers: [],
+      generated: [],
     });
 
     expect(outcome).toEqual({ outcome: "ok", value: subfolder.report });
