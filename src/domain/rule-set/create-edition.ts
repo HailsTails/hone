@@ -1,7 +1,20 @@
 import type { Result } from "../result.ts";
-import type { StaticEdition } from "./edition-of.ts";
 import { isEdition } from "./edition-reach.ts";
-import type { Edition } from "./edition-types.ts";
+import type { Digit, Edition, NonZeroDigit } from "./edition-types.ts";
+
+type OnlyDigits<Text extends string> = Text extends ""
+  ? Text
+  : Text extends `${Digit}${infer Rest}`
+    ? OnlyDigits<Rest>
+    : never;
+
+type StaticEdition<Text extends string> = string extends Text
+  ? never
+  : Text extends `${NonZeroDigit}${infer Rest}`
+    ? [OnlyDigits<Rest>] extends [never]
+      ? never
+      : Text
+    : never;
 
 export type EditionRefused = { readonly kind: "not-an-edition" };
 
