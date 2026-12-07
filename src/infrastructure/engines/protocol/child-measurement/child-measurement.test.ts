@@ -1,13 +1,19 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import { absoluteRootOf } from "../../../../domain/repository/absolute-root-of.ts";
-import { repoPathOf } from "../../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
 import { createPathPort } from "../../../node/path-port.ts";
 import type { ExecutionPort } from "../../../node/process/execution-port.ts";
 import { createChildEnginesStage } from "./child-measurement.ts";
 
 describe("createChildEnginesStage", () => {
   it("runs the measurement entry over the roots and decodes the reply pipe", async () => {
+    const source = createRepoPath("src/a.ts");
+    assert(source.outcome === "ok");
+    const declarations = createRepoPath("hone.eslint.d.mts");
+    assert(declarations.outcome === "ok");
+    const packageRoot = createRepoPath("packages/a");
+    assert(packageRoot.outcome === "ok");
     const execution: ExecutionPort<"passed-through", "opened"> = {
       run: vi.fn<ExecutionPort<"passed-through", "opened">["run"]>().mockReturnValue({
         outcome: "ok",
@@ -29,8 +35,8 @@ describe("createChildEnginesStage", () => {
 
     const runs = await engines({
       tree: {
-        tracked: [repoPathOf("src/a.ts"), repoPathOf("hone.eslint.d.mts")],
-        declaredConfigRoots: [repoPathOf("packages/a")],
+        tracked: [source.value, declarations.value],
+        declaredConfigRoots: [packageRoot.value],
       },
     });
 

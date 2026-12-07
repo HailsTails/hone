@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isRepoPath, isRepoPathText } from "./repo-path.ts";
+import { createRepoPath, isRepoPath, isRepoPathText } from "./repo-path.ts";
 
 const ACCEPTED = [
   "a.ts",
@@ -39,20 +39,36 @@ const REFUSED = [
 
 describe("isRepoPathText", () => {
   it.each(ACCEPTED)("is repo-path for %j", (text) => {
-    expect(isRepoPathText({ text })).toBe("repo-path");
+    const verdict = isRepoPathText({ text });
+
+    expect(verdict).toBe("repo-path");
   });
 
   it.each(REFUSED)("is not-repo-path for %j", (text) => {
-    expect(isRepoPathText({ text })).toBe("not-repo-path");
+    const verdict = isRepoPathText({ text });
+
+    expect(verdict).toBe("not-repo-path");
   });
 });
 
 describe("isRepoPath", () => {
   it.each(ACCEPTED)("accepts %j", (text) => {
-    expect(isRepoPath(text)).toBe(true);
+    const recognised = isRepoPath(text);
+
+    expect(recognised).toBe(true);
   });
 
   it.each(REFUSED)("refuses %j", (text) => {
-    expect(isRepoPath(text)).toBe(false);
+    const recognised = isRepoPath(text);
+
+    expect(recognised).toBe(false);
+  });
+});
+
+describe("createRepoPath", () => {
+  it("builds a repo path from repo-relative text written in code", () => {
+    const repoPath = createRepoPath("src/a.ts");
+
+    expect(repoPath).toEqual({ outcome: "ok", value: "src/a.ts" });
   });
 });

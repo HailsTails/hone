@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import { createCheckEngines, type HeldCheck } from "../language-layer/rule-content.ts";
 import type {
@@ -15,7 +15,7 @@ import type {
   AuthorisedLocationKind,
   UnboundRecordKind,
 } from "../language-layer/symptom-catalogue.ts";
-import { repoPathOf } from "../repository/repo-path-of.ts";
+import { createRepoPath } from "../repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../rule-set/clause-address.ts";
 import { clauseIdOf } from "../rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../rule-set/discipline-id-of.ts";
@@ -297,44 +297,40 @@ const REPORT_CATALOGUE: SymptomCatalogue = {
   namedBans: [{ outsideDependency: "lodash" }],
 };
 
-const FILE = repoPathOf("src/orders/charge-order.ts");
+const FILE = "src/orders/charge-order.ts";
 
-const CLOCK_FINDING: CheckFinding = {
+const CLOCK_FINDING = {
   ruleSet: TOOL_RULE_SET,
   check: "date-used-directly#clock-sources",
   mechanism: AUDIT,
-  file: FILE,
   anchor: { line: 14, column: 0 },
   snippet: "clock.now()",
-};
+} satisfies Omit<CheckFinding, "file">;
 
-const BRANCH_FINDING: CheckFinding = {
+const BRANCH_FINDING = {
   ruleSet: TOOL_RULE_SET,
   check: "branch-in-a-test#test-body",
   mechanism: AUDIT,
-  file: FILE,
   anchor: { line: 22, column: 2 },
   snippet: "if (result.ok) {",
   remedy: { fix: "write one test per case", form: "branching-with-if" },
-};
+} satisfies Omit<CheckFinding, "file">;
 
-const UNFORMED_FINDING: CheckFinding = {
+const UNFORMED_FINDING = {
   ruleSet: TOOL_RULE_SET,
   check: "branch-in-a-test#missing",
   mechanism: AUDIT,
-  file: FILE,
   anchor: { line: 22, column: 2 },
   snippet: "if (result.ok) {",
-};
+} satisfies Omit<CheckFinding, "file">;
 
-const TEAM_FINDING: CheckFinding = {
+const TEAM_FINDING = {
   ruleSet: TOOL_RULE_SET,
   check: "outside-import-past-a-boundary#no-moment",
   mechanism: ESLINT,
-  file: FILE,
   anchor: { line: 1, column: 0 },
   snippet: "moment()",
-};
+} satisfies Omit<CheckFinding, "file">;
 
 const ANGLE_BRACKETS_CHECK: Check = {
   name: "angle-brackets",
@@ -351,14 +347,13 @@ const TWO_CAST_CHECKS: SymptomCatalogue = {
   checks: [...REPORT_CATALOGUE.checks, ANGLE_BRACKETS_CHECK],
 };
 
-const CAST_FINDING: CheckFinding = {
+const CAST_FINDING = {
   ruleSet: TOOL_RULE_SET,
   check: "claimed-type#cast-expressions",
   mechanism: ESLINT,
-  file: FILE,
   anchor: { line: 3, column: 4 },
   snippet: "<A>b",
-};
+} satisfies Omit<CheckFinding, "file">;
 
 describe("findingSiteOf, a finding that names its check", () => {
   it("names that check, not the first check of the symptom", () => {
@@ -390,12 +385,15 @@ describe("findingSiteOf, a finding that names its check", () => {
 
 describe("nativeSitesOf, an exception that names its check", () => {
   it("names only that check", () => {
+    const file = createRepoPath(FILE);
+    assert(file.outcome === "ok");
+
     const sites = nativeSitesOf({
       engines: createCheckEngines({ catalogues: [TWO_CAST_CHECKS] }),
       exception: {
         ruleSet: "hone",
         kind: "ignore",
-        file: FILE,
+        file: file.value,
         mechanism: ESLINT,
         check: "claimed-type#angle-brackets",
       },
@@ -411,13 +409,16 @@ describe("nativeSitesOf, an exception that names its check", () => {
   });
 
   it("limits an exception to its named check when another check shares its symptom", () => {
+    const file = createRepoPath(FILE);
+    assert(file.outcome === "ok");
+
     const sites = nativeSitesOf({
       engines: createCheckEngines({ catalogues: [TWO_CAST_CHECKS] }),
       exception: {
         ruleSet: "hone",
         kind: "ignore",
         check: "claimed-type#cast-expressions",
-        file: FILE,
+        file: file.value,
         mechanism: ESLINT,
       },
     });
@@ -432,12 +433,15 @@ describe("nativeSitesOf, an exception that names its check", () => {
   });
 
   it("names the address and mechanism when the catalogue has no such check", () => {
+    const file = createRepoPath(FILE);
+    assert(file.outcome === "ok");
+
     const sites = nativeSitesOf({
       engines: createCheckEngines({ catalogues: [TWO_CAST_CHECKS] }),
       exception: {
         ruleSet: "hone",
         kind: "ignore",
-        file: FILE,
+        file: file.value,
         mechanism: ESLINT,
         check: "claimed-type#loops",
       },
@@ -518,13 +522,16 @@ describe("findingSiteOf", () => {
 
 describe("nativeSitesOf", () => {
   it("names the check on the suppressing engine", () => {
+    const file = createRepoPath(FILE);
+    assert(file.outcome === "ok");
+
     const sites = nativeSitesOf({
       engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
       exception: {
         ruleSet: "hone",
         kind: "ignore",
         check: "claimed-type#cast-expressions",
-        file: FILE,
+        file: file.value,
         mechanism: ESLINT,
       },
     });
@@ -539,13 +546,16 @@ describe("nativeSitesOf", () => {
   });
 
   it("names the address and mechanism when the exception is unregistered", () => {
+    const file = createRepoPath(FILE);
+    assert(file.outcome === "ok");
+
     const sites = nativeSitesOf({
       engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
       exception: {
         ruleSet: "hone",
         kind: "ignore",
         check: "outside-import-past-a-boundary#no-moment",
-        file: FILE,
+        file: file.value,
         mechanism: ESLINT,
       },
     });

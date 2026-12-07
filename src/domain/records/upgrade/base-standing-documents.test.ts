@@ -1,8 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import { createRuleContent } from "../../language-layer/rule-content.ts";
 import type { Check, Symptom } from "../../language-layer/symptom-catalogue.ts";
-import { repoPathOf } from "../../repository/repo-path-of.ts";
+import { createRepoPath } from "../../repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
 import { clauseIdOf } from "../../rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../rule-set/discipline-id-of.ts";
@@ -17,22 +17,26 @@ import {
 
 const NO_CONTENT = { symptoms: [], checks: [], recipes: [], cases: [], namedBans: [] };
 
+const LOOP_KEYWORD: Symptom = {
+  ruleSet: TOOL_RULE_SET,
+  name: "loop-keyword",
+  title: "Loop keyword",
+  seen: "`for` or `while`.",
+  mayIndicate: [],
+  breachUsuallySits: "in the unit",
+  recipes: [],
+  correctUses: [],
+};
+
 describe("createBaseEntryStanding", () => {
   it("holds no record that needs a party at a base whose disciplines.json is unreadable, keeping the records that need none", () => {
+    const aFile = createRepoPath("src/a.ts");
+    assert(aFile.outcome === "ok");
+
     const loops = {
       ruleSet: TOOL_RULE_SET,
       discipline: disciplineIdOf("CD-15"),
       clause: clauseIdOf("loops"),
-    };
-    const loopKeyword: Symptom = {
-      ruleSet: TOOL_RULE_SET,
-      name: "loop-keyword",
-      title: "Loop keyword",
-      seen: "`for` or `while`.",
-      mayIndicate: [],
-      breachUsuallySits: "in the unit",
-      recipes: [],
-      correctUses: [],
     };
     const loopKeywordLoops: Check = {
       name: "loops",
@@ -49,14 +53,14 @@ describe("createBaseEntryStanding", () => {
       selection: { presence: "unreadable-in-base" },
       input: {
         kind: "authorised-location",
-        record: { clause: loops, file: repoPathOf("src/a.ts") },
+        record: { clause: loops, file: aFile.value },
         entry,
         answer: { reach: "whole-clause" },
       },
       clauseChecks: new Map([["CD-15#loops", [loopKeywordLoops]]]),
       content: createRuleContent({
         catalogues: [
-          { ruleSet: TOOL_RULE_SET, catalogue: { ...NO_CONTENT, symptoms: [loopKeyword] } },
+          { ruleSet: TOOL_RULE_SET, catalogue: { ...NO_CONTENT, symptoms: [LOOP_KEYWORD] } },
         ],
       }),
     });
@@ -74,6 +78,9 @@ describe("createBaseEntryStanding", () => {
   });
 
   it("holds an authorised location on a team rule set's check as its record in the team's records folder", () => {
+    const pageFile = createRepoPath("src/page.ts");
+    assert(pageFile.outcome === "ok");
+
     const ui = { name: ruleSetNameOf("ui") };
     const clientScripts = {
       ruleSet: ui,
@@ -109,7 +116,7 @@ describe("createBaseEntryStanding", () => {
       selection: { presence: "absent-from-base" },
       input: {
         kind: "authorised-location",
-        record: { clause: clientScripts, file: repoPathOf("src/page.ts") },
+        record: { clause: clientScripts, file: pageFile.value },
         entry,
         answer: { reach: "whole-clause" },
       },
@@ -132,6 +139,9 @@ describe("createBaseEntryStanding", () => {
   });
 
   it("holds nothing for an entry on a rule set not in effect for the run, keeping it only as its entry", () => {
+    const aFile = createRepoPath("src/a.ts");
+    assert(aFile.outcome === "ok");
+
     const entry = { kind: "authorised-location", clause: "gone/GONE-1#old", file: "src/a.ts" };
 
     const standing = createBaseEntryStanding({
@@ -144,7 +154,7 @@ describe("createBaseEntryStanding", () => {
             discipline: disciplineIdOf("GONE-1"),
             clause: clauseIdOf("old"),
           },
-          file: repoPathOf("src/a.ts"),
+          file: aFile.value,
         },
         entry,
         answer: { reach: "whole-clause" },
@@ -157,6 +167,9 @@ describe("createBaseEntryStanding", () => {
   });
 
   it("keeps an authorised location the records mapping refuses as not held, naming its entry", () => {
+    const aFile = createRepoPath("src/a.ts");
+    assert(aFile.outcome === "ok");
+
     const standing = createBaseEntryStanding({
       selection: { presence: "absent-from-base" },
       input: {
@@ -167,7 +180,7 @@ describe("createBaseEntryStanding", () => {
             discipline: disciplineIdOf("CD-15"),
             clause: clauseIdOf("loops"),
           },
-          file: repoPathOf("src/a.ts"),
+          file: aFile.value,
         },
         entry: { kind: "authorised-location", clause: "CD-15#loops" },
         answer: { reach: "whole-clause" },
@@ -200,6 +213,11 @@ describe("mapMappedRecordsToBaseEntryStanding", () => {
   });
 
   it("holds every mapped document when the base's confinement is listed", () => {
+    const outsideImportPastABoundaryFile = createRepoPath(
+      "hone-records/authorised-locations/outside-import-past-a-boundary.json",
+    );
+    assert(outsideImportPastABoundaryFile.outcome === "ok");
+
     const entry = { kind: "authorised-location", clause: "CD-19#import-boundaries" };
 
     const standing = mapMappedRecordsToBaseEntryStanding({
@@ -209,9 +227,7 @@ describe("mapMappedRecordsToBaseEntryStanding", () => {
         value: {
           documents: [
             {
-              file: repoPathOf(
-                "hone-records/authorised-locations/outside-import-past-a-boundary.json",
-              ),
+              file: outsideImportPastABoundaryFile.value,
               version: 2,
               records: [
                 {
@@ -249,6 +265,9 @@ describe("mapMappedRecordsToBaseEntryStanding", () => {
   });
 
   it("holds only the records that need no party when the base's confinement is unreadable", () => {
+    const loopKeywordFile = createRepoPath("hone-records/authorised-locations/loop-keyword.json");
+    assert(loopKeywordFile.outcome === "ok");
+
     const entry = { kind: "authorised-location", clause: "CD-15#loops" };
 
     const standing = mapMappedRecordsToBaseEntryStanding({
@@ -258,7 +277,7 @@ describe("mapMappedRecordsToBaseEntryStanding", () => {
         value: {
           documents: [
             {
-              file: repoPathOf("hone-records/authorised-locations/loop-keyword.json"),
+              file: loopKeywordFile.value,
               version: 2,
               records: [
                 {
@@ -290,6 +309,11 @@ describe("mapMappedRecordsToBaseEntryStanding", () => {
   });
 
   it("keeps an entry whose records all need a party as not held when the base's confinement is unreadable", () => {
+    const outsideImportPastABoundaryFile = createRepoPath(
+      "hone-records/authorised-locations/outside-import-past-a-boundary.json",
+    );
+    assert(outsideImportPastABoundaryFile.outcome === "ok");
+
     const entry = { kind: "authorised-location", clause: "CD-19#import-boundaries" };
 
     const standing = mapMappedRecordsToBaseEntryStanding({
@@ -299,9 +323,7 @@ describe("mapMappedRecordsToBaseEntryStanding", () => {
         value: {
           documents: [
             {
-              file: repoPathOf(
-                "hone-records/authorised-locations/outside-import-past-a-boundary.json",
-              ),
+              file: outsideImportPastABoundaryFile.value,
               version: 2,
               records: [
                 {
@@ -325,6 +347,11 @@ describe("mapMappedRecordsToBaseEntryStanding", () => {
 
 describe("mapStandingsToHeldDocuments", () => {
   it("files the records of each held entry, with or without parties, under their file in the order held, leaving out what is not held at base", () => {
+    const rebindingFile = createRepoPath("hone-records/authorised-locations/rebinding.json");
+    assert(rebindingFile.outcome === "ok");
+    const loopKeywordFile = createRepoPath("hone-records/authorised-locations/loop-keyword.json");
+    assert(loopKeywordFile.outcome === "ok");
+
     const loops = { kind: "authorised-location", clause: "CD-15#loops", file: "src/a.ts" };
     const later = { kind: "authorised-location", clause: "CD-15#loops", file: "src/b.ts" };
     const rebinding = { kind: "authorised-location", clause: "CD-27#test-body-logic" };
@@ -335,12 +362,12 @@ describe("mapStandingsToHeldDocuments", () => {
           standing: "held-at-base",
           documents: [
             {
-              file: repoPathOf("hone-records/authorised-locations/rebinding.json"),
+              file: rebindingFile.value,
               version: 2,
               records: [{ answers: "rebinding#test-body", file: "src/a.ts", carried: rebinding }],
             },
             {
-              file: repoPathOf("hone-records/authorised-locations/loop-keyword.json"),
+              file: loopKeywordFile.value,
               version: 2,
               records: [{ answers: "loop-keyword#loops", file: "src/a.ts", carried: loops }],
             },
@@ -351,7 +378,7 @@ describe("mapStandingsToHeldDocuments", () => {
           standing: "held-without-parties-at-base",
           documents: [
             {
-              file: repoPathOf("hone-records/authorised-locations/loop-keyword.json"),
+              file: loopKeywordFile.value,
               version: 2,
               records: [{ answers: "loop-keyword#loops", file: "src/b.ts", carried: later }],
             },
@@ -380,6 +407,9 @@ describe("mapStandingsToHeldDocuments", () => {
 
 describe("mapStandingsToUnmappedEntries", () => {
   it("gives the entry of each standing not held at base, in the order held, and nothing of the held ones", () => {
+    const loopKeywordFile = createRepoPath("hone-records/authorised-locations/loop-keyword.json");
+    assert(loopKeywordFile.outcome === "ok");
+
     const loops = { kind: "authorised-location", clause: "CD-15#loops", file: "src/a.ts" };
     const unknown = { kind: "authorised-location", clause: "CD-99#unknown", file: "src/a.ts" };
     const gone = { kind: "authorised-location", clause: "gone/GONE-1#old", file: "src/b.ts" };
@@ -391,7 +421,7 @@ describe("mapStandingsToUnmappedEntries", () => {
           standing: "held-at-base",
           documents: [
             {
-              file: repoPathOf("hone-records/authorised-locations/loop-keyword.json"),
+              file: loopKeywordFile.value,
               version: 2,
               records: [{ answers: "loop-keyword#loops", file: "src/a.ts", carried: loops }],
             },
@@ -407,6 +437,10 @@ describe("mapStandingsToUnmappedEntries", () => {
 
 describe("createBaseStandingRecords", () => {
   it("adds the documents of the entries held at base after the base's own", () => {
+    const debtRebindingFile = createRepoPath("hone-records/debt/rebinding.json");
+    assert(debtRebindingFile.outcome === "ok");
+    const aFile = createRepoPath("src/a.ts");
+    assert(aFile.outcome === "ok");
     const loops = {
       ruleSet: TOOL_RULE_SET,
       discipline: disciplineIdOf("CD-15"),
@@ -421,18 +455,8 @@ describe("createBaseStandingRecords", () => {
       forms: [],
       findingSpecifics: [],
     };
-    const loopKeyword: Symptom = {
-      ruleSet: TOOL_RULE_SET,
-      name: "loop-keyword",
-      title: "Loop keyword",
-      seen: "`for` or `while`.",
-      mayIndicate: [],
-      breachUsuallySits: "in the unit",
-      recipes: [],
-      correctUses: [],
-    };
     const entry = { kind: "authorised-location", clause: "CD-15#loops" };
-    const held = { file: repoPathOf("hone-records/debt/rebinding.json"), document: "held" };
+    const held = { file: debtRebindingFile.value, document: "held" };
 
     const records = createBaseStandingRecords({
       base: { documents: [held], unmapped: [] },
@@ -440,7 +464,7 @@ describe("createBaseStandingRecords", () => {
       inputs: [
         {
           kind: "authorised-location",
-          record: { clause: loops, file: repoPathOf("src/a.ts") },
+          record: { clause: loops, file: aFile.value },
           entry,
           answer: { reach: "whole-clause" },
         },
@@ -450,7 +474,7 @@ describe("createBaseStandingRecords", () => {
       clauseChecks: new Map([["CD-15#loops", [loopKeywordLoops]]]),
       content: createRuleContent({
         catalogues: [
-          { ruleSet: TOOL_RULE_SET, catalogue: { ...NO_CONTENT, symptoms: [loopKeyword] } },
+          { ruleSet: TOOL_RULE_SET, catalogue: { ...NO_CONTENT, symptoms: [LOOP_KEYWORD] } },
         ],
       }),
     });
@@ -468,6 +492,10 @@ describe("createBaseStandingRecords", () => {
   });
 
   it("leaves a debt file the base already holds as the base holds it", () => {
+    const debtLoopKeywordFile = createRepoPath("hone-records/debt/loop-keyword.json");
+    assert(debtLoopKeywordFile.outcome === "ok");
+    const aFile = createRepoPath("src/a.ts");
+    assert(aFile.outcome === "ok");
     const loops = {
       ruleSet: TOOL_RULE_SET,
       discipline: disciplineIdOf("CD-15"),
@@ -482,7 +510,7 @@ describe("createBaseStandingRecords", () => {
       forms: [],
       findingSpecifics: [],
     };
-    const held = { file: repoPathOf("hone-records/debt/loop-keyword.json"), document: "held" };
+    const held = { file: debtLoopKeywordFile.value, document: "held" };
 
     const records = createBaseStandingRecords({
       base: { documents: [held], unmapped: [] },
@@ -493,7 +521,7 @@ describe("createBaseStandingRecords", () => {
         {
           carveOut: "read",
           clause: loops,
-          file: repoPathOf("src/a.ts"),
+          file: aFile.value,
           entry: { kind: "file-carve-out" },
         },
       ],
@@ -505,6 +533,8 @@ describe("createBaseStandingRecords", () => {
   });
 
   it("keeps as unmapped the base's own, then the unreadable entries, then the entries not held at base, then the carve-outs that map to no debt", () => {
+    const aFile = createRepoPath("src/a.ts");
+    assert(aFile.outcome === "ok");
     const notHeld = { kind: "authorised-location", clause: "CD-15#loops" };
 
     const records = createBaseStandingRecords({
@@ -519,7 +549,7 @@ describe("createBaseStandingRecords", () => {
               discipline: disciplineIdOf("CD-15"),
               clause: clauseIdOf("loops"),
             },
-            file: repoPathOf("src/a.ts"),
+            file: aFile.value,
           },
           entry: notHeld,
           answer: { reach: "whole-clause" },
