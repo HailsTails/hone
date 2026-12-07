@@ -129,6 +129,7 @@ const REQUEST = {
   declaredConfigRoots: [],
   declaredConfigLookup: undefined,
   testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
+  layers: [],
 } satisfies Omit<
   NamedEngineRunRequest,
   "bindings" | "files" | "trackedPaths" | "repoRoot" | "installRoot"
@@ -743,6 +744,7 @@ describe("mapReportToEngineRun", () => {
       declaredConfigRoots: [],
       declaredConfigLookup: undefined,
       testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
+      layers: [],
       bindings: [],
     };
 

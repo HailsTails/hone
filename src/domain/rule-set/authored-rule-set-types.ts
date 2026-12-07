@@ -1,4 +1,5 @@
 import type { AnchorKind } from "../finding/anchor.ts";
+import type { ConventionKey } from "../settings/conventions.ts";
 import type { ReadonlyJsonValue } from "../settings/json-values/json-value.ts";
 
 export type ClauseExceptions = "allowed" | "refused";
@@ -37,6 +38,7 @@ export type AuthoredPieceDeclaration =
       readonly anchor: AnchorKind;
       readonly settings: PieceSettings;
       readonly moduleScope?: PieceModuleScope;
+      readonly conventions?: readonly ConventionKey[];
       readonly forms?: { readonly [form: string]: ImplementingCheck };
       readonly editions?: readonly string[] | undefined;
     }

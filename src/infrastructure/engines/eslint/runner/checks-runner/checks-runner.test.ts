@@ -94,6 +94,7 @@ const REQUEST = {
   declaredConfigLookup: undefined,
   projectionKind: "mjs",
   testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
+  layers: [],
 } satisfies Omit<NamedEslintRunRequest, "files" | "trackedPaths" | "repoRoot" | "installRoot">;
 
 const NOTHING_FOUND = {
@@ -238,6 +239,7 @@ const SELECTING_THE_CLASS_CHECK = {
   declaredConfigLookup: "nearest-to-file",
   projectionKind: "mjs",
   testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
+  layers: [],
 } satisfies Omit<NamedEslintRunRequest, "bindings" | "files" | "trackedPaths">;
 
 const createClassCheckRequest = (paths: { readonly kept: RepoPath }) => ({
@@ -2068,6 +2070,7 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
       declaredConfigLookup: "nearest-to-file",
       projectionKind: "mjs",
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
+      layers: [],
     });
     await runnerOverProjectionReading({ ...stubs, fileText: detecting }).run({
       ...createPackageConfigRequest({ kept, webConfig }),
@@ -2075,6 +2078,7 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
       declaredConfigLookup: undefined,
       projectionKind: "mjs",
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
+      layers: [],
     });
 
     expect({
@@ -2496,6 +2500,7 @@ describe("checksRunnerOver, giving the projection as project", () => {
       declaredConfigLookup: "repository-root",
       projectionKind: "mjs",
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
+      layers: [],
     });
 
     expect(projection).toEqual({
