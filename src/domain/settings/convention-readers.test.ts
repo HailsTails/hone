@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { mapConventionReadersToSettingsNotes } from "./convention-readers.ts";
+import { mapConventionReadersToSettingsOutcome } from "./convention-readers.ts";
 
-describe("mapConventionReadersToSettingsNotes", () => {
+describe("mapConventionReadersToSettingsOutcome", () => {
   it("notes each declared convention no check reads, leaving out the test files", () => {
     const declared = ["generated", "layers", "testFiles"] as const;
 
-    const notes = mapConventionReadersToSettingsNotes({ declared, readers: [] });
+    const notes = mapConventionReadersToSettingsOutcome({ declared, readers: [] });
 
     expect(notes).toEqual({
       outcome: "ok",
@@ -22,7 +22,7 @@ describe("mapConventionReadersToSettingsNotes", () => {
       { address: "inner-layer-imports-outer#layer-order", conventions: ["layers"] },
     ] as const;
 
-    const notes = mapConventionReadersToSettingsNotes({ declared: ["layers"], readers });
+    const notes = mapConventionReadersToSettingsOutcome({ declared: ["layers"], readers });
 
     expect(notes).toEqual({ outcome: "ok", value: [] });
   });
@@ -33,7 +33,7 @@ describe("mapConventionReadersToSettingsNotes", () => {
       { address: "inner-layer-imports-outer#layer-order", conventions: ["layers"] },
     ] as const;
 
-    const notes = mapConventionReadersToSettingsNotes({ declared: [], readers });
+    const notes = mapConventionReadersToSettingsOutcome({ declared: [], readers });
 
     expect(notes).toEqual({
       outcome: "failed",
@@ -50,7 +50,7 @@ describe("mapConventionReadersToSettingsNotes", () => {
       { address: "shorthand-name#identifier-names", conventions: ["generated", "testFiles"] },
     ] as const;
 
-    const notes = mapConventionReadersToSettingsNotes({ declared: [], readers });
+    const notes = mapConventionReadersToSettingsOutcome({ declared: [], readers });
 
     expect(notes).toEqual({ outcome: "ok", value: [] });
   });
