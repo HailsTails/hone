@@ -8,6 +8,7 @@ import type { CheckEngines, HeldCheck } from "../../language-layer/rule-content.
 import { SPECIFICS, type Specific } from "../../language-layer/specifics.ts";
 import type { Check, SymptomCatalogue } from "../../language-layer/symptom-catalogue.ts";
 import { exclusionOf } from "../../repository/exclusion.ts";
+import { folderScope } from "../../repository/folder-scope.ts";
 import { PACKAGE_MANIFEST } from "../../repository/package-manifest.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { TouchedSet } from "../../repository/touched-set.ts";
@@ -55,8 +56,8 @@ import {
 import {
   placedInRecordOrder,
   type RecordsByPlace,
-  recordsByPlaceOf,
-  recordsReachingSites,
+  createRecordsByPlace,
+  mapSitesToReachingRecords,
 } from "./records-by-place.ts";
 
 export type AnsweredFinding = {
@@ -155,7 +156,7 @@ const holdersAt = (
   },
 ): Holders => {
   const sites = request.sites.map((site) => createResolvedSite({ site }));
-  const reaching = recordsReachingSites({ byPlace: request.byPlace, sites });
+  const reaching = mapSitesToReachingRecords({ byPlace: request.byPlace, sites });
   return {
     holders: reaching.filter((placed) =>
       sites.some(
@@ -352,7 +353,9 @@ const createDependencyJudgement = (request: {
   readonly checks: readonly HeldCheck<"recipes">[];
   readonly measurements: MeasurementIndex;
 }): StaleJudgement | undefined => {
-  const manifests = [...request.measurements.tracked].filter((file) => PACKAGE_MANIFEST.test(file));
+  const manifests = [...request.measurements.tracked].filter(
+    (file) => PACKAGE_MANIFEST.test(file) && folderScope({ file }) === "authored",
+  );
   const measured = request.checks
     .filter(
       (check) =>
@@ -486,7 +489,7 @@ export const filterFindingsForDebtComparison = (
   const landing = findingHoldings({
     ...request,
     findings: request.findings.filter((finding) => answered.has(finding)),
-    byPlace: recordsByPlaceOf({ records: answersInDebtsPlace({ records: request.landing }) }),
+    byPlace: createRecordsByPlace({ records: answersInDebtsPlace({ records: request.landing }) }),
   });
   const covered = new Set(
     landing.flatMap(({ finding, holders }) => (holders.length > 0 ? [finding] : [])),
@@ -601,7 +604,7 @@ const judgeFindings = (
   const { content, forfeited } = request;
   const forfeit = new Set(forfeited);
   const inForce = request.records.filter((placed) => !forfeit.has(placed));
-  const byPlace = recordsByPlaceOf({ records: inForce });
+  const byPlace = createRecordsByPlace({ records: inForce });
   const credit = createCredit({ ...request, byPlace });
   const { judged, natives } = credit;
   const findings = judged.flatMap((entry) => (entry.by.length === 0 ? [entry.finding] : []));
