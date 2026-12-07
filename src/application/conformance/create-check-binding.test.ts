@@ -1,13 +1,17 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
-import { editionOf } from "../../domain/rule-set/edition-of.ts";
+import { createEdition } from "../../domain/rule-set/create-edition.ts";
 import { ruleSetNameOf } from "../../domain/rule-set/rule-set-name-of.ts";
 import { createCheckBinding } from "./create-check-binding.ts";
 
 describe("createCheckBinding", () => {
   it("binds a team check with default settings and its default edition", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
     const request = {
-      edition: editionOf("1"),
+      edition: firstEdition.value,
       check: "scratch-file#scratch-files",
       ruleSet: { name: ruleSetNameOf("acme") },
       engine: "walker",
@@ -22,9 +26,9 @@ describe("createCheckBinding", () => {
           label: { default: "draft" },
         },
         editions: {
-          declared: [editionOf("1"), editionOf("2")],
-          default: editionOf("1"),
-          latest: editionOf("2"),
+          declared: [firstEdition.value, secondEdition.value],
+          default: firstEdition.value,
+          latest: secondEdition.value,
         },
       },
     } as const;

@@ -33,8 +33,9 @@ import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
 import type { TouchedSet } from "../../domain/repository/touched-set.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../domain/rule-set/clause-id-of.ts";
+import { createEdition } from "../../domain/rule-set/create-edition.ts";
 import { disciplineIdOf } from "../../domain/rule-set/discipline-id-of.ts";
-import { editionOf } from "../../domain/rule-set/edition-of.ts";
+import type { Edition } from "../../domain/rule-set/edition-types.ts";
 import { ruleSetNameOf } from "../../domain/rule-set/rule-set-name-of.ts";
 import type { BoundCheckHit, BoundCheckException } from "../../domain/runner/check-observations.ts";
 import type { ChecksSliceProblem, MisnamedRuleId } from "../../domain/runner/checks-run-report.ts";
@@ -382,31 +383,32 @@ const debtAt = (request: {
   },
 });
 
-const CAST_SELECTION = {
-  address: { ruleSet: TOOL_RULE_SET, check: "claimed-type#cast-expressions" },
-  check: CAST_CHECK,
-  exceptions: "allowed",
-  binding: {
-    address: "claimed-type#cast-expressions",
-    ruleSet: TOOL_RULE_SET,
-    engine: "eslint",
-    checkOptions: { kind: "none" },
-    anchor: { kind: "file" },
-    pieceRoot: "/install/pieces",
-    settings: {},
-    checkSettings: {},
-    edition: editionOf("1"),
-  },
-  editions: { declared: [editionOf("1")], default: editionOf("1"), latest: editionOf("1") },
-} satisfies RunReportRequest["selection"]["selected"][number];
+const createCastSelection = (edition: Edition) =>
+  ({
+    address: { ruleSet: TOOL_RULE_SET, check: "claimed-type#cast-expressions" },
+    check: CAST_CHECK,
+    exceptions: "allowed",
+    binding: {
+      address: "claimed-type#cast-expressions",
+      ruleSet: TOOL_RULE_SET,
+      engine: "eslint",
+      checkOptions: { kind: "none" },
+      anchor: { kind: "file" },
+      pieceRoot: "/install/pieces",
+      settings: {},
+      checkSettings: {},
+      edition,
+    },
+    editions: { declared: [edition], default: edition, latest: edition },
+  }) satisfies RunReportRequest["selection"]["selected"][number];
 
-const SELECTS_CAST: RunReportRequest["selection"] = {
-  selected: [CAST_SELECTION],
+const createSelectsCast = (edition: Edition): RunReportRequest["selection"] => ({
+  selected: [createCastSelection(edition)],
   notAdopted: [],
   notRun: [],
   excluded: [],
   eslintConfigRoots: [],
-};
+});
 
 const LOCATION_FILE = repoPathOf("hone-records/authorised-locations/claimed-type.json");
 
@@ -522,11 +524,14 @@ describe("namedRunReportOf, findings and records", () => {
   );
 
   it("keeps a nested projection gap as a partial assessment beside parent findings", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const selectsCast = createSelectsCast(firstEdition.value);
     const nested = repoPathOf("packages/web");
 
     const report = namedRunReportOf({
       ...REQUEST,
-      selection: SELECTS_CAST,
+      selection: selectsCast,
       runs: [
         {
           ...eslintRunOf({ hits: [CAST_HIT], projection: "current" }),
@@ -546,9 +551,13 @@ describe("namedRunReportOf, findings and records", () => {
   });
 
   it("reports a finding no record answers, naming its mechanism, with the note of its symptom", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const selectsCast = createSelectsCast(firstEdition.value);
+
     const report = namedRunReportOf({
       ...REQUEST,
-      selection: SELECTS_CAST,
+      selection: selectsCast,
       runs: [eslintRunOf({ hits: [CAST_HIT], projection: "current" })],
     });
 
@@ -561,6 +570,10 @@ describe("namedRunReportOf, findings and records", () => {
   });
 
   it("keeps the selected team owner when Hone declares the same local check", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const selectsCast = createSelectsCast(firstEdition.value);
+    const castSelection = createCastSelection(firstEdition.value);
     const acme = { name: ruleSetNameOf("acme") };
     const teamClaimedType: Symptom = { ...CLAIMED_TYPE, ruleSet: acme };
     const teamCastCheck: Check = {
@@ -569,14 +582,14 @@ describe("namedRunReportOf, findings and records", () => {
       clause: { ...CAST_EXPRESSIONS, ruleSet: acme },
     };
     const selection: RunReportRequest["selection"] = {
-      ...SELECTS_CAST,
+      ...selectsCast,
       selected: [
         {
-          ...CAST_SELECTION,
+          ...castSelection,
           address: { ruleSet: acme, check: "claimed-type#cast-expressions" },
           check: teamCastCheck,
           binding: {
-            ...CAST_SELECTION.binding,
+            ...castSelection.binding,
             ruleSet: acme,
             engine: ESLINT,
             checkOptions: { kind: "piece" },
@@ -584,6 +597,7 @@ describe("namedRunReportOf, findings and records", () => {
         },
       ],
     };
+
     const report = namedRunReportOf({
       ...REQUEST,
       selection,
@@ -612,6 +626,9 @@ describe("namedRunReportOf, findings and records", () => {
   });
 
   it("reports a Walker finding with the named check’s catalogue symptom", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const selectsCast = createSelectsCast(firstEdition.value);
     const clockHit: BoundCheckHit = {
       ruleSet: "hone",
       check: "date-used-directly#clock-sources",
@@ -623,7 +640,7 @@ describe("namedRunReportOf, findings and records", () => {
     const report = namedRunReportOf({
       ...REQUEST,
       selection: {
-        ...SELECTS_CAST,
+        ...selectsCast,
         selected: [
           {
             address: { ruleSet: TOOL_RULE_SET, check: "date-used-directly#clock-sources" },
@@ -637,12 +654,12 @@ describe("namedRunReportOf, findings and records", () => {
               pieceRoot: "/install/pieces",
               settings: {},
               checkSettings: {},
-              edition: editionOf("1"),
+              edition: firstEdition.value,
             },
             editions: {
-              declared: [editionOf("1")],
-              default: editionOf("1"),
-              latest: editionOf("1"),
+              declared: [firstEdition.value],
+              default: firstEdition.value,
+              latest: firstEdition.value,
             },
           },
         ],
@@ -659,11 +676,14 @@ describe("namedRunReportOf, findings and records", () => {
   });
 
   it("reports a finding a record answers as answered, the record as not stale, and the findings the debt answers as its count", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const selectsCast = createSelectsCast(firstEdition.value);
     const debt = debtAt({ file: FILE_A, index: 0 });
 
     const report = namedRunReportOf({
       ...REQUEST,
-      selection: SELECTS_CAST,
+      selection: selectsCast,
       records: { ...NO_RECORDS, records: [debt] },
       runs: [eslintRunOf({ hits: [CAST_HIT], projection: "current" })],
     });
@@ -714,11 +734,14 @@ describe("namedRunReportOf, findings and records", () => {
   });
 
   it("reports each exclude entry that matches no tracked file as stale, after the stale records", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const selectsCast = createSelectsCast(firstEdition.value);
     const debt = debtAt({ file: FILE_B, index: 0 });
 
     const report = namedRunReportOf({
       ...REQUEST,
-      selection: SELECTS_CAST,
+      selection: selectsCast,
       records: { ...NO_RECORDS, records: [debt] },
       unmatchedExcludes: [repoPathOf("dist"), repoPathOf("coverage")],
       runs: [
@@ -746,6 +769,9 @@ describe("namedRunReportOf, findings and records", () => {
   });
 
   it("reports each authorised location whose binding lacks a specific its findings report as stale, after the exclude entries", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const selectsCast = createSelectsCast(firstEdition.value);
     const location = carriedLocationAt({ file: FILE_A, index: 0 });
     const answer: FindingAssessment = () => ({
       judged: "touched-debt",
@@ -766,7 +792,7 @@ describe("namedRunReportOf, findings and records", () => {
     const report = namedRunReportOf({
       ...REQUEST,
       answer,
-      selection: SELECTS_CAST,
+      selection: selectsCast,
       unmatchedExcludes: [repoPathOf("dist")],
       runs: [eslintRunOf({ hits: [CAST_HIT], projection: "current" })],
     });
@@ -780,11 +806,14 @@ describe("namedRunReportOf, findings and records", () => {
   });
 
   it("reports a record that answers nothing as stale", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const selectsCast = createSelectsCast(firstEdition.value);
     const debt = debtAt({ file: FILE_B, index: 0 });
 
     const report = namedRunReportOf({
       ...REQUEST,
-      selection: SELECTS_CAST,
+      selection: selectsCast,
       records: { ...NO_RECORDS, records: [debt] },
       runs: [
         {
@@ -807,11 +836,14 @@ describe("namedRunReportOf, findings and records", () => {
   });
 
   it("calls a record unjudged for its file, not stale, when the engine measuring its check was not in effect, since nothing was measured", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const selectsCast = createSelectsCast(firstEdition.value);
     const debt = debtAt({ file: FILE_A, index: 0 });
 
     const report = namedRunReportOf({
       ...REQUEST,
-      selection: SELECTS_CAST,
+      selection: selectsCast,
       records: { ...NO_RECORDS, records: [debt] },
       runs: [
         eslintRunOf({
@@ -838,6 +870,9 @@ describe("namedRunReportOf, findings and records", () => {
   });
 
   it("calls a record unjudged for its file, not stale, when a package slice is missing and the engine measured no file under a current root projection, and says the engine measured nothing", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const selectsCast = createSelectsCast(firstEdition.value);
     const debt = debtAt({ file: FILE_A, index: 0 });
     const missingSlice: ChecksSliceProblem = {
       file: repoPathOf("packages/a/hone.eslint.mjs"),
@@ -846,7 +881,7 @@ describe("namedRunReportOf, findings and records", () => {
 
     const report = namedRunReportOf({
       ...REQUEST,
-      selection: SELECTS_CAST,
+      selection: selectsCast,
       records: { ...NO_RECORDS, records: [debt] },
       runs: [{ ...eslintRunOf({ hits: [], projection: "current" }), slices: [missingSlice] }],
     });
@@ -864,11 +899,14 @@ describe("namedRunReportOf, findings and records", () => {
   });
 
   it("calls a record unjudged for its file, not stale, when the projection is out of date and the engine linted nothing, and says the engine measured nothing beside the out-of-date problem", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const selectsCast = createSelectsCast(firstEdition.value);
     const debt = debtAt({ file: FILE_A, index: 0 });
 
     const report = namedRunReportOf({
       ...REQUEST,
-      selection: SELECTS_CAST,
+      selection: selectsCast,
       records: { ...NO_RECORDS, records: [debt] },
       runs: [eslintRunOf({ hits: [], projection: "out-of-date" })],
     });
@@ -891,11 +929,14 @@ describe("namedRunReportOf, findings and records", () => {
   });
 
   it("calls a record stale once the engine measured its check at its file and nothing credited it", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const selectsCast = createSelectsCast(firstEdition.value);
     const debt = debtAt({ file: FILE_B, index: 0 });
 
     const report = namedRunReportOf({
       ...REQUEST,
-      selection: SELECTS_CAST,
+      selection: selectsCast,
       records: { ...NO_RECORDS, records: [debt] },
       runs: [
         {
@@ -912,11 +953,14 @@ describe("namedRunReportOf, findings and records", () => {
   });
 
   it("calls a record stale when its file is no longer in the tree, since no run can measure a file that is gone", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const selectsCast = createSelectsCast(firstEdition.value);
     const debt = debtAt({ file: FILE_A, index: 0 });
 
     const report = namedRunReportOf({
       ...REQUEST,
-      selection: SELECTS_CAST,
+      selection: selectsCast,
       tracked: [FILE_B],
       records: { ...NO_RECORDS, records: [debt] },
       runs: [
@@ -934,11 +978,14 @@ describe("namedRunReportOf, findings and records", () => {
   });
 
   it("calls a record stale when the settings exclude its file, which is still in the repository but out of what is checked", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const selectsCast = createSelectsCast(firstEdition.value);
     const debt = debtAt({ file: FILE_A, index: 0 });
 
     const report = namedRunReportOf({
       ...REQUEST,
-      selection: SELECTS_CAST,
+      selection: selectsCast,
       excluded: [FILE_A],
       tracked: [FILE_B],
       records: { ...NO_RECORDS, records: [debt] },
@@ -958,11 +1005,14 @@ describe("namedRunReportOf, findings and records", () => {
   });
 
   it("calls a record unjudged for its file, not stale, when the engine measured other files but not its file", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const selectsCast = createSelectsCast(firstEdition.value);
     const debt = debtAt({ file: FILE_B, index: 0 });
 
     const report = namedRunReportOf({
       ...REQUEST,
-      selection: SELECTS_CAST,
+      selection: selectsCast,
       records: { ...NO_RECORDS, records: [debt] },
       runs: [
         {
@@ -979,11 +1029,14 @@ describe("namedRunReportOf, findings and records", () => {
   });
 
   it("reports debt on a file the change touched as forfeited, and the finding it held as unanswered", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const selectsCast = createSelectsCast(firstEdition.value);
     const debt = debtAt({ file: FILE_A, index: 0 });
 
     const report = namedRunReportOf({
       ...REQUEST,
-      selection: SELECTS_CAST,
+      selection: selectsCast,
       touched: { measured: "yes", paths: new Set([FILE_A]) },
       records: { ...NO_RECORDS, records: [debt] },
       runs: [eslintRunOf({ hits: [CAST_HIT], projection: "current" })],
@@ -1194,32 +1247,24 @@ describe("namedRunReportOf, what the run could not measure", () => {
 
 describe("namedRunReportOf, the selection and the settings", () => {
   it("lists the named choices, available checks, editions, excluded paths, and settings notes", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
+    const selectsCast = createSelectsCast(firstEdition.value);
     const available: Check = { ...CAST_CHECK, name: "syntax" };
 
     const report = namedRunReportOf({
       ...REQUEST,
       selection: {
-        ...SELECTS_CAST,
+        ...selectsCast,
         selected: [
           {
-            address: { ruleSet: TOOL_RULE_SET, check: "claimed-type#cast-expressions" },
-            check: CAST_CHECK,
-            exceptions: "allowed",
-            binding: {
-              address: "claimed-type#cast-expressions",
-              ruleSet: TOOL_RULE_SET,
-              engine: "eslint",
-              checkOptions: { kind: "none" },
-              anchor: { kind: "file" },
-              pieceRoot: "/install/pieces",
-              settings: {},
-              checkSettings: {},
-              edition: editionOf("1"),
-            },
+            ...createCastSelection(firstEdition.value),
             editions: {
-              declared: [editionOf("1"), editionOf("2")],
-              default: editionOf("1"),
-              latest: editionOf("2"),
+              declared: [firstEdition.value, secondEdition.value],
+              default: firstEdition.value,
+              latest: secondEdition.value,
             },
           },
         ],
@@ -1315,21 +1360,24 @@ const CAST_LOCATION_IN_A: PlacedRecord = {
   },
 };
 
-const COUNTED_CAST_IN_A: Omit<RunReportRequest, "touched"> = {
+const createCountedCastInA = (edition: Edition): Omit<RunReportRequest, "touched"> => ({
   ...REQUEST,
   answer: answerCountedFindings,
   changed: new Set([FILE_A]),
   tracked: [FILE_A],
-  selection: SELECTS_CAST,
+  selection: createSelectsCast(edition),
   runs: [{ ...eslintRunOf({ hits: [CAST_HIT], projection: "current" }), measured: [CAST_HIT] }],
-};
+});
 
 it("totals a changed file's finding held only by the proposal against a landing total of zero", () => {
   const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
   assert(landingCommit.outcome === "ok");
+  const firstEdition = createEdition("1");
+  assert(firstEdition.outcome === "ok");
+  const countedCastInA = createCountedCastInA(firstEdition.value);
 
   const request: RunReportRequest = {
-    ...COUNTED_CAST_IN_A,
+    ...countedCastInA,
     touched: {
       measured: "pinned-ancestor",
       paths: new Set([FILE_A]),
@@ -1355,9 +1403,12 @@ it("totals a changed file's finding held only by the proposal against a landing 
 it("leaves out of the totals a finding answered by a landing location", () => {
   const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
   assert(landingCommit.outcome === "ok");
+  const firstEdition = createEdition("1");
+  assert(firstEdition.outcome === "ok");
+  const countedCastInA = createCountedCastInA(firstEdition.value);
 
   const request: RunReportRequest = {
-    ...COUNTED_CAST_IN_A,
+    ...countedCastInA,
     touched: {
       measured: "pinned-ancestor",
       paths: new Set([FILE_A]),
@@ -1382,7 +1433,9 @@ it("leaves out of the totals a finding answered by a landing location", () => {
 it("refuses unmeasured files in the engine's verified scope and stale projection", () => {
   const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
   assert(landingCommit.outcome === "ok");
-
+  const firstEdition = createEdition("1");
+  assert(firstEdition.outcome === "ok");
+  const selectsCast = createSelectsCast(firstEdition.value);
   const config = repoPathOf("tsconfig.json");
   const output = repoPathOf("hone.eslint.d.mts");
   const run: NamedEngineRun = {
@@ -1405,10 +1458,11 @@ it("refuses unmeasured files in the engine's verified scope and stale projection
     },
     changed: new Set([FILE_A, FILE_B, config, output]),
     tracked: [FILE_A, FILE_B, config, output],
-    selection: SELECTS_CAST,
+    selection: selectsCast,
   };
 
   const unknown = namedRunReportOf({ ...request, runs: [run] });
+
   const stale = namedRunReportOf({
     ...request,
     runs: [{ ...run, projection: "out-of-date", projectionFile: repoPathOf("hone.eslint.mjs") }],
@@ -1423,6 +1477,9 @@ it("refuses unmeasured files in the engine's verified scope and stale projection
 it("refuses a counted report when a child run did not report candidate scope", () => {
   const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
   assert(landingCommit.outcome === "ok");
+  const firstEdition = createEdition("1");
+  assert(firstEdition.outcome === "ok");
+  const selectsCast = createSelectsCast(firstEdition.value);
 
   const report = namedRunReportOf({
     ...REQUEST,
@@ -1433,7 +1490,7 @@ it("refuses a counted report when a child run did not report candidate scope", (
       landingRevision: landingCommit.value,
     },
     tracked: [FILE_A],
-    selection: SELECTS_CAST,
+    selection: selectsCast,
     runs: [
       {
         ...eslintRunOf({ hits: [], projection: "current" }),
