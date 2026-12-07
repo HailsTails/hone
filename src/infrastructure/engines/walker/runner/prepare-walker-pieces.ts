@@ -4,6 +4,7 @@ import type {
   ModuleLoad,
   ModuleLoaderPort,
 } from "../../../../application/ports/host/module-loader-port.ts";
+import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../../domain/result.ts";
 import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
 import type { RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
@@ -30,6 +31,7 @@ export type PreparedWalkerPiece = {
 
 export type PieceConventions = {
   readonly layers?: readonly Layer[];
+  readonly excludedFiles?: readonly RepoPath[];
   readonly generated?: readonly GeneratedFiles[];
 };
 
@@ -103,12 +105,15 @@ const createImplementationGroups = (request: {
 export const createConventionsByReaders =
   (options: {
     readonly layers: readonly Layer[];
+    readonly excludedFiles: readonly RepoPath[];
     readonly generated: readonly GeneratedFiles[];
   }): MapBindingsToConventions =>
   ({ bindings }) => {
     const read = new Set(bindings.flatMap((binding) => binding.conventions ?? []));
     return {
-      ...(read.has("layers") ? { layers: options.layers } : {}),
+      ...(read.has("layers")
+        ? { layers: options.layers, excludedFiles: options.excludedFiles }
+        : {}),
       ...(read.has("generated") ? { generated: options.generated } : {}),
     };
   };

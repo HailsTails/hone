@@ -64,6 +64,7 @@ const RUN = {
   testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
   layers: [],
   generated: [],
+  excludedPaths: [],
 } satisfies Omit<
   NamedEngineRunRequest,
   "bindings" | "files" | "trackedPaths" | "repoRoot" | "installRoot"
@@ -254,6 +255,7 @@ describe("createWalkerRunner run", () => {
       installRoot,
       files: [alpha],
       trackedPaths: [alpha, config],
+      excludedPaths: [],
       bindings: [firstClause, secondClause],
     });
 
@@ -322,6 +324,7 @@ describe("createWalkerRunner run", () => {
       installRoot,
       files: [alpha],
       trackedPaths: [alpha, config],
+      excludedPaths: [],
       bindings: [firstClause, secondClause],
     });
 
@@ -379,6 +382,7 @@ describe("createWalkerRunner run", () => {
       installRoot,
       files: [alpha],
       trackedPaths: [alpha, config],
+      excludedPaths: [],
       bindings: [firstClause, secondClause],
     });
 
@@ -426,6 +430,7 @@ describe("createWalkerRunner run", () => {
       installRoot,
       files: [alpha],
       trackedPaths: [alpha, config],
+      excludedPaths: [],
       bindings: [firstClause, secondClause],
     });
 
@@ -473,6 +478,7 @@ describe("createWalkerRunner run", () => {
       installRoot,
       files: [alpha],
       trackedPaths: [alpha, config],
+      excludedPaths: [],
       bindings: [firstClause, secondClause],
     });
 
@@ -506,6 +512,7 @@ describe("createWalkerRunner run", () => {
       installRoot,
       files: [alpha.value],
       trackedPaths: [alpha.value],
+      excludedPaths: [],
       answered: [],
       declaredConfigRoots: [],
       declaredConfigLookup: undefined,
@@ -536,9 +543,12 @@ describe("createWalkerRunner run", () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
-    const paths = everyOk({ entries: [ALPHA, "src/domain"] as const, resolve: createRepoPath });
+    const paths = everyOk({
+      entries: [ALPHA, "src/domain", "delivery/proof.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(paths.outcome === "ok");
-    const [alpha, domainFolder] = paths.value;
+    const [alpha, domainFolder, proof] = paths.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const layers: readonly Layer[] = [
@@ -561,6 +571,7 @@ describe("createWalkerRunner run", () => {
       installRoot,
       files: [alpha],
       trackedPaths: [alpha],
+      excludedPaths: [proof],
       layers,
       generated,
       bindings: [reading, other],
@@ -569,7 +580,7 @@ describe("createWalkerRunner run", () => {
     expect(report.outcome).toBe("ok");
     expect(prepare).toHaveBeenNthCalledWith(
       1,
-      expect.objectContaining({ bindings: [reading], layers, generated }),
+      expect.objectContaining({ bindings: [reading], layers, excludedFiles: [proof], generated }),
     );
     expect(prepare).toHaveBeenNthCalledWith(
       2,
@@ -601,6 +612,7 @@ describe("createWalkerRunner run", () => {
       installRoot,
       files: [alpha],
       trackedPaths: [alpha, config],
+      excludedPaths: [],
       bindings: [
         clauseFor({ address: FIRST, module: "../escape.ts", edition: firstEdition.value }),
       ],
@@ -649,6 +661,7 @@ describe("createWalkerRunner run", () => {
       installRoot,
       files: [alpha],
       trackedPaths: [alpha, config],
+      excludedPaths: [],
       bindings: [firstClause, secondClause],
     });
 
@@ -699,6 +712,7 @@ describe("createWalkerRunner run", () => {
       installRoot,
       files: [alpha],
       trackedPaths: [alpha, config],
+      excludedPaths: [],
       bindings: [firstClause, secondClause],
     });
 
@@ -780,6 +794,7 @@ const runDirectiveRepository = (request: {
     installRoot: request.installRoot,
     files: [alpha, beta, skipped],
     trackedPaths: [alpha, beta, skipped, config],
+    excludedPaths: [],
     bindings: request.bindings,
   });
 };

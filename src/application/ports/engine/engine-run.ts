@@ -32,6 +32,7 @@ export type NamedEngineRunRequest = {
   readonly installRoot: AbsolutePath;
   readonly files: readonly RepoPath[];
   readonly trackedPaths: readonly RepoPath[];
+  readonly excludedPaths: readonly RepoPath[];
   readonly answered: readonly AnsweredFile[];
   readonly declaredConfigRoots: readonly RepoPath[];
   readonly declaredConfigLookup: EslintConfigLookup | undefined;
