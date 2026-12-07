@@ -16,7 +16,7 @@ import { createCommit } from "../domain/repository/commit.ts";
 import { repoPathOf } from "../domain/repository/repo-path-of.ts";
 import { DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
 import type { ExecutionPort } from "../infrastructure/node/process/execution-port.ts";
-import { installedPortsOver, type NodePorts } from "./installed-ports.ts";
+import { createToolPorts, type NodePorts } from "./installed-ports.ts";
 
 const createNodePorts = (): NodePorts => ({
   path: {
@@ -55,10 +55,10 @@ const createNodePorts = (): NodePorts => ({
   measurementExecution: { run: vi.fn<ExecutionPort<"passed-through", "opened">["run"]>() },
 });
 
-describe("installedPortsOver", () => {
+describe("createToolPorts", () => {
   it("hands the node ports it is given on as the tool's own", () => {
     const node = createNodePorts();
-    const ports = installedPortsOver(node);
+    const ports = createToolPorts(node);
     expect([
       ports.path,
       ports.fileText,
@@ -103,7 +103,7 @@ describe("installedPortsOver", () => {
     const folderTextInBase = vi
       .fn<GitPort["textInBase"]>()
       .mockReturnValue({ outcome: "ok", value: { presence: "absent-from-base" } });
-    const source = installedPortsOver(node).recordsSourceOf({
+    const source = createToolPorts(node).recordsSourceOf({
       fileText: {
         exists: vi.fn<FileTextPort["exists"]>(),
         read: vi.fn<FileTextPort["read"]>(),
@@ -160,7 +160,7 @@ describe("installedPortsOver", () => {
         signal: undefined,
       },
     });
-    const ports = installedPortsOver(node);
+    const ports = createToolPorts(node);
     const stages = ports.childMeasuredStagesOver({
       ports,
       locations: {

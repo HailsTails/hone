@@ -47,7 +47,9 @@ const BASE_NEEDS: Readonly<Record<RecordsUnmeasured["kind"], BaseNeeds>> = {
   },
 };
 
-const recordsUnmeasuredLine = (request: { readonly unmeasured: RecordsUnmeasured }): string => {
+const createRecordsUnmeasuredLine = (request: {
+  readonly unmeasured: RecordsUnmeasured;
+}): string => {
   const { kind, base } = request.unmeasured;
   const needs = BASE_NEEDS[kind];
   switch (base.state) {
@@ -118,7 +120,7 @@ export const unmeasuredLine = (
   switch (unmeasured.kind) {
     case "forfeiture-unmeasured":
     case "import-unmeasured":
-      return recordsUnmeasuredLine({ unmeasured });
+      return createRecordsUnmeasuredLine({ unmeasured });
     case "engine-not-run":
       return engineNotRunLine({ ...request, unmeasured });
   }

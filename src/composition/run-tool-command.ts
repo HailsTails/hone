@@ -29,7 +29,7 @@ import {
   type Subcommands,
   toolCommandOf,
 } from "./composed-command.ts";
-import { installedPortsOver } from "./installed-ports.ts";
+import { createToolPorts } from "./installed-ports.ts";
 import type { ToolPorts } from "./tool-ports.ts";
 import { UPGRADE, VERSION_TWO_UPGRADE } from "./upgrade-command.ts";
 import {
@@ -38,7 +38,7 @@ import {
   namedSettingsCommandOf,
 } from "./version-chosen-command.ts";
 
-export const INSTALLED_PORTS: ToolPorts = installedPortsOver({
+export const INSTALLED_PORTS: ToolPorts = createToolPorts({
   path: createDefaultPathPort({}),
   fileText: createDefaultFileTextPort({}),
   modules: createDefaultModuleLoaderPort({}),
