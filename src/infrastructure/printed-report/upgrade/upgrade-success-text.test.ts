@@ -43,7 +43,7 @@ describe("upgradeSuccessOutcomeOf", () => {
       resolve: createAbsoluteRoot,
     });
     assert(roots.outcome === "ok");
-    const [repo, root15Json, disciplinesJson, exceptions] = roots.value;
+    const [repo, recordsFile, disciplinesJson, exceptions] = roots.value;
     const outcome = upgradeSuccessOutcomeOf({
       repoRoot: repo,
       path: PATH,
@@ -54,7 +54,7 @@ describe("upgradeSuccessOutcomeOf", () => {
         ],
         replaced: [repoPathOf("eslint.config.mjs"), repoPathOf("packages/a/eslint.config.mjs")],
         removed: {
-          files: [root15Json, disciplinesJson],
+          files: [recordsFile, disciplinesJson],
           folders: [exceptions],
         },
         records: [

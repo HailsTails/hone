@@ -18,8 +18,6 @@ const INSTALL_ROOT = "/install";
 
 const RULE_SET_ROOT = "/repo/tools/hone-rules";
 
-const RULES_FOLDER = "/repo/tools/hone-rules/rules";
-
 const createRecordKindSources = (request: {
   readonly repoRoot: AbsolutePath;
   readonly installRoot: AbsolutePath;
@@ -390,7 +388,7 @@ describe("createSettingsSources", () => {
 
   it("reports an unreadable named catalogue at the declared rule-set root", () => {
     const roots = everyOk({
-      entries: [RULES_FOLDER, REPO_ROOT, INSTALL_ROOT, RULE_SET_ROOT] as const,
+      entries: ["/repo/tools/hone-rules/rules", REPO_ROOT, INSTALL_ROOT, RULE_SET_ROOT] as const,
       resolve: createAbsoluteRoot,
     });
     assert(roots.outcome === "ok");

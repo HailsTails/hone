@@ -24,8 +24,6 @@ const RECORDS_FOLDER = "/repo/hone-records";
 
 const OLD_SETTINGS = "/repo/disciplines.json";
 
-const DIRECT_CONSOLE = "/repo/acme/rules/typescript/symptoms/direct-console.md";
-
 const REPO_ROOT = "/repo";
 
 const POSIX = createPathPort({ flavour: "posix", workingDirectory: () => "/repo" });
@@ -830,7 +828,7 @@ Nothing was changed.
 
   it("says what to do when the rule set written from the names file cannot be read", () => {
     const roots = everyOk({
-      entries: [REPO_ROOT, DIRECT_CONSOLE] as const,
+      entries: [REPO_ROOT, "/repo/acme/rules/typescript/symptoms/direct-console.md"] as const,
       resolve: createAbsoluteRoot,
     });
     assert(roots.outcome === "ok");

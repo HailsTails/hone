@@ -413,17 +413,6 @@ const CLASS_SYNTAX_BINDING = {
   },
 };
 
-const UNSELECTED = {
-  version: 1,
-  exclude: [],
-  eslintConfigRoots: [],
-  fileExceptionWhyChains: "required",
-  reportOutput: "full",
-  assessment: { forfeiture: "this-run" },
-  clauseSettings: [],
-  checkEditions: "pinned",
-} as const satisfies Omit<ConsumerSelectionFile, "ruleSets" | "clauses">;
-
 describe("selectionFrom selecting clauses", () => {
   it("selects a named clause from a declared rule set", () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
@@ -437,9 +426,16 @@ describe("selectionFrom selecting clauses", () => {
       runner: "present",
     });
     const file: ConsumerSelectionFile = {
-      ...UNSELECTED,
+      version: 1,
       ruleSets: [[ruleSetNameOf("team"), { location: "folder", path: teamRules.value }]],
       clauses: [[TEAM_NO_TMP_FILES, { state: "run", mechanism: "walker" }]],
+      exclude: [],
+      eslintConfigRoots: [],
+      fileExceptionWhyChains: "required",
+      reportOutput: "full",
+      assessment: { forfeiture: "this-run" },
+      clauseSettings: [],
+      checkEditions: "pinned",
     };
 
     const reading = selectionFrom({
@@ -452,35 +448,76 @@ describe("selectionFrom selecting clauses", () => {
       filePath: SELECTION_PATH,
     });
 
-    expect(reading).toEqual({
-      outcome: "ok",
-      value: {
-        selection: {
-          selected: [{ address: TEAM_NO_TMP_FILES, mechanism: "walker", exceptions: "allowed" }],
-          uncovered: [],
-          notAdopted: [],
-          notRun: [],
-          editions: [],
-        },
-        bindings: [
-          {
-            mechanism: "walker",
-            clause: {
-              address: TEAM_NO_TMP_FILES,
-              anchor: { kind: "keyword", keyword: "class" },
-              pieceRoot: "/repo/team-rules/mechanisms/audit/TM-1",
-              settings: { module: "no-tmp-files.ts" },
-              clauseSettings: {},
-              edition: "1",
-            },
-          },
-        ],
-        eslintConfigRoots: [],
-        clauseRoots: [{ clause: TEAM_NO_TMP_FILES, ruleSetRoot: "/repo/team-rules", checks: [] }],
-        excluded: [],
-        fileExceptionWhyChains: "required",
+    assert(reading.outcome === "ok");
+    expect({
+      selection: reading.value.selection,
+      clauseRoots: reading.value.clauseRoots,
+      eslintConfigRoots: reading.value.eslintConfigRoots,
+      excluded: reading.value.excluded,
+      fileExceptionWhyChains: reading.value.fileExceptionWhyChains,
+    }).toEqual({
+      selection: {
+        selected: [{ address: TEAM_NO_TMP_FILES, mechanism: "walker", exceptions: "allowed" }],
+        uncovered: [],
+        notAdopted: [],
+        notRun: [],
+        editions: [],
       },
+      clauseRoots: [{ clause: TEAM_NO_TMP_FILES, ruleSetRoot: "/repo/team-rules", checks: [] }],
+      eslintConfigRoots: [],
+      excluded: [],
+      fileExceptionWhyChains: "required",
     });
+  });
+
+  it("binds a named clause to its mechanism at the rule set's piece root", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const teamRules = createRepoPath("team-rules");
+    assert(teamRules.outcome === "ok");
+    const rules = rulesReturning({
+      disciplines: [present(TM_1)],
+      pieces: [present(TM_1_PIECE)],
+      runner: "present",
+    });
+    const file: ConsumerSelectionFile = {
+      version: 1,
+      ruleSets: [[ruleSetNameOf("team"), { location: "folder", path: teamRules.value }]],
+      clauses: [[TEAM_NO_TMP_FILES, { state: "run", mechanism: "walker" }]],
+      exclude: [],
+      eslintConfigRoots: [],
+      fileExceptionWhyChains: "required",
+      reportOutput: "full",
+      assessment: { forfeiture: "this-run" },
+      clauseSettings: [],
+      checkEditions: "pinned",
+    };
+
+    const reading = selectionFrom({
+      ruleSetFiles: rules,
+      path: POSIX_PATH,
+      repoRoot,
+      installRoot,
+      moduleExtension: ".ts",
+      file,
+      filePath: SELECTION_PATH,
+    });
+
+    assert(reading.outcome === "ok");
+    expect(reading.value.bindings).toEqual([
+      {
+        mechanism: "walker",
+        clause: {
+          address: TEAM_NO_TMP_FILES,
+          anchor: { kind: "keyword", keyword: "class" },
+          pieceRoot: "/repo/team-rules/mechanisms/audit/TM-1",
+          settings: { module: "no-tmp-files.ts" },
+          clauseSettings: {},
+          edition: "1",
+        },
+      },
+    ]);
   });
 
   it("reads a named clause's discipline and piece from its rule set's root", () => {

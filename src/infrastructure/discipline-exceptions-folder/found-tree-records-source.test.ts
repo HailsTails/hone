@@ -254,8 +254,8 @@ describe("foundTreeRecordsSourceOver", () => {
   });
 
   it("holds at the base the records the version 1 entries at the found tree become, and asks the records folder for nothing at the base", () => {
-    const repoRoot2 = createAbsoluteRoot("/repo");
-    assert(repoRoot2.outcome === "ok");
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const underlying = createRecordsSource([]);
     const exceptions = createFoundTreeExceptions();
     const foundTree: FoundTreeTextPort = {
@@ -263,12 +263,11 @@ describe("foundTreeRecordsSourceOver", () => {
         .fn<FoundTreeTextPort["readText"]>()
         .mockReturnValue({ outcome: "ok", value: { presence: "absent-from-tree" } }),
     };
-    const repoRoot = repoRoot2.value;
     const source = foundTreeRecordsSourceOver({
       source: underlying,
       exceptions,
       foundTree,
-      repoRoot,
+      repoRoot: repoRoot.value,
       catalogue: SETTINGS_CATALOGUE,
     });
 
@@ -283,7 +282,7 @@ describe("foundTreeRecordsSourceOver", () => {
       atBase: { outcome: "ok", value: { documents: [AUTHORISED_DOCUMENT], unmapped: [] } },
       askedRecords: [],
       askedEntries: [[]],
-      askedSelection: [[{ repoRoot, file: "disciplines.json" }]],
+      askedSelection: [[{ repoRoot: repoRoot.value, file: "disciplines.json" }]],
     });
   });
 
