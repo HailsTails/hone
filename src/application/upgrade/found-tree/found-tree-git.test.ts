@@ -46,7 +46,7 @@ const treeUnreadable = () => ({
   exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
 });
 
-const foundTreeOver = (request: {
+const createFoundTree = (request: {
   readonly written: readonly RepoPath[];
   readonly removed: readonly RepoPath[];
 }) => {
@@ -97,14 +97,14 @@ describe("createFoundTreeText, the text of a file in the tree the upgrade found"
 
 describe("createFoundTreeGit, the files tracked once the upgrade is committed", () => {
   it("leaves the tracked paths to the git it wraps when the upgrade has written nothing", () => {
-    const { found } = foundTreeOver({ written: [], removed: [] });
+    const { found } = createFoundTree({ written: [], removed: [] });
     const tracked = found.trackedPaths({ repoRoot: REPO_ROOT });
 
     expect(tracked).toEqual({ outcome: "ok", value: [FILE] });
   });
 
   it("counts each file the upgrade wrote as tracked, once, as committing the upgrade will", () => {
-    const { found } = foundTreeOver({
+    const { found } = createFoundTree({
       written: [WRITTEN, FILE],
       removed: [],
     });
@@ -118,7 +118,7 @@ describe("createFoundTreeGit, the files tracked once the upgrade is committed", 
 
   it("leaves out what the upgrade removes, then adds what it writes, so a file in both stays", () => {
     const moved = repoPathOf("rules/acme/old.ts");
-    const { found, git } = foundTreeOver({
+    const { found, git } = createFoundTree({
       written: [WRITTEN, FILE],
       removed: [moved, FILE],
     });
@@ -130,7 +130,7 @@ describe("createFoundTreeGit, the files tracked once the upgrade is committed", 
   });
 
   it("hands back the wrapped git's failure to list tracked paths, adding nothing", () => {
-    const { found, git } = foundTreeOver({
+    const { found, git } = createFoundTree({
       written: [WRITTEN],
       removed: [],
     });

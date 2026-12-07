@@ -208,7 +208,7 @@ const workingDocuments = (request: FolderRequest): Documents => {
       });
 };
 
-const baseDocumentsAt = (
+const readBaseDocumentsAt = (
   request: FolderRequest & { readonly commit: Commit; readonly file: RepoPath },
 ): Documents => {
   const text = request.git.textInBase({
@@ -234,7 +234,7 @@ const readBaseDocuments = (request: FolderRequest & { readonly commit: Commit })
   );
   return documentsOf({
     files: inPathOrder({ files }),
-    documentsAt: (at) => baseDocumentsAt({ ...request, file: at.file }),
+    documentsAt: (at) => readBaseDocumentsAt({ ...request, file: at.file }),
   });
 };
 

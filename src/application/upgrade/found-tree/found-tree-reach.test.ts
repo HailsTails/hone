@@ -183,7 +183,7 @@ const TRACKED = repoPathOf("src/a.ts");
 
 const WRITTEN = repoPathOf("hone.eslint.d.mts");
 
-const git = (): GitPort => ({
+const createGitPort = (): GitPort => ({
   trackedPaths: vi
     .fn<GitPort["trackedPaths"]>()
     .mockReturnValue({ outcome: "ok", value: [TRACKED] }),
@@ -197,7 +197,7 @@ const fileText = (): VersionOneCheckInput["fileText"] => ({
   exists: vi.fn<VersionOneCheckInput["fileText"]["exists"]>(),
 });
 
-const exceptions = (): ExceptionRepository => ({
+const createExceptions = (): ExceptionRepository => ({
   read: vi.fn<ExceptionRepository["read"]>().mockReturnValue({ outcome: "ok", value: [PLACED] }),
   add: vi.fn<ExceptionRepository["add"]>(),
   remove: vi.fn<ExceptionRepository["remove"]>(),
@@ -206,7 +206,7 @@ const exceptions = (): ExceptionRepository => ({
 
 describe("createFoundTreeCheckReach", () => {
   it("gives a version 1 check the entries and file texts of the tree the upgrade found, reading the working tree for the base", () => {
-    const underlyingExceptions = exceptions();
+    const underlyingExceptions = createExceptions();
     const treeText: VersionOneCheckInput["fileText"] = {
       read: vi.fn<VersionOneCheckInput["fileText"]["read"]>(),
       exists: vi.fn<VersionOneCheckInput["fileText"]["exists"]>().mockReturnValue("absent"),
@@ -256,10 +256,10 @@ describe("createFoundTreeRunReach", () => {
       createFoundTreeRecordsSourceFactory: vi.fn<FoundTreeRecordsSourceOf>(),
       loadFailureDetail,
       command: {
-        git: git(),
+        git: createGitPort(),
         fileText: fileText(),
         path: PATH,
-        exceptionRepositoryOf: () => exceptions(),
+        exceptionRepositoryOf: () => createExceptions(),
       },
     });
 
@@ -273,7 +273,7 @@ describe("createFoundTreeRunReach", () => {
       read: vi.fn<RecordsSource["read"]>(),
       readAt: vi.fn<RecordsSource["readAt"]>(),
     };
-    const underlyingExceptions = exceptions();
+    const underlyingExceptions = createExceptions();
     const recordsSourceOf = vi.fn<RecordsSourceOf>().mockReturnValue(underlyingSource);
     const createFoundTreeRecordsSourceFactory = vi
       .fn<FoundTreeRecordsSourceOf>()
@@ -285,7 +285,7 @@ describe("createFoundTreeRunReach", () => {
       createFoundTreeRecordsSourceFactory,
       loadFailureDetail,
       command: {
-        git: git(),
+        git: createGitPort(),
         fileText: fileText(),
         path: PATH,
         exceptionRepositoryOf: () => underlyingExceptions,
@@ -332,13 +332,13 @@ describe("createFoundTreeRunReach", () => {
       createFoundTreeRecordsSourceFactory,
       loadFailureDetail,
       command: {
-        git: git(),
+        git: createGitPort(),
         fileText: treeText,
         path: {
           ...PATH,
           join: vi.fn<PathPort["join"]>().mockReturnValue("/repo/disciplines.json"),
         },
-        exceptionRepositoryOf: () => exceptions(),
+        exceptionRepositoryOf: () => createExceptions(),
       },
     });
     const [[handed]] = createFoundTreeRecordsSourceFactory.mock.calls;
