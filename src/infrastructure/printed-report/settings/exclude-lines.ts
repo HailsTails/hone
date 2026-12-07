@@ -9,6 +9,3 @@ export const mapStaleExcludeToLine = (
 
 export const mapRemovedExcludeToLine = (request: { readonly exclude: RepoPath }): string =>
   `${SETTINGS_FILE_NAME} exclude ${request.exclude} removed: stale, it matches no tracked file`;
-
-export const mapNestedRepositoryToLine = (request: { readonly folder: RepoPath }): string =>
-  `${request.folder}: holds its own ${SETTINGS_FILE_NAME}, so this run leaves it to that folder's own check`;
