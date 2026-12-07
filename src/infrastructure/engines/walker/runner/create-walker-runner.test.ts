@@ -5,7 +5,8 @@ import type { EntryKindPort } from "../../../../application/ports/file-system/en
 import type { FileTextPort } from "../../../../application/ports/file-system/file-text-port.ts";
 import type { ModuleLoaderPort } from "../../../../application/ports/host/module-loader-port.ts";
 import type { CheckAddressText } from "../../../../domain/language-layer/check-address-text.ts";
-import { absoluteRootOf } from "../../../../domain/repository/absolute-root-of.ts";
+import type { AbsolutePath } from "../../../../domain/repository/absolute-path-types.ts";
+import { createAbsoluteRoot } from "../../../../domain/repository/absolute-path.ts";
 import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../../domain/result.ts";
@@ -24,6 +25,12 @@ import {
   defaultTypeScriptPeers,
   loadParsePort,
 } from "./toolchain/typescript-toolchain.ts";
+
+const INSTALL_ROOT = "/install";
+
+const REPO_ROOT = "/repo";
+
+const ROOTS = [REPO_ROOT, INSTALL_ROOT] as const;
 
 const { default: syntaxApi } = await defaultTypeScriptModules.typescript();
 const defaultParsePort = createParsePort({ syntaxApi });
@@ -50,13 +57,14 @@ const clauseFor = (request: {
 });
 
 const RUN = {
-  repoRoot: absoluteRootOf("/repo"),
-  installRoot: absoluteRootOf("/install"),
   answered: [],
   declaredConfigRoots: [],
   declaredConfigLookup: undefined,
   testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
-} satisfies Omit<NamedEngineRunRequest, "bindings" | "files" | "trackedPaths">;
+} satisfies Omit<
+  NamedEngineRunRequest,
+  "bindings" | "files" | "trackedPaths" | "repoRoot" | "installRoot"
+>;
 
 const SOURCE = "const a = 1;\nlet b = 2;\n";
 
@@ -209,6 +217,9 @@ it("loads TypeScript 6 from the development install", async () => {
 
 describe("createWalkerRunner run", () => {
   it("walks every tracked path and reports each file's hits in source then clause order, then each piece's finishing hits", async () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const paths = everyOk({
       entries: [ALPHA, CONFIG] as const,
       resolve: (text) => createRepoPath(text),
@@ -236,6 +247,8 @@ describe("createWalkerRunner run", () => {
 
     const runOutcome = await runner.run({
       ...RUN,
+      repoRoot,
+      installRoot,
       files: [alpha],
       trackedPaths: [alpha, config],
       bindings: [firstClause, secondClause],
@@ -275,6 +288,9 @@ describe("createWalkerRunner run", () => {
   });
 
   it("names skipped pairs separately from completed measurements", async () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const paths = everyOk({
       entries: [ALPHA, CONFIG] as const,
       resolve: (text) => createRepoPath(text),
@@ -299,6 +315,8 @@ describe("createWalkerRunner run", () => {
       modules: modulesOf({ check: { prepare: skippingPrepare() } }),
     }).run({
       ...RUN,
+      repoRoot,
+      installRoot,
       files: [alpha],
       trackedPaths: [alpha, config],
       bindings: [firstClause, secondClause],
@@ -326,6 +344,9 @@ describe("createWalkerRunner run", () => {
   });
 
   it("reads a file under the repository root", async () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const paths = everyOk({
       entries: [ALPHA, CONFIG] as const,
       resolve: (text) => createRepoPath(text),
@@ -351,6 +372,8 @@ describe("createWalkerRunner run", () => {
       modules: modulesOf({ check: createLetKeywordPiece(config) }),
     }).run({
       ...RUN,
+      repoRoot,
+      installRoot,
       files: [alpha],
       trackedPaths: [alpha, config],
       bindings: [firstClause, secondClause],
@@ -360,6 +383,9 @@ describe("createWalkerRunner run", () => {
   });
 
   it("loads a module two bindings share once from the piece folder and prepares it with both bindings over the tracked paths", async () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const paths = everyOk({
       entries: [ALPHA, CONFIG] as const,
       resolve: (text) => createRepoPath(text),
@@ -393,6 +419,8 @@ describe("createWalkerRunner run", () => {
 
     await runnerWith({ fileText: fileTextOf({ read: vi.fn() }), modules }).run({
       ...RUN,
+      repoRoot,
+      installRoot,
       files: [alpha],
       trackedPaths: [alpha, config],
       bindings: [firstClause, secondClause],
@@ -410,6 +438,9 @@ describe("createWalkerRunner run", () => {
   });
 
   it("prepares each piece over the disk around the repository root", async () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const paths = everyOk({
       entries: [ALPHA, CONFIG] as const,
       resolve: (text) => createRepoPath(text),
@@ -435,6 +466,8 @@ describe("createWalkerRunner run", () => {
       modules: modulesOf({ check: { prepare } }),
     }).run({
       ...RUN,
+      repoRoot,
+      installRoot,
       files: [alpha],
       trackedPaths: [alpha, config],
       bindings: [firstClause, secondClause],
@@ -448,6 +481,9 @@ describe("createWalkerRunner run", () => {
   });
 
   it("prepares each piece with the test files the run declares", async () => {
+    const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const alpha = createRepoPath(ALPHA);
     assert(alpha.outcome === "ok");
     const firstEdition = createEdition("1");
@@ -463,8 +499,8 @@ describe("createWalkerRunner run", () => {
       fileText: fileTextOf({ read: vi.fn() }),
       modules: modulesOf({ check: { prepare } }),
     }).run({
-      repoRoot: absoluteRootOf("/repo"),
-      installRoot: absoluteRootOf("/install"),
+      repoRoot,
+      installRoot,
       files: [alpha.value],
       trackedPaths: [alpha.value],
       answered: [],
@@ -492,6 +528,9 @@ describe("createWalkerRunner run", () => {
   });
 
   it("is piece-invalid without loading anything when a clause's settings name a module outside its piece folder", async () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const paths = everyOk({
       entries: [ALPHA, CONFIG] as const,
       resolve: (text) => createRepoPath(text),
@@ -504,6 +543,8 @@ describe("createWalkerRunner run", () => {
 
     const outcome = await runnerWith({ fileText: fileTextOf({ read: vi.fn() }), modules }).run({
       ...RUN,
+      repoRoot,
+      installRoot,
       files: [alpha],
       trackedPaths: [alpha, config],
       bindings: [
@@ -519,6 +560,9 @@ describe("createWalkerRunner run", () => {
   });
 
   it("is file-unreadable with the port's detail when a file a piece reads cannot be read", async () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const paths = everyOk({
       entries: [ALPHA, CONFIG] as const,
       resolve: (text) => createRepoPath(text),
@@ -547,6 +591,8 @@ describe("createWalkerRunner run", () => {
       modules: modulesOf({ check: createLetKeywordPiece(config) }),
     }).run({
       ...RUN,
+      repoRoot,
+      installRoot,
       files: [alpha],
       trackedPaths: [alpha, config],
       bindings: [firstClause, secondClause],
@@ -559,6 +605,9 @@ describe("createWalkerRunner run", () => {
   });
 
   it("is piece-invalid when a piece's finish throws", async () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const paths = everyOk({
       entries: [ALPHA, CONFIG] as const,
       resolve: (text) => createRepoPath(text),
@@ -592,6 +641,8 @@ describe("createWalkerRunner run", () => {
       modules: modulesOf({ check: throwingPiece }),
     }).run({
       ...RUN,
+      repoRoot,
+      installRoot,
       files: [alpha],
       trackedPaths: [alpha, config],
       bindings: [firstClause, secondClause],
@@ -646,9 +697,20 @@ const escapingClause = (request: {
   settings: { module: "shared.ts", escapingDirectives: request.escapingDirectives },
 });
 
+const NOTHING_HIT = {
+  projection: "none",
+  slices: [],
+  nestedConfigurations: [],
+  unprojectedFolders: [],
+  misnamedRuleIds: [],
+  hits: [],
+} as const;
+
 const runDirectiveRepository = (request: {
   readonly bindings: readonly CheckBinding[];
   readonly paths: readonly RepoPath[];
+  readonly repoRoot: AbsolutePath;
+  readonly installRoot: AbsolutePath;
 }) => {
   const [alpha, beta, skipped, config] = request.paths;
   return runnerWith({
@@ -660,6 +722,8 @@ const runDirectiveRepository = (request: {
     modules: modulesOf({ check: pieceReadingAlphaThenBeta() }),
   }).run({
     ...RUN,
+    repoRoot: request.repoRoot,
+    installRoot: request.installRoot,
     files: [alpha, beta, skipped],
     trackedPaths: [alpha, beta, skipped, config],
     bindings: request.bindings,
@@ -692,6 +756,9 @@ const BOTH_CLAUSES_ON_SKIPPED_PATHS = [
 
 describe("createWalkerRunner run, type directives a clause declares as its escapes", () => {
   it("reports each declared directive, tracked reference or not, as an inline disable of that clause in every file its piece reads", async () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const paths = everyOk({ entries: DIRECTIVE_PATHS, resolve: (text) => createRepoPath(text) });
     assert(paths.outcome === "ok");
     const firstEdition = createEdition("1");
@@ -706,17 +773,14 @@ describe("createWalkerRunner run, type directives a clause declares as its escap
           edition: firstEdition.value,
         }),
       ],
+      repoRoot,
+      installRoot,
     });
 
     expect(directiveOutcome).toEqual({
       outcome: "ok",
       value: {
-        projection: "none",
-        slices: [],
-        nestedConfigurations: [],
-        unprojectedFolders: [],
-        misnamedRuleIds: [],
-        hits: [],
+        ...NOTHING_HIT,
         nativeExceptions: [
           createDisable({ check: FIRST, file: ALPHA, line: 1, text: `// ${NOCHECK}` }),
           createDisable({ check: FIRST, file: ALPHA, line: 2, text: `// ${EXPECTATION} legacy` }),
@@ -738,6 +802,9 @@ describe("createWalkerRunner run, type directives a clause declares as its escap
   });
 
   it("reports only the directives each clause declares, and none for a clause that declares none", async () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const paths = everyOk({ entries: DIRECTIVE_PATHS, resolve: (text) => createRepoPath(text) });
     assert(paths.outcome === "ok");
     const firstEdition = createEdition("1");
@@ -753,6 +820,8 @@ describe("createWalkerRunner run, type directives a clause declares as its escap
         }),
         clauseFor({ address: SECOND, module: "shared.ts", edition: firstEdition.value }),
       ],
+      repoRoot,
+      installRoot,
     });
 
     expect(directiveOutcome).toEqual({
@@ -777,6 +846,9 @@ describe("createWalkerRunner run, type directives a clause declares as its escap
 
 describe("createWalkerRunner run, type directives several bindings or conform meet", () => {
   it("reports one inline disable per declaring clause, in clause order, for a directive two bindings declare", async () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const paths = everyOk({ entries: DIRECTIVE_PATHS, resolve: (text) => createRepoPath(text) });
     assert(paths.outcome === "ok");
     const firstEdition = createEdition("1");
@@ -796,17 +868,14 @@ describe("createWalkerRunner run, type directives several bindings or conform me
           edition: firstEdition.value,
         }),
       ],
+      repoRoot,
+      installRoot,
     });
 
     expect(directiveOutcome).toEqual({
       outcome: "ok",
       value: {
-        projection: "none",
-        slices: [],
-        nestedConfigurations: [],
-        unprojectedFolders: [],
-        misnamedRuleIds: [],
-        hits: [],
+        ...NOTHING_HIT,
         nativeExceptions: [
           createDisable({ check: FIRST, file: ALPHA, line: 2, text: `// ${EXPECTATION} legacy` }),
           createDisable({ check: SECOND, file: ALPHA, line: 2, text: `// ${EXPECTATION} legacy` }),
@@ -847,6 +916,9 @@ describe("createWalkerRunner run, type directives several bindings or conform me
   });
 
   it("is piece-invalid when a clause declares an escape the compiler does not honour", async () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const paths = everyOk({ entries: DIRECTIVE_PATHS, resolve: (text) => createRepoPath(text) });
     assert(paths.outcome === "ok");
     const firstEdition = createEdition("1");
@@ -861,6 +933,8 @@ describe("createWalkerRunner run, type directives several bindings or conform me
           edition: firstEdition.value,
         }),
       ],
+      repoRoot,
+      installRoot,
     });
 
     expect(directiveOutcome).toEqual({

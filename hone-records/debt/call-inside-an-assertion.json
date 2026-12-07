@@ -358,11 +358,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/projection/core-install.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/eslint/runner/same-json-value.test.ts",
       "findings": 2
     },
@@ -380,11 +375,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-config-schema.test.ts",
       "findings": 13
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/oxlint/runner/toolchain/oxlint-directives.test.ts",
-      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -419,11 +409,6 @@
     {
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/protocol/runner-module/runner-failure-schema.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/protocol/runner-module/runner-module-at.test.ts",
       "findings": 1
     },
     {
