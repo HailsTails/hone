@@ -1,7 +1,7 @@
 # DI-discipline lens
 
-A reusable audit method, not a ruleset. The rules it enforces are **data**: load
-every rule whose `lenses` fact or `Review lens` line names `di-discipline`
+A reusable audit method, not a rule set. The rules it enforces are **data**: load
+every rule whose `lenses` fact names `di-discipline`
 from the codebase under review and treat their text as authoritative. This file
 describes only *how* the lens reads code — the concept, the inspection
 procedure, and the output shape. It names no specific rule numbers, file paths,
@@ -42,12 +42,12 @@ type-level constraint on context-consuming middleware, and the closed list of
 banned module-interception mechanisms. Read them first; they override any default
 intuition.
 
-## Loading the ruleset
+## Loading the rules
 
-1. Resolve the rules: the rule and principle items, `rules/rules/*.md` and `rules/principles/*.md`, in the Hone install (the folder holding `core/` and `rules/`), and the rule pages, `rules/*/README.md`, in each rule set the repository's `disciplines.json` names under `ruleSets`.
-2. Keep the items whose `lenses` fact names `di-discipline`, and the rule-set pages whose `Review lens` line names it. **If no rule pages can be read at all, STOP and return CANNOT-REVIEW naming the rule-page paths you resolved** — an unloadable ruleset is never a codebase without discipline, and reviewing zero rules would emit a PASS that means nothing.
-3. Read each kept page in full together with its check pages (for a Hone item, `rules/typescript/symptoms/<symptom>/<check>.md` of each symptom that may indicate it; for a rule set's page, its sibling `CHECKS.md` with its `## Exceptions` section) and any examples, and the repository's `discipline-exceptions.json` entries for that discipline: those recorded exceptions (authorised locations and carve-outs) are the closed exception list — anything outside them is a finding. Where a rule names the single permitted site for an ambient binding (a factory file, a port-module directory), that is the *only* permitted site; everywhere else the same call is a violation.
-4. If no item or rule page names this lens, report that the codebase declares no DI discipline and produce an empty finding set — do not invent rules.
+1. Resolve the rules: the rule and principle items, `rules/rules/*.md` and `rules/principles/*.md`, in the Hone install (the folder holding `rules/` and `methods/`), and the same items under `rules/` in each team rule set folder the repository's `hone.config.json` names under `ruleSets`.
+2. Keep the items whose `lenses` fact names `di-discipline`. **If no rule items can be read at all, STOP and return CANNOT-REVIEW naming the paths you resolved** — an unloadable rule set is never a codebase without rules, and reviewing zero rules would emit a PASS that means nothing.
+3. Read each kept item in full together with its check pages, `rules/typescript/symptoms/<symptom>/<check>.md` of each symptom that may indicate it (a team rule set's sit under its own folder's `rules/`), any examples, and the repository's records under `hone-records/` (a team rule set's sit in its own folder there): the authorised locations, `authorised-locations/<symptom>.json`, the deviations, `deviations/<recipe>.json`, and the dependency records, `dependency-records.json`, each answering one direct outside dependency, are the closed list of answered sites in the change, and anything outside them is a finding. Debt, `debt/<symptom>.json`, answers a site only in a file the change leaves alone: a file the change touches forfeits it, so debt never answers a site in the change and never justifies new code. Where a rule names the single permitted site for an ambient binding (a factory file, a port-module directory), that is the *only* permitted site; everywhere else the same call is a violation.
+4. If no item names this lens, report that the codebase declares no DI rules and produce an empty finding set — do not invent rules.
 
 ## Inspection procedure
 
@@ -64,7 +64,7 @@ reached for through the module system). Walk the diff for both.
   symbol. A hit inside the named factory module is the abstraction boundary —
   pass. A hit anywhere else is a violation: the unit must instead receive a port
   and call it. The raw symbols to grep are codebase knowledge — derive them from
-  the rules' literal text (the rule pages name them) and from the imports in
+  the rules' literal text (the rule items name them) and from the imports in
   the diff, not a fixed list.
 - **Consumer-signature gap.** A function or factory that *produces* a value from
   an ambient capability (a timestamp, a unique id, a path join, a signal
@@ -116,7 +116,7 @@ reached for through the module system). Walk the diff for both.
 - **Test doubles through the seam are not module interception.** A test that
   constructs a stub or spy as an object literal, a factory-built stub, or a
   recording spy function, and delivers it through the unit's constructor or
-  argument, is the exact pattern the discipline channels toward — not a finding. In common speech "mock" covers both a double
+  argument, is the exact pattern the rules channel toward — not a finding. In common speech "mock" covers both a double
   passed through the seam and module interception. In the taxonomy a mock is only
   a double that verifies expectations set on it, and module interception is not a
   double at all: the rules permit doubles through the seam and forbid
@@ -131,7 +131,7 @@ reached for through the module system). Walk the diff for both.
   is under test.
 
 For each candidate on either side, decide finding vs non-finding strictly
-against the loaded rules and their carve-outs — never against this file's prose
+against the loaded rules and the repository's records — never against this file's prose
 or a remembered version of some other codebase's rule. When a mechanism appears
 that the rules' enumeration does not cover, surface it explicitly rather than
 deciding it silently — extending the closed list is an amendment surface, not an
@@ -158,7 +158,7 @@ block (ambient-binding violations by capability, adapters built outside the root
 threading gaps, unbound context generics) and a test-side block
 (module-interception violations by mechanism, spy classifications, structural
 boundary gaps). Every finding is
-`file:line | quoted code | <rule-id> | defect-named`, citing the loaded rule by
-its name and the clause address [Every numbered discipline](../../rules/numbers.md#every-numbered-discipline) gives it (for example `CD-9#result-failures`, a review clause of [Failures are values](../../rules/rules/failures-are-values.md)), and — for a test-side mock — naming the port
+`file:line | quoted code | <rule> | defect-named`, citing the loaded rule by
+its name, with the symptom and check that see the site where one does (for example the rule [Failures are values](../../rules/rules/failures-are-values.md) and the check `throw-between-our-units#throw-statement`), and — for a test-side mock — naming the port
 shape the remediating refactor would lift into the unit's signature. State the
-rule-page paths you resolved and which rule ids you loaded under this lens.
+rule paths you resolved and which rule names you loaded under this lens.
