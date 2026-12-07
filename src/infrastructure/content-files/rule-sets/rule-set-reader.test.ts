@@ -390,6 +390,7 @@ describe("readDisciplineFile", () => {
     assert(domainFolder.outcome === "ok");
     const applicationFolder = createRepoPath("src/application");
     assert(applicationFolder.outcome === "ok");
+
     const discipline = readDiscipline(
       '{"version":1,"id":"CD-14","clauses":[{"kind":"mechanical","id":"class-syntax","summary":"no class syntax","mechanisms":["walker","eslint"],"anchor":{"kind":"keyword","keyword":"class"},"exceptions":"allowed","cases":{"flag":[{"name":"class declaration","fileName":"src/a.ts","source":"class A {}\\n","expectedLines":[1],"layers":[{"name":"domain","role":"domain","folders":["src/domain"]},{"name":"application","role":"application","folders":["src/application"]}]}],"allow":[{"name":"arrow function","fileName":"src/b.ts","source":"const b = () => 1;\\n","expectedLines":[]}]}}]}',
     );

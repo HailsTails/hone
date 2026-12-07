@@ -12,7 +12,7 @@ import { textsDisk } from "./pieces/walker-disk.ts";
 import type { PreparedWalkerCheck, WalkerPiece, WalkerRepository } from "./pieces/walker-piece.ts";
 import {
   createLayersByConventions,
-  type LayersFor,
+  type MapBindingsToLayers,
   prepareWalkerPieces,
 } from "./prepare-walker-pieces.ts";
 import { defaultTypeScriptPeers, loadParsePort } from "./toolchain/typescript-toolchain.ts";
@@ -127,7 +127,7 @@ describe("prepareWalkerPieces", () => {
         { modulePath: FIRST_MODULE, binding: thirdClause },
       ],
       repository: { ...REPOSITORY, files: [alpha, beta] },
-      layersFor: () => ({}),
+      mapBindingsToLayers: () => ({}),
       syntaxApi: loadedParsePort.value.syntaxApi,
       modules: { load },
     });
@@ -193,7 +193,7 @@ describe("prepareWalkerPieces", () => {
         { modulePath: FIRST_MODULE, binding: { ...THIRD_CLAUSE, edition: firstEdition.value } },
       ],
       repository: { ...REPOSITORY, files: [alpha, beta] },
-      layersFor: () => ({}),
+      mapBindingsToLayers: () => ({}),
       syntaxApi: loadedParsePort.value.syntaxApi,
       modules: { load },
     });
@@ -241,7 +241,7 @@ describe("prepareWalkerPieces", () => {
         { modulePath: FIRST_MODULE, binding: thirdClause },
       ],
       repository: { ...REPOSITORY, files: [alpha, beta] },
-      layersFor: () => ({}),
+      mapBindingsToLayers: () => ({}),
       syntaxApi: loadedParsePort.value.syntaxApi,
       modules: { load },
     });
@@ -291,7 +291,7 @@ describe("prepareWalkerPieces", () => {
         { modulePath: FIRST_MODULE, binding: { ...FIRST_CLAUSE, edition: firstEdition.value } },
       ],
       repository: { ...REPOSITORY, files: [alpha, beta] },
-      layersFor: () => ({}),
+      mapBindingsToLayers: () => ({}),
       syntaxApi: loadedParsePort.value.syntaxApi,
       modules: { load },
     });
@@ -332,7 +332,7 @@ describe("prepareWalkerPieces", () => {
         { modulePath: FIRST_MODULE, binding: { ...FIRST_CLAUSE, edition: firstEdition.value } },
       ],
       repository: { ...REPOSITORY, files: [alpha, beta] },
-      layersFor: () => ({}),
+      mapBindingsToLayers: () => ({}),
       syntaxApi: loadedParsePort.value.syntaxApi,
       modules: { load },
     });
@@ -376,7 +376,7 @@ describe("prepareWalkerPieces", () => {
         { modulePath: FIRST_MODULE, binding: { ...FIRST_CLAUSE, edition: firstEdition.value } },
       ],
       repository: { ...REPOSITORY, files: [alpha, beta] },
-      layersFor: () => ({}),
+      mapBindingsToLayers: () => ({}),
       syntaxApi: loadedParsePort.value.syntaxApi,
       modules: { load },
     });
@@ -418,7 +418,7 @@ describe("prepareWalkerPieces", () => {
         { modulePath: FIRST_MODULE, binding: { ...FIRST_CLAUSE, edition: firstEdition.value } },
       ],
       repository: { ...REPOSITORY, files: [alpha, beta] },
-      layersFor: () => ({}),
+      mapBindingsToLayers: () => ({}),
       syntaxApi: loadedParsePort.value.syntaxApi,
       modules: { load },
     });
@@ -449,7 +449,7 @@ describe("prepareWalkerPieces", () => {
         { modulePath: FIRST_MODULE, binding: { ...FIRST_CLAUSE, edition: firstEdition.value } },
       ],
       repository: { ...REPOSITORY, files: [alpha, beta] },
-      layersFor: () => ({}),
+      mapBindingsToLayers: () => ({}),
       syntaxApi: loadedParsePort.value.syntaxApi,
       modules: { load },
     });
@@ -473,12 +473,12 @@ describe("prepareWalkerPieces", () => {
     const prepare = vi
       .fn<WalkerPiece["prepare"]>()
       .mockReturnValue({ outcome: "ok", value: preparedCheck() });
-    const layersFor = vi.fn<LayersFor>().mockReturnValue({ layers });
+    const mapBindingsToLayers = vi.fn<MapBindingsToLayers>().mockReturnValue({ layers });
 
     const preparation = await prepareWalkerPieces({
       selected: [{ modulePath: FIRST_MODULE, binding }],
       repository: { ...REPOSITORY, files: [] },
-      layersFor,
+      mapBindingsToLayers,
       syntaxApi: loadedParsePort.value.syntaxApi,
       modules: {
         load: vi
@@ -488,7 +488,7 @@ describe("prepareWalkerPieces", () => {
     });
 
     expect(preparation.outcome).toBe("ok");
-    expect(layersFor).toHaveBeenCalledExactlyOnceWith({ bindings: [binding] });
+    expect(mapBindingsToLayers).toHaveBeenCalledExactlyOnceWith({ bindings: [binding] });
     expect(prepare).toHaveBeenCalledWith(expect.objectContaining({ layers }));
   });
 });
@@ -502,13 +502,13 @@ describe("createLayersByConventions", () => {
     const layers: readonly Layer[] = [
       { name: "domain", role: "domain", folders: [domainFolder.value], reaches: [] },
     ];
-    const layersFor = createLayersByConventions({ layers });
+    const mapBindingsToLayers = createLayersByConventions({ layers });
 
-    const handed = layersFor({
+    const pieceLayers = mapBindingsToLayers({
       bindings: [{ ...FIRST_CLAUSE, conventions: ["layers"], edition: firstEdition.value }],
     });
 
-    expect(handed).toEqual({ layers });
+    expect(pieceLayers).toEqual({ layers });
   });
 
   it("gives no layers for bindings that do not read them", () => {
@@ -519,10 +519,12 @@ describe("createLayersByConventions", () => {
     const layers: readonly Layer[] = [
       { name: "domain", role: "domain", folders: [domainFolder.value], reaches: [] },
     ];
-    const layersFor = createLayersByConventions({ layers });
+    const mapBindingsToLayers = createLayersByConventions({ layers });
 
-    const handed = layersFor({ bindings: [{ ...FIRST_CLAUSE, edition: firstEdition.value }] });
+    const pieceLayers = mapBindingsToLayers({
+      bindings: [{ ...FIRST_CLAUSE, edition: firstEdition.value }],
+    });
 
-    expect(handed).toEqual({});
+    expect(pieceLayers).toEqual({});
   });
 });
