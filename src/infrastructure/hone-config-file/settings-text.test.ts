@@ -1,12 +1,14 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../application/ports/host/path-port.ts";
-import { absoluteRootOf } from "../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
 import { createSettingsText } from "./settings-text.ts";
 
 describe("createSettingsText", () => {
   it("reads and writes the settings file at the repository root", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const fileText: Pick<FileTextPort, "read" | "write"> = {
       read: vi
         .fn<FileTextPort["read"]>()
@@ -19,7 +21,7 @@ describe("createSettingsText", () => {
     const settingsText = createSettingsText({
       fileText,
       path,
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: repoRoot.value,
     });
 
     const read = settingsText.read({});
@@ -38,6 +40,8 @@ describe("createSettingsText", () => {
   });
 
   it("names an unreadable and an unwritable settings file as load failures", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const fileText: Pick<FileTextPort, "read" | "write"> = {
       read: vi.fn<FileTextPort["read"]>().mockReturnValue({
         outcome: "failed",
@@ -54,7 +58,7 @@ describe("createSettingsText", () => {
     const settingsText = createSettingsText({
       fileText,
       path,
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: repoRoot.value,
     });
 
     const read = settingsText.read({});

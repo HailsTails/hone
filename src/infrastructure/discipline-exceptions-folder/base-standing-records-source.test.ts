@@ -17,7 +17,7 @@ import type {
   UnboundRecordKind,
 } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { RecordsDocument } from "../../domain/records/hone-records/hone-record.ts";
-import { absoluteRootOf } from "../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
 import { createCommit } from "../../domain/repository/commit.ts";
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
@@ -737,10 +737,10 @@ describe("createBaseStandingDocuments establishing the carried debt of the base'
 
 describe("versionOneAwareRecordsSourceOf", () => {
   it("reads the base at the commit asked for, from the source it wraps, the version 1 repository of the same root and git, keeping the source's own read", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(commit.outcome === "ok");
-
-    const repoRoot = absoluteRootOf("/repo");
     const baseReader: ExceptionBaseReader = {
       readAt: vi
         .fn<ExceptionBaseReader["readAt"]>()
@@ -762,7 +762,7 @@ describe("versionOneAwareRecordsSourceOf", () => {
       directory: { list: vi.fn() },
       git: { textInBase },
       gitTree: { pathsAt: vi.fn() },
-      repoRoot,
+      repoRoot: repoRoot.value,
       catalogue: SETTINGS_CATALOGUE,
     });
 
@@ -781,10 +781,10 @@ describe("versionOneAwareRecordsSourceOf", () => {
       read: { outcome: "ok", value: { documents: [LOOPS_DOCUMENT], unmapped: [] } },
       head: wrapped.read,
       asked: {
-        baseReaderFor: [[{ repoRoot }]],
+        baseReaderFor: [[{ repoRoot: repoRoot.value }]],
         source: [[{ commit: commit.value }]],
         baseReader: [[{ commit: commit.value }]],
-        git: [[{ repoRoot, commit: commit.value, file: "disciplines.json" }]],
+        git: [[{ repoRoot: repoRoot.value, commit: commit.value, file: "disciplines.json" }]],
       },
     });
   });

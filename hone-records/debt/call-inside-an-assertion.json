@@ -673,23 +673,8 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/printed-report/upgrade/upgrade-success-text.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/upgrade/team-layout/version-two-names.test.ts",
       "findings": 9
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/upgrade/version-one-rule-sets/held-discipline.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/upgrade/version-one-rule-sets/located-piece-file.test.ts",
-      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
