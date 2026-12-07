@@ -292,7 +292,9 @@ const FILE_A = repoPathOf("src/a.ts");
 
 const FILE_B = repoPathOf("src/b.ts");
 
-const eslintRun = (request: Pick<RunMeasurement, "selected" | "measured">): RunMeasurement => ({
+const createEslintRun = (
+  request: Pick<RunMeasurement, "selected" | "measured">,
+): RunMeasurement => ({
   mechanism: ESLINT,
   generatedReaders: [],
   ...request,
@@ -303,7 +305,7 @@ const IN_REACH = [FILE_A, FILE_B];
 describe("engineMeasurementOf", () => {
   it("says measured-nothing for a run with selected checks that reported no measured pair", () => {
     const engineMeasurement = engineMeasurementOf({
-      run: eslintRun({ selected: [CAST], measured: [] }),
+      run: createEslintRun({ selected: [CAST], measured: [] }),
       inReach: IN_REACH,
     });
 
@@ -312,7 +314,7 @@ describe("engineMeasurementOf", () => {
 
   it("says measured-something for a run that reported a measured pair", () => {
     const engineMeasurement = engineMeasurementOf({
-      run: eslintRun({ selected: [CAST], measured: [{ check: CAST, file: FILE_A }] }),
+      run: createEslintRun({ selected: [CAST], measured: [{ check: CAST, file: FILE_A }] }),
       inReach: IN_REACH,
     });
 
@@ -321,7 +323,7 @@ describe("engineMeasurementOf", () => {
 
   it("says nothing-to-measure for a run with selected checks when no file is in its reach", () => {
     const engineMeasurement = engineMeasurementOf({
-      run: eslintRun({ selected: [CAST], measured: [] }),
+      run: createEslintRun({ selected: [CAST], measured: [] }),
       inReach: [],
     });
 
@@ -330,7 +332,7 @@ describe("engineMeasurementOf", () => {
 
   it("says nothing-selected for a run with no selected clause", () => {
     const engineMeasurement = engineMeasurementOf({
-      run: eslintRun({ selected: [], measured: [] }),
+      run: createEslintRun({ selected: [], measured: [] }),
       inReach: IN_REACH,
     });
 
