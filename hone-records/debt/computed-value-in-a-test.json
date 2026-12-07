@@ -58,11 +58,6 @@
     },
     {
       "answers": "computed-value-in-a-test#test-body",
-      "file": "src/infrastructure/printed-report/records/debt-lines.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "computed-value-in-a-test#test-body",
       "file": "src/infrastructure/printed-report/symptoms/symptom-lines.test.ts",
       "findings": 2
     }

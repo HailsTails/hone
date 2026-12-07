@@ -217,7 +217,7 @@ describe("measurementOf", () => {
     assert(srcFolder.outcome === "ok");
 
     const measurements: RunMeasurements = {
-      runs: [eslintRun({ selected: [CAST], measured: [] })],
+      runs: [createEslintRun({ selected: [CAST], measured: [] })],
       tracked: [],
       nestedRepositories: [srcFolder.value],
       excluded: [],
