@@ -1,7 +1,8 @@
 import { mapImportToRepoPath } from "../../../../../domain/repository/import-target.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
-import type { Layer } from "../../../../../domain/settings/conventions.ts";
+import type { GeneratedFiles, Layer } from "../../../../../domain/settings/conventions.ts";
+import { mapFileToGeneratedFiles } from "../../../../../domain/settings/generated.ts";
 import { mapFileToLayer } from "../../../../../domain/settings/layers.ts";
 import { mapNodeToImportSpecifierSites } from "../../runner/import-specifier-sites.ts";
 import { folderScope } from "../../runner/pieces/source-scope.ts";
@@ -12,28 +13,33 @@ const SOURCE_FILE = /\.[cm]?[jt]sx?$/;
 
 type LayerReading = {
   readonly layers: readonly Layer[];
+  readonly generated: readonly GeneratedFiles[];
   readonly files: ReadonlySet<string>;
 };
 
-const mapImportToOuterLayer = (
+const mapImportToWrongTarget = (
   request: LayerReading & {
     readonly file: RepoPath;
     readonly layer: Layer;
     readonly specifier: string;
   },
-): Layer | undefined => {
+): string | undefined => {
   const target = mapImportToRepoPath({
     importer: request.file,
     specifier: request.specifier,
     files: request.files,
   });
-  const targetLayer =
-    target === undefined ? undefined : mapFileToLayer({ layers: request.layers, file: target });
-  return targetLayer === undefined ||
-    targetLayer.name === request.layer.name ||
-    request.layer.reaches.includes(targetLayer.name)
+  if (target === undefined) return undefined;
+  const targetLayer = mapFileToLayer({ layers: request.layers, file: target });
+  if (targetLayer === undefined) {
+    return request.files.has(target) &&
+      mapFileToGeneratedFiles({ generated: request.generated, file: target }) === undefined
+      ? "a file in no layer"
+      : undefined;
+  }
+  return targetLayer.name === request.layer.name || request.layer.reaches.includes(targetLayer.name)
     ? undefined
-    : targetLayer;
+    : `${targetLayer.name}, which it does not reach`;
 };
 
 const mapNodeToHits = (
@@ -49,9 +55,9 @@ const mapNodeToHits = (
 ): readonly PieceHit[] =>
   mapNodeToImportSpecifierSites(request).flatMap((site) => {
     if (site.site === "computed") return [];
-    const outer = mapImportToOuterLayer({ ...request, specifier: site.text });
-    if (outer === undefined) return [];
-    const snippet = `${request.layer.name} imports ${outer.name}, which it does not reach: ${site.text}`;
+    const wrongTarget = mapImportToWrongTarget({ ...request, specifier: site.text });
+    if (wrongTarget === undefined) return [];
+    const snippet = `${request.layer.name} imports ${wrongTarget}: ${site.text}`;
     return request.bindings.map((binding) => ({
       check: binding.address,
       anchor: request.anchorAt({ position: site.start }),
@@ -60,7 +66,7 @@ const mapNodeToHits = (
   });
 
 export const check: WalkerPiece = {
-  prepare: ({ bindings, repository, syntaxApi, layers = [] }) => {
+  prepare: ({ bindings, repository, syntaxApi, layers = [], generated = [] }) => {
     const files: ReadonlySet<string> = new Set(repository.files);
     return {
       outcome: "ok",
@@ -70,7 +76,8 @@ export const check: WalkerPiece = {
           if (
             layer === undefined ||
             !SOURCE_FILE.test(file) ||
-            folderScope({ file }) === "generated"
+            folderScope({ file }) === "generated" ||
+            mapFileToGeneratedFiles({ generated, file }) !== undefined
           ) {
             return { outcome: "ok", value: { kind: "skipped" } };
           }
@@ -91,6 +98,7 @@ export const check: WalkerPiece = {
                         file,
                         layer,
                         layers,
+                        generated,
                         files,
                         anchorAt,
                       }),

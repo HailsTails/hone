@@ -26,8 +26,8 @@ import { walkerPieceSettingsSchema } from "./pieces/walker-check-schema.ts";
 import { CASE_ROOT, portsDisk, textsDisk } from "./pieces/walker-disk.ts";
 import type { WalkerFile, WalkerRepository } from "./pieces/walker-piece.ts";
 import {
-  createLayersByConventions,
-  type MapBindingsToLayers,
+  createConventionsByReaders,
+  type MapBindingsToConventions,
   type PreparedWalkerPiece,
   prepareWalkerPieces,
   type SelectedWalkerBinding,
@@ -125,14 +125,14 @@ const preparePieces = (request: {
   readonly ports: WalkerPorts;
   readonly bindings: readonly CheckBinding[];
   readonly repository: WalkerRepository;
-  readonly mapBindingsToLayers: MapBindingsToLayers;
+  readonly mapBindingsToConventions: MapBindingsToConventions;
 }): Promise<Outcome<PreparedPieces>> => {
   const settled = settledBindings({ bindings: request.bindings, path: request.ports.path });
   if (settled.outcome === "failed") return Promise.resolve(settled);
   return prepareWalkerPieces({
     selected: settled.value.selected,
     repository: request.repository,
-    mapBindingsToLayers: request.mapBindingsToLayers,
+    mapBindingsToConventions: request.mapBindingsToConventions,
     syntaxApi: request.ports.parse.syntaxApi,
     modules: request.ports.modules,
   }).then((pieces) =>
@@ -271,7 +271,10 @@ const runOverRepository = (request: {
     ports: request.ports,
     bindings: request.run.bindings,
     repository,
-    mapBindingsToLayers: createLayersByConventions({ layers: request.run.layers }),
+    mapBindingsToConventions: createConventionsByReaders({
+      layers: request.run.layers,
+      generated: request.run.generated,
+    }),
   }).then((prepared) => {
     if (prepared.outcome === "failed") return prepared;
     return walkedReport({
@@ -308,7 +311,7 @@ const createCaseVerdict = (request: {
     ports: request.ports,
     bindings: [request.binding],
     repository,
-    mapBindingsToLayers: () =>
+    mapBindingsToConventions: () =>
       request.sourceCase.layers === undefined ? {} : { layers: request.sourceCase.layers },
   }).then((prepared) => {
     if (prepared.outcome === "failed") return prepared;

@@ -63,7 +63,7 @@ describe("the layer directions of this repository's source and test files under 
     ]);
   });
 
-  it("finds no import running against the direction table", async () => {
+  it("finds no import outside a layer's package and test-framework lines", async () => {
     const path = createDefaultPathPort({});
     const repoRoot = absolutePathSchema.parse(
       path.join({ segments: [import.meta.dirname, "..", ".."] }),
