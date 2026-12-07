@@ -461,6 +461,7 @@ describe("createGitPort changedSince", () => {
               "/repo",
               "diff",
               "--name-only",
+              "--relative",
               "-z",
               "--end-of-options",
               "cccccccccccccccccccccccccccccccccccccccc..HEAD",
@@ -472,7 +473,7 @@ describe("createGitPort changedSince", () => {
         [
           {
             file: "git",
-            arguments: ["-C", "/repo", "diff", "--name-only", "-z", "HEAD"],
+            arguments: ["-C", "/repo", "diff", "--name-only", "--relative", "-z", "HEAD"],
             maxBuffer: 256 * 1024 * 1024,
             environment: { PATH: "/usr/bin", HOME: "/home/someone" },
           },
@@ -670,7 +671,7 @@ describe("createGitPort textInBase", () => {
             "cat-file",
             "blob",
             "--end-of-options",
-            `cccccccccccccccccccccccccccccccccccccccc:src/example.ts`,
+            `cccccccccccccccccccccccccccccccccccccccc:./src/example.ts`,
           ],
           maxBuffer: 268435456,
           environment: { PATH: "/usr/bin", HOME: "/home/someone" },
@@ -754,6 +755,7 @@ describe("createGitPort renamedSince", () => {
               "/repo",
               "diff",
               "--name-status",
+              "--relative",
               "-M",
               "-z",
               "--end-of-options",
@@ -812,7 +814,7 @@ describe("createGitPort renamedSince", () => {
       outcome: "failed",
       error: {
         kind: "git-failed",
-        command: `git -C /repo diff --name-status -M -z --end-of-options cccccccccccccccccccccccccccccccccccccccc`,
+        command: `git -C /repo diff --name-status --relative -M -z --end-of-options cccccccccccccccccccccccccccccccccccccccc`,
         detail: "git listed a path that is not a repo path: ../outside.ts",
       },
     });
@@ -835,7 +837,7 @@ describe("createGitPort renamedSince", () => {
       outcome: "failed",
       error: {
         kind: "git-failed",
-        command: `git -C /repo diff --name-status -M -z --end-of-options cccccccccccccccccccccccccccccccccccccccc`,
+        command: `git -C /repo diff --name-status --relative -M -z --end-of-options cccccccccccccccccccccccccccccccccccccccc`,
         detail: "git diff did not return a complete NUL-separated name-status listing",
       },
     });
@@ -861,7 +863,7 @@ describe("createGitPort renamedSince", () => {
       outcome: "failed",
       error: {
         kind: "git-failed",
-        command: `git -C /repo diff --name-status -M -z --end-of-options cccccccccccccccccccccccccccccccccccccccc`,
+        command: `git -C /repo diff --name-status --relative -M -z --end-of-options cccccccccccccccccccccccccccccccccccccccc`,
         detail: "fatal: bad revision 'missing-base'",
       },
     });
