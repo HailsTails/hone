@@ -1,6 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
-import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import { mapDisabledChecks } from "./inline.ts";
@@ -10,10 +10,12 @@ describe("mapDisabledChecks", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const text = "// eslint-disable-next-line @typescript-eslint/no-explicit-any -- justification";
-    const file = repoPathOf("index.ts");
+    const file = createRepoPath("index.ts");
+    assert(file.outcome === "ok");
+
     const observed = mapDisabledChecks({
       text,
-      file,
+      file: file.value,
       line: 1,
       rules: [
         {
@@ -36,7 +38,7 @@ describe("mapDisabledChecks", () => {
     expect(observed).toEqual([
       {
         kind: "inline-disable",
-        file,
+        file: file.value,
         line: 1,
         text,
         check: "untyped-value#explicit-any",

@@ -1,10 +1,17 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import type { Check, Recipe, Symptom } from "../../language-layer/symptom-catalogue.ts";
-import { repoPathOf } from "../../repository/repo-path-of.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
+import { createRepoPath } from "../../repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
-import type { AuthorisedBinding, AuthorisedLocation, PlacedRecord } from "./hone-record.ts";
+import { everyOk } from "../../settings/every-ok.ts";
+import type {
+  AuthorisedBinding,
+  AuthorisedLocation,
+  PlacedRecord,
+  Debt,
+  Deviation,
+} from "./hone-record.ts";
 import {
   movedPathRefusalsOf,
   recordsAtMovedPathsOf,
@@ -30,50 +37,46 @@ const STUB_WITH_VI_FN: Recipe = {
   reason: { text: "a stub answers without logic", standing: "accepted" },
 };
 
-const BASKET = repoPathOf("src/basket.ts");
+const BASKET = "src/basket.ts";
 
-const MOVED_BASKET = repoPathOf("src/basket/basket.ts");
+const MOVED_BASKET = "src/basket/basket.ts";
 
-const TOTAL = repoPathOf("src/total.ts");
+const TOTAL = "src/total.ts";
 
-const DEBT_ON_BASKET: PlacedRecord = {
-  place: { file: repoPathOf("hone-records/debt/claimed-type.json"), index: 0 },
-  record: {
-    kind: "debt",
-    symptom: CLAIMED_TYPE,
-    reach: { reaches: "whole-symptom" },
-    file: BASKET,
-    holding: { held: "stated" },
-  },
-};
+const DEBT_ON_BASKET = {
+  kind: "debt",
+  symptom: CLAIMED_TYPE,
+  reach: { reaches: "whole-symptom" },
+  holding: { held: "stated" },
+} satisfies Omit<Debt, "file">;
 
-const DEBT_ON_TOTAL: PlacedRecord = {
-  place: { file: repoPathOf("hone-records/debt/claimed-type.json"), index: 1 },
-  record: {
-    kind: "debt",
-    symptom: CLAIMED_TYPE,
-    reach: { reaches: "whole-symptom" },
-    file: TOTAL,
-    holding: { held: "stated" },
-  },
-};
+const DEBT_ON_TOTAL = {
+  kind: "debt",
+  symptom: CLAIMED_TYPE,
+  reach: { reaches: "whole-symptom" },
+  holding: { held: "stated" },
+} satisfies Omit<Debt, "file">;
 
-const DEVIATION_ON_BASKET: PlacedRecord = {
-  place: { file: repoPathOf("hone-records/deviations/stub-with-vi-fn.json"), index: 0 },
-  record: {
-    kind: "deviation",
-    recipe: STUB_WITH_VI_FN,
-    file: BASKET,
-    reasonFails: "the stub needs state",
-    evidence: "the basket counts its calls",
-    ruleHolds: "the test still owns its double",
-  },
-};
+const DEVIATION_ON_BASKET = {
+  kind: "deviation",
+  recipe: STUB_WITH_VI_FN,
+  reasonFails: "the stub needs state",
+  evidence: "the basket counts its calls",
+  ruleHolds: "the test still owns its double",
+} satisfies Omit<Deviation, "file">;
 
-const CHARGE = repoPathOf("src/charge.ts");
+const CHARGE = "src/charge.ts";
 
-const debtAt = (request: { readonly index: number; readonly file: RepoPath }): PlacedRecord => ({
-  place: { file: repoPathOf("hone-records/debt/claimed-type.json"), index: request.index },
+const DEBT_RECORDS_FILE = "hone-records/debt/claimed-type.json";
+
+const DEVIATION_RECORDS_FILE = "hone-records/deviations/stub-with-vi-fn.json";
+
+const createDebt = (request: {
+  readonly recordsFile: RepoPath;
+  readonly index: number;
+  readonly file: RepoPath;
+}): PlacedRecord => ({
+  place: { file: request.recordsFile, index: request.index },
   record: {
     kind: "debt",
     symptom: CLAIMED_TYPE,
@@ -85,8 +88,33 @@ const debtAt = (request: { readonly index: number; readonly file: RepoPath }): P
 
 describe("recordsFollowingRenames", () => {
   it("points each record named as moved at the path it moved to, leaving its place and every other record as it is", () => {
+    const dependencyRecordsFile = createRepoPath("hone-records/dependency-records.json");
+    assert(dependencyRecordsFile.outcome === "ok");
+    const movedBasket = createRepoPath(MOVED_BASKET);
+    assert(movedBasket.outcome === "ok");
+    const claimedTypeFile = createRepoPath("hone-records/debt/claimed-type.json");
+    assert(claimedTypeFile.outcome === "ok");
+    const basket = createRepoPath(BASKET);
+    assert(basket.outcome === "ok");
+    const total = createRepoPath(TOTAL);
+    assert(total.outcome === "ok");
+    const stubWithViFnFile = createRepoPath("hone-records/deviations/stub-with-vi-fn.json");
+    assert(stubWithViFnFile.outcome === "ok");
+    const debtOnBasket: PlacedRecord = {
+      place: { file: claimedTypeFile.value, index: 0 },
+      record: { ...DEBT_ON_BASKET, file: basket.value },
+    };
+    const debtOnTotal: PlacedRecord = {
+      place: { file: claimedTypeFile.value, index: 1 },
+      record: { ...DEBT_ON_TOTAL, file: total.value },
+    };
+    const deviationOnBasket: PlacedRecord = {
+      place: { file: stubWithViFnFile.value, index: 0 },
+      record: { ...DEVIATION_ON_BASKET, file: basket.value },
+    };
+
     const zodDependency: PlacedRecord = {
-      place: { file: repoPathOf("hone-records/dependency-records.json"), index: 0 },
+      place: { file: dependencyRecordsFile.value, index: 0 },
       record: {
         kind: "dependency-record",
         dependency: "zod",
@@ -94,47 +122,33 @@ describe("recordsFollowingRenames", () => {
         whyNotEnough: "Each adapter would repeat its checks.",
       },
     };
-    expect(
-      recordsFollowingRenames({
-        records: [DEBT_ON_BASKET, DEBT_ON_TOTAL, DEVIATION_ON_BASKET, zodDependency],
-        moved: [
-          { place: DEBT_ON_BASKET.place, file: MOVED_BASKET },
-          { place: DEVIATION_ON_BASKET.place, file: MOVED_BASKET },
-        ],
-      }),
-    ).toEqual([
+
+    const followed = recordsFollowingRenames({
+      records: [debtOnBasket, debtOnTotal, deviationOnBasket, zodDependency],
+      moved: [
+        { place: debtOnBasket.place, file: movedBasket.value },
+        { place: deviationOnBasket.place, file: movedBasket.value },
+      ],
+    });
+
+    expect(followed).toEqual([
+      { place: debtOnBasket.place, record: { ...DEBT_ON_BASKET, file: movedBasket.value } },
+      debtOnTotal,
       {
-        place: DEBT_ON_BASKET.place,
-        record: {
-          kind: "debt",
-          symptom: CLAIMED_TYPE,
-          reach: { reaches: "whole-symptom" },
-          file: MOVED_BASKET,
-          holding: { held: "stated" },
-        },
-      },
-      DEBT_ON_TOTAL,
-      {
-        place: DEVIATION_ON_BASKET.place,
-        record: {
-          kind: "deviation",
-          recipe: STUB_WITH_VI_FN,
-          file: MOVED_BASKET,
-          reasonFails: "the stub needs state",
-          evidence: "the basket counts its calls",
-          ruleHolds: "the test still owns its double",
-        },
+        place: deviationOnBasket.place,
+        record: { ...DEVIATION_ON_BASKET, file: movedBasket.value },
       },
       zodDependency,
     ]);
   });
 });
 
-const deviationAt = (request: {
+const createDeviation = (request: {
+  readonly recordsFile: RepoPath;
   readonly index: number;
   readonly file: RepoPath;
 }): PlacedRecord => ({
-  place: { file: repoPathOf("hone-records/deviations/stub-with-vi-fn.json"), index: request.index },
+  place: { file: request.recordsFile, index: request.index },
   record: {
     kind: "deviation",
     recipe: STUB_WITH_VI_FN,
@@ -147,6 +161,15 @@ const deviationAt = (request: {
 
 describe("recordsFollowingRenames, an authorised location bound to an outside party", () => {
   it("points it at the path it moved to, keeping its check and party", () => {
+    const outsideImportPastABoundaryFile = createRepoPath(
+      "hone-records/authorised-locations/outside-import-past-a-boundary.json",
+    );
+    assert(outsideImportPastABoundaryFile.outcome === "ok");
+    const basket = createRepoPath(BASKET);
+    assert(basket.outcome === "ok");
+    const movedBasket = createRepoPath(MOVED_BASKET);
+    assert(movedBasket.outcome === "ok");
+
     const imports: Symptom = { ...CLAIMED_TYPE, name: "outside-import-past-a-boundary" };
     const importCheck: Check = {
       name: "import-or-require",
@@ -157,7 +180,7 @@ describe("recordsFollowingRenames, an authorised location bound to an outside pa
       findingSpecifics: ["outside-party"],
     };
     const place = {
-      file: repoPathOf("hone-records/authorised-locations/outside-import-past-a-boundary.json"),
+      file: outsideImportPastABoundaryFile.value,
       index: 0,
     };
     const holding: AuthorisedLocation["holding"] = {
@@ -173,14 +196,14 @@ describe("recordsFollowingRenames, an authorised location bound to an outside pa
         kind: "authorised-location",
         symptom: imports,
         reach: { reaches: "one-check", check: importCheck },
-        file: BASKET,
+        file: basket.value,
         holding,
       },
     };
 
     const followed = recordsFollowingRenames({
       records: [located],
-      moved: [{ place, file: MOVED_BASKET }],
+      moved: [{ place, file: movedBasket.value }],
     });
 
     expect(followed).toEqual([
@@ -190,7 +213,7 @@ describe("recordsFollowingRenames, an authorised location bound to an outside pa
           kind: "authorised-location",
           symptom: imports,
           reach: { reaches: "one-check", check: importCheck },
-          file: MOVED_BASKET,
+          file: movedBasket.value,
           holding,
         },
       },
@@ -200,8 +223,33 @@ describe("recordsFollowingRenames, an authorised location bound to an outside pa
 
 describe("recordsAtMovedPathsOf", () => {
   it("names each record the base held at a path git saw renamed, with the path to repoint it to", () => {
+    const dependencyRecordsFile = createRepoPath("hone-records/dependency-records.json");
+    assert(dependencyRecordsFile.outcome === "ok");
+    const movedBasket = createRepoPath(MOVED_BASKET);
+    assert(movedBasket.outcome === "ok");
+    const basket = createRepoPath(BASKET);
+    assert(basket.outcome === "ok");
+    const claimedTypeFile = createRepoPath("hone-records/debt/claimed-type.json");
+    assert(claimedTypeFile.outcome === "ok");
+    const total = createRepoPath(TOTAL);
+    assert(total.outcome === "ok");
+    const stubWithViFnFile = createRepoPath("hone-records/deviations/stub-with-vi-fn.json");
+    assert(stubWithViFnFile.outcome === "ok");
+    const debtOnBasket: PlacedRecord = {
+      place: { file: claimedTypeFile.value, index: 0 },
+      record: { ...DEBT_ON_BASKET, file: basket.value },
+    };
+    const debtOnTotal: PlacedRecord = {
+      place: { file: claimedTypeFile.value, index: 1 },
+      record: { ...DEBT_ON_TOTAL, file: total.value },
+    };
+    const deviationOnBasket: PlacedRecord = {
+      place: { file: stubWithViFnFile.value, index: 0 },
+      record: { ...DEVIATION_ON_BASKET, file: basket.value },
+    };
+
     const zodDependency: PlacedRecord = {
-      place: { file: repoPathOf("hone-records/dependency-records.json"), index: 0 },
+      place: { file: dependencyRecordsFile.value, index: 0 },
       record: {
         kind: "dependency-record",
         dependency: "zod",
@@ -209,97 +257,197 @@ describe("recordsAtMovedPathsOf", () => {
         whyNotEnough: "Each adapter would repeat its checks.",
       },
     };
-    expect(
-      recordsAtMovedPathsOf({
-        records: [DEBT_ON_BASKET, DEBT_ON_TOTAL, DEVIATION_ON_BASKET, zodDependency],
-        renamed: new Map([[MOVED_BASKET, { basePath: BASKET, content: "edited" }]]),
-        held: [DEBT_ON_BASKET.record, DEBT_ON_TOTAL.record, DEVIATION_ON_BASKET.record],
-      }),
-    ).toEqual([
-      { place: DEBT_ON_BASKET.place, file: MOVED_BASKET },
-      { place: DEVIATION_ON_BASKET.place, file: MOVED_BASKET },
+
+    const recordsAtMovedPaths = recordsAtMovedPathsOf({
+      records: [debtOnBasket, debtOnTotal, deviationOnBasket, zodDependency],
+      renamed: new Map([[movedBasket.value, { basePath: basket.value, content: "edited" }]]),
+      held: [debtOnBasket.record, debtOnTotal.record, deviationOnBasket.record],
+    });
+
+    expect(recordsAtMovedPaths).toEqual([
+      { place: debtOnBasket.place, file: movedBasket.value },
+      { place: deviationOnBasket.place, file: movedBasket.value },
     ]);
   });
 
   it("names nothing when git saw no rename", () => {
-    expect(
-      recordsAtMovedPathsOf({
-        records: [DEBT_ON_BASKET],
-        renamed: new Map(),
-        held: [DEBT_ON_BASKET.record],
-      }),
-    ).toEqual([]);
+    const claimedTypeFile = createRepoPath("hone-records/debt/claimed-type.json");
+    assert(claimedTypeFile.outcome === "ok");
+    const basket = createRepoPath(BASKET);
+    assert(basket.outcome === "ok");
+    const debtOnBasket: PlacedRecord = {
+      place: { file: claimedTypeFile.value, index: 0 },
+      record: { ...DEBT_ON_BASKET, file: basket.value },
+    };
+
+    const recordsAtMovedPaths = recordsAtMovedPathsOf({
+      records: [debtOnBasket],
+      renamed: new Map(),
+      held: [debtOnBasket.record],
+    });
+
+    expect(recordsAtMovedPaths).toEqual([]);
   });
 
   it("names a record whose place shifted since the base, after an entry ahead of it was pruned", () => {
-    expect(
-      recordsAtMovedPathsOf({
-        records: [debtAt({ index: 0, file: BASKET })],
-        renamed: new Map([[MOVED_BASKET, { basePath: BASKET, content: "unchanged" }]]),
-        held: [debtAt({ index: 0, file: TOTAL }).record, debtAt({ index: 1, file: BASKET }).record],
-      }),
-    ).toEqual([{ place: debtAt({ index: 0, file: BASKET }).place, file: MOVED_BASKET }]);
+    const debtRecordsFile = createRepoPath(DEBT_RECORDS_FILE);
+    assert(debtRecordsFile.outcome === "ok");
+    const basket = createRepoPath(BASKET);
+    assert(basket.outcome === "ok");
+    const movedBasket = createRepoPath(MOVED_BASKET);
+    assert(movedBasket.outcome === "ok");
+    const total = createRepoPath(TOTAL);
+    assert(total.outcome === "ok");
+
+    const debtRecord = createDebt({
+      recordsFile: debtRecordsFile.value,
+      index: 0,
+      file: basket.value,
+    });
+
+    const recordsAtMovedPaths = recordsAtMovedPathsOf({
+      records: [debtRecord],
+      renamed: new Map([[movedBasket.value, { basePath: basket.value, content: "unchanged" }]]),
+      held: [
+        createDebt({ recordsFile: debtRecordsFile.value, index: 0, file: total.value }).record,
+        createDebt({ recordsFile: debtRecordsFile.value, index: 1, file: basket.value }).record,
+      ],
+    });
+
+    expect(recordsAtMovedPaths).toEqual([
+      {
+        place: debtRecord.place,
+        file: movedBasket.value,
+      },
+    ]);
   });
 
   it("names only the record still at the moved path when two records held the same file and one is repointed", () => {
-    expect(
-      recordsAtMovedPathsOf({
-        records: [
-          debtAt({ index: 0, file: MOVED_BASKET }),
-          deviationAt({ index: 0, file: BASKET }),
-        ],
-        renamed: new Map([[MOVED_BASKET, { basePath: BASKET, content: "unchanged" }]]),
-        held: [
-          debtAt({ index: 0, file: BASKET }).record,
-          deviationAt({ index: 0, file: BASKET }).record,
-        ],
-      }),
-    ).toEqual([{ place: deviationAt({ index: 0, file: BASKET }).place, file: MOVED_BASKET }]);
+    const debtRecordsFile = createRepoPath(DEBT_RECORDS_FILE);
+    assert(debtRecordsFile.outcome === "ok");
+    const deviationRecordsFile = createRepoPath(DEVIATION_RECORDS_FILE);
+    assert(deviationRecordsFile.outcome === "ok");
+    const movedBasket = createRepoPath(MOVED_BASKET);
+    assert(movedBasket.outcome === "ok");
+    const basket = createRepoPath(BASKET);
+    assert(basket.outcome === "ok");
+
+    const deviationRecord = createDeviation({
+      recordsFile: deviationRecordsFile.value,
+      index: 0,
+      file: basket.value,
+    });
+
+    const recordsAtMovedPaths = recordsAtMovedPathsOf({
+      records: [
+        createDebt({ recordsFile: debtRecordsFile.value, index: 0, file: movedBasket.value }),
+        deviationRecord,
+      ],
+      renamed: new Map([[movedBasket.value, { basePath: basket.value, content: "unchanged" }]]),
+      held: [
+        createDebt({ recordsFile: debtRecordsFile.value, index: 0, file: basket.value }).record,
+        deviationRecord.record,
+      ],
+    });
+
+    expect(recordsAtMovedPaths).toEqual([
+      {
+        place: createDeviation({
+          recordsFile: deviationRecordsFile.value,
+          index: 0,
+          file: basket.value,
+        }).place,
+        file: movedBasket.value,
+      },
+    ]);
   });
 
   it("names a record on the first path of a chain of renames, and not once it is repointed to the path the chain gave it", () => {
+    const debtRecordsFile = createRepoPath(DEBT_RECORDS_FILE);
+    assert(debtRecordsFile.outcome === "ok");
+    const total = createRepoPath(TOTAL);
+    assert(total.outcome === "ok");
+    const basket = createRepoPath(BASKET);
+    assert(basket.outcome === "ok");
+    const charge = createRepoPath(CHARGE);
+    assert(charge.outcome === "ok");
+
     const renamed = new Map([
-      [TOTAL, { basePath: BASKET, content: "unchanged" as const }],
-      [CHARGE, { basePath: TOTAL, content: "unchanged" as const }],
+      [total.value, { basePath: basket.value, content: "unchanged" as const }],
+      [charge.value, { basePath: total.value, content: "unchanged" as const }],
     ]);
-    const held = [debtAt({ index: 0, file: BASKET }).record];
+
+    const debtRecord = createDebt({
+      recordsFile: debtRecordsFile.value,
+      index: 0,
+      file: basket.value,
+    });
+    const held = [debtRecord.record];
+
+    const before = recordsAtMovedPathsOf({
+      records: [debtRecord],
+      renamed,
+      held,
+    });
+
+    const after = recordsAtMovedPathsOf({
+      records: [createDebt({ recordsFile: debtRecordsFile.value, index: 0, file: total.value })],
+      renamed,
+      held,
+    });
+
     expect({
-      before: recordsAtMovedPathsOf({
-        records: [debtAt({ index: 0, file: BASKET })],
-        renamed,
-        held,
-      }),
-      after: recordsAtMovedPathsOf({ records: [debtAt({ index: 0, file: TOTAL })], renamed, held }),
+      before: before,
+      after: after,
     }).toEqual({
-      before: [{ place: debtAt({ index: 0, file: BASKET }).place, file: TOTAL }],
+      before: [
+        {
+          place: debtRecord.place,
+          file: total.value,
+        },
+      ],
       after: [],
     });
   });
 
   it("names both records of two files that swapped paths, and neither once each is repointed", () => {
+    const paths = everyOk({
+      entries: [DEBT_RECORDS_FILE, DEVIATION_RECORDS_FILE, TOTAL, BASKET] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [debtRecordsFile, deviationRecordsFile, total, basket] = paths.value;
     const renamed = new Map([
-      [TOTAL, { basePath: BASKET, content: "unchanged" as const }],
-      [BASKET, { basePath: TOTAL, content: "unchanged" as const }],
+      [total, { basePath: basket, content: "unchanged" as const }],
+      [basket, { basePath: total, content: "unchanged" as const }],
     ]);
-    const held = [
-      debtAt({ index: 0, file: BASKET }).record,
-      deviationAt({ index: 0, file: TOTAL }).record,
-    ];
-    expect({
-      before: recordsAtMovedPathsOf({
-        records: [debtAt({ index: 0, file: BASKET }), deviationAt({ index: 0, file: TOTAL })],
-        renamed,
-        held,
-      }),
-      after: recordsAtMovedPathsOf({
-        records: [debtAt({ index: 0, file: TOTAL }), deviationAt({ index: 0, file: BASKET })],
-        renamed,
-        held,
-      }),
-    }).toEqual({
+    const debtAtBasket = createDebt({ recordsFile: debtRecordsFile, index: 0, file: basket });
+    const deviationAtTotal = createDeviation({
+      recordsFile: deviationRecordsFile,
+      index: 0,
+      file: total,
+    });
+    const held = [debtAtBasket.record, deviationAtTotal.record];
+
+    const before = recordsAtMovedPathsOf({
+      records: [debtAtBasket, deviationAtTotal],
+      renamed,
+      held,
+    });
+
+    const after = recordsAtMovedPathsOf({
+      records: [
+        createDebt({ recordsFile: debtRecordsFile, index: 0, file: total }),
+        createDeviation({ recordsFile: deviationRecordsFile, index: 0, file: basket }),
+      ],
+      renamed,
+      held,
+    });
+
+    expect({ before, after }).toEqual({
       before: [
-        { place: debtAt({ index: 0, file: BASKET }).place, file: TOTAL },
-        { place: deviationAt({ index: 0, file: TOTAL }).place, file: BASKET },
+        { place: debtAtBasket.place, file: total },
+        { place: deviationAtTotal.place, file: basket },
       ],
       after: [],
     });
@@ -308,12 +456,25 @@ describe("recordsAtMovedPathsOf", () => {
 
 describe("movedPathRefusalsOf", () => {
   it("refuses each record held at a moved path, naming the path it moved to", () => {
-    expect(
-      movedPathRefusalsOf({ moved: [{ place: DEBT_ON_BASKET.place, file: MOVED_BASKET }] }),
-    ).toEqual([
+    const movedBasket = createRepoPath(MOVED_BASKET);
+    assert(movedBasket.outcome === "ok");
+    const claimedTypeFile = createRepoPath("hone-records/debt/claimed-type.json");
+    assert(claimedTypeFile.outcome === "ok");
+    const basket = createRepoPath(BASKET);
+    assert(basket.outcome === "ok");
+    const debtOnBasket: PlacedRecord = {
+      place: { file: claimedTypeFile.value, index: 0 },
+      record: { ...DEBT_ON_BASKET, file: basket.value },
+    };
+
+    const movedPathRefusals = movedPathRefusalsOf({
+      moved: [{ place: debtOnBasket.place, file: movedBasket.value }],
+    });
+
+    expect(movedPathRefusals).toEqual([
       {
-        place: DEBT_ON_BASKET.place,
-        refusals: [{ kind: "held-at-moved-path", movedTo: MOVED_BASKET }],
+        place: debtOnBasket.place,
+        refusals: [{ kind: "held-at-moved-path", movedTo: movedBasket.value }],
       },
     ]);
   });

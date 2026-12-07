@@ -1,13 +1,16 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import type { CheckAddress, SymptomAddress } from "../../language-layer/symptom-catalogue.ts";
-import { repoPathOf } from "../../repository/repo-path-of.ts";
+import { createRepoPath } from "../../repository/repo-path.ts";
 import type { WhyChain } from "../why-chain.ts";
 import { mapAuthorisedLocationToCatalogueNotes } from "./catalogue-notes.ts";
 import type { AuthorisedLocation } from "./hone-record.ts";
 
 describe("mapAuthorisedLocationToCatalogueNotes", () => {
   it("notes nothing for a stated location whose check and case are the catalogue's", () => {
+    const schemasFile = createRepoPath("src/adapters/schemas.ts");
+    assert(schemasFile.outcome === "ok");
+
     const claimedType: SymptomAddress = { ruleSet: "hone", name: "claimed-type" };
     const castCheck: CheckAddress = { name: "cast-expressions", symptom: claimedType };
     const why = { why: "Why?", because: "Because.", evidence: "src/a.ts:1" };
@@ -22,7 +25,7 @@ describe("mapAuthorisedLocationToCatalogueNotes", () => {
       kind: "authorised-location",
       symptom: claimedType,
       reach: { reaches: "one-check", check: castCheck },
-      file: repoPathOf("src/adapters/schemas.ts"),
+      file: schemasFile.value,
       holding: {
         binding: {},
         held: "stated",
@@ -49,6 +52,9 @@ describe("mapAuthorisedLocationToCatalogueNotes", () => {
   });
 
   it("notes a check the catalogue does not hold, then a case it does not hold", () => {
+    const schemasFile = createRepoPath("src/adapters/schemas.ts");
+    assert(schemasFile.outcome === "ok");
+
     const claimedType: SymptomAddress = { ruleSet: "hone", name: "claimed-type" };
     const why = { why: "Why?", because: "Because.", evidence: "src/a.ts:1" };
     const whyChain: WhyChain = {
@@ -62,7 +68,7 @@ describe("mapAuthorisedLocationToCatalogueNotes", () => {
       kind: "authorised-location",
       symptom: claimedType,
       reach: { reaches: "unknown-check", check: "no-such-check" },
-      file: repoPathOf("src/adapters/schemas.ts"),
+      file: schemasFile.value,
       holding: {
         binding: {},
         held: "stated",

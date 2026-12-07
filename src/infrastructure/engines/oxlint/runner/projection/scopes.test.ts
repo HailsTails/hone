@@ -1,30 +1,41 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
-import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createProjectionScopes, findUntrackedConfig } from "./scopes.ts";
 
 describe("createProjectionScopes", () => {
   it("assigns each file to its nearest tracked Oxlint config", () => {
-    const root = repoPathOf(".oxlintrc.json");
-    const parent = repoPathOf("packages/.oxlintrc.jsonc");
-    const nested = repoPathOf("packages/app/oxlint.config.ts");
-    const main = repoPathOf("main.ts");
-    const shared = repoPathOf("packages/shared/index.ts");
-    const app = repoPathOf("packages/app/index.ts");
+    const root = createRepoPath(".oxlintrc.json");
+    assert(root.outcome === "ok");
+    const parent = createRepoPath("packages/.oxlintrc.jsonc");
+    assert(parent.outcome === "ok");
+    const nested = createRepoPath("packages/app/oxlint.config.ts");
+    assert(nested.outcome === "ok");
+    const main = createRepoPath("main.ts");
+    assert(main.outcome === "ok");
+    const shared = createRepoPath("packages/shared/index.ts");
+    assert(shared.outcome === "ok");
+    const app = createRepoPath("packages/app/index.ts");
+    assert(app.outcome === "ok");
 
     const scopes = createProjectionScopes({
-      trackedPaths: [nested, root, parent, main, shared, app],
-      files: [main, shared, app],
+      trackedPaths: [nested.value, root.value, parent.value, main.value, shared.value, app.value],
+      files: [main.value, shared.value, app.value],
     });
 
     expect(scopes).toEqual([
-      { folder: "", config: root, file: "hone.oxlint.json", files: [main] },
-      { folder: "packages", config: parent, file: "packages/hone.oxlint.json", files: [shared] },
+      { folder: "", config: root.value, file: "hone.oxlint.json", files: [main.value] },
+      {
+        folder: "packages",
+        config: parent.value,
+        file: "packages/hone.oxlint.json",
+        files: [shared.value],
+      },
       {
         folder: "packages/app",
-        config: nested,
+        config: nested.value,
         file: "packages/app/hone.oxlint.json",
-        files: [app],
+        files: [app.value],
       },
     ]);
   });
@@ -32,9 +43,11 @@ describe("createProjectionScopes", () => {
 
 describe("findUntrackedConfig", () => {
   it("detects a local package config that would shadow the tracked root", () => {
-    const root = repoPathOf(".oxlintrc.json");
+    const root = createRepoPath(".oxlintrc.json");
+    assert(root.outcome === "ok");
     const nested = "app/.oxlintrc.json";
-    const files = [repoPathOf("app/index.ts")];
+    const app = createRepoPath("app/index.ts");
+    assert(app.outcome === "ok");
     const exists = vi
       .fn<(file: string) => "present" | "absent">()
       .mockReturnValueOnce("absent")
@@ -42,9 +55,9 @@ describe("findUntrackedConfig", () => {
       .mockReturnValueOnce("absent")
       .mockReturnValue("present");
 
-    const found = findUntrackedConfig({ trackedPaths: [root], files, exists });
+    const found = findUntrackedConfig({ trackedPaths: [root.value], files: [app.value], exists });
 
     expect(found).toBe(nested);
-    expect(exists).not.toHaveBeenCalledWith(root);
+    expect(exists).not.toHaveBeenCalledWith(root.value);
   });
 });
