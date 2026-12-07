@@ -12,7 +12,7 @@ import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
 import { runVersionTwoCheck } from "./version-two-check-command.ts";
 
 const EMPTY_TREE: CheckedTreeReading = {
-  tree: { tracked: [], excluded: [], declaredConfigRoots: [] },
+  tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
   nestedRepositories: [],
   unmatchedExcludes: [],
 };

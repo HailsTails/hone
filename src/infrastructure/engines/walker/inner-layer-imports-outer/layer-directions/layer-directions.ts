@@ -71,10 +71,10 @@ export const check: WalkerPiece = {
     repository,
     syntaxApi,
     layers = [],
-    excludedFiles = [],
+    uncheckedFiles = [],
     generated = [],
   }) => {
-    const files: ReadonlySet<string> = new Set([...repository.files, ...excludedFiles]);
+    const files: ReadonlySet<string> = new Set([...repository.files, ...uncheckedFiles]);
     return {
       outcome: "ok",
       value: {
