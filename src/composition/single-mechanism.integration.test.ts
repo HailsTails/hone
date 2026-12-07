@@ -39,7 +39,7 @@ import type { PackageLocationPort } from "../infrastructure/node/modules/package
 import { createDefaultPathPort } from "../infrastructure/node/path-port.ts";
 import type { ExecutionPort } from "../infrastructure/node/process/execution-port.ts";
 import { runVersionTwoCheck } from "../operations/check/version-two-check-command.ts";
-import { installedPortsOver } from "./installed-ports.ts";
+import { createToolPorts } from "./installed-ports.ts";
 import { runnerEnginesOver } from "./runner-engines.ts";
 import { createVersionTwoStages } from "./version-two-stages.ts";
 
@@ -215,7 +215,7 @@ const createFixtureRunnerLoader = (eslint: ModuleLoad): RunnerModuleOf => {
   return async ({ mechanism }) => replies[mechanism];
 };
 
-const fixturePorts = installedPortsOver({
+const fixturePorts = createToolPorts({
   path,
   fileText: disk,
   modules: createDefaultModuleLoaderPort({}),
@@ -233,6 +233,7 @@ const fixturePorts = installedPortsOver({
   directoryRemoval: { removeEmpty: vi.fn<DirectoryRemovalPort["removeEmpty"]>() },
   entryKind: ABSENT_ENTRY_KIND,
   measurementExecution: { run: vi.fn<ExecutionPort<"passed-through", "opened">["run"]>() },
+  recordsFolder: repoPathOf("hone-records"),
 });
 
 const checkOf = (request: { readonly eslint: ModuleLoad; readonly settings: string }) => {

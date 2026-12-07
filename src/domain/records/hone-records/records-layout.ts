@@ -87,11 +87,16 @@ const singleFileOf = (request: { readonly name: string }): RecordsFileStanding =
   return kind === undefined ? NOT_A_RECORDS_FILE : { standing: "single", kind };
 };
 
-export const recordsFileStandingOf = (request: {
+export const mapRecordsFileToStanding = (request: {
+  readonly recordsFolder: RepoPath;
   readonly file: RepoPath;
 }): RecordsFileStanding => {
-  const [root, first, second, third, ...rest] = request.file.split("/");
-  if (root !== RECORDS_FOLDER || first === undefined || rest.length > 0) {
+  const within = `${request.recordsFolder}/`;
+  if (!request.file.startsWith(within)) {
+    return NOT_A_RECORDS_FILE;
+  }
+  const [first, second, third, ...rest] = request.file.slice(within.length).split("/");
+  if (first === undefined || rest.length > 0) {
     return NOT_A_RECORDS_FILE;
   }
   if (second === undefined) {
@@ -102,19 +107,23 @@ export const recordsFileStandingOf = (request: {
     : ruleSetFileOf({ folder: first, kindFolder: second, name: third });
 };
 
-const ruleSetFolderOf = (request: { readonly ruleSet: RuleSetIdentity }): RepoPath =>
+const createRuleSetFolder = (request: {
+  readonly recordsFolder: RepoPath;
+  readonly ruleSet: RuleSetIdentity;
+}): RepoPath =>
   createRuleSetFacts({ ruleSet: request.ruleSet }).recordsSegments.reduce<RepoPath>(
     (parent, segment) => repoPathBeneath({ parent, segment }),
-    RECORDS_ROOT,
+    request.recordsFolder,
   );
 
-export const namedRecordsFileOf = (request: {
+export const createNamedRecordsFile = (request: {
+  readonly recordsFolder: RepoPath;
   readonly ruleSet: RuleSetIdentity;
   readonly kind: NamedFolderKind;
   readonly name: string;
 }): Result<RepoPath, NotARecordsName> => {
   const folder = repoPathBeneath({
-    parent: ruleSetFolderOf(request),
+    parent: createRuleSetFolder(request),
     segment: request.kind,
   });
   const file = `${folder}/${request.name}${RECORDS_FILE_EXTENSION}`;
@@ -125,3 +134,10 @@ export const namedRecordsFileOf = (request: {
         error: { kind: "not-a-records-name", folder, name: request.name },
       };
 };
+
+export const createNamedRecordsFileUnderRoot = (request: {
+  readonly ruleSet: RuleSetIdentity;
+  readonly kind: NamedFolderKind;
+  readonly name: string;
+}): Result<RepoPath, NotARecordsName> =>
+  createNamedRecordsFile({ ...request, recordsFolder: RECORDS_ROOT });
