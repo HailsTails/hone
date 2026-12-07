@@ -34,7 +34,7 @@ import type { NamedEngineRun } from "../ports/engine/engine-run.ts";
 import {
   engineProblemsOf,
   engineUnmeasuredOf,
-  runMeasurementsOf,
+  createRunMeasurements,
   type SelectedEngineCheck,
 } from "./engines/engine-states.ts";
 import type { NamedSettingsReading } from "./settings/read-settings.ts";
@@ -244,7 +244,7 @@ export const namedRunReportOf = (request: RunReportRequest): RunReport => {
   const findings = runs.flatMap(({ hits, mechanism }) =>
     hits.map((hit): CheckFinding => ({ ...hit, mechanism })),
   );
-  const measurements = runMeasurementsOf({ ...request, selected });
+  const measurements = createRunMeasurements({ ...request, selected });
   const unmeasured = [
     ...unmeasuredCarriedRecords({
       records: records.records,

@@ -38,7 +38,7 @@ const trackedFolderOf = (request: {
     ? "tracked"
     : "untracked";
 
-export const checkedTreeOf = (request: TreeRequest): Result<CheckedTreeReading, TreeFailure> => {
+export const readCheckedTree = (request: TreeRequest): Result<CheckedTreeReading, TreeFailure> => {
   const listed = request.git.trackedPaths({ repoRoot: request.repoRoot });
   if (listed.outcome === "failed") {
     return {
