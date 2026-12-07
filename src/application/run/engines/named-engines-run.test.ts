@@ -1,10 +1,11 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
-import { editionOf } from "../../../domain/rule-set/edition-of.ts";
-import type { CheckBinding } from "../../../domain/runner/check-binding.ts";
+import { createEdition } from "../../../domain/rule-set/create-edition.ts";
+import type { CheckBinding, LintCheckBinding } from "../../../domain/runner/check-binding.ts";
+import type { TestFiles } from "../../../domain/settings/test-files.ts";
 import type { LoadedEngine, NamedEnginePort } from "../../ports/engine/engine-port.ts";
 import type { EngineCheck, NamedEngineRun } from "../../ports/engine/engine-run.ts";
 import type { PathPort } from "../../ports/host/path-port.ts";
@@ -20,14 +21,13 @@ const REPO = absoluteRootOf("/repo");
 const INSTALL = absoluteRootOf("/install");
 const TYPESCRIPT = repoPathOf("src/source.ts");
 const MANIFEST = repoPathOf("package.json");
-const FIRST_EDITION = editionOf("1");
 
 const CHECK: EngineCheck = {
   name: "named-check",
   symptom: { ruleSet: TOOL_RULE_SET, name: "held-value", title: "Held value" },
   engines: [{ name: "walker" }],
 };
-const BINDING: CheckBinding = {
+const BINDING = {
   address: "held-value#named-check",
   ruleSet: TOOL_RULE_SET,
   engine: "walker",
@@ -35,14 +35,19 @@ const BINDING: CheckBinding = {
   pieceRoot: "/install/held-value/named-check",
   settings: { module: "named-check.ts" },
   checkSettings: {},
-  edition: FIRST_EDITION,
+} satisfies Omit<CheckBinding, "edition">;
+const TEST_SUFFIX_FILES: TestFiles = {
+  suffixes: ["test"],
+  folders: [],
+  integrationSuffixes: ["integration"],
 };
-const ESLINT_BINDING: CheckBinding = {
+
+const ESLINT_BINDING = {
   ...BINDING,
   ruleSet: "hone",
   engine: "eslint",
   checkOptions: { kind: "none" },
-};
+} satisfies Omit<LintCheckBinding, "edition">;
 const EMPTY_RUN: NamedEngineRun = {
   mechanism: "walker",
   coverableKinds: [],
@@ -67,9 +72,7 @@ describe("mapEnginesRequestToRunRequest", () => {
       settings: {
         selection: { selected: [] },
         eslintConfigLookup: { lookup: "detected" },
-        conventions: {
-          testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
-        },
+        conventions: { testFiles: TEST_SUFFIX_FILES },
       },
       checks: [CHECK],
       answered: [],
@@ -97,9 +100,7 @@ describe("mapEnginesRequestToRunRequest", () => {
       settings: {
         selection: { selected: [] },
         eslintConfigLookup: { lookup: "declared", value: "nearest-to-file" },
-        conventions: {
-          testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
-        },
+        conventions: { testFiles: TEST_SUFFIX_FILES },
       },
       checks: [],
       answered: [],
@@ -120,12 +121,16 @@ describe("mapEnginesRequestToRunRequest", () => {
   });
 
   it("passes on the selected bindings, the declared test files and the declared config roots", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
+
     const mapped = mapEnginesRequestToRunRequest({
       repoRoot: REPO,
       installRoot: INSTALL,
       tree: { tracked: [], declaredConfigRoots: [repoPathOf("packages/app")] },
       settings: {
-        selection: { selected: [{ binding: BINDING }] },
+        selection: { selected: [{ binding }] },
         eslintConfigLookup: { lookup: "detected" },
         conventions: {
           testFiles: {
@@ -145,7 +150,7 @@ describe("mapEnginesRequestToRunRequest", () => {
       files: [],
       trackedPaths: [],
       checks: [],
-      bindings: [BINDING],
+      bindings: [binding],
       answered: [],
       declaredConfigRoots: [repoPathOf("packages/app")],
       declaredConfigLookup: undefined,
@@ -159,10 +164,13 @@ describe("mapEnginesRequestToRunRequest", () => {
 });
 
 describe("runNamedEngines", () => {
-  it.each<CheckBinding>([
+  it.each([
     BINDING,
-    { ...BINDING, ruleSet: "hone", engine: "oxlint", checkOptions: { kind: "none" } },
-  ])("loads $engine and runs it over the mapped request", async (binding) => {
+    { ...BINDING, ruleSet: "hone", engine: "oxlint", checkOptions: { kind: "none" } } as const,
+  ])("loads $engine and runs it over the mapped request", async (row) => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const binding: CheckBinding = { ...row, edition: firstEdition.value };
     const mechanism = binding.engine;
     const run = vi.fn<LoadedEngine["run"]>().mockResolvedValue({
       outcome: "failed",
@@ -206,6 +214,9 @@ describe("runNamedEngines", () => {
   });
 
   it("omits the paths every engine writes or removes from all runs", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
     const written = repoPathOf("hone.eslint.ts");
     const removed = repoPathOf("hone.eslint.d.mts");
     const run = vi.fn<LoadedEngine["run"]>().mockResolvedValue({
@@ -239,17 +250,7 @@ describe("runNamedEngines", () => {
     await runNamedEngines({
       settings: {
         selection: {
-          selected: [
-            { binding: BINDING },
-            {
-              binding: {
-                ...BINDING,
-                ruleSet: "hone",
-                engine: "eslint",
-                checkOptions: { kind: "none" },
-              },
-            },
-          ],
+          selected: [{ binding }, { binding: { ...ESLINT_BINDING, edition: firstEdition.value } }],
         },
         eslintConfigLookup: { lookup: "detected" },
         eslintProjectionKind: "mjs",
@@ -275,6 +276,9 @@ describe("runNamedEngines", () => {
   });
 
   it("returns a failed projection without running any engine", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
     const failure: Awaited<ReturnType<LoadedEngine["project"]>> = {
       outcome: "failed",
       error: {
@@ -291,7 +295,7 @@ describe("runNamedEngines", () => {
 
     const outcome = await runNamedEngines({
       settings: {
-        selection: { selected: [{ binding: BINDING }] },
+        selection: { selected: [{ binding }] },
         eslintConfigLookup: { lookup: "detected" },
         eslintProjectionKind: "mjs",
         conventions: {
@@ -314,6 +318,9 @@ describe("runNamedEngines", () => {
   });
 
   it("gives back each engine's run", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
     const measured: NamedEngineRun = {
       mechanism: "walker",
       coverableKinds: [],
@@ -338,7 +345,7 @@ describe("runNamedEngines", () => {
 
     const report = await runNamedEngines({
       settings: {
-        selection: { selected: [{ binding: BINDING }] },
+        selection: { selected: [{ binding }] },
         eslintConfigLookup: { lookup: "detected" },
         eslintProjectionKind: "mjs",
         conventions: {
@@ -365,29 +372,34 @@ describe("runNamedEngines", () => {
 });
 
 describe("runProjectedEngines", () => {
-  it("hands each loaded engine the run without the projection's outputs and stamps those outputs on its measurement", async () => {
-    const written = repoPathOf("hone.eslint.mjs");
+  it("stamps the projection's outputs on each loaded engine's measurement", async () => {
+    const eslintReport: NamedEngineRun = {
+      ...EMPTY_RUN,
+      mechanism: "eslint",
+      projection: "current",
+    };
+    const projectionWritten = repoPathOf("hone.eslint.mjs");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const eslintBinding: CheckBinding = { ...ESLINT_BINDING, edition: firstEdition.value };
     const loaded: LoadedEngine = {
       run: vi.fn<LoadedEngine["run"]>(),
       project: async () => ({
         outcome: "ok",
-        value: [{ kind: "write", file: written, text: "export {};" }],
+        value: [{ kind: "write", file: projectionWritten, text: "export {};" }],
       }),
     };
-    const report: NamedEngineRun = { ...EMPTY_RUN, mechanism: "eslint", projection: "current" };
     const runEngine = vi.fn<RunLoadedEngine>().mockResolvedValue({
       outcome: "ok",
-      value: { report, unappliedSlices: [repoPathOf("packages/a")] },
+      value: { report: eslintReport, unappliedSlices: [repoPathOf("packages/a")] },
     });
 
     const measured = await runProjectedEngines({
       settings: {
-        selection: { selected: [{ binding: ESLINT_BINDING }] },
+        selection: { selected: [{ binding: eslintBinding }] },
         eslintConfigLookup: { lookup: "detected" },
         eslintProjectionKind: "mjs",
-        conventions: {
-          testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
-        },
+        conventions: { testFiles: TEST_SUFFIX_FILES },
       },
       repoRoot: REPO,
       installRoot: INSTALL,
@@ -399,7 +411,7 @@ describe("runProjectedEngines", () => {
       },
       checks: [CHECK],
       answered: [],
-      tree: { tracked: [TYPESCRIPT, written], declaredConfigRoots: [] },
+      tree: { tracked: [TYPESCRIPT, projectionWritten], declaredConfigRoots: [] },
       runEngine,
     });
 
@@ -407,11 +419,56 @@ describe("runProjectedEngines", () => {
       outcome: "ok",
       value: [
         {
-          report: { ...report, comparedOutputs: [written] },
+          report: { ...eslintReport, comparedOutputs: [projectionWritten] },
           unappliedSlices: [repoPathOf("packages/a")],
         },
       ],
     });
+  });
+
+  it("hands each loaded engine the run without the projection's outputs", async () => {
+    const eslintReport: NamedEngineRun = {
+      ...EMPTY_RUN,
+      mechanism: "eslint",
+      projection: "current",
+    };
+    const projectionWritten = repoPathOf("hone.eslint.mjs");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const eslintBinding: CheckBinding = { ...ESLINT_BINDING, edition: firstEdition.value };
+    const loaded: LoadedEngine = {
+      run: vi.fn<LoadedEngine["run"]>(),
+      project: async () => ({
+        outcome: "ok",
+        value: [{ kind: "write", file: projectionWritten, text: "export {};" }],
+      }),
+    };
+    const runEngine = vi.fn<RunLoadedEngine>().mockResolvedValue({
+      outcome: "ok",
+      value: { report: eslintReport, unappliedSlices: [repoPathOf("packages/a")] },
+    });
+
+    await runProjectedEngines({
+      settings: {
+        selection: { selected: [{ binding: eslintBinding }] },
+        eslintConfigLookup: { lookup: "detected" },
+        eslintProjectionKind: "mjs",
+        conventions: { testFiles: TEST_SUFFIX_FILES },
+      },
+      repoRoot: REPO,
+      installRoot: INSTALL,
+      moduleExtension: ".ts",
+      path: { join: vi.fn<PathPort["join"]>() },
+      modules: { load: vi.fn() },
+      engine: {
+        load: vi.fn<NamedEnginePort["load"]>().mockResolvedValue({ outcome: "ok", value: loaded }),
+      },
+      checks: [CHECK],
+      answered: [],
+      tree: { tracked: [TYPESCRIPT, projectionWritten], declaredConfigRoots: [] },
+      runEngine,
+    });
+
     expect(runEngine).toHaveBeenCalledExactlyOnceWith({
       mechanism: "eslint",
       engine: loaded,
@@ -421,11 +478,11 @@ describe("runProjectedEngines", () => {
         files: [TYPESCRIPT],
         trackedPaths: [TYPESCRIPT],
         checks: [CHECK],
-        bindings: [ESLINT_BINDING],
+        bindings: [eslintBinding],
         answered: [],
         declaredConfigRoots: [],
         declaredConfigLookup: undefined,
-        testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
+        testFiles: TEST_SUFFIX_FILES,
       },
     });
   });
@@ -444,9 +501,7 @@ describe("runLoadedEngine", () => {
       settings: {
         selection: { selected: [] },
         eslintConfigLookup: { lookup: "detected" },
-        conventions: {
-          testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
-        },
+        conventions: { testFiles: TEST_SUFFIX_FILES },
       },
       checks: [],
       answered: [],

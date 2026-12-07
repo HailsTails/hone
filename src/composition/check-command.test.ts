@@ -42,8 +42,9 @@ import { createCommit } from "../domain/repository/commit.ts";
 import { repoPathOf } from "../domain/repository/repo-path-of.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../domain/rule-set/clause-id-of.ts";
+import { createEdition } from "../domain/rule-set/create-edition.ts";
 import { disciplineIdOf } from "../domain/rule-set/discipline-id-of.ts";
-import { editionOf } from "../domain/rule-set/edition-of.ts";
+import type { Edition } from "../domain/rule-set/edition-types.ts";
 import type { CheckMeasurement } from "../domain/runner/check-observations.ts";
 import { DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
@@ -546,43 +547,44 @@ const DEBT_ON_FILE_A: RecordsReading = {
   base: { measured: "yes", placements: [] },
 };
 
-const FAILING_STAGES = createStubStages({
-  settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
-    outcome: "ok",
-    value: {
-      ...SETTINGS,
-      selection: {
-        ...SETTINGS.selection,
-        selected: [
-          {
-            address: { ruleSet: TOOL_RULE_SET, check: CAST_CHECK_ADDRESS },
-            check: CAST_CHECK,
-            exceptions: "allowed",
-            binding: {
-              address: CAST_CHECK_ADDRESS,
-              ruleSet: TOOL_RULE_SET,
-              engine: ESLINT,
-              checkOptions: { kind: "none" },
-              anchor: { kind: "file" },
-              pieceRoot: "/install/pieces",
-              settings: {},
-              checkSettings: {},
-              edition: editionOf("1"),
+const createFailingStages = (edition: Edition) =>
+  createStubStages({
+    settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
+      outcome: "ok",
+      value: {
+        ...SETTINGS,
+        selection: {
+          ...SETTINGS.selection,
+          selected: [
+            {
+              address: { ruleSet: TOOL_RULE_SET, check: CAST_CHECK_ADDRESS },
+              check: CAST_CHECK,
+              exceptions: "allowed",
+              binding: {
+                address: CAST_CHECK_ADDRESS,
+                ruleSet: TOOL_RULE_SET,
+                engine: ESLINT,
+                checkOptions: { kind: "none" },
+                anchor: { kind: "file" },
+                pieceRoot: "/install/pieces",
+                settings: {},
+                checkSettings: {},
+                edition,
+              },
+              editions: {
+                declared: [edition],
+                default: edition,
+                latest: edition,
+              },
             },
-            editions: {
-              declared: [editionOf("1")],
-              default: editionOf("1"),
-              latest: editionOf("1"),
-            },
-          },
-        ],
+          ],
+        },
       },
-    },
-  }),
-  engines: vi
-    .fn<VersionTwoStages["engines"]>()
-    .mockResolvedValue({ outcome: "ok", value: [FAILING_RUN] }),
-});
+    }),
+    engines: vi
+      .fn<VersionTwoStages["engines"]>()
+      .mockResolvedValue({ outcome: "ok", value: [FAILING_RUN] }),
+  });
 
 const SETTINGS_ABSENT: RunLoadFailure = {
   context: "shared",
@@ -902,10 +904,14 @@ verdict: fail
   });
 
   it("prints the findings and the verdict, and exits 1, when the run fails", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const failingStages = createFailingStages(firstEdition.value);
+
     const ran = await runCheckCommand({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo"],
-      stagesOver: createStagesOverReturning({ stages: FAILING_STAGES }),
+      stagesOver: createStagesOverReturning({ stages: failingStages }),
     });
 
     expect(ran).toEqual({

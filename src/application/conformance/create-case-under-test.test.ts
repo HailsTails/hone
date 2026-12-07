@@ -1,11 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
-import { editionOf } from "../../domain/rule-set/edition-of.ts";
+import { createEdition } from "../../domain/rule-set/create-edition.ts";
 import { createCaseUnderTest } from "./create-case-under-test.ts";
 
 describe("createCaseUnderTest", () => {
   it("gives an example without an edition the default edition", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const request = {
       example: {
         name: "first edition",
@@ -13,7 +15,7 @@ describe("createCaseUnderTest", () => {
         source: "const first = 1;",
         expectedLines: [],
       },
-      defaultEdition: editionOf("1"),
+      defaultEdition: firstEdition.value,
     };
 
     const created = createCaseUnderTest(request);
@@ -27,15 +29,19 @@ describe("createCaseUnderTest", () => {
   });
 
   it("preserves an explicit example edition", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
     const request = {
       example: {
         name: "second edition",
         fileName: repoPathOf("src/second.ts"),
         source: "const second = 2;",
         expectedLines: [1],
-        edition: editionOf("2"),
+        edition: secondEdition.value,
       },
-      defaultEdition: editionOf("1"),
+      defaultEdition: firstEdition.value,
     };
 
     const created = createCaseUnderTest(request);
