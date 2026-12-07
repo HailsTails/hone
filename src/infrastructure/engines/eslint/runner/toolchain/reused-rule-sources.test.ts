@@ -178,7 +178,7 @@ describe("createReusedRuleSourcesPort", () => {
           {
             packageName: "@typescript-eslint/eslint-plugin",
             peer: "optional",
-            supported: "^8.73.0",
+            supported: "^8.58.0",
             found: "not installed",
           },
         ],
@@ -214,7 +214,7 @@ describe("createReusedRuleSourcesPort", () => {
           {
             packageName: "@typescript-eslint/eslint-plugin",
             peer: "optional",
-            supported: "^8.73.0",
+            supported: "^8.58.0",
             found: "7.18.0",
           },
         ],
@@ -251,7 +251,7 @@ describe("createReusedRuleSourcesPort's readPeers", () => {
           {
             packageName: "@typescript-eslint/eslint-plugin",
             peer: "optional",
-            supported: "^8.73.0",
+            supported: "^8.58.0",
             found: "not installed",
           },
         ],
@@ -334,7 +334,7 @@ describe("createDeferredReusedRuleSourcesPort", () => {
           {
             packageName: "@typescript-eslint/eslint-plugin",
             peer: "optional",
-            supported: "^8.73.0",
+            supported: "^8.58.0",
             found: "not installed",
           },
         ],
