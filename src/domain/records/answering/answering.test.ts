@@ -2567,7 +2567,7 @@ const answerRecord = (request: {
     },
   });
 
-const walkerMeasured = (request: { readonly file: RepoPath }): RunMeasurement => ({
+const createWalkerRun = (request: { readonly file: RepoPath }): RunMeasurement => ({
   mechanism: AUDIT,
   selected: [
     "authored-class-or-this#class-syntax",
@@ -2613,7 +2613,7 @@ describe("answerFindings, what the runs measured", () => {
       tracked: createTracked({ fileA, fileB, idsAdapter }),
       excluded: [],
       record: debtOnClassInA,
-      measurements: [walkerMeasured({ file: fileA }), eslintMeasured],
+      measurements: [createWalkerRun({ file: fileA }), eslintMeasured],
     });
 
     expect(answering).toEqual({
@@ -2654,7 +2654,7 @@ describe("answerFindings, what the runs measured", () => {
       tracked: createTracked({ fileA, fileB, idsAdapter }),
       excluded: [],
       record: unmappedAtBase,
-      measurements: [walkerMeasured({ file: fileA }), eslintMeasured],
+      measurements: [createWalkerRun({ file: fileA }), eslintMeasured],
     });
 
     expect(answering).toEqual({
@@ -2678,7 +2678,7 @@ describe("answerFindings, what the runs measured", () => {
       tracked: createTracked({ fileA, fileB, idsAdapter }),
       excluded: [],
       record: debtOnClassInA,
-      measurements: [walkerMeasured({ file: fileA }), ESLINT_SELECTED_MEASURING_NOTHING],
+      measurements: [createWalkerRun({ file: fileA }), ESLINT_SELECTED_MEASURING_NOTHING],
     });
 
     expect(answering).toEqual({
@@ -2701,7 +2701,7 @@ describe("answerFindings, what the runs measured", () => {
       tracked: createTracked({ fileA, fileB, idsAdapter }),
       excluded: [],
       record: debtOnClassSyntaxInA,
-      measurements: [walkerMeasured({ file: fileA }), ESLINT_SELECTED_MEASURING_NOTHING],
+      measurements: [createWalkerRun({ file: fileA }), ESLINT_SELECTED_MEASURING_NOTHING],
     });
 
     expect(answering).toEqual({
@@ -2724,7 +2724,7 @@ describe("answerFindings, what the runs measured", () => {
       tracked: createTracked({ fileA, fileB, idsAdapter }),
       excluded: [],
       record: debtOnClassSyntaxInA,
-      measurements: [walkerMeasured({ file: fileB })],
+      measurements: [createWalkerRun({ file: fileB })],
     });
 
     expect(answering).toEqual({
@@ -2770,7 +2770,7 @@ describe("answerFindings, what the runs measured", () => {
       tracked: [fileB],
       excluded: [],
       record: debtOnClassInA,
-      measurements: [walkerMeasured({ file: fileB }), ESLINT_SELECTED_MEASURING_NOTHING],
+      measurements: [createWalkerRun({ file: fileB }), ESLINT_SELECTED_MEASURING_NOTHING],
     });
 
     expect(answering).toEqual({
@@ -2793,7 +2793,7 @@ describe("answerFindings, what the runs measured", () => {
       tracked: [fileB],
       excluded: [fileA],
       record: debtOnClassInA,
-      measurements: [walkerMeasured({ file: fileB }), ESLINT_SELECTED_MEASURING_NOTHING],
+      measurements: [createWalkerRun({ file: fileB }), ESLINT_SELECTED_MEASURING_NOTHING],
     });
 
     expect(answering).toEqual({
@@ -2816,7 +2816,7 @@ describe("answerFindings, what the runs measured", () => {
       tracked: [fileB],
       excluded: [src],
       record: debtOnClassInA,
-      measurements: [walkerMeasured({ file: fileB }), ESLINT_SELECTED_MEASURING_NOTHING],
+      measurements: [createWalkerRun({ file: fileB }), ESLINT_SELECTED_MEASURING_NOTHING],
     });
 
     expect(answering).toEqual({
@@ -2833,7 +2833,7 @@ describe("answerFindings, what the runs measured", () => {
     assert(built.outcome === "ok");
     const [fileA, fileB, debtFile] = built.value;
     const placed = createDebtOnClassInA({ fileA, debtFile });
-    const walker = walkerMeasured({ file: fileB });
+    const walker = createWalkerRun({ file: fileB });
 
     const answering = answerFindings({
       catalogue: MIXED_ENGINES,
@@ -2871,7 +2871,7 @@ describe("answerFindings, what the runs measured", () => {
     assert(built.outcome === "ok");
     const [fileA, fileB, debtFile] = built.value;
     const placed = createDebtOnClassInA({ fileA, debtFile });
-    const walker = walkerMeasured({ file: fileB });
+    const walker = createWalkerRun({ file: fileB });
 
     const answering = answerFindings({
       catalogue: MIXED_ENGINES,
@@ -2908,7 +2908,7 @@ describe("answerFindings, what the runs measured", () => {
       tracked: [fileB],
       excluded: [],
       record: createDebtOnClassInA({ fileA: webFile, debtFile }),
-      measurements: [walkerMeasured({ file: fileB }), ESLINT_SELECTED_MEASURING_NOTHING],
+      measurements: [createWalkerRun({ file: fileB }), ESLINT_SELECTED_MEASURING_NOTHING],
     });
 
     expect(answering).toEqual({
@@ -2938,7 +2938,7 @@ describe("answerFindings, what the runs measured", () => {
       touched: createFileATouched({ fileA: webFile }),
       runs: [],
       measurements: {
-        runs: [walkerMeasured({ file: fileB }), ESLINT_SELECTED_MEASURING_NOTHING],
+        runs: [createWalkerRun({ file: fileB }), ESLINT_SELECTED_MEASURING_NOTHING],
         tracked: [fileB],
         nestedRepositories: [packagesWeb],
         generated: [],
@@ -2968,7 +2968,7 @@ describe("answerFindings, what the runs measured", () => {
       tracked: [fileA],
       excluded: [],
       record: debtOnClassInA,
-      measurements: [walkerMeasured({ file: fileA }), ESLINT_SELECTED_MEASURING_NOTHING],
+      measurements: [createWalkerRun({ file: fileA }), ESLINT_SELECTED_MEASURING_NOTHING],
     });
 
     expect(answering).toEqual({
@@ -2991,7 +2991,7 @@ describe("answerFindings, what the runs measured", () => {
       tracked: createTracked({ fileA, fileB, idsAdapter }),
       excluded: [],
       record: adapterDeviationInA,
-      measurements: [walkerMeasured({ file: fileA }), ESLINT_SELECTED_MEASURING_NOTHING],
+      measurements: [createWalkerRun({ file: fileA }), ESLINT_SELECTED_MEASURING_NOTHING],
     });
 
     expect(answering).toEqual({
@@ -3249,7 +3249,7 @@ describe("answerFindings, debt counts", () => {
       touched: NOTHING_TOUCHED,
       runs: [],
       measurements: {
-        runs: [walkerMeasured({ file: fileA })],
+        runs: [createWalkerRun({ file: fileA })],
         tracked: createTracked({ fileA, fileB, idsAdapter }),
         nestedRepositories: [],
         generated: [],
@@ -3294,7 +3294,7 @@ describe("answerFindings, debt counts", () => {
       touched: NOTHING_TOUCHED,
       runs: [inlineRun({ nativeExceptions: [disableInA] })],
       measurements: {
-        runs: [walkerMeasured({ file: fileA })],
+        runs: [createWalkerRun({ file: fileA })],
         tracked: createTracked({ fileA, fileB, idsAdapter }),
         nestedRepositories: [],
         generated: [],
@@ -3354,7 +3354,7 @@ describe("answerFindings, debt counts", () => {
       touched: NOTHING_TOUCHED,
       runs: [],
       measurements: {
-        runs: [walkerMeasured({ file: fileA })],
+        runs: [createWalkerRun({ file: fileA })],
         tracked: createTracked({ fileA, fileB, idsAdapter }),
         nestedRepositories: [],
         generated: [],
@@ -3422,7 +3422,7 @@ describe("answerFindings, debt counts", () => {
         },
       ],
       measurements: {
-        runs: [walkerMeasured({ file: fileA })],
+        runs: [createWalkerRun({ file: fileA })],
         tracked: createTracked({ fileA, fileB, idsAdapter }),
         nestedRepositories: [],
         generated: [],
@@ -3459,7 +3459,7 @@ describe("answerFindings, debt counts", () => {
       touched: NOTHING_TOUCHED,
       runs: [],
       measurements: {
-        runs: [walkerMeasured({ file: fileA }), ESLINT_SELECTED_MEASURING_NOTHING],
+        runs: [createWalkerRun({ file: fileA }), ESLINT_SELECTED_MEASURING_NOTHING],
         tracked: createTracked({ fileA, fileB, idsAdapter }),
         nestedRepositories: [],
         generated: [],
@@ -3501,7 +3501,7 @@ describe("answerFindings, debt counts", () => {
       touched: createFileATouched({ fileA }),
       runs: [],
       measurements: {
-        runs: [walkerMeasured({ file: fileA })],
+        runs: [createWalkerRun({ file: fileA })],
         tracked: createTracked({ fileA, fileB, idsAdapter }),
         nestedRepositories: [],
         generated: [],
@@ -3540,7 +3540,7 @@ describe("answerFindings, debt counts", () => {
       touched: NOTHING_TOUCHED,
       runs: [],
       measurements: {
-        runs: [walkerMeasured({ file: fileA })],
+        runs: [createWalkerRun({ file: fileA })],
         tracked: createTracked({ fileA, fileB, idsAdapter }),
         nestedRepositories: [],
         generated: [],
@@ -3594,7 +3594,7 @@ describe("answerCountedFindings, a count just written", () => {
       },
       runs: [],
       measurements: {
-        runs: [walkerMeasured({ file: fileA })],
+        runs: [createWalkerRun({ file: fileA })],
         tracked: createTracked({ fileA, fileB, idsAdapter }),
         nestedRepositories: [],
         generated: [],
@@ -3654,7 +3654,7 @@ describe("answerCountedFindings, a count just written", () => {
       },
       runs: [],
       measurements: {
-        runs: [walkerMeasured({ file: fileA })],
+        runs: [createWalkerRun({ file: fileA })],
         tracked: createTracked({ fileA, fileB, idsAdapter }),
         nestedRepositories: [],
         generated: [],
@@ -3719,7 +3719,7 @@ describe("answerCountedFindings, a count just written", () => {
       },
       runs: [],
       measurements: {
-        runs: [walkerMeasured({ file: fileA })],
+        runs: [createWalkerRun({ file: fileA })],
         tracked: createTracked({ fileA, fileB, idsAdapter }),
         nestedRepositories: [],
         generated: [],
