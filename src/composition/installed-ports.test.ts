@@ -11,10 +11,11 @@ import type { GitPort, GitTreePort } from "../application/ports/git-port.ts";
 import type { ModuleLoaderPort } from "../application/ports/host/module-loader-port.ts";
 import type { PathPort } from "../application/ports/host/path-port.ts";
 import type { EngineStageRequest } from "../application/run/version-two-run.ts";
-import { absoluteRootOf } from "../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../domain/repository/absolute-path.ts";
 import { createCommit } from "../domain/repository/commit.ts";
 import { repoPathOf } from "../domain/repository/repo-path-of.ts";
 import { DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
+import { everyOk } from "../domain/settings/every-ok.ts";
 import type { ExecutionPort } from "../infrastructure/node/process/execution-port.ts";
 import { installedPortsOver, type NodePorts } from "./installed-ports.ts";
 
@@ -85,9 +86,10 @@ describe("installedPortsOver", () => {
   });
 
   it("reads a repository's version 1 exceptions at a base commit through the node git and git tree it was given", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(commit.outcome === "ok");
-
     const node = nodePorts();
     vi.mocked(node.gitTree.pathsAt).mockReturnValue({
       outcome: "ok",
@@ -104,14 +106,11 @@ describe("installedPortsOver", () => {
       .fn<GitPort["textInBase"]>()
       .mockReturnValue({ outcome: "ok", value: { presence: "absent-from-base" } });
     const source = installedPortsOver(node).recordsSourceOf({
-      fileText: {
-        exists: vi.fn<FileTextPort["exists"]>(),
-        read: vi.fn<FileTextPort["read"]>(),
-      },
+      fileText: { exists: vi.fn<FileTextPort["exists"]>(), read: vi.fn<FileTextPort["read"]>() },
       directory: { list: vi.fn<DirectoryPort["list"]>() },
       git: { textInBase: folderTextInBase },
       gitTree: { pathsAt: folderPathsAt },
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: repoRoot.value,
       catalogue: {
         principles: [],
         rules: [],
@@ -147,6 +146,9 @@ describe("installedPortsOver", () => {
   });
 
   it("measures upgrade's engines from the installed measurement entry, over the node path it was given, passing no records commit", async () => {
+    const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const node = nodePorts();
     vi.mocked(node.path.join).mockReturnValue("/install/src/measure-engines.process.js");
     vi.mocked(node.measurementExecution.run).mockReturnValue({
@@ -164,8 +166,8 @@ describe("installedPortsOver", () => {
     const stages = ports.childMeasuredStagesOver({
       ports,
       locations: {
-        repoRoot: absoluteRootOf("/repo"),
-        installRoot: absoluteRootOf("/install"),
+        repoRoot: repoRoot,
+        installRoot: installRoot,
         moduleExtension: ".js",
       },
     });

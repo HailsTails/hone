@@ -1,7 +1,8 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { isCatalogueName } from "../../src/domain/language-layer/catalogue-name.ts";
-import { absoluteRootOf } from "../../src/domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts";
+import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import {
   createNamespaceImports,
   createNamespacePluginSpecifier,
@@ -298,6 +299,8 @@ describe("the ESLint pieces that stand in for the version 1 plugin modules", () 
     );
   });
 });
+
+const PACKAGED_ROOTS = ["/repo/node_modules/@hailstails/hone", "/repo/packages/a"] as const;
 
 describe("the imports the version 1 upgrade writes over a packaged install", () => {
   it.each<VersionOneModuleRow>([
@@ -617,8 +620,9 @@ describe("the imports the version 1 upgrade writes over a packaged install", () 
   ])(
     "maps $versionOneText onto the packaged modules of its namespace",
     ({ versionOneText, clauses, namespaces, versionTwoText }) => {
-      const installRoot = absoluteRootOf("/repo/node_modules/@hailstails/hone");
-      const adopterFolder = absoluteRootOf("/repo/packages/a");
+      const roots = everyOk({ entries: PACKAGED_ROOTS, resolve: createAbsoluteRoot });
+      assert(roots.outcome === "ok");
+      const [installRoot, adopterFolder] = roots.value;
       const origin: SliceOrigin = {
         path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
         repoRoot: adopterFolder,
