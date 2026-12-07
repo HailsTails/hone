@@ -12,7 +12,7 @@ import type { RecordsSourceOf } from "../application/ports/records/records-sourc
 import type { SettingsSourcesOf } from "../application/ports/settings-sources.ts";
 import { readHoneRecords } from "../application/records/read-hone-records.ts";
 import { createReadsStage } from "../application/run/base-stages.ts";
-import { checkedTreeOf } from "../application/run/checked-tree-of.ts";
+import { readCheckedTree } from "../application/run/checked-tree-of.ts";
 import {
   type NamedEnginesRequest,
   projectNamedEngines,
@@ -123,7 +123,7 @@ const treeStage = (
   request: StagesRequest & { readonly settings: NamedSettingsReading },
 ): Result<CheckedTreeReading, RunLoadFailure> => {
   const { git, fileText, path } = request.ports;
-  const tree = checkedTreeOf({
+  const tree = readCheckedTree({
     git,
     fileText,
     path,

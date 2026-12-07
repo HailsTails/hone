@@ -18,7 +18,7 @@ import type { ProjectionRequest } from "../../ports/engine/runner-module.ts";
 import type { EnginePass, EnginePassFailure } from "../../ports/upgrade/engine-pass.ts";
 import type { CheckedVersionOneProjection } from "../../ports/upgrade/version-one-measurement.ts";
 import type { VersionOneProjectionPort } from "../../ports/upgrade/version-one-projection-port.ts";
-import { checkedTreeOf } from "../../run/checked-tree-of.ts";
+import { readCheckedTree } from "../../run/checked-tree-of.ts";
 import { createFoundTreeCheckReach } from "../found-tree/found-tree-reach.ts";
 import {
   createExceptionBaseline,
@@ -56,7 +56,7 @@ const ESLINT = "eslint";
 const readyOf = (check: VersionOneCheckInput): Result<Ready, LoadFailure> => {
   const read = check.selectionRepository.read();
   if (read.outcome === "failed") return read;
-  const tree = checkedTreeOf({
+  const tree = readCheckedTree({
     ...check,
     excluded: read.value.excluded,
     eslintConfigRoots: read.value.eslintConfigRoots,
