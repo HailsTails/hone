@@ -1,9 +1,9 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { DirectoryPort } from "../application/ports/file-system/directory-port.ts";
 import type { FileTextPort } from "../application/ports/file-system/file-text-port.ts";
 import type { ModuleLoaderPort } from "../application/ports/host/module-loader-port.ts";
-import { absoluteRootOf } from "../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../domain/repository/absolute-path.ts";
 import { createDefaultDirectoryPort } from "../infrastructure/node/file-system/file-system-port.ts";
 import { createDefaultFileTextPort } from "../infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultModuleLoaderPort } from "../infrastructure/node/modules/module-loader-port.ts";
@@ -36,6 +36,8 @@ describe("createEslintPlugin", () => {
   });
 
   it("gives the run's load failure line when the tool catalogue cannot be read", async () => {
+    const rulesFolder = createAbsoluteRoot("/install/rules");
+    assert(rulesFolder.outcome === "ok");
     const request = {
       moduleUrl: "file:///install/src/eslint-plugin.ts",
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
@@ -52,7 +54,7 @@ describe("createEslintPlugin", () => {
           outcome: "failed",
           error: {
             kind: "directory-unreadable",
-            path: absoluteRootOf("/install/rules"),
+            path: rulesFolder.value,
             detail: "EACCES",
           },
         }),

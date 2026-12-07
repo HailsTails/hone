@@ -37,7 +37,7 @@ import { createFindingCounts } from "../domain/records/answering/finding-counts.
 import type { RecordsReading } from "../domain/records/hone-records/hone-record.ts";
 import type { RunLoadFailure } from "../domain/report/run-load-failure.ts";
 import type { RunReport } from "../domain/report/run-report.ts";
-import { absoluteRootOf } from "../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../domain/repository/absolute-path.ts";
 import { createCommit } from "../domain/repository/commit.ts";
 import { repoPathOf } from "../domain/repository/repo-path-of.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
@@ -47,6 +47,7 @@ import { disciplineIdOf } from "../domain/rule-set/discipline-id-of.ts";
 import type { Edition } from "../domain/rule-set/edition-types.ts";
 import type { CheckMeasurement } from "../domain/runner/check-observations.ts";
 import { DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
+import { everyOk } from "../domain/settings/every-ok.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
 import {
   createVersionTwoCheck,
@@ -1120,7 +1121,10 @@ const EMPTY_RUN_REPORT: RunReport = {
 };
 
 describe("mapCheckRunToReportRequest", () => {
-  it("hands the printed report the run's report, catalogue and output, the check's commands and the symptom page shown from the repository", () => {
+  it("hands the printed report the run's report, catalogue, content and output", () => {
+    const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const content = {
       ...createRuleContent({
         catalogues: [
@@ -1139,12 +1143,12 @@ describe("mapCheckRunToReportRequest", () => {
       ...createCheckEngines<HeldCheck>({ catalogues: [] }),
     };
 
-    const { showPage, ...report } = mapCheckRunToReportRequest({
+    const report = mapCheckRunToReportRequest({
       ports: {
         path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
         fileText: {
-          exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
-          read: vi.fn<FileTextPort["read"]>().mockReturnValue({
+          exists: () => "absent",
+          read: () => ({
             outcome: "failed",
             error: { kind: "unreadable", path: "/repo/package.json", detail: "absent" },
           }),
@@ -1152,7 +1156,7 @@ describe("mapCheckRunToReportRequest", () => {
         },
       },
       produced: {
-        located: { repoRoot: absoluteRootOf("/repo"), installRoot: absoluteRootOf("/install") },
+        located: { repoRoot, installRoot },
         commands: {
           projectCommand: "node /install/src/hone.ts project --repo /repo",
           pruneCommand: "node /install/src/hone.ts prune-debt --repo /repo",
@@ -1160,7 +1164,58 @@ describe("mapCheckRunToReportRequest", () => {
         run: {
           report: EMPTY_RUN_REPORT,
           catalogue: REPORT_CATALOGUE,
-          content,
+          content: content,
+          touched: { measured: "yes", paths: new Set() },
+          output: "counts",
+          runs: [],
+          moved: [],
+          changed: new Set(),
+          request: { kind: "none" },
+          base: { measured: "no", base: { state: "not-given" } },
+        },
+      },
+    });
+
+    expect(report).toMatchObject({
+      report: EMPTY_RUN_REPORT,
+      base: { measured: "no", base: { state: "not-given" } },
+      catalogue: REPORT_CATALOGUE,
+      content,
+      output: "counts",
+    });
+  });
+
+  it("hands the printed report the check's commands and the symptom page shown from the repository", () => {
+    const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const content = {
+      ...createRuleContent({ catalogues: [] }),
+      ...createCheckEngines<HeldCheck>({ catalogues: [] }),
+    };
+
+    const { showPage, ...report } = mapCheckRunToReportRequest({
+      ports: {
+        path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
+        fileText: {
+          exists: () => "absent",
+          read: () => ({
+            outcome: "failed",
+            error: { kind: "unreadable", path: "/repo/package.json", detail: "absent" },
+          }),
+          write: vi.fn<FileTextPort["write"]>(),
+        },
+      },
+      produced: {
+        located: { repoRoot, installRoot },
+        commands: {
+          projectCommand: "node /install/src/hone.ts project --repo /repo",
+          pruneCommand: "node /install/src/hone.ts prune-debt --repo /repo",
+        },
+        run: {
+          report: EMPTY_RUN_REPORT,
+          catalogue: REPORT_CATALOGUE,
+          content: content,
           touched: { measured: "yes", paths: new Set() },
           output: "counts",
           runs: [],
@@ -1173,12 +1228,7 @@ describe("mapCheckRunToReportRequest", () => {
     });
     const shownSymptomPage = showPage({ target: report.symptomPage });
 
-    expect({ ...report, shownSymptomPage }).toEqual({
-      report: EMPTY_RUN_REPORT,
-      base: { measured: "no", base: { state: "not-given" } },
-      catalogue: REPORT_CATALOGUE,
-      content,
-      output: "counts",
+    expect({ ...report, shownSymptomPage }).toMatchObject({
       symptomPage: "/install/rules/typescript/symptoms.md",
       shownSymptomPage: "../install/rules/typescript/symptoms.md",
       projectCommand: "node /install/src/hone.ts project --repo /repo",

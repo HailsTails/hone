@@ -20,7 +20,8 @@ import type {
 import type { DecidedDebtEffect } from "../domain/records/debt/debt-effects.ts";
 import type { PlacedRecord, RecordsReading } from "../domain/records/hone-records/hone-record.ts";
 import type { RunLoadFailure } from "../domain/report/run-load-failure.ts";
-import { absoluteRootOf } from "../domain/repository/absolute-root-of.ts";
+import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
+import { createAbsoluteRoot } from "../domain/repository/absolute-path.ts";
 import { createCommit } from "../domain/repository/commit.ts";
 import { repoPathOf } from "../domain/repository/repo-path-of.ts";
 import type { ResolvedBase } from "../domain/repository/resolved-base.ts";
@@ -58,7 +59,9 @@ const SETTINGS_ABSENT: RunLoadFailure = {
   failure: { kind: "config-absent", repo: "/repo" },
 };
 
-const inputFailingCatalogue = (): VersionTwoRecordInput => ({
+const REPO_ROOT = "/repo";
+
+const createFailingCatalogueInput = (repoRoot: AbsolutePath): VersionTwoRecordInput => ({
   stages: {
     catalogue: vi
       .fn<VersionTwoStages["catalogue"]>()
@@ -82,7 +85,7 @@ const inputFailingCatalogue = (): VersionTwoRecordInput => ({
       .mockReturnValue({ measured: "yes", renamed: new Map() }),
     touched: vi.fn<VersionTwoStages["touched"]>(),
   },
-  repoRoot: absoluteRootOf("/repo"),
+  repoRoot,
   requested: { kind: "given", base: { kind: "none" } },
   recordsSourceFor: vi.fn<RecordsSourceFor>(),
   recordsStoreOf: vi.fn<RecordsStoreOf>(),
@@ -99,7 +102,9 @@ const inputFailingCatalogue = (): VersionTwoRecordInput => ({
 
 describe("runVersionTwoRecordDebt", () => {
   it("gives the run's load failure and opens no records store", async () => {
-    const input = inputFailingCatalogue();
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const input = createFailingCatalogueInput(repoRoot.value);
 
     const recorded = await runVersionTwoRecordDebt({
       ...input,
@@ -174,8 +179,8 @@ const PROJECTION_SETTINGS: NamedSettingsReading = {
   notes: [],
 };
 
-const inputWithOutOfDateProjection = (): VersionTwoRecordInput => ({
-  ...inputFailingCatalogue(),
+const createOutOfDateProjectionInput = (repoRoot: AbsolutePath): VersionTwoRecordInput => ({
+  ...createFailingCatalogueInput(repoRoot),
   stages: {
     catalogue: vi.fn<VersionTwoStages["catalogue"]>().mockReturnValue({
       outcome: "ok",
@@ -332,8 +337,11 @@ const RENAME_RECORDS: RecordsReading = {
   base: { measured: "yes", placements: [DEBT_ON_BASKET] },
 };
 
-const createRenameAnsweringInput = (edition: Edition): VersionTwoRecordInput => {
-  const input = inputWithOutOfDateProjection();
+const createRenameAnsweringInput = (request: {
+  readonly edition: Edition;
+  readonly repoRoot: AbsolutePath;
+}): VersionTwoRecordInput => {
+  const input = createOutOfDateProjectionInput(request.repoRoot);
   return {
     ...input,
     stages: {
@@ -348,7 +356,7 @@ const createRenameAnsweringInput = (edition: Edition): VersionTwoRecordInput => 
       }),
       settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
         outcome: "ok",
-        value: createRenameSettings(edition),
+        value: createRenameSettings(request.edition),
       }),
       tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
         outcome: "ok",
@@ -396,9 +404,14 @@ const createRenameAnsweringInput = (edition: Edition): VersionTwoRecordInput => 
 
 describe("runVersionTwoRecordDebt, debt the run answers across a rename", () => {
   it("repoints the debt held at the file's path in the base to the path git sees it renamed to, recording nothing and writing the count it was missing", async () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const input = createRenameAnsweringInput(firstEdition.value);
+    const input = createRenameAnsweringInput({
+      edition: firstEdition.value,
+      repoRoot: repoRoot.value,
+    });
 
     const recorded = await runVersionTwoRecordDebt({
       ...input,
@@ -445,19 +458,17 @@ describe("runVersionTwoRecordDebt, debt the run answers across a rename", () => 
 
 describe("runVersionTwoRecordDebt, debt the run answers fewer findings with", () => {
   it("lowers the over-counted debt with no new finding to record, recording nothing", async () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const input = createRenameAnsweringInput(firstEdition.value);
+    const input = createRenameAnsweringInput({
+      edition: firstEdition.value,
+      repoRoot: repoRoot.value,
+    });
     const counted: PlacedRecord = {
       place: DEBT_ON_BASKET.place,
-      record: {
-        kind: "debt",
-        symptom: CLAIMED_TYPE,
-        reach: { reaches: "one-check", check: CAST_CHECK },
-        file: MOVED_BASKET,
-        holding: { held: "stated" },
-        findings: 3,
-      },
+      record: { ...DEBT_ON_BASKET.record, file: MOVED_BASKET, findings: 3 },
     };
     const records: RecordsReading = {
       records: [counted],
@@ -509,9 +520,14 @@ describe("runVersionTwoRecordDebt, debt the run answers fewer findings with", ()
 
 describe("runVersionTwoPruneDebt, debt the run answers fewer findings with", () => {
   it("recounts the debt against the run's touched set, removing nothing", async () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const input = createRenameAnsweringInput(firstEdition.value);
+    const input = createRenameAnsweringInput({
+      edition: firstEdition.value,
+      repoRoot: repoRoot.value,
+    });
     const records: RecordsReading = {
       records: [COUNTED_DEBT],
       refused: [],
@@ -567,12 +583,17 @@ describe("runVersionTwoPruneDebt, debt the run answers fewer findings with", () 
 
 describe("runVersionTwoRecordDebt, against a given base", () => {
   it("resolves the base it is given, follows renames from it and measures the touched set from it", async () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const measuredCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(measuredCommit.outcome === "ok");
 
-    const input = createRenameAnsweringInput(firstEdition.value);
+    const input = createRenameAnsweringInput({
+      edition: firstEdition.value,
+      repoRoot: repoRoot.value,
+    });
     const landing: ResolvedBase = {
       measured: "yes",
       commit: measuredCommit.value,
@@ -617,9 +638,14 @@ describe("runVersionTwoRecordDebt, against a given base", () => {
   });
 
   it("refuses to record with no base option and no target key, running no engine", async () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const input = createRenameAnsweringInput(firstEdition.value);
+    const input = createRenameAnsweringInput({
+      edition: firstEdition.value,
+      repoRoot: repoRoot.value,
+    });
 
     const recorded = await runVersionTwoRecordDebt({
       ...input,
@@ -643,12 +669,17 @@ describe("runVersionTwoRecordDebt, against a given base", () => {
 
 describe("runVersionTwoPruneDebt, against a given base", () => {
   it("resolves the base it is given and measures the touched set from it", async () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const measuredCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(measuredCommit.outcome === "ok");
 
-    const input = createRenameAnsweringInput(firstEdition.value);
+    const input = createRenameAnsweringInput({
+      edition: firstEdition.value,
+      repoRoot: repoRoot.value,
+    });
     const landing: ResolvedBase = {
       measured: "yes",
       commit: measuredCommit.value,
@@ -699,7 +730,9 @@ describe("runVersionTwoPruneDebt, against a given base", () => {
 
 describe("runVersionTwoRecordDebt, an out-of-date projection", () => {
   it("refuses with projection-stale naming the project command and opens no records store", async () => {
-    const input = inputWithOutOfDateProjection();
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const input = createOutOfDateProjectionInput(repoRoot.value);
 
     const recorded = await runVersionTwoRecordDebt({
       ...input,
@@ -729,7 +762,9 @@ describe("runVersionTwoRecordDebt, an out-of-date projection", () => {
 
 describe("runVersionTwoPruneDebt", () => {
   it("gives the run's load failure and opens no records store", async () => {
-    const input = inputFailingCatalogue();
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const input = createFailingCatalogueInput(repoRoot.value);
 
     const pruned = await runVersionTwoPruneDebt({
       ...input,
@@ -752,7 +787,9 @@ describe("runVersionTwoPruneDebt", () => {
 
 describe("runVersionTwoPruneDebt, an out-of-date projection", () => {
   it("refuses with projection-stale naming the project command and writes no records", async () => {
-    const input = inputWithOutOfDateProjection();
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const input = createOutOfDateProjectionInput(repoRoot.value);
 
     const pruned = await runVersionTwoPruneDebt({
       ...input,
@@ -791,7 +828,9 @@ describe("runVersionTwoPruneDebt, an out-of-date projection", () => {
 
 describe("runVersionTwoPruneDebt, an exclude entry matching no tracked file", () => {
   it("removes the entry from the settings file and gives it back beside the pruned debt", async () => {
-    const input = inputWithOutOfDateProjection();
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const input = createOutOfDateProjectionInput(repoRoot.value);
     const settingsText: SettingsText = {
       read: vi
         .fn<SettingsText["read"]>()
@@ -838,7 +877,9 @@ describe("runVersionTwoPruneDebt, an exclude entry matching no tracked file", ()
 
 describe("runVersionTwoPruneDebt, no-new-findings without a landing commit", () => {
   it("refuses with landing-revision-required and runs no engine", async () => {
-    const input = inputWithOutOfDateProjection();
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const input = createOutOfDateProjectionInput(repoRoot.value);
 
     const pruned = await runVersionTwoPruneDebt({
       ...input,
@@ -858,7 +899,9 @@ describe("runVersionTwoPruneDebt, no-new-findings without a landing commit", () 
 
 describe("runVersionTwoRecordDebt, no-new-findings in the config file", () => {
   it("refuses a base revision that is not a full commit SHA and runs no engine", async () => {
-    const input = inputWithOutOfDateProjection();
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const input = createOutOfDateProjectionInput(repoRoot.value);
     const settings = vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
       outcome: "ok",
       value: {
@@ -885,7 +928,9 @@ describe("runVersionTwoRecordDebt, no-new-findings in the config file", () => {
 
 describe("versionTwoAuthoriseOf", () => {
   it("gives the catalogue's load failure and reads no records", () => {
-    const input = inputFailingCatalogue();
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const input = createFailingCatalogueInput(repoRoot.value);
 
     const authorised = versionTwoAuthoriseOf({
       ...input,
@@ -898,6 +943,8 @@ describe("versionTwoAuthoriseOf", () => {
   });
 
   it("reads the records against the catalogue with the team's symptoms, without reading the run's records", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const acme = { name: ruleSetNameOf("acme") };
     const teamSymptom: Symptom = {
       ruleSet: acme,
@@ -909,7 +956,7 @@ describe("versionTwoAuthoriseOf", () => {
       recipes: [],
       correctUses: [],
     };
-    const base = inputWithOutOfDateProjection();
+    const base = createOutOfDateProjectionInput(repoRoot.value);
     const settings = base.stages.settings({ catalogue: CATALOGUE });
     assert(settings.outcome === "ok");
     const recordsSourceFor = vi.fn<RecordsSourceFor>().mockReturnValue({
@@ -953,11 +1000,16 @@ describe("runVersionTwoRecordDebt, a split under no-new-findings", () => {
   it.each(SPLIT_LANDINGS)(
     "judges the new file's site against a landing total of $landing across the changed files",
     async ({ landing, effect }) => {
+      const repoRoot = createAbsoluteRoot(REPO_ROOT);
+      assert(repoRoot.outcome === "ok");
       const landingRevisionCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
       assert(landingRevisionCommit.outcome === "ok");
       const firstEdition = createEdition("1");
       assert(firstEdition.outcome === "ok");
-      const input = createRenameAnsweringInput(firstEdition.value);
+      const input = createRenameAnsweringInput({
+        edition: firstEdition.value,
+        repoRoot: repoRoot.value,
+      });
       const counted: PlacedRecord = {
         ...DEBT_ON_BASKET,
         record: { ...DEBT_ON_BASKET.record, findings: landing },
