@@ -768,11 +768,17 @@ describe("TOOL_SUBCOMMANDS on a repository holding hone.config.json", () => {
 });
 
 describe("INSTALLED_PORTS", () => {
-  it("holds the records folder the tool is installed with, named hone-records", () => {
+  it("holds the records folder and version 1 paths the tool is installed with, each by its own name", () => {
     assert(INSTALLED_PORTS.outcome === "ok");
 
-    const { recordsFolder } = INSTALLED_PORTS.value;
+    const { recordsFolder, versionOneSettingsFile, exceptionsFile, exceptionsFolder } =
+      INSTALLED_PORTS.value;
 
-    expect(recordsFolder).toBe("hone-records");
+    expect({ recordsFolder, versionOneSettingsFile, exceptionsFile, exceptionsFolder }).toEqual({
+      recordsFolder: "hone-records",
+      versionOneSettingsFile: "disciplines.json",
+      exceptionsFile: "discipline-exceptions.json",
+      exceptionsFolder: "discipline-exceptions",
+    });
   });
 });
