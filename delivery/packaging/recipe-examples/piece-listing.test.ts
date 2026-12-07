@@ -1,8 +1,8 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { DirectoryPort } from "../../../src/application/ports/file-system/directory-port.ts";
 import type { FileTextPort } from "../../../src/application/ports/file-system/file-text-port.ts";
-import { absoluteRootOf } from "../../../src/domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../../src/domain/repository/absolute-path.ts";
 import { createPathPort } from "../../../src/infrastructure/node/path-port.ts";
 import { readListedPieces } from "./piece-listing.ts";
 
@@ -69,11 +69,13 @@ describe("readListedPieces", () => {
   });
 
   it("fails naming a folder it cannot list", () => {
+    const walkerFolder = createAbsoluteRoot("/repo/walker");
+    assert(walkerFolder.outcome === "ok");
     const list = vi.fn<DirectoryPort["list"]>().mockReturnValue({
       outcome: "failed",
       error: {
         kind: "directory-unreadable",
-        path: absoluteRootOf("/repo/walker"),
+        path: walkerFolder.value,
         detail: "EACCES",
       },
     });
