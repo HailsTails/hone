@@ -820,25 +820,58 @@ describe("holdsAt, an authorised location bound to an outside party", () => {
   );
 });
 
+const DEPENDENCY_RECORD: Recipe = {
+  ruleSet: TOOL_RULE_SET,
+  name: "dependency-record",
+  title: "Dependency record",
+  standing: "accepted",
+  reason: { text: "A record names the native way weighed.", standing: "accepted" },
+};
+
+const ZOD_RECORD: HoneRecord = {
+  kind: "dependency-record",
+  dependency: "zod",
+  nativeWay: "hand-written parsing",
+  whyNotEnough: "Each adapter would repeat its checks.",
+};
+
 describe("holdsAt, dependency records", () => {
-  it("holds nothing, since no check asks for a dependency record yet", () => {
-    const adapter = createRepoPath(ADAPTER);
-    assert(adapter.outcome === "ok");
-    const record: HoneRecord = {
-      kind: "dependency-record",
-      dependency: "zod",
-      nativeWay: "hand-written parsing",
-      whyNotEnough: "Each adapter would repeat its checks.",
-    };
+  it.each([
+    { reported: "zod", recipes: [DEPENDENCY_RECORD], expected: "holds" },
+    { reported: "zod/v4", recipes: [DEPENDENCY_RECORD], expected: "holds" },
+    { reported: "valibot", recipes: [DEPENDENCY_RECORD], expected: "does-not-hold" },
+    { reported: "zod", recipes: [ADAPTER_PER_OUTSIDE_PARTY], expected: "does-not-hold" },
+  ] as const)(
+    "$expected over a finding reporting $reported on a symptom whose recipes are $recipes.0.name",
+    ({ reported, recipes, expected }) => {
+      const manifest = createRepoPath("packages/orders/package.json");
+      assert(manifest.outcome === "ok");
+      const site = {
+        check: IMPORT_CHECK,
+        symptom: OUTSIDE_IMPORT,
+        file: manifest.value,
+        specifics: { "outside-party": reported },
+        recipes,
+      };
+
+      const holding = holdsAt({ record: ZOD_RECORD, site, catalogue: CATALOGUE });
+
+      expect(holding).toBe(expected);
+    },
+  );
+
+  it("does not hold over a finding that reports no outside party", () => {
+    const manifest = createRepoPath("package.json");
+    assert(manifest.outcome === "ok");
     const site = {
       check: IMPORT_CHECK,
       symptom: OUTSIDE_IMPORT,
-      file: adapter.value,
-      specifics: { "outside-party": "zod" },
-      recipes: [ADAPTER_PER_OUTSIDE_PARTY],
+      file: manifest.value,
+      specifics: {},
+      recipes: [DEPENDENCY_RECORD],
     };
 
-    const holding = holdsAt({ record, site, catalogue: CATALOGUE });
+    const holding = holdsAt({ record: ZOD_RECORD, site, catalogue: CATALOGUE });
 
     expect(holding).toBe("does-not-hold");
   });

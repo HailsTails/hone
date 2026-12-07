@@ -6,9 +6,9 @@ export const mapRecordToDebtStanding = (request: { readonly record: HoneRecord }
   const { record } = request;
   switch (record.kind) {
     case "debt":
-    case "dependency-record":
       return "answers-beside-debt";
     case "deviation":
+    case "dependency-record":
       return "answers-in-debts-place";
     case "authorised-location":
       return record.holding.held === "carried" && record.holding.standing.judgement === "unjudged"
