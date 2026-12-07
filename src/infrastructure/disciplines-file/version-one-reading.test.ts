@@ -14,7 +14,6 @@ import { clauseIdOf } from "../../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../domain/rule-set/discipline-id-of.ts";
 import { everyOk } from "../../domain/settings/every-ok.ts";
 import type { SelectionReading } from "../../domain/settings/selection/selection.ts";
-import { createPathPort } from "../node/path-port.ts";
 import { readVersionOne, type VersionOneReadRequest } from "./version-one-reading.ts";
 
 const LOOPS = {
@@ -102,7 +101,6 @@ const createRequest = (request: {
     exists: vi.fn<FileTextPort["exists"]>(),
     write: vi.fn<FileTextPort["write"]>(),
   },
-  path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
   selectionRepository: {
     read: vi.fn<SelectionRepository["read"]>().mockReturnValue({ outcome: "ok", value: READING }),
   },
@@ -132,6 +130,7 @@ describe("readVersionOne", () => {
     const read = readVersionOne(request);
 
     assert(read.outcome === "ok", "the repository reads");
+    expect(request.fileText.read).toHaveBeenCalledWith({ path: "/repo/config/disciplines.json" });
     expect(read.value.versionOneFiles).toEqual({
       recordsFiles: ["discipline-exceptions.json"],
       recordsFolders: [],

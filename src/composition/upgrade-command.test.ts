@@ -481,12 +481,13 @@ describe("createVersionOneReads", () => {
     const paths = everyOk({ entries: MOVED_VERSION_ONE_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [versionOneSettingsFile, exceptionsFile, exceptionsFolder] = paths.value;
+    const fileText = {
+      read: vi.fn<FileTextPort["read"]>().mockReturnValue({ outcome: "ok", value: SELECTION }),
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+      write: vi.fn<FileTextPort["write"]>(),
+    };
     const reads = createVersionOneReads({
-      fileText: {
-        read: vi.fn<FileTextPort["read"]>().mockReturnValue({ outcome: "ok", value: SELECTION }),
-        exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
-        write: vi.fn<FileTextPort["write"]>(),
-      },
+      fileText,
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
       directory: { list: vi.fn<DirectoryPort["list"]>(), create: vi.fn<DirectoryPort["create"]>() },
       versionOneSettingsFile,
@@ -507,6 +508,7 @@ describe("createVersionOneReads", () => {
       },
     });
 
+    expect(fileText.read).toHaveBeenCalledWith({ path: "/repo/config/disciplines.json" });
     expect(read).toMatchObject({
       outcome: "ok",
       value: { versionOneFiles: { settings: "config/disciplines.json" } },

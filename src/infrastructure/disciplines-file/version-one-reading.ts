@@ -1,5 +1,4 @@
 import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
-import type { PathPort } from "../../application/ports/host/path-port.ts";
 import type { ExceptionRepository } from "../../application/ports/records/exception-repository.ts";
 import type {
   RecordsOnDisk,
@@ -10,16 +9,16 @@ import type { SelectionRepository } from "../../application/ports/selection/sele
 import { UNMEASURED_EXCEPTION_BASELINE } from "../../domain/records/discipline-exceptions/exception-baseline.ts";
 import type { LoadFailure } from "../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
+import { absoluteWithin } from "../../domain/repository/absolute-within.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";
 import { headRecordsOf } from "../discipline-exceptions-folder/head-records.ts";
-import { readSelectionFile, selectionFilePathOf } from "./selection-reader.ts";
+import { readSelectionFile } from "./selection-reader.ts";
 
 export type VersionOneReadRequest = {
   readonly repoRoot: AbsolutePath;
   readonly versionOneSettingsFile: RepoPath;
   readonly fileText: FileTextPort;
-  readonly path: PathPort;
   readonly selectionRepository: SelectionRepository;
   readonly exceptionRepository: Pick<ExceptionRepository, "read">;
   readonly recordsOnDisk: RecordsOnDisk;
@@ -34,7 +33,7 @@ export const readVersionOne = (
   });
   const file = readSelectionFile({
     fileText: request.fileText,
-    path: selectionFilePathOf({ path: request.path, repoRoot: request.repoRoot }),
+    path: absoluteWithin({ root: request.repoRoot, file: request.versionOneSettingsFile }),
   });
   if (file.outcome === "failed") {
     return unreadable(file.error);

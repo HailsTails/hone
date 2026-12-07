@@ -10,6 +10,7 @@ import type { GitCommitPort } from "../application/ports/git-commit-port.ts";
 import type { GitPort, GitTreePort } from "../application/ports/git-port.ts";
 import type { ModuleLoaderPort } from "../application/ports/host/module-loader-port.ts";
 import type { PathPort } from "../application/ports/host/path-port.ts";
+import type { FoundTreeTextPort } from "../application/ports/upgrade/found-tree-text.ts";
 import type { EngineStageRequest } from "../application/run/version-two-run.ts";
 import type {
   AuthorisedLocationKind,
@@ -265,6 +266,41 @@ describe("createToolPorts", () => {
 
     expect(vi.mocked(node.git.textInBase).mock.calls).toContainEqual([
       { repoRoot: "/repo", commit: commit.value, file: "config/disciplines.json" },
+    ]);
+  });
+
+  it("reads the found tree's version 1 selection at the settings file it is handed", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const versionOneSettingsFile = createRepoPath("config/disciplines.json");
+    assert(versionOneSettingsFile.outcome === "ok");
+    const node = createNodePorts();
+    const ports = createToolPorts({
+      ...node,
+      versionOneSettingsFile: versionOneSettingsFile.value,
+    });
+    const foundTree: FoundTreeTextPort = {
+      readText: vi
+        .fn<FoundTreeTextPort["readText"]>()
+        .mockReturnValue({ outcome: "ok", value: { presence: "absent-from-tree" } }),
+    };
+    const entry = {
+      kind: "authorised-location",
+      clause: "CD-15#loops",
+      file: "src/a.ts",
+      reason: "kept",
+    } as const;
+    const createSource = ports.foundTreeRecordsSourceOf({
+      recordsSourceOf: () => ({ read: vi.fn(), readAt: vi.fn() }),
+      exceptionsOf: () => ({ readAt: () => ({ outcome: "ok", value: [entry] }) }),
+      foundTree,
+    });
+    const source = createSource({ ...node, repoRoot: repoRoot.value, catalogue: EMPTY_CATALOGUE });
+
+    source.readAt();
+
+    expect(vi.mocked(foundTree.readText).mock.calls).toContainEqual([
+      { repoRoot: "/repo", file: "config/disciplines.json" },
     ]);
   });
 

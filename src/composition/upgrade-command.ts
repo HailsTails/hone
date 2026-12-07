@@ -177,7 +177,6 @@ export const createVersionOneReads = (
     readVersionOne({
       ...read,
       fileText: ports.fileText,
-      path: ports.path,
       versionOneSettingsFile: ports.versionOneSettingsFile,
     }),
 });
