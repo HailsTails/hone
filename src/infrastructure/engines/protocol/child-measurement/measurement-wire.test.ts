@@ -42,13 +42,13 @@ describe("createMeasurementInput", () => {
     const input = createMeasurementInput({
       tree: {
         tracked: [source.value, declarations.value],
-        excluded: [],
+        unchecked: [],
         declaredConfigRoots: [packageRoot.value],
       },
     });
 
     expect(input).toBe(
-      '{"tracked":["src/a.ts","hone.eslint.d.mts"],"excluded":[],"declaredConfigRoots":["packages/a"]}',
+      '{"tracked":["src/a.ts","hone.eslint.d.mts"],"unchecked":[],"declaredConfigRoots":["packages/a"]}',
     );
   });
 });
@@ -101,7 +101,7 @@ describe("runEnginesMeasurement", () => {
       read: vi
         .fn<RequestPort["read"]>()
         .mockReturnValue(
-          '{"tracked":["src/a.ts","hone.eslint.d.mts"],"excluded":[],"declaredConfigRoots":["packages/a"]}',
+          '{"tracked":["src/a.ts","hone.eslint.d.mts"],"unchecked":[],"declaredConfigRoots":["packages/a"]}',
         ),
     };
     const reply: ReplyPort = { write: vi.fn<ReplyPort["write"]>() };
@@ -124,7 +124,7 @@ describe("runEnginesMeasurement", () => {
             repoRoot,
             tree: {
               tracked: ["src/a.ts", "hone.eslint.d.mts"],
-              excluded: [],
+              unchecked: [],
               declaredConfigRoots: ["packages/a"],
             },
           },
@@ -155,7 +155,7 @@ describe("runEnginesMeasurement", () => {
     const request: RequestPort = {
       read: vi
         .fn<RequestPort["read"]>()
-        .mockReturnValue('{"tracked":[],"excluded":[],"declaredConfigRoots":[]}'),
+        .mockReturnValue('{"tracked":[],"unchecked":[],"declaredConfigRoots":[]}'),
     };
     const reply: ReplyPort = { write: vi.fn<ReplyPort["write"]>() };
 
@@ -185,7 +185,7 @@ describe("runEnginesMeasurement", () => {
       const request: RequestPort = {
         read: vi
           .fn<RequestPort["read"]>()
-          .mockReturnValue('{"tracked":[],"excluded":[],"declaredConfigRoots":[]}'),
+          .mockReturnValue('{"tracked":[],"unchecked":[],"declaredConfigRoots":[]}'),
       };
       const reply: ReplyPort = { write: vi.fn<ReplyPort["write"]>() };
 
@@ -220,7 +220,7 @@ describe("runEnginesMeasurement over a tree that does not parse", () => {
     { name: "it is not JSON", input: "" },
     {
       name: "it is no tree",
-      input: '{"tracked":["../outside.ts"],"excluded":[],"declaredConfigRoots":[]}',
+      input: '{"tracked":["../outside.ts"],"unchecked":[],"declaredConfigRoots":[]}',
     },
   ])("replies with invalid arguments, and measures nothing, when $name", async ({ input }) => {
     const measure = vi.fn<MeasureEngines>();
@@ -330,7 +330,7 @@ describe("decodeMeasuredRuns", () => {
     const request: RequestPort = {
       read: vi
         .fn<RequestPort["read"]>()
-        .mockReturnValue('{"tracked":[],"excluded":[],"declaredConfigRoots":[]}'),
+        .mockReturnValue('{"tracked":[],"unchecked":[],"declaredConfigRoots":[]}'),
     };
     const reply: ReplyPort = { write: vi.fn<ReplyPort["write"]>() };
     const roots = { arguments: ["/install", "/repo"] };

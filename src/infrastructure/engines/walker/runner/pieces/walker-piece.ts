@@ -71,7 +71,7 @@ export type WalkerPiece = {
     readonly repository: WalkerRepository;
     readonly syntaxApi: SyntaxApi;
     readonly layers?: readonly Layer[];
-    readonly excludedFiles?: readonly RepoPath[];
+    readonly uncheckedFiles?: readonly RepoPath[];
     readonly generated?: readonly GeneratedFiles[];
   }) => Result<PreparedWalkerCheck, PieceFailure>;
 };
