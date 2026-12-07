@@ -275,7 +275,7 @@ export const mapRecordToAnsweredFiles = (request: {
   }
 };
 
-const sitedAt = (request: {
+const mapSiteToHolding = (request: {
   readonly record: HoneRecord;
   readonly site: ResolvedSite;
 }): Holding => {
@@ -332,7 +332,8 @@ export const mapSiteToLackingSpecifics = (request: {
   readonly catalogue: SymptomCatalogue;
 }): readonly Specific[] => {
   const { record, site } = request;
-  if (record.kind !== "authorised-location" || sitedAt(request) === "does-not-hold") return [];
+  if (record.kind !== "authorised-location" || mapSiteToHolding(request) === "does-not-hold")
+    return [];
   return mapSiteToBoundSpecifics(request).filter(
     (specific) =>
       site.specifics[specific] !== undefined && record.holding.binding[specific] === undefined,
@@ -343,4 +344,4 @@ export const holdsAt = (request: {
   readonly record: HoneRecord;
   readonly site: ResolvedSite;
   readonly catalogue: SymptomCatalogue;
-}): Holding => everyHolds({ holdings: [sitedAt(request), partyHolds(request)] });
+}): Holding => everyHolds({ holdings: [mapSiteToHolding(request), partyHolds(request)] });

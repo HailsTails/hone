@@ -828,6 +828,23 @@ const DEPENDENCY_RECORD: Recipe = {
   reason: { text: "A record names the native way weighed.", standing: "accepted" },
 };
 
+const DEPENDENCY_WITHOUT_A_RECORD: SymptomAddress = {
+  ruleSet: TOOL_RULE_SET,
+  name: "dependency-without-a-record",
+};
+
+const DIRECT_DEPENDENCIES_CHECK: Check = {
+  ...IMPORT_CHECK,
+  name: "direct-dependencies",
+  symptom: DEPENDENCY_WITHOUT_A_RECORD,
+  page: "dependency-without-a-record/direct-dependencies.md",
+  clause: {
+    ruleSet: TOOL_RULE_SET,
+    discipline: disciplineIdOf("CD-19"),
+    clause: clauseIdOf("outside-dependencies-justified"),
+  },
+};
+
 const ZOD_RECORD: HoneRecord = {
   kind: "dependency-record",
   dependency: "zod",
@@ -847,8 +864,8 @@ describe("holdsAt, dependency records", () => {
       const manifest = createRepoPath("packages/orders/package.json");
       assert(manifest.outcome === "ok");
       const site = {
-        check: IMPORT_CHECK,
-        symptom: OUTSIDE_IMPORT,
+        check: DIRECT_DEPENDENCIES_CHECK,
+        symptom: DEPENDENCY_WITHOUT_A_RECORD,
         file: manifest.value,
         specifics: { "outside-party": reported },
         recipes,
@@ -864,8 +881,8 @@ describe("holdsAt, dependency records", () => {
     const manifest = createRepoPath("package.json");
     assert(manifest.outcome === "ok");
     const site = {
-      check: IMPORT_CHECK,
-      symptom: OUTSIDE_IMPORT,
+      check: DIRECT_DEPENDENCIES_CHECK,
+      symptom: DEPENDENCY_WITHOUT_A_RECORD,
       file: manifest.value,
       specifics: {},
       recipes: [DEPENDENCY_RECORD],
