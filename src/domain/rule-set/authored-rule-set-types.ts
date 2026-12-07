@@ -1,5 +1,5 @@
 import type { AnchorKind } from "../finding/anchor.ts";
-import type { ConventionKey } from "../settings/conventions.ts";
+import type { ConventionKey, DeclaredLayer } from "../settings/conventions.ts";
 import type { ReadonlyJsonValue } from "../settings/json-values/json-value.ts";
 
 export type ClauseExceptions = "allowed" | "refused";
@@ -10,6 +10,7 @@ export type AuthoredExample = {
   readonly source: string;
   readonly expectedLines: readonly number[];
   readonly edition?: string | undefined;
+  readonly layers?: readonly DeclaredLayer[] | undefined;
   readonly check?: string | undefined;
 };
 

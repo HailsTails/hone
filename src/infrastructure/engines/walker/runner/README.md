@@ -26,7 +26,7 @@ The audit runner is Hone's standalone mechanism for checks that read a project's
 
 ## Writing a piece
 
-An audit piece lives at `mechanisms/audit/<DisciplineId>/` beside its `piece.json`, whose clause settings name the module, for example `{ "module": "class-syntax.ts" }`. The module exports `check`, typed `WalkerPiece` from `walker-piece.ts`. A piece never imports `typescript` at runtime: it calls the `syntaxApi` it is handed, so the nodes it inspects and the functions it calls come from one TypeScript instance.
+An audit piece lives at `mechanisms/audit/<DisciplineId>/` beside its `piece.json`, whose clause settings name the module, for example `{ "module": "class-syntax.ts" }`. The module exports `check`, typed `WalkerPiece` from `walker-piece.ts`. A piece whose `piece.json` lists `"conventions": ["layers"]` is handed the declared `layers`; any other piece is not. A piece never imports `typescript` at runtime: it calls the `syntaxApi` it is handed, so the nodes it inspects and the functions it calls come from one TypeScript instance.
 
 The runner offers the piece every tracked path in the repository, and the piece decides per file, without reading it, what to do:
 

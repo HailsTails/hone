@@ -28,10 +28,14 @@ export type PreparedWalkerPiece = {
   readonly check: LoadedPreparedWalkerCheck;
 };
 
+export type HandedLayers = { readonly layers?: readonly Layer[] };
+
+export type LayersFor = (request: { readonly bindings: readonly CheckBinding[] }) => HandedLayers;
+
 export type PrepareWalkerPiecesRequest = {
   readonly selected: readonly SelectedWalkerBinding[];
   readonly repository: WalkerRepository;
-  readonly layers: readonly Layer[];
+  readonly layersFor: LayersFor;
   readonly syntaxApi: SyntaxApi;
   readonly modules: ModuleLoaderPort;
 };
@@ -91,13 +95,12 @@ const createImplementationGroups = (request: {
         .map((member) => member.binding),
     }));
 
-const mapGroupToLayers = (request: {
-  readonly bindings: readonly CheckBinding[];
-  readonly layers: readonly Layer[];
-}): { readonly layers?: readonly Layer[] } =>
-  request.bindings.some((binding) => binding.conventions?.includes("layers") === true)
-    ? { layers: request.layers }
-    : {};
+export const createLayersByConventions =
+  (options: { readonly layers: readonly Layer[] }): LayersFor =>
+  ({ bindings }) =>
+    bindings.some((binding) => binding.conventions?.includes("layers") === true)
+      ? { layers: options.layers }
+      : {};
 
 const mapReturnedToPreparedPiece = (request: {
   readonly returned: unknown;
@@ -130,7 +133,7 @@ const mapLoadedModuleToPreparedPiece = (request: {
   readonly bindings: readonly CheckBinding[];
   readonly repository: WalkerRepository;
   readonly syntaxApi: SyntaxApi;
-  readonly layers: readonly Layer[];
+  readonly layersFor: LayersFor;
 }): PreparedWalkerPieceResult => {
   if (request.loaded.outcome === "failed") {
     return createPieceInvalidFailure({
@@ -151,7 +154,7 @@ const mapLoadedModuleToPreparedPiece = (request: {
         bindings: request.bindings,
         repository: request.repository,
         syntaxApi: request.syntaxApi,
-        ...mapGroupToLayers(request),
+        ...request.layersFor({ bindings: request.bindings }),
       }),
       selected: request.selected,
       bindings: request.bindings,
@@ -176,7 +179,7 @@ const loadModule = (request: {
       bindings,
       repository: request.preparation.repository,
       syntaxApi: request.preparation.syntaxApi,
-      layers: request.preparation.layers,
+      layersFor: request.preparation.layersFor,
     }),
   );
 };
