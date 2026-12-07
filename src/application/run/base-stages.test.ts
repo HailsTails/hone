@@ -1,6 +1,6 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import { absoluteRootOf } from "../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
 import { createCommit } from "../../domain/repository/commit.ts";
 import type { GitCommitPort } from "../ports/git-commit-port.ts";
 import type { GitPort } from "../ports/git-port.ts";
@@ -8,6 +8,8 @@ import { createBaseStage, createReadsStage } from "./base-stages.ts";
 
 describe("createBaseStage", () => {
   it("resolves a target through the commit port, under the repository root", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
     assert(givenCommit.outcome === "ok");
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
@@ -22,7 +24,7 @@ describe("createBaseStage", () => {
     });
     const baseStage = createBaseStage({
       git: { readCommit, readMergeBase },
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: repoRoot.value,
     });
 
     const base = baseStage({ request: { kind: "target", target: "origin/main" } });
@@ -49,6 +51,8 @@ describe("createBaseStage", () => {
 
 describe("createReadsStage", () => {
   it("reads the changes since the base's commit through git, under the repository root", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
     const changedSince = vi
@@ -60,7 +64,7 @@ describe("createReadsStage", () => {
         renamedSince: vi.fn<GitPort["renamedSince"]>(),
         textInBase: vi.fn<GitPort["textInBase"]>(),
       },
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: repoRoot.value,
     });
 
     const reads = readsStage({
