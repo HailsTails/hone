@@ -12,6 +12,8 @@ export const SETTINGS_FILE_NAME = "hone.config.json";
 
 export const VERSION_ONE_SETTINGS_FILE_NAME = "disciplines.json";
 
+export const VERSION_ONE_PROJECTION_FILE_NAME = "disciplines.eslint.mjs";
+
 export type RuleSetLocation =
   | { readonly location: "repo-root" }
   | { readonly location: "folder"; readonly path: RepoPath };

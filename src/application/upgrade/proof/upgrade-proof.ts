@@ -48,7 +48,7 @@ import {
 import type { PlannedRepoFile } from "./planned-repo-file.ts";
 import { replacementsOf } from "./projection-replacements.ts";
 import type { VersionOneProjection } from "./team-config-finder.ts";
-import { type ProjectionFilesOf, type UpgradePlan, upgradePlanOf } from "./upgrade-plan.ts";
+import { type ProjectionFilesOf, type UpgradePlan, createUpgradePlan } from "./upgrade-plan.ts";
 import type {
   ProjectionsRefusal,
   VersionOneProjectionsOf,
@@ -68,6 +68,7 @@ export type UpgradeProofRequest = {
   readonly trackedPaths: readonly RepoPath[];
   readonly projectionFilesOf: ProjectionFilesOf;
   readonly settingsFormat: Pick<SettingsFileFormat, "textOf">;
+  readonly settingsFile: RepoPath;
   readonly versionOneProjectionsOf: VersionOneProjectionsOf;
   readonly mapVersionOneImports: VersionOneImportsMapping;
   readonly ruleSetLayout: RuleSetLayoutRemoval;
@@ -472,7 +473,7 @@ const withRemovedByVersionOne = <Value>(request: {
     : { outcome: "failed", error: { ...error, removedByVersionOne: request.removed } };
 };
 
-const provenOver = async (
+const runProof = async (
   request: UpgradeProofRequest & Projected,
 ): Promise<Result<ProofCarriedOver, ProofRefusal>> => {
   const answered = await request.oracle.answer({
@@ -489,12 +490,13 @@ const provenOver = async (
       },
     };
   }
-  const plan = await upgradePlanOf({
+  const plan = await createUpgradePlan({
     reading: request.reading,
     answered: answered.value,
     catalogues: request.catalogues,
     projectionFilesOf: request.projectionFilesOf,
     settingsFormat: request.settingsFormat,
+    settingsFile: request.settingsFile,
   });
   if (plan.outcome === "failed") {
     return {
@@ -543,7 +545,7 @@ const afterReading = async (
   if (reading.outcome.outcome === "failed") {
     return { outcome: "failed", error: projectionsRefusalOf({ refusal: reading.outcome.error }) };
   }
-  return provenOver({
+  return runProof({
     ...request,
     projections: reading.outcome.value,
     removed: removed.value,

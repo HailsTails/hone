@@ -13,12 +13,15 @@ import type { SymptomCatalogue } from "../domain/language-layer/symptom-catalogu
 import type { RecordsReading } from "../domain/records/hone-records/hone-record.ts";
 import { createAbsoluteRoot } from "../domain/repository/absolute-path.ts";
 import { repoPathOf } from "../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../domain/repository/repo-path.ts";
 import { everyOk } from "../domain/settings/every-ok.ts";
 import { SETTINGS_FILE_FORMAT } from "../infrastructure/hone-config-file/settings-file.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
 import { commandOf } from "./composed-command.ts";
 import {
   createFoundTreeReach,
+  createUpgradeFiles,
+  createUpgradeInput,
   createUpgradeReportPointers,
   UPGRADE,
   type UpgradeCommandPorts,
@@ -257,6 +260,61 @@ describe("the upgrade command on a version 2 repository", () => {
         ],
       ],
       exits: [[{ code: 2 }]],
+    });
+  });
+});
+
+describe("createUpgradeFiles", () => {
+  it("names hone.config.json as the settings file and disciplines.eslint.mjs as version 1's projection", () => {
+    const files = createUpgradeFiles();
+
+    expect(files).toEqual({
+      outcome: "ok",
+      value: {
+        settingsFile: "hone.config.json",
+        versionOneProjectionFile: "disciplines.eslint.mjs",
+      },
+    });
+  });
+});
+
+describe("createUpgradeInput", () => {
+  it("hands the upgrade the settings and projection files it is given, and reading settings at the settings file", () => {
+    const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const files = everyOk({
+      entries: ["config/hone.config.json", "packages/a/disciplines.eslint.mjs"] as const,
+      resolve: createRepoPath,
+    });
+    assert(files.outcome === "ok");
+    const [settingsFile, versionOneProjectionFile] = files.value;
+    const command = commandWith({ arguments: [], git: createGitListing(GIT_FAILED) });
+    const placed = { ports: { ...command, ...PORTS }, command, located: { repoRoot, installRoot } };
+    const pointers = createUpgradeReportPointers(placed);
+    assert(pointers.outcome === "ok");
+
+    const input = createUpgradeInput({
+      ...placed,
+      pointers: pointers.value,
+      settingsFile,
+      versionOneProjectionFile,
+    });
+    const settingsText = input.settingsText.read({});
+
+    expect({
+      settingsFile: input.settingsFile,
+      versionOneProjectionFile: input.versionOneProjectionFile,
+      settingsText,
+      settingsRead: vi.mocked(command.fileText.read).mock.calls,
+    }).toEqual({
+      settingsFile: "config/hone.config.json",
+      versionOneProjectionFile: "packages/a/disciplines.eslint.mjs",
+      settingsText: { outcome: "ok", value: SELECTION },
+      settingsRead: [
+        [{ path: "/install/package.json" }],
+        [{ path: "/repo/config/hone.config.json" }],
+      ],
     });
   });
 });
