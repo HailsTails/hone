@@ -55,6 +55,7 @@ const createMeasurementIndex = (request: {
       runs: request.runs,
       tracked: request.tracked,
       nestedRepositories: [],
+      generated: [],
       excluded: [],
     },
   });
@@ -63,6 +64,7 @@ const createEslintRun = (
   request: Pick<RunMeasurement, "selected" | "measured">,
 ): RunMeasurement => ({
   mechanism: ESLINT,
+  generatedReaders: [],
   ...request,
 });
 
@@ -138,7 +140,7 @@ describe("measurementOf", () => {
         tracked: [fileA.value, fileB.value],
         runs: [
           createEslintRun({ selected: [OTHER_CHECK], measured: [] }),
-          { mechanism: WALKER, selected: [CAST], measured: [] },
+          { mechanism: WALKER, selected: [CAST], generatedReaders: [], measured: [] },
         ],
       }),
       reached: { ...AT_FILE_A, file: fileA.value },
@@ -157,6 +159,7 @@ describe("measurementOf", () => {
       runs: [createEslintRun({ selected: [CAST], measured: [] })],
       tracked: [fileB.value],
       nestedRepositories: [],
+      generated: [],
       excluded: [],
     };
 
@@ -178,6 +181,7 @@ describe("measurementOf", () => {
       runs: [createEslintRun({ selected: [CAST], measured: [] })],
       tracked: [fileB.value],
       nestedRepositories: [],
+      generated: [],
       excluded: [fileA.value],
     };
 
@@ -199,6 +203,7 @@ describe("measurementOf", () => {
       runs: [createEslintRun({ selected: [CAST], measured: [] })],
       tracked: [fileA.value],
       nestedRepositories: [],
+      generated: [],
       excluded: [srcFolder.value],
     };
 
@@ -220,6 +225,7 @@ describe("measurementOf", () => {
       runs: [createEslintRun({ selected: [CAST], measured: [] })],
       tracked: [],
       nestedRepositories: [srcFolder.value],
+      generated: [],
       excluded: [],
     };
 
@@ -230,6 +236,31 @@ describe("measurementOf", () => {
 
     expect(measurement).toBe("nested-repository");
   });
+
+  it.each([
+    { generatedReaders: [CAST], expected: "generated" },
+    { generatedReaders: [], expected: "not-measured" },
+  ] as const)(
+    "says $expected for a tracked file that generated holds when the run's checks reading generated are $generatedReaders",
+    ({ generatedReaders, expected }) => {
+      const fileA = createRepoPath(FILE_A);
+      assert(fileA.outcome === "ok");
+
+      const measurements: RunMeasurements = {
+        runs: [{ mechanism: ESLINT, selected: [CAST], generatedReaders, measured: [] }],
+        tracked: [fileA.value],
+        nestedRepositories: [],
+        generated: [{ files: ["src"], outsideParty: "openapi" }],
+        excluded: [],
+      };
+      const measurement = measurementOf({
+        measurements: measurementIndexOf({ measurements }),
+        reached: { ...AT_FILE_A, file: fileA.value },
+      });
+
+      expect(measurement).toBe(expected);
+    },
+  );
 
   it("says gone for a file when only files under a folder of its name are tracked", () => {
     const fileA = createRepoPath(FILE_A);
@@ -245,6 +276,7 @@ describe("measurementOf", () => {
           runs: [createEslintRun({ selected: [CAST], measured: [{ check: CAST, file: beneath }] })],
           tracked: [beneath],
           nestedRepositories: [],
+          generated: [],
           excluded: [],
         },
       }),
