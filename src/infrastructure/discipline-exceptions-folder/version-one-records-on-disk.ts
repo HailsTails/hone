@@ -8,19 +8,16 @@ import type { LoadFailure } from "../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import { absoluteWithin } from "../../domain/repository/absolute-within.ts";
 import type { FilePresence } from "../../domain/repository/file-presence.ts";
-import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";
 import { repoPathSchema } from "../hone-records-folder/repo-path.ts";
-
-const SINGLE_RECORDS_FILE = repoPathOf("discipline-exceptions.json");
-
-const SPLIT_RECORDS_FOLDER = repoPathOf("discipline-exceptions");
 
 const RECORDS_FILE_EXTENSION = ".json";
 
 export type RecordsOnDiskRequest = {
   readonly repoRoot: AbsolutePath;
+  readonly exceptionsFile: RepoPath;
+  readonly exceptionsFolder: RepoPath;
   readonly fileText: Pick<FileTextPort, "exists">;
   readonly directory: Pick<DirectoryPort, "list">;
 };
@@ -94,21 +91,21 @@ const presenceOf = (request: RecordsOnDiskRequest & { readonly shown: RepoPath }
   });
 };
 
-export const recordsOnDiskOf = (
+export const readRecordsOnDisk = (
   request: RecordsOnDiskRequest,
 ): Result<RecordsOnDisk, LoadFailure> => {
-  const single = presenceOf({ ...request, shown: SINGLE_RECORDS_FILE }) === "present";
-  const split = presenceOf({ ...request, shown: SPLIT_RECORDS_FOLDER }) === "present";
-  const tree = split ? folderTreeOf({ ...request, folder: SPLIT_RECORDS_FOLDER }) : NO_TREE;
+  const single = presenceOf({ ...request, shown: request.exceptionsFile }) === "present";
+  const split = presenceOf({ ...request, shown: request.exceptionsFolder }) === "present";
+  const tree = split ? folderTreeOf({ ...request, folder: request.exceptionsFolder }) : NO_TREE;
   if (tree.outcome === "failed") {
     return tree;
   }
   return {
     outcome: "ok",
     value: {
-      files: [...(single ? [SINGLE_RECORDS_FILE] : []), ...tree.value.files],
+      files: [...(single ? [request.exceptionsFile] : []), ...tree.value.files],
       folders: tree.value.folders,
-      root: single ? { kind: "repository" } : { kind: "folder", folder: SPLIT_RECORDS_FOLDER },
+      root: single ? { kind: "repository" } : { kind: "folder", folder: request.exceptionsFolder },
     },
   };
 };
