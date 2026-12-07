@@ -37,7 +37,7 @@ export const engineMeasurementOf = (request: {
   return request.run.measured.length === 0 ? "measured-nothing" : "measured-something";
 };
 
-const runMeasurementOf = (request: {
+const createRunMeasurement = (request: {
   readonly run: NamedEngineRun;
   readonly selected: readonly SelectedEngineCheck[];
 }): RunMeasurement => {
@@ -52,7 +52,7 @@ const runMeasurementOf = (request: {
   };
 };
 
-export const runMeasurementsOf = (request: {
+export const createRunMeasurements = (request: {
   readonly runs: readonly NamedEngineRun[];
   readonly selected: readonly SelectedEngineCheck[];
   readonly tracked: readonly RepoPath[];
@@ -60,7 +60,7 @@ export const runMeasurementsOf = (request: {
   readonly generated: readonly GeneratedFiles[];
   readonly nestedRepositories: readonly RepoPath[];
 }): RunMeasurements => ({
-  runs: request.runs.map((run) => runMeasurementOf({ run, selected: request.selected })),
+  runs: request.runs.map((run) => createRunMeasurement({ run, selected: request.selected })),
   tracked: request.tracked,
   excluded: request.excluded,
   generated: request.generated,
@@ -128,7 +128,7 @@ const notRunOf = (request: {
       }
       return measuredNothingOf({
         engine,
-        measurement: runMeasurementOf(request),
+        measurement: createRunMeasurement(request),
         tracked: request.tracked,
         comparedOutputs: request.run.comparedOutputs,
       });

@@ -706,7 +706,7 @@ describe("runVersionTwo", () => {
         selected: [{ ...selected, binding: { ...selected.binding, conventions: ["generated"] } }],
       },
     };
-    const stages = createStages({
+    const stages = createStubStages({
       edition: firstEdition.value,
       baseCommit: baseCommit.value,
       settings: vi
