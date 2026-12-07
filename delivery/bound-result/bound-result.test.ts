@@ -163,6 +163,176 @@ describe("createBoundResults", () => {
     expect(bound).toEqual({ text, unbound: [{ line: 1, reason: "shares-a-line" }] });
   });
 
+  it.each([
+    {
+      site: "an awaited call",
+      text: `it("reads", async () => {
+  expect(await readSettings(path)).toEqual({});
+});
+`,
+      expected: `it("reads", async () => {
+  const settings = await readSettings(path);
+
+  expect(settings).toEqual({});
+});
+`,
+    },
+    {
+      site: "a call through a port",
+      text: `it("lists", () => {
+  expect(port.listRecords()).toEqual([]);
+});
+`,
+      expected: `it("lists", () => {
+  const records = port.listRecords();
+
+  expect(records).toEqual([]);
+});
+`,
+    },
+    {
+      site: "an it.each body",
+      text: `it.each([1])("creates %s", (count) => {
+  expect(createTotal(count)).toBe(1);
+});
+`,
+      expected: `it.each([1])("creates %s", (count) => {
+  const total = createTotal(count);
+
+  expect(total).toBe(1);
+});
+`,
+    },
+    {
+      site: "a test naming the bound name only as a property",
+      text: `it("creates", () => {
+  expect(createTotal({ total: order.total })).toBe(5);
+});
+`,
+      expected: `it("creates", () => {
+  const total = createTotal({ total: order.total });
+
+  expect(total).toBe(5);
+});
+`,
+    },
+    {
+      site: "a test naming the bound name only as a destructured property or a type member",
+      text: `it("creates", () => {
+  const { total: sum }: { total: number } = order;
+
+  expect(createTotal(sum)).toBe(5);
+});
+`,
+      expected: `it("creates", () => {
+  const { total: sum }: { total: number } = order;
+
+  const total = createTotal(sum);
+
+  expect(total).toBe(5);
+});
+`,
+    },
+  ])("binds the act in $site", ({ text, expected }) => {
+    const bound = createBoundResults({ parsePort, fileName: "site.test.ts", text });
+
+    expect(bound).toEqual({ text: expected, unbound: [] });
+  });
+
+  it.each([
+    {
+      holder: "a parameter of the test",
+      text: `it.each([5])("creates", (total) => {
+  expect(createTotal(order)).toBe(5);
+});
+`,
+      line: 2,
+    },
+    {
+      holder: "a named import",
+      text: `import { total } from "./total.ts";
+
+it("creates", () => {
+  expect(createTotal(order)).toBe(5);
+});
+`,
+      line: 4,
+    },
+    {
+      holder: "a default import",
+      text: `import total from "./total.ts";
+
+it("creates", () => {
+  expect(createTotal(order)).toBe(5);
+});
+`,
+      line: 4,
+    },
+    {
+      holder: "a namespace import",
+      text: `import * as total from "./total.ts";
+
+it("creates", () => {
+  expect(createTotal(order)).toBe(5);
+});
+`,
+      line: 4,
+    },
+    {
+      holder: "a function",
+      text: `function total() {}
+
+it("creates", () => {
+  expect(createTotal(order)).toBe(5);
+});
+`,
+      line: 4,
+    },
+    {
+      holder: "a class",
+      text: `class total {}
+
+it("creates", () => {
+  expect(createTotal(order)).toBe(5);
+});
+`,
+      line: 4,
+    },
+    {
+      holder: "a destructured object",
+      text: `const { total } = order;
+
+it("creates", () => {
+  expect(createTotal(order)).toBe(5);
+});
+`,
+      line: 4,
+    },
+    {
+      holder: "a destructured array",
+      text: `const [, total] = orders;
+
+it("creates", () => {
+  expect(createTotal(order)).toBe(5);
+});
+`,
+      line: 4,
+    },
+    {
+      holder: "a later reference in the test body",
+      text: `it("creates", () => {
+  expect(createTotal(order)).toBe(5);
+  log(total);
+});
+`,
+      line: 2,
+    },
+  ])("leaves an act whose name $holder already holds", ({ text, line }) => {
+    const bound = createBoundResults({ parsePort, fileName: "taken.test.ts", text });
+
+    expect(bound).toEqual({ text, unbound: [{ line, reason: "name-taken" }] });
+  });
+
   it("leaves an expect handed a name, not a call", () => {
     const text = `it("reads", () => {
   expect(total).toBe(5);
