@@ -1,6 +1,7 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
+import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
 import type { SyntaxApi } from "../../runner/toolchain/typescript-parse.ts";
 import {
@@ -16,6 +17,17 @@ import {
 
 describe("createGoverningTsconfigReader", () => {
   it("picks the first referenced config whose files hold the test file when the nearest holds none", async () => {
+    const paths = everyOk({
+      entries: [
+        "tsconfig.json",
+        "tsconfig.app.json",
+        "tsconfig.node.json",
+        "src/a.test.ts",
+      ] as const,
+      resolve: (text) => createRepoPath(text),
+    });
+    assert(paths.outcome === "ok");
+    const [tsconfigPath, tsconfigApp, tsconfigNode, aTest] = paths.value;
     const loaded = await loadParsePort({
       peers: defaultTypeScriptPeers({
         installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -41,21 +53,23 @@ describe("createGoverningTsconfigReader", () => {
       }),
     });
     const readGoverningTsconfig = createGoverningTsconfigReader({
-      files: [
-        repoPathOf("tsconfig.json"),
-        repoPathOf("tsconfig.app.json"),
-        repoPathOf("tsconfig.node.json"),
-      ],
+      files: [tsconfigPath, tsconfigApp, tsconfigNode],
       root: "/repo",
       readParsedTsconfig,
     });
 
-    const governing = readGoverningTsconfig({ file: repoPathOf("src/a.test.ts") });
+    const governing = readGoverningTsconfig({ file: aTest });
 
     expect(governing).toBe("tsconfig.app.json");
   });
 
   it("falls back to the nearest tsconfig.json when no referenced config holds the test file", async () => {
+    const paths = everyOk({
+      entries: ["tsconfig.json", "tsconfig.app.json", "e2e/a.test.ts"] as const,
+      resolve: (text) => createRepoPath(text),
+    });
+    assert(paths.outcome === "ok");
+    const [tsconfigPath, tsconfigApp, aTest] = paths.value;
     const loaded = await loadParsePort({
       peers: defaultTypeScriptPeers({
         installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -78,17 +92,27 @@ describe("createGoverningTsconfigReader", () => {
       }),
     });
     const readGoverningTsconfig = createGoverningTsconfigReader({
-      files: [repoPathOf("tsconfig.json"), repoPathOf("tsconfig.app.json")],
+      files: [tsconfigPath, tsconfigApp],
       root: "/repo",
       readParsedTsconfig,
     });
 
-    const governing = readGoverningTsconfig({ file: repoPathOf("e2e/a.test.ts") });
+    const governing = readGoverningTsconfig({ file: aTest });
 
     expect(governing).toBe("tsconfig.json");
   });
 
   it("keeps the nearest tsconfig.json that holds the test file without reading its references", async () => {
+    const paths = everyOk({
+      entries: [
+        "packages/web/tsconfig.json",
+        "packages/web/tsconfig.node.json",
+        "packages/web/src/a.test.ts",
+      ] as const,
+      resolve: (text) => createRepoPath(text),
+    });
+    assert(paths.outcome === "ok");
+    const [webTsconfig, tsconfigNode, aTest] = paths.value;
     const loaded = await loadParsePort({
       peers: defaultTypeScriptPeers({
         installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -112,15 +136,12 @@ describe("createGoverningTsconfigReader", () => {
       }),
     });
     const readGoverningTsconfig = createGoverningTsconfigReader({
-      files: [
-        repoPathOf("packages/web/tsconfig.json"),
-        repoPathOf("packages/web/tsconfig.node.json"),
-      ],
+      files: [webTsconfig, tsconfigNode],
       root: "/repo",
       readParsedTsconfig,
     });
 
-    const governing = readGoverningTsconfig({ file: repoPathOf("packages/web/src/a.test.ts") });
+    const governing = readGoverningTsconfig({ file: aTest });
 
     expect({ governing, listed: readDirectory.mock.calls.length }).toEqual({
       governing: "packages/web/tsconfig.json",
@@ -129,10 +150,16 @@ describe("createGoverningTsconfigReader", () => {
   });
 
   it("walks the references of a nearest tsconfig.json once for every test file it does not hold", () => {
+    const paths = everyOk({
+      entries: ["tsconfig.app.json", "tsconfig.json", "src/a.test.ts", "src/b.test.ts"] as const,
+      resolve: (text) => createRepoPath(text),
+    });
+    assert(paths.outcome === "ok");
+    const [tsconfigApp, tsconfigPath, aTest, bTest] = paths.value;
     const solution: ParsedTsconfig = {
       options: {},
       fileNames: new Set(),
-      references: [{ kind: "repository", file: repoPathOf("tsconfig.app.json") }],
+      references: [{ kind: "repository", file: tsconfigApp }],
     };
     const app: ParsedTsconfig = {
       options: {},
@@ -148,14 +175,14 @@ describe("createGoverningTsconfigReader", () => {
       .mockReturnValueOnce(solution)
       .mockReturnValueOnce(app);
     const readGoverningTsconfig = createGoverningTsconfigReader({
-      files: [repoPathOf("tsconfig.json"), repoPathOf("tsconfig.app.json")],
+      files: [tsconfigPath, tsconfigApp],
       root: "/repo",
       readParsedTsconfig,
     });
 
     const governing = [
-      readGoverningTsconfig({ file: repoPathOf("src/a.test.ts") }),
-      readGoverningTsconfig({ file: repoPathOf("src/b.test.ts") }),
+      readGoverningTsconfig({ file: aTest }),
+      readGoverningTsconfig({ file: bTest }),
     ];
 
     expect({ governing, read: readParsedTsconfig.mock.calls }).toEqual({
@@ -172,6 +199,12 @@ describe("createGoverningTsconfigReader", () => {
   });
 
   it("names no config for a test file with no tsconfig.json above it", async () => {
+    const paths = everyOk({
+      entries: ["packages/web/tsconfig.json", "src/a.test.ts"] as const,
+      resolve: (text) => createRepoPath(text),
+    });
+    assert(paths.outcome === "ok");
+    const [webTsconfig, aTest] = paths.value;
     const loaded = await loadParsePort({
       peers: defaultTypeScriptPeers({
         installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -180,7 +213,7 @@ describe("createGoverningTsconfigReader", () => {
     });
     assert(loaded.outcome === "ok");
     const readGoverningTsconfig = createGoverningTsconfigReader({
-      files: [repoPathOf("packages/web/tsconfig.json")],
+      files: [webTsconfig],
       root: "/repo",
       readParsedTsconfig: createParsedTsconfigReader({
         syntaxApi: loaded.value.syntaxApi,
@@ -188,7 +221,7 @@ describe("createGoverningTsconfigReader", () => {
       }),
     });
 
-    const governing = readGoverningTsconfig({ file: repoPathOf("src/a.test.ts") });
+    const governing = readGoverningTsconfig({ file: aTest });
 
     expect(governing).toBeUndefined();
   });
@@ -196,6 +229,8 @@ describe("createGoverningTsconfigReader", () => {
 
 describe("createParsedTsconfigReader", () => {
   it("reads a config's options, files and references once", async () => {
+    const tsconfigPath = createRepoPath("tsconfig.json");
+    assert(tsconfigPath.outcome === "ok");
     const loaded = await loadParsePort({
       peers: defaultTypeScriptPeers({
         installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -219,8 +254,9 @@ describe("createParsedTsconfigReader", () => {
       }),
     });
 
-    const first = readParsedTsconfig({ config: repoPathOf("tsconfig.json") });
-    const second = readParsedTsconfig({ config: repoPathOf("tsconfig.json") });
+    const first = readParsedTsconfig({ config: tsconfigPath.value });
+
+    const second = readParsedTsconfig({ config: tsconfigPath.value });
 
     expect({
       baseUrl: first.options.baseUrl,
