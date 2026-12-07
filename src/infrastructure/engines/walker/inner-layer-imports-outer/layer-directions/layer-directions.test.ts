@@ -391,4 +391,53 @@ describe("layer-directions", () => {
     expect(hits).toEqual([]);
     expect(generatedFile).toEqual({ outcome: "ok", value: { kind: "skipped" } });
   });
+
+  it("finds an import of a file that exclude leaves out and no layer holds", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const paths = everyOk({
+      entries: ["src/domain", "src/domain/order.ts", "delivery/proof/orders.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [domainFolder, order, proof] = paths.value;
+    const source = 'import { readOrders } from "../../delivery/proof/orders.ts";\n';
+    const prepared = check.prepare({
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
+      repository: {
+        files: [order],
+        exists: () => "present",
+        disk: textsDisk({ root: "/repo", texts: {} }),
+        testFiles: TEST_FILES,
+      },
+      syntaxApi: SYNTAX_API,
+      layers: [{ name: "domain", role: "domain", folders: [domainFolder], reaches: [] }],
+      excludedFiles: [proof],
+    });
+    assert(prepared.outcome === "ok");
+    const prepareFile = prepared.value.prepareFile({
+      file: order,
+      readText: () => ({ outcome: "ok", value: source }),
+    });
+    assert(prepareFile.outcome === "ok");
+    assert(prepareFile.value.kind === "syntax");
+    const sourceFile = parseSource({ file: "src/domain/order.ts", source });
+    const anchor: Anchor = { line: 1, column: 27 };
+    const observers = prepareFile.value.begin({ sourceFile, anchorAt: () => anchor });
+    const [statement] = sourceFile.statements;
+    assert(statement !== undefined);
+    const { enter } = observers;
+    assert(enter !== undefined);
+
+    enter({ node: statement });
+    const hits = observers.finish();
+
+    expect(hits).toEqual([
+      {
+        check: BINDING.address,
+        anchor,
+        snippet: "domain imports a file in no layer: ../../delivery/proof/orders.ts",
+      },
+    ]);
+  });
 });

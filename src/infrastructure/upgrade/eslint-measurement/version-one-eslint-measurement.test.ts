@@ -59,6 +59,7 @@ const createRun = (request: {
   installRoot: request.installRoot,
   files: [request.source],
   trackedPaths: [request.source],
+  excludedPaths: [],
   answered: [],
   declaredConfigRoots: [],
   declaredConfigLookup: undefined,
