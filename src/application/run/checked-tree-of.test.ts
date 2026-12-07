@@ -7,7 +7,7 @@ import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { FileTextPort } from "../ports/file-system/file-text-port.ts";
 import type { GitPort } from "../ports/git-port.ts";
 import type { PathPort } from "../ports/host/path-port.ts";
-import { checkedTreeOf } from "./checked-tree-of.ts";
+import { readCheckedTree } from "./checked-tree-of.ts";
 
 const REPO = "/repo";
 
@@ -43,7 +43,7 @@ const createCheckedTree = (request: {
   readonly excluded: readonly RepoPath[];
   readonly roots: readonly RepoPath[];
 }) =>
-  checkedTreeOf({
+  readCheckedTree({
     git: trackedByGit(request),
     fileText: ALL_PRESENT,
     path: POSIX,
@@ -52,7 +52,7 @@ const createCheckedTree = (request: {
     eslintConfigRoots: request.roots,
   });
 
-describe("checkedTreeOf", () => {
+describe("readCheckedTree", () => {
   it("gives the tracked files that are present and not excluded, and the declared config roots", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
@@ -80,7 +80,7 @@ describe("checkedTreeOf", () => {
     const exists = vi.fn<FileTextPort["exists"]>().mockReturnValue("present");
     const join = vi.fn<PathPort["join"]>().mockReturnValue("/repo/src/a.ts");
 
-    const checkedTree = checkedTreeOf({
+    const checkedTree = readCheckedTree({
       git: trackedByGit({ tracked: [A] }),
       fileText: { exists },
       path: { join },
@@ -108,7 +108,7 @@ describe("checkedTreeOf", () => {
       exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
     };
 
-    const checkedTree = checkedTreeOf({
+    const checkedTree = readCheckedTree({
       git: trackedByGit({ tracked: [A] }),
       fileText: absent,
       path: POSIX,
@@ -134,7 +134,7 @@ describe("checkedTreeOf", () => {
       exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
     };
 
-    const tree = checkedTreeOf({
+    const tree = readCheckedTree({
       git: trackedByGit({ tracked: [A, DIST_B] }),
       fileText: absent,
       path: POSIX,
@@ -163,7 +163,7 @@ describe("checkedTreeOf", () => {
       }),
     };
 
-    const checkedTree = checkedTreeOf({
+    const checkedTree = readCheckedTree({
       git: failing,
       fileText: ALL_PRESENT,
       path: POSIX,
@@ -181,6 +181,7 @@ describe("checkedTreeOf", () => {
   it("leaves out every file of a folder that tracks its own hone.config.json, and names the folder", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
+
     const tree = createCheckedTree({
       repoRoot: repo.value,
       tracked: [A, repoPathOf("packages/web/hone.config.json"), WEB_X],
@@ -201,6 +202,7 @@ describe("checkedTreeOf", () => {
   it("leaves out a declared config root in a folder that tracks its own hone.config.json", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
+
     const tree = createCheckedTree({
       repoRoot: repo.value,
       tracked: [A, repoPathOf("packages/web/hone.config.json"), WEB_X],
@@ -221,6 +223,7 @@ describe("checkedTreeOf", () => {
   it("names no folder whose hone.config.json the settings exclude", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
+
     const tree = createCheckedTree({
       repoRoot: repo.value,
       tracked: [A, repoPathOf("dist/hone.config.json"), DIST_B],
