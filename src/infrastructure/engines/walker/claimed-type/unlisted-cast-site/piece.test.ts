@@ -4,9 +4,11 @@ import type { FileTextPort } from "../../../../../application/ports/file-system/
 import type { ModuleLoaderPort } from "../../../../../application/ports/host/module-loader-port.ts";
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
 import { absoluteRootOf } from "../../../../../domain/repository/absolute-root-of.ts";
-import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
+import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
 import { createWalkerRunner } from "../../runner/create-walker-runner.ts";
 import { walkerPieceSettingsSchema } from "../../runner/pieces/walker-check-schema.ts";
@@ -28,8 +30,8 @@ const EXPECTATION = "@ts-expect-" + "error";
 const IGNORE = "@ts-" + "ignore";
 const NOCHECK = "@ts-" + "nocheck";
 const ADDRESS: CheckAddressText = "claimed-type#unlisted-cast-site";
-const TEST_FILE = repoPathOf("src/basket.test.ts");
-const GENERATED_FILE = repoPathOf("dist/basket.ts");
+const TEST_FILE = "src/basket.test.ts";
+const GENERATED_FILE = "dist/basket.ts";
 const SETTINGS = walkerPieceSettingsSchema.parse(piece.settings);
 
 const CLAUSE = {
@@ -54,9 +56,11 @@ const modules: ModuleLoaderPort = {
   load: vi.fn<ModuleLoaderPort["load"]>().mockResolvedValue({ outcome: "ok", value: { check } }),
 };
 
-const castFreeRun = (request: {
+const runCastFreeRepository = (request: {
   readonly parse: TypeScriptParsePort;
   readonly binding: CheckBinding;
+  readonly testFile: RepoPath;
+  readonly generatedFile: RepoPath;
 }) =>
   createWalkerRunner({
     fileText,
@@ -67,8 +71,8 @@ const castFreeRun = (request: {
   }).run({
     repoRoot: absoluteRootOf("/repo"),
     installRoot: absoluteRootOf("/install"),
-    files: [TEST_FILE, GENERATED_FILE],
-    trackedPaths: [TEST_FILE, GENERATED_FILE],
+    files: [request.testFile, request.generatedFile],
+    trackedPaths: [request.testFile, request.generatedFile],
     bindings: [request.binding],
     answered: [],
     declaredConfigRoots: [],
@@ -93,17 +97,27 @@ describe("CD-2 audit piece.json", () => {
   });
 
   it("reports each directive in a cast-free test file as an inline disable of cast-expressions, tracked reference or not, and none in a generated folder", async () => {
+    const paths = everyOk({
+      entries: [TEST_FILE, GENERATED_FILE] as const,
+      resolve: (text) => createRepoPath(text),
+    });
+    assert(paths.outcome === "ok");
+    const [testFile, generatedFile] = paths.value;
+
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     assert(
       loadedParsePort.outcome === "ok",
       "the typescript line loads from the development install",
     );
+
     expect(loadedParsePort.value.syntaxApi.version).toMatch(/^6\./);
 
-    const report = await castFreeRun({
+    const report = await runCastFreeRepository({
       parse: loadedParsePort.value,
       binding: { ...CLAUSE, edition: firstEdition.value },
+      testFile,
+      generatedFile,
     });
 
     expect(report).toEqual({

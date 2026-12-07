@@ -2,7 +2,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { Anchor } from "../../../../../domain/finding/anchor.ts";
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
-import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
@@ -22,7 +22,7 @@ const parsed = await loadParsePort({
   }),
 });
 
-const FILE = repoPathOf("src/modules.test.ts");
+const FILE = "src/modules.test.ts";
 const ADDRESS: CheckAddressText = "module-or-global-patched#module-mock-call";
 const BINDING = {
   address: ADDRESS,
@@ -94,10 +94,12 @@ describe("Existing literal module-mock observations", () => {
   });
 
   it("returns every literal module-mock call in order including zero arguments", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const repository: WalkerRepository = {
-      files: [FILE],
+      files: [filePath.value],
       exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
       disk: EMPTY_DISK,
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
@@ -115,7 +117,7 @@ describe("Existing literal module-mock observations", () => {
     const readText = vi
       .fn<WalkerFile["readText"]>()
       .mockReturnValue({ outcome: "ok", value: source });
-    const file = prepared.value.prepareFile({ file: FILE, readText });
+    const file = prepared.value.prepareFile({ file: filePath.value, readText });
     assert(file.outcome === "ok");
     assert(file.value.kind === "syntax");
     const tree = syntaxApi.createSourceFile(FILE, source, syntaxApi.ScriptTarget.Latest, true);
@@ -130,6 +132,7 @@ describe("Existing literal module-mock observations", () => {
 
     enter({ node: statements.getChildAt(0, tree).getChildAt(0, tree) });
     enter({ node: statements.getChildAt(1, tree).getChildAt(0, tree) });
+
     const hits = observers.finish();
 
     expect(hits).toEqual([
@@ -150,10 +153,12 @@ describe("Existing literal module-mock observations", () => {
   });
 
   it("finishes with nothing to report when it has observed no module-mock call", () => {
+    const file = createRepoPath(FILE);
+    assert(file.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const repository: WalkerRepository = {
-      files: [FILE],
+      files: [file.value],
       exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
       disk: EMPTY_DISK,
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
@@ -170,10 +175,12 @@ describe("Existing literal module-mock observations", () => {
   });
 
   it("retains the literal receiver match even when vi is locally shadowed", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const repository: WalkerRepository = {
-      files: [FILE],
+      files: [filePath.value],
       exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
       disk: EMPTY_DISK,
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
@@ -190,7 +197,7 @@ describe("Existing literal module-mock observations", () => {
     const readText = vi
       .fn<WalkerFile["readText"]>()
       .mockReturnValue({ outcome: "ok", value: source });
-    const file = prepared.value.prepareFile({ file: FILE, readText });
+    const file = prepared.value.prepareFile({ file: filePath.value, readText });
     assert(file.outcome === "ok");
     assert(file.value.kind === "syntax");
     const tree = syntaxApi.createSourceFile(FILE, source, syntaxApi.ScriptTarget.Latest, true);
@@ -203,6 +210,7 @@ describe("Existing literal module-mock observations", () => {
     const statements = tree.getChildAt(0, tree);
 
     enter({ node: statements.getChildAt(1, tree).getChildAt(0, tree) });
+
     const hits = observers.finish();
 
     expect(hits).toEqual([
@@ -212,10 +220,12 @@ describe("Existing literal module-mock observations", () => {
   });
 
   it("excludes aliases, computed members, other mocking methods and CD25 observations", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const repository: WalkerRepository = {
-      files: [FILE],
+      files: [filePath.value],
       exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
       disk: EMPTY_DISK,
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
@@ -233,7 +243,7 @@ describe("Existing literal module-mock observations", () => {
     const readText = vi
       .fn<WalkerFile["readText"]>()
       .mockReturnValue({ outcome: "ok", value: source });
-    const file = prepared.value.prepareFile({ file: FILE, readText });
+    const file = prepared.value.prepareFile({ file: filePath.value, readText });
     assert(file.outcome === "ok");
     assert(file.value.kind === "syntax");
     const tree = syntaxApi.createSourceFile(FILE, source, syntaxApi.ScriptTarget.Latest, true);
@@ -252,6 +262,7 @@ describe("Existing literal module-mock observations", () => {
     enter({ node: statements.getChildAt(4, tree).getChildAt(0, tree) });
     enter({ node: statements.getChildAt(5, tree).getChildAt(0, tree) });
     enter({ node: statements.getChildAt(6, tree).getChildAt(0, tree) });
+
     const hits = observers.finish();
 
     expect(hits).toEqual([]);
@@ -266,11 +277,13 @@ describe("Global patches in edition 2", () => {
     { edition: "2", source: "vi.stubEnv('MODE', 'test');" },
     { edition: "3", source: "vi['stubEnv']('MODE', 'test');" },
   ] as const)("reports $source in edition $edition", ({ edition, source }) => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const rowEdition = createEdition(edition);
     assert(rowEdition.outcome === "ok");
     assert(parsed.outcome === "ok");
     const repository: WalkerRepository = {
-      files: [FILE],
+      files: [filePath.value],
       exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
       disk: EMPTY_DISK,
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
@@ -282,7 +295,7 @@ describe("Global patches in edition 2", () => {
     const readText = vi
       .fn<WalkerFile["readText"]>()
       .mockReturnValue({ outcome: "ok", value: source });
-    const file = prepared.value.prepareFile({ file: FILE, readText });
+    const file = prepared.value.prepareFile({ file: filePath.value, readText });
     assert(file.outcome === "ok");
     assert(file.value.kind === "syntax");
     const tree = syntaxApi.createSourceFile(FILE, source, syntaxApi.ScriptTarget.Latest, true);
@@ -294,6 +307,7 @@ describe("Global patches in edition 2", () => {
     assert.isDefined(enter);
 
     enter({ node: tree.getChildAt(0, tree).getChildAt(0, tree).getChildAt(0, tree) });
+
     const hits = observers.finish();
 
     expect(hits).toEqual([{ check: ADDRESS, anchor: { line: 5, column: 2 }, snippet: source }]);
@@ -304,11 +318,13 @@ describe("Global patches in edition 2", () => {
     { source: "++process.env.COUNT;" },
     { source: "process.env['COUNT']--;" },
   ])("reports the environment write $source", ({ source }) => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
     assert(parsed.outcome === "ok");
     const repository: WalkerRepository = {
-      files: [FILE],
+      files: [filePath.value],
       exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
       disk: EMPTY_DISK,
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
@@ -320,7 +336,7 @@ describe("Global patches in edition 2", () => {
     const readText = vi
       .fn<WalkerFile["readText"]>()
       .mockReturnValue({ outcome: "ok", value: source });
-    const file = prepared.value.prepareFile({ file: FILE, readText });
+    const file = prepared.value.prepareFile({ file: filePath.value, readText });
     assert(file.outcome === "ok");
     assert(file.value.kind === "syntax");
     const tree = syntaxApi.createSourceFile(FILE, source, syntaxApi.ScriptTarget.Latest, true);
@@ -332,6 +348,7 @@ describe("Global patches in edition 2", () => {
     assert.isDefined(enter);
 
     enter({ node: tree.getChildAt(0, tree).getChildAt(0, tree).getChildAt(0, tree) });
+
     const hits = observers.finish();
 
     expect(hits).toEqual([{ check: ADDRESS, anchor: { line: 5, column: 2 }, snippet: source }]);
@@ -359,11 +376,13 @@ describe("Global patches in edition 2", () => {
       source: "vi.spyOn(globalThis, 'fetch');",
     },
   ] as const)("$name", ({ edition, source }) => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const rowEdition = createEdition(edition);
     assert(rowEdition.outcome === "ok");
     assert(parsed.outcome === "ok");
     const repository: WalkerRepository = {
-      files: [FILE],
+      files: [filePath.value],
       exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
       disk: EMPTY_DISK,
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
@@ -375,7 +394,7 @@ describe("Global patches in edition 2", () => {
     const readText = vi
       .fn<WalkerFile["readText"]>()
       .mockReturnValue({ outcome: "ok", value: source });
-    const file = prepared.value.prepareFile({ file: FILE, readText });
+    const file = prepared.value.prepareFile({ file: filePath.value, readText });
     assert(file.outcome === "ok");
     assert(file.value.kind === "syntax");
     const tree = syntaxApi.createSourceFile(FILE, source, syntaxApi.ScriptTarget.Latest, true);
@@ -387,6 +406,7 @@ describe("Global patches in edition 2", () => {
     assert.isDefined(enter);
 
     enter({ node: tree.getChildAt(0, tree).getChildAt(0, tree).getChildAt(0, tree) });
+
     const hits = observers.finish();
 
     expect(hits).toEqual([]);
