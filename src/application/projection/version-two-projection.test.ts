@@ -12,7 +12,7 @@ import type { CheckedTree } from "../../domain/repository/checked-tree.ts";
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
 import type { ProjectedFile } from "../../domain/runner/checks-run-report.ts";
 import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
-import type { BaseReads } from "../run/base/base-reads.ts";
+import type { BaseReads } from "../ports/base-reads.ts";
 import type { NamedSettingsReading } from "../run/settings/read-settings.ts";
 import type { VersionTwoStages } from "../run/version-two-run.ts";
 import { createVersionTwoProjection } from "./version-two-projection.ts";
@@ -57,6 +57,7 @@ const SETTINGS: NamedSettingsReading = {
   runSettings: { reportOutput: "actionable", assessment: { forfeiture: "this-run" } },
   eslintConfigLookup: { lookup: "detected" },
   eslintProjectionKind: "mjs",
+  target: undefined,
   conventions: DEFAULT_CONVENTIONS,
   notes: [],
 };

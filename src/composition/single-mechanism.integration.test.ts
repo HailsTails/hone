@@ -10,6 +10,7 @@ import type { GitCommitPort } from "../application/ports/git-commit-port.ts";
 import type { GitPort, GitTreePort } from "../application/ports/git-port.ts";
 import type { ModuleLoad } from "../application/ports/host/module-loader-port.ts";
 import type { SettingsSourcesOf } from "../application/ports/settings-sources.ts";
+import { createBaseStage } from "../application/run/base-stages.ts";
 import type { VersionTwoStages } from "../application/run/version-two-run.ts";
 import { repoPathOf } from "../domain/repository/repo-path-of.ts";
 import type { EngineId } from "../domain/rule-set/identifier-types.ts";
@@ -37,10 +38,10 @@ import { createDefaultModuleLoaderPort } from "../infrastructure/node/modules/mo
 import type { PackageLocationPort } from "../infrastructure/node/modules/package-location-port.ts";
 import { createDefaultPathPort } from "../infrastructure/node/path-port.ts";
 import type { ExecutionPort } from "../infrastructure/node/process/execution-port.ts";
-import { versionTwoCheckOf } from "../operations/check/version-two-check-command.ts";
+import { runVersionTwoCheck } from "../operations/check/version-two-check-command.ts";
 import { createToolPorts } from "./installed-ports.ts";
 import { runnerEnginesOver } from "./runner-engines.ts";
-import { createBaseStage, createVersionTwoStages } from "./version-two-stages.ts";
+import { createVersionTwoStages } from "./version-two-stages.ts";
 
 const ABSENT_ENTRY_KIND: EntryKindPort = { kindOf: () => "absent" };
 
@@ -247,7 +248,7 @@ const runCheck = (request: { readonly eslint: ModuleLoad; readonly settings: str
       moduleExtension: ".ts",
     },
   });
-  return versionTwoCheckOf({
+  return runVersionTwoCheck({
     stages: {
       ...stages,
       base: createBaseStage({ git: fixturePorts.gitCommit, repoRoot: REPO_ROOT }),
@@ -256,7 +257,7 @@ const runCheck = (request: { readonly eslint: ModuleLoad; readonly settings: str
         value: { tree: { tracked: TRACKED, declaredConfigRoots: [] }, unmatchedExcludes: [] },
       }),
     },
-    base: { kind: "none" },
+    requested: { kind: "given", base: { kind: "none" } },
     arguments: { reportOutput: undefined, forfeiture: undefined },
   });
 };

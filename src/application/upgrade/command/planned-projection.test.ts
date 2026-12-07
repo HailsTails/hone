@@ -19,6 +19,7 @@ const SETTINGS: VersionTwoSettingsFile = {
   eslintConfigLookup: { lookup: "detected" },
   eslintConfigRoots: [],
   eslintProjectionKind: "mjs",
+  target: undefined,
   conventions: {
     conventions: {
       generated: [],

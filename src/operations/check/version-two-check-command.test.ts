@@ -1,14 +1,14 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import type { BaseReads } from "../../application/run/base/base-reads.ts";
+import type { BaseReads } from "../../application/ports/base-reads.ts";
 import type { VersionTwoStages } from "../../application/run/version-two-run.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
-import type { BaseRequest } from "../../domain/repository/base-request.ts";
+import type { RequestedBase } from "../../domain/repository/base-request.ts";
 import type { Commit } from "../../domain/repository/commit-types.ts";
 import { createCommit } from "../../domain/repository/commit.ts";
 import type { ForfeitureAssessment } from "../../domain/settings/assessment.ts";
 import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
-import { versionTwoCheckOf } from "./version-two-check-command.ts";
+import { runVersionTwoCheck } from "./version-two-check-command.ts";
 
 const SETTINGS_ABSENT: RunLoadFailure = {
   context: "shared",
@@ -36,13 +36,13 @@ const createCatalogueFailingStages = (): VersionTwoStages => ({
   touched: vi.fn<VersionTwoStages["touched"]>(),
 });
 
-describe("versionTwoCheckOf", () => {
+describe("runVersionTwoCheck", () => {
   it("gives the stages' load failure and runs no engine", async () => {
     const stages = createCatalogueFailingStages();
 
-    const check = await versionTwoCheckOf({
+    const check = await runVersionTwoCheck({
       stages,
-      base: { kind: "none" },
+      requested: { kind: "given", base: { kind: "none" } },
       arguments: { forfeiture: undefined, reportOutput: undefined },
     });
 
@@ -95,6 +95,7 @@ const createEmptyLedgerStages = (request: {
       runSettings: { reportOutput: "full", assessment: { forfeiture: request.configured } },
       eslintConfigLookup: { lookup: "detected" },
       eslintProjectionKind: "mjs",
+      target: undefined,
       conventions: DEFAULT_CONVENTIONS,
       notes: [],
     },
@@ -128,9 +129,12 @@ it("measures change for an explicitly requested comparison even when no debt is 
     landingCommit: landingCommit.value,
   });
 
-  const run = await versionTwoCheckOf({
+  const run = await runVersionTwoCheck({
     stages,
-    base: { kind: "commit", revision: "1234567890123456789012345678901234567890" },
+    requested: {
+      kind: "given",
+      base: { kind: "commit", revision: "1234567890123456789012345678901234567890" },
+    },
     arguments: { forfeiture: "no-new-findings", reportOutput: "counts" },
   });
 
@@ -155,48 +159,51 @@ it.each<{
   readonly name: string;
   readonly configured: ForfeitureAssessment;
   readonly forfeiture: ForfeitureAssessment | undefined;
-  readonly base: BaseRequest;
+  readonly requested: RequestedBase;
 }>([
   {
     name: "configured, with no base revision",
     configured: "no-new-findings",
     forfeiture: undefined,
-    base: { kind: "none" },
+    requested: { kind: "given", base: { kind: "none" } },
   },
   {
     name: "configured, with a branch name",
     configured: "no-new-findings",
     forfeiture: undefined,
-    base: { kind: "commit", revision: "origin/main" },
+    requested: { kind: "given", base: { kind: "commit", revision: "origin/main" } },
   },
   {
     name: "requested, with an abbreviated SHA",
     configured: "this-run",
     forfeiture: "no-new-findings",
-    base: { kind: "commit", revision: "1234567" },
+    requested: { kind: "given", base: { kind: "commit", revision: "1234567" } },
   },
-])("refuses no-new-findings $name, measuring nothing", async ({ configured, forfeiture, base }) => {
-  const landingCommit = createCommit("1234567890123456789012345678901234567890");
-  assert(landingCommit.outcome === "ok");
-  const touched = vi.fn<VersionTwoStages["touched"]>();
-  const stages = createEmptyLedgerStages({
-    touched,
-    configured,
-    landingCommit: landingCommit.value,
-  });
+])(
+  "refuses no-new-findings $name, measuring nothing",
+  async ({ configured, forfeiture, requested }) => {
+    const landingCommit = createCommit("1234567890123456789012345678901234567890");
+    assert(landingCommit.outcome === "ok");
+    const touched = vi.fn<VersionTwoStages["touched"]>();
+    const stages = createEmptyLedgerStages({
+      touched,
+      configured,
+      landingCommit: landingCommit.value,
+    });
 
-  const run = await versionTwoCheckOf({
-    stages,
-    base,
-    arguments: { forfeiture, reportOutput: undefined },
-  });
+    const run = await runVersionTwoCheck({
+      stages,
+      requested,
+      arguments: { forfeiture, reportOutput: undefined },
+    });
 
-  expect(run).toEqual({
-    outcome: "failed",
-    error: { context: "shared", failure: { kind: "landing-revision-required" } },
-  });
-  expect(touched).not.toHaveBeenCalled();
-});
+    expect(run).toEqual({
+      outcome: "failed",
+      error: { context: "shared", failure: { kind: "landing-revision-required" } },
+    });
+    expect(touched).not.toHaveBeenCalled();
+  },
+);
 
 it("runs no-new-findings from the config file against a full landing SHA", async () => {
   const landingCommit = createCommit("1234567890123456789012345678901234567890");
@@ -210,9 +217,12 @@ it("runs no-new-findings from the config file against a full landing SHA", async
     landingCommit: landingCommit.value,
   });
 
-  const run = await versionTwoCheckOf({
+  const run = await runVersionTwoCheck({
     stages,
-    base: { kind: "commit", revision: "1234567890123456789012345678901234567890" },
+    requested: {
+      kind: "given",
+      base: { kind: "commit", revision: "1234567890123456789012345678901234567890" },
+    },
     arguments: { forfeiture: undefined, reportOutput: undefined },
   });
 
@@ -232,12 +242,74 @@ it("runs no-new-findings from the config file against a full landing SHA", async
   });
 });
 
+it("plans no-new-findings against the target key's branch point when no option names a base", async () => {
+  const landingCommit = createCommit("1234567890123456789012345678901234567890");
+  assert(landingCommit.outcome === "ok");
+  const touched = vi
+    .fn<VersionTwoStages["touched"]>()
+    .mockReturnValue({ measured: "yes", paths: new Set() });
+  const ledger = createEmptyLedgerStages({
+    touched,
+    configured: "no-new-findings",
+    landingCommit: landingCommit.value,
+  });
+  const stages: VersionTwoStages = {
+    ...ledger,
+    settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
+      outcome: "ok",
+      value: {
+        available: [],
+        selection: {
+          selected: [],
+          notAdopted: [],
+          notRun: [],
+          excluded: [],
+          eslintConfigRoots: [],
+        },
+        runSettings: { reportOutput: "full", assessment: { forfeiture: "no-new-findings" } },
+        eslintConfigLookup: { lookup: "detected" },
+        eslintProjectionKind: "mjs",
+        target: "origin/main",
+        conventions: DEFAULT_CONVENTIONS,
+        notes: [],
+      },
+    }),
+    base: vi.fn<VersionTwoStages["base"]>().mockReturnValue({
+      outcome: "ok",
+      value: {
+        measured: "yes",
+        changesSince: landingCommit.value,
+        recordsAt: landingCommit.value,
+        provenance: "branch-point",
+        target: "origin/main",
+      },
+    }),
+  };
+
+  const run = await runVersionTwoCheck({
+    stages,
+    requested: { kind: "configured", fallback: { kind: "none" } },
+    arguments: { forfeiture: undefined, reportOutput: undefined },
+  });
+
+  assert(run.outcome === "ok");
+  const [[measured]] = touched.mock.calls;
+  expect({
+    request: run.value.request,
+    base: vi.mocked(stages.base).mock.calls,
+    scope: measured.scope,
+  }).toEqual({
+    request: { kind: "target", target: "origin/main" },
+    base: [[{ request: { kind: "target", target: "origin/main" } }]],
+    scope: { forfeiture: "no-new-findings", landing: { kind: "verified" } },
+  });
+});
+
 it("plans the landing of no-new-findings outside HEAD's history when the landing commit is outside it", async () => {
   const landingCommit = createCommit("1234567890123456789012345678901234567890");
   assert(landingCommit.outcome === "ok");
   const changesSinceCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
   assert(changesSinceCommit.outcome === "ok");
-
   const touched = vi
     .fn<VersionTwoStages["touched"]>()
     .mockReturnValue({ measured: "yes", paths: new Set() });
@@ -254,13 +326,17 @@ it("plans the landing of no-new-findings outside HEAD's history when the landing
         changesSince: changesSinceCommit.value,
         recordsAt: landingCommit.value,
         provenance: "outside-history",
+        revision: "origin/main",
       },
     }),
   };
 
-  await versionTwoCheckOf({
+  await runVersionTwoCheck({
     stages,
-    base: { kind: "commit", revision: "1234567890123456789012345678901234567890" },
+    requested: {
+      kind: "given",
+      base: { kind: "commit", revision: "1234567890123456789012345678901234567890" },
+    },
     arguments: { forfeiture: undefined, reportOutput: undefined },
   });
 

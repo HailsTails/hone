@@ -11,6 +11,33 @@ describe("mapBaseRefusalToFields", () => {
     readonly fields: readonly string[];
   }>([
     {
+      name: "a target that is not a commit in the clone",
+      failure: { kind: "target-unreadable", target: "origin/main" },
+      fields: ["target-unreadable", "origin/main", "is not a commit in this clone; fetch it"],
+    },
+    {
+      name: "a target with no merge base with HEAD",
+      failure: { kind: "target-without-merge-base", target: "origin/main" },
+      fields: [
+        "target-without-merge-base",
+        "origin/main",
+        "shares no history with HEAD in this clone; a shallow clone needs more history, such as from git fetch --unshallow",
+      ],
+    },
+    {
+      name: "a target whose branch point git could not find",
+      failure: {
+        kind: "target-git-failed",
+        target: "origin/main",
+        gitMessage: "fatal: bad object",
+      },
+      fields: [
+        "target-git-failed",
+        "origin/main",
+        'git could not find its branch point with HEAD and said "fatal: bad object"',
+      ],
+    },
+    {
       name: "a remote's default branch that is not a commit in the clone",
       failure: { kind: "default-branch-unreadable", remote: "upstream" },
       fields: [
@@ -53,7 +80,10 @@ describe("mapBaseRefusalToFields", () => {
     {
       name: "a run given no base",
       failure: { kind: "base-required" },
-      fields: ["base-required", "give --base-revision the commit this change lands on"],
+      fields: [
+        "base-required",
+        "give --base-revision or --target, or set target in hone.config.json",
+      ],
     },
   ])("names $name", ({ failure, fields }) => {
     const mapped = mapBaseRefusalToFields({ failure });
@@ -72,7 +102,7 @@ describe("mapBaseRefusalToFields", () => {
     expect(mapped).toEqual([
       "landing-outside-history",
       "1234567890abcdef1234567890abcdef12345678",
-      "is not in HEAD's history, so no-new-findings cannot hold debt to its count there; give --base-revision the commit this change lands on",
+      "is not in HEAD's history, so no-new-findings cannot hold debt to its count there; give --target the branch this change lands on instead of --base-revision",
     ]);
   });
 });

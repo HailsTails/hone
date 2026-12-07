@@ -134,6 +134,7 @@ const settingsFileWireSchema = z.strictObject({
     refusal: "an eslintConfigRoots entry is a repository folder, not a glob",
   }),
   eslintProjectionKind: z.enum(["mjs", "ts"]).default(DEFAULT_PROJECTION_KIND),
+  target: z.string().min(1).optional(),
   generated: z.unknown().optional(),
   layers: z.unknown().optional(),
   testFiles: z.unknown().optional(),
@@ -178,7 +179,7 @@ const ruleSetFaultOf = (request: {
   return collisions[0];
 };
 
-const settingsFileOfWire = (request: {
+const mapWireToSettingsFile = (request: {
   readonly wire: SettingsFileWire;
   readonly conventions: ConventionsReading;
 }): VersionTwoSettingsFile => ({
@@ -192,6 +193,7 @@ const settingsFileOfWire = (request: {
   eslintConfigLookup: eslintConfigLookupOf({ declared: request.wire.eslintConfigLookup }),
   eslintConfigRoots: request.wire.eslintConfigRoots,
   eslintProjectionKind: request.wire.eslintProjectionKind,
+  target: request.wire.target,
   conventions: request.conventions,
 });
 
@@ -209,6 +211,7 @@ export type SettingsWire = {
   readonly checkEditions?: CheckEditions;
   readonly eslintConfigLookup?: EslintConfigLookup;
   readonly eslintProjectionKind?: ProjectionKind;
+  readonly target?: string;
 } & ConventionsWire;
 
 const byKey = <Value>(request: {
@@ -242,7 +245,7 @@ const withheldWhenDefault = <Value>(request: {
 }): { readonly given?: Value } =>
   request.value === request.standard ? {} : { given: request.value };
 
-const settingsWireOfDefaults = (request: {
+const mapDefaultsToSettingsWire = (request: {
   readonly settings: VersionTwoSettingsFile;
 }): Omit<SettingsWire, "version" | "ruleSets" | "checks"> => {
   const { settings } = request;
@@ -284,6 +287,7 @@ const settingsWireOfDefaults = (request: {
       ? { eslintConfigLookup: settings.eslintConfigLookup.value }
       : {}),
     ...(eslintProjectionKind === undefined ? {} : { eslintProjectionKind }),
+    ...(settings.target === undefined ? {} : { target: settings.target }),
     ...conventionsWireOf({ reading: settings.conventions }),
   };
 };
@@ -304,7 +308,7 @@ export const settingsWireOf = (request: {
       stateTextOf({ state }),
     ]),
   }),
-  ...settingsWireOfDefaults({ settings: request.settings }),
+  ...mapDefaultsToSettingsWire({ settings: request.settings }),
 });
 
 export const settingsTextOf = (request: { readonly settings: VersionTwoSettingsFile }): string =>
@@ -328,7 +332,7 @@ export const settingsFileOf = (request: {
     },
   });
   if (conventions.outcome === "failed") return conventions;
-  const file = settingsFileOfWire({ wire: parsed.data, conventions: conventions.value });
+  const file = mapWireToSettingsFile({ wire: parsed.data, conventions: conventions.value });
   const fault = ruleSetFaultOf({ ruleSets: file.ruleSets });
   return fault === undefined ? { outcome: "ok", value: file } : { outcome: "failed", error: fault };
 };

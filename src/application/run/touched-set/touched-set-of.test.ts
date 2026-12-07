@@ -7,7 +7,7 @@ import type {
 } from "../../../domain/records/hone-records/hone-record.ts";
 import { createCommit } from "../../../domain/repository/commit.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
-import type { ChangesSinceBase } from "../base/base-reads.ts";
+import type { ChangesSinceBase } from "../../ports/base-reads.ts";
 import { createTouchedSet } from "./touched-set-of.ts";
 
 const FILE_A = repoPathOf("src/a.ts");

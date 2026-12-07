@@ -1,13 +1,13 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type { AuthoriseRequest } from "../application/ports/authorising.ts";
+import type { BaseReads } from "../application/ports/base-reads.ts";
 import type { NamedEngineRun } from "../application/ports/engine/engine-run.ts";
 import type { RecordsEditor } from "../application/ports/records/records-editor.ts";
 import type { RecordsReader } from "../application/ports/records/records-reader.ts";
 import type { RecordsStoreOf } from "../application/ports/records/records-store.ts";
 import type { ExcludeEntriesEditor } from "../application/ports/settings/exclude-entries-editor.ts";
 import type { SettingsText } from "../application/ports/settings/settings-text.ts";
-import type { BaseReads } from "../application/run/base/base-reads.ts";
 import type { NamedSettingsReading } from "../application/run/settings/read-settings.ts";
 import type { VersionTwoStages } from "../application/run/version-two-run.ts";
 import type {
@@ -33,8 +33,8 @@ import {
   type RecordsSourceFor,
   type VersionTwoRecordInput,
   versionTwoAuthoriseOf,
-  versionTwoPruneDebtOf,
-  versionTwoRecordDebtOf,
+  runVersionTwoPruneDebt,
+  runVersionTwoRecordDebt,
 } from "./version-two-record-commands.ts";
 
 const AUTHORISING: AuthoriseRequest = {
@@ -80,7 +80,7 @@ const createCatalogueFailingInput = (): VersionTwoRecordInput => ({
     touched: vi.fn<VersionTwoStages["touched"]>(),
   },
   repoRoot: absoluteRootOf("/repo"),
-  base: { kind: "none" },
+  requested: { kind: "given", base: { kind: "none" } },
   recordsSourceFor: vi.fn<RecordsSourceFor>(),
   recordsStoreOf: vi.fn<RecordsStoreOf>(),
   recordsReader: { recordsReadingOf: vi.fn() },
@@ -94,11 +94,11 @@ const createCatalogueFailingInput = (): VersionTwoRecordInput => ({
   },
 });
 
-describe("versionTwoRecordDebtOf", () => {
+describe("runVersionTwoRecordDebt", () => {
   it("gives the run's load failure and opens no records store", async () => {
     const input = createCatalogueFailingInput();
 
-    const recorded = await versionTwoRecordDebtOf({
+    const recorded = await runVersionTwoRecordDebt({
       ...input,
       leave: [],
       projectCommand: PROJECT_COMMAND,
@@ -166,6 +166,7 @@ const PROJECTION_SETTINGS: NamedSettingsReading = {
   runSettings: { reportOutput: "actionable", assessment: { forfeiture: "this-run" } },
   eslintConfigLookup: { lookup: "detected" },
   eslintProjectionKind: "ts",
+  target: undefined,
   conventions: DEFAULT_CONVENTIONS,
   notes: [],
 };
@@ -392,14 +393,16 @@ const createRenameAnsweringInput = (): VersionTwoRecordInput => {
   };
 };
 
-describe("versionTwoRecordDebtOf, debt the run answers across a rename", () => {
+describe("runVersionTwoRecordDebt, debt the run answers across a rename", () => {
   it("repoints the debt held at the file's path in the base to the path git sees it renamed to, recording nothing and writing the count it was missing", async () => {
     const input = createRenameAnsweringInput();
-    const recorded = await versionTwoRecordDebtOf({
+
+    const recorded = await runVersionTwoRecordDebt({
       ...input,
       leave: [],
       projectCommand: PROJECT_COMMAND,
     });
+
     expect({
       recorded,
       repointed: vi.mocked(input.recordsEditor.documentsWithRepointed).mock.calls,
@@ -407,6 +410,7 @@ describe("versionTwoRecordDebtOf, debt the run answers across a rename", () => {
       recorded: {
         outcome: "ok",
         value: {
+          base: { measured: "no", base: { state: "not-given" } },
           outcomes: [],
           moved: [{ place: DEBT_ON_BASKET.place, file: MOVED_BASKET }],
           recounted: [
@@ -436,7 +440,7 @@ describe("versionTwoRecordDebtOf, debt the run answers across a rename", () => {
   });
 });
 
-describe("versionTwoRecordDebtOf, debt the run answers fewer findings with", () => {
+describe("runVersionTwoRecordDebt, debt the run answers fewer findings with", () => {
   it("lowers the over-counted debt with no new finding to record, recording nothing", async () => {
     const input = createRenameAnsweringInput();
     const counted: PlacedRecord = {
@@ -460,7 +464,7 @@ describe("versionTwoRecordDebtOf, debt the run answers fewer findings with", () 
       .fn<RecordsEditor["documentsWithRecounted"]>()
       .mockReturnValue({ outcome: "ok", value: HELD_DOCUMENTS });
 
-    const recorded = await versionTwoRecordDebtOf({
+    const recorded = await runVersionTwoRecordDebt({
       ...input,
       stages: {
         ...input.stages,
@@ -485,6 +489,7 @@ describe("versionTwoRecordDebtOf, debt the run answers fewer findings with", () 
       recorded: {
         outcome: "ok",
         value: {
+          base: { measured: "no", base: { state: "not-given" } },
           outcomes: [],
           moved: [],
           recounted: [{ place: counted.place, debt: counted.record, findings: 1 }],
@@ -497,7 +502,7 @@ describe("versionTwoRecordDebtOf, debt the run answers fewer findings with", () 
   });
 });
 
-describe("versionTwoPruneDebtOf, debt the run answers fewer findings with", () => {
+describe("runVersionTwoPruneDebt, debt the run answers fewer findings with", () => {
   it("recounts the debt against the run's touched set, removing nothing", async () => {
     const input = createRenameAnsweringInput();
     const records: RecordsReading = {
@@ -513,7 +518,7 @@ describe("versionTwoPruneDebtOf, debt the run answers fewer findings with", () =
       .fn<RecordsEditor["documentsWithRecounted"]>()
       .mockReturnValue({ outcome: "ok", value: HELD_DOCUMENTS });
 
-    const pruned = await versionTwoPruneDebtOf({
+    const pruned = await runVersionTwoPruneDebt({
       ...input,
       stages: {
         ...input.stages,
@@ -541,6 +546,7 @@ describe("versionTwoPruneDebtOf, debt the run answers fewer findings with", () =
     expect(pruned).toEqual({
       outcome: "ok",
       value: {
+        base: { measured: "no", base: { state: "not-given" } },
         debts: {
           removed: [],
           recounted: [{ place: COUNTED_DEBT.place, debt: COUNTED_DEBT.record, findings: 1 }],
@@ -552,7 +558,7 @@ describe("versionTwoPruneDebtOf, debt the run answers fewer findings with", () =
   });
 });
 
-describe("versionTwoRecordDebtOf, against a given base", () => {
+describe("runVersionTwoRecordDebt, against a given base", () => {
   it("resolves the base it is given, follows renames from it and measures the touched set from it", async () => {
     const changesSinceCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(changesSinceCommit.outcome === "ok");
@@ -580,10 +586,10 @@ describe("versionTwoRecordDebtOf, against a given base", () => {
         .mockReturnValue({ measured: "yes", paths: new Set() }),
     };
 
-    await versionTwoRecordDebtOf({
+    await runVersionTwoRecordDebt({
       ...input,
       stages,
-      base: { kind: "commit", revision: "origin/main" },
+      requested: { kind: "given", base: { kind: "commit", revision: "origin/main" } },
       leave: [],
       projectCommand: PROJECT_COMMAND,
     });
@@ -601,9 +607,31 @@ describe("versionTwoRecordDebtOf, against a given base", () => {
       changes: reads.changes,
     });
   });
+
+  it("refuses to record with no base option and no target key, running no engine", async () => {
+    const input = createRenameAnsweringInput();
+
+    const recorded = await runVersionTwoRecordDebt({
+      ...input,
+      requested: { kind: "configured", fallback: { kind: "none" } },
+      leave: [],
+      projectCommand: PROJECT_COMMAND,
+    });
+
+    expect({ recorded, engines: vi.mocked(input.stages.engines).mock.calls }).toEqual({
+      recorded: {
+        outcome: "failed",
+        error: {
+          context: "change",
+          failure: { kind: "base-required" },
+        },
+      },
+      engines: [],
+    });
+  });
 });
 
-describe("versionTwoPruneDebtOf, against a given base", () => {
+describe("runVersionTwoPruneDebt, against a given base", () => {
   it("resolves the base it is given and measures the touched set from it", async () => {
     const changesSinceCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(changesSinceCommit.outcome === "ok");
@@ -635,10 +663,10 @@ describe("versionTwoPruneDebtOf, against a given base", () => {
         .mockReturnValue({ measured: "yes", paths: new Set() }),
     };
 
-    await versionTwoPruneDebtOf({
+    await runVersionTwoPruneDebt({
       ...input,
       stages,
-      base: { kind: "commit", revision: "origin/main" },
+      requested: { kind: "given", base: { kind: "commit", revision: "origin/main" } },
       forfeiture: undefined,
       projectCommand: PROJECT_COMMAND,
       settingsText: { read: vi.fn<SettingsText["read"]>(), write: vi.fn<SettingsText["write"]>() },
@@ -658,11 +686,11 @@ describe("versionTwoPruneDebtOf, against a given base", () => {
   });
 });
 
-describe("versionTwoRecordDebtOf, an out-of-date projection", () => {
+describe("runVersionTwoRecordDebt, an out-of-date projection", () => {
   it("refuses with projection-stale naming the project command and opens no records store", async () => {
     const input = createOutOfDateProjectionInput();
 
-    const recorded = await versionTwoRecordDebtOf({
+    const recorded = await runVersionTwoRecordDebt({
       ...input,
       leave: [],
       projectCommand: PROJECT_COMMAND,
@@ -688,11 +716,11 @@ describe("versionTwoRecordDebtOf, an out-of-date projection", () => {
   });
 });
 
-describe("versionTwoPruneDebtOf", () => {
+describe("runVersionTwoPruneDebt", () => {
   it("gives the run's load failure and opens no records store", async () => {
     const input = createCatalogueFailingInput();
 
-    const pruned = await versionTwoPruneDebtOf({
+    const pruned = await runVersionTwoPruneDebt({
       ...input,
       forfeiture: undefined,
       projectCommand: PROJECT_COMMAND,
@@ -711,11 +739,11 @@ describe("versionTwoPruneDebtOf", () => {
   });
 });
 
-describe("versionTwoPruneDebtOf, an out-of-date projection", () => {
+describe("runVersionTwoPruneDebt, an out-of-date projection", () => {
   it("refuses with projection-stale naming the project command and writes no records", async () => {
     const input = createOutOfDateProjectionInput();
 
-    const pruned = await versionTwoPruneDebtOf({
+    const pruned = await runVersionTwoPruneDebt({
       ...input,
       forfeiture: undefined,
       projectCommand: PROJECT_COMMAND,
@@ -750,7 +778,7 @@ describe("versionTwoPruneDebtOf, an out-of-date projection", () => {
   });
 });
 
-describe("versionTwoPruneDebtOf, an exclude entry matching no tracked file", () => {
+describe("runVersionTwoPruneDebt, an exclude entry matching no tracked file", () => {
   it("removes the entry from the settings file and gives it back beside the pruned debt", async () => {
     const input = createOutOfDateProjectionInput();
     const settingsText: SettingsText = {
@@ -760,7 +788,7 @@ describe("versionTwoPruneDebtOf, an exclude entry matching no tracked file", () 
       write: vi.fn<SettingsText["write"]>().mockReturnValue({ outcome: "ok", value: undefined }),
     };
 
-    const pruned = await versionTwoPruneDebtOf({
+    const pruned = await runVersionTwoPruneDebt({
       ...input,
       stages: {
         ...input.stages,
@@ -786,17 +814,22 @@ describe("versionTwoPruneDebtOf, an exclude entry matching no tracked file", () 
 
     expect(pruned).toEqual({
       outcome: "ok",
-      value: { debts: { removed: [], recounted: [] }, records: [], excludes: [repoPathOf("dist")] },
+      value: {
+        debts: { removed: [], recounted: [] },
+        records: [],
+        excludes: [repoPathOf("dist")],
+        base: { measured: "no", base: { state: "not-given" } },
+      },
     });
     expect(vi.mocked(settingsText.write).mock.calls).toEqual([[{ text: '{ "exclude": [] }' }]]);
   });
 });
 
-describe("versionTwoPruneDebtOf, no-new-findings without a landing commit", () => {
+describe("runVersionTwoPruneDebt, no-new-findings without a landing commit", () => {
   it("refuses with landing-revision-required and runs no engine", async () => {
     const input = createOutOfDateProjectionInput();
 
-    const pruned = await versionTwoPruneDebtOf({
+    const pruned = await runVersionTwoPruneDebt({
       ...input,
       forfeiture: "no-new-findings",
       projectCommand: PROJECT_COMMAND,
@@ -812,7 +845,7 @@ describe("versionTwoPruneDebtOf, no-new-findings without a landing commit", () =
   });
 });
 
-describe("versionTwoRecordDebtOf, no-new-findings in the config file", () => {
+describe("runVersionTwoRecordDebt, no-new-findings in the config file", () => {
   it("refuses a base revision that is not a full commit SHA and runs no engine", async () => {
     const input = createOutOfDateProjectionInput();
     const settings = vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
@@ -823,10 +856,10 @@ describe("versionTwoRecordDebtOf, no-new-findings in the config file", () => {
       },
     });
 
-    const recorded = await versionTwoRecordDebtOf({
+    const recorded = await runVersionTwoRecordDebt({
       ...input,
       stages: { ...input.stages, settings },
-      base: { kind: "commit", revision: "origin/main" },
+      requested: { kind: "given", base: { kind: "commit", revision: "origin/main" } },
       leave: [],
       projectCommand: PROJECT_COMMAND,
     });
@@ -905,7 +938,7 @@ const SPLIT_LANDINGS: readonly { readonly landing: number; readonly effect: Deci
     { landing: 0, effect: { effect: "touched", of: "finding" } },
   ];
 
-describe("versionTwoRecordDebtOf, a split under no-new-findings", () => {
+describe("runVersionTwoRecordDebt, a split under no-new-findings", () => {
   it.each(SPLIT_LANDINGS)(
     "judges the new file's site against a landing total of $landing across the changed files",
     async ({ landing, effect }) => {
@@ -933,7 +966,7 @@ describe("versionTwoRecordDebtOf, a split under no-new-findings", () => {
         runSettings: { reportOutput: "actionable", assessment: { forfeiture: "no-new-findings" } },
       };
 
-      const recorded = await versionTwoRecordDebtOf({
+      const recorded = await runVersionTwoRecordDebt({
         ...input,
         stages: {
           ...input.stages,
@@ -957,7 +990,7 @@ describe("versionTwoRecordDebtOf, a split under no-new-findings", () => {
             .fn<RecordsReader["recordsReadingOf"]>()
             .mockReturnValue({ outcome: "ok", value: records }),
         },
-        base: { kind: "commit", revision: "1234567890abcdef1234567890abcdef12345678" },
+        requested: { kind: "given", base: { kind: "target", target: "origin/main" } },
         leave: [],
         projectCommand: PROJECT_COMMAND,
       });

@@ -1,6 +1,7 @@
 import type { RepositoryLocated } from "../application/ports/command/repository-located.ts";
 import { moduleExtensionOf } from "../application/ports/host/module-extension.ts";
 import type { PathPort } from "../application/ports/host/path-port.ts";
+import { createBaseStage } from "../application/run/base-stages.ts";
 import type { VersionTwoStages } from "../application/run/version-two-run.ts";
 import type { LoadFailure } from "../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
@@ -8,7 +9,7 @@ import type { Result } from "../domain/result.ts";
 import { argumentsInvalid } from "../infrastructure/command-line/arguments/argument-problem.ts";
 import { mapEntryToInstallRoot } from "../infrastructure/command-line/installation/install-root.ts";
 import type { ToolPorts } from "./tool-ports.ts";
-import { createBaseStage, type VersionTwoPorts } from "./version-two-stages.ts";
+import type { VersionTwoPorts } from "./version-two-stages.ts";
 
 export type VersionTwoRepositoryPorts = VersionTwoPorts & Pick<ToolPorts, "stagesOver">;
 

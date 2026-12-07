@@ -1,0 +1,29 @@
+import type { HoneRecordsFailure } from "../../domain/records/hone-records-failure.ts";
+import type { RecordsAtBase } from "../../domain/records/hone-records/hone-record.ts";
+import type { BaseRevisionAvailability } from "../../domain/repository/base-revision-availability.ts";
+import type { Commit } from "../../domain/repository/commit-types.ts";
+import type { RenamedSinceBase } from "../../domain/repository/renamed-path.ts";
+import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
+import type { Result } from "../../domain/result.ts";
+import type { RecordsSource } from "./records/records-source.ts";
+
+export type UnmeasuredSinceBase = {
+  readonly measured: "no";
+  readonly base: BaseRevisionAvailability;
+};
+
+export type ChangesSinceBase =
+  | {
+      readonly measured: "yes";
+      readonly paths: ReadonlySet<RepoPath>;
+      readonly landingRevision: Commit;
+    }
+  | UnmeasuredSinceBase;
+
+export type BaseReads = {
+  readonly records: (request: {
+    readonly source: Pick<RecordsSource, "readAt">;
+  }) => Result<RecordsAtBase, HoneRecordsFailure>;
+  readonly renamed: () => RenamedSinceBase;
+  readonly changes: () => ChangesSinceBase;
+};

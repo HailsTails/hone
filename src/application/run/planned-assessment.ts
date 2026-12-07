@@ -29,6 +29,7 @@ const createNoNewFindingsScope = (request: {
 }): Result<NoNewFindingsScope, RunLoadFailure> => {
   const { base, baseRequest } = request;
   switch (baseRequest.kind) {
+    case "target":
     case "default-branch":
       return {
         outcome: "ok",

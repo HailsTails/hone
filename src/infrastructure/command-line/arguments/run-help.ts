@@ -14,6 +14,7 @@ import {
   REPOINT_OPTION,
   SPLIT_RECORDS_SUBCOMMAND,
   type Subcommand,
+  TARGET_OPTION,
   UPGRADE_SUBCOMMAND,
   type ValueOption,
   VERSION_FLAG,
@@ -70,8 +71,7 @@ const BASE_REVISION_OPTION: ValueOption = {
   value: "<revision>",
   need: "optional",
   occurrence: "once",
-  summary:
-    "the revision the change is measured from; without it no debt can be forfeited and no carried record is checked against it",
+  summary: `the commit the change is measured from; overrides target in ${SETTINGS_FILE_NAME}, and is not given with ${TARGET_OPTION.name}; without a base, from this, ${TARGET_OPTION.name} or target in ${SETTINGS_FILE_NAME}, no debt can be forfeited and no carried record is checked against it`,
 };
 
 const REPORT_OUTPUT_OPTION: ValueOption = {
@@ -89,16 +89,16 @@ const FORFEITURE_OPTION: ValueOption = {
   value: choiceValue({ choices: FORFEITURE_ASSESSMENTS }),
   need: "optional",
   occurrence: "once",
-  summary: `check debt for forfeiture in this run, leave it to another, or hold debt to its count at the landing commit given as --base-revision, over forfeiture in ${SETTINGS_FILE_NAME}; this-run when neither is set`,
+  summary: `check debt for forfeiture in this run, leave it to another, or hold debt to its count at the branch point of --target or target in ${SETTINGS_FILE_NAME}, over forfeiture in ${SETTINGS_FILE_NAME}; this-run when neither is set`,
 };
 
 const ADOPTION_BASE_REVISION_OPTION: ValueOption = {
   takes: "value",
   name: "--base-revision",
   value: "<revision>",
-  need: "required",
+  need: "optional",
   occurrence: "once",
-  summary: "the branch's base, such as origin/main; a file it does not hold gets no debt",
+  summary: `an explicit commit to measure from, overriding target in ${SETTINGS_FILE_NAME}; for a branch, give ${TARGET_OPTION.name} origin/main or set target in ${SETTINGS_FILE_NAME} instead; a file it does not hold gets no debt; record-debt needs a base from one of these`,
 };
 
 const LEAVE_OPTION: ValueOption = {
@@ -117,6 +117,7 @@ export const RUN_COMMANDS: Readonly<Record<Subcommand, CommandSpec>> = {
     options: [
       REPO_OPTION,
       BASE_REVISION_OPTION,
+      TARGET_OPTION,
       PRE_PUSH_OPTION,
       REPORT_OUTPUT_OPTION,
       FORFEITURE_OPTION,
@@ -138,7 +139,7 @@ export const RUN_COMMANDS: Readonly<Record<Subcommand, CommandSpec>> = {
   },
   "record-debt": {
     summary: `add debt to ${RECORDS_FOLDER} for each symptom and file the check finds, printing each and what was done`,
-    options: [REPO_OPTION, ADOPTION_BASE_REVISION_OPTION, LEAVE_OPTION],
+    options: [REPO_OPTION, ADOPTION_BASE_REVISION_OPTION, TARGET_OPTION, LEAVE_OPTION],
     exits: [
       { code: 0, meaning: "every debt needed was written, or none was needed" },
       {
@@ -149,7 +150,7 @@ export const RUN_COMMANDS: Readonly<Record<Subcommand, CommandSpec>> = {
   },
   "prune-debt": {
     summary: `remove from ${RECORDS_FOLDER} the debt a run shows is paid or forfeited and every record it shows is stale, printing each record removed`,
-    options: [REPO_OPTION, BASE_REVISION_OPTION, FORFEITURE_OPTION],
+    options: [REPO_OPTION, BASE_REVISION_OPTION, TARGET_OPTION, FORFEITURE_OPTION],
     exits: [
       {
         code: 0,

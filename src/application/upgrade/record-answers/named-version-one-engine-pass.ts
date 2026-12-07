@@ -49,7 +49,7 @@ const refused = (detail: string): Result<never, EnginePassFailure> => ({
   error: { kind: "version-one-run-failed", detail },
 });
 
-const settingsFor = (
+const createSettings = (
   request: NamedVersionOnePassRequest,
 ): Result<NamedSettingsReading, EnginePassFailure> => {
   const mapped = mappedSettings({
@@ -66,7 +66,11 @@ const settingsFor = (
   const settings = readNamedSettingsFile({
     ...request,
     path: request.settingsPath,
-    file: { ...mapped.value.settings, eslintProjectionKind: WRITTEN_PROJECTION_KIND },
+    file: {
+      ...mapped.value.settings,
+      eslintProjectionKind: WRITTEN_PROJECTION_KIND,
+      target: undefined,
+    },
   });
   return settings.outcome === "failed"
     ? refused(`could not read the version one check bindings: ${settings.error.kind}`)
@@ -110,7 +114,7 @@ const projectionProblemOf = (request: {
 const findingsFor = async (
   request: NamedVersionOnePassRequest & Parameters<EnginePass["findingsFor"]>[0],
 ): Promise<Result<EngineFindings, EnginePassFailure>> => {
-  const settings = settingsFor(request);
+  const settings = createSettings(request);
   if (settings.outcome === "failed") return settings;
   const names = versionOneNamesOf(request);
   if (names.outcome === "failed") return names;

@@ -1,7 +1,7 @@
 import {
   VERSION_TWO_CHECK,
   type VersionTwoCheckRun,
-  versionTwoReportRequestOf,
+  mapCheckRunToReportRequest,
 } from "../../src/composition/check-command.ts";
 import {
   type CommandHandler,
@@ -35,7 +35,7 @@ export const versionTwoSelfCheckOutcomeOf = (request: {
       : `self-check: pass${scope}, no failing section holds an entry\n`;
   return {
     code: verdict === "pass" ? 0 : 1,
-    text: `${renderRunSectionsText(versionTwoReportRequestOf(request))}${gate}`,
+    text: `${renderRunSectionsText(mapCheckRunToReportRequest(request))}${gate}`,
   };
 };
 

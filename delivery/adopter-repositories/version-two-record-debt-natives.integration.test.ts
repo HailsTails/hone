@@ -5,7 +5,7 @@ import type { Result } from "../../src/domain/result.ts";
 import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import {
   projectCommandOf,
-  pruneCommandOf,
+  createPruneCommand,
 } from "../../src/infrastructure/command-line/arguments/tool-invocations.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
 import { createDefaultFileTextPort } from "../../src/infrastructure/node/file-system/file-text-port.ts";
@@ -157,12 +157,12 @@ const PATH = createDefaultPathPort({});
 
 const ENTRY_URL = new URL("../../src/hone.ts", import.meta.url).href;
 
-const pruneCommandIn = (request: { readonly repo: AbsolutePath }) =>
-  pruneCommandOf({
+const createRepoPruneCommand = (request: { readonly repo: AbsolutePath }) =>
+  createPruneCommand({
     path: PATH,
     moduleUrl: ENTRY_URL,
     repoRoot: request.repo,
-    baseRevision: undefined,
+    base: { kind: "none" },
     forfeiture: "elsewhere",
   });
 
@@ -280,7 +280,7 @@ describe("hone record-debt over a repository that inherits a finding, an inline 
       const paid = runHone({ repo, subcommand: "check", options: FORFEITURE_ELSEWHERE });
       const pruned = runHone({ repo, subcommand: "prune-debt", options: FORFEITURE_ELSEWHERE });
       const project = projectCommandIn({ repo });
-      const prune = pruneCommandIn({ repo });
+      const prune = createRepoPruneCommand({ repo });
 
       assert(project.outcome === "ok", "the project command is made");
       assert(prune.outcome === "ok", "the prune command is made");

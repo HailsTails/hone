@@ -1,5 +1,6 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
+import type { BaseReads } from "../application/ports/base-reads.ts";
 import type { CommandRequest } from "../application/ports/command-request.ts";
 import type { NamedEngineRun } from "../application/ports/engine/engine-run.ts";
 import type {
@@ -12,7 +13,6 @@ import type { GitCommitPort } from "../application/ports/git-commit-port.ts";
 import type { GitPort, GitTreePort } from "../application/ports/git-port.ts";
 import type { ProcessPort } from "../application/ports/host/process-port.ts";
 import type { VersionOneCommandRequest } from "../application/ports/version-one-command-request.ts";
-import type { BaseReads } from "../application/run/base/base-reads.ts";
 import type { NamedSettingsReading } from "../application/run/settings/read-settings.ts";
 import type { VersionTwoStages } from "../application/run/version-two-run.ts";
 import type {
@@ -35,6 +35,7 @@ import type {
   SymptomReach,
 } from "../domain/records/hone-records/hone-record.ts";
 import type { RunLoadFailure } from "../domain/report/run-load-failure.ts";
+import { createCommit } from "../domain/repository/commit.ts";
 import { repoPathOf } from "../domain/repository/repo-path-of.ts";
 import type { TouchedSet } from "../domain/repository/touched-set.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
@@ -522,6 +523,7 @@ const settingsWith = (request: {
   runSettings: { reportOutput: "actionable", assessment: { forfeiture: request.forfeiture } },
   eslintConfigLookup: { lookup: "detected" },
   eslintProjectionKind: "mjs",
+  target: undefined,
   conventions: DEFAULT_CONVENTIONS,
   notes: [],
 });
@@ -775,6 +777,53 @@ describe("versionTwoRecordDebtCommandOf", () => {
     expect(stages.touched).toHaveBeenCalledWith(
       expect.objectContaining({ scope: { forfeiture: "this-run", measuring: "always" } }),
     );
+  });
+
+  it("heads what it prints with the branch point of the target it is given", async () => {
+    const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
+    assert(givenCommit.outcome === "ok");
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
+    const held = nothingHeld();
+    const readCommit = vi.fn<GitCommitPort["readCommit"]>().mockReturnValue({
+      outcome: "ok",
+      value: givenCommit.value,
+    });
+    const readMergeBase = vi.fn<GitCommitPort["readMergeBase"]>().mockReturnValue({
+      outcome: "ok",
+      value: baseCommit.value,
+    });
+    const process = {
+      arguments: ["--repo", "/repo", "--target", "origin/main"],
+      writeOut: vi.fn<ProcessPort["writeOut"]>(),
+      writeError: vi.fn<ProcessPort["writeError"]>(),
+      exitWith: vi.fn<ProcessPort["exitWith"]>(),
+    };
+    const command = versionTwoRecordDebtCommandOf({
+      namedEngine: { load: vi.fn() },
+      gitCommit: { readCommit, readMergeBase },
+      gitTree: gitTreeStub(),
+      directory: held.directory,
+      fileRemoval: held.fileRemoval,
+      recordsSourceOf: createRecordsFolder,
+      settingsSourcesOf: createSettingsSources,
+      stagesOver: vi.fn<StagesOver>().mockReturnValue(createStubStages({})),
+      recordsReader,
+      recordsEditor,
+    });
+
+    await command(createCommandRequest({ process, fileText: held.fileText }));
+
+    expect({ writes: process.writeOut.mock.calls, exits: process.exitWith.mock.calls }).toEqual({
+      writes: [
+        [
+          {
+            text: "base: ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e (branch point with origin/main)\nclaimed-type#cast-expressions recorded src/a.ts\nrun node /install/src/hone.ts project --repo /repo to put the recorded debt into effect\n",
+          },
+        ],
+      ],
+      exits: [[{ code: 0 }]],
+    });
   });
 
   it("writes the debt the run found with its count of findings and prints it recorded, exit 0", async () => {
@@ -1196,6 +1245,29 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
     });
   });
 
+  it("refuses to record with no base option and no target key, naming both options and the key, and asks git nothing", async () => {
+    const ran = await runCommandHandler({
+      handler: versionTwoRecordDebtCommandOf,
+      arguments: ["--repo", "/repo"],
+      stages: createStubStages({}),
+      held: nothingHeld(),
+    });
+
+    expect({ writes: ran.writes, exits: ran.exits, readCommit: ran.readCommit.mock.calls }).toEqual(
+      {
+        writes: [
+          [
+            {
+              text: "load failure: base-required give --base-revision or --target, or set target in hone.config.json\n",
+            },
+          ],
+        ],
+        exits: [[{ code: 2 }]],
+        readCommit: [],
+      },
+    );
+  });
+
   it("prints an arguments-invalid line and builds no stages when the arguments are not readable", async () => {
     const ran = await runCommandHandler({
       handler: versionTwoRecordDebtCommandOf,
@@ -1541,6 +1613,53 @@ describe("versionTwoPruneDebtCommandOf", () => {
     );
   });
 
+  it("heads what it prints with the branch point of the target it is given", async () => {
+    const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
+    assert(givenCommit.outcome === "ok");
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
+    const held = nothingHeld();
+    const readCommit = vi.fn<GitCommitPort["readCommit"]>().mockReturnValue({
+      outcome: "ok",
+      value: givenCommit.value,
+    });
+    const readMergeBase = vi.fn<GitCommitPort["readMergeBase"]>().mockReturnValue({
+      outcome: "ok",
+      value: baseCommit.value,
+    });
+    const process = {
+      arguments: ["--repo", "/repo", "--target", "origin/main"],
+      writeOut: vi.fn<ProcessPort["writeOut"]>(),
+      writeError: vi.fn<ProcessPort["writeError"]>(),
+      exitWith: vi.fn<ProcessPort["exitWith"]>(),
+    };
+    const command = versionTwoPruneDebtCommandOf({
+      namedEngine: { load: vi.fn() },
+      gitCommit: { readCommit, readMergeBase },
+      gitTree: gitTreeStub(),
+      directory: held.directory,
+      fileRemoval: held.fileRemoval,
+      recordsSourceOf: createRecordsFolder,
+      settingsSourcesOf: createSettingsSources,
+      stagesOver: vi.fn<StagesOver>().mockReturnValue(createStubStages({})),
+      recordsReader,
+      recordsEditor,
+    });
+
+    await command(createCommandRequest({ process, fileText: held.fileText }));
+
+    expect({ writes: process.writeOut.mock.calls, exits: process.exitWith.mock.calls }).toEqual({
+      writes: [
+        [
+          {
+            text: "base: ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e (branch point with origin/main)\n",
+          },
+        ],
+      ],
+      exits: [[{ code: 0 }]],
+    });
+  });
+
   it("removes each exclude entry that matches no tracked file from the settings file, printing each entry removed", async () => {
     const stages = createStubStages({
       tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
@@ -1618,7 +1737,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
       writes: [
         [
           {
-            text: "load failure: landing-revision-required no-new-findings holds debt to its count at the landing commit; give --base-revision the full SHA of the commit this change lands on, such as git merge-base HEAD origin/main\n",
+            text: "load failure: landing-revision-required no-new-findings holds debt to its count at the landing commit; give --target the branch this change lands on, such as origin/main, in place of any --base-revision\n",
           },
         ],
       ],

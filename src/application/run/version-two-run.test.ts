@@ -15,7 +15,7 @@ import type {
 } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { RecordsReading } from "../../domain/records/hone-records/hone-record.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
-import type { BaseRequest } from "../../domain/repository/base-request.ts";
+import type { RequestedBase } from "../../domain/repository/base-request.ts";
 import type { Commit } from "../../domain/repository/commit-types.ts";
 import { createCommit } from "../../domain/repository/commit.ts";
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
@@ -26,8 +26,8 @@ import { editionOf } from "../../domain/rule-set/edition-of.ts";
 import { ruleSetNameOf } from "../../domain/rule-set/rule-set-name-of.ts";
 import type { BoundCheckHit } from "../../domain/runner/check-observations.ts";
 import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
+import type { BaseReads } from "../ports/base-reads.ts";
 import type { EngineCheck, NamedEngineRun } from "../ports/engine/engine-run.ts";
-import type { BaseReads } from "./base/base-reads.ts";
 import type { NamedSettingsReading } from "./settings/read-settings.ts";
 import {
   measureEngines,
@@ -342,6 +342,7 @@ const SETTINGS: NamedSettingsReading = {
   runSettings: { reportOutput: "actionable", assessment: { forfeiture: "this-run" } },
   eslintConfigLookup: { lookup: "detected" },
   eslintProjectionKind: "mjs",
+  target: undefined,
   conventions: DEFAULT_CONVENTIONS,
   notes: [],
 };
@@ -416,9 +417,9 @@ const SETTINGS_ABSENT: RunLoadFailure = {
   failure: { kind: "config-absent", repo: "/repo" },
 };
 
-const GIVEN_BASE: BaseRequest = {
-  kind: "commit",
-  revision: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
+const GIVEN_BASE: RequestedBase = {
+  kind: "given",
+  base: { kind: "commit", revision: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e" },
 };
 
 const BASE_READS: BaseReads = {
@@ -480,7 +481,7 @@ describe("runVersionTwo", () => {
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
     const stages = createStubStages({ baseCommit: baseCommit.value });
-    const inputs = createVersionTwoInputs({ stages, request: GIVEN_BASE });
+    const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
     assert(inputs.outcome === "ok", "inputs are available");
 
     const run = await runVersionTwo({ stages, inputs: inputs.value, plan: CONFIGURED_PLAN });
@@ -504,7 +505,7 @@ describe("runVersionTwo", () => {
     assert(baseCommit.outcome === "ok");
     const touched = vi.fn<VersionTwoStages["touched"]>().mockReturnValue({ measured: "elsewhere" });
     const stages = createStubStages({ touched, baseCommit: baseCommit.value });
-    const inputs = createVersionTwoInputs({ stages, request: GIVEN_BASE });
+    const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
     assert(inputs.outcome === "ok", "inputs are available");
 
     const run = await runVersionTwo({
@@ -536,7 +537,7 @@ describe("runVersionTwo", () => {
     const measured = { measured: "yes", paths: new Set([FILE_A]) } as const;
     const touched = vi.fn<VersionTwoStages["touched"]>().mockReturnValue(measured);
     const stages = createStubStages({ touched, baseCommit: baseCommit.value });
-    const inputs = createVersionTwoInputs({ stages, request: GIVEN_BASE });
+    const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
     assert(inputs.outcome === "ok", "inputs are available");
 
     const run = await runVersionTwo({
@@ -591,7 +592,7 @@ describe("runVersionTwo", () => {
         .mockReturnValue({ measured: "yes", paths: new Set([FILE_A]) }),
       baseCommit: baseCommit.value,
     });
-    const inputs = createVersionTwoInputs({ stages, request: GIVEN_BASE });
+    const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
     assert(inputs.outcome === "ok", "inputs are available");
 
     const run = await runVersionTwo({ stages, inputs: inputs.value, plan: CONFIGURED_PLAN });
@@ -640,7 +641,7 @@ describe("runVersionTwo", () => {
         .mockReturnValue({ measured: "yes", paths: new Set([FILE_A]) }),
       baseCommit: baseCommit.value,
     });
-    const inputs = createVersionTwoInputs({ stages, request: GIVEN_BASE });
+    const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
     assert(inputs.outcome === "ok", "inputs are available");
 
     const run = await runVersionTwo({ stages, inputs: inputs.value, plan: CONFIGURED_PLAN });
@@ -675,7 +676,7 @@ describe("runVersionTwo", () => {
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
     const stages = createStubStages({ baseCommit: baseCommit.value });
-    const inputs = createVersionTwoInputs({ stages, request: GIVEN_BASE });
+    const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
     assert(inputs.outcome === "ok", "inputs are available");
 
     await runVersionTwo({ stages, inputs: inputs.value, plan: CONFIGURED_PLAN });
@@ -749,7 +750,7 @@ describe("runVersionTwo", () => {
       baseCommit: baseCommit.value,
     });
 
-    const run = createVersionTwoInputs({ stages, request: GIVEN_BASE });
+    const run = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
 
     expect({ run, engines: vi.mocked(stages.engines).mock.calls }).toEqual({
       run: {
@@ -787,7 +788,7 @@ describe("runVersionTwo", () => {
 
     const inputs = createVersionTwoInputs({
       stages,
-      request: { kind: "default-branch", remote: "origin" },
+      requested: { kind: "given", base: { kind: "target", target: "refs/remotes/origin/HEAD" } },
     });
 
     expect({ inputs, reads: reads.mock.calls, records: records.mock.calls }).toEqual({
@@ -816,6 +817,7 @@ describe("runVersionTwo", () => {
           changesSince: baseCommit.value,
           recordsAt: baseCommit.value,
           provenance: "branch-point",
+          target: "refs/remotes/origin/HEAD",
         },
       }),
       reads: () => BASE_READS,
@@ -831,7 +833,7 @@ describe("runVersionTwo", () => {
     };
     const inputs = createVersionTwoInputs({
       stages,
-      request: { kind: "default-branch", remote: "origin" },
+      requested: { kind: "given", base: { kind: "target", target: "refs/remotes/origin/HEAD" } },
     });
     assert(inputs.outcome === "ok", "inputs are available");
 
@@ -843,6 +845,7 @@ describe("runVersionTwo", () => {
       changesSince: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
       recordsAt: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
       provenance: "branch-point",
+      target: "refs/remotes/origin/HEAD",
     });
   });
 
@@ -856,13 +859,72 @@ describe("runVersionTwo", () => {
       baseCommit: baseCommit.value,
     });
 
-    const inputs = createVersionTwoInputs({ stages, request: GIVEN_BASE });
+    const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
 
     expect(inputs).toEqual({
       outcome: "failed",
       error: CATALOGUE_UNREAD,
     });
     expect(vi.mocked(stages.settings).mock.calls).toEqual([]);
+  });
+
+  it("fails with the base's refusal and reads no records when the target cannot be resolved", () => {
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
+    const stages = createStubStages({
+      base: vi.fn<VersionTwoStages["base"]>().mockReturnValue({
+        outcome: "failed",
+        error: { kind: "target-without-merge-base", target: "refs/remotes/origin/HEAD" },
+      }),
+      baseCommit: baseCommit.value,
+    });
+
+    const inputs = createVersionTwoInputs({
+      stages,
+      requested: {
+        kind: "given",
+        base: { kind: "target", target: "refs/remotes/origin/HEAD" },
+      },
+    });
+
+    expect({ inputs, records: vi.mocked(stages.records).mock.calls }).toEqual({
+      inputs: {
+        outcome: "failed",
+        error: {
+          context: "change",
+          failure: { kind: "target-without-merge-base", target: "refs/remotes/origin/HEAD" },
+        },
+      },
+      records: [],
+    });
+  });
+
+  it("resolves the base the target key names when no option names one, carrying that request on", () => {
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
+    const stages = createStubStages({
+      settings: vi
+        .fn<VersionTwoStages["settings"]>()
+        .mockReturnValue({ outcome: "ok", value: { ...SETTINGS, target: "origin/main" } }),
+      baseCommit: baseCommit.value,
+    });
+
+    const inputs = createVersionTwoInputs({
+      stages,
+      requested: {
+        kind: "configured",
+        fallback: { kind: "target", target: "refs/remotes/origin/HEAD" },
+      },
+    });
+    assert(inputs.outcome === "ok", "inputs are available");
+
+    expect({
+      resolved: vi.mocked(stages.base).mock.calls,
+      request: inputs.value.request,
+    }).toEqual({
+      resolved: [[{ request: { kind: "target", target: "origin/main" } }]],
+      request: { kind: "target", target: "origin/main" },
+    });
   });
 
   it("follows renames from the resolved base and measures the touched set from it under the planned landing", async () => {
@@ -872,7 +934,7 @@ describe("runVersionTwo", () => {
     assert(landingCommit.outcome === "ok");
     const touched = vi.fn<VersionTwoStages["touched"]>().mockReturnValue({ measured: "elsewhere" });
     const stages = createStubStages({ touched, baseCommit: baseCommit.value });
-    const inputs = createVersionTwoInputs({ stages, request: GIVEN_BASE });
+    const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
     assert(inputs.outcome === "ok", "inputs are available");
 
     await runVersionTwo({
@@ -922,7 +984,7 @@ describe("runVersionTwo", () => {
       baseCommit: baseCommit.value,
     });
 
-    const inputs = createVersionTwoInputs({ stages, request: GIVEN_BASE });
+    const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
 
     expect(inputs).toEqual({
       outcome: "failed",
@@ -948,7 +1010,7 @@ describe("runVersionTwo", () => {
       baseCommit: baseCommit.value,
     });
 
-    const inputs = createVersionTwoInputs({ stages, request: GIVEN_BASE });
+    const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
 
     expect(inputs).toEqual({
       outcome: "failed",
@@ -969,7 +1031,7 @@ describe("runVersionTwo", () => {
         .mockReturnValue({ outcome: "failed", error: untracked }),
       baseCommit: baseCommit.value,
     });
-    const inputs = createVersionTwoInputs({ stages, request: GIVEN_BASE });
+    const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
     assert(inputs.outcome === "ok", "inputs are available");
 
     const run = await runVersionTwo({ stages, inputs: inputs.value, plan: CONFIGURED_PLAN });
@@ -998,7 +1060,7 @@ describe("runVersionTwo", () => {
         .mockResolvedValue({ outcome: "failed", error: failure }),
       baseCommit: baseCommit.value,
     });
-    const inputs = createVersionTwoInputs({ stages, request: GIVEN_BASE });
+    const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
     assert(inputs.outcome === "ok", "inputs are available");
 
     const run = await runVersionTwo({ stages, inputs: inputs.value, plan: CONFIGURED_PLAN });
@@ -1016,7 +1078,7 @@ describe("measureEngines", () => {
     assert(baseCommit.outcome === "ok");
     const stages = createStubStages({ baseCommit: baseCommit.value });
 
-    const inputs = createVersionTwoInputs({ stages, request: GIVEN_BASE });
+    const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
     assert(inputs.outcome === "ok", "inputs are available");
 
     const measured = await measureEngines({ stages, inputs: inputs.value });
@@ -1026,6 +1088,7 @@ describe("measureEngines", () => {
       value: {
         catalogue: REPORT_CATALOGUE,
         settings: SETTINGS,
+        request: { kind: "commit", revision: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e" },
         base: {
           measured: "yes",
           changesSince: baseCommit.value,
@@ -1078,7 +1141,7 @@ describe("measureEngines", () => {
       baseCommit: baseCommit.value,
     });
 
-    const inputs = createVersionTwoInputs({ stages, request: GIVEN_BASE });
+    const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
     assert(inputs.outcome === "ok", "inputs are available");
 
     const measured = await measureEngines({ stages, inputs: inputs.value });
@@ -1137,7 +1200,7 @@ it("refuses to compare against settings changed by the proposal", async () => {
     baseCommit: baseCommit.value,
   });
 
-  const inputs = createVersionTwoInputs({ stages, request: GIVEN_BASE });
+  const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
   assert(inputs.outcome === "ok", "inputs are available");
 
   const run = await runVersionTwo({
@@ -1205,7 +1268,7 @@ it("refuses comparison for an externally supplied selected check", async () => {
     landingRevision: landingRevisionCommit.value,
   });
   const stages = createStubStages({ settings, engines, touched, baseCommit: baseCommit.value });
-  const inputs = createVersionTwoInputs({ stages, request: GIVEN_BASE });
+  const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
   assert(inputs.outcome === "ok", "inputs are available");
 
   const run = await runVersionTwo({
