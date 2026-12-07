@@ -2,7 +2,8 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { Anchor } from "../../../../../domain/finding/anchor.ts";
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
-import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
@@ -17,7 +18,7 @@ import { check } from "./cast-expressions.ts";
 
 const EMPTY_DISK = textsDisk({ root: "/repo", texts: {} });
 
-const FILE = repoPathOf("src/casts.ts");
+const FILE = "src/casts.ts";
 const ADDRESS: CheckAddressText = "claimed-type#unlisted-cast-site";
 const { default: SYNTAX_API } = await defaultTypeScriptModules.typescript();
 const CLAUSE = {
@@ -39,22 +40,30 @@ const statementCast = (request: {
     .getChildAt(request.index, request.tree)
     .getChildAt(0, request.tree);
 
-const createRepository = (): WalkerRepository => ({
-  files: [FILE],
+const createRepository = (file: RepoPath): WalkerRepository => ({
+  files: [file],
   exists: vi.fn().mockReturnValue("present"),
   disk: EMPTY_DISK,
   testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
 });
 
-const prepareCheck = ({ bindings }: { readonly bindings: readonly CheckBinding[] }) =>
-  check.prepare({ bindings, repository: createRepository(), syntaxApi: SYNTAX_API });
+const prepareCheck = (request: {
+  readonly file: RepoPath;
+  readonly bindings: readonly CheckBinding[];
+}) =>
+  check.prepare({
+    bindings: request.bindings,
+    repository: createRepository(request.file),
+    syntaxApi: SYNTAX_API,
+  });
 
 const prepareSourceFile = (request: {
+  readonly file: RepoPath;
   readonly prepared: PreparedWalkerCheck;
   readonly source: string;
 }) =>
   request.prepared.prepareFile({
-    file: FILE,
+    file: request.file,
     readText: vi.fn().mockReturnValue({ outcome: "ok", value: request.source }),
   });
 
@@ -111,13 +120,18 @@ describe("CD-2 existing cast capability", () => {
   });
 
   it("emits an arbitrary cast with its owned clause, supplied anchor and eighty-character snippet", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const source =
       "rawText as Category;\nconst description = 'abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz';\n";
-    const prepared = prepareCheck({ bindings: [{ ...CLAUSE, edition: firstEdition.value }] });
+    const prepared = prepareCheck({
+      file: filePath.value,
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+    });
     assert(prepared.outcome === "ok");
-    const file = prepareSourceFile({ prepared: prepared.value, source });
+    const file = prepareSourceFile({ file: filePath.value, prepared: prepared.value, source });
     assert(file.outcome === "ok");
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
@@ -142,12 +156,17 @@ describe("CD-2 existing cast capability", () => {
   });
 
   it("returns every violating observation in its supplied order", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const source = "rawText as Category;\n<Category>other;\n";
-    const prepared = prepareCheck({ bindings: [{ ...CLAUSE, edition: firstEdition.value }] });
+    const prepared = prepareCheck({
+      file: filePath.value,
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+    });
     assert(prepared.outcome === "ok");
-    const file = prepareSourceFile({ prepared: prepared.value, source });
+    const file = prepareSourceFile({ file: filePath.value, prepared: prepared.value, source });
     assert(file.outcome === "ok");
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
@@ -177,12 +196,17 @@ describe("CD-2 existing cast capability", () => {
   });
 
   it("retains the existing angle-bracket type assertion predicate", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const source = "<Category>rawText;\n";
-    const prepared = prepareCheck({ bindings: [{ ...CLAUSE, edition: firstEdition.value }] });
+    const prepared = prepareCheck({
+      file: filePath.value,
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+    });
     assert(prepared.outcome === "ok");
-    const file = prepareSourceFile({ prepared: prepared.value, source });
+    const file = prepareSourceFile({ file: filePath.value, prepared: prepared.value, source });
     assert(file.outcome === "ok");
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
@@ -201,13 +225,18 @@ describe("CD-2 existing cast capability", () => {
   });
 
   it("permits only const assertions, flagging unknown widenings, package names, indexed types and arrays alike", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const source =
       "candidate as unknown;\n'permitted' as const;\nschema as Schema;\njsonSchema as Tool['inputSchema'];\nallResult.value as ReadonlyArray<RowShape>;\nimport type { ZodObject as Schema } from 'zod/v4';\n";
-    const prepared = prepareCheck({ bindings: [{ ...CLAUSE, edition: firstEdition.value }] });
+    const prepared = prepareCheck({
+      file: filePath.value,
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+    });
     assert(prepared.outcome === "ok");
-    const file = prepareSourceFile({ prepared: prepared.value, source });
+    const file = prepareSourceFile({ file: filePath.value, prepared: prepared.value, source });
     assert(file.outcome === "ok");
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
@@ -236,11 +265,16 @@ describe("CD-2 existing cast capability", () => {
     { name: "an as const assertion", source: "MODES as const;\n" },
     { name: "an angle-bracket const assertion", source: "<const>MODES;\n" },
   ])("permits $name", ({ source }) => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const prepared = prepareCheck({ bindings: [{ ...CLAUSE, edition: firstEdition.value }] });
+    const prepared = prepareCheck({
+      file: filePath.value,
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+    });
     assert(prepared.outcome === "ok");
-    const file = prepareSourceFile({ prepared: prepared.value, source });
+    const file = prepareSourceFile({ file: filePath.value, prepared: prepared.value, source });
     assert(file.outcome === "ok");
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
@@ -267,11 +301,16 @@ describe("CD-2 existing cast capability", () => {
       snippet: "<unknown>candidate; ",
     },
   ])("flags $name to unknown", ({ source, snippet }) => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const prepared = prepareCheck({ bindings: [{ ...CLAUSE, edition: firstEdition.value }] });
+    const prepared = prepareCheck({
+      file: filePath.value,
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+    });
     assert(prepared.outcome === "ok");
-    const file = prepareSourceFile({ prepared: prepared.value, source });
+    const file = prepareSourceFile({ file: filePath.value, prepared: prepared.value, source });
     assert(file.outcome === "ok");
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
@@ -287,12 +326,17 @@ describe("CD-2 existing cast capability", () => {
   });
 
   it("flags a double cast through unknown with its own message, and its unknown half", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const source = "rows as unknown as ReadonlyArray<RowShape>;\n";
-    const prepared = prepareCheck({ bindings: [{ ...CLAUSE, edition: firstEdition.value }] });
+    const prepared = prepareCheck({
+      file: filePath.value,
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+    });
     assert(prepared.outcome === "ok");
-    const file = prepareSourceFile({ prepared: prepared.value, source });
+    const file = prepareSourceFile({ file: filePath.value, prepared: prepared.value, source });
     assert(file.outcome === "ok");
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
@@ -322,12 +366,17 @@ describe("CD-2 existing cast capability", () => {
   });
 
   it("leaves every cast whose type carries any to CD-1, including one nested in a multi-argument generic", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const source = "candidate as any;\ncandidate as Map<string, any>;\n";
-    const prepared = prepareCheck({ bindings: [{ ...CLAUSE, edition: firstEdition.value }] });
+    const prepared = prepareCheck({
+      file: filePath.value,
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+    });
     assert(prepared.outcome === "ok");
-    const file = prepareSourceFile({ prepared: prepared.value, source });
+    const file = prepareSourceFile({ file: filePath.value, prepared: prepared.value, source });
     assert(file.outcome === "ok");
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
@@ -349,14 +398,17 @@ describe("CD-2 existing cast capability", () => {
 
 describe("unlisted-cast-site edition 2", () => {
   it("reports each cast's target type as written by the printer", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
     const source = "rows as ReadonlyArray< RowShape >;\n";
     const prepared = prepareCheck({
+      file: filePath.value,
       bindings: [{ ...CLAUSE, edition: secondEdition.value }],
     });
     assert(prepared.outcome === "ok");
-    const file = prepareSourceFile({ prepared: prepared.value, source });
+    const file = prepareSourceFile({ file: filePath.value, prepared: prepared.value, source });
     assert(file.outcome === "ok");
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
@@ -379,14 +431,17 @@ describe("unlisted-cast-site edition 2", () => {
   });
 
   it("reports a cast through unknown as one finding whose target is the outer type", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
     const source = "rows as unknown as ReadonlyArray<RowShape>;\n";
     const prepared = prepareCheck({
+      file: filePath.value,
       bindings: [{ ...CLAUSE, edition: secondEdition.value }],
     });
     assert(prepared.outcome === "ok");
-    const file = prepareSourceFile({ prepared: prepared.value, source });
+    const file = prepareSourceFile({ file: filePath.value, prepared: prepared.value, source });
     assert(file.outcome === "ok");
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
@@ -412,14 +467,17 @@ describe("unlisted-cast-site edition 2", () => {
   });
 
   it("reports nothing for the unknown half of a cast through unknown to any, which cast-to-any judges", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
     const source = "rows as unknown as any;\n";
     const prepared = prepareCheck({
+      file: filePath.value,
       bindings: [{ ...CLAUSE, edition: secondEdition.value }],
     });
     assert(prepared.outcome === "ok");
-    const file = prepareSourceFile({ prepared: prepared.value, source });
+    const file = prepareSourceFile({ file: filePath.value, prepared: prepared.value, source });
     assert(file.outcome === "ok");
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
@@ -436,14 +494,17 @@ describe("unlisted-cast-site edition 2", () => {
     expect(observations).toEqual([]);
   });
   it("reports a plain widening to unknown with the target unknown", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
     const source = "candidate as unknown;\n";
     const prepared = prepareCheck({
+      file: filePath.value,
       bindings: [{ ...CLAUSE, edition: secondEdition.value }],
     });
     assert(prepared.outcome === "ok");
-    const file = prepareSourceFile({ prepared: prepared.value, source });
+    const file = prepareSourceFile({ file: filePath.value, prepared: prepared.value, source });
     assert(file.outcome === "ok");
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
@@ -466,19 +527,22 @@ describe("unlisted-cast-site edition 2", () => {
   });
 
   it("reports by each binding's own edition when both are selected", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
     const source = "rawText as Category;\n";
     const prepared = prepareCheck({
+      file: filePath.value,
       bindings: [
         { ...CLAUSE, edition: firstEdition.value },
         { ...CLAUSE, edition: secondEdition.value },
       ],
     });
     assert(prepared.outcome === "ok");
-    const file = prepareSourceFile({ prepared: prepared.value, source });
+    const file = prepareSourceFile({ file: filePath.value, prepared: prepared.value, source });
     assert(file.outcome === "ok");
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);

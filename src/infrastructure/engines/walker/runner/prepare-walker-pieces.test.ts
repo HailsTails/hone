@@ -1,11 +1,12 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type { ModuleLoaderPort } from "../../../../application/ports/host/module-loader-port.ts";
-import { repoPathOf } from "../../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../../domain/result.ts";
 import { createEdition } from "../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
 import type { PieceFailure } from "../../../../domain/runner/piece-failure-types.ts";
+import { everyOk } from "../../../../domain/settings/every-ok.ts";
 import { textsDisk } from "./pieces/walker-disk.ts";
 import type { PreparedWalkerCheck, WalkerPiece, WalkerRepository } from "./pieces/walker-piece.ts";
 import { prepareWalkerPieces } from "./prepare-walker-pieces.ts";
@@ -14,8 +15,8 @@ import { defaultTypeScriptPeers, loadParsePort } from "./toolchain/typescript-to
 const PIECE_ROOT = "/install/mechanisms/audit/XX-1";
 const FIRST_MODULE = "/install/mechanisms/audit/XX-1/first.ts";
 const SECOND_MODULE = "/install/mechanisms/audit/XX-1/second.ts";
-const ALPHA = repoPathOf("src/alpha.ts");
-const BETA = repoPathOf("src/beta.ts");
+const ALPHA = "src/alpha.ts";
+const BETA = "src/beta.ts";
 const loadedParsePort = await loadParsePort({
   peers: defaultTypeScriptPeers({
     installRoot: `${import.meta.dirname}/../../../../..`,
@@ -23,12 +24,11 @@ const loadedParsePort = await loadParsePort({
   }),
 });
 
-const REPOSITORY: WalkerRepository = {
-  files: [ALPHA, BETA],
+const REPOSITORY = {
   exists: () => "present",
   disk: textsDisk({ root: "/repo", texts: {} }),
   testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
-};
+} satisfies Omit<WalkerRepository, "files">;
 
 const FIRST_CLAUSE = {
   address: "example#first-check",
@@ -82,6 +82,12 @@ describe("prepareWalkerPieces", () => {
   });
 
   it("returns every prepared piece in first-module encounter order", async () => {
+    const paths = everyOk({
+      entries: [ALPHA, BETA] as const,
+      resolve: (text) => createRepoPath(text),
+    });
+    assert(paths.outcome === "ok");
+    const [alpha, beta] = paths.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const firstClause: CheckBinding = { ...FIRST_CLAUSE, edition: firstEdition.value };
@@ -115,7 +121,7 @@ describe("prepareWalkerPieces", () => {
         { modulePath: SECOND_MODULE, binding: secondClause },
         { modulePath: FIRST_MODULE, binding: thirdClause },
       ],
-      repository: REPOSITORY,
+      repository: { ...REPOSITORY, files: [alpha, beta] },
       syntaxApi: loadedParsePort.value.syntaxApi,
       modules: { load },
     });
@@ -144,6 +150,12 @@ describe("prepareWalkerPieces", () => {
   });
 
   it("loads each distinct module once", async () => {
+    const paths = everyOk({
+      entries: [ALPHA, BETA] as const,
+      resolve: (text) => createRepoPath(text),
+    });
+    assert(paths.outcome === "ok");
+    const [alpha, beta] = paths.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     assert(loadedParsePort.outcome === "ok");
@@ -174,7 +186,7 @@ describe("prepareWalkerPieces", () => {
         { modulePath: SECOND_MODULE, binding: { ...SECOND_CLAUSE, edition: firstEdition.value } },
         { modulePath: FIRST_MODULE, binding: { ...THIRD_CLAUSE, edition: firstEdition.value } },
       ],
-      repository: REPOSITORY,
+      repository: { ...REPOSITORY, files: [alpha, beta] },
       syntaxApi: loadedParsePort.value.syntaxApi,
       modules: { load },
     });
@@ -186,6 +198,12 @@ describe("prepareWalkerPieces", () => {
   });
 
   it("prepares each distinct module once with its ordered bindings", async () => {
+    const paths = everyOk({
+      entries: [ALPHA, BETA] as const,
+      resolve: (text) => createRepoPath(text),
+    });
+    assert(paths.outcome === "ok");
+    const [alpha, beta] = paths.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const firstClause: CheckBinding = { ...FIRST_CLAUSE, edition: firstEdition.value };
@@ -219,7 +237,7 @@ describe("prepareWalkerPieces", () => {
         { modulePath: SECOND_MODULE, binding: secondClause },
         { modulePath: FIRST_MODULE, binding: thirdClause },
       ],
-      repository: REPOSITORY,
+      repository: { ...REPOSITORY, files: [alpha, beta] },
       syntaxApi: loadedParsePort.value.syntaxApi,
       modules: { load },
     });
@@ -229,7 +247,7 @@ describe("prepareWalkerPieces", () => {
       [
         {
           bindings: [firstClause, thirdClause],
-          repository: REPOSITORY,
+          repository: { ...REPOSITORY, files: [ALPHA, BETA] },
           syntaxApi: loadedParsePort.value.syntaxApi,
         },
       ],
@@ -238,7 +256,7 @@ describe("prepareWalkerPieces", () => {
       [
         {
           bindings: [secondClause],
-          repository: REPOSITORY,
+          repository: { ...REPOSITORY, files: [ALPHA, BETA] },
           syntaxApi: loadedParsePort.value.syntaxApi,
         },
       ],
@@ -246,6 +264,12 @@ describe("prepareWalkerPieces", () => {
   });
 
   it("reports an unloadable module as piece-invalid with its piece root and loader detail", async () => {
+    const paths = everyOk({
+      entries: [ALPHA, BETA] as const,
+      resolve: (text) => createRepoPath(text),
+    });
+    assert(paths.outcome === "ok");
+    const [alpha, beta] = paths.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     assert(loadedParsePort.outcome === "ok");
@@ -262,7 +286,7 @@ describe("prepareWalkerPieces", () => {
       selected: [
         { modulePath: FIRST_MODULE, binding: { ...FIRST_CLAUSE, edition: firstEdition.value } },
       ],
-      repository: REPOSITORY,
+      repository: { ...REPOSITORY, files: [alpha, beta] },
       syntaxApi: loadedParsePort.value.syntaxApi,
       modules: { load },
     });
@@ -284,6 +308,12 @@ describe("prepareWalkerPieces", () => {
       namespace: { check: { prepare: "prepare" } },
     },
   ])("reports a module with $name as piece-invalid", async ({ namespace }) => {
+    const paths = everyOk({
+      entries: [ALPHA, BETA] as const,
+      resolve: (text) => createRepoPath(text),
+    });
+    assert(paths.outcome === "ok");
+    const [alpha, beta] = paths.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     assert(loadedParsePort.outcome === "ok");
@@ -296,7 +326,7 @@ describe("prepareWalkerPieces", () => {
       selected: [
         { modulePath: FIRST_MODULE, binding: { ...FIRST_CLAUSE, edition: firstEdition.value } },
       ],
-      repository: REPOSITORY,
+      repository: { ...REPOSITORY, files: [alpha, beta] },
       syntaxApi: loadedParsePort.value.syntaxApi,
       modules: { load },
     });
@@ -312,6 +342,12 @@ describe("prepareWalkerPieces", () => {
   });
 
   it("propagates a failed preparation Result without replacing its affected-input failure", async () => {
+    const paths = everyOk({
+      entries: [BETA, ALPHA] as const,
+      resolve: (text) => createRepoPath(text),
+    });
+    assert(paths.outcome === "ok");
+    const [beta, alpha] = paths.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     assert(loadedParsePort.outcome === "ok");
@@ -319,7 +355,7 @@ describe("prepareWalkerPieces", () => {
       outcome: "failed",
       error: {
         kind: "file-unreadable",
-        file: ALPHA,
+        file: alpha,
         detail: "EACCES",
       },
     };
@@ -333,7 +369,7 @@ describe("prepareWalkerPieces", () => {
       selected: [
         { modulePath: FIRST_MODULE, binding: { ...FIRST_CLAUSE, edition: firstEdition.value } },
       ],
-      repository: REPOSITORY,
+      repository: { ...REPOSITORY, files: [alpha, beta] },
       syntaxApi: loadedParsePort.value.syntaxApi,
       modules: { load },
     });
@@ -349,6 +385,12 @@ describe("prepareWalkerPieces", () => {
   });
 
   it("refuses a malformed prepared check returned by an otherwise callable piece", async () => {
+    const paths = everyOk({
+      entries: [ALPHA, BETA] as const,
+      resolve: (text) => createRepoPath(text),
+    });
+    assert(paths.outcome === "ok");
+    const [alpha, beta] = paths.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     assert(loadedParsePort.outcome === "ok");
@@ -368,7 +410,7 @@ describe("prepareWalkerPieces", () => {
       selected: [
         { modulePath: FIRST_MODULE, binding: { ...FIRST_CLAUSE, edition: firstEdition.value } },
       ],
-      repository: REPOSITORY,
+      repository: { ...REPOSITORY, files: [alpha, beta] },
       syntaxApi: loadedParsePort.value.syntaxApi,
       modules: { load },
     });
@@ -380,6 +422,12 @@ describe("prepareWalkerPieces", () => {
   });
 
   it("attributes a thrown piece preparation to that piece", async () => {
+    const paths = everyOk({
+      entries: [ALPHA, BETA] as const,
+      resolve: (text) => createRepoPath(text),
+    });
+    assert(paths.outcome === "ok");
+    const [alpha, beta] = paths.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     assert(loadedParsePort.outcome === "ok");
@@ -392,7 +440,7 @@ describe("prepareWalkerPieces", () => {
       selected: [
         { modulePath: FIRST_MODULE, binding: { ...FIRST_CLAUSE, edition: firstEdition.value } },
       ],
-      repository: REPOSITORY,
+      repository: { ...REPOSITORY, files: [alpha, beta] },
       syntaxApi: loadedParsePort.value.syntaxApi,
       modules: { load },
     });
