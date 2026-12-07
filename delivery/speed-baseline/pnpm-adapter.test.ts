@@ -1,6 +1,7 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
-import { absoluteRootOf } from "../../src/domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts";
+import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import { createPathPort } from "../../src/infrastructure/node/path-port.ts";
 import type { ExecutionPort } from "../../src/infrastructure/node/process/execution-port.ts";
 import type { EnvironmentVariablePort } from "./environment-variable-port.ts";
@@ -12,6 +13,8 @@ import {
 
 describe("createHoneDependenciesPort write", () => {
   it("installs Hone's dependencies from its frozen lockfile with the pnpm running this script", () => {
+    const baselineWorktree = createAbsoluteRoot("/work/hone/.claude/worktrees/baseline-31098fa5");
+    assert(baselineWorktree.outcome === "ok");
     const run = vi
       .fn<ExecutionPort<"captured", "none">["run"]>()
       .mockReturnValue({ outcome: "ok", value: { status: 0, stdout: "", stderr: "" } });
@@ -19,7 +22,7 @@ describe("createHoneDependenciesPort write", () => {
     const dependencies = createHoneDependenciesPort({ node: { run }, environment: { read } });
 
     const written = dependencies.write({
-      honeRoot: absoluteRootOf("/work/hone/.claude/worktrees/baseline-31098fa5"),
+      honeRoot: baselineWorktree.value,
     });
 
     expect({ written, named: read.mock.calls, node: run.mock.calls }).toEqual({
@@ -37,11 +40,13 @@ describe("createHoneDependenciesPort write", () => {
   });
 
   it("runs nothing when no pnpm is named", () => {
+    const honeRoot = createAbsoluteRoot("/work/hone");
+    assert(honeRoot.outcome === "ok");
     const run = vi.fn<ExecutionPort<"captured", "none">["run"]>();
     const read = vi.fn<EnvironmentVariablePort["read"]>().mockReturnValue(undefined);
     const dependencies = createHoneDependenciesPort({ node: { run }, environment: { read } });
 
-    const written = dependencies.write({ honeRoot: absoluteRootOf("/work/hone") });
+    const written = dependencies.write({ honeRoot: honeRoot.value });
 
     expect({ written, runs: run.mock.calls }).toEqual({
       written: {
@@ -61,6 +66,8 @@ describe("createHoneDependenciesPort write", () => {
 
 describe("createHonePackagePort write", () => {
   it("packs Hone and reads back the tarball it wrote", () => {
+    const honeRoot = createAbsoluteRoot("/work/hone");
+    assert(honeRoot.outcome === "ok");
     const run = vi.fn<ExecutionPort<"captured", "none">["run"]>().mockReturnValue({
       outcome: "ok",
       value: {
@@ -76,7 +83,7 @@ describe("createHonePackagePort write", () => {
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
     });
 
-    const written = packages.write({ honeRoot: absoluteRootOf("/work/hone") });
+    const written = packages.write({ honeRoot: honeRoot.value });
 
     expect({ written, node: run.mock.calls }).toEqual({
       written: { outcome: "ok", value: "/work/hone/hone-2.0.0.tgz" },
@@ -85,6 +92,8 @@ describe("createHonePackagePort write", () => {
   });
 
   it("carries the script's output when it names no tarball", () => {
+    const honeRoot = createAbsoluteRoot("/work/hone");
+    assert(honeRoot.outcome === "ok");
     const run = vi.fn<ExecutionPort<"captured", "none">["run"]>().mockReturnValue({
       outcome: "ok",
       value: { status: 0, stdout: "nothing packed\n", stderr: "" },
@@ -96,7 +105,7 @@ describe("createHonePackagePort write", () => {
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
     });
 
-    const written = packages.write({ honeRoot: absoluteRootOf("/work/hone") });
+    const written = packages.write({ honeRoot: honeRoot.value });
 
     expect(written).toEqual({
       outcome: "failed",
@@ -105,6 +114,8 @@ describe("createHonePackagePort write", () => {
   });
 
   it("carries pnpm's status and output when the script fails", () => {
+    const honeRoot = createAbsoluteRoot("/work/hone");
+    assert(honeRoot.outcome === "ok");
     const run = vi.fn<ExecutionPort<"captured", "none">["run"]>().mockReturnValue({
       outcome: "ok",
       value: { status: 1, stdout: "", stderr: "ERR_PNPM_NO_SCRIPT\n" },
@@ -116,7 +127,7 @@ describe("createHonePackagePort write", () => {
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
     });
 
-    const written = packages.write({ honeRoot: absoluteRootOf("/work/hone") });
+    const written = packages.write({ honeRoot: honeRoot.value });
 
     expect(written).toEqual({
       outcome: "failed",
@@ -130,6 +141,12 @@ describe("createHonePackagePort write", () => {
 
 describe("createPnpmTargetInstallPort write", () => {
   it("installs the frozen lockfile, then adds the tarball as a development dependency, preferring the local store", () => {
+    const roots = everyOk({
+      entries: ["/work/copy", "/work/hone/hone-2.0.0.tgz"] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [copy, tarball] = roots.value;
     const run = vi
       .fn<ExecutionPort<"captured", "none">["run"]>()
       .mockReturnValue({ outcome: "ok", value: { status: 0, stdout: "", stderr: "" } });
@@ -137,8 +154,8 @@ describe("createPnpmTargetInstallPort write", () => {
     const installers = createPnpmTargetInstallPort({ node: { run }, environment: { read } });
 
     const written = installers.write({
-      directory: absoluteRootOf("/work/copy"),
-      tarball: absoluteRootOf("/work/hone/hone-2.0.0.tgz"),
+      directory: copy,
+      tarball: tarball,
     });
 
     expect({ written, node: run.mock.calls }).toEqual({

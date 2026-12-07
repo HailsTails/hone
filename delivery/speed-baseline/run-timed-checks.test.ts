@@ -1,12 +1,19 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
-import { absoluteRootOf } from "../../src/domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts";
+import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import type { ClockPort } from "./clock-port.ts";
 import type { HoneCheckPort } from "./hone-check-port.ts";
 import { runTimedChecks } from "./run-timed-checks.ts";
 
 describe("runTimedChecks", () => {
   it("times a cold then a warm check of the sample with the given command and temporary folder", () => {
+    const roots = everyOk({
+      entries: ["/work/sample/.tmp", "/work/head/hone.js", "/work/sample"] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [sampleTemporary, headEntry, sample] = roots.value;
     const checkRun = vi
       .fn<HoneCheckPort["run"]>()
       .mockReturnValueOnce({ outcome: "ok", value: 40_000_000 })
@@ -24,9 +31,9 @@ describe("runTimedChecks", () => {
             .mockReturnValueOnce(55_000),
         },
       },
-      temporaryFolder: absoluteRootOf("/work/sample/.tmp"),
-      command: absoluteRootOf("/work/head/hone.js"),
-      copy: absoluteRootOf("/work/sample"),
+      temporaryFolder: sampleTemporary,
+      command: headEntry,
+      copy: sample,
       baseRevision: "a4af1c897",
     });
 
@@ -60,6 +67,12 @@ describe("runTimedChecks", () => {
   });
 
   it("skips the warm check when the cold check fails", () => {
+    const roots = everyOk({
+      entries: ["/work/sample/.tmp", "/work/head/hone.js", "/work/sample"] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [sampleTemporary, headEntry, sample] = roots.value;
     const checkRun = vi.fn<HoneCheckPort["run"]>().mockReturnValue({
       outcome: "failed",
       error: { kind: "check-exited", status: 2, output: "crash" },
@@ -70,9 +83,9 @@ describe("runTimedChecks", () => {
         checks: { run: checkRun },
         clock: { read: vi.fn<ClockPort["read"]>().mockReturnValue(0) },
       },
-      temporaryFolder: absoluteRootOf("/work/sample/.tmp"),
-      command: absoluteRootOf("/work/head/hone.js"),
-      copy: absoluteRootOf("/work/sample"),
+      temporaryFolder: sampleTemporary,
+      command: headEntry,
+      copy: sample,
       baseRevision: "a4af1c897",
     });
 
