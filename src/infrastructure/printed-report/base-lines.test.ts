@@ -7,6 +7,7 @@ describe("mapResolvedBaseToLines", () => {
   it("names a branch point's full commit and the target it was measured against", () => {
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
+
     const lines = mapResolvedBaseToLines({
       base: {
         measured: "yes",
@@ -27,6 +28,7 @@ describe("mapResolvedBaseToLines", () => {
     assert(baseCommit.outcome === "ok");
     const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
     assert(givenCommit.outcome === "ok");
+
     const lines = mapResolvedBaseToLines({
       base: {
         measured: "yes",
@@ -45,6 +47,7 @@ describe("mapResolvedBaseToLines", () => {
   it("prints nothing for a revision in the branch's history", () => {
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
+
     const lines = mapResolvedBaseToLines({
       base: {
         measured: "yes",
