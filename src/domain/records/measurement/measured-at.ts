@@ -18,9 +18,16 @@ export type RunMeasurements = {
   readonly runs: readonly RunMeasurement[];
   readonly tracked: readonly RepoPath[];
   readonly excluded: readonly RepoPath[];
+  readonly nestedRepositories: readonly RepoPath[];
 };
 
-export type Measurement = "measured" | "not-measured" | "not-run" | "gone" | "excluded";
+export type Measurement =
+  | "measured"
+  | "not-measured"
+  | "not-run"
+  | "gone"
+  | "excluded"
+  | "nested-repository";
 
 type IndexedRun = {
   readonly mechanism: EngineId;
@@ -32,6 +39,7 @@ export type MeasurementIndex = {
   readonly runs: readonly IndexedRun[];
   readonly tracked: ReadonlySet<string>;
   readonly excluded: readonly RepoPath[];
+  readonly nestedRepositories: readonly RepoPath[];
 };
 
 const indexedRunOf = (request: { readonly run: RunMeasurement }): IndexedRun => ({
@@ -51,6 +59,7 @@ export const measurementIndexOf = (request: {
   runs: request.measurements.runs.map((run) => indexedRunOf({ run })),
   tracked: new Set(request.measurements.tracked),
   excluded: request.measurements.excluded,
+  nestedRepositories: request.measurements.nestedRepositories,
 });
 
 export const measurementOf = (request: {
@@ -68,6 +77,9 @@ export const measurementOf = (request: {
   }
   if (exclusionOf({ path: file, excluded: measurements.excluded }) === "excluded") {
     return "excluded";
+  }
+  if (exclusionOf({ path: file, excluded: measurements.nestedRepositories }) === "excluded") {
+    return "nested-repository";
   }
   if (!measurements.tracked.has(file)) {
     return "gone";

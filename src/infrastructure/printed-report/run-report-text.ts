@@ -38,7 +38,7 @@ import {
   settingsNoteLine,
   unmeasuredLine,
 } from "./run-state-lines.ts";
-import { mapStaleExcludeToLine } from "./settings/exclude-lines.ts";
+import { mapNestedRepositoryToLine, mapStaleExcludeToLine } from "./settings/exclude-lines.ts";
 import { symptomLine } from "./symptoms/symptom-lines.ts";
 
 export type RunReportRequest = PruneCommand & {
@@ -57,6 +57,8 @@ type SectionLines = (request: RunReportRequest) => readonly string[];
 
 const SECTION_LINES: Readonly<Record<RunSectionName, SectionLines>> = {
   excluded: (request) => request.report.excluded,
+  "nested-repositories": (request) =>
+    request.report["nested-repositories"].map((folder) => mapNestedRepositoryToLine({ folder })),
   "not-adopted": (request) => request.report["not-adopted"].map((check) => checkLine({ check })),
   "not-run": (request) => request.report["not-run"].map((check) => notRunLine({ check })),
   editions: (request) => request.report.editions.map((reading) => editionLine({ reading })),

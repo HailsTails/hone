@@ -10,6 +10,7 @@ import {
   engineProblemsOf,
   engineUnmeasuredOf,
   refreshableProjectionOf,
+  runMeasurementsOf,
 } from "./engine-states.ts";
 
 const CAST = "claimed-type#cast-expressions";
@@ -517,5 +518,23 @@ describe("refreshableProjectionOf", () => {
         unmeasured: [],
       }),
     ).toBe(problem);
+  });
+});
+
+describe("runMeasurementsOf", () => {
+  it("carries the folders with their own hone.config.json beside the tracked and excluded paths", () => {
+    const tracked = [repoPathOf("src/a.ts")];
+    const excluded = [repoPathOf("dist")];
+    const nestedRepositories = [repoPathOf("packages/web")];
+
+    const measurements = runMeasurementsOf({
+      runs: [],
+      selected: [],
+      tracked,
+      excluded,
+      nestedRepositories,
+    });
+
+    expect(measurements).toEqual({ runs: [], tracked, excluded, nestedRepositories });
   });
 });

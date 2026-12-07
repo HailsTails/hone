@@ -75,6 +75,7 @@ const CLAIMED_TYPE: Symptom = {
 
 const EMPTY_REPORT: RunReport = {
   judged: "touched-debt",
+  "nested-repositories": [],
   excluded: [],
   "not-adopted": [],
   "not-run": [],
@@ -105,6 +106,7 @@ describe("RUN_SECTION_NAMES", () => {
   it("names every section in the order the report prints them", () => {
     expect(RUN_SECTION_NAMES).toEqual([
       "excluded",
+      "nested-repositories",
       "not-adopted",
       "not-run",
       "editions",
