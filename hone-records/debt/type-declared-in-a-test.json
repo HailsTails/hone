@@ -3,11 +3,6 @@
   "records": [
     {
       "answers": "type-declared-in-a-test#test-type-declaration",
-      "file": "delivery/architecture/layer-directions.test.ts",
-      "findings": 5
-    },
-    {
-      "answers": "type-declared-in-a-test#test-type-declaration",
       "file": "delivery/release/release-pull-request.test.ts",
       "findings": 1
     },
