@@ -283,11 +283,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/rule-set/edition-of.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/rule-set/engine-id.test.ts",
       "findings": 1
     },

@@ -28,11 +28,6 @@
     },
     {
       "answers": "claimed-type#unlisted-cast-site",
-      "file": "src/domain/rule-set/edition-of.ts",
-      "findings": 1
-    },
-    {
-      "answers": "claimed-type#unlisted-cast-site",
       "file": "src/domain/rule-set/rule-set-name-of.ts",
       "findings": 1
     }
