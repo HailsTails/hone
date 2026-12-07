@@ -1,8 +1,11 @@
 import type { ClauseChecks } from "../../language-layer/clause-checks.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { Result } from "../../result.ts";
+import type { ReadonlyJsonValue } from "../../settings/json-values/json-value.ts";
 import { codePointOrder } from "../code-point-order.ts";
+import type { RecordsAtRevision } from "../hone-records/hone-record.ts";
 import { RECORDS_VERSION } from "../hone-records/records-layout.ts";
+import { type CarriedCarveOut, createCarriedDebtAtBase } from "./carried-debt-at-base.ts";
 import {
   type BaseSelection,
   type ConfinedAtBase,
@@ -42,7 +45,7 @@ const mapDocumentsToPartyless = (request: {
     return records.length === 0 ? [] : [{ ...document, records }];
   });
 
-export const mapMappingToBaseEntryStanding = (request: {
+export const mapMappedRecordsToBaseEntryStanding = (request: {
   readonly confined: ConfinedAtBase["confined"];
   readonly mapped: Result<MappedRecords, readonly UpgradeRefusal[]>;
   readonly entry: CarriedEntry;
@@ -72,7 +75,7 @@ export const createBaseEntryStanding = (request: BaseEntryRequest): BaseEntrySta
     content: request.content,
     confinedOutsideDependencies: mapConfinedToPackages({ confined }),
   });
-  return mapMappingToBaseEntryStanding({
+  return mapMappedRecordsToBaseEntryStanding({
     confined: confined.confined,
     mapped,
     entry: request.input.entry,
@@ -98,4 +101,45 @@ export const mapStandingsToHeldDocuments = (request: {
       version: RECORDS_VERSION,
       records: held.filter((document) => document.file === file).flatMap(({ records }) => records),
     }));
+};
+
+export const createBaseStandingRecords = (request: {
+  readonly base: RecordsAtRevision;
+  readonly selection: BaseSelection;
+  readonly inputs: readonly BaseEntryRequest["input"][];
+  readonly unreadable: readonly ReadonlyJsonValue[];
+  readonly carveOuts: readonly CarriedCarveOut[];
+  readonly clauseChecks: ClauseChecks;
+  readonly content: AuthorisationContent;
+}): RecordsAtRevision => {
+  const { base } = request;
+  const debt = createCarriedDebtAtBase({
+    carveOuts: request.carveOuts,
+    clauseChecks: request.clauseChecks,
+  });
+  const standings = request.inputs.map((input) =>
+    createBaseEntryStanding({
+      selection: request.selection,
+      input,
+      clauseChecks: request.clauseChecks,
+      content: request.content,
+    }),
+  );
+  const heldAtBase = new Set(base.documents.map(({ file }) => file));
+  const absentAtBase = [
+    ...mapStandingsToHeldDocuments({ standings }).map(({ file, version, records }) => ({
+      file,
+      document: { version, records },
+    })),
+    ...debt.documents,
+  ].filter(({ file }) => !heldAtBase.has(file));
+  return {
+    documents: [...base.documents, ...absentAtBase],
+    unmapped: [
+      ...base.unmapped,
+      ...request.unreadable,
+      ...mapStandingsToUnmappedEntries({ standings }),
+      ...debt.unmapped,
+    ],
+  };
 };

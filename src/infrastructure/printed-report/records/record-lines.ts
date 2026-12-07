@@ -1,6 +1,7 @@
 import { qualifiedCheckAddressOf } from "../../../domain/language-layer/check-address.ts";
 import { SPECIFICS, type Specific } from "../../../domain/language-layer/specifics.ts";
 import type { SymptomAddress } from "../../../domain/language-layer/symptom-catalogue.ts";
+import { mapAuthorisedLocationToCatalogueNotes } from "../../../domain/records/hone-records/catalogue-notes.ts";
 import type {
   AuthorisedBinding,
   BoundValues,
@@ -17,7 +18,6 @@ import type {
   RefusedRecord,
   RecordReach,
 } from "../../../domain/records/hone-records/hone-record.ts";
-import { catalogueNotesOf } from "../../../domain/records/hone-records/record-listings.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { ownedNameText } from "../../../domain/rule-set/rule-set-identity.ts";
 import { onOneLine, quoted } from "../printed-text.ts";
@@ -79,13 +79,13 @@ const catalogueNoteWords = (request: { readonly note: CatalogueNote }): string =
 const carriedText = (request: { readonly holding: { readonly held: HeldAs } }): string =>
   request.holding.held === "carried" ? " carried" : "";
 
-const heldText = (request: { readonly record: HoneRecord }): string => {
+const mapRecordToHeldText = (request: { readonly record: HoneRecord }): string => {
   const { record } = request;
   switch (record.kind) {
     case "debt":
       return carriedText(record);
     case "authorised-location":
-      return `${carriedText(record)}${catalogueNotesOf({ record })
+      return `${carriedText(record)}${mapAuthorisedLocationToCatalogueNotes({ record })
         .map((note) => ` note: ${catalogueNoteWords({ note })}`)
         .join("")}`;
     case "deviation":
@@ -152,10 +152,10 @@ const referenceOf = (request: { readonly record: HoneRecord }): string => {
 };
 
 export const recordSubjectText = (request: { readonly record: HoneRecord }): string =>
-  `${subjectOf(request)}${heldText(request)}`;
+  `${subjectOf(request)}${mapRecordToHeldText(request)}`;
 
 export const recordReferenceText = (request: { readonly record: HoneRecord }): string =>
-  `${referenceOf(request)}${heldText(request)}`;
+  `${referenceOf(request)}${mapRecordToHeldText(request)}`;
 
 export const referencesText = (request: {
   readonly lead: string;
