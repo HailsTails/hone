@@ -1,8 +1,9 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { PathPort } from "../../application/ports/host/path-port.ts";
 import { absoluteRootOf } from "../../domain/repository/absolute-root-of.ts";
-import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { ruleSetNameOf } from "../../domain/rule-set/rule-set-name-of.ts";
 import type { DeclaredRuleSet } from "../../domain/settings/settings-file.ts";
@@ -17,8 +18,10 @@ const TEAM = ruleSetNameOf("team");
 
 const GHOST = ruleSetNameOf("ghost");
 
-const IN_FOLDER: readonly DeclaredRuleSet[] = [
-  { name: TEAM, location: { location: "folder", path: repoPathOf("rules/team") } },
+const TEAM_FOLDER = "rules/team";
+
+const createInFolder = (path: RepoPath): readonly DeclaredRuleSet[] => [
+  { name: TEAM, location: { location: "folder", path } },
 ];
 
 const AT_ROOT: readonly DeclaredRuleSet[] = [{ name: TEAM, location: { location: "repo-root" } }];
@@ -40,75 +43,87 @@ const pathNotResolving: Pick<PathPort, "join" | "resolve"> = {
 
 describe("ruleSetRootOf", () => {
   it("roots the tool's own rule set at the install root", () => {
-    expect(
-      ruleSetRootOf({
-        ruleSet: TOOL_RULE_SET,
-        ruleSets: IN_FOLDER,
-        repoRoot: REPO_ROOT,
-        installRoot: INSTALL_ROOT,
-        path: pathResolving({ to: "/repo/rules/team" }),
-      }),
-    ).toEqual({
+    const teamFolder = createRepoPath(TEAM_FOLDER);
+    assert(teamFolder.outcome === "ok");
+
+    const root = ruleSetRootOf({
+      ruleSet: TOOL_RULE_SET,
+      ruleSets: createInFolder(teamFolder.value),
+      repoRoot: REPO_ROOT,
+      installRoot: INSTALL_ROOT,
+      path: pathResolving({ to: "/repo/rules/team" }),
+    });
+
+    expect(root).toEqual({
       outcome: "ok",
       value: "/install",
     });
   });
 
   it("roots a rule set declared at the repository root at the repository root", () => {
-    expect(
-      ruleSetRootOf({
-        ruleSet: { name: TEAM },
-        ruleSets: AT_ROOT,
-        repoRoot: REPO_ROOT,
-        installRoot: INSTALL_ROOT,
-        path: pathResolving({ to: "/repo/rules/team" }),
-      }),
-    ).toEqual({
+    const root = ruleSetRootOf({
+      ruleSet: { name: TEAM },
+      ruleSets: AT_ROOT,
+      repoRoot: REPO_ROOT,
+      installRoot: INSTALL_ROOT,
+      path: pathResolving({ to: "/repo/rules/team" }),
+    });
+
+    expect(root).toEqual({
       outcome: "ok",
       value: "/repo",
     });
   });
 
   it("roots a rule set declared in a folder at that folder resolved", () => {
-    expect(
-      ruleSetRootOf({
-        ruleSet: { name: TEAM },
-        ruleSets: IN_FOLDER,
-        repoRoot: REPO_ROOT,
-        installRoot: INSTALL_ROOT,
-        path: pathResolving({ to: "/repo/rules/team" }),
-      }),
-    ).toEqual({
+    const teamFolder = createRepoPath(TEAM_FOLDER);
+    assert(teamFolder.outcome === "ok");
+
+    const root = ruleSetRootOf({
+      ruleSet: { name: TEAM },
+      ruleSets: createInFolder(teamFolder.value),
+      repoRoot: REPO_ROOT,
+      installRoot: INSTALL_ROOT,
+      path: pathResolving({ to: "/repo/rules/team" }),
+    });
+
+    expect(root).toEqual({
       outcome: "ok",
       value: "/repo/rules/team",
     });
   });
 
   it("is unknown-rule-set for a named rule set the settings do not declare", () => {
-    expect(
-      ruleSetRootOf({
-        ruleSet: { name: GHOST },
-        ruleSets: IN_FOLDER,
-        repoRoot: REPO_ROOT,
-        installRoot: INSTALL_ROOT,
-        path: pathResolving({ to: "/repo/rules/team" }),
-      }),
-    ).toEqual({
+    const teamFolder = createRepoPath(TEAM_FOLDER);
+    assert(teamFolder.outcome === "ok");
+
+    const root = ruleSetRootOf({
+      ruleSet: { name: GHOST },
+      ruleSets: createInFolder(teamFolder.value),
+      repoRoot: REPO_ROOT,
+      installRoot: INSTALL_ROOT,
+      path: pathResolving({ to: "/repo/rules/team" }),
+    });
+
+    expect(root).toEqual({
       outcome: "failed",
       error: { kind: "unknown-rule-set", name: "ghost" },
     });
   });
 
   it("is rule-set-invalid at the joined directory when the folder resolves to no absolute path", () => {
-    expect(
-      ruleSetRootOf({
-        ruleSet: { name: TEAM },
-        ruleSets: IN_FOLDER,
-        repoRoot: REPO_ROOT,
-        installRoot: INSTALL_ROOT,
-        path: pathNotResolving,
-      }),
-    ).toEqual({
+    const teamFolder = createRepoPath(TEAM_FOLDER);
+    assert(teamFolder.outcome === "ok");
+
+    const root = ruleSetRootOf({
+      ruleSet: { name: TEAM },
+      ruleSets: createInFolder(teamFolder.value),
+      repoRoot: REPO_ROOT,
+      installRoot: INSTALL_ROOT,
+      path: pathNotResolving,
+    });
+
+    expect(root).toEqual({
       outcome: "failed",
       error: {
         kind: "rule-set-invalid",
