@@ -328,11 +328,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/measurement/records-unmeasured.test.ts",
-      "findings": 18
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/records/record-address.test.ts",
       "findings": 2
     },
