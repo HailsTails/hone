@@ -4,7 +4,9 @@ import { changeEntryOf, conventionalSubjectOf } from "./conventional-subject.ts"
 
 describe("conventionalSubjectOf", () => {
   it("reads a type and a description", () => {
-    expect(conventionalSubjectOf({ subject: "feat: add a release script" })).toEqual({
+    const conventionalSubject = conventionalSubjectOf({ subject: "feat: add a release script" });
+
+    expect(conventionalSubject).toEqual({
       outcome: "ok",
       value: {
         type: "feat",
@@ -16,9 +18,11 @@ describe("conventionalSubjectOf", () => {
   });
 
   it("reads a scope and the breaking marker", () => {
-    expect(
-      conventionalSubjectOf({ subject: "fix(eslint)!: rename the plugin namespace (#21)" }),
-    ).toEqual({
+    const conventionalSubject = conventionalSubjectOf({
+      subject: "fix(eslint)!: rename the plugin namespace (#21)",
+    });
+
+    expect(conventionalSubject).toEqual({
       outcome: "ok",
       value: {
         type: "fix",
@@ -42,11 +46,15 @@ describe("conventionalSubjectOf", () => {
     "chore",
     "style",
   ])("accepts the type %s", (type) => {
-    expect(conventionalSubjectOf({ subject: `${type}: change something` }).outcome).toBe("ok");
+    const conventionalSubject = conventionalSubjectOf({ subject: `${type}: change something` });
+
+    expect(conventionalSubject.outcome).toBe("ok");
   });
 
   it("refuses a type outside the list", () => {
-    expect(conventionalSubjectOf({ subject: "feature: add a release script" })).toEqual({
+    const conventionalSubject = conventionalSubjectOf({ subject: "feature: add a release script" });
+
+    expect(conventionalSubject).toEqual({
       outcome: "failed",
       error: { kind: "unknown-type", type: "feature" },
     });
@@ -61,7 +69,9 @@ describe("conventionalSubjectOf", () => {
     "feat(): add a release script",
     "feat(Eslint): add a release script",
   ])("refuses %j, which is not shaped type(scope)!: description", (subject) => {
-    expect(conventionalSubjectOf({ subject })).toEqual({
+    const conventionalSubject = conventionalSubjectOf({ subject });
+
+    expect(conventionalSubject).toEqual({
       outcome: "failed",
       error: { kind: "unshaped" },
     });
@@ -70,7 +80,11 @@ describe("conventionalSubjectOf", () => {
 
 describe("changeEntryOf", () => {
   it("reads a conventional subject from the message's first line", () => {
-    expect(changeEntryOf({ message: "docs: explain the policy\n\nThe body says more." })).toEqual({
+    const changeEntry = changeEntryOf({
+      message: "docs: explain the policy\n\nThe body says more.",
+    });
+
+    expect(changeEntry).toEqual({
       kind: "conventional",
       subject: {
         type: "docs",
@@ -84,9 +98,11 @@ describe("changeEntryOf", () => {
   it.each(["BREAKING CHANGE: the flag is gone", "BREAKING-CHANGE: the flag is gone"])(
     "reads a %j footer as breaking",
     (footer) => {
-      expect(
-        changeEntryOf({ message: `fix(cli): drop a flag (#40)\n\nWhy.\n\n${footer}` }),
-      ).toEqual({
+      const changeEntry = changeEntryOf({
+        message: `fix(cli): drop a flag (#40)\n\nWhy.\n\n${footer}`,
+      });
+
+      expect(changeEntry).toEqual({
         kind: "conventional",
         subject: {
           type: "fix",
@@ -99,11 +115,11 @@ describe("changeEntryOf", () => {
   );
 
   it("does not read the words in the subject or in running text as a footer", () => {
-    expect(
-      changeEntryOf({
-        message: "fix: explain BREAKING CHANGE: footers\n\nA line about a BREAKING CHANGE: here.",
-      }),
-    ).toEqual({
+    const changeEntry = changeEntryOf({
+      message: "fix: explain BREAKING CHANGE: footers\n\nA line about a BREAKING CHANGE: here.",
+    });
+
+    expect(changeEntry).toEqual({
       kind: "conventional",
       subject: {
         type: "fix",
@@ -115,7 +131,9 @@ describe("changeEntryOf", () => {
   });
 
   it("keeps any other subject whole, as unclassified", () => {
-    expect(changeEntryOf({ message: "Keep versions out of the docs (#20)\n\nBody." })).toEqual({
+    const changeEntry = changeEntryOf({ message: "Keep versions out of the docs (#20)\n\nBody." });
+
+    expect(changeEntry).toEqual({
       kind: "unclassified",
       subject: "Keep versions out of the docs (#20)",
       compatibility: "compatible",
@@ -123,11 +141,11 @@ describe("changeEntryOf", () => {
   });
 
   it("marks an unclassified subject with a breaking footer as breaking", () => {
-    expect(
-      changeEntryOf({
-        message: "Merge pull request #7 from a/branch\n\nBREAKING CHANGE: renamed a key",
-      }),
-    ).toEqual({
+    const changeEntry = changeEntryOf({
+      message: "Merge pull request #7 from a/branch\n\nBREAKING CHANGE: renamed a key",
+    });
+
+    expect(changeEntry).toEqual({
       kind: "unclassified",
       subject: "Merge pull request #7 from a/branch",
       compatibility: "breaking",
