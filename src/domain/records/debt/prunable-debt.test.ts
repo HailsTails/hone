@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import type {
   Case,
@@ -11,9 +11,15 @@ import type {
   Symptom,
   AuthorisedLocationKind,
 } from "../../language-layer/symptom-catalogue.ts";
-import { repoPathOf } from "../../repository/repo-path-of.ts";
+import { createRepoPath } from "../../repository/repo-path.ts";
 import type { StaleRecord } from "../answering/answering.ts";
-import type { PlacedRecord, SymptomReach } from "../hone-records/hone-record.ts";
+import type {
+  PlacedRecord,
+  SymptomReach,
+  Debt,
+  AuthorisedLocation,
+  DependencyRecord,
+} from "../hone-records/hone-record.ts";
 import type { WhyChain } from "../why-chain.ts";
 import { prunableDebtOf } from "./prunable-debt.ts";
 
@@ -195,131 +201,171 @@ const CAST_CHECK: Check = {
   findingSpecifics: [],
 };
 
-const ORDER_FILE = repoPathOf("src/orders/charge-order.ts");
+const ORDER_FILE = "src/orders/charge-order.ts";
 
-const DATE_DEBT: PlacedRecord = {
-  place: { file: repoPathOf("hone-records/debt/date-used-directly.json"), index: 0 },
-  record: {
-    kind: "debt",
-    symptom: DATE_USED_DIRECTLY,
-    reach: WHOLE_SYMPTOM,
-    file: ORDER_FILE,
-    holding: { held: "stated" },
-  },
-};
+const DATE_DEBT = {
+  kind: "debt",
+  symptom: DATE_USED_DIRECTLY,
+  reach: WHOLE_SYMPTOM,
+  holding: { held: "stated" },
+} satisfies Omit<Debt, "file">;
 
-const CLAIMED_TYPE_DEBT: PlacedRecord = {
-  place: { file: repoPathOf("hone-records/debt/claimed-type.json"), index: 0 },
-  record: {
-    kind: "debt",
-    symptom: CLAIMED_TYPE,
-    reach: WHOLE_SYMPTOM,
-    file: ORDER_FILE,
-    holding: { held: "stated" },
-  },
-};
+const CLAIMED_TYPE_DEBT = {
+  kind: "debt",
+  symptom: CLAIMED_TYPE,
+  reach: WHOLE_SYMPTOM,
+  holding: { held: "stated" },
+} satisfies Omit<Debt, "file">;
 
-const AUTHORISED_LOCATION_PLACED: PlacedRecord = {
-  place: { file: repoPathOf("hone-records/authorised-locations/claimed-type.json"), index: 0 },
-  record: {
-    kind: "authorised-location",
-    symptom: CLAIMED_TYPE,
-    reach: { reaches: "one-check", check: CAST_CHECK },
-    file: ORDER_FILE,
-    holding: {
-      binding: {},
-      held: "stated",
-      owing: {
-        matches: "the-catalogue",
-        case: GIVES_A_VALUE_ITS_TYPE,
-        owes: OWED_DECLARED_NOT_ASSERTED,
-      },
-      whyChain: CAUSAL_WHY_CHAIN,
+const AUTHORISED_LOCATION_PLACED = {
+  kind: "authorised-location",
+  symptom: CLAIMED_TYPE,
+  reach: { reaches: "one-check", check: CAST_CHECK },
+  holding: {
+    binding: {},
+    held: "stated",
+    owing: {
+      matches: "the-catalogue",
+      case: GIVES_A_VALUE_ITS_TYPE,
+      owes: OWED_DECLARED_NOT_ASSERTED,
     },
+    whyChain: CAUSAL_WHY_CHAIN,
   },
-};
+} satisfies Omit<AuthorisedLocation, "file">;
 
-const DEPENDENCY_PLACED: PlacedRecord = {
-  place: { file: repoPathOf("hone-records/dependency-records.json"), index: 0 },
-  record: {
-    kind: "dependency-record",
-    dependency: "zod",
-    nativeWay: "hand-written parsing",
-    whyNotEnough: "it repeats at each adapter",
-  },
-};
+const DEPENDENCY_PLACED = {
+  kind: "dependency-record",
+  dependency: "zod",
+  nativeWay: "hand-written parsing",
+  whyNotEnough: "it repeats at each adapter",
+} satisfies DependencyRecord;
 
 describe("the records prune-debt removes: those the version 2 report says to run it for", () => {
   it("removes paid debt, stale debt and forfeited debt, and says which each was", () => {
-    expect(
-      prunableDebtOf({
-        report: {
-          paid: [{ debt: DATE_DEBT, answeredBy: [AUTHORISED_LOCATION_PLACED] }],
-          stale: [
-            { kind: "record", record: { placed: CLAIMED_TYPE_DEBT, reason: "credited-nothing" } },
-          ],
-          forfeited: [],
-        },
-      }),
-    ).toEqual([
+    const dateUsedDirectlyFile = createRepoPath("hone-records/debt/date-used-directly.json");
+    assert(dateUsedDirectlyFile.outcome === "ok");
+    const orderFile = createRepoPath(ORDER_FILE);
+    assert(orderFile.outcome === "ok");
+    const claimedTypeFile = createRepoPath("hone-records/authorised-locations/claimed-type.json");
+    assert(claimedTypeFile.outcome === "ok");
+    const debtClaimedTypeFile = createRepoPath("hone-records/debt/claimed-type.json");
+    assert(debtClaimedTypeFile.outcome === "ok");
+    const dateDebt: PlacedRecord = {
+      place: { file: dateUsedDirectlyFile.value, index: 0 },
+      record: { ...DATE_DEBT, file: orderFile.value },
+    };
+    const authorisedLocationPlaced: PlacedRecord = {
+      place: { file: claimedTypeFile.value, index: 0 },
+      record: { ...AUTHORISED_LOCATION_PLACED, file: orderFile.value },
+    };
+    const claimedTypeDebt: PlacedRecord = {
+      place: { file: debtClaimedTypeFile.value, index: 0 },
+      record: { ...CLAIMED_TYPE_DEBT, file: orderFile.value },
+    };
+
+    const prunableDebt = prunableDebtOf({
+      report: {
+        paid: [{ debt: dateDebt, answeredBy: [authorisedLocationPlaced] }],
+        stale: [
+          { kind: "record", record: { placed: claimedTypeDebt, reason: "credited-nothing" } },
+        ],
+        forfeited: [],
+      },
+    });
+
+    expect(prunableDebt).toEqual([
       {
-        place: CLAIMED_TYPE_DEBT.place,
-        debt: CLAIMED_TYPE_DEBT.record,
+        place: claimedTypeDebt.place,
+        debt: claimedTypeDebt.record,
         reason: "credited-nothing",
       },
-      { place: DATE_DEBT.place, debt: DATE_DEBT.record, reason: "paid" },
+      { place: dateDebt.place, debt: dateDebt.record, reason: "paid" },
     ]);
   });
 
   it("removes forfeited debt", () => {
-    expect(prunableDebtOf({ report: { paid: [], stale: [], forfeited: [DATE_DEBT] } })).toEqual([
-      { place: DATE_DEBT.place, debt: DATE_DEBT.record, reason: "forfeited" },
+    const dateUsedDirectlyFile = createRepoPath("hone-records/debt/date-used-directly.json");
+    assert(dateUsedDirectlyFile.outcome === "ok");
+    const orderFile = createRepoPath(ORDER_FILE);
+    assert(orderFile.outcome === "ok");
+    const dateDebt: PlacedRecord = {
+      place: { file: dateUsedDirectlyFile.value, index: 0 },
+      record: { ...DATE_DEBT, file: orderFile.value },
+    };
+
+    const prunableDebt = prunableDebtOf({ report: { paid: [], stale: [], forfeited: [dateDebt] } });
+
+    expect(prunableDebt).toEqual([
+      { place: dateDebt.place, debt: dateDebt.record, reason: "forfeited" },
     ]);
   });
 
   it("leaves every record that is not debt, since its line does not say to run prune-debt", () => {
-    expect(
-      prunableDebtOf({
-        report: {
-          paid: [],
-          stale: [
-            {
-              kind: "record",
-              record: { placed: AUTHORISED_LOCATION_PLACED, reason: "credited-nothing" },
-            },
-            {
-              kind: "lacking-binding",
-              lacking: { placed: AUTHORISED_LOCATION_PLACED, lacking: ["target-type"] },
-            },
-            { kind: "record", record: { placed: DEPENDENCY_PLACED, reason: "credited-nothing" } },
-          ],
-          forfeited: [AUTHORISED_LOCATION_PLACED],
-        },
-      }),
-    ).toEqual([]);
+    const claimedTypeFile = createRepoPath("hone-records/authorised-locations/claimed-type.json");
+    assert(claimedTypeFile.outcome === "ok");
+    const orderFile = createRepoPath(ORDER_FILE);
+    assert(orderFile.outcome === "ok");
+    const dependencyRecordsFile = createRepoPath("hone-records/dependency-records.json");
+    assert(dependencyRecordsFile.outcome === "ok");
+    const authorisedLocationPlaced: PlacedRecord = {
+      place: { file: claimedTypeFile.value, index: 0 },
+      record: { ...AUTHORISED_LOCATION_PLACED, file: orderFile.value },
+    };
+    const dependencyPlaced: PlacedRecord = {
+      place: { file: dependencyRecordsFile.value, index: 0 },
+      record: DEPENDENCY_PLACED,
+    };
+
+    const prunableDebt = prunableDebtOf({
+      report: {
+        paid: [],
+        stale: [
+          {
+            kind: "record",
+            record: { placed: authorisedLocationPlaced, reason: "credited-nothing" },
+          },
+          {
+            kind: "lacking-binding",
+            lacking: { placed: authorisedLocationPlaced, lacking: ["target-type"] },
+          },
+          { kind: "record", record: { placed: dependencyPlaced, reason: "credited-nothing" } },
+        ],
+        forfeited: [authorisedLocationPlaced],
+      },
+    });
+
+    expect(prunableDebt).toEqual([]);
   });
 
   it("leaves a stale exclude entry, which is no record", () => {
-    expect(
-      prunableDebtOf({
-        report: {
-          paid: [],
-          stale: [{ kind: "exclude", exclude: repoPathOf("dist") }],
-          forfeited: [],
-        },
-      }),
-    ).toEqual([]);
+    const distFolder = createRepoPath("dist");
+    assert(distFolder.outcome === "ok");
+
+    const prunableDebt = prunableDebtOf({
+      report: {
+        paid: [],
+        stale: [{ kind: "exclude", exclude: distFolder.value }],
+        forfeited: [],
+      },
+    });
+
+    expect(prunableDebt).toEqual([]);
   });
 
   it("removes no over-counted debt, which the commands lower instead", () => {
+    const claimedTypeFile = createRepoPath("hone-records/debt/claimed-type.json");
+    assert(claimedTypeFile.outcome === "ok");
+    const orderFile = createRepoPath(ORDER_FILE);
+    assert(orderFile.outcome === "ok");
+
     const stale: StaleRecord = {
       reason: "over-counted",
-      place: { file: repoPathOf("hone-records/debt/claimed-type.json"), index: 0 },
+      place: { file: claimedTypeFile.value, index: 0 },
       debt: {
         kind: "debt",
         symptom: CLAIMED_TYPE,
         reach: WHOLE_SYMPTOM,
-        file: ORDER_FILE,
+        file: orderFile.value,
         findings: 3,
         holding: { held: "stated" },
       },
@@ -335,6 +381,8 @@ describe("the records prune-debt removes: those the version 2 report says to run
   });
 
   it("removes nothing when the report lists nothing", () => {
-    expect(prunableDebtOf({ report: { paid: [], stale: [], forfeited: [] } })).toEqual([]);
+    const prunableDebt = prunableDebtOf({ report: { paid: [], stale: [], forfeited: [] } });
+
+    expect(prunableDebt).toEqual([]);
   });
 });

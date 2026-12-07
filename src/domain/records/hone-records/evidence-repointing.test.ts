@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import type { Case, Pointed, SymptomAddress } from "../../language-layer/symptom-catalogue.ts";
-import { repoPathOf } from "../../repository/repo-path-of.ts";
+import { createRepoPath } from "../../repository/repo-path.ts";
 import type { WhyChain } from "../why-chain.ts";
 import { mapLocationsToChangedFields } from "./evidence-repointing.ts";
 import type { AuthorisedLocation } from "./hone-record.ts";
@@ -39,31 +39,38 @@ const WHY_CHAIN: WhyChain = {
   owner: "capture 01a0b421",
 };
 
-const HELD: AuthorisedLocation = {
+const HELD = {
   kind: "authorised-location",
   symptom: CLAIMED_TYPE,
   reach: { reaches: "one-check", check: { name: "cast-expressions", symptom: CLAIMED_TYPE } },
-  file: repoPathOf("src/adapters/webhook.ts"),
   holding: {
     binding: {},
     held: "stated",
     owing: { matches: "the-catalogue", case: GIVES_A_VALUE_ITS_TYPE, owes: OWES },
     whyChain: WHY_CHAIN,
   },
-};
+} satisfies Omit<AuthorisedLocation, "file">;
 
 describe("mapLocationsToChangedFields", () => {
   it("finds nothing changed between two locations stating the same", () => {
-    const given: AuthorisedLocation = { ...HELD };
+    const webhookFile = createRepoPath("src/adapters/webhook.ts");
+    assert(webhookFile.outcome === "ok");
+    const given: AuthorisedLocation = { ...HELD, file: webhookFile.value };
 
-    const changed = mapLocationsToChangedFields({ held: HELD, given });
+    const changed = mapLocationsToChangedFields({
+      held: { ...HELD, file: webhookFile.value },
+      given,
+    });
 
     expect(changed).toEqual([]);
   });
 
   it("marks a changed evidence and root evidence repointable", () => {
+    const webhookFile = createRepoPath("src/adapters/webhook.ts");
+    assert(webhookFile.outcome === "ok");
     const given: AuthorisedLocation = {
       ...HELD,
+      file: webhookFile.value,
       holding: {
         binding: {},
         held: "stated",
@@ -82,7 +89,10 @@ describe("mapLocationsToChangedFields", () => {
       },
     };
 
-    const changed = mapLocationsToChangedFields({ held: HELD, given });
+    const changed = mapLocationsToChangedFields({
+      held: { ...HELD, file: webhookFile.value },
+      given,
+    });
 
     expect(changed).toEqual([
       { path: ["whyChain", "whys", 2, "evidence"], role: "repointable" },
@@ -91,8 +101,11 @@ describe("mapLocationsToChangedFields", () => {
   });
 
   it("marks every other changed field of the why chain and its owing kept", () => {
+    const webhookFile = createRepoPath("src/adapters/webhook.ts");
+    assert(webhookFile.outcome === "ok");
     const given: AuthorisedLocation = {
       ...HELD,
+      file: webhookFile.value,
       holding: {
         binding: {},
         held: "stated",
@@ -116,7 +129,10 @@ describe("mapLocationsToChangedFields", () => {
       },
     };
 
-    const changed = mapLocationsToChangedFields({ held: HELD, given });
+    const changed = mapLocationsToChangedFields({
+      held: { ...HELD, file: webhookFile.value },
+      given,
+    });
 
     expect(changed).toEqual([
       { path: ["case"], role: "kept" },
@@ -129,8 +145,11 @@ describe("mapLocationsToChangedFields", () => {
   });
 
   it("marks the case, owes and why chain kept when the held location is carried, since it states none", () => {
+    const webhookFile = createRepoPath("src/adapters/webhook.ts");
+    assert(webhookFile.outcome === "ok");
     const held: AuthorisedLocation = {
       ...HELD,
+      file: webhookFile.value,
       holding: {
         binding: {},
         held: "carried",
@@ -140,7 +159,10 @@ describe("mapLocationsToChangedFields", () => {
       },
     };
 
-    const changed = mapLocationsToChangedFields({ held, given: HELD });
+    const changed = mapLocationsToChangedFields({
+      held,
+      given: { ...HELD, file: webhookFile.value },
+    });
 
     expect(changed).toEqual([
       { path: ["case"], role: "kept" },
@@ -150,8 +172,11 @@ describe("mapLocationsToChangedFields", () => {
   });
 
   it("marks the case and owes kept when either location's check is unknown, so its case and owes cannot be compared", () => {
+    const webhookFile = createRepoPath("src/adapters/webhook.ts");
+    assert(webhookFile.outcome === "ok");
     const given: AuthorisedLocation = {
       ...HELD,
+      file: webhookFile.value,
       holding: {
         binding: {},
         held: "stated",
@@ -163,7 +188,10 @@ describe("mapLocationsToChangedFields", () => {
       },
     };
 
-    const changed = mapLocationsToChangedFields({ held: HELD, given });
+    const changed = mapLocationsToChangedFields({
+      held: { ...HELD, file: webhookFile.value },
+      given,
+    });
 
     expect(changed).toEqual([
       { path: ["case"], role: "kept" },

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import { repoPathOf } from "../../../../domain/repository/repo-path-of.ts";
 import { recordsFailureSchema } from "./records-failure-schema.ts";
 
 describe("recordsFailureSchema", () => {
@@ -21,7 +20,7 @@ describe("recordsFailureSchema", () => {
       refusals: [
         {
           kind: "unknown-rule-set",
-          file: repoPathOf("hone-records/acme/debt/console-output.json"),
+          file: "hone-records/acme/debt/console-output.json",
           ruleSet: "acme",
         },
       ],
