@@ -220,9 +220,19 @@ const WALKER_JUDGED_LOOP = {
   engines: [{ name: "walker" }],
 };
 
-const ESLINT_JUDGED_RUN = {
+const EMPTY_TREE_RUN = {
   files: [],
   trackedPaths: [],
+  answered: [],
+  declaredConfigRoots: [],
+  declaredConfigLookup: undefined,
+  testFiles: DEFAULT_TEST_FILES,
+  layers: [],
+  generated: [],
+} satisfies Omit<NamedEngineRunRequest, "bindings" | "repoRoot" | "installRoot" | "checks">;
+
+const ESLINT_JUDGED_RUN = {
+  ...EMPTY_TREE_RUN,
   checks: [
     {
       name: "loops",
@@ -230,11 +240,6 @@ const ESLINT_JUDGED_RUN = {
       engines: [{ name: "eslint" }],
     },
   ],
-  answered: [],
-  declaredConfigRoots: [],
-  declaredConfigLookup: undefined,
-  testFiles: DEFAULT_TEST_FILES,
-  layers: [],
 } satisfies Omit<NamedEngineRunRequest, "bindings" | "repoRoot" | "installRoot">;
 
 describe("createNamedVersionOneEnginePass", () => {
@@ -303,16 +308,11 @@ describe("createNamedVersionOneEnginePass", () => {
     });
     expect(load).toHaveBeenCalledExactlyOnceWith({ ...WALKER_LOCATION, installRoot });
     expect(run).toHaveBeenCalledExactlyOnceWith({
+      ...EMPTY_TREE_RUN,
       repoRoot,
       installRoot,
-      files: [],
-      trackedPaths: [],
       bindings: [loopBinding],
       checks: [WALKER_JUDGED_LOOP],
-      answered: [],
-      declaredConfigRoots: [],
-      testFiles: DEFAULT_TEST_FILES,
-      layers: [],
     });
     expect(measureVersionOne).not.toHaveBeenCalled();
   });
@@ -369,6 +369,7 @@ describe("createNamedVersionOneEnginePass", () => {
       declaredConfigRoots: [],
       testFiles: DEFAULT_TEST_FILES,
       layers: [],
+      generated: [],
     });
   });
 
@@ -415,10 +416,9 @@ describe("createNamedVersionOneEnginePass", () => {
     await pass.findingsFor({ records: [] });
 
     expect(run).toHaveBeenCalledExactlyOnceWith({
+      ...EMPTY_TREE_RUN,
       repoRoot,
       installRoot,
-      files: [],
-      trackedPaths: [],
       bindings: [loopBinding],
       checks: [
         WALKER_JUDGED_LOOP,
@@ -428,10 +428,6 @@ describe("createNamedVersionOneEnginePass", () => {
           engines: [{ name: "walker" }],
         },
       ],
-      answered: [],
-      declaredConfigRoots: [],
-      testFiles: DEFAULT_TEST_FILES,
-      layers: [],
     });
   });
 

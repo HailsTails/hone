@@ -15,11 +15,18 @@ import { layersWireSchema, mapLayersToWire } from "./layers.ts";
 
 const UNDER_A_NAMED_FOLDER = /^(?!\.\.?\/)[^*?[\]{}!/]+\//;
 
+const GLOB_OUTSIDE_STARS = /[[\]{}!]/;
+
 const generatedGlobsSchema = z
   .array(
-    z.string().refine((glob) => UNDER_A_NAMED_FOLDER.test(glob), {
-      error: "a generated entry names files under a named folder",
-    }),
+    z
+      .string()
+      .refine((glob) => UNDER_A_NAMED_FOLDER.test(glob), {
+        error: "a generated entry names files under a named folder",
+      })
+      .refine((glob) => !GLOB_OUTSIDE_STARS.test(glob), {
+        error: "a generated entry uses only *, ** and ? as wildcards",
+      }),
   )
   .min(1);
 

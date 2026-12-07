@@ -63,6 +63,7 @@ const RUN = {
   declaredConfigLookup: undefined,
   testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
   layers: [],
+  generated: [],
 } satisfies Omit<
   NamedEngineRunRequest,
   "bindings" | "files" | "trackedPaths" | "repoRoot" | "installRoot"
@@ -514,6 +515,7 @@ describe("createWalkerRunner run", () => {
         integrationSuffixes: ["integration"],
       },
       layers: [],
+      generated: [],
       bindings: [firstClause],
     });
 
@@ -530,7 +532,7 @@ describe("createWalkerRunner run", () => {
     );
   });
 
-  it("hands the run's declared layers to a piece whose check reads them, and none to one that does not", async () => {
+  it("hands the run's declared layers and generated files to a piece whose check reads them, and none to one that does not", async () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -542,9 +544,10 @@ describe("createWalkerRunner run", () => {
     const layers: readonly Layer[] = [
       { name: "domain", role: "domain", folders: [domainFolder], reaches: [] },
     ];
+    const generated = [{ files: ["src/generated/**"], outsideParty: "openapi" }];
     const reading = {
       ...clauseFor({ address: FIRST, module: "reading.ts", edition: firstEdition.value }),
-      conventions: ["layers"],
+      conventions: ["generated", "layers"],
     } satisfies CheckBinding;
     const other = clauseFor({ address: SECOND, module: "other.ts", edition: firstEdition.value });
     const prepare = skippingPrepare();
@@ -559,17 +562,22 @@ describe("createWalkerRunner run", () => {
       files: [alpha],
       trackedPaths: [alpha],
       layers,
+      generated,
       bindings: [reading, other],
     });
 
     expect(report.outcome).toBe("ok");
     expect(prepare).toHaveBeenNthCalledWith(
       1,
-      expect.objectContaining({ bindings: [reading], layers }),
+      expect.objectContaining({ bindings: [reading], layers, generated }),
     );
     expect(prepare).toHaveBeenNthCalledWith(
       2,
       expect.not.objectContaining({ layers: expect.anything() }),
+    );
+    expect(prepare).toHaveBeenNthCalledWith(
+      2,
+      expect.not.objectContaining({ generated: expect.anything() }),
     );
   });
 
