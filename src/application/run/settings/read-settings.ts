@@ -23,7 +23,7 @@ import {
   sameRuleSet,
 } from "../../../domain/settings/check-choices.ts";
 import { settledCheckSettings } from "../../../domain/settings/clause-settings/check-settings.ts";
-import { createSettingsNotes } from "../../../domain/settings/convention-readers.ts";
+import { mapConventionReadersToSettingsNotes } from "../../../domain/settings/convention-readers.ts";
 import type { Conventions } from "../../../domain/settings/conventions.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { ListedAddress } from "../../../domain/settings/listed-address.ts";
@@ -171,7 +171,7 @@ type NamedSettingsRequest = {
   readonly settingsFormat: Pick<SettingsFileFormat, "fileOf">;
 };
 
-const selectedCheckOf = (
+const createSelectedCheck = (
   request: SourcesRequest & {
     readonly chosen: ChosenCheck;
     readonly readPiece: CheckPieceSource;
@@ -283,10 +283,10 @@ const bindNamedSettings = (
   if (choices.outcome === "failed") return choices;
   const selected = everyOk({
     entries: choices.value.checks,
-    resolve: (chosen) => selectedCheckOf({ ...request, file, chosen, settingsPath: path }),
+    resolve: (chosen) => createSelectedCheck({ ...request, file, chosen, settingsPath: path }),
   });
   if (selected.outcome === "failed") return selected;
-  const notes = createSettingsNotes({
+  const notes = mapConventionReadersToSettingsNotes({
     declared: file.conventions.declared,
     readers: selected.value.flat().map(({ binding }) => ({
       address: binding.address,
