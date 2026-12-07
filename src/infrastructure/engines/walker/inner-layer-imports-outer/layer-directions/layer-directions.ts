@@ -66,8 +66,15 @@ const mapNodeToHits = (
   });
 
 export const check: WalkerPiece = {
-  prepare: ({ bindings, repository, syntaxApi, layers = [], generated = [] }) => {
-    const files: ReadonlySet<string> = new Set(repository.files);
+  prepare: ({
+    bindings,
+    repository,
+    syntaxApi,
+    layers = [],
+    excludedFiles = [],
+    generated = [],
+  }) => {
+    const files: ReadonlySet<string> = new Set([...repository.files, ...excludedFiles]);
     return {
       outcome: "ok",
       value: {

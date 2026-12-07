@@ -176,7 +176,7 @@ const createEnginesRequest = (request: {
   checks: [CAST_ENGINE_CHECK],
   settings: settingsBinding(request),
   answered: answeredFilesOf({ records: DEBT_ON_A.records }),
-  tree: { tracked: [A, README], declaredConfigRoots: [] },
+  tree: { excluded: [], tracked: [A, README], declaredConfigRoots: [] },
   repoRoot: request.repoRoot,
   installRoot: request.installRoot,
   moduleExtension: ".ts",
@@ -188,6 +188,7 @@ const createEnginesRequest = (request: {
 const ESLINT_RUN_REQUEST = {
   files: [A],
   trackedPaths: [A, README],
+  excludedPaths: [],
   checks: [CAST_ENGINE_CHECK],
   answered: [{ ruleSet: "hone", symptom: "claimed-type", file: A }],
   declaredConfigRoots: [],
@@ -363,7 +364,7 @@ describe("runNamedEngines", () => {
 
     const run = await runNamedEngines({
       ...request,
-      tree: { tracked: [A, README, file], declaredConfigRoots: [] },
+      tree: { excluded: [], tracked: [A, README, file], declaredConfigRoots: [] },
     });
 
     expect(run).toEqual({
@@ -374,6 +375,7 @@ describe("runNamedEngines", () => {
       ...eslintRunRequest,
       files: [A, file],
       trackedPaths: [A, README, file],
+      excludedPaths: [],
     });
     expect(engine.runChecks).toHaveBeenCalledExactlyOnceWith(eslintRunRequest);
   });

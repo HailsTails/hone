@@ -494,16 +494,21 @@ describe("prepareWalkerPieces", () => {
 });
 
 describe("createConventionsByReaders", () => {
-  it("gives the declared layers for bindings that read them, and nothing they do not read", () => {
-    const domainFolder = createRepoPath("src/domain");
-    assert(domainFolder.outcome === "ok");
+  it("gives the declared layers and the excluded files for bindings that read layers, and nothing they do not read", () => {
+    const paths = everyOk({
+      entries: ["src/domain", "delivery/proof.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [domainFolder, proof] = paths.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const layers: readonly Layer[] = [
-      { name: "domain", role: "domain", folders: [domainFolder.value], reaches: [] },
+      { name: "domain", role: "domain", folders: [domainFolder], reaches: [] },
     ];
     const mapBindingsToConventions = createConventionsByReaders({
       layers,
+      excludedFiles: [proof],
       generated: [{ files: ["src/generated/**"], outsideParty: "openapi" }],
     });
 
@@ -511,14 +516,18 @@ describe("createConventionsByReaders", () => {
       bindings: [{ ...FIRST_CLAUSE, conventions: ["layers"], edition: firstEdition.value }],
     });
 
-    expect(pieceConventions).toEqual({ layers });
+    expect(pieceConventions).toEqual({ layers, excludedFiles: [proof] });
   });
 
   it("gives the declared generated files for bindings that read them", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const generated = [{ files: ["src/generated/**"], outsideParty: "openapi" }];
-    const mapBindingsToConventions = createConventionsByReaders({ layers: [], generated });
+    const mapBindingsToConventions = createConventionsByReaders({
+      layers: [],
+      excludedFiles: [],
+      generated,
+    });
 
     const pieceConventions = mapBindingsToConventions({
       bindings: [
@@ -535,6 +544,7 @@ describe("createConventionsByReaders", () => {
     assert(firstEdition.outcome === "ok");
     const mapBindingsToConventions = createConventionsByReaders({
       layers: [],
+      excludedFiles: [],
       generated: [{ files: ["src/generated/**"], outsideParty: "openapi" }],
     });
 

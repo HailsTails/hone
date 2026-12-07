@@ -76,6 +76,7 @@ const runCastFreeRepository = (request: {
     installRoot: request.installRoot,
     files: [request.testFile, request.generatedFile],
     trackedPaths: [request.testFile, request.generatedFile],
+    excludedPaths: [],
     bindings: [request.binding],
     answered: [],
     declaredConfigRoots: [],

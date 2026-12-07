@@ -211,7 +211,7 @@ const createOutOfDateProjectionInput = (repoRoot: AbsolutePath): VersionTwoRecor
     tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
       outcome: "ok",
       value: {
-        tree: { tracked: [], declaredConfigRoots: [] },
+        tree: { tracked: [], excluded: [], declaredConfigRoots: [] },
         nestedRepositories: [],
         unmatchedExcludes: [],
       },
@@ -365,7 +365,7 @@ const createRenameAnsweringInput = (request: {
       tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
         outcome: "ok",
         value: {
-          tree: { tracked: [MOVED_BASKET], declaredConfigRoots: [] },
+          tree: { tracked: [MOVED_BASKET], excluded: [], declaredConfigRoots: [] },
           nestedRepositories: [],
           unmatchedExcludes: [],
         },
@@ -850,7 +850,7 @@ describe("runVersionTwoPruneDebt, an exclude entry matching no tracked file", ()
         tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
           outcome: "ok",
           value: {
-            tree: { tracked: [], declaredConfigRoots: [] },
+            tree: { tracked: [], excluded: [], declaredConfigRoots: [] },
             nestedRepositories: [],
             unmatchedExcludes: [repoPathOf("dist")],
           },
