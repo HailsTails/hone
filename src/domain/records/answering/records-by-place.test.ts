@@ -1,15 +1,22 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import type { Check, Recipe, SymptomAddress } from "../../language-layer/symptom-catalogue.ts";
-import { repoPathOf } from "../../repository/repo-path-of.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
-import type { RuleSetIdentity } from "../../rule-set/clause-address-types.ts";
+import { createRepoPath } from "../../repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
 import { clauseIdOf } from "../../rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../rule-set/discipline-id-of.ts";
 import { ruleSetNameOf } from "../../rule-set/rule-set-name-of.ts";
-import type { HoneRecord, PlacedRecord, SymptomReach } from "../hone-records/hone-record.ts";
-import type { Holding, ResolvedSite } from "./record-reach.ts";
+import type {
+  AuthorisedLocation,
+  Debt,
+  DependencyRecord,
+  Deviation,
+  HoneRecord,
+  PlacedRecord,
+  SymptomReach,
+} from "../hone-records/hone-record.ts";
+import type { ResolvedSite } from "./record-reach.ts";
 import {
   answeredAt,
   answeredByPlaceOf,
@@ -60,28 +67,31 @@ const MOCK_CALL_CHECK: Check = {
   findingSpecifics: [],
 };
 
-const ADAPTER = repoPathOf("src/adapters/ids.ts");
+const ADAPTER = "src/adapters/ids.ts";
 
-const OTHER_ADAPTER = repoPathOf("src/adapters/files.ts");
+const OTHER_ADAPTER = "src/adapters/files.ts";
 
-const DOMAIN = repoPathOf("src/domain/order.ts");
+const DOMAIN = "src/domain/order.ts";
 
-const RECORDS_FILE = repoPathOf("hone-records/debt/claimed-type.json");
+const RECORDS_FILE = "hone-records/debt/claimed-type.json";
 
-const placedOf = (request: {
+const createPlacedRecord = (request: {
+  readonly recordsFile: RepoPath;
   readonly record: HoneRecord;
   readonly index: number;
 }): PlacedRecord => ({
-  place: { file: RECORDS_FILE, index: request.index },
+  place: { file: request.recordsFile, index: request.index },
   record: request.record,
 });
 
-const debtAt = (request: {
+const createDebt = (request: {
+  readonly recordsFile: RepoPath;
   readonly file: RepoPath;
   readonly index: number;
   readonly reach: SymptomReach;
 }): PlacedRecord =>
-  placedOf({
+  createPlacedRecord({
+    recordsFile: request.recordsFile,
     index: request.index,
     record: {
       kind: "debt",
@@ -92,15 +102,15 @@ const debtAt = (request: {
     },
   });
 
-const siteAt = (request: {
+const createSite = (request: {
   readonly file: RepoPath;
   readonly symptom: SymptomAddress;
   readonly check: Check;
   readonly recipes: readonly Recipe[];
 }): ResolvedSite => ({ ...request, specifics: {} });
 
-const castSiteAt = (request: { readonly file: RepoPath }): ResolvedSite =>
-  siteAt({
+const createCastSite = (request: { readonly file: RepoPath }): ResolvedSite =>
+  createSite({
     file: request.file,
     symptom: CLAIMED_TYPE,
     check: CAST_CHECK,
@@ -118,92 +128,141 @@ const IMPORT_CHECK: Check = {
   findingSpecifics: ["outside-party"],
 };
 
-const OTHER_ADAPTER_UUID_LOCATION = placedOf({
-  index: 0,
-  record: {
-    kind: "authorised-location",
-    symptom: OUTSIDE_IMPORT,
-    reach: { reaches: "one-check", check: IMPORT_CHECK },
-    file: OTHER_ADAPTER,
-    holding: {
-      binding: { "outside-party": { kind: "package", dependency: "uuid" } },
-      held: "carried",
-      entry: { reason: "uuid stays here." },
-      lacks: ["case", "owes", "whyChain"],
-      standing: { judgement: "unjudged", cause: "base-not-measured" },
-    },
+const UUID_LOCATION = {
+  kind: "authorised-location",
+  symptom: OUTSIDE_IMPORT,
+  reach: { reaches: "one-check", check: IMPORT_CHECK },
+  holding: {
+    binding: { "outside-party": { kind: "package", dependency: "uuid" } },
+    held: "carried",
+    entry: { reason: "uuid stays here." },
+    lacks: ["case", "owes", "whyChain"],
+    standing: { judgement: "unjudged", cause: "base-not-measured" },
   },
-});
+} satisfies Omit<AuthorisedLocation, "file">;
 
-const DEPENDENCY = placedOf({
-  index: 1,
-  record: {
-    kind: "dependency-record",
-    dependency: "zod",
-    nativeWay: "hand-written parsing",
-    whyNotEnough: "Each adapter would repeat its checks.",
-  },
-});
+const ZOD_DEPENDENCY: DependencyRecord = {
+  kind: "dependency-record",
+  dependency: "zod",
+  nativeWay: "hand-written parsing",
+  whyNotEnough: "Each adapter would repeat its checks.",
+};
 
-const ADAPTER_DEBT = debtAt({ file: ADAPTER, index: 2, reach: WHOLE_SYMPTOM });
+const CLOCK_DEVIATION = {
+  kind: "deviation",
+  recipe: STUB_WITH_VIFN,
+  reasonFails: "The clock has no port yet.",
+  evidence: "src/domain/order.ts:3",
+  ruleHolds: "The stub stays in the test.",
+} satisfies Omit<Deviation, "file">;
 
-const ADAPTER_CAST_DEBT = debtAt({
-  file: ADAPTER,
-  index: 3,
-  reach: { reaches: "one-check", check: CAST_CHECK },
-});
-
-const ADAPTER_NON_NULL_DEBT = debtAt({
-  file: ADAPTER,
-  index: 4,
-  reach: { reaches: "one-check", check: NON_NULL_CHECK },
-});
-
-const OTHER_ADAPTER_DEBT = debtAt({ file: OTHER_ADAPTER, index: 5, reach: WHOLE_SYMPTOM });
-
-const DOMAIN_DEBT = debtAt({ file: DOMAIN, index: 6, reach: WHOLE_SYMPTOM });
-
-const DOMAIN_DEVIATION = placedOf({
-  index: 7,
-  record: {
-    kind: "deviation",
-    recipe: STUB_WITH_VIFN,
-    file: DOMAIN,
-    reasonFails: "The clock has no port yet.",
-    evidence: "src/domain/order.ts:3",
-    ruleHolds: "The stub stays in the test.",
-  },
-});
-
-const RECORDS = [
-  DOMAIN_DEBT,
-  ADAPTER_NON_NULL_DEBT,
-  ADAPTER_DEBT,
-  DEPENDENCY,
-  DOMAIN_DEVIATION,
-  OTHER_ADAPTER_UUID_LOCATION,
-  ADAPTER_CAST_DEBT,
-  OTHER_ADAPTER_DEBT,
-];
-
-const BY_PLACE = recordsByPlaceOf({ records: RECORDS });
+const createPlacedRecords = (request: {
+  readonly recordsFile: RepoPath;
+  readonly adapter: RepoPath;
+  readonly otherAdapter: RepoPath;
+  readonly domain: RepoPath;
+}) => {
+  const { recordsFile, adapter, otherAdapter, domain } = request;
+  const otherAdapterUuidLocation = createPlacedRecord({
+    recordsFile,
+    index: 0,
+    record: { ...UUID_LOCATION, file: otherAdapter },
+  });
+  const dependency = createPlacedRecord({ recordsFile, index: 1, record: ZOD_DEPENDENCY });
+  const adapterDebt = createDebt({ recordsFile, file: adapter, index: 2, reach: WHOLE_SYMPTOM });
+  const adapterCastDebt = createDebt({
+    recordsFile,
+    file: adapter,
+    index: 3,
+    reach: { reaches: "one-check", check: CAST_CHECK },
+  });
+  const adapterNonNullDebt = createDebt({
+    recordsFile,
+    file: adapter,
+    index: 4,
+    reach: { reaches: "one-check", check: NON_NULL_CHECK },
+  });
+  const otherAdapterDebt = createDebt({
+    recordsFile,
+    file: otherAdapter,
+    index: 5,
+    reach: WHOLE_SYMPTOM,
+  });
+  const domainDebt = createDebt({ recordsFile, file: domain, index: 6, reach: WHOLE_SYMPTOM });
+  const domainDeviation = createPlacedRecord({
+    recordsFile,
+    index: 7,
+    record: { ...CLOCK_DEVIATION, file: domain },
+  });
+  return {
+    otherAdapterUuidLocation,
+    dependency,
+    adapterDebt,
+    adapterCastDebt,
+    otherAdapterDebt,
+    domainDebt,
+    domainDeviation,
+    records: [
+      domainDebt,
+      adapterNonNullDebt,
+      adapterDebt,
+      dependency,
+      domainDeviation,
+      otherAdapterUuidLocation,
+      adapterCastDebt,
+      otherAdapterDebt,
+    ],
+  };
+};
 
 describe("recordsReachingSites", () => {
   it("gives the records at the site's file that reach its symptom or its check, in record order", () => {
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const otherAdapter = createRepoPath(OTHER_ADAPTER);
+    assert(otherAdapter.outcome === "ok");
+    const domain = createRepoPath(DOMAIN);
+    assert(domain.outcome === "ok");
+    const adapter = createRepoPath(ADAPTER);
+    assert(adapter.outcome === "ok");
+    const placed = createPlacedRecords({
+      recordsFile: recordsFile.value,
+      adapter: adapter.value,
+      otherAdapter: otherAdapter.value,
+      domain: domain.value,
+    });
+    const byPlace = recordsByPlaceOf({ records: placed.records });
+
     const reaching = recordsReachingSites({
-      byPlace: BY_PLACE,
-      sites: [castSiteAt({ file: ADAPTER })],
+      byPlace: byPlace,
+      sites: [createCastSite({ file: adapter.value })],
     });
 
-    expect(reaching).toEqual([ADAPTER_DEBT, ADAPTER_CAST_DEBT]);
+    expect(reaching).toEqual([placed.adapterDebt, placed.adapterCastDebt]);
   });
 
   it("gives an authorised location bound to an outside party for a site of its check at its file", () => {
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const adapter = createRepoPath(ADAPTER);
+    assert(adapter.outcome === "ok");
+    const domain = createRepoPath(DOMAIN);
+    assert(domain.outcome === "ok");
+    const otherAdapter = createRepoPath(OTHER_ADAPTER);
+    assert(otherAdapter.outcome === "ok");
+    const placed = createPlacedRecords({
+      recordsFile: recordsFile.value,
+      adapter: adapter.value,
+      otherAdapter: otherAdapter.value,
+      domain: domain.value,
+    });
+    const byPlace = recordsByPlaceOf({ records: placed.records });
+
     const reaching = recordsReachingSites({
-      byPlace: BY_PLACE,
+      byPlace: byPlace,
       sites: [
-        siteAt({
-          file: OTHER_ADAPTER,
+        createSite({
+          file: otherAdapter.value,
           symptom: OUTSIDE_IMPORT,
           check: IMPORT_CHECK,
           recipes: [],
@@ -211,15 +270,31 @@ describe("recordsReachingSites", () => {
       ],
     });
 
-    expect(reaching).toEqual([OTHER_ADAPTER_UUID_LOCATION]);
+    expect(reaching).toEqual([placed.otherAdapterUuidLocation]);
   });
 
   it("gives a deviation for a site whose symptom lists its recipe", () => {
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const adapter = createRepoPath(ADAPTER);
+    assert(adapter.outcome === "ok");
+    const otherAdapter = createRepoPath(OTHER_ADAPTER);
+    assert(otherAdapter.outcome === "ok");
+    const domain = createRepoPath(DOMAIN);
+    assert(domain.outcome === "ok");
+    const placed = createPlacedRecords({
+      recordsFile: recordsFile.value,
+      adapter: adapter.value,
+      otherAdapter: otherAdapter.value,
+      domain: domain.value,
+    });
+    const byPlace = recordsByPlaceOf({ records: placed.records });
+
     const reaching = recordsReachingSites({
-      byPlace: BY_PLACE,
+      byPlace: byPlace,
       sites: [
-        siteAt({
-          file: DOMAIN,
+        createSite({
+          file: domain.value,
           symptom: MOCKED,
           check: MOCK_CALL_CHECK,
           recipes: [STUB_WITH_VIFN],
@@ -227,31 +302,59 @@ describe("recordsReachingSites", () => {
       ],
     });
 
-    expect(reaching).toEqual([DOMAIN_DEVIATION]);
+    expect(reaching).toEqual([placed.domainDeviation]);
   });
 
   it("gives each record once, in record order, across sites", () => {
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const otherAdapter = createRepoPath(OTHER_ADAPTER);
+    assert(otherAdapter.outcome === "ok");
+    const adapter = createRepoPath(ADAPTER);
+    assert(adapter.outcome === "ok");
+    const domain = createRepoPath(DOMAIN);
+    assert(domain.outcome === "ok");
+    const placed = createPlacedRecords({
+      recordsFile: recordsFile.value,
+      adapter: adapter.value,
+      otherAdapter: otherAdapter.value,
+      domain: domain.value,
+    });
+    const byPlace = recordsByPlaceOf({ records: placed.records });
+    const castSite = createCastSite({ file: adapter.value });
+
     const reaching = recordsReachingSites({
-      byPlace: BY_PLACE,
+      byPlace: byPlace,
       sites: [
-        castSiteAt({ file: OTHER_ADAPTER }),
-        castSiteAt({ file: ADAPTER }),
-        castSiteAt({ file: DOMAIN }),
-        castSiteAt({ file: ADAPTER }),
+        createCastSite({ file: otherAdapter.value }),
+        castSite,
+        createCastSite({ file: domain.value }),
+        castSite,
       ],
     });
 
-    expect(reaching).toEqual([DOMAIN_DEBT, ADAPTER_DEBT, ADAPTER_CAST_DEBT, OTHER_ADAPTER_DEBT]);
+    expect(reaching).toEqual([
+      placed.domainDebt,
+      placed.adapterDebt,
+      placed.adapterCastDebt,
+      placed.otherAdapterDebt,
+    ]);
   });
 
   it("gives nothing for a site of an authorised location whose check the catalogue does not know", () => {
-    const retiredCheckLocation = placedOf({
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const domain = createRepoPath(DOMAIN);
+    assert(domain.outcome === "ok");
+
+    const retiredCheckLocation = createPlacedRecord({
+      recordsFile: recordsFile.value,
       index: 0,
       record: {
         kind: "authorised-location",
         symptom: CLAIMED_TYPE,
         reach: { reaches: "unknown-check", check: "retired-casts" },
-        file: DOMAIN,
+        file: domain.value,
         holding: {
           binding: {},
           held: "carried",
@@ -263,15 +366,36 @@ describe("recordsReachingSites", () => {
     });
     const byPlace = recordsByPlaceOf({ records: [retiredCheckLocation] });
 
-    const reaching = recordsReachingSites({ byPlace, sites: [castSiteAt({ file: DOMAIN })] });
+    const reaching = recordsReachingSites({
+      byPlace,
+      sites: [createCastSite({ file: domain.value })],
+    });
 
     expect(reaching).toEqual([]);
   });
 
   it("gives nothing for a file no record is placed at", () => {
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const adapter = createRepoPath(ADAPTER);
+    assert(adapter.outcome === "ok");
+    const otherAdapter = createRepoPath(OTHER_ADAPTER);
+    assert(otherAdapter.outcome === "ok");
+    const domain = createRepoPath(DOMAIN);
+    assert(domain.outcome === "ok");
+    const readmeFile = createRepoPath("README.md");
+    assert(readmeFile.outcome === "ok");
+    const placed = createPlacedRecords({
+      recordsFile: recordsFile.value,
+      adapter: adapter.value,
+      otherAdapter: otherAdapter.value,
+      domain: domain.value,
+    });
+    const byPlace = recordsByPlaceOf({ records: placed.records });
+
     const reaching = recordsReachingSites({
-      byPlace: BY_PLACE,
-      sites: [castSiteAt({ file: repoPathOf("README.md") })],
+      byPlace: byPlace,
+      sites: [createCastSite({ file: readmeFile.value })],
     });
 
     expect(reaching).toEqual([]);
@@ -286,36 +410,42 @@ describe("recordsReachingSites, a team's symptom sharing a name with one of Hone
 
   const TEAM_CAST_CHECK: Check = { ...CAST_CHECK, symptom: TEAM_CLAIMED_TYPE };
 
-  const TEAM_DEBT = placedOf({
-    index: 0,
-    record: {
-      kind: "debt",
-      symptom: TEAM_CLAIMED_TYPE,
-      reach: WHOLE_SYMPTOM,
-      file: ADAPTER,
-      holding: { held: "stated" },
-    },
-  });
+  const TEAM_DEBT = {
+    kind: "debt",
+    symptom: TEAM_CLAIMED_TYPE,
+    reach: WHOLE_SYMPTOM,
+    holding: { held: "stated" },
+  } satisfies Omit<Debt, "file">;
 
-  const TEAM_CAST_DEBT = placedOf({
-    index: 1,
-    record: {
-      kind: "debt",
-      symptom: TEAM_CLAIMED_TYPE,
-      reach: { reaches: "one-check", check: TEAM_CAST_CHECK },
-      file: ADAPTER,
-      holding: { held: "stated" },
-    },
-  });
-
-  const TEAM_BY_PLACE = recordsByPlaceOf({ records: [TEAM_DEBT, TEAM_CAST_DEBT] });
+  const TEAM_CAST_DEBT = {
+    kind: "debt",
+    symptom: TEAM_CLAIMED_TYPE,
+    reach: { reaches: "one-check", check: TEAM_CAST_CHECK },
+    holding: { held: "stated" },
+  } satisfies Omit<Debt, "file">;
 
   it("gives the team's records for a site of the team's symptom", () => {
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const adapter = createRepoPath(ADAPTER);
+    assert(adapter.outcome === "ok");
+    const teamDebt = createPlacedRecord({
+      recordsFile: recordsFile.value,
+      index: 0,
+      record: { ...TEAM_DEBT, file: adapter.value },
+    });
+    const teamCastDebt = createPlacedRecord({
+      recordsFile: recordsFile.value,
+      index: 1,
+      record: { ...TEAM_CAST_DEBT, file: adapter.value },
+    });
+    const teamByPlace = recordsByPlaceOf({ records: [teamDebt, teamCastDebt] });
+
     const reaching = recordsReachingSites({
-      byPlace: TEAM_BY_PLACE,
+      byPlace: teamByPlace,
       sites: [
-        siteAt({
-          file: ADAPTER,
+        createSite({
+          file: adapter.value,
           symptom: TEAM_CLAIMED_TYPE,
           check: TEAM_CAST_CHECK,
           recipes: [],
@@ -323,24 +453,56 @@ describe("recordsReachingSites, a team's symptom sharing a name with one of Hone
       ],
     });
 
-    expect(reaching).toEqual([TEAM_DEBT, TEAM_CAST_DEBT]);
+    expect(reaching).toEqual([teamDebt, teamCastDebt]);
   });
 
   it("gives none of the team's records for a site of Hone's symptom of the same name", () => {
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const adapter = createRepoPath(ADAPTER);
+    assert(adapter.outcome === "ok");
+    const teamDebt = createPlacedRecord({
+      recordsFile: recordsFile.value,
+      index: 0,
+      record: { ...TEAM_DEBT, file: adapter.value },
+    });
+    const teamCastDebt = createPlacedRecord({
+      recordsFile: recordsFile.value,
+      index: 1,
+      record: { ...TEAM_CAST_DEBT, file: adapter.value },
+    });
+    const teamByPlace = recordsByPlaceOf({ records: [teamDebt, teamCastDebt] });
+
     const reaching = recordsReachingSites({
-      byPlace: TEAM_BY_PLACE,
-      sites: [castSiteAt({ file: ADAPTER })],
+      byPlace: teamByPlace,
+      sites: [createCastSite({ file: adapter.value })],
     });
 
     expect(reaching).toEqual([]);
   });
 
   it("gives none of Hone's records for a site of the team's symptom of the same name", () => {
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const otherAdapter = createRepoPath(OTHER_ADAPTER);
+    assert(otherAdapter.outcome === "ok");
+    const domain = createRepoPath(DOMAIN);
+    assert(domain.outcome === "ok");
+    const adapter = createRepoPath(ADAPTER);
+    assert(adapter.outcome === "ok");
+    const placed = createPlacedRecords({
+      recordsFile: recordsFile.value,
+      adapter: adapter.value,
+      otherAdapter: otherAdapter.value,
+      domain: domain.value,
+    });
+    const byPlace = recordsByPlaceOf({ records: placed.records });
+
     const reaching = recordsReachingSites({
-      byPlace: BY_PLACE,
+      byPlace: byPlace,
       sites: [
-        siteAt({
-          file: ADAPTER,
+        createSite({
+          file: adapter.value,
           symptom: TEAM_CLAIMED_TYPE,
           check: TEAM_CAST_CHECK,
           recipes: [],
@@ -352,9 +514,25 @@ describe("recordsReachingSites, a team's symptom sharing a name with one of Hone
   });
 
   it("gives no deviation from Hone's recipe for a site whose symptom lists a team's recipe of the same name", () => {
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const adapter = createRepoPath(ADAPTER);
+    assert(adapter.outcome === "ok");
+    const otherAdapter = createRepoPath(OTHER_ADAPTER);
+    assert(otherAdapter.outcome === "ok");
+    const domain = createRepoPath(DOMAIN);
+    assert(domain.outcome === "ok");
+    const placed = createPlacedRecords({
+      recordsFile: recordsFile.value,
+      adapter: adapter.value,
+      otherAdapter: otherAdapter.value,
+      domain: domain.value,
+    });
+    const byPlace = recordsByPlaceOf({ records: placed.records });
+
     const sites = [
-      siteAt({
-        file: DOMAIN,
+      createSite({
+        file: domain.value,
         symptom: { ruleSet: { name: ruleSetNameOf("acme") }, name: "module-or-global-patched" },
         check: {
           ...MOCK_CALL_CHECK,
@@ -372,22 +550,38 @@ describe("recordsReachingSites, a team's symptom sharing a name with one of Hone
       }),
     ];
 
-    const reaching = recordsReachingSites({ byPlace: BY_PLACE, sites });
+    const reaching = recordsReachingSites({ byPlace: byPlace, sites });
 
     expect(reaching).toEqual([]);
   });
 
   it("gives no authorised location of Hone's symptom for a site of the team's symptom of the same name", () => {
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const adapter = createRepoPath(ADAPTER);
+    assert(adapter.outcome === "ok");
+    const domain = createRepoPath(DOMAIN);
+    assert(domain.outcome === "ok");
+    const otherAdapter = createRepoPath(OTHER_ADAPTER);
+    assert(otherAdapter.outcome === "ok");
+    const placed = createPlacedRecords({
+      recordsFile: recordsFile.value,
+      adapter: adapter.value,
+      otherAdapter: otherAdapter.value,
+      domain: domain.value,
+    });
+    const byPlace = recordsByPlaceOf({ records: placed.records });
+
     const teamImport: SymptomAddress = {
       ruleSet: { name: ruleSetNameOf("acme") },
       name: "outside-import-past-a-boundary",
     };
 
     const reaching = recordsReachingSites({
-      byPlace: BY_PLACE,
+      byPlace: byPlace,
       sites: [
-        siteAt({
-          file: OTHER_ADAPTER,
+        createSite({
+          file: otherAdapter.value,
           symptom: teamImport,
           check: { ...IMPORT_CHECK, symptom: teamImport },
           recipes: [],
@@ -401,91 +595,110 @@ describe("recordsReachingSites, a team's symptom sharing a name with one of Hone
 
 describe("placedInRecordOrder", () => {
   it("orders records by record order and leaves out records the index was not built from", () => {
-    const placed = placedInRecordOrder({
-      byPlace: recordsByPlaceOf({ records: [DOMAIN_DEBT, DEPENDENCY, OTHER_ADAPTER_DEBT] }),
-      records: [OTHER_ADAPTER_DEBT, ADAPTER_DEBT, DEPENDENCY, DOMAIN_DEBT],
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const adapter = createRepoPath(ADAPTER);
+    assert(adapter.outcome === "ok");
+    const otherAdapter = createRepoPath(OTHER_ADAPTER);
+    assert(otherAdapter.outcome === "ok");
+    const domain = createRepoPath(DOMAIN);
+    assert(domain.outcome === "ok");
+    const placed = createPlacedRecords({
+      recordsFile: recordsFile.value,
+      adapter: adapter.value,
+      otherAdapter: otherAdapter.value,
+      domain: domain.value,
     });
 
-    expect(placed).toEqual([DOMAIN_DEBT, DEPENDENCY, OTHER_ADAPTER_DEBT]);
+    const ordered = placedInRecordOrder({
+      byPlace: recordsByPlaceOf({
+        records: [placed.domainDebt, placed.dependency, placed.otherAdapterDebt],
+      }),
+      records: [placed.otherAdapterDebt, placed.adapterDebt, placed.dependency, placed.domainDebt],
+    });
+
+    expect(ordered).toEqual([placed.domainDebt, placed.dependency, placed.otherAdapterDebt]);
   });
 });
 
-type AnsweredAtRow = {
-  readonly file: RepoPath;
-  readonly ruleSet: RuleSetIdentity;
-  readonly symptom: string;
-  readonly address: string;
-  readonly expected: Holding;
-};
-
 describe("answeredAt", () => {
-  const file = repoPathOf("src/a.ts");
-  const other = repoPathOf("src/b.ts");
   const acme = { name: ruleSetNameOf("acme") };
-  const byPlace = answeredByPlaceOf({
-    answered: [
-      { ruleSet: TOOL_RULE_SET, file, symptom: "claimed-type", check: "cast-expressions" },
-      { ruleSet: TOOL_RULE_SET, file: other, symptom: "claimed-type" },
-      { ruleSet: acme, file, symptom: "loop-keyword" },
-    ],
-  });
 
-  it.each<AnsweredAtRow>([
+  it.each([
     {
-      file,
+      file: "src/a.ts",
       ruleSet: TOOL_RULE_SET,
       symptom: "claimed-type",
       address: "claimed-type#cast-expressions",
       expected: "holds",
     },
     {
-      file,
+      file: "src/a.ts",
       ruleSet: TOOL_RULE_SET,
       symptom: "claimed-type",
       address: "claimed-type#assertion",
       expected: "does-not-hold",
     },
     {
-      file: other,
+      file: "src/b.ts",
       ruleSet: TOOL_RULE_SET,
       symptom: "claimed-type",
       address: "claimed-type#assertion",
       expected: "holds",
     },
     {
-      file: repoPathOf("src/c.ts"),
+      file: "src/c.ts",
       ruleSet: TOOL_RULE_SET,
       symptom: "claimed-type",
       address: "claimed-type#cast-expressions",
       expected: "does-not-hold",
     },
     {
-      file,
+      file: "src/a.ts",
       ruleSet: acme,
       symptom: "claimed-type",
       address: "claimed-type#cast-expressions",
       expected: "does-not-hold",
     },
     {
-      file,
+      file: "src/a.ts",
       ruleSet: acme,
       symptom: "loop-keyword",
       address: "loop-keyword#loops",
       expected: "holds",
     },
     {
-      file,
+      file: "src/a.ts",
       ruleSet: TOOL_RULE_SET,
       symptom: "loop-keyword",
       address: "loop-keyword#loops",
       expected: "does-not-hold",
     },
-  ])(
+  ] as const)(
     "checks the answer for $address of $ruleSet in $file",
     ({ file, ruleSet, symptom, address, expected }) => {
-      const answered = answeredAt({ byPlace, file, ruleSet, symptom, address });
+      const aFile = createRepoPath("src/a.ts");
+      assert(aFile.outcome === "ok");
+      const bFile = createRepoPath("src/b.ts");
+      assert(bFile.outcome === "ok");
+      const answeredFile = createRepoPath(file);
+      assert(answeredFile.outcome === "ok");
+      const byPlace = answeredByPlaceOf({
+        answered: [
+          {
+            ruleSet: TOOL_RULE_SET,
+            file: aFile.value,
+            symptom: "claimed-type",
+            check: "cast-expressions",
+          },
+          { ruleSet: TOOL_RULE_SET, file: bFile.value, symptom: "claimed-type" },
+          { ruleSet: acme, file: aFile.value, symptom: "loop-keyword" },
+        ],
+      });
 
-      expect(answered).toBe(expected);
+      const holding = answeredAt({ byPlace, file: answeredFile.value, ruleSet, symptom, address });
+
+      expect(holding).toBe(expected);
     },
   );
 });

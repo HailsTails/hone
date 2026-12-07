@@ -6,7 +6,8 @@ import type { RunnerModuleOf } from "../../../../application/ports/engine/runner
 import type { RunnerCall } from "../../../../application/ports/engine/runner-module.ts";
 import type { ModuleLoaderPort } from "../../../../application/ports/host/module-loader-port.ts";
 import { absoluteRootOf } from "../../../../domain/repository/absolute-root-of.ts";
-import { repoPathOf } from "../../../../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding, LintCheckBinding } from "../../../../domain/runner/check-binding.ts";
 import { createPathPort } from "../../../node/path-port.ts";
@@ -15,7 +16,7 @@ import { createNamedEnginePort, createRunnerLoader, mapReportToEngineRun } from 
 
 const REPO = absoluteRootOf("/repo");
 const INSTALL = absoluteRootOf("/install");
-const FILE_A = repoPathOf("src/a.ts");
+const FILE_A = "src/a.ts";
 
 const namedRunner = () => ({
   fileScope: "tracked",
@@ -103,7 +104,7 @@ const BINDING = {
   checkSettings: {},
 } satisfies Omit<CheckBinding, "edition">;
 
-const CONFIG = repoPathOf("tsconfig.json");
+const CONFIG = "tsconfig.json";
 const ESLINT_BINDING = {
   ...BINDING,
   ruleSet: "hone",
@@ -114,13 +115,20 @@ const ESLINT_BINDING = {
 const REQUEST = {
   repoRoot: REPO,
   installRoot: INSTALL,
-  files: [FILE_A],
-  trackedPaths: [FILE_A, CONFIG],
   answered: [],
   declaredConfigRoots: [],
   declaredConfigLookup: undefined,
   testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
-} satisfies Omit<NamedEngineRunRequest, "bindings">;
+} satisfies Omit<NamedEngineRunRequest, "bindings" | "files" | "trackedPaths">;
+
+const createRequest = (paths: {
+  readonly file: RepoPath;
+  readonly config: RepoPath;
+}): Omit<NamedEngineRunRequest, "bindings"> => ({
+  ...REQUEST,
+  files: [paths.file],
+  trackedPaths: [paths.file, paths.config],
+});
 
 describe("createNamedEnginePort", () => {
   it("returns the runner load failure for the requested engine", async () => {
@@ -141,9 +149,13 @@ describe("createNamedEnginePort", () => {
   it("passes only the engine's named bindings and accepts a walker measurement on a tracked config file", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
+    const file = createRepoPath(FILE_A);
+    assert(file.outcome === "ok");
+    const config = createRepoPath(CONFIG);
+    assert(config.outcome === "ok");
     const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
     const request: NamedEngineRunRequest = {
-      ...REQUEST,
+      ...createRequest({ file: file.value, config: config.value }),
       bindings: [binding, { ...ESLINT_BINDING, edition: firstEdition.value }],
     };
     const measured = [{ check: BINDING.address, file: CONFIG }];
@@ -189,15 +201,19 @@ describe("createNamedEnginePort", () => {
       },
     });
     expect(runnerModuleOf).toHaveBeenCalledExactlyOnceWith(LOCATION);
-    expect(run).toHaveBeenCalledExactlyOnceWith({ ...REQUEST, bindings: [binding] });
+    expect(run).toHaveBeenCalledExactlyOnceWith({ ...request, bindings: [binding] });
   });
 
   it("honors the runner's TypeScript scope even when the mechanism is walker", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
+    const file = createRepoPath(FILE_A);
+    assert(file.outcome === "ok");
+    const config = createRepoPath(CONFIG);
+    assert(config.outcome === "ok");
     const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
     const request: NamedEngineRunRequest = {
-      ...REQUEST,
+      ...createRequest({ file: file.value, config: config.value }),
       bindings: [binding, { ...ESLINT_BINDING, edition: firstEdition.value }],
     };
     const runner = {
@@ -241,9 +257,13 @@ describe("createNamedEnginePort", () => {
   it("refuses a version one slice result during a regular named run", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
+    const file = createRepoPath(FILE_A);
+    assert(file.outcome === "ok");
+    const config = createRepoPath(CONFIG);
+    assert(config.outcome === "ok");
     const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
     const request: NamedEngineRunRequest = {
-      ...REQUEST,
+      ...createRequest({ file: file.value, config: config.value }),
       bindings: [binding, { ...ESLINT_BINDING, edition: firstEdition.value }],
     };
     const runner = {
@@ -295,9 +315,13 @@ describe("createNamedEnginePort", () => {
   it("refuses a measurement for a check selected on a different engine", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
+    const file = createRepoPath(FILE_A);
+    assert(file.outcome === "ok");
+    const config = createRepoPath(CONFIG);
+    assert(config.outcome === "ok");
     const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
     const request: NamedEngineRunRequest = {
-      ...REQUEST,
+      ...createRequest({ file: file.value, config: config.value }),
       bindings: [binding, { ...ESLINT_BINDING, edition: firstEdition.value }],
     };
     const report = {
@@ -344,9 +368,13 @@ describe("createNamedEnginePort", () => {
   it("refuses a finding outside the requested files", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
+    const file = createRepoPath(FILE_A);
+    assert(file.outcome === "ok");
+    const config = createRepoPath(CONFIG);
+    assert(config.outcome === "ok");
     const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
     const request: NamedEngineRunRequest = {
-      ...REQUEST,
+      ...createRequest({ file: file.value, config: config.value }),
       bindings: [binding, { ...ESLINT_BINDING, edition: firstEdition.value }],
     };
     const runner = {
@@ -357,7 +385,7 @@ describe("createNamedEnginePort", () => {
           hits: [
             {
               check: BINDING.address,
-              file: repoPathOf("src/elsewhere.ts"),
+              file: "src/elsewhere.ts",
               anchor: { line: 1, column: 0 },
               snippet: "class Found {}",
             },
@@ -394,9 +422,13 @@ describe("createNamedEnginePort", () => {
   it("rejects the retired configuration roots failure as invalid runner output", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
+    const file = createRepoPath(FILE_A);
+    assert(file.outcome === "ok");
+    const config = createRepoPath(CONFIG);
+    assert(config.outcome === "ok");
     const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
     const request: NamedEngineRunRequest = {
-      ...REQUEST,
+      ...createRequest({ file: file.value, config: config.value }),
       bindings: [binding, { ...ESLINT_BINDING, edition: firstEdition.value }],
     };
     const notReady = {
@@ -428,9 +460,13 @@ describe("createNamedEnginePort", () => {
   it("reports a rejected runner call as invalid output", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
+    const file = createRepoPath(FILE_A);
+    assert(file.outcome === "ok");
+    const config = createRepoPath(CONFIG);
+    assert(config.outcome === "ok");
     const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
     const request: NamedEngineRunRequest = {
-      ...REQUEST,
+      ...createRequest({ file: file.value, config: config.value }),
       bindings: [binding, { ...ESLINT_BINDING, edition: firstEdition.value }],
     };
     const runner = {
@@ -461,9 +497,13 @@ describe("createNamedEnginePort", () => {
   it("projects only the selected engine’s bindings and returns its requested writes", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
+    const file = createRepoPath(FILE_A);
+    assert(file.outcome === "ok");
+    const config = createRepoPath(CONFIG);
+    assert(config.outcome === "ok");
     const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
     const request: NamedEngineRunRequest = {
-      ...REQUEST,
+      ...createRequest({ file: file.value, config: config.value }),
       bindings: [binding, { ...ESLINT_BINDING, edition: firstEdition.value }],
     };
     const response = {
@@ -482,15 +522,19 @@ describe("createNamedEnginePort", () => {
 
     expect(projectedFiles).toEqual(response);
     expect(runnerModuleOf).toHaveBeenCalledExactlyOnceWith(LOCATION);
-    expect(project).toHaveBeenCalledExactlyOnceWith({ ...REQUEST, bindings: [binding] });
+    expect(project).toHaveBeenCalledExactlyOnceWith({ ...request, bindings: [binding] });
   });
 
   it("keeps the declared ESLint scope when no check is inapplicable", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
+    const file = createRepoPath(FILE_A);
+    assert(file.outcome === "ok");
+    const config = createRepoPath(CONFIG);
+    assert(config.outcome === "ok");
     const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
     const request: NamedEngineRunRequest = {
-      ...REQUEST,
+      ...createRequest({ file: file.value, config: config.value }),
       bindings: [binding, { ...ESLINT_BINDING, edition: firstEdition.value }],
     };
     const report: NamedChecksRunReport = {
@@ -527,9 +571,14 @@ describe("createNamedEnginePort", () => {
   it("passes the required projection kind only into the named ESLint runner request", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
+    const file = createRepoPath(FILE_A);
+    assert(file.outcome === "ok");
+    const config = createRepoPath(CONFIG);
+    assert(config.outcome === "ok");
     const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
+    const runRequest = createRequest({ file: file.value, config: config.value });
     const request: NamedEngineRunRequest = {
-      ...REQUEST,
+      ...runRequest,
       bindings: [binding, { ...ESLINT_BINDING, edition: firstEdition.value }],
     };
     const project = vi.fn<RunnerCall>().mockResolvedValue({ outcome: "ok", value: [] });
@@ -549,7 +598,7 @@ describe("createNamedEnginePort", () => {
     expect(projected).toEqual({ outcome: "ok", value: [] });
     expect(runnerModuleOf).toHaveBeenCalledExactlyOnceWith({ ...LOCATION, mechanism: "eslint" });
     expect(project).toHaveBeenCalledExactlyOnceWith({
-      ...REQUEST,
+      ...runRequest,
       bindings: [request.bindings[1]],
       projectionKind: "ts",
     });
@@ -558,9 +607,13 @@ describe("createNamedEnginePort", () => {
   it("refuses a projection result that contains no file path", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
+    const file = createRepoPath(FILE_A);
+    assert(file.outcome === "ok");
+    const config = createRepoPath(CONFIG);
+    assert(config.outcome === "ok");
     const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
     const request: NamedEngineRunRequest = {
-      ...REQUEST,
+      ...createRequest({ file: file.value, config: config.value }),
       bindings: [binding, { ...ESLINT_BINDING, edition: firstEdition.value }],
     };
     const project = vi.fn().mockResolvedValue({ outcome: "ok", value: [{ text: "no file" }] });
@@ -582,11 +635,15 @@ describe("createNamedEnginePort", () => {
 
 describe("mapReportToEngineRun", () => {
   it("names the engine, the kinds it covers and the files it ran on beside what the report found", () => {
+    const file = createRepoPath(FILE_A);
+    assert(file.outcome === "ok");
+    const projectionFile = createRepoPath("disciplines.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
     const requested: NamedEngineRunRequest = {
       repoRoot: REPO,
       installRoot: INSTALL,
-      files: [FILE_A],
-      trackedPaths: [FILE_A],
+      files: [file.value],
+      trackedPaths: [file.value],
       answered: [],
       declaredConfigRoots: [],
       declaredConfigLookup: undefined,
@@ -603,7 +660,7 @@ describe("mapReportToEngineRun", () => {
         measured: [],
         inapplicable: [],
         projection: "current",
-        projectionFile: repoPathOf("disciplines.eslint.mjs"),
+        projectionFile: projectionFile.value,
         slices: [],
         nestedConfigurations: [],
         unprojectedFolders: [],

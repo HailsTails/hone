@@ -4,7 +4,7 @@ import type { NamedEngineRunRequest } from "../../../../application/ports/engine
 import type { RunnerModuleOf } from "../../../../application/ports/engine/runner-location.ts";
 import type { ModuleLoaderPort } from "../../../../application/ports/host/module-loader-port.ts";
 import { absoluteRootOf } from "../../../../domain/repository/absolute-root-of.ts";
-import { repoPathOf } from "../../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
 import { createPathPort } from "../../../node/path-port.ts";
 import type { ProjectedRunNames } from "./checks-runner-types.ts";
 import { createNamedConfigurationRunLoader } from "./load-named-configuration-run.ts";
@@ -16,42 +16,47 @@ const LOCATION = {
   path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
 } as const;
 
-const RUN: NamedEngineRunRequest = {
+const RUN = {
   repoRoot: absoluteRootOf("/repo"),
   installRoot: absoluteRootOf("/install"),
-  files: [repoPathOf("src/a.ts")],
-  trackedPaths: [repoPathOf("src/a.ts")],
   answered: [],
   declaredConfigRoots: [],
   declaredConfigLookup: undefined,
   testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
   bindings: [],
-};
+} satisfies Omit<NamedEngineRunRequest, "files" | "trackedPaths">;
 
-const NAMES: ProjectedRunNames = {
+const NAMES = {
   settingsFile: "disciplines.json",
-  configuration: repoPathOf("disciplines.eslint.mjs"),
   ruleIds: new Map(),
   packageFiles: [],
+} satisfies Omit<ProjectedRunNames, "configuration">;
+
+const CURRENT_REPORT = {
+  hits: [],
+  nativeExceptions: [],
+  measured: [],
+  inapplicable: [],
+  projection: "current",
+  projectionFile: "disciplines.eslint.mjs",
+  slices: [],
+  nestedConfigurations: [],
+  unprojectedFolders: [],
+  misnamedRuleIds: [],
 };
 
 describe("createNamedConfigurationRunLoader", () => {
-  it("loads the ESLint runner module and reports its run under named configuration files as ESLint's engine run", async () => {
+  it("loads the ESLint runner module from its location and runs it under the named configuration files", async () => {
+    const file = createRepoPath("src/a.ts");
+    assert(file.outcome === "ok");
+    const configuration = createRepoPath("disciplines.eslint.mjs");
+    assert(configuration.outcome === "ok");
+    const run = { ...RUN, files: [file.value], trackedPaths: [file.value] };
+    const names = { ...NAMES, configuration: configuration.value };
     const namedConfigurationRun = vi.fn().mockResolvedValue({
       outcome: "ok",
       value: {
-        report: {
-          hits: [],
-          nativeExceptions: [],
-          measured: [],
-          inapplicable: [],
-          projection: "current",
-          projectionFile: "disciplines.eslint.mjs",
-          slices: [],
-          nestedConfigurations: [],
-          unprojectedFolders: [],
-          misnamedRuleIds: [],
-        },
+        report: CURRENT_REPORT,
         unappliedSlices: ["packages/b"],
       },
     });
@@ -66,40 +71,76 @@ describe("createNamedConfigurationRunLoader", () => {
 
     const loaded = await load();
     assert(loaded.outcome === "ok");
-    const measured = await loaded.value({ run: RUN, names: NAMES });
+
+    await loaded.value({ run, names });
 
     expect({
-      measured,
       loadedAt: runnerModuleOf.mock.calls,
       ranWith: namedConfigurationRun.mock.calls,
     }).toStrictEqual({
-      measured: {
-        outcome: "ok",
-        value: {
-          report: {
-            hits: [],
-            nativeExceptions: [],
-            measured: [],
-            projection: "current-with-file",
-            projectionFile: "disciplines.eslint.mjs",
-            slices: [],
-            nestedConfigurations: [],
-            unprojectedFolders: [],
-            misnamedRuleIds: [],
-            mechanism: "eslint",
-            coverableKinds: ["inline-disable"],
-            coverage: { kind: "scoped", candidateFiles: ["src/a.ts"], inapplicable: [] },
-            comparedOutputs: [],
-          },
-          unappliedSlices: ["packages/b"],
-        },
-      },
       loadedAt: [[{ ...LOCATION, mechanism: "eslint" }]],
-      ranWith: [[{ run: RUN, names: NAMES }]],
+      ranWith: [[{ run, names }]],
+    });
+  });
+
+  it("reports the run under named configuration files as ESLint's engine run", async () => {
+    const file = createRepoPath("src/a.ts");
+    assert(file.outcome === "ok");
+    const configuration = createRepoPath("disciplines.eslint.mjs");
+    assert(configuration.outcome === "ok");
+    const run = { ...RUN, files: [file.value], trackedPaths: [file.value] };
+    const names = { ...NAMES, configuration: configuration.value };
+    const namedConfigurationRun = vi.fn().mockResolvedValue({
+      outcome: "ok",
+      value: {
+        report: CURRENT_REPORT,
+        unappliedSlices: ["packages/b"],
+      },
+    });
+    const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue({
+      outcome: "ok",
+      value: {
+        namedChecksRunner: { fileScope: "typescript", projectedKinds: ["inline-disable"] },
+        namedConfigurationRun,
+      },
+    });
+    const load = createNamedConfigurationRunLoader({ runnerModuleOf, location: LOCATION });
+
+    const loaded = await load();
+    assert(loaded.outcome === "ok");
+
+    const measured = await loaded.value({ run, names });
+
+    expect(measured).toStrictEqual({
+      outcome: "ok",
+      value: {
+        report: {
+          hits: [],
+          nativeExceptions: [],
+          measured: [],
+          projection: "current-with-file",
+          projectionFile: "disciplines.eslint.mjs",
+          slices: [],
+          nestedConfigurations: [],
+          unprojectedFolders: [],
+          misnamedRuleIds: [],
+          mechanism: "eslint",
+          coverableKinds: ["inline-disable"],
+          coverage: { kind: "scoped", candidateFiles: ["src/a.ts"], inapplicable: [] },
+          comparedOutputs: [],
+        },
+        unappliedSlices: ["packages/b"],
+      },
     });
   });
 
   it("gives the runner's failure as ESLint's runner failure", async () => {
+    const file = createRepoPath("src/a.ts");
+    assert(file.outcome === "ok");
+    const configuration = createRepoPath("disciplines.eslint.mjs");
+    assert(configuration.outcome === "ok");
+    const run = { ...RUN, files: [file.value], trackedPaths: [file.value] };
+    const names = { ...NAMES, configuration: configuration.value };
     const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue({
       outcome: "ok",
       value: {
@@ -114,7 +155,8 @@ describe("createNamedConfigurationRunLoader", () => {
 
     const loaded = await load();
     assert(loaded.outcome === "ok");
-    const measured = await loaded.value({ run: RUN, names: NAMES });
+
+    const measured = await loaded.value({ run, names });
 
     expect(measured).toStrictEqual({
       outcome: "failed",
@@ -127,6 +169,12 @@ describe("createNamedConfigurationRunLoader", () => {
   });
 
   it("refuses a run result that is not a measurement as invalid runner output", async () => {
+    const file = createRepoPath("src/a.ts");
+    assert(file.outcome === "ok");
+    const configuration = createRepoPath("disciplines.eslint.mjs");
+    assert(configuration.outcome === "ok");
+    const run = { ...RUN, files: [file.value], trackedPaths: [file.value] };
+    const names = { ...NAMES, configuration: configuration.value };
     const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue({
       outcome: "ok",
       value: {
@@ -138,7 +186,8 @@ describe("createNamedConfigurationRunLoader", () => {
 
     const loaded = await load();
     assert(loaded.outcome === "ok");
-    const measured = await loaded.value({ run: RUN, names: NAMES });
+
+    const measured = await loaded.value({ run, names });
 
     expect(measured).toStrictEqual({
       outcome: "failed",
@@ -175,6 +224,12 @@ describe("createNamedConfigurationRunLoader", () => {
   });
 
   it("gives a rejected run as ESLint's runner failure", async () => {
+    const file = createRepoPath("src/a.ts");
+    assert(file.outcome === "ok");
+    const configuration = createRepoPath("disciplines.eslint.mjs");
+    assert(configuration.outcome === "ok");
+    const run = { ...RUN, files: [file.value], trackedPaths: [file.value] };
+    const names = { ...NAMES, configuration: configuration.value };
     const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue({
       outcome: "ok",
       value: {
@@ -186,7 +241,8 @@ describe("createNamedConfigurationRunLoader", () => {
 
     const loaded = await load();
     assert(loaded.outcome === "ok");
-    const measured = await loaded.value({ run: RUN, names: NAMES });
+
+    const measured = await loaded.value({ run, names });
 
     expect(measured).toStrictEqual({
       outcome: "failed",

@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
-import { repoPathOf } from "../../repository/repo-path-of.ts";
+import { createRepoPath } from "../../repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
 import { clauseIdOf } from "../../rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../rule-set/discipline-id-of.ts";
@@ -16,74 +16,87 @@ const CASTS = {
   discipline: disciplineIdOf("CD-2"),
   clause: clauseIdOf("cast-expressions"),
 };
-const BASKET = repoPathOf("src/basket.ts");
-const LEGACY = repoPathOf("src/legacy/report.ts");
+const BASKET = "src/basket.ts";
+const LEGACY = "src/legacy/report.ts";
 
 describe("debtPairKey", () => {
   it("joins the clause text and the file", () => {
-    expect(debtPairKey({ clause: LOOPS, file: BASKET })).toBe("CD-15#loops src/basket.ts");
+    const basket = createRepoPath(BASKET);
+    assert(basket.outcome === "ok");
+
+    const pairKey = debtPairKey({ clause: LOOPS, file: basket.value });
+
+    expect(pairKey).toBe("CD-15#loops src/basket.ts");
   });
 });
 
 describe("entryPairKey", () => {
   it("keys a file carve-out entry as debtPairKey keys its pair", () => {
-    expect(
-      entryPairKey({
-        entry: { kind: "file-carve-out", clause: "CD-15#loops", file: "src/basket.ts" },
-      }),
-    ).toBe(debtPairKey({ clause: LOOPS, file: BASKET }));
+    const basket = createRepoPath(BASKET);
+    assert(basket.outcome === "ok");
+
+    const pairKey = entryPairKey({
+      entry: { kind: "file-carve-out", clause: "CD-15#loops", file: "src/basket.ts" },
+    });
+
+    expect(pairKey).toBe(debtPairKey({ clause: LOOPS, file: basket.value }));
   });
 
   it("keys an authorised location entry by its clause and file", () => {
-    expect(
-      entryPairKey({
-        entry: {
-          kind: "authorised-location",
-          clause: "CD-15#loops",
-          file: "src/basket.ts",
-          reason: "the one loop",
-        },
-      }),
-    ).toBe("CD-15#loops src/basket.ts");
+    const pairKey = entryPairKey({
+      entry: {
+        kind: "authorised-location",
+        clause: "CD-15#loops",
+        file: "src/basket.ts",
+        reason: "the one loop",
+      },
+    });
+
+    expect(pairKey).toBe("CD-15#loops src/basket.ts");
   });
 
   it("gives no key to a clause-wide carve-out, which names no file", () => {
-    expect(
-      entryPairKey({
-        entry: {
-          kind: "clause-wide-carve-out",
-          clause: "CD-15#loops",
-          reason: "migrating",
-          whyChain: [],
-        },
-      }),
-    ).toBeUndefined();
+    const pairKey = entryPairKey({
+      entry: {
+        kind: "clause-wide-carve-out",
+        clause: "CD-15#loops",
+        reason: "migrating",
+        whyChain: [],
+      },
+    });
+
+    expect(pairKey).toBeUndefined();
   });
 
   it("gives no key to an entry whose clause does not parse", () => {
-    expect(
-      entryPairKey({
-        entry: { kind: "file-carve-out", clause: "not a clause", file: "src/basket.ts" },
-      }),
-    ).toBeUndefined();
+    const pairKey = entryPairKey({
+      entry: { kind: "file-carve-out", clause: "not a clause", file: "src/basket.ts" },
+    });
+
+    expect(pairKey).toBeUndefined();
   });
 });
 
 describe("distinctDebtPairs", () => {
   it("keeps one of each pair, ordered by file and then by clause", () => {
-    expect(
-      distinctDebtPairs({
-        pairs: [
-          { clause: LOOPS, file: LEGACY },
-          { clause: LOOPS, file: BASKET },
-          { clause: CASTS, file: BASKET },
-          { clause: LOOPS, file: BASKET },
-        ],
-      }),
-    ).toEqual([
-      { clause: LOOPS, file: BASKET },
-      { clause: CASTS, file: BASKET },
-      { clause: LOOPS, file: LEGACY },
+    const legacy = createRepoPath(LEGACY);
+    assert(legacy.outcome === "ok");
+    const basket = createRepoPath(BASKET);
+    assert(basket.outcome === "ok");
+
+    const distinctPairs = distinctDebtPairs({
+      pairs: [
+        { clause: LOOPS, file: legacy.value },
+        { clause: LOOPS, file: basket.value },
+        { clause: CASTS, file: basket.value },
+        { clause: LOOPS, file: basket.value },
+      ],
+    });
+
+    expect(distinctPairs).toEqual([
+      { clause: LOOPS, file: basket.value },
+      { clause: CASTS, file: basket.value },
+      { clause: LOOPS, file: legacy.value },
     ]);
   });
 });

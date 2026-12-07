@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  createCheckEngines,
-  type HeldCheck,
-  type ObservedCheckMiss,
-} from "../language-layer/rule-content.ts";
+import { createCheckEngines, type HeldCheck } from "../language-layer/rule-content.ts";
 import type {
   Case,
   Check,
@@ -19,8 +15,6 @@ import type {
   AuthorisedLocationKind,
   UnboundRecordKind,
 } from "../language-layer/symptom-catalogue.ts";
-import { repoPathOf } from "../repository/repo-path-of.ts";
-import type { Result } from "../result.ts";
 import { TOOL_RULE_SET } from "../rule-set/clause-address.ts";
 import { clauseIdOf } from "../rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../rule-set/discipline-id-of.ts";
@@ -297,13 +291,10 @@ const REPORT_CATALOGUE: SymptomCatalogue = {
   namedBans: [{ outsideDependency: "lodash" }],
 };
 
-const FILE = repoPathOf("src/orders/charge-order.ts");
-
-const findingOf = (
+const createFinding = (
   request: Pick<CheckFinding, "check" | "mechanism" | "remedy">,
-): CheckFinding => ({
+): Omit<CheckFinding, "file"> => ({
   ruleSet: TOOL_RULE_SET,
-  file: FILE,
   anchor: { line: 3, column: 4 },
   snippet: "snippet",
   ...request,
@@ -329,19 +320,12 @@ const BRANCH_REMEDY: CheckFinding["remedy"] = {
   form: "branching-with-if",
 };
 
-type Row = {
-  readonly name: string;
-  readonly catalogue: SymptomCatalogue;
-  readonly finding: CheckFinding;
-  readonly resolved: Result<Check, ObservedCheckMiss>;
-};
-
 describe("resolveObservedCheck", () => {
-  it.each<Row>([
+  it.each([
     {
       name: "a finding naming a check its engine measures resolves to that check",
       catalogue: REPORT_CATALOGUE,
-      finding: findingOf({
+      finding: createFinding({
         mechanism: ESLINT,
         check: "claimed-type#cast-expressions",
       }),
@@ -350,7 +334,7 @@ describe("resolveObservedCheck", () => {
     {
       name: "a finding naming one of two checks of a symptom resolves to the one it names",
       catalogue: TWO_CAST_CHECKS,
-      finding: findingOf({
+      finding: createFinding({
         mechanism: ESLINT,
         check: "claimed-type#angle-brackets",
       }),
@@ -359,7 +343,7 @@ describe("resolveObservedCheck", () => {
     {
       name: "a finding naming a check its engine does not measure names its engine unbound",
       catalogue: REPORT_CATALOGUE,
-      finding: findingOf({
+      finding: createFinding({
         mechanism: AUDIT,
         check: "claimed-type#cast-expressions",
       }),
@@ -378,7 +362,7 @@ describe("resolveObservedCheck", () => {
     {
       name: "a finding naming an unregistered check names the check unheld",
       catalogue: REPORT_CATALOGUE,
-      finding: findingOf({
+      finding: createFinding({
         mechanism: ESLINT,
         check: "claimed-type#loops",
       }),
@@ -393,13 +377,13 @@ describe("resolveObservedCheck", () => {
     {
       name: "a Walker finding with a named check resolves to its catalogue entry",
       catalogue: REPORT_CATALOGUE,
-      finding: findingOf({ check: "date-used-directly#clock-sources", mechanism: AUDIT }),
+      finding: createFinding({ check: "date-used-directly#clock-sources", mechanism: AUDIT }),
       resolved: { outcome: "ok", value: CLOCK_CHECK },
     },
     {
       name: "a finding with a remedy resolves by its check address",
       catalogue: REPORT_CATALOGUE,
-      finding: findingOf({
+      finding: createFinding({
         check: "branch-in-a-test#test-body",
         mechanism: AUDIT,
         remedy: BRANCH_REMEDY,
@@ -409,7 +393,7 @@ describe("resolveObservedCheck", () => {
     {
       name: "a finding naming a missing check for a known symptom names the check unheld",
       catalogue: REPORT_CATALOGUE,
-      finding: findingOf({ check: "branch-in-a-test#missing", mechanism: AUDIT }),
+      finding: createFinding({ check: "branch-in-a-test#missing", mechanism: AUDIT }),
       resolved: {
         outcome: "failed",
         error: {
@@ -421,7 +405,7 @@ describe("resolveObservedCheck", () => {
     {
       name: "a finding from the wrong engine names its engine unbound, not resolving by its symptom alone",
       catalogue: REPORT_CATALOGUE,
-      finding: findingOf({ check: "date-used-directly#clock-sources", mechanism: ESLINT }),
+      finding: createFinding({ check: "date-used-directly#clock-sources", mechanism: ESLINT }),
       resolved: {
         outcome: "failed",
         error: {
@@ -437,7 +421,7 @@ describe("resolveObservedCheck", () => {
     {
       name: "a missing check is named unheld, not resolved to another check of the same symptom",
       catalogue: TWO_CAST_CHECKS,
-      finding: findingOf({ check: "claimed-type#unknown", mechanism: ESLINT }),
+      finding: createFinding({ check: "claimed-type#unknown", mechanism: ESLINT }),
       resolved: {
         outcome: "failed",
         error: {
@@ -460,7 +444,7 @@ describe("resolveObservedCheck", () => {
 
     const resolved = resolveObservedCheck({
       engines,
-      observation: findingOf({ mechanism: ESLINT, check: "claimed-type#cast-expressions" }),
+      observation: createFinding({ mechanism: ESLINT, check: "claimed-type#cast-expressions" }),
     });
 
     expect(resolved).toEqual({ outcome: "ok", value: held });
