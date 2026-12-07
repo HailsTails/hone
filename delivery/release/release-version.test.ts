@@ -13,12 +13,12 @@ import {
   versionText,
 } from "./release-version.ts";
 
-const stable = (request: Pick<Version, "major" | "minor" | "patch">): Version => ({
+const createStableVersion = (request: Pick<Version, "major" | "minor" | "patch">): Version => ({
   ...request,
   preRelease: undefined,
 });
 
-const pre = (
+const createPreReleaseVersion = (
   request: Pick<Version, "major" | "minor" | "patch"> & { readonly number: number },
 ): Version => ({
   major: request.major,
@@ -33,7 +33,7 @@ describe("versionOf", () => {
 
     expect(version).toEqual({
       outcome: "ok",
-      value: stable({ major: 1, minor: 2, patch: 3 }),
+      value: createStableVersion({ major: 1, minor: 2, patch: 3 }),
     });
   });
 
@@ -42,7 +42,7 @@ describe("versionOf", () => {
 
     expect(version).toEqual({
       outcome: "ok",
-      value: pre({ major: 0, minor: 1, patch: 0, number: 3 }),
+      value: createPreReleaseVersion({ major: 0, minor: 1, patch: 0, number: 3 }),
     });
   });
 
@@ -94,8 +94,11 @@ describe("versionOf", () => {
 
 describe("versionText", () => {
   it.each([
-    { version: stable({ major: 1, minor: 2, patch: 3 }), text: "1.2.3" },
-    { version: pre({ major: 0, minor: 1, patch: 0, number: 3 }), text: "0.1.0-pre.3" },
+    { version: createStableVersion({ major: 1, minor: 2, patch: 3 }), text: "1.2.3" },
+    {
+      version: createPreReleaseVersion({ major: 0, minor: 1, patch: 0, number: 3 }),
+      text: "0.1.0-pre.3",
+    },
   ])("writes $text", ({ version, text }) => {
     const written = versionText({ version });
 
@@ -105,8 +108,11 @@ describe("versionText", () => {
 
 describe("channelOf", () => {
   it.each([
-    { version: pre({ major: 0, minor: 1, patch: 0, number: 3 }), channel: "pre-release" },
-    { version: stable({ major: 1, minor: 2, patch: 3 }), channel: "stable" },
+    {
+      version: createPreReleaseVersion({ major: 0, minor: 1, patch: 0, number: 3 }),
+      channel: "pre-release",
+    },
+    { version: createStableVersion({ major: 1, minor: 2, patch: 3 }), channel: "stable" },
   ] satisfies ReadonlyArray<{ readonly version: Version; readonly channel: ReleaseChannel }>)(
     "puts a version on the $channel channel",
     ({ version, channel }) => {
@@ -131,7 +137,9 @@ describe("releaseLineOf", () => {
 
     expect(releaseLine).toMatchObject({
       outcome: "ok",
-      value: { latest: { tag: "v0.1.0", version: stable({ major: 0, minor: 1, patch: 0 }) } },
+      value: {
+        latest: { tag: "v0.1.0", version: createStableVersion({ major: 0, minor: 1, patch: 0 }) },
+      },
     });
   });
 
@@ -143,7 +151,7 @@ describe("releaseLineOf", () => {
       value: {
         latest: {
           tag: "v0.1.0-pre.10",
-          version: pre({ major: 0, minor: 1, patch: 0, number: 10 }),
+          version: createPreReleaseVersion({ major: 0, minor: 1, patch: 0, number: 10 }),
         },
       },
     });
@@ -178,25 +186,27 @@ describe("releaseLineOf", () => {
   });
 
   it("sizes a line from the latest stable release, which is the latest release itself when that is stable", () => {
-    expect([
-      releaseLineOf({ tags: ["v1.0.0", "v1.1.0-pre.1", "v0.1.0-pre.7", "v1.1.0-pre.2"] }),
-      releaseLineOf({ tags: ["v1.0.0", "v1.0.1"] }),
-    ]).toEqual([
+    const withPreReleases = releaseLineOf({
+      tags: ["v1.0.0", "v1.1.0-pre.1", "v0.1.0-pre.7", "v1.1.0-pre.2"],
+    });
+    const allStable = releaseLineOf({ tags: ["v1.0.0", "v1.0.1"] });
+
+    expect([withPreReleases, allStable]).toEqual([
       {
         outcome: "ok",
         value: {
           latest: {
             tag: "v1.1.0-pre.2",
-            version: pre({ major: 1, minor: 1, patch: 0, number: 2 }),
+            version: createPreReleaseVersion({ major: 1, minor: 1, patch: 0, number: 2 }),
           },
-          start: { tag: "v1.0.0", version: stable({ major: 1, minor: 0, patch: 0 }) },
+          start: { tag: "v1.0.0", version: createStableVersion({ major: 1, minor: 0, patch: 0 }) },
         },
       },
       {
         outcome: "ok",
         value: {
-          latest: { tag: "v1.0.1", version: stable({ major: 1, minor: 0, patch: 1 }) },
-          start: { tag: "v1.0.1", version: stable({ major: 1, minor: 0, patch: 1 }) },
+          latest: { tag: "v1.0.1", version: createStableVersion({ major: 1, minor: 0, patch: 1 }) },
+          start: { tag: "v1.0.1", version: createStableVersion({ major: 1, minor: 0, patch: 1 }) },
         },
       },
     ]);
@@ -208,8 +218,14 @@ describe("releaseLineOf", () => {
     expect(releaseLine).toEqual({
       outcome: "ok",
       value: {
-        latest: { tag: "v0.1.0-pre.7", version: pre({ major: 0, minor: 1, patch: 0, number: 7 }) },
-        start: { tag: "v0.1.0-pre.5", version: pre({ major: 0, minor: 1, patch: 0, number: 5 }) },
+        latest: {
+          tag: "v0.1.0-pre.7",
+          version: createPreReleaseVersion({ major: 0, minor: 1, patch: 0, number: 7 }),
+        },
+        start: {
+          tag: "v0.1.0-pre.5",
+          version: createPreReleaseVersion({ major: 0, minor: 1, patch: 0, number: 5 }),
+        },
       },
     });
   });
@@ -267,10 +283,13 @@ describe("releaseSizeOf", () => {
   });
 
   it("is a patch for a revert and a major for a revert marked breaking", () => {
-    expect([
-      releaseSizeOf({ entries: [changeEntryOf({ message: "revert: undo an unreleased change" })] }),
-      releaseSizeOf({ entries: [changeEntryOf({ message: "revert!: withdraw a released flag" })] }),
-    ]).toEqual(["patch", "major"]);
+    const revert = changeEntryOf({ message: "revert: undo an unreleased change" });
+    const breakingRevert = changeEntryOf({ message: "revert!: withdraw a released flag" });
+
+    const revertSize = releaseSizeOf({ entries: [revert] });
+    const breakingRevertSize = releaseSizeOf({ entries: [breakingRevert] });
+
+    expect([revertSize, breakingRevertSize]).toEqual(["patch", "major"]);
   });
 
   it("is nothing for no subjects", () => {
@@ -283,106 +302,106 @@ describe("releaseSizeOf", () => {
 describe("nextVersionOf", () => {
   it.each([
     {
-      current: pre({ major: 0, minor: 1, patch: 0, number: 3 }),
+      current: createPreReleaseVersion({ major: 0, minor: 1, patch: 0, number: 3 }),
       size: "patch",
       channel: "pre-release",
-      next: pre({ major: 0, minor: 1, patch: 0, number: 4 }),
+      next: createPreReleaseVersion({ major: 0, minor: 1, patch: 0, number: 4 }),
     },
     {
-      current: pre({ major: 0, minor: 1, patch: 0, number: 3 }),
+      current: createPreReleaseVersion({ major: 0, minor: 1, patch: 0, number: 3 }),
       size: "minor",
       channel: "pre-release",
-      next: pre({ major: 0, minor: 1, patch: 0, number: 4 }),
+      next: createPreReleaseVersion({ major: 0, minor: 1, patch: 0, number: 4 }),
     },
     {
-      current: pre({ major: 0, minor: 1, patch: 0, number: 3 }),
+      current: createPreReleaseVersion({ major: 0, minor: 1, patch: 0, number: 3 }),
       size: "major",
       channel: "pre-release",
-      next: pre({ major: 1, minor: 0, patch: 0, number: 1 }),
+      next: createPreReleaseVersion({ major: 1, minor: 0, patch: 0, number: 1 }),
     },
     {
-      current: pre({ major: 0, minor: 1, patch: 0, number: 3 }),
+      current: createPreReleaseVersion({ major: 0, minor: 1, patch: 0, number: 3 }),
       size: "patch",
       channel: "stable",
-      next: stable({ major: 0, minor: 1, patch: 0 }),
+      next: createStableVersion({ major: 0, minor: 1, patch: 0 }),
     },
     {
-      current: pre({ major: 0, minor: 1, patch: 1, number: 2 }),
+      current: createPreReleaseVersion({ major: 0, minor: 1, patch: 1, number: 2 }),
       size: "minor",
       channel: "pre-release",
-      next: pre({ major: 0, minor: 2, patch: 0, number: 1 }),
+      next: createPreReleaseVersion({ major: 0, minor: 2, patch: 0, number: 1 }),
     },
     {
-      current: pre({ major: 1, minor: 0, patch: 0, number: 2 }),
+      current: createPreReleaseVersion({ major: 1, minor: 0, patch: 0, number: 2 }),
       size: "major",
       channel: "pre-release",
-      next: pre({ major: 1, minor: 0, patch: 0, number: 3 }),
+      next: createPreReleaseVersion({ major: 1, minor: 0, patch: 0, number: 3 }),
     },
     {
-      current: pre({ major: 1, minor: 1, patch: 0, number: 2 }),
+      current: createPreReleaseVersion({ major: 1, minor: 1, patch: 0, number: 2 }),
       size: "major",
       channel: "stable",
-      next: stable({ major: 2, minor: 0, patch: 0 }),
+      next: createStableVersion({ major: 2, minor: 0, patch: 0 }),
     },
     {
-      current: pre({ major: 1, minor: 1, patch: 0, number: 2 }),
+      current: createPreReleaseVersion({ major: 1, minor: 1, patch: 0, number: 2 }),
       size: "minor",
       channel: "stable",
-      next: stable({ major: 1, minor: 1, patch: 0 }),
+      next: createStableVersion({ major: 1, minor: 1, patch: 0 }),
     },
     {
-      current: stable({ major: 1, minor: 2, patch: 3 }),
+      current: createStableVersion({ major: 1, minor: 2, patch: 3 }),
       size: "patch",
       channel: "stable",
-      next: stable({ major: 1, minor: 2, patch: 4 }),
+      next: createStableVersion({ major: 1, minor: 2, patch: 4 }),
     },
     {
-      current: stable({ major: 1, minor: 2, patch: 3 }),
+      current: createStableVersion({ major: 1, minor: 2, patch: 3 }),
       size: "minor",
       channel: "stable",
-      next: stable({ major: 1, minor: 3, patch: 0 }),
+      next: createStableVersion({ major: 1, minor: 3, patch: 0 }),
     },
     {
-      current: stable({ major: 1, minor: 2, patch: 3 }),
+      current: createStableVersion({ major: 1, minor: 2, patch: 3 }),
       size: "major",
       channel: "stable",
-      next: stable({ major: 2, minor: 0, patch: 0 }),
+      next: createStableVersion({ major: 2, minor: 0, patch: 0 }),
     },
     {
-      current: stable({ major: 1, minor: 2, patch: 3 }),
+      current: createStableVersion({ major: 1, minor: 2, patch: 3 }),
       size: "major",
       channel: "pre-release",
-      next: pre({ major: 2, minor: 0, patch: 0, number: 1 }),
+      next: createPreReleaseVersion({ major: 2, minor: 0, patch: 0, number: 1 }),
     },
     {
-      current: stable({ major: 0, minor: 3, patch: 4 }),
+      current: createStableVersion({ major: 0, minor: 3, patch: 4 }),
       size: "major",
       channel: "stable",
-      next: stable({ major: 1, minor: 0, patch: 0 }),
+      next: createStableVersion({ major: 1, minor: 0, patch: 0 }),
     },
     {
-      current: stable({ major: 0, minor: 3, patch: 4 }),
+      current: createStableVersion({ major: 0, minor: 3, patch: 4 }),
       size: "minor",
       channel: "stable",
-      next: stable({ major: 0, minor: 4, patch: 0 }),
+      next: createStableVersion({ major: 0, minor: 4, patch: 0 }),
     },
     {
-      current: stable({ major: 0, minor: 3, patch: 4 }),
+      current: createStableVersion({ major: 0, minor: 3, patch: 4 }),
       size: "patch",
       channel: "stable",
-      next: stable({ major: 0, minor: 3, patch: 5 }),
+      next: createStableVersion({ major: 0, minor: 3, patch: 5 }),
     },
     {
-      current: pre({ major: 0, minor: 1, patch: 0, number: 7 }),
+      current: createPreReleaseVersion({ major: 0, minor: 1, patch: 0, number: 7 }),
       size: "major",
       channel: "stable",
-      next: stable({ major: 1, minor: 0, patch: 0 }),
+      next: createStableVersion({ major: 1, minor: 0, patch: 0 }),
     },
     {
-      current: pre({ major: 0, minor: 1, patch: 0, number: 7 }),
+      current: createPreReleaseVersion({ major: 0, minor: 1, patch: 0, number: 7 }),
       size: "major",
       channel: "pre-release",
-      next: pre({ major: 1, minor: 0, patch: 0, number: 1 }),
+      next: createPreReleaseVersion({ major: 1, minor: 0, patch: 0, number: 1 }),
     },
   ] satisfies ReadonlyArray<{
     readonly current: Version;
@@ -397,31 +416,31 @@ describe("nextVersionOf", () => {
 
   it.each([
     {
-      current: stable({ major: 1, minor: 0, patch: 0 }),
+      current: createStableVersion({ major: 1, minor: 0, patch: 0 }),
       size: "patch",
       channel: "pre-release",
       next: "1.0.1-pre.1",
     },
     {
-      current: pre({ major: 1, minor: 0, patch: 1, number: 1 }),
+      current: createPreReleaseVersion({ major: 1, minor: 0, patch: 1, number: 1 }),
       size: "patch",
       channel: "pre-release",
       next: "1.0.1-pre.2",
     },
     {
-      current: pre({ major: 1, minor: 0, patch: 1, number: 2 }),
+      current: createPreReleaseVersion({ major: 1, minor: 0, patch: 1, number: 2 }),
       size: "minor",
       channel: "pre-release",
       next: "1.1.0-pre.1",
     },
     {
-      current: pre({ major: 1, minor: 1, patch: 0, number: 1 }),
+      current: createPreReleaseVersion({ major: 1, minor: 1, patch: 0, number: 1 }),
       size: "minor",
       channel: "pre-release",
       next: "1.1.0-pre.2",
     },
     {
-      current: pre({ major: 1, minor: 1, patch: 0, number: 2 }),
+      current: createPreReleaseVersion({ major: 1, minor: 1, patch: 0, number: 2 }),
       size: "minor",
       channel: "stable",
       next: "1.1.0",
