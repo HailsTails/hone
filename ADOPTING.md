@@ -18,7 +18,7 @@ Hone is rooted where its `hone.config.json` sits, and `--repo` names that folder
 
 - **The whole repository:** follow this guide at the repository root.
 - **One package:** follow it inside that package. Install `@hailstails/hone` as a development dependency of the package (with pnpm, `pnpm --filter <package> add -D --save-exact @hailstails/hone@<version>`), write `hone.config.json` and `hone-records` in the package, and put the `hone:` scripts in the package's `package.json` with `--repo .`. Hone checks only the package's tracked files, takes its diff from the package, and holds record paths from the package. The toolchain may stay declared at the repository root, since Hone resolves it upward from where it is installed.
-- **Several packages:** root it in each package as above. Each package keeps its own settings and records and adopts at its own pace. A root install added later leaves out every folder that holds its own `hone.config.json` and names it under `nested-repositories`.
+- **Several packages:** root it in each package as above. Each package keeps its own settings and records and adopts at its own pace. How a root install added later treats those packages is in [step 4a](#4a-set-up-eslint-for-eslint-checks).
 
 Step 4a's ESLint projection is written in the folder Hone is rooted in. When that is a package:
 
@@ -29,7 +29,6 @@ Step 4a's ESLint projection is written in the folder Hone is rooted in. When tha
 import webProjection from "./packages/web/hone.eslint.mjs";
 
 export default [
-  // ...the root config's own blocks
   ...webProjection.map((entry) => ({ ...entry, basePath: "packages/web" })),
 ];
 ```
@@ -47,7 +46,7 @@ In CI, run the package script the way other package scripts run, such as `pnpm -
 
 To move from package installs to one root install, root Hone at the repository root as this guide says, then for each package:
 
-1. Note the package's records other than debt (authorised locations, deviations, dependency records and any carve-out), then delete its `hone.config.json`, `hone-records`, `hone:` scripts and Hone dependency, and its line in the pre-push loop and CI. The root run now checks its files.
+1. Note the package's records other than debt (authorised locations, deviations, dependency records and any carve-out), then delete its `hone.config.json`, `hone-records`, `hone.eslint.mjs`, `hone.eslint.d.mts`, `hone:` scripts and Hone dependency, the spread of its `hone.eslint.mjs` in whichever ESLint config imports it, and its line in the pre-push loop and CI. The root run now checks its files.
 2. Write each of those again at the root, its file named from the repository root: `hone authorise` for an authorised location, and step 7's record files for the rest.
 3. Run the root `hone:record-debt` (step 7a) to hold the package's remaining findings as debt, and `hone:project` to write its slice, then commit everything in one change.
 
