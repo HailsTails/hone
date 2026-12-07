@@ -4,6 +4,7 @@
     "kind": "keyword",
     "keyword": "let"
   },
+  "conventions": ["generated"],
   "settings": {
     "rule": "implicit-any-let",
     "pluginNamespace": "hone-untyped-value-explicit-any",

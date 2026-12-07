@@ -4,6 +4,7 @@
     "kind": "keyword",
     "keyword": "!"
   },
+  "conventions": ["generated"],
   "settings": {
     "rule": "no-restricted-syntax",
     "module": "non-null-assertions-plugin.ts",
