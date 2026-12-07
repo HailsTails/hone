@@ -5,7 +5,7 @@ import type { EntryKindPort } from "../../../application/ports/file-system/entry
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type { ModuleLoaderPort } from "../../../application/ports/host/module-loader-port.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
-import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
@@ -45,7 +45,7 @@ const resolvedInstallRoot = path.resolve({
 
 const resolvedRuleSetsRoot = path.resolve({ path: import.meta.dirname });
 
-const REPO_ROOT = absoluteRootOf("/repo");
+const REPO_ROOT = "/repo";
 
 const SOURCES: Readonly<Record<string, string>> = {
   [path.join({ segments: [REPO_ROOT, "src/scratch.tmp.ts"] })]: TEMPORARY_SOURCE,
@@ -116,12 +116,13 @@ const createPieceModules = (request: {
 };
 
 const createRunRequest = (request: {
+  readonly repoRoot: AbsolutePath;
   readonly installRoot: AbsolutePath;
   readonly probeBinding: ClauseBinding;
   readonly exportTestSiblingBinding: ClauseBinding;
   readonly tracked: readonly RepoPath[];
 }): NamedEngineRunRequest => ({
-  repoRoot: REPO_ROOT,
+  repoRoot: request.repoRoot,
   installRoot: request.installRoot,
   files: request.tracked,
   trackedPaths: request.tracked,
@@ -156,6 +157,7 @@ const createRunRequest = (request: {
 describe("a run selecting the probe rule set's PD-1 beside CD-23 through the audit", () => {
   it("loads the TypeScript 6 line from the development install", () => {
     assert(parsed.outcome === "ok");
+
     expect(parsed.value.syntaxApi.version).toMatch(/^6\./);
   });
 
@@ -166,6 +168,8 @@ describe("a run selecting the probe rule set's PD-1 beside CD-23 through the aud
     assert(selectionFile.outcome === "ok");
     const tracked = everyOk({ entries: TRACKED, resolve: createRepoPath });
     assert(tracked.outcome === "ok");
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const selection = selectionFrom({
       ruleSetFiles: createRuleSetFiles({ fileText: createDefaultFileTextPort({}), path }),
       path,
@@ -192,6 +196,7 @@ describe("a run selecting the probe rule set's PD-1 beside CD-23 through the aud
 
     const ran = await runner.run(
       createRunRequest({
+        repoRoot: repoRoot.value,
         installRoot: resolvedInstallRoot.value,
         probeBinding,
         exportTestSiblingBinding,
@@ -200,6 +205,7 @@ describe("a run selecting the probe rule set's PD-1 beside CD-23 through the aud
     );
 
     assert(ran.outcome === "ok");
+
     expect(ran.value.hits).toEqual([
       {
         check: PROBE_ADDRESS,
@@ -223,6 +229,8 @@ describe("a run selecting the probe rule set's PD-1 beside CD-23 through the aud
     assert(selectionFile.outcome === "ok");
     const tracked = everyOk({ entries: TRACKED, resolve: createRepoPath });
     assert(tracked.outcome === "ok");
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const selection = selectionFrom({
       ruleSetFiles: createRuleSetFiles({ fileText: createDefaultFileTextPort({}), path }),
       path,
@@ -251,6 +259,7 @@ describe("a run selecting the probe rule set's PD-1 beside CD-23 through the aud
 
     await runner.run(
       createRunRequest({
+        repoRoot: repoRoot.value,
         installRoot: resolvedInstallRoot.value,
         probeBinding,
         exportTestSiblingBinding,
