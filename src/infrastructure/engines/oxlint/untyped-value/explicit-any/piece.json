@@ -4,6 +4,7 @@
     "kind": "keyword",
     "keyword": "any"
   },
+  "conventions": ["generated"],
   "settings": {
     "rule": "typescript/no-explicit-any"
   }

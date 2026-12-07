@@ -3,6 +3,7 @@
   "anchor": {
     "kind": "file"
   },
+  "conventions": ["generated"],
   "settings": {
     "pluginNamespace": "hone-cd7",
     "pluginModule": "filename-case.ts",

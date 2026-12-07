@@ -4,6 +4,7 @@
     "kind": "keyword",
     "keyword": "identifier"
   },
+  "conventions": ["generated"],
   "settings": {
     "pluginNamespace": "hone-cd6",
     "reuses": "typescript-eslint",

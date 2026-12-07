@@ -440,6 +440,66 @@ describe("runNamedEngines", () => {
 
     expect(report).toEqual({ outcome: "ok", value: [measured] });
   });
+
+  it("leaves a generated file out of each check that reads generated", async () => {
+    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repo, install] = roots.value;
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const binding: CheckBinding = {
+      ...BINDING,
+      conventions: ["generated"],
+      edition: firstEdition.value,
+    };
+    const measured: NamedEngineRun = {
+      ...EMPTY_RUN,
+      measured: [{ check: "held-value#named-check", file: TYPESCRIPT }],
+    };
+    const load = vi.fn<NamedEnginePort["load"]>().mockResolvedValue({
+      outcome: "ok",
+      value: {
+        run: vi.fn<LoadedEngine["run"]>().mockResolvedValue({ outcome: "ok", value: measured }),
+        project: async () => ({ outcome: "ok", value: [] }),
+      },
+    });
+
+    const report = await runNamedEngines({
+      settings: {
+        selection: { selected: [{ binding }] },
+        eslintConfigLookup: { lookup: "detected" },
+        eslintProjectionKind: "mjs",
+        conventions: {
+          testFiles: TEST_SUFFIX_FILES,
+          layers: [],
+          generated: [{ files: ["src/**"], outsideParty: "openapi" }],
+        },
+      },
+      repoRoot: repo,
+      installRoot: install,
+      moduleExtension: ".ts",
+      path: { join: vi.fn<PathPort["join"]>() },
+      modules: { load: vi.fn() },
+      engine: { load },
+      checks: [CHECK],
+      answered: [],
+      tree: { tracked: [TYPESCRIPT], excluded: [], declaredConfigRoots: [] },
+    });
+
+    expect(report).toEqual({
+      outcome: "ok",
+      value: [
+        {
+          ...EMPTY_RUN,
+          coverage: {
+            kind: "scoped",
+            candidateFiles: [],
+            inapplicable: [{ check: "held-value#named-check", file: TYPESCRIPT }],
+          },
+        },
+      ],
+    });
+  });
 });
 
 describe("runProjectedEngines", () => {

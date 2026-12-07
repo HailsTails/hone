@@ -4,6 +4,7 @@
     "kind": "keyword",
     "keyword": "let"
   },
+  "conventions": ["generated"],
   "settings": {
     "pluginNamespace": "hone-cd1",
     "pluginModule": "implicit-any-let.ts",
