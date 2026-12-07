@@ -64,7 +64,7 @@ describe("syntaxNodeCheck", () => {
       escapes: [],
     });
 
-    expect(observed).toMatchObject({
+    expect(observed).toEqual({
       outcome: "ok",
       value: {
         hits: [
@@ -75,6 +75,9 @@ describe("syntaxNodeCheck", () => {
             snippet: "debugger",
           },
         ],
+        nativeExceptions: [],
+        inapplicable: [],
+        applicable: [BINDING.address],
       },
     });
   });
@@ -103,7 +106,7 @@ describe("syntaxNodeCheck", () => {
       escapes: [],
     });
 
-    expect(observed).toMatchObject({
+    expect(observed).toEqual({
       outcome: "ok",
       value: {
         hits: [
@@ -115,6 +118,9 @@ describe("syntaxNodeCheck", () => {
               "registry .customerReconciliationEntriesWaitingForTheNextScheduledBillingCycle .c…",
           },
         ],
+        nativeExceptions: [],
+        inapplicable: [],
+        applicable: [BINDING.address],
       },
     });
   });
@@ -163,7 +169,7 @@ describe("syntaxNodeCheck", () => {
       escapes: [],
     });
 
-    expect(observed).toMatchObject({
+    expect(observed).toEqual({
       outcome: "ok",
       value: {
         hits: [
@@ -180,6 +186,9 @@ describe("syntaxNodeCheck", () => {
             snippet: "debugger",
           },
         ],
+        nativeExceptions: [],
+        inapplicable: [],
+        applicable: [BINDING.address, otherBinding.address],
       },
     });
   });
