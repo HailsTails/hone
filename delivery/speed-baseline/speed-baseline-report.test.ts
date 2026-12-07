@@ -339,7 +339,7 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
     });
   });
 
-  it("exits 1 when only the head could not check", () => {
+  it("exits 3, as unmeasured and not as a slowdown, when only the head could not check", () => {
     const roots = everyOk({ entries: ["/work/large-repo"] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [targetRoot] = roots.value;
@@ -365,7 +365,7 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
     expect(report).toEqual({
       out: "",
       error: "speed-baseline: the head could not check /work/large-repo: exited 2: crash\n",
-      exitCode: 1,
+      exitCode: 3,
     });
   });
 
