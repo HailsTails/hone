@@ -23,7 +23,7 @@ import {
   sameRuleSet,
 } from "../../../domain/settings/check-choices.ts";
 import { settledCheckSettings } from "../../../domain/settings/clause-settings/check-settings.ts";
-import { mapConventionReadersToSettingsNotes } from "../../../domain/settings/convention-readers.ts";
+import { mapConventionReadersToSettingsOutcome } from "../../../domain/settings/convention-readers.ts";
 import type { Conventions } from "../../../domain/settings/conventions.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { ListedAddress } from "../../../domain/settings/listed-address.ts";
@@ -286,7 +286,7 @@ const bindNamedSettings = (
     resolve: (chosen) => createSelectedCheck({ ...request, file, chosen, settingsPath: path }),
   });
   if (selected.outcome === "failed") return selected;
-  const notes = mapConventionReadersToSettingsNotes({
+  const notes = mapConventionReadersToSettingsOutcome({
     declared: file.conventions.declared,
     readers: selected.value.flat().map(({ binding }) => ({
       address: binding.address,
