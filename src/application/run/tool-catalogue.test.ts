@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type {
   RecordKind,
@@ -6,13 +6,13 @@ import type {
   AuthorisedLocationKind,
   UnboundRecordKind,
 } from "../../domain/language-layer/symptom-catalogue.ts";
-import { absoluteRootOf } from "../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
 import type { FileTextPort } from "../ports/file-system/file-text-port.ts";
 import type { PathPort } from "../ports/host/path-port.ts";
 import type { BoundCatalogueOf } from "../ports/symptom-catalogue-repository.ts";
 import { toolCatalogueOf } from "./tool-catalogue.ts";
 
-const INSTALL = absoluteRootOf("/install");
+const INSTALL = "/install";
 
 const CATALOGUE_PATH = "/install/rules";
 
@@ -54,29 +54,45 @@ const CATALOGUE: SymptomCatalogue = {
 
 describe("toolCatalogueOf", () => {
   it("gives the install's catalogue, bound under the install root as Hone's own rule set through the port it is given", () => {
+    const install = createAbsoluteRoot(INSTALL);
+    assert(install.outcome === "ok");
     const boundCatalogueOf = vi
       .fn<BoundCatalogueOf>()
       .mockReturnValueOnce({ outcome: "ok", value: { held: "catalogue", catalogue: CATALOGUE } });
-    expect(
-      toolCatalogueOf({ boundCatalogueOf, fileText: FILE_TEXT, path: POSIX, installRoot: INSTALL }),
-    ).toEqual({ outcome: "ok", value: CATALOGUE });
+
+    const catalogue = toolCatalogueOf({
+      boundCatalogueOf,
+      fileText: FILE_TEXT,
+      path: POSIX,
+      installRoot: install.value,
+    });
+
+    expect(catalogue).toEqual({ outcome: "ok", value: CATALOGUE });
     expect(boundCatalogueOf).toHaveBeenCalledExactlyOnceWith({
       fileText: FILE_TEXT,
       path: POSIX,
-      ruleSetRoot: INSTALL,
+      ruleSetRoot: install.value,
       ruleSet: "hone",
-      installRoot: INSTALL,
+      installRoot: install.value,
       inheritedRecordKinds: [],
     });
   });
 
   it("fails as a catalogue not read, absent, when the install holds no catalogue", () => {
+    const install = createAbsoluteRoot(INSTALL);
+    assert(install.outcome === "ok");
     const boundCatalogueOf = vi
       .fn<BoundCatalogueOf>()
       .mockReturnValueOnce({ outcome: "ok", value: { held: "none" } });
-    expect(
-      toolCatalogueOf({ boundCatalogueOf, fileText: FILE_TEXT, path: POSIX, installRoot: INSTALL }),
-    ).toEqual({
+
+    const catalogue = toolCatalogueOf({
+      boundCatalogueOf,
+      fileText: FILE_TEXT,
+      path: POSIX,
+      installRoot: install.value,
+    });
+
+    expect(catalogue).toEqual({
       outcome: "failed",
       error: {
         context: "shared",
@@ -86,6 +102,8 @@ describe("toolCatalogueOf", () => {
   });
 
   it("fails as a catalogue not read, unreadable, with the reader's words when the catalogue cannot be read", () => {
+    const install = createAbsoluteRoot(INSTALL);
+    assert(install.outcome === "ok");
     const boundCatalogueOf = vi.fn<BoundCatalogueOf>().mockReturnValueOnce({
       outcome: "failed",
       error: {
@@ -94,9 +112,15 @@ describe("toolCatalogueOf", () => {
         detail: "EACCES",
       },
     });
-    expect(
-      toolCatalogueOf({ boundCatalogueOf, fileText: FILE_TEXT, path: POSIX, installRoot: INSTALL }),
-    ).toEqual({
+
+    const catalogue = toolCatalogueOf({
+      boundCatalogueOf,
+      fileText: FILE_TEXT,
+      path: POSIX,
+      installRoot: install.value,
+    });
+
+    expect(catalogue).toEqual({
       outcome: "failed",
       error: {
         context: "shared",
@@ -110,6 +134,8 @@ describe("toolCatalogueOf", () => {
   });
 
   it("fails as a catalogue not read, unreadable, naming each check whose clause no piece runs", () => {
+    const install = createAbsoluteRoot(INSTALL);
+    assert(install.outcome === "ok");
     const boundCatalogueOf = vi.fn<BoundCatalogueOf>().mockReturnValueOnce({
       outcome: "failed",
       error: {
@@ -118,9 +144,15 @@ describe("toolCatalogueOf", () => {
         detail: "no piece runs the clause of date-used-directly#clock-sources",
       },
     });
-    expect(
-      toolCatalogueOf({ boundCatalogueOf, fileText: FILE_TEXT, path: POSIX, installRoot: INSTALL }),
-    ).toEqual({
+
+    const catalogue = toolCatalogueOf({
+      boundCatalogueOf,
+      fileText: FILE_TEXT,
+      path: POSIX,
+      installRoot: install.value,
+    });
+
+    expect(catalogue).toEqual({
       outcome: "failed",
       error: {
         context: "shared",
@@ -137,13 +169,21 @@ describe("toolCatalogueOf", () => {
   });
 
   it("fails as a catalogue not read, unreadable, naming the kind of a failure that carries no words", () => {
+    const install = createAbsoluteRoot(INSTALL);
+    assert(install.outcome === "ok");
     const boundCatalogueOf = vi.fn<BoundCatalogueOf>().mockReturnValueOnce({
       outcome: "failed",
       error: { kind: "unsupported-version", path: CATALOGUE_PATH, found: 2 },
     });
-    expect(
-      toolCatalogueOf({ boundCatalogueOf, fileText: FILE_TEXT, path: POSIX, installRoot: INSTALL }),
-    ).toEqual({
+
+    const catalogue = toolCatalogueOf({
+      boundCatalogueOf,
+      fileText: FILE_TEXT,
+      path: POSIX,
+      installRoot: install.value,
+    });
+
+    expect(catalogue).toEqual({
       outcome: "failed",
       error: {
         context: "shared",
