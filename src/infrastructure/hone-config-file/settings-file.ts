@@ -179,7 +179,7 @@ const ruleSetFaultOf = (request: {
   return collisions[0];
 };
 
-const settingsFileOfWire = (request: {
+const mapWireToSettingsFile = (request: {
   readonly wire: SettingsFileWire;
   readonly conventions: ConventionsReading;
 }): VersionTwoSettingsFile => ({
@@ -245,7 +245,7 @@ const withheldWhenDefault = <Value>(request: {
 }): { readonly given?: Value } =>
   request.value === request.standard ? {} : { given: request.value };
 
-const settingsWireOfDefaults = (request: {
+const mapDefaultsToSettingsWire = (request: {
   readonly settings: VersionTwoSettingsFile;
 }): Omit<SettingsWire, "version" | "ruleSets" | "checks"> => {
   const { settings } = request;
@@ -308,7 +308,7 @@ export const settingsWireOf = (request: {
       stateTextOf({ state }),
     ]),
   }),
-  ...settingsWireOfDefaults({ settings: request.settings }),
+  ...mapDefaultsToSettingsWire({ settings: request.settings }),
 });
 
 export const settingsTextOf = (request: { readonly settings: VersionTwoSettingsFile }): string =>
@@ -332,7 +332,7 @@ export const settingsFileOf = (request: {
     },
   });
   if (conventions.outcome === "failed") return conventions;
-  const file = settingsFileOfWire({ wire: parsed.data, conventions: conventions.value });
+  const file = mapWireToSettingsFile({ wire: parsed.data, conventions: conventions.value });
   const fault = ruleSetFaultOf({ ruleSets: file.ruleSets });
   return fault === undefined ? { outcome: "ok", value: file } : { outcome: "failed", error: fault };
 };

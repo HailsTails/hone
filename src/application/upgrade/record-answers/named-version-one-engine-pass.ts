@@ -49,7 +49,7 @@ const refused = (detail: string): Result<never, EnginePassFailure> => ({
   error: { kind: "version-one-run-failed", detail },
 });
 
-const settingsFor = (
+const createSettings = (
   request: NamedVersionOnePassRequest,
 ): Result<NamedSettingsReading, EnginePassFailure> => {
   const mapped = mappedSettings({
@@ -114,7 +114,7 @@ const projectionProblemOf = (request: {
 const findingsFor = async (
   request: NamedVersionOnePassRequest & Parameters<EnginePass["findingsFor"]>[0],
 ): Promise<Result<EngineFindings, EnginePassFailure>> => {
-  const settings = settingsFor(request);
+  const settings = createSettings(request);
   if (settings.outcome === "failed") return settings;
   const names = versionOneNamesOf(request);
   if (names.outcome === "failed") return names;
