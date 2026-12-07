@@ -14,6 +14,13 @@ export type Layer = {
   readonly reaches: readonly string[];
 };
 
+export type DeclaredLayer = {
+  readonly name: string;
+  readonly role: LayerRole;
+  readonly folders: readonly string[];
+  readonly reaches?: readonly string[];
+};
+
 export type Conventions = {
   readonly generated: readonly GeneratedFiles[];
   readonly layers: readonly Layer[];
