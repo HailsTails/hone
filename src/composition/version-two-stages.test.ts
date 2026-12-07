@@ -31,8 +31,9 @@ import { repoPathOf } from "../domain/repository/repo-path-of.ts";
 import type { ResolvedBase } from "../domain/repository/resolved-base.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../domain/rule-set/clause-id-of.ts";
+import { createEdition } from "../domain/rule-set/create-edition.ts";
 import { disciplineIdOf } from "../domain/rule-set/discipline-id-of.ts";
-import { editionOf } from "../domain/rule-set/edition-of.ts";
+import type { CheckBinding } from "../domain/runner/check-binding.ts";
 import { DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
 import { createSettingsSources } from "../infrastructure/hone-config-file/settings-sources.ts";
 import { createRecordsFolder } from "../infrastructure/hone-records-folder/folder-layout/records-folder.ts";
@@ -453,6 +454,17 @@ describe("mapEngineStageToEnginesRequest", () => {
 
 describe("createVersionTwoStages", () => {
   it("names Walker when its check fails over the tracked TypeScript file", async () => {
+    const clockBinding = {
+      engine: "walker",
+      address: "date-used-directly#clock-sources",
+      ruleSet: TOOL_RULE_SET,
+      anchor: { kind: "file" },
+      pieceRoot: "/install/pieces",
+      checkSettings: {},
+      settings: {},
+    } satisfies Omit<CheckBinding, "edition">;
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const run = vi.fn<LoadedEngine["run"]>().mockResolvedValue({
       outcome: "failed",
       error: {
@@ -479,16 +491,7 @@ describe("createVersionTwoStages", () => {
         selection: {
           selected: [
             {
-              binding: {
-                engine: "walker",
-                address: "date-used-directly#clock-sources",
-                ruleSet: TOOL_RULE_SET,
-                anchor: { kind: "file" },
-                pieceRoot: "/install/pieces",
-                checkSettings: {},
-                edition: editionOf("1"),
-                settings: {},
-              },
+              binding: { ...clockBinding, edition: firstEdition.value },
             },
           ],
         },
