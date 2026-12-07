@@ -408,9 +408,9 @@ const SETTINGS: NamedSettingsReading = {
 
 describe("mapEngineStageToEnginesRequest", () => {
   it("hands the engines the stage's checks, with their symptoms' titles, and the files its records answer, alongside the ports and locations", () => {
-    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const [repo, install] = roots.value;
+    const [repoRoot, installRoot] = roots.value;
     const stage = {
       settings: SETTINGS,
       records: {
@@ -448,14 +448,14 @@ describe("mapEngineStageToEnginesRequest", () => {
 
     const mapped = mapEngineStageToEnginesRequest({
       ports,
-      locations: { repoRoot: repo, installRoot: install, moduleExtension: ".ts" },
+      locations: { repoRoot, installRoot, moduleExtension: ".ts" },
       stage,
     });
 
     expect(mapped).toEqual({
       ...stage,
-      repoRoot: repo,
-      installRoot: install,
+      repoRoot,
+      installRoot,
       moduleExtension: ".ts",
       path: ports.path,
       modules: ports.modules,
@@ -480,7 +480,7 @@ describe("versionTwoStagesOver", () => {
     } satisfies Omit<CheckBinding, "edition">;
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const [repo, install] = roots.value;
+    const [repoRoot, installRoot] = roots.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const run = vi.fn<LoadedEngine["run"]>().mockResolvedValue({
@@ -497,7 +497,7 @@ describe("versionTwoStagesOver", () => {
     });
     const stages = versionTwoStagesOver({
       ports: { ...portsOver({ git: GIT_LISTING_NOTHING }), namedEngine: { load } },
-      locations: { repoRoot: repo, installRoot: install, moduleExtension: ".ts" },
+      locations: { repoRoot, installRoot, moduleExtension: ".ts" },
     });
 
     const outcome = await stages.engines({
@@ -562,9 +562,9 @@ describe("versionTwoStagesOver", () => {
   });
 
   it("reads the settings through the settings sources it is handed, over the repository and install", () => {
-    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const [repo, install] = roots.value;
+    const [repoRoot, installRoot] = roots.value;
     const ports = portsOver({ git: GIT_LISTING_NOTHING });
     const settingsSourcesOf = vi.fn<SettingsSourcesOf>().mockReturnValue({
       settingsFile: vi.fn<SettingsSources["settingsFile"]>().mockReturnValue({
@@ -577,8 +577,8 @@ describe("versionTwoStagesOver", () => {
     const stages = versionTwoStagesOver({
       ports: { ...ports, settingsSourcesOf },
       locations: {
-        repoRoot: repo,
-        installRoot: install,
+        repoRoot,
+        installRoot,
         moduleExtension: ".ts",
       },
     });
@@ -592,8 +592,8 @@ describe("versionTwoStagesOver", () => {
       fileText: ports.fileText,
       directory: ports.directory,
       path: ports.path,
-      repoRoot: repo,
-      installRoot: install,
+      repoRoot,
+      installRoot,
       moduleExtension: ".ts",
       toolRecordKinds: REPORT_CATALOGUE.recordKinds,
     });
@@ -620,9 +620,9 @@ describe("versionTwoStagesOver", () => {
   });
 
   it("reads the records at the commit the base names for its records", () => {
-    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const [repo, install] = roots.value;
+    const [repoRoot, installRoot] = roots.value;
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
     const base: ResolvedBase = {
@@ -635,7 +635,7 @@ describe("versionTwoStagesOver", () => {
     const pathsAt = vi.fn<GitTreePort["pathsAt"]>().mockReturnValue({ outcome: "ok", value: [] });
     const stages = versionTwoStagesOver({
       ports: { ...ports, gitTree: { pathsAt } },
-      locations: { repoRoot: repo, installRoot: install, moduleExtension: ".ts" },
+      locations: { repoRoot, installRoot, moduleExtension: ".ts" },
     });
 
     const reads = stages.reads({ base });
@@ -652,7 +652,7 @@ describe("versionTwoStagesOver", () => {
           base: { measured: "yes", placements: [] },
         },
       },
-      pathsAt: [[{ repoRoot: repo, commit: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e" }]],
+      pathsAt: [[{ repoRoot, commit: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e" }]],
     });
   });
 
@@ -681,8 +681,6 @@ describe("versionTwoStagesOver", () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
-    const repo = createAbsoluteRoot(REPO);
-    assert(repo.outcome === "ok");
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
     const base: ResolvedBase = {
@@ -716,7 +714,7 @@ describe("versionTwoStagesOver", () => {
       ]),
     });
     expect(git.renamedSince).toHaveBeenCalledExactlyOnceWith({
-      repoRoot: repo.value,
+      repoRoot,
       since: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
     });
   });
@@ -859,12 +857,12 @@ describe("versionTwoStagesOver", () => {
 
 describe("createChildMeasuredStagesOver", () => {
   it("builds the engines stage over the run's locations", async () => {
-    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const [repo, install] = roots.value;
+    const [repoRoot, installRoot] = roots.value;
     const engines = vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({
       outcome: "failed",
-      error: { context: "shared", failure: { kind: "config-absent", repo: repo } },
+      error: { context: "shared", failure: { kind: "config-absent", repo: repoRoot } },
     });
     const createEngines = vi
       .fn<
@@ -878,8 +876,8 @@ describe("createChildMeasuredStagesOver", () => {
     const stages = childMeasuredStagesOver({
       ports,
       locations: {
-        repoRoot: repo,
-        installRoot: install,
+        repoRoot,
+        installRoot,
         moduleExtension: ".ts",
       },
     });
@@ -893,12 +891,12 @@ describe("createChildMeasuredStagesOver", () => {
 
     expect(runs).toEqual({
       outcome: "failed",
-      error: { context: "shared", failure: { kind: "config-absent", repo: repo } },
+      error: { context: "shared", failure: { kind: "config-absent", repo: repoRoot } },
     });
     expect(createEngines).toHaveBeenCalledExactlyOnceWith({
       path: ports.path,
-      installRoot: install,
-      repoRoot: repo,
+      installRoot,
+      repoRoot,
       moduleExtension: ".ts",
     });
   });

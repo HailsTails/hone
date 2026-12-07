@@ -271,7 +271,7 @@ describe("createUpgradeReportPointers", () => {
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
     const command = commandWith({ arguments: [], git: gitListing(GIT_FAILED) });
-    const located = { repoRoot: repoRoot, installRoot: installRoot };
+    const located = { repoRoot, installRoot };
 
     const pointers = createUpgradeReportPointers({
       ports: { ...command, ...PORTS },
@@ -299,13 +299,13 @@ describe("createFoundTreeReach", () => {
     createFoundTreeReach({
       ports: { ...command, ...PORTS, childMeasuredStagesOver },
       command,
-      located: { repoRoot: repoRoot, installRoot: installRoot },
+      located: { repoRoot, installRoot },
       written: [repoPathOf("hone.eslint.d.mts")],
       removed: [repoPathOf("src/a.ts")],
     });
 
     const [[handed]] = childMeasuredStagesOver.mock.calls;
-    const trackedPaths = handed.ports.git.trackedPaths({ repoRoot: repoRoot });
+    const trackedPaths = handed.ports.git.trackedPaths({ repoRoot });
 
     expect(trackedPaths).toEqual({
       outcome: "ok",
@@ -336,7 +336,7 @@ describe("createFoundTreeReach", () => {
         recordsReader: { recordsReadingOf },
       },
       command,
-      located: { repoRoot: repoRoot, installRoot: installRoot },
+      located: { repoRoot, installRoot },
       written: [repoPathOf("hone-records/debt/loop-keyword.json")],
       removed: [],
     });
@@ -358,7 +358,7 @@ describe("createFoundTreeReach", () => {
     }).toEqual({
       records: { outcome: "ok", value: NOTHING_READ },
       renamed: { measured: "yes", renamed: new Map() },
-      repoRoot: repoRoot,
+      repoRoot,
       catalogue: CATALOGUE,
       judgedAgainst: [
         [

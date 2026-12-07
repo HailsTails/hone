@@ -1059,32 +1059,35 @@ const EMPTY_RUN_REPORT: RunReport = {
   symptoms: [],
 };
 
-const CLAIMED_TYPE_CATALOGUE = {
-  symptoms: [CLAIMED_TYPE],
-  checks: [],
-  recipes: [],
-  cases: [],
-  namedBans: [],
-};
-
 describe("versionTwoReportRequestOf", () => {
-  it("hands the printed report the run's report, catalogue and output, the check's commands and the symptom page shown from the repository", () => {
+  it("hands the printed report the run's report, catalogue, content and output", () => {
     const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
     const content = {
       ...createRuleContent({
-        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: CLAIMED_TYPE_CATALOGUE }],
+        catalogues: [
+          {
+            ruleSet: TOOL_RULE_SET,
+            catalogue: {
+              symptoms: [CLAIMED_TYPE],
+              checks: [],
+              recipes: [],
+              cases: [],
+              namedBans: [],
+            },
+          },
+        ],
       }),
       ...createCheckEngines<HeldCheck>({ catalogues: [] }),
     };
 
-    const { showPage, ...report } = versionTwoReportRequestOf({
+    const report = versionTwoReportRequestOf({
       ports: {
         path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
         fileText: {
-          exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
-          read: vi.fn<FileTextPort["read"]>().mockReturnValue({
+          exists: () => "absent",
+          read: () => ({
             outcome: "failed",
             error: { kind: "unreadable", path: "/repo/package.json", detail: "absent" },
           }),
@@ -1100,7 +1103,58 @@ describe("versionTwoReportRequestOf", () => {
         run: {
           report: EMPTY_RUN_REPORT,
           catalogue: REPORT_CATALOGUE,
-          content,
+          content: content,
+          touched: { measured: "yes", paths: new Set() },
+          output: "counts",
+          runs: [],
+          moved: [],
+          changed: new Set(),
+          request: { kind: "none" },
+          base: { measured: "no", base: { state: "not-given" } },
+        },
+      },
+    });
+
+    expect(report).toMatchObject({
+      report: EMPTY_RUN_REPORT,
+      base: { measured: "no", base: { state: "not-given" } },
+      catalogue: REPORT_CATALOGUE,
+      content,
+      output: "counts",
+    });
+  });
+
+  it("hands the printed report the check's commands and the symptom page shown from the repository", () => {
+    const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const content = {
+      ...createRuleContent({ catalogues: [] }),
+      ...createCheckEngines<HeldCheck>({ catalogues: [] }),
+    };
+
+    const { showPage, ...report } = versionTwoReportRequestOf({
+      ports: {
+        path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
+        fileText: {
+          exists: () => "absent",
+          read: () => ({
+            outcome: "failed",
+            error: { kind: "unreadable", path: "/repo/package.json", detail: "absent" },
+          }),
+          write: vi.fn<FileTextPort["write"]>(),
+        },
+      },
+      produced: {
+        located: { repoRoot, installRoot },
+        commands: {
+          projectCommand: "node /install/src/hone.ts project --repo /repo",
+          pruneCommand: "node /install/src/hone.ts prune-debt --repo /repo",
+        },
+        run: {
+          report: EMPTY_RUN_REPORT,
+          catalogue: REPORT_CATALOGUE,
+          content: content,
           touched: { measured: "yes", paths: new Set() },
           output: "counts",
           runs: [],
@@ -1113,12 +1167,7 @@ describe("versionTwoReportRequestOf", () => {
     });
     const shownSymptomPage = showPage({ target: report.symptomPage });
 
-    expect({ ...report, shownSymptomPage }).toEqual({
-      report: EMPTY_RUN_REPORT,
-      base: { measured: "no", base: { state: "not-given" } },
-      catalogue: REPORT_CATALOGUE,
-      content,
-      output: "counts",
+    expect({ ...report, shownSymptomPage }).toMatchObject({
       symptomPage: "/install/rules/typescript/symptoms.md",
       shownSymptomPage: "../install/rules/typescript/symptoms.md",
       projectCommand: "node /install/src/hone.ts project --repo /repo",

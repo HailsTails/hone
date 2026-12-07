@@ -300,8 +300,6 @@ describe("the ESLint pieces that stand in for the version 1 plugin modules", () 
   });
 });
 
-const PACKAGED_ROOTS = ["/repo/node_modules/@hailstails/hone", "/repo/packages/a"] as const;
-
 describe("the imports the version 1 upgrade writes over a packaged install", () => {
   it.each<VersionOneModuleRow>([
     {
@@ -620,7 +618,10 @@ describe("the imports the version 1 upgrade writes over a packaged install", () 
   ])(
     "maps $versionOneText onto the packaged modules of its namespace",
     ({ versionOneText, clauses, namespaces, versionTwoText }) => {
-      const roots = everyOk({ entries: PACKAGED_ROOTS, resolve: createAbsoluteRoot });
+      const roots = everyOk({
+        entries: ["/repo/node_modules/@hailstails/hone", "/repo/packages/a"] as const,
+        resolve: createAbsoluteRoot,
+      });
       assert(roots.outcome === "ok");
       const [installRoot, adopterFolder] = roots.value;
       const origin: SliceOrigin = {

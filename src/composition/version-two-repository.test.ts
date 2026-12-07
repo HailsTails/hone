@@ -161,7 +161,7 @@ describe("stagesOverRepository", () => {
         stagesOver,
       },
       moduleUrl: MODULE_URL,
-      located: { repoRoot: repoRoot, installRoot: installRoot },
+      located: { repoRoot, installRoot },
     });
 
     expect({ built, over: stagesOver.mock.calls }).toEqual({
@@ -202,7 +202,7 @@ describe("stagesOverRepository", () => {
         stagesOver: vi.fn<StagesOver>(),
       },
       moduleUrl: MODULE_URL,
-      located: { repoRoot: repoRoot, installRoot: installRoot },
+      located: { repoRoot, installRoot },
     });
 
     const base = built.base({ request: { kind: "commit", revision: "origin/main" } });

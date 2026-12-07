@@ -166,8 +166,8 @@ describe("installedPortsOver", () => {
     const stages = ports.childMeasuredStagesOver({
       ports,
       locations: {
-        repoRoot: repoRoot,
-        installRoot: installRoot,
+        repoRoot,
+        installRoot,
         moduleExtension: ".js",
       },
     });

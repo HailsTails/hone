@@ -15,8 +15,6 @@ const UNLOADABLE = {
   error: { kind: "module-unloadable", path: "/install/runner.ts", detail: "missing" },
 } as const;
 
-const ROOTS = ["/install", "/repo"] as const;
-
 describe("runnerEnginesOver", () => {
   it("loads the named runner through the runner module it is given", async () => {
     const installRoot = createAbsoluteRoot("/install");
@@ -42,7 +40,7 @@ describe("runnerEnginesOver", () => {
   });
 
   it("reads the version 1 projection through the runner module it is given", async () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ["/install", "/repo"] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [installRoot, repoRoot] = roots.value;
     const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue(UNLOADABLE);

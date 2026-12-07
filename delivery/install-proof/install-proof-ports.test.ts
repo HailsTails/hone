@@ -298,6 +298,8 @@ describe("createDefaultScratchFilesPort lists and removes a tree through the dir
     createDefaultFileTextPort({}).write({ path: `${SCRATCH}/folder/file.txt`, text: "text" });
 
     const tree = scratch.listTree({ path: SCRATCH });
+    const removal = scratch.removeTree({ path: SCRATCH });
+    const kind = createDefaultEntryKindPort({}).kindOf({ path: SCRATCH });
 
     expect(tree).toEqual({
       outcome: "ok",
@@ -306,13 +308,7 @@ describe("createDefaultScratchFilesPort lists and removes a tree through the dir
         { path: "folder/file.txt", name: "file.txt", entryKind: "file" },
       ],
     });
-
-    const removal = scratch.removeTree({ path: SCRATCH });
-
     expect(removal).toEqual({ outcome: "ok", value: null });
-
-    const kind = createDefaultEntryKindPort({}).kindOf({ path: SCRATCH });
-
     expect(kind).toBe("absent");
   });
 
