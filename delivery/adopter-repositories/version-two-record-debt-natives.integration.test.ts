@@ -157,7 +157,7 @@ const PATH = createDefaultPathPort({});
 
 const ENTRY_URL = new URL("../../src/hone.ts", import.meta.url).href;
 
-const pruneCommandIn = (request: { readonly repo: AbsolutePath }) =>
+const createRepoPruneCommand = (request: { readonly repo: AbsolutePath }) =>
   createPruneCommand({
     path: PATH,
     moduleUrl: ENTRY_URL,
@@ -280,7 +280,7 @@ describe("hone record-debt over a repository that inherits a finding, an inline 
       const paid = runHone({ repo, subcommand: "check", options: FORFEITURE_ELSEWHERE });
       const pruned = runHone({ repo, subcommand: "prune-debt", options: FORFEITURE_ELSEWHERE });
       const project = projectCommandIn({ repo });
-      const prune = pruneCommandIn({ repo });
+      const prune = createRepoPruneCommand({ repo });
 
       assert(project.outcome === "ok", "the project command is made");
       assert(prune.outcome === "ok", "the prune command is made");

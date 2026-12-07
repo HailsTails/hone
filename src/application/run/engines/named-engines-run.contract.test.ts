@@ -88,7 +88,7 @@ const selectedOn = (
   binding,
 });
 
-const settingsBinding = (request: {
+const createSettingsBinding = (request: {
   readonly selected: NamedSettingsReading["selection"]["selected"];
   readonly lookup: NamedSettingsReading["eslintConfigLookup"];
 }): NamedSettingsReading => ({
@@ -170,7 +170,7 @@ const createEnginesRequest = (request: {
   readonly engine: NamedEnginePort;
 }): NamedEnginesRequest => ({
   checks: [CAST_ENGINE_CHECK],
-  settings: settingsBinding(request),
+  settings: createSettingsBinding(request),
   answered: answeredFilesOf({ records: DEBT_ON_A.records }),
   tree: { tracked: [A, README], declaredConfigRoots: [] },
   repoRoot: REPO,
