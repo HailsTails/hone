@@ -69,7 +69,9 @@ const DEPENDENCIES = ["zod", "@eslint/plugin-kit"];
 
 describe("lockedDependenciesOf", () => {
   it("reads the version the lock holds for each of core's dependencies, development tools left out", () => {
-    expect(lockedDependenciesOf({ lockText: LOCK, dependencies: DEPENDENCIES })).toEqual({
+    const lockedDependencies = lockedDependenciesOf({ lockText: LOCK, dependencies: DEPENDENCIES });
+
+    expect(lockedDependencies).toEqual({
       outcome: "ok",
       value: [
         { name: "zod", version: "4.4.3" },
@@ -79,12 +81,12 @@ describe("lockedDependenciesOf", () => {
   });
 
   it("reads a version without the peer suffix the lock adds to it", () => {
-    expect(
-      lockedDependenciesOf({
-        lockText: lockHoldingZodAt({ version: "4.4.3(typescript@6.0.3)" }),
-        dependencies: ["zod"],
-      }),
-    ).toEqual({
+    const lockedDependencies = lockedDependenciesOf({
+      lockText: lockHoldingZodAt({ version: "4.4.3(typescript@6.0.3)" }),
+      dependencies: ["zod"],
+    });
+
+    expect(lockedDependencies).toEqual({
       outcome: "ok",
       value: [{ name: "zod", version: "4.4.3" }],
     });
@@ -93,98 +95,92 @@ describe("lockedDependenciesOf", () => {
 
 describe("lockedDependenciesOf on a lock it does not read", () => {
   it("fails naming a dependency of core the lock does not hold", () => {
-    expect(lockedDependenciesOf({ lockText: LOCK, dependencies: ["zod", "esbuild"] })).toEqual({
+    const lockedDependencies = lockedDependenciesOf({
+      lockText: LOCK,
+      dependencies: ["zod", "esbuild"],
+    });
+
+    expect(lockedDependencies).toEqual({
       outcome: "failed",
       error: "core depends on esbuild, which the lock does not hold",
     });
   });
 
   it("fails naming a lockfileVersion other than the one it reads", () => {
-    expect(
-      lockedDependenciesOf({ lockText: UNSUPPORTED_VERSION, dependencies: DEPENDENCIES }),
-    ).toEqual({
+    const lockedDependencies = lockedDependenciesOf({
+      lockText: UNSUPPORTED_VERSION,
+      dependencies: DEPENDENCIES,
+    });
+
+    expect(lockedDependencies).toEqual({
       outcome: "failed",
       error: "the lock's lockfileVersion is 8.0, which is not the supported 9.0",
     });
   });
 
   it("fails naming a section the lock lacks", () => {
-    expect([
-      lockedDependenciesOf({ lockText: WITHOUT_IMPORTERS, dependencies: DEPENDENCIES }),
-      lockedDependenciesOf({ lockText: WITHOUT_ROOT_IMPORTER, dependencies: DEPENDENCIES }),
-    ]).toEqual([
+    const withoutImporters = lockedDependenciesOf({
+      lockText: WITHOUT_IMPORTERS,
+      dependencies: DEPENDENCIES,
+    });
+    const withoutRootImporter = lockedDependenciesOf({
+      lockText: WITHOUT_ROOT_IMPORTER,
+      dependencies: DEPENDENCIES,
+    });
+
+    expect([withoutImporters, withoutRootImporter]).toEqual([
       { outcome: "failed", error: "the lock holds no importers section" },
       { outcome: "failed", error: "the lock holds no importer for the repository root" },
     ]);
   });
 
   it("fails naming a double-quoted key it does not read", () => {
-    expect(
-      lockedDependenciesOf({ lockText: DOUBLE_QUOTED_KEY, dependencies: DEPENDENCIES }),
-    ).toEqual({
+    const lockedDependencies = lockedDependenciesOf({
+      lockText: DOUBLE_QUOTED_KEY,
+      dependencies: DEPENDENCIES,
+    });
+
+    expect(lockedDependencies).toEqual({
       outcome: "failed",
       error:
         'the lock holds a double-quoted key, which this reader does not read: "@eslint/plugin-kit":',
     });
   });
 
-  it("fails naming each value of the root importer that is not a plain semver version", () => {
-    expect([
-      lockedDependenciesOf({
-        lockText: lockHoldingZodAt({ version: "link:../zod" }),
-        dependencies: ["zod"],
-      }),
-      lockedDependenciesOf({
-        lockText: lockHoldingZodAt({ version: "file:../zod" }),
-        dependencies: ["zod"],
-      }),
-      lockedDependenciesOf({
-        lockText: lockHoldingZodAt({ version: "workspace:*" }),
-        dependencies: ["zod"],
-      }),
-      lockedDependenciesOf({
-        lockText: lockHoldingZodAt({ version: "npm:zod@4.4.3" }),
-        dependencies: ["zod"],
-      }),
-      lockedDependenciesOf({
-        lockText: lockHoldingZodAt({ version: "other@4.4.3" }),
-        dependencies: ["zod"],
-      }),
-      lockedDependenciesOf({
-        lockText: lockHoldingZodAt({ version: "latest" }),
-        dependencies: ["zod"],
-      }),
-      lockedDependenciesOf({
-        lockText: lockHoldingZodAt({ version: "{a: 1}" }),
-        dependencies: ["zod"],
-      }),
-    ]).toEqual([
-      { outcome: "failed", error: "the root importer holds a link: value for zod: link:../zod" },
-      { outcome: "failed", error: "the root importer holds a file: value for zod: file:../zod" },
-      {
-        outcome: "failed",
-        error: "the root importer holds a workspace: value for zod: workspace:*",
-      },
-      { outcome: "failed", error: "the root importer holds an alias for zod: npm:zod@4.4.3" },
-      { outcome: "failed", error: "the root importer holds an alias for zod: other@4.4.3" },
-      {
-        outcome: "failed",
-        error: "the root importer holds a version that is not semver for zod: latest",
-      },
-      { outcome: "failed", error: "the root importer holds a flow value for zod: {a: 1}" },
-    ]);
+  it.each([
+    { version: "link:../zod", error: "the root importer holds a link: value for zod: link:../zod" },
+    { version: "file:../zod", error: "the root importer holds a file: value for zod: file:../zod" },
+    {
+      version: "workspace:*",
+      error: "the root importer holds a workspace: value for zod: workspace:*",
+    },
+    { version: "npm:zod@4.4.3", error: "the root importer holds an alias for zod: npm:zod@4.4.3" },
+    { version: "other@4.4.3", error: "the root importer holds an alias for zod: other@4.4.3" },
+    {
+      version: "latest",
+      error: "the root importer holds a version that is not semver for zod: latest",
+    },
+    { version: "{a: 1}", error: "the root importer holds a flow value for zod: {a: 1}" },
+  ])("fails naming the root importer's $version value for zod", ({ version, error }) => {
+    const lockText = lockHoldingZodAt({ version });
+
+    const lockedDependencies = lockedDependenciesOf({ lockText, dependencies: ["zod"] });
+
+    expect(lockedDependencies).toEqual({ outcome: "failed", error });
   });
 
   it("fails naming a dependency the root importer holds with no version", () => {
-    expect(
-      lockedDependenciesOf({
-        lockText: lockOf({
-          header: HEADER,
-          importers:
-            "importers:\n\n  .:\n    dependencies:\n      zod:\n        specifier: 4.4.3\n",
-        }),
-        dependencies: ["zod"],
+    const lockedDependencies = lockedDependenciesOf({
+      lockText: lockOf({
+        header: HEADER,
+        importers: "importers:\n\n  .:\n    dependencies:\n      zod:\n        specifier: 4.4.3\n",
       }),
-    ).toEqual({ outcome: "failed", error: "the root importer holds an empty version for zod" });
+      dependencies: ["zod"],
+    });
+
+    expect(lockedDependencies).toEqual({
+      outcome: "failed",
+      error: "the root importer holds an empty version for zod",
+    });
   });
 });
