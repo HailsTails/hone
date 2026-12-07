@@ -28,14 +28,16 @@ export type PreparedWalkerPiece = {
   readonly check: LoadedPreparedWalkerCheck;
 };
 
-export type HandedLayers = { readonly layers?: readonly Layer[] };
+export type PieceLayers = { readonly layers?: readonly Layer[] };
 
-export type LayersFor = (request: { readonly bindings: readonly CheckBinding[] }) => HandedLayers;
+export type MapBindingsToLayers = (request: {
+  readonly bindings: readonly CheckBinding[];
+}) => PieceLayers;
 
 export type PrepareWalkerPiecesRequest = {
   readonly selected: readonly SelectedWalkerBinding[];
   readonly repository: WalkerRepository;
-  readonly layersFor: LayersFor;
+  readonly mapBindingsToLayers: MapBindingsToLayers;
   readonly syntaxApi: SyntaxApi;
   readonly modules: ModuleLoaderPort;
 };
@@ -96,7 +98,7 @@ const createImplementationGroups = (request: {
     }));
 
 export const createLayersByConventions =
-  (options: { readonly layers: readonly Layer[] }): LayersFor =>
+  (options: { readonly layers: readonly Layer[] }): MapBindingsToLayers =>
   ({ bindings }) =>
     bindings.some((binding) => binding.conventions?.includes("layers") === true)
       ? { layers: options.layers }
@@ -133,7 +135,7 @@ const mapLoadedModuleToPreparedPiece = (request: {
   readonly bindings: readonly CheckBinding[];
   readonly repository: WalkerRepository;
   readonly syntaxApi: SyntaxApi;
-  readonly layersFor: LayersFor;
+  readonly mapBindingsToLayers: MapBindingsToLayers;
 }): PreparedWalkerPieceResult => {
   if (request.loaded.outcome === "failed") {
     return createPieceInvalidFailure({
@@ -154,7 +156,7 @@ const mapLoadedModuleToPreparedPiece = (request: {
         bindings: request.bindings,
         repository: request.repository,
         syntaxApi: request.syntaxApi,
-        ...request.layersFor({ bindings: request.bindings }),
+        ...request.mapBindingsToLayers({ bindings: request.bindings }),
       }),
       selected: request.selected,
       bindings: request.bindings,
@@ -179,7 +181,7 @@ const loadModule = (request: {
       bindings,
       repository: request.preparation.repository,
       syntaxApi: request.preparation.syntaxApi,
-      layersFor: request.preparation.layersFor,
+      mapBindingsToLayers: request.preparation.mapBindingsToLayers,
     }),
   );
 };
