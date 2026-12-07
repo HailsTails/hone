@@ -1,9 +1,9 @@
 import type { AbsolutePath } from "../../src/domain/repository/absolute-path-types.ts";
 import type { Result } from "../../src/domain/result.ts";
+import type { TargetTree } from "./read-target-tree.ts";
 import type { Leftover, PreparationRefusal } from "./speed-baseline-outcome.ts";
 import type { SpeedSide } from "./speed-samples.ts";
 import type { SideInstall } from "./write-side-install.ts";
-import type { SideTree } from "./write-side-tree.ts";
 
 export type SideTrees = {
   readonly trees: Result<Readonly<Record<SpeedSide, string>>, PreparationRefusal>;
@@ -14,7 +14,7 @@ export type WriteSideTreeStage = (request: {
   readonly install: SideInstall;
   readonly root: AbsolutePath;
   readonly baseRevision: string;
-}) => SideTree;
+}) => TargetTree;
 
 export const writeSideTrees = (request: {
   readonly writeSideTree: WriteSideTreeStage;
