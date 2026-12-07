@@ -87,6 +87,7 @@ export const createBaseStandingDocuments = (request: {
 export const createVersionOneAwareRecordsSource =
   (request: {
     readonly recordsFolder: RepoPath;
+    readonly selectionFile: RepoPath;
     readonly recordsSourceOf: RecordsSourceOf;
     readonly createExceptionBaseReader: CreateExceptionBaseReader;
   }): RecordsSourceOf =>
@@ -100,6 +101,7 @@ export const createVersionOneAwareRecordsSource =
           recordsFolder: request.recordsFolder,
           base: source.readAt({ commit }),
           entries: createVersionOneEntries({
+            selectionFile: request.selectionFile,
             readEntries: () => baseReader.readAt({ commit }),
             readText: ({ file }) =>
               folder.git.textInBase({ repoRoot: folder.repoRoot, commit, file }),

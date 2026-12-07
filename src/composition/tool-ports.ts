@@ -32,26 +32,33 @@ export type ToolInvocation = {
 
 export type VersionOneToolPorts = Omit<VersionOneCommandPorts, "moduleUrl">;
 
-export type ToolPorts = VersionOneToolPorts & {
-  readonly gitTree: GitTreePort;
-  readonly gitCommit: GitCommitPort;
-  readonly namedEngine: NamedEnginePort;
-  readonly directory: DirectoryPort;
-  readonly stagesOver: StagesOver;
-  readonly childMeasuredStagesOver: StagesOver;
+export type ToolPaths = {
   readonly recordsFolder: RepoPath;
-  readonly recordsSourceOf: RecordsSourceOf;
-  readonly createFoundTreeRecordsSourceFactory: FoundTreeRecordsSourceOf;
-  readonly recordsReader: RecordsReader;
-  readonly recordsEditor: RecordsEditor;
-  readonly fileCreation: FileCreationPort;
-  readonly fileRemoval: FileRemovalPort;
-  readonly directoryRemoval: DirectoryRemovalPort;
-  readonly entryKind: EntryKindPort;
-  readonly loadFailureDetail: LoadFailureDetail;
-  readonly boundCatalogueOf: BoundCatalogueOf;
-  readonly settingsFormat: SettingsFileFormat;
-  readonly settingsSourcesOf: SettingsSourcesOf;
-  readonly checkPieceSourceOf: CheckPieceSourceOf;
-  readonly versionOneProjectionOf: VersionOneProjectionPortOf;
+  readonly versionOneSettingsFile: RepoPath;
+  readonly exceptionsFile: RepoPath;
+  readonly exceptionsFolder: RepoPath;
 };
+
+export type ToolPorts = VersionOneToolPorts &
+  ToolPaths & {
+    readonly gitTree: GitTreePort;
+    readonly gitCommit: GitCommitPort;
+    readonly namedEngine: NamedEnginePort;
+    readonly directory: DirectoryPort;
+    readonly stagesOver: StagesOver;
+    readonly childMeasuredStagesOver: StagesOver;
+    readonly recordsSourceOf: RecordsSourceOf;
+    readonly createFoundTreeRecordsSourceFactory: FoundTreeRecordsSourceOf;
+    readonly recordsReader: RecordsReader;
+    readonly recordsEditor: RecordsEditor;
+    readonly fileCreation: FileCreationPort;
+    readonly fileRemoval: FileRemovalPort;
+    readonly directoryRemoval: DirectoryRemovalPort;
+    readonly entryKind: EntryKindPort;
+    readonly loadFailureDetail: LoadFailureDetail;
+    readonly boundCatalogueOf: BoundCatalogueOf;
+    readonly settingsFormat: SettingsFileFormat;
+    readonly settingsSourcesOf: SettingsSourcesOf;
+    readonly checkPieceSourceOf: CheckPieceSourceOf;
+    readonly versionOneProjectionOf: VersionOneProjectionPortOf;
+  };

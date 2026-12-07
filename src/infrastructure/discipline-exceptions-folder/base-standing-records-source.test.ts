@@ -27,6 +27,7 @@ import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../domain/rule-set/discipline-id-of.ts";
 import { ruleSetNameOf } from "../../domain/rule-set/rule-set-name-of.ts";
+import { everyOk } from "../../domain/settings/every-ok.ts";
 import type { ReadonlyJsonValue } from "../../domain/settings/json-values/json-value.ts";
 import { createCarriedStanding } from "../hone-records-folder/reading/carried-standing.ts";
 import {
@@ -775,18 +776,15 @@ describe("createBaseStandingDocuments establishing the carried debt of the base'
 
 describe("createVersionOneAwareRecordsSource", () => {
   it("reads the base at the commit asked for, from the source it wraps, the version 1 repository of the same root and git, under the records folder it is handed, keeping the source's own read", () => {
-    const handedLoopsDocument: RecordsDocument = {
-      ...LOOPS_DOCUMENT,
-      file: repoPathOf("config/records/authorised-locations/loop-keyword.json"),
-    };
-    const root = createAbsoluteRoot("/repo");
-    assert(root.outcome === "ok");
+    const file = repoPathOf("config/records/authorised-locations/loop-keyword.json");
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(commit.outcome === "ok");
-    const recordsFolder = createRepoPath("config/records");
-    assert(recordsFolder.outcome === "ok");
-
-    const repoRoot = root.value;
+    const entries = ["config/records", "config/disciplines.json"] as const;
+    const paths = everyOk({ entries, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, selectionFile] = paths.value;
     const baseReader: ExceptionBaseReader = {
       readAt: vi
         .fn<ExceptionBaseReader["readAt"]>()
@@ -798,7 +796,8 @@ describe("createVersionOneAwareRecordsSource", () => {
       .fn<GitPort["textInBase"]>()
       .mockReturnValue({ outcome: "ok", value: { presence: "absent-from-base" } });
     const createSource = createVersionOneAwareRecordsSource({
-      recordsFolder: recordsFolder.value,
+      recordsFolder,
+      selectionFile,
       recordsSourceOf: () => wrapped,
       createExceptionBaseReader: createReader,
     });
@@ -807,7 +806,7 @@ describe("createVersionOneAwareRecordsSource", () => {
       directory: { list: vi.fn() },
       git: { textInBase },
       gitTree: { pathsAt: vi.fn() },
-      repoRoot: repoRoot,
+      repoRoot: repoRoot.value,
       catalogue: SETTINGS_CATALOGUE,
     });
 
@@ -823,13 +822,15 @@ describe("createVersionOneAwareRecordsSource", () => {
         git: textInBase.mock.calls,
       },
     }).toEqual({
-      read: { outcome: "ok", value: { documents: [handedLoopsDocument], unmapped: [] } },
+      read: { outcome: "ok", value: { documents: [{ ...LOOPS_DOCUMENT, file }], unmapped: [] } },
       head: wrapped.read,
       asked: {
-        baseReaderFor: [[{ repoRoot: repoRoot }]],
+        baseReaderFor: [[{ repoRoot: repoRoot.value }]],
         source: [[{ commit: commit.value }]],
         baseReader: [[{ commit: commit.value }]],
-        git: [[{ repoRoot: repoRoot, commit: commit.value, file: "disciplines.json" }]],
+        git: [
+          [{ repoRoot: repoRoot.value, commit: commit.value, file: "config/disciplines.json" }],
+        ],
       },
     });
   });

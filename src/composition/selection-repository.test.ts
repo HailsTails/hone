@@ -2,6 +2,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../application/ports/file-system/file-text-port.ts";
 import { createAbsoluteRoot } from "../domain/repository/absolute-path.ts";
+import { createRepoPath } from "../domain/repository/repo-path.ts";
 import { everyOk } from "../domain/settings/every-ok.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
 import { createDiskSelectionRepository } from "./selection-repository.ts";
@@ -9,10 +10,12 @@ import { createDiskSelectionRepository } from "./selection-repository.ts";
 const ROOTS = ["/repo", "/install"] as const;
 
 describe("createDiskSelectionRepository", () => {
-  it("reads the disciplines.json at the repository root and selects its clauses", () => {
+  it("reads the version 1 settings file it is handed and selects its clauses", () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
+    const selectionFile = createRepoPath("config/disciplines.json");
+    assert(selectionFile.outcome === "ok");
     const fileText: FileTextPort = {
       read: vi.fn<FileTextPort["read"]>().mockReturnValueOnce({
         outcome: "ok",
@@ -27,6 +30,7 @@ describe("createDiskSelectionRepository", () => {
       moduleExtension: ".ts",
       fileText,
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
+      selectionFile: selectionFile.value,
     });
 
     const reading = repository.read();
@@ -42,17 +46,21 @@ describe("createDiskSelectionRepository", () => {
         fileExceptionWhyChains: "required",
       },
     });
-    expect(fileText.read).toHaveBeenCalledExactlyOnceWith({ path: "/repo/disciplines.json" });
+    expect(fileText.read).toHaveBeenCalledExactlyOnceWith({
+      path: "/repo/config/disciplines.json",
+    });
   });
 
-  it("carries the read failure of the disciplines.json at the repository root", () => {
+  it("carries the read failure of the version 1 settings file it is handed", () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
+    const selectionFile = createRepoPath("config/disciplines.json");
+    assert(selectionFile.outcome === "ok");
     const fileText: FileTextPort = {
       read: vi.fn<FileTextPort["read"]>().mockReturnValueOnce({
         outcome: "failed",
-        error: { kind: "unreadable", path: "/repo/disciplines.json", detail: "ENOENT" },
+        error: { kind: "unreadable", path: "/repo/config/disciplines.json", detail: "ENOENT" },
       }),
       exists: vi.fn<FileTextPort["exists"]>(),
       write: vi.fn<FileTextPort["write"]>(),
@@ -63,13 +71,14 @@ describe("createDiskSelectionRepository", () => {
       moduleExtension: ".ts",
       fileText,
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
+      selectionFile: selectionFile.value,
     });
 
     const reading = repository.read();
 
     expect(reading).toEqual({
       outcome: "failed",
-      error: { kind: "file-unreadable", path: "/repo/disciplines.json", detail: "ENOENT" },
+      error: { kind: "file-unreadable", path: "/repo/config/disciplines.json", detail: "ENOENT" },
     });
   });
 });
