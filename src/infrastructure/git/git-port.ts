@@ -206,14 +206,21 @@ const readChangedPaths = (
 ): Result<readonly RepoPath[], GitFailure> => {
   const committed = gitPaths({
     ...request,
-    gitArguments: ["diff", "--name-only", "-z", "--end-of-options", `${request.since}..HEAD`],
+    gitArguments: [
+      "diff",
+      "--name-only",
+      "--relative",
+      "-z",
+      "--end-of-options",
+      `${request.since}..HEAD`,
+    ],
   });
   if (committed.outcome === "failed") {
     return committed;
   }
   const uncommitted = gitPaths({
     ...request,
-    gitArguments: ["diff", "--name-only", "-z", "HEAD"],
+    gitArguments: ["diff", "--name-only", "--relative", "-z", "HEAD"],
   });
   if (uncommitted.outcome === "failed") {
     return uncommitted;
@@ -354,7 +361,7 @@ const readFileTextInBase = (
   }
   const blob = runGitForOutput({
     ...request,
-    gitArguments: ["cat-file", "blob", "--end-of-options", `${request.commit}:${request.file}`],
+    gitArguments: ["cat-file", "blob", "--end-of-options", `${request.commit}:./${request.file}`],
   });
   if (blob.outcome === "failed") {
     return blob;
@@ -423,7 +430,15 @@ const readRenamedPaths = (
 ): Result<RenamedPaths, GitFailure> => {
   const output = runGitForOutput({
     ...request,
-    gitArguments: ["diff", "--name-status", "-M", "-z", "--end-of-options", request.since],
+    gitArguments: [
+      "diff",
+      "--name-status",
+      "--relative",
+      "-M",
+      "-z",
+      "--end-of-options",
+      request.since,
+    ],
   });
   if (output.outcome === "failed") {
     return output;
