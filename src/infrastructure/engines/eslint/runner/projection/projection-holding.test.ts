@@ -1,11 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import type { ExceptionRecord } from "../../../../../domain/records/discipline-exceptions/exception-record.ts";
 import type { VersionOneWhyChain } from "../../../../../domain/records/discipline-exceptions/version-one-why-chain.ts";
-import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../../../../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../../../../domain/rule-set/discipline-id-of.ts";
+import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { projectionHolding } from "./projection-holding.ts";
 
 const VERSION_ONE_CAUSAL_WHY_CHAIN: VersionOneWhyChain = {
@@ -61,10 +62,10 @@ const FOR_OF = {
   clause: clauseIdOf("no-for-of"),
 };
 const ESLINT = "eslint" as const;
-const FACTORY = repoPathOf("src/factory.ts");
-const OTHER_FILE = repoPathOf("src/a.ts");
+const FACTORY = "src/factory.ts";
+const OTHER_FILE = "src/a.ts";
 
-const FACTORY_LOCATION: ExceptionRecord = {
+const FACTORY_LOCATION = {
   kind: "authorised-location",
   provenance: {
     kind: "existing-authorisation",
@@ -73,17 +74,15 @@ const FACTORY_LOCATION: ExceptionRecord = {
   },
   clause: CLASS_SYNTAX,
   mechanism: ESLINT,
-  file: FACTORY,
   reason: "the wrapping factory for the library",
-};
+} satisfies Omit<Extract<ExceptionRecord, { kind: "authorised-location" }>, "file">;
 
-const FACTORY_CARVE_OUT: ExceptionRecord = {
+const FACTORY_CARVE_OUT = {
   kind: "file-carve-out",
   clause: CLASS_SYNTAX,
   mechanism: ESLINT,
-  file: FACTORY,
   reason: "Inherited class awaiting paydown",
-};
+} satisfies Omit<Extract<ExceptionRecord, { kind: "file-carve-out" }>, "file">;
 
 const CLAUSE_WIDE: ExceptionRecord = {
   kind: "clause-wide-carve-out",
@@ -95,44 +94,97 @@ const CLAUSE_WIDE: ExceptionRecord = {
 
 describe("projectionHolding", () => {
   it("is projected-off for the file an authorised location names, on its clause", () => {
-    expect(
-      projectionHolding({ records: [FACTORY_LOCATION], clause: CLASS_SYNTAX, file: FACTORY }),
-    ).toBe("projected-off");
+    const factory = createRepoPath(FACTORY);
+    assert(factory.outcome === "ok");
+
+    const holding = projectionHolding({
+      records: [{ ...FACTORY_LOCATION, file: factory.value }],
+      clause: CLASS_SYNTAX,
+      file: factory.value,
+    });
+
+    expect(holding).toBe("projected-off");
   });
 
   it("is projected-off for the file a file carve-out names, on its clause", () => {
-    expect(
-      projectionHolding({ records: [FACTORY_CARVE_OUT], clause: CLASS_SYNTAX, file: FACTORY }),
-    ).toBe("projected-off");
+    const factory = createRepoPath(FACTORY);
+    assert(factory.outcome === "ok");
+
+    const holding = projectionHolding({
+      records: [{ ...FACTORY_CARVE_OUT, file: factory.value }],
+      clause: CLASS_SYNTAX,
+      file: factory.value,
+    });
+
+    expect(holding).toBe("projected-off");
   });
 
   it("is projected-off for any file under a clause-wide carve-out on its clause", () => {
-    expect(
-      projectionHolding({ records: [CLAUSE_WIDE], clause: CLASS_SYNTAX, file: OTHER_FILE }),
-    ).toBe("projected-off");
+    const otherFile = createRepoPath(OTHER_FILE);
+    assert(otherFile.outcome === "ok");
+
+    const holding = projectionHolding({
+      records: [CLAUSE_WIDE],
+      clause: CLASS_SYNTAX,
+      file: otherFile.value,
+    });
+
+    expect(holding).toBe("projected-off");
   });
 
   it("is not-held for a file no record names", () => {
-    expect(
-      projectionHolding({ records: [FACTORY_LOCATION], clause: CLASS_SYNTAX, file: OTHER_FILE }),
-    ).toBe("not-held");
+    const paths = everyOk({
+      entries: [FACTORY, OTHER_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [factory, otherFile] = paths.value;
+
+    const holding = projectionHolding({
+      records: [{ ...FACTORY_LOCATION, file: factory }],
+      clause: CLASS_SYNTAX,
+      file: otherFile,
+    });
+
+    expect(holding).toBe("not-held");
   });
 
   it("is not-held for a file whose record names another clause", () => {
-    expect(projectionHolding({ records: [FACTORY_LOCATION], clause: FOR_OF, file: FACTORY })).toBe(
-      "not-held",
-    );
+    const factory = createRepoPath(FACTORY);
+    assert(factory.outcome === "ok");
+
+    const holding = projectionHolding({
+      records: [{ ...FACTORY_LOCATION, file: factory.value }],
+      clause: FOR_OF,
+      file: factory.value,
+    });
+
+    expect(holding).toBe("not-held");
   });
 
   it("is not-held under a clause-wide carve-out on another clause", () => {
-    expect(projectionHolding({ records: [CLAUSE_WIDE], clause: FOR_OF, file: FACTORY })).toBe(
-      "not-held",
-    );
+    const factory = createRepoPath(FACTORY);
+    assert(factory.outcome === "ok");
+
+    const holding = projectionHolding({
+      records: [CLAUSE_WIDE],
+      clause: FOR_OF,
+      file: factory.value,
+    });
+
+    expect(holding).toBe("not-held");
   });
 
   it("is not-held when there are no records", () => {
-    expect(projectionHolding({ records: [], clause: CLASS_SYNTAX, file: FACTORY })).toBe(
-      "not-held",
-    );
+    const factory = createRepoPath(FACTORY);
+    assert(factory.outcome === "ok");
+
+    const holding = projectionHolding({
+      records: [],
+      clause: CLASS_SYNTAX,
+      file: factory.value,
+    });
+
+    expect(holding).toBe("not-held");
   });
 });
