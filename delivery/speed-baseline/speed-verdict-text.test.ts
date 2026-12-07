@@ -5,7 +5,7 @@ import { mapSpeedSpreadsToText, mapSpeedVerdictToText } from "./speed-verdict-te
 import type { SpeedVerdict } from "./speed-verdict.ts";
 
 describe("mapSpeedVerdictToText", () => {
-  it("states each measure's medians in milliseconds, its ratio, allowance and verdict, then the run's", () => {
+  it("states each measure's medians in milliseconds, its ratio and percentage over the baseline, allowance and verdict, then the run's", () => {
     const verdict: SpeedVerdict = {
       outcome: "fail",
       measures: [
@@ -47,10 +47,10 @@ describe("mapSpeedVerdictToText", () => {
     const text = mapSpeedVerdictToText({ verdict });
 
     expect(text).toBe(
-      "speed-baseline: cold CPU: pass, baseline median 40000 ms, head median 41000 ms, ratio 1.025, allowance 5%\n" +
-        "speed-baseline: cold wall: pass, baseline median 30000 ms, head median 30500 ms, ratio 1.017, allowance 5%\n" +
-        "speed-baseline: warm CPU: fail, baseline median 30000 ms, head median 36000 ms, ratio 1.200, allowance 10%\n" +
-        "speed-baseline: warm wall: pass, baseline median 25000 ms, head median 25000 ms, ratio 1.000, allowance 5%\n" +
+      "speed-baseline: cold CPU: pass, baseline median 40000 ms, head median 41000 ms, ratio 1.025 (+2.5% over the baseline), allowance 5%\n" +
+        "speed-baseline: cold wall: pass, baseline median 30000 ms, head median 30500 ms, ratio 1.017 (+1.7% over the baseline), allowance 5%\n" +
+        "speed-baseline: warm CPU: fail, baseline median 30000 ms, head median 36000 ms, ratio 1.200 (+20.0% over the baseline), allowance 10%\n" +
+        "speed-baseline: warm wall: pass, baseline median 25000 ms, head median 25000 ms, ratio 1.000 (0.0% over the baseline), allowance 5%\n" +
         "speed-baseline: fail\n",
     );
   });
