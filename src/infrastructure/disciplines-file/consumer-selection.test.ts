@@ -1,10 +1,11 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { PathPort } from "../../application/ports/host/path-port.ts";
 import type { LocatedPieceFile } from "../../application/ports/rule-set/rule-set-files.ts";
 import type { LoadFailure } from "../../domain/report/load-failure.ts";
 import { absoluteRootOf } from "../../domain/repository/absolute-root-of.ts";
-import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import type { Result } from "../../domain/result.ts";
 import type { ClauseAddress } from "../../domain/rule-set/clause-address-types.ts";
 import { clauseIdOf } from "../../domain/rule-set/clause-id-of.ts";
@@ -16,6 +17,7 @@ import type {
   ClauseSettingDeclarations,
   DisciplineFile,
 } from "../../domain/rule-set/rule-set-types.ts";
+import { everyOk } from "../../domain/settings/every-ok.ts";
 import type {
   ConsumerSelectionFile,
   RuleSetLocation,
@@ -411,6 +413,8 @@ const CLASS_SYNTAX_BINDING = {
 
 describe("selectionFrom selecting clauses", () => {
   it("selects a named clause from a declared rule set", () => {
+    const teamRules = createRepoPath("team-rules");
+    assert(teamRules.outcome === "ok");
     const rules = rulesReturning({
       disciplines: [present(TM_1)],
       pieces: [present(TM_1_PIECE)],
@@ -418,7 +422,7 @@ describe("selectionFrom selecting clauses", () => {
     });
     const file: ConsumerSelectionFile = {
       version: 1,
-      ruleSets: [[ruleSetNameOf("team"), { location: "folder", path: repoPathOf("team-rules") }]],
+      ruleSets: [[ruleSetNameOf("team"), { location: "folder", path: teamRules.value }]],
       clauses: [[TEAM_NO_TMP_FILES, { state: "run", mechanism: "walker" }]],
       exclude: [],
       eslintConfigRoots: [],
@@ -471,6 +475,8 @@ describe("selectionFrom selecting clauses", () => {
   });
 
   it("reads a named clause's discipline and piece from its rule set's root", () => {
+    const teamRules = createRepoPath("team-rules");
+    assert(teamRules.outcome === "ok");
     const rules = rulesReturning({
       disciplines: [present(TM_1)],
       pieces: [present(TM_1_PIECE)],
@@ -478,7 +484,7 @@ describe("selectionFrom selecting clauses", () => {
     });
     const file: ConsumerSelectionFile = {
       version: 1,
-      ruleSets: [[ruleSetNameOf("team"), { location: "folder", path: repoPathOf("team-rules") }]],
+      ruleSets: [[ruleSetNameOf("team"), { location: "folder", path: teamRules.value }]],
       clauses: [[TEAM_NO_TMP_FILES, { state: "run", mechanism: "walker" }]],
       exclude: [],
       eslintConfigRoots: [],
@@ -520,13 +526,19 @@ describe("selectionFrom selecting clauses", () => {
   });
 
   it("carries what the document excludes, the ESLint config roots and the why-chain rule onto the reading", () => {
+    const paths = everyOk({
+      entries: ["vendor", "src/generated.ts", "packages/a"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [vendor, generated, a] = paths.value;
     const rules = installRules();
     const file: ConsumerSelectionFile = {
       version: 1,
       ruleSets: [],
       clauses: [[HONE_CLASS_SYNTAX, { state: "run", mechanism: "walker" }]],
-      exclude: [repoPathOf("vendor"), repoPathOf("src/generated.ts")],
-      eslintConfigRoots: [repoPathOf("packages/a")],
+      exclude: [vendor, generated],
+      eslintConfigRoots: [a],
       fileExceptionWhyChains: "optional",
       reportOutput: "full",
       assessment: { forfeiture: "this-run" },
@@ -772,6 +784,8 @@ describe("selectionFrom selecting clauses", () => {
   });
 
   it("adopts no discipline none of whose clauses is listed", () => {
+    const teamRules = createRepoPath("team-rules");
+    assert(teamRules.outcome === "ok");
     const rules = rulesReturning({
       disciplines: [present(TM_1)],
       pieces: [present(TM_1_PIECE)],
@@ -779,7 +793,7 @@ describe("selectionFrom selecting clauses", () => {
     });
     const file: ConsumerSelectionFile = {
       version: 1,
-      ruleSets: [[ruleSetNameOf("team"), { location: "folder", path: repoPathOf("team-rules") }]],
+      ruleSets: [[ruleSetNameOf("team"), { location: "folder", path: teamRules.value }]],
       clauses: [[TEAM_NO_TMP_FILES, { state: "run", mechanism: "walker" }]],
       exclude: [],
       eslintConfigRoots: [],
@@ -1178,6 +1192,8 @@ describe("selectionFrom with clauseSettings", () => {
   });
 
   it("settles a team rule set's clause from its own piece's declarations", () => {
+    const teamRules = createRepoPath("team-rules");
+    assert(teamRules.outcome === "ok");
     const rules = rulesReturning({
       disciplines: [present(TD_1)],
       pieces: [present(TD_1_PIECE)],
@@ -1185,7 +1201,7 @@ describe("selectionFrom with clauseSettings", () => {
     });
     const file: ConsumerSelectionFile = {
       version: 1,
-      ruleSets: [[ruleSetNameOf("team"), { location: "folder", path: repoPathOf("team-rules") }]],
+      ruleSets: [[ruleSetNameOf("team"), { location: "folder", path: teamRules.value }]],
       clauses: [[TEAM_X, { state: "run", mechanism: "walker" }]],
       exclude: [],
       eslintConfigRoots: [],
@@ -1663,10 +1679,12 @@ describe("selectionFrom with clauses not adopted", () => {
   });
 
   it("reads a team rule set's not-adopted clause from its own discipline, reading no piece", () => {
+    const teamRules = createRepoPath("team-rules");
+    assert(teamRules.outcome === "ok");
     const rules = listingRules(present(TM_1));
     const file: ConsumerSelectionFile = {
       version: 1,
-      ruleSets: [[ruleSetNameOf("team"), { location: "folder", path: repoPathOf("team-rules") }]],
+      ruleSets: [[ruleSetNameOf("team"), { location: "folder", path: teamRules.value }]],
       clauses: [[TEAM_NO_TMP_FILES, { state: "not-adopted" }]],
       exclude: [],
       eslintConfigRoots: [],
@@ -1925,9 +1943,11 @@ describe("selectionFrom with clauses adopted but not run", () => {
   });
 });
 
-const TEAM_RULE_SETS: Readonly<Record<string, RuleSetLocation>> = {
-  team: { location: "folder", path: repoPathOf("rules/team") },
-};
+const TEAM_FOLDER = "rules/team";
+
+const createTeamRuleSets = (path: RepoPath): Readonly<Record<string, RuleSetLocation>> => ({
+  team: { location: "folder", path },
+});
 
 const UNRESOLVABLE_PATH: PathPort = {
   ...POSIX_PATH,
@@ -1939,51 +1959,63 @@ const UNRESOLVABLE_PATH: PathPort = {
 
 describe("ruleSetRootOf", () => {
   it("roots the hone rule set at the install root", () => {
-    expect(
-      ruleSetRootOf({
-        ruleSet: "hone",
-        ruleSets: TEAM_RULE_SETS,
-        repoRoot: REPO_ROOT,
-        installRoot: INSTALL_ROOT,
-        path: POSIX_PATH,
-      }),
-    ).toEqual({ outcome: "ok", value: "/install" });
+    const teamFolder = createRepoPath(TEAM_FOLDER);
+    assert(teamFolder.outcome === "ok");
+
+    const root = ruleSetRootOf({
+      ruleSet: "hone",
+      ruleSets: createTeamRuleSets(teamFolder.value),
+      repoRoot: REPO_ROOT,
+      installRoot: INSTALL_ROOT,
+      path: POSIX_PATH,
+    });
+
+    expect(root).toEqual({ outcome: "ok", value: "/install" });
   });
 
   it("roots a named rule set at the resolved join of the repo root and its declared directory", () => {
-    expect(
-      ruleSetRootOf({
-        ruleSet: { name: ruleSetNameOf("team") },
-        ruleSets: TEAM_RULE_SETS,
-        repoRoot: REPO_ROOT,
-        installRoot: INSTALL_ROOT,
-        path: POSIX_PATH,
-      }),
-    ).toEqual({ outcome: "ok", value: "/repo/rules/team" });
+    const teamFolder = createRepoPath(TEAM_FOLDER);
+    assert(teamFolder.outcome === "ok");
+
+    const root = ruleSetRootOf({
+      ruleSet: { name: ruleSetNameOf("team") },
+      ruleSets: createTeamRuleSets(teamFolder.value),
+      repoRoot: REPO_ROOT,
+      installRoot: INSTALL_ROOT,
+      path: POSIX_PATH,
+    });
+
+    expect(root).toEqual({ outcome: "ok", value: "/repo/rules/team" });
   });
 
   it("is unknown-rule-set for a named rule set the consumer file does not declare", () => {
-    expect(
-      ruleSetRootOf({
-        ruleSet: { name: ruleSetNameOf("ghost") },
-        ruleSets: TEAM_RULE_SETS,
-        repoRoot: REPO_ROOT,
-        installRoot: INSTALL_ROOT,
-        path: POSIX_PATH,
-      }),
-    ).toEqual({ outcome: "failed", error: { kind: "unknown-rule-set", name: "ghost" } });
+    const teamFolder = createRepoPath(TEAM_FOLDER);
+    assert(teamFolder.outcome === "ok");
+
+    const root = ruleSetRootOf({
+      ruleSet: { name: ruleSetNameOf("ghost") },
+      ruleSets: createTeamRuleSets(teamFolder.value),
+      repoRoot: REPO_ROOT,
+      installRoot: INSTALL_ROOT,
+      path: POSIX_PATH,
+    });
+
+    expect(root).toEqual({ outcome: "failed", error: { kind: "unknown-rule-set", name: "ghost" } });
   });
 
   it("is rule-set-invalid at the joined directory when a named rule set's directory resolves to no absolute path", () => {
-    expect(
-      ruleSetRootOf({
-        ruleSet: { name: ruleSetNameOf("team") },
-        ruleSets: TEAM_RULE_SETS,
-        repoRoot: REPO_ROOT,
-        installRoot: INSTALL_ROOT,
-        path: UNRESOLVABLE_PATH,
-      }),
-    ).toEqual({
+    const teamFolder = createRepoPath(TEAM_FOLDER);
+    assert(teamFolder.outcome === "ok");
+
+    const root = ruleSetRootOf({
+      ruleSet: { name: ruleSetNameOf("team") },
+      ruleSets: createTeamRuleSets(teamFolder.value),
+      repoRoot: REPO_ROOT,
+      installRoot: INSTALL_ROOT,
+      path: UNRESOLVABLE_PATH,
+    });
+
+    expect(root).toEqual({
       outcome: "failed",
       error: {
         kind: "rule-set-invalid",
@@ -1996,6 +2028,8 @@ describe("ruleSetRootOf", () => {
 
 describe("createSelectionRepository", () => {
   it("reads the selection file it is handed and selects its clauses", () => {
+    const vendor = createRepoPath("vendor");
+    assert(vendor.outcome === "ok");
     const selectionFile = vi
       .fn<() => Result<ConsumerSelectionFile, LoadFailure>>()
       .mockReturnValueOnce({
@@ -2004,7 +2038,7 @@ describe("createSelectionRepository", () => {
           version: 1,
           ruleSets: [],
           clauses: [],
-          exclude: [repoPathOf("vendor")],
+          exclude: [vendor.value],
           eslintConfigRoots: [],
           fileExceptionWhyChains: "required",
           reportOutput: "full",

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type {
   DirectoryEntry,
@@ -11,10 +11,12 @@ import type {
 import type { VersionOneTeamClause } from "../../../application/ports/upgrade/version-one-team-layout.ts";
 import type { RecordKind } from "../../../domain/language-layer/symptom-catalogue.ts";
 import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
 import { ruleSetNameOf } from "../../../domain/rule-set/rule-set-name-of.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { ConsumerSelectionFile } from "../../../domain/settings/selection/selection-file.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import {
@@ -31,10 +33,10 @@ const INSTALL = absoluteRootOf("/install");
 
 const ROOT = absoluteRootOf("/repo/acme");
 
-const ACME = {
-  name: ruleSetNameOf("acme"),
-  location: { location: "folder", path: repoPathOf("acme") },
-} as const;
+const ACME_FOLDER = "acme";
+
+const createAcme = (path: RepoPath) =>
+  ({ name: ruleSetNameOf("acme"), location: { location: "folder", path } }) as const;
 
 const DISCIPLINE =
   '{ "version": 1, "id": "ACME-1", "clauses": [{ "kind": "mechanical", "id": "scratch-files", "summary": "no scratch file is committed", "mechanisms": ["audit"], "anchor": { "kind": "file" }, "cases": { "flag": [{ "name": "scratch", "fileName": "src/a.scratch.ts", "source": "x", "expectedLines": [1] }], "allow": [{ "name": "kept", "fileName": "src/a.ts", "source": "x", "expectedLines": [] }] } }, { "kind": "judgement", "id": "naming", "summary": "names say what they hold", "enforcedBy": "review" }] }';
@@ -220,12 +222,15 @@ const LAYOUT = {
 
 describe("readVersionOneTeamLayout", () => {
   it("reads each mechanical clause with its name, summary, cases and piece, every file of the piece's folder, the team's definitions, and the version 1 files", () => {
+    const acmeFolder = createRepoPath(ACME_FOLDER);
+    assert(acmeFolder.outcome === "ok");
+
     const layout = readVersionOneTeamLayout({
       ...sourcesHolding(
         { ...FILES, "/repo/acme/version-two-names.json": { outcome: "ok", value: NAMES } },
         { "/repo/acme/version-two-names.json": "present" },
       ),
-      ruleSet: ACME,
+      ruleSet: createAcme(acmeFolder.value),
       root: ROOT,
     });
 
@@ -233,9 +238,12 @@ describe("readVersionOneTeamLayout", () => {
   });
 
   it("leaves a clause unnamed when the rule set holds no names file", () => {
+    const acmeFolder = createRepoPath(ACME_FOLDER);
+    assert(acmeFolder.outcome === "ok");
+
     const layout = readVersionOneTeamLayout({
       ...sourcesHolding(FILES),
-      ruleSet: ACME,
+      ruleSet: createAcme(acmeFolder.value),
       root: ROOT,
     });
 
@@ -250,6 +258,9 @@ describe("readVersionOneTeamLayout", () => {
   });
 
   it("refuses a name given to no mechanical clause of the rule set", () => {
+    const acmeFolder = createRepoPath(ACME_FOLDER);
+    assert(acmeFolder.outcome === "ok");
+
     const layout = readVersionOneTeamLayout({
       ...sourcesHolding(
         {
@@ -263,7 +274,7 @@ describe("readVersionOneTeamLayout", () => {
         },
         { "/repo/acme/version-two-names.json": "present" },
       ),
-      ruleSet: ACME,
+      ruleSet: createAcme(acmeFolder.value),
       root: ROOT,
     });
 
@@ -277,17 +288,21 @@ describe("readVersionOneTeamLayout", () => {
     });
   });
   it("reads a piece folder several clauses share as each clause's piece, with that clause's own module", () => {
+    const acmeFolder = createRepoPath(ACME_FOLDER);
+    assert(acmeFolder.outcome === "ok");
+
     const sharing =
       '{ "version": 1, "id": "ACME-1", "clauses": [{ "kind": "mechanical", "id": "scratch-files", "summary": "no scratch file is committed", "mechanisms": ["audit"], "anchor": { "kind": "file" }, "cases": { "flag": [{ "name": "scratch", "fileName": "src/a.scratch.ts", "source": "x", "expectedLines": [1] }], "allow": [{ "name": "kept", "fileName": "src/a.ts", "source": "x", "expectedLines": [] }] } }, { "kind": "mechanical", "id": "draft-files", "summary": "no draft file is committed", "mechanisms": ["audit"], "anchor": { "kind": "file" }, "cases": { "flag": [{ "name": "scratch", "fileName": "src/a.scratch.ts", "source": "x", "expectedLines": [1] }], "allow": [{ "name": "kept", "fileName": "src/a.ts", "source": "x", "expectedLines": [] }] } }] }';
     const sharedPiece =
       '{ "version": 1, "discipline": "ACME-1", "mechanism": "audit", "clauses": [{ "clause": "scratch-files", "settings": { "module": "scratch.ts" } }, { "clause": "draft-files", "settings": { "module": "helpers/pattern.ts" } }] }';
+
     const layout = readVersionOneTeamLayout({
       ...sourcesHolding({
         ...FILES,
         "/repo/acme/rules/ACME-1/discipline.json": { outcome: "ok", value: sharing },
         "/repo/acme/mechanisms/audit/ACME-1/piece.json": { outcome: "ok", value: sharedPiece },
       }),
-      ruleSet: ACME,
+      ruleSet: createAcme(acmeFolder.value),
       root: ROOT,
     });
 
@@ -309,6 +324,9 @@ describe("readVersionOneTeamLayout", () => {
   });
 
   it("refuses Oxlint as a version one piece mechanism", () => {
+    const acmeFolder = createRepoPath(ACME_FOLDER);
+    assert(acmeFolder.outcome === "ok");
+
     const layout = readVersionOneTeamLayout({
       ...sourcesHolding({
         ...FILES,
@@ -318,7 +336,7 @@ describe("readVersionOneTeamLayout", () => {
             '{ "version": 1, "discipline": "ACME-1", "mechanism": "oxlint", "clauses": [{ "clause": "scratch-files", "settings": { "module": "check.ts" } }] }',
         },
       }),
-      ruleSet: ACME,
+      ruleSet: createAcme(acmeFolder.value),
       root: ROOT,
     });
 
@@ -329,6 +347,9 @@ describe("readVersionOneTeamLayout", () => {
   });
 
   it("refuses a piece whose settings name no module", () => {
+    const acmeFolder = createRepoPath(ACME_FOLDER);
+    assert(acmeFolder.outcome === "ok");
+
     const layout = readVersionOneTeamLayout({
       ...sourcesHolding({
         ...FILES,
@@ -338,7 +359,7 @@ describe("readVersionOneTeamLayout", () => {
             '{ "version": 1, "discipline": "ACME-1", "mechanism": "audit", "clauses": [{ "clause": "scratch-files", "settings": {} }] }',
         },
       }),
-      ruleSet: ACME,
+      ruleSet: createAcme(acmeFolder.value),
       root: ROOT,
     });
 
@@ -353,9 +374,9 @@ describe("readVersionOneTeamLayout", () => {
   });
 });
 
-const SELECTION: ConsumerSelectionFile = {
+const createSelection = (acmeFolder: RepoPath): ConsumerSelectionFile => ({
   version: 1,
-  ruleSets: [[ruleSetNameOf("acme"), { location: "folder", path: repoPathOf("acme") }]],
+  ruleSets: [[ruleSetNameOf("acme"), { location: "folder", path: acmeFolder }]],
   clauses: [],
   exclude: [],
   eslintConfigRoots: [],
@@ -364,17 +385,20 @@ const SELECTION: ConsumerSelectionFile = {
   assessment: { forfeiture: "this-run" },
   clauseSettings: [],
   checkEditions: "pinned",
-};
+});
 
 describe("versionOneTeamLayoutsOf", () => {
   it("reads the layout of a used team rule set still in the version 1 layout", () => {
+    const acmeFolder = createRepoPath(ACME_FOLDER);
+    assert(acmeFolder.outcome === "ok");
+
     const layouts = versionOneTeamLayoutsOf({
       ...sourcesHolding(
         { ...FILES, "/repo/acme/version-two-names.json": { outcome: "ok", value: NAMES } },
         { "/repo/acme/version-two-names.json": "present" },
       ),
       selection: {
-        ...SELECTION,
+        ...createSelection(acmeFolder.value),
         clauses: [[SCRATCH_CLAUSE_ADDRESS, { state: "run", mechanism: "walker" }]],
       },
     });
@@ -383,6 +407,9 @@ describe("versionOneTeamLayoutsOf", () => {
   });
 
   it("refuses a used team rule set whose version 1 discipline files sit beside version 2 items, naming the files a stopped upgrade left", () => {
+    const acmeFolder = createRepoPath(ACME_FOLDER);
+    assert(acmeFolder.outcome === "ok");
+
     const layouts = versionOneTeamLayoutsOf({
       ...sourcesListing({
         files: {
@@ -405,7 +432,7 @@ describe("versionOneTeamLayoutsOf", () => {
         },
       }),
       selection: {
-        ...SELECTION,
+        ...createSelection(acmeFolder.value),
         clauses: [[SCRATCH_CLAUSE_ADDRESS, { state: "run", mechanism: "walker" }]],
       },
     });
@@ -421,7 +448,13 @@ describe("versionOneTeamLayoutsOf", () => {
   });
 
   it("reads no team rule set the selection does not use", () => {
-    const layouts = versionOneTeamLayoutsOf({ ...sourcesHolding(FILES), selection: SELECTION });
+    const acmeFolder = createRepoPath(ACME_FOLDER);
+    assert(acmeFolder.outcome === "ok");
+
+    const layouts = versionOneTeamLayoutsOf({
+      ...sourcesHolding(FILES),
+      selection: createSelection(acmeFolder.value),
+    });
 
     expect(layouts).toEqual({
       outcome: "ok",
@@ -432,11 +465,17 @@ describe("versionOneTeamLayoutsOf", () => {
 
 describe("usedTeamRuleSetsOf", () => {
   it("takes the declared team rule sets a clause uses, and never Hone's own", () => {
+    const paths = everyOk({
+      entries: ["acme", "unused"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [acme, unused] = paths.value;
     const selection: ConsumerSelectionFile = {
       version: 1,
       ruleSets: [
-        [ruleSetNameOf("acme"), { location: "folder", path: repoPathOf("acme") }],
-        [ruleSetNameOf("unused"), { location: "folder", path: repoPathOf("unused") }],
+        [ruleSetNameOf("acme"), { location: "folder", path: acme }],
+        [ruleSetNameOf("unused"), { location: "folder", path: unused }],
       ],
       clauses: [
         [
@@ -464,7 +503,7 @@ describe("usedTeamRuleSetsOf", () => {
     const used = usedTeamRuleSetsOf(selection);
 
     expect(used).toEqual([
-      { name: ruleSetNameOf("acme"), location: { location: "folder", path: repoPathOf("acme") } },
+      { name: ruleSetNameOf("acme"), location: { location: "folder", path: acme } },
     ]);
   });
 });
