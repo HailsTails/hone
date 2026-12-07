@@ -1,5 +1,5 @@
 import type { HeldCheck } from "../../language-layer/rule-content.ts";
-import { type ReportedSpecifics, type Specific } from "../../language-layer/specifics.ts";
+import type { ReportedSpecifics, Specific } from "../../language-layer/specifics.ts";
 import {
   type Check,
   mapSymptomToAddress,

@@ -168,6 +168,7 @@ describe("namedCheckChoicesOf", () => {
       address: { ruleSet: "hone", check: "rebinding#test-body" },
       values: { edition: "2" },
     };
+
     const choices = namedCheckChoicesOf({
       catalogues: CATALOGUES,
       engines: createCheckEngines({ catalogues: [SETTINGS_CATALOGUE] }),
@@ -226,6 +227,7 @@ describe("namedCheckChoicesOf", () => {
   });
   it("runs one check while its sibling on the same piece is unlisted", () => {
     const [listed] = LISTED_TEST_BODY;
+
     const choices = namedCheckChoicesOf({
       catalogues: CATALOGUES,
       engines: createCheckEngines({ catalogues: [SETTINGS_CATALOGUE] }),
@@ -254,6 +256,7 @@ describe("namedCheckChoicesOf", () => {
       address: LISTED_TEST_BODY[1].address,
       values: { edition: "2" },
     };
+
     const choices = namedCheckChoicesOf({
       catalogues: CATALOGUES,
       engines: createCheckEngines({ catalogues: [SETTINGS_CATALOGUE] }),
@@ -296,6 +299,7 @@ describe("namedCheckChoicesOf", () => {
       symptom: teamLoopKeyword,
       clause: { ...LOOPS_CLAUSE, ruleSet: TEAM },
     };
+
     const choices = namedCheckChoicesOf({
       catalogues: [
         ...CATALOGUES,
@@ -341,6 +345,7 @@ describe("namedCheckChoicesOf", () => {
         },
       },
     ];
+
     const choices = namedCheckChoicesOf({
       catalogues: grown,
       engines: createCheckEngines({
