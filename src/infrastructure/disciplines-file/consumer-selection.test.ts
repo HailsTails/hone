@@ -3,7 +3,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 import type { PathPort } from "../../application/ports/host/path-port.ts";
 import type { LocatedPieceFile } from "../../application/ports/rule-set/rule-set-files.ts";
 import type { LoadFailure } from "../../domain/report/load-failure.ts";
-import { absoluteRootOf } from "../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import type { Result } from "../../domain/result.ts";
@@ -28,8 +28,10 @@ import { clauseIdSchema, disciplineIdSchema } from "../hone-config-file/identifi
 import { createPathPort } from "../node/path-port.ts";
 import { createSelectionRepository, ruleSetRootOf, selectionFrom } from "./consumer-selection.ts";
 
-const REPO_ROOT = absoluteRootOf("/repo");
-const INSTALL_ROOT = absoluteRootOf("/install");
+const REPO_ROOT = "/repo";
+const INSTALL_ROOT = "/install";
+
+const ROOTS = [REPO_ROOT, INSTALL_ROOT] as const;
 const SELECTION_PATH = "/repo/disciplines.json";
 
 const POSIX_PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/repo" });
@@ -413,6 +415,9 @@ const CLASS_SYNTAX_BINDING = {
 
 describe("selectionFrom selecting clauses", () => {
   it("selects a named clause from a declared rule set", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const teamRules = createRepoPath("team-rules");
     assert(teamRules.outcome === "ok");
     const rules = rulesReturning({
@@ -436,45 +441,89 @@ describe("selectionFrom selecting clauses", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot: REPO_ROOT,
-      installRoot: INSTALL_ROOT,
+      repoRoot,
+      installRoot,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
     });
 
-    expect(reading).toEqual({
-      outcome: "ok",
-      value: {
-        selection: {
-          selected: [{ address: TEAM_NO_TMP_FILES, mechanism: "walker", exceptions: "allowed" }],
-          uncovered: [],
-          notAdopted: [],
-          notRun: [],
-          editions: [],
-        },
-        bindings: [
-          {
-            mechanism: "walker",
-            clause: {
-              address: TEAM_NO_TMP_FILES,
-              anchor: { kind: "keyword", keyword: "class" },
-              pieceRoot: "/repo/team-rules/mechanisms/audit/TM-1",
-              settings: { module: "no-tmp-files.ts" },
-              clauseSettings: {},
-              edition: "1",
-            },
-          },
-        ],
-        eslintConfigRoots: [],
-        clauseRoots: [{ clause: TEAM_NO_TMP_FILES, ruleSetRoot: "/repo/team-rules", checks: [] }],
-        excluded: [],
-        fileExceptionWhyChains: "required",
+    assert(reading.outcome === "ok");
+    expect({
+      selection: reading.value.selection,
+      clauseRoots: reading.value.clauseRoots,
+      eslintConfigRoots: reading.value.eslintConfigRoots,
+      excluded: reading.value.excluded,
+      fileExceptionWhyChains: reading.value.fileExceptionWhyChains,
+    }).toEqual({
+      selection: {
+        selected: [{ address: TEAM_NO_TMP_FILES, mechanism: "walker", exceptions: "allowed" }],
+        uncovered: [],
+        notAdopted: [],
+        notRun: [],
+        editions: [],
       },
+      clauseRoots: [{ clause: TEAM_NO_TMP_FILES, ruleSetRoot: "/repo/team-rules", checks: [] }],
+      eslintConfigRoots: [],
+      excluded: [],
+      fileExceptionWhyChains: "required",
     });
   });
 
+  it("binds a named clause to its mechanism at the rule set's piece root", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const teamRules = createRepoPath("team-rules");
+    assert(teamRules.outcome === "ok");
+    const rules = rulesReturning({
+      disciplines: [present(TM_1)],
+      pieces: [present(TM_1_PIECE)],
+      runner: "present",
+    });
+    const file: ConsumerSelectionFile = {
+      version: 1,
+      ruleSets: [[ruleSetNameOf("team"), { location: "folder", path: teamRules.value }]],
+      clauses: [[TEAM_NO_TMP_FILES, { state: "run", mechanism: "walker" }]],
+      exclude: [],
+      eslintConfigRoots: [],
+      fileExceptionWhyChains: "required",
+      reportOutput: "full",
+      assessment: { forfeiture: "this-run" },
+      clauseSettings: [],
+      checkEditions: "pinned",
+    };
+
+    const reading = selectionFrom({
+      ruleSetFiles: rules,
+      path: POSIX_PATH,
+      repoRoot,
+      installRoot,
+      moduleExtension: ".ts",
+      file,
+      filePath: SELECTION_PATH,
+    });
+
+    assert(reading.outcome === "ok");
+    expect(reading.value.bindings).toEqual([
+      {
+        mechanism: "walker",
+        clause: {
+          address: TEAM_NO_TMP_FILES,
+          anchor: { kind: "keyword", keyword: "class" },
+          pieceRoot: "/repo/team-rules/mechanisms/audit/TM-1",
+          settings: { module: "no-tmp-files.ts" },
+          clauseSettings: {},
+          edition: "1",
+        },
+      },
+    ]);
+  });
+
   it("reads a named clause's discipline and piece from its rule set's root", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const teamRules = createRepoPath("team-rules");
     assert(teamRules.outcome === "ok");
     const rules = rulesReturning({
@@ -498,8 +547,8 @@ describe("selectionFrom selecting clauses", () => {
     selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot: REPO_ROOT,
-      installRoot: INSTALL_ROOT,
+      repoRoot,
+      installRoot,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -526,6 +575,9 @@ describe("selectionFrom selecting clauses", () => {
   });
 
   it("carries what the document excludes, the ESLint config roots and the why-chain rule onto the reading", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const paths = everyOk({
       entries: ["vendor", "src/generated.ts", "packages/a"] as const,
       resolve: createRepoPath,
@@ -549,8 +601,8 @@ describe("selectionFrom selecting clauses", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot: REPO_ROOT,
-      installRoot: INSTALL_ROOT,
+      repoRoot,
+      installRoot,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -567,6 +619,9 @@ describe("selectionFrom selecting clauses", () => {
   });
 
   it("roots a named rule set declared as . at the repo root", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const piece = pieceFile({
       discipline: "TM-1",
       mechanism: "walker",
@@ -599,8 +654,8 @@ describe("selectionFrom selecting clauses", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot: REPO_ROOT,
-      installRoot: INSTALL_ROOT,
+      repoRoot,
+      installRoot,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -616,6 +671,9 @@ describe("selectionFrom selecting clauses", () => {
   });
 
   it("roots each clause with the checks its rule set gives it", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const rules = {
       ...installRules(),
       checks: vi.fn<RuleSetFiles["checks"]>().mockReturnValueOnce({
@@ -639,8 +697,8 @@ describe("selectionFrom selecting clauses", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot: REPO_ROOT,
-      installRoot: INSTALL_ROOT,
+      repoRoot,
+      installRoot,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -665,6 +723,9 @@ describe("selectionFrom selecting clauses", () => {
   });
 
   it("fails as the rule set fails when a clause's checks cannot be read", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const rules = {
       ...installRules(),
       checks: vi.fn<RuleSetFiles["checks"]>().mockReturnValueOnce({
@@ -688,8 +749,8 @@ describe("selectionFrom selecting clauses", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot: REPO_ROOT,
-      installRoot: INSTALL_ROOT,
+      repoRoot,
+      installRoot,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -702,6 +763,9 @@ describe("selectionFrom selecting clauses", () => {
   });
 
   it("lists the unlisted mechanical clauses of an adopted discipline as uncovered, never its judgement clauses", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const rules = installRules();
     const file: ConsumerSelectionFile = {
       version: 1,
@@ -719,8 +783,8 @@ describe("selectionFrom selecting clauses", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot: REPO_ROOT,
-      installRoot: INSTALL_ROOT,
+      repoRoot,
+      installRoot,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -746,6 +810,9 @@ describe("selectionFrom selecting clauses", () => {
   });
 
   it("lists an unlisted mechanical clause once when two clauses of its discipline are selected", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const rules = rulesReturning({
       disciplines: [present(CD_14_WITH_THREE_MECHANICAL)],
       pieces: [present(CD_14_PIECE)],
@@ -770,8 +837,8 @@ describe("selectionFrom selecting clauses", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot: REPO_ROOT,
-      installRoot: INSTALL_ROOT,
+      repoRoot,
+      installRoot,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -784,6 +851,9 @@ describe("selectionFrom selecting clauses", () => {
   });
 
   it("adopts no discipline none of whose clauses is listed", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const teamRules = createRepoPath("team-rules");
     assert(teamRules.outcome === "ok");
     const rules = rulesReturning({
@@ -807,8 +877,8 @@ describe("selectionFrom selecting clauses", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot: REPO_ROOT,
-      installRoot: INSTALL_ROOT,
+      repoRoot,
+      installRoot,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -820,6 +890,9 @@ describe("selectionFrom selecting clauses", () => {
 
 describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
   it("is unknown-rule-set for a clause naming a rule set the file does not declare", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const rules = listingRules(ABSENT);
     const file: ConsumerSelectionFile = {
       version: 1,
@@ -837,8 +910,8 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot: REPO_ROOT,
-      installRoot: INSTALL_ROOT,
+      repoRoot,
+      installRoot,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -851,6 +924,9 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
   });
 
   it("is unknown-discipline for a discipline the rule set does not hold", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const rules = listingRules(ABSENT);
     const file: ConsumerSelectionFile = {
       version: 1,
@@ -868,8 +944,8 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot: REPO_ROOT,
-      installRoot: INSTALL_ROOT,
+      repoRoot,
+      installRoot,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -882,6 +958,9 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
   });
 
   it("is unknown-clause for a clause the discipline does not declare", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const rules = listingRules(present(CD_14));
     const file: ConsumerSelectionFile = {
       version: 1,
@@ -899,8 +978,8 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot: REPO_ROOT,
-      installRoot: INSTALL_ROOT,
+      repoRoot,
+      installRoot,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -913,6 +992,9 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
   });
 
   it("is judgement-clause-selected for a judgement clause", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const rules = listingRules(present(CD_14));
     const file: ConsumerSelectionFile = {
       version: 1,
@@ -930,8 +1012,8 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot: REPO_ROOT,
-      installRoot: INSTALL_ROOT,
+      repoRoot,
+      installRoot,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -944,6 +1026,9 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
   });
 
   it("is mechanism-not-allowed for a mechanism the clause does not list", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const rules = listingRules(present(CD_14));
     const file: ConsumerSelectionFile = {
       version: 1,
@@ -961,8 +1046,8 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot: REPO_ROOT,
-      installRoot: INSTALL_ROOT,
+      repoRoot,
+      installRoot,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -975,6 +1060,9 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
   });
 
   it("is runner-missing when the mechanism's runner module is absent from the install", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const rules = listingRules(present(CD_14));
     const file: ConsumerSelectionFile = {
       version: 1,
@@ -992,8 +1080,8 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot: REPO_ROOT,
-      installRoot: INSTALL_ROOT,
+      repoRoot,
+      installRoot,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -1006,6 +1094,9 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
   });
 
   it("is piece-missing when the clause's rule set has no piece for the mechanism and discipline", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const rules = rulesReturning({
       disciplines: [present(CD_14)],
       pieces: [ABSENT],
@@ -1027,8 +1118,8 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot: REPO_ROOT,
-      installRoot: INSTALL_ROOT,
+      repoRoot,
+      installRoot,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -1041,6 +1132,9 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
   });
 
   it("is piece-missing when the piece has no entry for the clause", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const rules = rulesReturning({
       disciplines: [present(CD_14)],
       pieces: [present(CD_14_WITHOUT_CLASS_SYNTAX_PIECE)],
@@ -1062,8 +1156,8 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot: REPO_ROOT,
-      installRoot: INSTALL_ROOT,
+      repoRoot,
+      installRoot,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -1076,6 +1170,9 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
   });
 
   it("carries a selected discipline file's refusal as rule-set-invalid", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const rules = listingRules({
       outcome: "failed",
       error: {
@@ -1100,8 +1197,8 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot: REPO_ROOT,
-      installRoot: INSTALL_ROOT,
+      repoRoot,
+      installRoot,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -1130,6 +1227,9 @@ describe("selectionFrom with clauseSettings", () => {
   });
 
   it("delivers the piece's declared defaults beside its untouched mechanism settings when disciplines.json sets none", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const rules = settableRules();
     const file: ConsumerSelectionFile = {
       version: 1,
@@ -1150,8 +1250,8 @@ describe("selectionFrom with clauseSettings", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot: REPO_ROOT,
-      installRoot: INSTALL_ROOT,
+      repoRoot,
+      installRoot,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -1161,6 +1261,9 @@ describe("selectionFrom with clauseSettings", () => {
   });
 
   it("replaces only the declared keys disciplines.json gives", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const rules = settableRules();
     const file: ConsumerSelectionFile = {
       version: 1,
@@ -1181,8 +1284,8 @@ describe("selectionFrom with clauseSettings", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot: REPO_ROOT,
-      installRoot: INSTALL_ROOT,
+      repoRoot,
+      installRoot,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -1192,6 +1295,9 @@ describe("selectionFrom with clauseSettings", () => {
   });
 
   it("settles a team rule set's clause from its own piece's declarations", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const teamRules = createRepoPath("team-rules");
     assert(teamRules.outcome === "ok");
     const rules = rulesReturning({
@@ -1215,8 +1321,8 @@ describe("selectionFrom with clauseSettings", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot: REPO_ROOT,
-      installRoot: INSTALL_ROOT,
+      repoRoot,
+      installRoot,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -1260,6 +1366,9 @@ describe("selectionFrom with clauseSettings", () => {
   ])(
     "is file-malformed for $name, naming the clause, the key and what is accepted",
     ({ clauseSettings, detail }) => {
+      const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+      assert(roots.outcome === "ok");
+      const [repoRoot, installRoot] = roots.value;
       const rules = settableRules();
       const file: ConsumerSelectionFile = {
         version: 1,
@@ -1280,8 +1389,8 @@ describe("selectionFrom with clauseSettings", () => {
       const reading = selectionFrom({
         ruleSetFiles: rules,
         path: POSIX_PATH,
-        repoRoot: REPO_ROOT,
-        installRoot: INSTALL_ROOT,
+        repoRoot,
+        installRoot,
         moduleExtension: ".ts",
         file,
         filePath: SELECTION_PATH,
@@ -1295,6 +1404,9 @@ describe("selectionFrom with clauseSettings", () => {
   );
 
   it("refuses settings for Hone's ESLint naming clause, whose piece declares no keys, as file-malformed", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const rules = rulesReturning({
       disciplines: [present(CD_6)],
       pieces: [present(CD_6_PIECE)],
@@ -1316,8 +1428,8 @@ describe("selectionFrom with clauseSettings", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot: REPO_ROOT,
-      installRoot: INSTALL_ROOT,
+      repoRoot,
+      installRoot,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -1356,6 +1468,9 @@ describe("selectionFrom settling each clause's edition", () => {
   });
 
   it("runs each clause's default edition and reads only clauses with more than one edition", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const rules = editionedRules();
     const file: ConsumerSelectionFile = {
       version: 1,
@@ -1376,8 +1491,8 @@ describe("selectionFrom settling each clause's edition", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot: REPO_ROOT,
-      installRoot: INSTALL_ROOT,
+      repoRoot,
+      installRoot,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -1387,6 +1502,9 @@ describe("selectionFrom settling each clause's edition", () => {
   });
 
   it("runs the latest edition of every clause when checkEditions is latest", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const rules = editionedRules();
     const file: ConsumerSelectionFile = {
       version: 1,
@@ -1407,8 +1525,8 @@ describe("selectionFrom settling each clause's edition", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot: REPO_ROOT,
-      installRoot: INSTALL_ROOT,
+      repoRoot,
+      installRoot,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -1418,6 +1536,9 @@ describe("selectionFrom settling each clause's edition", () => {
   });
 
   it("runs the edition a clause's settings give, keeping the piece's own settings apart", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const rules = editionedRules();
     const file: ConsumerSelectionFile = {
       version: 1,
@@ -1438,8 +1559,8 @@ describe("selectionFrom settling each clause's edition", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot: REPO_ROOT,
-      installRoot: INSTALL_ROOT,
+      repoRoot,
+      installRoot,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -1449,6 +1570,9 @@ describe("selectionFrom settling each clause's edition", () => {
   });
 
   it("holds a clause to the edition its settings give when checkEditions is latest", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const rules = editionedRules();
     const file: ConsumerSelectionFile = {
       version: 1,
@@ -1469,8 +1593,8 @@ describe("selectionFrom settling each clause's edition", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot: REPO_ROOT,
-      installRoot: INSTALL_ROOT,
+      repoRoot,
+      installRoot,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -1480,6 +1604,9 @@ describe("selectionFrom settling each clause's edition", () => {
   });
 
   it("accepts an edition for a clause whose piece declares no other settings", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const rules = editionedRules();
     const file: ConsumerSelectionFile = {
       version: 1,
@@ -1500,8 +1627,8 @@ describe("selectionFrom settling each clause's edition", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot: REPO_ROOT,
-      installRoot: INSTALL_ROOT,
+      repoRoot,
+      installRoot,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -1511,6 +1638,9 @@ describe("selectionFrom settling each clause's edition", () => {
   });
 
   it("is file-malformed for an edition the piece does not declare, naming those it does", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const rules = editionedRules();
     const file: ConsumerSelectionFile = {
       version: 1,
@@ -1531,8 +1661,8 @@ describe("selectionFrom settling each clause's edition", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot: REPO_ROOT,
-      installRoot: INSTALL_ROOT,
+      repoRoot,
+      installRoot,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -1551,6 +1681,9 @@ describe("selectionFrom settling each clause's edition", () => {
 
 describe("selectionFrom with clauses not adopted", () => {
   it("lists a not-adopted clause apart from the selected ones and binds no mechanism for it", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const rules = installRules();
     const file: ConsumerSelectionFile = {
       version: 1,
@@ -1571,8 +1704,8 @@ describe("selectionFrom with clauses not adopted", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot: REPO_ROOT,
-      installRoot: INSTALL_ROOT,
+      repoRoot,
+      installRoot,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -1592,6 +1725,9 @@ describe("selectionFrom with clauses not adopted", () => {
   });
 
   it("reads no runner and no piece when no clause of a discipline is adopted", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const rules = listingRules(present(CD_14));
     const file: ConsumerSelectionFile = {
       version: 1,
@@ -1612,8 +1748,8 @@ describe("selectionFrom with clauses not adopted", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot: REPO_ROOT,
-      installRoot: INSTALL_ROOT,
+      repoRoot,
+      installRoot,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -1643,6 +1779,9 @@ describe("selectionFrom with clauses not adopted", () => {
   });
 
   it("still lists a clause missing from the selection as uncovered beside a not-adopted one", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const rules = listingRules(present(CD_14_WITH_THREE_MECHANICAL));
     const file: ConsumerSelectionFile = {
       version: 1,
@@ -1660,8 +1799,8 @@ describe("selectionFrom with clauses not adopted", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot: REPO_ROOT,
-      installRoot: INSTALL_ROOT,
+      repoRoot,
+      installRoot,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -1679,6 +1818,9 @@ describe("selectionFrom with clauses not adopted", () => {
   });
 
   it("reads a team rule set's not-adopted clause from its own discipline, reading no piece", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const teamRules = createRepoPath("team-rules");
     assert(teamRules.outcome === "ok");
     const rules = listingRules(present(TM_1));
@@ -1698,8 +1840,8 @@ describe("selectionFrom with clauses not adopted", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot: REPO_ROOT,
-      installRoot: INSTALL_ROOT,
+      repoRoot,
+      installRoot,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -1738,6 +1880,9 @@ describe("selectionFrom with clauses not adopted", () => {
       error: { kind: "unknown-rule-set", name: "team" },
     },
   ])("refuses not adopting $name", ({ address, read, error }) => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const rules = listingRules(read);
     const file: ConsumerSelectionFile = {
       version: 1,
@@ -1755,8 +1900,8 @@ describe("selectionFrom with clauses not adopted", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot: REPO_ROOT,
-      installRoot: INSTALL_ROOT,
+      repoRoot,
+      installRoot,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -1768,6 +1913,9 @@ describe("selectionFrom with clauses not adopted", () => {
 
 describe("selectionFrom with clauses adopted but not run", () => {
   it("lists a not-run clause apart from the selected and not-adopted ones and binds no mechanism for it", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const rules = installRules();
     const file: ConsumerSelectionFile = {
       version: 1,
@@ -1788,8 +1936,8 @@ describe("selectionFrom with clauses adopted but not run", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot: REPO_ROOT,
-      installRoot: INSTALL_ROOT,
+      repoRoot,
+      installRoot,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -1811,6 +1959,9 @@ describe("selectionFrom with clauses adopted but not run", () => {
   });
 
   it("reads no runner and no piece when no clause of a discipline runs", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const rules = listingRules(present(CD_14));
     const file: ConsumerSelectionFile = {
       version: 1,
@@ -1831,8 +1982,8 @@ describe("selectionFrom with clauses adopted but not run", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot: REPO_ROOT,
-      installRoot: INSTALL_ROOT,
+      repoRoot,
+      installRoot,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -1862,6 +2013,9 @@ describe("selectionFrom with clauses adopted but not run", () => {
   });
 
   it("still lists a clause missing from the selection as uncovered beside a not-run one", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const rules = listingRules(present(CD_14_WITH_THREE_MECHANICAL));
     const file: ConsumerSelectionFile = {
       version: 1,
@@ -1879,8 +2033,8 @@ describe("selectionFrom with clauses adopted but not run", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot: REPO_ROOT,
-      installRoot: INSTALL_ROOT,
+      repoRoot,
+      installRoot,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -1915,6 +2069,9 @@ describe("selectionFrom with clauses adopted but not run", () => {
       error: { kind: "unknown-rule-set", name: "team" },
     },
   ])("refuses not running $name", ({ address, error }) => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const rules = listingRules(present(CD_14));
     const file: ConsumerSelectionFile = {
       version: 1,
@@ -1932,8 +2089,8 @@ describe("selectionFrom with clauses adopted but not run", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot: REPO_ROOT,
-      installRoot: INSTALL_ROOT,
+      repoRoot,
+      installRoot,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,
@@ -1959,14 +2116,17 @@ const UNRESOLVABLE_PATH: PathPort = {
 
 describe("ruleSetRootOf", () => {
   it("roots the hone rule set at the install root", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const teamFolder = createRepoPath(TEAM_FOLDER);
     assert(teamFolder.outcome === "ok");
 
     const root = ruleSetRootOf({
       ruleSet: "hone",
       ruleSets: createTeamRuleSets(teamFolder.value),
-      repoRoot: REPO_ROOT,
-      installRoot: INSTALL_ROOT,
+      repoRoot,
+      installRoot,
       path: POSIX_PATH,
     });
 
@@ -1974,14 +2134,17 @@ describe("ruleSetRootOf", () => {
   });
 
   it("roots a named rule set at the resolved join of the repo root and its declared directory", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const teamFolder = createRepoPath(TEAM_FOLDER);
     assert(teamFolder.outcome === "ok");
 
     const root = ruleSetRootOf({
       ruleSet: { name: ruleSetNameOf("team") },
       ruleSets: createTeamRuleSets(teamFolder.value),
-      repoRoot: REPO_ROOT,
-      installRoot: INSTALL_ROOT,
+      repoRoot,
+      installRoot,
       path: POSIX_PATH,
     });
 
@@ -1989,14 +2152,17 @@ describe("ruleSetRootOf", () => {
   });
 
   it("is unknown-rule-set for a named rule set the consumer file does not declare", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const teamFolder = createRepoPath(TEAM_FOLDER);
     assert(teamFolder.outcome === "ok");
 
     const root = ruleSetRootOf({
       ruleSet: { name: ruleSetNameOf("ghost") },
       ruleSets: createTeamRuleSets(teamFolder.value),
-      repoRoot: REPO_ROOT,
-      installRoot: INSTALL_ROOT,
+      repoRoot,
+      installRoot,
       path: POSIX_PATH,
     });
 
@@ -2004,14 +2170,17 @@ describe("ruleSetRootOf", () => {
   });
 
   it("is rule-set-invalid at the joined directory when a named rule set's directory resolves to no absolute path", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const teamFolder = createRepoPath(TEAM_FOLDER);
     assert(teamFolder.outcome === "ok");
 
     const root = ruleSetRootOf({
       ruleSet: { name: ruleSetNameOf("team") },
       ruleSets: createTeamRuleSets(teamFolder.value),
-      repoRoot: REPO_ROOT,
-      installRoot: INSTALL_ROOT,
+      repoRoot,
+      installRoot,
       path: UNRESOLVABLE_PATH,
     });
 
@@ -2028,6 +2197,9 @@ describe("ruleSetRootOf", () => {
 
 describe("createSelectionRepository", () => {
   it("reads the selection file it is handed and selects its clauses", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const vendor = createRepoPath("vendor");
     assert(vendor.outcome === "ok");
     const selectionFile = vi
@@ -2050,8 +2222,8 @@ describe("createSelectionRepository", () => {
     const repository = createSelectionRepository({
       ruleSetFiles: listingRules(ABSENT),
       path: POSIX_PATH,
-      repoRoot: REPO_ROOT,
-      installRoot: INSTALL_ROOT,
+      repoRoot,
+      installRoot,
       moduleExtension: ".ts",
       filePath: SELECTION_PATH,
       selectionFile,
@@ -2074,11 +2246,14 @@ describe("createSelectionRepository", () => {
   });
 
   it("carries the selection file's read failure", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const repository = createSelectionRepository({
       ruleSetFiles: listingRules(ABSENT),
       path: POSIX_PATH,
-      repoRoot: REPO_ROOT,
-      installRoot: INSTALL_ROOT,
+      repoRoot,
+      installRoot,
       moduleExtension: ".ts",
       filePath: SELECTION_PATH,
       selectionFile: vi.fn<() => Result<ConsumerSelectionFile, LoadFailure>>().mockReturnValueOnce({

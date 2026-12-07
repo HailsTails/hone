@@ -1,16 +1,17 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import type { Check } from "../../../domain/language-layer/symptom-catalogue.ts";
-import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import { upgradeSuccessOutcomeOf } from "./upgrade-success-text.ts";
 
-const REPO = absoluteRootOf("/repo");
+const REPO = "/repo";
 
 const LOOPS_CLAUSE: ClauseAddress = {
   ruleSet: TOOL_RULE_SET,
@@ -32,8 +33,20 @@ const PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/repo" 
 
 describe("upgradeSuccessOutcomeOf", () => {
   it("lists what was written, rewritten and removed, relative to the repository, then each record line, counting the records written", () => {
+    const roots = everyOk({
+      entries: [
+        REPO,
+        "/repo/discipline-exceptions/cd-15.json",
+        "/repo/disciplines.json",
+        "/repo/discipline-exceptions",
+      ] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [repo, recordsFile, disciplinesJson, exceptions] = roots.value;
+
     const outcome = upgradeSuccessOutcomeOf({
-      repoRoot: REPO,
+      repoRoot: repo,
       path: PATH,
       carried: {
         written: [
@@ -42,11 +55,8 @@ describe("upgradeSuccessOutcomeOf", () => {
         ],
         replaced: [repoPathOf("eslint.config.mjs"), repoPathOf("packages/a/eslint.config.mjs")],
         removed: {
-          files: [
-            absoluteRootOf("/repo/discipline-exceptions/cd-15.json"),
-            absoluteRootOf("/repo/disciplines.json"),
-          ],
-          folders: [absoluteRootOf("/repo/discipline-exceptions")],
+          files: [recordsFile, disciplinesJson],
+          folders: [exceptions],
         },
         records: [
           {
@@ -86,8 +96,11 @@ describe("upgradeSuccessOutcomeOf", () => {
   });
 
   it("lists each mention of a version 1 file, then each file it could not read for mentions, after the record lines", () => {
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+
     const outcome = upgradeSuccessOutcomeOf({
-      repoRoot: REPO,
+      repoRoot: repo.value,
       path: PATH,
       carried: {
         written: [repoPathOf("hone.config.json")],
@@ -128,8 +141,11 @@ describe("upgradeSuccessOutcomeOf", () => {
   });
 
   it("lists each carried record the record commands removed, after the mentions, and counts it", () => {
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+
     const outcome = upgradeSuccessOutcomeOf({
-      repoRoot: REPO,
+      repoRoot: repo.value,
       path: PATH,
       carried: {
         written: [],
@@ -176,8 +192,11 @@ describe("upgradeSuccessOutcomeOf", () => {
   });
 
   it("lists the debt the record commands recorded, after the mentions, and counts none that was already recorded", () => {
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+
     const outcome = upgradeSuccessOutcomeOf({
-      repoRoot: REPO,
+      repoRoot: repo.value,
       path: PATH,
       carried: {
         written: [],
@@ -219,8 +238,11 @@ describe("upgradeSuccessOutcomeOf", () => {
   });
 
   it("lists the debt the record commands pruned and the counts they lowered, after the mentions, and counts each, then each file it projected", () => {
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+
     const outcome = upgradeSuccessOutcomeOf({
-      repoRoot: REPO,
+      repoRoot: repo.value,
       path: PATH,
       carried: {
         written: [],
@@ -272,8 +294,11 @@ describe("upgradeSuccessOutcomeOf", () => {
   });
 
   it("lists each stale record the record commands pruned that is not debt", () => {
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+
     const outcome = upgradeSuccessOutcomeOf({
-      repoRoot: REPO,
+      repoRoot: repo.value,
       path: PATH,
       carried: {
         written: [],
@@ -323,13 +348,20 @@ describe("upgradeSuccessOutcomeOf", () => {
   });
 
   it("names the outside party a carried authorised location binds", () => {
+    const roots = everyOk({
+      entries: [REPO, "/repo/disciplines.json"] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [repo, disciplinesJson] = roots.value;
+
     const outcome = upgradeSuccessOutcomeOf({
-      repoRoot: REPO,
+      repoRoot: repo,
       path: PATH,
       carried: {
         written: [repoPathOf("hone.config.json")],
         replaced: [],
-        removed: { files: [absoluteRootOf("/repo/disciplines.json")], folders: [] },
+        removed: { files: [disciplinesJson], folders: [] },
         records: [
           {
             recordKind: "authorised-location",
@@ -361,8 +393,11 @@ describe("upgradeSuccessOutcomeOf", () => {
   });
 
   it("says when each rule set's version 1 names it wrote can be deleted", () => {
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+
     const outcome = upgradeSuccessOutcomeOf({
-      repoRoot: REPO,
+      repoRoot: repo.value,
       path: PATH,
       carried: {
         written: [repoPathOf("acme/rules/version-one-names.json"), repoPathOf("hone.config.json")],
@@ -389,41 +424,55 @@ describe("upgradeSuccessOutcomeOf", () => {
   });
 
   it("names no rewrite when the repository had no team config", () => {
-    expect(
-      upgradeSuccessOutcomeOf({
-        repoRoot: REPO,
-        path: PATH,
-        carried: {
-          written: [repoPathOf("hone.config.json")],
-          replaced: [],
-          removed: { files: [absoluteRootOf("/repo/disciplines.json")], folders: [] },
-          records: [],
-          commandsDone: {
-            removedCarried: [],
-            recordedDebt: [],
-            prunedDebt: [],
-            prunedRecords: [],
-            recountedDebt: [],
-            projected: [],
-          },
-          mentions: [],
-          unread: [],
+    const roots = everyOk({
+      entries: [REPO, "/repo/disciplines.json"] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [repo, disciplinesJson] = roots.value;
+
+    const upgradeSuccessOutcome = upgradeSuccessOutcomeOf({
+      repoRoot: repo,
+      path: PATH,
+      carried: {
+        written: [repoPathOf("hone.config.json")],
+        replaced: [],
+        removed: { files: [disciplinesJson], folders: [] },
+        records: [],
+        commandsDone: {
+          removedCarried: [],
+          recordedDebt: [],
+          prunedDebt: [],
+          prunedRecords: [],
+          recountedDebt: [],
+          projected: [],
         },
-      }),
-    ).toEqual({
+        mentions: [],
+        unread: [],
+      },
+    });
+
+    expect(upgradeSuccessOutcome).toEqual({
       code: 0,
       text: "upgraded to version 2\nwrote hone.config.json\nremoved disciplines.json\nupgrade: records written 0, carried records removed 0, debt recorded 0, debt pruned 0, debt recounted 0; version 2's check passes\n",
     });
   });
 
   it("says once that a clause-wide carve-out's findings are now debt by file, with its owner and its reason on the one line", () => {
+    const roots = everyOk({
+      entries: [REPO, "/repo/disciplines.json"] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [repo, disciplinesJson] = roots.value;
+
     const outcome = upgradeSuccessOutcomeOf({
-      repoRoot: REPO,
+      repoRoot: repo,
       path: PATH,
       carried: {
         written: [repoPathOf("hone.config.json")],
         replaced: [],
-        removed: { files: [absoluteRootOf("/repo/disciplines.json")], folders: [] },
+        removed: { files: [disciplinesJson], folders: [] },
         records: [
           {
             recordKind: "clause-wide-carve-out",
@@ -453,35 +502,42 @@ describe("upgradeSuccessOutcomeOf", () => {
   });
 
   it("names a file carve-out that answers nothing as not carried, counting no record written for it", () => {
-    expect(
-      upgradeSuccessOutcomeOf({
-        repoRoot: REPO,
-        path: PATH,
-        carried: {
-          written: [repoPathOf("hone.config.json")],
-          replaced: [],
-          removed: { files: [absoluteRootOf("/repo/disciplines.json")], folders: [] },
-          records: [
-            {
-              recordKind: "file-carve-out",
-              clause: LOOPS_CLAUSE,
-              file: repoPathOf("src/a.ts"),
-              newKind: "not-carried",
-            },
-          ],
-          commandsDone: {
-            removedCarried: [],
-            recordedDebt: [],
-            prunedDebt: [],
-            prunedRecords: [],
-            recountedDebt: [],
-            projected: [],
+    const roots = everyOk({
+      entries: [REPO, "/repo/disciplines.json"] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [repo, disciplinesJson] = roots.value;
+
+    const upgradeSuccessOutcome = upgradeSuccessOutcomeOf({
+      repoRoot: repo,
+      path: PATH,
+      carried: {
+        written: [repoPathOf("hone.config.json")],
+        replaced: [],
+        removed: { files: [disciplinesJson], folders: [] },
+        records: [
+          {
+            recordKind: "file-carve-out",
+            clause: LOOPS_CLAUSE,
+            file: repoPathOf("src/a.ts"),
+            newKind: "not-carried",
           },
-          mentions: [],
-          unread: [],
+        ],
+        commandsDone: {
+          removedCarried: [],
+          recordedDebt: [],
+          prunedDebt: [],
+          prunedRecords: [],
+          recountedDebt: [],
+          projected: [],
         },
-      }),
-    ).toEqual({
+        mentions: [],
+        unread: [],
+      },
+    });
+
+    expect(upgradeSuccessOutcome).toEqual({
       code: 0,
       text: "upgraded to version 2\nwrote hone.config.json\nremoved disciplines.json\nfile-carve-out CD-15#loops src/a.ts -> nothing it answers; not carried\nupgrade: records written 0, carried records removed 0, debt recorded 0, debt pruned 0, debt recounted 0; version 2's check passes\n",
     });

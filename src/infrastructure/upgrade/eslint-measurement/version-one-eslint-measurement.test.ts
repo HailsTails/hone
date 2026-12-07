@@ -5,7 +5,8 @@ import type {
   NamedEngineRunRequest,
 } from "../../../application/ports/engine/engine-run.ts";
 import type { CheckedVersionOneProjection } from "../../../application/ports/upgrade/version-one-measurement.ts";
-import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
+import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
+import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
@@ -44,12 +45,18 @@ const MEASURED_PATHS = [
   "packages/b",
 ] as const;
 
+const REPO_ROOT = "/repo";
+
+const INSTALL_ROOT = "/install";
+
 const createRun = (request: {
   readonly edition: Edition;
   readonly source: RepoPath;
+  readonly repoRoot: AbsolutePath;
+  readonly installRoot: AbsolutePath;
 }): NamedEngineRunRequest => ({
-  repoRoot: absoluteRootOf("/repo"),
-  installRoot: absoluteRootOf("/install"),
+  repoRoot: request.repoRoot,
+  installRoot: request.installRoot,
   files: [request.source],
   trackedPaths: [request.source],
   answered: [],
@@ -93,13 +100,24 @@ const createEslintRun = (paths: {
 
 describe("createVersionOneEslintMeasurement", () => {
   it("runs ESLint's bindings under the version 1 projection's names and gives back the measurement", async () => {
+    const roots = everyOk({
+      entries: [REPO_ROOT, INSTALL_ROOT] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const built = everyOk({ entries: MEASURED_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
     const [source, projectionFile, packageProjection, unappliedSlice] = built.value;
     const paths = { source, projectionFile, packageProjection, unappliedSlice };
-    const run = createRun({ edition: firstEdition.value, source: paths.source });
+    const run = createRun({
+      edition: firstEdition.value,
+      source: paths.source,
+      repoRoot,
+      installRoot,
+    });
     const eslintRun = createEslintRun(paths);
     const eslintBinding: CheckBinding = { ...ESLINT_BINDING, edition: firstEdition.value };
     const runNamedConfiguration = vi.fn<RunNamedConfiguration>().mockResolvedValue({
@@ -134,13 +152,24 @@ describe("createVersionOneEslintMeasurement", () => {
   });
 
   it("gives back the ESLint runner's load failure", async () => {
+    const roots = everyOk({
+      entries: [REPO_ROOT, INSTALL_ROOT] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const built = everyOk({ entries: MEASURED_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
     const [source, projectionFile, packageProjection, unappliedSlice] = built.value;
     const paths = { source, projectionFile, packageProjection, unappliedSlice };
-    const run = createRun({ edition: firstEdition.value, source: paths.source });
+    const run = createRun({
+      edition: firstEdition.value,
+      source: paths.source,
+      repoRoot,
+      installRoot,
+    });
     const measure = createVersionOneEslintMeasurement({
       loadNamedConfigurationRun: async () => ({
         outcome: "failed",

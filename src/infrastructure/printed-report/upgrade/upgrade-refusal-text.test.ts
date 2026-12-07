@@ -2,12 +2,13 @@ import { assert, describe, expect, it } from "vitest";
 
 import type { UpgradeFailure } from "../../../application/ports/upgrade/upgrade-stop.ts";
 import { createCatalogueName } from "../../../domain/language-layer/catalogue-name.ts";
-import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
 import { ruleSetNameOf } from "../../../domain/rule-set/rule-set-name-of.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import { type UpgradeFailureOutcome, upgradeFailureOutcomeOf } from "./upgrade-refusal-text.ts";
 
@@ -15,13 +16,17 @@ const ISSUES = "https://github.com/HailsTails/hone/issues";
 
 const FAULT = `This is a fault in hone, not in your repository. Report it at ${ISSUES}, with this output.`;
 
-const SETTINGS = absoluteRootOf("/repo/hone.config.json");
+const SETTINGS = "/repo/hone.config.json";
 
-const OLD_FILE = absoluteRootOf("/repo/disciplines.eslint.mjs");
+const OLD_FILE = "/repo/disciplines.eslint.mjs";
 
-const RECORDS_FOLDER = absoluteRootOf("/repo/hone-records");
+const RECORDS_FOLDER = "/repo/hone-records";
 
-const OLD_SETTINGS = absoluteRootOf("/repo/disciplines.json");
+const OLD_SETTINGS = "/repo/disciplines.json";
+
+const REPO_ROOT = "/repo";
+
+const POSIX = createPathPort({ flavour: "posix", workingDirectory: () => "/repo" });
 
 type Row = {
   readonly name: string;
@@ -29,43 +34,44 @@ type Row = {
   readonly outcome: UpgradeFailureOutcome;
 };
 
-const PLACEMENT = {
-  repoRoot: absoluteRootOf("/repo"),
-  path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
-};
-
 describe("upgradeFailureOutcomeOf", () => {
   it("reports the original refusal and the file that still needs restoration", () => {
+    const roots = everyOk({ entries: [REPO_ROOT, OLD_FILE] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, oldFile] = roots.value;
     const failure = {
       kind: "oracle-failed",
       failure: { kind: "version-one-run-failed", detail: "runner failed" },
       removedByVersionOne: [],
-      unrestored: [{ written: "file-replaced", path: OLD_FILE, detail: "EBUSY" }],
+      unrestored: [{ written: "file-replaced", path: oldFile, detail: "EBUSY" }],
     } satisfies UpgradeFailure;
 
-    const outcome = upgradeFailureOutcomeOf({ failure, placement: PLACEMENT });
+    const outcome = upgradeFailureOutcomeOf({ failure, placement: { repoRoot, path: POSIX } });
 
     expect(outcome.code).toBe(1);
     expect(outcome.text).toContain(failure.failure.detail);
-    expect(outcome.text).toContain(OLD_FILE);
+    expect(outcome.text).toContain(oldFile);
     expect(outcome.text).toContain("EBUSY");
     expect(outcome.text).not.toContain("Nothing was changed.");
   });
 
   it("reports a known failed restoration when the v1 project also fails", () => {
+    const roots = everyOk({ entries: [REPO_ROOT, OLD_FILE] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, oldFile] = roots.value;
     const failure = {
       kind: "version-one-project-failed",
       detail: "disk full",
       removedByVersionOne: [],
-      unrestored: [{ written: "file-replaced", path: OLD_FILE, detail: "EBUSY" }],
+      unrestored: [{ written: "file-replaced", path: oldFile, detail: "EBUSY" }],
     } satisfies UpgradeFailure;
 
-    const outcome = upgradeFailureOutcomeOf({ failure, placement: PLACEMENT });
+    const outcome = upgradeFailureOutcomeOf({ failure, placement: { repoRoot, path: POSIX } });
 
     expect(outcome.code).toBe(1);
     expect(outcome.text).toContain(failure.detail);
     expect(outcome.text).toContain("may have changed files");
-    expect(outcome.text).toContain(OLD_FILE);
+    expect(outcome.text).toContain(oldFile);
     expect(outcome.text).toContain("EBUSY");
     expect(outcome.text).not.toContain("Nothing was changed.");
   });
@@ -415,35 +421,6 @@ Nothing was changed.
       },
     },
     {
-      name: "a record command's run fails and a removed file cannot be put back",
-      failure: {
-        kind: "record-command-failed",
-        command: "prune-debt",
-        failure: {
-          kind: "run-failed",
-          failure: {
-            context: "shared",
-            failure: {
-              kind: "projection-stale",
-              problem: {
-                scope: "projection",
-                engine: { name: "eslint" },
-                state: "out-of-date",
-                file: repoPathOf("hone.eslint.mjs"),
-              },
-              projectCommand: "hone project --repo /repo",
-            },
-          },
-        },
-        unrestored: [{ written: "file-removed", path: SETTINGS, detail: "EPERM" }],
-        removedByVersionOne: [],
-      },
-      outcome: {
-        code: 1,
-        text: "upgrade refused:\nthe upgrade's prune-debt step failed (load failure: projection-stale eslint out-of-date: hone.eslint.mjs differs from what hone project writes now; run hone project --repo /repo and commit every file it writes). Fix what it names, then run the upgrade again.\nThese files could not be put back; put them right by hand:\n  restore /repo/hone.config.json from version control (EPERM)\n",
-      },
-    },
-    {
       name: "the measured run before removing carried records leaves something unmeasured",
       failure: {
         kind: "record-command-failed",
@@ -479,19 +456,6 @@ Nothing was changed.
       },
     },
     {
-      name: "a records file a record command removes cannot be read",
-      failure: {
-        kind: "write-refused",
-        failure: { kind: "removed-file-unreadable", path: SETTINGS, detail: "EACCES" },
-        unrestored: [],
-        removedByVersionOne: [],
-      },
-      outcome: {
-        code: 1,
-        text: "upgrade refused:\n/repo/hone.config.json could not be read to be removed (EACCES). Make it readable, then run the upgrade again.\nNothing was changed.\n",
-      },
-    },
-    {
       name: "a slice version 1 removed cannot be placed in the repository",
       failure: {
         kind: "unplaceable-path",
@@ -502,19 +466,6 @@ Nothing was changed.
       outcome: {
         code: 1,
         text: `upgrade refused:\nold/disciplines.eslint.mjs cannot be placed in the repository. ${FAULT}\nversion 1's own project removed these files, and the upgrade does not put them back; restore them from version control:\n  /repo/old/disciplines.eslint.mjs\n`,
-      },
-    },
-    {
-      name: "a file the upgrade wrote cannot be put back after version 1's project removed a slice",
-      failure: {
-        kind: "version-two-run-failed",
-        failure: { kind: "run-failed", detail: "config unreadable" },
-        unrestored: [{ written: "file-created", path: SETTINGS, detail: "EBUSY" }],
-        removedByVersionOne: [repoPathOf("old/disciplines.eslint.mjs")],
-      },
-      outcome: {
-        code: 1,
-        text: `upgrade refused:\nversion 2's run failed (config unreadable). ${FAULT}\nversion 1's own project removed these files, and the upgrade does not put them back; restore them from version control:\n  /repo/old/disciplines.eslint.mjs\nThese files could not be put back; put them right by hand:\n  delete /repo/hone.config.json (EBUSY)\n`,
       },
     },
     {
@@ -529,50 +480,6 @@ Nothing was changed.
       outcome: {
         code: 1,
         text: "upgrade refused:\nthe version 1 projection disciplines.eslint.mjs cannot be moved onto version 2's plugins (eslint not run: no selected check draws on the hone-cd2 rules). Fix what it names, then run the upgrade again.\nNothing was changed.\n",
-      },
-    },
-    {
-      name: "a version 2 file already exists",
-      failure: {
-        kind: "write-refused",
-        failure: { kind: "path-already-exists", path: SETTINGS },
-        unrestored: [],
-        removedByVersionOne: [],
-      },
-      outcome: {
-        code: 1,
-        text: "upgrade refused:\n/repo/hone.config.json already exists. Move it aside, then run the upgrade again.\nNothing was changed.\n",
-      },
-    },
-    {
-      name: "a file cannot be removed",
-      failure: {
-        kind: "write-refused",
-        failure: { kind: "unremovable", path: OLD_FILE, detail: "EBUSY" },
-        unrestored: [],
-        removedByVersionOne: [],
-      },
-      outcome: {
-        code: 1,
-        text: "upgrade refused:\n/repo/disciplines.eslint.mjs could not be removed (EBUSY). Fix what the detail names, then run the upgrade again.\nNothing was changed.\n",
-      },
-    },
-    {
-      name: "the version 2 run fails and a file cannot be put back",
-      failure: {
-        kind: "version-two-run-failed",
-        failure: { kind: "run-failed", detail: "config unreadable" },
-        unrestored: [
-          { written: "file-created", path: SETTINGS, detail: "EBUSY" },
-          { written: "directory-created", path: RECORDS_FOLDER, detail: "EACCES" },
-          { written: "file-replaced", path: OLD_FILE, detail: "EPERM" },
-          { written: "file-removed", path: OLD_FILE, detail: "EEXIST" },
-        ],
-        removedByVersionOne: [],
-      },
-      outcome: {
-        code: 1,
-        text: `upgrade refused:\nversion 2's run failed (config unreadable). ${FAULT}\nThese files could not be put back; put them right by hand:\n  delete /repo/hone.config.json (EBUSY)\n  delete the empty folder /repo/hone-records (EACCES)\n  restore /repo/disciplines.eslint.mjs from version control (EPERM)\n  restore /repo/disciplines.eslint.mjs from version control (EEXIST)\n`,
       },
     },
     {
@@ -645,25 +552,6 @@ Nothing was changed.
       outcome: {
         code: 1,
         text: "upgrade refused:\nthese inline directives name a version 1 rule id, which version 2 names differently:\n  src/a.ts:3 hone/no-class-authoring: write each of hone/a#first, hone/a#second\nReplace each version 1 id with the version 2 id shown, then run the upgrade again.\nNothing was changed.\n",
-      },
-    },
-    {
-      name: "a version 1 file cannot be removed",
-      failure: {
-        kind: "removal-failed",
-        failure: {
-          kind: "unremovable",
-          path: OLD_FILE,
-          detail: "EBUSY",
-          removed: { files: [], folders: [] },
-        },
-        written: [repoPathOf("hone.config.json"), repoPathOf("hone.eslint.mjs")],
-        replaced: [repoPathOf("eslint.config.mjs"), repoPathOf("packages/a/eslint.config.mjs")],
-        remaining: [OLD_FILE, OLD_SETTINGS],
-      },
-      outcome: {
-        code: 3,
-        text: "upgrade incomplete:\nversion 2 is in place (written: hone.config.json, hone.eslint.mjs; replaced: eslint.config.mjs, packages/a/eslint.config.mjs), but /repo/disciplines.eslint.mjs could not be removed (EBUSY).\nDelete these version 1 files by hand, then commit:\n  /repo/disciplines.eslint.mjs\n  /repo/disciplines.json\n",
       },
     },
     {
@@ -740,36 +628,243 @@ Nothing was changed.
         text: "upgrade refused:\nacme/mechanisms/audit/ACME-2/drafts.ts:2 imports something in acme/mechanisms/audit/ACME-2 that the upgrade does not move: piece.json, which the upgrade replaces, the folder itself, or a file that is not there. So it cannot point the import at where the folder's files move. Fix or remove the import, then run the upgrade again.\nNothing was changed.\n",
       },
     },
-    {
-      name: "the rule set written from the names file cannot be read",
-      failure: {
-        kind: "team-layout-unreadable",
-        failure: {
-          kind: "rule-set-invalid",
-          path: "/repo/acme/rules/typescript/symptoms/direct-console.md",
-          detail: "symptoms names gone, which the catalogue does not hold",
-        },
-        unrestored: [
-          {
-            written: "file-created",
-            path: absoluteRootOf("/repo/acme/rules/typescript/symptoms/direct-console.md"),
-            detail: "EBUSY",
-          },
-        ],
-        removedByVersionOne: [],
-      },
-      outcome: {
-        code: 1,
-        text: "upgrade refused:\nthe rule set the upgrade wrote from your names file cannot be read (rule-set-invalid /repo/acme/rules/typescript/symptoms/direct-console.md symptoms names gone, which the catalogue does not hold). Correct what it names in the names file, then run the upgrade again.\nThese files could not be put back; put them right by hand:\n  delete /repo/acme/rules/typescript/symptoms/direct-console.md (EBUSY)\n",
-      },
-    },
   ])("says what to do when $name", ({ failure, outcome }) => {
-    const upgradeFailureOutcome = upgradeFailureOutcomeOf({ failure, placement: PLACEMENT });
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+
+    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+      failure,
+      placement: { repoRoot: repoRoot.value, path: POSIX },
+    });
 
     expect(upgradeFailureOutcome).toEqual(outcome);
   });
 
+  it("says what to do when a record command's run fails and a removed file cannot be put back", () => {
+    const roots = everyOk({ entries: [REPO_ROOT, SETTINGS] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, settings] = roots.value;
+    const failure = {
+      kind: "record-command-failed",
+      command: "prune-debt",
+      failure: {
+        kind: "run-failed",
+        failure: {
+          context: "shared",
+          failure: {
+            kind: "projection-stale",
+            problem: {
+              scope: "projection",
+              engine: { name: "eslint" },
+              state: "out-of-date",
+              file: repoPathOf("hone.eslint.mjs"),
+            },
+            projectCommand: "hone project --repo /repo",
+          },
+        },
+      },
+      unrestored: [{ written: "file-removed", path: settings, detail: "EPERM" }],
+      removedByVersionOne: [],
+    } satisfies UpgradeFailure;
+
+    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+      failure,
+      placement: { repoRoot, path: POSIX },
+    });
+
+    expect(upgradeFailureOutcome).toEqual({
+      code: 1,
+      text: "upgrade refused:\nthe upgrade's prune-debt step failed (load failure: projection-stale eslint out-of-date: hone.eslint.mjs differs from what hone project writes now; run hone project --repo /repo and commit every file it writes). Fix what it names, then run the upgrade again.\nThese files could not be put back; put them right by hand:\n  restore /repo/hone.config.json from version control (EPERM)\n",
+    });
+  });
+
+  it("says what to do when a records file a record command removes cannot be read", () => {
+    const roots = everyOk({ entries: [REPO_ROOT, SETTINGS] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, settings] = roots.value;
+    const failure = {
+      kind: "write-refused",
+      failure: { kind: "removed-file-unreadable", path: settings, detail: "EACCES" },
+      unrestored: [],
+      removedByVersionOne: [],
+    } satisfies UpgradeFailure;
+
+    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+      failure,
+      placement: { repoRoot, path: POSIX },
+    });
+
+    expect(upgradeFailureOutcome).toEqual({
+      code: 1,
+      text: "upgrade refused:\n/repo/hone.config.json could not be read to be removed (EACCES). Make it readable, then run the upgrade again.\nNothing was changed.\n",
+    });
+  });
+
+  it("says what to do when a file the upgrade wrote cannot be put back after version 1's project removed a slice", () => {
+    const roots = everyOk({ entries: [REPO_ROOT, SETTINGS] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, settings] = roots.value;
+    const failure = {
+      kind: "version-two-run-failed",
+      failure: { kind: "run-failed", detail: "config unreadable" },
+      unrestored: [{ written: "file-created", path: settings, detail: "EBUSY" }],
+      removedByVersionOne: [repoPathOf("old/disciplines.eslint.mjs")],
+    } satisfies UpgradeFailure;
+
+    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+      failure,
+      placement: { repoRoot, path: POSIX },
+    });
+
+    expect(upgradeFailureOutcome).toEqual({
+      code: 1,
+      text: "upgrade refused:\nversion 2's run failed (config unreadable). This is a fault in hone, not in your repository. Report it at https://github.com/HailsTails/hone/issues, with this output.\nversion 1's own project removed these files, and the upgrade does not put them back; restore them from version control:\n  /repo/old/disciplines.eslint.mjs\nThese files could not be put back; put them right by hand:\n  delete /repo/hone.config.json (EBUSY)\n",
+    });
+  });
+
+  it("says what to do when a version 2 file already exists", () => {
+    const roots = everyOk({ entries: [REPO_ROOT, SETTINGS] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, settings] = roots.value;
+    const failure = {
+      kind: "write-refused",
+      failure: { kind: "path-already-exists", path: settings },
+      unrestored: [],
+      removedByVersionOne: [],
+    } satisfies UpgradeFailure;
+
+    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+      failure,
+      placement: { repoRoot, path: POSIX },
+    });
+
+    expect(upgradeFailureOutcome).toEqual({
+      code: 1,
+      text: "upgrade refused:\n/repo/hone.config.json already exists. Move it aside, then run the upgrade again.\nNothing was changed.\n",
+    });
+  });
+
+  it("says what to do when a file cannot be removed", () => {
+    const roots = everyOk({ entries: [REPO_ROOT, OLD_FILE] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, oldFile] = roots.value;
+    const failure = {
+      kind: "write-refused",
+      failure: { kind: "unremovable", path: oldFile, detail: "EBUSY" },
+      unrestored: [],
+      removedByVersionOne: [],
+    } satisfies UpgradeFailure;
+
+    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+      failure,
+      placement: { repoRoot, path: POSIX },
+    });
+
+    expect(upgradeFailureOutcome).toEqual({
+      code: 1,
+      text: "upgrade refused:\n/repo/disciplines.eslint.mjs could not be removed (EBUSY). Fix what the detail names, then run the upgrade again.\nNothing was changed.\n",
+    });
+  });
+
+  it("says what to do when the version 2 run fails and a file cannot be put back", () => {
+    const roots = everyOk({
+      entries: [REPO_ROOT, SETTINGS, OLD_FILE, RECORDS_FOLDER] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [repoRoot, settings, oldFile, recordsFolder] = roots.value;
+    const failure = {
+      kind: "version-two-run-failed",
+      failure: { kind: "run-failed", detail: "config unreadable" },
+      unrestored: [
+        { written: "file-created", path: settings, detail: "EBUSY" },
+        { written: "directory-created", path: recordsFolder, detail: "EACCES" },
+        { written: "file-replaced", path: oldFile, detail: "EPERM" },
+        { written: "file-removed", path: oldFile, detail: "EEXIST" },
+      ],
+      removedByVersionOne: [],
+    } satisfies UpgradeFailure;
+
+    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+      failure,
+      placement: { repoRoot, path: POSIX },
+    });
+
+    expect(upgradeFailureOutcome).toEqual({
+      code: 1,
+      text: "upgrade refused:\nversion 2's run failed (config unreadable). This is a fault in hone, not in your repository. Report it at https://github.com/HailsTails/hone/issues, with this output.\nThese files could not be put back; put them right by hand:\n  delete /repo/hone.config.json (EBUSY)\n  delete the empty folder /repo/hone-records (EACCES)\n  restore /repo/disciplines.eslint.mjs from version control (EPERM)\n  restore /repo/disciplines.eslint.mjs from version control (EEXIST)\n",
+    });
+  });
+
+  it("says what to do when a version 1 file cannot be removed", () => {
+    const roots = everyOk({
+      entries: [REPO_ROOT, OLD_FILE, OLD_SETTINGS] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [repoRoot, oldFile, oldSettings] = roots.value;
+    const failure = {
+      kind: "removal-failed",
+      failure: {
+        kind: "unremovable",
+        path: oldFile,
+        detail: "EBUSY",
+        removed: { files: [], folders: [] },
+      },
+      written: [repoPathOf("hone.config.json"), repoPathOf("hone.eslint.mjs")],
+      replaced: [repoPathOf("eslint.config.mjs"), repoPathOf("packages/a/eslint.config.mjs")],
+      remaining: [oldFile, oldSettings],
+    } satisfies UpgradeFailure;
+
+    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+      failure,
+      placement: { repoRoot, path: POSIX },
+    });
+
+    expect(upgradeFailureOutcome).toEqual({
+      code: 3,
+      text: "upgrade incomplete:\nversion 2 is in place (written: hone.config.json, hone.eslint.mjs; replaced: eslint.config.mjs, packages/a/eslint.config.mjs), but /repo/disciplines.eslint.mjs could not be removed (EBUSY).\nDelete these version 1 files by hand, then commit:\n  /repo/disciplines.eslint.mjs\n  /repo/disciplines.json\n",
+    });
+  });
+
+  it("says what to do when the rule set written from the names file cannot be read", () => {
+    const roots = everyOk({
+      entries: [REPO_ROOT, "/repo/acme/rules/typescript/symptoms/direct-console.md"] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [repoRoot, directConsole] = roots.value;
+    const failure = {
+      kind: "team-layout-unreadable",
+      failure: {
+        kind: "rule-set-invalid",
+        path: "/repo/acme/rules/typescript/symptoms/direct-console.md",
+        detail: "symptoms names gone, which the catalogue does not hold",
+      },
+      unrestored: [
+        {
+          written: "file-created",
+          path: directConsole,
+          detail: "EBUSY",
+        },
+      ],
+      removedByVersionOne: [],
+    } satisfies UpgradeFailure;
+
+    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+      failure,
+      placement: { repoRoot, path: POSIX },
+    });
+
+    expect(upgradeFailureOutcome).toEqual({
+      code: 1,
+      text: "upgrade refused:\nthe rule set the upgrade wrote from your names file cannot be read (rule-set-invalid /repo/acme/rules/typescript/symptoms/direct-console.md symptoms names gone, which the catalogue does not hold). Correct what it names in the names file, then run the upgrade again.\nThese files could not be put back; put them right by hand:\n  delete /repo/acme/rules/typescript/symptoms/direct-console.md (EBUSY)\n",
+    });
+  });
+
   it("says what to do when team clauses and definitions have not been written", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const loopKeyword = createCatalogueName("loop-keyword");
     assert(loopKeyword.outcome === "ok");
     const loops = createCatalogueName("loops");
@@ -824,7 +919,10 @@ Nothing was changed.
       removedByVersionOne: [],
     };
 
-    const upgradeFailureOutcome = upgradeFailureOutcomeOf({ failure, placement: PLACEMENT });
+    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+      failure,
+      placement: { repoRoot: repoRoot.value, path: POSIX },
+    });
 
     expect(upgradeFailureOutcome).toEqual({
       code: 1,
