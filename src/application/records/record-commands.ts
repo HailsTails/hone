@@ -130,7 +130,7 @@ const mapUnmeasuredBaseToFailure = (request: {
   }
 };
 
-const unmeasuredFailure = (request: {
+const mapUnmeasuredBaseToCommanded = (request: {
   readonly base: BaseRevisionAvailability;
 }): Commanded<never> => ({ outcome: "failed", error: mapUnmeasuredBaseToFailure(request) });
 
@@ -295,7 +295,7 @@ const outcomesOf = (request: {
   }
   const { touched } = request.run;
   if (touched.measured === "no") {
-    return unmeasuredFailure({ base: touched.base });
+    return mapUnmeasuredBaseToCommanded({ base: touched.base });
   }
   const { engines } = request.ports;
   const { report, runs } = request.run;

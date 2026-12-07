@@ -360,7 +360,7 @@ const readCurrentText = (request: {
     : text;
 };
 
-const folderMade = (
+const writeParentFolder = (
   request: Located & { readonly directory: Pick<DirectoryPort, "create">; readonly file: RepoPath },
 ): Result<void, LoadFailure> => {
   const parent = request.file.split("/").slice(0, -1).join("/");
@@ -394,7 +394,7 @@ const groupWritten = (
   }
   const folder =
     current.value === undefined
-      ? folderMade({ ...request, file: request.group.file })
+      ? writeParentFolder({ ...request, file: request.group.file })
       : { outcome: "ok" as const, value: undefined };
   if (folder.outcome === "failed") {
     return folder;
@@ -421,7 +421,7 @@ const groupsWritten = (
     { outcome: "ok", value: [] },
   );
 
-const unplaceable = (
+const createUnplaceableRefusal = (
   request: Located & { readonly file: string; readonly detail: string },
 ): Result<never, LoadFailure> => ({
   outcome: "failed",
@@ -442,7 +442,7 @@ const createRuleFileGroups = (
   }));
   const unplaced = placements.find(({ placement }) => placement.placed === "no");
   if (unplaced !== undefined && unplaced.placement.placed === "no") {
-    return unplaceable({
+    return createUnplaceableRefusal({
       ...request,
       file: request.from,
       detail: `exceptions[${unplaced.index}] has the clause ${JSON.stringify(unplaced.entry.clause)}, which names no discipline, so no rule's file can hold it: ${unplaced.placement.detail}; fix its clause or remove it, then split again`,
@@ -577,10 +577,10 @@ const removed = (
   return { outcome: "ok", value: request.pairs.filter((pair) => heldKeys.has(debtPairKey(pair))) };
 };
 
-const foreignKeysRefusal = (
+const createForeignKeysRefusal = (
   request: Located & { readonly foreignKeys: readonly string[] },
 ): Result<never, LoadFailure> =>
-  unplaceable({
+  createUnplaceableRefusal({
     ...request,
     file: SINGLE_FILE,
     detail: `holds the keys ${request.foreignKeys.map((key) => JSON.stringify(key)).join(", ")} beside version and exceptions, and the split layout has no file to keep them in; remove them or keep them elsewhere, then split again`,
@@ -595,7 +595,7 @@ const createSingleFileSplit = (request: Splitting): Result<RecordsSplit, LoadFai
     return { outcome: "ok", value: { effect: "no-records", path: SINGLE_FILE } };
   }
   if (document.value.foreignKeys.length > 0) {
-    return foreignKeysRefusal({ ...request, foreignKeys: document.value.foreignKeys });
+    return createForeignKeysRefusal({ ...request, foreignKeys: document.value.foreignKeys });
   }
   const groups = createRuleFileGroups({
     ...request,

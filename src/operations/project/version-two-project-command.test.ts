@@ -14,7 +14,7 @@ const SETTINGS_ABSENT: RunLoadFailure = {
   failure: { kind: "config-absent", repo: "/repo" },
 };
 
-const stagesFailingCatalogue = (): VersionTwoStages => ({
+const createCatalogueFailingStages = (): VersionTwoStages => ({
   catalogue: vi
     .fn<VersionTwoStages["catalogue"]>()
     .mockReturnValue({ outcome: "failed", error: SETTINGS_ABSENT }),
@@ -54,7 +54,7 @@ const emptyCatalogue: VersionTwoStages["catalogue"] = () => ({
 });
 
 const loadProjectionStages = (catalogue: VersionTwoStages["catalogue"]): VersionTwoStages => ({
-  ...stagesFailingCatalogue(),
+  ...createCatalogueFailingStages(),
   catalogue,
   settings: () => ({
     outcome: "ok",
@@ -116,7 +116,7 @@ describe("versionTwoProjectedOf", () => {
     const path = { join: vi.fn() };
 
     const projected = await versionTwoProjectedOf({
-      stages: loadProjectionStages(stagesFailingCatalogue().catalogue),
+      stages: loadProjectionStages(createCatalogueFailingStages().catalogue),
       fileRemoval: { remove: vi.fn() },
       fileText,
       path,

@@ -342,7 +342,7 @@ const NOTHING_PRESENT: Pick<FileTextPort, "exists" | "read"> = {
   }),
 };
 
-const gitListing = (request: { readonly tracked: GitPort["trackedPaths"] }): GitPort => ({
+const createGitListing = (request: { readonly tracked: GitPort["trackedPaths"] }): GitPort => ({
   trackedPaths: request.tracked,
   changedSince: vi.fn<GitPort["changedSince"]>().mockReturnValue({ outcome: "ok", value: [] }),
   textInBase: vi.fn<GitPort["textInBase"]>(),
@@ -351,7 +351,7 @@ const gitListing = (request: { readonly tracked: GitPort["trackedPaths"] }): Git
     .mockReturnValue({ outcome: "ok", value: new Map() }),
 });
 
-const portsOver = (request: { readonly git: GitPort }): VersionTwoPorts => ({
+const createVersionTwoPorts = (request: { readonly git: GitPort }): VersionTwoPorts => ({
   fileText: { ...NOTHING_PRESENT, write: vi.fn<FileTextPort["write"]>() },
   path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
   namedEngine: { load: vi.fn() },
@@ -367,13 +367,13 @@ const portsOver = (request: { readonly git: GitPort }): VersionTwoPorts => ({
   settingsSourcesOf: createSettingsSources,
 });
 
-const GIT_LISTING_NOTHING = gitListing({
+const GIT_LISTING_NOTHING = createGitListing({
   tracked: vi.fn<GitPort["trackedPaths"]>().mockReturnValue({ outcome: "ok", value: [] }),
 });
 
 const createStagesOverGit = (request: { readonly git: GitPort }) =>
   createVersionTwoStages({
-    ports: portsOver(request),
+    ports: createVersionTwoPorts(request),
     locations: { repoRoot: REPO, installRoot: INSTALL, moduleExtension: ".ts" },
   });
 
@@ -466,7 +466,7 @@ describe("createVersionTwoStages", () => {
       value: { run, project: async () => ({ outcome: "ok", value: [] }) },
     });
     const stages = createVersionTwoStages({
-      ports: { ...portsOver({ git: GIT_LISTING_NOTHING }), namedEngine: { load } },
+      ports: { ...createVersionTwoPorts({ git: GIT_LISTING_NOTHING }), namedEngine: { load } },
       locations: {
         repoRoot: REPO,
         installRoot: INSTALL,
@@ -545,7 +545,7 @@ describe("createVersionTwoStages", () => {
   });
 
   it("reads the settings through the settings sources it is handed, over the repository and install", () => {
-    const ports = portsOver({ git: GIT_LISTING_NOTHING });
+    const ports = createVersionTwoPorts({ git: GIT_LISTING_NOTHING });
     const settingsSourcesOf = vi.fn<SettingsSourcesOf>().mockReturnValue({
       settingsFile: vi.fn<SettingsSources["settingsFile"]>().mockReturnValue({
         outcome: "failed",
@@ -605,7 +605,7 @@ describe("createVersionTwoStages", () => {
       recordsAt: baseCommit.value,
       provenance: "branch-point",
     };
-    const ports = portsOver({ git: GIT_LISTING_NOTHING });
+    const ports = createVersionTwoPorts({ git: GIT_LISTING_NOTHING });
     const pathsAt = vi.fn<GitTreePort["pathsAt"]>().mockReturnValue({ outcome: "ok", value: [] });
     const stages = createVersionTwoStages({
       ports: { ...ports, gitTree: { pathsAt } },
@@ -631,7 +631,7 @@ describe("createVersionTwoStages", () => {
   });
 
   it("fails as a git failure when git cannot list the tracked files", () => {
-    const failing = gitListing({
+    const failing = createGitListing({
       tracked: vi.fn<GitPort["trackedPaths"]>().mockReturnValue({
         outcome: "failed",
         error: { kind: "git-failed", command: "git ls-files", detail: "not a repository" },
@@ -657,7 +657,7 @@ describe("createVersionTwoStages", () => {
       recordsAt: baseCommit.value,
       provenance: "branch-point",
     };
-    const git = gitListing({ tracked: vi.fn<GitPort["trackedPaths"]>() });
+    const git = createGitListing({ tracked: vi.fn<GitPort["trackedPaths"]>() });
     vi.mocked(git.renamedSince).mockReturnValue({
       outcome: "ok",
       value: new Map([
@@ -696,7 +696,7 @@ describe("createVersionTwoStages", () => {
       recordsAt: baseCommit.value,
       provenance: "branch-point",
     };
-    const git = gitListing({ tracked: vi.fn<GitPort["trackedPaths"]>() });
+    const git = createGitListing({ tracked: vi.fn<GitPort["trackedPaths"]>() });
     const records: RecordsReading = {
       records: [],
       refused: [],
@@ -726,7 +726,7 @@ describe("createVersionTwoStages", () => {
       recordsAt: baseCommit.value,
       provenance: "branch-point",
     };
-    const git = gitListing({ tracked: vi.fn<GitPort["trackedPaths"]>() });
+    const git = createGitListing({ tracked: vi.fn<GitPort["trackedPaths"]>() });
     vi.mocked(git.changedSince).mockReturnValue({ outcome: "ok", value: [repoPathOf("src/a.ts")] });
     const records: RecordsReading = {
       records: [
@@ -847,7 +847,7 @@ describe("createChildMeasuredStagesOver", () => {
         ) => VersionTwoStages["engines"]
       >()
       .mockReturnValue(engines);
-    const ports = portsOver({ git: GIT_LISTING_NOTHING });
+    const ports = createVersionTwoPorts({ git: GIT_LISTING_NOTHING });
     const childMeasuredStagesOver = createChildMeasuredStagesOver({ createEngines });
     const stages = childMeasuredStagesOver({
       ports,

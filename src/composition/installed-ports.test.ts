@@ -18,7 +18,7 @@ import { DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
 import type { ExecutionPort } from "../infrastructure/node/process/execution-port.ts";
 import { installedPortsOver, type NodePorts } from "./installed-ports.ts";
 
-const nodePorts = (): NodePorts => ({
+const createNodePorts = (): NodePorts => ({
   path: {
     join: vi.fn<PathPort["join"]>(),
     joinRepository: vi.fn<PathPort["joinRepository"]>(),
@@ -57,7 +57,7 @@ const nodePorts = (): NodePorts => ({
 
 describe("installedPortsOver", () => {
   it("hands the node ports it is given on as the tool's own", () => {
-    const node = nodePorts();
+    const node = createNodePorts();
     const ports = installedPortsOver(node);
     expect([
       ports.path,
@@ -88,7 +88,7 @@ describe("installedPortsOver", () => {
     const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(commit.outcome === "ok");
 
-    const node = nodePorts();
+    const node = createNodePorts();
     vi.mocked(node.gitTree.pathsAt).mockReturnValue({
       outcome: "ok",
       value: [repoPathOf("discipline-exceptions.json")],
@@ -147,7 +147,7 @@ describe("installedPortsOver", () => {
   });
 
   it("measures upgrade's engines from the installed measurement entry, over the node path it was given, passing no records commit", async () => {
-    const node = nodePorts();
+    const node = createNodePorts();
     vi.mocked(node.path.join).mockReturnValue("/install/src/measure-engines.process.js");
     vi.mocked(node.measurementExecution.run).mockReturnValue({
       outcome: "failed",

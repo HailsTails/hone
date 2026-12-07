@@ -98,7 +98,7 @@ describe("repositoryLocatedOf", () => {
   });
 });
 
-const commandRequestWithSpies = (): VersionOneCommandRequest => ({
+const createCommandRequestWithSpies = (): VersionOneCommandRequest => ({
   git: {
     trackedPaths: vi.fn<VersionOneCommandRequest["git"]["trackedPaths"]>(),
     changedSince: vi.fn<VersionOneCommandRequest["git"]["changedSince"]>(),
@@ -140,7 +140,7 @@ describe("createRepositoryStages", () => {
       touched: vi.fn<VersionTwoStages["touched"]>(),
     };
     const stagesOver = vi.fn<StagesOver>().mockReturnValue(stages);
-    const command = commandRequestWithSpies();
+    const command = createCommandRequestWithSpies();
     const gitTree: GitTreePort = { pathsAt: vi.fn<GitTreePort["pathsAt"]>() };
     const recordsSourceOf = vi.fn<RecordsSourceOf>();
     const gitCommit: GitCommitPort = {
@@ -188,7 +188,7 @@ describe("createRepositoryStages", () => {
     });
     const built = createRepositoryStages({
       ports: {
-        ...commandRequestWithSpies(),
+        ...createCommandRequestWithSpies(),
         namedEngine: { load: vi.fn() },
         gitCommit: { readCommit, readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>() },
         gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },

@@ -15,7 +15,7 @@ const SETTINGS_ABSENT: RunLoadFailure = {
   failure: { kind: "config-absent", repo: "/repo" },
 };
 
-const stagesFailingCatalogue = (): VersionTwoStages => ({
+const createCatalogueFailingStages = (): VersionTwoStages => ({
   catalogue: vi
     .fn<VersionTwoStages["catalogue"]>()
     .mockReturnValue({ outcome: "failed", error: SETTINGS_ABSENT }),
@@ -38,7 +38,7 @@ const stagesFailingCatalogue = (): VersionTwoStages => ({
 
 describe("versionTwoCheckOf", () => {
   it("gives the stages' load failure and runs no engine", async () => {
-    const stages = stagesFailingCatalogue();
+    const stages = createCatalogueFailingStages();
 
     const check = await versionTwoCheckOf({
       stages,
@@ -56,7 +56,7 @@ const createEmptyLedgerStages = (request: {
   readonly configured: ForfeitureAssessment;
   readonly landingCommit: Commit;
 }): VersionTwoStages => ({
-  ...stagesFailingCatalogue(),
+  ...createCatalogueFailingStages(),
   base: () => ({
     outcome: "ok",
     value: {
