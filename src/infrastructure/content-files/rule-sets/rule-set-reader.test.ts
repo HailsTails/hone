@@ -1,11 +1,12 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
 import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
+import { createEdition } from "../../../domain/rule-set/create-edition.ts";
 import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
-import { editionOf } from "../../../domain/rule-set/edition-of.ts";
+import type { Edition } from "../../../domain/rule-set/edition-types.ts";
 import type { DisciplineFile } from "../../../domain/rule-set/rule-set-types.ts";
 import { repoPathSchema } from "../../hone-records-folder/repo-path.ts";
 import {
@@ -61,28 +62,11 @@ const ALLOW_CASE = {
   expectedLines: [],
 };
 
-const CLASS_SYNTAX = {
-  kind: "mechanical",
-  id: "class-syntax",
-  summary: "no class syntax",
-  mechanisms: ["walker", "eslint"],
-  anchor: { kind: "keyword", keyword: "class" },
-  exceptions: "allowed",
-  cases: { flag: [FLAG_CASE], allow: [ALLOW_CASE] },
-};
+const DISCIPLINE_TEXT =
+  '{"version":1,"id":"CD-14","clauses":[{"kind":"mechanical","id":"class-syntax","summary":"no class syntax","mechanisms":["walker","eslint"],"anchor":{"kind":"keyword","keyword":"class"},"exceptions":"allowed","cases":{"flag":[{"name":"class declaration","fileName":"src/a.ts","source":"class A {}\\n","expectedLines":[1]}],"allow":[{"name":"arrow function","fileName":"src/b.ts","source":"const b = () => 1;\\n","expectedLines":[]}]}},{"kind":"judgement","id":"library-construction","summary":"wrap libraries in factories","enforcedBy":"review"}]}';
 
-const LIBRARY_CONSTRUCTION = {
-  kind: "judgement",
-  id: "library-construction",
-  summary: "wrap libraries in factories",
-  enforcedBy: "review",
-};
-
-const DISCIPLINE = {
-  version: 1,
-  id: "CD-14",
-  clauses: [CLASS_SYNTAX, LIBRARY_CONSTRUCTION],
-};
+const PIECE_TEXT =
+  '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"}}]}';
 
 const READ_CLASS_SYNTAX = {
   kind: "mechanical",
@@ -112,9 +96,9 @@ const PIECE = {
   clauses: [{ clause: "class-syntax", settings: { module: "class-syntax.ts" } }],
 };
 
-const readDiscipline = (file: unknown) =>
+const readDiscipline = (text: string) =>
   readDisciplineFile({
-    fileText: fileTextReading({ text: JSON.stringify(file) }),
+    fileText: fileTextReading({ text }),
     path: DISCIPLINE_PATH,
     discipline: CD_14,
   });
@@ -134,7 +118,7 @@ const LOADED_DISCIPLINE: DisciplineFile = {
   ],
 };
 
-const SECOND_EDITION_DISCIPLINE: DisciplineFile = {
+const createSecondEditionDiscipline = (edition: Edition): DisciplineFile => ({
   ...LOADED_DISCIPLINE,
   clauses: [
     {
@@ -150,20 +134,20 @@ const SECOND_EDITION_DISCIPLINE: DisciplineFile = {
             fileName: repoPathSchema.parse(FLAG_CASE.fileName),
             source: FLAG_CASE.source,
             expectedLines: [1],
-            edition: editionOf("2"),
+            edition,
           },
         ],
         allow: [],
       },
     },
   ],
-};
+});
 
 const FIRST_EDITION_ONLY = { declared: ["1"], default: "1", latest: "1" };
 
-const readPiece = (file: unknown) =>
+const readPiece = (text: string) =>
   readPieceFile({
-    fileText: fileTextReading({ text: JSON.stringify(file) }),
+    fileText: fileTextReading({ text }),
     path: pathJoiningTo({ joined: PIECE_PATH }),
     ruleSetRoot: ROOT,
     installRoot: INSTALL_ROOT,
@@ -173,25 +157,28 @@ const readPiece = (file: unknown) =>
 
 describe("readDisciplineFile", () => {
   it("reads a discipline file, leaving out each clause's summary, which nothing reads", () => {
-    expect(readDiscipline(DISCIPLINE)).toEqual({ outcome: "ok", value: READ_DISCIPLINE });
+    const discipline = readDiscipline(DISCIPLINE_TEXT);
+
+    expect(discipline).toEqual({ outcome: "ok", value: READ_DISCIPLINE });
   });
 
   it("reads a clause that names no exceptions policy as allowing exceptions", () => {
-    const { exceptions: _exceptions, ...unstated } = CLASS_SYNTAX;
+    const discipline = readDiscipline(
+      '{"version":1,"id":"CD-14","clauses":[{"kind":"mechanical","id":"class-syntax","summary":"no class syntax","mechanisms":["walker","eslint"],"anchor":{"kind":"keyword","keyword":"class"},"cases":{"flag":[{"name":"class declaration","fileName":"src/a.ts","source":"class A {}\\n","expectedLines":[1]}],"allow":[{"name":"arrow function","fileName":"src/b.ts","source":"const b = () => 1;\\n","expectedLines":[]}]}},{"kind":"judgement","id":"library-construction","summary":"wrap libraries in factories","enforcedBy":"review"}]}',
+    );
 
-    expect(readDiscipline({ ...DISCIPLINE, clauses: [unstated, LIBRARY_CONSTRUCTION] })).toEqual({
+    expect(discipline).toEqual({
       outcome: "ok",
       value: READ_DISCIPLINE,
     });
   });
 
   it("reads a clause that refuses exceptions", () => {
-    const refusing = {
-      ...DISCIPLINE,
-      clauses: [{ ...CLASS_SYNTAX, exceptions: "refused" }, LIBRARY_CONSTRUCTION],
-    };
+    const discipline = readDiscipline(
+      '{"version":1,"id":"CD-14","clauses":[{"kind":"mechanical","id":"class-syntax","summary":"no class syntax","mechanisms":["walker","eslint"],"anchor":{"kind":"keyword","keyword":"class"},"exceptions":"refused","cases":{"flag":[{"name":"class declaration","fileName":"src/a.ts","source":"class A {}\\n","expectedLines":[1]}],"allow":[{"name":"arrow function","fileName":"src/b.ts","source":"const b = () => 1;\\n","expectedLines":[]}]}},{"kind":"judgement","id":"library-construction","summary":"wrap libraries in factories","enforcedBy":"review"}]}',
+    );
 
-    expect(readDiscipline(refusing)).toEqual({
+    expect(discipline).toEqual({
       outcome: "ok",
       value: {
         ...READ_DISCIPLINE,
@@ -201,17 +188,11 @@ describe("readDisciplineFile", () => {
   });
 
   it("allows a case fileName ending .d.ts", () => {
-    const file = {
-      ...DISCIPLINE,
-      clauses: [
-        {
-          ...CLASS_SYNTAX,
-          cases: { flag: [{ ...FLAG_CASE, fileName: "types/ambient.d.ts" }], allow: [ALLOW_CASE] },
-        },
-      ],
-    };
+    const discipline = readDiscipline(
+      '{"version":1,"id":"CD-14","clauses":[{"kind":"mechanical","id":"class-syntax","summary":"no class syntax","mechanisms":["walker","eslint"],"anchor":{"kind":"keyword","keyword":"class"},"exceptions":"allowed","cases":{"flag":[{"name":"class declaration","fileName":"types/ambient.d.ts","source":"class A {}\\n","expectedLines":[1]}],"allow":[{"name":"arrow function","fileName":"src/b.ts","source":"const b = () => 1;\\n","expectedLines":[]}]}}]}',
+    );
 
-    expect(readDiscipline(file)).toEqual({
+    expect(discipline).toEqual({
       outcome: "ok",
       value: {
         ...READ_DISCIPLINE,
@@ -229,7 +210,7 @@ describe("readDisciplineFile", () => {
   });
 
   it("reads the path it is given", () => {
-    const fileText = fileTextReading({ text: JSON.stringify(DISCIPLINE) });
+    const fileText = fileTextReading({ text: DISCIPLINE_TEXT });
 
     readDisciplineFile({
       fileText,
@@ -267,40 +248,53 @@ describe("readDisciplineFile", () => {
   });
 
   it("is file-malformed when the shape does not match", () => {
-    expect(readDiscipline({ version: 1, id: "CD-14" })).toMatchObject({
+    const discipline = readDiscipline('{"version":1,"id":"CD-14"}');
+
+    expect(discipline).toMatchObject({
       outcome: "failed",
       error: { kind: "file-malformed", path: DISCIPLINE_PATH },
     });
   });
 
   it("is unsupported-version with the found value for a version other than 1", () => {
-    expect(readDiscipline({ ...DISCIPLINE, version: 2 })).toEqual({
+    const discipline = readDiscipline(
+      '{"version":2,"id":"CD-14","clauses":[{"kind":"mechanical","id":"class-syntax","summary":"no class syntax","mechanisms":["walker","eslint"],"anchor":{"kind":"keyword","keyword":"class"},"exceptions":"allowed","cases":{"flag":[{"name":"class declaration","fileName":"src/a.ts","source":"class A {}\\n","expectedLines":[1]}],"allow":[{"name":"arrow function","fileName":"src/b.ts","source":"const b = () => 1;\\n","expectedLines":[]}]}},{"kind":"judgement","id":"library-construction","summary":"wrap libraries in factories","enforcedBy":"review"}]}',
+    );
+
+    expect(discipline).toEqual({
       outcome: "failed",
       error: { kind: "unsupported-version", path: DISCIPLINE_PATH, found: 2 },
     });
   });
 
   it("refuses an id that differs from its folder name as rule-set-invalid", () => {
-    expect(readDiscipline({ ...DISCIPLINE, id: "CD-15" })).toMatchObject({
+    const discipline = readDiscipline(
+      '{"version":1,"id":"CD-15","clauses":[{"kind":"mechanical","id":"class-syntax","summary":"no class syntax","mechanisms":["walker","eslint"],"anchor":{"kind":"keyword","keyword":"class"},"exceptions":"allowed","cases":{"flag":[{"name":"class declaration","fileName":"src/a.ts","source":"class A {}\\n","expectedLines":[1]}],"allow":[{"name":"arrow function","fileName":"src/b.ts","source":"const b = () => 1;\\n","expectedLines":[]}]}},{"kind":"judgement","id":"library-construction","summary":"wrap libraries in factories","enforcedBy":"review"}]}',
+    );
+
+    expect(discipline).toMatchObject({
       outcome: "failed",
       error: { kind: "rule-set-invalid", path: DISCIPLINE_PATH },
     });
   });
 
   it("refuses duplicate clause ids as rule-set-invalid", () => {
-    expect(readDiscipline({ ...DISCIPLINE, clauses: [CLASS_SYNTAX, CLASS_SYNTAX] })).toMatchObject({
+    const discipline = readDiscipline(
+      '{"version":1,"id":"CD-14","clauses":[{"kind":"mechanical","id":"class-syntax","summary":"no class syntax","mechanisms":["walker","eslint"],"anchor":{"kind":"keyword","keyword":"class"},"exceptions":"allowed","cases":{"flag":[{"name":"class declaration","fileName":"src/a.ts","source":"class A {}\\n","expectedLines":[1]}],"allow":[{"name":"arrow function","fileName":"src/b.ts","source":"const b = () => 1;\\n","expectedLines":[]}]}},{"kind":"mechanical","id":"class-syntax","summary":"no class syntax","mechanisms":["walker","eslint"],"anchor":{"kind":"keyword","keyword":"class"},"exceptions":"allowed","cases":{"flag":[{"name":"class declaration","fileName":"src/a.ts","source":"class A {}\\n","expectedLines":[1]}],"allow":[{"name":"arrow function","fileName":"src/b.ts","source":"const b = () => 1;\\n","expectedLines":[]}]}}]}',
+    );
+
+    expect(discipline).toMatchObject({
       outcome: "failed",
       error: { kind: "rule-set-invalid", path: DISCIPLINE_PATH },
     });
   });
 
   it("refuses a mechanical clause listing a mechanism other than audit or eslint", () => {
-    expect(
-      readDiscipline({
-        ...DISCIPLINE,
-        clauses: [{ ...CLASS_SYNTAX, mechanisms: ["walker", "not-adopted"] }],
-      }),
-    ).toMatchObject({
+    const discipline = readDiscipline(
+      '{"version":1,"id":"CD-14","clauses":[{"kind":"mechanical","id":"class-syntax","summary":"no class syntax","mechanisms":["walker","not-adopted"],"anchor":{"kind":"keyword","keyword":"class"},"exceptions":"allowed","cases":{"flag":[{"name":"class declaration","fileName":"src/a.ts","source":"class A {}\\n","expectedLines":[1]}],"allow":[{"name":"arrow function","fileName":"src/b.ts","source":"const b = () => 1;\\n","expectedLines":[]}]}}]}',
+    );
+
+    expect(discipline).toMatchObject({
       outcome: "failed",
       error: {
         kind: "rule-set-invalid",
@@ -311,81 +305,66 @@ describe("readDisciplineFile", () => {
   });
 
   it("refuses a mechanical clause with no mechanism as rule-set-invalid", () => {
-    expect(
-      readDiscipline({ ...DISCIPLINE, clauses: [{ ...CLASS_SYNTAX, mechanisms: [] }] }),
-    ).toMatchObject({
+    const discipline = readDiscipline(
+      '{"version":1,"id":"CD-14","clauses":[{"kind":"mechanical","id":"class-syntax","summary":"no class syntax","mechanisms":[],"anchor":{"kind":"keyword","keyword":"class"},"exceptions":"allowed","cases":{"flag":[{"name":"class declaration","fileName":"src/a.ts","source":"class A {}\\n","expectedLines":[1]}],"allow":[{"name":"arrow function","fileName":"src/b.ts","source":"const b = () => 1;\\n","expectedLines":[]}]}}]}',
+    );
+
+    expect(discipline).toMatchObject({
       outcome: "failed",
       error: { kind: "rule-set-invalid", path: DISCIPLINE_PATH },
     });
   });
 
   it("refuses a mechanical clause with no flag case as rule-set-invalid", () => {
-    expect(
-      readDiscipline({
-        ...DISCIPLINE,
-        clauses: [{ ...CLASS_SYNTAX, cases: { flag: [], allow: [ALLOW_CASE] } }],
-      }),
-    ).toMatchObject({
+    const discipline = readDiscipline(
+      '{"version":1,"id":"CD-14","clauses":[{"kind":"mechanical","id":"class-syntax","summary":"no class syntax","mechanisms":["walker","eslint"],"anchor":{"kind":"keyword","keyword":"class"},"exceptions":"allowed","cases":{"flag":[],"allow":[{"name":"arrow function","fileName":"src/b.ts","source":"const b = () => 1;\\n","expectedLines":[]}]}}]}',
+    );
+
+    expect(discipline).toMatchObject({
       outcome: "failed",
       error: { kind: "rule-set-invalid", path: DISCIPLINE_PATH },
     });
   });
 
   it("refuses a mechanical clause with no allow case as rule-set-invalid", () => {
-    expect(
-      readDiscipline({
-        ...DISCIPLINE,
-        clauses: [{ ...CLASS_SYNTAX, cases: { flag: [FLAG_CASE], allow: [] } }],
-      }),
-    ).toMatchObject({
+    const discipline = readDiscipline(
+      '{"version":1,"id":"CD-14","clauses":[{"kind":"mechanical","id":"class-syntax","summary":"no class syntax","mechanisms":["walker","eslint"],"anchor":{"kind":"keyword","keyword":"class"},"exceptions":"allowed","cases":{"flag":[{"name":"class declaration","fileName":"src/a.ts","source":"class A {}\\n","expectedLines":[1]}],"allow":[]}}]}',
+    );
+
+    expect(discipline).toMatchObject({
       outcome: "failed",
       error: { kind: "rule-set-invalid", path: DISCIPLINE_PATH },
     });
   });
 
   it("refuses an allow case with expected lines as rule-set-invalid", () => {
-    expect(
-      readDiscipline({
-        ...DISCIPLINE,
-        clauses: [
-          {
-            ...CLASS_SYNTAX,
-            cases: { flag: [FLAG_CASE], allow: [{ ...ALLOW_CASE, expectedLines: [1] }] },
-          },
-        ],
-      }),
-    ).toMatchObject({
+    const discipline = readDiscipline(
+      '{"version":1,"id":"CD-14","clauses":[{"kind":"mechanical","id":"class-syntax","summary":"no class syntax","mechanisms":["walker","eslint"],"anchor":{"kind":"keyword","keyword":"class"},"exceptions":"allowed","cases":{"flag":[{"name":"class declaration","fileName":"src/a.ts","source":"class A {}\\n","expectedLines":[1]}],"allow":[{"name":"arrow function","fileName":"src/b.ts","source":"const b = () => 1;\\n","expectedLines":[1]}]}}]}',
+    );
+
+    expect(discipline).toMatchObject({
       outcome: "failed",
       error: { kind: "rule-set-invalid", path: DISCIPLINE_PATH },
     });
   });
 
   it("refuses a flag case with no expected lines as rule-set-invalid", () => {
-    expect(
-      readDiscipline({
-        ...DISCIPLINE,
-        clauses: [
-          {
-            ...CLASS_SYNTAX,
-            cases: { flag: [{ ...FLAG_CASE, expectedLines: [] }], allow: [ALLOW_CASE] },
-          },
-        ],
-      }),
-    ).toMatchObject({
+    const discipline = readDiscipline(
+      '{"version":1,"id":"CD-14","clauses":[{"kind":"mechanical","id":"class-syntax","summary":"no class syntax","mechanisms":["walker","eslint"],"anchor":{"kind":"keyword","keyword":"class"},"exceptions":"allowed","cases":{"flag":[{"name":"class declaration","fileName":"src/a.ts","source":"class A {}\\n","expectedLines":[]}],"allow":[{"name":"arrow function","fileName":"src/b.ts","source":"const b = () => 1;\\n","expectedLines":[]}]}}]}',
+    );
+
+    expect(discipline).toMatchObject({
       outcome: "failed",
       error: { kind: "rule-set-invalid", path: DISCIPLINE_PATH },
     });
   });
 
   it("reads a case that names the edition it runs under", () => {
-    const file = {
-      ...DISCIPLINE,
-      clauses: [
-        { ...CLASS_SYNTAX, cases: { flag: [{ ...FLAG_CASE, edition: "2" }], allow: [ALLOW_CASE] } },
-      ],
-    };
+    const discipline = readDiscipline(
+      '{"version":1,"id":"CD-14","clauses":[{"kind":"mechanical","id":"class-syntax","summary":"no class syntax","mechanisms":["walker","eslint"],"anchor":{"kind":"keyword","keyword":"class"},"exceptions":"allowed","cases":{"flag":[{"name":"class declaration","fileName":"src/a.ts","source":"class A {}\\n","expectedLines":[1],"edition":"2"}],"allow":[{"name":"arrow function","fileName":"src/b.ts","source":"const b = () => 1;\\n","expectedLines":[]}]}}]}',
+    );
 
-    expect(readDiscipline(file)).toEqual({
+    expect(discipline).toEqual({
       outcome: "ok",
       value: {
         ...READ_DISCIPLINE,
@@ -400,34 +379,22 @@ describe("readDisciplineFile", () => {
   });
 
   it("refuses a case edition that is not a whole number as rule-set-invalid", () => {
-    expect(
-      readDiscipline({
-        ...DISCIPLINE,
-        clauses: [
-          {
-            ...CLASS_SYNTAX,
-            cases: { flag: [{ ...FLAG_CASE, edition: "latest" }], allow: [ALLOW_CASE] },
-          },
-        ],
-      }),
-    ).toMatchObject({
+    const discipline = readDiscipline(
+      '{"version":1,"id":"CD-14","clauses":[{"kind":"mechanical","id":"class-syntax","summary":"no class syntax","mechanisms":["walker","eslint"],"anchor":{"kind":"keyword","keyword":"class"},"exceptions":"allowed","cases":{"flag":[{"name":"class declaration","fileName":"src/a.ts","source":"class A {}\\n","expectedLines":[1],"edition":"latest"}],"allow":[{"name":"arrow function","fileName":"src/b.ts","source":"const b = () => 1;\\n","expectedLines":[]}]}}]}',
+    );
+
+    expect(discipline).toMatchObject({
       outcome: "failed",
       error: { kind: "rule-set-invalid", path: DISCIPLINE_PATH },
     });
   });
 
   it("refuses a case fileName that is not a RepoPath as rule-set-invalid", () => {
-    expect(
-      readDiscipline({
-        ...DISCIPLINE,
-        clauses: [
-          {
-            ...CLASS_SYNTAX,
-            cases: { flag: [{ ...FLAG_CASE, fileName: "../a.ts" }], allow: [ALLOW_CASE] },
-          },
-        ],
-      }),
-    ).toMatchObject({
+    const discipline = readDiscipline(
+      '{"version":1,"id":"CD-14","clauses":[{"kind":"mechanical","id":"class-syntax","summary":"no class syntax","mechanisms":["walker","eslint"],"anchor":{"kind":"keyword","keyword":"class"},"exceptions":"allowed","cases":{"flag":[{"name":"class declaration","fileName":"../a.ts","source":"class A {}\\n","expectedLines":[1]}],"allow":[{"name":"arrow function","fileName":"src/b.ts","source":"const b = () => 1;\\n","expectedLines":[]}]}}]}',
+    );
+
+    expect(discipline).toMatchObject({
       outcome: "failed",
       error: { kind: "rule-set-invalid", path: DISCIPLINE_PATH },
     });
@@ -436,13 +403,13 @@ describe("readDisciplineFile", () => {
 
 describe("readSummarisedDisciplineFile", () => {
   it("reads a discipline file with each clause's summary beside it", () => {
-    expect(
-      readSummarisedDisciplineFile({
-        fileText: fileTextReading({ text: JSON.stringify(DISCIPLINE) }),
-        path: DISCIPLINE_PATH,
-        discipline: CD_14,
-      }),
-    ).toEqual({
+    const discipline = readSummarisedDisciplineFile({
+      fileText: fileTextReading({ text: DISCIPLINE_TEXT }),
+      path: DISCIPLINE_PATH,
+      discipline: CD_14,
+    });
+
+    expect(discipline).toEqual({
       outcome: "ok",
       value: {
         file: READ_DISCIPLINE,
@@ -455,19 +422,21 @@ describe("readSummarisedDisciplineFile", () => {
   });
 
   it("refuses a discipline file that is not JSON", () => {
-    expect(
-      readSummarisedDisciplineFile({
-        fileText: fileTextReading({ text: "{" }),
-        path: DISCIPLINE_PATH,
-        discipline: CD_14,
-      }),
-    ).toMatchObject({ outcome: "failed", error: { path: DISCIPLINE_PATH } });
+    const discipline = readSummarisedDisciplineFile({
+      fileText: fileTextReading({ text: "{" }),
+      path: DISCIPLINE_PATH,
+      discipline: CD_14,
+    });
+
+    expect(discipline).toMatchObject({ outcome: "failed", error: { path: DISCIPLINE_PATH } });
   });
 });
 
 describe("readPieceFile", () => {
   it("reads <ruleSetRoot>/mechanisms/<mechanism>/<discipline>/piece.json into a piece file", () => {
-    expect(readPiece(PIECE)).toEqual({
+    const piece = readPiece(PIECE_TEXT);
+
+    expect(piece).toEqual({
       outcome: "ok",
       value: {
         ...PIECE,
@@ -490,7 +459,11 @@ describe("readPieceFile", () => {
       editions: ["1", "2"],
     };
 
-    expect(readPiece({ ...PIECE, clauses: [clause] })).toEqual({
+    const piece = readPiece(
+      '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"},"editions":["1","2"]}]}',
+    );
+
+    expect(piece).toEqual({
       outcome: "ok",
       value: {
         ...PIECE,
@@ -506,35 +479,33 @@ describe("readPieceFile", () => {
   });
 
   it.each([
-    { name: "editions out of order", editions: ["2", "1"], kind: "rule-set-invalid" },
     {
-      name: "an edition that is not a whole number",
-      editions: ["1", "two"],
+      name: "editions out of order",
+      text: '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"},"editions":["2","1"]}]}',
       kind: "rule-set-invalid",
     },
-    { name: "no editions", editions: [], kind: "file-malformed" },
-  ])("refuses $name as $kind", ({ editions, kind }) => {
-    expect(
-      readPiece({
-        ...PIECE,
-        clauses: [{ clause: "class-syntax", settings: { module: "class-syntax.ts" }, editions }],
-      }),
-    ).toMatchObject({ outcome: "failed", error: { kind } });
+    {
+      name: "an edition that is not a whole number",
+      text: '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"},"editions":["1","two"]}]}',
+      kind: "rule-set-invalid",
+    },
+    {
+      name: "no editions",
+      text: '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"},"editions":[]}]}',
+      kind: "file-malformed",
+    },
+  ])("refuses $name as $kind", ({ text, kind }) => {
+    const piece = readPiece(text);
+
+    expect(piece).toMatchObject({ outcome: "failed", error: { kind } });
   });
 
   it("refuses a clause setting named edition as reserved for the clause's editions", () => {
-    expect(
-      readPiece({
-        ...PIECE,
-        clauses: [
-          {
-            clause: "class-syntax",
-            settings: { module: "class-syntax.ts" },
-            clauseSettings: { edition: { default: "1" } },
-          },
-        ],
-      }),
-    ).toMatchObject({
+    const piece = readPiece(
+      '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"},"clauseSettings":{"edition":{"default":"1"}}}]}',
+    );
+
+    expect(piece).toMatchObject({
       outcome: "failed",
       error: {
         kind: "rule-set-invalid",
@@ -544,16 +515,20 @@ describe("readPieceFile", () => {
   });
 
   it("refuses a case that runs under an edition the piece does not declare", () => {
-    expect(
-      readPieceFile({
-        fileText: fileTextReading({ text: JSON.stringify(PIECE) }),
-        path: pathJoiningTo({ joined: PIECE_PATH }),
-        ruleSetRoot: ROOT,
-        installRoot: INSTALL_ROOT,
-        mechanism: WALKER,
-        discipline: SECOND_EDITION_DISCIPLINE,
-      }),
-    ).toEqual({
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
+    const secondEditionDiscipline = createSecondEditionDiscipline(secondEdition.value);
+
+    const piece = readPieceFile({
+      fileText: fileTextReading({ text: PIECE_TEXT }),
+      path: pathJoiningTo({ joined: PIECE_PATH }),
+      ruleSetRoot: ROOT,
+      installRoot: INSTALL_ROOT,
+      mechanism: WALKER,
+      discipline: secondEditionDiscipline,
+    });
+
+    expect(piece).toEqual({
       outcome: "failed",
       error: {
         kind: "rule-set-invalid",
@@ -565,7 +540,11 @@ describe("readPieceFile", () => {
   });
 
   it("refuses a piece declaring a mechanism other than audit or eslint", () => {
-    expect(readPiece({ ...PIECE, mechanism: "not-adopted" })).toMatchObject({
+    const piece = readPiece(
+      '{"version":1,"discipline":"CD-14","mechanism":"not-adopted","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"}}]}',
+    );
+
+    expect(piece).toMatchObject({
       outcome: "failed",
       error: { detail: expect.stringContaining("expected one of") },
     });
@@ -574,7 +553,11 @@ describe("readPieceFile", () => {
   it("keeps each entry's settings uninterpreted", () => {
     const clause = { clause: "class-syntax", settings: { anything: [1, "two"] } };
 
-    expect(readPiece({ ...PIECE, clauses: [clause] })).toEqual({
+    const piece = readPiece(
+      '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"anything":[1,"two"]}}]}',
+    );
+
+    expect(piece).toEqual({
       outcome: "ok",
       value: {
         ...PIECE,
@@ -594,7 +577,11 @@ describe("readPieceFile", () => {
       clauseSettings,
     };
 
-    expect(readPiece({ ...PIECE, clauses: [clause] })).toEqual({
+    const piece = readPiece(
+      '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"},"clauseSettings":{"convention":{"default":"camelCase","choices":["camelCase","snake_case"]},"confinedPackages":{"default":[]}}}]}',
+    );
+
+    expect(piece).toEqual({
       outcome: "ok",
       value: { ...PIECE, clauses: [{ ...clause, editions: FIRST_EDITION_ONLY }] },
     });
@@ -603,54 +590,46 @@ describe("readPieceFile", () => {
   it.each([
     {
       name: "a declaration with no default",
-      clauseSettings: { convention: { choices: ["camelCase"] } },
+      text: '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"},"clauseSettings":{"convention":{"choices":["camelCase"]}}}]}',
       kind: "file-malformed",
     },
     {
       name: "a declaration with an unknown field",
-      clauseSettings: { convention: { default: "camelCase", values: [] } },
+      text: '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"},"clauseSettings":{"convention":{"default":"camelCase","values":[]}}}]}',
       kind: "file-malformed",
     },
     {
       name: "empty choices",
-      clauseSettings: { convention: { default: "camelCase", choices: [] } },
+      text: '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"},"clauseSettings":{"convention":{"default":"camelCase","choices":[]}}}]}',
       kind: "file-malformed",
     },
-    { name: "an empty key", clauseSettings: { "": { default: [] } }, kind: "file-malformed" },
+    {
+      name: "an empty key",
+      text: '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"},"clauseSettings":{"":{"default":[]}}}]}',
+      kind: "file-malformed",
+    },
     {
       name: "a choice of another JSON kind",
-      clauseSettings: { convention: { default: "camelCase", choices: ["camelCase", 1] } },
+      text: '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"},"clauseSettings":{"convention":{"default":"camelCase","choices":["camelCase",1]}}}]}',
       kind: "rule-set-invalid",
     },
     {
       name: "a default outside its choices",
-      clauseSettings: { convention: { default: "camelCase", choices: ["snake_case"] } },
+      text: '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"},"clauseSettings":{"convention":{"default":"camelCase","choices":["snake_case"]}}}]}',
       kind: "rule-set-invalid",
     },
-  ])("refuses $name as $kind", ({ clauseSettings, kind }) => {
-    expect(
-      readPiece({
-        ...PIECE,
-        clauses: [
-          { clause: "class-syntax", settings: { module: "class-syntax.ts" }, clauseSettings },
-        ],
-      }),
-    ).toMatchObject({ outcome: "failed", error: { kind } });
+  ])("refuses $name as $kind", ({ text, kind }) => {
+    const piece = readPiece(text);
+
+    expect(piece).toMatchObject({ outcome: "failed", error: { kind } });
   });
 
   it("names a choice's required kind with its article", () => {
-    expect(
-      readPiece({
-        ...PIECE,
-        clauses: [
-          {
-            clause: "class-syntax",
-            settings: { module: "class-syntax.ts" },
-            clauseSettings: { allowed: { default: [], choices: [[], "none"] } },
-          },
-        ],
-      }),
-    ).toMatchObject({
+    const piece = readPiece(
+      '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"},"clauseSettings":{"allowed":{"default":[],"choices":[[],"none"]}}}]}',
+    );
+
+    expect(piece).toMatchObject({
       outcome: "failed",
       error: {
         detail: expect.stringContaining("every choice must be an array, as the default is"),
@@ -659,7 +638,7 @@ describe("readPieceFile", () => {
   });
 
   it("reads the joined piece path", () => {
-    const fileText = fileTextReading({ text: JSON.stringify(PIECE) });
+    const fileText = fileTextReading({ text: PIECE_TEXT });
 
     readPieceFile({
       fileText,
@@ -692,44 +671,64 @@ describe("readPieceFile", () => {
   });
 
   it("is file-malformed when the shape does not match", () => {
-    expect(readPiece({ version: 1, discipline: "CD-14" })).toMatchObject({
+    const piece = readPiece('{"version":1,"discipline":"CD-14"}');
+
+    expect(piece).toMatchObject({
       outcome: "failed",
       error: { kind: "file-malformed", path: PIECE_PATH },
     });
   });
 
   it("is unsupported-version with the found value for a version other than 1", () => {
-    expect(readPiece({ ...PIECE, version: 3 })).toEqual({
+    const piece = readPiece(
+      '{"version":3,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"}}]}',
+    );
+
+    expect(piece).toEqual({
       outcome: "failed",
       error: { kind: "unsupported-version", path: PIECE_PATH, found: 3 },
     });
   });
 
   it("refuses a discipline that differs from its folder name as rule-set-invalid", () => {
-    expect(readPiece({ ...PIECE, discipline: "CD-15" })).toMatchObject({
+    const piece = readPiece(
+      '{"version":1,"discipline":"CD-15","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"}}]}',
+    );
+
+    expect(piece).toMatchObject({
       outcome: "failed",
       error: { kind: "rule-set-invalid", path: PIECE_PATH },
     });
   });
 
   it("refuses a mechanism that differs from its folder name as rule-set-invalid", () => {
-    expect(readPiece({ ...PIECE, mechanism: "eslint" })).toMatchObject({
+    const piece = readPiece(
+      '{"version":1,"discipline":"CD-14","mechanism":"eslint","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"}}]}',
+    );
+
+    expect(piece).toMatchObject({
       outcome: "failed",
       error: { kind: "rule-set-invalid", path: PIECE_PATH },
     });
   });
 
   it("refuses a clause id not in the discipline as rule-set-invalid", () => {
-    expect(
-      readPiece({ ...PIECE, clauses: [{ clause: "no-such-clause", settings: {} }] }),
-    ).toMatchObject({
+    const piece = readPiece(
+      '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"no-such-clause","settings":{}}]}',
+    );
+
+    expect(piece).toMatchObject({
       outcome: "failed",
       error: { kind: "rule-set-invalid", path: PIECE_PATH },
     });
   });
 
   it("refuses duplicate clause entries as rule-set-invalid", () => {
-    expect(readPiece({ ...PIECE, clauses: [PIECE.clauses[0], PIECE.clauses[0]] })).toMatchObject({
+    const piece = readPiece(
+      '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"}},{"clause":"class-syntax","settings":{"module":"class-syntax.ts"}}]}',
+    );
+
+    expect(piece).toMatchObject({
       outcome: "failed",
       error: { kind: "rule-set-invalid", path: PIECE_PATH },
     });
@@ -738,14 +737,18 @@ describe("readPieceFile", () => {
 
 describe("parsedJson", () => {
   it("returns the parsed value of JSON text", () => {
-    expect(parsedJson({ text: `{ "scripts": { "lint": "eslint ." } }` })).toEqual({
+    const parsed = parsedJson({ text: `{ "scripts": { "lint": "eslint ." } }` });
+
+    expect(parsed).toEqual({
       outcome: "ok",
       value: { scripts: { lint: "eslint ." } },
     });
   });
 
   it("is failed with the parser's message when the text is not JSON", () => {
-    expect(parsedJson({ text: `{ "scripts": ` })).toEqual({
+    const parsed = parsedJson({ text: `{ "scripts": ` });
+
+    expect(parsed).toEqual({
       outcome: "failed",
       error: expect.stringMatching(/.+/),
     });
