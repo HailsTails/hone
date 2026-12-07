@@ -1,7 +1,8 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import { TOOL_RULE_SET } from "../../../src/domain/rule-set/clause-address.ts";
-import { editionOf } from "../../../src/domain/rule-set/edition-of.ts";
+import { createEdition } from "../../../src/domain/rule-set/create-edition.ts";
+import type { Edition } from "../../../src/domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../../../src/domain/runner/check-binding.ts";
 import type { BlockFlagsPort, FlaggedFormsPort, TypeErrorsPort } from "./block-verdicts-port.ts";
 import { type ExampleRefusal, findExampleRefusals } from "./example-refusals.ts";
@@ -14,22 +15,21 @@ const REBINDING_TEST_BODY = {
   forms: ["a-let"],
 };
 
-const LET_PIECE: ListedPiece = {
+const createLetPiece = (edition: Edition): ListedPiece => ({
   engine: "walker",
   check: "rebinding#test-body",
-  editions: [editionOf("1")],
-};
+  editions: [edition],
+});
 
-const LET_BINDING: CheckBinding = {
+const LET_BINDING = {
   address: "rebinding#test-body",
   ruleSet: TOOL_RULE_SET,
   engine: "walker",
-  edition: editionOf("1"),
   settings: {},
   pieceRoot: "/repo/rebinding/test-body",
   anchor: { kind: "file" },
   checkSettings: {},
-};
+} satisfies Omit<CheckBinding, "edition">;
 
 const STUB_PAGE: RecipePage = {
   kind: "read",
@@ -52,6 +52,10 @@ type StructureRow = {
 
 describe("findExampleRefusals", () => {
   it("refuses nothing where each form has an example whose before block is flagged with it and whose after blocks pass, and asks about each block", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const letPiece = createLetPiece(firstEdition.value);
+    const letBinding: CheckBinding = { ...LET_BINDING, edition: firstEdition.value };
     const typeErrors = { read: vi.fn<TypeErrorsPort["read"]>().mockReturnValue([]) };
     const flags = {
       read: vi.fn<BlockFlagsPort["read"]>().mockResolvedValue({ outcome: "ok", value: [] }),
@@ -68,8 +72,8 @@ describe("findExampleRefusals", () => {
 
     const refusals = await findExampleRefusals({
       checks: [REBINDING_TEST_BODY],
-      pieces: [LET_PIECE],
-      bindings: [LET_BINDING],
+      pieces: [letPiece],
+      bindings: [letBinding],
       pages: [STUB_PAGE],
       typeErrors,
       flags,
@@ -78,11 +82,11 @@ describe("findExampleRefusals", () => {
 
     expect(refusals).toEqual([]);
     expect(typeErrors.read).toHaveBeenCalledExactlyOnceWith({ blocks });
-    expect(flags.read).toHaveBeenCalledExactlyOnceWith({ blocks, bindings: [LET_BINDING] });
+    expect(flags.read).toHaveBeenCalledExactlyOnceWith({ blocks, bindings: [letBinding] });
     expect(flaggedForms.read).toHaveBeenCalledExactlyOnceWith({
       source: "let a = 1;\n",
       check: "rebinding#test-body",
-      bindings: [LET_BINDING],
+      bindings: [letBinding],
     });
   });
 
@@ -168,10 +172,15 @@ describe("findExampleRefusals", () => {
       ],
     },
   ])("refuses $name", async ({ pages, refusals }) => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const letPiece = createLetPiece(firstEdition.value);
+    const letBinding: CheckBinding = { ...LET_BINDING, edition: firstEdition.value };
+
     const found = await findExampleRefusals({
       checks: [REBINDING_TEST_BODY],
-      pieces: [LET_PIECE],
-      bindings: [LET_BINDING],
+      pieces: [letPiece],
+      bindings: [letBinding],
       pages,
       typeErrors: { read: vi.fn<TypeErrorsPort["read"]>().mockReturnValue([]) },
       flags: {
@@ -188,6 +197,10 @@ describe("findExampleRefusals", () => {
   });
 
   it("refuses an after block that does not compile or that a check flags, a diagnostic outside the blocks, and a before block flagged with another form", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const letPiece = createLetPiece(firstEdition.value);
+    const letBinding: CheckBinding = { ...LET_BINDING, edition: firstEdition.value };
     const block = {
       recipe: "stub-with-vi-fn",
       anchor: "a-let",
@@ -197,8 +210,8 @@ describe("findExampleRefusals", () => {
 
     const refusals = await findExampleRefusals({
       checks: [REBINDING_TEST_BODY],
-      pieces: [LET_PIECE],
-      bindings: [LET_BINDING],
+      pieces: [letPiece],
+      bindings: [letBinding],
       pages: [STUB_PAGE],
       typeErrors: {
         read: vi.fn<TypeErrorsPort["read"]>().mockReturnValue([
@@ -248,9 +261,13 @@ describe("findExampleRefusals", () => {
   });
 
   it("refuses a listed piece that the bindings it runs the blocks over leave out", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const letPiece = createLetPiece(firstEdition.value);
+
     const refusals = await findExampleRefusals({
       checks: [REBINDING_TEST_BODY],
-      pieces: [LET_PIECE],
+      pieces: [letPiece],
       bindings: [],
       pages: [STUB_PAGE],
       typeErrors: { read: vi.fn<TypeErrorsPort["read"]>().mockReturnValue([]) },
@@ -269,16 +286,21 @@ describe("findExampleRefusals", () => {
         kind: "piece-not-run",
         engine: "walker",
         check: "rebinding#test-body",
-        edition: editionOf("1"),
+        edition: firstEdition.value,
       },
     ]);
   });
 
   it("refuses with each engine's failure when the checks cannot run", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const letPiece = createLetPiece(firstEdition.value);
+    const letBinding: CheckBinding = { ...LET_BINDING, edition: firstEdition.value };
+
     const refusals = await findExampleRefusals({
       checks: [REBINDING_TEST_BODY],
-      pieces: [LET_PIECE],
-      bindings: [LET_BINDING],
+      pieces: [letPiece],
+      bindings: [letBinding],
       pages: [STUB_PAGE],
       typeErrors: { read: vi.fn<TypeErrorsPort["read"]>().mockReturnValue([]) },
       flags: {
