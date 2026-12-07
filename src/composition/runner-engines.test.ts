@@ -1,11 +1,12 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { RunnerModuleOf } from "../application/ports/engine/runner-location.ts";
 import type { FileRemovalPort } from "../application/ports/file-system/file-removal-port.ts";
 import type { FileTextPort } from "../application/ports/file-system/file-text-port.ts";
 import type { ModuleLoaderPort } from "../application/ports/host/module-loader-port.ts";
-import { absoluteRootOf } from "../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../domain/repository/absolute-path.ts";
 import { repoPathOf } from "../domain/repository/repo-path-of.ts";
+import { everyOk } from "../domain/settings/every-ok.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
 import { runnerEnginesOver } from "./runner-engines.ts";
 
@@ -16,20 +17,23 @@ const UNLOADABLE = {
 
 describe("runnerEnginesOver", () => {
   it("loads the named runner through the runner module it is given", async () => {
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
     const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue(UNLOADABLE);
     const location = {
-      installRoot: absoluteRootOf("/install"),
+      installRoot: installRoot.value,
       moduleExtension: ".ts",
       modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
       mechanism: "eslint",
     } as const;
-    await expect(
-      runnerEnginesOver({ runnerModuleOf }).namedEngine.load({
-        ...location,
-        projectionKind: "mjs",
-      }),
-    ).resolves.toEqual({
+
+    const loaded = await runnerEnginesOver({ runnerModuleOf }).namedEngine.load({
+      ...location,
+      projectionKind: "mjs",
+    });
+
+    expect(loaded).toEqual({
       outcome: "failed",
       error: { kind: "runner-invalid", mechanism: "eslint", detail: "missing" },
     });
@@ -37,11 +41,15 @@ describe("runnerEnginesOver", () => {
   });
 
   it("reads the version 1 projection through the runner module it is given", async () => {
+    const roots = everyOk({ entries: ["/install", "/repo"] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [installRoot, repoRoot] = roots.value;
     const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue(UNLOADABLE);
     const modules = { load: vi.fn<ModuleLoaderPort["load"]>() };
     const path = createPathPort({ flavour: "posix", workingDirectory: () => "/work" });
+
     const projection = runnerEnginesOver({ runnerModuleOf }).versionOneProjectionOf({
-      installRoot: absoluteRootOf("/install"),
+      installRoot,
       modules,
       path,
       moduleExtension: ".ts",
@@ -52,21 +60,21 @@ describe("runnerEnginesOver", () => {
       },
       fileRemoval: { remove: vi.fn<FileRemovalPort["remove"]>() },
     });
-    await expect(
-      projection.inspect({
-        installRoot: absoluteRootOf("/install"),
-        repoRoot: absoluteRootOf("/repo"),
-        trackedPaths: [repoPathOf("src/a.ts")],
-        declaredConfigRoots: [],
-        clauses: [],
-        records: [],
-      }),
-    ).resolves.toEqual({
+    const inspected = await projection.inspect({
+      installRoot,
+      repoRoot,
+      trackedPaths: [repoPathOf("src/a.ts")],
+      declaredConfigRoots: [],
+      clauses: [],
+      records: [],
+    });
+
+    expect(inspected).toEqual({
       outcome: "failed",
       error: { kind: "runner-invalid-output", detail: "missing" },
     });
     expect(runnerModuleOf).toHaveBeenCalledExactlyOnceWith({
-      installRoot: absoluteRootOf("/install"),
+      installRoot,
       moduleExtension: ".ts",
       modules,
       path,

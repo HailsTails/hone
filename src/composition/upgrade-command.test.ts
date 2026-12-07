@@ -11,8 +11,9 @@ import type { FoundTreeRecordsSource } from "../application/ports/records/record
 import type { VersionOneCommandRequest } from "../application/ports/version-one-command-request.ts";
 import type { SymptomCatalogue } from "../domain/language-layer/symptom-catalogue.ts";
 import type { RecordsReading } from "../domain/records/hone-records/hone-record.ts";
-import { absoluteRootOf } from "../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../domain/repository/absolute-path.ts";
 import { repoPathOf } from "../domain/repository/repo-path-of.ts";
+import { everyOk } from "../domain/settings/every-ok.ts";
 import { SETTINGS_FILE_FORMAT } from "../infrastructure/hone-config-file/settings-file.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
 import { commandOf } from "./composed-command.ts";
@@ -262,8 +263,11 @@ describe("the upgrade command on a version 2 repository", () => {
 
 describe("createUpgradeReportPointers", () => {
   it("gives the upgrade proof a page formatter relative to the adopter repository", () => {
+    const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const command = commandWith({ arguments: [], git: createGitListing(GIT_FAILED) });
-    const located = { repoRoot: absoluteRootOf("/repo"), installRoot: absoluteRootOf("/install") };
+    const located = { repoRoot, installRoot };
 
     const pointers = createUpgradeReportPointers({
       ports: { ...command, ...PORTS },
@@ -279,6 +283,9 @@ describe("createUpgradeReportPointers", () => {
 
 describe("createFoundTreeReach", () => {
   it("measures in a child process, over git that counts the files the upgrade wrote as tracked and not those it removes", () => {
+    const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const command = commandWith({
       arguments: [],
       git: createGitListing({ outcome: "ok", value: [repoPathOf("src/a.ts")] }),
@@ -288,13 +295,13 @@ describe("createFoundTreeReach", () => {
     createFoundTreeReach({
       ports: { ...command, ...PORTS, childMeasuredStagesOver },
       command,
-      located: { repoRoot: absoluteRootOf("/repo"), installRoot: absoluteRootOf("/install") },
+      located: { repoRoot, installRoot },
       written: [repoPathOf("hone.eslint.d.mts")],
       removed: [repoPathOf("src/a.ts")],
     });
 
     const [[handed]] = childMeasuredStagesOver.mock.calls;
-    const trackedPaths = handed.ports.git.trackedPaths({ repoRoot: absoluteRootOf("/repo") });
+    const trackedPaths = handed.ports.git.trackedPaths({ repoRoot });
 
     expect(trackedPaths).toEqual({
       outcome: "ok",
@@ -302,7 +309,10 @@ describe("createFoundTreeReach", () => {
     });
   });
 
-  it("reads records through the found tree's records source, with the found tree's entries as the base and nothing renamed", () => {
+  it("reads records through the found tree's records source, with the found tree's entries as the base", () => {
+    const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const foundTreeNothing: FoundTreeRecordsSource = {
       read: () => ({ outcome: "ok", value: [] }),
       readAt: () => ({ outcome: "ok", value: { documents: [], unmapped: [] } }),
@@ -326,7 +336,7 @@ describe("createFoundTreeReach", () => {
         recordsReader: { recordsReadingOf },
       },
       command,
-      located: { repoRoot: absoluteRootOf("/repo"), installRoot: absoluteRootOf("/install") },
+      located: { repoRoot, installRoot },
       written: [repoPathOf("hone-records/debt/loop-keyword.json")],
       removed: [],
     });
@@ -335,20 +345,16 @@ describe("createFoundTreeReach", () => {
       catalogue: CATALOGUE,
       recordsAtBase: vi.fn<BaseReads["records"]>(),
     });
-    const renamed = reach.stages.renamed({ renamedSinceBase: vi.fn<BaseReads["renamed"]>() });
-
     const [[handed]] = foundSource.mock.calls;
+
     expect({
       records,
-      renamed,
       repoRoot: handed.repoRoot,
       catalogue: handed.catalogue,
       judgedAgainst: recordsReadingOf.mock.calls,
-      askedGitForRenames: vi.mocked(command.git.renamedSince).mock.calls,
     }).toEqual({
       records: { outcome: "ok", value: NOTHING_READ },
-      renamed: { measured: "yes", renamed: new Map() },
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot,
       catalogue: CATALOGUE,
       judgedAgainst: [
         [
@@ -359,6 +365,32 @@ describe("createFoundTreeReach", () => {
           },
         ],
       ],
+    });
+  });
+
+  it("reads nothing renamed in the found tree, without asking git", () => {
+    const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const command = commandWith({
+      arguments: [],
+      git: createGitListing({ outcome: "ok", value: [repoPathOf("src/a.ts")] }),
+    });
+    const reach = createFoundTreeReach({
+      ports: { ...command, ...PORTS },
+      command,
+      located: { repoRoot, installRoot },
+      written: [repoPathOf("hone-records/debt/loop-keyword.json")],
+      removed: [],
+    });
+
+    const renamed = reach.stages.renamed({ renamedSinceBase: vi.fn<BaseReads["renamed"]>() });
+
+    expect({
+      renamed,
+      askedGitForRenames: vi.mocked(command.git.renamedSince).mock.calls,
+    }).toEqual({
+      renamed: { measured: "yes", renamed: new Map() },
       askedGitForRenames: [],
     });
   });

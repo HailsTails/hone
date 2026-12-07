@@ -1,10 +1,10 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { BaseReads } from "../../application/ports/base-reads.ts";
 import type { FileRemovalPort } from "../../application/ports/file-system/file-removal-port.ts";
 import type { VersionTwoStages } from "../../application/run/version-two-run.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
-import { absoluteRootOf } from "../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
 import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
 import { versionTwoProjectedOf } from "./version-two-project-command.ts";
@@ -97,15 +97,18 @@ const loadProjectionStages = (catalogue: VersionTwoStages["catalogue"]): Version
 
 describe("versionTwoProjectedOf", () => {
   it("passes a projected removal to the file removal port", async () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const remove = vi
       .fn<FileRemovalPort["remove"]>()
       .mockReturnValue({ outcome: "ok", value: undefined });
+
     const projected = await versionTwoProjectedOf({
       stages: loadProjectionStages(emptyCatalogue),
       fileRemoval: { remove },
       fileText: { read: vi.fn(), exists: vi.fn(), write: vi.fn() },
       path: { join: vi.fn().mockReturnValue("/repo/hone.eslint.ts") },
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: repoRoot.value,
     });
 
     expect({ projected, removed: remove.mock.calls }).toEqual({
@@ -114,6 +117,8 @@ describe("versionTwoProjectedOf", () => {
     });
   });
   it("gives the stages' load failure and writes nothing", async () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const fileText = { read: vi.fn(), exists: vi.fn(), write: vi.fn() };
     const path = { join: vi.fn() };
 
@@ -122,7 +127,7 @@ describe("versionTwoProjectedOf", () => {
       fileRemoval: { remove: vi.fn() },
       fileText,
       path,
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: repoRoot.value,
     });
 
     expect(projected).toEqual({ outcome: "failed", error: SETTINGS_ABSENT });

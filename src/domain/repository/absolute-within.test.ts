@@ -1,53 +1,62 @@
 import { assert, describe, expect, it } from "vitest";
 
-import { isAbsolutePath } from "./absolute-path.ts";
-import { absoluteRootOf } from "./absolute-root-of.ts";
+import { createAbsoluteRoot, isAbsolutePath } from "./absolute-path.ts";
 import { absoluteWithin } from "./absolute-within.ts";
 import { createRepoPath } from "./repo-path.ts";
 
 describe("absoluteWithin", () => {
   it("places a repo path under a posix root", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const aFile = createRepoPath("src/a.ts");
     assert(aFile.outcome === "ok");
 
-    const absolutePath = absoluteWithin({ root: absoluteRootOf("/repo"), file: aFile.value });
+    const absolutePath = absoluteWithin({ root: repoRoot.value, file: aFile.value });
 
     expect(absolutePath).toBe("/repo/src/a.ts");
   });
 
   it("places a repo path under a root with a trailing slash", () => {
+    const repoRoot = createAbsoluteRoot("/repo/");
+    assert(repoRoot.outcome === "ok");
     const aFile = createRepoPath("a.ts");
     assert(aFile.outcome === "ok");
 
-    const absolutePath = absoluteWithin({ root: absoluteRootOf("/repo/"), file: aFile.value });
+    const absolutePath = absoluteWithin({ root: repoRoot.value, file: aFile.value });
 
     expect(absolutePath).toBe("/repo/a.ts");
   });
 
   it("places a repo path under a drive root written with forward slashes", () => {
+    const repoRoot = createAbsoluteRoot("C:/repo");
+    assert(repoRoot.outcome === "ok");
     const aFile = createRepoPath("src/a.ts");
     assert(aFile.outcome === "ok");
 
-    const absolutePath = absoluteWithin({ root: absoluteRootOf("C:/repo"), file: aFile.value });
+    const absolutePath = absoluteWithin({ root: repoRoot.value, file: aFile.value });
 
     expect(absolutePath).toBe("C:/repo/src/a.ts");
   });
 
   it("places a repo path under a drive root written with backslashes, in backslashes", () => {
+    const repoRoot = createAbsoluteRoot("C:\\repo");
+    assert(repoRoot.outcome === "ok");
     const aFile = createRepoPath("src/a.ts");
     assert(aFile.outcome === "ok");
 
-    const absolutePath = absoluteWithin({ root: absoluteRootOf("C:\\repo"), file: aFile.value });
+    const absolutePath = absoluteWithin({ root: repoRoot.value, file: aFile.value });
 
     expect(absolutePath).toBe("C:\\repo\\src\\a.ts");
   });
 
   it("places a repo path under a share root, in backslashes", () => {
+    const shareRoot = createAbsoluteRoot("\\\\host\\share\\");
+    assert(shareRoot.outcome === "ok");
     const aFile = createRepoPath("src/a.ts");
     assert(aFile.outcome === "ok");
 
     const absolutePath = absoluteWithin({
-      root: absoluteRootOf("\\\\host\\share\\"),
+      root: shareRoot.value,
       file: aFile.value,
     });
 
@@ -55,11 +64,13 @@ describe("absoluteWithin", () => {
   });
 
   it("places a repo path under a posix root with a backslash in a folder name, in slashes", () => {
+    const backslashedRoot = createAbsoluteRoot("/repo\\odd");
+    assert(backslashedRoot.outcome === "ok");
     const aFile = createRepoPath("src/a.ts");
     assert(aFile.outcome === "ok");
 
     const absolutePath = absoluteWithin({
-      root: absoluteRootOf("/repo\\odd"),
+      root: backslashedRoot.value,
       file: aFile.value,
     });
 
@@ -67,12 +78,12 @@ describe("absoluteWithin", () => {
   });
 
   it("returns text the absolute-path guard accepts", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const aFile = createRepoPath("a.ts");
     assert(aFile.outcome === "ok");
 
-    const verdict = isAbsolutePath(
-      absoluteWithin({ root: absoluteRootOf("/repo"), file: aFile.value }),
-    );
+    const verdict = isAbsolutePath(absoluteWithin({ root: repoRoot.value, file: aFile.value }));
 
     expect(verdict).toBe(true);
   });
